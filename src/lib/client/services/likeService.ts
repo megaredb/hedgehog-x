@@ -1,5 +1,6 @@
 import { db, type SyncItem } from '$lib/client/db';
 import { isMutationOwnedBy } from '$lib/client/db/syncState';
+import { trackEvent } from '$lib/client/analytics';
 import { audioVersionKey } from '$lib/audio-version';
 import { createLogger } from '$lib/logger';
 
@@ -83,6 +84,8 @@ export function createLikeService(database = db) {
 				});
 			}
 
+			trackEvent('like_volume', { volumeId, liked: targetLiked });
+
 			return { liked: targetLiked, likesCount: newLikesCount };
 		},
 
@@ -140,6 +143,8 @@ export function createLikeService(database = db) {
 					log.warn('Background chapter like sync failed:', err);
 				});
 			}
+
+			trackEvent('like_chapter', { chapterId, versionId, liked: targetLiked });
 
 			return { liked: targetLiked, likesCount: newLikesCount };
 		},

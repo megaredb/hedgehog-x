@@ -2,7 +2,8 @@ import { db, type OfflineChapter, type OfflineDownload } from '$lib/client/db';
 import { liveQuery } from 'dexie';
 import { SvelteMap } from 'svelte/reactivity';
 import { createLogger } from '$lib/logger';
-import { resolveMediaUrl, getFallbackMediaUrl } from '$lib/utils/mirror';
+import { trackEvent } from '$lib/client/analytics';
+import { getMediaUrlCandidates } from '$lib/utils/mirror';
 import { parseContentLength, hasEnoughDownloadSpace, buildCorsUrl } from './downloadUtils';
 import { audioVersionKey, opfsAudioFileName, splitAudioVersionKey } from '$lib/audio-version';
 
@@ -110,34 +111,38 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 			createdAt: download.createdAt ?? Date.now()
 		});
 
-		const primaryUrl = resolveMediaUrl(audioUrl);
-		const fallbackUrl = getFallbackMediaUrl(primaryUrl);
+		const candidates = getMediaUrlCandidates(audioUrl);
+		const urlsToTry = candidates.length > 0 ? candidates : [audioUrl];
 
 		const fetchWithCors = async (urlStr: string) => {
 			const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
 			return fetch(buildCorsUrl(urlStr, baseUrl), { signal: controller.signal });
 		};
 
-		let response: Response;
-		try {
-			response = await fetchWithCors(primaryUrl);
-			if (!response.ok) {
-				throw new Error(`HTTP error! status: ${response.status}`);
-			}
-		} catch (primaryErr) {
-			if (controller.signal.aborted) throw primaryErr;
-			if (fallbackUrl && fallbackUrl !== primaryUrl) {
-				log.warn(
-					`Download of chapter ${chapter?.id ?? key} from primary mirror failed, switching to fallback:`,
-					primaryErr
-				);
-				response = await fetchWithCors(fallbackUrl);
-				if (!response.ok) {
-					throw new Error(`Fallback HTTP error! status: ${response.status}`, { cause: primaryErr });
+		let response: Response | null = null;
+		let lastErr: unknown = null;
+		for (let idx = 0; idx < urlsToTry.length; idx += 1) {
+			const candidateUrl = urlsToTry[idx];
+			try {
+				const res = await fetchWithCors(candidateUrl);
+				if (!res.ok) {
+					throw new Error(`HTTP error! status: ${res.status}`);
 				}
-			} else {
-				throw primaryErr;
+				response = res;
+				break;
+			} catch (err) {
+				if (controller.signal.aborted) throw err;
+				lastErr = err;
+				if (idx + 1 < urlsToTry.length) {
+					log.warn(
+						`Download of chapter ${chapter?.id ?? key} from ${candidateUrl} failed, trying fallback:`,
+						err
+					);
+				}
 			}
+		}
+		if (!response) {
+			throw lastErr ?? new Error('Download failed');
 		}
 
 		const totalBytes = parseContentLength(response.headers.get('content-length'));
@@ -160,8 +165,9 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 		// Clean previous cached copy if present
 		try {
 			const cache = await caches.open('audio-cache');
-			await cache.delete(primaryUrl);
-			if (fallbackUrl) await cache.delete(fallbackUrl);
+			for (const candidateUrl of urlsToTry) {
+				await cache.delete(candidateUrl);
+			}
 			await cache.delete(audioUrl);
 		} catch {
 			// ignore
@@ -288,6 +294,11 @@ export function useDownloads() {
 	async function enqueueDownload(chapter: OfflineChapter) {
 		const rawChapter = $state.snapshot(chapter);
 		await db.chapters.put(rawChapter);
+		trackEvent('download_chapter', {
+			chapterId: chapter.id,
+			volumeId: chapter.volumeId,
+			versionId: 'default'
+		});
 		await enqueueSource({
 			chapterId: chapter.id,
 			versionId: 'default',
@@ -303,6 +314,11 @@ export function useDownloads() {
 		version: { versionId: string; title: string; audioUrl: string; durationSeconds: number }
 	) {
 		await db.chapters.put($state.snapshot(chapter));
+		trackEvent('download_chapter', {
+			chapterId: chapter.id,
+			volumeId: chapter.volumeId,
+			versionId: version.versionId
+		});
 		await enqueueSource({
 			chapterId: chapter.id,
 			versionId: version.versionId,
@@ -327,6 +343,7 @@ export function useDownloads() {
 	) {
 		const now = Date.now();
 		const versionMap = new SvelteMap(versions.map((version) => [version.chapterId, version]));
+		let queuedCount = 0;
 
 		for (let i = 0; i < volumeChapters.length; i++) {
 			const chapter = volumeChapters[i];
@@ -347,6 +364,11 @@ export function useDownloads() {
 				progress: 0,
 				createdAt: now + i
 			});
+			queuedCount++;
+		}
+
+		if (queuedCount > 0) {
+			trackEvent('download_volume', { volumeId, versionId, chaptersCount: queuedCount });
 		}
 
 		processQueue();

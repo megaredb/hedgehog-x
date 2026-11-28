@@ -10,7 +10,9 @@ export const USER_MUTATION_ACTIONS = [
 	'LIKE_CHAPTER',
 	'UNLIKE_CHAPTER',
 	'ADD_BOOKMARK',
-	'REMOVE_BOOKMARK'
+	'REMOVE_BOOKMARK',
+	'UPSERT_HISTORY',
+	'CLEAR_HISTORY'
 ] as const;
 
 /** Data mutations plus analytics events that must not leak to another account. */
@@ -83,17 +85,15 @@ export async function hasLocalUserData(): Promise<boolean> {
 	return Object.values(counts).some((count) => count > 0);
 }
 
-/** Clears progress, likes and bookmarks, but keeps content/downloads. */
+/** Clears progress, history, likes and bookmarks, but keeps content/downloads. */
 export async function clearLocalUserData(): Promise<void> {
 	await db.transaction(
 		'rw',
-		db.progress,
-		db.volumeLikes,
-		db.chapterLikes,
-		db.bookmarks,
+		[db.progress, db.history, db.volumeLikes, db.chapterLikes, db.bookmarks],
 		async () => {
 			await Promise.all([
 				db.progress.clear(),
+				db.history.clear(),
 				db.volumeLikes.clear(),
 				db.chapterLikes.clear(),
 				db.bookmarks.clear()

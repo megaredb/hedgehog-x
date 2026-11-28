@@ -23,7 +23,7 @@
 	<meta name="description" content={data.page.intro} />
 </svelte:head>
 
-<div class="layout-content mx-auto max-w-4xl space-y-10 py-6 md:py-10">
+<div class="layout-content space-y-10 py-6 md:py-10">
 	<!-- Page Header -->
 	<div class="text-center sm:text-left">
 		<div

@@ -6,6 +6,8 @@
 	import { buildShareUrl, buildShareText, formatShareTime } from './share.js';
 	import { strings } from '$lib/constants/strings';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { formatVolumeLabel } from '$lib/utils/format';
+	import { trackEvent } from '$lib/client/analytics';
 	import { Share2, Copy, Check, Clock, BookOpen, Radio } from '@lucide/svelte';
 
 	interface Props {
@@ -16,6 +18,7 @@
 					id: string;
 					title: string;
 					volumeNumber?: number;
+					displayLabel?: string | null;
 					coverUrl?: string;
 					blurhash?: string | null;
 					description?: string | null;
@@ -66,14 +69,24 @@
 	}
 
 	function parseTimeInput(input: string): number {
-		const parts = input.trim().split(':');
-		if (parts.length === 2) {
-			const mins = parseInt(parts[0], 10) || 0;
-			const secs = parseInt(parts[1], 10) || 0;
-			return Math.max(0, mins * 60 + secs);
+		const parts = input
+			.trim()
+			.split(':')
+			.map((part) => parseInt(part, 10));
+		let seconds: number;
+		if (parts.length === 3 && parts.every((n) => !Number.isNaN(n) && n >= 0)) {
+			seconds = parts[0] * 3600 + parts[1] * 60 + parts[2];
+		} else if (parts.length === 2 && parts.every((n) => !Number.isNaN(n) && n >= 0)) {
+			seconds = parts[0] * 60 + parts[1];
+		} else {
+			const rawSecs = parseInt(input.trim(), 10);
+			seconds = Number.isNaN(rawSecs) ? 0 : Math.max(0, rawSecs);
 		}
-		const rawSecs = parseInt(input, 10);
-		return isNaN(rawSecs) ? 0 : Math.max(0, rawSecs);
+		const maxDuration = selectedChapter?.durationSeconds;
+		if (typeof maxDuration === 'number' && maxDuration > 0) {
+			return Math.max(0, Math.min(Math.floor(maxDuration), seconds));
+		}
+		return Math.max(0, seconds);
 	}
 
 	const defaultScope: ShareScope = $derived(
@@ -146,10 +159,23 @@
 		typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 	);
 
+	let wasOpen = false;
+	$effect(() => {
+		if (open && !wasOpen) {
+			trackEvent('share_open', {
+				scope,
+				bookId,
+				volumeId
+			});
+		}
+		wasOpen = open;
+	});
+
 	async function handleCopyLink() {
 		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
 		try {
 			await navigator.clipboard.writeText(shareUrl);
+			trackEvent('share_copy', { kind: 'link', scope, includeTimestamp });
 			copiedLink = true;
 			if (linkTimeout) clearTimeout(linkTimeout);
 			linkTimeout = setTimeout(() => {
@@ -164,6 +190,7 @@
 		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
 		try {
 			await navigator.clipboard.writeText(shareText);
+			trackEvent('share_copy', { kind: 'text', scope, includeTimestamp });
 			copiedText = true;
 			if (textTimeout) clearTimeout(textTimeout);
 			textTimeout = setTimeout(() => {
@@ -182,6 +209,7 @@
 					text: shareText,
 					url: shareUrl
 				});
+				trackEvent('share_copy', { kind: 'native', scope, includeTimestamp });
 				return;
 			}
 		} catch (err: unknown) {
@@ -219,9 +247,7 @@
 					<h3 class="truncate text-sm font-bold text-foreground">
 						{volume.title}
 					</h3>
-					{#if volume.volumeNumber}
-						<span class="text-[11px] text-muted-foreground">Том {volume.volumeNumber}</span>
-					{/if}
+					<span class="text-[11px] text-muted-foreground">{formatVolumeLabel(volume)}</span>
 				</div>
 			</div>
 		{/if}
@@ -332,10 +358,13 @@
 						<div class="flex items-center gap-1.5">
 							<Input
 								type="text"
-								class="h-7 w-20 px-2 py-0 text-center font-mono text-xs font-semibold"
+								class="h-7 w-24 px-2 py-0 text-center font-mono text-xs font-semibold"
 								placeholder={strings.share.timePlaceholder}
 								value={timeInputValue}
-								oninput={(e) => (customTimeInput = e.currentTarget.value)}
+								oninput={(e) => {
+									customTimeInput = e.currentTarget.value;
+									userIncludeTimestamp = true;
+								}}
 								onblur={handleTimeInputBlur}
 								onkeydown={(e) => {
 									if (e.key === 'Enter') handleTimeInputBlur();

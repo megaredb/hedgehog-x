@@ -10,7 +10,9 @@ import {
 	MIRROR_STORAGE_KEY,
 	PRIMARY_CDN_HOST,
 	RU_CDN_HOST,
-	configureMirrors
+	configureMirrors,
+	configureMediaProxy,
+	getMediaUrlCandidates
 } from './mirror';
 import { DEFAULT_SITE_MIRRORS } from '$lib/types/site';
 
@@ -278,5 +280,46 @@ describe('dynamic mirror configuration', () => {
 			resolveMediaUrl('https://ru2.example.com/audio/a.mp3', 'eu'),
 			'https://eu.example.com/audio/a.mp3'
 		);
+	});
+});
+
+describe('/api/media direct CDN resolution and fallback chain', () => {
+	const originalWindow = globalThis.window;
+
+	afterEach(() => {
+		configureMirrors(DEFAULT_SITE_MIRRORS);
+		configureMediaProxy(false);
+		globalThis.window = originalWindow;
+	});
+
+	it('resolves /api/media/* directly to the active CDN mirror by default', () => {
+		// @ts-expect-error test mock
+		globalThis.window = { location: { hostname: 'hedgehog-inc.one' } };
+		assert.equal(
+			resolveMediaUrl('/api/media/audio/ch1.mp3', 'auto'),
+			`https://${PRIMARY_CDN_HOST}/audio/ch1.mp3`
+		);
+
+		// @ts-expect-error test mock
+		globalThis.window = { location: { hostname: 'ru.dev.hedgehog-inc.one' } };
+		assert.equal(
+			resolveMediaUrl('/api/media/audio/ch1.mp3', 'auto'),
+			`https://${RU_CDN_HOST}/audio/ch1.mp3`
+		);
+	});
+
+	it('keeps /api/media/* proxied when emergency mediaProxyEnabled is true', () => {
+		configureMediaProxy(true);
+		assert.equal(resolveMediaUrl('/api/media/audio/ch1.mp3', 'auto'), '/api/media/audio/ch1.mp3');
+	});
+
+	it('builds fallback chain: active CDN -> secondary CDN -> /api/media/ proxy', () => {
+		// @ts-expect-error test mock
+		globalThis.window = { location: { hostname: 'hedgehog-inc.one' } };
+		assert.deepEqual(getMediaUrlCandidates('/api/media/covers/vol1.webp', 'auto'), [
+			`https://${PRIMARY_CDN_HOST}/covers/vol1.webp`,
+			`https://${RU_CDN_HOST}/covers/vol1.webp`,
+			'/api/media/covers/vol1.webp'
+		]);
 	});
 });

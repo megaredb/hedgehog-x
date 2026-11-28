@@ -5,11 +5,16 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { Image as ImageIcon, Lock, ZoomIn } from '@lucide/svelte';
+	import { Eye, Image as ImageIcon, Lock, ZoomIn } from '@lucide/svelte';
 	import { audioStore } from '$lib/audio-store.svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
-	import { isIllustrationChapterLocked } from '$lib/volume/illustration-lock';
+	import { formatDuration } from '$lib/utils/time';
+	import {
+		illustrationUnlockSeconds,
+		isIllustrationTimingLocked,
+		type ChapterProgressSnapshot
+	} from '$lib/volume/illustration-lock';
 
 	interface Props {
 		volumeId: string;
@@ -37,6 +42,7 @@
 	let selectedIllustration = $state<OfflineIllustration | null>(null);
 	let isLightboxOpen = $state(false);
 	let showAllIllustrations = $state(false);
+	const revealedIds = new SvelteSet<string>();
 
 	const progressQuery = useDexie(
 		() => db.progress.toArray(),
@@ -44,38 +50,63 @@
 		() => []
 	);
 
-	const playedChapterIds = $derived.by(() => {
-		const played = new SvelteSet<string>();
+	const progressByChapterId = $derived.by(() => {
+		const map = new SvelteMap<string, ChapterProgressSnapshot>();
+		const merge = (chapterId: string, seconds: number, completed: boolean) => {
+			if (!chapterId) return;
+			const prev = map.get(chapterId);
+			map.set(chapterId, {
+				progressSeconds: Math.max(prev?.progressSeconds ?? 0, seconds),
+				isCompleted: Boolean(prev?.isCompleted || completed)
+			});
+		};
+
 		for (const saved of serverProgress) {
-			if (saved.isCompleted || saved.progressSeconds > 0) played.add(saved.chapterId);
+			if (saved.isCompleted || saved.progressSeconds > 0) {
+				merge(saved.chapterId, saved.progressSeconds, Boolean(saved.isCompleted));
+			}
 		}
 		for (const saved of progressQuery.data) {
 			if (saved.broadcastId || isBroadcastProgressKey(saved.chapterId)) continue;
 			if (!saved.isCompleted && saved.progressSeconds <= 0) continue;
-			played.add(saved.baseChapterId ?? splitAudioVersionKey(saved.chapterId).chapterId);
+			const baseId = saved.baseChapterId ?? splitAudioVersionKey(saved.chapterId).chapterId;
+			merge(baseId, saved.progressSeconds, Boolean(saved.isCompleted));
 		}
 		const currentChapterId = !audioStore.currentTrack?.broadcastId
 			? String(audioStore.currentTrack?.id ?? '')
 			: '';
 		if (currentChapterId && (audioStore.currentTime > 0 || audioStore.isPlaying)) {
-			played.add(currentChapterId);
+			merge(currentChapterId, audioStore.currentTime, false);
 		}
-		return played;
+		return map;
 	});
-	function isChapterLocked(item: OfflineIllustration): boolean {
-		return isIllustrationChapterLocked(item.id, timings, playedChapterIds);
+
+	function isTimingLocked(item: OfflineIllustration): boolean {
+		return isIllustrationTimingLocked(item.id, timings, progressByChapterId);
 	}
 
 	function isLocked(item: OfflineIllustration): boolean {
-		return !showAllIllustrations && Boolean(item);
+		if (showAllIllustrations || revealedIds.has(item.id)) return false;
+		return isTimingLocked(item);
 	}
+
+	const hasAnySpoilerLocked = $derived(
+		illustrationsQuery.data.some((item) => isTimingLocked(item))
+	);
 
 	function lockLabel(item: OfflineIllustration): string {
-		return isChapterLocked(item) ? 'Сначала прослушайте главу' : 'Откроется по таймингу';
+		const sec = illustrationUnlockSeconds(item.id, timings);
+		if (sec != null && sec > 0) {
+			return `Спойлер (${formatDuration(sec)})`;
+		}
+		return 'Спойлер главы';
 	}
 
-	function openLightbox(item: OfflineIllustration) {
-		if (isLocked(item)) return;
+	function handleIllustrationClick(item: OfflineIllustration) {
+		if (isLocked(item)) {
+			revealedIds.add(item.id);
+			return;
+		}
 		selectedIllustration = item;
 		isLightboxOpen = true;
 	}
@@ -102,47 +133,59 @@
 			</p>
 		</div>
 	{:else}
-		<label
-			class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-xs"
-		>
-			<span class="flex items-center gap-2 font-semibold">
-				<ImageIcon class="h-4 w-4 text-primary" />
-				{showAllIllustrations ? 'Заблюрить иллюстрации' : 'Разблюрить иллюстрации'}
-			</span>
-			<Switch
-				checked={showAllIllustrations}
-				onCheckedChange={(checked) => (showAllIllustrations = checked)}
-				aria-label="Разблюрить иллюстрации"
-			/>
-		</label>
+		{#if hasAnySpoilerLocked}
+			<label
+				class="mb-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-xs"
+			>
+				<div class="flex items-center gap-2">
+					<Eye class="h-4 w-4 text-primary" />
+					<div>
+						<p class="font-semibold">
+							{showAllIllustrations ? 'Скрыть спойлеры' : 'Показать все иллюстрации'}
+						</p>
+						<p class="text-[11px] text-muted-foreground">
+							Иллюстрации глав открываются автоматически по мере прослушивания или по клику
+						</p>
+					</div>
+				</div>
+				<Switch
+					checked={showAllIllustrations}
+					onCheckedChange={(checked) => {
+						showAllIllustrations = checked;
+						if (!checked) revealedIds.clear();
+					}}
+					aria-label="Показать все иллюстрации"
+				/>
+			</label>
+		{/if}
 		<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 			{#each illustrationsQuery.data as ill (ill.id)}
+				{@const locked = isLocked(ill)}
 				<div
 					role="button"
 					tabindex="0"
-					onclick={() => openLightbox(ill)}
+					onclick={() => handleIllustrationClick(ill)}
 					onkeydown={(e) => {
 						if (e.key === 'Enter' || e.key === ' ') {
 							e.preventDefault();
-							openLightbox(ill);
+							handleIllustrationClick(ill);
 						}
 					}}
-					class="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary {isLocked(
-						ill
-					)
-						? 'cursor-not-allowed'
-						: ''}"
+					title={locked ? 'Нажмите, чтобы открыть спойлер' : 'Нажмите, чтобы увеличить'}
+					class="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 				>
 					<div class="relative aspect-3/4 w-full overflow-hidden bg-muted">
 						<BlurhashImage
 							src={ill.imageUrl}
 							blurhash={ill.blurhash}
 							alt={ill.caption || 'Иллюстрация'}
-							class="absolute inset-0 {isLocked(ill) ? 'blur-xl' : ''}"
+							class="absolute inset-0 transition-all duration-300 {locked
+								? 'scale-105 blur-xl'
+								: ''}"
 							imgClass="transition-transform duration-500 group-hover:scale-105"
 							loading="lazy"
 						/>
-						{#if !isLocked(ill)}
+						{#if !locked}
 							<div
 								class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
 							>
@@ -153,22 +196,30 @@
 									<span>Увеличить</span>
 								</div>
 							</div>
-						{/if}
-						{#if isLocked(ill)}<div class="absolute inset-0 flex items-center justify-center">
+						{:else}
+							<div
+								class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/25 p-3 text-center"
+							>
 								<div
-									class="flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[10px] font-medium text-white backdrop-blur-md"
+									class="flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur-md"
 								>
 									<Lock class="h-3 w-3" />
-									{lockLabel(ill)}
+									<span>{lockLabel(ill)}</span>
 								</div>
-							</div>{/if}
+								<span
+									class="rounded-full bg-black/45 px-2.5 py-0.5 text-[10px] text-white/85 opacity-90 transition-opacity group-hover:opacity-100"
+								>
+									Нажмите, чтобы открыть
+								</span>
+							</div>
+						{/if}
 					</div>
 
 					{#if ill.caption}
 						<div class="p-3">
 							<p
-								class="line-clamp-2 text-xs leading-snug font-medium text-foreground {isLocked(ill)
-									? 'blur-[5px]'
+								class="line-clamp-2 text-xs leading-snug font-medium text-foreground {locked
+									? 'blur-[5px] select-none'
 									: ''}"
 							>
 								{ill.caption}

@@ -6,7 +6,7 @@
 	import { audioStore } from '$lib/audio-store.svelte';
 	import * as AudioPlayer from '$lib/components/ui/audio/player/index.js';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
-	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -431,7 +431,7 @@
 		</div>
 
 		<!-- ── Mobile ── -->
-		<div class="player-mobile block md:hidden">
+		<div class="player-mobile block pb-[env(safe-area-inset-bottom)] md:hidden">
 			<Drawer.Root bind:open={isDrawerOpen}>
 				<Drawer.Trigger class="w-full">
 					{#snippet child({ props })}
@@ -615,82 +615,80 @@
 {/if}
 
 <!-- Add Bookmark Dialog -->
-<Dialog.Root bind:open={isBookmarkModalOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>{strings.bookmarks.addModalTitle}</Dialog.Title>
-			<Dialog.Description>{strings.bookmarks.addModalDescription}</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-4 py-2">
-			<div
-				class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 p-3"
-			>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-semibold">
-						{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-					</p>
-					<p class="truncate text-xs text-muted-foreground">
-						{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
-					</p>
-				</div>
-			</div>
-
-			<div class="space-y-3">
-				<TimecodeInput
-					label="Начало"
-					value={bookmarkStart}
-					onchange={(value) => {
-						bookmarkStart = value;
-						if (bookmarkEnd !== null && bookmarkEnd <= value) {
-							bookmarkEnd = null;
-							hasBookmarkEnd = false;
-						}
-					}}
-				/>
-				<div class="space-y-1.5">
-					<label class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<input
-							type="checkbox"
-							checked={hasBookmarkEnd}
-							onchange={(event) => {
-								hasBookmarkEnd = event.currentTarget.checked;
-								if (hasBookmarkEnd && bookmarkEnd === null) bookmarkEnd = bookmarkStart + 30;
-							}}
-						/>
-						Конец фрагмента
-					</label>
-					{#if hasBookmarkEnd}
-						<TimecodeInput
-							label="Конец"
-							value={bookmarkEnd ?? bookmarkStart + 30}
-							min={bookmarkStart + 1}
-							onchange={(value) => (bookmarkEnd = value)}
-						/>
-					{:else}
-						<p class="text-xs text-muted-foreground">До конца главы</p>
-					{/if}
-				</div>
-			</div>
-
-			<div class="space-y-1.5">
-				<label for="bookmark-note" class="text-xs font-medium text-muted-foreground">
-					{strings.bookmarks.noteLabel}
-				</label>
-				<Input
-					id="bookmark-note"
-					bind:value={bookmarkNote}
-					placeholder={strings.player.bookmarkNotePlaceholder}
-					maxlength={500}
-				/>
+<BaseModal
+	bind:open={isBookmarkModalOpen}
+	title={strings.bookmarks.addModalTitle}
+	description={strings.bookmarks.addModalDescription}
+>
+	<div class="space-y-4 py-2">
+		<div
+			class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 p-3"
+		>
+			<div class="min-w-0 flex-1">
+				<p class="truncate text-sm font-semibold">
+					{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+				</p>
+				<p class="truncate text-xs text-muted-foreground">
+					{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+				</p>
 			</div>
 		</div>
-		<Dialog.Footer class="flex flex-wrap gap-2 sm:justify-end">
-			<Button variant="outline" onclick={() => (isBookmarkModalOpen = false)}>
-				{strings.common.cancel}
-			</Button>
-			<Button onclick={handleSaveBookmark} disabled={isSavingBookmark}>
-				{isBookmarkSaved ? strings.player.bookmarkSaved : strings.bookmarks.saveBookmark}
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+
+		<div class="space-y-3">
+			<TimecodeInput
+				label="Начало"
+				value={bookmarkStart}
+				onchange={(value) => {
+					bookmarkStart = value;
+					if (bookmarkEnd !== null && bookmarkEnd <= value) {
+						bookmarkEnd = null;
+						hasBookmarkEnd = false;
+					}
+				}}
+			/>
+			<div class="space-y-1.5">
+				<label class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+					<input
+						type="checkbox"
+						checked={hasBookmarkEnd}
+						onchange={(event) => {
+							hasBookmarkEnd = event.currentTarget.checked;
+							if (hasBookmarkEnd && bookmarkEnd === null) bookmarkEnd = bookmarkStart + 30;
+						}}
+					/>
+					Конец фрагмента
+				</label>
+				{#if hasBookmarkEnd}
+					<TimecodeInput
+						label="Конец"
+						value={bookmarkEnd ?? bookmarkStart + 30}
+						min={bookmarkStart + 1}
+						onchange={(value) => (bookmarkEnd = value)}
+					/>
+				{:else}
+					<p class="text-xs text-muted-foreground">До конца главы</p>
+				{/if}
+			</div>
+		</div>
+
+		<div class="space-y-1.5">
+			<label for="bookmark-note" class="text-xs font-medium text-muted-foreground">
+				{strings.bookmarks.noteLabel}
+			</label>
+			<Input
+				id="bookmark-note"
+				bind:value={bookmarkNote}
+				placeholder={strings.player.bookmarkNotePlaceholder}
+				maxlength={500}
+			/>
+		</div>
+	</div>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (isBookmarkModalOpen = false)}>
+			{strings.common.cancel}
+		</Button>
+		<Button onclick={handleSaveBookmark} disabled={isSavingBookmark}>
+			{isBookmarkSaved ? strings.player.bookmarkSaved : strings.bookmarks.saveBookmark}
+		</Button>
+	{/snippet}
+</BaseModal>

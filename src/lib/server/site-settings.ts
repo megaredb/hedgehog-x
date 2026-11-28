@@ -9,7 +9,7 @@ export interface MediaSettings {
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
-	mediaProxyEnabled: true,
+	mediaProxyEnabled: false,
 	mediaDirectBaseUrl: ''
 };
 
@@ -41,7 +41,7 @@ function cleanHost(value: unknown): string {
 export function normalizeMediaSettings(value: unknown): MediaSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
-		mediaProxyEnabled: row.mediaProxyEnabled !== false,
+		mediaProxyEnabled: row.mediaProxyEnabled === true,
 		mediaDirectBaseUrl: cleanBaseUrl(row.mediaDirectBaseUrl)
 	};
 }

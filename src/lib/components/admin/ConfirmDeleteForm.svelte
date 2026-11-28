@@ -12,6 +12,10 @@
 		action?: string;
 		buttonLabel?: string;
 		text?: string;
+		checkboxName?: string;
+		checkboxLabel?: string;
+		checkboxDescription?: string;
+		checkboxDefaultChecked?: boolean;
 		onDeleted?: () => void;
 		onError?: (message: string) => void;
 	}
@@ -23,13 +27,23 @@
 		action = '?/delete',
 		buttonLabel = 'Удалить',
 		text = '',
+		checkboxName = '',
+		checkboxLabel = '',
+		checkboxDescription = '',
+		checkboxDefaultChecked = false,
 		onDeleted,
 		onError
 	}: Props = $props();
 
 	let open = $state(false);
 	let pending = $state(false);
+	let checkboxChecked = $state(false);
 	let formEl: HTMLFormElement | null = $state(null);
+
+	function openModal() {
+		checkboxChecked = checkboxDefaultChecked;
+		open = true;
+	}
 
 	const submit: SubmitFunction = () => {
 		pending = true;
@@ -56,13 +70,7 @@
 </script>
 
 {#if text}
-	<Button
-		type="button"
-		variant="destructive"
-		size="sm"
-		class="gap-1.5"
-		onclick={() => (open = true)}
-	>
+	<Button type="button" variant="destructive" size="sm" class="gap-1.5" onclick={openModal}>
 		<Trash2 class="h-3.5 w-3.5" />
 		{text}
 	</Button>
@@ -74,7 +82,7 @@
 		class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 		title="Удалить"
 		aria-label="Удалить"
-		onclick={() => (open = true)}
+		onclick={openModal}
 	>
 		<Trash2 class="h-3.5 w-3.5" />
 	</Button>
@@ -82,6 +90,9 @@
 
 <form bind:this={formEl} method="POST" {action} use:enhance={submit} class="hidden">
 	<input type="hidden" name="id" value={id} />
+	{#if checkboxName}
+		<input type="hidden" name={checkboxName} value={checkboxChecked ? 'true' : 'false'} />
+	{/if}
 </form>
 
 <ConfirmModal
@@ -92,4 +103,22 @@
 	confirming={pending}
 	onConfirm={confirm}
 	onCancel={() => (open = false)}
-/>
+>
+	{#if checkboxName && checkboxLabel}
+		<label
+			class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
+		>
+			<input
+				type="checkbox"
+				bind:checked={checkboxChecked}
+				class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
+			/>
+			<span class="space-y-0.5">
+				<span class="block font-medium text-foreground">{checkboxLabel}</span>
+				{#if checkboxDescription}
+					<span class="block text-[11px] text-muted-foreground">{checkboxDescription}</span>
+				{/if}
+			</span>
+		</label>
+	{/if}
+</ConfirmModal>

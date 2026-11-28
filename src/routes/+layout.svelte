@@ -1,7 +1,6 @@
 <script lang="ts">
 	import './layout.css';
 	import AppNavigation from '$lib/components/header/AppNavigation.svelte';
-	import BroadcastRail from '$lib/components/header/BroadcastRail.svelte';
 	import { page } from '$app/state';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
@@ -19,14 +18,13 @@
 	import { syncService } from '$lib/client/services/syncService';
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
-	import { configureMirrors } from '$lib/utils/mirror';
+	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import { isPageCacheDenied } from '$lib/client/page-cache';
 
 	const log = createLogger('SW');
 
 	let { data, children } = $props();
-	const broadcastFocus = $derived(page.url.pathname.startsWith('/broadcasts'));
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
@@ -35,9 +33,11 @@
 	const defaultOgImage = $derived(new URL('/logo.webp', page.url.origin).href);
 
 	configureMirrors(untrack(() => data.mirrors ?? []));
+	configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
 
 	$effect(() => {
 		configureMirrors(data.mirrors ?? []);
+		configureMediaProxy(Boolean(data.mediaProxyEnabled));
 	});
 
 	const umamiWebsiteId = env.PUBLIC_UMAMI_WEBSITE_ID || import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
@@ -220,14 +220,9 @@
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 
 		<div class="flex min-h-screen w-full flex-col lg:flex-row">
-			<!-- Navigation (Desktop Sidebar + Mobile Header) -->
+			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
-				{#if broadcastFocus}
-					<BroadcastRail />
-					<div class="lg:hidden"><AppNavigation /></div>
-				{:else}
-					<AppNavigation />
-				{/if}
+				<AppNavigation />
 			</div>
 
 			<!-- Main content area -->

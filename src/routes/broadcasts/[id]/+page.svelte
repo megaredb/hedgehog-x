@@ -11,6 +11,7 @@
 	import { audioVersionKey } from '$lib/audio-version';
 	import { saveBroadcastChat } from '$lib/client/broadcast-chat';
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
+	import { trackEvent } from '$lib/client/analytics';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -795,6 +796,10 @@
 	}
 
 	function startListening() {
+		trackEvent('broadcast_join', {
+			broadcastId: broadcast.id,
+			kind
+		});
 		const requested = Number(page.url.searchParams.get('t') ?? 0);
 		const savedOffset = replayResumeOffset(data.savedProgress, broadcast.durationSeconds);
 		const offset =

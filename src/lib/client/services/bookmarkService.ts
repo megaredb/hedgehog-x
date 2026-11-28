@@ -1,5 +1,6 @@
 import { db, type OfflineBookmark } from '$lib/client/db';
 import { getCurrentOwnerId } from '$lib/client/db/syncState';
+import { trackEvent } from '$lib/client/analytics';
 import { createLogger } from '$lib/logger';
 import { flushBookmarkQueue } from './bookmarkSync';
 
@@ -63,6 +64,12 @@ export const bookmarkService = {
 		};
 
 		await db.bookmarks.put(bookmark);
+		trackEvent('bookmark_create', {
+			chapterId: bookmark.chapterId,
+			hasNote: Boolean(bookmark.note),
+			isInterval: bookmark.endTimestampSeconds != null,
+			isBroadcast: Boolean(bookmark.broadcastId)
+		});
 		await enqueue('ADD_BOOKMARK', bookmark);
 		void flushBookmarkQueue();
 		return bookmark;

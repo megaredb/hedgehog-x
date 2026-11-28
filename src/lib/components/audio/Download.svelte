@@ -5,6 +5,7 @@
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import type { OfflineChapter } from '$lib/client/db';
 	import { audioVersionKey } from '$lib/audio-version';
+	import { formatBytes } from '$lib/utils/format';
 	import { cn } from '$lib/utils.js';
 
 	interface Props {
@@ -14,6 +15,7 @@
 			title: string;
 			audioUrl: string;
 			durationSeconds: number;
+			audioSizeBytes?: number | null;
 		};
 		class?: string;
 		size?: ButtonSize;
@@ -49,10 +51,18 @@
 		}
 	}
 
+	const expectedSizeBytes = $derived(version?.audioSizeBytes ?? chapter.audioSizeBytes ?? 0);
+
 	const tooltipText = $derived.by(() => {
-		if (isDownloaded) return 'Удалить из памяти';
+		if (isDownloaded) {
+			return stats.totalBytes > 0
+				? `Удалить из памяти (${formatBytes(stats.totalBytes)})`
+				: 'Удалить из памяти';
+		}
 		if (isDownloading || isQueued) return 'Отменить загрузку';
-		return 'Скачать для прослушивания оффлайн';
+		return expectedSizeBytes > 0
+			? `Скачать для офлайн (${formatBytes(expectedSizeBytes)})`
+			: 'Скачать для прослушивания оффлайн';
 	});
 
 	const buttonVariant = $derived<ButtonVariant>(isDownloading || isQueued ? 'secondary' : variant);

@@ -231,7 +231,7 @@
 	<meta name="description" content="Настройки воспроизведения, зеркал и офлайн-кэша." />
 </svelte:head>
 
-<div class="mx-auto max-w-4xl space-y-8 p-4 sm:p-6 lg:p-8">
+<div class="layout-content space-y-8 py-6 md:py-10">
 	<!-- Page Header -->
 	<div class="space-y-1">
 		<h1 class="text-3xl font-bold tracking-tight">{strings.settings.title}</h1>

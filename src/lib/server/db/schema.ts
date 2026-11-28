@@ -61,6 +61,8 @@ export const volumes = pgTable(
 			.references(() => books.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
 		volumeNumber: integer('volume_number').notNull(),
+		/** Optional display label for non-numbered volumes/extras (falls back to "Том N"). */
+		displayLabel: varchar('display_label', { length: 120 }),
 		title: varchar('title', { length: 255 }).notNull(),
 		description: text('description'),
 		coverUrl: varchar('cover_url', { length: 1024 }),
@@ -94,6 +96,7 @@ export const chapters = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		telegramPostUrl: varchar('telegram_post_url', { length: 1024 }),
 		published: boolean('published').notNull().default(false),
 		createdAt: timestamp('created_at').defaultNow(),
@@ -128,6 +131,7 @@ export const chapterAudioVersions = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		chapterStart: integer('chapter_start').notNull(),
 		chapterEnd: integer('chapter_end').notNull(),
 		createdAt: timestamp('created_at').defaultNow()
@@ -157,6 +161,30 @@ export const listeningProgress = pgTable(
 		primaryKey({ columns: [t.userId, t.chapterId, t.versionId] }),
 		index('progress_chapter_idx').on(t.chapterId),
 		index('progress_version_idx').on(t.versionId)
+	]
+);
+
+export const listeningHistory = pgTable(
+	'listening_history',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		startedAt: timestamp('started_at').notNull(),
+		endedAt: timestamp('ended_at').notNull(),
+		startPositionSeconds: integer('start_position_seconds').notNull().default(0),
+		endPositionSeconds: integer('end_position_seconds').notNull().default(0),
+		listenedSeconds: integer('listened_seconds').notNull().default(0),
+		isCompleted: boolean('is_completed').notNull().default(false)
+	},
+	(t) => [
+		index('listening_history_user_ended_idx').on(t.userId, t.endedAt),
+		index('listening_history_chapter_idx').on(t.chapterId)
 	]
 );
 

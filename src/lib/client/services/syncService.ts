@@ -14,6 +14,7 @@ import { createLogger } from '$lib/logger';
 import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
 import { flushBookmarkQueue } from './bookmarkSync';
 import { guestAdoption } from './guestAdoption.svelte';
+import { historyService } from './historyService.svelte';
 import { likeService } from './likeService';
 import { progressSync } from './progressSync.svelte';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
@@ -61,6 +62,17 @@ type UserSyncPayload = {
 		isCompleted?: boolean;
 		updatedAt?: number;
 	}>;
+	listeningHistory?: Array<{
+		id: string;
+		chapterId: string;
+		versionId?: string;
+		startedAt: number;
+		endedAt: number;
+		startPositionSeconds: number;
+		endPositionSeconds: number;
+		listenedSeconds: number;
+		isCompleted?: boolean;
+	}>;
 	bookmarks?: Array<{
 		id: string;
 		chapterId: string;
@@ -78,8 +90,9 @@ type UserSyncPayload = {
  * The endpoint is idempotent (GREATEST/upsert/onConflictDoNothing).
  */
 async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
-	const [rawProgress, bookmarks, volumeLikes, chapterLikes] = await Promise.all([
+	const [rawProgress, rawHistory, bookmarks, volumeLikes, chapterLikes] = await Promise.all([
 		db.progress.toArray(),
+		db.history.toArray(),
 		db.bookmarks.toArray(),
 		db.volumeLikes.toArray(),
 		db.chapterLikes.toArray()
@@ -87,9 +100,11 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 	const progress = rawProgress.filter(
 		(p) => !p.broadcastId && !isBroadcastProgressKey(p.chapterId)
 	);
+	const history = rawHistory.filter((h) => !h.broadcastId);
 
 	if (
 		progress.length === 0 &&
+		history.length === 0 &&
 		bookmarks.length === 0 &&
 		volumeLikes.length === 0 &&
 		chapterLikes.length === 0
@@ -99,6 +114,7 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 
 	const totalBatches = Math.max(
 		Math.ceil(progress.length / MAX_SYNC_BATCH),
+		Math.ceil(history.length / MAX_SYNC_BATCH),
 		Math.ceil(bookmarks.length / MAX_SYNC_BATCH),
 		Math.ceil(volumeLikes.length / MAX_SYNC_BATCH),
 		Math.ceil(chapterLikes.length / MAX_SYNC_BATCH)
@@ -116,6 +132,17 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 					versionId: p.versionId ?? 'default',
 					progressSeconds: p.progressSeconds,
 					isCompleted: p.isCompleted
+				})),
+				historyUpdates: history.slice(start, end).map((h) => ({
+					id: h.id,
+					chapterId: h.chapterId,
+					versionId: h.versionId ?? 'default',
+					startedAt: h.startedAt,
+					endedAt: h.endedAt,
+					startPositionSeconds: h.startPositionSeconds,
+					endPositionSeconds: h.endPositionSeconds,
+					listenedSeconds: h.listenedSeconds,
+					isCompleted: h.isCompleted
 				})),
 				bookmarkUpdates: bookmarks.slice(start, end).map((b) => ({
 					id: b.id,
@@ -186,6 +213,7 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 			await Promise.allSettled([
 				progressSync.flushImmediately(),
 				progressSync.flushOfflineQueue(),
+				historyService.flushHistoryQueue(fetchFn),
 				likeService.syncLikesQueue(fetchFn),
 				flushBookmarkQueue(fetchFn)
 			]);
@@ -254,14 +282,31 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 		const purgeScope = decision === 'replace' ? ('all' as const) : undefined;
 		const options = { allowEmptyPurge: decision === 'replace' };
 
-		const [existingProgress, existingBookmarks] = await Promise.all([
+		const [existingProgress, existingBookmarks, existingHistory] = await Promise.all([
 			db.progress.toArray(),
-			db.bookmarks.toArray()
+			db.bookmarks.toArray(),
+			db.history.toArray()
 		]);
 		const preservedBroadcastProgress = existingProgress.filter(
 			(p) => Boolean(p.broadcastId) || isBroadcastProgressKey(p.chapterId)
 		);
+		const preservedBroadcastHistory = existingHistory.filter((h) => Boolean(h.broadcastId));
 		const existingBookmarkMap = new Map(existingBookmarks.map((b) => [b.id, b]));
+
+		const hydratedHistory = [
+			...(payload.listeningHistory ?? []).map((entry) => ({
+				id: entry.id,
+				chapterId: entry.chapterId,
+				versionId: entry.versionId ?? 'default',
+				startedAt: entry.startedAt,
+				endedAt: entry.endedAt,
+				startPositionSeconds: entry.startPositionSeconds,
+				endPositionSeconds: entry.endPositionSeconds,
+				listenedSeconds: entry.listenedSeconds,
+				isCompleted: Boolean(entry.isCompleted)
+			})),
+			...preservedBroadcastHistory
+		];
 
 		const hydratedProgress = [
 			...(payload.listeningProgress ?? []).map((progress) => ({
@@ -321,12 +366,14 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 				options
 			),
 			hydrate('progress', hydratedProgress, purgeScope, options),
+			hydrate('history', hydratedHistory, purgeScope, options),
 			hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
 		]);
 
 		await setSyncOwner(userId);
-		// The queue may contain bookmark mutations created before login/offline.
+		// The queue may contain bookmark/history mutations created before login/offline.
 		void flushBookmarkQueue(fetchFn);
+		void historyService.flushHistoryQueue(fetchFn);
 		log.info(`User data synchronized (${decision}).`);
 		return { status: 'synced', action: decision, userId };
 	} catch (e) {
@@ -378,6 +425,7 @@ export const syncService = {
 				title: version.title,
 				audioUrl: version.audioUrl,
 				durationSeconds: version.durationSeconds,
+				audioSizeBytes: version.audioSizeBytes ?? null,
 				chapterStart: version.chapterStart,
 				chapterEnd: version.chapterEnd
 			}));

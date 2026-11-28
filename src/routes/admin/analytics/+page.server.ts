@@ -11,7 +11,7 @@ import {
 } from '$lib/server/db/schema';
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
-import { formatListeningDuration } from '$lib/analytics/stats';
+import { formatListeningDuration, padDailyBreakdown } from '$lib/analytics/stats';
 import { getRevenueSummary } from '$lib/server/subscriptions/reports';
 import { isAdminRole } from '$lib/server/admin';
 import type { PageServerLoad } from './$types';
@@ -105,18 +105,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.orderBy(desc(dailyListeningStats.date))
 		.limit(30);
 
-	const dailyBreakdown = dailyRows
-		.map((row) => {
-			const secs = Number(row.totalSeconds) || 0;
-			return {
-				date: row.date,
-				totalSeconds: secs,
-				sessionsCount: Number(row.sessionsCount) || 0,
-				hours: Number((secs / 3600).toFixed(1)),
-				minutes: Math.round(secs / 60)
-			};
-		})
-		.reverse();
+	const dailyBreakdown = padDailyBreakdown(
+		dailyRows.map((row) => ({
+			date: row.date,
+			totalSeconds: Number(row.totalSeconds) || 0,
+			sessionsCount: Number(row.sessionsCount) || 0
+		})),
+		30
+	);
 
 	// 3. Top Books
 	const topBooksRows = await db

@@ -171,7 +171,7 @@
 	<meta name="description" content="Управление аккаунтом, способами входа и данными профиля." />
 </svelte:head>
 
-<div class="mx-auto max-w-2xl p-6">
+<div class="layout-content py-6 md:py-10">
 	<div class="flex items-start justify-between gap-4">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Мой аккаунт</h1>

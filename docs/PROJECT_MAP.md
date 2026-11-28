@@ -15,10 +15,10 @@
 | Файлов `+server.ts`          |                             25 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      34 (30 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               36 (`0000–0035`) | `ls drizzle/*.sql`                                               |
-| Dexie stores                 |                        13 (v6) | `src/lib/client/db/index.ts`                                     |
-| Действий очереди             |                              8 | `SyncItem.action`                                                |
+| Таблиц БД                    |      35 (31 доменная + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |               37 (`0000–0036`) | `ls drizzle/*.sql`                                               |
+| Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
+| Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             38 | `find src -name '*.test.ts'`                                     |
 | Unit-тестов                  |                            275 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
@@ -102,11 +102,12 @@
 | ------------------------------- | ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `GET /api/books`                | нет              | —                                                                       | Все книги, `created_at DESC`, без кэша                                                                   |
 | `GET /api/books/[bookId]`       | нет              | —                                                                       | Дерево книги; только `chapters.published=true`; ETag SHA1; 304/404; `public, max-age=0, must-revalidate` |
-| `GET /api/user/sync`            | обязательна      | —                                                                       | Личные лайки/прогресс/закладки; `isNewUser`; `private, no-store`                                         |
-| `POST /api/user/sync`           | обязательна      | body ≤1 МиБ; 4 массива ≤100; 120/мин; транзакция                        | counts, `skipped/rejected/errors`; 400/413/429/500                                                       |
+| `GET /api/user/sync`            | обязательна      | —                                                                       | Личные лайки/прогресс/закладки/история; `isNewUser`; `private, no-store`                                 |
+| `POST /api/user/sync`           | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                          | counts, `skipped/rejected/errors`; 400/413/429/500                                                       |
 | `POST /api/user/delete`         | обязательна      | `Origin`/`Sec-Fetch-Site`                                               | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся         |
 | `GET /api/user/delete`          | —                | —                                                                       | 405                                                                                                      |
 | `POST /api/user/progress/clear` | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                        |
+| `POST /api/user/history/clear`  | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                         |
 | `POST /api/analytics/listen`    | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                     |
 | `GET /api/media/[...key]`       | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback                                                               |
 | `GET /api/metrics`              | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                               |
@@ -178,10 +179,10 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ### 6.1. Данные/синхронизация
 
-`client/db/index.ts` (Dexie v6, 13 stores), `hydrate.ts`, `syncState.ts`,
+`client/db/index.ts` (Dexie v7, 14 stores), `hydrate.ts`, `syncState.ts`,
 `useLiveQuery.svelte.ts`; `services/{syncService,syncPolicy,mappers,likeService,
-bookmarkService,bookmarkSync,progressSync,listeningTracker,broadcastProgressSync,
-guestAdoption}`.
+bookmarkService,bookmarkSync,progressSync,historyService,historyPolicy,
+listeningTracker,broadcastProgressSync,guestAdoption}`.
 
 ### 6.2. Трансляции
 
@@ -218,10 +219,10 @@ guestAdoption}`.
 
 ## 7. Компоненты
 
-- Каркас: `header/AppNavigation`, `BroadcastRail`, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
+- Каркас: `header/AppNavigation` (единый сворачиваемый сайдбар + мобильная шапка), `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
 - Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `ui/audio/provider`; `ui/audio/player/*`.
 - Контент: `volume/Volume*`, `comments/*`, `share/*`, `seo/*`, `showcase/*`.
-- Трансляции/сайт: `broadcasts` внутри страницы; `header/BroadcastRail`.
+- Трансляции/сайт: `broadcasts` внутри страницы.
 - Общие: `common/BlurhashImage`, `ListFilterBar`, `CryptoIcon`, `SocialIcon`;
   `icons/TelegramIcon`, `DiscordIcon`.
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.
@@ -292,29 +293,30 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`.
 `0000–0014` — базовая часть (15 миграций): схема, провайдеры, listening/
 analytics, версии озвучки, видео/порядок/главная; `0005` — no-op.
 
-| Миграция | Содержимое                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------ |
-| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account) |
-| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                        |
-| `0017`   | revoked/blocked поля                                                                       |
-| `0018`   | donation_ledger                                                                            |
-| `0019`   | user.include_in_stats                                                                      |
-| `0020`   | analytics user_id → ON DELETE SET NULL                                                     |
-| `0021`   | site_pages, translators                                                                    |
-| `0022`   | site_pages.data                                                                            |
-| `0023`   | translators.links                                                                          |
-| `0024`   | translators.enabled                                                                        |
-| `0025`   | translators.user_id                                                                        |
-| `0026`   | site_settings                                                                              |
-| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views      |
-| `0028`   | broadcast_reactions                                                                        |
-| `0029`   | broadcasts.cover_blurhash                                                                  |
-| `0030`   | OG-превью в сообщениях                                                                     |
-| `0031`   | reply_to_*                                                                                 |
-| `0032`   | tagged_illustration_ids                                                                    |
-| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                |
-| `0034`   | broadcast_progress                                                                         |
-| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                   |
+| Миграция | Содержимое                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account)       |
+| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                              |
+| `0017`   | revoked/blocked поля                                                                             |
+| `0018`   | donation_ledger                                                                                  |
+| `0019`   | user.include_in_stats                                                                            |
+| `0020`   | analytics user_id → ON DELETE SET NULL                                                           |
+| `0021`   | site_pages, translators                                                                          |
+| `0022`   | site_pages.data                                                                                  |
+| `0023`   | translators.links                                                                                |
+| `0024`   | translators.enabled                                                                              |
+| `0025`   | translators.user_id                                                                              |
+| `0026`   | site_settings                                                                                    |
+| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views            |
+| `0028`   | broadcast_reactions                                                                              |
+| `0029`   | broadcasts.cover_blurhash                                                                        |
+| `0030`   | OG-превью в сообщениях                                                                           |
+| `0031`   | reply_to_*                                                                                       |
+| `0032`   | tagged_illustration_ids                                                                          |
+| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                      |
+| `0034`   | broadcast_progress                                                                               |
+| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                         |
+| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`, `listening_history` |
 
 ### 8.7. Seed
 
@@ -322,19 +324,20 @@ analytics, версии озвучки, видео/порядок/главная
 4 иллюстрации; все главы — `/audio/sample.mp3`, 1123 с. Идемпотентно,
 `onConflictDoNothing`; вызывается при старте и на `/api/books*`.
 
-## 9. Dexie (13 stores, v6)
+## 9. Dexie (14 stores, v7)
 
 | Store                                                         | PK              | Индексы                                          |
 | ------------------------------------------------------------- | --------------- | ------------------------------------------------ |
 | books, volumes, chapters, chapterAudioVersions, illustrations | id              | см. код                                          |
 | progress                                                      | chapterId       | broadcast progress key `broadcast-progress:<id>` |
+| history                                                       | id              | chapterId, endedAt, startedAt (v7)               |
 | volumeLikes, chapterLikes, bookmarks, meta                    | соответствующие | —                                                |
 | downloads                                                     | chapterId       | status                                           |
 | broadcastChats                                                | broadcastId     | chapterId, savedAt (v5)                          |
 | syncQueue                                                     | ++id            | action, timestamp, ownerUserId (v3)              |
 
 Версии: v1 база; v2 meta; v3 owner; v4 версии озвучки; v5 broadcastChats;
-v6 перенос broadcast progress на отдельный ключ. `SyncItem.action` — 8 действий.
+v6 перенос broadcast progress на отдельный ключ; v7 `history` (посессионная история). `SyncItem.action` — 10 действий.
 
 ## 10. Конфигурация
 

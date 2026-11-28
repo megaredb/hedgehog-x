@@ -1,18 +1,28 @@
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
 	import { audioStore } from '$lib/audio-store.svelte';
-	import { db, type OfflineVolume, type OfflineChapter, type OfflineBook } from '$lib/client/db';
+	import {
+		db,
+		type OfflineVolume,
+		type OfflineChapter,
+		type OfflineBook,
+		type OfflineProgress
+	} from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { likeService } from '$lib/client/services/likeService';
 	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
+	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import * as Dialog from '$lib/components/ui/dialog';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import {
 		Share2,
 		Check,
@@ -20,8 +30,11 @@
 		Download as DownloadIcon,
 		ZoomIn,
 		Music,
-		Sparkles,
-		Heart
+		Heart,
+		Clock,
+		BookOpen,
+		HardDrive,
+		CheckCircle2
 	} from '@lucide/svelte';
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
 
@@ -37,10 +50,25 @@
 			title: string;
 			audioUrl: string;
 			durationSeconds: number;
+			audioSizeBytes?: number | null;
+		}>;
+		serverProgress?: Array<{
+			chapterId: string;
+			versionId: string;
+			progressSeconds: number;
+			isCompleted: boolean | null;
 		}>;
 	}
 
-	let { volume, chapters, book, bookId, isLoading = false, chapterVersions = [] }: Props = $props();
+	let {
+		volume,
+		chapters,
+		book,
+		bookId,
+		isLoading = false,
+		chapterVersions = [],
+		serverProgress = []
+	}: Props = $props();
 
 	const session = useSession();
 	const manager = useDownloads();
@@ -162,6 +190,74 @@
 		}
 	});
 
+	const progressQuery = useDexie(
+		() => db.progress.toArray(),
+		() => [] as OfflineProgress[],
+		() => []
+	);
+
+	const totalDurationSeconds = $derived(
+		chapters.reduce((sum, chapter) => sum + (chapter.durationSeconds || 0), 0)
+	);
+
+	function formatTotalDuration(seconds: number): string {
+		if (!seconds || seconds <= 0) return '0 мин';
+		const totalMins = Math.round(seconds / 60);
+		const hours = Math.floor(totalMins / 60);
+		const mins = totalMins % 60;
+		if (hours <= 0) return `${Math.max(1, mins)} мин`;
+		return mins > 0 ? `${hours} ч ${mins} мин` : `${hours} ч`;
+	}
+
+	function versionSizeBytes(versionId: string): number {
+		if (versionId === 'default') {
+			return chapters.reduce((sum, ch) => sum + (ch.audioSizeBytes ?? 0), 0);
+		}
+		return chapterVersions
+			.filter((item) => item.versionId === versionId)
+			.reduce((sum, item) => sum + (item.audioSizeBytes ?? 0), 0);
+	}
+
+	const defaultVolumeSizeBytes = $derived(versionSizeBytes('default'));
+
+	const listenedStats = $derived.by(() => {
+		if (chapters.length === 0 || totalDurationSeconds <= 0) {
+			return { percent: 0, completedChapters: 0 };
+		}
+		const bestByChapter = new SvelteMap<string, { seconds: number; completed: boolean }>();
+		const merge = (chapterId: string, seconds: number, completed: boolean) => {
+			const prev = bestByChapter.get(chapterId);
+			bestByChapter.set(chapterId, {
+				seconds: Math.max(prev?.seconds ?? 0, seconds),
+				completed: Boolean(prev?.completed || completed)
+			});
+		};
+		for (const p of serverProgress) {
+			merge(p.chapterId, p.progressSeconds, Boolean(p.isCompleted));
+		}
+		for (const p of progressQuery.data) {
+			if (p.broadcastId || isBroadcastProgressKey(p.chapterId)) continue;
+			const baseId = p.baseChapterId ?? splitAudioVersionKey(p.chapterId).chapterId;
+			merge(baseId, p.progressSeconds, Boolean(p.isCompleted));
+		}
+		let listenedSec = 0;
+		let completedChapters = 0;
+		for (const ch of chapters) {
+			const entry = bestByChapter.get(ch.id);
+			if (!entry) continue;
+			if (entry.completed) {
+				listenedSec += ch.durationSeconds || 0;
+				completedChapters += 1;
+			} else {
+				listenedSec += Math.min(ch.durationSeconds || 0, Math.max(0, entry.seconds));
+			}
+		}
+		return {
+			percent: Math.min(100, Math.round((listenedSec / totalDurationSeconds) * 100)),
+			completedChapters
+		};
+	});
+
 	function handleShare() {
 		isShareModalOpen = true;
 	}
@@ -169,7 +265,7 @@
 
 <svelte:head>
 	{#if volume?.coverUrl}
-		<link rel="preload" as="image" href={volume.coverUrl} fetchpriority="high" />
+		<link rel="preload" as="image" href={resolveMediaUrl(volume.coverUrl)} fetchpriority="high" />
 	{/if}
 </svelte:head>
 
@@ -208,7 +304,7 @@
 	{/if}
 
 	<div
-		class="relative z-10 flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-left"
+		class="relative z-10 flex flex-col items-center gap-6 text-center sm:flex-row sm:items-stretch sm:gap-7 sm:text-left"
 	>
 		<!-- Volume cover with animated gradient when playing -->
 		<div class="group relative shrink-0">
@@ -278,7 +374,7 @@
 			<div>
 				<div class="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
 					<Badge variant="outline" class="text-xs font-semibold">
-						Том {volume?.volumeNumber ?? 1}
+						{formatVolumeLabel(volume)}
 					</Badge>
 					{#if volume?.status === 'completed'}
 						<Badge
@@ -295,15 +391,6 @@
 							Выходит
 						</Badge>
 					{/if}
-					{#if isPlayingThisVolume}
-						<Badge
-							variant="secondary"
-							class="animate-pulse gap-1 border-primary/20 bg-primary/10 text-xs text-primary"
-						>
-							<Sparkles class="h-3 w-3" />
-							<span>Сейчас играет</span>
-						</Badge>
-					{/if}
 				</div>
 
 				<h1 class="text-2xl font-black tracking-tight text-foreground sm:text-3xl md:text-4xl">
@@ -315,10 +402,49 @@
 						{volume.description}
 					</p>
 				{/if}
+
+				{#if !isLoading && chapters.length > 0}
+					<div
+						class="mt-4 grid grid-cols-2 gap-2 text-left sm:flex sm:flex-wrap sm:items-center sm:gap-2.5"
+					>
+						<div
+							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
+						>
+							<BookOpen class="h-3.5 w-3.5 shrink-0 text-primary" />
+							<span class="font-semibold text-foreground">{chapters.length}</span>
+							<span class="text-muted-foreground">глав</span>
+						</div>
+						<div
+							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
+						>
+							<Clock class="h-3.5 w-3.5 shrink-0 text-primary" />
+							<span class="font-semibold text-foreground"
+								>{formatTotalDuration(totalDurationSeconds)}</span
+							>
+						</div>
+						<div
+							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
+						>
+							<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+							<span class="font-semibold text-foreground">{listenedStats.percent}%</span>
+							<span class="text-muted-foreground">прослушано</span>
+						</div>
+						{#if defaultVolumeSizeBytes > 0}
+							<div
+								class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
+							>
+								<HardDrive class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+								<span class="font-semibold text-foreground"
+									>{formatBytes(defaultVolumeSizeBytes)}</span
+								>
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 
 			<!-- Quick action panel -->
-			<div class="mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+			<div class="mt-5 flex flex-wrap items-center justify-center gap-3 pt-1 sm:justify-start">
 				<!-- Download all / Cancel button -->
 				{#if volume && chapters.length > 0}
 					<Button
@@ -332,7 +458,13 @@
 						{:else}
 							<DownloadIcon class="h-4 w-4" />
 						{/if}
-						<span>{isFullyDownloaded ? 'Управление загрузками' : 'Скачать весь том'}</span>
+						<span>
+							{isFullyDownloaded
+								? 'Управление загрузками'
+								: defaultVolumeSizeBytes > 0
+									? `Скачать том (${formatBytes(defaultVolumeSizeBytes)})`
+									: 'Скачать весь том'}
+						</span>
 					</Button>
 				{/if}
 
@@ -374,66 +506,63 @@
 </div>
 
 <!-- Volume download manager -->
-<Dialog.Root bind:open={isDownloadModalOpen}>
-	<Dialog.Content class="sm:max-w-lg">
-		<Dialog.Header>
-			<Dialog.Title>Загрузки тома</Dialog.Title>
-			<Dialog.Description>
-				Выберите версию для скачивания или удалите уже сохранённые версии с устройства.
-			</Dialog.Description>
-		</Dialog.Header>
-
-		<div class="space-y-3 py-2">
-			{#each availableVersions as version (version.id)}
-				{@const downloaded = downloadsForVersion(version.id)}
-				{@const total =
-					version.id === 'default'
-						? chapters.length
-						: chapterVersions.filter((item) => item.versionId === version.id).length}
-				<div class="rounded-xl border border-border/60 p-3">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<div>
-							<p class="text-sm font-semibold">{version.label}</p>
-							<p class="text-xs text-muted-foreground">
-								Скачано {downloaded.filter((item) => item.status === 'downloaded').length} из {total}
-							</p>
-						</div>
-						<div class="flex gap-2">
-							<Button size="sm" variant="outline" onclick={() => downloadVersion(version.id)}>
-								<DownloadIcon class="mr-1.5 h-3.5 w-3.5" />
-								Скачать
-							</Button>
-							{#if downloaded.length > 0}
-								<Button
-									size="sm"
-									variant="ghost"
-									class="text-muted-foreground hover:text-destructive"
-									onclick={() => void manager.deleteVolumeVersion(volume?.id ?? '', version.id)}
-								>
-									<XCircle class="mr-1.5 h-3.5 w-3.5" />
-									Удалить
-								</Button>
+<BaseModal
+	bind:open={isDownloadModalOpen}
+	title="Загрузки тома"
+	description="Выберите версию для скачивания или удалите уже сохранённые версии с устройства."
+	widthClass="sm:max-w-lg"
+>
+	<div class="space-y-3 py-2">
+		{#each availableVersions as version (version.id)}
+			{@const downloaded = downloadsForVersion(version.id)}
+			{@const total =
+				version.id === 'default'
+					? chapters.length
+					: chapterVersions.filter((item) => item.versionId === version.id).length}
+			{@const sizeBytes = versionSizeBytes(version.id)}
+			<div class="rounded-xl border border-border/60 p-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div>
+						<p class="text-sm font-semibold">{version.label}</p>
+						<p class="text-xs text-muted-foreground">
+							Скачано {downloaded.filter((item) => item.status === 'downloaded').length} из {total}
+							{#if sizeBytes > 0}
+								· {formatBytes(sizeBytes)}
 							{/if}
-						</div>
+						</p>
+					</div>
+					<div class="flex gap-2">
+						<Button size="sm" variant="outline" onclick={() => downloadVersion(version.id)}>
+							<DownloadIcon class="mr-1.5 h-3.5 w-3.5" />
+							Скачать
+						</Button>
+						{#if downloaded.length > 0}
+							<Button
+								size="sm"
+								variant="ghost"
+								class="text-muted-foreground hover:text-destructive"
+								onclick={() => void manager.deleteVolumeVersion(volume?.id ?? '', version.id)}
+							>
+								<XCircle class="mr-1.5 h-3.5 w-3.5" />
+								Удалить
+							</Button>
+						{/if}
 					</div>
 				</div>
-			{/each}
-		</div>
+			</div>
+		{/each}
+	</div>
 
-		<Dialog.Footer class="flex flex-wrap justify-end gap-2">
-			<Button variant="outline" onclick={() => (isDownloadModalOpen = false)}>Закрыть</Button>
-			<Button variant="outline" onclick={downloadAllVersions}>Скачать всё</Button>
-			{#if manager.downloads.some((item) => isDownloadInVolume(item) && item.status === 'downloaded')}
-				<Button
-					variant="destructive"
-					onclick={() => volume && void manager.deleteVolume(volume.id)}
-				>
-					Удалить всё
-				</Button>
-			{/if}
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (isDownloadModalOpen = false)}>Закрыть</Button>
+		<Button variant="outline" onclick={downloadAllVersions}>Скачать всё</Button>
+		{#if manager.downloads.some((item) => isDownloadInVolume(item) && item.status === 'downloaded')}
+			<Button variant="destructive" onclick={() => volume && void manager.deleteVolume(volume.id)}>
+				Удалить всё
+			</Button>
+		{/if}
+	{/snippet}
+</BaseModal>
 
 <!-- Lightbox modal for enlarged volume cover -->
 {#if volume?.coverUrl}
@@ -441,7 +570,7 @@
 		bind:open={isLightboxOpen}
 		src={volume.coverUrl}
 		alt={volume.title}
-		caption="{volume.title} • Обложка тома {volume.volumeNumber}"
+		caption="{volume.title} • {formatVolumeLabel(volume)}"
 	/>
 {/if}
 
