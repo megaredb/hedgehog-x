@@ -776,4 +776,30 @@ export const subscriptionPriceNotices = pgTable(
 	]
 );
 
+export const sharedClips = pgTable(
+	'shared_clips',
+	{
+		id: varchar('id', { length: 16 }).primaryKey(),
+		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.notNull()
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		startSeconds: integer('start_seconds').notNull(),
+		endSeconds: integer('end_seconds').notNull(),
+		note: varchar('note', { length: 500 }),
+		viewsCount: integer('views_count').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		index('shared_clips_user_idx').on(table.userId),
+		index('shared_clips_chapter_idx').on(table.chapterId),
+		index('shared_clips_created_at_idx').on(table.createdAt),
+		check(
+			'shared_clips_range_check',
+			sql`${table.startSeconds} >= 0 AND ${table.endSeconds} > ${table.startSeconds}`
+		)
+	]
+);
+
 export * from './auth.schema';

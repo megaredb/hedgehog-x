@@ -6,10 +6,22 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ShareClipModal from '$lib/components/share/ShareClipModal.svelte';
 	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { formatDuration } from '$lib/utils/time';
-	import { Bookmark, BookOpen, Clock, Pencil, Play, Quote, Search, Trash2 } from '@lucide/svelte';
+	import { formatVolumeLabel } from '$lib/utils/format';
+	import {
+		Bookmark,
+		BookOpen,
+		Clock,
+		Pencil,
+		Play,
+		Quote,
+		Scissors,
+		Search,
+		Trash2
+	} from '@lucide/svelte';
 
 	interface ChapterAudioVersion {
 		chapterId: string;
@@ -38,6 +50,44 @@
 	let editEnd = $state<number | null>(null);
 	let editNote = $state('');
 	let isSavingEdit = $state(false);
+	let isClipModalOpen = $state(false);
+	let clipTarget = $state<{
+		chapterId: string;
+		versionId?: string;
+		chapterTitle: string;
+		audioUrl?: string;
+		durationSeconds: number;
+		bookTitle?: string | null;
+		volumeLabel?: string | null;
+		initialStart: number;
+		initialEnd?: number | null;
+		initialNote?: string | null;
+	} | null>(null);
+
+	function openClipModal(bookmark: OfflineBookmark) {
+		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		const versionId = bookmark.versionId ?? 'default';
+		const altVersion =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
+		if (!chapter) return;
+		clipTarget = {
+			chapterId: chapter.id,
+			versionId,
+			chapterTitle: altVersion?.title || chapter.title,
+			audioUrl: altVersion?.audioUrl || chapter.audioUrl,
+			durationSeconds: altVersion?.durationSeconds || chapter.durationSeconds,
+			bookTitle: book?.title ?? null,
+			volumeLabel: volume ? formatVolumeLabel(volume) : null,
+			initialStart: bookmark.timestampSeconds,
+			initialEnd: bookmark.endTimestampSeconds ?? null,
+			initialNote: bookmark.note ?? null
+		};
+		isClipModalOpen = true;
+	}
 
 	let searchQuery = $state('');
 	let sortBy = $state<'new' | 'old' | 'chapter'>('new');
@@ -317,6 +367,18 @@
 									<Play class="h-3.5 w-3.5 fill-current" />
 									<span>Слушать фрагмент</span>
 								</Button>
+								{#if chapter}
+									<Button
+										variant="ghost"
+										size="icon"
+										class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
+										onclick={() => openClipModal(bookmark)}
+										title="Поделиться фрагментом"
+										aria-label="Поделиться фрагментом"
+									>
+										<Scissors class="h-4 w-4" />
+									</Button>
+								{/if}
 								<Button
 									variant="ghost"
 									size="icon"
@@ -405,4 +467,12 @@
 		bookmarkToDelete = null;
 	}}
 	onConfirm={confirmDelete}
+/>
+
+<ShareClipModal
+	bind:open={isClipModalOpen}
+	target={clipTarget}
+	onClose={() => {
+		clipTarget = null;
+	}}
 />

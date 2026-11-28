@@ -2,6 +2,11 @@ import { and, count, desc, eq, gt, gte, inArray, isNull, max, or, sql, sum } fro
 import { db } from '$lib/server/db';
 import { donationLedger, subscriptionSources, subscriptions } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
+import {
+	buildPublicDonorLeaderboard,
+	type DonorPeriod,
+	type PublicDonorLeaderboard
+} from '$lib/donors/leaderboard';
 
 export interface DonationSummary {
 	totalRub: number;
@@ -163,4 +168,57 @@ export async function getActiveSubscriberIds(
 
 export async function countActiveSubscribers(now = new Date()): Promise<number> {
 	return (await getActiveSubscriberIds(now)).length;
+}
+
+export async function getDonorLeaderboard(
+	period: DonorPeriod = 'all',
+	limit = 50,
+	now = new Date()
+): Promise<PublicDonorLeaderboard> {
+	const since = period === 'month' ? new Date(now.getTime() - 30 * 86_400_000) : null;
+	const rows = await db
+		.select({
+			donorKey: donationLedger.donorKey,
+			userId: donationLedger.userId,
+			userName: user.name,
+			userImage: user.image,
+			showInDonorsList: user.showInDonorsList,
+			showDonationAmount: user.showDonationAmount,
+			isLifetime: subscriptions.isLifetime,
+			totalRub: sum(donationLedger.amountRub),
+			donationsCount: count(),
+			lastDonationAt: max(donationLedger.createdAt)
+		})
+		.from(donationLedger)
+		.leftJoin(user, eq(donationLedger.userId, user.id))
+		.leftJoin(subscriptions, eq(donationLedger.userId, subscriptions.userId))
+		.where(since ? gte(donationLedger.createdAt, since) : undefined)
+		.groupBy(
+			donationLedger.donorKey,
+			donationLedger.userId,
+			user.name,
+			user.image,
+			user.showInDonorsList,
+			user.showDonationAmount,
+			subscriptions.isLifetime
+		)
+		.orderBy(desc(sum(donationLedger.amountRub)))
+		.limit(200);
+
+	return buildPublicDonorLeaderboard(
+		rows.map((row) => ({
+			donorKey: row.donorKey,
+			userId: row.userId,
+			userName: row.userName,
+			userImage: row.userImage,
+			showInDonorsList: row.showInDonorsList,
+			showDonationAmount: row.showDonationAmount,
+			isLifetime: row.isLifetime,
+			totalRub: Number(row.totalRub) || 0,
+			donationsCount: Number(row.donationsCount) || 0,
+			lastDonationAt: toDate(row.lastDonationAt)
+		})),
+		period,
+		limit
+	);
 }

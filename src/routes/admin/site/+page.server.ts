@@ -7,8 +7,10 @@ import type { SiteSocialLink } from '$lib/types/site';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	deriveMediaDirectBase,
+	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
+	saveFeatureSettings,
 	saveMediaSettings,
 	saveMirrors
 } from '$lib/server/site-settings';
@@ -25,13 +27,14 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [pages, translatorRows, mediaSettings, mirrors] = await Promise.all([
+	const [pages, translatorRows, mediaSettings, mirrors, featureSettings] = await Promise.all([
 		loadSitePages(),
 		loadTranslators(),
 		loadMediaSettings(true),
-		loadMirrors(true)
+		loadMirrors(true),
+		loadFeatureSettings(true)
 	]);
-	return { pages, translators: translatorRows, mediaSettings, mirrors };
+	return { pages, translators: translatorRows, mediaSettings, mirrors, featureSettings };
 };
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -78,6 +81,18 @@ export const actions: Actions = {
 			})
 			.onConflictDoUpdate({ target: sitePages.key, set: { data, updatedAt: new Date() } });
 		return { success: true, message: 'Настройки обратной связи сохранены' };
+	},
+	saveFeatureSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const donorsPageEnabled = String(form.get('donorsPageEnabled') ?? 'true') !== 'false';
+		await saveFeatureSettings({ donorsPageEnabled });
+		return {
+			success: true,
+			message: donorsPageEnabled
+				? 'Страница топа донатеров включена для пользователей'
+				: 'Страница топа донатеров скрыта от пользователей'
+		};
 	},
 	saveMirrors: async ({ request, locals }) => {
 		requireAdmin(locals);

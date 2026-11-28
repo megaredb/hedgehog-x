@@ -15,8 +15,8 @@
 | Файлов `+server.ts`          |                             25 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      35 (31 доменная + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               37 (`0000–0036`) | `ls drizzle/*.sql`                                               |
+| Таблиц БД                    |      36 (32 доменные + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |               38 (`0000–0037`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             38 | `find src -name '*.test.ts'`                                     |
@@ -66,6 +66,8 @@
 | `/auth`                      | `+page.svelte`                                                           | каркас          | better-auth                                                                                           | Telegram/Discord, ошибки, safe `from`                                                                  |
 | `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                      |
 | `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты, крипто-кошельки (GRAM/XAUT и др.), Telegram Wallet, QR                                  |
+| `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Переключаемый в `/admin/site` топ донатеров (за всё время / 30 дней), приватность сумм                 |
+| `/clip/[id]`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `shared_clips`, `chapters`, `volumes`, `books`                                                        | Публичная карточка-плеер аудиофрагмента `[start, end]` (5–180 с) + динамические OG-теги                |
 | `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                              |
 | `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published broadcasts                                                                             | Список эфиров и записей                                                                                |
 | `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress                                                      | Live/scheduled countdown/replay, чат, реакции, иллюстрации, донат, OG                                  |
@@ -108,6 +110,9 @@
 | `GET /api/user/delete`          | —                | —                                                                       | 405                                                                                                      |
 | `POST /api/user/progress/clear` | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                        |
 | `POST /api/user/history/clear`  | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                         |
+| `POST /api/user/privacy`        | обязательна      | —                                                                       | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                       |
+| `GET/POST /api/clips`           | обязательна      | POST: активная подписка или admin/author; 5–180 с; 20/10 мин            | Создаёт/возвращает `shared_clips`; `private, no-store`                                                   |
+| `DELETE /api/clips/[id]`        | обязательна      | владелец или full admin                                                 | Удаляет `shared_clips`; `private, no-store`                                                              |
 | `POST /api/analytics/listen`    | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                     |
 | `GET /api/media/[...key]`       | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback                                                               |
 | `GET /api/metrics`              | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                               |
@@ -317,6 +322,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0034`   | broadcast_progress                                                                               |
 | `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                         |
 | `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`, `listening_history` |
+| `0037`   | `user.show_in_donors_list`, `user.show_donation_amount`, `shared_clips`                          |
 
 ### 8.7. Seed
 

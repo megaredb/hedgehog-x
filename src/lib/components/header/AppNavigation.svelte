@@ -23,6 +23,7 @@
 		Settings,
 		ShieldCheck,
 		Sun,
+		Trophy,
 		Users
 	} from '@lucide/svelte';
 	import LiveBars from '$lib/components/broadcasts/LiveBars.svelte';
@@ -183,6 +184,8 @@
 		return page.url.pathname === path;
 	};
 
+	const showDonorsLink = $derived(page.data.donorsPageEnabled !== false);
+
 	const groups = $derived([
 		{
 			links: [
@@ -198,6 +201,9 @@
 			links: [
 				{ href: resolve('/community'), icon: Users, label: strings.nav.community },
 				{ href: resolve('/support'), icon: Heart, label: strings.nav.support },
+				...(showDonorsLink
+					? [{ href: resolve('/donors'), icon: Trophy, label: 'Топ донатеров' }]
+					: []),
 				{ href: resolve('/about'), icon: Info, label: strings.nav.about }
 			]
 		}

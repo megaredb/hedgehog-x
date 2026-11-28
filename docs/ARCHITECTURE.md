@@ -273,8 +273,15 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `user_id` SET NULL, `donor_key` остаётся. Revenue — только ручные донаты.
 - **Проверки:** после логина (session.create.after), вручную на
   `/subscription` (cooldown 20 с), в админке.
-- **Доступ:** подписка не блокирует книги; она нужна для трансляций/чата и
-  закрытого сообщества. Admin/author имеют доступ всегда.
+- **Доступ:** подписка не блокирует книги; она нужна для трансляций/чата,
+  закрытого сообщества и создания публичных ссылок на аудиофрагменты
+  (`POST /api/clips` → `/clip/[id]`; прослушивание по ссылке открыто всем).
+  Admin/author имеют доступ всегда.
+- **Топ донатеров (`/donors`):** агрегируется из `donation_ledger`;
+  управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
+  (при выключении отдаёт 404 обычным пользователям); приватность
+  (`show_in_donors_list`, `show_donation_amount` default false) настраивается
+  пользователем через `POST /api/user/privacy` в `/profile`.
 
 ## 8. Аналитика
 

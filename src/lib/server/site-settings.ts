@@ -8,14 +8,23 @@ export interface MediaSettings {
 	mediaDirectBaseUrl: string;
 }
 
+export interface FeatureSettings {
+	donorsPageEnabled: boolean;
+}
+
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
 	mediaProxyEnabled: false,
 	mediaDirectBaseUrl: ''
 };
 
+export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
+	donorsPageEnabled: true
+};
+
 const CACHE_TTL_MS = 15_000;
 let cached: { value: MediaSettings; expiresAt: number } | null = null;
 let mirrorsCached: { value: SiteMirror[]; expiresAt: number } | null = null;
+let featuresCached: { value: FeatureSettings; expiresAt: number } | null = null;
 
 function cleanBaseUrl(value: unknown): string {
 	if (typeof value !== 'string' || !value.trim()) return '';
@@ -154,4 +163,42 @@ export async function saveMirrors(input: unknown): Promise<SiteMirror[]> {
 
 export function invalidateMirrorsCache(): void {
 	mirrorsCached = null;
+}
+
+export function normalizeFeatureSettings(value: unknown): FeatureSettings {
+	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	return {
+		donorsPageEnabled: row.donorsPageEnabled !== false
+	};
+}
+
+export async function loadFeatureSettings(force = false): Promise<FeatureSettings> {
+	if (!force && featuresCached && featuresCached.expiresAt > Date.now()) {
+		return { ...featuresCached.value };
+	}
+	const [row] = await db
+		.select()
+		.from(siteSettings)
+		.where(eq(siteSettings.key, 'features'))
+		.limit(1);
+	const value = row ? normalizeFeatureSettings(row.value) : { ...DEFAULT_FEATURE_SETTINGS };
+	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export async function saveFeatureSettings(input: FeatureSettings): Promise<FeatureSettings> {
+	const value = normalizeFeatureSettings(input);
+	await db
+		.insert(siteSettings)
+		.values({ key: 'features', value: { ...value } })
+		.onConflictDoUpdate({
+			target: siteSettings.key,
+			set: { value: { ...value }, updatedAt: new Date() }
+		});
+	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export function invalidateFeatureSettingsCache(): void {
+	featuresCached = null;
 }

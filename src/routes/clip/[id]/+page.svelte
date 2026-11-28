@@ -1,0 +1,416 @@
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/components/ui/badge';
+	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/clips/domain';
+	import { formatDuration } from '$lib/utils/time';
+	import { formatVolumeLabel } from '$lib/utils/format';
+	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
+	import { trackEvent } from '$lib/client/analytics';
+	import {
+		BookOpen,
+		Check,
+		Clock,
+		Copy,
+		Eye,
+		Loader2,
+		Pause,
+		Play,
+		Quote,
+		RotateCcw,
+		Scissors,
+		UserRound
+	} from '@lucide/svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
+	const clipDuration = $derived(Math.max(1, data.clip.endSeconds - data.clip.startSeconds));
+	const volumeLabel = $derived(formatVolumeLabel(data.volume));
+	const coverUrl = $derived(data.volume.coverUrl || data.book.coverUrl || '/logo.webp');
+	const coverBlurhash = $derived(data.volume.blurhash || data.book.blurhash || null);
+	const waveformBars = $derived(buildClipWaveformBars(data.clip.id, 44));
+
+	const fullChapterHref = $derived(
+		`${resolve(`/books/${data.book.id}/${data.volume.id}`)}?chapter=${encodeURIComponent(data.chapter.id)}&t=${data.clip.startSeconds}${data.clip.versionId !== 'default' ? `&version=${encodeURIComponent(data.clip.versionId)}` : ''}`
+	);
+
+	const ogTitle = $derived(`${data.chapter.title} · ${data.book.title} | Фрагмент | Hedgehog X`);
+	const ogDescription = $derived(
+		data.clip.note
+			? `«${data.clip.note}» — фрагмент ${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)} (${volumeLabel})`
+			: `Аудиофрагмент ${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)} из ${data.book.title} (${volumeLabel})`
+	);
+	const ogImage = $derived.by(() => {
+		const resolved = resolveMediaUrl(coverUrl);
+		try {
+			return new URL(resolved, page.url.origin).href;
+		} catch {
+			return new URL('/logo.webp', page.url.origin).href;
+		}
+	});
+
+	let audioEl: HTMLAudioElement | null = null;
+	let isPlaying = $state(false);
+	let isLoading = $state(false);
+	let loadError = $state('');
+	let currentTime = $derived(data.clip.startSeconds);
+	let candidateIndex = 0;
+	let copied = $state(false);
+	let hasTrackedPlay = false;
+
+	const segment = $derived(
+		clipSegmentProgress(currentTime, data.clip.startSeconds, data.clip.endSeconds)
+	);
+
+	function ensureAudio(): HTMLAudioElement {
+		if (audioEl) return audioEl;
+		const audio = new Audio();
+		audio.preload = 'metadata';
+
+		audio.addEventListener('timeupdate', () => {
+			if (audio.currentTime >= data.clip.endSeconds) {
+				audio.pause();
+				audio.currentTime = data.clip.startSeconds;
+				currentTime = data.clip.startSeconds;
+				isPlaying = false;
+				return;
+			}
+			currentTime = Math.max(data.clip.startSeconds, audio.currentTime);
+		});
+
+		audio.addEventListener('playing', () => {
+			isLoading = false;
+			isPlaying = true;
+			loadError = '';
+		});
+
+		audio.addEventListener('pause', () => {
+			isPlaying = false;
+		});
+
+		audio.addEventListener('ended', () => {
+			isPlaying = false;
+			currentTime = data.clip.startSeconds;
+		});
+
+		audio.addEventListener('error', () => {
+			const candidates = getMediaUrlCandidates(data.audioUrl);
+			if (candidateIndex + 1 < candidates.length) {
+				candidateIndex += 1;
+				audio.src = candidates[candidateIndex];
+				audio.load();
+				void playFrom(currentTime);
+			} else {
+				isLoading = false;
+				isPlaying = false;
+				loadError = 'Не удалось загрузить аудиофрагмент. Попробуйте ещё раз.';
+			}
+		});
+
+		audioEl = audio;
+		return audio;
+	}
+
+	async function playFrom(targetSeconds: number) {
+		const audio = ensureAudio();
+		const clamped = Math.max(
+			data.clip.startSeconds,
+			Math.min(data.clip.endSeconds - 0.25, targetSeconds)
+		);
+		loadError = '';
+		isLoading = true;
+
+		const candidates = getMediaUrlCandidates(data.audioUrl);
+		if (!audio.src && candidates.length > 0) {
+			candidateIndex = 0;
+			audio.src = candidates[0];
+		}
+
+		const seekAndPlay = async () => {
+			try {
+				audio.currentTime = clamped;
+				currentTime = clamped;
+				await audio.play();
+				if (!hasTrackedPlay) {
+					hasTrackedPlay = true;
+					trackEvent('clip_play', { clipId: data.clip.id, chapterId: data.chapter.id });
+				}
+			} catch {
+				isLoading = false;
+				isPlaying = false;
+			}
+		};
+
+		if (audio.readyState >= 1) {
+			await seekAndPlay();
+		} else {
+			const onReady = () => {
+				audio.removeEventListener('loadedmetadata', onReady);
+				void seekAndPlay();
+			};
+			audio.addEventListener('loadedmetadata', onReady);
+			audio.load();
+		}
+	}
+
+	function togglePlay() {
+		if (isPlaying && audioEl) {
+			audioEl.pause();
+			return;
+		}
+		const resumeAt =
+			currentTime >= data.clip.endSeconds - 0.5 || currentTime < data.clip.startSeconds
+				? data.clip.startSeconds
+				: currentTime;
+		void playFrom(resumeAt);
+	}
+
+	function replayFromStart() {
+		void playFrom(data.clip.startSeconds);
+	}
+
+	function seekToPercent(percent: number) {
+		const ratio = Math.max(0, Math.min(1, percent));
+		const target = data.clip.startSeconds + ratio * clipDuration;
+		currentTime = target;
+		if (audioEl && audioEl.readyState >= 1) {
+			audioEl.currentTime = target;
+		} else if (isPlaying) {
+			void playFrom(target);
+		}
+	}
+
+	function handleWaveformClick(event: MouseEvent) {
+		const el = event.currentTarget as HTMLElement;
+		const rect = el.getBoundingClientRect();
+		if (rect.width <= 0) return;
+		const ratio = (event.clientX - rect.left) / rect.width;
+		seekToPercent(ratio);
+	}
+
+	async function copyLink() {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(page.url.href);
+			copied = true;
+			trackEvent('share_copy', { kind: 'clip_link', clipId: data.clip.id });
+			setTimeout(() => {
+				copied = false;
+			}, 2000);
+		} catch {
+			// ignore clipboard error
+		}
+	}
+
+	onDestroy(() => {
+		if (audioEl) {
+			audioEl.pause();
+			audioEl.src = '';
+			audioEl = null;
+		}
+	});
+</script>
+
+<svelte:head>
+	<title>{ogTitle}</title>
+	<meta name="description" content={ogDescription} />
+	<meta property="og:site_name" content="Hedgehog X" />
+	<meta property="og:type" content="music.song" />
+	<meta property="og:title" content={ogTitle} />
+	<meta property="og:description" content={ogDescription} />
+	<meta property="og:image" content={ogImage} />
+	<meta property="og:url" content={page.url.href} />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={ogTitle} />
+	<meta name="twitter:description" content={ogDescription} />
+	<meta name="twitter:image" content={ogImage} />
+</svelte:head>
+
+<div class="layout-content mx-auto max-w-3xl py-8 md:py-14">
+	<div
+		class="relative overflow-hidden rounded-3xl border border-border/60 bg-card/80 shadow-xl backdrop-blur-md"
+	>
+		<!-- Ambient cover backdrop -->
+		<div
+			class="pointer-events-none absolute inset-x-0 top-0 h-56 opacity-25 blur-3xl"
+			style="background-image: url('{resolveMediaUrl(
+				coverUrl
+			)}'); background-size: cover; background-position: center;"
+			aria-hidden="true"
+		></div>
+
+		<div class="relative z-10 space-y-6 p-6 sm:p-8">
+			<!-- Header badge + meta -->
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<Badge variant="secondary" class="gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
+					<Scissors class="h-3.5 w-3.5 text-primary" />
+					<span>Аудиофрагмент · {formatDuration(clipDuration)}</span>
+				</Badge>
+				<div class="flex items-center gap-3 text-xs text-muted-foreground">
+					<span class="inline-flex items-center gap-1">
+						<Clock class="h-3.5 w-3.5" />
+						{formatDuration(data.clip.startSeconds)} – {formatDuration(data.clip.endSeconds)}
+					</span>
+					<span class="inline-flex items-center gap-1" title="Прослушивания фрагмента">
+						<Eye class="h-3.5 w-3.5" />
+						{data.clip.viewsCount}
+					</span>
+				</div>
+			</div>
+
+			<!-- Cover + Book/Volume/Chapter info -->
+			<div
+				class="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-start sm:text-left"
+			>
+				<a
+					href={resolve(`/books/${data.book.id}/${data.volume.id}`)}
+					class="shrink-0 transition-transform hover:scale-[1.02]"
+				>
+					<BlurhashImage
+						src={coverUrl}
+						blurhash={coverBlurhash}
+						alt={data.volume.title}
+						class="aspect-[7/10] w-28 rounded-2xl border border-border/50 shadow-lg sm:w-32"
+						loading="eager"
+					/>
+				</a>
+
+				<div class="min-w-0 flex-1 space-y-2">
+					<p class="text-xs font-semibold tracking-wider text-primary uppercase">
+						{data.book.title} · {volumeLabel}
+					</p>
+					<h1 class="text-xl font-black tracking-tight text-foreground sm:text-2xl">
+						{data.chapter.title}
+					</h1>
+					<p class="text-sm text-muted-foreground">{data.volume.title}</p>
+
+					{#if data.clip.authorName}
+						<div
+							class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground"
+						>
+							{#if data.clip.authorImage}
+								<img
+									src={data.clip.authorImage}
+									alt={data.clip.authorName}
+									class="h-4 w-4 rounded-full object-cover"
+								/>
+							{:else}
+								<UserRound class="h-3.5 w-3.5" />
+							{/if}
+							<span
+								>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
+								></span
+							>
+						</div>
+					{/if}
+				</div>
+			</div>
+
+			<!-- Quote / Note -->
+			{#if data.clip.note}
+				<blockquote
+					class="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm leading-relaxed text-foreground italic"
+				>
+					<Quote class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+					<p class="break-words whitespace-pre-wrap">{data.clip.note}</p>
+				</blockquote>
+			{/if}
+
+			<!-- Scoped Clip Waveform Player -->
+			<div class="space-y-4 rounded-2xl border border-border/60 bg-background/70 p-4 sm:p-5">
+				<div class="flex items-center gap-3">
+					<Button
+						size="icon"
+						class="h-12 w-12 shrink-0 rounded-full shadow-md"
+						onclick={togglePlay}
+						aria-label={isPlaying ? 'Пауза' : 'Воспроизвести фрагмент'}
+					>
+						{#if isLoading}
+							<Loader2 class="h-5 w-5 animate-spin" />
+						{:else if isPlaying}
+							<Pause class="h-5 w-5 fill-current" />
+						{:else}
+							<Play class="ml-0.5 h-5 w-5 fill-current" />
+						{/if}
+					</Button>
+
+					<!-- Interactive waveform strictly scoped to [startSeconds, endSeconds] -->
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<div
+							role="slider"
+							tabindex="0"
+							aria-label="Позиция внутри фрагмента"
+							aria-valuemin={0}
+							aria-valuemax={clipDuration}
+							aria-valuenow={Math.round(segment.elapsed)}
+							class="flex h-12 w-full cursor-pointer items-center gap-[3px] select-none"
+							onclick={handleWaveformClick}
+							onkeydown={(event) => {
+								if (event.key === 'ArrowRight') {
+									event.preventDefault();
+									seekToPercent((segment.elapsed + 5) / clipDuration);
+								} else if (event.key === 'ArrowLeft') {
+									event.preventDefault();
+									seekToPercent((segment.elapsed - 5) / clipDuration);
+								}
+							}}
+						>
+							{#each waveformBars as height, index (index)}
+								{@const barPct = ((index + 0.5) / waveformBars.length) * 100}
+								{@const active = barPct <= segment.percent}
+								<span
+									class="flex-1 rounded-full transition-colors duration-150 {active
+										? 'bg-primary'
+										: 'bg-muted-foreground/25 hover:bg-muted-foreground/45'}"
+									style="height: {Math.round(height * 100)}%;"
+								></span>
+							{/each}
+						</div>
+
+						<div class="flex justify-between font-mono text-[11px] text-muted-foreground">
+							<span>{formatDuration(segment.elapsed)}</span>
+							<span>{formatDuration(clipDuration)}</span>
+						</div>
+					</div>
+
+					<Button
+						variant="ghost"
+						size="icon"
+						class="h-9 w-9 shrink-0 rounded-full text-muted-foreground"
+						onclick={replayFromStart}
+						title="Сначала"
+						aria-label="Прослушать фрагмент сначала"
+					>
+						<RotateCcw class="h-4 w-4" />
+					</Button>
+				</div>
+
+				{#if loadError}
+					<p class="text-xs text-destructive" role="alert">{loadError}</p>
+				{/if}
+			</div>
+
+			<!-- Actions -->
+			<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+				<Button href={fullChapterHref} class="gap-2 rounded-xl font-semibold">
+					<BookOpen class="h-4 w-4" />
+					<span>Слушать всю главу полностью</span>
+				</Button>
+				<Button variant="outline" class="gap-2 rounded-xl" onclick={copyLink}>
+					{#if copied}
+						<Check class="h-4 w-4 text-emerald-500" />
+						<span>Ссылка скопирована</span>
+					{:else}
+						<Copy class="h-4 w-4" />
+						<span>Скопировать ссылку</span>
+					{/if}
+				</Button>
+			</div>
+		</div>
+	</div>
+</div>

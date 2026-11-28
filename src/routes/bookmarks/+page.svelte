@@ -20,6 +20,7 @@
 	import * as Card from '$lib/components/ui/card';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import ShareClipModal from '$lib/components/share/ShareClipModal.svelte';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Input } from '$lib/components/ui/input';
@@ -33,6 +34,7 @@
 		Trash2,
 		BookOpen,
 		Quote,
+		Scissors,
 		Search,
 		X
 	} from '@lucide/svelte';
@@ -95,6 +97,36 @@
 	let editEnd = $state<number | null>(null);
 	let editNote = $state('');
 	let isSavingEdit = $state(false);
+	let isClipModalOpen = $state(false);
+	let clipTarget = $state<{
+		chapterId: string;
+		versionId?: string;
+		chapterTitle: string;
+		audioUrl?: string;
+		durationSeconds: number;
+		bookTitle?: string | null;
+		volumeLabel?: string | null;
+		initialStart: number;
+		initialEnd?: number | null;
+		initialNote?: string | null;
+	} | null>(null);
+
+	function openClipModal(item: EnrichedBookmark) {
+		if (item.broadcastId || !item.chapter) return;
+		clipTarget = {
+			chapterId: item.chapter.id,
+			versionId: item.versionId ?? 'default',
+			chapterTitle: item.version?.title || item.chapter.title,
+			audioUrl: item.version?.audioUrl || item.chapter.audioUrl,
+			durationSeconds: item.version?.durationSeconds || item.chapter.durationSeconds,
+			bookTitle: item.book?.title ?? null,
+			volumeLabel: item.volume ? formatVolumeLabel(item.volume) : null,
+			initialStart: item.timestampSeconds,
+			initialEnd: item.endTimestampSeconds ?? null,
+			initialNote: item.note ?? null
+		};
+		isClipModalOpen = true;
+	}
 
 	let searchQuery = $state('');
 	let bookFilter = $state('all');
@@ -581,6 +613,18 @@
 									<Play class="h-3.5 w-3.5 fill-current" />
 									<span>{strings.bookmarks.jumpToBookmark}</span>
 								</Button>
+								{#if !item.broadcastId && item.chapter}
+									<Button
+										variant="ghost"
+										size="icon"
+										class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
+										onclick={() => openClipModal(item)}
+										title="Поделиться фрагментом"
+										aria-label="Поделиться фрагментом"
+									>
+										<Scissors class="h-4 w-4" />
+									</Button>
+								{/if}
 								<Button
 									variant="ghost"
 									size="icon"
@@ -679,4 +723,12 @@
 	destructive
 	onConfirm={confirmDelete}
 	onCancel={() => (isDeleteModalOpen = false)}
+/>
+
+<ShareClipModal
+	bind:open={isClipModalOpen}
+	target={clipTarget}
+	onClose={() => {
+		clipTarget = null;
+	}}
 />
