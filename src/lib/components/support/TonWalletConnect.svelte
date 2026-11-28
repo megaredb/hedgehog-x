@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Check, Copy, LogOut, Loader2, Wallet } from '@lucide/svelte';
+	import { Check, Copy, LogOut, Loader2, RefreshCw } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
 
 	let { manifestUrl = '' }: { manifestUrl?: string } = $props();
@@ -152,89 +152,115 @@
 	}
 </script>
 
-<div class="rounded-xl border border-border/60 bg-muted/20 p-4">
-	<div class="flex items-start gap-3">
+<div
+	class="relative overflow-hidden rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-950/95 via-slate-950 to-slate-950 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
+	title="Для подключения с телефона сайт должен быть открыт по HTTPS через Tuna Desktop. При первом переходе нажмите «Посетить»."
+>
+	<div
+		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-sky-500/20 blur-3xl"
+	></div>
+
+	<div class="relative flex min-w-0 items-center gap-3">
 		<div
-			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-white/20"
 		>
-			<Wallet class="h-5 w-5" />
+			<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+				<path
+					d="M4 7.5 12 20l8-12.5H4Z"
+					fill="rgba(255,255,255,0.16)"
+					stroke="currentColor"
+					stroke-width="1.25"
+				/>
+				<path d="M8 7.5 12 14l4-6.5" stroke="currentColor" stroke-width="1.25" />
+			</svg>
 		</div>
-		<div class="min-w-0 flex-1">
-			<h2 class="text-sm font-semibold">Крипто-кошелёк</h2>
-			<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-				{#if wallet}
-					Кошелёк подключён. Привязка к аккаунту и платежи пока не выполняются.
-				{:else}
-					Подключите TON-кошелёк через TON Connect. Это только вход — без привязки к аккаунту и
-					оплаты.
-				{/if}
-			</p>
-		</div>
+
 		{#if wallet}
-			<span
-				class="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"
+			<div class="min-w-0 flex-1">
+				<div class="flex min-w-0 items-center gap-2">
+					<h2 class="truncate text-sm font-semibold">Кошелёк подключён</h2>
+					<span
+						class="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-400 sm:inline-flex"
+					>
+						<span class="h-1 w-1 rounded-full bg-emerald-400"></span>
+						Подключён
+					</span>
+				</div>
+				<p class="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+					<span class="font-mono font-medium text-foreground/90"
+						>{shortAddress(wallet.account.address)}</span
+					>
+					<span class="truncate"
+						>· {wallet.device.appName || 'TON-кошелёк'} · {networkName(wallet.account.chain)}</span
+					>
+				</p>
+			</div>
+
+			<div class="flex shrink-0 items-center gap-1">
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+					onclick={copyAddress}
+					aria-label="Копировать адрес"
+					title={copied ? 'Скопировано' : 'Копировать адрес'}
+				>
+					{#if copied}<Check class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+					onclick={connect}
+					aria-label="Сменить кошелёк"
+					title="Сменить кошелёк"
+				>
+					<RefreshCw class="h-4 w-4" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon"
+					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
+					onclick={disconnect}
+					aria-label="Отключить кошелёк"
+					title="Отключить кошелёк"
+				>
+					<LogOut class="h-4 w-4" />
+				</Button>
+			</div>
+		{:else}
+			<div class="min-w-0 flex-1">
+				<div class="flex min-w-0 items-center gap-2">
+					<h2 class="truncate text-sm font-semibold">Крипто-кошелёк</h2>
+					<span
+						class="hidden shrink-0 rounded-full border border-sky-400/20 bg-sky-500/10 px-2 py-0.5 text-[9px] font-bold tracking-wide text-sky-300 sm:inline-flex"
+					>
+						TON
+					</span>
+				</div>
+				<p class="mt-0.5 truncate text-xs text-muted-foreground">
+					Подключите TON-кошелёк — без привязки к аккаунту и оплаты
+				</p>
+			</div>
+
+			<Button
+				type="button"
+				class="h-9 shrink-0 gap-2 rounded-full px-4 text-xs font-semibold shadow-[0_8px_24px_rgba(0,152,234,0.22)]"
+				disabled={status === 'loading' || status === 'opening' || !tonConnect}
+				onclick={connect}
 			>
-				Подключён
-			</span>
+				{#if status === 'loading' || status === 'opening'}<Loader2
+						class="h-4 w-4 animate-spin"
+					/>{/if}
+				Подключить
+			</Button>
 		{/if}
 	</div>
 
-	{#if wallet}
-		<div class="mt-4 rounded-lg border border-border/50 bg-background/60 p-3">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<div class="min-w-0">
-					<p class="font-mono text-sm font-semibold">{shortAddress(wallet.account.address)}</p>
-					<p class="mt-0.5 text-[11px] text-muted-foreground">
-						{wallet.device.appName || 'TON-кошелёк'} · {networkName(wallet.account.chain)}
-					</p>
-				</div>
-				<div class="flex gap-1">
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						class="h-8 gap-1.5 px-2 text-xs"
-						onclick={copyAddress}
-					>
-						{#if copied}<Check class="h-3.5 w-3.5" />Скопировано{:else}<Copy
-								class="h-3.5 w-3.5"
-							/>Копировать{/if}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						class="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
-						onclick={disconnect}
-					>
-						<LogOut class="h-3.5 w-3.5" />Отключить
-					</Button>
-				</div>
-			</div>
-			<Button type="button" variant="outline" size="sm" class="mt-3 w-full" onclick={connect}>
-				Сменить кошелёк
-			</Button>
-		</div>
-	{:else}
-		<Button
-			type="button"
-			class="mt-4 w-full gap-2"
-			disabled={status === 'loading' || status === 'opening' || !tonConnect}
-			onclick={connect}
-		>
-			{#if status === 'loading' || status === 'opening'}<Loader2
-					class="h-4 w-4 animate-spin"
-				/>{/if}
-			{status === 'loading' ? 'Загрузка TON Connect…' : 'Подключить TON-кошелёк'}
-		</Button>
-	{/if}
-
 	{#if error}
-		<p class="mt-2 text-xs leading-relaxed text-destructive">{error}</p>
+		<p class="relative mt-2 text-xs leading-relaxed text-destructive">{error}</p>
 	{/if}
-
-	<p class="mt-3 text-[10px] leading-relaxed text-muted-foreground">
-		Для подключения с телефона сайт должен быть открыт по HTTPS через Tuna Desktop. При первом
-		переходе нажмите «Посетить». На компьютере можно использовать кошелёк в браузере.
-	</p>
 </div>
