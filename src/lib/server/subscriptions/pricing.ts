@@ -7,7 +7,7 @@ import {
 	subscriptionSettings,
 	subscriptions
 } from '$lib/server/db/schema';
-import { subscriptionConfig } from './config';
+import { DEFAULT_PRICE_PER_DAY_RUB } from '$lib/subscriptions/domain';
 import { getActiveSubscriberIds } from './reports';
 import { repriceRemainingMs } from '$lib/subscriptions/domain';
 
@@ -31,7 +31,7 @@ export async function getSubscriptionPricePerDay(): Promise<number> {
 		.limit(1);
 	if (row) return row.pricePerDay;
 
-	const fallback = subscriptionConfig.pricePerDay;
+	const fallback = DEFAULT_PRICE_PER_DAY_RUB;
 	await db
 		.insert(subscriptionSettings)
 		.values({ id: 'default', pricePerDay: fallback })
@@ -57,7 +57,7 @@ export async function setSubscriptionPrice(params: {
 	return db.transaction(async (tx) => {
 		await tx
 			.insert(subscriptionSettings)
-			.values({ id: 'default', pricePerDay: subscriptionConfig.pricePerDay })
+			.values({ id: 'default', pricePerDay: DEFAULT_PRICE_PER_DAY_RUB })
 			.onConflictDoNothing();
 		const [current] = await tx
 			.select()
