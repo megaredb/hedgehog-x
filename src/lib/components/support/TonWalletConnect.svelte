@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
+	import TonIcon from '$lib/components/ui/brand-icons/TonIcon.svelte';
 	import { Check, Copy, LogOut, Loader2, RefreshCw } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
 
@@ -162,17 +163,9 @@
 
 	<div class="relative flex min-w-0 items-center gap-3">
 		<div
-			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-white/20"
+			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-white/20"
 		>
-			<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-				<path
-					d="M4 7.5 12 20l8-12.5H4Z"
-					fill="rgba(255,255,255,0.16)"
-					stroke="currentColor"
-					stroke-width="1.25"
-				/>
-				<path d="M8 7.5 12 14l4-6.5" stroke="currentColor" stroke-width="1.25" />
-			</svg>
+			<TonIcon size={22} />
 		</div>
 
 		{#if wallet}
