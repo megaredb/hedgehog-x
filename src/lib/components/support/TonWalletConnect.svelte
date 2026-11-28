@@ -228,15 +228,8 @@
 			<div class="min-w-0 flex-1">
 				<div class="flex min-w-0 items-center gap-2">
 					<h2 class="truncate text-sm font-semibold">Крипто-кошелёк</h2>
-					<span
-						class="hidden shrink-0 rounded-full border border-sky-400/20 bg-sky-500/10 px-2 py-0.5 text-[9px] font-bold tracking-wide text-sky-300 sm:inline-flex"
-					>
-						TON
-					</span>
 				</div>
-				<p class="mt-0.5 truncate text-xs text-muted-foreground">
-					Подключите TON-кошелёк — без привязки к аккаунту и оплаты
-				</p>
+				<p class="mt-0.5 truncate text-xs text-muted-foreground">Подключите TON-кошелёк</p>
 			</div>
 
 			<Button
