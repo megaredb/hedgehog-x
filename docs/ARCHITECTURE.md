@@ -282,6 +282,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
   (при выключении отдаёт 404 обычным пользователям); приватность
   (`show_in_donors_list`, `show_donation_amount` default false) настраивается
   пользователем через `POST /api/user/privacy` в `/profile`.
+- **Модуль рекламы (`src/lib/ads/*`, `AdSlot.svelte`):** хранится в
+  `site_settings.ads`, включается/выключается в `/admin/site?tab=ads`,
+  поддерживает провайдеры `custom` (свои баннеры), `yandex_rtb` (РСЯ) и
+  `external_iframe`, автоматически скрывается для подписчиков.
 
 ## 8. Аналитика
 

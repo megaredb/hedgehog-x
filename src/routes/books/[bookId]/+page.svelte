@@ -5,6 +5,7 @@
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
 	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import { formatVolumeLabel } from '$lib/utils/format';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 
@@ -160,4 +161,7 @@
 			{/each}
 		</div>
 	{/if}
+	<div class="mt-8">
+		<AdSlot placement="book_below_volumes" />
+	</div>
 </main>

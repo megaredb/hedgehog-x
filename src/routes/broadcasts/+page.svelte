@@ -90,18 +90,18 @@
 				href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
 				class="group block overflow-hidden rounded-3xl border border-red-500/30 bg-card shadow-[0_20px_80px_rgba(211,95,92,0.12)] transition hover:border-red-500/50"
 			>
-				<div class="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-					<div class="relative aspect-video overflow-hidden bg-muted lg:aspect-auto lg:min-h-80">
+				<div class="grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+					<div class="relative h-56 overflow-hidden bg-muted sm:h-64 lg:h-72">
 						{#if liveBroadcast.coverUrl}
 							<img
 								src={liveBroadcast.coverUrl}
 								alt={liveBroadcast.title}
-								class="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
+								class="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.03]"
 								loading="eager"
 							/>
 						{:else}
 							<div
-								class="flex h-full min-h-64 items-center justify-center bg-linear-to-br from-red-500/20 to-background"
+								class="flex h-full items-center justify-center bg-linear-to-br from-red-500/20 to-background"
 							>
 								<Radio class="h-16 w-16 text-red-500/60" />
 							</div>

@@ -4,6 +4,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import type { Track } from '$lib/html-audio.js';
 	import {
@@ -15,27 +16,32 @@
 	} from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { syncService } from '$lib/client/services/syncService';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import ShareClipModal from '$lib/components/share/ShareClipModal.svelte';
+	import BookmarkEditorModal, {
+		type BookmarkEditorTarget,
+		type BookmarkSavePayload
+	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { Input } from '$lib/components/ui/input';
-	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { strings } from '$lib/constants/strings';
 	import {
 		Bookmark,
+		Check,
 		Clock,
+		Crown,
+		Loader2,
 		Pencil,
 		Play,
 		Trash2,
 		BookOpen,
 		Quote,
-		Scissors,
 		Search,
+		Share2,
 		X
 	} from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
@@ -92,40 +98,48 @@
 	let bookmarkToDelete = $state<EnrichedBookmark | null>(null);
 	let isDeleteModalOpen = $state(false);
 	let bookmarkToEdit = $state<EnrichedBookmark | null>(null);
+	let editTarget = $state<BookmarkEditorTarget | null>(null);
 	let isEditModalOpen = $state(false);
-	let editStart = $state(0);
-	let editEnd = $state<number | null>(null);
-	let editNote = $state('');
 	let isSavingEdit = $state(false);
-	let isClipModalOpen = $state(false);
-	let clipTarget = $state<{
-		chapterId: string;
-		versionId?: string;
-		chapterTitle: string;
-		audioUrl?: string;
-		durationSeconds: number;
-		bookTitle?: string | null;
-		volumeLabel?: string | null;
-		initialStart: number;
-		initialEnd?: number | null;
-		initialNote?: string | null;
-	} | null>(null);
+	let sharingBookmarkId = $state<string | null>(null);
+	let copiedBookmarkId = $state<string | null>(null);
+	let shareErrorModalOpen = $state(false);
+	let shareErrorText = $state('');
+	let shareNeedsSub = $state(false);
 
-	function openClipModal(item: EnrichedBookmark) {
-		if (item.broadcastId || !item.chapter) return;
-		clipTarget = {
-			chapterId: item.chapter.id,
-			versionId: item.versionId ?? 'default',
-			chapterTitle: item.version?.title || item.chapter.title,
-			audioUrl: item.version?.audioUrl || item.chapter.audioUrl,
-			durationSeconds: item.version?.durationSeconds || item.chapter.durationSeconds,
-			bookTitle: item.book?.title ?? null,
-			volumeLabel: item.volume ? formatVolumeLabel(item.volume) : null,
-			initialStart: item.timestampSeconds,
-			initialEnd: item.endTimestampSeconds ?? null,
-			initialNote: item.note ?? null
-		};
-		isClipModalOpen = true;
+	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+
+	async function handleShareBookmark(item: EnrichedBookmark) {
+		if (item.broadcastId || !item.chapter || sharingBookmarkId) return;
+		if (!canShareClip) {
+			shareNeedsSub = true;
+			shareErrorText = 'Создание ссылки на аудиофрагмент доступно слушателям с активной подпиской.';
+			shareErrorModalOpen = true;
+			return;
+		}
+		sharingBookmarkId = item.id;
+		try {
+			const res = await shareBookmarkClip({
+				chapterId: item.chapter.id,
+				versionId: item.versionId ?? 'default',
+				startSeconds: item.timestampSeconds,
+				endSeconds: item.endTimestampSeconds ?? null,
+				durationSeconds: item.version?.durationSeconds || item.chapter.durationSeconds,
+				note: item.note ?? null
+			});
+			if (!res.ok) {
+				shareNeedsSub = Boolean(res.needsSubscription);
+				shareErrorText = res.error;
+				shareErrorModalOpen = true;
+				return;
+			}
+			copiedBookmarkId = item.id;
+			setTimeout(() => {
+				if (copiedBookmarkId === item.id) copiedBookmarkId = null;
+			}, 2500);
+		} finally {
+			sharingBookmarkId = null;
+		}
 	}
 
 	let searchQuery = $state('');
@@ -316,23 +330,30 @@
 
 	function openEditModal(item: EnrichedBookmark) {
 		bookmarkToEdit = item;
-		editStart = item.timestampSeconds;
-		editEnd = item.endTimestampSeconds ?? null;
-		editNote = item.note;
+		editTarget = {
+			title: item.broadcastTitle ?? item.version?.title ?? item.chapter?.title ?? 'Глава',
+			subtitle: item.volume?.title ?? item.broadcastVolumeTitle ?? null,
+			audioUrl: item.version?.audioUrl || item.chapter?.audioUrl || null,
+			durationSeconds: item.version?.durationSeconds || item.chapter?.durationSeconds || 300,
+			initialStart: item.timestampSeconds,
+			initialEnd: item.endTimestampSeconds ?? null,
+			initialNote: item.note ?? ''
+		};
 		isEditModalOpen = true;
 	}
 
-	async function saveEdit() {
+	async function saveEdit(payload: BookmarkSavePayload) {
 		if (!bookmarkToEdit || isSavingEdit) return;
 		isSavingEdit = true;
 		try {
 			await bookmarkService.updateBookmark(bookmarkToEdit.id, {
-				timestampSeconds: editStart,
-				endTimestampSeconds: editEnd,
-				note: editNote
+				timestampSeconds: payload.timestampSeconds,
+				endTimestampSeconds: payload.endTimestampSeconds,
+				note: payload.note
 			});
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
+			editTarget = null;
 		} finally {
 			isSavingEdit = false;
 		}
@@ -617,12 +638,23 @@
 									<Button
 										variant="ghost"
 										size="icon"
-										class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
-										onclick={() => openClipModal(item)}
-										title="Поделиться фрагментом"
-										aria-label="Поделиться фрагментом"
+										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === item.id
+											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+											: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
+										onclick={() => handleShareBookmark(item)}
+										disabled={sharingBookmarkId === item.id}
+										title={copiedBookmarkId === item.id
+											? 'Ссылка скопирована!'
+											: 'Скопировать ссылку на фрагмент'}
+										aria-label="Поделиться закладкой"
 									>
-										<Scissors class="h-4 w-4" />
+										{#if sharingBookmarkId === item.id}
+											<Loader2 class="h-4 w-4 animate-spin" />
+										{:else if copiedBookmarkId === item.id}
+											<Check class="h-4 w-4" />
+										{:else}
+											<Share2 class="h-4 w-4" />
+										{/if}
 									</Button>
 								{/if}
 								<Button
@@ -657,61 +689,18 @@
 	{/if}
 </div>
 
-<!-- Edit Bookmark Dialog -->
-<BaseModal
+<!-- Edit Bookmark Dialog with visual timeline -->
+<BookmarkEditorModal
 	bind:open={isEditModalOpen}
-	title="Редактировать закладку"
-	description="Измените таймкод, конец фрагмента или заметку."
->
-	<div class="space-y-4 py-2">
-		<div class="grid grid-cols-2 gap-3">
-			<TimecodeInput
-				label="Начало"
-				value={editStart}
-				onchange={(value) => {
-					editStart = value;
-					if (editEnd !== null && editEnd <= value) editEnd = null;
-				}}
-			/>
-			<div>
-				<label class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-					<input
-						type="checkbox"
-						checked={editEnd !== null}
-						onchange={(event) => {
-							editEnd = event.currentTarget.checked ? editStart + 30 : null;
-						}}
-					/>
-					Конец фрагмента
-				</label>
-				{#if editEnd !== null}
-					<TimecodeInput
-						value={editEnd}
-						min={editStart + 1}
-						onchange={(value) => (editEnd = value)}
-					/>
-				{:else}
-					<p class="px-1 py-2 text-xs text-muted-foreground">До конца главы</p>
-				{/if}
-			</div>
-		</div>
-		<label class="block space-y-1.5 text-sm">
-			<span class="font-medium">{strings.bookmarks.noteLabel}</span>
-			<Input bind:value={editNote} maxlength={500} />
-		</label>
-	</div>
-	{#snippet footer()}
-		<Button variant="outline" onclick={() => (isEditModalOpen = false)}>
-			{strings.common.cancel}
-		</Button>
-		<Button
-			onclick={saveEdit}
-			disabled={isSavingEdit || (editEnd !== null && editEnd <= editStart)}
-		>
-			{isSavingEdit ? 'Сохранение…' : 'Сохранить'}
-		</Button>
-	{/snippet}
-</BaseModal>
+	mode="edit"
+	target={editTarget}
+	saving={isSavingEdit}
+	onSave={saveEdit}
+	onClose={() => {
+		bookmarkToEdit = null;
+		editTarget = null;
+	}}
+/>
 
 <!-- Delete Bookmark Confirm Dialog -->
 <ConfirmModal
@@ -725,10 +714,19 @@
 	onCancel={() => (isDeleteModalOpen = false)}
 />
 
-<ShareClipModal
-	bind:open={isClipModalOpen}
-	target={clipTarget}
-	onClose={() => {
-		clipTarget = null;
-	}}
-/>
+<BaseModal
+	bind:open={shareErrorModalOpen}
+	title={shareNeedsSub ? 'Функция по подписке' : 'Не удалось поделиться'}
+	description={shareErrorText}
+	widthClass="sm:max-w-sm"
+>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}>Закрыть</Button>
+		{#if shareNeedsSub}
+			<Button href={resolve('/subscription')} class="gap-1.5">
+				<Crown class="h-4 w-4" />
+				<span>Оформить подписку</span>
+			</Button>
+		{/if}
+	{/snippet}
+</BaseModal>

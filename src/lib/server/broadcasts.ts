@@ -119,6 +119,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			title: broadcasts.title,
 			description: broadcasts.description,
 			coverUrl: broadcasts.coverUrl,
+			volumeCoverUrl: volumes.coverUrl,
 			coverBlurhash: broadcasts.coverBlurhash,
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
@@ -143,7 +144,10 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		.where(eq(broadcasts.id, id))
 		.limit(1);
 	if (!row) return null;
-	return row as BroadcastState;
+	return {
+		...row,
+		coverUrl: row.coverUrl || row.volumeCoverUrl || null
+	} as BroadcastState;
 }
 
 /** Fast existence check used by the persistent player to drop deleted broadcasts. */

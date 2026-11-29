@@ -23,9 +23,9 @@
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import {
 		Share2,
-		Check,
 		XCircle,
 		Download as DownloadIcon,
 		ZoomIn,
@@ -34,9 +34,14 @@
 		Clock,
 		BookOpen,
 		HardDrive,
-		CheckCircle2
+		CheckCircle2,
+		Trash2
 	} from '@lucide/svelte';
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
+	import {
+		getProbedAudioSize,
+		probeAudioSizesBatch
+	} from '$lib/client/downloads/audioSizeProbe.svelte';
 
 	interface Props {
 		volume: OfflineVolume | undefined;
@@ -77,6 +82,8 @@
 	let isGuestModalOpen = $state(false);
 	let isShareModalOpen = $state(false);
 	let isDownloadModalOpen = $state(false);
+	let isDeleteVolumeModalOpen = $state(false);
+	let isDeletingVolume = $state(false);
 	let accentColor = $state('59 130 246');
 
 	const targetBookId = $derived(book?.id || bookId || volume?.bookId);
@@ -167,10 +174,26 @@
 	function openDownloadManager() {
 		if (!volume) return;
 		if (availableVersions.length <= 1) {
+			if (isFullyDownloaded) {
+				isDeleteVolumeModalOpen = true;
+				return;
+			}
 			downloadVersion('default');
 			return;
 		}
 		isDownloadModalOpen = true;
+	}
+
+	async function confirmDeleteVolumeDownloads() {
+		if (!volume) return;
+		isDeletingVolume = true;
+		try {
+			await manager.deleteVolume(volume.id);
+			isDeleteVolumeModalOpen = false;
+			isDownloadModalOpen = false;
+		} finally {
+			isDeletingVolume = false;
+		}
 	}
 
 	function downloadAllVersions() {
@@ -209,13 +232,32 @@
 		return mins > 0 ? `${hours} ч ${mins} мин` : `${hours} ч`;
 	}
 
+	$effect(() => {
+		const missingUrls: string[] = [];
+		for (const ch of chapters) {
+			if (!ch.audioSizeBytes && ch.audioUrl) missingUrls.push(ch.audioUrl);
+		}
+		for (const v of chapterVersions) {
+			if (!v.audioSizeBytes && v.audioUrl) missingUrls.push(v.audioUrl);
+		}
+		if (missingUrls.length > 0) {
+			void probeAudioSizesBatch(missingUrls);
+		}
+	});
+
 	function versionSizeBytes(versionId: string): number {
 		if (versionId === 'default') {
-			return chapters.reduce((sum, ch) => sum + (ch.audioSizeBytes ?? 0), 0);
+			return chapters.reduce(
+				(sum, ch) => sum + (ch.audioSizeBytes || getProbedAudioSize(ch.audioUrl) || 0),
+				0
+			);
 		}
 		return chapterVersions
 			.filter((item) => item.versionId === versionId)
-			.reduce((sum, item) => sum + (item.audioSizeBytes ?? 0), 0);
+			.reduce(
+				(sum, item) => sum + (item.audioSizeBytes || getProbedAudioSize(item.audioUrl) || 0),
+				0
+			);
 	}
 
 	const defaultVolumeSizeBytes = $derived(versionSizeBytes('default'));
@@ -445,26 +487,34 @@
 
 			<!-- Quick action panel -->
 			<div class="mt-5 flex flex-wrap items-center justify-center gap-3 pt-1 sm:justify-start">
-				<!-- Download all / Cancel button -->
+				<!-- Download all / Delete downloaded volume button -->
 				{#if volume && chapters.length > 0}
 					<Button
 						variant="outline"
 						size="sm"
-						class="gap-1.5 shadow-sm"
+						class="gap-1.5 shadow-sm {isFullyDownloaded && availableVersions.length <= 1
+							? 'border-emerald-500/30 text-emerald-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-emerald-400'
+							: ''}"
 						onclick={openDownloadManager}
 					>
-						{#if isFullyDownloaded}
-							<Check class="h-4 w-4 text-green-600" />
+						{#if isFullyDownloaded && availableVersions.length <= 1}
+							<Trash2 class="h-4 w-4" />
+							<span>
+								{defaultVolumeSizeBytes > 0
+									? `Удалить том (${formatBytes(defaultVolumeSizeBytes)})`
+									: 'Удалить скачанный том'}
+							</span>
+						{:else if isFullyDownloaded}
+							<DownloadIcon class="h-4 w-4 text-emerald-600" />
+							<span>Управление загрузками</span>
 						{:else}
 							<DownloadIcon class="h-4 w-4" />
-						{/if}
-						<span>
-							{isFullyDownloaded
-								? 'Управление загрузками'
-								: defaultVolumeSizeBytes > 0
+							<span>
+								{defaultVolumeSizeBytes > 0
 									? `Скачать том (${formatBytes(defaultVolumeSizeBytes)})`
 									: 'Скачать весь том'}
-						</span>
+							</span>
+						{/if}
 					</Button>
 				{/if}
 
@@ -557,12 +607,26 @@
 		<Button variant="outline" onclick={() => (isDownloadModalOpen = false)}>Закрыть</Button>
 		<Button variant="outline" onclick={downloadAllVersions}>Скачать всё</Button>
 		{#if manager.downloads.some((item) => isDownloadInVolume(item) && item.status === 'downloaded')}
-			<Button variant="destructive" onclick={() => volume && void manager.deleteVolume(volume.id)}>
+			<Button variant="destructive" onclick={() => (isDeleteVolumeModalOpen = true)}>
 				Удалить всё
 			</Button>
 		{/if}
 	{/snippet}
 </BaseModal>
+
+<ConfirmModal
+	bind:open={isDeleteVolumeModalOpen}
+	title="Удалить скачанный том?"
+	description={volume
+		? `Все скачанные аудиофайлы тома «${volume.title}» будут удалены с этого устройства. Прогресс прослушивания сохранится.`
+		: 'Все скачанные аудиофайлы этого тома будут удалены с устройства.'}
+	confirmLabel="Удалить"
+	cancelLabel="Отмена"
+	destructive={true}
+	confirming={isDeletingVolume}
+	onConfirm={confirmDeleteVolumeDownloads}
+	onCancel={() => (isDeleteVolumeModalOpen = false)}
+/>
 
 <!-- Lightbox modal for enlarged volume cover -->
 {#if volume?.coverUrl}

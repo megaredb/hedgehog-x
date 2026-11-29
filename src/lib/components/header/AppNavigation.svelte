@@ -7,8 +7,10 @@
 		BookOpen,
 		Bookmark,
 		CalendarClock,
+		ChevronDown,
 		Crown,
 		Download,
+		Ellipsis,
 		Heart,
 		History as HistoryIcon,
 		Home,
@@ -27,6 +29,7 @@
 		Users
 	} from '@lucide/svelte';
 	import LiveBars from '$lib/components/broadcasts/LiveBars.svelte';
+	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import * as Avatar from '$lib/components/ui/avatar';
@@ -36,7 +39,6 @@
 	import { mode, toggleMode } from 'mode-watcher';
 	import { useSession } from '$lib/client/session.svelte';
 	import { strings } from '$lib/constants/strings';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
@@ -99,6 +101,7 @@
 	let y = $state(0);
 	let isMobileMenuOpen = $state(false);
 	let isCollapsed = $state(false);
+	let otherOpen = $state(false);
 	let logoutModalOpen = $state(false);
 	let isSigningOut = $state(false);
 
@@ -312,7 +315,7 @@
 
 {#snippet navContent(onLinkClick: () => void, showBrand: boolean, compact: boolean)}
 	{#if !showBrand}
-		<div class="mb-4 flex items-center gap-1 border-b border-border/40 pb-4">
+		<div class="mb-4 flex shrink-0 items-center gap-1 border-b border-border/40 pb-4">
 			{@render profileLink(onLinkClick, false)}
 			{#if session.user}
 				<Button
@@ -332,7 +335,7 @@
 
 	{#if showBrand}
 		<div
-			class="mb-5 flex items-center {compact
+			class="mb-4 flex shrink-0 items-center {compact
 				? 'flex-col gap-2'
 				: 'justify-between gap-2 px-1.5'} select-none"
 		>
@@ -375,7 +378,7 @@
 		</div>
 	{/if}
 
-	<nav class="flex flex-1 flex-col gap-1">
+	<nav class="sidebar-nav-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
 		{#each groups as group, groupIndex (groupIndex)}
 			{#if groupIndex > 0}
 				<div class="my-2 border-t border-border/40"></div>
@@ -514,78 +517,109 @@
 			</a>
 		{/if}
 
-		<ul class="space-y-0.5">
-			<li>
-				<a
-					href={resolve('/settings')}
-					onclick={onLinkClick}
-					title={compact ? 'Настройки' : undefined}
-					aria-label="Настройки"
-					class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
-						? 'mx-auto h-10 w-10 justify-center'
-						: 'gap-3 px-3 py-2'}
-					{isActive('/settings')
-						? 'bg-accent font-semibold text-accent-foreground shadow-sm'
-						: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
-				>
-					<Settings
-						class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-					/>
-					{#if !compact}
-						<span class="truncate">Настройки</span>
-					{/if}
-				</a>
-			</li>
-			<li>
-				{#if compact}
-					<button
-						type="button"
-						onclick={toggleMode}
-						title={mode.current === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-						aria-label={mode.current === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
-						class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+		{#if compact}
+			<button
+				type="button"
+				onclick={() => (otherOpen = !otherOpen)}
+				aria-expanded={otherOpen}
+				title="Другое"
+				aria-label="Другое"
+				class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground {otherOpen
+					? 'bg-muted/50 text-foreground'
+					: ''}"
+			>
+				<Ellipsis class="h-4.5 w-4.5" />
+			</button>
+		{:else}
+			<button
+				type="button"
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+				aria-expanded={otherOpen}
+				onclick={() => (otherOpen = !otherOpen)}
+			>
+				<span>Другое</span>
+				<ChevronDown
+					class="h-4 w-4 transition-transform duration-200 {otherOpen ? 'rotate-180' : ''}"
+				/>
+			</button>
+		{/if}
+
+		{#if otherOpen}
+			<ul class="space-y-0.5">
+				<li>
+					<a
+						href={resolve('/settings')}
+						onclick={onLinkClick}
+						title={compact ? 'Настройки' : undefined}
+						aria-label="Настройки"
+						class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+							? 'mx-auto h-10 w-10 justify-center'
+							: 'gap-3 px-3 py-2'}
+						{isActive('/settings')
+							? 'bg-accent font-semibold text-accent-foreground shadow-sm'
+							: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
 					>
-						{#if mode.current === 'dark'}
-							<Sun class="h-4.5 w-4.5" />
-						{:else}
-							<Moon class="h-4.5 w-4.5" />
-						{/if}
-					</button>
-				{:else}
-					<div
-						class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground"
-					>
-						<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
-						<Switch
-							checked={mode.current === 'dark'}
-							onCheckedChange={(checked) => {
-								const target = checked ? 'dark' : 'light';
-								if (mode.current !== target) toggleMode();
-							}}
-							aria-label="Тёмная тема"
+						<Settings
+							class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
 						/>
-					</div>
-				{/if}
-			</li>
-			<li>
-				<a
-					href={resolve('/feedback')}
-					onclick={onLinkClick}
-					title={compact ? 'Обратная связь' : undefined}
-					aria-label="Обратная связь"
-					class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
-						? 'mx-auto h-10 w-10 justify-center'
-						: 'gap-3 px-3 py-2'}"
-				>
-					<MessageSquare
-						class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-					/>
-					{#if !compact}
-						<span class="truncate">Обратная связь</span>
+						{#if !compact}
+							<span class="truncate">Настройки</span>
+						{/if}
+					</a>
+				</li>
+				<li>
+					{#if compact}
+						<button
+							type="button"
+							onclick={toggleMode}
+							title={mode.current === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+							aria-label={mode.current === 'dark'
+								? 'Включить светлую тему'
+								: 'Включить тёмную тему'}
+							class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+						>
+							{#if mode.current === 'dark'}
+								<Sun class="h-4.5 w-4.5" />
+							{:else}
+								<Moon class="h-4.5 w-4.5" />
+							{/if}
+						</button>
+					{:else}
+						<div
+							class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground"
+						>
+							<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
+							<Switch
+								checked={mode.current === 'dark'}
+								onCheckedChange={(checked) => {
+									const target = checked ? 'dark' : 'light';
+									if (mode.current !== target) toggleMode();
+								}}
+								aria-label="Тёмная тема"
+							/>
+						</div>
 					{/if}
-				</a>
-			</li>
-		</ul>
+				</li>
+				<li>
+					<a
+						href={resolve('/feedback')}
+						onclick={onLinkClick}
+						title={compact ? 'Обратная связь' : undefined}
+						aria-label="Обратная связь"
+						class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
+							? 'mx-auto h-10 w-10 justify-center'
+							: 'gap-3 px-3 py-2'}"
+					>
+						<MessageSquare
+							class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+						/>
+						{#if !compact}
+							<span class="truncate">Обратная связь</span>
+						{/if}
+					</a>
+				</li>
+			</ul>
+		{/if}
 
 		{#if scheduledBroadcast}
 			{#if compact}
@@ -605,10 +639,12 @@
 					class="mt-2 mb-1 flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-foreground shadow-[0_8px_20px_rgba(245,158,11,0.12)] transition hover:bg-amber-500/15"
 				>
 					<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-amber-500/15">
-						{#if scheduledBroadcast.coverUrl}<img
-								src={resolveMediaUrl(scheduledBroadcast.coverUrl)}
-								alt=""
-								class="h-full w-full object-cover"
+						{#if scheduledBroadcast.coverUrl}<BlurhashImage
+								src={scheduledBroadcast.coverUrl}
+								alt={scheduledBroadcast.title}
+								class="h-full w-full"
+								imgClass="object-cover"
+								loading="eager"
 							/>{:else}<div class="flex h-full w-full items-center justify-center">
 								<CalendarClock class="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
 							</div>{/if}
@@ -651,10 +687,12 @@
 					class="mt-2 mb-1 flex items-center gap-2.5 rounded-xl bg-[#b94a48] px-3 py-2.5 text-white shadow-[0_10px_25px_rgba(221,91,93,0.16)] transition hover:brightness-110"
 				>
 					<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-black/20">
-						{#if liveBroadcast.coverUrl}<img
-								src={resolveMediaUrl(liveBroadcast.coverUrl)}
-								alt=""
-								class="h-full w-full object-cover"
+						{#if liveBroadcast.coverUrl}<BlurhashImage
+								src={liveBroadcast.coverUrl}
+								alt={liveBroadcast.title}
+								class="h-full w-full"
+								imgClass="object-cover"
+								loading="eager"
 							/>{:else}<div class="flex h-full w-full items-center justify-center">
 								<Radio class="h-3.5 w-3.5" />
 							</div>{/if}
@@ -701,7 +739,7 @@
 
 	{#if showBrand}
 		<div
-			class="mt-auto flex border-t border-border/40 pt-3 {compact
+			class="mt-3 flex shrink-0 border-t border-border/40 pt-3 {compact
 				? 'flex-col items-center gap-1.5'
 				: 'items-center gap-1'}"
 		>
@@ -724,7 +762,7 @@
 {/snippet}
 
 <aside
-	class="sticky top-0 z-20 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[width] duration-200 lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)] {isCollapsed
+	class="sticky top-0 z-20 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[width] duration-200 lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)] {isCollapsed
 		? 'w-[72px] px-2.5'
 		: 'w-[286px] px-4'}"
 >
@@ -764,7 +802,7 @@
 		</Sheet.Trigger>
 		<Sheet.Content
 			side="right"
-			class="flex h-full w-[min(88vw,340px)] flex-col overflow-y-auto bg-background/95 p-6 backdrop-blur-md"
+			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
 		>
 			{@render navContent(() => (isMobileMenuOpen = false), false, false)}
 		</Sheet.Content>
@@ -781,3 +819,31 @@
 	onConfirm={confirmSignOut}
 	onCancel={() => (logoutModalOpen = false)}
 />
+
+<style>
+	.sidebar-nav-scroll {
+		scrollbar-width: thin;
+		scrollbar-color: transparent transparent;
+	}
+
+	.sidebar-nav-scroll:hover {
+		scrollbar-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent) transparent;
+	}
+
+	.sidebar-nav-scroll::-webkit-scrollbar {
+		width: 4px;
+	}
+
+	.sidebar-nav-scroll::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	.sidebar-nav-scroll::-webkit-scrollbar-thumb {
+		border-radius: 9999px;
+		background-color: transparent;
+	}
+
+	.sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
+		background-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
+	}
+</style>

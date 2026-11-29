@@ -27,9 +27,23 @@
 	}
 
 	function medalAccent(rank: number): string {
-		if (rank === 1) return 'border-amber-400/50 bg-amber-500/10 text-amber-500';
-		if (rank === 2) return 'border-slate-400/40 bg-slate-400/10 text-slate-400';
-		return 'border-orange-400/40 bg-orange-500/10 text-orange-400';
+		if (rank === 1) return 'border-amber-400/50 bg-amber-500/15 text-amber-500';
+		if (rank === 2) return 'border-slate-400/45 bg-slate-400/15 text-slate-400';
+		return 'border-orange-400/45 bg-orange-500/15 text-orange-400';
+	}
+
+	function podiumOrderClass(rank: number): string {
+		if (rank === 1) return 'sm:order-2';
+		if (rank === 2) return 'sm:order-1';
+		return 'sm:order-3';
+	}
+
+	function podiumPedestalClass(rank: number): string {
+		if (rank === 1)
+			return 'h-16 bg-linear-to-b from-amber-400/25 to-amber-500/5 border-amber-400/35 text-amber-500';
+		if (rank === 2)
+			return 'h-10 bg-linear-to-b from-slate-400/20 to-slate-400/5 border-slate-400/30 text-slate-400';
+		return 'h-6 bg-linear-to-b from-orange-400/20 to-orange-500/5 border-orange-400/30 text-orange-400';
 	}
 </script>
 
@@ -135,74 +149,101 @@
 			</Button>
 		</div>
 	{:else}
-		<!-- Top 3 podium -->
-		<div class="mb-6 grid gap-3.5 sm:grid-cols-3">
+		<!-- Top 3 stepped podium: 2nd left, 1st center (highest), 3rd right (lowest) -->
+		<div
+			class="mb-8 grid items-end gap-4 {topThree.length === 1
+				? 'mx-auto max-w-xs grid-cols-1'
+				: topThree.length === 2
+					? 'mx-auto max-w-2xl sm:grid-cols-2'
+					: 'sm:grid-cols-3'}"
+		>
 			{#each topThree as donor (donor.entryId)}
-				<Card.Root
-					class="relative overflow-hidden border-border/60 bg-card/70 transition hover:border-border hover:shadow-md {donor.rank ===
-					1
-						? 'ring-1 ring-amber-400/35'
-						: ''}"
-				>
-					<Card.Content class="flex flex-col items-center p-5 text-center">
-						<div
-							class="mb-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold {medalAccent(
-								donor.rank
-							)}"
+				<div class="flex flex-col {podiumOrderClass(donor.rank)}">
+					<Card.Root
+						class="relative overflow-hidden rounded-b-none border-b-0 border-border/60 bg-card/80 transition hover:border-border hover:shadow-md {donor.rank ===
+						1
+							? 'ring-1 ring-amber-400/40'
+							: ''}"
+					>
+						<Card.Content
+							class="flex flex-col items-center text-center {donor.rank === 1
+								? 'p-6'
+								: 'p-4 sm:p-5'}"
 						>
-							<Medal class="h-3.5 w-3.5" />
-							<span>#{donor.rank}</span>
-						</div>
-
-						<div class="relative mb-3">
 							<div
-								class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/60 text-muted-foreground shadow-sm"
+								class="mb-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold {medalAccent(
+									donor.rank
+								)}"
 							>
-								{#if donor.avatar}
-									<img
-										src={donor.avatar}
-										alt={donor.displayName}
-										class="h-full w-full object-cover"
-										loading="lazy"
-									/>
+								{#if donor.rank === 1}
+									<Crown class="h-3.5 w-3.5" />
 								{:else}
-									<UserRound class="h-7 w-7" />
+									<Medal class="h-3.5 w-3.5" />
+								{/if}
+								<span>#{donor.rank}</span>
+							</div>
+
+							<div class="relative mb-3">
+								<div
+									class="flex items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/60 text-muted-foreground shadow-sm {donor.rank ===
+									1
+										? 'h-20 w-20 ring-2 ring-amber-400/50'
+										: 'h-15 w-15'}"
+								>
+									{#if donor.avatar}
+										<img
+											src={donor.avatar}
+											alt={donor.displayName}
+											class="h-full w-full object-cover"
+											loading="lazy"
+										/>
+									{:else}
+										<UserRound class={donor.rank === 1 ? 'h-8 w-8' : 'h-6 w-6'} />
+									{/if}
+								</div>
+								{#if donor.isLifetime}
+									<span
+										class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 ring-2 ring-background"
+										title="Бессрочная подписка"
+									>
+										∞
+									</span>
 								{/if}
 							</div>
-							{#if donor.isLifetime}
-								<span
-									class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 ring-2 ring-background"
-									title="Бессрочная подписка"
-								>
-									∞
-								</span>
-							{/if}
-						</div>
 
-						<p class="max-w-full truncate text-base font-bold text-foreground">
-							{donor.displayName}
-						</p>
-						<p class="mt-0.5 text-xs text-muted-foreground">
-							{donor.donationsCount}
-							{donationWord(donor.donationsCount)}
-						</p>
+							<p class="max-w-full truncate text-base font-bold text-foreground">
+								{donor.displayName}
+							</p>
+							<p class="mt-0.5 text-xs text-muted-foreground">
+								{donor.donationsCount}
+								{donationWord(donor.donationsCount)}
+							</p>
 
-						<div class="mt-3">
-							{#if donor.amountRub !== null}
-								<Badge variant="secondary" class="font-mono text-xs font-bold">
-									{formatRubAmount(donor.amountRub)}
-								</Badge>
-							{:else}
-								<span
-									class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
-								>
-									<Lock class="h-3 w-3" />
-									Сумма скрыта
-								</span>
-							{/if}
-						</div>
-					</Card.Content>
-				</Card.Root>
+							<div class="mt-3">
+								{#if donor.amountRub !== null}
+									<Badge variant="secondary" class="font-mono text-xs font-bold">
+										{formatRubAmount(donor.amountRub)}
+									</Badge>
+								{:else}
+									<span
+										class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+									>
+										<Lock class="h-3 w-3" />
+										Сумма скрыта
+									</span>
+								{/if}
+							</div>
+						</Card.Content>
+					</Card.Root>
+					<div
+						class="hidden items-center justify-center rounded-b-2xl border border-t font-mono text-xs font-extrabold sm:flex {podiumPedestalClass(
+							donor.rank
+						)}"
+						aria-hidden="true"
+					>
+						{donor.rank} место
+					</div>
+				</div>
 			{/each}
 		</div>
 

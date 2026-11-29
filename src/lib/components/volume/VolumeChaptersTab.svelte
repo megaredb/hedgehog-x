@@ -60,7 +60,6 @@
 		selectedVersionId = 'default',
 		chapterVersions = [],
 		chapterVersionLikes = [],
-		bookmarks = [],
 		serverProgress = []
 	}: Props = $props();
 
@@ -299,26 +298,6 @@
 		audioStore.seek(ratio * duration);
 	}
 
-	function chapterBookmarkRanges(chapterId: string, duration: number) {
-		if (!duration || duration <= 0) return [];
-		return bookmarks
-			.filter(
-				(bookmark) =>
-					bookmark.chapterId === chapterId &&
-					!bookmark.broadcastId &&
-					(bookmark.versionId ?? 'default') === activeVersionId
-			)
-			.map((bookmark) => {
-				const start = Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100));
-				const end =
-					bookmark.endTimestampSeconds != null &&
-					bookmark.endTimestampSeconds > bookmark.timestampSeconds
-						? Math.max(start, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
-						: null;
-				return { id: bookmark.id, start, end, note: bookmark.note };
-			});
-	}
-
 	function openComments(e: MouseEvent, chapter: OfflineChapter) {
 		e.stopPropagation();
 		selectedChapterForComments = chapter;
@@ -372,10 +351,6 @@
 					effectiveDuration > 0
 						? Math.min(100, Math.max(0, (currentTrackTime / effectiveDuration) * 100))
 						: 0}
-				{@const chapterMarkers = chapterBookmarkRanges(chapter.id, effectiveDuration)}
-				{@const showProgressBar =
-					isAvailable &&
-					(isCurrent || saved?.isCompleted || progressPercent > 0 || chapterMarkers.length > 0)}
 
 				<li class="relative" id={`chapter-${chapter.id}`}>
 					<div
@@ -393,190 +368,157 @@
 								handlePlayChapter(chapter);
 							}
 						}}
-						class="group relative flex touch-pan-y flex-col justify-center px-3.5 pt-3.5 transition-colors select-none focus:outline-none focus-visible:bg-muted/40 {showProgressBar
-							? 'pb-2.5'
-							: 'pb-3.5'} {isCurrent
+						class="group relative flex touch-pan-y items-center justify-between p-3.5 transition-colors select-none focus:outline-none focus-visible:bg-muted/40 {isCurrent
 							? 'bg-primary/5'
 							: isAvailable
 								? 'cursor-pointer hover:bg-muted/30'
 								: 'cursor-not-allowed opacity-50 grayscale'}"
 					>
-						<div class="relative z-10 flex items-center justify-between gap-2">
-							<!-- Left section: play button, number, title, progress -->
-							<div class="flex min-w-0 flex-1 items-center gap-3.5">
-								<!-- Play / Pause Button -->
-								<button
-									type="button"
-									disabled={!isAvailable}
-									onclick={(e) => {
-										e.stopPropagation();
-										handlePlayChapter(chapter);
-									}}
-									class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 {isCurrent
-										? 'scale-105 bg-primary text-primary-foreground shadow-sm'
-										: isAvailable
-											? 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
-											: 'bg-muted text-muted-foreground'}"
-									aria-label={isPlaying
-										? `Пауза: ${chapter.chapterNumber}. ${chapter.title}`
-										: `Воспроизвести: ${chapter.chapterNumber}. ${chapter.title}`}
-								>
-									{#if isLoading}
-										<Loader2 class="h-4 w-4 animate-spin group-hover:hidden" />
-										{#if isPlaying}
-											<Pause class="hidden h-4 w-4 fill-current group-hover:block" />
-										{:else}
-											<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
-										{/if}
-									{:else if isPlaying}
-										<Pause class="h-4 w-4 fill-current" />
-									{:else if isCurrent}
-										<Play class="ml-0.5 h-4 w-4 fill-current" />
+						<!-- Row fill is the chapter progress; the whole row remains the seek target. -->
+						{#if isAvailable && progressPercent > 0}
+							<div
+								class="pointer-events-none absolute inset-y-0 left-0 transition-all duration-150 {isCurrent
+									? 'bg-primary/10'
+									: 'bg-primary/5'}"
+								style="width: {progressPercent}%;"
+							></div>
+						{/if}
+
+						<!-- Left section: play button, number, title, progress -->
+						<div class="relative z-10 flex min-w-0 flex-1 items-center gap-3.5">
+							<!-- Play / Pause Button -->
+							<button
+								type="button"
+								disabled={!isAvailable}
+								onclick={(e) => {
+									e.stopPropagation();
+									handlePlayChapter(chapter);
+								}}
+								class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 {isCurrent
+									? 'scale-105 bg-primary text-primary-foreground shadow-sm'
+									: isAvailable
+										? 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
+										: 'bg-muted text-muted-foreground'}"
+								aria-label={isPlaying
+									? `Пауза: ${chapter.chapterNumber}. ${chapter.title}`
+									: `Воспроизвести: ${chapter.chapterNumber}. ${chapter.title}`}
+							>
+								{#if isLoading}
+									<Loader2 class="h-4 w-4 animate-spin group-hover:hidden" />
+									{#if isPlaying}
+										<Pause class="hidden h-4 w-4 fill-current group-hover:block" />
 									{:else}
-										<span class="group-hover:hidden">{chapter.chapterNumber}</span>
 										<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
 									{/if}
-								</button>
-
-								<!-- Chapter title and progress status -->
-								<div class="min-w-0 flex-1 pr-2">
-									<h2
-										class="truncate text-sm font-medium transition-colors {isCurrent
-											? 'font-bold text-primary'
-											: 'text-foreground'}"
-									>
-										{displayTitle}
-										{#if !isAvailable}
-											<span
-												class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-											>
-												Нет новой озвучки
-											</span>
-										{/if}
-									</h2>
-
-									<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-										{#if !isAvailable}
-											<span>{formatDuration(chapter.durationSeconds)}</span>
-										{:else if isCurrent}
-											<span class="font-mono font-semibold text-primary">
-												{formatDuration(audioStore.currentTime)} / {formatDuration(
-													effectiveDuration
-												)}
-											</span>
-										{:else if saved?.isCompleted}
-											<span
-												class="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400"
-											>
-												<Check class="h-3 w-3" />
-												<span>Прослушано</span>
-											</span>
-										{:else if saved && saved.progressSeconds > 0}
-											<span class="font-mono">
-												{formatDuration(saved.progressSeconds)} / {formatDuration(
-													effectiveDuration
-												)}
-											</span>
-										{:else}
-											<span class="font-mono">{formatDuration(effectiveDuration)}</span>
-										{/if}
-									</div>
-								</div>
-							</div>
-
-							<!-- Right section: likes, comments, downloads -->
-							<div class="relative z-10 flex shrink-0 items-center gap-1 pl-2 sm:gap-2">
-								<!-- Chapter like button -->
-								<Button
-									variant="ghost"
-									size="sm"
-									class="h-8 gap-1 px-2 text-xs transition-colors {likedChapterIds.has(
-										audioVersionKey(chapter.id, activeVersionId)
-									)
-										? 'text-rose-500 hover:text-rose-600'
-										: 'text-muted-foreground hover:text-foreground'}"
-									onclick={(e) => handleToggleChapterLike(e, chapter)}
-									title={likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
-										? 'Убрать лайк'
-										: 'Поставить лайк'}
-									aria-label={(likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
-										? `Убрать лайк с ${chapter.title}`
-										: `Лайкнуть ${chapter.title}`) + ` ${likesFor(chapter)}`}
-								>
-									<Heart
-										class="h-3.5 w-3.5 transition-transform active:scale-125 {likedChapterIds.has(
-											audioVersionKey(chapter.id, activeVersionId)
-										)
-											? 'fill-rose-500 text-rose-500'
-											: ''}"
-									/>
-									<span class="font-medium">{likesFor(chapter)}</span>
-								</Button>
-
-								<!-- Comments button for chapter -->
-								<Button
-									variant="ghost"
-									size="icon"
-									class="h-8 w-8 text-muted-foreground hover:text-foreground"
-									onclick={(e) => openComments(e, chapter)}
-									title="Комментарии к главе"
-								>
-									<MessageSquare class="h-4 w-4" />
-								</Button>
-
-								<!-- Chapter download button for the selected audio version. -->
-								{#if isAvailable}
-									<DownloadButton
-										{chapter}
-										version={versionTrack
-											? {
-													versionId: activeVersionId,
-													title: versionTrack.title,
-													audioUrl: versionTrack.audioUrl,
-													durationSeconds: versionTrack.durationSeconds,
-													audioSizeBytes: versionTrack.audioSizeBytes
-												}
-											: undefined}
-										class="h-8 w-8"
-									/>
+								{:else if isPlaying}
+									<Pause class="h-4 w-4 fill-current" />
+								{:else if isCurrent}
+									<Play class="ml-0.5 h-4 w-4 fill-current" />
+								{:else}
+									<span class="group-hover:hidden">{chapter.chapterNumber}</span>
+									<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
 								{/if}
+							</button>
+
+							<!-- Chapter title and progress status -->
+							<div class="min-w-0 flex-1 pr-2">
+								<h2
+									class="truncate text-sm font-medium transition-colors {isCurrent
+										? 'font-bold text-primary'
+										: 'text-foreground'}"
+								>
+									{displayTitle}
+									{#if !isAvailable}
+										<span
+											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+										>
+											Нет новой озвучки
+										</span>
+									{/if}
+								</h2>
+
+								<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+									{#if !isAvailable}
+										<span>{formatDuration(chapter.durationSeconds)}</span>
+									{:else if isCurrent}
+										<span class="font-mono font-semibold text-primary">
+											{formatDuration(audioStore.currentTime)} / {formatDuration(effectiveDuration)}
+										</span>
+									{:else if saved?.isCompleted}
+										<span
+											class="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400"
+										>
+											<Check class="h-3 w-3" />
+											<span>Прослушано</span>
+										</span>
+									{:else if saved && saved.progressSeconds > 0}
+										<span class="font-mono">
+											{formatDuration(saved.progressSeconds)} / {formatDuration(effectiveDuration)}
+										</span>
+									{:else}
+										<span class="font-mono">{formatDuration(effectiveDuration)}</span>
+									{/if}
+								</div>
 							</div>
 						</div>
 
-						<!-- Dedicated chapter progress bar + bookmark clip intervals -->
-						{#if showProgressBar}
-							<div
-								class="pointer-events-none relative mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted/70"
+						<!-- Right section: likes, comments, downloads -->
+						<div class="relative z-10 flex shrink-0 items-center gap-1 pl-2 sm:gap-2">
+							<!-- Chapter like button -->
+							<Button
+								variant="ghost"
+								size="sm"
+								class="h-8 gap-1 px-2 text-xs transition-colors {likedChapterIds.has(
+									audioVersionKey(chapter.id, activeVersionId)
+								)
+									? 'text-rose-500 hover:text-rose-600'
+									: 'text-muted-foreground hover:text-foreground'}"
+								onclick={(e) => handleToggleChapterLike(e, chapter)}
+								title={likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
+									? 'Убрать лайк'
+									: 'Поставить лайк'}
+								aria-label={(likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
+									? `Убрать лайк с ${chapter.title}`
+									: `Лайкнуть ${chapter.title}`) + ` ${likesFor(chapter)}`}
 							>
-								<div
-									class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 {saved?.isCompleted &&
-									!isCurrent
-										? 'bg-emerald-500/80'
-										: isCurrent
-											? 'bg-primary'
-											: 'bg-primary/60'}"
-									style="width: {saved?.isCompleted && !isCurrent ? 100 : progressPercent}%;"
-								></div>
-								{#each chapterMarkers as marker (marker.id)}
-									{#if marker.end !== null && marker.end > marker.start}
-										<span
-											class="absolute inset-y-0 bg-amber-400/75"
-											style="left: {marker.start}%; width: {marker.end - marker.start}%;"
-										></span>
-									{/if}
-									<span
-										class="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-amber-500"
-										style="left: {marker.start}%;"
-									></span>
-									{#if marker.end !== null}
-										<span
-											class="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-amber-500"
-											style="left: {marker.end}%;"
-										></span>
-									{/if}
-								{/each}
-							</div>
-						{/if}
+								<Heart
+									class="h-3.5 w-3.5 transition-transform active:scale-125 {likedChapterIds.has(
+										audioVersionKey(chapter.id, activeVersionId)
+									)
+										? 'fill-rose-500 text-rose-500'
+										: ''}"
+								/>
+								<span class="font-medium">{likesFor(chapter)}</span>
+							</Button>
+
+							<!-- Comments button for chapter -->
+							<Button
+								variant="ghost"
+								size="icon"
+								class="h-8 w-8 text-muted-foreground hover:text-foreground"
+								onclick={(e) => openComments(e, chapter)}
+								title="Комментарии к главе"
+							>
+								<MessageSquare class="h-4 w-4" />
+							</Button>
+
+							<!-- Chapter download button for the selected audio version. -->
+							{#if isAvailable}
+								<DownloadButton
+									{chapter}
+									version={versionTrack
+										? {
+												versionId: activeVersionId,
+												title: versionTrack.title,
+												audioUrl: versionTrack.audioUrl,
+												durationSeconds: versionTrack.durationSeconds,
+												audioSizeBytes: versionTrack.audioSizeBytes
+											}
+										: undefined}
+									class="h-8 min-w-8"
+								/>
+							{/if}
+						</div>
 					</div>
 				</li>
 			{/each}

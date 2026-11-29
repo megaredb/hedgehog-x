@@ -1,0 +1,376 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
+	import { Badge } from '$lib/components/ui/badge';
+	import { Switch } from '$lib/components/ui/switch';
+	import { formatDuration } from '$lib/utils/time';
+	import { getMediaUrlCandidates } from '$lib/utils/mirror';
+	import { Bookmark as BookmarkIcon, Pause, Play } from '@lucide/svelte';
+
+	export interface BookmarkEditorTarget {
+		title: string;
+		subtitle?: string | null;
+		audioUrl?: string | null;
+		durationSeconds: number;
+		initialStart: number;
+		initialEnd?: number | null;
+		initialNote?: string | null;
+	}
+
+	export interface BookmarkSavePayload {
+		timestampSeconds: number;
+		endTimestampSeconds: number | null;
+		note: string;
+	}
+
+	interface Props {
+		open: boolean;
+		mode: 'create' | 'edit';
+		target: BookmarkEditorTarget | null;
+		saving?: boolean;
+		saved?: boolean;
+		onSave: (payload: BookmarkSavePayload) => void | Promise<void>;
+		onClose?: () => void;
+	}
+
+	let {
+		open = $bindable(false),
+		mode,
+		target,
+		saving = false,
+		saved = false,
+		onSave,
+		onClose
+	}: Props = $props();
+
+	let startSeconds = $state(0);
+	let hasEnd = $state(false);
+	let endSeconds = $state(30);
+	let note = $state('');
+
+	let previewAudio: HTMLAudioElement | null = null;
+	let isPreviewPlaying = $state(false);
+	let previewTime = $state(0);
+	let previewCandidateIndex = 0;
+	let initializedKey = '';
+
+	const maxDuration = $derived(Math.max(10, Math.ceil(target?.durationSeconds || 300)));
+
+	$effect(() => {
+		if (!open || !target) {
+			initializedKey = '';
+			stopPreview();
+			return;
+		}
+		const key = `${mode}:${target.title}:${target.initialStart}:${target.initialEnd ?? ''}:${target.initialNote ?? ''}`;
+		if (key === initializedKey) return;
+		initializedKey = key;
+
+		const safeStart = Math.max(0, Math.min(maxDuration - 1, Math.floor(target.initialStart || 0)));
+		const initialHasEnd = target.initialEnd != null && target.initialEnd > safeStart;
+		const safeEnd = initialHasEnd
+			? Math.min(maxDuration, Math.max(safeStart + 1, Math.floor(target.initialEnd!)))
+			: Math.min(maxDuration, safeStart + 30);
+
+		startSeconds = safeStart;
+		hasEnd = initialHasEnd;
+		endSeconds = safeEnd;
+		note = target.initialNote?.trim() ?? '';
+		previewTime = safeStart;
+	});
+
+	const selectionLeftPct = $derived(
+		maxDuration > 0 ? Math.max(0, Math.min(100, (startSeconds / maxDuration) * 100)) : 0
+	);
+	const selectionWidthPct = $derived(
+		hasEnd && maxDuration > 0
+			? Math.max(
+					0,
+					Math.min(100 - selectionLeftPct, ((endSeconds - startSeconds) / maxDuration) * 100)
+				)
+			: 0
+	);
+	const playheadPct = $derived(
+		maxDuration > 0 ? Math.max(0, Math.min(100, (previewTime / maxDuration) * 100)) : 0
+	);
+	const fragmentDuration = $derived(hasEnd ? Math.max(0, endSeconds - startSeconds) : 0);
+
+	function setStart(next: number) {
+		const clamped = Math.max(0, Math.min(maxDuration - 1, Math.floor(next)));
+		startSeconds = clamped;
+		if (endSeconds <= clamped) {
+			endSeconds = Math.min(maxDuration, clamped + 30);
+		}
+		previewTime = clamped;
+	}
+
+	function setEnd(next: number) {
+		endSeconds = Math.max(startSeconds + 1, Math.min(maxDuration, Math.floor(next)));
+	}
+
+	function toggleHasEnd(checked: boolean) {
+		hasEnd = checked;
+		if (checked && endSeconds <= startSeconds) {
+			endSeconds = Math.min(maxDuration, startSeconds + 30);
+		}
+	}
+
+	function stopPreview() {
+		if (previewAudio) {
+			previewAudio.pause();
+			previewAudio.src = '';
+			previewAudio = null;
+		}
+		isPreviewPlaying = false;
+	}
+
+	async function togglePreview() {
+		if (!target?.audioUrl) return;
+		if (isPreviewPlaying && previewAudio) {
+			previewAudio.pause();
+			isPreviewPlaying = false;
+			return;
+		}
+
+		stopPreview();
+		const candidates = getMediaUrlCandidates(target.audioUrl);
+		if (candidates.length === 0) return;
+
+		const audio = new Audio();
+		audio.preload = 'metadata';
+		previewCandidateIndex = 0;
+		previewAudio = audio;
+
+		audio.addEventListener('timeupdate', () => {
+			previewTime = audio.currentTime;
+			if (hasEnd && audio.currentTime >= endSeconds) {
+				audio.pause();
+				isPreviewPlaying = false;
+				previewTime = startSeconds;
+			}
+		});
+		audio.addEventListener('pause', () => {
+			isPreviewPlaying = false;
+		});
+		audio.addEventListener('error', () => {
+			if (previewCandidateIndex + 1 < candidates.length) {
+				previewCandidateIndex += 1;
+				audio.src = candidates[previewCandidateIndex];
+				audio.load();
+			} else {
+				isPreviewPlaying = false;
+			}
+		});
+
+		audio.src = candidates[0];
+		const playStart = async () => {
+			try {
+				audio.currentTime = startSeconds;
+				previewTime = startSeconds;
+				await audio.play();
+				isPreviewPlaying = true;
+			} catch {
+				isPreviewPlaying = false;
+			}
+		};
+
+		if (audio.readyState >= 1) {
+			await playStart();
+		} else {
+			audio.addEventListener(
+				'loadedmetadata',
+				() => {
+					void playStart();
+				},
+				{ once: true }
+			);
+			audio.load();
+		}
+	}
+
+	function handleClose() {
+		stopPreview();
+		open = false;
+		onClose?.();
+	}
+
+	async function submit() {
+		stopPreview();
+		await onSave({
+			timestampSeconds: startSeconds,
+			endTimestampSeconds: hasEnd && endSeconds > startSeconds ? endSeconds : null,
+			note: note.trim()
+		});
+	}
+
+	onDestroy(stopPreview);
+</script>
+
+<BaseModal
+	bind:open
+	title={mode === 'create' ? 'Добавить закладку' : 'Редактировать закладку'}
+	description={target
+		? target.subtitle
+			? `${target.title} · ${target.subtitle}`
+			: target.title
+		: undefined}
+	widthClass="sm:max-w-lg"
+	onClose={handleClose}
+>
+	{#if target}
+		<div class="space-y-4 py-1">
+			<!-- Interactive chapter timeline range visualizer -->
+			<div class="space-y-3 rounded-2xl border border-border/60 bg-muted/25 p-4">
+				<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+					<span class="inline-flex items-center gap-1.5 font-semibold text-foreground">
+						<BookmarkIcon class="h-3.5 w-3.5 text-primary" />
+						<span>{hasEnd ? 'Фрагмент закладки' : 'Метка на таймлайне'}</span>
+					</span>
+					<Badge variant="secondary" class="font-mono text-[11px]">
+						{#if hasEnd}
+							{formatDuration(startSeconds)} – {formatDuration(endSeconds)} ({formatDuration(
+								fragmentDuration
+							)})
+						{:else}
+							{formatDuration(startSeconds)}
+						{/if}
+					</Badge>
+				</div>
+
+				<!-- Visual timeline bar -->
+				<div class="space-y-2">
+					<div class="relative h-3 w-full overflow-hidden rounded-full bg-muted">
+						{#if hasEnd}
+							<div
+								class="absolute top-0 h-full rounded-full bg-primary/80 transition-all"
+								style="left: {selectionLeftPct}%; width: {selectionWidthPct}%;"
+							></div>
+						{:else}
+							<div
+								class="absolute top-0 h-full w-1.5 -translate-x-1/2 rounded-full bg-primary"
+								style="left: {selectionLeftPct}%;"
+							></div>
+						{/if}
+						{#if isPreviewPlaying}
+							<div
+								class="absolute top-0 h-full w-0.5 bg-foreground"
+								style="left: {playheadPct}%;"
+							></div>
+						{/if}
+					</div>
+
+					<div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
+						<span class="text-muted-foreground">Указать конец фрагмента</span>
+						<Switch
+							checked={hasEnd}
+							onCheckedChange={toggleHasEnd}
+							aria-label="Указать конец фрагмента"
+						/>
+					</div>
+
+					<!-- Range slider(s) -->
+					<div class="grid gap-2 {hasEnd ? 'sm:grid-cols-2' : ''}">
+						<label class="space-y-1 text-[11px] text-muted-foreground">
+							<span class="flex justify-between">
+								<span>Начало</span>
+								<span class="font-mono text-foreground">{formatDuration(startSeconds)}</span>
+							</span>
+							<input
+								type="range"
+								min={0}
+								max={Math.max(1, maxDuration - 1)}
+								step={1}
+								value={startSeconds}
+								oninput={(e) => setStart(Number(e.currentTarget.value))}
+								class="w-full accent-primary"
+							/>
+						</label>
+						{#if hasEnd}
+							<label class="space-y-1 text-[11px] text-muted-foreground">
+								<span class="flex justify-between">
+									<span>Конец</span>
+									<span class="font-mono text-foreground">{formatDuration(endSeconds)}</span>
+								</span>
+								<input
+									type="range"
+									min={Math.min(maxDuration, startSeconds + 1)}
+									max={maxDuration}
+									step={1}
+									value={endSeconds}
+									oninput={(e) => setEnd(Number(e.currentTarget.value))}
+									class="w-full accent-primary"
+								/>
+							</label>
+						{/if}
+					</div>
+				</div>
+
+				<!-- Precise timecode inputs + preview play -->
+				<div class="flex flex-wrap items-end gap-2 pt-1">
+					<div class="min-w-[110px] flex-1">
+						<TimecodeInput
+							label="Точное начало"
+							value={startSeconds}
+							onchange={(v) => setStart(v)}
+						/>
+					</div>
+					{#if hasEnd}
+						<div class="min-w-[110px] flex-1">
+							<TimecodeInput
+								label="Точный конец"
+								value={endSeconds}
+								min={startSeconds + 1}
+								onchange={(v) => setEnd(v)}
+							/>
+						</div>
+					{/if}
+					{#if target.audioUrl}
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							class="h-9 gap-1.5"
+							onclick={togglePreview}
+						>
+							{#if isPreviewPlaying}
+								<Pause class="h-3.5 w-3.5 fill-current" />
+								<span>Стоп</span>
+							{:else}
+								<Play class="h-3.5 w-3.5 fill-current" />
+								<span>Превью</span>
+							{/if}
+						</Button>
+					{/if}
+				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<label for="bookmark-editor-note" class="text-xs font-medium text-muted-foreground">
+					Заметка (необязательно)
+				</label>
+				<Input
+					id="bookmark-editor-note"
+					bind:value={note}
+					placeholder="Например: любимая цитата или важный момент"
+					maxlength={500}
+				/>
+			</div>
+		</div>
+	{/if}
+
+	{#snippet footer()}
+		<Button variant="outline" onclick={handleClose}>Отмена</Button>
+		<Button onclick={submit} disabled={saving || (hasEnd && endSeconds <= startSeconds)}>
+			{#if saved}
+				Сохранено!
+			{:else if saving}
+				Сохранение…
+			{:else}
+				Сохранить
+			{/if}
+		</Button>
+	{/snippet}
+</BaseModal>

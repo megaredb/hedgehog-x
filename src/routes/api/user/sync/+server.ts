@@ -469,7 +469,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					await tx
 						.update(listeningHistory)
 						.set({
-							endedAt: sql`GREATEST(${listeningHistory.endedAt}, ${item.endedAt})`,
+							endedAt: sql`GREATEST(${listeningHistory.endedAt}, ${item.endedAt.toISOString()}::timestamptz)`,
 							endPositionSeconds: item.endPositionSeconds,
 							listenedSeconds: sql`GREATEST(${listeningHistory.listenedSeconds}, ${item.listenedSeconds})`,
 							isCompleted: sql`${listeningHistory.isCompleted} OR ${item.isCompleted}`

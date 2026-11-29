@@ -114,7 +114,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			"media-src 'self' blob: https:",
 			"connect-src 'self' https:",
 			"font-src 'self' data:",
-			"frame-src 'self' https://t.me https://telegram.org",
+			"frame-src 'self' https:",
 			"object-src 'none'",
 			"base-uri 'self'",
 			"form-action 'self' https://t.me",

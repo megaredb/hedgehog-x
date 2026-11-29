@@ -22,6 +22,7 @@
 	import VolumeBookmarksTab from '$lib/components/volume/VolumeBookmarksTab.svelte';
 	import TelegramComments from '$lib/components/comments/TelegramComments.svelte';
 	import VolumeCompletionModal from '$lib/components/volume/VolumeCompletionModal.svelte';
+	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/components/seo';
 	import {
 		Bookmark as BookmarkIcon,
@@ -409,6 +410,9 @@
 			</div>
 		</Tabs.Content>
 	</Tabs.Root>
+	<div class="mt-8">
+		<AdSlot placement="volume_below_chapters" />
+	</div>
 </main>
 
 <!-- Volume completion modal -->

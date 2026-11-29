@@ -23,6 +23,7 @@
 	import {
 		Check,
 		Coins,
+		Crown,
 		Heart,
 		Image as ImageIcon,
 		Info,
@@ -1506,7 +1507,7 @@
 			<aside
 				class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/50 bg-card/90 {isChatCollapsed
 					? 'hidden'
-					: ''} shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:w-[420px] lg:flex-none max-lg:landscape:w-[48%] max-lg:landscape:flex-none {mobileTab ===
+					: ''} shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:w-[340px] lg:flex-none xl:w-[360px] max-lg:landscape:w-[46%] max-lg:landscape:flex-none {mobileTab ===
 					'overview' ||
 				mobileTab === 'illustrations' ||
 				mobileTab === 'donate'
@@ -1681,7 +1682,7 @@
 					</div>
 				</div>
 				<header
-					class="border-b border-border/40 p-3 max-lg:hidden max-lg:landscape:p-2 {mobileTab !==
+					class="border-b border-border/40 px-3 py-2 max-lg:hidden max-lg:landscape:p-2 {mobileTab !==
 					'info'
 						? 'max-lg:portrait:hidden'
 						: ''} {landscapeTab !== 'info' ? 'max-lg:landscape:hidden' : ''}"
@@ -1820,7 +1821,7 @@
 					<div
 						bind:this={messagesEl}
 						onscroll={handleChatScroll}
-						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {mobileTab !==
+						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-1.5 overflow-x-hidden overflow-y-auto px-2.5 py-2 {mobileTab !==
 						'chat'
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
@@ -1850,40 +1851,46 @@
 									<div
 										id={'broadcast-message-' + message.id}
 										in:fly={{ y: 8, duration: 180 }}
-										class="chat-message-row flex w-full min-w-0 items-start gap-2.5"
+										class="chat-message-row flex w-full min-w-0 items-start gap-2 rounded-lg px-1 py-0.5 transition-colors hover:bg-muted/25"
 										class:blurred={taggedSpoiler}
 										class:has-reply={Boolean(message.replyToId)}
 									>
-										<div class="relative shrink-0 pt-0.5">
+										<div class="relative shrink-0 pt-0.5 pr-0.5 pb-0.5">
 											<div
-												class="rounded-full p-0.5 {lifetime
-													? 'bg-amber-400/20 ring-2 ring-amber-400'
-													: subscribed
-														? 'bg-emerald-400/15 ring-2 ring-emerald-400'
-														: 'ring-1 ring-border'}"
+												class="rounded-full {subscribed ? 'p-[1.5px]' : 'border border-border/70'}"
+												style={subscribed
+													? `background-color: ${lifetime ? '#fbbf24' : '#10b981'}`
+													: undefined}
 											>
 												{#if message.avatar}<img
 														src={message.avatar}
 														alt=""
-														class="h-8 w-8 rounded-full object-cover"
+														class="h-6.5 w-6.5 rounded-full object-cover"
 														loading="lazy"
 													/>{:else}<div
-														class="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary"
+														class="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary"
 													>
 														{message.name.charAt(0).toUpperCase()}
 													</div>{/if}
 											</div>
 											{#if subscribed}<span
-													class="absolute -right-1 -bottom-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ring-card {lifetime
+													class="absolute right-0 bottom-0 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold ring-1 ring-card {lifetime
 														? 'bg-amber-400 text-amber-950'
-														: 'bg-emerald-500 text-white'}"
+														: 'bg-emerald-700 text-white'}"
 													title={lifetime ? 'Вечная подписка' : 'Активная подписка'}
-													>{lifetime ? '∞' : '♛'}</span
+													aria-hidden="true"
+													>{#if lifetime}∞{:else}<Crown class="h-2 w-2" />{/if}</span
 												>{/if}
 										</div>
 										<div class="min-w-0 flex-1">
 											<div class="flex items-center gap-1.5">
-												<span class="truncate text-[11px] font-semibold">{message.name}</span>
+												<span
+													class="truncate text-[11px] leading-tight font-semibold {lifetime
+														? 'text-amber-500 dark:text-amber-300'
+														: subscribed
+															? 'text-emerald-600 dark:text-emerald-400'
+															: 'text-foreground/90'}">{message.name}</span
+												>
 
 												{#if kind === 'published'}<span
 														class="ml-auto shrink-0 font-mono text-[9px] text-muted-foreground"
@@ -1891,11 +1898,11 @@
 													>{/if}
 											</div>
 											<div
-												class="chat-message-bubble mt-1 max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-2 transition-colors duration-500 {lifetime
-													? 'border-amber-400/25 bg-amber-500/10'
+												class="chat-message-bubble mt-0.5 max-w-full min-w-0 rounded-xl rounded-tl-sm border px-2 py-1 transition-colors duration-300 {lifetime
+													? 'border-amber-400/25 bg-amber-500/8'
 													: subscribed
-														? 'border-emerald-400/20 bg-emerald-500/8'
-														: 'border-border/50 bg-muted/50'}"
+														? 'border-emerald-400/20 bg-emerald-500/6'
+														: 'border-border/40 bg-muted/35'}"
 												style={highlightedMessageId === message.id
 													? 'background-color: color-mix(in oklch, var(--color-primary) 16%, transparent);'
 													: ''}
@@ -1917,7 +1924,7 @@
 													</button>
 												{/if}
 												{#if bodyText}<p
-														class="text-xs leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
+														class="text-[12px] leading-snug [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
 													>
 														{#each bodySegments as segment, index (index)}{#if segment.mention}<span
 																	class="font-semibold text-sky-400">{segment.text}</span
@@ -1970,7 +1977,7 @@
 													</button>
 												{/if}
 												{#if chatOpen}
-													<div class="mt-1.5 flex items-end gap-1">
+													<div class="mt-1 flex items-end gap-1">
 														<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
 															{#if kind === 'published'}
 																{#each Object.entries(message.reactions ?? {}).sort((a, b) => b[1] - a[1]) as [emoji, count] (emoji)}
@@ -2219,12 +2226,11 @@
 		flex: 0 0 auto;
 		height: auto;
 		min-height: 0;
-		contain: layout paint;
 	}
 
 	.chat-message-row.has-reply {
 		max-height: 10rem;
-		overflow: hidden;
+		overflow-y: hidden;
 	}
 
 	.chat-message-bubble {

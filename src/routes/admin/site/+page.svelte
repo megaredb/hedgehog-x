@@ -37,6 +37,7 @@
 		Radio,
 		Languages,
 		Link2,
+		Megaphone,
 		Plus,
 		Save,
 		Server,
@@ -48,6 +49,7 @@
 		Users,
 		Wallet
 	} from '@lucide/svelte';
+	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
 	import {
 		CRYPTO_NETWORK_COINS,
 		CRYPTO_NETWORK_COLORS,
@@ -64,7 +66,7 @@
 	} from '$lib/types/site';
 	import type { ActionData, PageData } from './$types';
 
-	type PageKey = 'about' | 'support' | 'community' | 'settings';
+	type PageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -72,16 +74,21 @@
 		{ key: 'about', label: 'О сайте', icon: Info },
 		{ key: 'support', label: 'Поддержать', icon: Heart },
 		{ key: 'community', label: 'Сообщество', icon: Users },
+		{ key: 'ads', label: 'Реклама', icon: Megaphone },
 		{ key: 'settings', label: 'Настройки', icon: Settings }
 	];
 	const initialTab = page.url.searchParams.get('tab');
 	let activePage = $state<PageKey>(
-		initialTab === 'support' || initialTab === 'community' || initialTab === 'settings'
+		initialTab === 'support' ||
+			initialTab === 'community' ||
+			initialTab === 'ads' ||
+			initialTab === 'settings'
 			? initialTab
 			: 'about'
 	);
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
+	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 	type PreviewData = {
 		qrValue: string;
@@ -183,7 +190,11 @@
 	$effect(() => {
 		const tab = page.url.searchParams.get('tab');
 		if (
-			(tab === 'about' || tab === 'support' || tab === 'community' || tab === 'settings') &&
+			(tab === 'about' ||
+				tab === 'support' ||
+				tab === 'community' ||
+				tab === 'ads' ||
+				tab === 'settings') &&
 			tab !== activePage
 		) {
 			activePage = tab;
@@ -266,6 +277,29 @@
 
 	function removeMirror(id: string) {
 		mirrors = mirrors.filter((mirror) => mirror.id !== id);
+	}
+
+	function addAdBanner() {
+		const id = `banner-${globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Date.now()}`;
+		adSettings.banners = [
+			...adSettings.banners,
+			{
+				id,
+				enabled: true,
+				placement: 'all',
+				title: '',
+				description: '',
+				ctaLabel: 'Подробнее',
+				targetUrl: '',
+				imageUrl: '',
+				accentColor: '',
+				weight: 10
+			}
+		];
+	}
+
+	function removeAdBanner(id: string) {
+		adSettings.banners = adSettings.banners.filter((banner) => banner.id !== id);
 	}
 
 	function addDeveloper() {
@@ -398,7 +432,7 @@
 				{tab.label}
 			</button>
 		{/each}
-		{#if activePage !== 'settings'}
+		{#if activePage !== 'settings' && activePage !== 'ads'}
 			<a
 				href={resolve(
 					activePage === 'about' ? '/about' : activePage === 'support' ? '/support' : '/community'
@@ -412,6 +446,250 @@
 			</a>
 		{/if}
 	</div>
+
+	{#if activePage === 'ads'}
+		<form
+			method="POST"
+			action="?/saveAdSettings"
+			use:enhance={() =>
+				async ({ update }) => {
+					await update({ reset: false });
+				}}
+			class="space-y-6"
+		>
+			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
+
+			<Card class="border-border/60">
+				<CardHeader class="pb-3">
+					<CardTitle class="flex items-center gap-2 text-base">
+						<Megaphone class="h-4 w-4 text-primary" /> Унифицированный модуль рекламы
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						Управляйте показом рекламы глобально и выбирайте источник для каждого слота: свои
+						промо-баннеры, Яндекс РСЯ или внешний HTTPS iframe.
+					</CardDescription>
+				</CardHeader>
+				<CardContent class="space-y-3">
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Включить рекламу на сайте</p>
+							<p class="text-xs text-muted-foreground">
+								Глобальный рубильник. При выключении все рекламные слоты полностью скрыты.
+							</p>
+						</div>
+						<Switch bind:checked={adSettings.adsEnabled} aria-label="Включить рекламу на сайте" />
+					</div>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Скрывать рекламу для подписчиков и админов</p>
+							<p class="text-xs text-muted-foreground">
+								Пользователи с активной подпиской не будут видеть рекламные блоки.
+							</p>
+						</div>
+						<Switch
+							bind:checked={adSettings.hideForSubscribers}
+							aria-label="Скрывать рекламу для подписчиков"
+						/>
+					</div>
+				</CardContent>
+			</Card>
+
+			<Card class="border-border/60">
+				<CardHeader class="pb-3">
+					<CardTitle class="text-base">Слоты и провайдеры</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						Для каждого места на сайте можно выбрать свой провайдер и фиксированную высоту (без
+						дёргания вёрстки).
+					</CardDescription>
+				</CardHeader>
+				<CardContent class="space-y-3">
+					{#each AD_PLACEMENT_IDS as placementId (placementId)}
+						{@const meta = AD_PLACEMENT_META[placementId]}
+						{@const slot = adSettings.placements[placementId]}
+						<div class="space-y-3 rounded-xl border bg-card p-4">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<p class="text-sm font-semibold">{meta.label}</p>
+									<p class="text-xs text-muted-foreground">{meta.description}</p>
+								</div>
+								<label class="flex items-center gap-2 text-xs text-muted-foreground">
+									Активен
+									<Switch bind:checked={slot.enabled} aria-label={`Слот ${meta.label}`} />
+								</label>
+							</div>
+
+							<div class="grid gap-3 sm:grid-cols-3">
+								<div class="space-y-1">
+									<Label class="text-xs">Провайдер</Label>
+									<select
+										bind:value={slot.provider}
+										class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
+									>
+										<option value="custom">Свои баннеры</option>
+										<option value="yandex_rtb">Яндекс РСЯ (RTB)</option>
+										<option value="external_iframe">Внешний сервис (iframe)</option>
+									</select>
+								</div>
+
+								<div class="space-y-1">
+									<Label class="text-xs">Высота блока, px</Label>
+									<Input
+										type="number"
+										min={60}
+										max={420}
+										bind:value={slot.heightPx}
+										class="font-mono text-xs"
+									/>
+								</div>
+
+								{#if slot.provider === 'yandex_rtb'}
+									<div class="space-y-1">
+										<Label class="text-xs">ID блока РСЯ (blockId)</Label>
+										<Input
+											bind:value={slot.yandexBlockId}
+											placeholder="R-A-123456-1"
+											maxlength={64}
+											class="font-mono text-xs"
+										/>
+									</div>
+								{:else if slot.provider === 'external_iframe'}
+									<div class="space-y-1">
+										<Label class="text-xs">HTTPS URL iframe</Label>
+										<Input
+											bind:value={slot.iframeUrl}
+											placeholder="https://partner.example.com/banner"
+											maxlength={1024}
+											class="text-xs"
+										/>
+									</div>
+								{:else}
+									<div class="flex items-end pb-2 text-xs text-muted-foreground">
+										Используются активные баннеры из списка ниже.
+									</div>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</CardContent>
+			</Card>
+
+			<Card class="border-border/60">
+				<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+					<div>
+						<CardTitle class="text-base">Свои баннеры ({adSettings.banners.length})</CardTitle>
+						<CardDescription class="mt-1 text-xs">
+							Промо-карточки для слотов в режиме «Свои баннеры». Вес задаёт частоту ротации.
+						</CardDescription>
+					</div>
+					<Button type="button" size="sm" variant="outline" class="gap-1.5" onclick={addAdBanner}>
+						<Plus class="h-4 w-4" /> Добавить баннер
+					</Button>
+				</CardHeader>
+				<CardContent class="space-y-3">
+					{#if adSettings.banners.length === 0}
+						<p
+							class="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground"
+						>
+							Собственных баннеров пока нет. Нажмите «Добавить баннер», чтобы создать первый.
+						</p>
+					{:else}
+						{#each adSettings.banners as banner (banner.id)}
+							<div class="space-y-3 rounded-xl border bg-card p-4">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<div class="flex items-center gap-2">
+										<select
+											bind:value={banner.placement}
+											class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+										>
+											<option value="all">Все слоты</option>
+											{#each AD_PLACEMENT_IDS as pid (pid)}
+												<option value={pid}>{AD_PLACEMENT_META[pid].label}</option>
+											{/each}
+										</select>
+										<label class="flex items-center gap-1.5 text-xs text-muted-foreground">
+											Вес
+											<Input
+												type="number"
+												min={1}
+												max={100}
+												bind:value={banner.weight}
+												class="h-8 w-16 font-mono text-xs"
+											/>
+										</label>
+									</div>
+									<div class="flex items-center gap-2">
+										<label class="flex items-center gap-2 text-xs text-muted-foreground">
+											Включён
+											<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
+										</label>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											class="h-8 w-8 text-muted-foreground hover:text-destructive"
+											onclick={() => removeAdBanner(banner.id)}
+											aria-label="Удалить баннер"
+										>
+											<Trash2 class="h-4 w-4" />
+										</Button>
+									</div>
+								</div>
+
+								<div class="grid gap-3 sm:grid-cols-2">
+									<div class="space-y-1">
+										<Label class="text-xs">Заголовок *</Label>
+										<Input
+											bind:value={banner.title}
+											maxlength={120}
+											placeholder="Поддержите озвучку на Boosty"
+										/>
+									</div>
+									<div class="space-y-1">
+										<Label class="text-xs">Текст кнопки</Label>
+										<Input bind:value={banner.ctaLabel} maxlength={40} placeholder="Подробнее" />
+									</div>
+									<div class="space-y-1 sm:col-span-2">
+										<Label class="text-xs">Описание</Label>
+										<Input
+											bind:value={banner.description}
+											maxlength={260}
+											placeholder="Короткое описание предложения..."
+										/>
+									</div>
+									<div class="space-y-1">
+										<Label class="text-xs">Ссылка перехода (URL или /путь)</Label>
+										<Input
+											bind:value={banner.targetUrl}
+											maxlength={1024}
+											placeholder="/subscription или https://..."
+										/>
+									</div>
+									<div class="space-y-1">
+										<Label class="text-xs">Изображение (URL или /путь)</Label>
+										<Input
+											bind:value={banner.imageUrl}
+											maxlength={1024}
+											placeholder="/logo.webp или https://..."
+										/>
+									</div>
+								</div>
+							</div>
+						{/each}
+					{/if}
+				</CardContent>
+			</Card>
+
+			<div class="flex justify-end">
+				<Button type="submit" size="sm" class="gap-1.5">
+					<Save class="h-4 w-4" /> Сохранить настройки рекламы
+				</Button>
+			</div>
+		</form>
+	{/if}
 
 	{#if activePage === 'settings'}
 		<Card class="border-border/60">

@@ -1,25 +1,31 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import type { OfflineBook, OfflineBookmark, OfflineChapter, OfflineVolume } from '$lib/client/db';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { Button } from '$lib/components/ui/button';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import ShareClipModal from '$lib/components/share/ShareClipModal.svelte';
-	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
-	import { Input } from '$lib/components/ui/input';
+	import BookmarkEditorModal, {
+		type BookmarkEditorTarget,
+		type BookmarkSavePayload
+	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import { formatVolumeLabel } from '$lib/utils/format';
 	import {
 		Bookmark,
 		BookOpen,
+		Check,
 		Clock,
+		Crown,
+		Loader2,
 		Pencil,
 		Play,
 		Quote,
-		Scissors,
 		Search,
+		Share2,
 		Trash2
 	} from '@lucide/svelte';
 
@@ -45,27 +51,26 @@
 	let bookmarkToDelete = $state<OfflineBookmark | null>(null);
 	let isDeleteModalOpen = $state(false);
 	let bookmarkToEdit = $state<OfflineBookmark | null>(null);
+	let editTarget = $state<BookmarkEditorTarget | null>(null);
 	let isEditModalOpen = $state(false);
-	let editStart = $state(0);
-	let editEnd = $state<number | null>(null);
-	let editNote = $state('');
 	let isSavingEdit = $state(false);
-	let isClipModalOpen = $state(false);
-	let clipTarget = $state<{
-		chapterId: string;
-		versionId?: string;
-		chapterTitle: string;
-		audioUrl?: string;
-		durationSeconds: number;
-		bookTitle?: string | null;
-		volumeLabel?: string | null;
-		initialStart: number;
-		initialEnd?: number | null;
-		initialNote?: string | null;
-	} | null>(null);
+	let sharingBookmarkId = $state<string | null>(null);
+	let copiedBookmarkId = $state<string | null>(null);
+	let shareErrorModalOpen = $state(false);
+	let shareErrorText = $state('');
+	let shareNeedsSub = $state(false);
 
-	function openClipModal(bookmark: OfflineBookmark) {
+	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+
+	async function handleShareBookmark(bookmark: OfflineBookmark) {
 		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		if (!chapter || sharingBookmarkId) return;
+		if (!canShareClip) {
+			shareNeedsSub = true;
+			shareErrorText = 'Создание ссылки на аудиофрагмент доступно слушателям с активной подпиской.';
+			shareErrorModalOpen = true;
+			return;
+		}
 		const versionId = bookmark.versionId ?? 'default';
 		const altVersion =
 			versionId !== 'default'
@@ -73,20 +78,29 @@
 						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
 					)
 				: undefined;
-		if (!chapter) return;
-		clipTarget = {
-			chapterId: chapter.id,
-			versionId,
-			chapterTitle: altVersion?.title || chapter.title,
-			audioUrl: altVersion?.audioUrl || chapter.audioUrl,
-			durationSeconds: altVersion?.durationSeconds || chapter.durationSeconds,
-			bookTitle: book?.title ?? null,
-			volumeLabel: volume ? formatVolumeLabel(volume) : null,
-			initialStart: bookmark.timestampSeconds,
-			initialEnd: bookmark.endTimestampSeconds ?? null,
-			initialNote: bookmark.note ?? null
-		};
-		isClipModalOpen = true;
+		sharingBookmarkId = bookmark.id;
+		try {
+			const res = await shareBookmarkClip({
+				chapterId: chapter.id,
+				versionId,
+				startSeconds: bookmark.timestampSeconds,
+				endSeconds: bookmark.endTimestampSeconds ?? null,
+				durationSeconds: altVersion?.durationSeconds || chapter.durationSeconds,
+				note: bookmark.note ?? null
+			});
+			if (!res.ok) {
+				shareNeedsSub = Boolean(res.needsSubscription);
+				shareErrorText = res.error;
+				shareErrorModalOpen = true;
+				return;
+			}
+			copiedBookmarkId = bookmark.id;
+			setTimeout(() => {
+				if (copiedBookmarkId === bookmark.id) copiedBookmarkId = null;
+			}, 2500);
+		} finally {
+			sharingBookmarkId = null;
+		}
 	}
 
 	let searchQuery = $state('');
@@ -203,24 +217,39 @@
 	}
 
 	function openEditModal(bookmark: OfflineBookmark) {
+		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		const versionId = bookmark.versionId ?? 'default';
+		const altVersion =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
 		bookmarkToEdit = bookmark;
-		editStart = bookmark.timestampSeconds;
-		editEnd = bookmark.endTimestampSeconds ?? null;
-		editNote = bookmark.note;
+		editTarget = {
+			title: altVersion?.title || chapter?.title || 'Глава',
+			subtitle: volume?.title ?? null,
+			audioUrl: altVersion?.audioUrl || chapter?.audioUrl || null,
+			durationSeconds: altVersion?.durationSeconds || chapter?.durationSeconds || 300,
+			initialStart: bookmark.timestampSeconds,
+			initialEnd: bookmark.endTimestampSeconds ?? null,
+			initialNote: bookmark.note ?? ''
+		};
 		isEditModalOpen = true;
 	}
 
-	async function saveEdit() {
+	async function saveEdit(payload: BookmarkSavePayload) {
 		if (!bookmarkToEdit || isSavingEdit) return;
 		isSavingEdit = true;
 		try {
 			await bookmarkService.updateBookmark(bookmarkToEdit.id, {
-				timestampSeconds: editStart,
-				endTimestampSeconds: editEnd,
-				note: editNote
+				timestampSeconds: payload.timestampSeconds,
+				endTimestampSeconds: payload.endTimestampSeconds,
+				note: payload.note
 			});
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
+			editTarget = null;
 		} finally {
 			isSavingEdit = false;
 		}
@@ -371,12 +400,23 @@
 									<Button
 										variant="ghost"
 										size="icon"
-										class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary"
-										onclick={() => openClipModal(bookmark)}
-										title="Поделиться фрагментом"
-										aria-label="Поделиться фрагментом"
+										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === bookmark.id
+											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+											: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
+										onclick={() => handleShareBookmark(bookmark)}
+										disabled={sharingBookmarkId === bookmark.id}
+										title={copiedBookmarkId === bookmark.id
+											? 'Ссылка скопирована!'
+											: 'Скопировать ссылку на фрагмент'}
+										aria-label="Поделиться закладкой"
 									>
-										<Scissors class="h-4 w-4" />
+										{#if sharingBookmarkId === bookmark.id}
+											<Loader2 class="h-4 w-4 animate-spin" />
+										{:else if copiedBookmarkId === bookmark.id}
+											<Check class="h-4 w-4" />
+										{:else}
+											<Share2 class="h-4 w-4" />
+										{/if}
 									</Button>
 								{/if}
 								<Button
@@ -408,53 +448,17 @@
 	{/if}
 </div>
 
-<BaseModal
+<BookmarkEditorModal
 	bind:open={isEditModalOpen}
-	title="Редактировать закладку"
-	description="Измените таймкод, конец фрагмента или заметку."
->
-	<div class="space-y-4 py-2">
-		<div class="grid grid-cols-2 gap-3">
-			<TimecodeInput
-				label="Начало"
-				value={editStart}
-				onchange={(value) => {
-					editStart = value;
-					if (editEnd !== null && editEnd <= value) editEnd = null;
-				}}
-			/>
-			<div>
-				<label class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-					<input
-						type="checkbox"
-						checked={editEnd !== null}
-						onchange={(event) => {
-							editEnd = event.currentTarget.checked ? editStart + 30 : null;
-						}}
-					/>
-					Конец фрагмента
-				</label>
-				{#if editEnd !== null}
-					<TimecodeInput
-						value={editEnd}
-						min={editStart + 1}
-						onchange={(value) => (editEnd = value)}
-					/>
-				{:else}
-					<p class="px-1 py-2 text-xs text-muted-foreground">До конца главы</p>
-				{/if}
-			</div>
-		</div>
-		<label class="block space-y-1.5 text-sm">
-			<span class="font-medium">Заметка</span>
-			<Input bind:value={editNote} maxlength={500} />
-		</label>
-	</div>
-	{#snippet footer()}
-		<Button variant="outline" onclick={() => (isEditModalOpen = false)}>Отмена</Button>
-		<Button onclick={saveEdit} disabled={isSavingEdit}>Сохранить</Button>
-	{/snippet}
-</BaseModal>
+	mode="edit"
+	target={editTarget}
+	saving={isSavingEdit}
+	onSave={saveEdit}
+	onClose={() => {
+		bookmarkToEdit = null;
+		editTarget = null;
+	}}
+/>
 
 <ConfirmModal
 	bind:open={isDeleteModalOpen}
@@ -469,10 +473,19 @@
 	onConfirm={confirmDelete}
 />
 
-<ShareClipModal
-	bind:open={isClipModalOpen}
-	target={clipTarget}
-	onClose={() => {
-		clipTarget = null;
-	}}
-/>
+<BaseModal
+	bind:open={shareErrorModalOpen}
+	title={shareNeedsSub ? 'Функция по подписке' : 'Не удалось поделиться'}
+	description={shareErrorText}
+	widthClass="sm:max-w-sm"
+>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}>Закрыть</Button>
+		{#if shareNeedsSub}
+			<Button href={resolve('/subscription')} class="gap-1.5">
+				<Crown class="h-4 w-4" />
+				<span>Оформить подписку</span>
+			</Button>
+		{/if}
+	{/snippet}
+</BaseModal>

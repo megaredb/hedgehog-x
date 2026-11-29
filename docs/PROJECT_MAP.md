@@ -15,8 +15,8 @@
 | Файлов `+server.ts`          |                             25 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      36 (32 доменные + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               38 (`0000–0037`) | `ls drizzle/*.sql`                                               |
+| Таблиц БД                    |      40 (36 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |               40 (`0000–0039`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             38 | `find src -name '*.test.ts'`                                     |
@@ -323,6 +323,8 @@ analytics, версии озвучки, видео/порядок/главная
 | `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                         |
 | `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`, `listening_history` |
 | `0037`   | `user.show_in_donors_list`, `user.show_donation_amount`, `shared_clips`                          |
+| `0038`   | `sync_rooms`, `sync_room_participants`, `sync_room_messages`, `sync_room_reactions`              |
+| `0039`   | удаление `sync_rooms`, `sync_room_participants`, `sync_room_messages`, `sync_room_reactions`     |
 
 ### 8.7. Seed
 

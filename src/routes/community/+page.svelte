@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Users, Bell, MessageCircle, Sparkles, ExternalLink } from '@lucide/svelte';
+	import { Bell, MessageCircle, Sparkles, ExternalLink } from '@lucide/svelte';
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 
 	let { data } = $props();
@@ -24,25 +24,6 @@
 </svelte:head>
 
 <div class="layout-content space-y-10 py-6 md:py-10">
-	<!-- Page Header -->
-	<div class="text-center sm:text-left">
-		<div
-			class="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
-		>
-			<Users class="h-3.5 w-3.5" />
-			<span>Клуб слушателей</span>
-		</div>
-		<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">{data.page.title}</h1>
-		<p class="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-			{data.page.intro}
-		</p>
-		{#if data.page.content}
-			<p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-				{data.page.content}
-			</p>
-		{/if}
-	</div>
-
 	<!-- Social networks grid -->
 	{#if socialLinks.length > 0}
 		<div>

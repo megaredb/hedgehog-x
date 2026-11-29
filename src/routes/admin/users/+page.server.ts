@@ -6,13 +6,18 @@ import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import {
+	adjustManualDays,
+	adjustUserDonations,
+	deleteUserDonation,
 	grantManual,
 	getSubscriptionSummaries,
 	getSubscriptionSummary,
 	listSubscriptionEvents,
+	listUserDonations,
 	restoreSubscription,
 	revokeManual,
 	setBlocked,
+	setManualExpiry,
 	SubscriptionError
 } from '$lib/server/subscriptions/entitlement';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
@@ -195,6 +200,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const selectedUserId = (url.searchParams.get('user') ?? '').trim();
 	let selectedUser = null;
 	let selectedEvents: Awaited<ReturnType<typeof listSubscriptionEvents>> = [];
+	let selectedDonations: Awaited<ReturnType<typeof listUserDonations>> = [];
 	if (selectedUserId) {
 		const selectedRow = userRows.find((row) => row.id === selectedUserId);
 		if (selectedRow && selectedRow.role !== 'author') {
@@ -212,7 +218,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					lastDonationAt: null
 				}
 			};
-			selectedEvents = await listSubscriptionEvents(selectedRow.id, 100);
+			[selectedEvents, selectedDonations] = await Promise.all([
+				listSubscriptionEvents(selectedRow.id, 100),
+				listUserDonations(selectedRow.id, 30)
+			]);
 		}
 	}
 
@@ -235,6 +244,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		authorUser: authorRow ?? null,
 		selectedUser,
 		selectedEvents,
+		selectedDonations,
 		totalUsers: Number(totalRow?.count ?? 0),
 		providers,
 		filters: { q, role, provider, sort },
@@ -441,6 +451,121 @@ export const actions: Actions = {
 				? 'Выдана вечная подписка'
 				: `Выдано ${result.days ?? 0} ${pluralDays(result.days ?? 0)}`;
 			return { success: true, message, userId };
+		} catch (error) {
+			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
+			throw error;
+		}
+	},
+
+	adjustSubscription: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const admin = locals.user;
+		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const form = await request.formData();
+		const userId = parseUserId(form.get('userId'));
+		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
+		const [target] = await db
+			.select({ role: user.role })
+			.from(user)
+			.where(eq(user.id, userId))
+			.limit(1);
+		if (target?.role === 'author') {
+			return fail(400, { error: 'Автору нельзя изменять подписку из этой панели' });
+		}
+
+		const mode = String(form.get('mode') ?? 'delta_days');
+		const note = String(form.get('note') ?? '').trim() || null;
+
+		try {
+			if (mode === 'delta_days') {
+				const deltaDays = Number(form.get('deltaDays') ?? 0);
+				const res = await adjustManualDays({
+					userId,
+					deltaDays,
+					adminUserId: admin.id,
+					note
+				});
+				const sign = res.deltaDays > 0 ? '+' : '';
+				return {
+					success: true,
+					message: `Срок подписки скорректирован на ${sign}${res.deltaDays} ${pluralDays(Math.abs(res.deltaDays))}`,
+					userId
+				};
+			}
+			if (mode === 'exact_date') {
+				const rawDate = String(form.get('exactDate') ?? '').trim();
+				if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+					return fail(400, { error: 'Укажите корректную дату окончания (ГГГГ-ММ-ДД)', userId });
+				}
+				const expiresAt = new Date(`${rawDate}T23:59:59+03:00`);
+				if (Number.isNaN(expiresAt.getTime())) {
+					return fail(400, { error: 'Некорректная дата окончания', userId });
+				}
+				await setManualExpiry(userId, expiresAt, admin.id, note);
+				return { success: true, message: `Дата окончания обновлена на ${rawDate}`, userId };
+			}
+			if (mode === 'clear') {
+				await setManualExpiry(userId, null, admin.id, note ?? 'Сброс ручной подписки');
+				return { success: true, message: 'Ручная/вечная подписка сброшена', userId };
+			}
+			return fail(400, { error: 'Неизвестный режим корректировки', userId });
+		} catch (error) {
+			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
+			throw error;
+		}
+	},
+
+	adjustDonations: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const admin = locals.user;
+		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const form = await request.formData();
+		const userId = parseUserId(form.get('userId'));
+		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
+		const deltaRub = Number(form.get('deltaRub') ?? 0);
+		const note = String(form.get('note') ?? '').trim() || null;
+
+		try {
+			const res = await adjustUserDonations({
+				userId,
+				deltaRub,
+				adminUserId: admin.id,
+				note
+			});
+			const sign = res.deltaRub > 0 ? '+' : '';
+			return {
+				success: true,
+				message: `Баланс донатов скорректирован на ${sign}${res.deltaRub.toLocaleString('ru-RU')} ₽`,
+				userId
+			};
+		} catch (error) {
+			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
+			throw error;
+		}
+	},
+
+	deleteDonation: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const admin = locals.user;
+		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const form = await request.formData();
+		const userId = parseUserId(form.get('userId'));
+		const donationId = String(form.get('donationId') ?? '').trim();
+		if (!userId || !donationId) return fail(400, { error: 'Некорректные параметры' });
+		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
+
+		try {
+			const res = await deleteUserDonation({
+				donationId,
+				userId,
+				adminUserId: admin.id,
+				note: String(form.get('note') ?? '').trim() || null
+			});
+			return {
+				success: true,
+				message: `Удалена запись доната на ${res.removedRub.toLocaleString('ru-RU')} ₽`,
+				userId
+			};
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
 			throw error;
