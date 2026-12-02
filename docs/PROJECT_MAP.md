@@ -226,7 +226,7 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 
 ## 7. Компоненты
 
-- Каркас: `header/AppNavigation` (сворачиваемый десктоп-сайдбар + мобильный Sheet), `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
+- Каркас: `header/AppNavigation` (сворачиваемый десктоп-сайдбар; состояние — cookie `sidebar_collapsed`, ширина и компактная разметка применяются до отрисовки) + мобильный Sheet, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
 - Закладки: `bookmarks/BookmarkEditorModal` (таймкод, конец фрагмента, заметка, превью).
 - Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `ui/audio/provider`; `ui/audio/player/*`.
 - Контент: `volume/Volume*`, `comments/*`, `share/*`, `seo/*`, `showcase/*`.

@@ -3,7 +3,7 @@ import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadFeatureSettings, loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	const [subscription, mirrors, mediaSettings, featureSettings] = await Promise.all([
 		locals.user ? getSubscriptionSummary(locals.user.id) : null,
 		loadMirrors(),
@@ -15,6 +15,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
 		isAdmin: isAdminRole(locals.user?.role),
+		sidebarCollapsed: cookies.get('sidebar_collapsed') === '1',
 		subscriptionActive: Boolean(subscription?.active),
 		subscriptionLifetime: Boolean(subscription?.isLifetime),
 		subscriptionExpiresAt: subscription?.expiresAt?.toISOString() ?? null

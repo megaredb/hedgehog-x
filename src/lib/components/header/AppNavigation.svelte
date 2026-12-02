@@ -100,7 +100,7 @@
 
 	let y = $state(0);
 	let isMobileMenuOpen = $state(false);
-	let isCollapsed = $state(false);
+	let isCollapsed = $state(Boolean(page.data.sidebarCollapsed));
 	let otherOpen = $state(false);
 	let logoutModalOpen = $state(false);
 	let isSigningOut = $state(false);
@@ -108,8 +108,10 @@
 	function toggleCollapsed() {
 		isCollapsed = !isCollapsed;
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
+		const value = isCollapsed ? '1' : '0';
+		document.cookie = `sidebar_collapsed=${value};path=/;max-age=31536000;SameSite=Lax`;
 		try {
-			localStorage.setItem(SIDEBAR_STORAGE_KEY, isCollapsed ? '1' : '0');
+			localStorage.setItem(SIDEBAR_STORAGE_KEY, value);
 		} catch {
 			// Ignore storage errors (private mode, etc.)
 		}
@@ -128,12 +130,7 @@
 	}
 
 	onMount(() => {
-		try {
-			isCollapsed = localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
-		} catch {
-			// Ignore storage errors
-		}
-		// Keep the pre-paint class (app.html) in sync with the actual state.
+		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		void refreshActiveBroadcast();
 		broadcastTimer = setInterval(refreshActiveBroadcast, 10_000);
