@@ -980,6 +980,8 @@
 										action="?/bookDelete"
 										title={'Удалить книгу «' + book.title + '»?'}
 										description="Все тома, главы, архивные версии и иллюстрации книги будут удалены."
+										requireConfirmation
+										confirmationDescription="Книга, её тома, главы и версии будут удалены из базы данных."
 										onDeleted={() => handleBookDeleted(selected)}
 										onError={notifyError}
 									/>
@@ -1464,6 +1466,8 @@
 																action="?/chapterDelete"
 																title={'Удалить главу «' + chapter.title + '»?'}
 																description="Запись главы и её архивных версий будет удалена из базы данных."
+																requireConfirmation
+																confirmationDescription="Глава и её архивные версии будут удалены из базы данных."
 																checkboxName="deleteFiles"
 																checkboxLabel="Также удалить аудиофайлы главы из R2"
 																checkboxDescription="Файлы, используемые другими главами, останутся в хранилище."

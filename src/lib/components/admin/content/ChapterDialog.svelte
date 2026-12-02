@@ -90,6 +90,7 @@
 	let archivePending = $state(false);
 	let promoteConfirmId = $state<string | null>(null);
 	let deleteConfirmId = $state<string | null>(null);
+	let deleteConfirmChecked = $state(false);
 
 	const isEditing = $derived(Boolean(chapter));
 	const versionsById = $derived(
@@ -299,6 +300,7 @@
 				if (result.type === 'success') {
 					promoteConfirmId = null;
 					deleteConfirmId = null;
+					deleteConfirmChecked = false;
 					await update({ reset: false });
 					onToast('success', successText);
 				} else if (result.type === 'failure') {
@@ -673,25 +675,40 @@
 												method="POST"
 												action="?/audioDelete"
 												use:enhance={deleteEnhance}
-												class="flex items-center gap-1"
+												class="flex flex-col items-end gap-1.5"
 											>
 												<input type="hidden" name="id" value={track.id} />
-												<Button
-													type="submit"
-													size="xs"
-													variant="destructive"
-													disabled={archivePending}
+												<label
+													class="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
 												>
-													Удалить
-												</Button>
-												<Button
-													type="button"
-													size="xs"
-													variant="ghost"
-													onclick={() => (deleteConfirmId = null)}
-												>
-													Отмена
-												</Button>
+													<input
+														type="checkbox"
+														bind:checked={deleteConfirmChecked}
+														class="h-3.5 w-3.5 rounded border-input accent-destructive"
+													/>
+													Подтверждаю удаление
+												</label>
+												<div class="flex items-center gap-1">
+													<Button
+														type="submit"
+														size="xs"
+														variant="destructive"
+														disabled={archivePending || !deleteConfirmChecked}
+													>
+														Удалить
+													</Button>
+													<Button
+														type="button"
+														size="xs"
+														variant="ghost"
+														onclick={() => {
+															deleteConfirmId = null;
+															deleteConfirmChecked = false;
+														}}
+													>
+														Отмена
+													</Button>
+												</div>
 											</form>
 										{:else}
 											<Button
@@ -701,7 +718,10 @@
 												title="Удалить архивную версию"
 												aria-label={'Удалить архивную версию ' + track.title}
 												disabled={archivePending}
-												onclick={() => (deleteConfirmId = track.id)}
+												onclick={() => {
+													deleteConfirmId = track.id;
+													deleteConfirmChecked = false;
+												}}
 											>
 												<Trash2 class="h-3.5 w-3.5" />
 											</Button>

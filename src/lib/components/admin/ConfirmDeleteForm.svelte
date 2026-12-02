@@ -16,6 +16,10 @@
 		checkboxLabel?: string;
 		checkboxDescription?: string;
 		checkboxDefaultChecked?: boolean;
+		/** Requires an explicit "I understand" checkbox before confirming (safety for destructive deletes). */
+		requireConfirmation?: boolean;
+		confirmationLabel?: string;
+		confirmationDescription?: string;
 		onDeleted?: () => void;
 		onError?: (message: string) => void;
 	}
@@ -31,6 +35,9 @@
 		checkboxLabel = '',
 		checkboxDescription = '',
 		checkboxDefaultChecked = false,
+		requireConfirmation = false,
+		confirmationLabel = 'Я понимаю, что действие необратимо',
+		confirmationDescription = '',
 		onDeleted,
 		onError
 	}: Props = $props();
@@ -38,10 +45,12 @@
 	let open = $state(false);
 	let pending = $state(false);
 	let checkboxChecked = $state(false);
+	let confirmed = $state(false);
 	let formEl: HTMLFormElement | null = $state(null);
 
 	function openModal() {
 		checkboxChecked = checkboxDefaultChecked;
+		confirmed = false;
 		open = true;
 	}
 
@@ -65,6 +74,7 @@
 
 	function confirm() {
 		if (pending) return;
+		if (requireConfirmation && !confirmed) return;
 		formEl?.requestSubmit();
 	}
 </script>
@@ -101,24 +111,44 @@
 	{description}
 	confirmLabel={buttonLabel}
 	confirming={pending}
+	confirmDisabled={requireConfirmation && !confirmed}
 	onConfirm={confirm}
 	onCancel={() => (open = false)}
 >
-	{#if checkboxName && checkboxLabel}
-		<label
-			class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
-		>
-			<input
-				type="checkbox"
-				bind:checked={checkboxChecked}
-				class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
-			/>
-			<span class="space-y-0.5">
-				<span class="block font-medium text-foreground">{checkboxLabel}</span>
-				{#if checkboxDescription}
-					<span class="block text-[11px] text-muted-foreground">{checkboxDescription}</span>
-				{/if}
-			</span>
-		</label>
-	{/if}
+	<div class="space-y-2">
+		{#if requireConfirmation}
+			<label
+				class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
+			>
+				<input
+					type="checkbox"
+					bind:checked={confirmed}
+					class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
+				/>
+				<span class="space-y-0.5">
+					<span class="block font-medium text-foreground">{confirmationLabel}</span>
+					{#if confirmationDescription}
+						<span class="block text-[11px] text-muted-foreground">{confirmationDescription}</span>
+					{/if}
+				</span>
+			</label>
+		{/if}
+		{#if checkboxName && checkboxLabel}
+			<label
+				class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
+			>
+				<input
+					type="checkbox"
+					bind:checked={checkboxChecked}
+					class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
+				/>
+				<span class="space-y-0.5">
+					<span class="block font-medium text-foreground">{checkboxLabel}</span>
+					{#if checkboxDescription}
+						<span class="block text-[11px] text-muted-foreground">{checkboxDescription}</span>
+					{/if}
+				</span>
+			</label>
+		{/if}
+	</div>
 </ConfirmModal>
