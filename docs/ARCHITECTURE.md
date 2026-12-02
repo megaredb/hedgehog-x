@@ -309,7 +309,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 - `/admin` — counts + активные подписчики + recent books.
 - `/admin/content` — 13 actions: книги/тома/главы (published)/версии/
-  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации.
+  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации;
+  удаление тома/главы — с чекбоксом «также удалить файлы из R2» (off по умолчанию).
 - `/admin/broadcasts` — создание эфира на главе, расписание (datetime-local
   вводится и показывается в Europe/Moscow, в БД хранится UTC), флаги
   `saveRecording/publishAfterEnd/chatEnabled`, старт (публикует главу),
@@ -321,6 +322,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
   feedback URL, media/mirrors.
 - R2 pipeline: лимиты 15/500/100 МиБ, magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
+  При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
+  проверяются по books/volumes/chapters/chapterAudioVersions/illustrations/
+  broadcasts и удаляются только неиспользуемые (`removeUnreferencedMedia`);
+  без флага файлы сохраняются.
 - Ограничения: нет пагинации content/users; файл буферизуется в память;
   нет транскодинга.
 

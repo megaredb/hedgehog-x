@@ -1463,7 +1463,10 @@
 																id={chapter.id}
 																action="?/chapterDelete"
 																title={'Удалить главу «' + chapter.title + '»?'}
-																description="Аудио и архивные версии главы также будут удалены."
+																description="Запись главы и её архивных версий будет удалена из базы данных."
+																checkboxName="deleteFiles"
+																checkboxLabel="Также удалить аудиофайлы главы из R2"
+																checkboxDescription="Файлы, используемые другими главами, останутся в хранилище."
 																onDeleted={() => handleChapterDeleted(chapter.id)}
 																onError={notifyError}
 															/>

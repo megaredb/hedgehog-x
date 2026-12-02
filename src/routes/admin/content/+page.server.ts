@@ -3,6 +3,7 @@ import { isUniqueViolation } from '$lib/server/db/errors';
 import {
 	audioVersions,
 	books,
+	broadcasts,
 	chapters,
 	chapterAudioVersions,
 	chapterIllustrations,
@@ -25,6 +26,7 @@ import {
 import { fail, type Actions } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
 import { slugify } from '$lib/utils/slugify';
+import { collectUniqueMediaUrls, filterUnreferencedUrls } from '$lib/admin/content-helpers';
 import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
 import type { PageServerLoad } from './$types';
 import type {
@@ -624,6 +626,68 @@ async function removeAudioIfUnreferenced(audioUrl: string): Promise<void> {
 		await deleteFromStorage(audioUrl);
 	} catch {
 		// Best-effort cleanup: the database change already succeeded.
+	}
+}
+
+async function removeUnreferencedMedia(candidateUrls: string[]): Promise<void> {
+	const unique = collectUniqueMediaUrls(candidateUrls);
+	if (unique.length === 0) return;
+
+	try {
+		const [bookRefs, volumeRefs, chapterRefs, versionRefs, illustrationRefs, broadcastRefs] =
+			await Promise.all([
+				db
+					.select({
+						coverUrl: books.coverUrl,
+						homeImageUrl: books.homeImageUrl,
+						homeVideoUrl: books.homeVideoUrl
+					})
+					.from(books)
+					.where(
+						or(
+							inArray(books.coverUrl, unique),
+							inArray(books.homeImageUrl, unique),
+							inArray(books.homeVideoUrl, unique)
+						)
+					),
+				db
+					.select({ coverUrl: volumes.coverUrl })
+					.from(volumes)
+					.where(inArray(volumes.coverUrl, unique)),
+				db
+					.select({ audioUrl: chapters.audioUrl })
+					.from(chapters)
+					.where(inArray(chapters.audioUrl, unique)),
+				db
+					.select({ audioUrl: chapterAudioVersions.audioUrl })
+					.from(chapterAudioVersions)
+					.where(inArray(chapterAudioVersions.audioUrl, unique)),
+				db
+					.select({ imageUrl: illustrations.imageUrl })
+					.from(illustrations)
+					.where(inArray(illustrations.imageUrl, unique)),
+				db
+					.select({ coverUrl: broadcasts.coverUrl })
+					.from(broadcasts)
+					.where(inArray(broadcasts.coverUrl, unique))
+			]);
+
+		const referenced: Array<string | null | undefined> = [];
+		for (const row of bookRefs) {
+			referenced.push(row.coverUrl, row.homeImageUrl, row.homeVideoUrl);
+		}
+		for (const row of volumeRefs) referenced.push(row.coverUrl);
+		for (const row of chapterRefs) referenced.push(row.audioUrl);
+		for (const row of versionRefs) referenced.push(row.audioUrl);
+		for (const row of illustrationRefs) referenced.push(row.imageUrl);
+		for (const row of broadcastRefs) referenced.push(row.coverUrl);
+
+		const orphans = filterUnreferencedUrls(unique, referenced);
+		for (const url of orphans) {
+			await deleteFromStorage(url).catch(() => {});
+		}
+	} catch {
+		// Best-effort cleanup: the database deletion already succeeded.
 	}
 }
 
@@ -1401,10 +1465,41 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const form = await request.formData();
 		const id = text(form, 'id');
+		const deleteFiles = form.get('deleteFiles') === 'true';
 		if (!id) return fail(400, { error: 'ID обязателен' });
 		try {
-			// R2 objects are intentionally preserved when a volume is deleted.
+			let candidateUrls: string[] = [];
+			if (deleteFiles) {
+				const [volumeRows, chapterRows, illustrationRows] = await Promise.all([
+					db.select({ coverUrl: volumes.coverUrl }).from(volumes).where(eq(volumes.id, id)),
+					db
+						.select({ id: chapters.id, audioUrl: chapters.audioUrl })
+						.from(chapters)
+						.where(eq(chapters.volumeId, id)),
+					db
+						.select({ imageUrl: illustrations.imageUrl })
+						.from(illustrations)
+						.where(eq(illustrations.volumeId, id))
+				]);
+				const chapterIds = chapterRows.map((row) => row.id);
+				const versionRows = chapterIds.length
+					? await db
+							.select({ audioUrl: chapterAudioVersions.audioUrl })
+							.from(chapterAudioVersions)
+							.where(inArray(chapterAudioVersions.chapterId, chapterIds))
+					: [];
+				candidateUrls = collectUniqueMediaUrls([
+					...volumeRows.map((row) => row.coverUrl),
+					...chapterRows.map((row) => row.audioUrl),
+					...versionRows.map((row) => row.audioUrl),
+					...illustrationRows.map((row) => row.imageUrl)
+				]);
+			}
+
 			await db.delete(volumes).where(eq(volumes.id, id));
+			if (deleteFiles && candidateUrls.length > 0) {
+				await removeUnreferencedMedia(candidateUrls);
+			}
 			return { success: true };
 		} catch (e) {
 			return fail(500, {
@@ -1417,10 +1512,28 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const form = await request.formData();
 		const id = text(form, 'id');
+		const deleteFiles = form.get('deleteFiles') === 'true';
 		if (!id) return fail(400, { error: 'ID обязателен' });
 		try {
-			// R2 objects are intentionally preserved when a chapter is deleted.
+			let candidateUrls: string[] = [];
+			if (deleteFiles) {
+				const [chapterRows, versionRows] = await Promise.all([
+					db.select({ audioUrl: chapters.audioUrl }).from(chapters).where(eq(chapters.id, id)),
+					db
+						.select({ audioUrl: chapterAudioVersions.audioUrl })
+						.from(chapterAudioVersions)
+						.where(eq(chapterAudioVersions.chapterId, id))
+				]);
+				candidateUrls = collectUniqueMediaUrls([
+					...chapterRows.map((row) => row.audioUrl),
+					...versionRows.map((row) => row.audioUrl)
+				]);
+			}
+
 			await db.delete(chapters).where(eq(chapters.id, id));
+			if (deleteFiles && candidateUrls.length > 0) {
+				await removeUnreferencedMedia(candidateUrls);
+			}
 			return { success: true };
 		} catch (e) {
 			return fail(500, {

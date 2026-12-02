@@ -172,8 +172,11 @@
 				id={volume?.id ?? ''}
 				action="?/volumeDelete"
 				title={'Удалить том «' + (volume?.title ?? '') + '»?'}
-				description="Все главы, версии озвучки и иллюстрации этого тома также будут удалены."
+				description="Все главы, версии озвучки и иллюстрации этого тома будут удалены из базы данных."
 				text="Удалить том"
+				checkboxName="deleteFiles"
+				checkboxLabel="Также удалить файлы из R2 (обложка, иллюстрации, аудио)"
+				checkboxDescription="Файлы, на которые ссылаются другие тома или главы, останутся в хранилище."
 				onDeleted={handleDeleted}
 				onError={handleDeleteError}
 			/>
