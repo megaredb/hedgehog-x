@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      35 (31 доменная + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               39 (`0000–0038`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               40 (`0000–0039`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             41 | `find src -name '*.test.ts'`                                     |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                        |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 39 миграций `0000–0038` + `meta/` (39 snapshot'ов, `_journal.json`)                                                                                                               |
+| `drizzle/`                                                                   | 40 миграций `0000–0039` + `meta/` (40 snapshot'ов, `_journal.json`)                                                                                                               |
 | `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
 | `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
@@ -67,6 +67,7 @@
 | `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                      |
 | `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты, крипто-кошельки (GRAM/XAUT и др.), Telegram Wallet, QR                                  |
 | `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»          |
+| `/clip/[id]`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `shared_clips`, `chapters`, `volumes`, `books`, `bookmarks`                                           | Публичная карточка-плеер фрагмента (5–180 с), OG-теги; «Сохранить в закладки» только с подпиской       |
 | `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                              |
 | `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published broadcasts                                                                             | Список эфиров и записей                                                                                |
 | `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress                                                      | Live/scheduled countdown/replay, чат, реакции, иллюстрации, донат, OG                                  |
@@ -109,6 +110,9 @@
 | `GET /api/user/delete`          | —                | —                                                                       | 405                                                                                                      |
 | `POST /api/user/progress/clear` | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                        |
 | `POST /api/user/privacy`        | обязательна      | —                                                                       | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                       |
+| `GET/POST /api/clips`           | обязательна      | POST: подписка (или admin/author); 5–180 с; 20/10 мин                   | Создаёт/возвращает `shared_clips`; `private, no-store`                                                   |
+| `DELETE /api/clips/[id]`        | обязательна      | владелец или full admin                                                 | Удаляет `shared_clips`; `private, no-store`                                                              |
+| `POST /api/clips/[id]/save`     | обязательна      | подписка (или admin/author)                                             | Копирует фрагмент в `bookmarks` пользователя; идемпотентно; `private, no-store`                          |
 | `POST /api/user/history/clear`  | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                         |
 | `POST /api/analytics/listen`    | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                     |
 | `GET /api/media/[...key]`       | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback                                                               |
@@ -322,6 +326,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                |
 | `0037`   | `listening_history` (сессии прослушивания)                                                 |
 | `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                    |
+| `0039`   | `shared_clips` (публичные аудиофрагменты)                                                  |
 
 ### 8.7. Seed
 

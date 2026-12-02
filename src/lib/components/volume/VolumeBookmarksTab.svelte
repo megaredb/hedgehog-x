@@ -1,16 +1,33 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import type { OfflineBook, OfflineBookmark, OfflineChapter, OfflineVolume } from '$lib/client/db';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { Button } from '$lib/components/ui/button';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import BookmarkEditorModal, {
 		type BookmarkEditorTarget,
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import { Bookmark, BookOpen, Clock, Pencil, Play, Quote, Search, Trash2 } from '@lucide/svelte';
+	import {
+		Bookmark,
+		BookOpen,
+		Check,
+		Clock,
+		Crown,
+		Loader2,
+		Pencil,
+		Play,
+		Quote,
+		Search,
+		Share2,
+		Trash2
+	} from '@lucide/svelte';
 
 	interface ChapterAudioVersion {
 		chapterId: string;
@@ -37,6 +54,55 @@
 	let editTarget = $state<BookmarkEditorTarget | null>(null);
 	let isEditModalOpen = $state(false);
 	let isSavingEdit = $state(false);
+	let sharingBookmarkId = $state<string | null>(null);
+	let copiedBookmarkId = $state<string | null>(null);
+	let shareErrorModalOpen = $state(false);
+	let shareErrorText = $state('');
+	let shareNeedsSub = $state(false);
+
+	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+
+	async function handleShareBookmark(bookmark: OfflineBookmark) {
+		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		if (!chapter || sharingBookmarkId) return;
+		if (!canShareClip) {
+			shareNeedsSub = true;
+			shareErrorText = 'Создание ссылки на аудиофрагмент доступно слушателям с активной подпиской.';
+			shareErrorModalOpen = true;
+			return;
+		}
+		const versionId = bookmark.versionId ?? 'default';
+		const altVersion =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
+		sharingBookmarkId = bookmark.id;
+		try {
+			const res = await shareBookmarkClip({
+				chapterId: chapter.id,
+				versionId,
+				startSeconds: bookmark.timestampSeconds,
+				endSeconds: bookmark.endTimestampSeconds ?? null,
+				durationSeconds: altVersion?.durationSeconds || chapter.durationSeconds,
+				note: bookmark.note ?? null
+			});
+			if (!res.ok) {
+				shareNeedsSub = Boolean(res.needsSubscription);
+				shareErrorText = res.error;
+				shareErrorModalOpen = true;
+				return;
+			}
+			copiedBookmarkId = bookmark.id;
+			setTimeout(() => {
+				if (copiedBookmarkId === bookmark.id) copiedBookmarkId = null;
+			}, 2500);
+		} finally {
+			sharingBookmarkId = null;
+		}
+	}
+
 	let searchQuery = $state('');
 	let sortBy = $state<'new' | 'old' | 'chapter'>('new');
 
@@ -330,6 +396,29 @@
 									<Play class="h-3.5 w-3.5 fill-current" />
 									<span>Слушать фрагмент</span>
 								</Button>
+								{#if chapter}
+									<Button
+										variant="ghost"
+										size="icon"
+										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === bookmark.id
+											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+											: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
+										onclick={() => handleShareBookmark(bookmark)}
+										disabled={sharingBookmarkId === bookmark.id}
+										title={copiedBookmarkId === bookmark.id
+											? 'Ссылка скопирована!'
+											: 'Скопировать ссылку на фрагмент'}
+										aria-label="Поделиться закладкой"
+									>
+										{#if sharingBookmarkId === bookmark.id}
+											<Loader2 class="h-4 w-4 animate-spin" />
+										{:else if copiedBookmarkId === bookmark.id}
+											<Check class="h-4 w-4" />
+										{:else}
+											<Share2 class="h-4 w-4" />
+										{/if}
+									</Button>
+								{/if}
 								<Button
 									variant="ghost"
 									size="icon"
@@ -383,3 +472,20 @@
 	}}
 	onConfirm={confirmDelete}
 />
+
+<BaseModal
+	bind:open={shareErrorModalOpen}
+	title={shareNeedsSub ? 'Функция по подписке' : 'Не удалось поделиться'}
+	description={shareErrorText}
+	widthClass="sm:max-w-sm"
+>
+	{#snippet footer()}
+		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}>Закрыть</Button>
+		{#if shareNeedsSub}
+			<Button href={resolve('/subscription')} class="gap-1.5">
+				<Crown class="h-4 w-4" />
+				<span>Оформить подписку</span>
+			</Button>
+		{/if}
+	{/snippet}
+</BaseModal>

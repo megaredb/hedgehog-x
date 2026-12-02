@@ -283,6 +283,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   агрегатов);
   приватность (`show_in_donors_list`, `show_donation_amount` default false)
   настраивается пользователем через `POST /api/user/privacy` в `/profile`.
+- **Фрагменты закладок (`/clip/[id]`):** `POST /api/clips` создаёт публичную
+  ссылку на фрагмент 5–180 с — только с активной подпиской (admin/author всегда);
+  `POST /api/clips/[id]/save` копирует фрагмент в личные `bookmarks` текущего
+  пользователя, тоже только с подпиской (идемпотентно, гость → 401). Прослушивание
+  по ссылке открыто всем.
 
 ## 8. Аналитика
 
