@@ -182,7 +182,7 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 
 ### 5.5. Service worker и page cache
 
-- precache `__WB_MANIFEST`;
+- precache `__WB_MANIFEST` (без `.webm`-видео);
 - NavigationRoute NetworkFirst 3 с, 200, denylist из `PAGE_CACHE_DENYLIST`;
   fallback: точный кэш → `/` → offline HTML;
 - audio CacheFirst, RangeRequests (только same-origin или CORS-запросы), 40 записей/30 дней;
