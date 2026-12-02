@@ -7,6 +7,7 @@
 	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Badge } from '$lib/components/ui/badge';
@@ -169,7 +170,7 @@
 
 <svelte:head>
 	{#if volume?.coverUrl}
-		<link rel="preload" as="image" href={volume.coverUrl} fetchpriority="high" />
+		<link rel="preload" as="image" href={resolveMediaUrl(volume.coverUrl)} fetchpriority="high" />
 	{/if}
 </svelte:head>
 

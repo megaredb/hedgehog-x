@@ -1,15 +1,17 @@
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
-import { loadMirrors } from '$lib/server/site-settings';
+import { loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
-	const [subscription, mirrors] = await Promise.all([
+	const [subscription, mirrors, mediaSettings] = await Promise.all([
 		locals.user ? getSubscriptionSummary(locals.user.id) : null,
-		loadMirrors()
+		loadMirrors(),
+		loadMediaSettings()
 	]);
 	return {
 		mirrors,
+		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		isAdmin: isAdminRole(locals.user?.role),
 		subscriptionActive: Boolean(subscription?.active),
 		subscriptionLifetime: Boolean(subscription?.isLifetime),

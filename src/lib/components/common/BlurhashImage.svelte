@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/utils';
+	import { getMediaUrlCandidates } from '$lib/utils/mirror';
 
 	interface Props {
 		src: string | null | undefined;
@@ -31,6 +32,20 @@
 	}: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
+	const candidates = $derived(getMediaUrlCandidates(src));
+	let candidateIndex = $state(0);
+	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
+
+	$effect(() => {
+		void src;
+		candidateIndex = 0;
+	});
+
+	function handleImageError() {
+		if (candidateIndex + 1 < candidates.length) {
+			candidateIndex += 1;
+		}
+	}
 
 	$effect(() => {
 		if (!canvas || !blurhash) return;
@@ -57,9 +72,9 @@
 			aria-hidden="true"
 		></canvas>
 	{/if}
-	{#if src}
+	{#if resolvedSrc}
 		<img
-			{src}
+			src={resolvedSrc}
 			{alt}
 			{width}
 			{height}
@@ -67,6 +82,7 @@
 			{fetchpriority}
 			{decoding}
 			{sizes}
+			onerror={handleImageError}
 			class={cn('absolute inset-0 h-full w-full object-cover', imgClass)}
 		/>
 	{/if}

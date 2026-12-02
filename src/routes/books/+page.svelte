@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Search, BookOpen, Layers } from '@lucide/svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { strings } from '$lib/constants/strings';
 
 	let { data }: { data: PageData } = $props();
@@ -24,7 +25,12 @@
 	<title>Каталог | HEDGEHOG.INC</title>
 	<meta name="description" content="Все аудиокниги HEDGEHOG.INC: описания, тома и главы." />
 	{#if data.books[0]?.coverUrl}
-		<link rel="preload" as="image" href={data.books[0].coverUrl} fetchpriority="high" />
+		<link
+			rel="preload"
+			as="image"
+			href={resolveMediaUrl(data.books[0].coverUrl)}
+			fetchpriority="high"
+		/>
 	{/if}
 </svelte:head>
 

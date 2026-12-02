@@ -5,6 +5,7 @@
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
 	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 
 	let { data } = $props();
 
@@ -49,7 +50,7 @@
 <svelte:head>
 	{#each volumes.slice(0, 4) as volume (volume.id)}
 		{#if volume.coverUrl}
-			<link rel="preload" as="image" href={volume.coverUrl} fetchpriority="high" />
+			<link rel="preload" as="image" href={resolveMediaUrl(volume.coverUrl)} fetchpriority="high" />
 		{/if}
 	{/each}
 </svelte:head>

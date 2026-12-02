@@ -172,18 +172,20 @@ signOut сначала флашит очереди (online). `blocked` акка�
 
 ### 5.4. Аудио
 
-Одна загрузка одновременно; `fetch(url?_cors=1)`, fallback-зеркало, резерв
-50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
+Одна загрузка одновременно; при отключённом прокси (`mediaProxyEnabled=false`
+по умолчанию) `/api/media/*` резолвится напрямую в активный CDN-домен с
+цепочкой fallback: активный CDN → резервное зеркало → `/api/media/*`;
+резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
 queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
-`html-audio` ищет OPFS → legacy audio-cache → URL.
+`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты.
 
 ### 5.5. Service worker и page cache
 
 - precache `__WB_MANIFEST`;
 - NavigationRoute NetworkFirst 3 с, 200, denylist из `PAGE_CACHE_DENYLIST`;
   fallback: точный кэш → `/` → offline HTML;
-- audio CacheFirst, RangeRequests, 40 записей/30 дней;
+- audio CacheFirst, RangeRequests (только same-origin или CORS-запросы), 40 записей/30 дней;
 - install `skipWaiting`, activate `clients.claim`;
 - `afterNavigate` использует тот же denylist, поэтому personal/subscription/
   broadcasts/api не попадают в pages-cache.

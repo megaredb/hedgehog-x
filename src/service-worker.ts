@@ -56,8 +56,16 @@ const navigationRoute = new NavigationRoute(
 registerRoute(navigationRoute);
 
 // 3. Audio caching configuration with seekable Range requests
+// Cross-origin no-cors audio streams yield opaque responses that RangeRequestsPlugin cannot slice;
+// offline downloaded chapters are served from OPFS directly by htmlAudio.
+const AUDIO_EXT_RE = /\.(?:mp3|m4a|ogg|opus|aac|wav)$/i;
 registerRoute(
-	({ request }) => request.destination === 'audio' || request.url.endsWith('.mp3'),
+	({ request, url }) => {
+		if (request.method !== 'GET') return false;
+		const isAudio = request.destination === 'audio' || AUDIO_EXT_RE.test(url.pathname);
+		if (!isAudio) return false;
+		return url.origin === self.location.origin || request.mode === 'cors';
+	},
 	new CacheFirst({
 		cacheName: 'audio-cache',
 		plugins: [

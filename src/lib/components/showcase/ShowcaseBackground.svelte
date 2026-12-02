@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 
 	let {
 		books,
@@ -14,6 +15,21 @@
 
 	// Video element references for playback management
 	let videoElements = $state<(HTMLVideoElement | null)[]>([]);
+	let videoCandidateIndices = $state<Record<string, number>>({});
+
+	function videoSrcFor(book: ShowcaseBook): string {
+		const candidates = getMediaUrlCandidates(book.bgVideo);
+		const idx = videoCandidateIndices[book.id] ?? 0;
+		return candidates[idx] ?? candidates[0] ?? '';
+	}
+
+	function handleVideoError(book: ShowcaseBook) {
+		const candidates = getMediaUrlCandidates(book.bgVideo);
+		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
+		if (next < candidates.length) {
+			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
+		}
+	}
 
 	// Play active video and pause inactive videos
 	$effect(() => {
@@ -33,7 +49,7 @@
 
 <svelte:head>
 	{#if books[0]?.bgImage}
-		<link rel="preload" as="image" href={books[0].bgImage} fetchpriority="high" />
+		<link rel="preload" as="image" href={resolveMediaUrl(books[0].bgImage)} fetchpriority="high" />
 	{/if}
 </svelte:head>
 
@@ -66,7 +82,8 @@
 			{#if book.bgVideo}
 				<video
 					bind:this={videoElements[i]}
-					src={book.bgVideo}
+					src={videoSrcFor(book)}
+					onerror={() => handleVideoError(book)}
 					preload="none"
 					loop
 					muted
