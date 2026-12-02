@@ -57,7 +57,7 @@
 | `/books`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | книги + counts                                                                                        | Каталог, клиентский фильтр; считаются только опубликованные главы                                      |
 | `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список, 12 томов, OG, фоновый sync; 404                                                          |
 | `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal |
-| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Пагинация, play, edit, delete                                                                          |
+| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Поиск, фильтры (книга/тип), сортировка, пагинация, play, редактор (таймкод/заметка), delete            |
 | `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Группировка по дням, пагинация, play, полная очистка                                                   |
 | `/downloads`                 | `+page.svelte`                                                           | каркас          | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`                                            | Очередь, сохранённые тома, удаление с предупреждением о чатах                                          |
 | `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                |
@@ -222,6 +222,7 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 ## 7. Компоненты
 
 - Каркас: `header/AppNavigation`, `BroadcastRail`, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
+- Закладки: `bookmarks/BookmarkEditorModal` (таймкод, конец фрагмента, заметка, превью).
 - Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `ui/audio/provider`; `ui/audio/player/*`.
 - Контент: `volume/Volume*`, `comments/*`, `share/*`, `seo/*`, `showcase/*`.
 - Трансляции/сайт: `broadcasts` внутри страницы; `header/BroadcastRail`.
