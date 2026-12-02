@@ -270,57 +270,17 @@
 							aria-label="Указать конец фрагмента"
 						/>
 					</div>
-
-					<!-- Range slider(s) -->
-					<div class="grid gap-2 {hasEnd ? 'sm:grid-cols-2' : ''}">
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span class="flex justify-between">
-								<span>Начало</span>
-								<span class="font-mono text-foreground">{formatDuration(startSeconds)}</span>
-							</span>
-							<input
-								type="range"
-								min={0}
-								max={Math.max(1, maxDuration - 1)}
-								step={1}
-								value={startSeconds}
-								oninput={(e) => setStart(Number(e.currentTarget.value))}
-								class="w-full accent-primary"
-							/>
-						</label>
-						{#if hasEnd}
-							<label class="space-y-1 text-[11px] text-muted-foreground">
-								<span class="flex justify-between">
-									<span>Конец</span>
-									<span class="font-mono text-foreground">{formatDuration(endSeconds)}</span>
-								</span>
-								<input
-									type="range"
-									min={Math.min(maxDuration, startSeconds + 1)}
-									max={maxDuration}
-									step={1}
-									value={endSeconds}
-									oninput={(e) => setEnd(Number(e.currentTarget.value))}
-									class="w-full accent-primary"
-								/>
-							</label>
-						{/if}
-					</div>
 				</div>
 
-				<!-- Precise timecode inputs + preview play -->
+				<!-- Single-line timecode controls + preview play -->
 				<div class="flex flex-wrap items-end gap-2 pt-1">
 					<div class="min-w-[110px] flex-1">
-						<TimecodeInput
-							label="Точное начало"
-							value={startSeconds}
-							onchange={(v) => setStart(v)}
-						/>
+						<TimecodeInput label="Начало" value={startSeconds} onchange={(v) => setStart(v)} />
 					</div>
 					{#if hasEnd}
 						<div class="min-w-[110px] flex-1">
 							<TimecodeInput
-								label="Точный конец"
+								label="Конец"
 								value={endSeconds}
 								min={startSeconds + 1}
 								onchange={(v) => setEnd(v)}
