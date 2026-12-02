@@ -1,10 +1,11 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
 	chapterLikes,
 	volumeLikes,
 	listeningProgress,
+	listeningHistory,
 	bookmarks,
 	chapters,
 	volumes
@@ -51,12 +52,19 @@ export const GET: RequestHandler = async ({ locals }) => {
 		userCreatedAt > 0 &&
 		Math.abs(sessionCreatedAt - userCreatedAt) < 60_000;
 
-	const [userChapterLikes, userVolumeLikes, userProgress, userBookmarks] = await Promise.all([
-		db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)),
-		db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)),
-		db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)),
-		db.select().from(bookmarks).where(eq(bookmarks.userId, user.id))
-	]);
+	const [userChapterLikes, userVolumeLikes, userProgress, userBookmarks, userHistory] =
+		await Promise.all([
+			db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)),
+			db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)),
+			db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)),
+			db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)),
+			db
+				.select()
+				.from(listeningHistory)
+				.where(eq(listeningHistory.userId, user.id))
+				.orderBy(desc(listeningHistory.endedAt))
+				.limit(500)
+		]);
 
 	return json(
 		{
@@ -79,6 +87,17 @@ export const GET: RequestHandler = async ({ locals }) => {
 				progressSeconds: progress.progressSeconds,
 				isCompleted: progress.isCompleted || false,
 				updatedAt: progress.updatedAt?.getTime() || 0
+			})),
+			listeningHistory: userHistory.map((entry) => ({
+				id: entry.id,
+				chapterId: entry.chapterId,
+				versionId: entry.versionId,
+				startedAt: entry.startedAt.getTime(),
+				endedAt: entry.endedAt.getTime(),
+				startPositionSeconds: entry.startPositionSeconds,
+				endPositionSeconds: entry.endPositionSeconds,
+				listenedSeconds: entry.listenedSeconds,
+				isCompleted: entry.isCompleted
 			})),
 			bookmarks: userBookmarks.map((bookmark) => ({
 				id: bookmark.id,
@@ -128,7 +147,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		progressUpdates: body.progressUpdates,
 		bookmarkUpdates: body.bookmarkUpdates,
 		volumeLikeUpdates: body.volumeLikeUpdates,
-		chapterLikeUpdates: body.chapterLikeUpdates
+		chapterLikeUpdates: body.chapterLikeUpdates,
+		historyUpdates: body.historyUpdates
 	};
 	for (const value of Object.values(source)) {
 		if (value !== undefined && !Array.isArray(value))
@@ -240,6 +260,56 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		});
 	}
 
+	const historyUpdates: Array<{
+		id: string;
+		chapterId: string;
+		versionId: string;
+		startedAt: Date;
+		endedAt: Date;
+		startPositionSeconds: number;
+		endPositionSeconds: number;
+		listenedSeconds: number;
+		isCompleted: boolean;
+	}> = [];
+	for (const raw of Array.isArray(source.historyUpdates) ? source.historyUpdates : []) {
+		const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+		const id = text(item?.id, 36);
+		const chapterId = text(item?.chapterId);
+		const startedMs = typeof item?.startedAt === 'number' ? item.startedAt : NaN;
+		const endedMs = typeof item?.endedAt === 'number' ? item.endedAt : NaN;
+		const startPos = time(item?.startPositionSeconds) ?? 0;
+		const endPos = time(item?.endPositionSeconds) ?? 0;
+		const listened =
+			typeof item?.listenedSeconds === 'number' &&
+			Number.isFinite(item.listenedSeconds) &&
+			item.listenedSeconds >= 0 &&
+			item.listenedSeconds <= 86_400
+				? Math.floor(item.listenedSeconds)
+				: 0;
+		if (
+			!id ||
+			!chapterId ||
+			!Number.isFinite(startedMs) ||
+			!Number.isFinite(endedMs) ||
+			startedMs <= 0 ||
+			endedMs < startedMs
+		) {
+			if (errors.length < 5) errors.push('Invalid history update');
+			continue;
+		}
+		historyUpdates.push({
+			id,
+			chapterId,
+			versionId: normalizeVersionId(item?.versionId),
+			startedAt: new Date(startedMs),
+			endedAt: new Date(endedMs),
+			startPositionSeconds: startPos,
+			endPositionSeconds: endPos,
+			listenedSeconds: listened,
+			isCompleted: item?.isCompleted === true
+		});
+	}
+
 	try {
 		const result = await db.transaction(async (tx) => {
 			const chapterIds = [
@@ -248,7 +318,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					...bookmarkUpdates
 						.filter((item) => item.action === 'upsert')
 						.map((item) => item.chapterId),
-					...chapterLikeUpdates.map((item) => item.chapterId)
+					...chapterLikeUpdates.map((item) => item.chapterId),
+					...historyUpdates.map((item) => item.chapterId)
 				])
 			];
 			const volumeIds = [...new Set(volumeLikeUpdates.map((item) => item.volumeId))];
@@ -269,7 +340,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					(item) => item.action === 'upsert' && !knownChapterIds.has(item.chapterId)
 				).length +
 				chapterLikeUpdates.filter((item) => !knownChapterIds.has(item.chapterId)).length +
-				volumeLikeUpdates.filter((item) => !knownVolumeIds.has(item.volumeId)).length;
+				volumeLikeUpdates.filter((item) => !knownVolumeIds.has(item.volumeId)).length +
+				historyUpdates.filter((item) => !knownChapterIds.has(item.chapterId)).length;
 			const validProgress = progress.filter((item) => knownChapterIds.has(item.chapterId));
 			const validBookmarks = bookmarkUpdates.filter(
 				(item) => item.action === 'delete' || knownChapterIds.has(item.chapterId)
@@ -280,6 +352,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			const validVolumeLikes = volumeLikeUpdates.filter((item) =>
 				knownVolumeIds.has(item.volumeId)
 			);
+			const validHistory = historyUpdates.filter((item) => knownChapterIds.has(item.chapterId));
 
 			for (const item of validProgress) {
 				await tx
@@ -376,11 +449,58 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						.onConflictDoNothing();
 			}
 
+			const ownHistory = validHistory.length
+				? await tx
+						.select({ id: listeningHistory.id })
+						.from(listeningHistory)
+						.where(
+							and(
+								eq(listeningHistory.userId, user.id),
+								inArray(
+									listeningHistory.id,
+									validHistory.map((item) => item.id)
+								)
+							)
+						)
+				: [];
+			const ownHistoryIds = new Set(ownHistory.map((item) => item.id));
+			for (const item of validHistory) {
+				if (ownHistoryIds.has(item.id)) {
+					await tx
+						.update(listeningHistory)
+						.set({
+							endedAt: sql`GREATEST(${listeningHistory.endedAt}, ${item.endedAt.toISOString()}::timestamptz)`,
+							endPositionSeconds: item.endPositionSeconds,
+							listenedSeconds: sql`GREATEST(${listeningHistory.listenedSeconds}, ${item.listenedSeconds})`,
+							isCompleted: sql`${listeningHistory.isCompleted} OR ${item.isCompleted}`
+						})
+						.where(and(eq(listeningHistory.id, item.id), eq(listeningHistory.userId, user.id)));
+				} else {
+					await tx
+						.insert(listeningHistory)
+						.values({
+							id: item.id,
+							userId: user.id,
+							chapterId: item.chapterId,
+							versionId: item.versionId,
+							startedAt: item.startedAt,
+							endedAt: item.endedAt,
+							startPositionSeconds: item.startPositionSeconds,
+							endPositionSeconds: item.endPositionSeconds,
+							listenedSeconds: item.listenedSeconds,
+							isCompleted: item.isCompleted
+						})
+						.onConflictDoNothing();
+					ownHistoryIds.add(item.id);
+				}
+			}
+
 			return {
 				progressCount: validProgress.length,
 				bookmarksCount: validBookmarks.length,
 				volumeLikesCount: validVolumeLikes.length,
 				chapterLikesCount: validChapterLikes.length,
+				historyCount: validHistory.length,
 				skipped
 			};
 		});

@@ -164,6 +164,30 @@ export const listeningProgress = pgTable(
 	]
 );
 
+export const listeningHistory = pgTable(
+	'listening_history',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		startedAt: timestamp('started_at').notNull(),
+		endedAt: timestamp('ended_at').notNull(),
+		startPositionSeconds: integer('start_position_seconds').notNull().default(0),
+		endPositionSeconds: integer('end_position_seconds').notNull().default(0),
+		listenedSeconds: integer('listened_seconds').notNull().default(0),
+		isCompleted: boolean('is_completed').notNull().default(false)
+	},
+	(t) => [
+		index('listening_history_user_ended_idx').on(t.userId, t.endedAt),
+		index('listening_history_chapter_idx').on(t.chapterId)
+	]
+);
+
 export const volumeLikes = pgTable(
 	'volume_likes',
 	{

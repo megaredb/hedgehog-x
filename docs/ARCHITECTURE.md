@@ -25,7 +25,7 @@ media-proxy.
 │   │ useDexie/liveQuery      │ audioStore        │ useSession()         │
 │   ▼                         ▼                   ▼                     │
 │ Dexie HedgehogDB       HTMLAudioElement     better-auth client        │
-│ 13 stores              (URL/OPFS/blob:)     cookie + localStorage     │
+│ 14 stores              (URL/OPFS/blob:)     cookie + localStorage     │
 │   │                         ▲                                        │
 │   │ syncService (fetch)     │ downloadManager → OPFS                 │
 │   │ broadcastProgressSync   │                                        │
@@ -164,9 +164,9 @@ signOut сначала флашит очереди (online). `blocked` акка�
 
 ### 5.3. Очередь
 
-8 actions: progress/likes/bookmarks/listen; FLUSH-точки — online, visibility,
+10 actions: progress/likes/bookmarks/history/listen; FLUSH-точки — online, visibility,
 30 с progress, 10 с listen, старт, manual sync, signOut. Owner фильтруется;
-401/429/5xx сохраняются, прочие 4xx для progress/bookmarks дропаются.
+401/429/5xx сохраняются, прочие 4xx для progress/bookmarks/history дропаются.
 Прогресс трансляций в `syncQueue` не входит: `broadcastProgressSync` шлёт
 `/api/broadcasts/[id]/progress` батчем 15 с + `pagehide` beacon.
 

@@ -15,12 +15,12 @@
 | Файлов `+server.ts`          |                             25 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      34 (30 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               37 (`0000–0036`) | `ls drizzle/*.sql`                                               |
-| Dexie stores                 |                        13 (v6) | `src/lib/client/db/index.ts`                                     |
-| Действий очереди             |                              8 | `SyncItem.action`                                                |
-| Unit-файлов                  |                             38 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            275 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Таблиц БД                    |      35 (31 доменная + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |               38 (`0000–0037`) | `ls drizzle/*.sql`                                               |
+| Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
+| Действий очереди             |                             10 | `SyncItem.action`                                                |
+| Unit-файлов                  |                             41 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                            292 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |   45 (+1 условный `test.skip`) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                        |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 37 миграций `0000–0036` + `meta/` (37 snapshot'ов, `_journal.json`)                                                                                                               |
+| `drizzle/`                                                                   | 38 миграций `0000–0037` + `meta/` (38 snapshot'ов, `_journal.json`)                                                                                                               |
 | `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
 | `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
@@ -58,7 +58,7 @@
 | `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список, 12 томов, OG, фоновый sync; 404                                                          |
 | `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal |
 | `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Пагинация, play, edit, delete                                                                          |
-| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `progress` (главы и broadcast replay)                                                           | Пагинация, play, очистка                                                                               |
+| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Группировка по дням, пагинация, play, полная очистка                                                   |
 | `/downloads`                 | `+page.svelte`                                                           | каркас          | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`                                            | Очередь, сохранённые тома, удаление с предупреждением о чатах                                          |
 | `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                |
 | `/profile`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | subscription, session, accounts                                                                       | Карточка подписки, link/unlink, удаление                                                               |
@@ -102,11 +102,12 @@
 | ------------------------------- | ---------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `GET /api/books`                | нет              | —                                                                       | Все книги, `created_at DESC`, без кэша                                                                   |
 | `GET /api/books/[bookId]`       | нет              | —                                                                       | Дерево книги; только `chapters.published=true`; ETag SHA1; 304/404; `public, max-age=0, must-revalidate` |
-| `GET /api/user/sync`            | обязательна      | —                                                                       | Личные лайки/прогресс/закладки; `isNewUser`; `private, no-store`                                         |
-| `POST /api/user/sync`           | обязательна      | body ≤1 МиБ; 4 массива ≤100; 120/мин; транзакция                        | counts, `skipped/rejected/errors`; 400/413/429/500                                                       |
+| `GET /api/user/sync`            | обязательна      | —                                                                       | Личные лайки/прогресс/закладки/история (≤500 записей); `isNewUser`; `private, no-store`                  |
+| `POST /api/user/sync`           | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                          | counts, `skipped/rejected/errors`; 400/413/429/500                                                       |
 | `POST /api/user/delete`         | обязательна      | `Origin`/`Sec-Fetch-Site`                                               | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся         |
 | `GET /api/user/delete`          | —                | —                                                                       | 405                                                                                                      |
 | `POST /api/user/progress/clear` | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                        |
+| `POST /api/user/history/clear`  | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                         |
 | `POST /api/analytics/listen`    | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                     |
 | `GET /api/media/[...key]`       | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback                                                               |
 | `GET /api/metrics`              | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                               |
@@ -178,10 +179,10 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ### 6.1. Данные/синхронизация
 
-`client/db/index.ts` (Dexie v6, 13 stores), `hydrate.ts`, `syncState.ts`,
+`client/db/index.ts` (Dexie v7, 14 stores), `hydrate.ts`, `syncState.ts`,
 `useLiveQuery.svelte.ts`; `services/{syncService,syncPolicy,mappers,likeService,
-bookmarkService,bookmarkSync,progressSync,listeningTracker,broadcastProgressSync,
-guestAdoption}`.
+bookmarkService,bookmarkSync,progressSync,historyService,historyPolicy,
+listeningTracker,broadcastProgressSync,guestAdoption}`.
 
 ### 6.2. Трансляции
 
@@ -212,7 +213,7 @@ guestAdoption}`.
 | Хранилище    | Содержимое                                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | localStorage | auth session/accounts, `audio:ui:store`, seek/rate/auto/wake, mirror, videoBackgroundPlaying, `book-etag:*`, `LOG_LEVEL` |
-| Dexie        | 13 stores (§9)                                                                                                           |
+| Dexie        | 14 stores (§9)                                                                                                           |
 | OPFS         | аудио; безопасные имена `opfsAudioFileName`                                                                              |
 | CacheStorage | pages-cache, audio-cache, precache                                                                                       |
 
@@ -232,14 +233,14 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`.
 - UI: 28 каталогов, 157 `.svelte`, 27 barrel'ов; новые brand-icons (Bitcoin,
   Ethereum, Github, Gram, Tether, Tron, Vk, Xaut); корневого `ui/index.ts` нет.
 
-## 8. База данных (34 таблицы)
+## 8. База данных (35 таблиц)
 
-### 8.1. Контент и активность (13)
+### 8.1. Контент и активность (14)
 
 `books`, `volumes`, `chapters` (+ `published`), `audio_versions`,
 `chapter_audio_versions`, `illustrations`, `chapter_illustrations`,
-`listening_progress`, `volume_likes`, `chapter_likes`, `bookmarks`,
-`listening_sessions`, `daily_listening_stats`.
+`listening_progress`, `listening_history`, `volume_likes`, `chapter_likes`,
+`bookmarks`, `listening_sessions`, `daily_listening_stats`.
 
 Ключевые изменения:
 
@@ -316,6 +317,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0034`   | broadcast_progress                                                                         |
 | `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                   |
 | `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                |
+| `0037`   | `listening_history` (сессии прослушивания)                                                 |
 
 ### 8.7. Seed
 
@@ -323,19 +325,21 @@ analytics, версии озвучки, видео/порядок/главная
 4 иллюстрации; все главы — `/audio/sample.mp3`, 1123 с. Идемпотентно,
 `onConflictDoNothing`; вызывается при старте и на `/api/books*`.
 
-## 9. Dexie (13 stores, v6)
+## 9. Dexie (14 stores, v7)
 
 | Store                                                         | PK              | Индексы                                          |
 | ------------------------------------------------------------- | --------------- | ------------------------------------------------ |
 | books, volumes, chapters, chapterAudioVersions, illustrations | id              | см. код                                          |
 | progress                                                      | chapterId       | broadcast progress key `broadcast-progress:<id>` |
+| history                                                       | id              | chapterId, endedAt (v7)                          |
 | volumeLikes, chapterLikes, bookmarks, meta                    | соответствующие | —                                                |
 | downloads                                                     | chapterId       | status                                           |
 | broadcastChats                                                | broadcastId     | chapterId, savedAt (v5)                          |
 | syncQueue                                                     | ++id            | action, timestamp, ownerUserId (v3)              |
 
 Версии: v1 база; v2 meta; v3 owner; v4 версии озвучки; v5 broadcastChats;
-v6 перенос broadcast progress на отдельный ключ. `SyncItem.action` — 8 действий.
+v6 перенос broadcast progress на отдельный ключ; v7 `history` (посессионная
+история). `SyncItem.action` — 10 действий.
 
 ## 10. Конфигурация
 

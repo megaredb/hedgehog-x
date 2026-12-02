@@ -128,6 +128,26 @@ export interface OfflineBroadcastChat {
 	savedAt: number;
 }
 
+export interface OfflineHistoryEntry {
+	id: string;
+	chapterId: string;
+	versionId?: string;
+	startedAt: number;
+	endedAt: number;
+	startPositionSeconds: number;
+	endPositionSeconds: number;
+	listenedSeconds: number;
+	isCompleted: boolean;
+	broadcastId?: string;
+	broadcastLive?: boolean;
+	broadcastTitle?: string;
+	broadcastBookTitle?: string;
+	broadcastVolumeTitle?: string;
+	broadcastCoverUrl?: string;
+	broadcastHref?: string;
+	broadcastDurationSeconds?: number;
+}
+
 export interface OfflineMeta {
 	key: string;
 	userId: string | null;
@@ -144,7 +164,9 @@ export interface SyncItem {
 		| 'UNLIKE_CHAPTER'
 		| 'ADD_BOOKMARK'
 		| 'REMOVE_BOOKMARK'
-		| 'LISTEN_SESSION';
+		| 'LISTEN_SESSION'
+		| 'UPSERT_HISTORY'
+		| 'CLEAR_HISTORY';
 	payload: unknown;
 	timestamp: number;
 	/** Owner of the mutation. null/undefined = guest; never send under another account. */
@@ -174,6 +196,7 @@ const db = new Dexie('HedgehogDB') as Dexie & {
 	illustrations: EntityTable<OfflineIllustration, 'id'>;
 
 	progress: EntityTable<OfflineProgress, 'chapterId'>;
+	history: EntityTable<OfflineHistoryEntry, 'id'>;
 	volumeLikes: EntityTable<OfflineVolumeLike, 'volumeId'>;
 	chapterLikes: EntityTable<OfflineChapterLike, 'chapterId'>;
 	bookmarks: EntityTable<OfflineBookmark, 'id'>;
@@ -245,6 +268,11 @@ db.version(6).upgrade(async (tx) => {
 		if (!existing) await table.put({ ...row, chapterId: key });
 		await table.delete(row.chapterId);
 	}
+});
+
+// v7: per-session listening history log (separate from resume progress).
+db.version(7).stores({
+	history: 'id, chapterId, endedAt'
 });
 
 export { db };
