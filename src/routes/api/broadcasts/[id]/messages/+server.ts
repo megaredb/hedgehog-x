@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import {
 	addMessage,
+	broadcastPlaybackPosition,
 	getBroadcastIllustrations,
 	isBroadcastChatOpen,
 	CHAT_PAGE_SIZE,
@@ -44,13 +45,18 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	]);
 	if (illustrationIds.some((id) => !allowedIllustrationIds.has(id)))
 		throw error(400, 'Иллюстрация не найдена');
+	const now = new Date();
+	const offsetSeconds =
+		broadcastPlaybackPosition(state, now) ??
+		(state.startedAt ? Math.max(0, (now.getTime() - state.startedAt.getTime()) / 1000) : 0);
 	const result = await addMessage(
 		state.id,
 		currentUser.id,
 		body,
 		url.hostname,
 		replyToId,
-		illustrationIds
+		illustrationIds,
+		offsetSeconds
 	);
 	if (!result.message) {
 		if (result.error === 'reply_not_found') throw error(400, 'Сообщение для ответа не найдено');
@@ -61,9 +67,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		message: {
 			...message,
 			createdAt: message.createdAt.toISOString(),
-			offsetSeconds: state.startedAt
-				? Math.max(0, Math.round((message.createdAt.getTime() - state.startedAt.getTime()) / 1000))
-				: 0
+			offsetSeconds: Math.round(offsetSeconds)
 		}
 	});
 };

@@ -92,6 +92,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				...illustrations
 			]
 		: [];
+	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
+	const canManage = isAdmin || isHost;
 	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
 	return {
 		broadcast: publicBroadcast,
@@ -99,6 +101,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		canWatch,
 		savedProgress,
 		isAdmin,
+		isHost,
+		canManage,
 		isAuthenticated: Boolean(currentUser),
 		subscribed,
 		chatEnabled: state.chatEnabled,

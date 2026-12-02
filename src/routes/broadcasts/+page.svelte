@@ -2,14 +2,31 @@
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { ArrowRight, CalendarDays, Clock3, Play, Radio, Users } from '@lucide/svelte';
+	import BroadcastHostPanel from '$lib/components/broadcasts/BroadcastHostPanel.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
-	const liveBroadcast = $derived(data.broadcasts.find((broadcast) => broadcast.kind === 'live'));
-	const replays = $derived(data.broadcasts.filter((broadcast) => broadcast.kind === 'published'));
+	let scope = $state<'all' | 'official' | 'community'>('all');
+	const scopedBroadcasts = $derived(
+		data.broadcasts.filter((broadcast) =>
+			scope === 'all'
+				? true
+				: scope === 'official'
+					? !broadcast.hostUserId
+					: Boolean(broadcast.hostUserId)
+		)
+	);
+	const officialCount = $derived(
+		data.broadcasts.filter((broadcast) => !broadcast.hostUserId).length
+	);
+	const communityCount = $derived(
+		data.broadcasts.filter((broadcast) => broadcast.hostUserId).length
+	);
+	const liveBroadcast = $derived(scopedBroadcasts.find((broadcast) => broadcast.kind === 'live'));
+	const replays = $derived(scopedBroadcasts.filter((broadcast) => broadcast.kind === 'published'));
 	const scheduledBroadcasts = $derived(
-		data.broadcasts
+		scopedBroadcasts
 			.filter((broadcast) => broadcast.kind === 'scheduled')
 			.sort(
 				(a, b) => new Date(a.scheduledStartAt).getTime() - new Date(b.scheduledStartAt).getTime()
@@ -43,6 +60,16 @@
 </script>
 
 <svelte:head><title>Трансляции — Hedgehog X</title></svelte:head>
+
+{#snippet hostBadge(broadcast: (typeof data.broadcasts)[number])}
+	{#if broadcast.hostUserId}
+		<span
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+		>
+			Сообщество · {broadcast.hostName ?? 'гость'}
+		</span>
+	{/if}
+{/snippet}
 
 <div class="layout-content space-y-8 py-8 md:py-12">
 	<section
@@ -79,6 +106,29 @@
 			class="pointer-events-none absolute -right-8 -bottom-12 h-56 w-56 text-foreground/[0.03]"
 		/>
 	</section>
+
+	{#if data.canHost}
+		<BroadcastHostPanel
+			myBroadcasts={data.myBroadcasts}
+			chapters={data.chapters}
+			editing={data.editing}
+		/>
+	{/if}
+
+	<div class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">
+		{#each [{ key: 'all', label: 'Все', count: data.broadcasts.length }, { key: 'official', label: 'Официальные', count: officialCount }, { key: 'community', label: 'Сообщество', count: communityCount }] as option (option.key)}
+			<button
+				type="button"
+				class="rounded-lg px-3 py-1.5 text-xs font-medium transition {scope === option.key
+					? 'bg-background text-foreground shadow-sm'
+					: 'text-muted-foreground hover:text-foreground'}"
+				onclick={() => (scope = option.key as typeof scope)}
+			>
+				{option.label}
+				<span class="ml-1 text-[10px] text-muted-foreground">{option.count}</span>
+			</button>
+		{/each}
+	</div>
 
 	{#if liveBroadcast}
 		<section class="space-y-3">
@@ -130,6 +180,7 @@
 						<h3 class="mt-3 line-clamp-2 text-xl font-bold tracking-tight md:text-2xl">
 							{liveBroadcast.title}
 						</h3>
+						{@render hostBadge(liveBroadcast)}
 						<p class="mt-1 text-xs text-muted-foreground">
 							{liveBroadcast.bookTitle} · {liveBroadcast.volumeTitle} · {liveBroadcast.chapterTitle}
 						</p>
@@ -197,6 +248,7 @@
 						</div>
 						<div class="flex flex-1 flex-col p-4">
 							<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
+							{@render hostBadge(broadcast)}
 							<p class="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
 								{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
 							</p>
@@ -283,6 +335,7 @@
 						</div>
 						<div class="flex flex-1 flex-col p-4">
 							<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
+							{@render hostBadge(broadcast)}
 							<p class="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
 								{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
 							</p>

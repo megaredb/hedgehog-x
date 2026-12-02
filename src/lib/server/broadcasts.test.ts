@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	broadcastKind,
+	broadcastPlaybackPosition,
 	canReplay,
 	validateChatBody,
 	type BroadcastState
@@ -22,6 +23,12 @@ const base: BroadcastState = {
 	publishAfterEnd: true,
 	chatEnabled: true,
 	publishedAt: null,
+	hostUserId: null,
+	hostName: null,
+	playbackPositionSeconds: null,
+	playbackUpdatedAt: null,
+	playbackPlaying: false,
+	activeIllustrationId: null,
 	chapterTitle: 'Chapter',
 	volumeTitle: 'Volume',
 	bookTitle: 'Book',
@@ -30,6 +37,42 @@ const base: BroadcastState = {
 	volumeId: 'v1',
 	bookId: 'book1'
 };
+
+describe('host-controlled playback', () => {
+	const startedAt = new Date('2026-01-01T10:00:00Z');
+	const hostState: BroadcastState = {
+		...base,
+		startedAt,
+		hostUserId: 'host-1',
+		hostName: 'Host',
+		playbackPositionSeconds: 30,
+		playbackUpdatedAt: new Date('2026-01-01T10:00:30Z'),
+		playbackPlaying: true
+	};
+
+	it('advances position only while the host is playing', () => {
+		const now = new Date('2026-01-01T10:01:00Z');
+		assert.equal(broadcastPlaybackPosition(hostState, now), 60);
+		assert.equal(broadcastKind(hostState, now), 'live');
+		const paused = { ...hostState, playbackPlaying: false };
+		assert.equal(broadcastPlaybackPosition(paused, now), 30);
+		assert.equal(broadcastKind(paused, now), 'live');
+	});
+
+	it('ends when host playback reaches the chapter duration', () => {
+		const nearEnd: BroadcastState = {
+			...hostState,
+			playbackPositionSeconds: 3590,
+			playbackUpdatedAt: new Date('2026-01-01T10:59:50Z')
+		};
+		assert.equal(broadcastKind(nearEnd, new Date('2026-01-01T10:59:55Z')), 'live');
+		assert.equal(broadcastKind(nearEnd, new Date('2026-01-01T11:00:20Z')), 'ended');
+		assert.equal(
+			broadcastKind({ ...nearEnd, publishedAt: new Date() }, new Date('2026-01-01T11:00:20Z')),
+			'published'
+		);
+	});
+});
 
 describe('broadcast state and chat guard', () => {
 	it('derives scheduled, live, ended and published states', () => {

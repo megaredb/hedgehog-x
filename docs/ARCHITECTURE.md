@@ -207,7 +207,9 @@ broadcast heartbeat/progress).
   изменениям и 5 с; sleep проверяется до repeat; undo seek 6 с.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
-  `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер).
+  `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
+  трансляций сообщества позиция берётся из host-override и обновляется
+  ведущим; пауза ведущего останавливает слушателей, seek догоняется poll'ом.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
@@ -326,7 +328,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `/admin/broadcasts` — создание эфира на главе, расписание (datetime-local
   вводится и показывается в Europe/Moscow, в БД хранится UTC), флаги
   `saveRecording/publishAfterEnd/chatEnabled`, старт (публикует главу),
-  конец (автопубликация), publish, delete, статистика.
+  конец (автопубликация), publish, delete, статистика. Эфиры сообщества
+  (`host_user_id`) видны здесь же; админ может завершить/удалить любой.
 - `/admin/users` — роли, автор, includeInStats, подписка (grant/revoke/
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.

@@ -423,6 +423,9 @@
 											>{statusLabel(row.kind)}</Badge
 										>
 										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
+										{#if row.hostUserId}<Badge variant="secondary"
+												>Сообщество · {row.hostName ?? 'гость'}</Badge
+											>{/if}
 										{#if row.chatEnabled}<Badge variant="outline" class="gap-1"
 												><MessageCircle class="h-3 w-3" /> Чат</Badge
 											>{/if}

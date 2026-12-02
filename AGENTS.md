@@ -229,6 +229,10 @@ PWA: SW injectManifest, pages denylist, audio cache
 - Access: subscription/admin/author; chat flags.
 - Chat limits/allowlist/reactions; illustrations via chapter timings.
 - Progress/heartbeat/status; replay flags.
+- Community broadcasts: `host_user_id`, active subscription, одна активная,
+  старт до +30 дней, до 3/день, досрочный старт; host-only start/end/seek/
+  pause/illustration/chat, удаление сообщений; список делится на
+  официальные/сообщество; запись — по `saveRecording/publishAfterEnd`.
 - Admin broadcasts + API + tests.
 
 ### 7.9. Подписка

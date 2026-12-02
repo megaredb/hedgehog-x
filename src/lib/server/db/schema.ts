@@ -356,6 +356,14 @@ export const broadcasts = pgTable(
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
 		publishedAt: timestamp('published_at'),
+		/** Set for subscriber-hosted broadcasts; null means an official admin broadcast. */
+		hostUserId: text('host_user_id').references(() => user.id, { onDelete: 'set null' }),
+		/** Host-controlled playback override (subscriber broadcasts only). */
+		playbackPositionSeconds: integer('playback_position_seconds'),
+		playbackUpdatedAt: timestamp('playback_updated_at'),
+		playbackPlaying: boolean('playback_playing').notNull().default(false),
+		/** Illustration the host is showing to every viewer right now. */
+		activeIllustrationId: varchar('active_illustration_id', { length: 128 }),
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
@@ -365,6 +373,7 @@ export const broadcasts = pgTable(
 	},
 	(t) => [
 		index('broadcasts_chapter_idx').on(t.chapterId),
+		index('broadcasts_host_idx').on(t.hostUserId),
 		index('broadcasts_start_idx').on(t.scheduledStartAt),
 		index('broadcasts_published_idx').on(t.publishedAt)
 	]
@@ -392,6 +401,8 @@ export const broadcastMessages = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
+		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
+		offsetSeconds: integer('offset_seconds'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(t) => [index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt)]

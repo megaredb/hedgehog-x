@@ -288,6 +288,20 @@
       "when": 1796229670443,
       "tag": "0040_sharp_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796242361530,
+      "tag": "0041_vengeful_bromley",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796243030088,
+      "tag": "0042_even_glorian",
+      "breakpoints": true
     }
   ]
 }

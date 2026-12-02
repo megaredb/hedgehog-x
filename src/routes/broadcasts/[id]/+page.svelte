@@ -311,6 +311,16 @@
 	const liveOffset = $derived.by(() => {
 		void currentTime;
 		void serverNow;
+		if (broadcast.playbackPositionSeconds != null && broadcast.playbackUpdatedAt) {
+			const base = Math.max(0, broadcast.playbackPositionSeconds);
+			const elapsed = broadcast.playbackPlaying
+				? Math.max(
+						0,
+						(Date.now() - clockSkew - new Date(broadcast.playbackUpdatedAt).getTime()) / 1000
+					)
+				: 0;
+			return Math.max(0, Math.min(base + elapsed, broadcast.durationSeconds));
+		}
 		if (!broadcast.startedAt) return 0;
 		const expected = (Date.now() - clockSkew - new Date(broadcast.startedAt).getTime()) / 1000;
 		return Math.max(0, Math.min(expected, broadcast.durationSeconds));
@@ -322,7 +332,7 @@
 		return Math.max(0, startsAt - (nowMs - clockSkew));
 	});
 	const chatOpen = $derived(
-		data.chatEnabled &&
+		broadcast.chatEnabled &&
 			(kind === 'live' ||
 				(kind === 'scheduled' && timeUntilStart <= CHAT_EARLY_OPEN_MS) ||
 				(kind === 'published' && Boolean(data.chatOpen)))
@@ -344,6 +354,14 @@
 		return Number.isFinite(requested) && requested > 0 ? requested : 0;
 	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
+	const isHost = $derived(Boolean(data.isHost));
+	const canManage = $derived(Boolean(data.canManage));
+	const forcedImage = $derived(
+		broadcast.activeIllustrationId
+			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
+			: null
+	);
+	let hostPreviewPosition = $state<number | null>(null);
 	const currentImage = $derived(
 		timingIllustrations
 			? [...data.images].reverse().find((image) => image.showAtSeconds <= pageTimelineTime)
@@ -877,6 +895,15 @@
 					...payload.messages.filter((message: ChatMessage) => !known.has(message.id))
 				];
 			}
+			if (
+				kind === 'live' &&
+				isCurrentBroadcast &&
+				broadcast.playbackPositionSeconds != null &&
+				!broadcast.playbackPlaying &&
+				audioStore.isPlaying
+			) {
+				audioStore.pause();
+			}
 			if (kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
 				const drift = currentTime - liveOffset;
 				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
@@ -884,6 +911,72 @@
 		} catch {
 			// Polling is best-effort.
 		}
+	}
+
+	async function hostAction(action: string, extra: Record<string, unknown> = {}): Promise<boolean> {
+		if (!canManage) return false;
+		try {
+			const res = await fetch('/api/broadcasts/' + broadcast.id + '/host', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action, ...extra })
+			});
+			if (!res.ok) return false;
+			const payload = await res.json();
+			if (payload?.broadcast) {
+				broadcast = payload.broadcast;
+				kind = payload.broadcast.kind ?? kind;
+			}
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	async function hostSeek(position: number) {
+		const clamped = Math.max(0, Math.min(position, broadcast.durationSeconds));
+		hostPreviewPosition = null;
+		if (isCurrentBroadcast) audioStore.seek(clamped, false);
+		await hostAction('seek', {
+			positionSeconds: clamped,
+			playing: Boolean(broadcast.playbackPlaying)
+		});
+	}
+
+	async function hostTogglePlayback() {
+		if (!canManage) return;
+		const playing = !audioStore.isPlaying;
+		if (isCurrentBroadcast) {
+			if (playing) audioStore.play();
+			else audioStore.pause();
+		}
+		await hostAction('seek', {
+			positionSeconds: isCurrentBroadcast ? audioStore.currentTime : liveOffset,
+			playing
+		});
+	}
+
+	async function hostSetChat(enabled: boolean) {
+		await hostAction('chat', { enabled });
+	}
+
+	async function hostShowIllustration(illustrationId: string | null) {
+		await hostAction('illustration', { illustrationId });
+	}
+
+	async function hostStartBroadcast() {
+		await hostAction('start');
+	}
+
+	async function hostEndBroadcast() {
+		await hostAction('end');
+	}
+
+	async function deleteChatMessage(messageId: string) {
+		const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + messageId, {
+			method: 'DELETE'
+		});
+		if (res.ok) messages = messages.filter((message) => message.id !== messageId);
 	}
 
 	async function heartbeat(broadcastId: string, signal: AbortSignal) {
@@ -1221,6 +1314,105 @@
 		class="pointer-events-none absolute inset-0 h-full w-full scale-110 opacity-55 blur-2xl"
 	/>
 	<div class="pointer-events-none absolute inset-0 bg-black/35"></div>
+
+	{#if forcedImage}
+		<div
+			class="absolute bottom-3 left-3 z-50 w-44 overflow-hidden rounded-xl border border-white/25 bg-black/70 shadow-2xl backdrop-blur-md"
+		>
+			<img
+				src={forcedImage.imageUrl}
+				alt={forcedImage.caption ?? 'Иллюстрация'}
+				class="h-28 w-full object-cover"
+			/>
+			<div class="p-2 text-[10px] leading-tight text-white/85">
+				{forcedImage.caption ?? 'Иллюстрация'} · показывает {broadcast.hostName ?? 'ведущий'}
+			</div>
+		</div>
+	{/if}
+
+	{#if isHost}
+		<div
+			class="absolute top-2 right-2 z-[70] max-h-[78%] w-[min(92vw,340px)] space-y-2 overflow-y-auto rounded-xl border border-white/20 bg-black/80 p-3 text-xs text-white shadow-2xl backdrop-blur-md"
+		>
+			<div class="flex items-center justify-between gap-2">
+				<p class="text-sm font-bold">Режим ведущего</p>
+				<span class="text-[10px] text-white/60"
+					>{broadcast.endedAt ? 'завершена' : broadcast.playbackPlaying ? 'играет' : 'пауза'}</span
+				>
+			</div>
+
+			{#if !broadcast.startedAt}
+				<Button size="sm" class="w-full gap-1.5" onclick={hostStartBroadcast}>
+					<Play class="h-4 w-4" /> Начать трансляцию
+				</Button>
+			{:else if !broadcast.endedAt}
+				<div class="flex gap-2">
+					<Button size="sm" variant="secondary" class="flex-1" onclick={hostTogglePlayback}>
+						{audioStore.isPlaying ? 'Пауза' : 'Продолжить'}
+					</Button>
+					<Button size="sm" variant="destructive" class="flex-1" onclick={hostEndBroadcast}>
+						Завершить
+					</Button>
+				</div>
+				<label class="block space-y-1">
+					<input
+						type="range"
+						min="0"
+						max={broadcast.durationSeconds}
+						value={hostPreviewPosition ?? Math.floor(isCurrentBroadcast ? currentTime : liveOffset)}
+						oninput={(event) => (hostPreviewPosition = Number(event.currentTarget.value))}
+						onchange={(event) => hostSeek(Number(event.currentTarget.value))}
+						class="w-full accent-primary"
+						aria-label="Позиция трансляции для всех"
+					/>
+					<div class="flex justify-between font-mono text-[10px] text-white/60">
+						<span>{formatDuration(hostPreviewPosition ?? liveOffset)}</span>
+						<span>{formatDuration(broadcast.durationSeconds)}</span>
+					</div>
+				</label>
+			{/if}
+
+			<label class="flex items-center gap-2">
+				<input
+					type="checkbox"
+					checked={broadcast.chatEnabled}
+					onchange={(event) => hostSetChat(event.currentTarget.checked)}
+					class="h-4 w-4 accent-primary"
+				/>
+				Чат включён
+			</label>
+
+			<div class="space-y-1">
+				<p class="text-[10px] text-white/60">Показать иллюстрацию всем</p>
+				<div class="flex gap-1 overflow-x-auto pb-1">
+					<button
+						type="button"
+						class="h-14 shrink-0 rounded-md border border-white/25 px-2 text-[10px] text-white/70 hover:bg-white/10"
+						onclick={() => hostShowIllustration(null)}
+					>
+						Скрыть
+					</button>
+					{#each data.images as image (image.id)}
+						<button
+							type="button"
+							class="h-14 w-20 shrink-0 overflow-hidden rounded-md border border-white/20 transition hover:border-primary {broadcast.activeIllustrationId ===
+							image.id
+								? 'ring-2 ring-primary'
+								: ''}"
+							onclick={() => hostShowIllustration(image.id)}
+							title={image.caption ?? 'Иллюстрация'}
+						>
+							<img
+								src={image.imageUrl}
+								alt={image.caption ?? ''}
+								class="h-full w-full object-cover"
+							/>
+						</button>
+					{/each}
+				</div>
+			</div>
+		</div>
+	{/if}
 
 	{#if !data.isAuthenticated}
 		<div class="relative z-10 flex h-full items-center justify-center p-6">
@@ -2009,6 +2201,16 @@
 															onclick={() => setReplyTo(message)}
 															aria-label="Ответить"><Reply class="h-3 w-3" /> Ответить</button
 														>
+														{#if canManage}
+															<button
+																type="button"
+																class="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[9px] text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+																onclick={() => deleteChatMessage(message.id)}
+																aria-label="Удалить сообщение"
+															>
+																<X class="h-3 w-3" />
+															</button>
+														{/if}
 													</div>
 												{/if}
 											</div>
