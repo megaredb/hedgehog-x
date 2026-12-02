@@ -43,6 +43,7 @@
 		Settings,
 		Sparkles,
 		Trash2,
+		Trophy,
 		UserRound,
 		Users,
 		Wallet
@@ -81,6 +82,7 @@
 	);
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
+	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -412,6 +414,61 @@
 	</div>
 
 	{#if activePage === 'settings'}
+		<Card class="border-border/60">
+			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+				<div>
+					<CardTitle class="flex items-center gap-2 text-base">
+						<Trophy class="h-4 w-4 text-primary" /> Топ донатеров
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						Публичная страница рейтинга поддержавших проект. Когда выключена, пункт скрывается из
+						меню, а прямой переход отдаёт 404 обычным пользователям (администраторы видят
+						предпросмотр).
+					</CardDescription>
+				</div>
+				<a
+					href={resolve('/donors')}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+				>
+					Открыть /donors
+					<ExternalLink class="h-3 w-3" />
+				</a>
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveFeatureSettings"
+					use:enhance={() =>
+						async ({ update }) => {
+							await update({ reset: false });
+						}}
+					class="space-y-4"
+				>
+					<input type="hidden" name="donorsPageEnabled" value={String(donorsPageEnabled)} />
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Показывать страницу «Топ донаторов»</p>
+							<p class="text-xs text-muted-foreground">
+								Суммы донатов по умолчанию скрыты — отображаются только у пользователей, которые
+								сами включили показ суммы в профиле.
+							</p>
+						</div>
+						<Switch
+							bind:checked={donorsPageEnabled}
+							aria-label="Показывать страницу топа донатеров"
+						/>
+					</div>
+					<Button type="submit" size="sm" class="gap-1.5">
+						<Save class="h-4 w-4" /> Сохранить
+					</Button>
+				</form>
+			</CardContent>
+		</Card>
+
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">

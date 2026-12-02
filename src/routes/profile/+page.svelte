@@ -1,9 +1,20 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Link2Off, Plus, LogOut, Trash2, UserRound, ShieldAlert, WifiOff } from '@lucide/svelte';
+	import { untrack } from 'svelte';
+	import {
+		Link2Off,
+		Plus,
+		LogOut,
+		Trash2,
+		UserRound,
+		ShieldAlert,
+		WifiOff,
+		Trophy
+	} from '@lucide/svelte';
 	import { online } from 'svelte/reactivity/window';
 	import { Button } from '$lib/components/ui/button';
+	import { Switch } from '$lib/components/ui/switch';
 	import { useSession } from '$lib/client/session.svelte';
 	import { useAccounts } from '$lib/client/accounts.svelte';
 	import {
@@ -27,6 +38,44 @@
 	const session = useSession();
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
+
+	let showInDonorsList = $state(untrack(() => data.donorPrivacy?.showInDonorsList ?? true));
+	let showDonationAmount = $state(untrack(() => data.donorPrivacy?.showDonationAmount ?? false));
+	let savingPrivacy = $state(false);
+	let privacyStatus = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+	async function saveDonorPrivacy(nextShowInList: boolean, nextShowAmount: boolean) {
+		if (savingPrivacy || !isOnline) return;
+		savingPrivacy = true;
+		privacyStatus = null;
+		const prevList = showInDonorsList;
+		const prevAmount = showDonationAmount;
+		showInDonorsList = nextShowInList;
+		showDonationAmount = nextShowAmount;
+		try {
+			const res = await fetch('/api/user/privacy', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					showInDonorsList: nextShowInList,
+					showDonationAmount: nextShowAmount
+				})
+			});
+			if (!res.ok) {
+				showInDonorsList = prevList;
+				showDonationAmount = prevAmount;
+				privacyStatus = { kind: 'error', text: 'Не удалось сохранить настройки приватности.' };
+				return;
+			}
+			privacyStatus = { kind: 'success', text: 'Настройки приватности сохранены.' };
+		} catch {
+			showInDonorsList = prevList;
+			showDonationAmount = prevAmount;
+			privacyStatus = { kind: 'error', text: 'Ошибка сети при сохранении настроек.' };
+		} finally {
+			savingPrivacy = false;
+		}
+	}
 
 	// Load linked accounts upon session readiness
 	let loadedForUser: string | null = null;
@@ -171,7 +220,7 @@
 	<meta name="description" content="Управление аккаунтом, способами входа и данными профиля." />
 </svelte:head>
 
-<div class="mx-auto max-w-2xl p-6">
+<div class="layout-content py-6 md:py-10">
 	<div class="flex items-start justify-between gap-4">
 		<div>
 			<h1 class="text-3xl font-bold tracking-tight">Мой аккаунт</h1>
@@ -353,6 +402,75 @@
 							</div>
 						{/each}
 					</div>
+				{/if}
+			</section>
+
+			<!-- Donor leaderboard privacy settings -->
+			<section
+				id="donor-privacy"
+				class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm"
+			>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<Trophy class="size-5 text-amber-500" />
+						<h2 class="text-lg font-bold tracking-tight">Приватность в топе донатеров</h2>
+					</div>
+					<a href={resolve('/donors')} class="text-xs font-medium text-primary hover:underline">
+						Открыть топ донатеров
+					</a>
+				</div>
+				<p class="mt-1 text-sm text-muted-foreground">
+					Управляйте тем, как ваши пожертвования отображаются в публичном списке поддержавших.
+				</p>
+
+				<div class="mt-4 space-y-3">
+					<div
+						class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5"
+					>
+						<div class="min-w-0">
+							<p class="text-sm font-medium text-foreground">Показывать меня в топе донатеров</p>
+							<p class="text-xs text-muted-foreground">
+								Если выключено, ваше имя и аватар полностью скрываются из публичного рейтинга.
+							</p>
+						</div>
+						<Switch
+							checked={showInDonorsList}
+							disabled={savingPrivacy || !isOnline}
+							onCheckedChange={(checked) =>
+								void saveDonorPrivacy(checked, checked ? showDonationAmount : false)}
+							aria-label="Показывать меня в топе донатеров"
+						/>
+					</div>
+
+					<div
+						class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5 {showInDonorsList
+							? ''
+							: 'opacity-50'}"
+					>
+						<div class="min-w-0">
+							<p class="text-sm font-medium text-foreground">Показывать сумму донатов</p>
+							<p class="text-xs text-muted-foreground">
+								По умолчанию сумма скрыта — отображается только факт поддержки и место в списке.
+							</p>
+						</div>
+						<Switch
+							checked={showDonationAmount}
+							disabled={savingPrivacy || !isOnline || !showInDonorsList}
+							onCheckedChange={(checked) => void saveDonorPrivacy(showInDonorsList, checked)}
+							aria-label="Показывать сумму донатов"
+						/>
+					</div>
+				</div>
+
+				{#if privacyStatus}
+					<p
+						class="mt-3 text-xs {privacyStatus.kind === 'error'
+							? 'text-destructive'
+							: 'text-emerald-600 dark:text-emerald-400'}"
+						role={privacyStatus.kind === 'error' ? 'alert' : 'status'}
+					>
+						{privacyStatus.text}
+					</p>
 				{/if}
 			</section>
 
