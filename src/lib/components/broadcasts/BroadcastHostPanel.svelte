@@ -1,13 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
 	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Textarea } from '$lib/components/ui/textarea';
 	import { Badge } from '$lib/components/ui/badge';
-	import { Pencil, Play, Square, Trash2, Radio } from '@lucide/svelte';
+	import { Pencil, Play, Plus, Square, Trash2 } from '@lucide/svelte';
 
 	interface MyBroadcast {
 		id: string;
@@ -22,50 +18,11 @@
 		durationSeconds: number;
 	}
 
-	interface ChapterOption {
-		id: string;
-		title: string;
-		durationSeconds: number;
-		volumeTitle: string;
-		bookTitle: string;
-	}
-
-	interface Editing {
-		id: string;
-		chapterId: string;
-		title: string;
-		description: string | null;
-		coverUrl: string | null;
-		scheduledStartAt: string;
-		chatEnabled: boolean;
-		saveRecording: boolean;
-	}
-
 	interface Props {
 		myBroadcasts: MyBroadcast[];
-		chapters: ChapterOption[];
-		editing: Editing | null;
 	}
 
-	let { myBroadcasts, chapters, editing }: Props = $props();
-
-	function moscowInput(value: Date | string): string {
-		const date = value instanceof Date ? value : new Date(value);
-		const parts = new Intl.DateTimeFormat('en-GB', {
-			timeZone: 'Europe/Moscow',
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).formatToParts(date);
-		const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-		return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
-	}
-
-	const defaultStart = moscowInput(new Date(Date.now() + 15 * 60 * 1000));
-	const hasActive = $derived(myBroadcasts.some((item) => !item.endedAt));
+	let { myBroadcasts }: Props = $props();
 
 	function formatDateTime(value: Date | string): string {
 		return new Date(value).toLocaleString('ru-RU', {
@@ -104,142 +61,26 @@
 		</p>
 	{/if}
 
-	<div class="rounded-2xl border border-border/60 bg-card/50 p-5">
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="flex items-center gap-2">
-				<Radio class="h-5 w-5 text-primary" />
-				<div>
-					<h2 class="text-lg font-bold">
-						{editing ? 'Редактировать трансляцию' : 'Своя трансляция'}
-					</h2>
-					<p class="text-xs text-muted-foreground">
-						Прослушивание главы с чатом. Аудио и иллюстрации ведёт автор трансляции.
-					</p>
-				</div>
-			</div>
-			{#if editing}
-				<a
-					href={resolve('/broadcasts')}
-					class="text-xs text-muted-foreground hover:text-foreground"
-				>
-					Отменить редактирование
-				</a>
-			{/if}
-		</div>
-
-		{#if editing || !hasActive}
-			<form
-				method="POST"
-				action={editing ? '?/updateBroadcast' : '?/createBroadcast'}
-				use:enhance
-				class="mt-4 space-y-4"
-			>
-				{#if editing}
-					<input type="hidden" name="id" value={editing.id} />
-				{/if}
-				<div class="grid gap-3 sm:grid-cols-2">
-					<label class="space-y-1 sm:col-span-2">
-						<Label class="text-xs">Глава</Label>
-						<select
-							name="chapterId"
-							required
-							class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
-						>
-							<option value="" disabled selected={!editing}>Выберите опубликованную главу</option>
-							{#each chapters as chapter (chapter.id)}
-								<option value={chapter.id} selected={editing?.chapterId === chapter.id}>
-									{chapter.bookTitle} · {chapter.volumeTitle} · {chapter.title}
-								</option>
-							{/each}
-						</select>
-					</label>
-					<label class="space-y-1">
-						<Label class="text-xs">Название</Label>
-						<Input
-							name="title"
-							maxlength={255}
-							required
-							value={editing?.title ?? ''}
-							placeholder="Вечернее чтение"
-						/>
-					</label>
-					<label class="space-y-1">
-						<Label class="text-xs">Начало (Москва)</Label>
-						<Input
-							type="datetime-local"
-							name="scheduledStartAt"
-							required
-							value={editing ? moscowInput(editing.scheduledStartAt) : defaultStart}
-						/>
-					</label>
-					<label class="space-y-1 sm:col-span-2">
-						<Label class="text-xs">Описание</Label>
-						<Textarea
-							name="description"
-							rows={3}
-							maxlength={4000}
-							value={editing?.description ?? ''}
-							placeholder="О чём трансляция (необязательно)"
-						/>
-					</label>
-					<label class="space-y-1 sm:col-span-2">
-						<Label class="text-xs">Обложка</Label>
-						<Input
-							type="file"
-							name="coverFile"
-							accept="image/png,image/jpeg,image/webp,image/gif"
-						/>
-						<p class="text-[11px] text-muted-foreground">
-							Если не выбрать файл, возьмётся обложка тома{editing ? ' (текущая сохранится)' : ''}.
-						</p>
-					</label>
-				</div>
-
-				<div class="flex flex-wrap gap-4 text-sm">
-					<label class="flex items-center gap-2">
-						<input
-							type="checkbox"
-							name="chatEnabled"
-							value="true"
-							checked={editing ? editing.chatEnabled : true}
-							class="h-4 w-4 accent-primary"
-						/>
-						Чат включён
-					</label>
-					<label class="flex items-center gap-2">
-						<input
-							type="checkbox"
-							name="keepRecording"
-							value="true"
-							checked={editing ? editing.saveRecording : true}
-							class="h-4 w-4 accent-primary"
-						/>
-						Оставить в записях после эфира
-					</label>
-				</div>
-
-				<div class="flex flex-wrap items-center gap-2">
-					<Button type="submit" size="sm" class="gap-1.5">
-						<Play class="h-4 w-4" />
-						{editing ? 'Сохранить изменения' : 'Создать трансляцию'}
-					</Button>
-					<span class="text-[11px] text-muted-foreground">
-						Одна активная/запланированная трансляция, старт не позже +30 дней, до 3 в день.
-					</span>
-				</div>
-			</form>
-		{:else}
-			<p
-				class="mt-4 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground"
-			>
-				У вас уже есть активная или запланированная трансляция — управляйте ей в списке ниже.
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 p-4"
+	>
+		<div>
+			<h2 class="text-lg font-bold">Мои трансляции</h2>
+			<p class="text-xs text-muted-foreground">
+				Создайте свой эфир на главе, управляйте им и возвращайтесь в записи.
 			</p>
-		{/if}
+		</div>
+		<Button href={resolve('/broadcasts/new')} class="gap-1.5">
+			<Plus class="h-4 w-4" /> Создать трансляцию
+		</Button>
 	</div>
 
-	{#if myBroadcasts.length > 0}
+	{#if myBroadcasts.length === 0}
+		<p class="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+			У вас пока нет своих трансляций. Нажмите «Создать трансляцию», чтобы выбрать главу и время.
+		</p>
+	{:else}
 		<div class="space-y-2">
-			<h3 class="text-sm font-semibold">Мои трансляции</h3>
 			{#each myBroadcasts as item (item.id)}
 				{@const state = broadcastState(item)}
 				<div
@@ -271,7 +112,7 @@
 								</Button>
 							</form>
 							<a
-								href="{resolve('/broadcasts')}?edit={encodeURIComponent(item.id)}"
+								href="{resolve('/broadcasts/new')}?edit={encodeURIComponent(item.id)}"
 								class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
 							>
 								<Pencil class="h-3.5 w-3.5" /> Изменить

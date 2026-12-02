@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
 	import { ArrowRight, CalendarDays, Clock3, Play, Radio, Users } from '@lucide/svelte';
 	import BroadcastHostPanel from '$lib/components/broadcasts/BroadcastHostPanel.svelte';
@@ -31,6 +32,14 @@
 			.sort(
 				(a, b) => new Date(a.scheduledStartAt).getTime() - new Date(b.scheduledStartAt).getTime()
 			)
+	);
+
+	const notice = $derived(
+		page.url.searchParams.get('created')
+			? 'Трансляция создана. Она появилась в «Моих трансляциях».'
+			: page.url.searchParams.get('updated')
+				? 'Изменения трансляции сохранены.'
+				: null
 	);
 
 	function formatDate(value: Date | string): string {
@@ -108,11 +117,15 @@
 	</section>
 
 	{#if data.canHost}
-		<BroadcastHostPanel
-			myBroadcasts={data.myBroadcasts}
-			chapters={data.chapters}
-			editing={data.editing}
-		/>
+		{#if notice}
+			<p
+				class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+				role="status"
+			>
+				{notice}
+			</p>
+		{/if}
+		<BroadcastHostPanel myBroadcasts={data.myBroadcasts} />
 	{/if}
 
 	<div class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">
