@@ -237,7 +237,7 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - Админка: `admin/ConfirmDeleteForm`, `admin/content/{BookDialog,ChapterDialog,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,
-CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdScheduleEditor,AdBannerPreview}`.
+CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEditor,AdScheduleEditor}`.
 - Реклама: `ads/AdSlot` (custom / Яндекс РСЯ / iframe, скрытие для подписчиков).
 - UI: 28 каталогов, 157 `.svelte`, 27 barrel'ов; новые brand-icons (Bitcoin,
   Ethereum, Github, Gram, Tether, Tron, Vk, Xaut); корневого `ui/index.ts` нет.

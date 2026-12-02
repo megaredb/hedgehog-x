@@ -31,8 +31,8 @@
 		Code,
 		CreditCard,
 		ExternalLink,
-		FolderOpen,
 		Globe,
+		Image as ImageIcon,
 		Heart,
 		Info,
 		Radio,
@@ -51,7 +51,8 @@
 		Wallet
 	} from '@lucide/svelte';
 	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
-	import AdBannerPreview from '$lib/components/admin/ads/AdBannerPreview.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
@@ -622,7 +623,8 @@
 							<div>
 								<CardTitle class="text-base">Свои баннеры ({adSettings.banners.length})</CardTitle>
 								<CardDescription class="mt-1 text-xs">
-									Промо-карточки для блоков со своим провайдером. Вес задаёт частоту ротации.
+									Выберите баннер — справа откроется визуальный редактор. Текст и медиа меняются
+									прямо в баннере.
 								</CardDescription>
 							</div>
 							<Button
@@ -645,142 +647,68 @@
 							{:else}
 								{#each adSettings.banners as banner (banner.id)}
 									<div
-										class="space-y-3 rounded-xl border bg-card p-4 transition {selectedBanner?.id ===
+										class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 {selectedBanner?.id ===
 										banner.id
 											? 'border-primary/60 ring-1 ring-primary/30'
 											: 'border-border'}"
 									>
-										<div class="flex flex-wrap items-center justify-between gap-2">
-											<div class="flex flex-wrap items-center gap-2">
-												<select
-													bind:value={banner.placement}
-													class="h-8 rounded-md border border-input bg-background px-2 text-xs"
-												>
-													<option value="all">Все слоты</option>
-													{#each AD_PLACEMENT_IDS as pid (pid)}
-														<option value={pid}>{AD_PLACEMENT_META[pid].label}</option>
-													{/each}
-												</select>
-												<label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-													Вес
-													<Input
-														type="number"
-														min={1}
-														max={100}
-														bind:value={banner.weight}
-														class="h-8 w-16 font-mono text-xs"
-													/>
-												</label>
-											</div>
-											<div class="flex items-center gap-2">
-												<label class="flex items-center gap-2 text-xs text-muted-foreground">
-													Включён
-													<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
-												</label>
-												<Button
-													type="button"
-													size="xs"
-													variant="ghost"
-													class="text-[11px]"
-													onclick={() => (selectedBannerId = banner.id)}
-												>
-													Предпросмотр
-												</Button>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													class="h-8 w-8 text-muted-foreground hover:text-destructive"
-													onclick={() => removeAdBanner(banner.id)}
-													aria-label="Удалить баннер"
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
-											</div>
+										<div
+											class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40"
+										>
+											{#if banner.mediaType === 'video' && banner.videoUrl}
+												<video
+													src={resolveMediaUrl(banner.videoUrl)}
+													class="h-full w-full object-cover"
+													autoplay
+													muted
+													loop
+													playsinline
+													preload="metadata"
+												></video>
+											{:else if banner.imageUrl}
+												<img
+													src={resolveMediaUrl(banner.imageUrl)}
+													alt=""
+													class="h-full w-full object-cover"
+												/>
+											{:else}
+												<ImageIcon class="h-5 w-5 text-muted-foreground" />
+											{/if}
 										</div>
-
-										<div class="grid gap-3 sm:grid-cols-2">
-											<div class="space-y-1">
-												<Label class="text-xs">Заголовок *</Label>
-												<Input
-													bind:value={banner.title}
-													maxlength={120}
-													placeholder="Поддержите озвучку"
-												/>
-											</div>
-											<div class="space-y-1">
-												<Label class="text-xs">Текст кнопки</Label>
-												<Input
-													bind:value={banner.ctaLabel}
-													maxlength={40}
-													placeholder="Подробнее"
-												/>
-											</div>
-											<div class="space-y-1 sm:col-span-2">
-												<Label class="text-xs">Описание</Label>
-												<Input
-													bind:value={banner.description}
-													maxlength={260}
-													placeholder="Короткое описание предложения..."
-												/>
-											</div>
-											<div class="space-y-1">
-												<Label class="text-xs">Ссылка перехода</Label>
-												<Input
-													bind:value={banner.targetUrl}
-													maxlength={1024}
-													placeholder="/subscription или https://..."
-												/>
-											</div>
-											<div class="space-y-1 sm:col-span-2">
-												<Label class="text-xs">Медиа баннера</Label>
-												<div class="flex flex-wrap items-center gap-2">
-													<select
-														bind:value={banner.mediaType}
-														class="h-9 rounded-md border border-input bg-background px-2 text-xs"
-													>
-														<option value="image">Изображение / GIF</option>
-														<option value="video">Видео (MP4 / WebM)</option>
-													</select>
-													{#if banner.mediaType === 'video'}
-														<Input
-															bind:value={banner.videoUrl}
-															maxlength={1024}
-															placeholder="https://...mp4 или /api/media/..."
-															class="min-w-0 flex-1 text-xs"
-														/>
-														<Button
-															type="button"
-															size="sm"
-															variant="outline"
-															class="gap-1.5"
-															onclick={() => openMediaPicker(banner.id, 'video')}
-														>
-															<FolderOpen class="h-4 w-4" /> R2
-														</Button>
-													{:else}
-														<Input
-															bind:value={banner.imageUrl}
-															maxlength={1024}
-															placeholder="/logo.webp, .gif или https://..."
-															class="min-w-0 flex-1 text-xs"
-														/>
-														<Button
-															type="button"
-															size="sm"
-															variant="outline"
-															class="gap-1.5"
-															onclick={() => openMediaPicker(banner.id, 'image')}
-														>
-															<FolderOpen class="h-4 w-4" /> R2
-														</Button>
-													{/if}
-												</div>
-												<p class="text-[11px] text-muted-foreground">
-													JPG/PNG/WebP/GIF или видео MP4/WebM. Можно вставить URL или
-													выбрать/загрузить файл из R2.
-												</p>
-											</div>
+										<div class="min-w-0 flex-1">
+											<p class="truncate text-sm font-semibold">
+												{banner.title || 'Без заголовка'}
+											</p>
+											<p class="truncate text-xs text-muted-foreground">
+												{banner.placement === 'all'
+													? 'Все блоки'
+													: AD_PLACEMENT_META[banner.placement].label}
+												· вес {banner.weight}
+											</p>
+										</div>
+										<div class="flex items-center gap-2">
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												Включён
+												<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
+											</label>
+											<Button
+												type="button"
+												size="sm"
+												variant={selectedBanner?.id === banner.id ? 'default' : 'outline'}
+												onclick={() => (selectedBannerId = banner.id)}
+											>
+												Редактировать
+											</Button>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="h-8 w-8 text-muted-foreground hover:text-destructive"
+												onclick={() => removeAdBanner(banner.id)}
+												aria-label="Удалить баннер"
+											>
+												<Trash2 class="h-4 w-4" />
+											</Button>
 										</div>
 									</div>
 								{/each}
@@ -792,34 +720,90 @@
 				<aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">Предпросмотр</CardTitle>
+							<CardTitle class="text-base">Редактор баннера</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								Живой вид выбранного баннера. Медиа: изображение, GIF или видео.
+								Кликните по тексту, чтобы изменить. Медиа выбирается кликом по области.
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{#if selectedBanner}
-								<AdBannerPreview
-									banner={selectedBanner}
-									placementLabel={selectedBanner.placement === 'all'
-										? 'Все блоки'
-										: AD_PLACEMENT_META[selectedBanner.placement].label}
-									height={selectedBanner.placement === 'all'
-										? 112
-										: adSettings.placements[selectedBanner.placement].heightPx}
-								/>
+								<div class="space-y-4">
+									<div>
+										<p class="mb-1.5 text-xs font-medium">Где показывать</p>
+										<div class="flex flex-wrap gap-1">
+											<button
+												type="button"
+												class="rounded-md border px-2 py-1 text-[11px] {selectedBanner.placement ===
+												'all'
+													? 'border-primary bg-primary text-primary-foreground'
+													: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
+												onclick={() => (selectedBanner.placement = 'all')}
+											>
+												Все
+											</button>
+											{#each AD_PLACEMENT_IDS as pid (pid)}
+												<button
+													type="button"
+													class="rounded-md border px-2 py-1 text-[11px] {selectedBanner.placement ===
+													pid
+														? 'border-primary bg-primary text-primary-foreground'
+														: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
+													onclick={() => (selectedBanner.placement = pid)}
+												>
+													{pid === 'catalog_top'
+														? 'Каталог'
+														: pid === 'book_below_volumes'
+															? 'Книга'
+															: 'Том'}
+												</button>
+											{/each}
+										</div>
+									</div>
+
+									<AdBannerEditor
+										banner={selectedBanner}
+										height={selectedBanner.placement === 'all'
+											? 112
+											: adSettings.placements[selectedBanner.placement].heightPx}
+										onPickMedia={(type) => openMediaPicker(selectedBanner.id, type)}
+									/>
+
+									<label class="block space-y-1">
+										<span class="flex items-center justify-between text-xs text-muted-foreground">
+											Вес ротации
+											<span class="font-mono text-foreground">{selectedBanner.weight}</span>
+										</span>
+										<input
+											type="range"
+											min="1"
+											max="100"
+											bind:value={selectedBanner.weight}
+											class="w-full accent-primary"
+											aria-label="Вес ротации баннера"
+										/>
+									</label>
+
+									<div
+										class="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2"
+									>
+										<span class="text-xs text-muted-foreground">Баннер включён</span>
+										<Switch
+											bind:checked={selectedBanner.enabled}
+											aria-label="Включить выбранный баннер"
+										/>
+									</div>
+								</div>
 							{:else}
 								<p
 									class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 								>
-									Добавьте баннер, чтобы увидеть предпросмотр.
+									Добавьте баннер и выберите его — здесь появится визуальный редактор.
 								</p>
 							{/if}
 						</CardContent>
 					</Card>
 					<p class="text-[11px] text-muted-foreground">
-						Нажмите на карточку баннера, чтобы показать его здесь. График и провайдер применяются к
-						блоку, медиа и текст — к баннеру.
+						График и провайдер применяются к блоку, медиа и текст — к баннеру.
 					</p>
 				</aside>
 			</div>
