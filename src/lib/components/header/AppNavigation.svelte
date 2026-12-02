@@ -8,6 +8,8 @@
 		Bookmark,
 		CalendarClock,
 		ChevronDown,
+		ChevronLeft,
+		ChevronRight,
 		Crown,
 		Download,
 		Ellipsis,
@@ -19,8 +21,6 @@
 		Menu,
 		MessageSquare,
 		Moon,
-		PanelLeftClose,
-		PanelLeftOpen,
 		Radio,
 		Settings,
 		ShieldCheck,
@@ -335,9 +335,9 @@
 
 	{#if showBrand}
 		<div
-			class="mb-4 flex shrink-0 items-center {compact
-				? 'flex-col gap-2'
-				: 'justify-between gap-2 px-1.5'} select-none"
+			class="mb-4 flex shrink-0 items-center select-none {compact
+				? 'justify-center'
+				: 'gap-2 px-1.5'}"
 		>
 			<a
 				href={resolve('/')}
@@ -359,22 +359,6 @@
 					</span>
 				{/if}
 			</a>
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon"
-				class="h-8 w-8 shrink-0 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-				onclick={toggleCollapsed}
-				title={compact ? 'Развернуть меню' : 'Свернуть меню'}
-				aria-label={compact ? 'Развернуть меню' : 'Свернуть меню'}
-				aria-expanded={!compact}
-			>
-				{#if compact}
-					<PanelLeftOpen class="h-4 w-4" />
-				{:else}
-					<PanelLeftClose class="h-4 w-4" />
-				{/if}
-			</Button>
 		</div>
 	{/if}
 
@@ -762,11 +746,28 @@
 {/snippet}
 
 <aside
-	class="sticky top-0 z-20 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[width] duration-200 lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)] {isCollapsed
+	class="relative sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[width] duration-200 lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)] {isCollapsed
 		? 'w-[72px] px-2.5'
 		: 'w-[286px] px-4'}"
+	aria-label="Боковое меню"
 >
 	{@render navContent(() => {}, true, isCollapsed)}
+
+	<!-- Collapse/expand control on the sidebar edge -->
+	<button
+		type="button"
+		class="absolute top-1/2 -right-4 z-30 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-muted text-foreground shadow-lg transition hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+		onclick={toggleCollapsed}
+		title={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+		aria-label={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+		aria-expanded={!isCollapsed}
+	>
+		{#if isCollapsed}
+			<ChevronRight class="h-4 w-4" />
+		{:else}
+			<ChevronLeft class="h-4 w-4" />
+		{/if}
+	</button>
 </aside>
 
 <header
