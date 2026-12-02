@@ -226,11 +226,11 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 
 ## 7. Компоненты
 
-- Каркас: `header/AppNavigation`, `BroadcastRail`, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
+- Каркас: `header/AppNavigation` (сворачиваемый десктоп-сайдбар + мобильный Sheet), `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
 - Закладки: `bookmarks/BookmarkEditorModal` (таймкод, конец фрагмента, заметка, превью).
 - Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `ui/audio/provider`; `ui/audio/player/*`.
 - Контент: `volume/Volume*`, `comments/*`, `share/*`, `seo/*`, `showcase/*`.
-- Трансляции/сайт: `broadcasts` внутри страницы; `header/BroadcastRail`.
+- Трансляции/сайт: `broadcasts` внутри страницы; live/scheduled-карточки — в `header/AppNavigation`.
 - Общие: `common/BlurhashImage`, `ListFilterBar`, `CryptoIcon`, `SocialIcon`;
   `icons/TelegramIcon`, `DiscordIcon`.
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.

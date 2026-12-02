@@ -1,7 +1,6 @@
 <script lang="ts">
 	import './layout.css';
 	import AppNavigation from '$lib/components/header/AppNavigation.svelte';
-	import BroadcastRail from '$lib/components/header/BroadcastRail.svelte';
 	import { page } from '$app/state';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
@@ -26,7 +25,6 @@
 	const log = createLogger('SW');
 
 	let { data, children } = $props();
-	const broadcastFocus = $derived(page.url.pathname.startsWith('/broadcasts'));
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
@@ -222,14 +220,9 @@
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 
 		<div class="flex min-h-screen w-full flex-col lg:flex-row">
-			<!-- Navigation (Desktop Sidebar + Mobile Header) -->
+			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
-				{#if broadcastFocus}
-					<BroadcastRail />
-					<div class="lg:hidden"><AppNavigation /></div>
-				{:else}
-					<AppNavigation />
-				{/if}
+				<AppNavigation />
 			</div>
 
 			<!-- Main content area -->
