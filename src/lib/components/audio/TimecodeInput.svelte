@@ -51,10 +51,10 @@
 	{#if label}
 		<label for={id} class="text-xs font-medium text-muted-foreground">{label}</label>
 	{/if}
-	<div class="flex items-center gap-1.5">
+	<div class="flex items-center gap-1">
 		<button
 			type="button"
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 			aria-label={`Уменьшить на ${step} секунд`}
 			onclick={() => nudge(-step)}
 		>
@@ -64,7 +64,7 @@
 			{id}
 			type="text"
 			inputmode="numeric"
-			class="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-center font-mono text-sm tabular-nums transition outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+			class="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-1.5 text-center font-mono text-[13px] tabular-nums transition outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
 			value={formatDuration(value)}
 			onchange={(event) => commit(event.currentTarget.value, event.currentTarget)}
 			onblur={(event) => commit(event.currentTarget.value, event.currentTarget)}
@@ -74,7 +74,7 @@
 		/>
 		<button
 			type="button"
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 			aria-label={`Увеличить на ${step} секунд`}
 			onclick={() => nudge(step)}
 		>

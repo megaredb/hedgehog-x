@@ -118,6 +118,75 @@
 		}
 	}
 
+	// Draggable handles on the single timeline track.
+	let trackEl = $state<HTMLDivElement | null>(null);
+	let dragging = $state<'start' | 'end' | null>(null);
+
+	const endPct = $derived(
+		maxDuration > 0 ? Math.max(0, Math.min(100, (endSeconds / maxDuration) * 100)) : 0
+	);
+
+	function secondsFromClientX(clientX: number): number {
+		if (!trackEl) return startSeconds;
+		const rect = trackEl.getBoundingClientRect();
+		if (rect.width <= 0) return startSeconds;
+		const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+		return Math.round(ratio * maxDuration);
+	}
+
+	function applyDrag(kind: 'start' | 'end', clientX: number) {
+		const seconds = secondsFromClientX(clientX);
+		if (kind === 'start') {
+			setStart(hasEnd ? Math.min(seconds, endSeconds - 1) : seconds);
+		} else {
+			setEnd(Math.max(seconds, startSeconds + 1));
+		}
+	}
+
+	function beginDrag(kind: 'start' | 'end', event: PointerEvent) {
+		event.preventDefault();
+		event.stopPropagation();
+		dragging = kind;
+		applyDrag(kind, event.clientX);
+		const move = (moveEvent: PointerEvent) => applyDrag(kind, moveEvent.clientX);
+		const stop = () => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', stop);
+			window.removeEventListener('pointercancel', stop);
+			dragging = null;
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', stop);
+		window.addEventListener('pointercancel', stop);
+	}
+
+	function nudgeHandle(kind: 'start' | 'end', delta: number) {
+		if (kind === 'start') {
+			setStart(hasEnd ? Math.min(startSeconds + delta, endSeconds - 1) : startSeconds + delta);
+		} else {
+			setEnd(endSeconds + delta);
+		}
+	}
+
+	function handleHandleKeydown(kind: 'start' | 'end', event: KeyboardEvent) {
+		const step = event.shiftKey ? 30 : 5;
+		if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+			event.preventDefault();
+			nudgeHandle(kind, -step);
+		} else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			nudgeHandle(kind, step);
+		} else if (event.key === 'Home') {
+			event.preventDefault();
+			if (kind === 'start') setStart(0);
+			else setEnd(startSeconds + 1);
+		} else if (event.key === 'End') {
+			event.preventDefault();
+			if (kind === 'start') setStart(hasEnd ? endSeconds - 1 : maxDuration);
+			else setEnd(maxDuration);
+		}
+	}
+
 	function stopPreview() {
 		if (previewAudio) {
 			previewAudio.pause();
@@ -217,7 +286,7 @@
 			? `${target.title} · ${target.subtitle}`
 			: target.title
 		: undefined}
-	widthClass="sm:max-w-lg"
+	widthClass="sm:max-w-xl"
 	onClose={handleClose}
 >
 	{#if target}
@@ -240,25 +309,62 @@
 					</Badge>
 				</div>
 
-				<!-- Visual timeline bar -->
 				<div class="space-y-2">
-					<div class="relative h-3 w-full overflow-hidden rounded-full bg-muted">
+					<!-- Interactive timeline: drag the handles right on the line -->
+					<div class="relative h-7 w-full touch-none select-none" bind:this={trackEl}>
+						<div
+							class="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 rounded-full bg-muted"
+						></div>
 						{#if hasEnd}
 							<div
-								class="absolute top-0 h-full rounded-full bg-primary/80 transition-all"
+								class="absolute top-1/2 h-3 -translate-y-1/2 rounded-full bg-primary/80"
 								style="left: {selectionLeftPct}%; width: {selectionWidthPct}%;"
 							></div>
 						{:else}
 							<div
-								class="absolute top-0 h-full w-1.5 -translate-x-1/2 rounded-full bg-primary"
+								class="absolute top-1/2 h-3 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
 								style="left: {selectionLeftPct}%;"
 							></div>
 						{/if}
 						{#if isPreviewPlaying}
 							<div
-								class="absolute top-0 h-full w-0.5 bg-foreground"
+								class="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-foreground"
 								style="left: {playheadPct}%;"
 							></div>
+						{/if}
+						<button
+							type="button"
+							role="slider"
+							aria-label="Начало фрагмента"
+							aria-valuemin={0}
+							aria-valuemax={maxDuration}
+							aria-valuenow={startSeconds}
+							aria-valuetext={formatDuration(startSeconds)}
+							class="absolute top-1/2 z-10 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-primary bg-background shadow-sm transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none {dragging ===
+							'start'
+								? 'scale-110 cursor-grabbing'
+								: ''}"
+							style="left: {selectionLeftPct}%;"
+							onpointerdown={(event) => beginDrag('start', event)}
+							onkeydown={(event) => handleHandleKeydown('start', event)}
+						></button>
+						{#if hasEnd}
+							<button
+								type="button"
+								role="slider"
+								aria-label="Конец фрагмента"
+								aria-valuemin={startSeconds + 1}
+								aria-valuemax={maxDuration}
+								aria-valuenow={endSeconds}
+								aria-valuetext={formatDuration(endSeconds)}
+								class="absolute top-1/2 z-10 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-primary bg-background shadow-sm transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none {dragging ===
+								'end'
+									? 'scale-110 cursor-grabbing'
+									: ''}"
+								style="left: {endPct}%;"
+								onpointerdown={(event) => beginDrag('end', event)}
+								onkeydown={(event) => handleHandleKeydown('end', event)}
+							></button>
 						{/if}
 					</div>
 
