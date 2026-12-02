@@ -75,11 +75,7 @@
 		</Button>
 	</div>
 
-	{#if myBroadcasts.length === 0}
-		<p class="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
-			У вас пока нет своих трансляций. Нажмите «Создать трансляцию», чтобы выбрать главу и время.
-		</p>
-	{:else}
+	{#if myBroadcasts.length > 0}
 		<div class="space-y-2">
 			{#each myBroadcasts as item (item.id)}
 				{@const state = broadcastState(item)}
