@@ -124,7 +124,7 @@
 				: 'scale-0 opacity-0 group-hover:scale-100 group-hover:opacity-100',
 			!isDragging && 'transition-all duration-200'
 		)}
-		style="left: {pct(value)}"
+		style="left: clamp(7px, {pct(value)}, calc(100% - 7px))"
 	></div>
 
 	<input

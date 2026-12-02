@@ -19,11 +19,13 @@
 	let {
 		support = DEFAULT_SUPPORT_SETTINGS,
 		tonConnectManifestUrl = '',
-		showTonConnect = false
+		showTonConnect = false,
+		compact = false
 	}: {
 		support?: SiteSupportSettings;
 		tonConnectManifestUrl?: string;
 		showTonConnect?: boolean;
+		compact?: boolean;
 	} = $props();
 
 	type PaymentData = {
@@ -131,141 +133,240 @@
 	}
 </script>
 
-<div class="space-y-10">
-	<!-- Subscription platform (Boosty) -->
-	{#if support.boostyEnabled && support.boostyUrl}
-		<div class="grid grid-cols-1 gap-4">
+{#if compact}
+	<div class="space-y-3">
+		{#if support.boostyEnabled && support.boostyUrl}
 			<a
 				href={support.boostyUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5 hover:shadow-md"
+				class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-3 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5"
 			>
 				<div class="flex items-center gap-3">
 					<div
-						class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
 					>
-						<BoostyIcon size={22} class="text-orange-600" />
+						<BoostyIcon size={18} class="text-orange-600" />
 					</div>
 					<div>
-						<p class="font-semibold text-foreground transition-colors group-hover:text-orange-600">
+						<p
+							class="text-sm font-semibold text-foreground transition-colors group-hover:text-orange-600"
+						>
 							{support.boostyTitle}
 						</p>
-						<p class="text-xs text-muted-foreground">{support.boostyDescription}</p>
+						<p class="line-clamp-1 text-xs text-muted-foreground">{support.boostyDescription}</p>
 					</div>
 				</div>
-				<ExternalLink
-					class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-				/>
+				<ExternalLink class="h-4 w-4 shrink-0 text-muted-foreground" />
 			</a>
-		</div>
-	{/if}
+		{/if}
 
-	<!-- TON Connect wallet login -->
-	{#if showTonConnect}
-		<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
-	{/if}
-
-	<!-- Telegram and crypto -->
-	<div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-20">
-		{#if support.telegramWalletEnabled && support.telegramWalletAddress}
-			<section class="w-full sm:w-80">
-				<div class="mb-3 flex items-center gap-2">
-					<TelegramIcon class="h-5 w-5 text-sky-500" size={20} />
-					<h2 class="text-base font-semibold">Telegram</h2>
-				</div>
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			{#if support.telegramWalletEnabled && support.telegramWalletAddress}
 				<button
 					type="button"
 					onclick={openTelegramWallet}
-					class="group block w-full text-left transition hover:brightness-105"
-					aria-label="Открыть Telegram"
+					class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-sky-500/40 hover:bg-sky-500/5"
 				>
-					<TelegramWalletCard />
+					<div
+						class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+					>
+						<TelegramIcon size={18} />
+					</div>
+					<div class="min-w-0">
+						<p class="truncate text-xs font-semibold text-foreground">Telegram</p>
+						<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+					</div>
 				</button>
-			</section>
+			{/if}
+
+			{#each support.cards as card, cardIndex (`compact-card-${card.number}-${cardIndex}`)}
+				{#if card.enabled && (card.number || card.payUrl)}
+					<button
+						type="button"
+						onclick={() => openBankCard(card)}
+						class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-primary/40 hover:bg-muted/40"
+					>
+						<div
+							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
+							style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
+						>
+							<CreditCard class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-semibold text-foreground">
+								{card.label || 'Банковская карта'}
+							</p>
+							<p class="truncate font-mono text-[11px] text-muted-foreground">
+								{card.number || 'Открыть QR-код'}
+							</p>
+						</div>
+					</button>
+				{/if}
+			{/each}
+
+			{#each support.wallets as wallet, walletIndex (`compact-wallet-${wallet.network}-${walletIndex}`)}
+				{#if wallet.enabled && wallet.address}
+					<button
+						type="button"
+						onclick={() => openWallet(wallet)}
+						class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-sky-500/40 hover:bg-muted/40"
+					>
+						<div
+							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+						>
+							<Wallet class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<p class="truncate text-xs font-semibold text-foreground">
+								{CRYPTO_NETWORK_LABELS[wallet.network]}
+							</p>
+							<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+						</div>
+					</button>
+				{/if}
+			{/each}
+		</div>
+	</div>
+{:else}
+	<div class="space-y-10">
+		<!-- Subscription platform (Boosty) -->
+		{#if support.boostyEnabled && support.boostyUrl}
+			<div class="grid grid-cols-1 gap-4">
+				<a
+					href={support.boostyUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5 hover:shadow-md"
+				>
+					<div class="flex items-center gap-3">
+						<div
+							class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
+						>
+							<BoostyIcon size={22} class="text-orange-600" />
+						</div>
+						<div>
+							<p
+								class="font-semibold text-foreground transition-colors group-hover:text-orange-600"
+							>
+								{support.boostyTitle}
+							</p>
+							<p class="text-xs text-muted-foreground">{support.boostyDescription}</p>
+						</div>
+					</div>
+					<ExternalLink
+						class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+					/>
+				</a>
+			</div>
 		{/if}
 
-		{#if support.wallets.filter((wallet) => wallet.enabled && wallet.address).length > 0}
-			<section class="w-full sm:w-80">
-				<div class="mb-3 flex items-center gap-2">
-					<Wallet class="h-5 w-5 text-sky-500" />
-					<h2 class="text-base font-semibold">{strings.support.cryptoTitle}</h2>
+		<!-- TON Connect wallet login -->
+		{#if showTonConnect}
+			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
+		{/if}
+
+		<!-- Telegram and crypto -->
+		<div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-20">
+			{#if support.telegramWalletEnabled && support.telegramWalletAddress}
+				<section class="w-full sm:w-80">
+					<div class="mb-3 flex items-center gap-2">
+						<TelegramIcon class="h-5 w-5 text-sky-500" size={20} />
+						<h2 class="text-base font-semibold">Telegram</h2>
+					</div>
+					<button
+						type="button"
+						onclick={openTelegramWallet}
+						class="group block w-full text-left transition hover:brightness-105"
+						aria-label="Открыть Telegram"
+					>
+						<TelegramWalletCard />
+					</button>
+				</section>
+			{/if}
+
+			{#if support.wallets.filter((wallet) => wallet.enabled && wallet.address).length > 0}
+				<section class="w-full sm:w-80">
+					<div class="mb-3 flex items-center gap-2">
+						<Wallet class="h-5 w-5 text-sky-500" />
+						<h2 class="text-base font-semibold">{strings.support.cryptoTitle}</h2>
+					</div>
+					<div class="space-y-4">
+						{#each support.wallets as wallet, walletIndex (`${wallet.network}-${wallet.address}-${walletIndex}`)}
+							{#if wallet.enabled && wallet.address}
+								<button
+									type="button"
+									onclick={() => openWallet(wallet)}
+									class="block w-full text-left transition hover:brightness-105"
+									aria-label="Открыть QR-код кошелька"
+								>
+									<CryptoWalletCard {wallet} />
+								</button>
+							{/if}
+						{/each}
+					</div>
+				</section>
+			{/if}
+		</div>
+
+		<!-- Bank cards -->
+		{#if support.cards.filter((card) => card.enabled && (card.number || card.payUrl)).length > 0}
+			<div class="space-y-3">
+				<div class="flex items-center gap-2">
+					<CreditCard class="h-5 w-5 text-primary" />
+					<h2 class="text-base font-semibold">{strings.support.cardTransferTitle}</h2>
 				</div>
-				<div class="space-y-4">
-					{#each support.wallets as wallet, walletIndex (`${wallet.network}-${wallet.address}-${walletIndex}`)}
-						{#if wallet.enabled && wallet.address}
-							<button
-								type="button"
-								onclick={() => openWallet(wallet)}
-								class="block w-full text-left transition hover:brightness-105"
-								aria-label="Открыть QR-код кошелька"
-							>
-								<CryptoWalletCard {wallet} />
-							</button>
+				<div class="flex flex-wrap gap-4">
+					{#each support.cards as card, cardIndex (`${card.number}-${card.label}-${card.payUrl}-${cardIndex}`)}
+						{#if card.enabled && (card.number || card.payUrl)}
+							<div class="w-full sm:w-80">
+								<div
+									class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl p-5 text-white shadow-lg"
+									style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
+								>
+									<button
+										type="button"
+										class="absolute inset-0 z-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+										onclick={() => openBankCard(card)}
+										aria-label={`Открыть QR-код: ${card.label || 'Банковская карта'}`}
+									></button>
+									<div
+										class="pointer-events-none relative z-10 flex items-start justify-between gap-3"
+									>
+										<span class="text-sm font-extrabold tracking-[0.12em]"
+											>{card.brand || 'HEDGEHOG.INC'}</span
+										>
+										<CreditCard class="h-5 w-5 text-white/60" />
+									</div>
+									<div class="pointer-events-none absolute inset-x-5 bottom-5 z-10">
+										<p class="text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase">
+											{card.label || 'Банковская карта'}
+										</p>
+										{#if card.number}
+											<button
+												type="button"
+												class="pointer-events-auto relative z-20 mt-1 block max-w-full cursor-pointer truncate text-left font-mono text-[13px] tracking-[0.05em] whitespace-nowrap text-white select-all sm:text-[14px] xl:text-[15px]"
+												onclick={() => copyCardNumber(card.number)}
+												aria-label="Скопировать номер карты"
+											>
+												{#if copiedCard === card.number}
+													Скопировано
+												{:else}
+													{card.number}
+												{/if}
+											</button>
+										{:else}
+											<p class="mt-1 font-mono text-[13px] text-white">—</p>
+										{/if}
+									</div>
+								</div>
+							</div>
 						{/if}
 					{/each}
 				</div>
-			</section>
+			</div>
 		{/if}
 	</div>
-
-	<!-- Bank cards -->
-	{#if support.cards.filter((card) => card.enabled && (card.number || card.payUrl)).length > 0}
-		<div class="space-y-3">
-			<div class="flex items-center gap-2">
-				<CreditCard class="h-5 w-5 text-primary" />
-				<h2 class="text-base font-semibold">{strings.support.cardTransferTitle}</h2>
-			</div>
-			<div class="flex flex-wrap gap-4">
-				{#each support.cards as card, cardIndex (`${card.number}-${card.label}-${card.payUrl}-${cardIndex}`)}
-					{#if card.enabled && (card.number || card.payUrl)}
-						<div class="w-full sm:w-80">
-							<div
-								class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl p-5 text-white shadow-lg"
-								style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
-							>
-								<button
-									type="button"
-									class="absolute inset-0 z-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-									onclick={() => openBankCard(card)}
-									aria-label={`Открыть QR-код: ${card.label || 'Банковская карта'}`}
-								></button>
-								<div
-									class="pointer-events-none relative z-10 flex items-start justify-between gap-3"
-								>
-									<span class="text-sm font-extrabold tracking-[0.12em]"
-										>{card.brand || 'HEDGEHOG.INC'}</span
-									>
-									<CreditCard class="h-5 w-5 text-white/60" />
-								</div>
-								<div class="pointer-events-none absolute inset-x-5 bottom-5 z-10">
-									<p class="text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase">
-										{card.label || 'Банковская карта'}
-									</p>
-									{#if card.number}
-										<button
-											type="button"
-											class="pointer-events-auto relative z-20 mt-1 block max-w-full cursor-pointer truncate text-left font-mono text-[13px] tracking-[0.05em] whitespace-nowrap text-white select-all sm:text-[14px] xl:text-[15px]"
-											onclick={() => copyCardNumber(card.number)}
-											aria-label="Скопировать номер карты"
-										>
-											{#if copiedCard === card.number}
-												Скопировано
-											{:else}
-												{card.number}
-											{/if}
-										</button>
-									{:else}
-										<p class="mt-1 font-mono text-[13px] text-white">—</p>
-									{/if}
-								</div>
-							</div>
-						</div>
-					{/if}
-				{/each}
-			</div>
-		</div>
-	{/if}
-</div>
+{/if}
 
 <SupportCardModal bind:open={paymentOpen} {...payment} />
