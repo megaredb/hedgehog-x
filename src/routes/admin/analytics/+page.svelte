@@ -117,6 +117,17 @@
 			? Math.max(...chartRows.map((day: { value: number }) => day.value), useMinutes ? 1 : 0.1)
 			: 1
 	);
+	let hoveredDayDate = $state<string | null>(null);
+	const activeDay = $derived.by(() => {
+		if (hoveredDayDate) {
+			const match = chartRows.find((d) => d.date === hoveredDayDate);
+			if (match) return match;
+		}
+		for (let i = chartRows.length - 1; i >= 0; i--) {
+			if (chartRows[i].value > 0) return chartRows[i];
+		}
+		return chartRows[chartRows.length - 1] ?? null;
+	});
 
 	const summaryCards = $derived([
 		{
@@ -334,39 +345,68 @@
 					</p>
 				</div>
 			{:else}
-				<div class="space-y-4">
-					<div class="flex h-48 items-end gap-1 overflow-x-auto pt-6 pb-2 sm:gap-2">
-						{#each chartRows as day (day.date)}
-							{@const heightPercent = Math.max(8, Math.round((day.value / maxDailyValue) * 100))}
-							<div
-								class="group relative flex h-full min-w-[20px] flex-1 flex-col items-center justify-end"
-							>
-								<!-- Tooltip on hover -->
-								<div
-									class="pointer-events-none absolute -top-12 z-20 hidden rounded-md bg-popover px-2 py-1 text-[11px] font-medium text-popover-foreground shadow-md group-hover:block"
-								>
-									{day.date}: {day.value}
-									{chartUnit} ({day.sessionsCount} сессий)
-								</div>
-
-								<!-- Bar -->
-								<div
-									class="w-full rounded-t-md bg-primary/80 transition-all hover:bg-primary"
-									style="height: {heightPercent}%;"
-								></div>
-
-								<!-- Date label -->
-								<span class="mt-2 truncate text-[10px] text-muted-foreground">
-									{day.date.slice(5)}
+				<div class="space-y-3">
+					{#if activeDay}
+						<div
+							class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-xs"
+						>
+							<span class="font-mono font-semibold text-foreground">{activeDay.date}</span>
+							<div class="flex items-center gap-3 text-muted-foreground">
+								<span>
+									Прослушано: <strong class="text-foreground">{activeDay.value} {chartUnit}</strong>
+								</span>
+								<span>
+									Сессий: <strong class="text-foreground">{activeDay.sessionsCount}</strong>
 								</span>
 							</div>
+						</div>
+					{/if}
+					<div class="flex h-48 items-end gap-1 overflow-x-auto pt-2 pb-2 sm:gap-1.5">
+						{#each chartRows as day (day.date)}
+							{@const heightPercent =
+								day.value > 0 ? Math.max(4, Math.round((day.value / maxDailyValue) * 100)) : 0}
+							{@const isSelected = activeDay?.date === day.date}
+							<button
+								type="button"
+								class="group flex h-full min-w-[20px] flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount} сессий`}
+								onmouseenter={() => (hoveredDayDate = day.date)}
+								onfocus={() => (hoveredDayDate = day.date)}
+								onclick={() => (hoveredDayDate = day.date)}
+							>
+								<div class="flex w-full flex-1 items-end">
+									{#if day.value > 0}
+										<div
+											class="w-full rounded-t-md transition-all {isSelected
+												? 'bg-primary'
+												: 'bg-primary/70 group-hover:bg-primary'}"
+											style="height: {heightPercent}%;"
+										></div>
+									{:else}
+										<div
+											class="h-[2px] w-full rounded-full transition-colors {isSelected
+												? 'bg-primary/60'
+												: 'bg-border/70 group-hover:bg-muted-foreground/50'}"
+										></div>
+									{/if}
+								</div>
+
+								<!-- Date label -->
+								<span
+									class="mt-2 truncate text-[10px] {isSelected
+										? 'font-semibold text-foreground'
+										: 'text-muted-foreground'}"
+								>
+									{day.date.slice(5)}
+								</span>
+							</button>
 						{/each}
 					</div>
 					<div
 						class="flex justify-between border-t border-border/40 pt-2 text-xs text-muted-foreground"
 					>
 						<span>0 {chartUnit}</span>
-						<span>Пик: {maxDailyValue} {chartUnit}/день</span>
+						<span>30 дней · Пик: {maxDailyValue} {chartUnit}/день</span>
 					</div>
 				</div>
 			{/if}

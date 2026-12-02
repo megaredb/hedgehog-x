@@ -250,3 +250,60 @@ export function calculateSummaryMetrics(
 		formattedTotalTime: formatted
 	};
 }
+
+export interface DailyBreakdownPoint {
+	date: string;
+	totalSeconds: number;
+	sessionsCount: number;
+	hours: number;
+	minutes: number;
+}
+
+/**
+ * Pads daily listening rows into a continuous calendar series of `days` entries,
+ * filling inactive dates with zero seconds and zero sessions.
+ * Returns an empty array when no data exists at all so empty states remain accurate.
+ */
+export function padDailyBreakdown(
+	rows: Array<{ date: string; totalSeconds: number; sessionsCount: number }>,
+	days = 30,
+	referenceDate: Date = new Date()
+): DailyBreakdownPoint[] {
+	if (rows.length === 0) return [];
+	const safeDays = Math.max(1, Math.min(365, Math.floor(days)));
+
+	const byDate = new Map<string, { totalSeconds: number; sessionsCount: number }>();
+	let maxRowDate = '';
+	for (const row of rows) {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date)) continue;
+		const prev = byDate.get(row.date);
+		const secs = Math.max(0, Number(row.totalSeconds) || 0);
+		const sessions = Math.max(0, Number(row.sessionsCount) || 0);
+		byDate.set(row.date, {
+			totalSeconds: (prev?.totalSeconds ?? 0) + secs,
+			sessionsCount: (prev?.sessionsCount ?? 0) + sessions
+		});
+		if (row.date > maxRowDate) maxRowDate = row.date;
+	}
+	if (byDate.size === 0) return [];
+
+	const refKey = formatDateKey(referenceDate);
+	const endKey = maxRowDate > refKey ? maxRowDate : refKey;
+	const endDate = new Date(`${endKey}T00:00:00Z`);
+
+	const result: DailyBreakdownPoint[] = [];
+	for (let offset = safeDays - 1; offset >= 0; offset--) {
+		const d = new Date(endDate.getTime() - offset * 86_400_000);
+		const key = formatDateKey(d);
+		const item = byDate.get(key);
+		const secs = item?.totalSeconds ?? 0;
+		result.push({
+			date: key,
+			totalSeconds: secs,
+			sessionsCount: item?.sessionsCount ?? 0,
+			hours: Number((secs / 3600).toFixed(1)),
+			minutes: Math.round(secs / 60)
+		});
+	}
+	return result;
+}
