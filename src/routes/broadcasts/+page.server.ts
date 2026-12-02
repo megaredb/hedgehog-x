@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts, chapters, volumes, books } from '$lib/server/db/schema';
+import { broadcasts, chapters, volumes, books, audioVersions } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import {
 	activeListenerCount,
@@ -35,6 +35,8 @@ async function loadBroadcastRows() {
 			endedAt: broadcasts.endedAt,
 			durationSeconds: chapters.durationSeconds,
 			publishedAt: broadcasts.publishedAt,
+			versionId: broadcasts.versionId,
+			versionTitle: audioVersions.label,
 			hostUserId: broadcasts.hostUserId,
 			hostName: user.name,
 			chapterTitle: chapters.title,
@@ -45,6 +47,7 @@ async function loadBroadcastRows() {
 		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
 		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 		.innerJoin(books, eq(books.id, volumes.bookId))
+		.leftJoin(audioVersions, eq(audioVersions.id, broadcasts.versionId))
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
 		.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.scheduledStartAt))
 		.limit(100);

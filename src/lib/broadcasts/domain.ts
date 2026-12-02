@@ -37,6 +37,8 @@ export interface BroadcastState {
 	playbackUpdatedAt: Date | null;
 	playbackPlaying: boolean;
 	activeIllustrationId: string | null;
+	versionId: string;
+	versionTitle: string | null;
 	chapterTitle: string;
 	volumeTitle: string;
 	bookTitle: string;

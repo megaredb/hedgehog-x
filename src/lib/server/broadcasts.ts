@@ -2,6 +2,8 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-or
 import { db } from '$lib/server/db';
 import {
 	chapterIllustrations,
+	chapterAudioVersions,
+	audioVersions,
 	broadcastListeners,
 	broadcastReactions,
 	broadcastMessages,
@@ -130,6 +132,10 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
 			publishedAt: broadcasts.publishedAt,
+			versionId: broadcasts.versionId,
+			versionTitle: audioVersions.label,
+			versionAudioUrl: chapterAudioVersions.audioUrl,
+			versionDurationSeconds: chapterAudioVersions.durationSeconds,
 			hostUserId: broadcasts.hostUserId,
 			hostName: user.name,
 			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
@@ -149,12 +155,22 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
 		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 		.innerJoin(books, eq(books.id, volumes.bookId))
+		.leftJoin(
+			chapterAudioVersions,
+			and(
+				eq(chapterAudioVersions.chapterId, broadcasts.chapterId),
+				eq(chapterAudioVersions.versionId, broadcasts.versionId)
+			)
+		)
+		.leftJoin(audioVersions, eq(audioVersions.id, broadcasts.versionId))
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
 		.where(eq(broadcasts.id, id))
 		.limit(1);
 	if (!row) return null;
 	return {
 		...row,
+		audioUrl: row.versionAudioUrl ?? row.audioUrl,
+		durationSeconds: row.versionDurationSeconds ?? row.durationSeconds,
 		coverUrl: row.coverUrl || row.volumeCoverUrl || null
 	} as BroadcastState;
 }

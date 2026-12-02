@@ -232,7 +232,8 @@ PWA: SW injectManifest, pages denylist, audio cache
 - Community broadcasts: `host_user_id`, active subscription, одна активная,
   старт до +30 дней, до 3/день, досрочный старт; host-only start/end/seek/
   pause/illustration/chat, удаление сообщений; список делится на
-  официальные/сообщество; запись — по `saveRecording/publishAfterEnd`.
+  официальные/сообщество; запись — по `saveRecording/publishAfterEnd`;
+  версия озвучки — `version_id` (аудио/длительность из `chapter_audio_versions`).
 - Admin broadcasts + API + tests.
 
 ### 7.9. Подписка

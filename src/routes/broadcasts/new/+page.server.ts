@@ -1,7 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq, gte, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts, chapters, volumes, books } from '$lib/server/db/schema';
+import {
+	broadcasts,
+	chapters,
+	chapterAudioVersions,
+	audioVersions,
+	volumes,
+	books
+} from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { uploadImage } from '$lib/server/storage/r2';
@@ -31,7 +38,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		throw redirect(303, '/broadcasts');
 	}
 
-	const [bookRows, volumeRows, chapterRows] = await Promise.all([
+	const [bookRows, volumeRows, chapterRows, versionRows] = await Promise.all([
 		db
 			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
 			.from(books)
@@ -56,7 +63,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			})
 			.from(chapters)
 			.where(eq(chapters.published, true))
-			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
+			.orderBy(asc(chapters.chapterNumber), asc(chapters.title)),
+		db
+			.select({
+				chapterId: chapterAudioVersions.chapterId,
+				versionId: chapterAudioVersions.versionId,
+				title: chapterAudioVersions.title,
+				durationSeconds: chapterAudioVersions.durationSeconds,
+				label: audioVersions.label
+			})
+			.from(chapterAudioVersions)
+			.innerJoin(audioVersions, eq(audioVersions.id, chapterAudioVersions.versionId))
+			.innerJoin(chapters, eq(chapters.id, chapterAudioVersions.chapterId))
+			.where(eq(chapters.published, true))
+			.orderBy(asc(audioVersions.sortOrder), asc(chapterAudioVersions.createdAt))
 	]);
 
 	const library = bookRows.map((book) => ({
@@ -65,7 +85,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.filter((volume) => volume.bookId === book.id)
 			.map((volume) => ({
 				...volume,
-				chapters: chapterRows.filter((chapter) => chapter.volumeId === volume.id)
+				chapters: chapterRows
+					.filter((chapter) => chapter.volumeId === volume.id)
+					.map((chapter) => ({
+						...chapter,
+						versions: versionRows
+							.filter((version) => version.chapterId === chapter.id)
+							.map((version) => ({
+								versionId: version.versionId,
+								title: version.title,
+								label: version.label,
+								durationSeconds: version.durationSeconds
+							}))
+					}))
 			}))
 	}));
 
@@ -80,6 +112,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				description: broadcasts.description,
 				coverUrl: broadcasts.coverUrl,
 				scheduledStartAt: broadcasts.scheduledStartAt,
+				versionId: broadcasts.versionId,
 				startedAt: broadcasts.startedAt,
 				chatEnabled: broadcasts.chatEnabled,
 				saveRecording: broadcasts.saveRecording
@@ -134,6 +167,20 @@ export const actions: Actions = {
 		if (!chapter || !chapter.published) {
 			return fail(404, { error: 'Глава не найдена или ещё не опубликована' });
 		}
+		const versionId = text(form, 'versionId', 64) || 'default';
+		if (versionId !== 'default') {
+			const [version] = await db
+				.select({ id: chapterAudioVersions.id })
+				.from(chapterAudioVersions)
+				.where(
+					and(
+						eq(chapterAudioVersions.chapterId, chapterId),
+						eq(chapterAudioVersions.versionId, versionId)
+					)
+				)
+				.limit(1);
+			if (!version) return fail(404, { error: 'Версия озвучки не найдена' });
+		}
 
 		const [active] = await db
 			.select({ id: broadcasts.id })
@@ -177,6 +224,7 @@ export const actions: Actions = {
 			coverUrl,
 			coverBlurhash,
 			scheduledStartAt: scheduled,
+			versionId,
 			saveRecording: keepRecording,
 			publishAfterEnd: keepRecording,
 			chatEnabled,
@@ -217,6 +265,20 @@ export const actions: Actions = {
 		if (!chapter || !chapter.published) {
 			return fail(404, { error: 'Глава не найдена или ещё не опубликована' });
 		}
+		const versionId = text(form, 'versionId', 64) || 'default';
+		if (versionId !== 'default') {
+			const [version] = await db
+				.select({ id: chapterAudioVersions.id })
+				.from(chapterAudioVersions)
+				.where(
+					and(
+						eq(chapterAudioVersions.chapterId, chapterId),
+						eq(chapterAudioVersions.versionId, versionId)
+					)
+				)
+				.limit(1);
+			if (!version) return fail(404, { error: 'Версия озвучки не найдена' });
+		}
 
 		let coverUrl = existing.coverUrl;
 		let coverBlurhash = existing.coverBlurhash;
@@ -243,6 +305,7 @@ export const actions: Actions = {
 				coverUrl,
 				coverBlurhash,
 				scheduledStartAt: scheduled,
+				versionId,
 				saveRecording: keepRecording,
 				publishAfterEnd: keepRecording,
 				chatEnabled,

@@ -15,6 +15,7 @@
 		description: string | null;
 		coverUrl: string | null;
 		scheduledStartAt: string;
+		versionId: string;
 		chatEnabled: boolean;
 		saveRecording: boolean;
 	}
@@ -66,7 +67,11 @@
 	<div class="grid gap-4 sm:grid-cols-2">
 		<div class="space-y-1 sm:col-span-2">
 			<Label class="text-xs">Книга, том и глава</Label>
-			<ChapterPicker books={library} selected={editing?.chapterId ?? null} />
+			<ChapterPicker
+				books={library}
+				selected={editing?.chapterId ?? null}
+				selectedVersion={editing?.versionId ?? 'default'}
+			/>
 		</div>
 
 		<label class="space-y-1">

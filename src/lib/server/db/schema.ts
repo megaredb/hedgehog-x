@@ -356,6 +356,8 @@ export const broadcasts = pgTable(
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
 		publishedAt: timestamp('published_at'),
+		/** Audio version selected for this broadcast; 'default' means the chapter's own audio. */
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		/** Set for subscriber-hosted broadcasts; null means an official admin broadcast. */
 		hostUserId: text('host_user_id').references(() => user.id, { onDelete: 'set null' }),
 		/** Host-controlled playback override (subscriber broadcasts only). */

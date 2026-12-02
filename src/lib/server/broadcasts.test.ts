@@ -23,6 +23,8 @@ const base: BroadcastState = {
 	publishAfterEnd: true,
 	chatEnabled: true,
 	publishedAt: null,
+	versionId: 'default',
+	versionTitle: null,
 	hostUserId: null,
 	hostName: null,
 	playbackPositionSeconds: null,

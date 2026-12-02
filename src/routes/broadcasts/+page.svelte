@@ -78,6 +78,13 @@
 			Сообщество · {broadcast.hostName ?? 'гость'}
 		</span>
 	{/if}
+	{#if broadcast.versionId !== 'default' && broadcast.versionTitle}
+		<span
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+		>
+			Озвучка: {broadcast.versionTitle}
+		</span>
+	{/if}
 {/snippet}
 
 <div class="layout-content space-y-8 py-8 md:py-12">

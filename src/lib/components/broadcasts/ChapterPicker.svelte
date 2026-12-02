@@ -2,11 +2,19 @@
 	import { untrack } from 'svelte';
 	import { BookOpen, Layers, ListMusic } from '@lucide/svelte';
 
+	export interface PickerVersion {
+		versionId: string;
+		title: string;
+		label: string;
+		durationSeconds: number;
+	}
+
 	export interface PickerChapter {
 		id: string;
 		title: string;
 		chapterNumber: number;
 		durationSeconds: number;
+		versions: PickerVersion[];
 	}
 
 	export interface PickerVolume {
@@ -27,9 +35,10 @@
 	interface Props {
 		books: PickerBook[];
 		selected: string | null;
+		selectedVersion: string | null;
 	}
 
-	let { books, selected }: Props = $props();
+	let { books, selected, selectedVersion }: Props = $props();
 
 	function findBook(chapterId: string | null): PickerBook | null {
 		if (!chapterId) return null;
@@ -56,6 +65,7 @@
 	let selectedBookId = $state<string | null>(initialBook?.id ?? null);
 	let selectedVolumeId = $state<string | null>(initialVolume?.id ?? null);
 	let selectedChapterId = $state<string | null>(untrack(() => selected));
+	let selectedVersionId = $state<string>(untrack(() => selectedVersion) ?? 'default');
 
 	const activeBook = $derived(books.find((book) => book.id === selectedBookId) ?? null);
 	const activeVolume = $derived(
@@ -64,20 +74,27 @@
 	const selectedChapter = $derived(
 		activeVolume?.chapters.find((chapter) => chapter.id === selectedChapterId) ?? null
 	);
+	const availableVersions = $derived(selectedChapter?.versions ?? []);
+	const selectedVersionMeta = $derived(
+		availableVersions.find((version) => version.versionId === selectedVersionId) ?? null
+	);
 
 	function selectBook(book: PickerBook) {
 		selectedBookId = book.id;
 		selectedVolumeId = book.volumes[0]?.id ?? null;
 		selectedChapterId = null;
+		selectedVersionId = 'default';
 	}
 
 	function selectVolume(volume: PickerVolume) {
 		selectedVolumeId = volume.id;
 		selectedChapterId = null;
+		selectedVersionId = 'default';
 	}
 
 	function selectChapter(chapter: PickerChapter) {
 		selectedChapterId = chapter.id;
+		selectedVersionId = 'default';
 	}
 
 	function formatDuration(seconds: number): string {
@@ -184,13 +201,47 @@
 		</div>
 	</div>
 
+	{#if selectedChapter && availableVersions.length > 0}
+		<div class="mt-3 border-t border-border/50 pt-2">
+			<p class="text-[11px] font-semibold text-muted-foreground">Версия озвучки</p>
+			<div class="mt-1.5 flex flex-wrap gap-1.5">
+				<button
+					type="button"
+					class="rounded-lg border px-2 py-1 text-[11px] transition {selectedVersionId === 'default'
+						? 'border-primary bg-primary/10 text-foreground'
+						: 'border-border text-muted-foreground hover:border-primary/50'}"
+					onclick={() => (selectedVersionId = 'default')}
+				>
+					Оригинал · {formatDuration(selectedChapter.durationSeconds)}
+				</button>
+				{#each availableVersions as version (version.versionId)}
+					<button
+						type="button"
+						class="rounded-lg border px-2 py-1 text-[11px] transition {selectedVersionId ===
+						version.versionId
+							? 'border-primary bg-primary/10 text-foreground'
+							: 'border-border text-muted-foreground hover:border-primary/50'}"
+						onclick={() => (selectedVersionId = version.versionId)}
+					>
+						{version.label}: {version.title} · {formatDuration(version.durationSeconds)}
+					</button>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
 	<input type="hidden" name="chapterId" value={selectedChapterId ?? ''} />
+	<input
+		type="hidden"
+		name="versionId"
+		value={availableVersions.length ? selectedVersionId : 'default'}
+	/>
 
 	<p class="mt-2 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
 		{#if selectedChapter && activeVolume && activeBook}
 			Выбрано: <span class="text-foreground"
 				>{activeBook.title} · {activeVolume.displayLabel || `Том ${activeVolume.volumeNumber}`} ·
-				{selectedChapter.title}</span
+				{selectedChapter.title}{selectedVersionMeta ? ` · ${selectedVersionMeta.label}` : ''}</span
 			>
 		{:else}
 			Выберите книгу, том и главу — без этого создать трансляцию нельзя.

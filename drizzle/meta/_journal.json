@@ -302,6 +302,13 @@
       "when": 1796243030088,
       "tag": "0042_even_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796244942322,
+      "tag": "0043_fluffy_karnak",
+      "breakpoints": true
     }
   ]
 }
