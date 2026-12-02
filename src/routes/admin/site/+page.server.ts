@@ -15,6 +15,7 @@ import {
 	saveMediaSettings,
 	saveMirrors
 } from '$lib/server/site-settings';
+import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
 	isSitePageKey,
 	loadSitePage,
@@ -28,14 +29,23 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [pages, translatorRows, mediaSettings, mirrors, featureSettings] = await Promise.all([
-		loadSitePages(),
-		loadTranslators(),
-		loadMediaSettings(true),
-		loadMirrors(true),
-		loadFeatureSettings(true)
-	]);
-	return { pages, translators: translatorRows, mediaSettings, mirrors, featureSettings };
+	const [pages, translatorRows, mediaSettings, mirrors, featureSettings, adSettings] =
+		await Promise.all([
+			loadSitePages(),
+			loadTranslators(),
+			loadMediaSettings(true),
+			loadMirrors(true),
+			loadFeatureSettings(true),
+			loadAdSettings(true)
+		]);
+	return {
+		pages,
+		translators: translatorRows,
+		mediaSettings,
+		mirrors,
+		featureSettings,
+		adSettings
+	};
 };
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -102,6 +112,22 @@ export const actions: Actions = {
 					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
 				: 'Страница топа донатеров скрыта от пользователей'
 		};
+	},
+	saveAdSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(String(form.get('ads') ?? '{}'));
+		} catch {
+			return fail(400, { error: 'Некорректные настройки рекламы' });
+		}
+		try {
+			await saveAdSettings(parsed);
+		} catch {
+			return fail(500, { error: 'Не удалось сохранить настройки рекламы' });
+		}
+		return { success: true, message: 'Настройки рекламы сохранены' };
 	},
 	saveMirrors: async ({ request, locals }) => {
 		requireAdmin(locals);

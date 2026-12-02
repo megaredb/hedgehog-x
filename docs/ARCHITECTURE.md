@@ -283,6 +283,14 @@ manual_expires_at > now || telegram.active || discord.active)`.
   агрегатов);
   приватность (`show_in_donors_list`, `show_donation_amount` default false)
   настраивается пользователем через `POST /api/user/privacy` в `/profile`.
+- **Модуль рекламы (`src/lib/ads/*`, `ads/AdSlot.svelte`):** настройки в
+  `site_settings.ads`, вкладка «Реклама» в `/admin/site`. Три блока
+  (`catalog_top`, `book_below_volumes`, `volume_below_chapters`), провайдеры
+  `custom` (свои баннеры с весом), `yandex_rtb` и `external_iframe`, скрытие
+  для подписчиков/админов. У каждого блока своё расписание (Москва): даты
+  начала/конца, дни недели и окно времени, в том числе через полночь; вне
+  окна слот не рендерится. Высота фиксирована (112 px по умолчанию), поэтому
+  вёрстка не прыгает.
 - **Фрагменты закладок (`/bookmarks/[id]`):** `POST /api/clips` создаёт публичную
   ссылку на фрагмент 5–180 с — только с активной подпиской (admin/author всегда);
   повторный шаринг возвращает ту же ссылку (unique-индекс). `PATCH /api/clips/[id]`

@@ -19,8 +19,8 @@
 | Миграций                     |               41 (`0000–0040`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
-| Unit-файлов                  |                             41 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            292 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                            306 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |   45 (+1 условный `test.skip`) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
@@ -75,7 +75,7 @@
 | `/admin/analytics`           | `+page.server.ts`, `+page.svelte`                                        | да, БД          | listening + revenue                                                                                   | 30 дней, top-5, сессии, донаты, Umami                                                                   |
 | `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, подтверждение удаления + опциональная очистка R2      |
 | `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers                                                                         | Создание, старт/конец/публикация, удаление, статистика                                                  |
-| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL                    |
+| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, вкладка «Реклама» |
 | `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations, price                                                | Роли, подписки, цена дня, донаты, аудит                                                                 |
 | `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                   |
 | `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                            |
@@ -237,7 +237,8 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - Админка: `admin/ConfirmDeleteForm`, `admin/content/{BookDialog,ChapterDialog,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,
-CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`.
+CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/AdScheduleEditor`.
+- Реклама: `ads/AdSlot` (custom / Яндекс РСЯ / iframe, скрытие для подписчиков).
 - UI: 28 каталогов, 157 `.svelte`, 27 barrel'ов; новые brand-icons (Bitcoin,
   Ethereum, Github, Gram, Tether, Tron, Vk, Xaut); корневого `ui/index.ts` нет.
 
@@ -417,7 +418,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 38 файлов, 275 тестов; см. TESTING.
+- Unit: 44 файла, 306 тестов; см. TESTING.
 - E2E: 9 файлов, 45 тестов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright

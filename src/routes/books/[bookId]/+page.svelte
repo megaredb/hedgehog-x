@@ -4,6 +4,7 @@
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
 	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
@@ -160,4 +161,7 @@
 			{/each}
 		</div>
 	{/if}
+	<div class="mt-8">
+		<AdSlot placement="book_below_volumes" />
+	</div>
 </main>

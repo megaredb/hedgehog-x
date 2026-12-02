@@ -21,6 +21,7 @@
 	import VolumeIllustrationsTab from '$lib/components/volume/VolumeIllustrationsTab.svelte';
 	import VolumeBookmarksTab from '$lib/components/volume/VolumeBookmarksTab.svelte';
 	import TelegramComments from '$lib/components/comments/TelegramComments.svelte';
+	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import VolumeCompletionModal from '$lib/components/volume/VolumeCompletionModal.svelte';
 	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/components/seo';
 	import {
@@ -407,6 +408,9 @@
 			</div>
 		</Tabs.Content>
 	</Tabs.Root>
+	<div class="mt-8">
+		<AdSlot placement="volume_below_chapters" />
+	</div>
 </main>
 
 <!-- Volume completion modal -->
