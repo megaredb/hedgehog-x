@@ -217,12 +217,50 @@
 		}
 	}
 
-	function handleWaveformClick(event: MouseEvent) {
-		const el = event.currentTarget as HTMLElement;
+	// Hold/drag anywhere on the waveform to preview the seek target first.
+	let previewPercent = $state<number | null>(null);
+	let isScrubbing = $state(false);
+
+	function percentFromClientX(clientX: number, el: HTMLElement): number {
 		const rect = el.getBoundingClientRect();
-		if (rect.width <= 0) return;
-		const ratio = (event.clientX - rect.left) / rect.width;
-		seekToPercent(ratio);
+		if (rect.width <= 0) return 0;
+		return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+	}
+
+	function previewSeconds(percent: number): number {
+		return data.clip.startSeconds + (percent / 100) * clipDuration;
+	}
+
+	function beginScrub(event: PointerEvent) {
+		const el = event.currentTarget as HTMLElement;
+		event.preventDefault();
+		isScrubbing = true;
+		previewPercent = percentFromClientX(event.clientX, el);
+
+		const move = (moveEvent: PointerEvent) => {
+			previewPercent = percentFromClientX(moveEvent.clientX, el);
+		};
+		const finish = () => {
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', finish);
+			window.removeEventListener('pointercancel', finish);
+			const target = previewPercent;
+			isScrubbing = false;
+			previewPercent = null;
+			if (target !== null) seekToPercent(target / 100);
+		};
+		window.addEventListener('pointermove', move);
+		window.addEventListener('pointerup', finish);
+		window.addEventListener('pointercancel', finish);
+	}
+
+	function handleWaveformHover(event: PointerEvent) {
+		if (isScrubbing) return;
+		previewPercent = percentFromClientX(event.clientX, event.currentTarget as HTMLElement);
+	}
+
+	function handleWaveformLeave() {
+		if (!isScrubbing) previewPercent = null;
 	}
 
 	async function copyLink() {
@@ -414,8 +452,10 @@
 							aria-valuemin={0}
 							aria-valuemax={clipDuration}
 							aria-valuenow={Math.round(segment.elapsed)}
-							class="relative flex h-12 w-full cursor-pointer items-center select-none"
-							onclick={handleWaveformClick}
+							class="relative flex h-12 w-full cursor-pointer touch-none items-center select-none"
+							onpointerdown={beginScrub}
+							onpointermove={handleWaveformHover}
+							onpointerleave={handleWaveformLeave}
 							onkeydown={(event) => {
 								if (event.key === 'ArrowRight') {
 									event.preventDefault();
@@ -438,6 +478,27 @@
 									{@render waveformBarsList(true)}
 								</div>
 							</div>
+							<!-- Seek preview while holding/dragging -->
+							{#if previewPercent !== null}
+								<div
+									class="pointer-events-none absolute inset-0 z-10"
+									style="clip-path: inset(0 {100 - previewPercent}% 0 0)"
+								>
+									<div class="flex h-full w-full items-center gap-[3px] opacity-40">
+										{@render waveformBarsList(true)}
+									</div>
+								</div>
+								<div
+									class="pointer-events-none absolute inset-y-0 z-20 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80"
+									style="left: {previewPercent}%"
+								></div>
+								<div
+									class="pointer-events-none absolute -top-8 z-20 -translate-x-1/2 rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap text-foreground shadow-sm"
+									style="left: clamp(22px, {previewPercent}%, calc(100% - 22px))"
+								>
+									{formatDuration(previewSeconds(previewPercent))}
+								</div>
+							{/if}
 						</div>
 
 						<div class="flex justify-between font-mono text-[11px] text-muted-foreground">
