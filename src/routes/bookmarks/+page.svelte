@@ -519,7 +519,25 @@
 
 	async function confirmDelete() {
 		if (!bookmarkToDelete) return;
-		await bookmarkService.deleteBookmark(bookmarkToDelete.id);
+		const deleted = bookmarkToDelete;
+		const clip = sharedClipFor(deleted);
+		const key = itemClipKey(deleted);
+		await bookmarkService.deleteBookmark(deleted.id);
+
+		// Deleting the bookmark also removes its public shared link.
+		if (clip) {
+			try {
+				await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
+				if (key) {
+					const map = { ...sharedClips };
+					delete map[key];
+					sharedClips = map;
+				}
+			} catch {
+				// Best-effort: the bookmark is already deleted locally.
+			}
+		}
+
 		isDeleteModalOpen = false;
 		bookmarkToDelete = null;
 	}

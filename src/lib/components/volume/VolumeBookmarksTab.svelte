@@ -22,6 +22,8 @@
 		Check,
 		Clock,
 		Crown,
+		Eye,
+		EyeOff,
 		Loader2,
 		Pencil,
 		Play,
@@ -124,6 +126,56 @@
 			}, 2500);
 		} catch {
 			// ignore clipboard errors
+		}
+	}
+
+	function sharedClipFor(bookmark: OfflineBookmark): { id: string; isPublic: boolean } | null {
+		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		if (!chapter) return null;
+		const versionId = bookmark.versionId ?? 'default';
+		const altVersion =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
+		const range = resolveClipRangeForBookmark({
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			durationSeconds: altVersion?.durationSeconds ?? chapter.durationSeconds ?? null
+		});
+		return (
+			sharedClips[clipKey(chapter.id, versionId, range.startSeconds, range.endSeconds)] ?? null
+		);
+	}
+
+	async function setClipVisibility(bookmark: OfflineBookmark, isPublic: boolean) {
+		const clip = sharedClipFor(bookmark);
+		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
+		if (!clip || !chapter) return;
+		const versionId = bookmark.versionId ?? 'default';
+		const altVersion =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
+		const range = resolveClipRangeForBookmark({
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			durationSeconds: altVersion?.durationSeconds ?? chapter.durationSeconds ?? null
+		});
+		const key = clipKey(chapter.id, versionId, range.startSeconds, range.endSeconds);
+		try {
+			const res = await fetch(`/api/clips/${clip.id}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ isPublic })
+			});
+			if (!res.ok) return;
+			sharedClips = { ...sharedClips, [key]: { ...clip, isPublic } };
+		} catch {
+			// ignore network errors
 		}
 	}
 
@@ -411,7 +463,19 @@
 
 	async function confirmDelete() {
 		if (!bookmarkToDelete) return;
-		await bookmarkService.deleteBookmark(bookmarkToDelete.id);
+		const deleted = bookmarkToDelete;
+		const clip = sharedClipFor(deleted);
+		await bookmarkService.deleteBookmark(deleted.id);
+
+		// Deleting the bookmark also removes its public shared link.
+		if (clip) {
+			try {
+				await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
+			} catch {
+				// Best-effort: the bookmark is already deleted locally.
+			}
+		}
+
 		isDeleteModalOpen = false;
 		bookmarkToDelete = null;
 	}
@@ -466,6 +530,7 @@
 		{:else}
 			<ul class="divide-y divide-border/40">
 				{#each sortedBookmarks as bookmark (bookmark.id)}
+					{@const shared = sharedClipFor(bookmark)}
 					{@const chapter = chapterMap.get(bookmark.chapterId)}
 					<li class="p-4 sm:p-5">
 						<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -516,6 +581,14 @@
 													? 'Новая версия'
 													: 'Старая версия'}</span
 											>{/if}
+										{#if shared}
+											<span
+												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
+													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+													: 'border-border bg-muted text-muted-foreground'}"
+												>{shared.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}</span
+											>
+										{/if}
 									</div>
 
 									<h3 class="truncate text-sm font-semibold text-foreground sm:text-base">
@@ -551,12 +624,16 @@
 										size="icon"
 										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === bookmark.id
 											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-											: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
+											: shared?.isPublic
+												? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+												: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
 										onclick={() => handleShareBookmark(bookmark)}
 										disabled={sharingBookmarkId === bookmark.id}
 										title={copiedBookmarkId === bookmark.id
 											? 'Ссылка скопирована!'
-											: 'Скопировать ссылку на фрагмент'}
+											: shared
+												? 'Скопировать ссылку на закладку'
+												: 'Поделиться закладкой'}
 										aria-label="Поделиться закладкой"
 									>
 										{#if sharingBookmarkId === bookmark.id}
@@ -567,6 +644,22 @@
 											<Share2 class="h-4 w-4" />
 										{/if}
 									</Button>
+									{#if shared}
+										<Button
+											variant="ghost"
+											size="icon"
+											class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
+											onclick={() => setClipVisibility(bookmark, !shared.isPublic)}
+											title={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+											aria-label={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+										>
+											{#if shared.isPublic}
+												<EyeOff class="h-4 w-4" />
+											{:else}
+												<Eye class="h-4 w-4" />
+											{/if}
+										</Button>
+									{/if}
 								{/if}
 								<Button
 									variant="ghost"
