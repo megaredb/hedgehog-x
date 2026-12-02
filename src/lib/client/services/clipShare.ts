@@ -1,4 +1,4 @@
-import { CLIP_MAX_SECONDS, CLIP_MIN_SECONDS } from '$lib/clips/domain';
+import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 import { trackEvent } from '$lib/client/analytics';
 
 export interface ShareBookmarkClipInput {
@@ -17,19 +17,11 @@ export type ShareBookmarkClipResult =
 export async function shareBookmarkClip(
 	input: ShareBookmarkClipInput
 ): Promise<ShareBookmarkClipResult> {
-	const maxDuration = Math.max(CLIP_MIN_SECONDS, Math.ceil(input.durationSeconds || 300));
-	const startSeconds = Math.max(
-		0,
-		Math.min(maxDuration - CLIP_MIN_SECONDS, Math.floor(input.startSeconds || 0))
-	);
-	const rawEnd =
-		input.endSeconds != null && input.endSeconds > startSeconds
-			? Math.floor(input.endSeconds)
-			: startSeconds + 30;
-	const endSeconds = Math.max(
-		startSeconds + CLIP_MIN_SECONDS,
-		Math.min(maxDuration, startSeconds + CLIP_MAX_SECONDS, rawEnd)
-	);
+	const { startSeconds, endSeconds } = resolveClipRangeForBookmark({
+		timestampSeconds: input.startSeconds,
+		endTimestampSeconds: input.endSeconds ?? null,
+		durationSeconds: input.durationSeconds ?? null
+	});
 
 	try {
 		const res = await fetch('/api/clips', {

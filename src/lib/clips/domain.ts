@@ -56,6 +56,32 @@ export function validateClipRange(
 	return { ok: true, startSeconds, endSeconds, durationSeconds };
 }
 
+/**
+ * Mirrors the share submission rules: a bookmark without an explicit end shares
+ * the next 30 seconds (clamped to the clip limits and the track duration).
+ * Used both for creating links and for mapping a bookmark to its existing link.
+ */
+export function resolveClipRangeForBookmark(input: {
+	timestampSeconds: number;
+	endTimestampSeconds?: number | null;
+	durationSeconds?: number | null;
+}): { startSeconds: number; endSeconds: number } {
+	const maxDuration = Math.max(CLIP_MIN_SECONDS, Math.ceil(input.durationSeconds || 300));
+	const startSeconds = Math.max(
+		0,
+		Math.min(maxDuration - CLIP_MIN_SECONDS, Math.floor(input.timestampSeconds || 0))
+	);
+	const rawEnd =
+		input.endTimestampSeconds != null && input.endTimestampSeconds > startSeconds
+			? Math.floor(input.endTimestampSeconds)
+			: startSeconds + 30;
+	const endSeconds = Math.max(
+		startSeconds + CLIP_MIN_SECONDS,
+		Math.min(maxDuration, startSeconds + CLIP_MAX_SECONDS, rawEnd)
+	);
+	return { startSeconds, endSeconds };
+}
+
 export function normalizeClipNote(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
 	const trimmed = raw.trim().slice(0, CLIP_MAX_NOTE_LENGTH);

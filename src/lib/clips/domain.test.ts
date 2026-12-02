@@ -5,6 +5,7 @@ import {
 	buildClipWaveformBars,
 	clipSegmentProgress,
 	normalizeClipNote,
+	resolveClipRangeForBookmark,
 	validateClipRange
 } from './domain';
 
@@ -67,5 +68,32 @@ describe('clips/domain', () => {
 		assert.match(text, /Повелитель · Том 1 · Глава 1/);
 		assert.match(text, /1:05 – 1:50/);
 		assert.match(text, /«Сильный момент»/);
+	});
+
+	it('mirrors share defaults when a bookmark has no explicit end', () => {
+		assert.deepEqual(resolveClipRangeForBookmark({ timestampSeconds: 10, durationSeconds: 300 }), {
+			startSeconds: 10,
+			endSeconds: 40
+		});
+		assert.deepEqual(
+			resolveClipRangeForBookmark({
+				timestampSeconds: 10,
+				endTimestampSeconds: 25,
+				durationSeconds: 300
+			}),
+			{ startSeconds: 10, endSeconds: 25 }
+		);
+		assert.deepEqual(
+			resolveClipRangeForBookmark({
+				timestampSeconds: 10,
+				endTimestampSeconds: 500,
+				durationSeconds: 1000
+			}),
+			{ startSeconds: 10, endSeconds: 190 }
+		);
+		assert.deepEqual(resolveClipRangeForBookmark({ timestampSeconds: 100, durationSeconds: 110 }), {
+			startSeconds: 100,
+			endSeconds: 110
+		});
 	});
 });

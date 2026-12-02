@@ -6,6 +6,7 @@
 	import type { OfflineBook, OfflineBookmark, OfflineChapter, OfflineVolume } from '$lib/client/db';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
+	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import { Button } from '$lib/components/ui/button';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
@@ -136,12 +137,18 @@
 			return;
 		}
 		const versionId = bookmark.versionId ?? 'default';
-		const key = clipKey(
-			chapter.id,
-			versionId,
-			bookmark.timestampSeconds,
-			bookmark.endTimestampSeconds ?? null
-		);
+		const altVersionForShare =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+					)
+				: undefined;
+		const shareRange = resolveClipRangeForBookmark({
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			durationSeconds: altVersionForShare?.durationSeconds ?? chapter.durationSeconds ?? null
+		});
+		const key = clipKey(chapter.id, versionId, shareRange.startSeconds, shareRange.endSeconds);
 		const existing = sharedClips[key];
 		sharingBookmarkId = bookmark.id;
 		try {
@@ -320,11 +327,75 @@
 		if (!bookmarkToEdit || isSavingEdit) return;
 		isSavingEdit = true;
 		try {
-			await bookmarkService.updateBookmark(bookmarkToEdit.id, {
+			const edited = bookmarkToEdit;
+			const chapter = chapters.find((ch) => ch.id === edited.chapterId);
+			const versionId = edited.versionId ?? 'default';
+			const altVersion =
+				versionId !== 'default'
+					? chapterVersions.find(
+							(v) => v.chapterId === edited.chapterId && v.versionId === versionId
+						)
+					: undefined;
+			const beforeRange = resolveClipRangeForBookmark({
+				timestampSeconds: edited.timestampSeconds,
+				endTimestampSeconds: edited.endTimestampSeconds ?? null,
+				durationSeconds: altVersion?.durationSeconds ?? chapter?.durationSeconds ?? null
+			});
+			const previousKey = clipKey(
+				edited.chapterId,
+				versionId,
+				beforeRange.startSeconds,
+				beforeRange.endSeconds
+			);
+			const previousClip = sharedClips[previousKey];
+
+			await bookmarkService.updateBookmark(edited.id, {
 				timestampSeconds: payload.timestampSeconds,
 				endTimestampSeconds: payload.endTimestampSeconds,
 				note: payload.note
 			});
+
+			if (previousClip && chapter) {
+				const nextRange = resolveClipRangeForBookmark({
+					timestampSeconds: payload.timestampSeconds,
+					endTimestampSeconds: payload.endTimestampSeconds,
+					durationSeconds: altVersion?.durationSeconds ?? chapter.durationSeconds ?? null
+				});
+				try {
+					const res = await fetch(`/api/clips/${previousClip.id}`, {
+						method: 'PATCH',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							startSeconds: nextRange.startSeconds,
+							endSeconds: nextRange.endSeconds,
+							note: payload.note
+						})
+					});
+					if (res.ok) {
+						const updated = (await res.json().catch(() => null)) as {
+							startSeconds?: number;
+							endSeconds?: number;
+							isPublic?: boolean;
+						} | null;
+						const nextKey = clipKey(
+							edited.chapterId,
+							versionId,
+							updated?.startSeconds ?? nextRange.startSeconds,
+							updated?.endSeconds ?? nextRange.endSeconds
+						);
+						const map = { ...sharedClips };
+						delete map[previousKey];
+						map[nextKey] = {
+							id: previousClip.id,
+							isPublic: updated?.isPublic ?? previousClip.isPublic
+						};
+						sharedClips = map;
+					}
+				} catch {
+					// Best-effort link sync.
+				}
+			}
+
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
 			editTarget = null;

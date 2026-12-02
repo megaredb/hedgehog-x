@@ -19,6 +19,7 @@
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { useSession } from '$lib/client/session.svelte';
+	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import { syncService } from '$lib/client/services/syncService';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -126,12 +127,12 @@
 
 	function itemClipKey(item: EnrichedBookmark): string | null {
 		if (!item.chapter) return null;
-		return clipKey(
-			item.chapter.id,
-			item.versionId,
-			item.timestampSeconds,
-			item.endTimestampSeconds ?? null
-		);
+		const range = resolveClipRangeForBookmark({
+			timestampSeconds: item.timestampSeconds,
+			endTimestampSeconds: item.endTimestampSeconds ?? null,
+			durationSeconds: item.version?.durationSeconds ?? item.chapter.durationSeconds ?? null
+		});
+		return clipKey(item.chapter.id, item.versionId, range.startSeconds, range.endSeconds);
 	}
 
 	function sharedClipFor(item: EnrichedBookmark): { id: string; isPublic: boolean } | null {
@@ -445,11 +446,64 @@
 		if (!bookmarkToEdit || isSavingEdit) return;
 		isSavingEdit = true;
 		try {
-			await bookmarkService.updateBookmark(bookmarkToEdit.id, {
+			const edited = bookmarkToEdit;
+			const previousClip = sharedClipFor(edited);
+			const previousKey = itemClipKey(edited);
+			await bookmarkService.updateBookmark(edited.id, {
 				timestampSeconds: payload.timestampSeconds,
 				endTimestampSeconds: payload.endTimestampSeconds,
 				note: payload.note
 			});
+
+			// Keep an already shared link in sync with the edited bookmark.
+			if (previousClip && edited.chapter) {
+				const range = resolveClipRangeForBookmark({
+					timestampSeconds: payload.timestampSeconds,
+					endTimestampSeconds: payload.endTimestampSeconds,
+					durationSeconds: edited.version?.durationSeconds ?? edited.chapter.durationSeconds ?? null
+				});
+				try {
+					const res = await fetch(`/api/clips/${previousClip.id}`, {
+						method: 'PATCH',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({
+							startSeconds: range.startSeconds,
+							endSeconds: range.endSeconds,
+							note: payload.note
+						})
+					});
+					if (res.ok) {
+						const updated = (await res.json().catch(() => null)) as {
+							startSeconds?: number;
+							endSeconds?: number;
+							isPublic?: boolean;
+						} | null;
+						const nextKey = clipKey(
+							edited.chapter.id,
+							edited.versionId,
+							updated?.startSeconds ?? range.startSeconds,
+							updated?.endSeconds ?? range.endSeconds
+						);
+						const map = { ...sharedClips };
+						if (previousKey) delete map[previousKey];
+						map[nextKey] = {
+							id: previousClip.id,
+							isPublic: updated?.isPublic ?? previousClip.isPublic
+						};
+						sharedClips = map;
+					} else if (res.status === 409) {
+						const errorPayload = (await res.json().catch(() => null)) as {
+							error?: string;
+						} | null;
+						shareNeedsSub = false;
+						shareErrorText = errorPayload?.error ?? 'Не удалось обновить публичную ссылку';
+						shareErrorModalOpen = true;
+					}
+				} catch {
+					// Sharing update is best-effort; the bookmark itself is already saved.
+				}
+			}
+
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
 			editTarget = null;
