@@ -17,9 +17,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 
 	const period: DonorPeriod = url.searchParams.get('period') === 'month' ? 'month' : 'all';
+	const leaderboardLimit = features.donorsLeaderboardUnlimited
+		? null
+		: features.donorsLeaderboardLimit;
 
 	const [leaderboard, privacyRows] = await Promise.all([
-		getDonorLeaderboard(period, 50),
+		getDonorLeaderboard(period, leaderboardLimit),
 		locals.user
 			? db
 					.select({
@@ -37,6 +40,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		isAdmin,
 		period,
 		leaderboard,
+		leaderboardLimit,
 		myPrivacy: privacyRows[0] ?? null
 	};
 };

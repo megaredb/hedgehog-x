@@ -83,6 +83,10 @@
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
+	let donorsLeaderboardUnlimited = $state(
+		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
+	);
+	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -447,6 +451,11 @@
 					class="space-y-4"
 				>
 					<input type="hidden" name="donorsPageEnabled" value={String(donorsPageEnabled)} />
+					<input
+						type="hidden"
+						name="donorsLeaderboardUnlimited"
+						value={String(donorsLeaderboardUnlimited)}
+					/>
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
@@ -460,6 +469,40 @@
 						<Switch
 							bind:checked={donorsPageEnabled}
 							aria-label="Показывать страницу топа донатеров"
+						/>
+					</div>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Не ограничивать число мест</p>
+							<p class="text-xs text-muted-foreground">
+								Показывать всех донатеров, которые разрешили публикацию (безопасный максимум — 1000
+								записей).
+							</p>
+						</div>
+						<Switch
+							bind:checked={donorsLeaderboardUnlimited}
+							aria-label="Не ограничивать число мест в топе донатеров"
+						/>
+					</div>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Сколько мест показывать</p>
+							<p class="text-xs text-muted-foreground">
+								От 1 до 1000. Действует, когда не включён режим «без ограничения».
+							</p>
+						</div>
+						<Input
+							type="number"
+							name="donorsLeaderboardLimit"
+							min="1"
+							max="1000"
+							bind:value={donorsLeaderboardLimit}
+							disabled={donorsLeaderboardUnlimited}
+							class="w-28"
 						/>
 					</div>
 					<Button type="submit" size="sm" class="gap-1.5">

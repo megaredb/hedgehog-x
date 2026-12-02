@@ -79,6 +79,30 @@ describe('buildPublicDonorLeaderboard', () => {
 		assert.ok(!board.donors[2].entryId.includes('uuid-4'));
 	});
 
+	it('supports a limited and an unlimited leaderboard', () => {
+		const rows = Array.from({ length: 120 }, (_, i) => ({
+			donorKey: `uuid-${i}`,
+			userId: `u${i}`,
+			userName: `Донатер ${i}`,
+			userImage: null,
+			showInDonorsList: true,
+			showDonationAmount: false,
+			isLifetime: false,
+			totalRub: 10_000 - i,
+			donationsCount: 1,
+			lastDonationAt: new Date('2026-11-20T10:00:00Z')
+		}));
+
+		const limited = buildPublicDonorLeaderboard(rows, 'all', 10);
+		assert.equal(limited.donors.length, 10);
+		assert.equal(limited.donors[9].rank, 10);
+		assert.equal(limited.totalDonorsCount, 120);
+
+		const unlimited = buildPublicDonorLeaderboard(rows, 'all', null);
+		assert.equal(unlimited.donors.length, 120);
+		assert.equal(unlimited.donors[119].rank, 120);
+	});
+
 	it('formats rub amounts cleanly', () => {
 		assert.match(formatRubAmount(12500), /^12[\s\u00a0]500 ₽$/);
 	});

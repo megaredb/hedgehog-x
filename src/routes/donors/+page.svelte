@@ -307,6 +307,12 @@
 			</Card.Root>
 		{/if}
 
+		{#if data.leaderboardLimit !== null && data.leaderboard.donors.length >= data.leaderboardLimit}
+			<p class="mt-4 text-center text-xs text-muted-foreground">
+				Показаны первые {data.leaderboardLimit} мест. Остальные участники скрыты настройкой лимита.
+			</p>
+		{/if}
+
 		{#if data.leaderboard.hiddenDonorsCount > 0}
 			<p class="mt-4 text-center text-xs text-muted-foreground">
 				Ещё {data.leaderboard.hiddenDonorsCount} поддержавших предпочли не отображаться в публичном списке.

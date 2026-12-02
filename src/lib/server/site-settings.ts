@@ -8,8 +8,15 @@ export interface MediaSettings {
 	mediaDirectBaseUrl: string;
 }
 
+export const DONORS_LIMIT_MIN = 1;
+export const DONORS_LIMIT_MAX = 1000;
+
 export interface FeatureSettings {
 	donorsPageEnabled: boolean;
+	/** When true, the public leaderboard shows every visible donor (up to DONORS_LIMIT_MAX). */
+	donorsLeaderboardUnlimited: boolean;
+	/** How many places to show when the leaderboard is limited. */
+	donorsLeaderboardLimit: number;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -18,8 +25,20 @@ export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
 };
 
 export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
-	donorsPageEnabled: true
+	donorsPageEnabled: true,
+	donorsLeaderboardUnlimited: false,
+	donorsLeaderboardLimit: 50
 };
+
+/** Clamps a requested leaderboard size into the supported range. */
+export function normalizeDonorsLimit(
+	value: unknown,
+	fallback = DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+): number {
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed)) return fallback;
+	return Math.min(DONORS_LIMIT_MAX, Math.max(DONORS_LIMIT_MIN, Math.floor(parsed)));
+}
 
 const CACHE_TTL_MS = 15_000;
 let cached: { value: MediaSettings; expiresAt: number } | null = null;
@@ -168,7 +187,12 @@ export function invalidateMirrorsCache(): void {
 export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
-		donorsPageEnabled: row.donorsPageEnabled !== false
+		donorsPageEnabled: row.donorsPageEnabled !== false,
+		donorsLeaderboardUnlimited: row.donorsLeaderboardUnlimited === true,
+		donorsLeaderboardLimit: normalizeDonorsLimit(
+			row.donorsLeaderboardLimit,
+			DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+		)
 	};
 }
 

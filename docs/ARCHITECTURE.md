@@ -278,6 +278,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - **Топ донаторов (`/donors`):** агрегируется из `donation_ledger`;
   управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
   (при выключении отдаёт 404 обычным пользователям, админ видит предпросмотр);
+  размер топа — `features.donorsLeaderboardLimit` (1–1000) или режим
+  `donorsLeaderboardUnlimited` (все видимые донатеры, жёсткий потолок 1000
+  агрегатов);
   приватность (`show_in_donors_list`, `show_donation_amount` default false)
   настраивается пользователем через `POST /api/user/privacy` в `/profile`.
 

@@ -170,9 +170,13 @@ export async function countActiveSubscribers(now = new Date()): Promise<number> 
 	return (await getActiveSubscriberIds(now)).length;
 }
 
+/** Hard safety cap on aggregated donor rows loaded from the database. */
+const MAX_DONOR_ROWS = 1000;
+
 export async function getDonorLeaderboard(
 	period: DonorPeriod = 'all',
-	limit = 50,
+	/** null = show every visible donor (bounded by MAX_DONOR_ROWS). */
+	limit: number | null = 50,
 	now = new Date()
 ): Promise<PublicDonorLeaderboard> {
 	const since = period === 'month' ? new Date(now.getTime() - 30 * 86_400_000) : null;
@@ -203,7 +207,7 @@ export async function getDonorLeaderboard(
 			subscriptions.isLifetime
 		)
 		.orderBy(desc(sum(donationLedger.amountRub)))
-		.limit(200);
+		.limit(MAX_DONOR_ROWS);
 
 	return buildPublicDonorLeaderboard(
 		rows.map((row) => ({

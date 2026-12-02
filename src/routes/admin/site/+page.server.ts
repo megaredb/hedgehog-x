@@ -10,6 +10,7 @@ import {
 	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
+	normalizeDonorsLimit,
 	saveFeatureSettings,
 	saveMediaSettings,
 	saveMirrors
@@ -86,11 +87,19 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const form = await request.formData();
 		const donorsPageEnabled = String(form.get('donorsPageEnabled') ?? 'true') !== 'false';
-		await saveFeatureSettings({ donorsPageEnabled });
+		const donorsLeaderboardUnlimited = form.get('donorsLeaderboardUnlimited') === 'true';
+		const donorsLeaderboardLimit = normalizeDonorsLimit(form.get('donorsLeaderboardLimit'));
+		await saveFeatureSettings({
+			donorsPageEnabled,
+			donorsLeaderboardUnlimited,
+			donorsLeaderboardLimit
+		});
 		return {
 			success: true,
 			message: donorsPageEnabled
-				? 'Страница топа донатеров включена для пользователей'
+				? donorsLeaderboardUnlimited
+					? 'Топ донатеров включён без ограничения числа мест'
+					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
 				: 'Страница топа донатеров скрыта от пользователей'
 		};
 	},

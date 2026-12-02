@@ -1,9 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	DEFAULT_FEATURE_SETTINGS,
 	DEFAULT_MEDIA_SETTINGS,
 	directMediaUrl,
 	deriveMediaDirectBase,
+	normalizeDonorsLimit,
+	normalizeFeatureSettings,
 	normalizeMediaSettings,
 	normalizeMirrors
 } from './site-settings';
@@ -23,6 +26,25 @@ describe('site settings normalization', () => {
 			normalizeMediaSettings({ mediaDirectBaseUrl: 'javascript:alert(1)' }).mediaDirectBaseUrl,
 			''
 		);
+	});
+
+	it('normalizes donor leaderboard limits with an unlimited mode', () => {
+		assert.deepEqual(normalizeFeatureSettings(undefined), {
+			donorsPageEnabled: true,
+			donorsLeaderboardUnlimited: false,
+			donorsLeaderboardLimit: DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+		});
+		assert.deepEqual(
+			normalizeFeatureSettings({
+				donorsPageEnabled: false,
+				donorsLeaderboardUnlimited: true,
+				donorsLeaderboardLimit: 10
+			}),
+			{ donorsPageEnabled: false, donorsLeaderboardUnlimited: true, donorsLeaderboardLimit: 10 }
+		);
+		assert.equal(normalizeDonorsLimit('5000'), 1000);
+		assert.equal(normalizeDonorsLimit(0), 1);
+		assert.equal(normalizeDonorsLimit('abc'), 50);
 	});
 
 	it('derives the media base from the default enabled mirror', () => {

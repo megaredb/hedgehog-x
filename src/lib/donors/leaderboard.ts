@@ -45,9 +45,10 @@ export interface PublicDonorLeaderboard {
 export function buildPublicDonorLeaderboard(
 	rows: RawDonorAggregate[],
 	period: DonorPeriod,
-	limit = 50
+	/** null = no limit (bounded only by how many aggregates were loaded). */
+	limit: number | null = 50
 ): PublicDonorLeaderboard {
-	const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+	const safeLimit = limit == null ? null : Math.max(1, Math.min(2000, Math.floor(limit)));
 	const positive = rows
 		.filter((row) => Number(row.totalRub) > 0 && Number(row.donationsCount) > 0)
 		.sort((a, b) => {
@@ -66,7 +67,7 @@ export function buildPublicDonorLeaderboard(
 			hiddenDonorsCount += 1;
 			continue;
 		}
-		if (visible.length >= safeLimit) continue;
+		if (safeLimit !== null && visible.length >= safeLimit) continue;
 
 		const isAnonymous = !row.userId || !row.userName?.trim();
 		const canShowAmount = Boolean(row.userId && row.showDonationAmount === true);
