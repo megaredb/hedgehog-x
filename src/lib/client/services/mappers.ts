@@ -24,6 +24,7 @@ export function mapServerVolumeToOfflineVolume(
 		id: serverVolume.id,
 		bookId: serverVolume.bookId,
 		volumeNumber: serverVolume.volumeNumber,
+		displayLabel: serverVolume.displayLabel ?? null,
 		title: serverVolume.title,
 		description: serverVolume.description,
 		coverUrl: serverVolume.coverUrl || '',
@@ -43,6 +44,7 @@ export function mapServerChapterToOfflineChapter(
 		title: serverChapter.title,
 		audioUrl: serverChapter.audioUrl,
 		durationSeconds: serverChapter.durationSeconds,
+		audioSizeBytes: serverChapter.audioSizeBytes ?? null,
 		telegramPostUrl: serverChapter.telegramPostUrl,
 		likesCount: serverChapter.likesCount || 0
 	};

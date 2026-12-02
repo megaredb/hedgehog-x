@@ -14,6 +14,7 @@ export interface OfflineVolume {
 	id: string;
 	bookId: string;
 	volumeNumber: number;
+	displayLabel?: string | null;
 	title: string;
 	description?: string | null;
 	coverUrl: string;
@@ -28,6 +29,7 @@ export interface OfflineChapter {
 	title: string;
 	audioUrl: string;
 	durationSeconds: number;
+	audioSizeBytes?: number | null;
 	telegramPostUrl?: string | null;
 	likesCount: number;
 }
@@ -38,6 +40,7 @@ export interface OfflineChapterAudioVersion {
 	title: string;
 	audioUrl: string;
 	durationSeconds: number;
+	audioSizeBytes?: number | null;
 	chapterStart: number;
 	chapterEnd: number;
 }

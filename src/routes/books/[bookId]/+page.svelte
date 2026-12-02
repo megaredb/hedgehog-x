@@ -6,6 +6,7 @@
 	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { formatVolumeLabel } from '$lib/utils/format';
 
 	let { data } = $props();
 
@@ -137,7 +138,7 @@
 						<div
 							class="absolute top-2 left-2 rounded-md bg-background/80 px-2 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur-md"
 						>
-							Том {volume.volumeNumber}
+							{formatVolumeLabel(volume)}
 						</div>
 					</div>
 

@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      34 (30 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               36 (`0000–0035`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               37 (`0000–0036`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        13 (v6) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                              8 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             38 | `find src -name '*.test.ts'`                                     |
@@ -31,23 +31,23 @@
 
 ## 2. Верхний уровень
 
-| Путь                                                                         | Назначение                                                                                                                                                 |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`                                                                       | SvelteKit-приложение                                                                                                                                       |
-| `drizzle/`                                                                   | 36 миграций `0000–0035` + `meta/` (36 snapshot'ов, `_journal.json`)                                                                                        |
-| `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                       |
-| `scripts/`                                                                   | 9 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, load-test-broadcast, serveo-webhook |
-| `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                  |
-| `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                         |
-| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, `robots.txt`                                                                                                    |
-| `server.js`                                                                  | Production HTTP: gzip, cache-заголовки, graceful shutdown                                                                                                  |
-| `Dockerfile` / `Dockerfile.test`                                             | Production / Playwright-образ                                                                                                                              |
-| `compose.yaml`, `compose.dev.yml`, `compose.prod.yml`, `compose.test.yml`    | Инфраструктура                                                                                                                                             |
-| `vite.config.ts`                                                             | Единственный конфиг SvelteKit, Tailwind, PWA (отдельного `svelte.config.js` нет)                                                                           |
-| `drizzle.config.ts`                                                          | Drizzle Kit (требует `DATABASE_URL`)                                                                                                                       |
-| `playwright.config.ts`                                                       | Preview `4173`, chromium                                                                                                                                   |
-| `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                              |
-| `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                       |
+| Путь                                                                         | Назначение                                                                                                                                                                        |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
+| `drizzle/`                                                                   | 37 миграций `0000–0036` + `meta/` (37 snapshot'ов, `_journal.json`)                                                                                                               |
+| `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
+| `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
+| `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
+| `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                                                |
+| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, `robots.txt`                                                                                                                           |
+| `server.js`                                                                  | Production HTTP: gzip, cache-заголовки, graceful shutdown                                                                                                                         |
+| `Dockerfile` / `Dockerfile.test`                                             | Production / Playwright-образ                                                                                                                                                     |
+| `compose.yaml`, `compose.dev.yml`, `compose.prod.yml`, `compose.test.yml`    | Инфраструктура                                                                                                                                                                    |
+| `vite.config.ts`                                                             | Единственный конфиг SvelteKit, Tailwind, PWA (отдельного `svelte.config.js` нет)                                                                                                  |
+| `drizzle.config.ts`                                                          | Drizzle Kit (требует `DATABASE_URL`)                                                                                                                                              |
+| `playwright.config.ts`                                                       | Preview `4173`, chromium                                                                                                                                                          |
+| `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                                                     |
+| `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                                              |
 
 ## 3. Страницы (24)
 
@@ -315,6 +315,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                |
 | `0034`   | broadcast_progress                                                                         |
 | `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                   |
+| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                |
 
 ### 8.7. Seed
 

@@ -6,3 +6,15 @@ export function formatBytes(bytes: number): string {
 	const value = bytes / Math.pow(1024, index);
 	return (index === 0 ? Math.round(value) : value.toFixed(1)) + ' ' + units[index];
 }
+
+/**
+ * Formats a volume's short label: uses explicit `displayLabel` for non-numbered
+ * volumes/extras (e.g. "Спецвыпуск", "Том 2.5") or falls back to `Том N`.
+ */
+export function formatVolumeLabel(
+	volume: { displayLabel?: string | null; volumeNumber?: number | null } | null | undefined
+): string {
+	const custom = volume?.displayLabel?.trim();
+	if (custom) return custom;
+	return `Том ${volume?.volumeNumber ?? 1}`;
+}

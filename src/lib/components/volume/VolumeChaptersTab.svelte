@@ -28,6 +28,7 @@
 		title: string;
 		audioUrl: string;
 		durationSeconds: number;
+		audioSizeBytes?: number | null;
 		chapterStart: number;
 		chapterEnd: number;
 	}
@@ -508,10 +509,11 @@
 												versionId: activeVersionId,
 												title: versionTrack.title,
 												audioUrl: versionTrack.audioUrl,
-												durationSeconds: versionTrack.durationSeconds
+												durationSeconds: versionTrack.durationSeconds,
+												audioSizeBytes: versionTrack.audioSizeBytes
 											}
 										: undefined}
-									class="h-8 w-8"
+									class="h-8 min-w-8"
 								/>
 							{/if}
 						</div>

@@ -61,6 +61,8 @@ export const volumes = pgTable(
 			.references(() => books.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
 		volumeNumber: integer('volume_number').notNull(),
+		/** Optional display label for non-numbered volumes/extras (falls back to "Том N"). */
+		displayLabel: varchar('display_label', { length: 120 }),
 		title: varchar('title', { length: 255 }).notNull(),
 		description: text('description'),
 		coverUrl: varchar('cover_url', { length: 1024 }),
@@ -94,6 +96,7 @@ export const chapters = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		telegramPostUrl: varchar('telegram_post_url', { length: 1024 }),
 		published: boolean('published').notNull().default(false),
 		createdAt: timestamp('created_at').defaultNow(),
@@ -128,6 +131,7 @@ export const chapterAudioVersions = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		chapterStart: integer('chapter_start').notNull(),
 		chapterEnd: integer('chapter_end').notNull(),
 		createdAt: timestamp('created_at').defaultNow()

@@ -211,6 +211,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 						versionId: chapterAudioVersions.versionId,
 						title: chapterAudioVersions.title,
 						audioUrl: chapterAudioVersions.audioUrl,
+						audioSizeBytes: chapterAudioVersions.audioSizeBytes,
 						durationSeconds: chapterAudioVersions.durationSeconds,
 						chapterStart: chapterAudioVersions.chapterStart,
 						chapterEnd: chapterAudioVersions.chapterEnd,
@@ -521,7 +522,7 @@ async function uploadImageFile(
 	}
 }
 
-type AudioUploadResult = { url: string } | UploadFailure;
+type AudioUploadResult = { url: string; size: number } | UploadFailure;
 type VideoUploadResult = { url: string } | UploadFailure;
 
 async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUploadResult | null> {
@@ -535,7 +536,7 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 			contentType: file.type,
 			folder: 'chapters'
 		});
-		return { url: uploaded.url };
+		return { url: uploaded.url, size: file.size };
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки аудиофайла: ' + (e instanceof Error ? e.message : String(e)),
@@ -624,6 +625,12 @@ async function removeAudioIfUnreferenced(audioUrl: string): Promise<void> {
 	} catch {
 		// Best-effort cleanup: the database change already succeeded.
 	}
+}
+
+function parseOptionalSizeBytes(value: FormDataEntryValue | null): number | null {
+	const parsed = parseInteger(value);
+	if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
+	return parsed;
 }
 
 export const actions: Actions = {
@@ -815,6 +822,7 @@ export const actions: Actions = {
 		const bookId = text(form, 'bookId');
 		const volumeNumber = parseInteger(form.get('volumeNumber'));
 		const title = text(form, 'title');
+		const displayLabel = text(form, 'displayLabel') || null;
 		const description = text(form, 'description') || null;
 		const status = text(form, 'status') || 'ongoing';
 		const suppliedCoverUrl = text(form, 'coverUrl') || null;
@@ -822,6 +830,9 @@ export const actions: Actions = {
 		if (!bookId) return fail(400, { error: 'Необходимо выбрать книгу' });
 		if (!title) return fail(400, { error: 'Название тома обязательно' });
 		if (title.length > 255) return fail(400, { error: 'Название тома длиннее 255 символов' });
+		if (displayLabel && displayLabel.length > 120) {
+			return fail(400, { error: 'Отображаемое название длиннее 120 символов' });
+		}
 		if (!Number.isInteger(volumeNumber) || volumeNumber < 0) {
 			return fail(400, { error: 'Номер тома должен быть целым неотрицательным числом' });
 		}
@@ -858,6 +869,7 @@ export const actions: Actions = {
 				const data: Partial<typeof volumes.$inferInsert> = {
 					bookId,
 					volumeNumber,
+					displayLabel,
 					title,
 					description,
 					status
@@ -886,6 +898,7 @@ export const actions: Actions = {
 				id,
 				bookId,
 				volumeNumber,
+				displayLabel,
 				title,
 				description,
 				coverUrl,
@@ -914,6 +927,7 @@ export const actions: Actions = {
 		const chapterNumber = parseInteger(form.get('chapterNumber'));
 		const title = text(form, 'title');
 		const durationInput = parseNumber(form.get('durationSeconds'));
+		const audioSizeBytesInput = parseOptionalSizeBytes(form.get('audioSizeBytes'));
 		const telegramPostUrl = text(form, 'telegramPostUrl') || null;
 		const audioUrlInput = text(form, 'audioUrl');
 		const published = String(form.get('published') ?? 'false') === 'true';
@@ -944,14 +958,16 @@ export const actions: Actions = {
 
 		const isUpdate = Boolean(idInput);
 		let oldAudioUrl: string | null = null;
+		let oldAudioSizeBytes: number | null = null;
 		if (isUpdate) {
 			const [existing] = await db
-				.select({ audioUrl: chapters.audioUrl })
+				.select({ audioUrl: chapters.audioUrl, audioSizeBytes: chapters.audioSizeBytes })
 				.from(chapters)
 				.where(eq(chapters.id, idInput))
 				.limit(1);
 			if (!existing) return fail(404, { error: 'Глава не найдена' });
 			oldAudioUrl = existing.audioUrl;
+			oldAudioSizeBytes = existing.audioSizeBytes;
 		}
 
 		const uploaded = await uploadAudioFile(form.get('audioFile'));
@@ -964,6 +980,11 @@ export const actions: Actions = {
 		if (audioUrl.length > 2048) {
 			return fail(400, { error: 'URL аудио длиннее 2048 символов' });
 		}
+
+		const audioSizeBytes =
+			uploaded?.size ??
+			audioSizeBytesInput ??
+			(audioUrl === oldAudioUrl ? oldAudioSizeBytes : null);
 
 		const durationSeconds =
 			Number.isFinite(durationInput) && durationInput >= 0
@@ -982,6 +1003,7 @@ export const actions: Actions = {
 						chapterNumber,
 						title,
 						audioUrl,
+						audioSizeBytes,
 						durationSeconds,
 						telegramPostUrl,
 						published
@@ -999,6 +1021,7 @@ export const actions: Actions = {
 				chapterNumber,
 				title,
 				audioUrl,
+				audioSizeBytes,
 				durationSeconds,
 				telegramPostUrl,
 				published
@@ -1024,6 +1047,7 @@ export const actions: Actions = {
 		const chapterStart = parseInteger(form.get('chapterStart'));
 		const chapterEnd = parseInteger(form.get('chapterEnd'));
 		const durationInput = parseNumber(form.get('durationSeconds'));
+		const audioSizeBytesInput = parseOptionalSizeBytes(form.get('audioSizeBytes'));
 		const audioUrlInput = text(form, 'audioUrl');
 
 		if (!chapterId) return fail(400, { error: 'Выберите главу' });
@@ -1047,6 +1071,10 @@ export const actions: Actions = {
 		const uploaded = await uploadAudioFile(form.get('audioFile'));
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
 		const audioUrl = uploaded?.url || audioUrlInput || chapter.audioUrl;
+		const audioSizeBytes =
+			uploaded?.size ??
+			audioSizeBytesInput ??
+			(audioUrl === chapter.audioUrl ? chapter.audioSizeBytes : null);
 		const duration =
 			Number.isFinite(durationInput) && durationInput > 0
 				? Math.min(durationInput, 2147483647)
@@ -1060,6 +1088,7 @@ export const actions: Actions = {
 				versionId,
 				title,
 				audioUrl,
+				audioSizeBytes,
 				durationSeconds: duration,
 				chapterStart,
 				chapterEnd
@@ -1107,12 +1136,17 @@ export const actions: Actions = {
 
 			await tx
 				.update(chapters)
-				.set({ audioUrl: track.audioUrl, durationSeconds: track.durationSeconds })
+				.set({
+					audioUrl: track.audioUrl,
+					audioSizeBytes: track.audioSizeBytes,
+					durationSeconds: track.durationSeconds
+				})
 				.where(eq(chapters.id, chapter.id));
 			await tx
 				.update(chapterAudioVersions)
 				.set({
 					audioUrl: chapter.audioUrl,
+					audioSizeBytes: chapter.audioSizeBytes,
 					durationSeconds: chapter.durationSeconds,
 					title: chapter.title,
 					chapterStart: chapter.chapterNumber,

@@ -5,6 +5,7 @@
 	import type { OfflineBook, OfflineVolume, OfflineChapter } from '$lib/client/db';
 	import { buildShareUrl, buildShareText, formatShareTime } from './share.js';
 	import { strings } from '$lib/constants/strings';
+	import { formatVolumeLabel } from '$lib/utils/format';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Share2, Copy, Check, Clock, BookOpen, Radio } from '@lucide/svelte';
 
@@ -16,6 +17,7 @@
 					id: string;
 					title: string;
 					volumeNumber?: number;
+					displayLabel?: string | null;
 					coverUrl?: string;
 					blurhash?: string | null;
 					description?: string | null;
@@ -219,9 +221,7 @@
 					<h3 class="truncate text-sm font-bold text-foreground">
 						{volume.title}
 					</h3>
-					{#if volume.volumeNumber}
-						<span class="text-[11px] text-muted-foreground">Том {volume.volumeNumber}</span>
-					{/if}
+					<span class="text-[11px] text-muted-foreground">{formatVolumeLabel(volume)}</span>
 				</div>
 			</div>
 		{/if}

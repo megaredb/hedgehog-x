@@ -34,6 +34,7 @@
 		TableRow
 	} from '$lib/components/ui/table';
 	import { cn } from '$lib/utils';
+	import { formatVolumeLabel } from '$lib/utils/format';
 	import { formatDuration } from '$lib/utils/time';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import {
@@ -1668,10 +1669,15 @@
 
 {#if chapterDialogId && selectedVolume}
 	{#if chapterDialogId === 'new' || chapterDialogChapter}
+		{@const selectedVolumeLabel = formatVolumeLabel(selectedVolume)}
 		<ChapterDialog
 			chapter={chapterDialogChapter}
+			bookId={selectedBook?.id ?? ''}
+			bookTitle={selectedBook?.title ?? ''}
 			volumeId={selectedVolume.id}
-			volumeTitle={(selectedBook?.title ?? '') + ' · Том ' + selectedVolume.volumeNumber}
+			volumeLabel={selectedVolumeLabel}
+			volumeName={selectedVolume.title}
+			volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolumeLabel}
 			tracks={chapterDialogChapter ? (tracksByChapter[chapterDialogChapter.id] ?? []) : []}
 			audioVersions={data.audioVersions}
 			onClose={() => (chapterDialogId = null)}
