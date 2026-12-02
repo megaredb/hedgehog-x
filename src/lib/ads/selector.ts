@@ -165,6 +165,8 @@ export function normalizeAdSettings(value: unknown): AdSettings {
 					.slice(0, 40) || 'Подробнее',
 			targetUrl: cleanAdUrl(item.targetUrl, true),
 			imageUrl: cleanAdUrl(item.imageUrl, true),
+			videoUrl: cleanAdUrl(item.videoUrl, true),
+			mediaType: item.mediaType === 'video' ? 'video' : 'image',
 			accentColor,
 			weight
 		});

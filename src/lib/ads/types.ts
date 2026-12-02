@@ -52,6 +52,8 @@ export const DEFAULT_AD_SCHEDULE: AdSchedule = {
 	endTime: ''
 };
 
+export type AdMediaType = 'image' | 'video';
+
 export interface CustomAdBanner {
 	id: string;
 	enabled: boolean;
@@ -61,6 +63,8 @@ export interface CustomAdBanner {
 	ctaLabel: string;
 	targetUrl: string;
 	imageUrl: string;
+	videoUrl: string;
+	mediaType: AdMediaType;
 	accentColor: string;
 	weight: number;
 }

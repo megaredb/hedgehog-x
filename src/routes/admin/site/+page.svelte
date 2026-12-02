@@ -31,6 +31,7 @@
 		Code,
 		CreditCard,
 		ExternalLink,
+		FolderOpen,
 		Globe,
 		Heart,
 		Info,
@@ -50,7 +51,10 @@
 		Wallet
 	} from '@lucide/svelte';
 	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
+	import AdBannerPreview from '$lib/components/admin/ads/AdBannerPreview.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
+	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
+	import type { MediaLibraryFile } from '$lib/server/storage/r2';
 	import {
 		CRYPTO_NETWORK_COINS,
 		CRYPTO_NETWORK_COLORS,
@@ -90,6 +94,15 @@
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
+	let selectedBannerId = $state<string | null>(null);
+	let pickerOpen = $state(false);
+	let pickerType = $state<'image' | 'video'>('image');
+	let pickerBannerId = $state<string | null>(null);
+	const selectedBanner = $derived(
+		adSettings.banners.find((banner) => banner.id === selectedBannerId) ??
+			adSettings.banners[0] ??
+			null
+	);
 	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
 	let donorsLeaderboardUnlimited = $state(
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
@@ -293,14 +306,36 @@
 				ctaLabel: 'Подробнее',
 				targetUrl: '',
 				imageUrl: '',
+				videoUrl: '',
+				mediaType: 'image',
 				accentColor: '',
 				weight: 10
 			}
 		];
+		selectedBannerId = id;
 	}
 
 	function removeAdBanner(id: string) {
 		adSettings.banners = adSettings.banners.filter((banner) => banner.id !== id);
+		if (selectedBannerId === id) selectedBannerId = null;
+	}
+
+	function openMediaPicker(bannerId: string, type: 'image' | 'video') {
+		pickerBannerId = bannerId;
+		pickerType = type;
+		pickerOpen = true;
+	}
+
+	function handleMediaSelect(file: MediaLibraryFile) {
+		const banner = adSettings.banners.find((item) => item.id === pickerBannerId);
+		if (!banner) return;
+		if (pickerType === 'video') {
+			banner.videoUrl = file.url;
+			banner.mediaType = 'video';
+		} else {
+			banner.imageUrl = file.url;
+			banner.mediaType = 'image';
+		}
 	}
 
 	function addDeveloper() {
@@ -460,230 +495,342 @@
 		>
 			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
 
-			<Card class="border-border/60">
-				<CardHeader class="pb-3">
-					<CardTitle class="flex items-center gap-2 text-base">
-						<Megaphone class="h-4 w-4 text-primary" /> Модуль рекламы
-					</CardTitle>
-					<CardDescription class="mt-1 text-xs">
-						Глобальный рубильник, скрытие для подписчиков и отдельные графики показа для каждого
-						блока.
-					</CardDescription>
-				</CardHeader>
-				<CardContent class="space-y-3">
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Включить рекламу на сайте</p>
-							<p class="text-xs text-muted-foreground">
-								При выключении все рекламные слоты полностью скрыты.
-							</p>
-						</div>
-						<Switch bind:checked={adSettings.adsEnabled} aria-label="Включить рекламу на сайте" />
-					</div>
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Скрывать рекламу для подписчиков и админов</p>
-							<p class="text-xs text-muted-foreground">
-								Пользователи с активной подпиской не будут видеть рекламные блоки.
-							</p>
-						</div>
-						<Switch
-							bind:checked={adSettings.hideForSubscribers}
-							aria-label="Скрывать рекламу для подписчиков"
-						/>
-					</div>
-				</CardContent>
-			</Card>
-
-			<Card class="border-border/60">
-				<CardHeader class="pb-3">
-					<CardTitle class="text-base">Блоки, провайдеры и графики</CardTitle>
-					<CardDescription class="mt-1 text-xs">
-						У каждого блока свой провайдер, высота и расписание. Время московское.
-					</CardDescription>
-				</CardHeader>
-				<CardContent class="space-y-3">
-					{#each AD_PLACEMENT_IDS as placementId (placementId)}
-						{@const meta = AD_PLACEMENT_META[placementId]}
-						{@const slot = adSettings.placements[placementId]}
-						<div class="space-y-3 rounded-xl border bg-card p-4">
-							<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+				<div class="space-y-6">
+					<Card class="border-border/60">
+						<CardHeader class="pb-3">
+							<CardTitle class="flex items-center gap-2 text-base">
+								<Megaphone class="h-4 w-4 text-primary" /> Модуль рекламы
+							</CardTitle>
+							<CardDescription class="mt-1 text-xs">
+								Глобальный рубильник, скрытие для подписчиков и отдельные графики показа для каждого
+								блока.
+							</CardDescription>
+						</CardHeader>
+						<CardContent class="space-y-3">
+							<div
+								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+							>
 								<div>
-									<p class="text-sm font-semibold">{meta.label}</p>
-									<p class="text-xs text-muted-foreground">{meta.description}</p>
+									<p class="text-sm font-semibold">Включить рекламу на сайте</p>
+									<p class="text-xs text-muted-foreground">
+										При выключении все рекламные слоты полностью скрыты.
+									</p>
 								</div>
-								<label class="flex items-center gap-2 text-xs text-muted-foreground">
-									Активен
-									<Switch bind:checked={slot.enabled} aria-label={`Слот ${meta.label}`} />
-								</label>
+								<Switch
+									bind:checked={adSettings.adsEnabled}
+									aria-label="Включить рекламу на сайте"
+								/>
 							</div>
-
-							<div class="grid gap-3 sm:grid-cols-3">
-								<div class="space-y-1">
-									<Label class="text-xs">Провайдер</Label>
-									<select
-										bind:value={slot.provider}
-										class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-									>
-										<option value="custom">Свои баннеры</option>
-										<option value="yandex_rtb">Яндекс РСЯ (RTB)</option>
-										<option value="external_iframe">Внешний сервис (iframe)</option>
-									</select>
+							<div
+								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+							>
+								<div>
+									<p class="text-sm font-semibold">Скрывать рекламу для подписчиков и админов</p>
+									<p class="text-xs text-muted-foreground">
+										Пользователи с активной подпиской не будут видеть рекламные блоки.
+									</p>
 								</div>
-								<div class="space-y-1">
-									<Label class="text-xs">Высота блока, px</Label>
-									<Input
-										type="number"
-										min={60}
-										max={420}
-										bind:value={slot.heightPx}
-										class="font-mono text-xs"
-									/>
-								</div>
-								{#if slot.provider === 'yandex_rtb'}
-									<div class="space-y-1">
-										<Label class="text-xs">ID блока РСЯ (blockId)</Label>
-										<Input
-											bind:value={slot.yandexBlockId}
-											placeholder="R-A-123456-1"
-											maxlength={64}
-											class="font-mono text-xs"
-										/>
-									</div>
-								{:else if slot.provider === 'external_iframe'}
-									<div class="space-y-1">
-										<Label class="text-xs">HTTPS URL iframe</Label>
-										<Input
-											bind:value={slot.iframeUrl}
-											placeholder="https://partner.example.com/banner"
-											maxlength={1024}
-											class="text-xs"
-										/>
-									</div>
-								{:else}
-									<div class="flex items-end pb-2 text-xs text-muted-foreground">
-										Используются активные баннеры из списка ниже.
-									</div>
-								{/if}
+								<Switch
+									bind:checked={adSettings.hideForSubscribers}
+									aria-label="Скрывать рекламу для подписчиков"
+								/>
 							</div>
+						</CardContent>
+					</Card>
 
-							<AdScheduleEditor bind:schedule={slot.schedule} label="График показа блока" />
-						</div>
-					{/each}
-				</CardContent>
-			</Card>
+					<Card class="border-border/60">
+						<CardHeader class="pb-3">
+							<CardTitle class="text-base">Блоки, провайдеры и графики</CardTitle>
+							<CardDescription class="mt-1 text-xs">
+								У каждого блока свой провайдер, высота и расписание. Время московское.
+							</CardDescription>
+						</CardHeader>
+						<CardContent class="space-y-3">
+							{#each AD_PLACEMENT_IDS as placementId (placementId)}
+								{@const meta = AD_PLACEMENT_META[placementId]}
+								{@const slot = adSettings.placements[placementId]}
+								<div class="space-y-3 rounded-xl border bg-card p-4">
+									<div class="flex flex-wrap items-center justify-between gap-2">
+										<div>
+											<p class="text-sm font-semibold">{meta.label}</p>
+											<p class="text-xs text-muted-foreground">{meta.description}</p>
+										</div>
+										<label class="flex items-center gap-2 text-xs text-muted-foreground">
+											Активен
+											<Switch bind:checked={slot.enabled} aria-label={`Слот ${meta.label}`} />
+										</label>
+									</div>
 
-			<Card class="border-border/60">
-				<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
-					<div>
-						<CardTitle class="text-base">Свои баннеры ({adSettings.banners.length})</CardTitle>
-						<CardDescription class="mt-1 text-xs">
-							Промо-карточки для блоков со своим провайдером. Вес задаёт частоту ротации.
-						</CardDescription>
-					</div>
-					<Button type="button" size="sm" variant="outline" class="gap-1.5" onclick={addAdBanner}>
-						<Plus class="h-4 w-4" /> Добавить баннер
-					</Button>
-				</CardHeader>
-				<CardContent class="space-y-3">
-					{#if adSettings.banners.length === 0}
-						<p
-							class="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground"
-						>
-							Собственных баннеров пока нет. Нажмите «Добавить баннер», чтобы создать первый.
-						</p>
-					{:else}
-						{#each adSettings.banners as banner (banner.id)}
-							<div class="space-y-3 rounded-xl border bg-card p-4">
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<div class="flex flex-wrap items-center gap-2">
-										<select
-											bind:value={banner.placement}
-											class="h-8 rounded-md border border-input bg-background px-2 text-xs"
-										>
-											<option value="all">Все слоты</option>
-											{#each AD_PLACEMENT_IDS as pid (pid)}
-												<option value={pid}>{AD_PLACEMENT_META[pid].label}</option>
-											{/each}
-										</select>
-										<label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-											Вес
+									<div class="grid gap-3 sm:grid-cols-3">
+										<div class="space-y-1">
+											<Label class="text-xs">Провайдер</Label>
+											<select
+												bind:value={slot.provider}
+												class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
+											>
+												<option value="custom">Свои баннеры</option>
+												<option value="yandex_rtb">Яндекс РСЯ (RTB)</option>
+												<option value="external_iframe">Внешний сервис (iframe)</option>
+											</select>
+										</div>
+										<div class="space-y-1">
+											<Label class="text-xs">Высота блока, px</Label>
 											<Input
 												type="number"
-												min={1}
-												max={100}
-												bind:value={banner.weight}
-												class="h-8 w-16 font-mono text-xs"
+												min={60}
+												max={420}
+												bind:value={slot.heightPx}
+												class="font-mono text-xs"
 											/>
-										</label>
+										</div>
+										{#if slot.provider === 'yandex_rtb'}
+											<div class="space-y-1">
+												<Label class="text-xs">ID блока РСЯ (blockId)</Label>
+												<Input
+													bind:value={slot.yandexBlockId}
+													placeholder="R-A-123456-1"
+													maxlength={64}
+													class="font-mono text-xs"
+												/>
+											</div>
+										{:else if slot.provider === 'external_iframe'}
+											<div class="space-y-1">
+												<Label class="text-xs">HTTPS URL iframe</Label>
+												<Input
+													bind:value={slot.iframeUrl}
+													placeholder="https://partner.example.com/banner"
+													maxlength={1024}
+													class="text-xs"
+												/>
+											</div>
+										{:else}
+											<div class="flex items-end pb-2 text-xs text-muted-foreground">
+												Используются активные баннеры из списка ниже.
+											</div>
+										{/if}
 									</div>
-									<div class="flex items-center gap-2">
-										<label class="flex items-center gap-2 text-xs text-muted-foreground">
-											Включён
-											<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
-										</label>
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="h-8 w-8 text-muted-foreground hover:text-destructive"
-											onclick={() => removeAdBanner(banner.id)}
-											aria-label="Удалить баннер"
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
-									</div>
-								</div>
 
-								<div class="grid gap-3 sm:grid-cols-2">
-									<div class="space-y-1">
-										<Label class="text-xs">Заголовок *</Label>
-										<Input
-											bind:value={banner.title}
-											maxlength={120}
-											placeholder="Поддержите озвучку"
-										/>
-									</div>
-									<div class="space-y-1">
-										<Label class="text-xs">Текст кнопки</Label>
-										<Input bind:value={banner.ctaLabel} maxlength={40} placeholder="Подробнее" />
-									</div>
-									<div class="space-y-1 sm:col-span-2">
-										<Label class="text-xs">Описание</Label>
-										<Input
-											bind:value={banner.description}
-											maxlength={260}
-											placeholder="Короткое описание предложения..."
-										/>
-									</div>
-									<div class="space-y-1">
-										<Label class="text-xs">Ссылка перехода</Label>
-										<Input
-											bind:value={banner.targetUrl}
-											maxlength={1024}
-											placeholder="/subscription или https://..."
-										/>
-									</div>
-									<div class="space-y-1">
-										<Label class="text-xs">Изображение (URL или /путь)</Label>
-										<Input bind:value={banner.imageUrl} maxlength={1024} placeholder="/logo.webp" />
-									</div>
+									<AdScheduleEditor bind:schedule={slot.schedule} label="График показа блока" />
 								</div>
+							{/each}
+						</CardContent>
+					</Card>
+
+					<Card class="border-border/60">
+						<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+							<div>
+								<CardTitle class="text-base">Свои баннеры ({adSettings.banners.length})</CardTitle>
+								<CardDescription class="mt-1 text-xs">
+									Промо-карточки для блоков со своим провайдером. Вес задаёт частоту ротации.
+								</CardDescription>
 							</div>
-						{/each}
-					{/if}
-				</CardContent>
-			</Card>
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								class="gap-1.5"
+								onclick={addAdBanner}
+							>
+								<Plus class="h-4 w-4" /> Добавить баннер
+							</Button>
+						</CardHeader>
+						<CardContent class="space-y-3">
+							{#if adSettings.banners.length === 0}
+								<p
+									class="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground"
+								>
+									Собственных баннеров пока нет. Нажмите «Добавить баннер», чтобы создать первый.
+								</p>
+							{:else}
+								{#each adSettings.banners as banner (banner.id)}
+									<div
+										class="space-y-3 rounded-xl border bg-card p-4 transition {selectedBanner?.id ===
+										banner.id
+											? 'border-primary/60 ring-1 ring-primary/30'
+											: 'border-border'}"
+									>
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<div class="flex flex-wrap items-center gap-2">
+												<select
+													bind:value={banner.placement}
+													class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+												>
+													<option value="all">Все слоты</option>
+													{#each AD_PLACEMENT_IDS as pid (pid)}
+														<option value={pid}>{AD_PLACEMENT_META[pid].label}</option>
+													{/each}
+												</select>
+												<label class="flex items-center gap-1.5 text-xs text-muted-foreground">
+													Вес
+													<Input
+														type="number"
+														min={1}
+														max={100}
+														bind:value={banner.weight}
+														class="h-8 w-16 font-mono text-xs"
+													/>
+												</label>
+											</div>
+											<div class="flex items-center gap-2">
+												<label class="flex items-center gap-2 text-xs text-muted-foreground">
+													Включён
+													<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
+												</label>
+												<Button
+													type="button"
+													size="xs"
+													variant="ghost"
+													class="text-[11px]"
+													onclick={() => (selectedBannerId = banner.id)}
+												>
+													Предпросмотр
+												</Button>
+												<Button
+													type="button"
+													variant="ghost"
+													size="icon"
+													class="h-8 w-8 text-muted-foreground hover:text-destructive"
+													onclick={() => removeAdBanner(banner.id)}
+													aria-label="Удалить баннер"
+												>
+													<Trash2 class="h-4 w-4" />
+												</Button>
+											</div>
+										</div>
+
+										<div class="grid gap-3 sm:grid-cols-2">
+											<div class="space-y-1">
+												<Label class="text-xs">Заголовок *</Label>
+												<Input
+													bind:value={banner.title}
+													maxlength={120}
+													placeholder="Поддержите озвучку"
+												/>
+											</div>
+											<div class="space-y-1">
+												<Label class="text-xs">Текст кнопки</Label>
+												<Input
+													bind:value={banner.ctaLabel}
+													maxlength={40}
+													placeholder="Подробнее"
+												/>
+											</div>
+											<div class="space-y-1 sm:col-span-2">
+												<Label class="text-xs">Описание</Label>
+												<Input
+													bind:value={banner.description}
+													maxlength={260}
+													placeholder="Короткое описание предложения..."
+												/>
+											</div>
+											<div class="space-y-1">
+												<Label class="text-xs">Ссылка перехода</Label>
+												<Input
+													bind:value={banner.targetUrl}
+													maxlength={1024}
+													placeholder="/subscription или https://..."
+												/>
+											</div>
+											<div class="space-y-1 sm:col-span-2">
+												<Label class="text-xs">Медиа баннера</Label>
+												<div class="flex flex-wrap items-center gap-2">
+													<select
+														bind:value={banner.mediaType}
+														class="h-9 rounded-md border border-input bg-background px-2 text-xs"
+													>
+														<option value="image">Изображение / GIF</option>
+														<option value="video">Видео (MP4 / WebM)</option>
+													</select>
+													{#if banner.mediaType === 'video'}
+														<Input
+															bind:value={banner.videoUrl}
+															maxlength={1024}
+															placeholder="https://...mp4 или /api/media/..."
+															class="min-w-0 flex-1 text-xs"
+														/>
+														<Button
+															type="button"
+															size="sm"
+															variant="outline"
+															class="gap-1.5"
+															onclick={() => openMediaPicker(banner.id, 'video')}
+														>
+															<FolderOpen class="h-4 w-4" /> R2
+														</Button>
+													{:else}
+														<Input
+															bind:value={banner.imageUrl}
+															maxlength={1024}
+															placeholder="/logo.webp, .gif или https://..."
+															class="min-w-0 flex-1 text-xs"
+														/>
+														<Button
+															type="button"
+															size="sm"
+															variant="outline"
+															class="gap-1.5"
+															onclick={() => openMediaPicker(banner.id, 'image')}
+														>
+															<FolderOpen class="h-4 w-4" /> R2
+														</Button>
+													{/if}
+												</div>
+												<p class="text-[11px] text-muted-foreground">
+													JPG/PNG/WebP/GIF или видео MP4/WebM. Можно вставить URL или
+													выбрать/загрузить файл из R2.
+												</p>
+											</div>
+										</div>
+									</div>
+								{/each}
+							{/if}
+						</CardContent>
+					</Card>
+				</div>
+
+				<aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
+					<Card class="border-border/60">
+						<CardHeader class="pb-3">
+							<CardTitle class="text-base">Предпросмотр</CardTitle>
+							<CardDescription class="mt-1 text-xs">
+								Живой вид выбранного баннера. Медиа: изображение, GIF или видео.
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							{#if selectedBanner}
+								<AdBannerPreview
+									banner={selectedBanner}
+									placementLabel={selectedBanner.placement === 'all'
+										? 'Все блоки'
+										: AD_PLACEMENT_META[selectedBanner.placement].label}
+									height={selectedBanner.placement === 'all'
+										? 112
+										: adSettings.placements[selectedBanner.placement].heightPx}
+								/>
+							{:else}
+								<p
+									class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
+								>
+									Добавьте баннер, чтобы увидеть предпросмотр.
+								</p>
+							{/if}
+						</CardContent>
+					</Card>
+					<p class="text-[11px] text-muted-foreground">
+						Нажмите на карточку баннера, чтобы показать его здесь. График и провайдер применяются к
+						блоку, медиа и текст — к баннеру.
+					</p>
+				</aside>
+			</div>
 
 			<div class="flex justify-end">
 				<Button type="submit" size="sm" class="gap-1.5">
 					<Save class="h-4 w-4" /> Сохранить настройки рекламы
 				</Button>
 			</div>
+
+			<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
 		</form>
 	{/if}
 
@@ -913,7 +1060,7 @@
 				</form>
 			</CardContent>
 		</Card>
-	{:else}
+	{:else if activePage === 'about' || activePage === 'support' || activePage === 'community'}
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="text-base"

@@ -105,7 +105,18 @@
 					: undefined}
 			>
 				<div class="flex min-w-0 items-center gap-3.5">
-					{#if customBanner.imageUrl}
+					{#if customBanner.mediaType === 'video' && customBanner.videoUrl}
+						<video
+							src={resolveMediaUrl(customBanner.videoUrl)}
+							class="h-14 w-14 shrink-0 rounded-xl border border-border/50 object-cover shadow-xs sm:h-16 sm:w-16"
+							autoplay
+							muted
+							loop
+							playsinline
+							preload="metadata"
+							aria-label={customBanner.title}
+						></video>
+					{:else if customBanner.imageUrl}
 						<img
 							src={resolveMediaUrl(customBanner.imageUrl)}
 							alt={customBanner.title}

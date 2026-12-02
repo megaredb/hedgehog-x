@@ -198,4 +198,24 @@ describe('ads/selector', () => {
 			false
 		);
 	});
+
+	it('normalizes banner media (image, GIF, video)', () => {
+		const settings = normalizeAdSettings({
+			banners: [
+				{ id: 'img', title: 'Картинка', imageUrl: '/logo.webp' },
+				{
+					id: 'vid',
+					title: 'Видео',
+					mediaType: 'video',
+					videoUrl: 'https://cdn.example.com/ad.mp4',
+					imageUrl: 'javascript:alert(1)'
+				}
+			]
+		});
+		assert.equal(settings.banners[0].mediaType, 'image');
+		assert.equal(settings.banners[0].videoUrl, '');
+		assert.equal(settings.banners[1].mediaType, 'video');
+		assert.equal(settings.banners[1].videoUrl, 'https://cdn.example.com/ad.mp4');
+		assert.equal(settings.banners[1].imageUrl, '');
+	});
 });
