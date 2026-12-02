@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcasts, chapters, volumes, books } from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
@@ -31,20 +31,43 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		throw redirect(303, '/broadcasts');
 	}
 
-	const chapterRows = await db
-		.select({
-			id: chapters.id,
-			title: chapters.title,
-			durationSeconds: chapters.durationSeconds,
-			volumeTitle: volumes.title,
-			bookTitle: books.title
-		})
-		.from(chapters)
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
-		.where(eq(chapters.published, true))
-		.orderBy(desc(chapters.createdAt))
-		.limit(300);
+	const [bookRows, volumeRows, chapterRows] = await Promise.all([
+		db
+			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
+			.from(books)
+			.orderBy(asc(books.sortOrder), asc(books.title)),
+		db
+			.select({
+				id: volumes.id,
+				bookId: volumes.bookId,
+				title: volumes.title,
+				volumeNumber: volumes.volumeNumber,
+				displayLabel: volumes.displayLabel
+			})
+			.from(volumes)
+			.orderBy(asc(volumes.volumeNumber), asc(volumes.title)),
+		db
+			.select({
+				id: chapters.id,
+				volumeId: chapters.volumeId,
+				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
+				durationSeconds: chapters.durationSeconds
+			})
+			.from(chapters)
+			.where(eq(chapters.published, true))
+			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
+	]);
+
+	const library = bookRows.map((book) => ({
+		...book,
+		volumes: volumeRows
+			.filter((volume) => volume.bookId === book.id)
+			.map((volume) => ({
+				...volume,
+				chapters: chapterRows.filter((chapter) => chapter.volumeId === volume.id)
+			}))
+	}));
 
 	const editId = url.searchParams.get('edit');
 	let editing = null;
@@ -76,7 +99,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.where(and(eq(broadcasts.hostUserId, currentUser.id), isNull(broadcasts.endedAt)))
 				.limit(1);
 
-	return { chapters: chapterRows, editing, hasActive: Boolean(active) };
+	return { library, editing, hasActive: Boolean(active) };
 };
 
 export const actions: Actions = {

@@ -1,0 +1,145 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { ImagePlus, Trash2, Upload } from '@lucide/svelte';
+
+	interface Props {
+		name?: string;
+		existingUrl?: string | null;
+	}
+
+	let { name = 'coverFile', existingUrl = null }: Props = $props();
+
+	const MAX_BYTES = 15 * 1024 * 1024;
+	const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+	let inputEl = $state<HTMLInputElement | null>(null);
+	let previewUrl = $state<string | null>(null);
+	let fileName = $state<string | null>(null);
+	let error = $state<string | null>(null);
+	let dragging = $state(false);
+
+	function revokePreview() {
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		previewUrl = null;
+	}
+
+	function applyFile(file: File) {
+		error = null;
+		if (!ACCEPTED.includes(file.type)) {
+			error = 'Поддерживаются PNG, JPEG, WebP или GIF.';
+			return;
+		}
+		if (file.size > MAX_BYTES) {
+			error = 'Файл больше 15 МБ.';
+			return;
+		}
+		if (!inputEl) return;
+		const transfer = new DataTransfer();
+		transfer.items.add(file);
+		inputEl.files = transfer.files;
+		revokePreview();
+		previewUrl = URL.createObjectURL(file);
+		fileName = file.name;
+	}
+
+	function onDrop(event: DragEvent) {
+		event.preventDefault();
+		dragging = false;
+		const file = event.dataTransfer?.files?.[0];
+		if (file) applyFile(file);
+	}
+
+	function onPick(event: Event) {
+		const file = (event.currentTarget as HTMLInputElement).files?.[0];
+		if (file) applyFile(file);
+	}
+
+	function clearNewFile() {
+		revokePreview();
+		fileName = null;
+		error = null;
+		if (inputEl) inputEl.value = '';
+	}
+
+	onDestroy(revokePreview);
+</script>
+
+<div class="space-y-2">
+	<input
+		bind:this={inputEl}
+		class="sr-only"
+		type="file"
+		{name}
+		accept="image/png,image/jpeg,image/webp,image/gif"
+		onchange={onPick}
+	/>
+
+	<div
+		role="button"
+		tabindex="0"
+		class="relative flex min-h-36 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed p-4 text-center transition {dragging
+			? 'border-primary bg-primary/10'
+			: 'border-border bg-muted/20 hover:border-primary/50 hover:bg-muted/30'}"
+		onclick={() => inputEl?.click()}
+		onkeydown={(event) => {
+			if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				inputEl?.click();
+			}
+		}}
+		ondragover={(event) => {
+			event.preventDefault();
+			dragging = true;
+		}}
+		ondragleave={() => (dragging = false)}
+		ondrop={onDrop}
+	>
+		{#if previewUrl || existingUrl}
+			<img
+				src={previewUrl ?? existingUrl ?? ''}
+				alt="Обложка трансляции"
+				class="max-h-40 rounded-lg object-cover"
+			/>
+			<p class="mt-2 text-[11px] text-muted-foreground">
+				{fileName
+					? `Новый файл: ${fileName}`
+					: 'Текущая обложка. Перетащите новую или нажмите, чтобы заменить.'}
+			</p>
+			{#if fileName}
+				<button
+					type="button"
+					class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/90 px-2 py-1 text-[10px] text-muted-foreground shadow-sm hover:text-destructive"
+					onclick={(event) => {
+						event.stopPropagation();
+						clearNewFile();
+					}}
+				>
+					<Trash2 class="h-3 w-3" /> Убрать
+				</button>
+			{/if}
+		{:else}
+			<span
+				class="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"
+			>
+				<ImagePlus class="h-5 w-5" />
+			</span>
+			<p class="mt-2 text-sm font-medium">Перетащите обложку сюда</p>
+			<p class="mt-0.5 text-[11px] text-muted-foreground">
+				или нажмите, чтобы выбрать файл. PNG, JPEG, WebP, GIF · до 15 МБ
+			</p>
+		{/if}
+	</div>
+
+	{#if previewUrl && !dragging}
+		<p class="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+			<Upload class="h-3 w-3" /> Файл готов к загрузке
+		</p>
+	{/if}
+	{#if error}
+		<p class="text-[11px] text-destructive" role="alert">{error}</p>
+	{:else if existingUrl && !fileName}
+		<p class="text-[11px] text-muted-foreground">
+			Если не менять обложку, для новых эфиров останется обложка тома.
+		</p>
+	{/if}
+</div>
