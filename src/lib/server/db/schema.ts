@@ -12,6 +12,7 @@ import {
 	index,
 	uniqueIndex,
 	uuid,
+	date,
 	check
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
@@ -788,6 +789,8 @@ export const sharedClips = pgTable(
 		startSeconds: integer('start_seconds').notNull(),
 		endSeconds: integer('end_seconds').notNull(),
 		note: varchar('note', { length: 500 }),
+		/** Public link is disabled (false) instead of deleting the clip: views are preserved. */
+		isPublic: boolean('is_public').notNull().default(true),
 		viewsCount: integer('views_count').notNull().default(0),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
@@ -795,10 +798,32 @@ export const sharedClips = pgTable(
 		index('shared_clips_user_idx').on(table.userId),
 		index('shared_clips_chapter_idx').on(table.chapterId),
 		index('shared_clips_created_at_idx').on(table.createdAt),
+		uniqueIndex('shared_clips_owner_unique').on(
+			table.userId,
+			table.chapterId,
+			table.versionId,
+			table.startSeconds,
+			table.endSeconds
+		),
 		check(
 			'shared_clips_range_check',
 			sql`${table.startSeconds} >= 0 AND ${table.endSeconds} > ${table.startSeconds}`
 		)
+	]
+);
+
+export const sharedClipViews = pgTable(
+	'shared_clip_views',
+	{
+		clipId: varchar('clip_id', { length: 16 })
+			.notNull()
+			.references(() => sharedClips.id, { onDelete: 'cascade' }),
+		viewerKey: varchar('viewer_key', { length: 80 }).notNull(),
+		viewedOn: date('viewed_on').notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.clipId, table.viewerKey, table.viewedOn] }),
+		index('shared_clip_views_clip_idx').on(table.clipId)
 	]
 );
 

@@ -24,7 +24,6 @@
 		Play,
 		Quote,
 		RotateCcw,
-		Scissors,
 		UserRound
 	} from '@lucide/svelte';
 	import { syncService } from '$lib/client/services/syncService';
@@ -264,6 +263,15 @@
 	<meta name="twitter:image" content={ogImage} />
 </svelte:head>
 
+{#snippet waveformBarsList(filled: boolean)}
+	{#each waveformBars as height, index (index)}
+		<span
+			class="flex-1 rounded-full {filled ? 'bg-primary' : 'bg-muted-foreground/25'}"
+			style="height: {Math.round(height * 100)}%;"
+		></span>
+	{/each}
+{/snippet}
+
 <div class="layout-content mx-auto max-w-3xl py-8 md:py-14">
 	<div
 		class="relative overflow-hidden rounded-3xl border border-border/60 bg-card/80 shadow-xl backdrop-blur-md"
@@ -278,21 +286,24 @@
 		></div>
 
 		<div class="relative z-10 space-y-6 p-6 sm:p-8">
-			<!-- Header badge + meta -->
+			<!-- Header: fragment range + views -->
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<Badge variant="secondary" class="gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
-					<Scissors class="h-3.5 w-3.5 text-primary" />
-					<span>Аудиофрагмент · {formatDuration(clipDuration)}</span>
-				</Badge>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-secondary px-3 py-1 text-xs font-semibold text-foreground"
+				>
+					<Clock class="h-3.5 w-3.5 text-primary" />
+					<span
+						>{formatDuration(data.clip.startSeconds)} – {formatDuration(data.clip.endSeconds)}</span
+					>
+				</span>
 				<div class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="inline-flex items-center gap-1">
-						<Clock class="h-3.5 w-3.5" />
-						{formatDuration(data.clip.startSeconds)} – {formatDuration(data.clip.endSeconds)}
-					</span>
 					<span class="inline-flex items-center gap-1" title="Прослушивания фрагмента">
 						<Eye class="h-3.5 w-3.5" />
 						{data.clip.viewsCount}
 					</span>
+					{#if !data.isPublic}
+						<Badge variant="outline" class="rounded-full">Ссылка скрыта</Badge>
+					{/if}
 				</div>
 			</div>
 
@@ -323,23 +334,45 @@
 					<p class="text-sm text-muted-foreground">{data.volume.title}</p>
 
 					{#if data.clip.authorName}
-						<div
-							class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground"
-						>
-							{#if data.clip.authorImage}
-								<img
-									src={data.clip.authorImage}
-									alt={data.clip.authorName}
-									class="h-4 w-4 rounded-full object-cover"
-								/>
-							{:else}
-								<UserRound class="h-3.5 w-3.5" />
-							{/if}
-							<span
-								>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
-								></span
+						{#if data.authorIsPublicDonor && data.clip.authorUserId}
+							<a
+								href={resolve('/donors')}
+								class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+								title="Открыть в топе донаторов"
 							>
-						</div>
+								{#if data.clip.authorImage}
+									<img
+										src={data.clip.authorImage}
+										alt={data.clip.authorName}
+										class="h-4 w-4 rounded-full object-cover"
+									/>
+								{:else}
+									<UserRound class="h-3.5 w-3.5" />
+								{/if}
+								<span
+									>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
+									></span
+								>
+							</a>
+						{:else}
+							<div
+								class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground"
+							>
+								{#if data.clip.authorImage}
+									<img
+										src={data.clip.authorImage}
+										alt={data.clip.authorName}
+										class="h-4 w-4 rounded-full object-cover"
+									/>
+								{:else}
+									<UserRound class="h-3.5 w-3.5" />
+								{/if}
+								<span
+									>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
+									></span
+								>
+							</div>
+						{/if}
 					{/if}
 				</div>
 			</div>
@@ -381,7 +414,7 @@
 							aria-valuemin={0}
 							aria-valuemax={clipDuration}
 							aria-valuenow={Math.round(segment.elapsed)}
-							class="flex h-12 w-full cursor-pointer items-center gap-[3px] select-none"
+							class="relative flex h-12 w-full cursor-pointer items-center select-none"
 							onclick={handleWaveformClick}
 							onkeydown={(event) => {
 								if (event.key === 'ArrowRight') {
@@ -393,16 +426,18 @@
 								}
 							}}
 						>
-							{#each waveformBars as height, index (index)}
-								{@const barPct = ((index + 0.5) / waveformBars.length) * 100}
-								{@const active = barPct <= segment.percent}
-								<span
-									class="flex-1 rounded-full transition-colors duration-150 {active
-										? 'bg-primary'
-										: 'bg-muted-foreground/25 hover:bg-muted-foreground/45'}"
-									style="height: {Math.round(height * 100)}%;"
-								></span>
-							{/each}
+							<div class="flex h-full w-full items-center gap-[3px]">
+								{@render waveformBarsList(false)}
+							</div>
+							<!-- Smooth fill: the whole progress layer is clipped, no block-by-block painting -->
+							<div
+								class="pointer-events-none absolute inset-0 transition-[clip-path] duration-200 ease-linear"
+								style="clip-path: inset(0 {Math.max(0, 100 - segment.percent)}% 0 0)"
+							>
+								<div class="flex h-full w-full items-center gap-[3px]">
+									{@render waveformBarsList(true)}
+								</div>
+							</div>
 						</div>
 
 						<div class="flex justify-between font-mono text-[11px] text-muted-foreground">
@@ -443,7 +478,14 @@
 						<span>Скопировать ссылку</span>
 					{/if}
 				</Button>
-				{#if !data.viewer.isAuthenticated}
+				{#if data.viewer.isOwner}
+					<!-- Own share: nothing to save for the author -->
+				{:else if data.viewer.alreadySaved}
+					<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
+						<Check class="h-4 w-4 text-emerald-500" />
+						<span>Уже в ваших закладках</span>
+					</Button>
+				{:else if !data.viewer.isAuthenticated}
 					<Button variant="outline" class="gap-2 rounded-xl" href={authHref}>
 						<BookmarkIcon class="h-4 w-4" />
 						<span>Войти, чтобы сохранить</span>

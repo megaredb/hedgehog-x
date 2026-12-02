@@ -38,8 +38,11 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 	}
 
 	const [clip] = await db.select().from(sharedClips).where(eq(sharedClips.id, id)).limit(1);
-	if (!clip) {
+	if (!clip || !clip.isPublic) {
 		return json({ error: 'Фрагмент не найден' }, { status: 404 });
+	}
+	if (clip.userId === user.id) {
+		return json({ error: 'Это ваша собственная закладка' }, { status: 400 });
 	}
 
 	const [chapter] = await db

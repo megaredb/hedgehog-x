@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
@@ -59,8 +60,71 @@
 	let shareErrorModalOpen = $state(false);
 	let shareErrorText = $state('');
 	let shareNeedsSub = $state(false);
+	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
 
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+
+	function clipKey(
+		chapterId: string,
+		versionId: string | null | undefined,
+		start: number,
+		end: number | null | undefined
+	): string {
+		return `${chapterId}|${versionId ?? 'default'}|${start}|${end ?? ''}`;
+	}
+
+	async function loadSharedClips() {
+		if (!canShareClip) return;
+		try {
+			const res = await fetch('/api/clips');
+			if (!res.ok) return;
+			const payload = (await res.json()) as {
+				clips?: Array<{
+					id: string;
+					chapterId: string;
+					versionId: string;
+					startSeconds: number;
+					endSeconds: number;
+					isPublic: boolean;
+				}>;
+			};
+			const map: Record<string, { id: string; isPublic: boolean }> = {};
+			for (const clip of payload.clips ?? []) {
+				map[clipKey(clip.chapterId, clip.versionId, clip.startSeconds, clip.endSeconds)] = {
+					id: clip.id,
+					isPublic: clip.isPublic
+				};
+			}
+			sharedClips = map;
+		} catch {
+			// ignore network errors
+		}
+	}
+
+	async function makeClipPublic(id: string) {
+		try {
+			await fetch(`/api/clips/${id}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ isPublic: true })
+			});
+		} catch {
+			// ignore network errors
+		}
+	}
+
+	async function copySharedLink(id: string, bookmark: OfflineBookmark) {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(`${window.location.origin}/bookmarks/${id}`);
+			copiedBookmarkId = bookmark.id;
+			setTimeout(() => {
+				if (copiedBookmarkId === bookmark.id) copiedBookmarkId = null;
+			}, 2500);
+		} catch {
+			// ignore clipboard errors
+		}
+	}
 
 	async function handleShareBookmark(bookmark: OfflineBookmark) {
 		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
@@ -72,14 +136,26 @@
 			return;
 		}
 		const versionId = bookmark.versionId ?? 'default';
-		const altVersion =
-			versionId !== 'default'
-				? chapterVersions.find(
-						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
-					)
-				: undefined;
+		const key = clipKey(
+			chapter.id,
+			versionId,
+			bookmark.timestampSeconds,
+			bookmark.endTimestampSeconds ?? null
+		);
+		const existing = sharedClips[key];
 		sharingBookmarkId = bookmark.id;
 		try {
+			if (existing) {
+				if (!existing.isPublic) await makeClipPublic(existing.id);
+				await copySharedLink(existing.id, bookmark);
+				return;
+			}
+			const altVersion =
+				versionId !== 'default'
+					? chapterVersions.find(
+							(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
+						)
+					: undefined;
 			const res = await shareBookmarkClip({
 				chapterId: chapter.id,
 				versionId,
@@ -94,14 +170,16 @@
 				shareErrorModalOpen = true;
 				return;
 			}
-			copiedBookmarkId = bookmark.id;
-			setTimeout(() => {
-				if (copiedBookmarkId === bookmark.id) copiedBookmarkId = null;
-			}, 2500);
+			sharedClips = { ...sharedClips, [key]: { id: res.id, isPublic: true } };
+			await copySharedLink(res.id, bookmark);
 		} finally {
 			sharingBookmarkId = null;
 		}
 	}
+
+	onMount(() => {
+		void loadSharedClips();
+	});
 
 	let searchQuery = $state('');
 	let sortBy = $state<'new' | 'old' | 'chapter'>('new');

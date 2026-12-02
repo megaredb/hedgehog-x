@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	/* eslint-disable svelte/no-navigation-without-resolve */
+	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -17,6 +18,7 @@
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
+	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -34,6 +36,8 @@
 		Check,
 		Clock,
 		Crown,
+		Eye,
+		EyeOff,
 		Loader2,
 		Pencil,
 		Play,
@@ -101,13 +105,98 @@
 	let editTarget = $state<BookmarkEditorTarget | null>(null);
 	let isEditModalOpen = $state(false);
 	let isSavingEdit = $state(false);
+	const session = useSession();
 	let sharingBookmarkId = $state<string | null>(null);
 	let copiedBookmarkId = $state<string | null>(null);
 	let shareErrorModalOpen = $state(false);
 	let shareErrorText = $state('');
 	let shareNeedsSub = $state(false);
+	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
 
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+
+	function clipKey(
+		chapterId: string,
+		versionId: string | null | undefined,
+		start: number,
+		end: number | null | undefined
+	): string {
+		return `${chapterId}|${versionId ?? 'default'}|${start}|${end ?? ''}`;
+	}
+
+	function itemClipKey(item: EnrichedBookmark): string | null {
+		if (!item.chapter) return null;
+		return clipKey(
+			item.chapter.id,
+			item.versionId,
+			item.timestampSeconds,
+			item.endTimestampSeconds ?? null
+		);
+	}
+
+	function sharedClipFor(item: EnrichedBookmark): { id: string; isPublic: boolean } | null {
+		const key = itemClipKey(item);
+		return key ? (sharedClips[key] ?? null) : null;
+	}
+
+	async function loadSharedClips() {
+		if (!session.user || !canShareClip) return;
+		try {
+			const res = await fetch('/api/clips');
+			if (!res.ok) return;
+			const payload = (await res.json()) as {
+				clips?: Array<{
+					id: string;
+					chapterId: string;
+					versionId: string;
+					startSeconds: number;
+					endSeconds: number;
+					isPublic: boolean;
+				}>;
+			};
+			const map: Record<string, { id: string; isPublic: boolean }> = {};
+			for (const clip of payload.clips ?? []) {
+				map[clipKey(clip.chapterId, clip.versionId, clip.startSeconds, clip.endSeconds)] = {
+					id: clip.id,
+					isPublic: clip.isPublic
+				};
+			}
+			sharedClips = map;
+		} catch {
+			// ignore network errors
+		}
+	}
+
+	async function copySharedLink(id: string, item: EnrichedBookmark) {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(`${window.location.origin}/bookmarks/${id}`);
+			copiedBookmarkId = item.id;
+			setTimeout(() => {
+				if (copiedBookmarkId === item.id) copiedBookmarkId = null;
+			}, 2500);
+		} catch {
+			// ignore clipboard errors
+		}
+	}
+
+	async function setClipVisibility(item: EnrichedBookmark, isPublic: boolean) {
+		const key = itemClipKey(item);
+		if (!key) return;
+		const clip = sharedClips[key];
+		if (!clip) return;
+		try {
+			const res = await fetch(`/api/clips/${clip.id}`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ isPublic })
+			});
+			if (!res.ok) return;
+			sharedClips = { ...sharedClips, [key]: { ...clip, isPublic } };
+		} catch {
+			// ignore network errors
+		}
+	}
 
 	async function handleShareBookmark(item: EnrichedBookmark) {
 		if (item.broadcastId || !item.chapter || sharingBookmarkId) return;
@@ -117,8 +206,15 @@
 			shareErrorModalOpen = true;
 			return;
 		}
+
+		const existing = sharedClipFor(item);
 		sharingBookmarkId = item.id;
 		try {
+			if (existing) {
+				if (!existing.isPublic) await setClipVisibility(item, true);
+				await copySharedLink(existing.id, item);
+				return;
+			}
 			const res = await shareBookmarkClip({
 				chapterId: item.chapter.id,
 				versionId: item.versionId ?? 'default',
@@ -133,14 +229,17 @@
 				shareErrorModalOpen = true;
 				return;
 			}
-			copiedBookmarkId = item.id;
-			setTimeout(() => {
-				if (copiedBookmarkId === item.id) copiedBookmarkId = null;
-			}, 2500);
+			const key = itemClipKey(item);
+			if (key) sharedClips = { ...sharedClips, [key]: { id: res.id, isPublic: true } };
+			await copySharedLink(res.id, item);
 		} finally {
 			sharingBookmarkId = null;
 		}
 	}
+
+	onMount(() => {
+		void loadSharedClips();
+	});
 
 	let searchQuery = $state('');
 	let bookFilter = $state('all');
@@ -526,6 +625,7 @@
 		{:else}
 			<div class="grid gap-3.5">
 				{#each paginatedBookmarks as item, i (item.id)}
+					{@const shared = sharedClipFor(item)}
 					<Card.Root
 						class="group overflow-hidden border-border/60 bg-card/60 transition-all duration-200 hover:border-border hover:shadow-md"
 					>
@@ -587,6 +687,14 @@
 													? 'Новая версия'
 													: 'Старая версия'}</span
 											>{/if}
+										{#if shared}
+											<span
+												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
+													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+													: 'border-border bg-muted text-muted-foreground'}"
+												>{shared.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}</span
+											>
+										{/if}
 									</div>
 
 									<h3 class="truncate text-base font-semibold text-foreground">
@@ -640,12 +748,18 @@
 										size="icon"
 										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === item.id
 											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-											: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
+											: shared?.isPublic
+												? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+												: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
 										onclick={() => handleShareBookmark(item)}
 										disabled={sharingBookmarkId === item.id}
 										title={copiedBookmarkId === item.id
 											? 'Ссылка скопирована!'
-											: 'Скопировать ссылку на фрагмент'}
+											: shared?.isPublic
+												? 'Скопировать ссылку на закладку'
+												: shared
+													? 'Сделать ссылку активной и скопировать'
+													: 'Поделиться закладкой'}
 										aria-label="Поделиться закладкой"
 									>
 										{#if sharingBookmarkId === item.id}
@@ -656,6 +770,22 @@
 											<Share2 class="h-4 w-4" />
 										{/if}
 									</Button>
+									{#if shared}
+										<Button
+											variant="ghost"
+											size="icon"
+											class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
+											onclick={() => setClipVisibility(item, !shared.isPublic)}
+											title={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+											aria-label={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+										>
+											{#if shared.isPublic}
+												<EyeOff class="h-4 w-4" />
+											{:else}
+												<Eye class="h-4 w-4" />
+											{/if}
+										</Button>
+									{/if}
 								{/if}
 								<Button
 									variant="ghost"

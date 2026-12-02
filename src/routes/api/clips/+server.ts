@@ -77,13 +77,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		}
 	}
 
-	if (!checkClipRateLimit(locals.user.id)) {
-		return json(
-			{ error: 'Слишком много созданных фрагментов. Попробуйте чуть позже.' },
-			{ status: 429 }
-		);
-	}
-
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -149,25 +142,99 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	const note = normalizeClipNote(payload.note);
+
+	// Sharing is idempotent: one bookmark keeps exactly one link.
+	const [existing] = await db
+		.select({
+			id: sharedClips.id,
+			isPublic: sharedClips.isPublic,
+			viewsCount: sharedClips.viewsCount
+		})
+		.from(sharedClips)
+		.where(
+			and(
+				eq(sharedClips.userId, locals.user.id),
+				eq(sharedClips.chapterId, chapter.id),
+				eq(sharedClips.versionId, versionId),
+				eq(sharedClips.startSeconds, validated.startSeconds),
+				eq(sharedClips.endSeconds, validated.endSeconds)
+			)
+		)
+		.limit(1);
+
+	if (existing) {
+		return json(
+			{
+				id: existing.id,
+				url: `/bookmarks/${existing.id}`,
+				startSeconds: validated.startSeconds,
+				endSeconds: validated.endSeconds,
+				alreadyShared: true,
+				isPublic: existing.isPublic,
+				viewsCount: existing.viewsCount
+			},
+			{ headers: { 'Cache-Control': 'private, no-store' } }
+		);
+	}
+
+	if (!checkClipRateLimit(locals.user.id)) {
+		return json(
+			{ error: 'Слишком много созданных фрагментов. Попробуйте чуть позже.' },
+			{ status: 429 }
+		);
+	}
+
 	const id = generateClipId();
 
-	await db.insert(sharedClips).values({
-		id,
-		userId: locals.user.id,
-		chapterId: chapter.id,
-		versionId,
-		startSeconds: validated.startSeconds,
-		endSeconds: validated.endSeconds,
-		note
-	});
+	try {
+		await db.insert(sharedClips).values({
+			id,
+			userId: locals.user.id,
+			chapterId: chapter.id,
+			versionId,
+			startSeconds: validated.startSeconds,
+			endSeconds: validated.endSeconds,
+			note,
+			isPublic: true
+		});
+	} catch (error) {
+		// Unique index race: return the link that already exists.
+		const [raced] = await db
+			.select({ id: sharedClips.id, isPublic: sharedClips.isPublic })
+			.from(sharedClips)
+			.where(
+				and(
+					eq(sharedClips.userId, locals.user.id),
+					eq(sharedClips.chapterId, chapter.id),
+					eq(sharedClips.versionId, versionId),
+					eq(sharedClips.startSeconds, validated.startSeconds),
+					eq(sharedClips.endSeconds, validated.endSeconds)
+				)
+			)
+			.limit(1);
+		if (!raced) throw error;
+		return json(
+			{
+				id: raced.id,
+				url: `/bookmarks/${raced.id}`,
+				startSeconds: validated.startSeconds,
+				endSeconds: validated.endSeconds,
+				alreadyShared: true,
+				isPublic: raced.isPublic
+			},
+			{ headers: { 'Cache-Control': 'private, no-store' } }
+		);
+	}
 
 	return json(
 		{
 			id,
-			url: `/clip/${id}`,
+			url: `/bookmarks/${id}`,
 			startSeconds: validated.startSeconds,
 			endSeconds: validated.endSeconds,
-			note
+			note,
+			isPublic: true,
+			viewsCount: 0
 		},
 		{
 			status: 201,

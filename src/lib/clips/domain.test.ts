@@ -62,7 +62,7 @@ describe('clips/domain', () => {
 			startSeconds: 65,
 			endSeconds: 110,
 			note: 'Сильный момент',
-			url: 'https://hedgehog-inc.one/clip/abc12345'
+			url: 'https://hedgehog-inc.one/bookmarks/abc12345'
 		});
 		assert.match(text, /Повелитель · Том 1 · Глава 1/);
 		assert.match(text, /1:05 – 1:50/);

@@ -173,6 +173,26 @@ export async function countActiveSubscribers(now = new Date()): Promise<number> 
 /** Hard safety cap on aggregated donor rows loaded from the database. */
 const MAX_DONOR_ROWS = 1000;
 
+const PUBLIC_DONORS_TTL_MS = 30_000;
+let publicDonorsCache: { value: Set<string>; expiresAt: number } | null = null;
+
+/** Whether the user is visible in the public donors leaderboard (for author badges). */
+export async function isPublicDonor(userId: string | null | undefined): Promise<boolean> {
+	if (!userId) return false;
+	if (!publicDonorsCache || publicDonorsCache.expiresAt <= Date.now()) {
+		const board = await getDonorLeaderboard('all', null);
+		publicDonorsCache = {
+			value: new Set(
+				board.donors
+					.map((donor) => donor.userId)
+					.filter((id): id is string => typeof id === 'string' && id.length > 0)
+			),
+			expiresAt: Date.now() + PUBLIC_DONORS_TTL_MS
+		};
+	}
+	return publicDonorsCache.value.has(userId);
+}
+
 export async function getDonorLeaderboard(
 	period: DonorPeriod = 'all',
 	/** null = show every visible donor (bounded by MAX_DONOR_ROWS). */

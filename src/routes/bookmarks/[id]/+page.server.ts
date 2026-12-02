@@ -1,22 +1,44 @@
 import { error } from '@sveltejs/kit';
+import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { books, chapterAudioVersions, chapters, sharedClips, volumes } from '$lib/server/db/schema';
+import {
+	bookmarks,
+	books,
+	chapterAudioVersions,
+	chapters,
+	sharedClipViews,
+	sharedClips,
+	volumes
+} from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { isPublicDonor } from '$lib/server/subscriptions/reports';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+function dayKey(now = new Date()): string {
+	return now.toISOString().slice(0, 10);
+}
+
+/** One view per viewer per day: signed-in id, otherwise a short hash of IP + UA. */
+function buildViewerKey(userId: string | null | undefined, ip: string, ua: string): string {
+	if (userId) return `u:${userId}`.slice(0, 80);
+	const digest = createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 40);
+	return `a:${digest}`;
+}
+
+export const load: PageServerLoad = async ({ params, locals, request, getClientAddress }) => {
 	const id = params.id?.trim();
 	if (!id || id.length > 16) {
-		throw error(404, 'Фрагмент не найден');
+		throw error(404, 'Закладка не найдена');
 	}
 
 	const [row] = await db
 		.select({
 			id: sharedClips.id,
 			userId: sharedClips.userId,
+			isPublic: sharedClips.isPublic,
 			chapterId: sharedClips.chapterId,
 			versionId: sharedClips.versionId,
 			startSeconds: sharedClips.startSeconds,
@@ -51,8 +73,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		.limit(1);
 
 	const isAdmin = isAdminRole(locals.user?.role);
+	const isOwner = Boolean(locals.user && row && row.userId === locals.user.id);
+
 	if (!row || (!row.chapterPublished && !isAdmin)) {
-		throw error(404, 'Фрагмент не найден');
+		throw error(404, 'Закладка не найдена');
+	}
+	// Hidden links are inaccessible for everyone except the author and admins.
+	if (!row.isPublic && !isOwner && !isAdmin) {
+		throw error(404, 'Закладка не найдена');
 	}
 
 	let audioUrl = row.chapterAudioUrl;
@@ -77,22 +105,67 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		}
 	}
 
-	// Best-effort view counter increment
-	void db
-		.update(sharedClips)
-		.set({ viewsCount: sql`${sharedClips.viewsCount} + 1` })
-		.where(eq(sharedClips.id, row.id))
-		.catch(() => {});
+	// Count at most one view per viewer per day (author's own views are ignored).
+	let viewsCount = row.viewsCount;
+	if (row.isPublic && !isOwner) {
+		const viewerKey = buildViewerKey(
+			locals.user?.id,
+			getClientAddress(),
+			request.headers.get('user-agent') ?? ''
+		);
+		const inserted = await db
+			.insert(sharedClipViews)
+			.values({ clipId: row.id, viewerKey, viewedOn: dayKey() })
+			.onConflictDoNothing()
+			.returning({ clipId: sharedClipViews.clipId });
+		if (inserted.length > 0) {
+			viewsCount += 1;
+			void db
+				.update(sharedClips)
+				.set({ viewsCount: sql`${sharedClips.viewsCount} + 1` })
+				.where(eq(sharedClips.id, row.id))
+				.catch(() => {});
+		}
+	}
 
-	const viewer = locals.user
-		? {
-				isAuthenticated: true,
-				canSave: isAdmin || (await getSubscriptionSummary(locals.user.id)).active
-			}
-		: { isAuthenticated: false, canSave: false };
+	const authorIsPublicDonor = await isPublicDonor(row.userId);
+
+	let canSave = false;
+	let alreadySaved = false;
+	if (locals.user) {
+		if (isAdmin) {
+			canSave = true;
+		} else {
+			const subscription = await getSubscriptionSummary(locals.user.id);
+			canSave = subscription.active;
+		}
+		if (!isOwner) {
+			const [saved] = await db
+				.select({ id: bookmarks.id })
+				.from(bookmarks)
+				.where(
+					and(
+						eq(bookmarks.userId, locals.user.id),
+						eq(bookmarks.chapterId, row.chapterId),
+						eq(bookmarks.versionId, row.versionId),
+						eq(bookmarks.timestampSeconds, row.startSeconds),
+						eq(bookmarks.endTimestampSeconds, row.endSeconds)
+					)
+				)
+				.limit(1);
+			alreadySaved = Boolean(saved);
+		}
+	}
 
 	return {
-		viewer,
+		viewer: {
+			isAuthenticated: Boolean(locals.user),
+			isOwner,
+			canSave: canSave && !isOwner,
+			alreadySaved
+		},
+		authorIsPublicDonor,
+		isPublic: row.isPublic,
 		clip: {
 			id: row.id,
 			chapterId: row.chapterId,
@@ -100,10 +173,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			startSeconds: row.startSeconds,
 			endSeconds: row.endSeconds,
 			note: row.note,
-			viewsCount: row.viewsCount + 1,
+			viewsCount,
 			createdAt: row.createdAt.toISOString(),
 			authorName: row.authorName ?? null,
-			authorImage: row.authorImage ?? null
+			authorImage: row.authorImage ?? null,
+			authorUserId: row.userId ?? null
 		},
 		audioUrl,
 		chapter: {
