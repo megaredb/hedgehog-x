@@ -638,6 +638,21 @@
 		bookmarkStatus = null;
 		const existing = sharedClipFor(bookmark);
 		if (existing) {
+			if (!existing.isPublic) {
+				const res = await fetch('/api/clips/' + existing.id, {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ isPublic: true })
+				});
+				if (!res.ok) {
+					bookmarkStatus = 'Не удалось открыть публичный доступ';
+					return;
+				}
+				sharedClips = {
+					...sharedClips,
+					[bookmarkClipKey(bookmark)]: { ...existing, isPublic: true }
+				};
+			}
 			await copyBookmarkLink(existing.id);
 			return;
 		}

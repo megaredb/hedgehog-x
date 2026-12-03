@@ -78,8 +78,8 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 	if (!row || (!row.chapterPublished && !isAdmin)) {
 		throw error(404, 'Закладка не найдена');
 	}
-	// Hidden links are inaccessible for everyone except the author and admins.
-	if (!row.isPublic && !isOwner && !isAdmin) {
+	// A disabled public link is a 404 for everyone, including its owner.
+	if (!row.isPublic) {
 		throw error(404, 'Закладка не найдена');
 	}
 
