@@ -280,7 +280,7 @@
 
 <BaseModal
 	bind:open
-	title={mode === 'create' ? 'Добавить закладку' : 'Редактировать закладку'}
+	title={mode === 'create' ? 'Новая закладка' : 'Редактировать закладку'}
 	description={target
 		? target.subtitle
 			? `${target.title} · ${target.subtitle}`
@@ -414,11 +414,11 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<label for="bookmark-editor-note" class="text-xs font-medium text-muted-foreground">
+				<label for="bookmark-note" class="text-xs font-medium text-muted-foreground">
 					Заметка (необязательно)
 				</label>
 				<Input
-					id="bookmark-editor-note"
+					id="bookmark-note"
 					bind:value={note}
 					placeholder="Например: любимая цитата или важный момент"
 					maxlength={500}
@@ -435,7 +435,7 @@
 			{:else if saving}
 				Сохранение…
 			{:else}
-				Сохранить
+				Сохранить закладку
 			{/if}
 		</Button>
 	{/snippet}

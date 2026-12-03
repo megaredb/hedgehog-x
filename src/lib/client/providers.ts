@@ -22,7 +22,7 @@ export const AUTH_PROVIDERS: AuthProvider[] = [
 		label: 'Telegram',
 		description: 'Вход через Telegram',
 		icon: TelegramIcon,
-		brandColor: '#26A5E4',
+		brandColor: '#0b6f9e',
 		brandForeground: '#ffffff',
 		userAvatarField: 'telegramAvatar',
 		userUsernameField: 'telegramOidcUsername'

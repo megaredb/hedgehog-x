@@ -308,7 +308,7 @@
 				{/each}
 			</div>
 			{#if broadcast.listeners > 3}
-				<span class="text-[8px] font-semibold {live ? 'text-white/85' : 'text-muted-foreground'}"
+				<span class="text-[8px] font-semibold {live ? 'text-white' : 'text-muted-foreground'}"
 					>+{broadcast.listeners - 3}</span
 				>
 			{/if}
@@ -327,8 +327,8 @@
 					size="icon"
 					class="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 					onclick={() => (logoutModalOpen = true)}
-					title="Выйти из аккаунта"
-					aria-label="Выйти из аккаунта"
+					title="Завершить сеанс"
+					aria-label="Завершить сеанс"
 				>
 					<LogOut class="h-4 w-4" />
 				</Button>
@@ -706,7 +706,7 @@
 							<LiveBars tone="light" size="xs" class="shrink-0" />
 						</p>
 						<MarqueeText class="mt-0.5 text-[10px] font-bold" text={liveBroadcast.title} />
-						<p class="truncate text-[8px] text-white/70">
+						<p class="truncate text-[8px] text-white">
 							Ведёт: {liveBroadcast.hostName ?? 'HEDGEHOG.INC'}
 						</p>
 						{@render broadcastAvatars(liveBroadcast, true)}
@@ -752,8 +752,8 @@
 					size="icon"
 					class="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 					onclick={() => (logoutModalOpen = true)}
-					title="Выйти из аккаунта"
-					aria-label="Выйти из аккаунта"
+					title="Завершить сеанс"
+					aria-label="Завершить сеанс"
 				>
 					<LogOut class="h-4 w-4" />
 				</Button>

@@ -32,6 +32,14 @@ class HistoryService {
 	private activeSession: OfflineHistoryEntry | null = null;
 	private flushPromise: Promise<void> | null = null;
 
+	constructor() {
+		if (browser && typeof window !== 'undefined') {
+			window.addEventListener('online', () => {
+				void this.flushHistoryQueue();
+			});
+		}
+	}
+
 	async recordPlayback(params: RecordHistoryParams): Promise<OfflineHistoryEntry | null> {
 		if (!browser) return null;
 		const now = params.now ?? Date.now();
