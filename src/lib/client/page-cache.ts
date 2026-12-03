@@ -1,6 +1,6 @@
 export const PUBLIC_PAGE_CACHE = 'pages-cache';
 export const AUTH_PAGE_CACHE = 'pages-auth-cache';
-export const VIDEO_CACHE = 'video-cache';
+export const VIDEO_CACHE = 'video-cache-v2';
 
 const AUTH_PAGE_PATHS: readonly RegExp[] = [
 	/^\/admin(?:\/|$)/,

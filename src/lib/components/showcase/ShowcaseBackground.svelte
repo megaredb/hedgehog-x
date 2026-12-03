@@ -19,9 +19,20 @@
 	let videoElements = $state<(HTMLVideoElement | null)[]>([]);
 	let videoCandidateIndices = $state<Record<string, number>>({});
 
+	function sameOriginCandidate(book: ShowcaseBook): string | undefined {
+		return getMediaUrlCandidates(book.bgVideo).find((candidate) => {
+			if (typeof window === 'undefined') return false;
+			return new URL(candidate, window.location.href).origin === window.location.origin;
+		});
+	}
+
 	function videoSrcFor(book: ShowcaseBook): string {
 		const candidates = getMediaUrlCandidates(book.bgVideo);
 		const idx = videoCandidateIndices[book.id] ?? 0;
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			const local = sameOriginCandidate(book);
+			if (local) return local;
+		}
 		return candidates[idx] ?? candidates[0] ?? '';
 	}
 
@@ -37,8 +48,11 @@
 	onMount(() => {
 		for (const book of books) {
 			if (!book.bgVideo) continue;
+			// The same-origin media proxy has a real 200/CORS response and is the
+			// only candidate that can be safely replayed by the video element offline.
+			const local = sameOriginCandidate(book);
 			const [first] = getMediaUrlCandidates(book.bgVideo);
-			if (first) void cacheVideoForOffline(first);
+			if (local ?? first) void cacheVideoForOffline(local ?? first);
 		}
 	});
 
