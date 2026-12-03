@@ -20,7 +20,8 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { cachePage, prefetchOfflinePages } from '$lib/client/page-cache';
+	import { cachePage } from '$lib/client/page-cache';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 
 	const log = createLogger('SW');
 
@@ -166,9 +167,10 @@
 		const userId = session.user?.id ?? null;
 		if (lastPrefetchedUserId === userId) return;
 		lastPrefetchedUserId = userId;
-		void prefetchOfflinePages(
+		offlinePages.start(
 			Boolean(userId),
-			(session.user as { role?: string } | undefined)?.role === 'admin'
+			(session.user as { role?: string } | undefined)?.role === 'admin',
+			userId
 		);
 	});
 
@@ -179,9 +181,10 @@
 		const onOnline = () => {
 			isOnline = true;
 			lastPrefetchedUserId = undefined;
-			void prefetchOfflinePages(
+			offlinePages.start(
 				Boolean(session.user?.id),
-				(session.user as { role?: string } | undefined)?.role === 'admin'
+				(session.user as { role?: string } | undefined)?.role === 'admin',
+				session.user?.id ?? null
 			);
 			if (session.user?.id) void syncService.syncUserData();
 		};
@@ -267,6 +270,33 @@
 					class="mt-4 rounded-lg bg-amber-500/20 px-3 py-1.5 font-semibold transition hover:bg-amber-500/30"
 					onclick={() => window.location.reload()}>Повторить</button
 				>
+			</div>
+		</div>
+	{/if}
+	{#if browser && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+		<div
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			role="status"
+			aria-live="polite"
+		>
+			<div class="mb-2 flex items-center justify-between gap-3 text-xs">
+				<span class="font-medium">Сохранение страниц PWA</span>
+				<span class="font-mono text-muted-foreground">
+					{offlinePages.state.completed}/{offlinePages.state.total}
+				</span>
+			</div>
+			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
+				<div
+					class="h-full rounded-full bg-primary transition-[width] duration-300"
+					style="width: {offlinePages.state.total
+						? (offlinePages.state.completed / offlinePages.state.total) * 100
+						: 0}%"
+				></div>
+			</div>
+			<div class="mt-1.5 truncate text-[11px] text-muted-foreground">
+				{offlinePages.state.paused
+					? 'Приостановлено — продолжить можно в настройках'
+					: (offlinePages.state.currentPath ?? 'Подготовка...')}
 			</div>
 		</div>
 	{/if}

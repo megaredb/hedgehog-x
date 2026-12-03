@@ -63,14 +63,28 @@ export async function cachePage(pathname: string, authenticated: boolean): Promi
 	}
 }
 
-export async function prefetchOfflinePages(authenticated: boolean, isAdmin = false): Promise<void> {
-	if (typeof caches === 'undefined') return;
+export function offlinePagePaths(authenticated: boolean, isAdmin = false): string[] {
 	const paths = [...PUBLIC_PREFETCH_PATHS];
 	if (authenticated) {
 		paths.push(...AUTH_PREFETCH_PATHS);
 		if (isAdmin) paths.push('/admin');
 	}
-	for (const pathname of paths) {
+	return [...new Set(paths)];
+}
+
+export async function isPageCached(pathname: string): Promise<boolean> {
+	if (typeof caches === 'undefined') return false;
+	try {
+		const cache = await caches.open(pageCacheName(pathname));
+		return Boolean(await cache.match(pathname, { ignoreSearch: true }));
+	} catch {
+		return false;
+	}
+}
+
+export async function prefetchOfflinePages(authenticated: boolean, isAdmin = false): Promise<void> {
+	if (typeof caches === 'undefined') return;
+	for (const pathname of offlinePagePaths(authenticated, isAdmin)) {
 		try {
 			await putPage(pageCacheName(pathname), pathname);
 		} catch {
