@@ -7,7 +7,8 @@
 - External network: `hedgehog-deploy_default`
 - Nginx уже проксирует `dev.hedgehog-inc.one` на алиас
   `hedgehog-frontend-svelte-dev:3000`. В dev-блоке nginx увеличены
-  `proxy_buffer_size/proxy_buffers/proxy_busy_buffers_size`.
+  `proxy_buffer_size/proxy_buffers/proxy_busy_buffers_size`; для OAuth
+  обязателен `X-Forwarded-Proto: https`.
 - База адресуется как `hedgehog-x-dev-db`, а не `db`: приложение дополнительно
   подключено к старой сети `hedgehog-deploy_default`, где уже есть сервис `db`.
 

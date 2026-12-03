@@ -249,7 +249,9 @@ docker compose -f compose.yaml -f compose.prod.yml up -d --build
   `hedgehog-frontend-svelte-dev`; nginx старого стека уже проксирует dev-домен
   на этот алиас.
 - В dev-блоке nginx увеличены `proxy_buffer_size`, `proxy_buffers`,
-  `proxy_busy_buffers_size`; бэкап конфига — `/home/deployer/nginx.conf.bak-*`.
+  `proxy_busy_buffers_size` и передаётся `X-Forwarded-Proto: https`
+  (иначе better-auth строит OAuth redirect на `http://`). Бэкапы конфига —
+  `/home/deployer/nginx.conf.bak-*`.
 - Секреты GitHub: `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KEY`.
 - Образ: `ghcr.io/megaredb/hedgehog-x:dev`; серверный pull использует
   отдельный `DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker`.
