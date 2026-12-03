@@ -6,7 +6,10 @@
 - DB: `hedgehog-x-dev-db`
 - External network: `hedgehog-deploy_default`
 - Nginx уже проксирует `dev.hedgehog-inc.one` на алиас
-  `hedgehog-frontend-svelte-dev:3000`.
+  `hedgehog-frontend-svelte-dev:3000`. В dev-блоке nginx увеличены
+  `proxy_buffer_size/proxy_buffers/proxy_busy_buffers_size`.
+- База адресуется как `hedgehog-x-dev-db`, а не `db`: приложение дополнительно
+  подключено к старой сети `hedgehog-deploy_default`, где уже есть сервис `db`.
 
 Секреты и `.env` создаются только на сервере, не коммитятся.
 
@@ -19,6 +22,12 @@ cd /home/deployer/hedgehog-x-dev
 docker compose pull app
 docker compose up -d app
 ```
+
+## Ограничения
+
+Без `TELEGRAM_OIDC_*` / `DISCORD_*` вход через OAuth на dev-сайте не
+заработает. Без `R2_*` загрузки медиа запрещены; чтение существующего контента
+работает.
 
 ## Проверка
 
