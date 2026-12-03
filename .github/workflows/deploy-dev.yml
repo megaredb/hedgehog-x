@@ -3,6 +3,10 @@ name: Deploy dev
 on:
   push:
     branches: [dev]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - '*.md'
   workflow_dispatch:
 
 concurrency:

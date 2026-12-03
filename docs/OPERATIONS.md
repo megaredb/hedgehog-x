@@ -239,6 +239,23 @@ docker compose -f compose.yaml -f compose.prod.yml up -d --build
 Проверка: `/health`, `/api/books`, `/api/user/sync` 401, вход на обоих
 доменах, R2-загрузка, `/api/metrics`, перезапуск.
 
+### 6.1. Dev deployment
+
+- Сайт: `https://dev.hedgehog-inc.one`; GitHub Actions `Deploy dev` на push в
+  `dev`.
+- Сервер: `/home/deployer/hedgehog-x-dev`; отдельные app/db/volume; старый
+  `hedgehog-deploy` не изменяется по контейнерам и томам.
+- App подключён к `hedgehog-deploy_default` с алиасом
+  `hedgehog-frontend-svelte-dev`; nginx старого стека уже проксирует dev-домен
+  на этот алиас.
+- В dev-блоке nginx увеличены `proxy_buffer_size`, `proxy_buffers`,
+  `proxy_busy_buffers_size`; бэкап конфига — `/home/deployer/nginx.conf.bak-*`.
+- Секреты GitHub: `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KEY`.
+- Образ: `ghcr.io/megaredb/hedgehog-x:dev`; серверный pull использует
+  отдельный `DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker`.
+- OAuth/R2 на dev не настроены: публичные страницы работают, вход и загрузки
+  требуют добавить `TELEGRAM_OIDC_*`/`DISCORD_*`/`R2_*` в серверный `.env`.
+
 ## 7. Тесты
 
 ```bash
