@@ -68,7 +68,7 @@
 	}
 
 	.marquee-text.is-overflow .marquee-track {
-		animation: marquee-scroll 16s linear 1.5s infinite;
+		animation: marquee-scroll 9s linear 1s infinite;
 	}
 
 	.marquee-text:not(.is-overflow) .marquee-track {

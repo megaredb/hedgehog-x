@@ -22,7 +22,6 @@
 	import {
 		Check,
 		Coins,
-		Heart,
 		Image as ImageIcon,
 		Info,
 		Link as LinkIcon,
@@ -32,8 +31,8 @@
 		Paperclip,
 		Reply,
 		Play,
-		Radio,
 		Send,
+		SlidersHorizontal,
 		Users,
 		X,
 		ZoomIn
@@ -230,12 +229,13 @@
 	let timingIllustrations = $state(true);
 	let chatByRecording = $state(false);
 	let isLightboxOpen = $state(false);
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'donate';
+	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'donate' | 'host';
 	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate';
-	const MOBILE_TABS: MobileTab[] = ['overview', 'illustrations', 'chat', 'info', 'donate'];
+	const MOBILE_TABS: MobileTab[] = ['overview', 'illustrations', 'chat', 'info', 'donate', 'host'];
 	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate'];
 	function normalizeMobileTab(value: string | null): MobileTab {
-		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
+		const tabs = data.isHost ? MOBILE_TABS : MOBILE_TABS.filter((tab) => tab !== 'host');
+		return tabs.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
 	}
 	function normalizeLandscapeTab(value: string | null): LandscapeTab {
 		return LANDSCAPE_TABS.includes(value as LandscapeTab) ? (value as LandscapeTab) : 'chat';
@@ -1278,6 +1278,156 @@
 
 <svelte:window onkeydown={handleExpandedKeydown} />
 
+{#snippet hostPanel()}
+	<div class="space-y-3">
+		<div class="flex items-center justify-between gap-2">
+			<p class="text-sm font-bold">Режим ведущего</p>
+			<span class="text-[10px] text-white/60"
+				>{broadcast.endedAt ? 'завершена' : broadcast.playbackPlaying ? 'играет' : 'пауза'}</span
+			>
+		</div>
+
+		{#if !broadcast.startedAt}
+			<Button size="sm" class="w-full gap-1.5" onclick={hostStartBroadcast}>
+				<Play class="h-4 w-4" /> Начать трансляцию
+			</Button>
+		{:else if !broadcast.endedAt}
+			<div class="flex gap-2">
+				<Button size="sm" variant="secondary" class="flex-1" onclick={hostTogglePlayback}>
+					{audioStore.isPlaying ? 'Пауза' : 'Продолжить'}
+				</Button>
+				<Button size="sm" variant="destructive" class="flex-1" onclick={hostEndBroadcast}>
+					Завершить
+				</Button>
+			</div>
+			<label class="block space-y-1">
+				<input
+					type="range"
+					min="0"
+					max={broadcast.durationSeconds}
+					value={hostPreviewPosition ?? Math.floor(isCurrentBroadcast ? currentTime : liveOffset)}
+					oninput={(event) => (hostPreviewPosition = Number(event.currentTarget.value))}
+					onchange={(event) => hostSeek(Number(event.currentTarget.value))}
+					class="w-full accent-primary"
+					aria-label="Позиция трансляции для всех"
+				/>
+				<div class="flex justify-between font-mono text-[10px] text-white/60">
+					<span>{formatDuration(hostPreviewPosition ?? liveOffset)}</span>
+					<span>{formatDuration(broadcast.durationSeconds)}</span>
+				</div>
+			</label>
+		{/if}
+
+		<label class="flex items-center gap-2">
+			<input
+				type="checkbox"
+				checked={broadcast.chatEnabled}
+				onchange={(event) => hostSetChat(event.currentTarget.checked)}
+				class="h-4 w-4 accent-primary"
+			/>
+			Чат включён
+		</label>
+
+		<div class="space-y-1">
+			<p class="text-[10px] text-white/60">Показать иллюстрацию всем</p>
+			<div class="flex gap-1 overflow-x-auto pb-1">
+				<button
+					type="button"
+					class="h-14 shrink-0 rounded-md border border-white/25 px-2 text-[10px] text-white/70 hover:bg-white/10"
+					onclick={() => hostShowIllustration(null)}
+				>
+					Скрыть
+				</button>
+				{#each data.images as image (image.id)}
+					<button
+						type="button"
+						class="h-14 w-20 shrink-0 overflow-hidden rounded-md border border-white/20 transition hover:border-primary {broadcast.activeIllustrationId ===
+						image.id
+							? 'ring-2 ring-primary'
+							: ''}"
+						onclick={() => hostShowIllustration(image.id)}
+						title={image.caption ?? 'Иллюстрация'}
+					>
+						<img
+							src={image.imageUrl}
+							alt={image.caption ?? ''}
+							class="h-full w-full object-cover"
+						/>
+					</button>
+				{/each}
+			</div>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet accessGate(mode: 'auth' | 'subscribe')}
+	<div class="relative z-10 flex h-full items-center justify-center overflow-y-auto p-3 sm:p-6">
+		<div
+			class="grid w-full max-w-3xl overflow-hidden rounded-3xl border border-white/15 bg-[#120d0d]/90 shadow-2xl backdrop-blur-xl md:grid-cols-[260px_minmax(0,1fr)]"
+		>
+			<div class="relative h-44 md:h-auto">
+				<img
+					src={broadcast.coverUrl ?? '/logo.webp'}
+					alt={broadcast.title}
+					class="h-full w-full object-cover"
+				/>
+				<div
+					class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent md:bg-gradient-to-r"
+				></div>
+				<div class="absolute bottom-3 left-3 flex items-center gap-1.5">
+					<span
+						class="rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase"
+					>
+						{kind === 'live' ? 'В эфире' : kind === 'scheduled' ? 'Скоро' : 'Запись'}
+					</span>
+					<span class="rounded-full bg-black/60 px-2 py-0.5 text-[9px] text-white">
+						{formatDuration(broadcast.durationSeconds)}
+					</span>
+				</div>
+			</div>
+			<div class="p-5 text-white md:p-7">
+				<p class="text-[10px] font-bold tracking-[0.14em] text-red-400 uppercase">
+					Эфиры HEDGEHOG.INC
+				</p>
+				<h1 class="mt-2 text-xl font-bold md:text-2xl">
+					{mode === 'auth' ? 'Войдите, чтобы слушать эфир' : 'Эфир доступен подписчикам'}
+				</h1>
+				<p class="mt-1.5 text-sm text-white/85">{broadcast.title}</p>
+				<p class="mt-0.5 text-xs text-white/50">
+					{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
+				</p>
+				{#if broadcast.hostName}
+					<p class="mt-1 text-[11px] text-white/55">Ведёт: {broadcast.hostName}</p>
+				{/if}
+				<p class="mt-3 text-xs leading-relaxed text-white/60">
+					{mode === 'auth'
+						? 'Войдите в аккаунт, чтобы слушать эфир вместе с другими и писать в чат.'
+						: 'Трансляции, записи и чат доступны подписчикам. Оформите подписку, чтобы присоединиться.'}
+				</p>
+				<div class="mt-4 flex flex-wrap gap-2">
+					{#if mode === 'auth'}
+						<Button
+							href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
+						>
+							Войти и слушать
+						</Button>
+						<Button variant="outline" href={resolve('/subscription')}>О подписке</Button>
+					{:else}
+						<Button href={resolve('/subscription')}>Оформить подписку</Button>
+						<Button
+							variant="outline"
+							href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
+						>
+							Войти
+						</Button>
+					{/if}
+				</div>
+				<p class="mt-3 text-[10px] text-white/35">Подписка открывает эфиры, записи эфиров и чат.</p>
+			</div>
+		</div>
+	</div>
+{/snippet}
+
 <svelte:head>
 	<title>{broadcast.title} — Трансляция — Hedgehog X</title>
 	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
@@ -1330,120 +1480,10 @@
 		</div>
 	{/if}
 
-	{#if isHost}
-		<div
-			class="absolute top-2 right-2 z-[70] max-h-[78%] w-[min(92vw,340px)] space-y-2 overflow-y-auto rounded-xl border border-white/20 bg-black/80 p-3 text-xs text-white shadow-2xl backdrop-blur-md"
-		>
-			<div class="flex items-center justify-between gap-2">
-				<p class="text-sm font-bold">Режим ведущего</p>
-				<span class="text-[10px] text-white/60"
-					>{broadcast.endedAt ? 'завершена' : broadcast.playbackPlaying ? 'играет' : 'пауза'}</span
-				>
-			</div>
-
-			{#if !broadcast.startedAt}
-				<Button size="sm" class="w-full gap-1.5" onclick={hostStartBroadcast}>
-					<Play class="h-4 w-4" /> Начать трансляцию
-				</Button>
-			{:else if !broadcast.endedAt}
-				<div class="flex gap-2">
-					<Button size="sm" variant="secondary" class="flex-1" onclick={hostTogglePlayback}>
-						{audioStore.isPlaying ? 'Пауза' : 'Продолжить'}
-					</Button>
-					<Button size="sm" variant="destructive" class="flex-1" onclick={hostEndBroadcast}>
-						Завершить
-					</Button>
-				</div>
-				<label class="block space-y-1">
-					<input
-						type="range"
-						min="0"
-						max={broadcast.durationSeconds}
-						value={hostPreviewPosition ?? Math.floor(isCurrentBroadcast ? currentTime : liveOffset)}
-						oninput={(event) => (hostPreviewPosition = Number(event.currentTarget.value))}
-						onchange={(event) => hostSeek(Number(event.currentTarget.value))}
-						class="w-full accent-primary"
-						aria-label="Позиция трансляции для всех"
-					/>
-					<div class="flex justify-between font-mono text-[10px] text-white/60">
-						<span>{formatDuration(hostPreviewPosition ?? liveOffset)}</span>
-						<span>{formatDuration(broadcast.durationSeconds)}</span>
-					</div>
-				</label>
-			{/if}
-
-			<label class="flex items-center gap-2">
-				<input
-					type="checkbox"
-					checked={broadcast.chatEnabled}
-					onchange={(event) => hostSetChat(event.currentTarget.checked)}
-					class="h-4 w-4 accent-primary"
-				/>
-				Чат включён
-			</label>
-
-			<div class="space-y-1">
-				<p class="text-[10px] text-white/60">Показать иллюстрацию всем</p>
-				<div class="flex gap-1 overflow-x-auto pb-1">
-					<button
-						type="button"
-						class="h-14 shrink-0 rounded-md border border-white/25 px-2 text-[10px] text-white/70 hover:bg-white/10"
-						onclick={() => hostShowIllustration(null)}
-					>
-						Скрыть
-					</button>
-					{#each data.images as image (image.id)}
-						<button
-							type="button"
-							class="h-14 w-20 shrink-0 overflow-hidden rounded-md border border-white/20 transition hover:border-primary {broadcast.activeIllustrationId ===
-							image.id
-								? 'ring-2 ring-primary'
-								: ''}"
-							onclick={() => hostShowIllustration(image.id)}
-							title={image.caption ?? 'Иллюстрация'}
-						>
-							<img
-								src={image.imageUrl}
-								alt={image.caption ?? ''}
-								class="h-full w-full object-cover"
-							/>
-						</button>
-					{/each}
-				</div>
-			</div>
-		</div>
-	{/if}
-
 	{#if !data.isAuthenticated}
-		<div class="relative z-10 flex h-full items-center justify-center p-6">
-			<div
-				class="w-full max-w-md rounded-2xl border border-primary/20 bg-card/95 p-8 text-center shadow-xl"
-			>
-				<Radio class="mx-auto h-10 w-10 text-primary" />
-				<h1 class="mt-3 text-xl font-bold">Трансляция доступна после входа</h1>
-				<p class="mt-2 text-sm text-muted-foreground">
-					Войдите в аккаунт и оформите подписку, чтобы слушать эфир и писать в чат.
-				</p>
-				<Button
-					class="mt-4"
-					href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
-					>Войти</Button
-				>
-			</div>
-		</div>
+		{@render accessGate('auth')}
 	{:else if !data.canWatch}
-		<div class="relative z-10 flex h-full items-center justify-center p-6">
-			<div
-				class="w-full max-w-md rounded-2xl border border-primary/20 bg-card/95 p-8 text-center shadow-xl"
-			>
-				<Heart class="mx-auto h-10 w-10 text-primary" />
-				<h1 class="mt-3 text-xl font-bold">Нужна активная подписка</h1>
-				<p class="mt-2 text-sm text-muted-foreground">
-					Трансляции и записи доступны подписчикам HEDGEHOG.INC.
-				</p>
-				<Button class="mt-4" href={resolve('/subscription')}>Оформить подписку</Button>
-			</div>
-		</div>
+		{@render accessGate('subscribe')}
 	{:else}
 		{#snippet donationMethods()}
 			<div class="space-y-3">
@@ -1509,6 +1549,17 @@
 					aria-label={label}><Icon class="h-3 w-3 shrink-0" /> {label}</button
 				>
 			{/each}
+			{#if isHost}
+				<button
+					type="button"
+					class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
+					'host'
+						? 'bg-white/20'
+						: 'text-white/70 hover:bg-white/10'}"
+					onclick={() => setMobileTab('host')}
+					aria-label="Пульт ведущего"><SlidersHorizontal class="h-3 w-3 shrink-0" /> Пульт</button
+				>
+			{/if}
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"
@@ -1519,9 +1570,25 @@
 					/>{/if}</button
 			>
 		</div>
+		{#if isHost && mobileTab === 'host'}
+			<div
+				class="absolute inset-x-2 top-14 bottom-2 z-30 overflow-y-auto rounded-2xl border border-white/15 bg-black/90 p-3 text-xs text-white backdrop-blur-md lg:hidden"
+			>
+				{@render hostPanel()}
+			</div>
+		{/if}
+
 		<div
 			class="relative z-10 flex h-full min-h-0 flex-col gap-2 p-2 pt-14 sm:gap-3 sm:p-3 lg:flex-row lg:pr-3 landscape:flex-row landscape:pt-2"
 		>
+			{#if isHost}
+				<aside
+					class="hidden min-h-0 w-[300px] shrink-0 overflow-y-auto rounded-2xl border border-white/15 bg-black/55 p-3 text-xs text-white backdrop-blur-md lg:block"
+				>
+					{@render hostPanel()}
+				</aside>
+			{/if}
+
 			<div
 				class="relative flex min-h-0 w-full shrink-0 basis-[38%] flex-col lg:block lg:flex-1 lg:basis-auto landscape:flex-1 landscape:basis-auto {mobileTab !==
 				'overview'

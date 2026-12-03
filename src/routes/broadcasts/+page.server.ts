@@ -52,6 +52,7 @@ async function loadBroadcastRows() {
 		.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.scheduledStartAt))
 		.limit(100);
 	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));
+
 	const visible = synced
 		.map((row) => ({ ...row, kind: broadcastKind(row as never) }))
 		.filter((row) => row.kind === 'live' || row.kind === 'scheduled' || row.kind === 'published');

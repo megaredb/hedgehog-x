@@ -59,6 +59,9 @@
 		participants: BroadcastParticipant[];
 		kind: string;
 		scheduledStartAt: string;
+		hostUserId?: string | null;
+		hostName?: string | null;
+		versionTitle?: string | null;
 	};
 	let activeBroadcast = $state<BroadcastInfo | null>(null);
 	let broadcastTimer: ReturnType<typeof setInterval> | null = null;
@@ -610,8 +613,12 @@
 				<a
 					href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
 					onclick={onLinkClick}
-					title={'Запланировано: ' + scheduledBroadcast.title}
-					aria-label={'Запланирована трансляция: ' + scheduledBroadcast.title}
+					title={'Запланировано: ' +
+						scheduledBroadcast.title +
+						(scheduledBroadcast.hostName ? ' · ' + scheduledBroadcast.hostName : '')}
+					aria-label={'Запланирована трансляция: ' +
+						scheduledBroadcast.title +
+						(scheduledBroadcast.hostName ? ', ведёт ' + scheduledBroadcast.hostName : '')}
 					class="mx-auto mt-2 flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-300"
 				>
 					<CalendarClock class="h-4.5 w-4.5" />
@@ -644,6 +651,9 @@
 						<p class="truncate text-[8px] text-muted-foreground">
 							{formatScheduledAt(scheduledBroadcast.scheduledStartAt)}
 						</p>
+						<p class="truncate text-[8px] text-muted-foreground">
+							Ведёт: {scheduledBroadcast.hostName ?? 'HEDGEHOG.INC'}
+						</p>
 						{@render broadcastAvatars(scheduledBroadcast, false)}
 					</div>
 					<ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground" />
@@ -656,8 +666,12 @@
 				<a
 					href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
 					onclick={onLinkClick}
-					title={'В эфире: ' + liveBroadcast.title}
-					aria-label={'Сейчас в эфире: ' + liveBroadcast.title}
+					title={'В эфире: ' +
+						liveBroadcast.title +
+						(liveBroadcast.hostName ? ' · ' + liveBroadcast.hostName : '')}
+					aria-label={'Сейчас в эфире: ' +
+						liveBroadcast.title +
+						(liveBroadcast.hostName ? ', ведёт ' + liveBroadcast.hostName : '')}
 					class="relative mx-auto mt-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#b94a48] text-white shadow-sm transition hover:brightness-110"
 				>
 					<Radio class="h-4.5 w-4.5" />
@@ -692,6 +706,9 @@
 							<LiveBars tone="light" size="xs" class="shrink-0" />
 						</p>
 						<MarqueeText class="mt-0.5 text-[10px] font-bold" text={liveBroadcast.title} />
+						<p class="truncate text-[8px] text-white/70">
+							Ведёт: {liveBroadcast.hostName ?? 'HEDGEHOG.INC'}
+						</p>
 						{@render broadcastAvatars(liveBroadcast, true)}
 					</div>
 					<ArrowUpRight class="h-3.5 w-3.5 text-white/80" />

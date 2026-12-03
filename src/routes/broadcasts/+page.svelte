@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
-	import { ArrowRight, CalendarDays, Clock3, Play, Radio, Users } from '@lucide/svelte';
+	import { ArrowRight, CalendarDays, Play, Radio, Users } from '@lucide/svelte';
 	import BroadcastHostPanel from '$lib/components/broadcasts/BroadcastHostPanel.svelte';
 	import type { PageData } from './$types';
 
@@ -24,7 +24,9 @@
 	const communityCount = $derived(
 		data.broadcasts.filter((broadcast) => broadcast.hostUserId).length
 	);
-	const liveBroadcast = $derived(scopedBroadcasts.find((broadcast) => broadcast.kind === 'live'));
+	const liveBroadcasts = $derived(
+		scopedBroadcasts.filter((broadcast) => broadcast.kind === 'live')
+	);
 	const replays = $derived(scopedBroadcasts.filter((broadcast) => broadcast.kind === 'published'));
 	const scheduledBroadcasts = $derived(
 		scopedBroadcasts
@@ -75,7 +77,13 @@
 		<span
 			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
 		>
-			Сообщество · {broadcast.hostName ?? 'гость'}
+			Сообщество · ведёт {broadcast.hostName ?? 'гость'}
+		</span>
+	{:else}
+		<span
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+		>
+			Официальный эфир HEDGEHOG.INC
 		</span>
 	{/if}
 	{#if broadcast.versionId !== 'default' && broadcast.versionTitle}
@@ -105,7 +113,7 @@
 			</p>
 			<div class="mt-6 flex flex-wrap gap-2">
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
-					<span class="font-bold text-foreground">{liveBroadcast ? '1' : '0'}</span>
+					<span class="font-bold text-foreground">{liveBroadcasts.length}</span>
 					<span class="text-muted-foreground">сейчас в эфире</span>
 				</span>
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
@@ -150,73 +158,75 @@
 		{/each}
 	</div>
 
-	{#if liveBroadcast}
-		<section class="space-y-3">
-			<div class="flex items-center gap-2">
+	{#if liveBroadcasts.length > 0}
+		<section class="space-y-4">
+			<div class="flex flex-wrap items-center gap-2">
 				<span class="h-2 w-2 animate-pulse rounded-full bg-red-500"></span>
 				<h2 class="text-sm font-bold tracking-wide uppercase">Сейчас в эфире</h2>
+				<Badge variant="outline">{liveBroadcasts.length}</Badge>
 			</div>
-			<a
-				href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
-				class="group block overflow-hidden rounded-3xl border border-red-500/30 bg-card shadow-[0_20px_80px_rgba(211,95,92,0.12)] transition hover:border-red-500/50"
-			>
-				<div class="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-					<div class="relative aspect-video overflow-hidden bg-muted lg:aspect-auto lg:min-h-80">
-						{#if liveBroadcast.coverUrl}
-							<img
-								src={liveBroadcast.coverUrl}
-								alt={liveBroadcast.title}
-								class="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-								loading="eager"
-							/>
-						{:else}
+
+			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+				{#each liveBroadcasts as broadcast (broadcast.id)}
+					<a
+						href={resolve('/broadcasts/[id]', { id: broadcast.id })}
+						class="group flex flex-col overflow-hidden rounded-2xl border border-red-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-red-500/60 hover:shadow-xl"
+					>
+						<div class="relative aspect-video overflow-hidden bg-muted">
+							{#if broadcast.coverUrl}
+								<img
+									src={broadcast.coverUrl}
+									alt={broadcast.title}
+									class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+									loading="lazy"
+								/>
+							{:else}
+								<div
+									class="flex h-full items-center justify-center bg-linear-to-br from-red-500/20 to-background"
+								>
+									<Radio class="h-12 w-12 text-red-500/60" />
+								</div>
+							{/if}
 							<div
-								class="flex h-full min-h-64 items-center justify-center bg-linear-to-br from-red-500/20 to-background"
+								class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
+							></div>
+							<span
+								class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-[9px] font-bold tracking-wide text-white uppercase shadow-lg"
 							>
-								<Radio class="h-16 w-16 text-red-500/60" />
-							</div>
-						{/if}
-						<div
-							class="absolute inset-0 bg-linear-to-t from-black/60 via-transparent to-transparent"
-						></div>
-						<span
-							class="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[10px] font-bold tracking-wide text-white uppercase shadow-lg"
-						>
-							<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>
-							Live
-						</span>
-					</div>
-					<div class="flex flex-col justify-center p-5 md:p-7">
-						<div class="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-							<span class="inline-flex items-center gap-1"
-								><Users class="h-3.5 w-3.5" /> {liveBroadcast.listeners} слушают</span
+								<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>
+								Live
+							</span>
+							<span
+								class="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-md"
 							>
-							<span class="text-border">•</span>
-							<span class="inline-flex items-center gap-1"
-								><Clock3 class="h-3.5 w-3.5" />
-								{formatDuration(liveBroadcast.durationSeconds)}</span
-							>
+								<Users class="h-3 w-3" />
+								{broadcast.listeners}
+							</span>
 						</div>
-						<h3 class="mt-3 line-clamp-2 text-xl font-bold tracking-tight md:text-2xl">
-							{liveBroadcast.title}
-						</h3>
-						{@render hostBadge(liveBroadcast)}
-						<p class="mt-1 text-xs text-muted-foreground">
-							{liveBroadcast.bookTitle} · {liveBroadcast.volumeTitle} · {liveBroadcast.chapterTitle}
-						</p>
-						{#if liveBroadcast.description}
-							<p class="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-								{liveBroadcast.description}
+						<div class="flex flex-1 flex-col p-4">
+							<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
+							{@render hostBadge(broadcast)}
+							<p class="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
+								{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
 							</p>
-						{/if}
-						<span
-							class="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-semibold text-white transition group-hover:bg-red-500"
-						>
-							<Play class="h-3.5 w-3.5 fill-current" /> Открыть эфир
-						</span>
-					</div>
-				</div>
-			</a>
+							{#if broadcast.description}
+								<p class="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+									{broadcast.description}
+								</p>
+							{/if}
+							<div
+								class="mt-auto flex items-center justify-between gap-2 pt-4 text-[10px] text-muted-foreground"
+							>
+								<span>{formatDuration(broadcast.durationSeconds)}</span>
+								<span
+									class="inline-flex items-center gap-1 font-semibold text-red-500 opacity-0 transition group-hover:opacity-100"
+									>Открыть <ArrowRight class="h-3 w-3" /></span
+								>
+							</div>
+						</div>
+					</a>
+				{/each}
+			</div>
 		</section>
 	{/if}
 

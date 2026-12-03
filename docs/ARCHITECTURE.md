@@ -210,6 +210,8 @@ broadcast heartbeat/progress).
   `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
   трансляций сообщества позиция берётся из host-override и обновляется
   ведущим; пауза ведущего останавливает слушателей, seek догоняется poll'ом.
+  Панель ведущего на desktop — отдельная колонка слева (чат не перекрывает),
+  на mobile — вкладка «Пульт»; экраны входа/подписки показывают обложку эфира.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
