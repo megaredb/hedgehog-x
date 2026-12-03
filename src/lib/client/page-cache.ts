@@ -17,8 +17,9 @@ const AUTH_PAGE_PATHS: readonly RegExp[] = [
 
 const NAVIGATION_DENYLIST: readonly RegExp[] = [/^\/api(?:\/|$)/, /^\/auth(?:\/|$)/];
 
-const PUBLIC_PREFETCH_PATHS = ['/', '/books', '/broadcasts', '/community', '/support', '/about'];
+const PUBLIC_PREFETCH_PATHS = ['/', '/books', '/community', '/support', '/about'];
 const AUTH_PREFETCH_PATHS = [
+	'/broadcasts',
 	'/bookmarks',
 	'/history',
 	'/downloads',
