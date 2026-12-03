@@ -788,8 +788,11 @@
 </aside>
 
 <header
-	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden
-	{y > 10 ? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md' : 'border-transparent'}"
+	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {y >
+	10
+		? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md'
+		: 'border-transparent'}"
+	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem);"
 >
 	<a href={resolve('/')} class="flex items-center gap-2 select-none">
 		<div

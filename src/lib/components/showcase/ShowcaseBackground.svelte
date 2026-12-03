@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
+	import { cacheVideoForOffline } from '$lib/client/page-cache';
 
 	let {
 		books,
@@ -30,6 +32,15 @@
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
 		}
 	}
+
+	// Warm the full video once so the toggle/playback works offline too.
+	onMount(() => {
+		for (const book of books) {
+			if (!book.bgVideo) continue;
+			const [first] = getMediaUrlCandidates(book.bgVideo);
+			if (first) void cacheVideoForOffline(first);
+		}
+	});
 
 	// Play active video and pause inactive videos
 	$effect(() => {

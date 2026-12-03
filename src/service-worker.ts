@@ -6,7 +6,13 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { RangeRequestsPlugin } from 'workbox-range-requests';
 import { createLogger } from './lib/logger';
-import { PAGE_CACHE_DENYLIST } from './lib/client/page-cache';
+import {
+	AUTH_PAGE_CACHE,
+	PUBLIC_PAGE_CACHE,
+	VIDEO_CACHE,
+	isAuthPage,
+	isNavigationCacheable
+} from './lib/client/page-cache';
 
 const log = createLogger('SW');
 
@@ -19,24 +25,37 @@ const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode !== 'navigate') return;
 	const url = new URL(event.request.url);
-	if (url.origin !== self.location.origin) return;
-	if (PAGE_CACHE_DENYLIST.some((pattern) => pattern.test(url.pathname))) return;
+	if (url.origin !== self.location.origin || !isNavigationCacheable(url.pathname)) return;
 
+	const cacheName = isAuthPage(url.pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
 	event.respondWith(
 		(async () => {
-			const cache = await caches.open('pages-cache');
+			const cache = await caches.open(cacheName);
+			const cached = await cache.match(event.request, { ignoreSearch: true });
+			if (cached?.ok) {
+				// Return instantly offline and refresh the page in the background.
+				event.waitUntil(
+					fetch(event.request)
+						.then((response) => (response.ok ? cache.put(event.request, response) : undefined))
+						.catch(() => {})
+				);
+				return cached;
+			}
+
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), 2500);
 			try {
-				const response = await fetch(event.request);
+				const response = await fetch(event.request, { signal: controller.signal });
 				if (response.ok) {
 					await cache.put(event.request, response.clone());
 					return response;
 				}
 			} catch (error) {
 				log.warn('Navigation network request failed:', error);
+			} finally {
+				clearTimeout(timer);
 			}
 
-			const cached = await cache.match(event.request);
-			if (cached) return cached;
 			return new Response(offlineDocument, {
 				headers: { 'Content-Type': 'text/html; charset=utf-8' },
 				status: 200
@@ -100,7 +119,21 @@ registerRoute(
 	})
 );
 
-// 4. Image caching: covers/illustrations survive client-side navigation and
+// 4. Home background videos: cache full opaque CDN responses on demand.
+registerRoute(
+	({ request, url }) =>
+		request.method === 'GET' &&
+		(request.destination === 'video' || /\.(?:mp4|webm)$/i.test(url.pathname)),
+	new CacheFirst({
+		cacheName: VIDEO_CACHE,
+		plugins: [
+			new CacheableResponsePlugin({ statuses: [0, 200] }),
+			new ExpirationPlugin({ maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 })
+		]
+	})
+);
+
+// 5. Image caching: covers/illustrations survive client-side navigation and
 // browser HTTP-cache eviction. Opaque cross-origin CDN responses have status 0.
 registerRoute(
 	({ request }) => request.method === 'GET' && request.destination === 'image',

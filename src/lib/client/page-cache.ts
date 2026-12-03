@@ -1,14 +1,98 @@
-export const PAGE_CACHE_DENYLIST: readonly RegExp[] = [
+export const PUBLIC_PAGE_CACHE = 'pages-cache';
+export const AUTH_PAGE_CACHE = 'pages-auth-cache';
+export const VIDEO_CACHE = 'video-cache';
+
+const AUTH_PAGE_PATHS: readonly RegExp[] = [
 	/^\/admin(?:\/|$)/,
-	/^\/auth(?:\/|$)/,
 	/^\/bookmarks(?:\/|$)/,
 	/^\/history(?:\/|$)/,
+	/^\/downloads(?:\/|$)/,
 	/^\/profile(?:\/|$)/,
 	/^\/settings(?:\/|$)/,
 	/^\/subscription(?:\/|$)/,
 	/^\/donors(?:\/|$)/,
 	/^\/broadcasts(?:\/|$)/,
-	/^\/feedback(?:\/|$)/,
+	/^\/feedback(?:\/|$)/
+];
+
+const NAVIGATION_DENYLIST: readonly RegExp[] = [/^\/api(?:\/|$)/, /^\/auth(?:\/|$)/];
+
+const PUBLIC_PREFETCH_PATHS = ['/', '/books', '/broadcasts', '/community', '/support', '/about'];
+const AUTH_PREFETCH_PATHS = [
+	'/bookmarks',
+	'/history',
+	'/downloads',
+	'/profile',
+	'/settings',
+	'/subscription'
+];
+
+export function isAuthPage(pathname: string): boolean {
+	return AUTH_PAGE_PATHS.some((pattern) => pattern.test(pathname));
+}
+
+export function isNavigationCacheable(pathname: string): boolean {
+	return !NAVIGATION_DENYLIST.some((pattern) => pattern.test(pathname));
+}
+
+export function pageCacheName(pathname: string): string {
+	return isAuthPage(pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
+}
+
+async function putPage(cacheName: string, pathname: string): Promise<void> {
+	const cache = await caches.open(cacheName);
+	const response = await fetch(pathname, {
+		credentials: 'same-origin',
+		headers: { accept: 'text/html' }
+	});
+	if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
+		await cache.put(pathname, response);
+	}
+}
+
+export async function cachePage(pathname: string, authenticated: boolean): Promise<void> {
+	if (typeof caches === 'undefined' || !isNavigationCacheable(pathname)) return;
+	if (isAuthPage(pathname) && !authenticated) return;
+	try {
+		await putPage(pageCacheName(pathname), pathname);
+	} catch {
+		// Background caching must never break navigation.
+	}
+}
+
+export async function prefetchOfflinePages(authenticated: boolean, isAdmin = false): Promise<void> {
+	if (typeof caches === 'undefined') return;
+	const paths = [...PUBLIC_PREFETCH_PATHS];
+	if (authenticated) {
+		paths.push(...AUTH_PREFETCH_PATHS);
+		if (isAdmin) paths.push('/admin');
+	}
+	for (const pathname of paths) {
+		try {
+			await putPage(pageCacheName(pathname), pathname);
+		} catch {
+			// Keep prefetching the rest even if one page is unavailable.
+		}
+	}
+}
+
+export async function cacheVideoForOffline(url: string): Promise<void> {
+	if (typeof caches === 'undefined' || !url) return;
+	try {
+		const cache = await caches.open(VIDEO_CACHE);
+		if (await cache.match(url)) return;
+		const response = await fetch(url, { mode: 'no-cors' });
+		if (response.ok || response.type === 'opaque') {
+			await cache.put(url, response);
+		}
+	} catch {
+		// Video warmup is best-effort.
+	}
+}
+
+export const PAGE_CACHE_DENYLIST: readonly RegExp[] = [
+	...AUTH_PAGE_PATHS,
+	/^\/auth(?:\/|$)/,
 	/^\/api(?:\/|$)/
 ];
 

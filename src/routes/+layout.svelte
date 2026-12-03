@@ -20,7 +20,7 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { isPageCacheDenied } from '$lib/client/page-cache';
+	import { cachePage, prefetchOfflinePages } from '$lib/client/page-cache';
 
 	const log = createLogger('SW');
 
@@ -48,6 +48,8 @@
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
 	let isOnline = $state(true);
+	let showOfflineBanner = $state(true);
+	let lastPrefetchedUserId: string | null | undefined = undefined;
 
 	// SvelteKit's client router waits for server data. Offline, that looks like
 	// a frozen page: cancel the SPA transition and let the service worker serve
@@ -61,6 +63,7 @@
 	onMount(() => {
 		const syncOnlineState = () => {
 			isOnline = navigator.onLine;
+			if (!navigator.onLine) showOfflineBanner = true;
 		};
 		syncOnlineState();
 		window.addEventListener('online', syncOnlineState);
@@ -156,11 +159,30 @@
 		void syncService.syncUserData();
 	});
 
+	// Warm the offline page cache for public pages immediately and for
+	// authenticated sections after login. This is also retried on reconnect.
+	$effect(() => {
+		if (!browser || !navigator.onLine) return;
+		const userId = session.user?.id ?? null;
+		if (lastPrefetchedUserId === userId) return;
+		lastPrefetchedUserId = userId;
+		void prefetchOfflinePages(
+			Boolean(userId),
+			(session.user as { role?: string } | undefined)?.role === 'admin'
+		);
+	});
+
 	// A reconnect must also refresh server data, not only flush local queues.
 	$effect(() => {
 		if (!browser) return;
 
 		const onOnline = () => {
+			isOnline = true;
+			lastPrefetchedUserId = undefined;
+			void prefetchOfflinePages(
+				Boolean(session.user?.id),
+				(session.user as { role?: string } | undefined)?.role === 'admin'
+			);
 			if (session.user?.id) void syncService.syncUserData();
 		};
 		window.addEventListener('online', onOnline);
@@ -180,19 +202,7 @@
 
 	afterNavigate(async ({ to }) => {
 		if (to && typeof navigator !== 'undefined' && navigator.onLine) {
-			if (isPageCacheDenied(to.url.pathname)) return;
-			try {
-				const cache = await caches.open('pages-cache');
-				const exists = await cache.match(to.url.pathname);
-				if (!exists) {
-					const res = await fetch(to.url.pathname);
-					if (res.ok) {
-						await cache.put(to.url.pathname, res);
-					}
-				}
-			} catch {
-				// Background page caching errors should not affect the UI
-			}
+			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
 
@@ -237,17 +247,27 @@
 </svelte:head>
 
 <AudioProvider>
-	{#if browser && !isOnline}
+	{#if browser && !isOnline && showOfflineBanner}
 		<div
-			class="fixed bottom-20 left-1/2 z-[120] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/95 px-4 py-2 text-xs text-amber-50 shadow-lg"
-			role="status"
+			class="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
 		>
-			<span>Нет подключения. Показаны сохранённые страницы.</span>
-			<button
-				type="button"
-				class="rounded-md bg-amber-500/20 px-2 py-1 font-semibold transition hover:bg-amber-500/30"
-				onclick={() => window.location.reload()}>Повторить</button
+			<div
+				class="pointer-events-auto relative w-full max-w-sm rounded-2xl border border-amber-500/40 bg-amber-950/95 p-5 text-sm text-amber-50 shadow-2xl"
+				role="status"
 			>
+				<button
+					type="button"
+					class="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-amber-100/70 transition hover:bg-amber-500/20 hover:text-amber-50"
+					onclick={() => (showOfflineBanner = false)}
+					aria-label="Закрыть уведомление">×</button
+				>
+				<p class="pr-6 leading-relaxed">Нет подключения. Показаны сохранённые страницы.</p>
+				<button
+					type="button"
+					class="mt-4 rounded-lg bg-amber-500/20 px-3 py-1.5 font-semibold transition hover:bg-amber-500/30"
+					onclick={() => window.location.reload()}>Повторить</button
+				>
+			</div>
 		</div>
 	{/if}
 	<Tooltip.Provider delayDuration={200}>
