@@ -49,6 +49,7 @@
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
 	let isOnline = $state(true);
+	let serverReachable = $state(true);
 	let isPwaStandalone = $state(false);
 	let showOfflineBanner = $state(true);
 	let lastPrefetchedUserId: string | null | undefined = undefined;
@@ -56,8 +57,32 @@
 	// SvelteKit's client router waits for server data. Offline, that looks like
 	// a frozen page: cancel the SPA transition and let the service worker serve
 	// the cached HTML (or the explicit offline fallback) instead.
+	async function probeServer(): Promise<void> {
+		if (!browser) return;
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			serverReachable = false;
+			return;
+		}
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 3000);
+		try {
+			const response = await fetch(`/health?probe=${Date.now()}`, {
+				cache: 'no-store',
+				signal: controller.signal
+			});
+			serverReachable = response.ok;
+			if (response.ok) showOfflineBanner = false;
+		} catch {
+			if (serverReachable) showOfflineBanner = true;
+			serverReachable = false;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
 	beforeNavigate(({ to, cancel }) => {
-		if (!browser || !to || typeof navigator === 'undefined' || navigator.onLine) return;
+		if (!browser || !to) return;
+		if (isOnline && serverReachable) return;
 		cancel();
 		window.location.assign(to.url.href);
 	});
@@ -77,12 +102,19 @@
 	onMount(() => {
 		const syncOnlineState = () => {
 			isOnline = navigator.onLine;
-			if (!navigator.onLine) showOfflineBanner = true;
+			if (!navigator.onLine) {
+				serverReachable = false;
+				showOfflineBanner = true;
+			} else {
+				void probeServer();
+			}
 		};
 		syncOnlineState();
+		const probeTimer = setInterval(() => void probeServer(), 15_000);
 		window.addEventListener('online', syncOnlineState);
 		window.addEventListener('offline', syncOnlineState);
 		return () => {
+			clearInterval(probeTimer);
 			window.removeEventListener('online', syncOnlineState);
 			window.removeEventListener('offline', syncOnlineState);
 		};
@@ -103,7 +135,7 @@
 				event.altKey
 			)
 				return;
-			if (typeof navigator === 'undefined' || navigator.onLine) return;
+			if (typeof navigator === 'undefined' || (isOnline && serverReachable)) return;
 			const target = event.target as Element | null;
 			const anchor = target?.closest('a');
 			if (!anchor) return;
@@ -296,7 +328,7 @@
 </svelte:head>
 
 <AudioProvider>
-	{#if browser && !isOnline && showOfflineBanner}
+	{#if browser && (!isOnline || !serverReachable) && showOfflineBanner}
 		<div
 			class="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
 		>
@@ -310,11 +342,15 @@
 					onclick={() => (showOfflineBanner = false)}
 					aria-label="Закрыть уведомление">×</button
 				>
-				<p class="pr-6 leading-relaxed">Нет подключения. Показаны сохранённые страницы.</p>
+				<p class="pr-6 leading-relaxed">
+					{isOnline
+						? 'Нет доступа к серверу. Если включён VPN — выключите его и проверьте сеть.'
+						: 'Нет подключения. Показаны сохранённые страницы.'}
+				</p>
 				<button
 					type="button"
 					class="mt-4 rounded-lg bg-amber-500/20 px-3 py-1.5 font-semibold transition hover:bg-amber-500/30"
-					onclick={() => window.location.reload()}>Повторить</button
+					onclick={() => void probeServer()}>Проверить</button
 				>
 			</div>
 		</div>
