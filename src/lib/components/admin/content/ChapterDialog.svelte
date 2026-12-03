@@ -8,11 +8,16 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
+	import { Textarea } from '$lib/components/ui/textarea';
 	import {
 		Archive,
 		ArrowUpToLine,
+		Check,
+		Copy,
 		FolderOpen,
 		Plus,
+		RefreshCw,
+		Send,
 		Trash2,
 		TriangleAlert,
 		Upload,
@@ -21,11 +26,18 @@
 	import R2FilePicker from './R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
 	import { formatDuration } from '$lib/utils/time';
+	import { formatBytes } from '$lib/utils/format';
+	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
+	import { buildTelegramAnnouncement } from '$lib/admin/content-helpers';
 	import type { AdminArchiveTrack, AdminAudioVersion, AdminChapter } from './types';
 
 	interface Props {
 		chapter?: AdminChapter | null;
+		bookId?: string;
+		bookTitle?: string;
 		volumeId: string;
+		volumeLabel?: string;
+		volumeName?: string;
 		volumeTitle: string;
 		tracks: AdminArchiveTrack[];
 		audioVersions: AdminAudioVersion[];
@@ -36,7 +48,11 @@
 
 	let {
 		chapter = null,
+		bookId = '',
+		bookTitle = '',
 		volumeId,
+		volumeLabel = '',
+		volumeName = '',
 		volumeTitle,
 		tracks,
 		audioVersions,
@@ -48,22 +64,33 @@
 	let open = $state(true);
 	let pendingSave = $state(false);
 	let saveError = $state('');
-	let durationValue = $state<number | string>(untrack(() => chapter?.durationSeconds ?? 0));
+	let chapterNumberValue = $state<number | string>(untrack(() => chapter?.chapterNumber ?? 1));
+	let chapterTitleValue = $state(untrack(() => chapter?.title ?? ''));
+	let durationValue = $state<number>(untrack(() => chapter?.durationSeconds ?? 0));
+	let audioSizeBytesValue = $state<number | null>(untrack(() => chapter?.audioSizeBytes ?? null));
+	let detectingDuration = $state(false);
 	let published = $state(untrack(() => chapter?.published ?? false));
 	let audioUrlValue = $state(untrack(() => chapter?.audioUrl ?? ''));
 	let chapterAudioPickerOpen = $state(false);
-	let audioPreview = $derived(audioUrlValue);
+	let audioPreview = $derived(audioUrlValue ? resolveMediaUrl(audioUrlValue) : '');
 	let loadedChapterKey = $state('');
+
+	let showTelegramBuilder = $state(false);
+	let customTelegramText = $state<string | null>(null);
+	let copiedTelegram = $state(false);
 
 	let showArchiveForm = $state(false);
 	let archiveTitle = $state(untrack(() => chapter?.title ?? ''));
 	let archiveVersionId = $state('old');
 	let archiveAudioUrl = $state('');
+	let archiveDurationValue = $state<number>(untrack(() => chapter?.durationSeconds ?? 0));
+	let archiveAudioSizeBytes = $state<number | null>(untrack(() => chapter?.audioSizeBytes ?? null));
 	let archiveAudioPickerOpen = $state(false);
 	let archiveError = $state('');
 	let archivePending = $state(false);
 	let promoteConfirmId = $state<string | null>(null);
 	let deleteConfirmId = $state<string | null>(null);
+	let deleteConfirmChecked = $state(false);
 
 	const isEditing = $derived(Boolean(chapter));
 	const versionsById = $derived(
@@ -79,15 +106,43 @@
 		return options;
 	});
 
+	const canonicalChapterUrl = $derived.by(() => {
+		if (!bookId || !volumeId) return '';
+		const origin = typeof window !== 'undefined' ? window.location.origin : '';
+		const base = `${origin}/books/${bookId}/${volumeId}`;
+		return chapter?.id ? `${base}?chapter=${encodeURIComponent(chapter.id)}` : base;
+	});
+
+	const generatedTelegramPost = $derived(
+		buildTelegramAnnouncement({
+			bookTitle,
+			volumeLabel,
+			volumeTitle: volumeName,
+			chapterNumber: Number(chapterNumberValue) || 0,
+			chapterTitle: chapterTitleValue,
+			durationSeconds: durationValue,
+			chapterUrl: canonicalChapterUrl
+		})
+	);
+
+	const telegramPostText = $derived(customTelegramText ?? generatedTelegramPost);
+
 	$effect(() => {
 		const key = (chapter?.id ?? 'new') + ':' + (chapter?.audioUrl ?? '');
 		if (key === loadedChapterKey) return;
 		loadedChapterKey = key;
+		chapterNumberValue = chapter?.chapterNumber ?? 1;
+		chapterTitleValue = chapter?.title ?? '';
 		durationValue = chapter?.durationSeconds ?? 0;
+		audioSizeBytesValue = chapter?.audioSizeBytes ?? null;
 		published = chapter?.published ?? false;
 		archiveTitle = chapter?.title ?? '';
+		archiveDurationValue = chapter?.durationSeconds ?? 0;
+		archiveAudioSizeBytes = chapter?.audioSizeBytes ?? null;
 		audioUrlValue = chapter?.audioUrl ?? '';
 		archiveAudioUrl = '';
+		customTelegramText = null;
+		copiedTelegram = false;
 		chapterAudioPickerOpen = false;
 		archiveAudioPickerOpen = false;
 	});
@@ -122,22 +177,76 @@
 		}
 	}
 
-	function readAudioDuration(url: string) {
-		const audio = new Audio(url);
-		audio.addEventListener('loadedmetadata', () => {
-			if (Number.isFinite(audio.duration) && audio.duration > 0) {
-				durationValue = Math.round(audio.duration * 1000) / 1000;
+	function probeAudioDuration(url: string, onResolved: (seconds: number) => void) {
+		const candidates = getMediaUrlCandidates(url);
+		if (candidates.length === 0) return;
+
+		let index = 0;
+		detectingDuration = true;
+
+		const tryNext = () => {
+			if (index >= candidates.length) {
+				detectingDuration = false;
+				return;
 			}
-		});
+			const candidate = candidates[index++];
+			const audio = new Audio();
+			audio.preload = 'metadata';
+			const cleanup = () => {
+				audio.removeEventListener('loadedmetadata', onLoaded);
+				audio.removeEventListener('error', onError);
+				audio.src = '';
+			};
+			const onLoaded = () => {
+				const dur = audio.duration;
+				cleanup();
+				if (Number.isFinite(dur) && dur > 0) {
+					onResolved(Math.round(dur * 1000) / 1000);
+					detectingDuration = false;
+				} else {
+					tryNext();
+				}
+			};
+			const onError = () => {
+				cleanup();
+				tryNext();
+			};
+			audio.addEventListener('loadedmetadata', onLoaded);
+			audio.addEventListener('error', onError);
+			audio.src = candidate;
+		};
+
+		tryNext();
 	}
 
 	function selectChapterAudio(file: MediaLibraryFile) {
 		audioUrlValue = file.url;
-		readAudioDuration(file.url);
+		audioSizeBytesValue = file.size > 0 ? file.size : null;
+		probeAudioDuration(file.url, (seconds) => {
+			durationValue = seconds;
+		});
 	}
 
 	function selectArchiveAudio(file: MediaLibraryFile) {
 		archiveAudioUrl = file.url;
+		archiveAudioSizeBytes = file.size > 0 ? file.size : null;
+		probeAudioDuration(file.url, (seconds) => {
+			archiveDurationValue = seconds;
+		});
+	}
+
+	async function copyTelegramAnnouncement() {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(telegramPostText);
+			copiedTelegram = true;
+			onToast('success', 'Текст поста скопирован');
+			setTimeout(() => {
+				copiedTelegram = false;
+			}, 2000);
+		} catch {
+			onToast('error', 'Не удалось скопировать текст');
+		}
 	}
 
 	const submitSave: SubmitFunction = () => {
@@ -168,6 +277,7 @@
 			archivePending = false;
 			if (result.type === 'success') {
 				archiveAudioUrl = '';
+				archiveAudioSizeBytes = null;
 				await update({ reset: false });
 				showArchiveForm = false;
 				onToast('success', 'Архивная версия добавлена');
@@ -190,6 +300,7 @@
 				if (result.type === 'success') {
 					promoteConfirmId = null;
 					deleteConfirmId = null;
+					deleteConfirmChecked = false;
 					await update({ reset: false });
 					onToast('success', successText);
 				} else if (result.type === 'failure') {
@@ -249,6 +360,8 @@
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
 			<input type="hidden" name="published" value={String(published)} />
+			<input type="hidden" name="durationSeconds" value={durationValue} />
+			<input type="hidden" name="audioSizeBytes" value={audioSizeBytesValue ?? ''} />
 			{#if isEditing}
 				<input type="hidden" name="id" value={chapter?.id ?? ''} />
 			{/if}
@@ -262,7 +375,7 @@
 						type="number"
 						min="0"
 						required
-						defaultValue={chapter?.chapterNumber ?? 1}
+						bind:value={chapterNumberValue}
 						class="font-mono text-xs"
 					/>
 				</div>
@@ -273,24 +386,12 @@
 						name="title"
 						required
 						maxlength={255}
-						defaultValue={chapter?.title ?? ''}
+						bind:value={chapterTitleValue}
 						placeholder="Пролог / Глава 1"
 					/>
 				</div>
-				<div class="space-y-1.5">
-					<Label for="chapter-duration" class="text-xs">Длительность, сек</Label>
-					<Input
-						id="chapter-duration"
-						name="durationSeconds"
-						type="number"
-						min="0"
-						step="0.001"
-						bind:value={durationValue}
-						class="font-mono text-xs"
-					/>
-				</div>
-				<div class="space-y-1.5 sm:col-span-3">
-					<Label for="chapter-telegram" class="text-xs">Пост Telegram</Label>
+				<div class="space-y-1.5 sm:col-span-4">
+					<Label for="chapter-telegram" class="text-xs">Ссылка на пост Telegram</Label>
 					<Input
 						id="chapter-telegram"
 						name="telegramPostUrl"
@@ -311,9 +412,39 @@
 			<div class="space-y-3 rounded-lg border border-border/50 bg-muted/20 p-3">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<p class="text-xs font-semibold">Текущая озвучка</p>
-					<p class="font-mono text-[11px] text-muted-foreground">
-						{formatDuration(chapter?.durationSeconds ?? 0)}
-					</p>
+					<div
+						class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground"
+					>
+						<span>
+							{#if detectingDuration}
+								Определяем длительность…
+							{:else if durationValue > 0}
+								{formatDuration(durationValue)}
+							{:else}
+								Длительность не определена
+							{/if}
+						</span>
+						{#if audioSizeBytesValue && audioSizeBytesValue > 0}
+							<span>· {formatBytes(audioSizeBytesValue)}</span>
+						{/if}
+						{#if audioUrlValue}
+							<Button
+								type="button"
+								size="xs"
+								variant="ghost"
+								class="h-6 gap-1 px-1.5 text-[11px]"
+								disabled={detectingDuration}
+								onclick={() =>
+									probeAudioDuration(audioUrlValue, (seconds) => {
+										durationValue = seconds;
+									})}
+								title="Перечитать длительность из метаданных аудиофайла"
+							>
+								<RefreshCw class="h-3 w-3 {detectingDuration ? 'animate-spin' : ''}" />
+								Пересчитать
+							</Button>
+						{/if}
+					</div>
 				</div>
 
 				{#if audioPreview}
@@ -341,14 +472,75 @@
 						{audioUrlValue ? 'Заменить аудио в R2' : 'Выбрать аудио в R2'}
 					</Button>
 					{#if audioUrlValue}
-						<Button type="button" size="sm" variant="ghost" onclick={() => (audioUrlValue = '')}
-							>Убрать</Button
+						<Button
+							type="button"
+							size="sm"
+							variant="ghost"
+							onclick={() => {
+								audioUrlValue = '';
+								audioSizeBytesValue = null;
+							}}>Убрать</Button
 						>
 					{/if}
 				</div>
 				<p class="text-[11px] text-muted-foreground">
-					Для новой главы аудио обязательно. Файл выбирается из R2 storage.
+					Для новой главы аудио обязательно. Длительность и размер определяются автоматически из
+					файла в R2.
 				</p>
+			</div>
+
+			<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<div class="flex items-center gap-1.5 text-xs font-semibold">
+						<Send class="h-3.5 w-3.5 text-sky-500" />
+						<span>Анонс для Telegram</span>
+					</div>
+					<Button
+						type="button"
+						size="xs"
+						variant="ghost"
+						onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
+					>
+						{showTelegramBuilder ? 'Скрыть' : 'Сформировать пост'}
+					</Button>
+				</div>
+				{#if showTelegramBuilder}
+					<Textarea
+						rows={5}
+						value={telegramPostText}
+						oninput={(event) => {
+							customTelegramText = (event.currentTarget as HTMLTextAreaElement).value;
+						}}
+						class="font-mono text-xs"
+					/>
+					<div class="flex flex-wrap items-center gap-2">
+						<Button
+							type="button"
+							size="sm"
+							variant="secondary"
+							class="gap-1.5"
+							onclick={copyTelegramAnnouncement}
+						>
+							{#if copiedTelegram}
+								<Check class="h-3.5 w-3.5 text-emerald-500" />
+								Скопировано
+							{:else}
+								<Copy class="h-3.5 w-3.5" />
+								Скопировать пост
+							{/if}
+						</Button>
+						{#if customTelegramText !== null}
+							<Button
+								type="button"
+								size="sm"
+								variant="ghost"
+								onclick={() => (customTelegramText = null)}
+							>
+								Сбросить к шаблону
+							</Button>
+						{/if}
+					</div>
+				{/if}
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
@@ -435,6 +627,9 @@
 										<p class="mt-1 truncate text-sm font-medium">{track.title}</p>
 										<p class="mt-0.5 text-[11px] text-muted-foreground">
 											{formatDuration(track.durationSeconds)}
+											{#if track.audioSizeBytes && track.audioSizeBytes > 0}
+												· {formatBytes(track.audioSizeBytes)}
+											{/if}
 											{#if track.createdAt}
 												· добавлено {formatDate(track.createdAt)}
 											{/if}
@@ -480,25 +675,40 @@
 												method="POST"
 												action="?/audioDelete"
 												use:enhance={deleteEnhance}
-												class="flex items-center gap-1"
+												class="flex flex-col items-end gap-1.5"
 											>
 												<input type="hidden" name="id" value={track.id} />
-												<Button
-													type="submit"
-													size="xs"
-													variant="destructive"
-													disabled={archivePending}
+												<label
+													class="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground"
 												>
-													Удалить
-												</Button>
-												<Button
-													type="button"
-													size="xs"
-													variant="ghost"
-													onclick={() => (deleteConfirmId = null)}
-												>
-													Отмена
-												</Button>
+													<input
+														type="checkbox"
+														bind:checked={deleteConfirmChecked}
+														class="h-3.5 w-3.5 rounded border-input accent-destructive"
+													/>
+													Подтверждаю удаление
+												</label>
+												<div class="flex items-center gap-1">
+													<Button
+														type="submit"
+														size="xs"
+														variant="destructive"
+														disabled={archivePending || !deleteConfirmChecked}
+													>
+														Удалить
+													</Button>
+													<Button
+														type="button"
+														size="xs"
+														variant="ghost"
+														onclick={() => {
+															deleteConfirmId = null;
+															deleteConfirmChecked = false;
+														}}
+													>
+														Отмена
+													</Button>
+												</div>
 											</form>
 										{:else}
 											<Button
@@ -508,7 +718,10 @@
 												title="Удалить архивную версию"
 												aria-label={'Удалить архивную версию ' + track.title}
 												disabled={archivePending}
-												onclick={() => (deleteConfirmId = track.id)}
+												onclick={() => {
+													deleteConfirmId = track.id;
+													deleteConfirmChecked = false;
+												}}
 											>
 												<Trash2 class="h-3.5 w-3.5" />
 											</Button>
@@ -520,7 +733,7 @@
 										class="w-full"
 										controls
 										preload="none"
-										src={track.audioUrl}
+										src={resolveMediaUrl(track.audioUrl)}
 										aria-label={'Архивная версия ' + track.title}
 									></audio>
 								</div>
@@ -540,6 +753,8 @@
 							class="space-y-3"
 						>
 							<input type="hidden" name="chapterId" value={chapter.id} />
+							<input type="hidden" name="durationSeconds" value={archiveDurationValue} />
+							<input type="hidden" name="audioSizeBytes" value={archiveAudioSizeBytes ?? ''} />
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div class="space-y-1.5 sm:col-span-2">
 									<Label for="archive-title" class="text-xs">Название версии *</Label>
@@ -551,7 +766,7 @@
 										class="text-sm"
 									/>
 								</div>
-								<div class="space-y-1.5">
+								<div class="space-y-1.5 sm:col-span-2">
 									<Label for="archive-version" class="text-xs">Вид версии</Label>
 									{#if versionOptions.length < 3}
 										<div
@@ -586,18 +801,6 @@
 											{/each}
 										</select>
 									{/if}
-								</div>
-								<div class="space-y-1.5">
-									<Label for="archive-duration" class="text-xs">Длительность, сек</Label>
-									<Input
-										id="archive-duration"
-										name="durationSeconds"
-										type="number"
-										min="0"
-										step="0.001"
-										value={chapter.durationSeconds}
-										class="font-mono text-xs"
-									/>
 								</div>
 								<div class="space-y-1.5">
 									<Label for="archive-start" class="text-xs">Первая глава</Label>
@@ -641,14 +844,18 @@
 												type="button"
 												size="sm"
 												variant="ghost"
-												onclick={() => (archiveAudioUrl = '')}>Убрать</Button
+												onclick={() => {
+													archiveAudioUrl = '';
+													archiveAudioSizeBytes = chapter.audioSizeBytes ?? null;
+													archiveDurationValue = chapter.durationSeconds;
+												}}>Убрать</Button
 											>
 										{/if}
 									</div>
 									<p class="text-[11px] text-muted-foreground">
 										{archiveAudioUrl
-											? fileName(archiveAudioUrl)
-											: 'Оставьте пустым, чтобы сослаться на текущую озвучку'}
+											? `${fileName(archiveAudioUrl)} · ${formatDuration(archiveDurationValue)}${archiveAudioSizeBytes ? ' · ' + formatBytes(archiveAudioSizeBytes) : ''}`
+											: `Оставьте пустым, чтобы сослаться на текущую озвучку (${formatDuration(chapter.durationSeconds)})`}
 									</p>
 								</div>
 							</div>

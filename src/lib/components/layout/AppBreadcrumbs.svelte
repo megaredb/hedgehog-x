@@ -37,6 +37,9 @@
 				title = bookQuery.data?.title || strings.common.loading;
 			} else if (segment === volumeId) {
 				title = volumeQuery.data?.title || strings.common.loading;
+			} else if (segments[0] === 'bookmarks' && i === 1) {
+				// Public shared bookmark: never show the raw link id.
+				title = strings.breadcrumbs.sharedBookmark;
 			} else if (breadcrumbTranslations[segment]) {
 				title = breadcrumbTranslations[segment];
 			} else if (segment.length > 32 || /^[0-9a-f-]{16,}$/i.test(segment)) {

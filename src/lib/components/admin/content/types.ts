@@ -25,6 +25,7 @@ export interface AdminVolume {
 	bookId: string;
 	bookTitle: string;
 	volumeNumber: number;
+	displayLabel: string | null;
 	title: string;
 	description: string | null;
 	coverUrl: string | null;
@@ -45,6 +46,7 @@ export interface AdminChapter {
 	chapterNumber: number;
 	title: string;
 	audioUrl: string;
+	audioSizeBytes: number | null;
 	durationSeconds: number;
 	telegramPostUrl: string | null;
 	published: boolean;
@@ -58,6 +60,7 @@ export interface AdminArchiveTrack {
 	versionId: string;
 	title: string;
 	audioUrl: string;
+	audioSizeBytes: number | null;
 	durationSeconds: number;
 	chapterStart: number;
 	chapterEnd: number;

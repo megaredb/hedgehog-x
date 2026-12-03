@@ -12,6 +12,8 @@
 		cancelLabel?: string;
 		/** Accent style for cancel button. Defaults to true */
 		accentCancel?: boolean;
+		/** Destructive style for confirm button (overrides outline confirm & accent cancel) */
+		destructive?: boolean;
 		/** Confirming loading state */
 		confirming?: boolean;
 		/** Confirm button disabled state */
@@ -30,6 +32,7 @@
 		confirmLabel = 'Подтвердить',
 		cancelLabel = 'Отмена',
 		accentCancel = true,
+		destructive = false,
 		confirming = false,
 		confirmDisabled = false,
 		showCloseButton = true,
@@ -46,7 +49,7 @@
 
 	{#snippet footer()}
 		<Button
-			variant={accentCancel ? 'default' : 'outline'}
+			variant={!destructive && accentCancel ? 'default' : 'outline'}
 			data-slot="confirm-cancel"
 			disabled={confirming}
 			onclick={onCancel}
@@ -54,7 +57,7 @@
 			{cancelLabel}
 		</Button>
 		<Button
-			variant="outline"
+			variant={destructive ? 'destructive' : 'outline'}
 			data-slot="confirm-ok"
 			disabled={confirming || confirmDisabled}
 			onclick={onConfirm}

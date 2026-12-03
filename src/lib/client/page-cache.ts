@@ -6,6 +6,7 @@ export const PAGE_CACHE_DENYLIST: readonly RegExp[] = [
 	/^\/profile(?:\/|$)/,
 	/^\/settings(?:\/|$)/,
 	/^\/subscription(?:\/|$)/,
+	/^\/donors(?:\/|$)/,
 	/^\/broadcasts(?:\/|$)/,
 	/^\/feedback(?:\/|$)/,
 	/^\/api(?:\/|$)/

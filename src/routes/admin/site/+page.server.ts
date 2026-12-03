@@ -7,11 +7,15 @@ import type { SiteSocialLink } from '$lib/types/site';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	deriveMediaDirectBase,
+	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
+	normalizeDonorsLimit,
+	saveFeatureSettings,
 	saveMediaSettings,
 	saveMirrors
 } from '$lib/server/site-settings';
+import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
 	isSitePageKey,
 	loadSitePage,
@@ -25,13 +29,23 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [pages, translatorRows, mediaSettings, mirrors] = await Promise.all([
-		loadSitePages(),
-		loadTranslators(),
-		loadMediaSettings(true),
-		loadMirrors(true)
-	]);
-	return { pages, translators: translatorRows, mediaSettings, mirrors };
+	const [pages, translatorRows, mediaSettings, mirrors, featureSettings, adSettings] =
+		await Promise.all([
+			loadSitePages(),
+			loadTranslators(),
+			loadMediaSettings(true),
+			loadMirrors(true),
+			loadFeatureSettings(true),
+			loadAdSettings(true)
+		]);
+	return {
+		pages,
+		translators: translatorRows,
+		mediaSettings,
+		mirrors,
+		featureSettings,
+		adSettings
+	};
 };
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -78,6 +92,46 @@ export const actions: Actions = {
 			})
 			.onConflictDoUpdate({ target: sitePages.key, set: { data, updatedAt: new Date() } });
 		return { success: true, message: 'Настройки обратной связи сохранены' };
+	},
+	saveFeatureSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const donorsPageEnabled = String(form.get('donorsPageEnabled') ?? 'true') !== 'false';
+		const donorsLeaderboardUnlimited = form.get('donorsLeaderboardUnlimited') === 'true';
+		const donorsLeaderboardLimit = normalizeDonorsLimit(form.get('donorsLeaderboardLimit'));
+		const broadcastViewAll = form.get('broadcastViewAll') === 'true';
+		const broadcastCreateAll = form.get('broadcastCreateAll') === 'true';
+		await saveFeatureSettings({
+			donorsPageEnabled,
+			donorsLeaderboardUnlimited,
+			donorsLeaderboardLimit,
+			broadcastViewAll,
+			broadcastCreateAll
+		});
+		return {
+			success: true,
+			message: donorsPageEnabled
+				? donorsLeaderboardUnlimited
+					? 'Топ донатеров включён без ограничения числа мест'
+					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
+				: 'Страница топа донатеров скрыта от пользователей'
+		};
+	},
+	saveAdSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(String(form.get('ads') ?? '{}'));
+		} catch {
+			return fail(400, { error: 'Некорректные настройки рекламы' });
+		}
+		try {
+			await saveAdSettings(parsed);
+		} catch {
+			return fail(500, { error: 'Не удалось сохранить настройки рекламы' });
+		}
+		return { success: true, message: 'Настройки рекламы сохранены' };
 	},
 	saveMirrors: async ({ request, locals }) => {
 		requireAdmin(locals);

@@ -8,14 +8,48 @@ export interface MediaSettings {
 	mediaDirectBaseUrl: string;
 }
 
+export const DONORS_LIMIT_MIN = 1;
+export const DONORS_LIMIT_MAX = 1000;
+
+export interface FeatureSettings {
+	donorsPageEnabled: boolean;
+	/** When true, the public leaderboard shows every visible donor (up to DONORS_LIMIT_MAX). */
+	donorsLeaderboardUnlimited: boolean;
+	/** How many places to show when the leaderboard is limited. */
+	donorsLeaderboardLimit: number;
+	/** When true, any signed-in user can watch broadcasts without a subscription. */
+	broadcastViewAll: boolean;
+	/** When true, any signed-in user can create a community broadcast. */
+	broadcastCreateAll: boolean;
+}
+
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
-	mediaProxyEnabled: true,
+	mediaProxyEnabled: false,
 	mediaDirectBaseUrl: ''
 };
+
+export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
+	donorsPageEnabled: true,
+	donorsLeaderboardUnlimited: false,
+	donorsLeaderboardLimit: 50,
+	broadcastViewAll: false,
+	broadcastCreateAll: false
+};
+
+/** Clamps a requested leaderboard size into the supported range. */
+export function normalizeDonorsLimit(
+	value: unknown,
+	fallback = DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+): number {
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed)) return fallback;
+	return Math.min(DONORS_LIMIT_MAX, Math.max(DONORS_LIMIT_MIN, Math.floor(parsed)));
+}
 
 const CACHE_TTL_MS = 15_000;
 let cached: { value: MediaSettings; expiresAt: number } | null = null;
 let mirrorsCached: { value: SiteMirror[]; expiresAt: number } | null = null;
+let featuresCached: { value: FeatureSettings; expiresAt: number } | null = null;
 
 function cleanBaseUrl(value: unknown): string {
 	if (typeof value !== 'string' || !value.trim()) return '';
@@ -41,7 +75,7 @@ function cleanHost(value: unknown): string {
 export function normalizeMediaSettings(value: unknown): MediaSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
-		mediaProxyEnabled: row.mediaProxyEnabled !== false,
+		mediaProxyEnabled: row.mediaProxyEnabled === true,
 		mediaDirectBaseUrl: cleanBaseUrl(row.mediaDirectBaseUrl)
 	};
 }
@@ -154,4 +188,49 @@ export async function saveMirrors(input: unknown): Promise<SiteMirror[]> {
 
 export function invalidateMirrorsCache(): void {
 	mirrorsCached = null;
+}
+
+export function normalizeFeatureSettings(value: unknown): FeatureSettings {
+	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	return {
+		donorsPageEnabled: row.donorsPageEnabled !== false,
+		donorsLeaderboardUnlimited: row.donorsLeaderboardUnlimited === true,
+		donorsLeaderboardLimit: normalizeDonorsLimit(
+			row.donorsLeaderboardLimit,
+			DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+		),
+		broadcastViewAll: row.broadcastViewAll === true,
+		broadcastCreateAll: row.broadcastCreateAll === true
+	};
+}
+
+export async function loadFeatureSettings(force = false): Promise<FeatureSettings> {
+	if (!force && featuresCached && featuresCached.expiresAt > Date.now()) {
+		return { ...featuresCached.value };
+	}
+	const [row] = await db
+		.select()
+		.from(siteSettings)
+		.where(eq(siteSettings.key, 'features'))
+		.limit(1);
+	const value = row ? normalizeFeatureSettings(row.value) : { ...DEFAULT_FEATURE_SETTINGS };
+	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export async function saveFeatureSettings(input: FeatureSettings): Promise<FeatureSettings> {
+	const value = normalizeFeatureSettings(input);
+	await db
+		.insert(siteSettings)
+		.values({ key: 'features', value: { ...value } })
+		.onConflictDoUpdate({
+			target: siteSettings.key,
+			set: { value: { ...value }, updatedAt: new Date() }
+		});
+	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export function invalidateFeatureSettingsCache(): void {
+	featuresCached = null;
 }

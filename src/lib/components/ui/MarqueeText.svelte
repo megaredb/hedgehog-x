@@ -44,20 +44,11 @@
 		max-width: 100%;
 		overflow: hidden;
 		white-space: nowrap;
-		-webkit-mask-image: linear-gradient(
-			to right,
-			transparent 0,
-			#000 8px,
-			#000 calc(100% - 8px),
-			transparent 100%
-		);
-		mask-image: linear-gradient(
-			to right,
-			transparent 0,
-			#000 8px,
-			#000 calc(100% - 8px),
-			transparent 100%
-		);
+	}
+
+	.marquee-text.is-overflow {
+		-webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 12px), transparent 100%);
+		mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 12px), transparent 100%);
 	}
 
 	.marquee-measure {
@@ -77,7 +68,7 @@
 	}
 
 	.marquee-text.is-overflow .marquee-track {
-		animation: marquee-scroll 16s linear 1.5s infinite;
+		animation: marquee-scroll 9s linear 1s infinite;
 	}
 
 	.marquee-text:not(.is-overflow) .marquee-track {

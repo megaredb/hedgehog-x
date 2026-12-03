@@ -12,6 +12,7 @@ import {
 	index,
 	uniqueIndex,
 	uuid,
+	date,
 	check
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
@@ -61,6 +62,8 @@ export const volumes = pgTable(
 			.references(() => books.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
 		volumeNumber: integer('volume_number').notNull(),
+		/** Optional display label for non-numbered volumes/extras (falls back to "Том N"). */
+		displayLabel: varchar('display_label', { length: 120 }),
 		title: varchar('title', { length: 255 }).notNull(),
 		description: text('description'),
 		coverUrl: varchar('cover_url', { length: 1024 }),
@@ -94,6 +97,7 @@ export const chapters = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		telegramPostUrl: varchar('telegram_post_url', { length: 1024 }),
 		published: boolean('published').notNull().default(false),
 		createdAt: timestamp('created_at').defaultNow(),
@@ -128,6 +132,7 @@ export const chapterAudioVersions = pgTable(
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
 		chapterStart: integer('chapter_start').notNull(),
 		chapterEnd: integer('chapter_end').notNull(),
 		createdAt: timestamp('created_at').defaultNow()
@@ -157,6 +162,30 @@ export const listeningProgress = pgTable(
 		primaryKey({ columns: [t.userId, t.chapterId, t.versionId] }),
 		index('progress_chapter_idx').on(t.chapterId),
 		index('progress_version_idx').on(t.versionId)
+	]
+);
+
+export const listeningHistory = pgTable(
+	'listening_history',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		startedAt: timestamp('started_at').notNull(),
+		endedAt: timestamp('ended_at').notNull(),
+		startPositionSeconds: integer('start_position_seconds').notNull().default(0),
+		endPositionSeconds: integer('end_position_seconds').notNull().default(0),
+		listenedSeconds: integer('listened_seconds').notNull().default(0),
+		isCompleted: boolean('is_completed').notNull().default(false)
+	},
+	(t) => [
+		index('listening_history_user_ended_idx').on(t.userId, t.endedAt),
+		index('listening_history_chapter_idx').on(t.chapterId)
 	]
 );
 
@@ -327,6 +356,16 @@ export const broadcasts = pgTable(
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
 		publishedAt: timestamp('published_at'),
+		/** Audio version selected for this broadcast; 'default' means the chapter's own audio. */
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		/** Set for subscriber-hosted broadcasts; null means an official admin broadcast. */
+		hostUserId: text('host_user_id').references(() => user.id, { onDelete: 'set null' }),
+		/** Host-controlled playback override (subscriber broadcasts only). */
+		playbackPositionSeconds: integer('playback_position_seconds'),
+		playbackUpdatedAt: timestamp('playback_updated_at'),
+		playbackPlaying: boolean('playback_playing').notNull().default(false),
+		/** Illustration the host is showing to every viewer right now. */
+		activeIllustrationId: varchar('active_illustration_id', { length: 128 }),
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
@@ -336,6 +375,7 @@ export const broadcasts = pgTable(
 	},
 	(t) => [
 		index('broadcasts_chapter_idx').on(t.chapterId),
+		index('broadcasts_host_idx').on(t.hostUserId),
 		index('broadcasts_start_idx').on(t.scheduledStartAt),
 		index('broadcasts_published_idx').on(t.publishedAt)
 	]
@@ -363,6 +403,8 @@ export const broadcastMessages = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
+		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
+		offsetSeconds: integer('offset_seconds'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(t) => [index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt)]
@@ -745,6 +787,56 @@ export const subscriptionPriceNotices = pgTable(
 	(table) => [
 		index('subscription_price_notices_user_idx').on(table.userId, table.dismissedAt),
 		uniqueIndex('subscription_price_notices_user_change_idx').on(table.userId, table.priceChangeId)
+	]
+);
+
+export const sharedClips = pgTable(
+	'shared_clips',
+	{
+		id: varchar('id', { length: 16 }).primaryKey(),
+		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.notNull()
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		startSeconds: integer('start_seconds').notNull(),
+		endSeconds: integer('end_seconds').notNull(),
+		note: varchar('note', { length: 500 }),
+		/** Public link is disabled (false) instead of deleting the clip: views are preserved. */
+		isPublic: boolean('is_public').notNull().default(true),
+		viewsCount: integer('views_count').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		index('shared_clips_user_idx').on(table.userId),
+		index('shared_clips_chapter_idx').on(table.chapterId),
+		index('shared_clips_created_at_idx').on(table.createdAt),
+		uniqueIndex('shared_clips_owner_unique').on(
+			table.userId,
+			table.chapterId,
+			table.versionId,
+			table.startSeconds,
+			table.endSeconds
+		),
+		check(
+			'shared_clips_range_check',
+			sql`${table.startSeconds} >= 0 AND ${table.endSeconds} > ${table.startSeconds}`
+		)
+	]
+);
+
+export const sharedClipViews = pgTable(
+	'shared_clip_views',
+	{
+		clipId: varchar('clip_id', { length: 16 })
+			.notNull()
+			.references(() => sharedClips.id, { onDelete: 'cascade' }),
+		viewerKey: varchar('viewer_key', { length: 80 }).notNull(),
+		viewedOn: date('viewed_on').notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.clipId, table.viewerKey, table.viewedOn] }),
+		index('shared_clip_views_clip_idx').on(table.clipId)
 	]
 );
 

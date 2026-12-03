@@ -2,7 +2,9 @@
 	import type { PageData } from './$types';
 	import { resolve } from '$app/paths';
 	import { Search, BookOpen, Layers } from '@lucide/svelte';
+	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { strings } from '$lib/constants/strings';
 
 	let { data }: { data: PageData } = $props();
@@ -24,7 +26,12 @@
 	<title>Каталог | HEDGEHOG.INC</title>
 	<meta name="description" content="Все аудиокниги HEDGEHOG.INC: описания, тома и главы." />
 	{#if data.books[0]?.coverUrl}
-		<link rel="preload" as="image" href={data.books[0].coverUrl} fetchpriority="high" />
+		<link
+			rel="preload"
+			as="image"
+			href={resolveMediaUrl(data.books[0].coverUrl)}
+			fetchpriority="high"
+		/>
 	{/if}
 </svelte:head>
 
@@ -57,6 +64,9 @@
 			{strings.common.notFound}
 		</div>
 	{:else}
+		<div class="mb-6">
+			<AdSlot placement="catalog_top" />
+		</div>
 		<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 			{#each filtered as book, i (book.id)}
 				<a

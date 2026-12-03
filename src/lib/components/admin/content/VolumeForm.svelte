@@ -116,6 +116,22 @@
 		</div>
 
 		<div class="space-y-1.5">
+			<Label for="volume-form-display-label" class="text-xs">
+				Отображаемое название вместо «Том N» (необязательно)
+			</Label>
+			<Input
+				id="volume-form-display-label"
+				name="displayLabel"
+				maxlength={120}
+				defaultValue={volume?.displayLabel ?? ''}
+				placeholder="Например: Спешл, Побочная история, Бонус"
+			/>
+			<p class="text-[11px] text-muted-foreground">
+				Для ненумерованных томов. Номер тома при этом используется только для сортировки.
+			</p>
+		</div>
+
+		<div class="space-y-1.5">
 			<Label for="volume-form-description" class="text-xs">Описание</Label>
 			<Textarea
 				id="volume-form-description"
@@ -156,8 +172,13 @@
 				id={volume?.id ?? ''}
 				action="?/volumeDelete"
 				title={'Удалить том «' + (volume?.title ?? '') + '»?'}
-				description="Все главы, версии озвучки и иллюстрации этого тома также будут удалены."
+				description="Все главы, версии озвучки и иллюстрации этого тома будут удалены из базы данных."
 				text="Удалить том"
+				requireConfirmation
+				confirmationDescription="Том и все его главы, версии озвучки и иллюстрации будут удалены из базы данных."
+				checkboxName="deleteFiles"
+				checkboxLabel="Также удалить файлы из R2 (обложка, иллюстрации, аудио)"
+				checkboxDescription="Файлы, на которые ссылаются другие тома или главы, останутся в хранилище."
 				onDeleted={handleDeleted}
 				onError={handleDeleteError}
 			/>

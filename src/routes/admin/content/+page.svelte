@@ -34,6 +34,7 @@
 		TableRow
 	} from '$lib/components/ui/table';
 	import { cn } from '$lib/utils';
+	import { formatVolumeLabel } from '$lib/utils/format';
 	import { formatDuration } from '$lib/utils/time';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import {
@@ -979,6 +980,8 @@
 										action="?/bookDelete"
 										title={'Удалить книгу «' + book.title + '»?'}
 										description="Все тома, главы, архивные версии и иллюстрации книги будут удалены."
+										requireConfirmation
+										confirmationDescription="Книга, её тома, главы и версии будут удалены из базы данных."
 										onDeleted={() => handleBookDeleted(selected)}
 										onError={notifyError}
 									/>
@@ -1462,7 +1465,12 @@
 																id={chapter.id}
 																action="?/chapterDelete"
 																title={'Удалить главу «' + chapter.title + '»?'}
-																description="Аудио и архивные версии главы также будут удалены."
+																description="Запись главы и её архивных версий будет удалена из базы данных."
+																requireConfirmation
+																confirmationDescription="Глава и её архивные версии будут удалены из базы данных."
+																checkboxName="deleteFiles"
+																checkboxLabel="Также удалить аудиофайлы главы из R2"
+																checkboxDescription="Файлы, используемые другими главами, останутся в хранилище."
 																onDeleted={() => handleChapterDeleted(chapter.id)}
 																onError={notifyError}
 															/>
@@ -1668,10 +1676,15 @@
 
 {#if chapterDialogId && selectedVolume}
 	{#if chapterDialogId === 'new' || chapterDialogChapter}
+		{@const selectedVolumeLabel = formatVolumeLabel(selectedVolume)}
 		<ChapterDialog
 			chapter={chapterDialogChapter}
+			bookId={selectedBook?.id ?? ''}
+			bookTitle={selectedBook?.title ?? ''}
 			volumeId={selectedVolume.id}
-			volumeTitle={(selectedBook?.title ?? '') + ' · Том ' + selectedVolume.volumeNumber}
+			volumeLabel={selectedVolumeLabel}
+			volumeName={selectedVolume.title}
+			volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolumeLabel}
 			tracks={chapterDialogChapter ? (tracksByChapter[chapterDialogChapter.id] ?? []) : []}
 			audioVersions={data.audioVersions}
 			onClose={() => (chapterDialogId = null)}

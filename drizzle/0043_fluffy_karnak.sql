@@ -1,0 +1,1 @@
+ALTER TABLE "broadcasts" ADD COLUMN "version_id" varchar(64) DEFAULT 'default' NOT NULL;

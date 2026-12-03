@@ -417,6 +417,8 @@ export async function setManualExpiry(
 			.set({
 				manualExpiresAt: expiresAt,
 				isLifetime: false,
+				revokedAt: null,
+				revokedRemainingMs: null,
 				updatedBy: adminUserId
 			})
 			.where(eq(subscriptions.userId, userId));
@@ -432,6 +434,217 @@ export async function setManualExpiry(
 			note: note?.trim().slice(0, 500) || null
 		});
 	});
+}
+
+export async function adjustManualDays(input: {
+	userId: string;
+	deltaDays: number;
+	adminUserId: string;
+	note?: string | null;
+	now?: Date;
+}) {
+	const now = input.now ?? new Date();
+	const delta = Math.trunc(Number(input.deltaDays));
+	if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > MAX_MANUAL_DAYS) {
+		throw new SubscriptionError(
+			`Изменение дней должно быть ненулевым числом от -${MAX_MANUAL_DAYS} до +${MAX_MANUAL_DAYS}`
+		);
+	}
+
+	return db.transaction(async (tx) => {
+		await tx.insert(subscriptions).values({ userId: input.userId }).onConflictDoNothing();
+		const [current] = await tx
+			.select()
+			.from(subscriptions)
+			.where(eq(subscriptions.userId, input.userId))
+			.for('update');
+		if (!current) throw new SubscriptionError('Не удалось загрузить запись подписки');
+		if (current.isLifetime) {
+			throw new SubscriptionError(
+				'У пользователя вечная подписка — для изменения задайте точную дату окончания или сбросьте её'
+			);
+		}
+
+		const deltaMs = delta * 86_400_000;
+		const MAX_MANUAL_MS = MAX_MANUAL_DAYS * 86_400_000;
+		let manualExpiresAt = current.manualExpiresAt;
+		let blockedRemainingMs = current.blockedRemainingMs;
+		let revokedRemainingMs = current.revokedRemainingMs;
+
+		if (current.revokedAt) {
+			const nextRemaining = Math.max(
+				0,
+				Math.min(MAX_MANUAL_MS, (current.revokedRemainingMs ?? 0) + deltaMs)
+			);
+			revokedRemainingMs = nextRemaining;
+		} else if (current.blockedAt) {
+			const nextRemaining = Math.max(
+				0,
+				Math.min(MAX_MANUAL_MS, (current.blockedRemainingMs ?? 0) + deltaMs)
+			);
+			blockedRemainingMs = nextRemaining;
+		} else {
+			const baseMs =
+				current.manualExpiresAt && current.manualExpiresAt.getTime() > now.getTime()
+					? current.manualExpiresAt.getTime()
+					: now.getTime();
+			const targetMs = baseMs + deltaMs;
+			if (targetMs <= now.getTime()) {
+				manualExpiresAt = null;
+			} else {
+				const maxDateMs = new Date('9999-12-31T00:00:00Z').getTime();
+				manualExpiresAt = new Date(Math.min(targetMs, maxDateMs));
+			}
+		}
+
+		await tx
+			.update(subscriptions)
+			.set({
+				manualExpiresAt,
+				blockedRemainingMs,
+				revokedRemainingMs,
+				updatedBy: input.adminUserId
+			})
+			.where(eq(subscriptions.userId, input.userId));
+
+		await tx.insert(subscriptionEvents).values({
+			userId: input.userId,
+			type: 'adjust',
+			source: 'manual',
+			days: delta,
+			beforeExpiresAt: current.manualExpiresAt,
+			afterExpiresAt: manualExpiresAt,
+			beforeLifetime: current.isLifetime,
+			afterLifetime: current.isLifetime,
+			adminUserId: input.adminUserId,
+			note: input.note?.trim().slice(0, 500) || null
+		});
+
+		return { expiresAt: manualExpiresAt, deltaDays: delta };
+	});
+}
+
+export async function adjustUserDonations(input: {
+	userId: string;
+	deltaRub: number;
+	adminUserId: string;
+	note?: string | null;
+	now?: Date;
+}) {
+	const now = input.now ?? new Date();
+	const delta = Math.trunc(Number(input.deltaRub));
+	if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > MAX_MANUAL_AMOUNT_RUB) {
+		throw new SubscriptionError(
+			`Корректировка суммы должна быть от -${MAX_MANUAL_AMOUNT_RUB.toLocaleString('ru-RU')} до +${MAX_MANUAL_AMOUNT_RUB.toLocaleString('ru-RU')} ₽ (не 0)`
+		);
+	}
+
+	return db.transaction(async (tx) => {
+		const eventId = crypto.randomUUID();
+		const cleanNote = input.note?.trim().slice(0, 500) || null;
+
+		if (delta > 0) {
+			await tx.insert(donationLedger).values(
+				donationLedgerValues({
+					userId: input.userId,
+					amountRub: delta,
+					pricePerDay: null,
+					createdAt: now,
+					source: 'manual',
+					note: cleanNote ?? 'Корректировка администратором',
+					idempotencyKey: `adjust:${eventId}`
+				})
+			);
+		} else {
+			const rows = await tx
+				.select({ id: donationLedger.id, amountRub: donationLedger.amountRub })
+				.from(donationLedger)
+				.where(eq(donationLedger.userId, input.userId))
+				.orderBy(desc(donationLedger.createdAt))
+				.for('update');
+			const totalAvailable = rows.reduce((sum, row) => sum + Number(row.amountRub || 0), 0);
+			const toSubtract = Math.abs(delta);
+			if (toSubtract > totalAvailable) {
+				throw new SubscriptionError(
+					`Нельзя списать ${toSubtract.toLocaleString('ru-RU')} ₽: у пользователя учтено всего ${totalAvailable.toLocaleString('ru-RU')} ₽`
+				);
+			}
+
+			let remaining = toSubtract;
+			for (const row of rows) {
+				if (remaining <= 0) break;
+				const currentAmount = Number(row.amountRub || 0);
+				if (currentAmount > remaining) {
+					await tx
+						.update(donationLedger)
+						.set({ amountRub: currentAmount - remaining })
+						.where(eq(donationLedger.id, row.id));
+					remaining = 0;
+				} else {
+					await tx.delete(donationLedger).where(eq(donationLedger.id, row.id));
+					remaining -= currentAmount;
+				}
+			}
+		}
+
+		await tx.insert(subscriptionEvents).values({
+			id: eventId,
+			userId: input.userId,
+			type: 'donation_adjust',
+			source: 'manual',
+			amountRub: delta,
+			adminUserId: input.adminUserId,
+			note: cleanNote
+		});
+
+		return { deltaRub: delta };
+	});
+}
+
+export async function deleteUserDonation(input: {
+	donationId: string;
+	userId: string;
+	adminUserId: string;
+	note?: string | null;
+}) {
+	return db.transaction(async (tx) => {
+		const [row] = await tx
+			.select({
+				id: donationLedger.id,
+				amountRub: donationLedger.amountRub,
+				source: donationLedger.source
+			})
+			.from(donationLedger)
+			.where(and(eq(donationLedger.id, input.donationId), eq(donationLedger.userId, input.userId)))
+			.for('update');
+		if (!row) throw new SubscriptionError('Запись доната не найдена');
+
+		await tx.delete(donationLedger).where(eq(donationLedger.id, row.id));
+		await tx.insert(subscriptionEvents).values({
+			userId: input.userId,
+			type: 'donation_adjust',
+			source: 'manual',
+			amountRub: -Number(row.amountRub || 0),
+			adminUserId: input.adminUserId,
+			note: input.note?.trim().slice(0, 500) || `Отмена доната (${row.source})`
+		});
+		return { removedRub: Number(row.amountRub || 0) };
+	});
+}
+
+export async function listUserDonations(userId: string, limit = 20) {
+	return db
+		.select({
+			id: donationLedger.id,
+			amountRub: donationLedger.amountRub,
+			source: donationLedger.source,
+			note: donationLedger.note,
+			createdAt: donationLedger.createdAt
+		})
+		.from(donationLedger)
+		.where(eq(donationLedger.userId, userId))
+		.orderBy(desc(donationLedger.createdAt))
+		.limit(limit);
 }
 
 export async function setBlocked(

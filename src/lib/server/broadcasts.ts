@@ -2,6 +2,8 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-or
 import { db } from '$lib/server/db';
 import {
 	chapterIllustrations,
+	chapterAudioVersions,
+	audioVersions,
 	broadcastListeners,
 	broadcastReactions,
 	broadcastMessages,
@@ -15,6 +17,7 @@ import {
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
+import { loadFeatureSettings } from '$lib/server/site-settings';
 import {
 	getSubscriptionSummary,
 	getSubscriptionSummaries
@@ -22,6 +25,7 @@ import {
 import { fetchLinkPreview } from '$lib/server/og-preview';
 import {
 	broadcastKind,
+	broadcastPlaybackPosition,
 	canJoinLive,
 	canReplay,
 	CHAT_EARLY_OPEN_MS,
@@ -37,6 +41,7 @@ import {
 } from '$lib/broadcasts/domain';
 export {
 	broadcastKind,
+	broadcastPlaybackPosition,
 	canJoinLive,
 	canReplay,
 	CHAT_EARLY_OPEN_MS,
@@ -119,6 +124,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			title: broadcasts.title,
 			description: broadcasts.description,
 			coverUrl: broadcasts.coverUrl,
+			volumeCoverUrl: volumes.coverUrl,
 			coverBlurhash: broadcasts.coverBlurhash,
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
@@ -127,6 +133,16 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
 			publishedAt: broadcasts.publishedAt,
+			versionId: broadcasts.versionId,
+			versionTitle: audioVersions.label,
+			versionAudioUrl: chapterAudioVersions.audioUrl,
+			versionDurationSeconds: chapterAudioVersions.durationSeconds,
+			hostUserId: broadcasts.hostUserId,
+			hostName: user.name,
+			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
+			playbackUpdatedAt: broadcasts.playbackUpdatedAt,
+			playbackPlaying: broadcasts.playbackPlaying,
+			activeIllustrationId: broadcasts.activeIllustrationId,
 			chapterTitle: chapters.title,
 			volumeTitle: volumes.title,
 			volumeBlurhash: volumes.blurhash,
@@ -140,10 +156,24 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
 		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 		.innerJoin(books, eq(books.id, volumes.bookId))
+		.leftJoin(
+			chapterAudioVersions,
+			and(
+				eq(chapterAudioVersions.chapterId, broadcasts.chapterId),
+				eq(chapterAudioVersions.versionId, broadcasts.versionId)
+			)
+		)
+		.leftJoin(audioVersions, eq(audioVersions.id, broadcasts.versionId))
+		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
 		.where(eq(broadcasts.id, id))
 		.limit(1);
 	if (!row) return null;
-	return row as BroadcastState;
+	return {
+		...row,
+		audioUrl: row.versionAudioUrl ?? row.audioUrl,
+		durationSeconds: row.versionDurationSeconds ?? row.durationSeconds,
+		coverUrl: row.coverUrl || row.volumeCoverUrl || null
+	} as BroadcastState;
 }
 
 /** Fast existence check used by the persistent player to drop deleted broadcasts. */
@@ -164,41 +194,92 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 	let startedAt = state.startedAt;
 	let endedAt = state.endedAt;
 	let publishedAt = state.publishedAt;
+	let playbackPositionSeconds = state.playbackPositionSeconds;
+	let playbackUpdatedAt = state.playbackUpdatedAt;
+	let playbackPlaying = state.playbackPlaying;
 	let changed = false;
 
 	if (!startedAt && now >= state.scheduledStartAt) {
-		startedAt = state.scheduledStartAt;
+		startedAt = state.hostUserId ? now : state.scheduledStartAt;
+		if (state.hostUserId) {
+			playbackPositionSeconds = 0;
+			playbackUpdatedAt = now;
+			playbackPlaying = true;
+		}
 		changed = true;
 		await db.update(chapters).set({ published: true }).where(eq(chapters.id, state.chapterId));
 	}
 	if (startedAt && !endedAt) {
-		const expectedEnd = new Date(startedAt.getTime() + state.durationSeconds * 1000);
-		if (now >= expectedEnd) {
-			endedAt = expectedEnd;
-			changed = true;
-			if (state.saveRecording && state.publishAfterEnd && !publishedAt) publishedAt = endedAt;
-			if (!state.saveRecording) {
-				await db.delete(broadcastMessages).where(eq(broadcastMessages.broadcastId, id));
+		if (state.hostUserId) {
+			const position = broadcastPlaybackPosition(
+				{ ...state, playbackPositionSeconds, playbackUpdatedAt, playbackPlaying },
+				now
+			);
+			if (position !== null && position >= state.durationSeconds - 0.25) {
+				endedAt = now;
+				playbackPlaying = false;
+				changed = true;
+				if (state.saveRecording && state.publishAfterEnd && !publishedAt) publishedAt = endedAt;
+				if (!state.saveRecording) {
+					await db.delete(broadcastMessages).where(eq(broadcastMessages.broadcastId, id));
+				}
+			}
+		} else {
+			const expectedEnd = new Date(startedAt.getTime() + state.durationSeconds * 1000);
+			if (now >= expectedEnd) {
+				endedAt = expectedEnd;
+				changed = true;
+				if (state.saveRecording && state.publishAfterEnd && !publishedAt) publishedAt = endedAt;
+				if (!state.saveRecording) {
+					await db.delete(broadcastMessages).where(eq(broadcastMessages.broadcastId, id));
+				}
 			}
 		}
 	}
 	if (changed) {
 		await db
 			.update(broadcasts)
-			.set({ startedAt, endedAt, publishedAt, updatedAt: new Date() })
+			.set({
+				startedAt,
+				endedAt,
+				publishedAt,
+				playbackPositionSeconds,
+				playbackUpdatedAt,
+				playbackPlaying,
+				updatedAt: new Date()
+			})
 			.where(eq(broadcasts.id, id));
 		invalidateActiveBroadcastCache(id);
 	}
-	return { ...state, startedAt, endedAt, publishedAt };
+	return {
+		...state,
+		startedAt,
+		endedAt,
+		publishedAt,
+		playbackPositionSeconds,
+		playbackUpdatedAt,
+		playbackPlaying
+	};
 }
 
 export async function markBroadcastStarted(id: string): Promise<BroadcastState | null> {
 	const state = await loadBroadcastState(id);
 	if (!state) return null;
 	if (!state.startedAt) {
+		const startedAt = new Date();
 		await db
 			.update(broadcasts)
-			.set({ startedAt: new Date(), updatedAt: new Date() })
+			.set(
+				state.hostUserId
+					? {
+							startedAt,
+							playbackPositionSeconds: 0,
+							playbackUpdatedAt: startedAt,
+							playbackPlaying: true,
+							updatedAt: new Date()
+						}
+					: { startedAt, updatedAt: new Date() }
+			)
 			.where(eq(broadcasts.id, id));
 		await db.update(chapters).set({ published: true }).where(eq(chapters.id, state.chapterId));
 	}
@@ -216,7 +297,7 @@ export async function markBroadcastEnded(id: string): Promise<BroadcastState | n
 			: state.publishedAt;
 	await db
 		.update(broadcasts)
-		.set({ endedAt, publishedAt, updatedAt: new Date() })
+		.set({ endedAt, publishedAt, playbackPlaying: false, updatedAt: new Date() })
 		.where(eq(broadcasts.id, id));
 	if (!state.saveRecording) {
 		await db.delete(broadcastMessages).where(eq(broadcastMessages.broadcastId, id));
@@ -270,6 +351,90 @@ export async function loadActiveBroadcast(now = new Date()): Promise<BroadcastSt
 	return null;
 }
 
+export function isBroadcastHost(
+	user: { id: string; role?: string | null } | null | undefined,
+	state: { hostUserId: string | null }
+): boolean {
+	return Boolean(user && state.hostUserId && user.id === state.hostUserId);
+}
+
+export function canManageBroadcast(
+	user: { id: string; role?: string | null } | null | undefined,
+	state: { hostUserId: string | null }
+): boolean {
+	if (!user) return false;
+	if (isAdminRole(user.role)) return true;
+	return isBroadcastHost(user, state);
+}
+
+/** Host-only playback control for subscriber broadcasts. */
+export async function setBroadcastPlayback(
+	id: string,
+	positionSeconds: number,
+	playing: boolean
+): Promise<BroadcastState | null> {
+	const state = await loadBroadcastState(id);
+	if (!state) return null;
+	const clamped = Math.max(
+		0,
+		Math.min(state.durationSeconds, Math.round(Number(positionSeconds) || 0))
+	);
+	await db
+		.update(broadcasts)
+		.set({
+			playbackPositionSeconds: clamped,
+			playbackUpdatedAt: new Date(),
+			playbackPlaying: Boolean(playing),
+			updatedAt: new Date()
+		})
+		.where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only "show this illustration to everyone" control. */
+export async function setBroadcastIllustration(
+	id: string,
+	illustrationId: string | null
+): Promise<BroadcastState | null> {
+	const state = await loadBroadcastState(id);
+	if (!state) return null;
+	if (illustrationId) {
+		const images = await getBroadcastIllustrations(state.id);
+		if (!images.some((image) => image.id === illustrationId)) return null;
+	}
+	await db
+		.update(broadcasts)
+		.set({ activeIllustrationId: illustrationId, updatedAt: new Date() })
+		.where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+export async function setBroadcastChatEnabled(
+	id: string,
+	enabled: boolean
+): Promise<BroadcastState | null> {
+	await db
+		.update(broadcasts)
+		.set({ chatEnabled: Boolean(enabled), updatedAt: new Date() })
+		.where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host/admin moderation: remove a single chat message from the broadcast. */
+export async function deleteBroadcastMessage(
+	broadcastId: string,
+	messageId: string
+): Promise<boolean> {
+	const deleted = await db
+		.delete(broadcastMessages)
+		.where(and(eq(broadcastMessages.broadcastId, broadcastId), eq(broadcastMessages.id, messageId)))
+		.returning({ id: broadcastMessages.id });
+	return deleted.length > 0;
+}
+
 export async function hasBroadcastSubscription(userId: string): Promise<boolean> {
 	const cached = subscriptionCache.get(userId);
 	if (cached && cached.expiresAt > Date.now()) return cached.active;
@@ -289,6 +454,8 @@ export async function hasBroadcastAccess(
 ): Promise<boolean> {
 	if (!currentUser) return false;
 	if (isAdminRole(currentUser.role)) return true;
+	const features = await loadFeatureSettings();
+	if (features.broadcastViewAll) return true;
 	return hasBroadcastSubscription(currentUser.id);
 }
 
@@ -532,6 +699,7 @@ export async function listMessages(
 			linkDescription: broadcastMessages.linkDescription,
 			linkImage: broadcastMessages.linkImage,
 			taggedIllustrationIds: broadcastMessages.taggedIllustrationIds,
+			offsetSeconds: broadcastMessages.offsetSeconds,
 			createdAt: broadcastMessages.createdAt,
 			name: user.name,
 			image: user.image,
@@ -627,9 +795,11 @@ export async function listMessages(
 			linkDescription: row.linkDescription,
 			linkImage: row.linkImage,
 			taggedIllustrationIds: row.taggedIllustrationIds ?? [],
-			offsetSeconds: startedAt
-				? Math.max(0, Math.round((row.createdAt.getTime() - startedAt.getTime()) / 1000))
-				: 0,
+			offsetSeconds:
+				row.offsetSeconds ??
+				(startedAt
+					? Math.max(0, Math.round((row.createdAt.getTime() - startedAt.getTime()) / 1000))
+					: 0),
 			subscription: summaries.get(row.userId ?? '')?.isLifetime
 				? 'lifetime'
 				: summaries.get(row.userId ?? '')?.active
@@ -670,7 +840,8 @@ export async function addMessage(
 	body: string,
 	currentHost?: string,
 	replyToId?: string,
-	taggedIllustrationIds: string[] = []
+	taggedIllustrationIds: string[] = [],
+	offsetSeconds = 0
 ): Promise<AddMessageResult> {
 	let replyToName: string | null = null;
 	let replyToBody: string | null = null;
@@ -721,7 +892,8 @@ export async function addMessage(
 				linkTitle: preview?.title ?? null,
 				linkDescription: preview?.description ?? null,
 				linkImage: preview?.image ?? null,
-				taggedIllustrationIds
+				taggedIllustrationIds,
+				offsetSeconds: Math.max(0, Math.round(offsetSeconds))
 			})
 			.returning({ id: broadcastMessages.id, createdAt: broadcastMessages.createdAt });
 		return row ?? null;
@@ -748,7 +920,7 @@ export async function addMessage(
 			avatar: profile?.image || profile?.telegramAvatar || profile?.discordAvatar || null,
 			body,
 			createdAt: inserted.createdAt,
-			offsetSeconds: 0,
+			offsetSeconds: Math.max(0, Math.round(offsetSeconds)),
 			subscription: summary.isLifetime ? 'lifetime' : summary.active ? 'active' : 'none',
 			replyToId: replyToId ?? null,
 			replyToName,

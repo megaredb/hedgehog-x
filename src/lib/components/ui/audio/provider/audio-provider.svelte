@@ -6,6 +6,7 @@
 	import { audioStore, calculateNextIndex } from '$lib/audio-store.svelte.js';
 	import { db } from '$lib/client/db';
 	import { progressSync } from '$lib/client/services/progressSync.svelte.js';
+	import { historyService } from '$lib/client/services/historyService.svelte.js';
 	import { audioVersionKey, broadcastProgressKey } from '$lib/audio-version';
 	import { listeningTracker } from '$lib/client/services/listeningTracker.svelte.js';
 	import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
@@ -183,6 +184,38 @@
 				})
 				.catch(() => {});
 			if (!isReplay) progressSync.recordProgress(chapterId, progressSeconds, false, versionId);
+			void historyService.recordPlayback({
+				chapterId,
+				versionId,
+				positionSeconds: progressSeconds,
+				deltaSeconds: Math.round(PROGRESS_SAVE_INTERVAL / 1000),
+				isCompleted: false,
+				now,
+				...(isReplay
+					? {
+							broadcast: {
+								broadcastId: String(track.broadcastId),
+								broadcastLive: Boolean(track.broadcastLive),
+								broadcastTitle:
+									typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined,
+								broadcastBookTitle:
+									typeof track.broadcastBookTitle === 'string'
+										? track.broadcastBookTitle
+										: undefined,
+								broadcastVolumeTitle:
+									typeof track.broadcastVolumeTitle === 'string'
+										? track.broadcastVolumeTitle
+										: undefined,
+								broadcastCoverUrl:
+									typeof track.broadcastCoverUrl === 'string' ? track.broadcastCoverUrl : undefined,
+								broadcastHref:
+									typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
+								broadcastDurationSeconds:
+									typeof track.duration === 'number' ? track.duration : undefined
+							}
+						}
+					: {})
+			});
 		}
 
 		// Persist broadcast position for resume on another device (live and replay).
@@ -410,6 +443,26 @@
 					progressSync.recordProgress(chapterId, Math.floor(audioDuration), true, versionId);
 					progressSync.flushImmediately();
 				}
+				void historyService
+					.recordPlayback({
+						chapterId,
+						versionId,
+						positionSeconds: Math.floor(audioDuration),
+						isCompleted: true,
+						...(isReplay
+							? {
+									broadcast: {
+										broadcastId: String(track.broadcastId),
+										broadcastLive: false,
+										broadcastHref:
+											typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
+										broadcastTitle:
+											typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined
+									}
+								}
+							: {})
+					})
+					.then(() => historyService.flushHistoryQueue());
 			}
 
 			if (audioStore.currentTrack && isLiveStream) {
@@ -551,6 +604,7 @@
 			ctrl.abort();
 			htmlAudio.removeEventListener('bufferUpdate', handleBufferUpdate);
 			listeningTracker.flush();
+			void historyService.flushHistoryQueue();
 			if (preloadAudio) {
 				preloadAudio.src = '';
 				preloadAudio = null;
@@ -573,6 +627,7 @@
 			: null;
 		if (!track || trackKey === prevTrackKey) return;
 		listeningTracker.flush();
+		void historyService.flushHistoryQueue();
 		void broadcastProgressSync.flush();
 		prevTrackKey = trackKey;
 

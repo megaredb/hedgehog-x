@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastProgress } from '$lib/server/db/schema';
+import { bookmarks, broadcastProgress } from '$lib/server/db/schema';
 import {
 	activeBroadcastParticipants,
 	activeListenerCount,
@@ -11,6 +11,7 @@ import {
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
 	getBroadcastIllustrations,
+	hasBroadcastAccess,
 	isBroadcastChatOpen,
 	listMessages,
 	syncBroadcast
@@ -53,7 +54,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const subscription = currentUser ? await getSubscriptionSummary(currentUser.id) : null;
 	const subscribed = Boolean(subscription?.active);
-	const canWatch = Boolean(currentUser && (subscribed || isAdmin));
+	const canWatch = Boolean(currentUser && (await hasBroadcastAccess(currentUser)));
 	const canRevealImages = canWatch;
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);
@@ -92,6 +93,23 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				...illustrations
 			]
 		: [];
+	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
+	const canManage = isAdmin || isHost;
+	const hostBookmarks = state.hostUserId
+		? await db
+				.select({
+					id: bookmarks.id,
+					versionId: bookmarks.versionId,
+					timestampSeconds: bookmarks.timestampSeconds,
+					endTimestampSeconds: bookmarks.endTimestampSeconds,
+					note: bookmarks.note
+				})
+				.from(bookmarks)
+				.where(
+					and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
+				)
+				.orderBy(asc(bookmarks.timestampSeconds))
+		: [];
 	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
 	return {
 		broadcast: publicBroadcast,
@@ -99,6 +117,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		canWatch,
 		savedProgress,
 		isAdmin,
+		isHost,
+		canManage,
 		isAuthenticated: Boolean(currentUser),
 		subscribed,
 		chatEnabled: state.chatEnabled,
@@ -110,6 +130,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		listeners,
 		support,
 		images,
+		hostBookmarks,
 		serverNow: new Date(),
 		user: currentUser ? { id: currentUser.id, name: currentUser.name } : null
 	};

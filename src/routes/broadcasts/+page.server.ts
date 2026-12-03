@@ -1,10 +1,30 @@
-import { and, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { fail } from '@sveltejs/kit';
+import { desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts, chapters, volumes, books } from '$lib/server/db/schema';
-import { activeListenerCount, broadcastKind, syncBroadcast } from '$lib/server/broadcasts';
-import type { PageServerLoad } from './$types';
+import { broadcasts, chapters, volumes, books, audioVersions } from '$lib/server/db/schema';
+import { user } from '$lib/server/db/auth.schema';
+import {
+	activeListenerCount,
+	broadcastKind,
+	canManageBroadcast,
+	loadBroadcastState,
+	markBroadcastEnded,
+	markBroadcastStarted,
+	syncBroadcast
+} from '$lib/server/broadcasts';
+import { isAdminRole } from '$lib/server/admin';
+import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { loadFeatureSettings } from '$lib/server/site-settings';
+import { deleteFromStorage } from '$lib/server/storage/r2';
+import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
+function text(form: FormData, key: string, maxLength = 5000): string {
+	return String(form.get(key) ?? '')
+		.trim()
+		.slice(0, maxLength);
+}
+
+async function loadBroadcastRows() {
 	const rows = await db
 		.select({
 			id: broadcasts.id,
@@ -16,6 +36,10 @@ export const load: PageServerLoad = async () => {
 			endedAt: broadcasts.endedAt,
 			durationSeconds: chapters.durationSeconds,
 			publishedAt: broadcasts.publishedAt,
+			versionId: broadcasts.versionId,
+			versionTitle: audioVersions.label,
+			hostUserId: broadcasts.hostUserId,
+			hostName: user.name,
 			chapterTitle: chapters.title,
 			volumeTitle: volumes.title,
 			bookTitle: books.title
@@ -24,23 +48,114 @@ export const load: PageServerLoad = async () => {
 		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
 		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 		.innerJoin(books, eq(books.id, volumes.bookId))
-		.where(
-			or(
-				and(isNotNull(broadcasts.publishedAt), eq(broadcasts.saveRecording, true)),
-				isNull(broadcasts.endedAt)
-			)
-		)
-		.orderBy(desc(broadcasts.publishedAt));
+		.leftJoin(audioVersions, eq(audioVersions.id, broadcasts.versionId))
+		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
+		.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.scheduledStartAt))
+		.limit(100);
 	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));
+
 	const visible = synced
 		.map((row) => ({ ...row, kind: broadcastKind(row as never) }))
 		.filter((row) => row.kind === 'live' || row.kind === 'scheduled' || row.kind === 'published');
-	const broadcastItems = await Promise.all(
+	return Promise.all(
 		visible.map(async (row) => ({
 			...row,
 			listeners:
 				row.kind === 'live' || row.kind === 'scheduled' ? await activeListenerCount(row.id) : 0
 		}))
 	);
-	return { broadcasts: broadcastItems };
+}
+
+export const load: PageServerLoad = async ({ locals }) => {
+	const currentUser = locals.user;
+	const subscriptionActive = currentUser
+		? Boolean((await getSubscriptionSummary(currentUser.id)).active)
+		: false;
+	const isAdmin = Boolean(currentUser && isAdminRole(currentUser.role));
+	const featureSettings = await loadFeatureSettings();
+	const canHost = Boolean(
+		currentUser && (subscriptionActive || isAdmin || featureSettings.broadcastCreateAll)
+	);
+
+	const [broadcastItems, myRows] = await Promise.all([
+		loadBroadcastRows(),
+		currentUser
+			? db
+					.select({
+						id: broadcasts.id,
+						title: broadcasts.title,
+						scheduledStartAt: broadcasts.scheduledStartAt,
+						startedAt: broadcasts.startedAt,
+						endedAt: broadcasts.endedAt,
+						publishedAt: broadcasts.publishedAt,
+						chatEnabled: broadcasts.chatEnabled,
+						saveRecording: broadcasts.saveRecording,
+						chapterTitle: chapters.title,
+						durationSeconds: chapters.durationSeconds
+					})
+					.from(broadcasts)
+					.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
+					.where(eq(broadcasts.hostUserId, currentUser.id))
+					.orderBy(desc(broadcasts.scheduledStartAt))
+					.limit(30)
+			: Promise.resolve([])
+	]);
+
+	return { broadcasts: broadcastItems, myBroadcasts: myRows, canHost, subscriptionActive };
+};
+
+export const actions: Actions = {
+	startBroadcast: async ({ request, locals }) => {
+		const currentUser = locals.user;
+		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		const id = text(await request.formData(), 'id', 36);
+		const state = await loadBroadcastState(id);
+		if (!state) return fail(404, { error: 'Трансляция не найдена' });
+		if (!canManageBroadcast(currentUser, state)) {
+			return fail(403, { error: 'Недостаточно прав' });
+		}
+		if (state.endedAt) return fail(400, { error: 'Трансляция уже завершена' });
+		await markBroadcastStarted(id);
+		return { success: true, message: 'Трансляция начата' };
+	},
+
+	endBroadcast: async ({ request, locals }) => {
+		const currentUser = locals.user;
+		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		const id = text(await request.formData(), 'id', 36);
+		const state = await loadBroadcastState(id);
+		if (!state) return fail(404, { error: 'Трансляция не найдена' });
+		if (!canManageBroadcast(currentUser, state)) {
+			return fail(403, { error: 'Недостаточно прав' });
+		}
+		await markBroadcastEnded(id);
+		return { success: true, message: 'Трансляция завершена' };
+	},
+
+	deleteBroadcast: async ({ request, locals }) => {
+		const currentUser = locals.user;
+		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		const id = text(await request.formData(), 'id', 36);
+		const [existing] = await db
+			.select({
+				id: broadcasts.id,
+				hostUserId: broadcasts.hostUserId,
+				coverUrl: broadcasts.coverUrl,
+				startedAt: broadcasts.startedAt,
+				endedAt: broadcasts.endedAt
+			})
+			.from(broadcasts)
+			.where(eq(broadcasts.id, id))
+			.limit(1);
+		if (!existing) return fail(404, { error: 'Трансляция не найдена' });
+		if (!canManageBroadcast(currentUser, existing)) {
+			return fail(403, { error: 'Недостаточно прав' });
+		}
+		if (existing.startedAt && !existing.endedAt) {
+			return fail(400, { error: 'Сначала завершите трансляцию' });
+		}
+		await db.delete(broadcasts).where(eq(broadcasts.id, id));
+		if (existing.coverUrl) await deleteFromStorage(existing.coverUrl).catch(() => {});
+		return { success: true, message: 'Трансляция удалена' };
+	}
 };

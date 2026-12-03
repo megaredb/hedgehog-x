@@ -25,7 +25,7 @@ media-proxy.
 │   │ useDexie/liveQuery      │ audioStore        │ useSession()         │
 │   ▼                         ▼                   ▼                     │
 │ Dexie HedgehogDB       HTMLAudioElement     better-auth client        │
-│ 13 stores              (URL/OPFS/blob:)     cookie + localStorage     │
+│ 14 stores              (URL/OPFS/blob:)     cookie + localStorage     │
 │   │                         ▲                                        │
 │   │ syncService (fetch)     │ downloadManager → OPFS                 │
 │   │ broadcastProgressSync   │                                        │
@@ -164,26 +164,28 @@ signOut сначала флашит очереди (online). `blocked` акка�
 
 ### 5.3. Очередь
 
-8 actions: progress/likes/bookmarks/listen; FLUSH-точки — online, visibility,
+10 actions: progress/likes/bookmarks/history/listen; FLUSH-точки — online, visibility,
 30 с progress, 10 с listen, старт, manual sync, signOut. Owner фильтруется;
-401/429/5xx сохраняются, прочие 4xx для progress/bookmarks дропаются.
+401/429/5xx сохраняются, прочие 4xx для progress/bookmarks/history дропаются.
 Прогресс трансляций в `syncQueue` не входит: `broadcastProgressSync` шлёт
 `/api/broadcasts/[id]/progress` батчем 15 с + `pagehide` beacon.
 
 ### 5.4. Аудио
 
-Одна загрузка одновременно; `fetch(url?_cors=1)`, fallback-зеркало, резерв
-50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
+Одна загрузка одновременно; при отключённом прокси (`mediaProxyEnabled=false`
+по умолчанию) `/api/media/*` резолвится напрямую в активный CDN-домен с
+цепочкой fallback: активный CDN → резервное зеркало → `/api/media/*`;
+резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
 queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
-`html-audio` ищет OPFS → legacy audio-cache → URL.
+`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты.
 
 ### 5.5. Service worker и page cache
 
-- precache `__WB_MANIFEST`;
+- precache `__WB_MANIFEST` (без `.webm`-видео);
 - NavigationRoute NetworkFirst 3 с, 200, denylist из `PAGE_CACHE_DENYLIST`;
   fallback: точный кэш → `/` → offline HTML;
-- audio CacheFirst, RangeRequests, 40 записей/30 дней;
+- audio CacheFirst, RangeRequests (только same-origin или CORS-запросы), 40 записей/30 дней;
 - install `skipWaiting`, activate `clients.claim`;
 - `afterNavigate` использует тот же denylist, поэтому personal/subscription/
   broadcasts/api не попадают в pages-cache.
@@ -205,7 +207,17 @@ broadcast heartbeat/progress).
   изменениям и 5 с; sleep проверяется до repeat; undo seek 6 с.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
-  `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер).
+  `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
+  трансляций сообщества позиция берётся из host-override и обновляется
+  ведущим; пауза ведущего останавливает слушателей, seek догоняется poll'ом.
+  Управление — в существующем плеере: ведущему разблокированы play/pause,
+  seek, перемотка, скорость и закладки; иллюстрации — через штатный свитчер
+  «Тайминг». Слушатель видит read-only прогресс с закладками ведущего и может
+  только локально остановить/продолжить с текущей позиции ведущего. На
+  desktop вкладки «Чат/Инфо/Закладки» (закладки — только ведущий), завершение —
+  в шапке чата; на mobile завершение — во вкладке «Инфо». Выбор вкладок
+  сохраняется в query: `?tab=` (desktop/portrait), `?ltab=` (landscape), список
+  трансляций — `?scope=`.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
@@ -273,6 +285,34 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `/subscription` (cooldown 20 с), в админке.
 - **Доступ:** подписка не блокирует книги; она нужна для трансляций/чата и
   закрытого сообщества. Admin/author имеют доступ всегда.
+- **Топ донаторов (`/donors`):** агрегируется из `donation_ledger`;
+  управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
+  (при выключении отдаёт 404 обычным пользователям, админ видит предпросмотр);
+  размер топа — `features.donorsLeaderboardLimit` (1–1000) или режим
+  `donorsLeaderboardUnlimited` (все видимые донатеры, жёсткий потолок 1000
+  агрегатов);
+  приватность (`show_in_donors_list`, `show_donation_amount` default false)
+  настраивается пользователем через `POST /api/user/privacy` в `/profile`.
+- **Модуль рекламы (`src/lib/ads/*`, `ads/AdSlot.svelte`):** настройки в
+  `site_settings.ads`, вкладка «Реклама» в `/admin/site`. Три блока
+  (`catalog_top`, `book_below_volumes`, `volume_below_chapters`), провайдеры
+  `custom` (свои баннеры с весом), `yandex_rtb` и `external_iframe`, скрытие
+  для подписчиков/админов. У каждого блока своё расписание (Москва): даты
+  начала/конца, дни недели и окно времени, в том числе через полночь; вне
+  окна слот не рендерится. Высота фиксирована (112 px по умолчанию), поэтому
+  вёрстка не прыгает. Баннеры поддерживают изображения/GIF и видео (MP4/WebM);
+  в админке — визуальный редактор: текст, кнопка и ссылка правятся кликом прямо
+  в баннере, медиа выбирается кликом по области (выбор/загрузка через R2).
+- **Фрагменты закладок (`/bookmarks/[id]`):** `POST /api/clips` создаёт публичную
+  ссылку на фрагмент 5–180 с — только с активной подпиской (admin/author всегда);
+  повторный шаринг возвращает ту же ссылку (unique-индекс). `PATCH /api/clips/[id]`
+  скрывает/возвращает ссылку (`is_public`), просмотры сохраняются; скрытая ссылка
+  отдаёт 404 всем, включая автора и админов. Повторный шаринг скрытой ссылки
+  открывает и переиспользует её, новый `clip.id` не создаётся. `POST /api/clips/[id]/save` копирует
+  фрагмент в личные `bookmarks` только с подпиской; автору свою закладку сохранить
+  нельзя; правка закладки синхронизирует таймкод/заметку уже опубликованной
+  ссылки (id и просмотры сохраняются), удаление закладки удаляет и ссылку. Просмотры считаются один раз в сутки на
+  зрителя (userId или хэш IP+UA), просмотры автора не учитываются.
 
 ## 8. Аналитика
 
@@ -290,18 +330,27 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 - `/admin` — counts + активные подписчики + recent books.
 - `/admin/content` — 13 actions: книги/тома/главы (published)/версии/
-  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации.
+  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации;
+  удаление книги/тома/главы/архивной версии — с обязательным чекбоксом
+  «Я понимаю, что действие необратимо»; для тома/главы дополнительно
+  опциональный чекбокс «также удалить файлы из R2» (off по умолчанию).
 - `/admin/broadcasts` — создание эфира на главе, расписание (datetime-local
   вводится и показывается в Europe/Moscow, в БД хранится UTC), флаги
   `saveRecording/publishAfterEnd/chatEnabled`, старт (публикует главу),
-  конец (автопубликация), publish, delete, статистика.
+  конец (автопубликация), publish, delete, статистика. Эфиры сообщества
+  (`host_user_id`) видны здесь же; админ может завершить/удалить любой.
 - `/admin/users` — роли, автор, includeInStats, подписка (grant/revoke/
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
 - `/admin/site` — about/support/community, переводчики, соцсети, поддержка,
-  feedback URL, media/mirrors.
+  feedback URL, media/mirrors, флаги доступа к трансляциям (`broadcastViewAll`,
+  `broadcastCreateAll`).
 - R2 pipeline: лимиты 15/500/100 МиБ, magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
+  При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
+  проверяются по books/volumes/chapters/chapterAudioVersions/illustrations/
+  broadcasts и удаляются только неиспользуемые (`removeUnreferencedMedia`);
+  без флага файлы сохраняются.
 - Ограничения: нет пагинации content/users; файл буферизуется в память;
   нет транскодинга.
 
@@ -313,8 +362,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `endBroadcast` ставит endedAt и (если saveRecording+publishAfterEnd)
   publishedAt; иначе запись недоступна; delete удаляет.
 - Список `/broadcasts` — публичные live/published. Деталь доступна, но
-  media/чат требуют входа и активной подписки (или admin/author); гость
-  видит CTA.
+  media/чат требуют входа; по умолчанию нужна активная подписка (или
+  admin/author), а `featureSettings.broadcastViewAll` открывает просмотр
+  и чат всем авторизованным. Создание community-эфира аналогично
+  регулируется `broadcastCreateAll`. Гость видит CTA.
 - Scheduled-деталь рендерит тот же layout, что live: обложка/иллюстрации,
   чат и плеер; вместо кнопки Play — countdown. В момент старта клиент
   синхронизирует state и пытается включить аудио автоматически (если браузер
@@ -374,8 +425,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0035`; `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 38 unit/275, 9 e2e/45.
+- Миграции `0000–0043` (44 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 44 unit-файла / 309 тестов, 9 e2e-файлов / 48 прогонов.
 
 ## 15. Ограничения и компромиссы
 

@@ -2,8 +2,39 @@
 <html lang="ru" class="dark">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="text-scale" content="scale" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="HEDGEHOG.INC" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180x180.png" />
+		<script>
+			(function () {
+				// The sidebar state comes from a cookie: the server renders the right markup and this
+				// pre-paint script applies the width, so a reload never replays the collapse animation.
+				try {
+					var key = 'hedgehog:sidebar_collapsed';
+					var match = document.cookie.match(/(?:^|;\s*)sidebar_collapsed=([^;]+)/);
+					var stored = localStorage.getItem(key);
+
+					if (!match && stored === '1' && !sessionStorage.getItem('sidebar_migration_done')) {
+						// One-time migration of the pre-cookie preference: persist it and reload so SSR
+						// returns the compact navigation immediately.
+						sessionStorage.setItem('sidebar_migration_done', '1');
+						document.cookie = 'sidebar_collapsed=1;path=/;max-age=31536000;SameSite=Lax';
+						window.location.reload();
+						return;
+					}
+
+					if (match && match[1] === '1') {
+						document.documentElement.classList.add('sidebar-collapsed');
+					}
+				} catch (e) {
+					// Storage/cookies may be unavailable (private mode, disabled storage).
+				}
+			})();
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

@@ -1,0 +1,46 @@
+import { error } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { db } from '$lib/server/db';
+import { user } from '$lib/server/db/auth.schema';
+import { isAdminRole } from '$lib/server/admin';
+import { loadFeatureSettings } from '$lib/server/site-settings';
+import { getDonorLeaderboard } from '$lib/server/subscriptions/reports';
+import type { DonorPeriod } from '$lib/donors/leaderboard';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const features = await loadFeatureSettings();
+	const isAdmin = isAdminRole(locals.user?.role);
+
+	if (!features.donorsPageEnabled && !isAdmin) {
+		throw error(404, 'Страница не найдена');
+	}
+
+	const period: DonorPeriod = url.searchParams.get('period') === 'month' ? 'month' : 'all';
+	const leaderboardLimit = features.donorsLeaderboardUnlimited
+		? null
+		: features.donorsLeaderboardLimit;
+
+	const [leaderboard, privacyRows] = await Promise.all([
+		getDonorLeaderboard(period, leaderboardLimit),
+		locals.user
+			? db
+					.select({
+						showInDonorsList: user.showInDonorsList,
+						showDonationAmount: user.showDonationAmount
+					})
+					.from(user)
+					.where(eq(user.id, locals.user.id))
+					.limit(1)
+			: Promise.resolve([])
+	]);
+
+	return {
+		donorsPageEnabled: features.donorsPageEnabled,
+		isAdmin,
+		period,
+		leaderboard,
+		leaderboardLimit,
+		myPrivacy: privacyRows[0] ?? null
+	};
+};

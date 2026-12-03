@@ -17,47 +17,53 @@ pnpm test:unit
 pnpm test:coverage   # experimental-test-coverage
 ```
 
-38 файлов, 275 вызовов `test()/it()`.
+44 файла, 311 вызовов `test()/it()` (runner: 309 тестов).
 
 | Файл                                                  | Тестов | Что проверяет                   |
 | ----------------------------------------------------- | -----: | ------------------------------- |
 | `src/routes/api/analytics/analytics.test.ts`          |     30 | Валидация/даты/ID/агрегаты      |
+| `src/lib/utils/mirror.test.ts`                        |     27 | Зеркала/default/ru/auto         |
 | `src/lib/components/share/share.test.ts`              |     23 | Share-ссылки/тексты             |
 | `src/lib/components/ui/pagination/pagination.test.ts` |     23 | Пагинация UI                    |
 | `src/routes/settings/settings.test.ts`                |     23 | Настройки/зеркала/кэш           |
-| `src/lib/utils/mirror.test.ts`                        |     24 | Зеркала/default/ru/auto         |
 | `src/lib/components/seo/og.test.ts`                   |     18 | OG/Twitter                      |
 | `src/lib/subscriptions/domain.test.ts`                |     13 | Дни/цена/lifetime/block/sources |
 | `src/lib/client/services/likeService.test.ts`         |     10 | Like/очередь/owner              |
+| `src/lib/ads/selector.test.ts`                        |      8 | Выбор ad-слотов/расписание      |
 | `src/lib/server/site-content.test.ts`                 |      8 | Site pages/sanitize/translators |
 | `src/lib/audio-version.test.ts`                       |      7 | Ключи/OPFS-имена                |
+| `src/lib/server/site-settings.test.ts`                |      7 | Media/mirrors normalizers       |
 | `src/lib/client/broadcast-player.test.ts`             |      6 | Удаление/resume replay          |
 | `src/lib/client/services/syncPolicy.test.ts`          |      6 | skip/merge/replace/switch       |
 | `src/lib/delete-confirm.test.ts`                      |      6 | Кнопки удаления                 |
-| `src/lib/server/site-settings.test.ts`                |      6 | Media/mirrors normalizers       |
-| `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims      |
+| `src/lib/server/broadcasts.test.ts`                   |      6 | Kind/chat/replay                |
 | `src/lib/client/auth-storage.test.ts`                 |      5 | Кэш без токена/TTL              |
+| `src/lib/clips/domain.test.ts`                        |      5 | Диапазоны/заметки клипов        |
 | `src/lib/server/storage/r2.test.ts`                   |      5 | WebP/blurhash/upload/delete     |
+| `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims      |
+| `src/lib/admin/content-helpers.test.ts`               |      4 | Хелперы админки/анонсы          |
+| `src/lib/client/services/historyService.test.ts`      |      4 | История/оффлайн-очередь         |
 | `src/lib/client/services/listeningTracker.test.ts`    |      4 | Heartbeat/offline               |
-| `src/lib/server/broadcasts.test.ts`                   |      4 | Kind/chat/replay                |
 | `src/lib/server/db/migration-safety.test.ts`          |      4 | Миграции/инварианты             |
 | `src/lib/server/db/seed.test.ts`                      |      4 | DEFAULT_BOOKS/файлы             |
 | `src/lib/server/og-preview.test.ts`                   |      4 | SSRF/allowlist                  |
 | `src/lib/utils/social-links.test.ts`                  |      4 | Соцсети                         |
+| `src/lib/volume/illustration-lock.test.ts`            |      4 | Lock иллюстраций                |
 | `src/routes/api/books/books.test.ts`                  |      4 | ETag/данные                     |
 | `src/lib/audio-queue.test.ts`                         |      3 | repeat/shuffle                  |
 | `src/lib/client/downloads/downloadUtils.test.ts`      |      3 | Квота/_cors                     |
+| `src/lib/donors/leaderboard.test.ts`                  |      3 | Топ доноров/приватность         |
 | `src/lib/logger.test.ts`                              |      3 | Уровни/формат                   |
 | `src/lib/server/db/errors.test.ts`                    |      3 | isUniqueViolation               |
 | `src/lib/server/feedback.test.ts`                     |      3 | safe target                     |
+| `src/lib/utils/time.test.ts`                          |      3 | Duration                        |
 | `src/lib/utils/validation.test.ts`                    |      3 | Текст/секунды/hex               |
-| `src/lib/volume/illustration-lock.test.ts`            |      3 | Lock иллюстраций                |
+| `src/lib/analytics/stats.test.ts`                     |      2 | Агрегаты/окна статистики        |
+| `src/lib/utils/format.test.ts`                        |      2 | Bytes                           |
 | `src/lib/utils/safeRedirect.test.ts`                  |      2 | Internal path                   |
 | `src/lib/constants/strings.test.ts`                   |      1 | Словарь                         |
-| `src/lib/utils/format.test.ts`                        |      1 | Bytes                           |
 | `src/lib/utils/pagination.test.ts`                    |      1 | clamp/count                     |
 | `src/lib/utils/slugify.test.ts`                       |      1 | Транслит                        |
-| `src/lib/utils/time.test.ts`                          |      1 | Duration                        |
 | `src/lib/volume-audio.test.ts`                        |      1 | Аудио тома                      |
 
 Особенности: r2.test пишет во временный каталог; seed.test не требует БД;
@@ -76,7 +82,7 @@ pnpm exec playwright test --workers=1
 `playwright.config.ts`: `pnpm preview` 4173, chromium,
 `testMatch **/*.e2e.{ts,js}`, `reuseExistingServer:!CI`.
 
-9 файлов, 45 тестов (+1 условный `test.skip` интеграционного файла без секрета):
+9 файлов, 48 прогонов (+1 условный `test.skip` интеграционного файла без секрета):
 
 | Файл                                | Тестов | Что проверяет                           |
 | ----------------------------------- | -----: | --------------------------------------- |

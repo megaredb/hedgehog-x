@@ -6,11 +6,12 @@
 	import { audioStore } from '$lib/audio-store.svelte';
 	import * as AudioPlayer from '$lib/components/ui/audio/player/index.js';
 	import * as Drawer from '$lib/components/ui/drawer/index.js';
-	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import BookmarkEditorModal, {
+		type BookmarkEditorTarget,
+		type BookmarkSavePayload
+	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import { db } from '$lib/client/db';
@@ -20,6 +21,7 @@
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
 	import { Bookmark as BookmarkIcon, RotateCcw, X } from '@lucide/svelte';
+	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	let isDrawerOpen = $state(false);
@@ -36,6 +38,66 @@
 	});
 	const isLiveBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastLive));
 	const isBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastId));
+	const isBroadcastHost = $derived(
+		isLiveBroadcast && Boolean(audioStore.currentTrack?.broadcastHost)
+	);
+
+	async function postHostPlayback(playing: boolean, position?: number) {
+		const id = audioStore.currentTrack?.broadcastId;
+		if (!isBroadcastHost || typeof id !== 'string') return;
+		try {
+			await fetch('/api/broadcasts/' + id + '/host', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					action: 'seek',
+					positionSeconds: typeof position === 'number' ? position : audioStore.currentTime,
+					playing
+				})
+			});
+		} catch {
+			// Best effort: the next poll will reconcile the listener side.
+		}
+	}
+
+	let hostWasPlaying: boolean | null = null;
+	$effect(() => {
+		const playing = audioStore.isPlaying;
+		if (!isBroadcastHost) {
+			hostWasPlaying = null;
+			return;
+		}
+		if (hostWasPlaying === null) {
+			hostWasPlaying = playing;
+			return;
+		}
+		if (hostWasPlaying !== playing) {
+			hostWasPlaying = playing;
+			void postHostPlayback(
+				playing,
+				untrack(() => audioStore.currentTime)
+			);
+		}
+	});
+
+	let hostSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const onSeek = (event: Event) => {
+			if (!isBroadcastHost) return;
+			const time = (event as CustomEvent<{ time?: number }>).detail?.time;
+			if (typeof time !== 'number' || !Number.isFinite(time)) return;
+			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+			hostSeekTimer = setTimeout(() => {
+				void postHostPlayback(audioStore.isPlaying, time);
+			}, 180);
+		};
+		window.addEventListener('audio:user-seek', onSeek);
+		return () => {
+			window.removeEventListener('audio:user-seek', onSeek);
+			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+		};
+	});
 	const playbackSource = $derived(isLiveBroadcast ? 'live' : isBroadcast ? 'replay' : 'regular');
 	const isBroadcastPage = $derived(
 		page.url.pathname === '/broadcasts' || page.url.pathname.startsWith('/broadcasts/')
@@ -95,10 +157,7 @@
 	});
 
 	let isBookmarkModalOpen = $state(false);
-	let bookmarkNote = $state('');
-	let bookmarkStart = $state(0);
-	let bookmarkEnd = $state<number | null>(null);
-	let hasBookmarkEnd = $state(false);
+	let bookmarkTarget = $state<BookmarkEditorTarget | null>(null);
 	let isSavingBookmark = $state(false);
 	let isBookmarkSaved = $state(false);
 
@@ -115,34 +174,65 @@
 		]
 	);
 	const bookmarkMarkers = $derived.by(() => {
+		if (audioStore.currentTrack?.broadcastBookmarksVisible === false) return [];
+		const duration = audioStore.duration;
+		if (!duration) return [];
 		const versionId = audioStore.currentTrack?.versionId ?? 'default';
-		if (!audioStore.duration) return [];
-		return playerBookmarksQuery.data
-			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
-			.map((bookmark) => ({
-				id: bookmark.id,
-				percent: Math.max(
-					0,
-					Math.min(100, (bookmark.timestampSeconds / audioStore.duration) * 100)
-				),
+		type RawBookmark = {
+			id?: string;
+			timestampSeconds: number;
+			endTimestampSeconds?: number | null;
+			note?: string | null;
+		};
+		function toMarker(bookmark: RawBookmark) {
+			return {
+				id: bookmark.id ?? String(bookmark.timestampSeconds),
+				percent: Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100)),
 				endPercent: bookmark.endTimestampSeconds
-					? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / audioStore.duration) * 100))
+					? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
 					: undefined,
 				note: bookmark.note || formatDuration(bookmark.timestampSeconds)
-			}));
+			};
+		}
+		const localMarkers = playerBookmarksQuery.data
+			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
+			.map(toMarker);
+		if (isBroadcastHost) return localMarkers;
+		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
+		if (isLiveBroadcast && Array.isArray(broadcastRaw)) {
+			const rawMarkers = broadcastRaw
+				.filter(
+					(item): item is RawBookmark =>
+						Boolean(item) &&
+						typeof item === 'object' &&
+						Number.isFinite((item as { timestampSeconds?: number }).timestampSeconds)
+				)
+				.map(toMarker);
+			if (!isBroadcastHost) return rawMarkers;
+			const merged: Record<string, ReturnType<typeof toMarker>> = {};
+			for (const marker of [...localMarkers, ...rawMarkers]) merged[marker.id] = marker;
+			return Object.values(merged);
+		}
+		return localMarkers;
 	});
 
 	function openBookmarkModal() {
-		if (!audioStore.currentTrack) return;
-		bookmarkNote = '';
-		bookmarkStart = Math.floor(audioStore.currentTime);
-		bookmarkEnd = null;
-		hasBookmarkEnd = false;
+		const track = audioStore.currentTrack;
+		if (!track) return;
+		bookmarkTarget = {
+			title: track.title ?? strings.player.chapterFallback,
+			subtitle: track.album ?? strings.player.volumeFallback,
+			audioUrl: track.url ?? null,
+			durationSeconds: audioStore.duration || Number(track.duration ?? 0) || 300,
+			initialStart: Math.floor(audioStore.currentTime),
+			initialEnd: null,
+			initialNote: ''
+		};
 		isBookmarkSaved = false;
 		isBookmarkModalOpen = true;
 	}
 
-	async function handleSaveBookmark() {
+	async function handleSaveBookmark(payload: BookmarkSavePayload) {
 		if (!audioStore.currentTrack) return;
 		isSavingBookmark = true;
 		try {
@@ -152,9 +242,9 @@
 					typeof audioStore.currentTrack.versionId === 'string'
 						? audioStore.currentTrack.versionId
 						: 'default',
-				timestampSeconds: bookmarkStart,
-				endTimestampSeconds: hasBookmarkEnd ? bookmarkEnd : null,
-				note: bookmarkNote,
+				timestampSeconds: payload.timestampSeconds,
+				endTimestampSeconds: payload.endTimestampSeconds,
+				note: payload.note,
 				...(typeof audioStore.currentTrack.broadcastId === 'string'
 					? {
 							broadcastId: audioStore.currentTrack.broadcastId,
@@ -284,12 +374,12 @@
 	<div class="flex items-center justify-center gap-3">
 		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-right" />
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-4 text-center">
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack />{/if}
 				<AudioPlayer.Rewind />
 			{/if}
 			<AudioPlayer.Play />
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				<AudioPlayer.FastForward />
 				{#if !isBroadcast}<AudioPlayer.SkipForward />{/if}
 			{/if}
@@ -303,12 +393,12 @@
 	<div class="flex w-full items-center justify-center gap-2">
 		<AudioPlayer.TimeDisplay class="w-[4.25rem] shrink-0 text-right text-xs" />
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2">
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack size="sm" />{/if}
 				<AudioPlayer.Rewind size="sm" />
 			{/if}
 			<AudioPlayer.Play />
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				<AudioPlayer.FastForward size="sm" />
 				{#if !isBroadcast}<AudioPlayer.SkipForward size="sm" />{/if}
 			{/if}
@@ -319,7 +409,7 @@
 
 {#if audioStore.queue.length > 0}
 	<AudioPlayer.Root
-		class="global-audio-player sticky bottom-0 z-40 w-full rounded-none border-t bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40"
+		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-t bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40"
 	>
 		<!-- Undo seek floating badge -->
 		{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
@@ -349,9 +439,12 @@
 			</div>
 		{/if}
 
-		<!-- Read-only progress for live; the normal seek bar stays hidden. -->
-		{#if isLiveBroadcast}
-			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2" aria-hidden="true">
+		<!-- Read-only progress for listeners; the host gets the normal seek bar. -->
+		{#if isLiveBroadcast && !isBroadcastHost}
+			<div
+				class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip"
+				aria-hidden="true"
+			>
 				<div class="relative h-1 w-full overflow-hidden bg-muted">
 					<div
 						class="h-full bg-primary transition-[width]"
@@ -364,11 +457,18 @@
 							title="Иллюстрация"
 						></span>
 					{/each}
+					{#each bookmarkMarkers as marker (marker.id)}
+						<span
+							class="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-sky-400"
+							style="left: {marker.percent}%"
+							title={marker.note}
+						></span>
+					{/each}
 				</div>
 			</div>
 		{:else}
-			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2">
-				<div class="relative">
+			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip">
+				<div class="relative w-full">
 					<AudioPlayer.SeekBar class="relative z-[80]" markers={bookmarkMarkers} />
 					<div
 						class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1 -translate-y-1/2 overflow-hidden"
@@ -390,7 +490,7 @@
 			<AudioPlayer.ControlBar class="relative flex items-center justify-between">
 				<div class="flex w-fit min-w-0 items-center gap-2">
 					{@render shortBookInfo()}
-					{#if !isLiveBroadcast}
+					{#if !isLiveBroadcast || isBroadcastHost}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -420,8 +520,8 @@
 				</div>
 
 				<div class="flex w-1/4 items-center justify-end gap-2">
-					{#if !isLiveBroadcast}
-						<AudioPlayer.Download />
+					{#if !isLiveBroadcast || isBroadcastHost}
+						{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 						<AudioPlayer.SleepTimer />
 						<AudioPlayer.Speed />
 					{/if}
@@ -431,7 +531,7 @@
 		</div>
 
 		<!-- ── Mobile ── -->
-		<div class="player-mobile block md:hidden">
+		<div class="player-mobile block pb-[env(safe-area-inset-bottom)] md:hidden">
 			<Drawer.Root bind:open={isDrawerOpen}>
 				<Drawer.Trigger class="w-full">
 					{#snippet child({ props })}
@@ -579,7 +679,7 @@
 						</div>
 
 						<!-- Secondary controls -->
-						{#if !isLiveBroadcast}
+						{#if !isLiveBroadcast || isBroadcastHost}
 							<div
 								class="flex items-center justify-evenly gap-2 pt-2 max-lg:landscape:col-start-2 max-lg:landscape:row-start-4 max-lg:landscape:justify-start max-lg:landscape:gap-4"
 							>
@@ -602,7 +702,7 @@
 										{strings.player.addBookmark}
 									</Tooltip.Content>
 								</Tooltip.Root>
-								<AudioPlayer.Download />
+								{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 								<AudioPlayer.SleepTimer class="flex" />
 								<AudioPlayer.Speed class="flex" />
 							</div>
@@ -614,83 +714,15 @@
 	</AudioPlayer.Root>
 {/if}
 
-<!-- Add Bookmark Dialog -->
-<Dialog.Root bind:open={isBookmarkModalOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>{strings.bookmarks.addModalTitle}</Dialog.Title>
-			<Dialog.Description>{strings.bookmarks.addModalDescription}</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-4 py-2">
-			<div
-				class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 p-3"
-			>
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm font-semibold">
-						{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-					</p>
-					<p class="truncate text-xs text-muted-foreground">
-						{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
-					</p>
-				</div>
-			</div>
-
-			<div class="space-y-3">
-				<TimecodeInput
-					label="Начало"
-					value={bookmarkStart}
-					onchange={(value) => {
-						bookmarkStart = value;
-						if (bookmarkEnd !== null && bookmarkEnd <= value) {
-							bookmarkEnd = null;
-							hasBookmarkEnd = false;
-						}
-					}}
-				/>
-				<div class="space-y-1.5">
-					<label class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-						<input
-							type="checkbox"
-							checked={hasBookmarkEnd}
-							onchange={(event) => {
-								hasBookmarkEnd = event.currentTarget.checked;
-								if (hasBookmarkEnd && bookmarkEnd === null) bookmarkEnd = bookmarkStart + 30;
-							}}
-						/>
-						Конец фрагмента
-					</label>
-					{#if hasBookmarkEnd}
-						<TimecodeInput
-							label="Конец"
-							value={bookmarkEnd ?? bookmarkStart + 30}
-							min={bookmarkStart + 1}
-							onchange={(value) => (bookmarkEnd = value)}
-						/>
-					{:else}
-						<p class="text-xs text-muted-foreground">До конца главы</p>
-					{/if}
-				</div>
-			</div>
-
-			<div class="space-y-1.5">
-				<label for="bookmark-note" class="text-xs font-medium text-muted-foreground">
-					{strings.bookmarks.noteLabel}
-				</label>
-				<Input
-					id="bookmark-note"
-					bind:value={bookmarkNote}
-					placeholder={strings.player.bookmarkNotePlaceholder}
-					maxlength={500}
-				/>
-			</div>
-		</div>
-		<Dialog.Footer class="flex flex-wrap gap-2 sm:justify-end">
-			<Button variant="outline" onclick={() => (isBookmarkModalOpen = false)}>
-				{strings.common.cancel}
-			</Button>
-			<Button onclick={handleSaveBookmark} disabled={isSavingBookmark}>
-				{isBookmarkSaved ? strings.player.bookmarkSaved : strings.bookmarks.saveBookmark}
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<!-- Add Bookmark Dialog with visual timeline -->
+<BookmarkEditorModal
+	bind:open={isBookmarkModalOpen}
+	mode="create"
+	target={bookmarkTarget}
+	saving={isSavingBookmark}
+	saved={isBookmarkSaved}
+	onSave={handleSaveBookmark}
+	onClose={() => {
+		bookmarkTarget = null;
+	}}
+/>

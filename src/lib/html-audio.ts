@@ -29,6 +29,7 @@ export type Track = {
 
 import { createLogger } from './logger';
 import { opfsAudioFileName } from './audio-version';
+import { getMediaUrlCandidates } from './utils/mirror';
 const log = createLogger('Audio');
 
 type LoadParams = {
@@ -227,88 +228,114 @@ class HtmlAudio {
 				this.currentBlobUrl = finalUrl;
 			}
 
-			if (audio.src === finalUrl || (audio.src === url && finalUrl === url)) {
+			const urlsToTry = finalUrl.startsWith('blob:') ? [finalUrl] : getMediaUrlCandidates(finalUrl);
+			const candidates = urlsToTry.length > 0 ? urlsToTry : [finalUrl];
+
+			if (
+				audio.src === candidates[0] ||
+				(candidates.includes(audio.src) && finalUrl === url && audio.readyState >= 1)
+			) {
 				if (audio.currentTime !== startTime && !isLiveStream) audio.currentTime = startTime;
 				return;
 			}
 
-			audio.pause();
-			audio.src = '';
-			audio.src = finalUrl;
-			audio.preload = 'auto';
-
 			const loadTimeout = isLiveStream ? this.LOAD_TIMEOUT_LIVE : this.LOAD_TIMEOUT_NORMAL;
+			let lastError: unknown = null;
 
-			await new Promise<void>((resolve, reject) => {
-				let timeoutId: ReturnType<typeof setTimeout> | null = null;
-				let isResolved = false;
+			for (let idx = 0; idx < candidates.length; idx += 1) {
+				const candidateUrl = candidates[idx];
+				if (seq !== this.loadSeq) return;
 
-				const cleanup = () => {
-					if (timeoutId) {
-						clearTimeout(timeoutId);
-						timeoutId = null;
+				audio.pause();
+				audio.src = '';
+				audio.src = candidateUrl;
+				audio.preload = 'auto';
+
+				try {
+					await new Promise<void>((resolve, reject) => {
+						let timeoutId: ReturnType<typeof setTimeout> | null = null;
+						let isResolved = false;
+
+						const cleanup = () => {
+							if (timeoutId) {
+								clearTimeout(timeoutId);
+								timeoutId = null;
+							}
+							audio.removeEventListener('loadedmetadata', handleLoadSuccess);
+							audio.removeEventListener('canplay', handleLoadSuccess);
+							audio.removeEventListener('canplaythrough', handleLoadSuccess);
+							audio.removeEventListener('error', handleErrorLoading);
+							if (this.abortPendingLoad === handleAbort) {
+								this.abortPendingLoad = null;
+							}
+						};
+
+						const handleAbort = () => {
+							if (isResolved) return;
+							isResolved = true;
+							cleanup();
+							resolve();
+						};
+
+						const handleTimeout = () => {
+							if (isResolved) return;
+							isResolved = true;
+							cleanup();
+							if (seq !== this.loadSeq) {
+								resolve();
+								return;
+							}
+							reject(new Error(`Audio load timeout (${loadTimeout / 1000}s)`));
+						};
+
+						const handleLoadSuccess = () => {
+							if (isResolved) return;
+							isResolved = true;
+							cleanup();
+							if (seq !== this.loadSeq) {
+								resolve();
+								return;
+							}
+							if (startTime > 0 && !isLiveStream) audio.currentTime = startTime;
+							resolve();
+						};
+
+						const handleErrorLoading = () => {
+							if (isResolved) return;
+							isResolved = true;
+							cleanup();
+							if (seq !== this.loadSeq) {
+								resolve();
+								return;
+							}
+							const error = audio.error;
+							reject(
+								new Error(
+									`Audio load failed: ${error?.message || `code ${error?.code ?? 'unknown'}`}`
+								)
+							);
+						};
+
+						this.abortPendingLoad = handleAbort;
+						timeoutId = setTimeout(handleTimeout, loadTimeout);
+						audio.addEventListener('loadedmetadata', handleLoadSuccess);
+						audio.addEventListener('canplay', handleLoadSuccess);
+						audio.addEventListener('canplaythrough', handleLoadSuccess);
+						audio.addEventListener('error', handleErrorLoading);
+						audio.load();
+					});
+					lastError = null;
+					break;
+				} catch (err) {
+					lastError = err;
+					if (seq !== this.loadSeq) return;
+					if (idx + 1 < candidates.length) {
+						log.warn(`Audio candidate failed (${candidateUrl}), trying fallback mirror/proxy`);
 					}
-					audio.removeEventListener('loadedmetadata', handleLoadSuccess);
-					audio.removeEventListener('canplay', handleLoadSuccess);
-					audio.removeEventListener('canplaythrough', handleLoadSuccess);
-					audio.removeEventListener('error', handleErrorLoading);
-					if (this.abortPendingLoad === handleAbort) {
-						this.abortPendingLoad = null;
-					}
-				};
+				}
+			}
 
-				const handleAbort = () => {
-					if (isResolved) return;
-					isResolved = true;
-					cleanup();
-					resolve();
-				};
-
-				const handleTimeout = () => {
-					if (isResolved) return;
-					isResolved = true;
-					cleanup();
-					if (seq !== this.loadSeq) {
-						resolve();
-						return;
-					}
-					reject(new Error(`Audio load timeout (${loadTimeout / 1000}s)`));
-				};
-
-				const handleLoadSuccess = () => {
-					if (isResolved) return;
-					isResolved = true;
-					cleanup();
-					if (seq !== this.loadSeq) {
-						resolve();
-						return;
-					}
-					if (startTime > 0 && !isLiveStream) audio.currentTime = startTime;
-					resolve();
-				};
-
-				const handleErrorLoading = () => {
-					if (isResolved) return;
-					isResolved = true;
-					cleanup();
-					if (seq !== this.loadSeq) {
-						resolve();
-						return;
-					}
-					const error = audio.error;
-					reject(
-						new Error(`Audio load failed: ${error?.message || `code ${error?.code ?? 'unknown'}`}`)
-					);
-				};
-
-				this.abortPendingLoad = handleAbort;
-				timeoutId = setTimeout(handleTimeout, loadTimeout);
-				audio.addEventListener('loadedmetadata', handleLoadSuccess);
-				audio.addEventListener('canplay', handleLoadSuccess);
-				audio.addEventListener('canplaythrough', handleLoadSuccess);
-				audio.addEventListener('error', handleErrorLoading);
-				audio.load();
-			});
+			if (lastError) throw lastError;
 		} catch (error) {
 			if (seq !== this.loadSeq) return;
 			log.error('Ошибка в процессе загрузки аудио:', error);

@@ -23,6 +23,10 @@ export const GET: RequestHandler = async () => {
 			endedAt: state.endedAt?.toISOString() ?? null,
 			publishedAt: state.publishedAt?.toISOString() ?? null,
 			kind: broadcastKind(state, now),
+			hostUserId: state.hostUserId,
+			hostName: state.hostName,
+			versionId: state.versionId,
+			versionTitle: state.versionTitle,
 			listeners,
 			participants
 		},

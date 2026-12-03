@@ -24,6 +24,8 @@
 		RefreshCw,
 		Search,
 		Settings2,
+		SlidersHorizontal,
+		Trash2,
 		Users,
 		Wallet
 	} from '@lucide/svelte';
@@ -44,6 +46,16 @@
 	let grantNote = $state('');
 	let grantIdempotencyKey = $state('');
 	let grantSubmitting = $state(false);
+	let adjustOpen = $state(false);
+	let adjustUser = $state<UserRow | null>(null);
+	let adjustSubMode = $state<'delta_days' | 'exact_date' | 'clear'>('delta_days');
+	let adjustDeltaDays = $state(-30);
+	let adjustExactDate = $state('');
+	let adjustSubNote = $state('');
+	let adjustSubSubmitting = $state(false);
+	let adjustDeltaRub = $state(-500);
+	let adjustDonationNote = $state('');
+	let adjustDonationSubmitting = $state(false);
 	// eslint-disable-next-line svelte/prefer-writable-derived -- modal needs a writable binding
 	let detailsOpen = $state(false);
 	let subscriptionFilter = $state<SubscriptionFilter>('all');
@@ -222,6 +234,24 @@
 		if (data.selectedUser) openGrant(data.selectedUser);
 	}
 
+	function openAdjust(item: UserRow) {
+		if (detailsOpen) closeDetails();
+		adjustUser = item;
+		adjustSubMode = item.subscription?.isLifetime ? 'exact_date' : 'delta_days';
+		adjustDeltaDays = -30;
+		adjustExactDate = item.subscription?.expiresAt
+			? new Date(item.subscription.expiresAt).toISOString().slice(0, 10)
+			: new Date().toISOString().slice(0, 10);
+		adjustSubNote = '';
+		adjustDeltaRub = -500;
+		adjustDonationNote = '';
+		adjustOpen = true;
+	}
+
+	function openAdjustForSelected() {
+		if (data.selectedUser) openAdjust(data.selectedUser);
+	}
+
 	function openDetails(userId: string) {
 		const params = new SvelteURLSearchParams(window.location.search);
 		params.set('user', userId);
@@ -374,6 +404,14 @@
 				return 'Подписка восстановлена';
 			case 'set_expiry':
 				return 'Изменена дата окончания';
+			case 'adjust': {
+				const d = event.days ?? 0;
+				return `Корректировка подписки (${d > 0 ? '+' : ''}${d} ${pluralDays(Math.abs(d))})`;
+			}
+			case 'donation_adjust': {
+				const amt = event.amountRub ?? 0;
+				return `Корректировка донатов (${amt > 0 ? '+' : ''}${amt.toLocaleString('ru-RU')} ₽)`;
+			}
 			case 'block':
 				return 'Подписка заблокирована';
 			case 'unblock':
@@ -769,6 +807,11 @@
 											<MoreHorizontal class="h-4 w-4" />
 										</DropdownMenu.Trigger>
 										<DropdownMenu.Content align="end" class="w-56">
+											<DropdownMenu.Item onSelect={() => openAdjust(item)}>
+												<SlidersHorizontal class="h-4 w-4" />
+												Скорректировать баланс / срок
+											</DropdownMenu.Item>
+											<DropdownMenu.Separator />
 											<DropdownMenu.Item
 												onSelect={() =>
 													requestRoleChange(item, item.role === 'admin' ? 'user' : 'admin')}
@@ -1064,6 +1107,9 @@
 					<Button size="sm" onclick={openGrantForSelected} class="gap-1"
 						><Gift class="h-3.5 w-3.5" />Выдать</Button
 					>
+					<Button size="sm" variant="outline" onclick={openAdjustForSelected} class="gap-1"
+						><SlidersHorizontal class="h-3.5 w-3.5" />Корректировка</Button
+					>
 					<form method="POST" action="?/check" use:enhance>
 						<input type="hidden" name="userId" value={selected.id} />
 						<Button type="submit" size="sm" variant="outline" class="gap-1"
@@ -1122,6 +1168,50 @@
 				</div>
 			</div>
 
+			{#if data.selectedDonations && data.selectedDonations.length > 0}
+				<div>
+					<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+						<Wallet class="h-4 w-4" />Учтённые донаты ({data.selectedDonations.length})
+					</h3>
+					<div class="max-h-44 space-y-1 overflow-y-auto rounded-lg border p-2">
+						{#each data.selectedDonations as donation (donation.id)}
+							<div
+								class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
+							>
+								<div class="min-w-0">
+									<p class="font-semibold">
+										{formatMoney(donation.amountRub)} ₽
+										<span class="font-normal text-muted-foreground">· {donation.source}</span>
+									</p>
+									{#if donation.note}
+										<p class="truncate text-[10px] text-muted-foreground">{donation.note}</p>
+									{/if}
+								</div>
+								<div class="flex shrink-0 items-center gap-2">
+									<time class="text-[10px] text-muted-foreground"
+										>{formatDateTime(donation.createdAt)}</time
+									>
+									<form method="POST" action="?/deleteDonation" use:enhance>
+										<input type="hidden" name="userId" value={selected.id} />
+										<input type="hidden" name="donationId" value={donation.id} />
+										<Button
+											type="submit"
+											size="icon"
+											variant="ghost"
+											class="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+											title="Удалить ошибочную запись доната"
+											aria-label="Удалить запись доната"
+										>
+											<Trash2 class="h-3.5 w-3.5" />
+										</Button>
+									</form>
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
 			<div>
 				<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
 					<History class="h-4 w-4" />История
@@ -1155,6 +1245,165 @@
 			<div class="flex justify-end">
 				<Button variant="outline" onclick={closeDetails}>Закрыть</Button>
 			</div>
+		</div>
+	{/if}
+</BaseModal>
+
+<BaseModal
+	bind:open={adjustOpen}
+	title="Корректировка подписки и донатов"
+	description={adjustUser ? `${adjustUser.name} · ${identityFor(adjustUser)}` : undefined}
+	widthClass="sm:max-w-lg"
+>
+	{#if adjustUser}
+		<div class="space-y-5 py-1">
+			<!-- Subscription adjustment -->
+			<form
+				method="POST"
+				action="?/adjustSubscription"
+				use:enhance={() => {
+					adjustSubSubmitting = true;
+					return async ({ result, update }) => {
+						await update();
+						adjustSubSubmitting = false;
+						if (result.type === 'success') adjustOpen = false;
+					};
+				}}
+				class="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4"
+			>
+				<input type="hidden" name="userId" value={adjustUser.id} />
+				<input type="hidden" name="mode" value={adjustSubMode} />
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="text-sm font-semibold">Подписка</h3>
+					<span class="text-xs text-muted-foreground">{currentSubscriptionLabel(adjustUser)}</span>
+				</div>
+
+				<div class="grid grid-cols-3 gap-1.5">
+					<Button
+						type="button"
+						size="sm"
+						variant={adjustSubMode === 'delta_days' ? 'default' : 'outline'}
+						class="h-8 text-xs"
+						disabled={Boolean(adjustUser.subscription?.isLifetime)}
+						onclick={() => (adjustSubMode = 'delta_days')}
+					>
+						+/- дни
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant={adjustSubMode === 'exact_date' ? 'default' : 'outline'}
+						class="h-8 text-xs"
+						onclick={() => (adjustSubMode = 'exact_date')}
+					>
+						Точная дата
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant={adjustSubMode === 'clear' ? 'destructive' : 'outline'}
+						class="h-8 text-xs"
+						onclick={() => (adjustSubMode = 'clear')}
+					>
+						Сбросить
+					</Button>
+				</div>
+
+				{#if adjustSubMode === 'delta_days'}
+					<label class="block space-y-1 text-xs">
+						<span class="text-muted-foreground"
+							>Сдвиг срока в днях (отрицательное число списывает дни)</span
+						>
+						<Input
+							name="deltaDays"
+							type="number"
+							bind:value={adjustDeltaDays}
+							placeholder="-30"
+							required
+						/>
+					</label>
+				{:else if adjustSubMode === 'exact_date'}
+					<label class="block space-y-1 text-xs">
+						<span class="text-muted-foreground"
+							>Новая дата окончания (снимет вечную подписку, если была)</span
+						>
+						<Input name="exactDate" type="date" bind:value={adjustExactDate} required />
+					</label>
+				{:else}
+					<p class="text-xs text-destructive">
+						Полностью очистит ручной срок и снимет флаг вечной подписки (Boosty-источники не
+						затрагиваются).
+					</p>
+				{/if}
+
+				<label class="block space-y-1 text-xs">
+					<span class="text-muted-foreground">Причина корректировки</span>
+					<Input
+						name="note"
+						bind:value={adjustSubNote}
+						placeholder="Например: ошибка при ручной выдаче"
+						maxlength={500}
+					/>
+				</label>
+
+				<div class="flex justify-end">
+					<Button type="submit" size="sm" disabled={adjustSubSubmitting}>
+						{adjustSubSubmitting ? 'Сохранение…' : 'Применить к подписке'}
+					</Button>
+				</div>
+			</form>
+
+			<!-- Donation balance adjustment -->
+			<form
+				method="POST"
+				action="?/adjustDonations"
+				use:enhance={() => {
+					adjustDonationSubmitting = true;
+					return async ({ result, update }) => {
+						await update();
+						adjustDonationSubmitting = false;
+						if (result.type === 'success') adjustOpen = false;
+					};
+				}}
+				class="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4"
+			>
+				<input type="hidden" name="userId" value={adjustUser.id} />
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="text-sm font-semibold">Баланс донатов</h3>
+					<span class="font-mono text-xs font-semibold">
+						Сейчас: {formatMoney(adjustUser.donations.totalRub)} ₽
+					</span>
+				</div>
+
+				<label class="block space-y-1 text-xs">
+					<span class="text-muted-foreground"
+						>Корректировка суммы в ₽ (например, -500 для списания ошибки или 500 для доначисления)</span
+					>
+					<Input
+						name="deltaRub"
+						type="number"
+						bind:value={adjustDeltaRub}
+						placeholder="-500"
+						required
+					/>
+				</label>
+
+				<label class="block space-y-1 text-xs">
+					<span class="text-muted-foreground">Причина корректировки</span>
+					<Input
+						name="note"
+						bind:value={adjustDonationNote}
+						placeholder="Например: ошибочная сумма доната"
+						maxlength={500}
+					/>
+				</label>
+
+				<div class="flex justify-end">
+					<Button type="submit" size="sm" variant="secondary" disabled={adjustDonationSubmitting}>
+						{adjustDonationSubmitting ? 'Сохранение…' : 'Скорректировать донаты'}
+					</Button>
+				</div>
+			</form>
 		</div>
 	{/if}
 </BaseModal>

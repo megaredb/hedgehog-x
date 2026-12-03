@@ -15,14 +15,16 @@ async function queueCount(page: Page): Promise<number> {
 			req.onerror = () => reject(req.error);
 			req.onsuccess = () => resolve(req.result);
 		});
-		const count = await new Promise<number>((resolve, reject) => {
+		const items = await new Promise<Array<{ action?: string }>>((resolve, reject) => {
 			const tx = db.transaction('syncQueue', 'readonly');
-			const req = tx.objectStore('syncQueue').count();
-			req.onsuccess = () => resolve(req.result);
+			const req = tx.objectStore('syncQueue').getAll();
+			req.onsuccess = () => resolve(req.result as Array<{ action?: string }>);
 			req.onerror = () => reject(req.error);
 		});
 		db.close();
-		return count;
+		return items.filter(
+			(item) => item.action === 'ADD_BOOKMARK' || item.action === 'REMOVE_BOOKMARK'
+		).length;
 	});
 }
 
@@ -49,7 +51,9 @@ test.describe('P0-03: bookmark offline queue', () => {
 
 		await page.route('**/api/user/sync', async (route) => {
 			if (route.request().method() === 'POST') {
-				posted = route.request().postDataJSON() as Record<string, unknown>;
+				const body = route.request().postDataJSON() as Record<string, unknown>;
+				// Several queues flush concurrently; keep the bookmark batch for assertions.
+				if (body?.bookmarkUpdates) posted = body;
 				await route.fulfill({
 					status: 200,
 					contentType: 'application/json',

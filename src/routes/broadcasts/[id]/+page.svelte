@@ -9,20 +9,31 @@
 	import { htmlAudio } from '$lib/html-audio.js';
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
 	import { audioVersionKey } from '$lib/audio-version';
+	import { db } from '$lib/client/db';
+	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { saveBroadcastChat } from '$lib/client/broadcast-chat';
+	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
+	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Switch } from '$lib/components/ui/switch';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
+	import BookmarkEditorModal, {
+		type BookmarkEditorTarget,
+		type BookmarkSavePayload
+	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import {
+		Bookmark as BookmarkIcon,
 		Check,
 		Coins,
-		Heart,
+		Eye,
+		EyeOff,
 		Image as ImageIcon,
 		Info,
 		Link as LinkIcon,
@@ -30,10 +41,12 @@
 		MessageCircle,
 		Minimize2,
 		Paperclip,
+		Pencil,
 		Reply,
+		Share2,
 		Play,
-		Radio,
 		Send,
+		Trash2,
 		Users,
 		X,
 		ZoomIn
@@ -70,6 +83,22 @@
 
 	let { data }: { data: PageData } = $props();
 	let broadcast = $state(untrack(() => data.broadcast));
+	const broadcastBookmarksQuery = useDexie(
+		() => db.bookmarks.where('chapterId').equals(broadcast.chapterId).toArray(),
+		() => [],
+		() => broadcast.chapterId
+	);
+	let liveHostBookmarks = $state(untrack(() => data.hostBookmarks ?? []));
+	let showBroadcastBookmarks = $state(true);
+	let bookmarksFetchedAt = 0;
+	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
+	let ownClipIds = $state<string[]>([]);
+	let bookmarkStatus = $state<string | null>(null);
+	let clipSaveStatus = $state<Record<string, string>>({});
+	let bookmarkEditOpen = $state(false);
+	let bookmarkEditTarget = $state<BookmarkEditorTarget | null>(null);
+	let editingBookmarkId = $state<string | null>(null);
+	let bookmarkBusy = $state(false);
 	let kind = $state(untrack(() => data.kind));
 	let messages = $state<ChatMessage[]>(untrack(() => data.messages as unknown as ChatMessage[]));
 	let listeners = $state(untrack(() => data.listeners ?? 0));
@@ -162,6 +191,7 @@
 	let attachMenuEl = $state<HTMLDivElement | null>(null);
 	let mentionMode = $state<'users' | 'illustrations' | 'donate' | null>(null);
 	let mentionQuery = $state('');
+	let mentionActiveIndex = $state(0);
 	let mentionSource = $state<'typing' | 'button' | null>(null);
 	let mentionTags = $state<string[]>([]);
 	let inputMirrorEl = $state<HTMLDivElement | null>(null);
@@ -187,6 +217,12 @@
 	function setMobileTab(tab: MobileTab) {
 		closeChatOverlays();
 		mobileTab = tab;
+		updateTabQuery('tab', tab);
+	}
+
+	function setDesktopTab(tab: DesktopTab) {
+		closeChatOverlays();
+		desktopTab = tab;
 		updateTabQuery('tab', tab);
 	}
 
@@ -230,18 +266,35 @@
 	let timingIllustrations = $state(true);
 	let chatByRecording = $state(false);
 	let isLightboxOpen = $state(false);
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'donate';
-	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate';
-	const MOBILE_TABS: MobileTab[] = ['overview', 'illustrations', 'chat', 'info', 'donate'];
-	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate'];
+	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
+	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
+	const MOBILE_TABS: MobileTab[] = [
+		'overview',
+		'illustrations',
+		'chat',
+		'info',
+		'bookmarks',
+		'donate'
+	];
+	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate', 'bookmarks'];
 	function normalizeMobileTab(value: string | null): MobileTab {
 		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
 	}
 	function normalizeLandscapeTab(value: string | null): LandscapeTab {
 		return LANDSCAPE_TABS.includes(value as LandscapeTab) ? (value as LandscapeTab) : 'chat';
 	}
+	function normalizeDesktopTab(value: string | null): DesktopTab {
+		return value === 'info' || value === 'bookmarks' ? value : 'chat';
+	}
 	const initialMobileTab = untrack(() => page.url.searchParams.get('tab'));
 	const initialLandscapeTab = untrack(() => page.url.searchParams.get('ltab'));
+	const initialIsHost = untrack(() => Boolean(data.isHost));
+	type DesktopTab = 'chat' | 'info' | 'bookmarks';
+	let desktopTab = $state<DesktopTab>(
+		initialMobileTab === 'bookmarks' && !initialIsHost
+			? 'chat'
+			: normalizeDesktopTab(initialMobileTab)
+	);
 	let mobileTab = $state<MobileTab>(normalizeMobileTab(initialMobileTab));
 	let landscapeTab = $state<LandscapeTab>(
 		initialLandscapeTab
@@ -311,6 +364,16 @@
 	const liveOffset = $derived.by(() => {
 		void currentTime;
 		void serverNow;
+		if (broadcast.playbackPositionSeconds != null && broadcast.playbackUpdatedAt) {
+			const base = Math.max(0, broadcast.playbackPositionSeconds);
+			const elapsed = broadcast.playbackPlaying
+				? Math.max(
+						0,
+						(Date.now() - clockSkew - new Date(broadcast.playbackUpdatedAt).getTime()) / 1000
+					)
+				: 0;
+			return Math.max(0, Math.min(base + elapsed, broadcast.durationSeconds));
+		}
 		if (!broadcast.startedAt) return 0;
 		const expected = (Date.now() - clockSkew - new Date(broadcast.startedAt).getTime()) / 1000;
 		return Math.max(0, Math.min(expected, broadcast.durationSeconds));
@@ -322,7 +385,7 @@
 		return Math.max(0, startsAt - (nowMs - clockSkew));
 	});
 	const chatOpen = $derived(
-		data.chatEnabled &&
+		broadcast.chatEnabled &&
 			(kind === 'live' ||
 				(kind === 'scheduled' && timeUntilStart <= CHAT_EARLY_OPEN_MS) ||
 				(kind === 'published' && Boolean(data.chatOpen)))
@@ -344,6 +407,32 @@
 		return Number.isFinite(requested) && requested > 0 ? requested : 0;
 	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
+	const isHost = $derived(Boolean(data.isHost));
+	const canManage = $derived(Boolean(data.canManage));
+	const displayedBookmarks = $derived(
+		isHost ? (broadcastBookmarksQuery.data ?? []) : liveHostBookmarks
+	);
+
+	$effect(() => {
+		const visible = isHost ? showBroadcastBookmarks : true;
+		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastBookmarksVisible !== visible) {
+			audioStore.updateTrackMetadata({ broadcastBookmarksVisible: visible });
+		}
+	});
+	const forcedImage = $derived(
+		broadcast.activeIllustrationId
+			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
+			: null
+	);
+
+	$effect(() => {
+		const playing = audioStore.isPlaying;
+		if (playing && !listenerWasPlaying && !isHost && kind === 'live' && isCurrentBroadcast) {
+			audioStore.seek(liveOffset, false);
+		}
+		listenerWasPlaying = playing;
+	});
+	let listenerWasPlaying = $state(false);
 	const currentImage = $derived(
 		timingIllustrations
 			? [...data.images].reverse().find((image) => image.showAtSeconds <= pageTimelineTime)
@@ -402,6 +491,12 @@
 	});
 
 	$effect(() => {
+		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastHost !== isHost) {
+			audioStore.updateTrackMetadata({ broadcastHost: isHost });
+		}
+	});
+
+	$effect(() => {
 		if (
 			kind === 'published' &&
 			isCurrentBroadcast &&
@@ -423,6 +518,238 @@
 			});
 		}
 	});
+
+	function bookmarkClipKey(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}): string {
+		const range = resolveClipRangeForBookmark({
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			durationSeconds: broadcast.durationSeconds
+		});
+		return [
+			broadcast.chapterId,
+			bookmark.versionId ?? 'default',
+			range.startSeconds,
+			range.endSeconds
+		].join(':');
+	}
+
+	function sharedClipLookupKey(clip: {
+		versionId?: string;
+		startSeconds: number;
+		endSeconds: number;
+	}): string {
+		return [
+			broadcast.chapterId,
+			clip.versionId ?? 'default',
+			clip.startSeconds,
+			clip.endSeconds
+		].join(':');
+	}
+
+	function sharedClipFor(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}): { id: string; isPublic: boolean } | null {
+		return sharedClips[bookmarkClipKey(bookmark)] ?? null;
+	}
+
+	function bookmarkClipId(link: string): string | null {
+		try {
+			const base = typeof window !== 'undefined' ? window.location.origin : 'https://local';
+			const url = new URL(link, base);
+			const match = url.pathname.match(/^\/bookmarks\/([A-Za-z0-9_-]{1,16})$/);
+			return match?.[1] ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	async function saveSharedClip(clipId: string) {
+		if (clipSaveStatus[clipId]) return;
+		clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Сохраняем…' };
+		try {
+			const res = await fetch('/api/clips/' + encodeURIComponent(clipId) + '/save', {
+				method: 'POST'
+			});
+			const payload = await res.json().catch(() => null);
+			if (res.ok) {
+				clipSaveStatus = {
+					...clipSaveStatus,
+					[clipId]: payload?.alreadySaved ? 'Уже в закладках' : 'Добавлено в закладки'
+				};
+			} else {
+				clipSaveStatus = {
+					...clipSaveStatus,
+					[clipId]: payload?.needsSubscription ? 'Нужна подписка' : 'Не удалось сохранить'
+				};
+			}
+		} catch {
+			clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Ошибка сети' };
+		}
+	}
+
+	function isOwnSharedClip(clipId: string): boolean {
+		return ownClipIds.includes(clipId);
+	}
+
+	async function loadSharedClips() {
+		if (!data.isAuthenticated) return;
+		try {
+			const res = await fetch('/api/clips', { cache: 'no-store' });
+			if (!res.ok) return;
+			const payload = await res.json();
+			ownClipIds = Array.isArray(payload.clips)
+				? payload.clips.map((clip: { id: string }) => clip.id)
+				: [];
+			if (!isHost) return;
+			const map: Record<string, { id: string; isPublic: boolean }> = {};
+			for (const clip of payload.clips ?? []) {
+				map[sharedClipLookupKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
+			}
+			sharedClips = map;
+		} catch {
+			// Best effort.
+		}
+	}
+
+	$effect(() => {
+		if (data.isAuthenticated) void loadSharedClips();
+	});
+
+	function seekBookmark(bookmark: { timestampSeconds: number }) {
+		if (!isCurrentBroadcast) {
+			startListening();
+			setTimeout(() => audioStore.seek(bookmark.timestampSeconds), 350);
+			return;
+		}
+		audioStore.seek(bookmark.timestampSeconds);
+	}
+
+	async function copyBookmarkLink(clipId: string) {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) {
+			bookmarkStatus = 'Ссылка: ' + location.origin + '/bookmarks/' + clipId;
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(location.origin + '/bookmarks/' + clipId);
+			bookmarkStatus = 'Ссылка на закладку скопирована';
+		} catch {
+			bookmarkStatus = 'Не удалось скопировать ссылку';
+		}
+	}
+
+	async function shareBookmark(bookmark: {
+		timestampSeconds: number;
+		versionId?: string;
+		endTimestampSeconds?: number | null;
+		note?: string | null;
+	}) {
+		bookmarkStatus = null;
+		const existing = sharedClipFor(bookmark);
+		if (existing) {
+			if (!existing.isPublic) {
+				const res = await fetch('/api/clips/' + existing.id, {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ isPublic: true })
+				});
+				if (!res.ok) {
+					bookmarkStatus = 'Не удалось открыть публичный доступ';
+					return;
+				}
+				sharedClips = {
+					...sharedClips,
+					[bookmarkClipKey(bookmark)]: { ...existing, isPublic: true }
+				};
+			}
+			await copyBookmarkLink(existing.id);
+			return;
+		}
+		bookmarkBusy = true;
+		const result = await shareBookmarkClip({
+			chapterId: broadcast.chapterId,
+			versionId: bookmark.versionId,
+			startSeconds: bookmark.timestampSeconds,
+			endSeconds: bookmark.endTimestampSeconds,
+			note: bookmark.note
+		});
+		bookmarkBusy = false;
+		if (!result.ok) {
+			bookmarkStatus = result.error;
+			return;
+		}
+		sharedClips = {
+			...sharedClips,
+			[bookmarkClipKey(bookmark)]: { id: result.id, isPublic: true }
+		};
+		bookmarkStatus = result.copied ? 'Ссылка на закладку скопирована' : 'Ссылка: ' + result.url;
+	}
+
+	async function toggleBookmarkPublic(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}) {
+		const clip = sharedClipFor(bookmark);
+		if (!clip) return;
+		const isPublic = !clip.isPublic;
+		const res = await fetch('/api/clips/' + clip.id, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ isPublic })
+		});
+		if (res.ok) {
+			sharedClips = {
+				...sharedClips,
+				[bookmarkClipKey(bookmark)]: { ...clip, isPublic }
+			};
+			bookmarkStatus = isPublic
+				? 'Публичный доступ включён'
+				: 'Публичный доступ по ссылке выключен';
+		}
+	}
+
+	function editBookmark(bookmark: {
+		id: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+		note?: string | null;
+	}) {
+		editingBookmarkId = bookmark.id;
+		bookmarkEditTarget = {
+			title: broadcast.title,
+			subtitle: broadcast.chapterTitle,
+			audioUrl: broadcast.audioUrl,
+			durationSeconds: broadcast.durationSeconds,
+			initialStart: bookmark.timestampSeconds,
+			initialEnd: bookmark.endTimestampSeconds ?? null,
+			initialNote: bookmark.note ?? ''
+		};
+		bookmarkEditOpen = true;
+	}
+
+	async function saveBookmarkEdit(payload: BookmarkSavePayload) {
+		if (!editingBookmarkId) return;
+		bookmarkBusy = true;
+		const updated = await bookmarkService.updateBookmark(editingBookmarkId, payload);
+		bookmarkBusy = false;
+		if (!updated) {
+			bookmarkStatus = 'Не удалось изменить закладку';
+			return;
+		}
+		bookmarkEditOpen = false;
+		bookmarkStatus = 'Закладка обновлена';
+	}
+
+	async function removeBookmark(bookmark: { id: string }) {
+		await bookmarkService.deleteBookmark(bookmark.id);
+		bookmarkStatus = 'Закладка удалена';
+	}
 
 	const newestMessages = $derived([...visibleMessages].reverse());
 
@@ -595,6 +922,7 @@
 			mentionMode = 'users';
 			mentionSource = 'typing';
 			mentionQuery = match[1] ?? '';
+			mentionActiveIndex = 0;
 			attachMenuOpen = false;
 		} else if (mentionSource === 'typing') {
 			mentionMode = null;
@@ -617,6 +945,7 @@
 		mentionMode = null;
 		mentionSource = null;
 		mentionQuery = '';
+		mentionActiveIndex = 0;
 		await tick();
 		input?.focus();
 		input?.setSelectionRange(chatText.length, chatText.length);
@@ -704,6 +1033,23 @@
 		pendingIllustrations = pendingIllustrations.filter((image) => image.id !== id);
 	}
 
+	function cycleMention(delta: number) {
+		const list = filteredParticipants;
+		if (!list.length) return;
+		if (list.length === 1) {
+			void insertUserMention(list[0].name);
+			return;
+		}
+		mentionActiveIndex = (mentionActiveIndex + delta + list.length) % list.length;
+	}
+
+	function chooseActiveMention() {
+		const list = filteredParticipants;
+		if (!list.length) return;
+		const participant = list[Math.min(mentionActiveIndex, list.length - 1)];
+		if (participant) void insertUserMention(participant.name);
+	}
+
 	function handleChatKeydown(event: KeyboardEvent) {
 		if (event.key === 'Backspace' && removeMentionTag('backspace')) {
 			event.preventDefault();
@@ -711,6 +1057,32 @@
 		}
 		if (event.key === 'Delete' && removeMentionTag('delete')) {
 			event.preventDefault();
+			return;
+		}
+		if (mentionMode === 'users') {
+			if (event.key === 'Tab') {
+				event.preventDefault();
+				cycleMention(event.shiftKey ? -1 : 1);
+				return;
+			}
+			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+				event.preventDefault();
+				cycleMention(event.key === 'ArrowDown' ? 1 : -1);
+				return;
+			}
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				chooseActiveMention();
+				return;
+			}
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				mentionMode = null;
+				mentionSource = null;
+				mentionQuery = '';
+				return;
+			}
+			// Let the user keep typing so the suggestion list filters.
 			return;
 		}
 		if (mentionMode) {
@@ -823,6 +1195,9 @@
 					broadcastVolumeTitle: broadcast.volumeTitle,
 					broadcastCoverUrl: broadcast.coverUrl,
 					broadcastLive: kind === 'live',
+					broadcastHost: isHost,
+					broadcastBookmarks: liveHostBookmarks,
+					broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
 					broadcastStartedAt: broadcast.startedAt
 						? new Date(broadcast.startedAt).getTime()
 						: undefined,
@@ -865,6 +1240,24 @@
 			broadcast = payload.broadcast;
 			kind = payload.broadcast.kind;
 			listeners = payload.listeners;
+			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
+				bookmarksFetchedAt = Date.now();
+				try {
+					const bmRes = await fetch('/api/broadcasts/' + broadcastId + '/bookmarks', {
+						cache: 'no-store',
+						signal
+					});
+					if (bmRes.ok) {
+						const bmPayload = await bmRes.json();
+						if (Array.isArray(bmPayload.bookmarks)) {
+							liveHostBookmarks = bmPayload.bookmarks;
+							audioStore.updateTrackMetadata({ broadcastBookmarks: liveHostBookmarks });
+						}
+					}
+				} catch {
+					// Best effort.
+				}
+			}
 			participants = Array.isArray(payload.participants) ? payload.participants : participants;
 			if (Array.isArray(payload.messages) && payload.messages.length) {
 				const incoming = new Map<string, ChatMessage>(
@@ -877,6 +1270,15 @@
 					...payload.messages.filter((message: ChatMessage) => !known.has(message.id))
 				];
 			}
+			if (
+				kind === 'live' &&
+				isCurrentBroadcast &&
+				broadcast.playbackPositionSeconds != null &&
+				!broadcast.playbackPlaying &&
+				audioStore.isPlaying
+			) {
+				audioStore.pause();
+			}
 			if (kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
 				const drift = currentTime - liveOffset;
 				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
@@ -884,6 +1286,45 @@
 		} catch {
 			// Polling is best-effort.
 		}
+	}
+
+	async function hostAction(action: string, extra: Record<string, unknown> = {}): Promise<boolean> {
+		if (!canManage) return false;
+		try {
+			const res = await fetch('/api/broadcasts/' + broadcast.id + '/host', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action, ...extra })
+			});
+			if (!res.ok) return false;
+			const payload = await res.json();
+			if (payload?.broadcast) {
+				broadcast = payload.broadcast;
+				kind = payload.broadcast.kind ?? kind;
+			}
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	async function hostSetChat(enabled: boolean) {
+		await hostAction('chat', { enabled });
+	}
+
+	async function hostStartBroadcast() {
+		await hostAction('start');
+	}
+
+	async function hostEndBroadcast() {
+		await hostAction('end');
+	}
+
+	async function deleteChatMessage(messageId: string) {
+		const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + messageId, {
+			method: 'DELETE'
+		});
+		if (res.ok) messages = messages.filter((message) => message.id !== messageId);
 	}
 
 	async function heartbeat(broadcastId: string, signal: AbortSignal) {
@@ -1185,6 +1626,68 @@
 
 <svelte:window onkeydown={handleExpandedKeydown} />
 
+{#snippet accessGate(mode: 'auth' | 'subscribe')}
+	<div class="relative z-10 flex h-full items-center justify-center overflow-y-auto p-3 sm:p-6">
+		<div
+			class="grid w-full max-w-3xl overflow-hidden rounded-3xl border border-white/15 bg-[#120d0d]/90 shadow-2xl backdrop-blur-xl md:grid-cols-[260px_minmax(0,1fr)]"
+		>
+			<div class="relative h-44 md:h-auto">
+				<img
+					src={broadcast.coverUrl ?? '/logo.webp'}
+					alt={broadcast.title}
+					class="h-full w-full object-cover"
+				/>
+				<div
+					class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent md:bg-gradient-to-r"
+				></div>
+				<div class="absolute bottom-3 left-3 flex items-center gap-1.5">
+					<span
+						class="rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase"
+					>
+						{kind === 'live' ? 'В эфире' : kind === 'scheduled' ? 'Скоро' : 'Запись'}
+					</span>
+					<span class="rounded-full bg-black/60 px-2 py-0.5 text-[9px] text-white">
+						{formatDuration(broadcast.durationSeconds)}
+					</span>
+				</div>
+			</div>
+			<div class="p-5 text-white md:p-7">
+				<p class="text-[10px] font-bold tracking-[0.14em] text-red-400 uppercase">
+					Эфиры HEDGEHOG.INC
+				</p>
+				<h1 class="mt-2 text-xl font-bold md:text-2xl">
+					{mode === 'auth' ? 'Войдите, чтобы слушать эфир' : 'Эфир доступен подписчикам'}
+				</h1>
+				<p class="mt-1.5 text-sm text-white/85">{broadcast.title}</p>
+				<p class="mt-0.5 text-xs text-white/50">
+					{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
+				</p>
+				{#if broadcast.hostName}
+					<p class="mt-1 text-[11px] text-white/55">Ведёт: {broadcast.hostName}</p>
+				{/if}
+				<p class="mt-3 text-xs leading-relaxed text-white/60">
+					{mode === 'auth'
+						? 'Войдите в аккаунт, чтобы слушать эфир вместе с другими и писать в чат.'
+						: 'Трансляции, записи и чат доступны подписчикам. Оформите подписку, чтобы присоединиться.'}
+				</p>
+				<div class="mt-4 flex flex-wrap gap-2">
+					{#if mode === 'auth'}
+						<Button
+							href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
+						>
+							Войти и слушать
+						</Button>
+						<Button variant="outline" href={resolve('/subscription')}>О подписке</Button>
+					{:else}
+						<Button href={resolve('/subscription')}>Оформить подписку</Button>
+					{/if}
+				</div>
+				<p class="mt-3 text-[10px] text-white/35">Подписка открывает эфиры, записи эфиров и чат.</p>
+			</div>
+		</div>
+	</div>
+{/snippet}
+
 <svelte:head>
 	<title>{broadcast.title} — Трансляция — Hedgehog X</title>
 	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
@@ -1222,36 +1725,25 @@
 	/>
 	<div class="pointer-events-none absolute inset-0 bg-black/35"></div>
 
+	{#if forcedImage}
+		<div
+			class="absolute bottom-3 left-3 z-50 w-44 overflow-hidden rounded-xl border border-white/25 bg-black/70 shadow-2xl backdrop-blur-md"
+		>
+			<img
+				src={forcedImage.imageUrl}
+				alt={forcedImage.caption ?? 'Иллюстрация'}
+				class="h-28 w-full object-cover"
+			/>
+			<div class="p-2 text-[10px] leading-tight text-white/85">
+				{forcedImage.caption ?? 'Иллюстрация'} · показывает {broadcast.hostName ?? 'ведущий'}
+			</div>
+		</div>
+	{/if}
+
 	{#if !data.isAuthenticated}
-		<div class="relative z-10 flex h-full items-center justify-center p-6">
-			<div
-				class="w-full max-w-md rounded-2xl border border-primary/20 bg-card/95 p-8 text-center shadow-xl"
-			>
-				<Radio class="mx-auto h-10 w-10 text-primary" />
-				<h1 class="mt-3 text-xl font-bold">Трансляция доступна после входа</h1>
-				<p class="mt-2 text-sm text-muted-foreground">
-					Войдите в аккаунт и оформите подписку, чтобы слушать эфир и писать в чат.
-				</p>
-				<Button
-					class="mt-4"
-					href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
-					>Войти</Button
-				>
-			</div>
-		</div>
+		{@render accessGate('auth')}
 	{:else if !data.canWatch}
-		<div class="relative z-10 flex h-full items-center justify-center p-6">
-			<div
-				class="w-full max-w-md rounded-2xl border border-primary/20 bg-card/95 p-8 text-center shadow-xl"
-			>
-				<Heart class="mx-auto h-10 w-10 text-primary" />
-				<h1 class="mt-3 text-xl font-bold">Нужна активная подписка</h1>
-				<p class="mt-2 text-sm text-muted-foreground">
-					Трансляции и записи доступны подписчикам HEDGEHOG.INC.
-				</p>
-				<Button class="mt-4" href={resolve('/subscription')}>Оформить подписку</Button>
-			</div>
-		</div>
+		{@render accessGate('subscribe')}
 	{:else}
 		{#snippet donationMethods()}
 			<div class="space-y-3">
@@ -1317,6 +1809,17 @@
 					aria-label={label}><Icon class="h-3 w-3 shrink-0" /> {label}</button
 				>
 			{/each}
+			{#if isHost}
+				<button
+					type="button"
+					class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
+					'bookmarks'
+						? 'bg-white/20'
+						: 'text-white/70 hover:bg-white/10'}"
+					onclick={() => setMobileTab('bookmarks')}
+					aria-label="Закладки"><BookmarkIcon class="h-3 w-3 shrink-0" /> Закладки</button
+				>
+			{/if}
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"
@@ -1400,6 +1903,11 @@
 								<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
 								{#if timeUntilStart <= 0}
 									<p class="mt-2 text-[10px] text-white/60">Начинаем эфир…</p>
+								{/if}
+								{#if isHost}
+									<Button size="sm" class="mt-4 gap-1.5" onclick={hostStartBroadcast}>
+										<Play class="h-4 w-4" /> Начать трансляцию
+									</Button>
 								{/if}
 							</div>
 						{:else if !isCurrentBroadcast || !audioStore.isPlaying}
@@ -1508,6 +2016,57 @@
 					? 'max-lg:portrait:hidden'
 					: ''}"
 			>
+				<header
+					class="hidden shrink-0 items-center justify-between gap-2 border-b border-border/40 p-3 lg:flex"
+				>
+					<div class="flex items-center gap-1">
+						<button
+							type="button"
+							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'chat'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/60'}"
+							onclick={() => setDesktopTab('chat')}
+						>
+							Чат
+						</button>
+						<button
+							type="button"
+							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'info'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/60'}"
+							onclick={() => setDesktopTab('info')}
+						>
+							Инфо
+						</button>
+						{#if isHost}
+							<button
+								type="button"
+								class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab ===
+								'bookmarks'
+									? 'bg-muted text-foreground'
+									: 'text-muted-foreground hover:bg-muted/60'}"
+								onclick={() => setDesktopTab('bookmarks')}
+							>
+								Закладки
+							</button>
+						{/if}
+					</div>
+					<div class="flex items-center gap-2">
+						{#if isHost && kind !== 'published' && desktopTab === 'chat'}
+							<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+								Чат
+								<Switch
+									checked={broadcast.chatEnabled}
+									onCheckedChange={hostSetChat}
+									aria-label="Чат трансляции"
+								/>
+							</label>
+						{/if}
+						{#if isHost && kind === 'live'}
+							<Button size="sm" variant="destructive" onclick={hostEndBroadcast}>Завершить</Button>
+						{/if}
+					</div>
+				</header>
 				<div
 					class="hidden shrink-0 items-center gap-0.5 border-b border-border/40 bg-card/95 p-1 max-lg:landscape:flex"
 				>
@@ -1545,6 +2104,17 @@
 							: 'text-muted-foreground hover:bg-muted/50'}"
 						onclick={() => setLandscapeTab('donate')}><Coins class="h-3 w-3" /> Донат</button
 					>
+					{#if isHost}
+						<button
+							type="button"
+							class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
+							'bookmarks'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/50'}"
+							onclick={() => setLandscapeTab('bookmarks')}
+							aria-label="Закладки"><BookmarkIcon class="h-3 w-3" /> Закл.</button
+						>
+					{/if}
 					<button
 						type="button"
 						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
@@ -1607,7 +2177,9 @@
 					</div>
 				{/if}
 				<div
-					class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:hidden {mobileTab === 'info'
+					class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'info'
+						? 'lg:flex'
+						: 'lg:hidden'} {mobileTab === 'info'
 						? 'max-lg:portrait:flex'
 						: 'max-lg:portrait:hidden'} {landscapeTab === 'info'
 						? 'max-lg:landscape:flex'
@@ -1638,6 +2210,23 @@
 							</p>
 						</div>
 					</div>
+					{#if isHost && kind !== 'published'}
+						<label
+							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs lg:hidden"
+						>
+							<span>Чат трансляции</span>
+							<Switch
+								checked={broadcast.chatEnabled}
+								onCheckedChange={hostSetChat}
+								aria-label="Чат трансляции"
+							/>
+						</label>
+					{/if}
+					{#if isHost && kind === 'live'}
+						<Button variant="destructive" class="mt-3 w-full lg:hidden" onclick={hostEndBroadcast}>
+							Завершить трансляцию
+						</Button>
+					{/if}
 					{#if kind === 'published'}
 						<label
 							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
@@ -1675,42 +2264,115 @@
 						{/each}
 					</div>
 				</div>
-				<header
-					class="border-b border-border/40 p-3 max-lg:hidden max-lg:landscape:p-2 {mobileTab !==
-					'info'
-						? 'max-lg:portrait:hidden'
-						: ''} {landscapeTab !== 'info' ? 'max-lg:landscape:hidden' : ''}"
-				>
-					<div class="flex flex-wrap items-center gap-2">
-						{#if kind === 'live'}<span
-								class="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-1 text-[9px] font-bold tracking-wide text-red-600 uppercase"
-								><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span> Live</span
-							>{:else}<span
-								class="rounded-full bg-muted px-2 py-1 text-[9px] font-bold tracking-wide text-muted-foreground uppercase"
-								>{kind === 'scheduled' ? 'Скоро' : 'Запись'}</span
-							>{/if}
-						<span
-							class="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-1 text-[10px] font-semibold"
-							title={kind === 'published' ? 'Слушало' : undefined}
-							><Users class="h-3 w-3" />
-							{kind === 'published' ? data.viewersCount : listeners}</span
-						>
-
-						{#if kind === 'published'}<label
-								class="flex items-center gap-1 text-[9px] text-muted-foreground"
-								>Чат по записи<Switch
-									bind:checked={chatByRecording}
-									aria-label="Чат по записи"
-								/></label
-							>{/if}
-						<button
-							type="button"
-							class="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-							onclick={collapseChat}
-							aria-label="Закрыть чат"><X class="h-4 w-4" /></button
-						>
+				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
+					<div
+						class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'bookmarks'
+							? 'lg:flex'
+							: 'lg:hidden'} {mobileTab === 'bookmarks'
+							? 'max-lg:portrait:flex'
+							: 'max-lg:portrait:hidden'} {landscapeTab === 'bookmarks'
+							? 'max-lg:landscape:flex'
+							: 'max-lg:landscape:hidden'}"
+					>
+						<div class="flex items-center justify-between gap-2">
+							<h2 class="text-sm font-bold">Закладки</h2>
+							<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+								На полосе
+								<Switch
+									bind:checked={showBroadcastBookmarks}
+									aria-label="Показывать закладки на полосе прогресса"
+								/>
+							</label>
+						</div>
+						<p class="mt-1 text-[10px] text-muted-foreground">
+							Ваши закладки к этой главе. Слушатели видят их на полосе прогресса.
+						</p>
+						<div class="mt-3 space-y-1">
+							{#each displayedBookmarks as bookmark (bookmark.id)}
+								{@const clip = sharedClipFor(bookmark)}
+								<div
+									class="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 p-2"
+								>
+									<button
+										type="button"
+										class="flex min-w-0 flex-1 items-center gap-2 text-left"
+										onclick={() => seekBookmark(bookmark)}
+										title="Перейти к закладке"
+									>
+										<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
+										<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
+											>{formatDuration(bookmark.timestampSeconds)}</span
+										>
+										<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+										{#if clip}
+											<span
+												class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium {clip.isPublic
+													? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+													: 'bg-muted text-muted-foreground'}"
+											>
+												{clip.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}
+											</span>
+										{/if}
+									</button>
+									<div class="flex shrink-0 items-center gap-0.5">
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+											onclick={() => shareBookmark(bookmark)}
+											title="Поделиться"
+											aria-label="Поделиться закладкой"
+										>
+											<Share2 class="h-3.5 w-3.5" />
+										</button>
+										{#if clip}
+											<button
+												type="button"
+												class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+												onclick={() => toggleBookmarkPublic(bookmark)}
+												title={clip.isPublic
+													? 'Скрыть публичный доступ'
+													: 'Открыть публичный доступ'}
+												aria-label={clip.isPublic
+													? 'Скрыть публичный доступ'
+													: 'Открыть публичный доступ'}
+											>
+												{#if clip.isPublic}<Eye class="h-3.5 w-3.5" />{:else}<EyeOff
+														class="h-3.5 w-3.5"
+													/>{/if}
+											</button>
+										{/if}
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+											onclick={() => editBookmark(bookmark)}
+											title="Изменить"
+											aria-label="Изменить закладку"
+										>
+											<Pencil class="h-3.5 w-3.5" />
+										</button>
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+											onclick={() => removeBookmark(bookmark)}
+											title="Удалить"
+											aria-label="Удалить закладку"
+										>
+											<Trash2 class="h-3.5 w-3.5" />
+										</button>
+									</div>
+								</div>
+							{:else}
+								<p class="py-8 text-center text-xs text-muted-foreground">
+									Закладок пока нет. Добавьте их из плеера.
+								</p>
+							{/each}
+						</div>
+						{#if bookmarkStatus}
+							<p class="mt-2 text-[10px] text-muted-foreground">{bookmarkStatus}</p>
+						{/if}
 					</div>
-				</header>
+				{/if}
+
 				{#if mentionMode === 'users'}
 					<div
 						class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto p-3 {mobileTab !==
@@ -1718,10 +2380,14 @@
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
-						{#each filteredParticipants as participant (participant.id)}
+						{#each filteredParticipants as participant, index (participant.id)}
 							<button
 								type="button"
-								class="flex items-center gap-2 rounded-xl px-2 py-2 text-left transition hover:bg-muted/60"
+								class="flex items-center gap-2 rounded-xl px-2 py-2 text-left transition {mentionActiveIndex ===
+								index
+									? 'bg-muted'
+									: 'hover:bg-muted/60'}"
+								onmouseenter={() => (mentionActiveIndex = index)}
 								onclick={() => insertUserMention(participant.name)}
 							>
 								<span
@@ -1815,10 +2481,12 @@
 					<div
 						bind:this={messagesEl}
 						onscroll={handleChatScroll}
-						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {mobileTab !==
+						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {desktopTab !==
 						'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
+							? 'lg:hidden'
+							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
+							? 'max-lg:landscape:hidden'
+							: ''}"
 					>
 						<div class="contents">
 							<div class="contents">
@@ -1932,6 +2600,7 @@
 												{/if}
 												{#if link}
 													{@const label = linkLabel(link)}
+													{@const clipId = bookmarkClipId(link)}
 													<button
 														type="button"
 														onclick={() => window.open(link, '_blank', 'noopener,noreferrer')}
@@ -1963,6 +2632,33 @@
 															</span>
 														</span>
 													</button>
+													{#if clipId}
+														<div
+															class="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/40 px-2 py-1.5"
+														>
+															<span
+																class="inline-flex items-center gap-1 text-[9px] text-muted-foreground"
+															>
+																<BookmarkIcon class="h-3 w-3" /> Закладка
+															</span>
+															{#if isOwnSharedClip(clipId)}
+																<span class="text-[9px] text-muted-foreground">Ваша закладка</span>
+															{:else if data.subscribed || data.isAdmin}
+																<button
+																	type="button"
+																	class="rounded-md bg-primary/10 px-2 py-1 text-[9px] font-semibold text-primary transition hover:bg-primary/20 disabled:opacity-50"
+																	onclick={() => saveSharedClip(clipId)}
+																	disabled={Boolean(clipSaveStatus[clipId])}
+																>
+																	{clipSaveStatus[clipId] ?? 'Добавить в закладки'}
+																</button>
+															{:else}
+																<span class="text-[9px] text-muted-foreground"
+																	>Доступно по подписке</span
+																>
+															{/if}
+														</div>
+													{/if}
 												{/if}
 												{#if chatOpen}
 													<div class="mt-1.5 flex items-end gap-1">
@@ -2009,6 +2705,16 @@
 															onclick={() => setReplyTo(message)}
 															aria-label="Ответить"><Reply class="h-3 w-3" /> Ответить</button
 														>
+														{#if canManage}
+															<button
+																type="button"
+																class="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[9px] text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+																onclick={() => deleteChatMessage(message.id)}
+																aria-label="Удалить сообщение"
+															>
+																<X class="h-3 w-3" />
+															</button>
+														{/if}
 													</div>
 												{/if}
 											</div>
@@ -2031,9 +2737,11 @@
 				{/if}
 				{#if chatOpen && kind !== 'published'}
 					<form
-						class="border-t border-border/40 p-3 max-lg:landscape:p-2 {mobileTab !== 'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
+						class="border-t border-border/40 p-3 max-lg:landscape:p-2 {desktopTab !== 'chat'
+							? 'lg:hidden'
+							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
+							? 'max-lg:landscape:hidden'
+							: ''}"
 						onsubmit={sendMessage}
 					>
 						{#if replyToMessage}
@@ -2206,6 +2914,18 @@
 			caption={previewImage.caption ?? broadcast.title}
 		/>{/if}
 	<SupportCardModal bind:open={supportModalOpen} {...supportPayment} />
+	<BookmarkEditorModal
+		bind:open={bookmarkEditOpen}
+		mode="edit"
+		target={bookmarkEditTarget}
+		saving={bookmarkBusy}
+		saved={false}
+		onSave={saveBookmarkEdit}
+		onClose={() => {
+			bookmarkEditOpen = false;
+			editingBookmarkId = null;
+		}}
+	/>
 </div>
 
 <style>
@@ -2214,7 +2934,6 @@
 		flex: 0 0 auto;
 		height: auto;
 		min-height: 0;
-		contain: layout paint;
 	}
 
 	.chat-message-row.has-reply {

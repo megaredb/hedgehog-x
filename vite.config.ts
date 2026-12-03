@@ -37,7 +37,7 @@ export default defineConfig({
 
 			injectManifest: {
 				globPatterns: [
-					'client/**/*.{js,css,ico,png,svg,webp,webm,webmanifest}',
+					'client/**/*.{js,css,ico,png,svg,webp,webmanifest}',
 					'prerendered/**/*.{html,json}'
 				]
 			},
@@ -46,6 +46,7 @@ export default defineConfig({
 				name: 'HEDGEHOG.INC',
 				short_name: 'HEDGEHOG.INC',
 				description: 'Аудиокниги от HEDGEHOG.INC',
+				lang: 'ru',
 				display: 'standalone',
 				theme_color: '#09090b',
 				background_color: '#09090b',

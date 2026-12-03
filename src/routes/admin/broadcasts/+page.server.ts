@@ -73,6 +73,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
 			publishedAt: broadcasts.publishedAt,
+			hostUserId: broadcasts.hostUserId,
+			hostName: user.name,
 			chapterId: chapters.id,
 			chapterTitle: chapters.title,
 			durationSeconds: chapters.durationSeconds,
@@ -85,6 +87,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
 		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 		.innerJoin(books, eq(books.id, volumes.bookId))
+		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
 		.orderBy(desc(broadcasts.scheduledStartAt));
 
 	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));

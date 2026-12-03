@@ -29,6 +29,16 @@ export interface BroadcastState {
 	publishAfterEnd: boolean;
 	chatEnabled: boolean;
 	publishedAt: Date | null;
+	/** Owner of a subscriber-hosted broadcast; null for official broadcasts. */
+	hostUserId: string | null;
+	hostName: string | null;
+	/** Host-controlled playback override; null means the classic startedAt timeline. */
+	playbackPositionSeconds: number | null;
+	playbackUpdatedAt: Date | null;
+	playbackPlaying: boolean;
+	activeIllustrationId: string | null;
+	versionId: string;
+	versionTitle: string | null;
 	chapterTitle: string;
 	volumeTitle: string;
 	bookTitle: string;
@@ -42,12 +52,29 @@ export function broadcastKind(state: BroadcastState, now = new Date()): Broadcas
 	if (state.publishedAt && state.endedAt) return 'published';
 	if (state.endedAt) return 'ended';
 	if (state.startedAt) {
+		if (state.hostUserId) {
+			const position = broadcastPlaybackPosition(state, now);
+			if (position !== null) {
+				if (position >= state.durationSeconds) return state.publishedAt ? 'published' : 'ended';
+				return 'live';
+			}
+		}
 		if (now.getTime() < state.startedAt.getTime() + state.durationSeconds * 1000) {
 			return 'live';
 		}
 		return state.publishedAt ? 'published' : 'ended';
 	}
 	return 'scheduled';
+}
+
+/** Current playback position for host-controlled broadcasts, or null for timeline-synced ones. */
+export function broadcastPlaybackPosition(state: BroadcastState, now = new Date()): number | null {
+	if (state.playbackPositionSeconds === null || !state.playbackUpdatedAt) return null;
+	const base = Math.max(0, state.playbackPositionSeconds);
+	const elapsed = state.playbackPlaying
+		? Math.max(0, (now.getTime() - state.playbackUpdatedAt.getTime()) / 1000)
+		: 0;
+	return Math.min(state.durationSeconds, base + elapsed);
 }
 
 export function canReplay(state: BroadcastState): boolean {
