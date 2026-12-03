@@ -105,10 +105,19 @@ registerRoute(
 // 4. Instant activation and root page pre-warming
 self.addEventListener('install', (event) => {
 	self.skipWaiting();
+	// Never let a slow root request hold the install forever on iOS.
 	event.waitUntil(
-		caches.open('pages-cache').then((cache) => {
-			return cache.add('/').catch((err) => log.warn('Failed to pre-warm root cache:', err));
-		})
+		caches
+			.open('pages-cache')
+			.then((cache) =>
+				Promise.race([
+					cache.add('/').catch((err) => log.warn('Failed to pre-warm root cache:', err)),
+					new Promise((resolve) => setTimeout(resolve, 5000))
+				])
+			)
+			.catch((err) => log.warn('Failed to pre-warm root cache:', err))
 	);
 });
-self.addEventListener('activate', () => self.clients.claim());
+self.addEventListener('activate', (event) => {
+	event.waitUntil(self.clients.claim());
+});
