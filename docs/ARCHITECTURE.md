@@ -185,14 +185,17 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 - `pages-cache` — публичные страницы; `pages-auth-cache` — авторизованные
   разделы, чистится при logout/смене пользователя;
 - клиент прогревает публичные страницы сразу, auth-разделы — после входа
-  и повторно при появлении сети;
+  и повторно при появлении сети; прогресс виден глобально и в настройках,
+  сохранение можно поставить на паузу/продолжить (localStorage);
+- в томе без сети неcкачанные главы disabled; скачанные остаются playable;
 - audio CacheFirst, RangeRequests, 40 записей/30 дней; image CacheFirst;
   video CacheFirst через same-origin media proxy, 4 записи/30 дней;
 - install `skipWaiting`, activate `clients.claim`;
 - `/service-worker.js` отдаётся с `no-cache, no-store`, а регистрация использует
   `?v=<build-id>` — иначе CDN может отдать старый SW;
 - при `offline` SPA-переход отменяется и выполняется full navigation через SW;
-  offline-баннер центрирован и закрывается, safe-area учтена в mobile header.
+  offline-баннер центрирован и закрывается, safe-area учтена в mobile header
+  и burger-меню.
 
 ### 5.6. Auth cache
 
