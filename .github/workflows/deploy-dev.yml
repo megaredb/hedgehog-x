@@ -72,9 +72,11 @@ jobs:
           SSH_USER: ${{ secrets.DEV_SSH_USER }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" \
-            "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
           ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" \
-            "cd /home/deployer/hedgehog-x-dev && docker compose pull app && docker compose up -d --wait --remove-orphans app && docker compose ps"
+            "install -d -m 700 /home/deployer/hedgehog-x-dev/.docker"
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" \
+            "DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" \
+            "cd /home/deployer/hedgehog-x-dev && DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker docker compose pull app && DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker docker compose up -d --wait --remove-orphans app && docker compose ps"
           ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" \
             "cd /home/deployer/hedgehog-x-dev && docker compose exec -T app node -e \"fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
