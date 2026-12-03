@@ -89,6 +89,7 @@
 	let showBroadcastBookmarks = $state(true);
 	let bookmarksFetchedAt = 0;
 	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
+	let ownClipIds = $state<string[]>([]);
 	let bookmarkStatus = $state<string | null>(null);
 	let clipSaveStatus = $state<Record<string, string>>({});
 	let bookmarkEditOpen = $state(false);
@@ -580,12 +581,20 @@
 		}
 	}
 
+	function isOwnSharedClip(clipId: string): boolean {
+		return ownClipIds.includes(clipId);
+	}
+
 	async function loadSharedClips() {
-		if (!isHost) return;
+		if (!data.isAuthenticated) return;
 		try {
 			const res = await fetch('/api/clips', { cache: 'no-store' });
 			if (!res.ok) return;
 			const payload = await res.json();
+			ownClipIds = Array.isArray(payload.clips)
+				? payload.clips.map((clip: { id: string }) => clip.id)
+				: [];
+			if (!isHost) return;
 			const map: Record<string, { id: string; isPublic: boolean }> = {};
 			for (const clip of payload.clips ?? []) {
 				map[bookmarkClipKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
@@ -597,7 +606,7 @@
 	}
 
 	$effect(() => {
-		if (isHost) void loadSharedClips();
+		if (data.isAuthenticated) void loadSharedClips();
 	});
 
 	function seekBookmark(bookmark: { timestampSeconds: number }) {
@@ -2589,7 +2598,9 @@
 															>
 																<BookmarkIcon class="h-3 w-3" /> Закладка
 															</span>
-															{#if data.subscribed || data.isAdmin}
+															{#if isOwnSharedClip(clipId)}
+																<span class="text-[9px] text-muted-foreground">Ваша закладка</span>
+															{:else if data.subscribed || data.isAdmin}
 																<button
 																	type="button"
 																	class="rounded-md bg-primary/10 px-2 py-1 text-[9px] font-semibold text-primary transition hover:bg-primary/20 disabled:opacity-50"
