@@ -9,6 +9,7 @@ import {
 	AUTH_PAGE_CACHE,
 	PUBLIC_PAGE_CACHE,
 	VIDEO_CACHE,
+	PAGE_CACHE_DENYLIST,
 	isAuthPage,
 	isNavigationCacheable
 } from './lib/client/page-cache';
