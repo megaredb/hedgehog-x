@@ -26,7 +26,9 @@ const navigationRoute = new NavigationRoute(
 	async (params) => {
 		try {
 			const response = await navigationStrategy.handle(params);
-			if (response) return response;
+			// A Cloudflare 502/503 is not a usable page; fall through to cache
+			// or the explicit offline document.
+			if (response?.ok) return response;
 		} catch (error) {
 			log.warn('Network request failed, falling back to cache:', error);
 		}
