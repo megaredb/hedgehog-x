@@ -35,13 +35,10 @@ const navigationRoute = new NavigationRoute(
 		const cachedResponse = await caches.match(params.request);
 		if (cachedResponse) return cachedResponse;
 
-		// 2. Fallback to cached root shell ('/')
-		const fallbackShell = await caches.match('/');
-		if (fallbackShell) return fallbackShell;
-
-		// 3. Static offline fallback page
+		// 2. Static offline shell. Do not return the home page for arbitrary
+		// URLs: that masks an unavailable page and makes navigation look frozen.
 		return new Response(
-			'<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Оффлайн | Hedgehog X</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1rem;"><h2>Нет подключения к сети</h2><p style="color:#a1a1aa;max-width:400px;">Эта страница ещё не была загружена в оффлайн-кэш. Подключитесь к интернету и откройте её снова.</p><a href="/" style="color:#60a5fa;text-decoration:none;margin-top:1rem;">Вернуться на главную</a></body></html>',
+			'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Оффлайн | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1rem}a{color:#60a5fa;text-decoration:none;margin-top:1rem}</style></head><body><h2>Нет подключения к сети</h2><p style="color:#a1a1aa;max-width:400px">Эта страница ещё не была загружена в оффлайн-кэш. Подключитесь к интернету и откройте её снова.</p><a href="/">Вернуться на главную</a></body></html>',
 			{
 				headers: { 'Content-Type': 'text/html; charset=utf-8' },
 				status: 200

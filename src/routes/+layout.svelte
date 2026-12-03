@@ -5,7 +5,7 @@
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { ModeWatcher, mode } from 'mode-watcher';
-	import { onNavigate, afterNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
@@ -47,6 +47,29 @@
 	const themeColor = $derived(mode.current === 'dark' ? '#09090b' : '#ffffff');
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
+	let isOnline = $state(true);
+
+	// SvelteKit's client router waits for server data. Offline, that looks like
+	// a frozen page: cancel the SPA transition and let the service worker serve
+	// the cached HTML (or the explicit offline fallback) instead.
+	beforeNavigate(({ to, cancel }) => {
+		if (!browser || !to || typeof navigator === 'undefined' || navigator.onLine) return;
+		cancel();
+		window.location.assign(to.url.href);
+	});
+
+	onMount(() => {
+		const syncOnlineState = () => {
+			isOnline = navigator.onLine;
+		};
+		syncOnlineState();
+		window.addEventListener('online', syncOnlineState);
+		window.addEventListener('offline', syncOnlineState);
+		return () => {
+			window.removeEventListener('online', syncOnlineState);
+			window.removeEventListener('offline', syncOnlineState);
+		};
+	});
 
 	const session = useSession();
 	let lastSyncedUserId: string | null = null;
@@ -216,6 +239,19 @@
 </svelte:head>
 
 <AudioProvider>
+	{#if browser && !isOnline}
+		<div
+			class="fixed bottom-20 left-1/2 z-[120] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-950/95 px-4 py-2 text-xs text-amber-50 shadow-lg"
+			role="status"
+		>
+			<span>Нет подключения. Показаны сохранённые страницы.</span>
+			<button
+				type="button"
+				class="rounded-md bg-amber-500/20 px-2 py-1 font-semibold transition hover:bg-amber-500/30"
+				onclick={() => window.location.reload()}>Повторить</button
+			>
+		</div>
+	{/if}
 	<Tooltip.Provider delayDuration={200}>
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 
