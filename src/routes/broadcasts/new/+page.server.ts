@@ -11,6 +11,7 @@ import {
 } from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { loadFeatureSettings } from '$lib/server/site-settings';
 import { uploadImage } from '$lib/server/storage/r2';
 import { parseMoscowLocalDateTime } from '$lib/utils/time';
 import type { Actions, PageServerLoad } from './$types';
@@ -26,6 +27,8 @@ function text(form: FormData, key: string, maxLength = 5000): string {
 
 async function userCanHost(userId: string, role: string | null | undefined): Promise<boolean> {
 	if (isAdminRole(role)) return true;
+	const features = await loadFeatureSettings();
+	if (features.broadcastCreateAll) return true;
 	return Boolean((await getSubscriptionSummary(userId)).active);
 }
 

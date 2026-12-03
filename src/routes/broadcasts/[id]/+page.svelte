@@ -12,12 +12,18 @@
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { saveBroadcastChat } from '$lib/client/broadcast-chat';
+	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Switch } from '$lib/components/ui/switch';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
+	import BookmarkEditorModal, {
+		type BookmarkEditorTarget,
+		type BookmarkSavePayload
+	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
@@ -32,9 +38,12 @@
 		MessageCircle,
 		Minimize2,
 		Paperclip,
+		Pencil,
 		Reply,
+		Share2,
 		Play,
 		Send,
+		Trash2,
 		Users,
 		X,
 		ZoomIn
@@ -79,6 +88,13 @@
 	let liveHostBookmarks = $state(untrack(() => data.hostBookmarks ?? []));
 	let showBroadcastBookmarks = $state(true);
 	let bookmarksFetchedAt = 0;
+	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
+	let bookmarkStatus = $state<string | null>(null);
+	let clipSaveStatus = $state<Record<string, string>>({});
+	let bookmarkEditOpen = $state(false);
+	let bookmarkEditTarget = $state<BookmarkEditorTarget | null>(null);
+	let editingBookmarkId = $state<string | null>(null);
+	let bookmarkBusy = $state(false);
 	let kind = $state(untrack(() => data.kind));
 	let messages = $state<ChatMessage[]>(untrack(() => data.messages as unknown as ChatMessage[]));
 	let listeners = $state(untrack(() => data.listeners ?? 0));
@@ -171,6 +187,7 @@
 	let attachMenuEl = $state<HTMLDivElement | null>(null);
 	let mentionMode = $state<'users' | 'illustrations' | 'donate' | null>(null);
 	let mentionQuery = $state('');
+	let mentionActiveIndex = $state(0);
 	let mentionSource = $state<'typing' | 'button' | null>(null);
 	let mentionTags = $state<string[]>([]);
 	let inputMirrorEl = $state<HTMLDivElement | null>(null);
@@ -240,7 +257,7 @@
 	let chatByRecording = $state(false);
 	let isLightboxOpen = $state(false);
 	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
-	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate';
+	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
 	const MOBILE_TABS: MobileTab[] = [
 		'overview',
 		'illustrations',
@@ -249,7 +266,7 @@
 		'bookmarks',
 		'donate'
 	];
-	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate'];
+	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate', 'bookmarks'];
 	function normalizeMobileTab(value: string | null): MobileTab {
 		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
 	}
@@ -376,15 +393,25 @@
 	const canManage = $derived(Boolean(data.canManage));
 	const displayedBookmarks = $derived.by(() => {
 		if (!isHost) return liveHostBookmarks;
-		const merged: Record<string, { id: string; timestampSeconds: number; note: string | null }> =
-			{};
+		const merged: Record<
+			string,
+			{
+				id: string;
+				versionId?: string;
+				timestampSeconds: number;
+				endTimestampSeconds?: number | null;
+				note: string | null;
+			}
+		> = {};
 		for (const bookmark of [
 			...(data.hostBookmarks ?? []),
 			...(broadcastBookmarksQuery.data ?? [])
 		]) {
 			merged[bookmark.id] = {
 				id: bookmark.id,
+				versionId: bookmark.versionId,
 				timestampSeconds: bookmark.timestampSeconds,
+				endTimestampSeconds: bookmark.endTimestampSeconds,
 				note: bookmark.note ?? null
 			};
 		}
@@ -496,6 +523,197 @@
 			});
 		}
 	});
+
+	function bookmarkClipKey(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}): string {
+		return [
+			broadcast.chapterId,
+			bookmark.versionId ?? 'default',
+			bookmark.timestampSeconds,
+			bookmark.endTimestampSeconds ?? ''
+		].join(':');
+	}
+
+	function sharedClipFor(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}): { id: string; isPublic: boolean } | null {
+		return sharedClips[bookmarkClipKey(bookmark)] ?? null;
+	}
+
+	function bookmarkClipId(link: string): string | null {
+		try {
+			const base = typeof window !== 'undefined' ? window.location.origin : 'https://local';
+			const url = new URL(link, base);
+			const match = url.pathname.match(/^\/bookmarks\/([A-Za-z0-9_-]{1,16})$/);
+			return match?.[1] ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	async function saveSharedClip(clipId: string) {
+		if (clipSaveStatus[clipId]) return;
+		clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Сохраняем…' };
+		try {
+			const res = await fetch('/api/clips/' + encodeURIComponent(clipId) + '/save', {
+				method: 'POST'
+			});
+			const payload = await res.json().catch(() => null);
+			if (res.ok) {
+				clipSaveStatus = {
+					...clipSaveStatus,
+					[clipId]: payload?.alreadySaved ? 'Уже в закладках' : 'Добавлено в закладки'
+				};
+			} else {
+				clipSaveStatus = {
+					...clipSaveStatus,
+					[clipId]: payload?.needsSubscription ? 'Нужна подписка' : 'Не удалось сохранить'
+				};
+			}
+		} catch {
+			clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Ошибка сети' };
+		}
+	}
+
+	async function loadSharedClips() {
+		if (!isHost) return;
+		try {
+			const res = await fetch('/api/clips', { cache: 'no-store' });
+			if (!res.ok) return;
+			const payload = await res.json();
+			const map: Record<string, { id: string; isPublic: boolean }> = {};
+			for (const clip of payload.clips ?? []) {
+				map[bookmarkClipKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
+			}
+			sharedClips = map;
+		} catch {
+			// Best effort.
+		}
+	}
+
+	$effect(() => {
+		if (isHost) void loadSharedClips();
+	});
+
+	function seekBookmark(bookmark: { timestampSeconds: number }) {
+		if (!isCurrentBroadcast) {
+			startListening();
+			setTimeout(() => audioStore.seek(bookmark.timestampSeconds), 350);
+			return;
+		}
+		audioStore.seek(bookmark.timestampSeconds);
+	}
+
+	async function copyBookmarkLink(clipId: string) {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) {
+			bookmarkStatus = 'Ссылка: ' + location.origin + '/bookmarks/' + clipId;
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(location.origin + '/bookmarks/' + clipId);
+			bookmarkStatus = 'Ссылка на закладку скопирована';
+		} catch {
+			bookmarkStatus = 'Не удалось скопировать ссылку';
+		}
+	}
+
+	async function shareBookmark(bookmark: {
+		timestampSeconds: number;
+		versionId?: string;
+		endTimestampSeconds?: number | null;
+		note?: string | null;
+	}) {
+		bookmarkStatus = null;
+		const existing = sharedClipFor(bookmark);
+		if (existing) {
+			await copyBookmarkLink(existing.id);
+			return;
+		}
+		bookmarkBusy = true;
+		const result = await shareBookmarkClip({
+			chapterId: broadcast.chapterId,
+			versionId: bookmark.versionId,
+			startSeconds: bookmark.timestampSeconds,
+			endSeconds: bookmark.endTimestampSeconds,
+			note: bookmark.note
+		});
+		bookmarkBusy = false;
+		if (!result.ok) {
+			bookmarkStatus = result.error;
+			return;
+		}
+		sharedClips = {
+			...sharedClips,
+			[bookmarkClipKey(bookmark)]: { id: result.id, isPublic: true }
+		};
+		bookmarkStatus = result.copied ? 'Ссылка на закладку скопирована' : 'Ссылка: ' + result.url;
+	}
+
+	async function toggleBookmarkPublic(bookmark: {
+		versionId?: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+	}) {
+		const clip = sharedClipFor(bookmark);
+		if (!clip) return;
+		const isPublic = !clip.isPublic;
+		const res = await fetch('/api/clips/' + clip.id, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ isPublic })
+		});
+		if (res.ok) {
+			sharedClips = {
+				...sharedClips,
+				[bookmarkClipKey(bookmark)]: { ...clip, isPublic }
+			};
+			bookmarkStatus = isPublic
+				? 'Публичный доступ включён'
+				: 'Публичный доступ по ссылке выключен';
+		}
+	}
+
+	function editBookmark(bookmark: {
+		id: string;
+		timestampSeconds: number;
+		endTimestampSeconds?: number | null;
+		note?: string | null;
+	}) {
+		editingBookmarkId = bookmark.id;
+		bookmarkEditTarget = {
+			title: broadcast.title,
+			subtitle: broadcast.chapterTitle,
+			audioUrl: broadcast.audioUrl,
+			durationSeconds: broadcast.durationSeconds,
+			initialStart: bookmark.timestampSeconds,
+			initialEnd: bookmark.endTimestampSeconds ?? null,
+			initialNote: bookmark.note ?? ''
+		};
+		bookmarkEditOpen = true;
+	}
+
+	async function saveBookmarkEdit(payload: BookmarkSavePayload) {
+		if (!editingBookmarkId) return;
+		bookmarkBusy = true;
+		const updated = await bookmarkService.updateBookmark(editingBookmarkId, payload);
+		bookmarkBusy = false;
+		if (!updated) {
+			bookmarkStatus = 'Не удалось изменить закладку';
+			return;
+		}
+		bookmarkEditOpen = false;
+		bookmarkStatus = 'Закладка обновлена';
+	}
+
+	async function removeBookmark(bookmark: { id: string }) {
+		await bookmarkService.deleteBookmark(bookmark.id);
+		bookmarkStatus = 'Закладка удалена';
+	}
 
 	const newestMessages = $derived([...visibleMessages].reverse());
 
@@ -668,6 +886,7 @@
 			mentionMode = 'users';
 			mentionSource = 'typing';
 			mentionQuery = match[1] ?? '';
+			mentionActiveIndex = 0;
 			attachMenuOpen = false;
 		} else if (mentionSource === 'typing') {
 			mentionMode = null;
@@ -690,6 +909,7 @@
 		mentionMode = null;
 		mentionSource = null;
 		mentionQuery = '';
+		mentionActiveIndex = 0;
 		await tick();
 		input?.focus();
 		input?.setSelectionRange(chatText.length, chatText.length);
@@ -777,6 +997,23 @@
 		pendingIllustrations = pendingIllustrations.filter((image) => image.id !== id);
 	}
 
+	function cycleMention(delta: number) {
+		const list = filteredParticipants;
+		if (!list.length) return;
+		if (list.length === 1) {
+			void insertUserMention(list[0].name);
+			return;
+		}
+		mentionActiveIndex = (mentionActiveIndex + delta + list.length) % list.length;
+	}
+
+	function chooseActiveMention() {
+		const list = filteredParticipants;
+		if (!list.length) return;
+		const participant = list[Math.min(mentionActiveIndex, list.length - 1)];
+		if (participant) void insertUserMention(participant.name);
+	}
+
 	function handleChatKeydown(event: KeyboardEvent) {
 		if (event.key === 'Backspace' && removeMentionTag('backspace')) {
 			event.preventDefault();
@@ -784,6 +1021,32 @@
 		}
 		if (event.key === 'Delete' && removeMentionTag('delete')) {
 			event.preventDefault();
+			return;
+		}
+		if (mentionMode === 'users') {
+			if (event.key === 'Tab') {
+				event.preventDefault();
+				cycleMention(event.shiftKey ? -1 : 1);
+				return;
+			}
+			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+				event.preventDefault();
+				cycleMention(event.key === 'ArrowDown' ? 1 : -1);
+				return;
+			}
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				chooseActiveMention();
+				return;
+			}
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				mentionMode = null;
+				mentionSource = null;
+				mentionQuery = '';
+				return;
+			}
+			// Let the user keep typing so the suggestion list filters.
 			return;
 		}
 		if (mentionMode) {
@@ -1805,6 +2068,17 @@
 							: 'text-muted-foreground hover:bg-muted/50'}"
 						onclick={() => setLandscapeTab('donate')}><Coins class="h-3 w-3" /> Донат</button
 					>
+					{#if isHost}
+						<button
+							type="button"
+							class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
+							'bookmarks'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/50'}"
+							onclick={() => setLandscapeTab('bookmarks')}
+							aria-label="Закладки"><BookmarkIcon class="h-3 w-3" /> Закл.</button
+						>
+					{/if}
 					<button
 						type="button"
 						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
@@ -1954,13 +2228,15 @@
 						{/each}
 					</div>
 				</div>
-				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks')}
+				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<div
 						class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'bookmarks'
 							? 'lg:flex'
 							: 'lg:hidden'} {mobileTab === 'bookmarks'
 							? 'max-lg:portrait:flex'
-							: 'max-lg:portrait:hidden'}"
+							: 'max-lg:portrait:hidden'} {landscapeTab === 'bookmarks'
+							? 'max-lg:landscape:flex'
+							: 'max-lg:landscape:hidden'}"
 					>
 						<div class="flex items-center justify-between gap-2">
 							<h2 class="text-sm font-bold">Закладки</h2>
@@ -1977,14 +2253,61 @@
 						</p>
 						<div class="mt-3 space-y-1">
 							{#each displayedBookmarks as bookmark (bookmark.id)}
+								{@const clip = sharedClipFor(bookmark)}
 								<div
-									class="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/20 p-2"
+									class="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 p-2"
 								>
-									<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
-									<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
-										>{formatDuration(bookmark.timestampSeconds)}</span
+									<button
+										type="button"
+										class="flex min-w-0 flex-1 items-center gap-2 text-left"
+										onclick={() => seekBookmark(bookmark)}
+										title="Перейти к закладке"
 									>
-									<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+										<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
+										<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
+											>{formatDuration(bookmark.timestampSeconds)}</span
+										>
+										<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+									</button>
+									<div class="flex shrink-0 items-center gap-0.5">
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+											onclick={() => shareBookmark(bookmark)}
+											title="Поделиться"
+											aria-label="Поделиться закладкой"
+										>
+											<Share2 class="h-3.5 w-3.5" />
+										</button>
+										{#if clip}
+											<button
+												type="button"
+												class="rounded px-1 py-0.5 text-[9px] text-muted-foreground hover:bg-muted hover:text-foreground"
+												onclick={() => toggleBookmarkPublic(bookmark)}
+												title="Публичный доступ по ссылке"
+											>
+												{clip.isPublic ? 'Публичная' : 'Скрыта'}
+											</button>
+										{/if}
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+											onclick={() => editBookmark(bookmark)}
+											title="Изменить"
+											aria-label="Изменить закладку"
+										>
+											<Pencil class="h-3.5 w-3.5" />
+										</button>
+										<button
+											type="button"
+											class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+											onclick={() => removeBookmark(bookmark)}
+											title="Удалить"
+											aria-label="Удалить закладку"
+										>
+											<Trash2 class="h-3.5 w-3.5" />
+										</button>
+									</div>
 								</div>
 							{:else}
 								<p class="py-8 text-center text-xs text-muted-foreground">
@@ -1992,6 +2315,9 @@
 								</p>
 							{/each}
 						</div>
+						{#if bookmarkStatus}
+							<p class="mt-2 text-[10px] text-muted-foreground">{bookmarkStatus}</p>
+						{/if}
 					</div>
 				{/if}
 
@@ -2002,10 +2328,14 @@
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
-						{#each filteredParticipants as participant (participant.id)}
+						{#each filteredParticipants as participant, index (participant.id)}
 							<button
 								type="button"
-								class="flex items-center gap-2 rounded-xl px-2 py-2 text-left transition hover:bg-muted/60"
+								class="flex items-center gap-2 rounded-xl px-2 py-2 text-left transition {mentionActiveIndex ===
+								index
+									? 'bg-muted'
+									: 'hover:bg-muted/60'}"
+								onmouseenter={() => (mentionActiveIndex = index)}
 								onclick={() => insertUserMention(participant.name)}
 							>
 								<span
@@ -2218,6 +2548,7 @@
 												{/if}
 												{#if link}
 													{@const label = linkLabel(link)}
+													{@const clipId = bookmarkClipId(link)}
 													<button
 														type="button"
 														onclick={() => window.open(link, '_blank', 'noopener,noreferrer')}
@@ -2249,6 +2580,31 @@
 															</span>
 														</span>
 													</button>
+													{#if clipId}
+														<div
+															class="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/40 px-2 py-1.5"
+														>
+															<span
+																class="inline-flex items-center gap-1 text-[9px] text-muted-foreground"
+															>
+																<BookmarkIcon class="h-3 w-3" /> Закладка
+															</span>
+															{#if data.subscribed || data.isAdmin}
+																<button
+																	type="button"
+																	class="rounded-md bg-primary/10 px-2 py-1 text-[9px] font-semibold text-primary transition hover:bg-primary/20 disabled:opacity-50"
+																	onclick={() => saveSharedClip(clipId)}
+																	disabled={Boolean(clipSaveStatus[clipId])}
+																>
+																	{clipSaveStatus[clipId] ?? 'Добавить в закладки'}
+																</button>
+															{:else}
+																<span class="text-[9px] text-muted-foreground"
+																	>Доступно по подписке</span
+																>
+															{/if}
+														</div>
+													{/if}
 												{/if}
 												{#if chatOpen}
 													<div class="mt-1.5 flex items-end gap-1">
@@ -2504,6 +2860,18 @@
 			caption={previewImage.caption ?? broadcast.title}
 		/>{/if}
 	<SupportCardModal bind:open={supportModalOpen} {...supportPayment} />
+	<BookmarkEditorModal
+		bind:open={bookmarkEditOpen}
+		mode="edit"
+		target={bookmarkEditTarget}
+		saving={bookmarkBusy}
+		saved={false}
+		onSave={saveBookmarkEdit}
+		onClose={() => {
+			bookmarkEditOpen = false;
+			editingBookmarkId = null;
+		}}
+	/>
 </div>
 
 <style>

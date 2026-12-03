@@ -17,6 +17,7 @@ import {
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
+import { loadFeatureSettings } from '$lib/server/site-settings';
 import {
 	getSubscriptionSummary,
 	getSubscriptionSummaries
@@ -453,6 +454,8 @@ export async function hasBroadcastAccess(
 ): Promise<boolean> {
 	if (!currentUser) return false;
 	if (isAdminRole(currentUser.role)) return true;
+	const features = await loadFeatureSettings();
+	if (features.broadcastViewAll) return true;
 	return hasBroadcastSubscription(currentUser.id);
 }
 

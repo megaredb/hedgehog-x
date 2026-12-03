@@ -32,7 +32,9 @@ describe('site settings normalization', () => {
 		assert.deepEqual(normalizeFeatureSettings(undefined), {
 			donorsPageEnabled: true,
 			donorsLeaderboardUnlimited: false,
-			donorsLeaderboardLimit: DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
+			donorsLeaderboardLimit: DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit,
+			broadcastViewAll: false,
+			broadcastCreateAll: false
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -40,7 +42,13 @@ describe('site settings normalization', () => {
 				donorsLeaderboardUnlimited: true,
 				donorsLeaderboardLimit: 10
 			}),
-			{ donorsPageEnabled: false, donorsLeaderboardUnlimited: true, donorsLeaderboardLimit: 10 }
+			{
+				donorsPageEnabled: false,
+				donorsLeaderboardUnlimited: true,
+				donorsLeaderboardLimit: 10,
+				broadcastViewAll: false,
+				broadcastCreateAll: false
+			}
 		);
 		assert.equal(normalizeDonorsLimit('5000'), 1000);
 		assert.equal(normalizeDonorsLimit(0), 1);

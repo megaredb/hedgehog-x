@@ -178,41 +178,41 @@
 		const duration = audioStore.duration;
 		if (!duration) return [];
 		const versionId = audioStore.currentTrack?.versionId ?? 'default';
-		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
-		if (!isBroadcastHost && isLiveBroadcast && Array.isArray(broadcastRaw)) {
-			return broadcastRaw
-				.filter(
-					(
-						item
-					): item is {
-						id?: string;
-						timestampSeconds: number;
-						endTimestampSeconds?: number | null;
-						note?: string | null;
-					} =>
-						Boolean(item) &&
-						typeof item === 'object' &&
-						Number.isFinite((item as { timestampSeconds?: number }).timestampSeconds)
-				)
-				.map((bookmark) => ({
-					id: bookmark.id ?? String(bookmark.timestampSeconds),
-					percent: Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100)),
-					endPercent: bookmark.endTimestampSeconds
-						? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
-						: undefined,
-					note: bookmark.note || formatDuration(bookmark.timestampSeconds)
-				}));
-		}
-		return playerBookmarksQuery.data
-			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
-			.map((bookmark) => ({
-				id: bookmark.id,
+		type RawBookmark = {
+			id?: string;
+			timestampSeconds: number;
+			endTimestampSeconds?: number | null;
+			note?: string | null;
+		};
+		function toMarker(bookmark: RawBookmark) {
+			return {
+				id: bookmark.id ?? String(bookmark.timestampSeconds),
 				percent: Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100)),
 				endPercent: bookmark.endTimestampSeconds
 					? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
 					: undefined,
 				note: bookmark.note || formatDuration(bookmark.timestampSeconds)
-			}));
+			};
+		}
+		const localMarkers = playerBookmarksQuery.data
+			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
+			.map(toMarker);
+		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
+		if (isLiveBroadcast && Array.isArray(broadcastRaw)) {
+			const rawMarkers = broadcastRaw
+				.filter(
+					(item): item is RawBookmark =>
+						Boolean(item) &&
+						typeof item === 'object' &&
+						Number.isFinite((item as { timestampSeconds?: number }).timestampSeconds)
+				)
+				.map(toMarker);
+			if (!isBroadcastHost) return rawMarkers;
+			const merged: Record<string, ReturnType<typeof toMarker>> = {};
+			for (const marker of [...localMarkers, ...rawMarkers]) merged[marker.id] = marker;
+			return Object.values(merged);
+		}
+		return localMarkers;
 	});
 
 	function openBookmarkModal() {

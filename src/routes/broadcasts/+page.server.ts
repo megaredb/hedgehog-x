@@ -14,6 +14,7 @@ import {
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { loadFeatureSettings } from '$lib/server/site-settings';
 import { deleteFromStorage } from '$lib/server/storage/r2';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -71,7 +72,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		? Boolean((await getSubscriptionSummary(currentUser.id)).active)
 		: false;
 	const isAdmin = Boolean(currentUser && isAdminRole(currentUser.role));
-	const canHost = Boolean(currentUser && (subscriptionActive || isAdmin));
+	const featureSettings = await loadFeatureSettings();
+	const canHost = Boolean(
+		currentUser && (subscriptionActive || isAdmin || featureSettings.broadcastCreateAll)
+	);
 
 	const [broadcastItems, myRows] = await Promise.all([
 		loadBroadcastRows(),

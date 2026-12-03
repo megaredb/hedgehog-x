@@ -17,6 +17,10 @@ export interface FeatureSettings {
 	donorsLeaderboardUnlimited: boolean;
 	/** How many places to show when the leaderboard is limited. */
 	donorsLeaderboardLimit: number;
+	/** When true, any signed-in user can watch broadcasts without a subscription. */
+	broadcastViewAll: boolean;
+	/** When true, any signed-in user can create a community broadcast. */
+	broadcastCreateAll: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -27,7 +31,9 @@ export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
 export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	donorsPageEnabled: true,
 	donorsLeaderboardUnlimited: false,
-	donorsLeaderboardLimit: 50
+	donorsLeaderboardLimit: 50,
+	broadcastViewAll: false,
+	broadcastCreateAll: false
 };
 
 /** Clamps a requested leaderboard size into the supported range. */
@@ -192,7 +198,9 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		donorsLeaderboardLimit: normalizeDonorsLimit(
 			row.donorsLeaderboardLimit,
 			DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
-		)
+		),
+		broadcastViewAll: row.broadcastViewAll === true,
+		broadcastCreateAll: row.broadcastCreateAll === true
 	};
 }
 

@@ -11,6 +11,7 @@ import {
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
 	getBroadcastIllustrations,
+	hasBroadcastAccess,
 	isBroadcastChatOpen,
 	listMessages,
 	syncBroadcast
@@ -53,7 +54,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const subscription = currentUser ? await getSubscriptionSummary(currentUser.id) : null;
 	const subscribed = Boolean(subscription?.active);
-	const canWatch = Boolean(currentUser && (subscribed || isAdmin));
+	const canWatch = Boolean(currentUser && (await hasBroadcastAccess(currentUser)));
 	const canRevealImages = canWatch;
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);

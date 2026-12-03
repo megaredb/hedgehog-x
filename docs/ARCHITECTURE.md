@@ -340,7 +340,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
 - `/admin/site` — about/support/community, переводчики, соцсети, поддержка,
-  feedback URL, media/mirrors.
+  feedback URL, media/mirrors, флаги доступа к трансляциям (`broadcastViewAll`,
+  `broadcastCreateAll`).
 - R2 pipeline: лимиты 15/500/100 МиБ, magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
   При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
