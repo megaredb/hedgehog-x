@@ -174,18 +174,42 @@
 		]
 	);
 	const bookmarkMarkers = $derived.by(() => {
+		if (audioStore.currentTrack?.broadcastBookmarksVisible === false) return [];
+		const duration = audioStore.duration;
+		if (!duration) return [];
 		const versionId = audioStore.currentTrack?.versionId ?? 'default';
-		if (!audioStore.duration) return [];
+		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
+		if (!isBroadcastHost && isLiveBroadcast && Array.isArray(broadcastRaw)) {
+			return broadcastRaw
+				.filter(
+					(
+						item
+					): item is {
+						id?: string;
+						timestampSeconds: number;
+						endTimestampSeconds?: number | null;
+						note?: string | null;
+					} =>
+						Boolean(item) &&
+						typeof item === 'object' &&
+						Number.isFinite((item as { timestampSeconds?: number }).timestampSeconds)
+				)
+				.map((bookmark) => ({
+					id: bookmark.id ?? String(bookmark.timestampSeconds),
+					percent: Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100)),
+					endPercent: bookmark.endTimestampSeconds
+						? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
+						: undefined,
+					note: bookmark.note || formatDuration(bookmark.timestampSeconds)
+				}));
+		}
 		return playerBookmarksQuery.data
 			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
 			.map((bookmark) => ({
 				id: bookmark.id,
-				percent: Math.max(
-					0,
-					Math.min(100, (bookmark.timestampSeconds / audioStore.duration) * 100)
-				),
+				percent: Math.max(0, Math.min(100, (bookmark.timestampSeconds / duration) * 100)),
 				endPercent: bookmark.endTimestampSeconds
-					? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / audioStore.duration) * 100))
+					? Math.max(0, Math.min(100, (bookmark.endTimestampSeconds / duration) * 100))
 					: undefined,
 				note: bookmark.note || formatDuration(bookmark.timestampSeconds)
 			}));
@@ -432,6 +456,13 @@
 							title="Иллюстрация"
 						></span>
 					{/each}
+					{#each bookmarkMarkers as marker (marker.id)}
+						<span
+							class="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-sky-400"
+							style="left: {marker.percent}%"
+							title={marker.note}
+						></span>
+					{/each}
 				</div>
 			</div>
 		{:else}
@@ -458,7 +489,7 @@
 			<AudioPlayer.ControlBar class="relative flex items-center justify-between">
 				<div class="flex w-fit min-w-0 items-center gap-2">
 					{@render shortBookInfo()}
-					{#if !isLiveBroadcast}
+					{#if !isLiveBroadcast || isBroadcastHost}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -488,8 +519,8 @@
 				</div>
 
 				<div class="flex w-1/4 items-center justify-end gap-2">
-					{#if !isLiveBroadcast}
-						<AudioPlayer.Download />
+					{#if !isLiveBroadcast || isBroadcastHost}
+						{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 						<AudioPlayer.SleepTimer />
 						<AudioPlayer.Speed />
 					{/if}
@@ -647,7 +678,7 @@
 						</div>
 
 						<!-- Secondary controls -->
-						{#if !isLiveBroadcast}
+						{#if !isLiveBroadcast || isBroadcastHost}
 							<div
 								class="flex items-center justify-evenly gap-2 pt-2 max-lg:landscape:col-start-2 max-lg:landscape:row-start-4 max-lg:landscape:justify-start max-lg:landscape:gap-4"
 							>
@@ -670,7 +701,7 @@
 										{strings.player.addBookmark}
 									</Tooltip.Content>
 								</Tooltip.Root>
-								<AudioPlayer.Download />
+								{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 								<AudioPlayer.SleepTimer class="flex" />
 								<AudioPlayer.Speed class="flex" />
 							</div>

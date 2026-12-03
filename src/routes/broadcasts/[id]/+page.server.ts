@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastProgress } from '$lib/server/db/schema';
+import { bookmarks, broadcastProgress } from '$lib/server/db/schema';
 import {
 	activeBroadcastParticipants,
 	activeListenerCount,
@@ -94,6 +94,21 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		: [];
 	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
 	const canManage = isAdmin || isHost;
+	const hostBookmarks = state.hostUserId
+		? await db
+				.select({
+					id: bookmarks.id,
+					versionId: bookmarks.versionId,
+					timestampSeconds: bookmarks.timestampSeconds,
+					endTimestampSeconds: bookmarks.endTimestampSeconds,
+					note: bookmarks.note
+				})
+				.from(bookmarks)
+				.where(
+					and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
+				)
+				.orderBy(asc(bookmarks.timestampSeconds))
+		: [];
 	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
 	return {
 		broadcast: publicBroadcast,
@@ -114,6 +129,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		listeners,
 		support,
 		images,
+		hostBookmarks,
 		serverNow: new Date(),
 		user: currentUser ? { id: currentUser.id, name: currentUser.name } : null
 	};

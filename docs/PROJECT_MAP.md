@@ -129,6 +129,7 @@
 | -------------------------------------------------- | ------------- | ---------------------------------------------- | ---------------------------------------------------------- |
 | `GET /api/broadcasts/active`                       | нет           | —                                              | Текущая/ближайшая трансляция, listeners, serverNow         |
 | `GET /api/broadcasts/[id]/state`                   | user + доступ | —                                              | Состояние, сообщения, изображения, listeners, participants |
+| `GET /api/broadcasts/[id]/bookmarks`               | user + доступ | —                                              | Закладки ведущего для полосы прогресса                     |
 | `GET /api/broadcasts/[id]/status`                  | нет           | —                                              | `{exists:true}`/404; для очистки плеера                    |
 | `GET/POST /api/broadcasts/[id]/progress`           | user + доступ | позиция clamp                                  | Replay/live прогресс                                       |
 | `POST /api/broadcasts/[id]/heartbeat`              | user + доступ | только live                                    | Presence, listeners                                        |

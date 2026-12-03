@@ -9,6 +9,8 @@
 	import { htmlAudio } from '$lib/html-audio.js';
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
 	import { audioVersionKey } from '$lib/audio-version';
+	import { db } from '$lib/client/db';
+	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { saveBroadcastChat } from '$lib/client/broadcast-chat';
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -20,6 +22,7 @@
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import {
+		Bookmark as BookmarkIcon,
 		Check,
 		Coins,
 		Image as ImageIcon,
@@ -68,6 +71,14 @@
 
 	let { data }: { data: PageData } = $props();
 	let broadcast = $state(untrack(() => data.broadcast));
+	const broadcastBookmarksQuery = useDexie(
+		() => db.bookmarks.where('chapterId').equals(broadcast.chapterId).toArray(),
+		() => [],
+		() => broadcast.chapterId
+	);
+	let liveHostBookmarks = $state(untrack(() => data.hostBookmarks ?? []));
+	let showBroadcastBookmarks = $state(true);
+	let bookmarksFetchedAt = 0;
 	let kind = $state(untrack(() => data.kind));
 	let messages = $state<ChatMessage[]>(untrack(() => data.messages as unknown as ChatMessage[]));
 	let listeners = $state(untrack(() => data.listeners ?? 0));
@@ -228,9 +239,16 @@
 	let timingIllustrations = $state(true);
 	let chatByRecording = $state(false);
 	let isLightboxOpen = $state(false);
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'donate';
+	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
 	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate';
-	const MOBILE_TABS: MobileTab[] = ['overview', 'illustrations', 'chat', 'info', 'donate'];
+	const MOBILE_TABS: MobileTab[] = [
+		'overview',
+		'illustrations',
+		'chat',
+		'info',
+		'bookmarks',
+		'donate'
+	];
 	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate'];
 	function normalizeMobileTab(value: string | null): MobileTab {
 		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
@@ -240,6 +258,8 @@
 	}
 	const initialMobileTab = untrack(() => page.url.searchParams.get('tab'));
 	const initialLandscapeTab = untrack(() => page.url.searchParams.get('ltab'));
+	type DesktopTab = 'chat' | 'info' | 'bookmarks';
+	let desktopTab = $state<DesktopTab>('chat');
 	let mobileTab = $state<MobileTab>(normalizeMobileTab(initialMobileTab));
 	let landscapeTab = $state<LandscapeTab>(
 		initialLandscapeTab
@@ -354,6 +374,29 @@
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
 	const isHost = $derived(Boolean(data.isHost));
 	const canManage = $derived(Boolean(data.canManage));
+	const displayedBookmarks = $derived.by(() => {
+		if (!isHost) return liveHostBookmarks;
+		const merged: Record<string, { id: string; timestampSeconds: number; note: string | null }> =
+			{};
+		for (const bookmark of [
+			...(data.hostBookmarks ?? []),
+			...(broadcastBookmarksQuery.data ?? [])
+		]) {
+			merged[bookmark.id] = {
+				id: bookmark.id,
+				timestampSeconds: bookmark.timestampSeconds,
+				note: bookmark.note ?? null
+			};
+		}
+		return Object.values(merged).sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+	});
+
+	$effect(() => {
+		const visible = isHost ? showBroadcastBookmarks : true;
+		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastBookmarksVisible !== visible) {
+			audioStore.updateTrackMetadata({ broadcastBookmarksVisible: visible });
+		}
+	});
 	const forcedImage = $derived(
 		broadcast.activeIllustrationId
 			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
@@ -854,6 +897,8 @@
 					broadcastCoverUrl: broadcast.coverUrl,
 					broadcastLive: kind === 'live',
 					broadcastHost: isHost,
+					broadcastBookmarks: liveHostBookmarks,
+					broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
 					broadcastStartedAt: broadcast.startedAt
 						? new Date(broadcast.startedAt).getTime()
 						: undefined,
@@ -896,6 +941,24 @@
 			broadcast = payload.broadcast;
 			kind = payload.broadcast.kind;
 			listeners = payload.listeners;
+			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
+				bookmarksFetchedAt = Date.now();
+				try {
+					const bmRes = await fetch('/api/broadcasts/' + broadcastId + '/bookmarks', {
+						cache: 'no-store',
+						signal
+					});
+					if (bmRes.ok) {
+						const bmPayload = await bmRes.json();
+						if (Array.isArray(bmPayload.bookmarks)) {
+							liveHostBookmarks = bmPayload.bookmarks;
+							audioStore.updateTrackMetadata({ broadcastBookmarks: liveHostBookmarks });
+						}
+					}
+				} catch {
+					// Best effort.
+				}
+			}
 			participants = Array.isArray(payload.participants) ? payload.participants : participants;
 			if (Array.isArray(payload.messages) && payload.messages.length) {
 				const incoming = new Map<string, ChatMessage>(
@@ -1447,6 +1510,17 @@
 					aria-label={label}><Icon class="h-3 w-3 shrink-0" /> {label}</button
 				>
 			{/each}
+			{#if isHost}
+				<button
+					type="button"
+					class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
+					'bookmarks'
+						? 'bg-white/20'
+						: 'text-white/70 hover:bg-white/10'}"
+					onclick={() => setMobileTab('bookmarks')}
+					aria-label="Закладки"><BookmarkIcon class="h-3 w-3 shrink-0" /> Закладки</button
+				>
+			{/if}
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"
@@ -1643,6 +1717,57 @@
 					? 'max-lg:portrait:hidden'
 					: ''}"
 			>
+				<header
+					class="hidden shrink-0 items-center justify-between gap-2 border-b border-border/40 p-3 lg:flex"
+				>
+					<div class="flex items-center gap-1">
+						<button
+							type="button"
+							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'chat'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/60'}"
+							onclick={() => (desktopTab = 'chat')}
+						>
+							Чат
+						</button>
+						<button
+							type="button"
+							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'info'
+								? 'bg-muted text-foreground'
+								: 'text-muted-foreground hover:bg-muted/60'}"
+							onclick={() => (desktopTab = 'info')}
+						>
+							Инфо
+						</button>
+						{#if isHost}
+							<button
+								type="button"
+								class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab ===
+								'bookmarks'
+									? 'bg-muted text-foreground'
+									: 'text-muted-foreground hover:bg-muted/60'}"
+								onclick={() => (desktopTab = 'bookmarks')}
+							>
+								Закладки
+							</button>
+						{/if}
+					</div>
+					<div class="flex items-center gap-2">
+						{#if isHost && kind !== 'published' && desktopTab === 'chat'}
+							<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+								Чат
+								<Switch
+									checked={broadcast.chatEnabled}
+									onCheckedChange={hostSetChat}
+									aria-label="Чат трансляции"
+								/>
+							</label>
+						{/if}
+						{#if isHost && kind === 'live'}
+							<Button size="sm" variant="destructive" onclick={hostEndBroadcast}>Завершить</Button>
+						{/if}
+					</div>
+				</header>
 				<div
 					class="hidden shrink-0 items-center gap-0.5 border-b border-border/40 bg-card/95 p-1 max-lg:landscape:flex"
 				>
@@ -1742,7 +1867,9 @@
 					</div>
 				{/if}
 				<div
-					class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 lg:hidden {mobileTab === 'info'
+					class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'info'
+						? 'lg:flex'
+						: 'lg:hidden'} {mobileTab === 'info'
 						? 'max-lg:portrait:flex'
 						: 'max-lg:portrait:hidden'} {landscapeTab === 'info'
 						? 'max-lg:landscape:flex'
@@ -1775,7 +1902,7 @@
 					</div>
 					{#if isHost && kind !== 'published'}
 						<label
-							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
+							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs lg:hidden"
 						>
 							<span>Чат трансляции</span>
 							<Switch
@@ -1786,7 +1913,7 @@
 						</label>
 					{/if}
 					{#if isHost && kind === 'live'}
-						<Button variant="destructive" class="mt-3 w-full" onclick={hostEndBroadcast}>
+						<Button variant="destructive" class="mt-3 w-full lg:hidden" onclick={hostEndBroadcast}>
 							Завершить трансляцию
 						</Button>
 					{/if}
@@ -1827,75 +1954,47 @@
 						{/each}
 					</div>
 				</div>
-				<header
-					class="border-b border-border/40 p-3 max-lg:hidden max-lg:landscape:p-2 {mobileTab !==
-					'info'
-						? 'max-lg:portrait:hidden'
-						: ''} {landscapeTab !== 'info' ? 'max-lg:landscape:hidden' : ''}"
-				>
-					<div class="flex flex-wrap items-center gap-2">
-						{#if kind === 'live'}<span
-								class="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-1 text-[9px] font-bold tracking-wide text-red-600 uppercase"
-								><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span> Live</span
-							>{:else}<span
-								class="rounded-full bg-muted px-2 py-1 text-[9px] font-bold tracking-wide text-muted-foreground uppercase"
-								>{kind === 'scheduled' ? 'Скоро' : 'Запись'}</span
-							>{/if}
-						<span
-							class="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-1 text-[10px] font-semibold"
-							title={kind === 'published' ? 'Слушало' : undefined}
-							><Users class="h-3 w-3" />
-							{kind === 'published' ? data.viewersCount : listeners}</span
-						>
-
-						{#if kind === 'published'}<label
-								class="flex items-center gap-1 text-[9px] text-muted-foreground"
-								>Чат по записи<Switch
-									bind:checked={chatByRecording}
-									aria-label="Чат по записи"
-								/></label
-							>{/if}
-						<button
-							type="button"
-							class="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-							onclick={collapseChat}
-							aria-label="Закрыть чат"><X class="h-4 w-4" /></button
-						>
-					</div>
-				</header>
-				<header
-					class="flex shrink-0 items-center justify-between gap-2 border-b border-border/40 p-3 max-lg:landscape:p-2"
-				>
-					<div class="flex min-w-0 items-center gap-2">
-						<MessageCircle class="h-4 w-4 shrink-0 text-primary" />
-						<span class="text-xs font-semibold">Чат</span>
-						<span class="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground"
-							>{listeners}</span
-						>
-					</div>
-					<div class="flex items-center gap-2">
-						{#if isHost && kind !== 'published'}
-							<label class="hidden items-center gap-1.5 text-[10px] text-muted-foreground lg:flex">
-								Чат
+				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks')}
+					<div
+						class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'bookmarks'
+							? 'lg:flex'
+							: 'lg:hidden'} {mobileTab === 'bookmarks'
+							? 'max-lg:portrait:flex'
+							: 'max-lg:portrait:hidden'}"
+					>
+						<div class="flex items-center justify-between gap-2">
+							<h2 class="text-sm font-bold">Закладки</h2>
+							<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+								На полосе
 								<Switch
-									checked={broadcast.chatEnabled}
-									onCheckedChange={hostSetChat}
-									aria-label="Чат трансляции"
+									bind:checked={showBroadcastBookmarks}
+									aria-label="Показывать закладки на полосе прогресса"
 								/>
 							</label>
-						{/if}
-						{#if isHost && kind === 'live'}
-							<Button
-								size="sm"
-								variant="destructive"
-								class="hidden lg:inline-flex"
-								onclick={hostEndBroadcast}
-							>
-								Завершить
-							</Button>
-						{/if}
+						</div>
+						<p class="mt-1 text-[10px] text-muted-foreground">
+							Ваши закладки к этой главе. Слушатели видят их на полосе прогресса.
+						</p>
+						<div class="mt-3 space-y-1">
+							{#each displayedBookmarks as bookmark (bookmark.id)}
+								<div
+									class="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/20 p-2"
+								>
+									<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
+									<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
+										>{formatDuration(bookmark.timestampSeconds)}</span
+									>
+									<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+								</div>
+							{:else}
+								<p class="py-8 text-center text-xs text-muted-foreground">
+									Закладок пока нет. Добавьте их из плеера.
+								</p>
+							{/each}
+						</div>
 					</div>
-				</header>
+				{/if}
+
 				{#if mentionMode === 'users'}
 					<div
 						class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto p-3 {mobileTab !==
@@ -2000,10 +2099,12 @@
 					<div
 						bind:this={messagesEl}
 						onscroll={handleChatScroll}
-						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {mobileTab !==
+						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {desktopTab !==
 						'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
+							? 'lg:hidden'
+							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
+							? 'max-lg:landscape:hidden'
+							: ''}"
 					>
 						<div class="contents">
 							<div class="contents">
@@ -2226,9 +2327,11 @@
 				{/if}
 				{#if chatOpen && kind !== 'published'}
 					<form
-						class="border-t border-border/40 p-3 max-lg:landscape:p-2 {mobileTab !== 'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
+						class="border-t border-border/40 p-3 max-lg:landscape:p-2 {desktopTab !== 'chat'
+							? 'lg:hidden'
+							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
+							? 'max-lg:landscape:hidden'
+							: ''}"
 						onsubmit={sendMessage}
 					>
 						{#if replyToMessage}
@@ -2409,7 +2512,6 @@
 		flex: 0 0 auto;
 		height: auto;
 		min-height: 0;
-		contain: layout paint;
 	}
 
 	.chat-message-row.has-reply {
