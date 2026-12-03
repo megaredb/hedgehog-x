@@ -74,8 +74,8 @@ media-proxy.
    путь не в `PAGE_CACHE_DENYLIST` (`/admin`, `/auth`, `/bookmarks`,
    `/history`, `/profile`, `/settings`, `/subscription`, `/broadcasts`,
    `/feedback`, `/api`).
-5. **PWA.** SW регистрируется вручную; страницы — NetworkFirst с тем же
-   denylist, аудио — CacheFirst.
+5. **PWA.** SW регистрируется вручную по URL с build-версией; страницы —
+   NetworkFirst с тем же denylist, аудио и изображения — CacheFirst.
 
 Следствие offline-first: `/bookmarks`, `/history`, `/downloads`, `/settings`,
 `/auth` не отдают контент в HTML. Остальные страницы имеют SSR, включая
@@ -184,9 +184,13 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 
 - precache `__WB_MANIFEST` (без `.webm`-видео);
 - NavigationRoute NetworkFirst 3 с, 200, denylist из `PAGE_CACHE_DENYLIST`;
-  fallback: точный кэш → `/` → offline HTML;
+  fallback: точный кэш → явный offline HTML (без подмены произвольного URL главной);
 - audio CacheFirst, RangeRequests (только same-origin или CORS-запросы), 40 записей/30 дней;
 - install `skipWaiting`, activate `clients.claim`;
+- `/service-worker.js` отдаётся с `no-cache, no-store`, а регистрация использует
+  `?v=<build-id>` — иначе CDN может отдать старый SW со ссылками на удалённые чанки;
+- при `offline` SPA-переход отменяется и выполняется full navigation через SW,
+  чтобы показать кэш или offline HTML вместо зависшего экрана;
 - `afterNavigate` использует тот же denylist, поэтому personal/subscription/
   broadcasts/api не попадают в pages-cache.
 
@@ -407,7 +411,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
-- PWA: manifest #09090b, manual register, pages denylist, audio cache.
+- PWA: manifest #09090b, versioned SW registration, pages denylist, image/audio
+  cache, offline fallback и статус-баннер без сети.
 - OG: OpenGraphMeta на книге/томе; у трансляции — ручные meta; sitemap
   только книги/тома; robots закрывает admin/api; `lang=ru`.
 
