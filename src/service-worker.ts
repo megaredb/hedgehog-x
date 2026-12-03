@@ -55,7 +55,23 @@ const navigationRoute = new NavigationRoute(
 );
 registerRoute(navigationRoute);
 
-// 3. Audio caching configuration with seekable Range requests
+// 3. Image caching: covers/illustrations survive client-side navigation and
+// browser HTTP-cache eviction. Opaque cross-origin CDN responses have status 0.
+registerRoute(
+	({ request }) => request.method === 'GET' && request.destination === 'image',
+	new CacheFirst({
+		cacheName: 'image-cache',
+		plugins: [
+			new CacheableResponsePlugin({ statuses: [0, 200] }),
+			new ExpirationPlugin({
+				maxEntries: 200,
+				maxAgeSeconds: 7 * 24 * 60 * 60
+			})
+		]
+	})
+);
+
+// 4. Audio caching configuration with seekable Range requests
 // Cross-origin no-cors audio streams yield opaque responses that RangeRequestsPlugin cannot slice;
 // offline downloaded chapters are served from OPFS directly by htmlAudio.
 const AUDIO_EXT_RE = /\.(?:mp3|m4a|ogg|opus|aac|wav)$/i;
