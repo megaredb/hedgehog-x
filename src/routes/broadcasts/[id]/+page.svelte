@@ -1414,12 +1414,6 @@
 						<Button variant="outline" href={resolve('/subscription')}>О подписке</Button>
 					{:else}
 						<Button href={resolve('/subscription')}>Оформить подписку</Button>
-						<Button
-							variant="outline"
-							href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
-						>
-							Войти
-						</Button>
 					{/if}
 				</div>
 				<p class="mt-3 text-[10px] text-white/35">Подписка открывает эфиры, записи эфиров и чат.</p>
