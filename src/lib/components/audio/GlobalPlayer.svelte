@@ -197,6 +197,7 @@
 		const localMarkers = playerBookmarksQuery.data
 			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
 			.map(toMarker);
+		if (isBroadcastHost) return localMarkers;
 		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
 		if (isLiveBroadcast && Array.isArray(broadcastRaw)) {
 			const rawMarkers = broadcastRaw

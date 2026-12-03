@@ -392,32 +392,9 @@
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
 	const isHost = $derived(Boolean(data.isHost));
 	const canManage = $derived(Boolean(data.canManage));
-	const displayedBookmarks = $derived.by(() => {
-		if (!isHost) return liveHostBookmarks;
-		const merged: Record<
-			string,
-			{
-				id: string;
-				versionId?: string;
-				timestampSeconds: number;
-				endTimestampSeconds?: number | null;
-				note: string | null;
-			}
-		> = {};
-		for (const bookmark of [
-			...(data.hostBookmarks ?? []),
-			...(broadcastBookmarksQuery.data ?? [])
-		]) {
-			merged[bookmark.id] = {
-				id: bookmark.id,
-				versionId: bookmark.versionId,
-				timestampSeconds: bookmark.timestampSeconds,
-				endTimestampSeconds: bookmark.endTimestampSeconds,
-				note: bookmark.note ?? null
-			};
-		}
-		return Object.values(merged).sort((a, b) => a.timestampSeconds - b.timestampSeconds);
-	});
+	const displayedBookmarks = $derived(
+		isHost ? (broadcastBookmarksQuery.data ?? []) : liveHostBookmarks
+	);
 
 	$effect(() => {
 		const visible = isHost ? showBroadcastBookmarks : true;
