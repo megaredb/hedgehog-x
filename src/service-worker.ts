@@ -52,7 +52,20 @@ const navigationRoute = new NavigationRoute(
 );
 registerRoute(navigationRoute);
 
-// 3. Image caching: covers/illustrations survive client-side navigation and
+// 3. SvelteKit route/chunk assets are cached on demand. They are deliberately
+// not precached: iOS can time out a large install and leave the PWA unusable.
+registerRoute(
+	({ request, url }) => request.method === 'GET' && url.pathname.startsWith('/_app/immutable/'),
+	new CacheFirst({
+		cacheName: 'app-assets',
+		plugins: [
+			new CacheableResponsePlugin({ statuses: [200] }),
+			new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 })
+		]
+	})
+);
+
+// 4. Image caching: covers/illustrations survive client-side navigation and
 // browser HTTP-cache eviction. Opaque cross-origin CDN responses have status 0.
 registerRoute(
 	({ request }) => request.method === 'GET' && request.destination === 'image',

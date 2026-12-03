@@ -43,7 +43,10 @@ export default defineConfig({
 				globPatterns: [
 					'client/**/*.{js,css,ico,png,svg,webp,webmanifest}',
 					'prerendered/**/*.{html,json}'
-				]
+				],
+				// iOS can time out installing a worker that precaches every route
+				// chunk. Keep the app shell in precache and cache route chunks on demand.
+				globIgnores: ['client/_app/immutable/nodes/**', 'client/_app/immutable/chunks/**']
 			},
 
 			manifest: {
