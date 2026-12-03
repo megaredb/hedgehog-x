@@ -25,7 +25,9 @@ const AUTH_PREFETCH_PATHS = [
 	'/downloads',
 	'/profile',
 	'/settings',
-	'/subscription'
+	'/subscription',
+	'/donors',
+	'/feedback'
 ];
 
 export function isAuthPage(pathname: string): boolean {
