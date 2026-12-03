@@ -220,6 +220,12 @@
 		updateTabQuery('tab', tab);
 	}
 
+	function setDesktopTab(tab: DesktopTab) {
+		closeChatOverlays();
+		desktopTab = tab;
+		updateTabQuery('tab', tab);
+	}
+
 	function collapseChat() {
 		isChatCollapsed = true;
 		document.body.classList.add('broadcast-chat-collapsed');
@@ -277,10 +283,18 @@
 	function normalizeLandscapeTab(value: string | null): LandscapeTab {
 		return LANDSCAPE_TABS.includes(value as LandscapeTab) ? (value as LandscapeTab) : 'chat';
 	}
+	function normalizeDesktopTab(value: string | null): DesktopTab {
+		return value === 'info' || value === 'bookmarks' ? value : 'chat';
+	}
 	const initialMobileTab = untrack(() => page.url.searchParams.get('tab'));
 	const initialLandscapeTab = untrack(() => page.url.searchParams.get('ltab'));
+	const initialIsHost = untrack(() => Boolean(data.isHost));
 	type DesktopTab = 'chat' | 'info' | 'bookmarks';
-	let desktopTab = $state<DesktopTab>('chat');
+	let desktopTab = $state<DesktopTab>(
+		initialMobileTab === 'bookmarks' && !initialIsHost
+			? 'chat'
+			: normalizeDesktopTab(initialMobileTab)
+	);
 	let mobileTab = $state<MobileTab>(normalizeMobileTab(initialMobileTab));
 	let landscapeTab = $state<LandscapeTab>(
 		initialLandscapeTab
@@ -2011,7 +2025,7 @@
 							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'chat'
 								? 'bg-muted text-foreground'
 								: 'text-muted-foreground hover:bg-muted/60'}"
-							onclick={() => (desktopTab = 'chat')}
+							onclick={() => setDesktopTab('chat')}
 						>
 							Чат
 						</button>
@@ -2020,7 +2034,7 @@
 							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'info'
 								? 'bg-muted text-foreground'
 								: 'text-muted-foreground hover:bg-muted/60'}"
-							onclick={() => (desktopTab = 'info')}
+							onclick={() => setDesktopTab('info')}
 						>
 							Инфо
 						</button>
@@ -2031,7 +2045,7 @@
 								'bookmarks'
 									? 'bg-muted text-foreground'
 									: 'text-muted-foreground hover:bg-muted/60'}"
-								onclick={() => (desktopTab = 'bookmarks')}
+								onclick={() => setDesktopTab('bookmarks')}
 							>
 								Закладки
 							</button>
