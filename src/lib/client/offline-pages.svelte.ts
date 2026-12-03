@@ -4,6 +4,28 @@ export type OfflinePagesStatus = 'idle' | 'running' | 'paused' | 'done';
 
 const PAUSE_KEY = 'hedgehog:offline-pages-paused';
 
+const PAGE_LABELS: Record<string, string> = {
+	'/': 'Главная',
+	'/books': 'Каталог',
+	'/broadcasts': 'Трансляции',
+	'/bookmarks': 'Закладки',
+	'/history': 'История',
+	'/downloads': 'Загрузки',
+	'/community': 'Сообщество',
+	'/support': 'Поддержать',
+	'/about': 'О сайте',
+	'/profile': 'Профиль',
+	'/settings': 'Настройки',
+	'/subscription': 'Premium',
+	'/donors': 'Топ донатеров',
+	'/admin': 'Админка'
+};
+
+export function offlinePageLabel(pathname: string | null): string {
+	if (!pathname) return 'Подготовка...';
+	return PAGE_LABELS[pathname] ?? pathname;
+}
+
 function loadPaused(): boolean {
 	try {
 		return localStorage.getItem(PAUSE_KEY) === '1';
@@ -33,6 +55,7 @@ const state = $state({
 	completed: 0,
 	total: 0,
 	currentPath: null as string | null,
+	currentLabel: null as string | null,
 	paused
 });
 
@@ -45,6 +68,7 @@ async function run(): Promise<void> {
 	while (queue.length > 0 && !paused && token === generation) {
 		const pathname = queue[0];
 		state.currentPath = pathname;
+		state.currentLabel = offlinePageLabel(pathname);
 		try {
 			if (!(await isPageCached(pathname))) {
 				await cachePage(pathname, authenticated);
@@ -64,15 +88,45 @@ async function run(): Promise<void> {
 	if (queue.length === 0) {
 		state.status = 'done';
 		state.currentPath = null;
+		state.currentLabel = null;
 	} else if (paused) {
 		state.status = 'paused';
 	}
 }
 
+async function prepare(paths: string[], token: number, initiallyPaused: boolean): Promise<void> {
+	const cached: string[] = [];
+	const pending: string[] = [];
+	for (const pathname of paths) {
+		if (token !== generation) return;
+		if (await isPageCached(pathname)) cached.push(pathname);
+		else pending.push(pathname);
+	}
+
+	if (token !== generation) return;
+	queue = pending;
+	state.total = paths.length;
+	state.completed = cached.length;
+	state.currentPath = null;
+	state.currentLabel = null;
+	state.paused = initiallyPaused;
+
+	if (initiallyPaused) {
+		state.status = queue.length > 0 ? 'paused' : 'done';
+		return;
+	}
+	if (queue.length === 0) {
+		state.status = 'done';
+		return;
+	}
+	state.status = 'running';
+	void run();
+}
+
 function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | null): void {
 	const nextKey = `${userId ?? 'guest'}:${authenticatedNow ? 'auth' : 'guest'}:${isAdmin ? 'admin' : 'user'}`;
 	if (contextKey === nextKey) {
-		if (paused) state.status = 'paused';
+		if (paused) state.status = state.completed < state.total ? 'paused' : 'done';
 		else if (queue.length > 0 && !running) void run();
 		return;
 	}
@@ -82,18 +136,21 @@ function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | nul
 	authenticated = authenticatedNow;
 	paused = loadPaused();
 	state.paused = paused;
+	state.status = 'idle';
 	state.completed = 0;
 	state.currentPath = null;
-	queue = offlinePagePaths(authenticatedNow, isAdmin);
-	state.total = queue.length;
-	state.status = paused ? 'paused' : queue.length > 0 ? 'running' : 'done';
-
-	if (!paused) void run();
+	state.currentLabel = null;
+	const paths = offlinePagePaths(authenticatedNow, isAdmin);
+	state.total = paths.length;
+	void prepare(paths, generation, paused);
 }
 
 export const offlinePages = {
 	get state() {
 		return state;
+	},
+	get label() {
+		return offlinePageLabel(state.currentPath);
 	},
 	start(authenticatedNow: boolean, isAdmin = false, userId: string | null = null): void {
 		begin(authenticatedNow, isAdmin, userId);

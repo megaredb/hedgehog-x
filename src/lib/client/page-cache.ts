@@ -11,11 +11,14 @@ const AUTH_PAGE_PATHS: readonly RegExp[] = [
 	/^\/settings(?:\/|$)/,
 	/^\/subscription(?:\/|$)/,
 	/^\/donors(?:\/|$)/,
-	/^\/broadcasts(?:\/|$)/,
-	/^\/feedback(?:\/|$)/
+	/^\/broadcasts(?:\/|$)/
 ];
 
-const NAVIGATION_DENYLIST: readonly RegExp[] = [/^\/api(?:\/|$)/, /^\/auth(?:\/|$)/];
+const NAVIGATION_DENYLIST: readonly RegExp[] = [
+	/^\/api(?:\/|$)/,
+	/^\/auth(?:\/|$)/,
+	/^\/feedback(?:\/|$)/
+];
 
 const PUBLIC_PREFETCH_PATHS = ['/', '/books', '/community', '/support', '/about'];
 const AUTH_PREFETCH_PATHS = [
@@ -26,8 +29,7 @@ const AUTH_PREFETCH_PATHS = [
 	'/profile',
 	'/settings',
 	'/subscription',
-	'/donors',
-	'/feedback'
+	'/donors'
 ];
 
 export function isAuthPage(pathname: string): boolean {
@@ -110,6 +112,7 @@ export async function cacheVideoForOffline(url: string): Promise<void> {
 export const PAGE_CACHE_DENYLIST: readonly RegExp[] = [
 	...AUTH_PAGE_PATHS,
 	/^\/auth(?:\/|$)/,
+	/^\/feedback(?:\/|$)/,
 	/^\/api(?:\/|$)/
 ];
 

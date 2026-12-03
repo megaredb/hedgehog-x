@@ -532,7 +532,7 @@
 
 		<!-- ── Mobile ── -->
 		<div class="player-mobile block pb-[env(safe-area-inset-bottom)] md:hidden">
-			<Drawer.Root bind:open={isDrawerOpen}>
+			<Drawer.Root bind:open={isDrawerOpen} shouldScaleBackground={false}>
 				<Drawer.Trigger class="w-full">
 					{#snippet child({ props })}
 						<!-- Mini-bar: cover + title (tappable → opens drawer) | play button -->

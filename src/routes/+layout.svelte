@@ -49,6 +49,7 @@
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
 	let isOnline = $state(true);
+	let isPwaStandalone = $state(false);
 	let showOfflineBanner = $state(true);
 	let lastPrefetchedUserId: string | null | undefined = undefined;
 
@@ -59,6 +60,18 @@
 		if (!browser || !to || typeof navigator === 'undefined' || navigator.onLine) return;
 		cancel();
 		window.location.assign(to.url.href);
+	});
+
+	onMount(() => {
+		const standalone = window.matchMedia('(display-mode: standalone)');
+		const syncStandalone = () => {
+			isPwaStandalone =
+				standalone.matches ||
+				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+		};
+		syncStandalone();
+		standalone.addEventListener('change', syncStandalone);
+		return () => standalone.removeEventListener('change', syncStandalone);
 	});
 
 	onMount(() => {
@@ -73,6 +86,39 @@
 			window.removeEventListener('online', syncOnlineState);
 			window.removeEventListener('offline', syncOnlineState);
 		};
+	});
+
+	// SvelteKit still routes clicks through its client router even when the
+	// network is gone. Force a document navigation so the service worker can
+	// serve the cached page instead of leaving the current screen frozen.
+	$effect(() => {
+		if (!browser) return;
+		const onClick = (event: MouseEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return;
+			if (typeof navigator === 'undefined' || navigator.onLine) return;
+			const target = event.target as Element | null;
+			const anchor = target?.closest('a');
+			if (!anchor) return;
+			if (anchor.target && anchor.target !== '_self') return;
+			if (anchor.hasAttribute('download')) return;
+			const href = anchor.getAttribute('href');
+			if (!href || href.startsWith('#')) return;
+			const url = new URL(anchor.href, window.location.href);
+			if (url.origin !== window.location.origin) return;
+			event.preventDefault();
+			event.stopPropagation();
+			window.location.assign(url.href);
+		};
+		document.addEventListener('click', onClick, true);
+		return () => document.removeEventListener('click', onClick, true);
 	});
 
 	const session = useSession();
@@ -273,7 +319,7 @@
 			</div>
 		</div>
 	{/if}
-	{#if browser && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
 		<div
 			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
 			role="status"
@@ -296,7 +342,7 @@
 			<div class="mt-1.5 truncate text-[11px] text-muted-foreground">
 				{offlinePages.state.paused
 					? 'Приостановлено — продолжить можно в настройках'
-					: (offlinePages.state.currentPath ?? 'Подготовка...')}
+					: offlinePages.label}
 			</div>
 		</div>
 	{/if}
