@@ -234,6 +234,8 @@ PWA: SW injectManifest, pages denylist, audio cache
   pause/illustration/chat, удаление сообщений; список делится на
   официальные/сообщество; запись — по `saveRecording/publishAfterEnd`;
   версия озвучки — `version_id` (аудио/длительность из `chapter_audio_versions`).
+  Управление аудио — только ведущий, из плеера; слушатель может лишь локально
+  остановиться и продолжить с позиции ведущего. End — шапка чата / «Инфо».
 - Admin broadcasts + API + tests.
 
 ### 7.9. Подписка
