@@ -46,7 +46,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0035). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0043). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -55,8 +55,8 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
     `requireFullAdmin` = admin. Управление ролями/автором — только full admin;
     последнего админа снять нельзя.
 11. **Подписка.** Не гейтить книги; она нужна для трансляций/чата/сообщества.
-    `hasBroadcastAccess` = admin/author или active subscription. Не отключать
-    проверку `blocked`/сессий.
+    `hasBroadcastAccess` = admin/author, active subscription или
+    `featureSettings.broadcastViewAll`. Не отключать проверку `blocked`/сессий.
 12. **Трансляции.** `chapters.published` при старте; replay только при
     `saveRecording && publishedAt`; чат — live/replay с `chatEnabled`,
     для scheduled — за 1 час до старта,
@@ -80,12 +80,12 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173               | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check        | Перед PR                          |
 | `pnpm lint`                | prettier + eslint          | Перед PR                          |
-| `pnpm test:unit`           | 275 unit                   | Логика                            |
+| `pnpm test:unit`           | 309 unit                   | Логика                            |
 | `pnpm test:coverage`       | Unit + coverage            | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                 | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                 | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff           | После schema                      |
-| `pnpm db:migrate`          | 0000–0035                  | После generate                    |
+| `pnpm db:migrate`          | 0000–0043                  | После generate                    |
 | `pnpm db:seed`             | Seed                       | Локально                          |
 | `pnpm admin:grant <email>` | admin                      | Production                        |
 | `pnpm auth:schema`         | auth-схема                 | С `ALLOW_AUTH_SCHEMA_OVERWRITE=1` |
@@ -226,10 +226,11 @@ PWA: SW injectManifest, pages denylist, audio cache
 ### 7.8. Трансляции
 
 - `broadcastKind`, start/end/publish; chapter published.
-- Access: subscription/admin/author; chat flags.
+- Access: subscription/admin/author или `broadcastViewAll`; chat flags.
 - Chat limits/allowlist/reactions; illustrations via chapter timings.
 - Progress/heartbeat/status; replay flags.
-- Community broadcasts: `host_user_id`, active subscription, одна активная,
+- Community broadcasts: `host_user_id`, active subscription или
+  `featureSettings.broadcastCreateAll`, одна активная,
   старт до +30 дней, до 3/день, досрочный старт; host-only start/end/seek/
   pause/illustration/chat, удаление сообщений; список делится на
   официальные/сообщество; запись — по `saveRecording/publishAfterEnd`;
@@ -277,7 +278,7 @@ PWA: SW injectManifest, pages denylist, audio cache
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (275).
+- [ ] `pnpm test:unit` (309).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.

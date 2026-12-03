@@ -7,27 +7,27 @@
 
 | Метрика                      |                       Значение | Проверка                                                         |
 | ---------------------------- | -----------------------------: | ---------------------------------------------------------------- |
-| Файлов в `src/`              |                            433 | `find src -type f`                                               |
-| `.svelte`                    |                            234 | `find src -name '*.svelte'`                                      |
-| `.ts`                        |                            196 | `find src -name '*.ts'`                                          |
-| Строк `src/**/*.{ts,svelte}` |                         50 685 | `wc -l` по файлам                                                |
-| Страниц (`+page.svelte`)     |                             24 | `find src/routes -name '+page.svelte'`                           |
-| Файлов `+server.ts`          |                             25 | `find src/routes -name '+server.ts'`                             |
-| HTTP-обработчиков            |                             29 | GET/POST в нескольких файлах                                     |
-| Load-модулей                 |                             23 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      35 (31 доменная + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               41 (`0000–0040`) | `ls drizzle/*.sql`                                               |
+| Файлов в `src/`              |                            477 | `find src -type f`                                               |
+| `.svelte`                    |                            247 | `find src -name '*.svelte'`                                      |
+| `.ts`                        |                            227 | `find src -name '*.ts'`                                          |
+| Строк `src/**/*.{ts,svelte}` |                         62 917 | `wc -l` по файлам                                                |
+| Страниц (`+page.svelte`)     |                             27 | `find src/routes -name '+page.svelte'`                           |
+| Файлов `+server.ts`          |                             30 | `find src/routes -name '+server.ts'`                             |
+| HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
+| Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
+| Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |               44 (`0000–0043`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            306 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-тестов                  |              309 (311 вызовов) | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
-| E2E-тестов                   |   45 (+1 условный `test.skip`) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
-| UI-каталогов                 |                             28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
-| UI-`.svelte`                 | 157 (186 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
+| E2E-тестов                   |      45 (+1 skip; 48 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
+| UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
+| UI-`.svelte`                 | 158 (187 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
 | Скриптов `package.json`      |                             25 | `Object.keys(scripts).length`                                    |
 | Переменных в `.env.example`  |                             37 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
-| Файлов в `static/`           |                             19 | `find static -type f`                                            |
+| Файлов в `static/`           |                             20 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
 
@@ -49,37 +49,37 @@
 | `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                                                     |
 | `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                                              |
 
-## 3. Страницы (24)
+## 3. Страницы (27)
 
-| URL                          | Файлы                                                                    | SSR             | Данные                                                                                                | Возможности                                                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                          | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `books`                                                                                               | Витрина, `?book=`, видео-фон opt-in                                                                                                   |
-| `/books`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | книги + counts                                                                                        | Каталог, клиентский фильтр; считаются только опубликованные главы                                                                     |
-| `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список, 12 томов, OG, фоновый sync; 404                                                                                         |
-| `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal                                |
-| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Поиск, фильтры (книга/тип), сортировка, пагинация, play, редактор (таймкод/заметка), delete                                           |
-| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Группировка по дням, пагинация, play, полная очистка                                                                                  |
-| `/downloads`                 | `+page.svelte`                                                           | каркас          | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`                                            | Очередь, сохранённые тома, удаление с предупреждением о чатах                                                                         |
-| `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                                               |
-| `/profile`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | subscription, session, accounts                                                                       | Карточка подписки, link/unlink, удаление                                                                                              |
-| `/subscription`              | `+page.svelte`, `+page.server.ts`                                        | да, БД          | subscriptions, sources, events, price notices/settings, donations                                     | Статус, Boosty, донаты, история, цена, уведомления, `?/check`, `?/dismissNotice`; гость видит CTA                                     |
-| `/auth`                      | `+page.svelte`                                                           | каркас          | better-auth                                                                                           | Telegram/Discord, ошибки, safe `from`                                                                                                 |
-| `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                                                     |
-| `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты, крипто-кошельки (GRAM/XAUT и др.), Telegram Wallet, QR                                                                 |
-| `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»                                         |
-| `/bookmarks/[id]`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `shared_clips`, `shared_clip_views`, `chapters`, `volumes`, `books`, `bookmarks`                      | Публичная закладка: фрагмент 5–180 с, OG-теги, уникальные просмотры; «Сохранить в закладки» с подпиской                               |
-| `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                                                             |
-| `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published, host fields                                                                           | Список эфиров/записей, вкладки «Официальные»/«Сообщество», кнопка создания и управление своими                                        |
-| `/broadcasts/new`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | books/volumes/chapters (published), host fields                                                       | Создание/редактирование своей трансляции; каскад «книга → том → глава», выбор версии озвучки, drag&drop обложки; редирект на список   |
-| `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress                                                      | Live/scheduled/replay; ведущий управляет плеером, слушатель — только локально; end в шапке чата/«Инфо»; чат, реакции, иллюстрации, OG |
-| `/admin`                     | `+layout.server.ts`, `+layout.svelte`, `+page.server.ts`, `+page.svelte` | да, БД          | counts, recent, active subscribers                                                                    | Dev self-promote                                                                                                                      |
-| `/admin/analytics`           | `+page.server.ts`, `+page.svelte`                                        | да, БД          | listening + revenue                                                                                   | 30 дней, top-5, сессии, донаты, Umami                                                                                                 |
-| `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, подтверждение удаления + опциональная очистка R2                                    |
-| `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers                                                                         | Создание, старт/конец/публикация, удаление, статистика                                                                                |
-| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, вкладка «Реклама»                               |
-| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations, price                                                | Роли, подписки, цена дня, донаты, аудит                                                                                               |
-| `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                                                 |
-| `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                                                          |
+| URL                          | Файлы                                                                    | SSR             | Данные                                                                                                | Возможности                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `books`                                                                                               | Витрина, `?book=`, видео-фон opt-in                                                                                                                                                   |
+| `/books`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | книги + counts                                                                                        | Каталог, клиентский фильтр; считаются только опубликованные главы                                                                                                                     |
+| `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список, 12 томов, OG, фоновый sync; 404                                                                                                                                         |
+| `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal                                                                                |
+| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Поиск, фильтры, сортировка, пагинация, play, редактор, delete, share/public link                                                                                                      |
+| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Группировка по дням, пагинация, play, полная очистка                                                                                                                                  |
+| `/downloads`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`; replay ids из `broadcasts`                | Очередь, сохранённые тома, удаление с предупреждением о чатах                                                                                                                         |
+| `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                                                                                               |
+| `/profile`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | subscription, session, accounts                                                                       | Карточка подписки, link/unlink, удаление                                                                                                                                              |
+| `/subscription`              | `+page.svelte`, `+page.server.ts`                                        | да, БД          | subscriptions, sources, events, price notices/settings, donations                                     | Статус, Boosty, донаты, история, цена, уведомления, `?/check`, `?/dismissNotice`; гость видит CTA                                                                                     |
+| `/auth`                      | `+page.svelte`                                                           | каркас          | better-auth                                                                                           | Telegram/Discord, ошибки, safe `from`                                                                                                                                                 |
+| `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                                                                                                     |
+| `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты, крипто-кошельки (GRAM/XAUT и др.), Telegram Wallet, QR                                                                                                                 |
+| `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»                                                                                         |
+| `/bookmarks/[id]`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `shared_clips`, `shared_clip_views`, `chapters`, `volumes`, `books`, `bookmarks`                      | Публичная закладка: фрагмент 5–180 с, OG-теги, уникальные просмотры; скрытая ссылка — 404 всем; «Сохранить в закладки» с подпиской                                                    |
+| `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                                                                                                             |
+| `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published, host fields                                                                           | Список эфиров/записей, вкладки «Все/Официальные/Сообщество» + `?scope=`, создание/управление своими                                                                                   |
+| `/broadcasts/new`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | books/volumes/chapters (published), host fields                                                       | Создание/редактирование своей трансляции; каскад «книга → том → глава», выбор версии озвучки, drag&drop обложки; редирект на список                                                   |
+| `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress, host bookmarks                                      | Live/scheduled/replay; ведущий управляет плеером, слушатель — только локально; вкладки «Чат/Инфо/Закладки» (`?tab=`/`?ltab=`), end в шапке чата/«Инфо»; чат, реакции, иллюстрации, OG |
+| `/admin`                     | `+layout.server.ts`, `+layout.svelte`, `+page.server.ts`, `+page.svelte` | да, БД          | counts, recent, active subscribers                                                                    | Dev self-promote                                                                                                                                                                      |
+| `/admin/analytics`           | `+page.server.ts`, `+page.svelte`                                        | да, БД          | listening + revenue                                                                                   | 30 дней, top-5, сессии, донаты, Umami                                                                                                                                                 |
+| `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, подтверждение удаления + опциональная очистка R2                                                                                    |
+| `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers                                                                         | Создание, старт/конец/публикация, удаление, статистика                                                                                                                                |
+| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, «Реклама», флаги `broadcastViewAll/broadcastCreateAll`                                          |
+| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations, price                                                | Роли, подписки, цена дня, донаты, аудит                                                                                                                                               |
+| `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                                                                                                 |
+| `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                                                                                                          |
 
 Особые маршруты:
 
@@ -88,16 +88,16 @@
 - `/sitemap.xml` — книги/тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
 
-### 3.1. Load-модули (23)
+### 3.1. Load-модули (27)
 
 `+layout.server.ts`, `+page.server.ts`; `about`, `books`, `books/[bookId]`,
-`books/[bookId]/[volumeId]`, `community`, `profile`, `subscription`, `support`,
-`broadcasts`, `broadcasts/[id]`; `admin` layout/page, `admin/analytics`,
-`admin/broadcasts`, `admin/content`, `admin/site`, `admin/users`,
-`admin/users/integrations`, `admin/[legacy]`; `books/[bookId]/+layout.ts`,
-`books/[bookId]/[volumeId]/+page.ts`.
+`books/[bookId]/[volumeId]`, `bookmarks/[id]`, `broadcasts`, `broadcasts/new`,
+`broadcasts/[id]`, `community`, `donors`, `downloads`, `profile`, `subscription`,
+`support`; `admin` layout/page, `admin/analytics`, `admin/broadcasts`,
+`admin/content`, `admin/site`, `admin/users`, `admin/users/integrations`,
+`admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
-## 4. API (25 файлов, 29 обработчиков)
+## 4. API (30 файлов, 36 обработчиков)
 
 ### 4.1. Контент, пользователь, служебное
 
@@ -274,15 +274,15 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 
 ### 8.3. Трансляции (7)
 
-| Таблица                   | Колонки                                                                                                                                                                                              | Ключи                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `broadcasts`              | id 36, chapter_id FK, title, description, cover_url, cover_blurhash, scheduled_start_at, started_at, ended_at, save_recording, publish_after_end, chat_enabled, published_at, created_by, timestamps | PK; idx chapter/start/published      |
-| `broadcast_messages`      | id 36, broadcast_id FK, user_id FK SET NULL, body, reply_to_id/name/body, link_url/title/description/image, tagged_illustration_ids jsonb, created_at                                                | idx(broadcast, created_at)           |
-| `broadcast_listeners`     | broadcast_id, user_id, joined_at, last_seen_at, left_at                                                                                                                                              | PK(broadcast,user); idx last_seen    |
-| `broadcast_illustrations` | id, broadcast_id, illustration_id, show_at_seconds int, sort_order                                                                                                                                   | unique; **legacy/unused** после 0033 |
-| `broadcast_reactions`     | message_id, user_id, emoji, created_at                                                                                                                                                               | PK(message,user,emoji)               |
-| `broadcast_views`         | id, broadcast_id, user_id SET NULL, kind, started_at, last_seen_at                                                                                                                                   | idx broadcast/start, user/kind       |
-| `broadcast_progress`      | user_id, broadcast_id, kind live/replay, position_seconds, is_completed, updated_at                                                                                                                  | PK(user,broadcast); idx              |
+| Таблица                   | Колонки                                                                                                                                                                                                                                                                                                                  | Ключи                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `broadcasts`              | id 36, chapter_id FK, title, description, cover_url, cover_blurhash, scheduled_start_at, started_at, ended_at, save_recording, publish_after_end, chat_enabled, published_at, created_by, host_user_id, playback_position_seconds, playback_updated_at, playback_playing, active_illustration_id, version_id, timestamps | PK; idx chapter/start/published/host |
+| `broadcast_messages`      | id 36, broadcast_id FK, user_id FK SET NULL, body, offset_seconds, reply_to_id/name/body, link_url/title/description/image, tagged_illustration_ids jsonb, created_at                                                                                                                                                    | idx(broadcast, created_at)           |
+| `broadcast_listeners`     | broadcast_id, user_id, joined_at, last_seen_at, left_at                                                                                                                                                                                                                                                                  | PK(broadcast,user); idx last_seen    |
+| `broadcast_illustrations` | id, broadcast_id, illustration_id, show_at_seconds int, sort_order                                                                                                                                                                                                                                                       | unique; **legacy/unused** после 0033 |
+| `broadcast_reactions`     | message_id, user_id, emoji, created_at                                                                                                                                                                                                                                                                                   | PK(message,user,emoji)               |
+| `broadcast_views`         | id, broadcast_id, user_id SET NULL, kind, started_at, last_seen_at                                                                                                                                                                                                                                                       | idx broadcast/start, user/kind       |
+| `broadcast_progress`      | user_id, broadcast_id, kind live/replay, position_seconds, is_completed, updated_at                                                                                                                                                                                                                                      | PK(user,broadcast); idx              |
 
 ### 8.4. Подписки (7)
 
@@ -301,7 +301,7 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 `user` (role `user|admin|author`, `include_in_stats`), `session`, `account`
 (индекс provider+account), `verification`.
 
-### 8.6. Миграции (36)
+### 8.6. Миграции (44)
 
 `0000–0014` — базовая часть (15 миграций): схема, провайдеры, listening/
 analytics, версии озвучки, видео/порядок/главная; `0005` — no-op.
@@ -334,6 +334,9 @@ analytics, версии озвучки, видео/порядок/главная
 | `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                    |
 | `0039`   | `shared_clips` (публичные аудиофрагменты)                                                  |
 | `0040`   | `shared_clips.is_public`, уникальность ссылки, `shared_clip_views` (анти-накрутка)         |
+| `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`              |
+| `0042`   | `broadcast_messages.offset_seconds`                                                        |
+| `0043`   | `broadcasts.version_id`                                                                    |
 
 ### 8.7. Seed
 
@@ -423,7 +426,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 ## 15. Тесты и CI
 
 - Unit: 44 файла, 306 тестов; см. TESTING.
-- E2E: 9 файлов, 45 тестов (+1 условный skip интеграционного); preview 4173.
+- E2E: 9 файлов, 48 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
   `--workers=1`.

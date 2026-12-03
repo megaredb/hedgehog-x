@@ -215,7 +215,9 @@ broadcast heartbeat/progress).
   «Тайминг». Слушатель видит read-only прогресс с закладками ведущего и может
   только локально остановить/продолжить с текущей позиции ведущего. На
   desktop вкладки «Чат/Инфо/Закладки» (закладки — только ведущий), завершение —
-  в шапке чата; на mobile завершение — во вкладке «Инфо».
+  в шапке чата; на mobile завершение — во вкладке «Инфо». Выбор вкладок
+  сохраняется в query: `?tab=` (desktop/portrait), `?ltab=` (landscape), список
+  трансляций — `?scope=`.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
@@ -305,7 +307,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   ссылку на фрагмент 5–180 с — только с активной подпиской (admin/author всегда);
   повторный шаринг возвращает ту же ссылку (unique-индекс). `PATCH /api/clips/[id]`
   скрывает/возвращает ссылку (`is_public`), просмотры сохраняются; скрытая ссылка
-  отдаёт 404 всем, кроме автора и админа. `POST /api/clips/[id]/save` копирует
+  отдаёт 404 всем, включая автора и админов. Повторный шаринг скрытой ссылки
+  открывает и переиспользует её, новый `clip.id` не создаётся. `POST /api/clips/[id]/save` копирует
   фрагмент в личные `bookmarks` только с подпиской; автору свою закладку сохранить
   нельзя; правка закладки синхронизирует таймкод/заметку уже опубликованной
   ссылки (id и просмотры сохраняются), удаление закладки удаляет и ссылку. Просмотры считаются один раз в сутки на
@@ -359,8 +362,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `endBroadcast` ставит endedAt и (если saveRecording+publishAfterEnd)
   publishedAt; иначе запись недоступна; delete удаляет.
 - Список `/broadcasts` — публичные live/published. Деталь доступна, но
-  media/чат требуют входа и активной подписки (или admin/author); гость
-  видит CTA.
+  media/чат требуют входа; по умолчанию нужна активная подписка (или
+  admin/author), а `featureSettings.broadcastViewAll` открывает просмотр
+  и чат всем авторизованным. Создание community-эфира аналогично
+  регулируется `broadcastCreateAll`. Гость видит CTA.
 - Scheduled-деталь рендерит тот же layout, что live: обложка/иллюстрации,
   чат и плеер; вместо кнопки Play — countdown. В момент старта клиент
   синхронизирует state и пытается включить аудио автоматически (если браузер
@@ -420,8 +425,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0035`; `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 38 unit/275, 9 e2e/45.
+- Миграции `0000–0043` (44 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 44 unit-файла / 309 тестов, 9 e2e-файлов / 48 прогонов.
 
 ## 15. Ограничения и компромиссы
 
