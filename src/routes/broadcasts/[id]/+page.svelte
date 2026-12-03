@@ -15,6 +15,7 @@
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
+	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -31,6 +32,8 @@
 		Bookmark as BookmarkIcon,
 		Check,
 		Coins,
+		Eye,
+		EyeOff,
 		Image as ImageIcon,
 		Info,
 		Link as LinkIcon,
@@ -507,11 +510,29 @@
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
 	}): string {
+		const range = resolveClipRangeForBookmark({
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			durationSeconds: broadcast.durationSeconds
+		});
 		return [
 			broadcast.chapterId,
 			bookmark.versionId ?? 'default',
-			bookmark.timestampSeconds,
-			bookmark.endTimestampSeconds ?? ''
+			range.startSeconds,
+			range.endSeconds
+		].join(':');
+	}
+
+	function sharedClipLookupKey(clip: {
+		versionId?: string;
+		startSeconds: number;
+		endSeconds: number;
+	}): string {
+		return [
+			broadcast.chapterId,
+			clip.versionId ?? 'default',
+			clip.startSeconds,
+			clip.endSeconds
 		].join(':');
 	}
 
@@ -574,7 +595,7 @@
 			if (!isHost) return;
 			const map: Record<string, { id: string; isPublic: boolean }> = {};
 			for (const clip of payload.clips ?? []) {
-				map[bookmarkClipKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
+				map[sharedClipLookupKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
 			}
 			sharedClips = map;
 		} catch {
@@ -2254,6 +2275,15 @@
 											>{formatDuration(bookmark.timestampSeconds)}</span
 										>
 										<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+										{#if clip}
+											<span
+												class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium {clip.isPublic
+													? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+													: 'bg-muted text-muted-foreground'}"
+											>
+												{clip.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}
+											</span>
+										{/if}
 									</button>
 									<div class="flex shrink-0 items-center gap-0.5">
 										<button
@@ -2268,11 +2298,18 @@
 										{#if clip}
 											<button
 												type="button"
-												class="rounded px-1 py-0.5 text-[9px] text-muted-foreground hover:bg-muted hover:text-foreground"
+												class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 												onclick={() => toggleBookmarkPublic(bookmark)}
-												title="Публичный доступ по ссылке"
+												title={clip.isPublic
+													? 'Скрыть публичный доступ'
+													: 'Открыть публичный доступ'}
+												aria-label={clip.isPublic
+													? 'Скрыть публичный доступ'
+													: 'Открыть публичный доступ'}
 											>
-												{clip.isPublic ? 'Публичная' : 'Скрыта'}
+												{#if clip.isPublic}<Eye class="h-3.5 w-3.5" />{:else}<EyeOff
+														class="h-3.5 w-3.5"
+													/>{/if}
 											</button>
 										{/if}
 										<button
