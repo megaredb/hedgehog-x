@@ -12,7 +12,13 @@ const compress = compression({ threshold: 1024 });
 
 function cacheHeaders(req, res, next) {
 	const url = (req.url ?? '').split('?')[0];
-	if (url.startsWith('/_app/immutable/')) {
+	if (url === '/service-worker.js') {
+		// The worker must be revalidated on every load; otherwise a stale CDN
+		// copy can reference chunk hashes from an older build and never install.
+		res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+		res.setHeader('Pragma', 'no-cache');
+		res.setHeader('Service-Worker-Allowed', '/');
+	} else if (url.startsWith('/_app/immutable/')) {
 		res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 	} else if (/\.(?:webp|png|jpe?g|gif|svg|ico|woff2?|mp3|webm)$/i.test(url)) {
 		res.setHeader('Cache-Control', 'public, max-age=604800');

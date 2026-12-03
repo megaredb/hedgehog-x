@@ -6,7 +6,11 @@ import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 
 export default defineConfig({
 	define: {
-		'process.env.NODE_ENV': process.env.NODE_ENV === 'production' ? '"production"' : '"development"'
+		'process.env.NODE_ENV':
+			process.env.NODE_ENV === 'production' ? '"production"' : '"development"',
+		// Bump the service-worker URL on every build. This bypasses stale CDN/
+		// browser copies of service-worker.js after a deployment.
+		__APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? Date.now().toString(36))
 	},
 	plugins: [
 		tailwindcss(),

@@ -197,17 +197,15 @@
 	});
 
 	onMount(async () => {
-		if (pwaInfo) {
-			const { registerSW } = await import('virtual:pwa-register');
-			registerSW({
-				immediate: true,
-				onRegistered(r) {
-					log.debug('Service Worker registered successfully:', r);
-				},
-				onRegisterError(error) {
-					log.error('Service Worker registration error:', error);
-				}
-			});
+		if (pwaInfo && 'serviceWorker' in navigator) {
+			try {
+				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
+				const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+				log.debug('Service Worker registered successfully:', registration);
+				void registration.update();
+			} catch (error) {
+				log.error('Service Worker registration error:', error);
+			}
 		}
 	});
 </script>
