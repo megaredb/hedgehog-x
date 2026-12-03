@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
@@ -8,7 +9,20 @@
 
 	let { data }: { data: PageData } = $props();
 
-	let scope = $state<'all' | 'official' | 'community'>('all');
+	type Scope = 'all' | 'official' | 'community';
+	function normalizeScope(value: string | null): Scope {
+		return value === 'official' || value === 'community' ? value : 'all';
+	}
+	const initialScope = untrack(() => page.url.searchParams.get('scope'));
+	let scope = $state<Scope>(normalizeScope(initialScope));
+
+	function setScope(next: Scope) {
+		scope = next;
+		if (typeof window === 'undefined') return;
+		const url = new URL(window.location.href);
+		url.searchParams.set('scope', next);
+		window.history.replaceState(window.history.state, '', url);
+	}
 	const scopedBroadcasts = $derived(
 		data.broadcasts.filter((broadcast) =>
 			scope === 'all'
@@ -150,7 +164,7 @@
 				class="rounded-lg px-3 py-1.5 text-xs font-medium transition {scope === option.key
 					? 'bg-background text-foreground shadow-sm'
 					: 'text-muted-foreground hover:text-foreground'}"
-				onclick={() => (scope = option.key as typeof scope)}
+				onclick={() => setScope(option.key as Scope)}
 			>
 				{option.label}
 				<span class="ml-1 text-[10px] text-muted-foreground">{option.count}</span>
