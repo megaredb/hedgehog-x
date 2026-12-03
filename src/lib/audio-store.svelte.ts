@@ -93,12 +93,14 @@ class AudioStore {
 			if (isTrack(d.currentTrack)) {
 				this.currentTrack = {
 					...d.currentTrack,
+					broadcastHost: false,
 					url: resolveMediaUrl(d.currentTrack.url)
 				};
 			}
 			if (Array.isArray(d.queue)) {
 				this.queue = d.queue.filter(isTrack).map((t: Track) => ({
 					...t,
+					broadcastHost: false,
 					url: resolveMediaUrl(t.url)
 				}));
 			}
@@ -217,6 +219,9 @@ class AudioStore {
 		// Directly seek the audio element so fast drags are applied immediately.
 		// The $effect in AudioProvider will skip the redundant seek via lastSeekTime.
 		htmlAudio.setCurrentTime(valid);
+		if (isInteractive && typeof window !== 'undefined') {
+			window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: valid } }));
+		}
 	}
 
 	undoSeek(): void {

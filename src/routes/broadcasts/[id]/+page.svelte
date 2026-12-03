@@ -29,7 +29,6 @@
 		MessageCircle,
 		Minimize2,
 		Paperclip,
-		Pause,
 		Reply,
 		Play,
 		Send,
@@ -368,8 +367,6 @@
 		}
 		listenerWasPlaying = playing;
 	});
-	let hostPreviewPosition = $state<number | null>(null);
-	let hostIllustrationsOpen = $state(false);
 	let listenerWasPlaying = $state(false);
 	const currentImage = $derived(
 		timingIllustrations
@@ -426,6 +423,12 @@
 			href: '/broadcasts/' + broadcast.id,
 			messages
 		});
+	});
+
+	$effect(() => {
+		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastHost !== isHost) {
+			audioStore.updateTrackMetadata({ broadcastHost: isHost });
+		}
 	});
 
 	$effect(() => {
@@ -850,6 +853,7 @@
 					broadcastVolumeTitle: broadcast.volumeTitle,
 					broadcastCoverUrl: broadcast.coverUrl,
 					broadcastLive: kind === 'live',
+					broadcastHost: isHost,
 					broadcastStartedAt: broadcast.startedAt
 						? new Date(broadcast.startedAt).getTime()
 						: undefined,
@@ -942,35 +946,8 @@
 		}
 	}
 
-	async function hostSeek(position: number) {
-		const clamped = Math.max(0, Math.min(position, broadcast.durationSeconds));
-		hostPreviewPosition = null;
-		if (isCurrentBroadcast) audioStore.seek(clamped, false);
-		await hostAction('seek', {
-			positionSeconds: clamped,
-			playing: Boolean(broadcast.playbackPlaying)
-		});
-	}
-
-	async function hostTogglePlayback() {
-		if (!canManage) return;
-		const playing = !broadcast.playbackPlaying;
-		if (isCurrentBroadcast) {
-			if (playing) audioStore.play();
-			else audioStore.pause();
-		}
-		await hostAction('seek', {
-			positionSeconds: isCurrentBroadcast ? audioStore.currentTime : liveOffset,
-			playing
-		});
-	}
-
 	async function hostSetChat(enabled: boolean) {
 		await hostAction('chat', { enabled });
-	}
-
-	async function hostShowIllustration(illustrationId: string | null) {
-		await hostAction('illustration', { illustrationId });
 	}
 
 	async function hostStartBroadcast() {
@@ -1572,102 +1549,6 @@
 						{/if}
 					</div>
 				</div>
-				{#if kind === 'live'}
-					<div
-						class="absolute inset-x-2 bottom-2 z-30 rounded-xl border border-white/15 bg-black/65 p-2.5 text-white shadow-lg backdrop-blur-md lg:inset-x-4 lg:bottom-4"
-					>
-						{#if isHost}
-							<div class="flex items-center gap-2">
-								<button
-									type="button"
-									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25"
-									onclick={hostTogglePlayback}
-									aria-label={broadcast.playbackPlaying ? 'Пауза для всех' : 'Продолжить для всех'}
-								>
-									{#if audioStore.isPlaying}<Pause class="h-4 w-4" />{:else}<Play
-											class="ml-0.5 h-4 w-4"
-										/>{/if}
-								</button>
-								<input
-									type="range"
-									min="0"
-									max={broadcast.durationSeconds}
-									value={hostPreviewPosition ??
-										Math.floor(isCurrentBroadcast ? currentTime : liveOffset)}
-									oninput={(event) => (hostPreviewPosition = Number(event.currentTarget.value))}
-									onchange={(event) => hostSeek(Number(event.currentTarget.value))}
-									class="min-w-0 flex-1 accent-primary"
-									aria-label="Позиция трансляции для всех"
-								/>
-								<span class="w-12 shrink-0 text-right font-mono text-[10px] text-white/70"
-									>{formatDuration(hostPreviewPosition ?? liveOffset)}</span
-								>
-							</div>
-							<div class="mt-1.5 flex items-center justify-between gap-2">
-								<button
-									type="button"
-									class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-white/70 transition hover:bg-white/10"
-									onclick={() => (hostIllustrationsOpen = !hostIllustrationsOpen)}
-								>
-									<ImageIcon class="h-3 w-3" /> Иллюстрации
-								</button>
-								<div class="flex items-center gap-2">
-									{#if broadcast.activeIllustrationId}
-										<button
-											type="button"
-											class="text-[10px] text-white/60 underline-offset-2 hover:underline"
-											onclick={() => hostShowIllustration(null)}
-										>
-											Скрыть показ
-										</button>
-									{/if}
-									<span class="text-[10px] text-white/50"
-										>{broadcast.playbackPlaying ? 'В эфире' : 'Пауза'}</span
-									>
-								</div>
-							</div>
-							{#if hostIllustrationsOpen}
-								<div class="mt-1.5 flex gap-1 overflow-x-auto pb-0.5">
-									{#each data.images as image (image.id)}
-										<button
-											type="button"
-											class="h-12 w-16 shrink-0 overflow-hidden rounded-md border border-white/25 transition hover:border-primary {broadcast.activeIllustrationId ===
-											image.id
-												? 'ring-2 ring-primary'
-												: ''}"
-											onclick={() => hostShowIllustration(image.id)}
-											title={image.caption ?? 'Иллюстрация'}
-										>
-											<img
-												src={image.imageUrl}
-												alt={image.caption ?? ''}
-												class="h-full w-full object-cover"
-											/>
-										</button>
-									{/each}
-								</div>
-							{/if}
-						{:else}
-							<div class="flex items-center gap-2">
-								<Play class="h-3.5 w-3.5 text-white/60" />
-								<div class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-white/20">
-									<div
-										class="h-full bg-primary transition-[width]"
-										style="width: {Math.min(
-											100,
-											(liveOffset / Math.max(1, broadcast.durationSeconds)) * 100
-										)}%"
-									></div>
-								</div>
-								<span class="shrink-0 font-mono text-[10px] text-white/60"
-									>{formatDuration(liveOffset)}</span
-								>
-							</div>
-							<p class="mt-1 text-[9px] text-white/45">Прогрессом управляет ведущий</p>
-						{/if}
-					</div>
-				{/if}
-
 				{#if !timingIllustrations && data.images.length > 0}
 					<div class="absolute inset-x-4 bottom-2 z-20 max-lg:hidden">
 						<div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">

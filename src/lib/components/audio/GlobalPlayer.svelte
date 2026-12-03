@@ -21,6 +21,7 @@
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
 	import { Bookmark as BookmarkIcon, RotateCcw, X } from '@lucide/svelte';
+	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 
 	let isDrawerOpen = $state(false);
@@ -37,6 +38,66 @@
 	});
 	const isLiveBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastLive));
 	const isBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastId));
+	const isBroadcastHost = $derived(
+		isLiveBroadcast && Boolean(audioStore.currentTrack?.broadcastHost)
+	);
+
+	async function postHostPlayback(playing: boolean, position?: number) {
+		const id = audioStore.currentTrack?.broadcastId;
+		if (!isBroadcastHost || typeof id !== 'string') return;
+		try {
+			await fetch('/api/broadcasts/' + id + '/host', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					action: 'seek',
+					positionSeconds: typeof position === 'number' ? position : audioStore.currentTime,
+					playing
+				})
+			});
+		} catch {
+			// Best effort: the next poll will reconcile the listener side.
+		}
+	}
+
+	let hostWasPlaying: boolean | null = null;
+	$effect(() => {
+		const playing = audioStore.isPlaying;
+		if (!isBroadcastHost) {
+			hostWasPlaying = null;
+			return;
+		}
+		if (hostWasPlaying === null) {
+			hostWasPlaying = playing;
+			return;
+		}
+		if (hostWasPlaying !== playing) {
+			hostWasPlaying = playing;
+			void postHostPlayback(
+				playing,
+				untrack(() => audioStore.currentTime)
+			);
+		}
+	});
+
+	let hostSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const onSeek = (event: Event) => {
+			if (!isBroadcastHost) return;
+			const time = (event as CustomEvent<{ time?: number }>).detail?.time;
+			if (typeof time !== 'number' || !Number.isFinite(time)) return;
+			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+			hostSeekTimer = setTimeout(() => {
+				void postHostPlayback(audioStore.isPlaying, time);
+			}, 180);
+		};
+		window.addEventListener('audio:user-seek', onSeek);
+		return () => {
+			window.removeEventListener('audio:user-seek', onSeek);
+			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+		};
+	});
 	const playbackSource = $derived(isLiveBroadcast ? 'live' : isBroadcast ? 'replay' : 'regular');
 	const isBroadcastPage = $derived(
 		page.url.pathname === '/broadcasts' || page.url.pathname.startsWith('/broadcasts/')
@@ -288,12 +349,12 @@
 	<div class="flex items-center justify-center gap-3">
 		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-right" />
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-4 text-center">
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack />{/if}
 				<AudioPlayer.Rewind />
 			{/if}
 			<AudioPlayer.Play />
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				<AudioPlayer.FastForward />
 				{#if !isBroadcast}<AudioPlayer.SkipForward />{/if}
 			{/if}
@@ -307,12 +368,12 @@
 	<div class="flex w-full items-center justify-center gap-2">
 		<AudioPlayer.TimeDisplay class="w-[4.25rem] shrink-0 text-right text-xs" />
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2">
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack size="sm" />{/if}
 				<AudioPlayer.Rewind size="sm" />
 			{/if}
 			<AudioPlayer.Play />
-			{#if !isLiveBroadcast}
+			{#if !isLiveBroadcast || isBroadcastHost}
 				<AudioPlayer.FastForward size="sm" />
 				{#if !isBroadcast}<AudioPlayer.SkipForward size="sm" />{/if}
 			{/if}
@@ -353,8 +414,8 @@
 			</div>
 		{/if}
 
-		<!-- Read-only progress for live; the normal seek bar stays hidden. -->
-		{#if isLiveBroadcast}
+		<!-- Read-only progress for listeners; the host gets the normal seek bar. -->
+		{#if isLiveBroadcast && !isBroadcastHost}
 			<div
 				class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip"
 				aria-hidden="true"
