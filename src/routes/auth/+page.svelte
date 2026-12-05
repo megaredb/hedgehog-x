@@ -13,6 +13,7 @@
 	const session = useSession();
 
 	let isSubmitting = $state<string | null>(null);
+	let loginRedirected = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let errorModalOpen = $state(false);
 
@@ -24,6 +25,15 @@
 		// Prevent redirect loop if 'from' is the auth page itself.
 		if (safe === resolve('/auth')) return resolve('/');
 		return safe;
+	});
+
+	// OAuth callbacks normally return to `from`; this is a fallback for clients
+	// that keep the auth page open after the session is already created.
+	$effect(() => {
+		if (!session.user || loginRedirected) return;
+		if (from === resolve('/')) return;
+		loginRedirected = true;
+		window.location.assign(from);
 	});
 
 	// Handle OAuth error parameters in query string
@@ -67,7 +77,7 @@
 			// Trigger social sign-in via better-auth
 			const result = (await authClient.signIn.social({
 				provider: provider.id,
-				callbackURL: from
+				callbackURL: new URL(from, window.location.origin).href
 			})) as unknown as {
 				data?: { url?: string; redirect?: boolean } | null;
 				error?: { message?: string } | null;

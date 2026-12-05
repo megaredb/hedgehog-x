@@ -44,6 +44,9 @@
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
 	const session = useSession();
+	const authHref = $derived(
+		`${resolve('/auth')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`
+	);
 	const subscriptionActive = $derived(
 		Boolean(session.user) && Boolean(page.data.subscriptionActive)
 	);
@@ -234,7 +237,13 @@
 {#snippet profileLink(onLinkClick: () => void, compact: boolean)}
 	<a
 		href={session.user ? resolve('/profile') : resolve('/auth')}
-		onclick={onLinkClick}
+		onclick={(event) => {
+			onLinkClick();
+			if (!session.user) {
+				event.preventDefault();
+				window.location.assign(authHref);
+			}
+		}}
 		title={session.user ? session.user.name : `${strings.common.guest} — ${strings.common.signIn}`}
 		class="flex min-w-0 flex-1 items-center rounded-xl p-1.5 text-left transition-colors select-none hover:bg-muted/40 focus:outline-none {compact
 			? 'justify-center'
