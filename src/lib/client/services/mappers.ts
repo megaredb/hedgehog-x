@@ -25,6 +25,7 @@ export function mapServerVolumeToOfflineVolume(
 		bookId: serverVolume.bookId,
 		volumeNumber: serverVolume.volumeNumber,
 		displayLabel: serverVolume.displayLabel ?? null,
+		badgeLabel: serverVolume.badgeLabel ?? null,
 		title: serverVolume.title,
 		description: serverVolume.description,
 		coverUrl: serverVolume.coverUrl || '',

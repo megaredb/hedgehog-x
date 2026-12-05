@@ -105,8 +105,11 @@ User 1─N BroadcastProgress/Listener/View
    глава скрыта, но существует.
 3. **Обязательные поля.** `chapters.audio_url` и `duration_seconds` (double,
    ≥0). Длительность может быть 0.
-4. **Статус.** `books/volumes.status` — ongoing/completed/hiatus/dropped
-   (CHECK). Бейдж тома: «Завершен» для completed, иначе «Выходит».
+4. **Статус и метки.** `books/volumes.status` — ongoing/completed/hiatus/dropped
+   (CHECK). Бейдж статуса: «Завершен» для completed, иначе «Выходит».
+   `volumes.display_label` заменяет «Том N» у ненумерованных/неофициальных
+   томов, `volumes.badge_label` — необязательная свободная метка
+   («Фанфик», «Спецвыпуск», «Бонус») на карточке и странице тома.
 5. **Цвет.** `theme_color` — 6 hex или NULL (CHECK).
 6. **Иллюстрации.** `sort_order` целый; у `(volume_id, sort_order)` уникальности
    нет. Для главы — уникальная пара (chapter, illustration) и `show_at_seconds`.

@@ -132,6 +132,23 @@
 		</div>
 
 		<div class="space-y-1.5">
+			<Label for="volume-form-badge-label" class="text-xs">
+				Дополнительная метка (необязательно)
+			</Label>
+			<Input
+				id="volume-form-badge-label"
+				name="badgeLabel"
+				maxlength={80}
+				defaultValue={volume?.badgeLabel ?? ''}
+				placeholder="Например: Фанфик, Спецвыпуск, Бонус"
+			/>
+			<p class="text-[11px] text-muted-foreground">
+				Показывается отдельным бейджем на карточке тома. Для неофициальных томов, фанфиков и
+				специальных выпусков.
+			</p>
+		</div>
+
+		<div class="space-y-1.5">
 			<Label for="volume-form-description" class="text-xs">Описание</Label>
 			<Textarea
 				id="volume-form-description"

@@ -141,6 +141,13 @@
 						>
 							{formatVolumeLabel(volume)}
 						</div>
+						{#if volume.badgeLabel}
+							<div
+								class="absolute right-2 bottom-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-background/85 px-2 py-1 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-md"
+							>
+								{volume.badgeLabel}
+							</div>
+						{/if}
 					</div>
 
 					<div class="flex flex-1 flex-col justify-center p-3 sm:p-4">

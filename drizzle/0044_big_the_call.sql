@@ -1,0 +1,1 @@
+ALTER TABLE "volumes" ADD COLUMN "badge_label" varchar(80);

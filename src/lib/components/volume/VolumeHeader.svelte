@@ -418,6 +418,11 @@
 					<Badge variant="outline" class="text-xs font-semibold">
 						{formatVolumeLabel(volume)}
 					</Badge>
+					{#if volume?.badgeLabel}
+						<Badge variant="secondary" class="text-xs font-semibold">
+							{volume.badgeLabel}
+						</Badge>
+					{/if}
 					{#if volume?.status === 'completed'}
 						<Badge
 							variant="secondary"

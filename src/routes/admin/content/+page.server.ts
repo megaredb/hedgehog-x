@@ -887,6 +887,7 @@ export const actions: Actions = {
 		const volumeNumber = parseInteger(form.get('volumeNumber'));
 		const title = text(form, 'title');
 		const displayLabel = text(form, 'displayLabel') || null;
+		const badgeLabel = text(form, 'badgeLabel') || null;
 		const description = text(form, 'description') || null;
 		const status = text(form, 'status') || 'ongoing';
 		const suppliedCoverUrl = text(form, 'coverUrl') || null;
@@ -896,6 +897,9 @@ export const actions: Actions = {
 		if (title.length > 255) return fail(400, { error: 'Название тома длиннее 255 символов' });
 		if (displayLabel && displayLabel.length > 120) {
 			return fail(400, { error: 'Отображаемое название длиннее 120 символов' });
+		}
+		if (badgeLabel && badgeLabel.length > 80) {
+			return fail(400, { error: 'Дополнительная метка длиннее 80 символов' });
 		}
 		if (!Number.isInteger(volumeNumber) || volumeNumber < 0) {
 			return fail(400, { error: 'Номер тома должен быть целым неотрицательным числом' });
@@ -934,6 +938,7 @@ export const actions: Actions = {
 					bookId,
 					volumeNumber,
 					displayLabel,
+					badgeLabel,
 					title,
 					description,
 					status
@@ -963,6 +968,7 @@ export const actions: Actions = {
 				bookId,
 				volumeNumber,
 				displayLabel,
+				badgeLabel,
 				title,
 				description,
 				coverUrl,

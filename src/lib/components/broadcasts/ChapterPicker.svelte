@@ -22,6 +22,7 @@
 		title: string;
 		volumeNumber: number;
 		displayLabel: string | null;
+		badgeLabel?: string | null;
 		chapters: PickerChapter[];
 	}
 

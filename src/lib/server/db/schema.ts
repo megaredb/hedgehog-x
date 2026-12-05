@@ -64,6 +64,8 @@ export const volumes = pgTable(
 		volumeNumber: integer('volume_number').notNull(),
 		/** Optional display label for non-numbered volumes/extras (falls back to "Том N"). */
 		displayLabel: varchar('display_label', { length: 120 }),
+		/** Optional free-form badge, e.g. "Фанфик", "Спецвыпуск", "Бонус". */
+		badgeLabel: varchar('badge_label', { length: 80 }),
 		title: varchar('title', { length: 255 }).notNull(),
 		description: text('description'),
 		coverUrl: varchar('cover_url', { length: 1024 }),

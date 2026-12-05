@@ -26,6 +26,7 @@ export interface AdminVolume {
 	bookTitle: string;
 	volumeNumber: number;
 	displayLabel: string | null;
+	badgeLabel: string | null;
 	title: string;
 	description: string | null;
 	coverUrl: string | null;

@@ -77,13 +77,17 @@ export const GET: RequestHandler = async ({ locals }) => {
 					homeImageUrl,
 					homeVideoUrl
 				})),
-				volumes: volumeRows.map(({ id, bookId, title, volumeNumber, coverUrl }) => ({
-					id,
-					bookId,
-					title,
-					volumeNumber,
-					coverUrl
-				})),
+				volumes: volumeRows.map(
+					({ id, bookId, title, volumeNumber, displayLabel, badgeLabel, coverUrl }) => ({
+						id,
+						bookId,
+						title,
+						volumeNumber,
+						displayLabel,
+						badgeLabel,
+						coverUrl
+					})
+				),
 				chapters: chapterRows.map(({ id, volumeId, title, chapterNumber, durationSeconds }) => ({
 					id,
 					volumeId,
