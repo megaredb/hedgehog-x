@@ -303,7 +303,7 @@
 			if (sortBy === 'chapter') {
 				const bookCmp = (a.book?.title ?? '').localeCompare(b.book?.title ?? '', 'ru');
 				if (bookCmp !== 0) return bookCmp;
-				const volCmp = (a.volume?.volumeNumber ?? 0) - (b.volume?.volumeNumber ?? 0);
+				const volCmp = (a.volume?.sortOrder ?? 0) - (b.volume?.sortOrder ?? 0);
 				if (volCmp !== 0) return volCmp;
 				const chCmp = (a.chapter?.chapterNumber ?? 0) - (b.chapter?.chapterNumber ?? 0);
 				if (chCmp !== 0) return chCmp;
@@ -406,7 +406,7 @@
 			url: ch.audioUrl,
 			duration: ch.durationSeconds,
 			versionId: 'default',
-			album: item.volume?.title || `Том ${item.volume?.volumeNumber || 1}`,
+			album: item.volume?.title || formatVolumeLabel(item.volume) || 'Без названия',
 			artist: item.book?.title || 'Hedgehog',
 			artwork: item.volume?.coverUrl || item.book?.coverUrl,
 			blurhash: item.volume?.blurhash || item.book?.blurhash,

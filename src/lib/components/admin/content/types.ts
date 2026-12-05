@@ -24,7 +24,8 @@ export interface AdminVolume {
 	id: string;
 	bookId: string;
 	bookTitle: string;
-	volumeNumber: number;
+	volumeNumber: number | null;
+	sortOrder: number;
 	displayLabel: string | null;
 	badgeLabel: string | null;
 	title: string;

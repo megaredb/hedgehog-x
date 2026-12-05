@@ -252,7 +252,7 @@
 					difference = a.chapterCount - b.chapterCount;
 					break;
 				default:
-					difference = a.volumeNumber - b.volumeNumber;
+					difference = a.sortOrder - b.sortOrder || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0);
 			}
 			return difference * direction;
 		});
@@ -738,7 +738,7 @@
 										<Layers class="h-4 w-4 shrink-0 text-muted-foreground" />
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												Том {hit.volumeNumber}: {hit.title}
+												{hit.volumeNumber ? `Том ${hit.volumeNumber}` : 'Без номера'}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">{hit.bookTitle}</p>
 										</div>
@@ -766,9 +766,9 @@
 												Глава {hit.chapterNumber}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber} · {formatDuration(
-													hit.durationSeconds
-												)}
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'} · {formatDuration(hit.durationSeconds)}
 											</p>
 										</div>
 									</button>
@@ -793,7 +793,9 @@
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">{hit.title}</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber} · Глава {hit.chapterNumber}:
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'} · Глава {hit.chapterNumber}:
 												{hit.chapterTitle}
 											</p>
 										</div>
@@ -829,7 +831,9 @@
 												{hit.caption || 'Без подписи'}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber}
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'}
 											</p>
 										</div>
 									</button>
@@ -1107,7 +1111,7 @@
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
-												Том {volume.volumeNumber}
+												Том {volume.volumeNumber ?? '—'}
 											</span>
 											<Badge variant={statusVariant(volume.status)} class="text-[9px]">
 												{statusLabel(volume.status)}
@@ -1178,7 +1182,7 @@
 										<BookOpen class="h-3 w-3" />
 										<span class="truncate">{selectedBook?.title}</span>
 										<ChevronRight class="h-3 w-3 shrink-0" />
-										<span class="truncate">Том {selectedVolume.volumeNumber}</span>
+										<span class="truncate">Том {selectedVolume.volumeNumber ?? '—'}</span>
 									</div>
 									<h2 class="mt-1 truncate text-xl font-bold tracking-tight">
 										{#if selectedBook}

@@ -8,7 +8,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ locals }) => {
 	const [bookRows, volumeRows, chapterRows, illustrationRows, completionAudio] = await Promise.all([
 		db.select().from(books).orderBy(asc(books.sortOrder)),
-		db.select().from(volumes).orderBy(asc(volumes.volumeNumber)),
+		db.select().from(volumes).orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber)),
 		db
 			.select()
 			.from(chapters)
@@ -78,11 +78,12 @@ export const GET: RequestHandler = async ({ locals }) => {
 					homeVideoUrl
 				})),
 				volumes: volumeRows.map(
-					({ id, bookId, title, volumeNumber, displayLabel, badgeLabel, coverUrl }) => ({
+					({ id, bookId, title, volumeNumber, sortOrder, displayLabel, badgeLabel, coverUrl }) => ({
 						id,
 						bookId,
 						title,
 						volumeNumber,
+						sortOrder,
 						displayLabel,
 						badgeLabel,
 						coverUrl

@@ -316,6 +316,13 @@
       "when": 1796474380371,
       "tag": "0044_big_the_call",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796475137303,
+      "tag": "0045_worthless_hellfire_club",
+      "breakpoints": true
     }
   ]
 }

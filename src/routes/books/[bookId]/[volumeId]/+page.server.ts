@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		.select()
 		.from(volumes)
 		.where(eq(volumes.bookId, book.id))
-		.orderBy(asc(volumes.volumeNumber));
+		.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber));
 	const volume = allVolumes.find((v) => v.id === params.volumeId);
 	if (!volume) throw error(404, 'Том не найден');
 	const [

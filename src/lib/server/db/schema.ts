@@ -61,7 +61,10 @@ export const volumes = pgTable(
 		bookId: varchar('book_id', { length: 128 })
 			.references(() => books.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
-		volumeNumber: integer('volume_number').notNull(),
+		/** Null for unofficial/non-numbered volumes. */
+		volumeNumber: integer('volume_number'),
+		/** Manual ordering; official numbers may be null, position is independent. */
+		sortOrder: integer('sort_order').notNull().default(0),
 		/** Optional display label for non-numbered volumes/extras (falls back to "Том N"). */
 		displayLabel: varchar('display_label', { length: 120 }),
 		/** Optional free-form badge, e.g. "Фанфик", "Спецвыпуск", "Бонус". */

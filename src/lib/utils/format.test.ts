@@ -14,6 +14,8 @@ describe('format helpers', () => {
 		assert.equal(formatVolumeLabel({ volumeNumber: 2, displayLabel: null }), 'Том 2');
 		assert.equal(formatVolumeLabel({ volumeNumber: 3, displayLabel: '   ' }), 'Том 3');
 		assert.equal(formatVolumeLabel({ volumeNumber: 0, displayLabel: 'Спецвыпуск' }), 'Спецвыпуск');
+		assert.equal(formatVolumeLabel({ volumeNumber: null, displayLabel: null }), '');
+		assert.equal(formatVolumeLabel({ volumeNumber: null, displayLabel: 'Фанфик' }), 'Фанфик');
 		assert.equal(formatVolumeLabel({ volumeNumber: 2, displayLabel: 'Том 2.5' }), 'Том 2.5');
 		assert.equal(formatVolumeLabel(undefined), 'Том 1');
 	});

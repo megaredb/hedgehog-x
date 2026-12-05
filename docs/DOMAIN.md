@@ -110,6 +110,9 @@ User 1─N BroadcastProgress/Listener/View
    `volumes.display_label` заменяет «Том N» у ненумерованных/неофициальных
    томов, `volumes.badge_label` — необязательная свободная метка
    («Фанфик», «Спецвыпуск», «Бонус») на карточке и странице тома.
+   `volumes.volume_number` может быть NULL у неофициального тома; порядок
+   задаётся отдельным `volumes.sort_order` (по умолчанию сохраняет старый
+   номер) и не зависит от публичной нумерации.
 5. **Цвет.** `theme_color` — 6 hex или NULL (CHECK).
 6. **Иллюстрации.** `sort_order` целый; у `(volume_id, sort_order)` уникальности
    нет. Для главы — уникальная пара (chapter, illustration) и `show_at_seconds`.

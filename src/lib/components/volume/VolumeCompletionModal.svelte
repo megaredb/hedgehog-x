@@ -7,6 +7,7 @@
 	import SupportBlock from '$lib/components/support/SupportBlock.svelte';
 	import { Play, Sparkles, BookCheck, Clock } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
+	import { formatVolumeLabel } from '$lib/utils/format';
 
 	interface Props {
 		open: boolean;
@@ -63,7 +64,7 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs sm:text-sm">
 				{nextVolume
-					? strings.volume.nextVolumeDescription(currentVolume?.volumeNumber ?? 1)
+					? strings.volume.nextVolumeDescription(currentVolume?.volumeNumber ?? null)
 					: currentVolume?.status === 'completed'
 						? strings.volume.volumeFinishedAll
 						: strings.volume.volumeOngoing}
@@ -87,7 +88,7 @@
 					<div class="flex-1 text-center sm:text-left">
 						<span class="text-xs font-bold tracking-wider text-primary uppercase">
 							{strings.breadcrumbs.volumes}
-							{nextVolume.volumeNumber}
+							{formatVolumeLabel(nextVolume)}
 						</span>
 						<h3 class="text-lg font-bold text-foreground">
 							{nextVolume.title}

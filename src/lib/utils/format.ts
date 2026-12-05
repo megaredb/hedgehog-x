@@ -14,7 +14,10 @@ export function formatBytes(bytes: number): string {
 export function formatVolumeLabel(
 	volume: { displayLabel?: string | null; volumeNumber?: number | null } | null | undefined
 ): string {
-	const custom = volume?.displayLabel?.trim();
+	if (!volume) return 'Том 1';
+	const custom = volume.displayLabel?.trim();
 	if (custom) return custom;
-	return `Том ${volume?.volumeNumber ?? 1}`;
+	// Unofficial volumes have no public number; callers hide the empty label.
+	if (volume.volumeNumber == null) return '';
+	return `Том ${volume.volumeNumber}`;
 }

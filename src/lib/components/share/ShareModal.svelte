@@ -16,7 +16,7 @@
 			| {
 					id: string;
 					title: string;
-					volumeNumber?: number;
+					volumeNumber?: number | null;
 					displayLabel?: string | null;
 					coverUrl?: string;
 					blurhash?: string | null;

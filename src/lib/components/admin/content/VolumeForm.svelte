@@ -76,18 +76,31 @@
 
 		<div class="grid gap-3 sm:grid-cols-3">
 			<div class="space-y-1.5">
-				<Label for="volume-form-number" class="text-xs">Номер тома *</Label>
+				<Label for="volume-form-number" class="text-xs">Номер тома</Label>
 				<Input
 					id="volume-form-number"
 					name="volumeNumber"
 					type="number"
+					min="1"
+					defaultValue={volume?.volumeNumber ?? ''}
+					placeholder="Без номера"
+					class="font-mono text-xs"
+				/>
+				<p class="text-[11px] text-muted-foreground">Оставь пустым для неофициального тома.</p>
+			</div>
+			<div class="space-y-1.5">
+				<Label for="volume-form-sort-order" class="text-xs">Порядок сортировки</Label>
+				<Input
+					id="volume-form-sort-order"
+					name="sortOrder"
+					type="number"
 					min="0"
-					required
-					defaultValue={volume?.volumeNumber ?? 1}
+					defaultValue={volume?.sortOrder ?? ''}
+					placeholder="Например: 16"
 					class="font-mono text-xs"
 				/>
 			</div>
-			<div class="space-y-1.5 sm:col-span-2">
+			<div class="space-y-1.5">
 				<Label for="volume-form-status" class="text-xs">Статус</Label>
 				<select
 					id="volume-form-status"

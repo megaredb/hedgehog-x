@@ -13,7 +13,8 @@ export interface OfflineBook {
 export interface OfflineVolume {
 	id: string;
 	bookId: string;
-	volumeNumber: number;
+	volumeNumber: number | null;
+	sortOrder?: number;
 	displayLabel?: string | null;
 	badgeLabel?: string | null;
 	title: string;

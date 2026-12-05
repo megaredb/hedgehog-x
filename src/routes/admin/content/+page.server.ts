@@ -137,7 +137,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.select()
 			.from(volumes)
 			.where(eq(volumes.bookId, selectedBook.id))
-			.orderBy(asc(volumes.volumeNumber));
+			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber));
 	}
 
 	const volumeIds = volumeRows.map((volume) => volume.id);
@@ -260,7 +260,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		volumes: Array<{
 			id: string;
 			title: string;
-			volumeNumber: number;
+			volumeNumber: number | null;
 			bookId: string;
 			bookTitle: string;
 		}>;
@@ -273,7 +273,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			bookTitle: string;
 			volumeId: string;
 			volumeTitle: string;
-			volumeNumber: number;
+			volumeNumber: number | null;
 		}>;
 		tracks: Array<{
 			id: string;
@@ -287,7 +287,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			bookTitle: string;
 			volumeId: string;
 			volumeTitle: string;
-			volumeNumber: number;
+			volumeNumber: number | null;
 		}>;
 		illustrations: Array<{
 			id: string;
@@ -299,7 +299,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			bookTitle: string;
 			volumeId: string;
 			volumeTitle: string;
-			volumeNumber: number;
+			volumeNumber: number | null;
 		}>;
 		total: number;
 	} | null = null;
@@ -332,7 +332,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.where(
 					or(ilike(volumes.title, pattern), ilike(volumes.id, pattern), ilike(books.title, pattern))
 				)
-				.orderBy(asc(books.sortOrder), asc(volumes.volumeNumber))
+				.orderBy(asc(books.sortOrder), asc(volumes.sortOrder), asc(volumes.volumeNumber))
 				.limit(30),
 			db
 				.select({
@@ -350,7 +350,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 				.innerJoin(books, eq(volumes.bookId, books.id))
 				.where(or(ilike(chapters.title, pattern), ilike(chapters.id, pattern)))
-				.orderBy(asc(books.sortOrder), asc(volumes.volumeNumber), asc(chapters.chapterNumber))
+				.orderBy(
+					asc(books.sortOrder),
+					asc(volumes.sortOrder),
+					asc(volumes.volumeNumber),
+					asc(chapters.chapterNumber)
+				)
 				.limit(30),
 			db
 				.select({
@@ -377,7 +382,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 						ilike(chapterAudioVersions.versionId, pattern)
 					)
 				)
-				.orderBy(asc(books.sortOrder), asc(volumes.volumeNumber), asc(chapters.chapterNumber))
+				.orderBy(
+					asc(books.sortOrder),
+					asc(volumes.sortOrder),
+					asc(volumes.volumeNumber),
+					asc(chapters.chapterNumber)
+				)
 				.limit(30),
 			db
 				.select({
@@ -396,7 +406,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.innerJoin(volumes, eq(illustrations.volumeId, volumes.id))
 				.innerJoin(books, eq(volumes.bookId, books.id))
 				.where(or(ilike(illustrations.caption, pattern), ilike(illustrations.id, pattern)))
-				.orderBy(asc(books.sortOrder), asc(volumes.volumeNumber), asc(illustrations.sortOrder))
+				.orderBy(
+					asc(books.sortOrder),
+					asc(volumes.sortOrder),
+					asc(volumes.volumeNumber),
+					asc(illustrations.sortOrder)
+				)
 				.limit(20)
 		]);
 		search = {
@@ -884,7 +899,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const idInput = text(form, 'id');
 		const bookId = text(form, 'bookId');
-		const volumeNumber = parseInteger(form.get('volumeNumber'));
+		const volumeNumberInput = text(form, 'volumeNumber');
+		const volumeNumber = volumeNumberInput ? parseInteger(volumeNumberInput) : null;
+		const sortOrderInput = text(form, 'sortOrder');
+		const requestedSortOrder = sortOrderInput ? parseInteger(sortOrderInput) : null;
 		const title = text(form, 'title');
 		const displayLabel = text(form, 'displayLabel') || null;
 		const badgeLabel = text(form, 'badgeLabel') || null;
@@ -901,8 +919,14 @@ export const actions: Actions = {
 		if (badgeLabel && badgeLabel.length > 80) {
 			return fail(400, { error: 'Дополнительная метка длиннее 80 символов' });
 		}
-		if (!Number.isInteger(volumeNumber) || volumeNumber < 0) {
-			return fail(400, { error: 'Номер тома должен быть целым неотрицательным числом' });
+		if (volumeNumber !== null && (!Number.isInteger(volumeNumber) || volumeNumber < 1)) {
+			return fail(400, { error: 'Номер тома должен быть целым положительным числом или пустым' });
+		}
+		if (
+			requestedSortOrder !== null &&
+			(!Number.isInteger(requestedSortOrder) || requestedSortOrder < 0)
+		) {
+			return fail(400, { error: 'Порядок сортировки должен быть целым неотрицательным числом' });
 		}
 		if (!isValidContentStatus(status)) return fail(400, { error: 'Некорректный статус тома' });
 
@@ -914,9 +938,18 @@ export const actions: Actions = {
 		if (!bookRow) return fail(404, { error: 'Книга не найдена' });
 
 		const isUpdate = Boolean(idInput);
+		const [maxSortRow] = await db
+			.select({ value: max(volumes.sortOrder) })
+			.from(volumes)
+			.where(eq(volumes.bookId, bookId));
+		const sortOrder = requestedSortOrder ?? Number(maxSortRow?.value ?? 0) + 1;
 		const id = isUpdate
 			? idInput
-			: bookId + '_vol_' + volumeNumber + '_' + (slugify(title) || randomUUID().slice(0, 6));
+			: bookId +
+				'_vol_' +
+				(volumeNumber ?? 'extra') +
+				'_' +
+				(slugify(title) || randomUUID().slice(0, 6));
 		let oldCoverUrl: string | null = null;
 		if (isUpdate) {
 			const [existing] = await db
@@ -937,6 +970,7 @@ export const actions: Actions = {
 				const data: Partial<typeof volumes.$inferInsert> = {
 					bookId,
 					volumeNumber,
+					sortOrder,
 					displayLabel,
 					badgeLabel,
 					title,
@@ -967,6 +1001,7 @@ export const actions: Actions = {
 				id,
 				bookId,
 				volumeNumber,
+				sortOrder,
 				displayLabel,
 				badgeLabel,
 				title,

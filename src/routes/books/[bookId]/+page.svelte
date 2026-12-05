@@ -37,7 +37,10 @@
 	const volumes = $derived(
 		(serverData.volumes?.length ?? 0) > 0
 			? serverData.volumes!
-			: [...volumesQuery.data].sort((a, b) => a.volumeNumber - b.volumeNumber)
+			: [...volumesQuery.data].sort(
+					(a, b) =>
+						(a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
+				)
 	);
 	const ogTitle = $derived(formatBookOgTitle(book?.title));
 </script>
@@ -136,11 +139,13 @@
 								>
 							</div>
 						{/if}
-						<div
-							class="absolute top-2 left-2 rounded-md bg-background/80 px-2 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur-md"
-						>
-							{formatVolumeLabel(volume)}
-						</div>
+						{#if formatVolumeLabel(volume)}
+							<div
+								class="absolute top-2 left-2 rounded-md bg-background/80 px-2 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur-md"
+							>
+								{formatVolumeLabel(volume)}
+							</div>
+						{/if}
 						{#if volume.badgeLabel}
 							<div
 								class="absolute right-2 bottom-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-background/85 px-2 py-1 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-md"
