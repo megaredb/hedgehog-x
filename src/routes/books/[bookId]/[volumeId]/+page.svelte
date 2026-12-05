@@ -419,5 +419,6 @@
 	currentVolume={volume}
 	{nextVolume}
 	support={data.support}
+	completionAudio={data.completionAudio}
 	onPlayNextVolume={handlePlayNextVolume}
 />

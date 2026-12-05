@@ -105,6 +105,19 @@
 	let toastMessage = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+	function formatOfflineEta(seconds: number): string {
+		if (!seconds || seconds <= 0) return 'меньше минуты';
+		const minutes = Math.floor(seconds / 60);
+		const rest = seconds % 60;
+		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+	}
+
+	function formatOfflineBytes(bytes: number): string {
+		if (!bytes || bytes <= 0) return '0 МБ';
+		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+	}
+
 	function showToast(msg: string) {
 		toastMessage = msg;
 		if (toastTimer) clearTimeout(toastTimer);
@@ -460,15 +473,17 @@
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<div class="space-y-0.5">
-							<span class="text-sm font-medium">Сохранение страниц PWA</span>
+							<span class="text-sm font-medium">Сохранение данных PWA</span>
 							<p class="text-xs text-muted-foreground">
 								{offlinePages.state.status === 'done'
-									? 'Все страницы сохранены для офлайна'
+									? 'Все данные сохранены для офлайна'
 									: offlinePages.state.paused
 										? 'Сохранение приостановлено'
 										: offlinePages.state.status === 'running'
-											? 'Страницы сохраняются в фоне'
-											: 'Ожидание запуска'}
+											? `Сохраняется: ${offlinePages.label}`
+											: offlinePages.state.status === 'preparing'
+												? 'Проверяем, что нужно сохранить'
+												: 'Ожидание запуска'}
 							</p>
 						</div>
 						<Badge variant="secondary" class="shrink-0 font-mono text-xs">
@@ -476,12 +491,23 @@
 						</Badge>
 					</div>
 					<Progress
-						value={offlinePages.state.total
-							? (offlinePages.state.completed / offlinePages.state.total) * 100
-							: 0}
-						aria-label="Прогресс сохранения страниц PWA"
+						value={offlinePages.state.bytesTotal
+							? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+							: offlinePages.state.total
+								? (offlinePages.state.completed / offlinePages.state.total) * 100
+								: 0}
+						aria-label="Прогресс сохранения данных PWA"
 						class="h-2"
 					/>
+					<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+						<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+						<span
+							>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
+								offlinePages.state.bytesTotal
+							)}</span
+						>
+						<span>Осталось: {formatOfflineEta(offlinePages.state.etaSeconds)}</span>
+					</div>
 					{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
 						<Button
 							type="button"

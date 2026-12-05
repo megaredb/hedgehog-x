@@ -7,10 +7,12 @@ import type { SiteSocialLink } from '$lib/types/site';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	deriveMediaDirectBase,
+	loadCompletionAudioSettings,
 	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
 	normalizeDonorsLimit,
+	saveCompletionAudioSettings,
 	saveFeatureSettings,
 	saveMediaSettings,
 	saveMirrors
@@ -29,22 +31,31 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [pages, translatorRows, mediaSettings, mirrors, featureSettings, adSettings] =
-		await Promise.all([
-			loadSitePages(),
-			loadTranslators(),
-			loadMediaSettings(true),
-			loadMirrors(true),
-			loadFeatureSettings(true),
-			loadAdSettings(true)
-		]);
+	const [
+		pages,
+		translatorRows,
+		mediaSettings,
+		mirrors,
+		featureSettings,
+		adSettings,
+		completionAudio
+	] = await Promise.all([
+		loadSitePages(),
+		loadTranslators(),
+		loadMediaSettings(true),
+		loadMirrors(true),
+		loadFeatureSettings(true),
+		loadAdSettings(true),
+		loadCompletionAudioSettings(true)
+	]);
 	return {
 		pages,
 		translators: translatorRows,
 		mediaSettings,
 		mirrors,
 		featureSettings,
-		adSettings
+		adSettings,
+		completionAudio
 	};
 };
 
@@ -115,6 +126,29 @@ export const actions: Actions = {
 					? 'Топ донатеров включён без ограничения числа мест'
 					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
 				: 'Страница топа донатеров скрыта от пользователей'
+		};
+	},
+	saveCompletionAudioSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const url = text(form, 'completionAudioUrl', 1024);
+		if (url && !url.startsWith('/api/media/')) {
+			try {
+				const parsed = new URL(url);
+				if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+					return fail(400, { error: 'Аудио должно быть http(s) URL или файлом из R2' });
+				}
+			} catch {
+				return fail(400, { error: 'Некорректный URL аудио' });
+			}
+		}
+		const saved = await saveCompletionAudioSettings({
+			enabled: form.get('completionAudioEnabled') === 'true',
+			url
+		});
+		return {
+			success: true,
+			message: saved.enabled ? 'Аудио завершения тома сохранено' : 'Аудио завершения тома отключено'
 		};
 	},
 	saveAdSettings: async ({ request, locals }) => {

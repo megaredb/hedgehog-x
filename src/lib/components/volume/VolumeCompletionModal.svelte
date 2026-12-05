@@ -13,6 +13,7 @@
 		currentVolume: OfflineVolume | undefined;
 		nextVolume?: OfflineVolume | null;
 		support?: SiteSupportSettings;
+		completionAudio?: { enabled: boolean; url: string };
 		onPlayNextVolume?: () => void;
 	}
 
@@ -21,6 +22,7 @@
 		currentVolume,
 		nextVolume = null,
 		support,
+		completionAudio,
 		onPlayNextVolume
 	}: Props = $props();
 
@@ -29,9 +31,11 @@
 	$effect(() => {
 		if (open && !wasOpen) {
 			try {
-				const jingle = new Audio('/audio/volume-complete.mp3');
-				jingle.volume = 0.6;
-				jingle.play().catch(() => {});
+				if (completionAudio?.enabled && completionAudio.url) {
+					const jingle = new Audio(completionAudio.url);
+					jingle.volume = 0.6;
+					jingle.play().catch(() => {});
+				}
 			} catch {
 				// Autoplay restriction or audio API unavailable
 			}

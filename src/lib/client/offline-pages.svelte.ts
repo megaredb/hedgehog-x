@@ -1,8 +1,10 @@
-import { cachePage, isPageCached, offlinePagePaths } from './page-cache';
+import { cachePage, isPageCached } from './page-cache';
 
-export type OfflinePagesStatus = 'idle' | 'running' | 'paused' | 'done';
+export type OfflinePagesStatus = 'idle' | 'preparing' | 'running' | 'paused' | 'done';
 
 const PAUSE_KEY = 'hedgehog:offline-pages-paused';
+const META_CACHE = 'offline-meta';
+const AUDIO_CACHE = 'audio-cache';
 
 const PAGE_LABELS: Record<string, string> = {
 	'/': 'Главная',
@@ -17,12 +19,12 @@ const PAGE_LABELS: Record<string, string> = {
 	'/profile': 'Профиль',
 	'/settings': 'Настройки',
 	'/subscription': 'Premium',
-	'/donors': 'Топ донатеров',
-	'/admin': 'Админка'
+	'/donors': 'Топ донатеров'
 };
 
 export function offlinePageLabel(pathname: string | null): string {
 	if (!pathname) return 'Подготовка...';
+	if (pathname.startsWith('/books/')) return 'Страница книги';
 	return PAGE_LABELS[pathname] ?? pathname;
 }
 
@@ -43,12 +45,22 @@ function savePaused(value: boolean): void {
 	}
 }
 
+type TaskKind = 'page' | 'image' | 'video' | 'audio' | 'meta';
+
+interface Task {
+	kind: TaskKind;
+	url: string;
+	label: string;
+	bytes: number;
+}
+
 let paused = loadPaused();
-let queue: string[] = [];
+let tasks: Task[] = [];
 let contextKey = '';
 let generation = 0;
 let running = false;
 let authenticated = false;
+let startedAt = 0;
 
 const state = $state({
 	status: 'idle' as OfflinePagesStatus,
@@ -56,81 +68,221 @@ const state = $state({
 	total: 0,
 	currentPath: null as string | null,
 	currentLabel: null as string | null,
-	paused
+	paused,
+	bytesDone: 0,
+	bytesTotal: 0,
+	etaSeconds: 0
 });
 
+function offlineFetchUrl(url: string): string {
+	if (!url.startsWith('/api/media/')) return url;
+	return `${url}${url.includes('?') ? '&' : '?'}proxy=1`;
+}
+
+async function probeBytes(url: string): Promise<number> {
+	try {
+		const response = await fetch(offlineFetchUrl(url), {
+			method: 'HEAD',
+			cache: 'no-store',
+			signal: AbortSignal.timeout(2500)
+		});
+		return Number(response.headers.get('content-length') ?? 0) || 0;
+	} catch {
+		return 0;
+	}
+}
+
+async function cacheImage(url: string): Promise<number> {
+	const cache = await caches.open('image-cache');
+	const existing = await cache.match(url);
+	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	const response = await fetch(offlineFetchUrl(url));
+	if (response.ok || response.type === 'opaque') {
+		await cache.put(url, response.clone());
+		return Number(response.headers.get('content-length') ?? 0) || 1;
+	}
+	return 0;
+}
+
+async function cacheVideo(url: string): Promise<number> {
+	const cache = await caches.open('video-cache-v2');
+	const existing = await cache.match(url);
+	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	const response = await fetch(offlineFetchUrl(url));
+	if (response.ok || response.type === 'opaque') {
+		await cache.put(url, response.clone());
+		return Number(response.headers.get('content-length') ?? 0) || 1;
+	}
+	return 0;
+}
+
+async function cacheAudio(url: string): Promise<number> {
+	const cache = await caches.open(AUDIO_CACHE);
+	const existing = await cache.match(url);
+	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	const response = await fetch(offlineFetchUrl(url));
+	if (response.ok || response.type === 'opaque') {
+		await cache.put(url, response.clone());
+		return Number(response.headers.get('content-length') ?? 0) || 1;
+	}
+	return 0;
+}
+
+async function execute(task: Task): Promise<number> {
+	switch (task.kind) {
+		case 'page':
+			await cachePage(task.url, authenticated);
+			return task.bytes;
+		case 'image':
+			return cacheImage(task.url);
+		case 'video':
+			return cacheVideo(task.url);
+		case 'audio':
+			return cacheAudio(task.url);
+		case 'meta':
+			return task.bytes;
+	}
+}
+
 async function run(): Promise<void> {
-	if (running || paused || queue.length === 0) return;
+	if (running || paused || tasks.length === 0) return;
 	running = true;
 	const token = generation;
+	startedAt = Date.now();
 	state.status = 'running';
 
-	while (queue.length > 0 && !paused && token === generation) {
-		const pathname = queue[0];
-		state.currentPath = pathname;
-		state.currentLabel = offlinePageLabel(pathname);
+	while (tasks.length > 0 && !paused && token === generation) {
+		const task = tasks[0];
+		state.currentPath = task.url;
+		state.currentLabel = task.label;
 		try {
-			if (!(await isPageCached(pathname))) {
-				await cachePage(pathname, authenticated);
+			const bytes = await execute(task);
+			if (token === generation) {
+				state.bytesDone += task.bytes || bytes || 0;
 			}
 		} catch {
-			// Keep the remaining queue moving.
+			// Leave the task for a reconnect retry.
 		} finally {
 			if (token === generation) {
-				queue.shift();
+				tasks.shift();
 				state.completed += 1;
+				const elapsed = (Date.now() - startedAt) / 1000;
+				const remaining = Math.max(0, state.bytesTotal - state.bytesDone);
+				state.etaSeconds =
+					state.bytesDone > 0 && elapsed > 0
+						? Math.ceil((remaining / state.bytesDone) * elapsed)
+						: 0;
 			}
 		}
 	}
 
 	running = false;
 	if (token !== generation) return;
-	if (queue.length === 0) {
+	if (tasks.length === 0) {
 		state.status = 'done';
 		state.currentPath = null;
 		state.currentLabel = null;
+		state.etaSeconds = 0;
 	} else if (paused) {
 		state.status = 'paused';
 	}
 }
 
-async function prepare(paths: string[], token: number, initiallyPaused: boolean): Promise<void> {
-	const cached: string[] = [];
-	const pending: string[] = [];
-	for (const pathname of paths) {
+async function prepare(
+	authenticatedNow: boolean,
+	isAdmin: boolean,
+	token: number,
+	initiallyPaused: boolean
+): Promise<void> {
+	state.status = 'preparing';
+	try {
+		const response = await fetch('/api/offline/manifest', {
+			cache: 'no-store',
+			credentials: 'same-origin',
+			signal: AbortSignal.timeout(6000)
+		});
+		if (!response.ok) throw new Error('manifest');
+		const manifestResponse = response.clone();
+		const manifest = (await response.json()) as {
+			pages?: string[];
+			images?: string[];
+			videos?: string[];
+			audio?: string[];
+		};
+		const metaCache = await caches.open(META_CACHE);
+		await metaCache.put('/api/offline/manifest', manifestResponse);
+		const pageList = [...new Set(['/settings', ...(manifest.pages ?? [])])];
+		const pageTasks: Task[] = pageList.map((url) => ({
+			kind: 'page',
+			url,
+			label: offlinePageLabel(url),
+			bytes: 50_000
+		}));
+		const imageTasks: Task[] = [...new Set(manifest.images ?? [])].map((url) => ({
+			kind: 'image',
+			url,
+			label: 'Изображение',
+			bytes: 0
+		}));
+		const videoTasks: Task[] = [...new Set(manifest.videos ?? [])].map((url) => ({
+			kind: 'video',
+			url,
+			label: 'Видео',
+			bytes: 0
+		}));
+		const audioTasks: Task[] = [...new Set(manifest.audio ?? [])].map((url) => ({
+			kind: 'audio',
+			url,
+			label: 'Аудио завершения тома',
+			bytes: 0
+		}));
+		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
+		// Settings must be available offline even if the user pauses everything else.
+		await cachePage('/settings', authenticatedNow);
+		const pageCached = await Promise.all(
+			pageTasks.map(async (task) => ((await isPageCached(task.url)) ? task : null))
+		);
+		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
+		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
+		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
+		await Promise.all(
+			mediaTasks.map(async (task) => {
+				task.bytes = await probeBytes(task.url);
+			})
+		);
 		if (token !== generation) return;
-		if (await isPageCached(pathname)) cached.push(pathname);
-		else pending.push(pathname);
+		tasks = [...pendingPages, ...mediaTasks];
+		state.total = allTasks.length;
+		state.completed = allTasks.length - tasks.length;
+		state.bytesTotal = allTasks.reduce((sum, task) => sum + (task.bytes || 0), 0) + 1;
+		state.bytesDone = allTasks
+			.filter((task) => !tasks.includes(task))
+			.reduce((sum, task) => sum + (task.bytes || 0), 0);
+		state.paused = initiallyPaused;
+		if (initiallyPaused) {
+			state.status = tasks.length ? 'paused' : 'done';
+			return;
+		}
+		if (tasks.length === 0) {
+			state.status = 'done';
+			return;
+		}
+		state.status = 'running';
+		void run();
+	} catch {
+		if (token !== generation) return;
+		state.status = 'idle';
 	}
-
-	if (token !== generation) return;
-	queue = pending;
-	state.total = paths.length;
-	state.completed = cached.length;
-	state.currentPath = null;
-	state.currentLabel = null;
-	state.paused = initiallyPaused;
-
-	if (initiallyPaused) {
-		state.status = queue.length > 0 ? 'paused' : 'done';
-		return;
-	}
-	if (queue.length === 0) {
-		state.status = 'done';
-		return;
-	}
-	state.status = 'running';
-	void run();
 }
 
 function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | null): void {
 	const nextKey = `${userId ?? 'guest'}:${authenticatedNow ? 'auth' : 'guest'}:${isAdmin ? 'admin' : 'user'}`;
 	if (contextKey === nextKey) {
-		if (paused) state.status = state.completed < state.total ? 'paused' : 'done';
-		else if (queue.length > 0 && !running) void run();
+		if (state.status === 'idle') void prepare(authenticatedNow, isAdmin, generation, paused);
+		else if (paused) state.status = tasks.length ? 'paused' : 'done';
+		else if (tasks.length > 0 && !running) void run();
 		return;
 	}
-
 	generation += 1;
 	contextKey = nextKey;
 	authenticated = authenticatedNow;
@@ -138,11 +290,12 @@ function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | nul
 	state.paused = paused;
 	state.status = 'idle';
 	state.completed = 0;
-	state.currentPath = null;
-	state.currentLabel = null;
-	const paths = offlinePagePaths(authenticatedNow, isAdmin);
-	state.total = paths.length;
-	void prepare(paths, generation, paused);
+	state.total = 0;
+	state.bytesDone = 0;
+	state.bytesTotal = 0;
+	state.etaSeconds = 0;
+	tasks = [];
+	void prepare(authenticatedNow, isAdmin, generation, paused);
 }
 
 export const offlinePages = {
@@ -158,14 +311,14 @@ export const offlinePages = {
 	pause(): void {
 		paused = true;
 		state.paused = true;
-		state.status = 'paused';
+		state.status = tasks.length ? 'paused' : 'done';
 		savePaused(true);
 	},
 	resume(): void {
 		paused = false;
 		state.paused = false;
 		savePaused(false);
-		if (queue.length === 0) {
+		if (tasks.length === 0) {
 			state.status = 'done';
 			return;
 		}

@@ -287,8 +287,9 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		});
 	}
 
+	const forceProxy = new URL(request.url).searchParams.get('proxy') === '1';
 	const mediaSettings = await loadMediaSettings();
-	const directUrl = directMediaUrl(mediaSettings, key);
+	const directUrl = forceProxy ? null : directMediaUrl(mediaSettings, key);
 	if (directUrl) {
 		if (await isDirectMediaAvailable(directUrl)) throw redirect(302, directUrl);
 		const signedUrl = await getPresignedMediaUrl(key);

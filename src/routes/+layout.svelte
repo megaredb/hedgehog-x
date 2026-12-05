@@ -51,8 +51,21 @@
 	let isOnline = $state(true);
 	let serverReachable = $state(true);
 	let isPwaStandalone = $state(false);
-	let showOfflineBanner = $state(true);
+	let isNavigating = $state(false);
 	let lastPrefetchedUserId: string | null | undefined = undefined;
+
+	function formatCacheBytes(bytes: number): string {
+		if (!bytes || bytes <= 0) return '0 МБ';
+		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+	}
+
+	function formatEta(seconds: number): string {
+		if (!seconds || seconds <= 0) return 'меньше минуты';
+		const minutes = Math.floor(seconds / 60);
+		const rest = seconds % 60;
+		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+	}
 
 	// SvelteKit's client router waits for server data. Offline, that looks like
 	// a frozen page: cancel the SPA transition and let the service worker serve
@@ -71,9 +84,15 @@
 				signal: controller.signal
 			});
 			serverReachable = response.ok;
-			if (response.ok) showOfflineBanner = false;
+			if (response.ok) {
+				const userId = session.user?.id ?? null;
+				offlinePages.start(
+					Boolean(userId),
+					(session.user as { role?: string } | undefined)?.role === 'admin',
+					userId
+				);
+			}
 		} catch {
-			if (serverReachable) showOfflineBanner = true;
 			serverReachable = false;
 		} finally {
 			clearTimeout(timer);
@@ -82,8 +101,10 @@
 
 	beforeNavigate(({ to, cancel }) => {
 		if (!browser || !to) return;
+		isNavigating = true;
 		if (isOnline && serverReachable) return;
 		cancel();
+		isNavigating = false;
 		window.location.assign(to.url.href);
 	});
 
@@ -104,7 +125,6 @@
 			isOnline = navigator.onLine;
 			if (!navigator.onLine) {
 				serverReachable = false;
-				showOfflineBanner = true;
 			} else {
 				void probeServer();
 			}
@@ -151,6 +171,55 @@
 		};
 		document.addEventListener('click', onClick, true);
 		return () => document.removeEventListener('click', onClick, true);
+	});
+
+	// Never show Chromium/Safari broken-image glyphs. The blurhash or the
+	// component background remains visible; images retry after reconnect.
+	$effect(() => {
+		if (!browser) return;
+		const onImageError = (event: Event) => {
+			const image = event.target;
+			if (!(image instanceof HTMLImageElement)) return;
+			if (!image.dataset.failedSrc) image.dataset.failedSrc = image.currentSrc || image.src;
+			image.style.visibility = 'hidden';
+			image.setAttribute('aria-hidden', 'true');
+		};
+		const retryImages = () => {
+			document.querySelectorAll<HTMLImageElement>('img[data-failed-src]').forEach((image) => {
+				const src = image.dataset.failedSrc;
+				if (!src) return;
+				delete image.dataset.failedSrc;
+				image.style.visibility = '';
+				image.removeAttribute('aria-hidden');
+				image.src = src;
+			});
+		};
+		document.addEventListener('error', onImageError, true);
+		window.addEventListener('online', retryImages);
+		return () => {
+			document.removeEventListener('error', onImageError, true);
+			window.removeEventListener('online', retryImages);
+		};
+	});
+
+	// Light haptic feedback where the platform supports it (Android/Chromium).
+	// iOS Safari has no vibration API; the visual press state remains.
+	$effect(() => {
+		if (!browser || typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as Element | null;
+			const control = target?.closest(
+				'button, a, [role="button"], input[type="checkbox"], input[type="radio"], summary'
+			);
+			if (!control || control.getAttribute('aria-disabled') === 'true') return;
+			try {
+				navigator.vibrate(8);
+			} catch {
+				// Haptics are best-effort.
+			}
+		};
+		document.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+		return () => document.removeEventListener('pointerdown', onPointerDown, { capture: true });
 	});
 
 	const session = useSession();
@@ -271,17 +340,24 @@
 	});
 
 	onNavigate((navigation) => {
-		if (!document.startViewTransition) return;
+		isNavigating = true;
+		if (!document.startViewTransition) {
+			void navigation.complete.finally(() => (isNavigating = false));
+			return;
+		}
 
-		return new Promise((resolve) => {
+		return new Promise<void>((resolve) => {
 			document.startViewTransition(async () => {
 				resolve();
 				await navigation.complete;
 			});
+		}).finally(() => {
+			isNavigating = false;
 		});
 	});
 
 	afterNavigate(async ({ to }) => {
+		isNavigating = false;
 		if (to && typeof navigator !== 'undefined' && navigator.onLine) {
 			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
@@ -328,57 +404,53 @@
 </svelte:head>
 
 <AudioProvider>
-	{#if browser && (!isOnline || !serverReachable) && showOfflineBanner}
+	{#if browser && isNavigating}
 		<div
-			class="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+			class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden bg-primary/15"
 		>
-			<div
-				class="pointer-events-auto relative w-full max-w-sm rounded-2xl border border-amber-500/40 bg-amber-950/95 p-5 text-sm text-amber-50 shadow-2xl"
-				role="status"
-			>
-				<button
-					type="button"
-					class="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-amber-100/70 transition hover:bg-amber-500/20 hover:text-amber-50"
-					onclick={() => (showOfflineBanner = false)}
-					aria-label="Закрыть уведомление">×</button
-				>
-				<p class="pr-6 leading-relaxed">
-					{isOnline
-						? 'Нет доступа к серверу. Если включён VPN — выключите его и проверьте сеть.'
-						: 'Нет подключения. Показаны сохранённые страницы.'}
-				</p>
-				<button
-					type="button"
-					class="mt-4 rounded-lg bg-amber-500/20 px-3 py-1.5 font-semibold transition hover:bg-amber-500/30"
-					onclick={() => void probeServer()}>Проверить</button
-				>
-			</div>
+			<div class="h-full w-1/3 animate-[route-progress_1.2s_ease-in-out_infinite] bg-primary"></div>
 		</div>
 	{/if}
 	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
 		<div
-			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
 			role="status"
 			aria-live="polite"
 		>
-			<div class="mb-2 flex items-center justify-between gap-3 text-xs">
-				<span class="font-medium">Сохранение страниц PWA</span>
-				<span class="font-mono text-muted-foreground">
-					{offlinePages.state.completed}/{offlinePages.state.total}
-				</span>
+			<div class="mb-2 flex items-start justify-between gap-3 text-xs">
+				<div class="min-w-0">
+					<p class="truncate font-semibold">Сохранение для офлайна</p>
+					<p class="truncate text-[11px] text-muted-foreground">
+						{offlinePages.state.paused ? 'Приостановлено' : offlinePages.label}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="pointer-events-auto -mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+					onclick={() => offlinePages.pause()}
+					aria-label="Остановить сохранение">×</button
+				>
 			</div>
 			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
 				<div
 					class="h-full rounded-full bg-primary transition-[width] duration-300"
-					style="width: {offlinePages.state.total
-						? (offlinePages.state.completed / offlinePages.state.total) * 100
-						: 0}%"
+					style="width: {offlinePages.state.bytesTotal
+						? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+						: offlinePages.state.total
+							? (offlinePages.state.completed / offlinePages.state.total) * 100
+							: 0}%"
 				></div>
 			</div>
-			<div class="mt-1.5 truncate text-[11px] text-muted-foreground">
-				{offlinePages.state.paused
-					? 'Приостановлено — продолжить можно в настройках'
-					: offlinePages.label}
+			<div
+				class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
+			>
+				<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+				<span
+					>{formatCacheBytes(offlinePages.state.bytesDone)} / {formatCacheBytes(
+						offlinePages.state.bytesTotal
+					)}</span
+				>
+				<span>{formatEta(offlinePages.state.etaSeconds)}</span>
 			</div>
 		</div>
 	{/if}
@@ -401,7 +473,11 @@
 				</div>
 				<!-- Page Content -->
 				<main class="page-content-transition flex-1">
-					{@render children()}
+					{#key page.url.pathname}
+						<div class="page-enter flex-1">
+							{@render children()}
+						</div>
+					{/key}
 				</main>
 				<GlobalPlayer />
 				<GuestDataAdoptionModal />

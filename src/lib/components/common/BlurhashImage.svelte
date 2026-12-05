@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/utils';
 	import { getMediaUrlCandidates } from '$lib/utils/mirror';
@@ -34,17 +35,36 @@
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	const candidates = $derived(getMediaUrlCandidates(src));
 	let candidateIndex = $state(0);
+	let imageFailed = $state(false);
 	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
 
 	$effect(() => {
 		void src;
 		candidateIndex = 0;
+		imageFailed = false;
+	});
+
+	onMount(() => {
+		const retry = () => {
+			if (!navigator.onLine || !resolvedSrc) return;
+			candidateIndex = 0;
+			imageFailed = false;
+		};
+		window.addEventListener('online', retry);
+		return () => window.removeEventListener('online', retry);
 	});
 
 	function handleImageError() {
 		if (candidateIndex + 1 < candidates.length) {
 			candidateIndex += 1;
+		} else {
+			// Keep the blurhash/placeholder instead of the browser's broken icon.
+			imageFailed = true;
 		}
+	}
+
+	function handleImageLoad() {
+		imageFailed = false;
 	}
 
 	$effect(() => {
@@ -72,7 +92,7 @@
 			aria-hidden="true"
 		></canvas>
 	{/if}
-	{#if resolvedSrc}
+	{#if resolvedSrc && !imageFailed}
 		<img
 			src={resolvedSrc}
 			{alt}
@@ -83,6 +103,7 @@
 			{decoding}
 			{sizes}
 			onerror={handleImageError}
+			onload={handleImageLoad}
 			class={cn('absolute inset-0 h-full w-full object-cover', imgClass)}
 		/>
 	{/if}

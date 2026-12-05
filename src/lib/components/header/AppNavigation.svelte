@@ -792,7 +792,7 @@
 	10
 		? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md'
 		: 'border-transparent'}"
-	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem);"
+	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem); padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right));"
 >
 	<a href={resolve('/')} class="flex items-center gap-2 select-none">
 		<div

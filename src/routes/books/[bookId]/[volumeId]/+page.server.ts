@@ -13,6 +13,7 @@ import {
 	volumes
 } from '$lib/server/db/schema';
 import { loadSitePage } from '$lib/server/site-content';
+import { loadCompletionAudioSettings } from '$lib/server/site-settings';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -25,27 +26,34 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		.orderBy(asc(volumes.volumeNumber));
 	const volume = allVolumes.find((v) => v.id === params.volumeId);
 	if (!volume) throw error(404, 'Том не найден');
-	const [chapterRows, illustrationRows, versionRows, chapterVersionRows, supportPage] =
-		await Promise.all([
-			db
-				.select()
-				.from(chapters)
-				.where(and(eq(chapters.volumeId, volume.id), eq(chapters.published, true)))
-				.orderBy(asc(chapters.chapterNumber)),
-			db
-				.select()
-				.from(illustrations)
-				.where(eq(illustrations.volumeId, volume.id))
-				.orderBy(asc(illustrations.sortOrder)),
-			db.select().from(audioVersions).orderBy(asc(audioVersions.sortOrder)),
-			db
-				.select()
-				.from(chapterAudioVersions)
-				.innerJoin(chapters, eq(chapterAudioVersions.chapterId, chapters.id))
-				.where(and(eq(chapters.volumeId, volume.id), eq(chapters.published, true)))
-				.orderBy(asc(chapterAudioVersions.chapterStart)),
-			loadSitePage('support')
-		]);
+	const [
+		chapterRows,
+		illustrationRows,
+		versionRows,
+		chapterVersionRows,
+		supportPage,
+		completionAudio
+	] = await Promise.all([
+		db
+			.select()
+			.from(chapters)
+			.where(and(eq(chapters.volumeId, volume.id), eq(chapters.published, true)))
+			.orderBy(asc(chapters.chapterNumber)),
+		db
+			.select()
+			.from(illustrations)
+			.where(eq(illustrations.volumeId, volume.id))
+			.orderBy(asc(illustrations.sortOrder)),
+		db.select().from(audioVersions).orderBy(asc(audioVersions.sortOrder)),
+		db
+			.select()
+			.from(chapterAudioVersions)
+			.innerJoin(chapters, eq(chapterAudioVersions.chapterId, chapters.id))
+			.where(and(eq(chapters.volumeId, volume.id), eq(chapters.published, true)))
+			.orderBy(asc(chapterAudioVersions.chapterStart)),
+		loadSitePage('support'),
+		loadCompletionAudioSettings()
+	]);
 	const chapterIllustrationTimings = chapterRows.length
 		? await db
 				.select({
@@ -112,6 +120,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chapterVersions: chapterVersionRows.map(({ chapter_audio_versions }) => chapter_audio_versions),
 		chapterVersionLikes,
 		serverProgress,
-		support: supportPage.data.support
+		support: supportPage.data.support,
+		completionAudio
 	};
 };
