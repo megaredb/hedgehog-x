@@ -365,7 +365,6 @@
 			void transition.finished.catch(() => {}).finally(cleanup);
 		}).finally(() => {
 			isNavigating = false;
-			cleanup();
 		});
 	});
 
