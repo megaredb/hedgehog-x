@@ -8,6 +8,7 @@ import {
 	detectSocialType,
 	formatCardNumber,
 	CRYPTO_NETWORK_COINS,
+	CRYPTO_NETWORK_COLORS,
 	type SitePageData,
 	type SitePerson,
 	type SiteSocialLink,
@@ -275,20 +276,24 @@ function normalizeBenefits(value: unknown) {
 	});
 }
 
+function validColor(value: unknown, fallback: string): string {
+	const color = string(value, 7);
+	return /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
+}
+
 function normalizeBankCards(value: unknown) {
 	return (Array.isArray(value) ? value : []).slice(0, 20).map((item) => {
 		const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
 		return {
 			enabled: row.enabled !== false,
-			brand: string(row.brand, 120) || 'HEDGEHOG.INC',
+			brand: string(row.brand, 120),
 			label: string(row.label, 120),
 			number: formatCardNumber(string(row.number, 64)),
 			payUrl: sanitizeHttpUrl(row.payUrl),
 			qrUrl: sanitizeHttpUrl(row.qrUrl, { allowRelative: true }),
-			colorFrom: /^#[0-9a-fA-F]{6}$/.test(string(row.colorFrom, 7))
-				? string(row.colorFrom, 7)
-				: '#0f172a',
-			colorTo: /^#[0-9a-fA-F]{6}$/.test(string(row.colorTo, 7)) ? string(row.colorTo, 7) : '#312e81'
+			colorFrom: validColor(row.colorFrom, '#0f172a'),
+			colorMid: validColor(row.colorMid, validColor(row.colorTo, '#1e3a8a')),
+			colorTo: validColor(row.colorTo, '#312e81')
 		};
 	});
 }
@@ -310,6 +315,7 @@ function normalizeWallets(value: unknown, legacyAddress?: unknown, legacyQr?: un
 			usdt: 'tron'
 		};
 		const network = networkMap[rawNetwork] ?? 'ton';
+		const palette = CRYPTO_NETWORK_COLORS[network];
 		const allowedCoins = CRYPTO_NETWORK_COINS[network];
 		let coins = (Array.isArray(row.coins) ? row.coins : [])
 			.map((coin) => string(coin, 16))
@@ -323,7 +329,10 @@ function normalizeWallets(value: unknown, legacyAddress?: unknown, legacyQr?: un
 				network,
 				coins: [...new Set(coins)] as ('ton' | 'eth' | 'btc' | 'usdt' | 'trx' | 'xaut')[],
 				address,
-				qrUrl: sanitizeHttpUrl(row.qrUrl, { allowRelative: true })
+				qrUrl: sanitizeHttpUrl(row.qrUrl, { allowRelative: true }),
+				colorFrom: validColor(row.colorFrom, palette.card),
+				colorMid: validColor(row.colorMid, palette.card),
+				colorTo: validColor(row.colorTo, palette.card)
 			}
 		];
 	});
@@ -334,7 +343,10 @@ function normalizeWallets(value: unknown, legacyAddress?: unknown, legacyQr?: un
 				network: 'ton' as const,
 				coins: ['ton' as const],
 				address: legacyAddress.trim().slice(0, 255),
-				qrUrl: sanitizeHttpUrl(legacyQr, { allowRelative: true })
+				qrUrl: sanitizeHttpUrl(legacyQr, { allowRelative: true }),
+				colorFrom: CRYPTO_NETWORK_COLORS.ton.card,
+				colorMid: CRYPTO_NETWORK_COLORS.ton.card,
+				colorTo: CRYPTO_NETWORK_COLORS.ton.card
 			}
 		];
 	}

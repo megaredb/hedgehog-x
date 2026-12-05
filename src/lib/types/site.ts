@@ -71,6 +71,7 @@ export interface SiteBankCard {
 	payUrl: string;
 	qrUrl: string;
 	colorFrom: string;
+	colorMid: string;
 	colorTo: string;
 }
 
@@ -83,6 +84,9 @@ export interface SiteCryptoWallet {
 	coins: CryptoCoin[];
 	address: string;
 	qrUrl: string;
+	colorFrom: string;
+	colorMid: string;
+	colorTo: string;
 }
 
 export interface SiteSupportSettings {
@@ -124,6 +128,7 @@ export const DEFAULT_SUPPORT_SETTINGS: SiteSupportSettings = {
 			payUrl: 'https://messenger.online.sberbank.ru/sl/2zRK0Js6nn0sbAhuy',
 			qrUrl: '/qr/bank-qr.svg',
 			colorFrom: '#0f172a',
+			colorMid: '#1e3a8a',
 			colorTo: '#312e81'
 		}
 	],
@@ -133,7 +138,10 @@ export const DEFAULT_SUPPORT_SETTINGS: SiteSupportSettings = {
 			network: 'ton',
 			coins: ['ton'],
 			address: 'UQDoqpcudSDCZGqKWCoLDT008_BNhSKBUao_G5MZR9jcpf-i',
-			qrUrl: '/qr/ton-qr.svg'
+			qrUrl: '/qr/ton-qr.svg',
+			colorFrom: '#dcEEEB',
+			colorMid: '#dcEEEB',
+			colorTo: '#dcEEEB'
 		}
 	],
 	telegramWalletEnabled: false,

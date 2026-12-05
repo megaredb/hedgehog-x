@@ -11,11 +11,14 @@
 	let { wallet, class: className = '' }: { wallet: SiteCryptoWallet; class?: string } = $props();
 
 	const palette = $derived(CRYPTO_NETWORK_COLORS[wallet.network]);
+	const cardBackground = $derived(
+		`linear-gradient(135deg, ${wallet.colorFrom || palette.card}, ${wallet.colorMid || palette.card} 55%, ${wallet.colorTo || palette.card})`
+	);
 </script>
 
 <div
 	class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl p-4 text-slate-900 shadow-[0_14px_35px_rgba(15,23,42,0.12)] sm:p-5 {className}"
-	style={`background: ${palette.card}`}
+	style={`background: ${cardBackground}`}
 >
 	<div class="relative flex items-start justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2.5">

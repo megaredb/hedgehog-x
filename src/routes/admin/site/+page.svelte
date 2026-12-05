@@ -259,8 +259,9 @@
 			copyLabel: 'Копировать адрес',
 			title: wallet.network,
 			hint: 'Скопируйте адрес или сканируйте QR-код.',
-			colorFrom: palette.card,
-			colorTo: palette.card,
+			colorFrom: wallet.colorFrom || palette.card,
+			colorMid: wallet.colorMid || palette.card,
+			colorTo: wallet.colorTo || palette.card,
 			accent: palette.accent,
 			flat: true,
 			light: true,
@@ -280,6 +281,7 @@
 			title: card.label || 'Банковская карта',
 			hint: 'Скопируйте номер карты или сканируйте QR-код.',
 			colorFrom: card.colorFrom || '#0f172a',
+			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
 			accent: card.colorTo || '#312e81',
 			marqueeRepeat: 3
@@ -374,12 +376,13 @@
 			...support.cards,
 			{
 				enabled: true,
-				brand: 'HEDGEHOG.INC',
+				brand: '',
 				label: '',
 				number: '',
 				payUrl: '',
 				qrUrl: '',
 				colorFrom: '#0f172a',
+				colorMid: '#1e3a8a',
 				colorTo: '#312e81'
 			}
 		];
@@ -400,7 +403,16 @@
 	function addWallet() {
 		support.wallets = [
 			...support.wallets,
-			{ enabled: true, network: 'ton', coins: ['ton'], address: '', qrUrl: '' }
+			{
+				enabled: true,
+				network: 'ton',
+				coins: ['ton'],
+				address: '',
+				qrUrl: '',
+				colorFrom: CRYPTO_NETWORK_COLORS.ton.card,
+				colorMid: CRYPTO_NETWORK_COLORS.ton.card,
+				colorTo: CRYPTO_NETWORK_COLORS.ton.card
+			}
 		];
 	}
 
@@ -1509,6 +1521,56 @@
 														maxlength={255}
 													/>
 												</div>
+												<div class="grid grid-cols-3 gap-2">
+													<label class="space-y-1 text-[11px] text-muted-foreground">
+														<span>Цвет 1</span>
+														<span class="flex items-center gap-1.5">
+															<input
+																type="color"
+																bind:value={wallet.colorFrom}
+																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																aria-label="Первый цвет градиента"
+															/>
+															<input
+																bind:value={wallet.colorFrom}
+																maxlength="7"
+																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+															/>
+														</span>
+													</label>
+													<label class="space-y-1 text-[11px] text-muted-foreground">
+														<span>Цвет 2</span>
+														<span class="flex items-center gap-1.5">
+															<input
+																type="color"
+																bind:value={wallet.colorMid}
+																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																aria-label="Второй цвет градиента"
+															/>
+															<input
+																bind:value={wallet.colorMid}
+																maxlength="7"
+																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+															/>
+														</span>
+													</label>
+													<label class="space-y-1 text-[11px] text-muted-foreground">
+														<span>Цвет 3</span>
+														<span class="flex items-center gap-1.5">
+															<input
+																type="color"
+																bind:value={wallet.colorTo}
+																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																aria-label="Третий цвет градиента"
+															/>
+															<input
+																bind:value={wallet.colorTo}
+																maxlength="7"
+																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+															/>
+														</span>
+													</label>
+												</div>
 											</div>
 										</div>
 									</div>
@@ -1575,7 +1637,7 @@
 											<div>
 												<div
 													class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl p-5 text-white shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-													style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
+													style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
 													role="button"
 													tabindex="0"
 													onclick={(event) => {
@@ -1594,7 +1656,6 @@
 															bind:value={card.brand}
 															aria-label="Надпись на карте"
 															maxlength={120}
-															placeholder="HEDGEHOG.INC"
 															class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
 														/>
 														<CreditCard class="h-5 w-5 text-white/60" />
@@ -1602,7 +1663,6 @@
 													<div class="absolute inset-x-5 bottom-5">
 														<input
 															bind:value={card.label}
-															placeholder="Название банка"
 															aria-label="Название банка"
 															maxlength={120}
 															class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"
@@ -1635,7 +1695,7 @@
 														placeholder="https://..."
 													/>
 												</div>
-												<div class="grid grid-cols-2 gap-2">
+												<div class="grid grid-cols-3 gap-2">
 													<label class="space-y-1 text-[11px] text-muted-foreground">
 														<span>Цвет 1</span>
 														<span class="flex items-center gap-1.5">
@@ -1657,9 +1717,25 @@
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
-																bind:value={card.colorTo}
+																bind:value={card.colorMid}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
 																aria-label="Второй цвет градиента"
+															/>
+															<input
+																bind:value={card.colorMid}
+																maxlength="7"
+																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+															/>
+														</span>
+													</label>
+													<label class="space-y-1 text-[11px] text-muted-foreground">
+														<span>Цвет 3</span>
+														<span class="flex items-center gap-1.5">
+															<input
+																type="color"
+																bind:value={card.colorTo}
+																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																aria-label="Третий цвет градиента"
 															/>
 															<input
 																bind:value={card.colorTo}

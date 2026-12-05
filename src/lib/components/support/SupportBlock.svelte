@@ -104,8 +104,9 @@
 			copyLabel: 'Копировать адрес',
 			title: CRYPTO_NETWORK_LABELS[wallet.network],
 			hint: 'Скопируйте адрес или сканируйте QR-код.',
-			colorFrom: palette.card,
-			colorTo: palette.card,
+			colorFrom: wallet.colorFrom || palette.card,
+			colorMid: wallet.colorMid || palette.card,
+			colorTo: wallet.colorTo || palette.card,
 			accent: palette.accent,
 			flat: true,
 			light: true,
@@ -125,6 +126,7 @@
 			title: card.label || 'Банковская карта',
 			hint: 'Скопируйте номер карты или сканируйте QR-код.',
 			colorFrom: card.colorFrom || '#0f172a',
+			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
 			accent: card.colorTo || '#312e81',
 			marqueeRepeat: 3
@@ -189,13 +191,13 @@
 					>
 						<div
 							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
-							style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
+							style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
 						>
 							<CreditCard class="h-4 w-4" />
 						</div>
 						<div class="min-w-0">
 							<p class="truncate text-xs font-semibold text-foreground">
-								{card.label || 'Банковская карта'}
+								{card.label}
 							</p>
 							<p class="truncate font-mono text-[11px] text-muted-foreground">
 								{card.number || 'Открыть QR-код'}
@@ -322,7 +324,7 @@
 							<div class="w-full sm:w-80">
 								<div
 									class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl p-5 text-white shadow-lg"
-									style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorTo || '#312e81'})`}
+									style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
 								>
 									<button
 										type="button"
@@ -333,14 +335,12 @@
 									<div
 										class="pointer-events-none relative z-10 flex items-start justify-between gap-3"
 									>
-										<span class="text-sm font-extrabold tracking-[0.12em]"
-											>{card.brand || 'HEDGEHOG.INC'}</span
-										>
+										<span class="text-sm font-extrabold tracking-[0.12em]">{card.brand}</span>
 										<CreditCard class="h-5 w-5 text-white/60" />
 									</div>
 									<div class="pointer-events-none absolute inset-x-5 bottom-5 z-10">
 										<p class="text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase">
-											{card.label || 'Банковская карта'}
+											{card.label}
 										</p>
 										{#if card.number}
 											<button

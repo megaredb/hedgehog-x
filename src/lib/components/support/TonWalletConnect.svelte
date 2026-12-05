@@ -204,16 +204,16 @@
 </script>
 
 <div
-	class="relative overflow-hidden rounded-xl border border-sky-400/20 bg-gradient-to-br from-sky-950/95 via-slate-950 to-slate-950 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
+	class="relative overflow-hidden rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-slate-50 p-4 shadow-[0_18px_50px_rgba(14,116,144,0.10)] dark:border-sky-400/20 dark:from-sky-950/95 dark:via-slate-950 dark:to-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
 	title="Для подключения с телефона сайт должен быть открыт по HTTPS через Tuna Desktop. При первом переходе нажмите «Посетить»."
 >
 	<div
-		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-sky-500/20 blur-3xl"
+		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-sky-400/15 blur-3xl dark:bg-sky-500/20"
 	></div>
 
 	<div class="relative flex min-w-0 items-center gap-3">
 		<div
-			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-white/20"
+			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-sky-900/10 dark:ring-white/20"
 		>
 			<TonIcon size={22} />
 		</div>
@@ -223,9 +223,9 @@
 				<div class="flex min-w-0 items-center gap-2">
 					<h2 class="truncate text-sm font-semibold">Кошелёк подключён</h2>
 					<span
-						class="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-400 sm:inline-flex"
+						class="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:inline-flex dark:border-emerald-400/20 dark:text-emerald-400"
 					>
-						<span class="h-1 w-1 rounded-full bg-emerald-400"></span>
+						<span class="h-1 w-1 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
 						Подключён
 					</span>
 				</div>
