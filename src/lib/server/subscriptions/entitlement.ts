@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	donationLedger,
@@ -62,6 +62,16 @@ export async function getSubscriptionSources(userId: string): Promise<Subscripti
 		})
 		.from(subscriptionSources)
 		.where(eq(subscriptionSources.userId, userId));
+}
+
+export async function getLastSubscriptionExpiry(userId: string): Promise<Date | null> {
+	const [row] = await db
+		.select({ afterExpiresAt: subscriptionEvents.afterExpiresAt })
+		.from(subscriptionEvents)
+		.where(and(eq(subscriptionEvents.userId, userId), isNotNull(subscriptionEvents.afterExpiresAt)))
+		.orderBy(desc(subscriptionEvents.createdAt))
+		.limit(1);
+	return row?.afterExpiresAt ?? null;
 }
 
 export async function getSubscriptionSummary(

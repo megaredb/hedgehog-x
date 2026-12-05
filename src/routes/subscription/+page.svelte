@@ -201,6 +201,7 @@
 					: new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
 			);
 	});
+	const lastExpiredAt = $derived(data.summary.expiredAt ?? data.lastExpiresAt);
 	const statusText = $derived(
 		data.summary.blocked
 			? data.summary.blockedReason || 'Доступ приостановлен администратором.'
@@ -220,8 +221,8 @@
 							(data.summary.daysLeft != null
 								? ' · осталось ' + data.summary.daysLeft + ' ' + pluralDays(data.summary.daysLeft)
 								: '')
-						: data.summary.expiredAt
-							? 'Подписка истекла ' + formatDateTime(data.summary.expiredAt) + '.'
+						: lastExpiredAt
+							? 'Подписка истекла ' + formatDateTime(lastExpiredAt) + '.'
 							: data.summary.boostyActive
 								? 'Доступ действует, пока активна подписка Boosty.'
 								: 'Оформите Boosty или попросите администратора начислить дни.'
@@ -516,114 +517,116 @@
 
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 			<div class="min-w-0 space-y-4">
-				<Card class="border-border/60">
-					<CardHeader class="pb-3"
-						><CardTitle class="text-base">Что даёт подписка</CardTitle></CardHeader
+				<Card class="overflow-hidden border-border/60">
+					<CardHeader
+						class="border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card pb-4"
 					>
-					<CardContent class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-						<div class="rounded-lg border bg-background p-3">
+						<div class="flex items-start gap-3">
 							<div
-								class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
 							>
-								<TelegramIcon class="h-4 w-4" />
+								<Crown class="h-5 w-5" />
 							</div>
-							<p class="mt-2 text-xs font-semibold">Закрытая Telegram-группа</p>
+							<div>
+								<CardTitle class="text-base">Что даёт подписка</CardTitle>
+								<p class="mt-0.5 text-xs text-muted-foreground">
+									Возможности, которые открываются вместе с активной подпиской.
+								</p>
+							</div>
+						</div>
+					</CardHeader>
+					<CardContent class="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
+						<div
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/[0.03]"
+						>
+							<div class="flex items-start justify-between gap-3">
+								<div
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+								>
+									<TelegramIcon class="h-4 w-4" />
+								</div>
+								<Badge variant="outline" class="text-[9px]"
+									>{data.summary.telegramActive
+										? 'Подключено'
+										: data.telegram
+											? 'Проверяется'
+											: 'Не привязано'}</Badge
+								>
+							</div>
+							<p class="mt-3 text-sm font-semibold">Закрытая Telegram-группа</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
 								Инвайт приходит от @boosty_to_bot после привязки Telegram к Boosty.
 							</p>
-							<p
-								class="mt-2 text-[10px] font-semibold {data.summary.telegramActive
-									? 'text-emerald-600 dark:text-emerald-400'
-									: 'text-muted-foreground'}"
-							>
-								{data.summary.telegramActive
-									? 'Подключено'
-									: data.telegram
-										? 'Ожидает проверки'
-										: 'Telegram не привязан'}
-							</p>
 						</div>
-						<div class="rounded-lg border bg-background p-3">
-							<div
-								class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
-							>
-								<DiscordIcon class="h-4 w-4" />
+						<div
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/[0.03]"
+						>
+							<div class="flex items-start justify-between gap-3">
+								<div
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+								>
+									<DiscordIcon class="h-4 w-4" />
+								</div>
+								<Badge variant="outline" class="text-[9px]"
+									>{data.summary.discordActive
+										? 'Подключено'
+										: data.discord
+											? 'Проверяется'
+											: 'Не привязано'}</Badge
+								>
 							</div>
-							<p class="mt-2 text-xs font-semibold">Роль в Discord</p>
+							<p class="mt-3 text-sm font-semibold">Роль в Discord</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
 								Роль «Boosty · Подписчик» на сервере HEDGEHOG.INC выдаётся автоматически.
 							</p>
-							<p
-								class="mt-2 text-[10px] font-semibold {data.summary.discordActive
-									? 'text-emerald-600 dark:text-emerald-400'
-									: 'text-muted-foreground'}"
-							>
-								{data.summary.discordActive
-									? 'Подключено'
-									: data.discord
-										? 'Ожидает проверки'
-										: 'Discord не привязан'}
+						</div>
+						<div
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/[0.03]"
+						>
+							<div class="flex items-start justify-between gap-3">
+								<div
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+								>
+									<Crown class="h-4 w-4" />
+								</div>
+								<Badge variant="outline" class="text-[9px]">Бейдж</Badge>
+							</div>
+							<p class="mt-3 text-sm font-semibold">Бейдж подписчика</p>
+							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+								Отображается в профиле и рядом с именем, виден другим пользователям.
 							</p>
 						</div>
-						<div class="rounded-lg border bg-background p-3">
-							<div
-								class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
-							>
-								<Crown class="h-4 w-4" />
-							</div>
-							<p class="mt-2 text-xs font-semibold">Бейдж подписчика</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Отображается в профиле и рядом с именем. Виден другим пользователям.
-							</p>
-							<p
-								class="mt-2 text-[10px] font-semibold {data.summary.active
-									? 'text-amber-600 dark:text-amber-400'
-									: 'text-muted-foreground'}"
-							>
-								{data.summary.blocked || data.summary.revoked
-									? 'Недоступен'
-									: data.summary.isLifetime
-										? 'Навсегда'
-										: data.summary.active
-											? 'Активен'
-											: 'Недоступен'}
-							</p>
-							<div class="rounded-lg border bg-background p-3">
+						<div
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/[0.03]"
+						>
+							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 								>
 									<Radio class="h-4 w-4" />
 								</div>
-								<p class="mt-2 text-xs font-semibold">Создание трансляций</p>
-								<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-									Можно создавать собственные эфиры и записи с чатом и иллюстрациями.
-								</p>
-								<p
-									class="mt-2 text-[10px] font-semibold {data.summary.active
-										? 'text-emerald-600 dark:text-emerald-400'
-										: 'text-muted-foreground'}"
-								>
-									{data.summary.active ? 'Доступно' : 'Нужна подписка'}
-								</p>
+								<Badge variant="outline" class="text-[9px]">Трансляции</Badge>
 							</div>
-							<div class="rounded-lg border bg-background p-3">
+							<p class="mt-3 text-sm font-semibold">Создание трансляций</p>
+							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+								Собственные эфиры и записи с чатом и иллюстрациями по таймкоду.
+							</p>
+						</div>
+						<div
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/[0.03]"
+						>
+							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
 								>
 									<Bookmark class="h-4 w-4" />
 								</div>
-								<p class="mt-2 text-xs font-semibold">Закладки и клипы</p>
-								<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-									Можно делиться закладками, создавать клипы и сохранять их в профиле.
-								</p>
-								<p
-									class="mt-2 text-[10px] font-semibold {data.summary.active
-										? 'text-rose-600 dark:text-rose-400'
-										: 'text-muted-foreground'}"
-								>
-									{data.summary.active ? 'Доступно' : 'Нужна подписка'}
-								</p>
+								<Badge variant="outline" class="text-[9px]">Закладки</Badge>
 							</div>
+							<p class="mt-3 text-sm font-semibold">Закладки и клипы</p>
+							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+								Можно делиться закладками, создавать клипы и сохранять их в профиле.
+							</p>
 						</div>
 					</CardContent>
 				</Card>

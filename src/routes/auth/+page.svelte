@@ -91,10 +91,9 @@
 
 	async function signOut() {
 		await session.signOut();
-		// Offline navigation to the SSR home page would land on the browser error
-		// page. Local state is already cleared, so staying on /auth is the safe
-		// logged-out fallback until connectivity returns.
-		if (navigator.onLine) await goto(resolve('/'));
+		// Local state is already cleared, so the auth page is safe even offline.
+		// Navigate away so a stale SSR payload cannot keep showing the account.
+		await goto(resolve('/'));
 	}
 </script>
 

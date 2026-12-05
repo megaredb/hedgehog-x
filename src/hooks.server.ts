@@ -52,6 +52,15 @@ function allowUpload(event: RequestEvent): boolean {
 	return current.count <= UPLOAD_RATE_MAX;
 }
 
+const PROTECTED_PAGES = new Set([
+	'/profile',
+	'/subscription',
+	'/bookmarks',
+	'/history',
+	'/downloads',
+	'/settings'
+]);
+
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const isUploadRequest =
 		event.request.method === 'POST' &&
@@ -104,6 +113,20 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 				}
 				throw redirect(303, '/auth?blocked=1');
 			}
+		}
+	}
+
+	if (!building && !session) {
+		const pathname = event.url.pathname;
+		const protectedPage =
+			PROTECTED_PAGES.has(pathname) ||
+			pathname === '/admin' ||
+			pathname.startsWith('/admin/') ||
+			pathname === '/broadcasts/new' ||
+			pathname.startsWith('/broadcasts/new/');
+		if (protectedPage) {
+			const from = pathname + event.url.search;
+			throw redirect(303, `/auth?from=${encodeURIComponent(from)}`);
 		}
 	}
 

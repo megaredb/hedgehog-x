@@ -164,7 +164,7 @@
 
 	async function signOut() {
 		await session.signOut();
-		if (navigator.onLine) await goto(resolve('/'));
+		await goto(resolve('/'));
 	}
 
 	const isLinked = (providerId: string) =>

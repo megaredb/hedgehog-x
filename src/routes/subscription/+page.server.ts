@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import {
+	getLastSubscriptionExpiry,
 	getSubscriptionSummary,
 	listSubscriptionEvents,
 	listUserDonations
@@ -52,6 +53,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			telegram: null,
 			discord: null,
 			donations: { totalRub: 0, donationsCount: 0, lastDonationAt: null },
+			lastExpiresAt: null,
 			priceNotices: [],
 			config,
 			price: await getSubscriptionPricePerDay(),
@@ -59,17 +61,27 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	}
 
-	const [summary, events, telegram, discord, donations, notices, price, donationRows] =
-		await Promise.all([
-			getSubscriptionSummary(locals.user.id),
-			listSubscriptionEvents(locals.user.id, 100),
-			getTelegramIdentityForUser(locals.user.id),
-			getDiscordIdentityForUser(locals.user.id),
-			getUserDonationSummary(locals.user.id),
-			getActivePriceNotices(locals.user.id),
-			getSubscriptionPricePerDay(),
-			listUserDonations(locals.user.id, 200)
-		]);
+	const [
+		summary,
+		events,
+		telegram,
+		discord,
+		donations,
+		notices,
+		price,
+		donationRows,
+		lastExpiresAt
+	] = await Promise.all([
+		getSubscriptionSummary(locals.user.id),
+		listSubscriptionEvents(locals.user.id, 100),
+		getTelegramIdentityForUser(locals.user.id),
+		getDiscordIdentityForUser(locals.user.id),
+		getUserDonationSummary(locals.user.id),
+		getActivePriceNotices(locals.user.id),
+		getSubscriptionPricePerDay(),
+		listUserDonations(locals.user.id, 200),
+		getLastSubscriptionExpiry(locals.user.id)
+	]);
 
 	const donationEvents = donationRows.map((donation) => ({
 		id: `donation-${donation.id}`,
@@ -95,6 +107,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		isGuest: false,
 		summary,
+		lastExpiresAt,
 		events: mergedEvents,
 		telegram,
 		discord,

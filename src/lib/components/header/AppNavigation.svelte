@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpRight,
@@ -128,6 +129,7 @@
 			await session.signOut();
 			logoutModalOpen = false;
 			isMobileMenuOpen = false;
+			await goto(resolve('/'));
 		} finally {
 			isSigningOut = false;
 		}
