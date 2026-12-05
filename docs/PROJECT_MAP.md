@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               47 (`0000–0046`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               50 (`0000–0049`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                        |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 47 миграций `0000–0046` + `meta/` (`_journal.json`)                                                                                                                               |
+| `drizzle/`                                                                   | 50 миграций `0000–0049` + `meta/` (`_journal.json`)                                                                                                                               |
 | `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
 | `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
@@ -101,28 +101,29 @@
 
 ### 4.1. Контент, пользователь, служебное
 
-| Метод и путь                    | Auth             | Ограничения                                                             | Ответ                                                                                                               |
-| ------------------------------- | ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/books`                | нет              | —                                                                       | Все книги, `created_at DESC`, без кэша                                                                              |
-| `GET /api/books/[bookId]`       | нет              | —                                                                       | Дерево книги; только `chapters.published=true`; ETag SHA1; 304/404; `public, max-age=0, must-revalidate`            |
-| `GET /api/user/sync`            | обязательна      | —                                                                       | Личные лайки/прогресс/закладки/история (≤500 записей); `isNewUser`; `private, no-store`                             |
-| `POST /api/user/sync`           | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                          | counts, `skipped/rejected/errors`; 400/413/429/500                                                                  |
-| `POST /api/user/delete`         | обязательна      | `Origin`/`Sec-Fetch-Site`                                               | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся                    |
-| `GET /api/user/delete`          | —                | —                                                                       | 405                                                                                                                 |
-| `POST /api/user/progress/clear` | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                                   |
-| `POST /api/user/privacy`        | обязательна      | —                                                                       | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                                  |
-| `GET/POST /api/clips`           | обязательна      | POST: подписка (или admin/author); 5–180 с; 20/10 мин                   | Создаёт/возвращает `shared_clips`; `private, no-store`                                                              |
-| `PATCH /api/clips/[id]`         | обязательна      | владелец или full admin                                                 | Публичность и/или таймкод/заметка (правка закладки обновляет ссылку); просмотры сохраняются; `private, no-store`    |
-| `DELETE /api/clips/[id]`        | обязательна      | владелец или full admin                                                 | Удаляет `shared_clips`; `private, no-store`                                                                         |
-| `POST /api/clips/[id]/save`     | обязательна      | подписка (или admin/author)                                             | Копирует фрагмент в `bookmarks` пользователя; идемпотентно; `private, no-store`                                     |
-| `POST /api/user/history/clear`  | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                                    |
-| `POST /api/analytics/listen`    | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                                |
-| `GET /api/offline/manifest`     | нет              | —                                                                       | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
-| `GET /api/media/[...key]`       | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback; `?proxy=1` — принудительный прокси                                      |
-| `GET /api/metrics`              | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                                          |
-| `GET /health`                   | нет              | `select 1`                                                              | 200/503                                                                                                             |
-| `GET /sitemap.xml`              | нет              | —                                                                       | XML, 1 час                                                                                                          |
-| `GET /feedback`                 | нет              | —                                                                       | 302                                                                                                                 |
+| Метод и путь                        | Auth             | Ограничения                                                             | Ответ                                                                                                               |
+| ----------------------------------- | ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/books`                    | нет              | —                                                                       | Все книги, `created_at DESC`, без кэша                                                                              |
+| `GET /api/books/[bookId]`           | нет              | —                                                                       | Дерево книги; только `chapters.published=true`; ETag SHA1; 304/404; `public, max-age=0, must-revalidate`            |
+| `GET /api/user/sync`                | обязательна      | —                                                                       | Личные лайки/прогресс/закладки/история (≤500 записей); `isNewUser`; `private, no-store`                             |
+| `POST /api/user/sync`               | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                          | counts, `skipped/rejected/errors`; 400/413/429/500                                                                  |
+| `POST /api/user/delete`             | обязательна      | `Origin`/`Sec-Fetch-Site`                                               | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся                    |
+| `GET /api/user/delete`              | —                | —                                                                       | 405                                                                                                                 |
+| `POST /api/user/progress/clear`     | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                                   |
+| `POST /api/user/privacy`            | обязательна      | —                                                                       | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                                  |
+| `GET/POST /api/clips`               | обязательна      | POST: подписка (или admin/author); 5–180 с; 20/10 мин                   | Создаёт/возвращает `shared_clips`; `private, no-store`                                                              |
+| `PATCH /api/clips/[id]`             | обязательна      | владелец или full admin                                                 | Публичность и/или таймкод/заметка (правка закладки обновляет ссылку); просмотры сохраняются; `private, no-store`    |
+| `DELETE /api/clips/[id]`            | обязательна      | владелец или full admin                                                 | Удаляет `shared_clips`; `private, no-store`                                                                         |
+| `POST /api/clips/[id]/save`         | обязательна      | подписка (или admin/author)                                             | Копирует фрагмент в `bookmarks` пользователя; идемпотентно; `private, no-store`                                     |
+| `POST /api/user/history/clear`      | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                                    |
+| `POST /api/analytics/listen`        | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                                |
+| `GET /api/offline/manifest`         | нет              | —                                                                       | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
+| `GET /api/volumes/[volumeId]/stats` | нет              | —                                                                       | Общие лайки глав и прослушанные секунды тома; `chapterLikes` для списка; `public, max-age=5`                        |
+| `GET /api/media/[...key]`           | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback; `?proxy=1` — принудительный прокси                                      |
+| `GET /api/metrics`                  | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                                          |
+| `GET /health`                       | нет              | `select 1`                                                              | 200/503                                                                                                             |
+| `GET /sitemap.xml`                  | нет              | —                                                                       | XML, 1 час                                                                                                          |
+| `GET /feedback`                     | нет              | —                                                                       | 302                                                                                                                 |
 
 ### 4.2. Трансляции
 
@@ -261,6 +262,11 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 - `volumes.volume_number` nullable для неофициальных томов; `sort_order`
   задаёт позицию независимо от номера; `display_label` заменяет «Том N»,
   `badge_label` — дополнительный бейдж («Фанфик» и т.п.).
+- `chapters.parent_chapter_id` объединяет несколько аудиофайлов в одну главу;
+  `chapters.part_order` задаёт порядок частей, а `chapter_number` остаётся
+  исходной нумерацией.
+- `user.custom_name` / `user.custom_avatar` переопределяют имя и аватар
+  платформы; `name`/`image` и Telegram/Discord-поля сохраняются отдельно.
 - `chapters.published` boolean NOT NULL default false; миграция 0027 выставила true
   существующим; API/SSR отдают только опубликованные.
 - `chapter_illustrations`: `id`, `chapter_id`, `illustration_id`,
@@ -344,6 +350,9 @@ analytics, версии озвучки, видео/порядок/главная
 | `0044`   | `volumes.badge_label` — необязательная метка тома                                          |
 | `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов           |
 | `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                       |
+| `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                   |
+| `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                        |
+| `0049`   | `chapters.part_order` — явный порядок частей                                               |
 
 ### 8.7. Seed
 

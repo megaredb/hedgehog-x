@@ -47,7 +47,7 @@ SSR-админка с Cloudflare R2.
 cp .env.example .env          # BETTER_AUTH_SECRET и провайдеры
 pnpm install
 docker compose up -d db       # или docker compose up -d
-pnpm db:migrate               # 0000–0046
+pnpm db:migrate               # 0000–0049
 pnpm db:seed                  # опционально; сервер сеет сам
 pnpm dev                      # http://localhost:5173
 ```
@@ -73,7 +73,7 @@ pnpm dev                      # http://localhost:5173
 | `pnpm test:e2e`             | Playwright (нужен `BETTER_AUTH_SECRET`) |
 | `pnpm test:docker`          | E2E в Docker                            |
 | `pnpm db:generate`          | Миграция из diff                        |
-| `pnpm db:migrate`           | Применить 0000–0046                     |
+| `pnpm db:migrate`           | Применить 0000–0049                     |
 | `pnpm db:seed`              | Seed 2/4/10/4                           |
 | `pnpm db:studio`            | Drizzle Studio                          |
 | `pnpm db:push`              | Dev-shortcut                            |
@@ -106,7 +106,7 @@ src/
   lib/html-audio.ts      HTMLAudioElement + OPFS/cache/URL
   lib/analytics/         валидация/агрегаты прослушивания
   service-worker.ts      precache, pages (denylist), audio
-drizzle/                 47 миграций 0000–0046 + meta
+drizzle/                 47 миграций 0000–0049 + meta
 e2e/                     Playwright, 9 файлов
 scripts/                 migrate, entrypoint, grant-admin, normalize-storage,
                          backfill-donation-ledger, serveo-webhook, TLS

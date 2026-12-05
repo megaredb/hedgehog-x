@@ -168,6 +168,12 @@ signOut сначала флашит очереди (online). `blocked` акка�
 Прогресс трансляций в `syncQueue` не входит: `broadcastProgressSync` шлёт
 `/api/broadcasts/[id]/progress` батчем 15 с + `pagehide` beacon.
 
+**Конфликты прогресса:** позиция главы — last-write-wins по клиентскому
+`updatedAt`; сервер применяет update только если он новее сохранённого.
+`isCompleted` монотонен. Перед pull локальные незаписанные progress сначала
+флашатся. История прослушивания — append-only, поэтому параллельные сессии
+обоих устройств сохраняются.
+
 ### 5.4. Аудио
 
 Одна загрузка одновременно; при отключённом прокси (`mediaProxyEnabled=false`
@@ -445,7 +451,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0046` (47 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Миграции `0000–0049` (50 файлов); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 44 unit-файла / 309 тестов, 9 e2e-файлов / 48 прогонов.
 
 ## 15. Ограничения и компромиссы
