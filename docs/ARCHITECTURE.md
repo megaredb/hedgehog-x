@@ -221,9 +221,9 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 
 ### 5.7. Защищённые страницы и logout
 
-- `/settings`, `/history`, `/downloads`, `/admin`, `/broadcasts/new` защищены
-  серверным guard; `/profile` — клиентским. `/subscription` доступна гостю
-  как CTA-страница.
+- `/history`, `/downloads`, `/admin`, `/broadcasts/new` защищены серверным
+  guard; `/profile` — клиентским. `/subscription` и `/settings` доступны
+  гостям.
 - После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
   layout дополнительно не даёт остаться на защищённом маршруте.
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не

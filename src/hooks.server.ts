@@ -52,7 +52,7 @@ function allowUpload(event: RequestEvent): boolean {
 	return current.count <= UPLOAD_RATE_MAX;
 }
 
-const PROTECTED_PAGES = new Set(['/history', '/downloads', '/settings']);
+const PROTECTED_PAGES = new Set(['/history', '/downloads']);
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const isUploadRequest =

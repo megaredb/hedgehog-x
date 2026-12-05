@@ -241,7 +241,6 @@
 			pathname === '/profile' ||
 			pathname === '/history' ||
 			pathname === '/downloads' ||
-			pathname === '/settings' ||
 			pathname === '/admin' ||
 			pathname.startsWith('/admin/') ||
 			pathname === '/broadcasts/new' ||
