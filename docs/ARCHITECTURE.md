@@ -70,7 +70,8 @@ media-proxy.
 3. **Гидратация.** Dexie/liveQuery; `/books/[bookId]/+layout.ts` фоново
    вызывает `syncBookDetails`/`syncUserData`; root layout подписывается на
    сессию, синкает при входе и `online`, применяет зеркала из `site_settings`.
-4. **Навигация.** View Transitions; `afterNavigate` кэширует HTML в публичный
+4. **Навигация.** View Transitions (pathname-only slide-up, без query-перезапуска);
+   `afterNavigate` кэширует HTML в публичный
    `pages-cache` или, для авторизованных разделов, в `pages-auth-cache`.
    `/api` и `/auth` не кэшируются; auth-кэш чистится при logout/смене
    пользователя.
@@ -177,25 +178,28 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
 `html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты.
 
-### 5.5. Service worker и page cache
+### 5.5. Service worker, offline-manifest и page cache
 
 - установка SW не делает precache (iOS иначе десятки секунд не активирует worker);
 - plain navigation fetch: cache-first, фоновое обновление, таймаут 2.5 с;
-  fallback: offline HTML; ошибки Cloudflare 5xx не считаются страницей;
+  fallback: явная страница «Страница не сохранена» с кнопкой `/settings`,
+  без редиректа на главную; ошибки Cloudflare 5xx не считаются страницей;
 - `pages-cache` — публичные страницы; `pages-auth-cache` — авторизованные
-  разделы, чистится при logout/смене пользователя;
-- клиент прогревает публичные страницы сразу, auth-разделы — после входа
-  и повторно при появлении сети; прогресс виден глобально и в настройках,
-  сохранение можно поставить на паузу/продолжить (localStorage);
-- в томе без сети неcкачанные главы disabled; скачанные остаются playable;
-- audio CacheFirst, RangeRequests, 40 записей/30 дней; image CacheFirst;
-  video CacheFirst через same-origin media proxy, 4 записи/30 дней;
+  разделы, чистится при logout/смене пользователя; админка не кэшируется;
+- `/api/offline/manifest` отдаёт все страницы, книги/тома/главы-метаданные,
+  изображения, видео и аудио завершения тома; менеджер сохраняет их
+  последовательно, первым — `/settings`;
+- прогресс показывает текущий объект, количество, байты и ETA; закрытие
+  баннера ставит очередь на паузу, продолжение — в настройках;
+- при возврате сети менеджер автоматически продолжает очередь без reload;
+- audio CacheFirst, RangeRequests; image CacheFirst; video CacheFirst через
+  same-origin media proxy;
 - install `skipWaiting`, activate `clients.claim`;
-- `/service-worker.js` отдаётся с `no-cache, no-store`, а регистрация использует
-  `?v=<build-id>` — иначе CDN может отдать старый SW;
+- `/service-worker.js` отдаётся с `no-cache, no-store`, регистрация использует
+  `?v=<build-id>`;
 - при `offline` SPA-переход отменяется и выполняется full navigation через SW;
-  offline-баннер центрирован и закрывается, safe-area учтена в mobile header
-  и burger-меню.
+  отдельного баннера «нет интернета» нет; safe-area учтена в header,
+  mobile-menu и плеере.
 
 ### 5.6. Auth cache
 
@@ -338,6 +342,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `/admin` — counts + активные подписчики + recent books.
 - `/admin/content` — 13 actions: книги/тома/главы (published)/версии/
   иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации;
+  у тома может не быть номера (`volume_number NULL`), публичный номер
+  отделён от `sort_order`; `badge_label` — необязательный бейдж;
+  URL хранит выбранные книгу/том/таб, поиск и сортировки;
+  выбранная книга/том автоматически подскролливаются в горизонтальном списке;
   удаление книги/тома/главы/архивной версии — с обязательным чекбоксом
   «Я понимаю, что действие необратимо»; для тома/главы дополнительно
   опциональный чекбокс «также удалить файлы из R2» (off по умолчанию).
@@ -414,8 +422,12 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
-- PWA: manifest #09090b, versioned SW registration, public/auth page caches,
-  image/audio/video cache, мгновенный offline fallback, safe-area и статус-баннер без сети.
+- PWA: manifest #09090b, versioned SW registration, offline-manifest,
+  public/auth page caches, image/audio/video cache, offline fallback со ссылкой
+  в настройки, safe-area; отдельного баннера «нет сети» нет.
+- Главная: позиции мобильного кадра изображения/видео задаются отдельно для
+  portrait/landscape; админка показывает drag-рамку и кнопку
+  «Подогнать видео под изображение».
 - OG: OpenGraphMeta на книге/томе; у трансляции — ручные meta; sitemap
   только книги/тома; robots закрывает admin/api; `lang=ru`.
 
@@ -433,7 +445,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0043` (44 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Миграции `0000–0046` (47 файлов); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 44 unit-файла / 309 тестов, 9 e2e-файлов / 48 прогонов.
 
 ## 15. Ограничения и компромиссы
