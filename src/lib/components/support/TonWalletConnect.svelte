@@ -14,6 +14,7 @@
 	let copied = $state(false);
 	let tonConnect = $state<TonConnectUI | null>(null);
 	let unsubscribe: (() => void) | null = null;
+	const OFFLINE_WALLET_MESSAGE = 'Для подключения кошелька нужно подключение к интернету.';
 
 	function manifestCandidates(): string[] {
 		const configured = manifestUrl.trim();
@@ -50,6 +51,9 @@
 	}
 
 	function errorText(value: unknown): string {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			return OFFLINE_WALLET_MESSAGE;
+		}
 		const message =
 			value instanceof Error
 				? value.message
@@ -59,11 +63,30 @@
 		if (/manifest/i.test(message)) {
 			return 'Не удалось загрузить TON Connect manifest. Проверьте, что сайт открыт через HTTPS-прокси Tuna Desktop.';
 		}
+		if (/importing a module script|failed to fetch|networkerror|network request/i.test(message)) {
+			return OFFLINE_WALLET_MESSAGE;
+		}
 		return message || 'Не удалось подключить кошелёк.';
 	}
 
 	onMount(() => {
 		let cancelled = false;
+		const syncOnline = () => {
+			if (!navigator.onLine) {
+				status = 'error';
+				error = OFFLINE_WALLET_MESSAGE;
+			}
+		};
+		window.addEventListener('online', syncOnline);
+		window.addEventListener('offline', syncOnline);
+		if (!navigator.onLine) {
+			status = 'error';
+			error = OFFLINE_WALLET_MESSAGE;
+			return () => {
+				window.removeEventListener('online', syncOnline);
+				window.removeEventListener('offline', syncOnline);
+			};
+		}
 		void (async () => {
 			try {
 				const { THEME, TonConnectUI: TonConnectUIClass } = await import('@tonconnect/ui');
@@ -104,10 +127,17 @@
 		return () => {
 			cancelled = true;
 			unsubscribe?.();
+			window.removeEventListener('online', syncOnline);
+			window.removeEventListener('offline', syncOnline);
 		};
 	});
 
 	async function connect() {
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			error = OFFLINE_WALLET_MESSAGE;
+			status = 'error';
+			return;
+		}
 		if (!tonConnect) return;
 		error = '';
 		status = 'opening';

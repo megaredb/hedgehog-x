@@ -184,6 +184,13 @@
 			image.style.visibility = 'hidden';
 			image.setAttribute('aria-hidden', 'true');
 		};
+		const onImageLoad = (event: Event) => {
+			const image = event.target;
+			if (!(image instanceof HTMLImageElement) || !image.dataset.failedSrc) return;
+			delete image.dataset.failedSrc;
+			image.style.visibility = '';
+			image.removeAttribute('aria-hidden');
+		};
 		const retryImages = () => {
 			document.querySelectorAll<HTMLImageElement>('img[data-failed-src]').forEach((image) => {
 				const src = image.dataset.failedSrc;
@@ -195,9 +202,11 @@
 			});
 		};
 		document.addEventListener('error', onImageError, true);
+		document.addEventListener('load', onImageLoad, true);
 		window.addEventListener('online', retryImages);
 		return () => {
 			document.removeEventListener('error', onImageError, true);
+			document.removeEventListener('load', onImageLoad, true);
 			window.removeEventListener('online', retryImages);
 		};
 	});

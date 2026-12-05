@@ -1,6 +1,7 @@
 export const PUBLIC_PAGE_CACHE = 'pages-cache';
 export const AUTH_PAGE_CACHE = 'pages-auth-cache';
 export const VIDEO_CACHE = 'video-cache-v2';
+const APP_ASSET_CACHE = 'app-assets';
 
 const AUTH_PAGE_PATHS: readonly RegExp[] = [
 	/^\/admin(?:\/|$)/,
@@ -44,6 +45,23 @@ export function pageCacheName(pathname: string): string {
 	return isAuthPage(pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
 }
 
+async function cacheAppAssets(html: string): Promise<void> {
+	const assetCache = await caches.open(APP_ASSET_CACHE);
+	const urls = new Set<string>();
+	for (const match of html.matchAll(/["'](\/_app\/immutable\/[^"']+)["']/g)) {
+		if (match[1]) urls.add(match[1]);
+	}
+	for (const url of urls) {
+		try {
+			if (await assetCache.match(url)) continue;
+			const response = await fetch(url, { credentials: 'same-origin' });
+			if (response.ok) await assetCache.put(url, response);
+		} catch {
+			// An asset can disappear between builds; the next page cache pass retries.
+		}
+	}
+}
+
 async function putPage(cacheName: string, pathname: string): Promise<void> {
 	const cache = await caches.open(cacheName);
 	const response = await fetch(pathname, {
@@ -51,7 +69,9 @@ async function putPage(cacheName: string, pathname: string): Promise<void> {
 		headers: { accept: 'text/html' }
 	});
 	if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
+		const html = await response.clone().text();
 		await cache.put(pathname, response);
+		await cacheAppAssets(html);
 	}
 }
 

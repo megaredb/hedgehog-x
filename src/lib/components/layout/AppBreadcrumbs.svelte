@@ -6,6 +6,13 @@
 	import { strings } from '$lib/constants/strings';
 
 	let segments = $derived(page.url.pathname.split('/').filter(Boolean));
+	type BreadcrumbPageData = {
+		book?: { title?: string | null } | null;
+		volume?: { title?: string | null } | null;
+	};
+	const pageData = $derived(page.data as BreadcrumbPageData);
+	const pageBookTitle = $derived(pageData.book?.title ?? '');
+	const pageVolumeTitle = $derived(pageData.volume?.title ?? '');
 
 	let bookId = $derived(segments[0] === 'books' && segments[1] ? segments[1] : null);
 	let volumeId = $derived(segments[0] === 'books' && segments[2] ? segments[2] : null);
@@ -34,9 +41,9 @@
 		segments.map((segment, i) => {
 			let title: string;
 			if (segment === bookId) {
-				title = bookQuery.data?.title || strings.common.loading;
+				title = bookQuery.data?.title || pageBookTitle || strings.common.loading;
 			} else if (segment === volumeId) {
-				title = volumeQuery.data?.title || strings.common.loading;
+				title = volumeQuery.data?.title || pageVolumeTitle || strings.common.loading;
 			} else if (segments[0] === 'bookmarks' && i === 1) {
 				// Public shared bookmark: never show the raw link id.
 				title = strings.breadcrumbs.sharedBookmark;

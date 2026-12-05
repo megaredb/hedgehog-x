@@ -4,7 +4,7 @@
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
-	import { ArrowUpDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import { ArrowUpDown, ChevronDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
@@ -119,12 +119,15 @@
 				<select
 					bind:value={sortMode}
 					aria-label="Сортировка томов"
-					class="h-10 rounded-lg border border-border/50 bg-muted/50 py-0 pr-8 pl-8 text-sm outline-none focus:border-primary"
+					class="h-10 min-w-40 appearance-none rounded-lg border border-border/50 bg-muted/50 py-0 pr-9 pl-9 text-sm outline-none focus:border-primary"
 				>
 					<option value="order">По порядку</option>
 					<option value="new">Сначала новые</option>
 					<option value="title">По названию</option>
 				</select>
+				<ChevronDown
+					class="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+				/>
 			</label>
 
 			<!-- View Mode Toggle -->

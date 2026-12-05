@@ -103,6 +103,7 @@
 
 	let y = $state(0);
 	let isMobileMenuOpen = $state(false);
+	let isOnline = $state(true);
 	let isCollapsed = $state(Boolean(page.data.sidebarCollapsed));
 	let otherOpen = $state(false);
 	let logoutModalOpen = $state(false);
@@ -133,12 +134,20 @@
 	}
 
 	onMount(() => {
+		const syncOnline = () => {
+			isOnline = navigator.onLine;
+		};
+		syncOnline();
+		window.addEventListener('online', syncOnline);
+		window.addEventListener('offline', syncOnline);
 		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		void refreshActiveBroadcast();
 		broadcastTimer = setInterval(refreshActiveBroadcast, 10_000);
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
+			window.removeEventListener('online', syncOnline);
+			window.removeEventListener('offline', syncOnline);
 		};
 	});
 
@@ -588,22 +597,38 @@
 					{/if}
 				</li>
 				<li>
-					<a
-						href={resolve('/feedback')}
-						onclick={onLinkClick}
-						title={compact ? 'Обратная связь' : undefined}
-						aria-label="Обратная связь"
-						class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
-							? 'mx-auto h-10 w-10 justify-center'
-							: 'gap-3 px-3 py-2'}"
-					>
-						<MessageSquare
-							class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-						/>
-						{#if !compact}
-							<span class="truncate">Обратная связь</span>
-						{/if}
-					</a>
+					{#if isOnline}
+						<a
+							href={resolve('/feedback')}
+							onclick={onLinkClick}
+							title={compact ? 'Обратная связь' : undefined}
+							aria-label="Обратная связь"
+							class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
+								? 'mx-auto h-10 w-10 justify-center'
+								: 'gap-3 px-3 py-2'}"
+						>
+							<MessageSquare
+								class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+							/>
+							{#if !compact}
+								<span class="truncate">Обратная связь</span>
+							{/if}
+						</a>
+					{:else}
+						<span
+							title="Требуется подключение к интернету"
+							aria-label="Обратная связь — требуется подключение к интернету"
+							aria-disabled="true"
+							class="group flex cursor-not-allowed items-center rounded-lg text-sm font-medium text-muted-foreground/45 {compact
+								? 'mx-auto h-10 w-10 justify-center'
+								: 'gap-3 px-3 py-2'}"
+						>
+							<MessageSquare class="h-4.5 w-4.5 shrink-0" />
+							{#if !compact}
+								<span class="truncate">Обратная связь</span>
+							{/if}
+						</span>
+					{/if}
 				</li>
 			</ul>
 		{/if}
