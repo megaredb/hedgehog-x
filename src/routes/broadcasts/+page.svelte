@@ -145,7 +145,7 @@
 		/>
 	</section>
 
-	{#if data.canHost}
+	{#if data.isAuthenticated}
 		{#if notice}
 			<p
 				class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
@@ -154,7 +154,7 @@
 				{notice}
 			</p>
 		{/if}
-		<BroadcastHostPanel myBroadcasts={data.myBroadcasts} />
+		<BroadcastHostPanel myBroadcasts={data.myBroadcasts} canHost={data.canHost} />
 	{/if}
 
 	<div class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">

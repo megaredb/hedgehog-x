@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import { Badge } from '$lib/components/ui/badge';
-	import { Pencil, Play, Plus, Square, Trash2 } from '@lucide/svelte';
+	import { Lock, Pencil, Play, Plus, Square, Trash2 } from '@lucide/svelte';
 
 	interface MyBroadcast {
 		id: string;
@@ -20,9 +20,11 @@
 
 	interface Props {
 		myBroadcasts: MyBroadcast[];
+		canHost: boolean;
 	}
 
-	let { myBroadcasts }: Props = $props();
+	let { myBroadcasts, canHost }: Props = $props();
+	let showSubscriptionPrompt = $state(false);
 
 	function formatDateTime(value: Date | string): string {
 		return new Date(value).toLocaleString('ru-RU', {
@@ -61,6 +63,31 @@
 		</p>
 	{/if}
 
+	{#if showSubscriptionPrompt}
+		<div
+			class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-950 dark:text-amber-100"
+			role="status"
+		>
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div class="flex gap-2">
+					<Lock class="mt-0.5 h-4 w-4 shrink-0" />
+					<div>
+						<p class="font-semibold">Создание трансляций доступно по подписке</p>
+						<p class="mt-1 text-xs opacity-80">
+							Оформите подписку, чтобы создавать собственные эфиры и записи.
+						</p>
+					</div>
+				</div>
+				<div class="flex shrink-0 gap-2">
+					<Button href={resolve('/subscription')} size="sm">Оформить подписку</Button>
+					<Button variant="ghost" size="sm" onclick={() => (showSubscriptionPrompt = false)}
+						>Позже</Button
+					>
+				</div>
+			</div>
+		</div>
+	{/if}
+
 	<div
 		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 p-4"
 	>
@@ -70,9 +97,15 @@
 				Создайте свой эфир на главе, управляйте им и возвращайтесь в записи.
 			</p>
 		</div>
-		<Button href={resolve('/broadcasts/new')} class="gap-1.5">
-			<Plus class="h-4 w-4" /> Создать трансляцию
-		</Button>
+		{#if canHost}
+			<Button href={resolve('/broadcasts/new')} class="gap-1.5">
+				<Plus class="h-4 w-4" /> Создать трансляцию
+			</Button>
+		{:else}
+			<Button class="gap-1.5" onclick={() => (showSubscriptionPrompt = true)}>
+				<Lock class="h-4 w-4" /> Создать трансляцию
+			</Button>
+		{/if}
 	</div>
 
 	{#if myBroadcasts.length > 0}

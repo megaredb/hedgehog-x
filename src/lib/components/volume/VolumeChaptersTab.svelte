@@ -14,6 +14,7 @@
 	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import type { Track } from '$lib/html-audio';
 	import { formatDuration } from '$lib/utils/time';
+	import { formatStatNumber } from '$lib/utils/format';
 	import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
 	import DownloadButton from '$lib/components/audio/Download.svelte';
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
@@ -622,7 +623,7 @@
 									: 'Поставить лайк'}
 								aria-label={(likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
 									? `Убрать лайк с ${chapter.title}`
-									: `Лайкнуть ${chapter.title}`) + ` ${likesFor(chapter)}`}
+									: `Лайкнуть ${chapter.title}`) + ` ${formatStatNumber(likesFor(chapter))}`}
 							>
 								<Heart
 									class="h-3.5 w-3.5 transition-transform active:scale-125 {likedChapterIds.has(
@@ -631,7 +632,7 @@
 										? 'fill-rose-500 text-rose-500'
 										: ''}"
 								/>
-								<span class="font-medium">{likesFor(chapter)}</span>
+								<span class="font-medium">{formatStatNumber(likesFor(chapter))}</span>
 							</Button>
 
 							<!-- Comments button for chapter -->

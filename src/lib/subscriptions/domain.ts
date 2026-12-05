@@ -32,6 +32,7 @@ export interface SubscriptionSummary {
 	revoked: boolean;
 	revokedDaysLeft: number | null;
 	expiresAt: Date | null;
+	expiredAt: Date | null;
 	daysLeft: number | null;
 	source: SubscriptionSourceKind;
 	boostyActive: boolean;
@@ -130,6 +131,10 @@ export function summarizeSubscription(params: {
 			: manualActive
 				? daysLeftUntil(subscription.manualExpiresAt, now)
 				: null;
+	const expiredAt =
+		!blocked && !revoked && !isLifetime && !manualActive && !boostyActive
+			? subscription.manualExpiresAt
+			: null;
 	const revokedDaysLeft =
 		revoked && subscription.revokedRemainingMs != null
 			? Math.max(0, Math.ceil(subscription.revokedRemainingMs / 86400000))
@@ -143,6 +148,7 @@ export function summarizeSubscription(params: {
 		revoked,
 		revokedDaysLeft,
 		expiresAt,
+		expiredAt,
 		daysLeft,
 		source,
 		boostyActive,

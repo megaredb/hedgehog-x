@@ -1,3 +1,12 @@
+/** Number for statistics: up to one decimal, Russian comma. */
+export function formatStatNumber(value: number, maximumFractionDigits = 1): string {
+	if (!Number.isFinite(value)) return '0';
+	return new Intl.NumberFormat('ru-RU', {
+		maximumFractionDigits,
+		minimumFractionDigits: 0
+	}).format(value);
+}
+
 /** Human-readable byte size for UI. */
 export function formatBytes(bytes: number): string {
 	if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';

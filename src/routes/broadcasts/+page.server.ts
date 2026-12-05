@@ -101,7 +101,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 			: Promise.resolve([])
 	]);
 
-	return { broadcasts: broadcastItems, myBroadcasts: myRows, canHost, subscriptionActive };
+	return {
+		broadcasts: broadcastItems,
+		myBroadcasts: myRows,
+		canHost,
+		subscriptionActive,
+		isAuthenticated: Boolean(currentUser)
+	};
 };
 
 export const actions: Actions = {

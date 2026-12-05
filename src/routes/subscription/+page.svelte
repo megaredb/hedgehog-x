@@ -19,7 +19,9 @@
 		Heart,
 		Infinity as InfinityIcon,
 		Lock,
+		Bookmark,
 		MessageCircle,
+		Radio,
 		RefreshCw,
 		ShieldCheck
 	} from '@lucide/svelte';
@@ -218,9 +220,11 @@
 							(data.summary.daysLeft != null
 								? ' · осталось ' + data.summary.daysLeft + ' ' + pluralDays(data.summary.daysLeft)
 								: '')
-						: data.summary.boostyActive
-							? 'Доступ действует, пока активна подписка Boosty.'
-							: 'Оформите Boosty или попросите администратора начислить дни.'
+						: data.summary.expiredAt
+							? 'Подписка истекла ' + formatDateTime(data.summary.expiredAt) + '.'
+							: data.summary.boostyActive
+								? 'Доступ действует, пока активна подписка Boosty.'
+								: 'Оформите Boosty или попросите администратора начислить дни.'
 	);
 </script>
 
@@ -413,6 +417,15 @@
 								/>{/if}
 						</h2>
 						<p class="mt-1 max-w-xl text-sm text-muted-foreground">{statusText}</p>
+						{#if !data.summary.active && data.donations.totalRub > 0 && data.donations.totalRub < data.price}
+							<div
+								class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
+							>
+								На счёте: <strong>{data.donations.totalRub.toLocaleString('ru-RU')} ₽</strong>. Для
+								1 дня подписки нужно <strong>{data.price} ₽</strong>, не хватает
+								<strong>{(data.price - data.donations.totalRub).toLocaleString('ru-RU')} ₽</strong>.
+							</div>
+						{/if}
 						<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
 							<span
 								>Пожертвовано: <strong class="text-foreground"
@@ -507,7 +520,7 @@
 					<CardHeader class="pb-3"
 						><CardTitle class="text-base">Что даёт подписка</CardTitle></CardHeader
 					>
-					<CardContent class="grid gap-3 sm:grid-cols-3">
+					<CardContent class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 						<div class="rounded-lg border bg-background p-3">
 							<div
 								class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
@@ -575,6 +588,42 @@
 											? 'Активен'
 											: 'Недоступен'}
 							</p>
+							<div class="rounded-lg border bg-background p-3">
+								<div
+									class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+								>
+									<Radio class="h-4 w-4" />
+								</div>
+								<p class="mt-2 text-xs font-semibold">Создание трансляций</p>
+								<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+									Можно создавать собственные эфиры и записи с чатом и иллюстрациями.
+								</p>
+								<p
+									class="mt-2 text-[10px] font-semibold {data.summary.active
+										? 'text-emerald-600 dark:text-emerald-400'
+										: 'text-muted-foreground'}"
+								>
+									{data.summary.active ? 'Доступно' : 'Нужна подписка'}
+								</p>
+							</div>
+							<div class="rounded-lg border bg-background p-3">
+								<div
+									class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
+								>
+									<Bookmark class="h-4 w-4" />
+								</div>
+								<p class="mt-2 text-xs font-semibold">Закладки и клипы</p>
+								<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+									Можно делиться закладками, создавать клипы и сохранять их в профиле.
+								</p>
+								<p
+									class="mt-2 text-[10px] font-semibold {data.summary.active
+										? 'text-rose-600 dark:text-rose-400'
+										: 'text-muted-foreground'}"
+								>
+									{data.summary.active ? 'Доступно' : 'Нужна подписка'}
+								</p>
+							</div>
 						</div>
 					</CardContent>
 				</Card>

@@ -11,7 +11,7 @@
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
-	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
+	import { formatBytes, formatStatNumber, formatVolumeLabel } from '$lib/utils/format';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
 	import { Button } from '$lib/components/ui/button';
@@ -129,18 +129,16 @@
 	});
 
 	function compactNumber(value: number, full: boolean): string {
-		if (full) return Math.floor(value).toLocaleString('ru-RU');
-		if (value >= 1_000_000)
-			return `${(value / 1_000_000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м`;
-		if (value >= 1000)
-			return `${(value / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}к`;
-		return String(Math.floor(value));
+		if (full) return formatStatNumber(value);
+		if (value >= 1_000_000) return `${formatStatNumber(value / 1_000_000)} м`;
+		if (value >= 1000) return `${formatStatNumber(value / 1000)}к`;
+		return formatStatNumber(value);
 	}
 
 	function formatOverallTime(seconds: number, full: boolean): string {
 		const safe = Math.max(0, Math.floor(seconds));
-		if (safe < 60) return `${safe} с`;
-		if (safe < 3600) return `${Math.floor(safe / 60)} мин`;
+		if (safe < 60) return `${Math.floor(safe)} с`;
+		if (safe < 3600) return `${formatStatNumber(safe / 60)} мин`;
 		const hours = safe / 3600;
 		return `${compactNumber(hours, full)} ч`;
 	}

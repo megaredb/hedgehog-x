@@ -1,4 +1,4 @@
-import { cachePage, isPageCached } from './page-cache';
+import { cachePage, isAuthPage, isPageCached } from './page-cache';
 import { markImageReady } from './image-cache-state';
 
 export type OfflinePagesStatus = 'idle' | 'preparing' | 'running' | 'paused' | 'done';
@@ -78,6 +78,19 @@ const state = $state({
 function offlineFetchUrl(url: string): string {
 	if (!url.startsWith('/api/media/')) return url;
 	return `${url}${url.includes('?') ? '&' : '?'}proxy=1`;
+}
+
+async function cachedMediaBytes(kind: TaskKind, url: string): Promise<number | null> {
+	try {
+		const cacheName =
+			kind === 'video' ? 'video-cache-v2' : kind === 'audio' ? AUDIO_CACHE : 'image-cache';
+		const cache = await caches.open(cacheName);
+		const response = await cache.match(url);
+		if (!response) return null;
+		return Number(response.headers.get('content-length') ?? 0) || 1;
+	} catch {
+		return null;
+	}
 }
 
 async function probeBytes(url: string): Promise<number> {
@@ -248,14 +261,16 @@ async function prepare(
 		// Settings must be available offline even if the user pauses everything else.
 		await cachePage('/settings', authenticatedNow);
 		const pageCached = await Promise.all(
-			pageTasks.map(async (task) => ((await isPageCached(task.url)) ? task : null))
+			pageTasks.map(async (task) =>
+				!isAuthPage(task.url) && (await isPageCached(task.url)) ? task : null
+			)
 		);
 		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
 		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
 		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
 		await Promise.all(
 			mediaTasks.map(async (task) => {
-				task.bytes = await probeBytes(task.url);
+				task.bytes = (await cachedMediaBytes(task.kind, task.url)) ?? (await probeBytes(task.url));
 			})
 		);
 		if (token !== generation) return;
