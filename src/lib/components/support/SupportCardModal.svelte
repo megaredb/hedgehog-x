@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Copy, X } from '@lucide/svelte';
+	import { Copy, Monitor, X } from '@lucide/svelte';
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
 	import GramIcon from '$lib/components/ui/brand-icons/GramIcon.svelte';
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/types/site';
@@ -51,6 +51,11 @@
 	const compactValue = $derived(copyValue.replace(/\s+/g, ''));
 	const groups = $derived(compactValue.match(/.{1,4}/g) ?? []);
 	const formatted = $derived(groups.join(' '));
+	const telegramMoneyUrl = $derived(
+		centerLogo === 'gram' && compactValue
+			? `https://t.me/sendgrams?to=${encodeURIComponent(compactValue)}`
+			: ''
+	);
 	const sheetBackground = $derived(
 		flat
 			? colorFrom
@@ -224,6 +229,10 @@
 		}
 	});
 
+	function openTelegramMoney() {
+		if (telegramMoneyUrl) window.open(telegramMoneyUrl, '_blank', 'noopener,noreferrer');
+	}
+
 	async function copyValueToClipboard() {
 		try {
 			await navigator.clipboard.writeText(compactValue);
@@ -290,14 +299,26 @@
 									{/if}
 								</div>
 								{#if copyValue}
-									<button
-										type="button"
-										class="shrink-0 rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
-										onclick={copyValueToClipboard}
-									>
-										<Copy class="mr-1 inline h-3.5 w-3.5" />
-										{copyLabel}
-									</button>
+									<div class="support-card-actions flex shrink-0 flex-col items-center gap-1.5">
+										<button
+											type="button"
+											class="rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
+											onclick={copyValueToClipboard}
+										>
+											<Copy class="mr-1 inline h-3.5 w-3.5" />
+											{copyLabel}
+										</button>
+										{#if telegramMoneyUrl}
+											<button
+												type="button"
+												class="inline-flex items-center gap-1.5 rounded-full bg-[#0878e2] px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-[#076fce]"
+												onclick={openTelegramMoney}
+												title="Открыть Telegram Money с этим адресом"
+											>
+												<Monitor class="h-3.5 w-3.5" /> Десктоп
+											</button>
+										{/if}
+									</div>
 								{/if}
 							</div>
 
@@ -388,7 +409,7 @@
 		padding: 0 6px;
 		transform: rotateY(0deg);
 	}
-	.support-card-face-front > button {
+	.support-card-actions {
 		margin-bottom: 7.35px;
 	}
 	.support-card-face-back {

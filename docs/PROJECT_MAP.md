@@ -240,6 +240,8 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - Общие: `common/BlurhashImage`, `ListFilterBar`, `CryptoIcon`, `SocialIcon`;
   `icons/TelegramIcon`, `DiscordIcon`.
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.
+  Для GRAM/Telegram Money в QR-модалке есть переход
+  `https://t.me/sendgrams?to=<address>` (открывает нативный кошелёк в Telegram).
 - Админка: `admin/ConfirmDeleteForm`, `admin/content/{BookDialog,ChapterDialog,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker,HomeMediaPositionEditor}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,

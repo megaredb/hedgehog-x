@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Copy, X } from '@lucide/svelte';
+	import { Copy, Monitor, X } from '@lucide/svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import QRCode from 'qrcode';
 
@@ -12,6 +12,11 @@
 	const groups = $derived(address.match(/.{1,4}/g) ?? []);
 	const formatted = $derived(groups.join(' '));
 	const marqueeText = $derived(formatted ? `${formatted} · ${formatted}` : '');
+	const telegramMoneyUrl = $derived(
+		address
+			? `https://t.me/sendgrams?to=${encodeURIComponent(address.replace(/\s+/g, ''))}`
+			: 'https://t.me/sendgrams'
+	);
 
 	function makeQrDataUrl(value: string): string {
 		try {
@@ -54,6 +59,10 @@
 			if (address) qr = makeQrDataUrl(address);
 		}
 	});
+
+	function openTelegramMoney() {
+		window.open(telegramMoneyUrl, '_blank', 'noopener,noreferrer');
+	}
 
 	async function copyAddress() {
 		try {
@@ -131,13 +140,23 @@
 										</div>
 									{/if}
 								</div>
-								<button
-									type="button"
-									class="shrink-0 rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
-									onclick={copyAddress}
-								>
-									<Copy class="mr-1 inline h-3.5 w-3.5" /> Копировать адрес
-								</button>
+								<div class="flex shrink-0 flex-col items-center gap-1.5">
+									<button
+										type="button"
+										class="rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
+										onclick={copyAddress}
+									>
+										<Copy class="mr-1 inline h-3.5 w-3.5" /> Копировать адрес
+									</button>
+									<button
+										type="button"
+										onclick={openTelegramMoney}
+										class="inline-flex items-center gap-1.5 rounded-full bg-[#0878e2] px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-[#076fce]"
+										title="Открыть Telegram Money с этим адресом"
+									>
+										<Monitor class="h-3.5 w-3.5" /> Десктоп
+									</button>
+								</div>
 							</div>
 
 							<div class="telegram-face telegram-face-back">
