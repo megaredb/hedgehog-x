@@ -58,7 +58,12 @@
 	const isTonTarget = $derived(centerLogo === 'gram' || network === 'ton');
 	const walletAction = $derived.by(() => {
 		if (!isTonTarget || !tonWalletState.connected || !compactValue || !walletBrand) return null;
-		if (walletBrand === 'walt') return { label: 'Walt', href: 'https://t.me/walt' };
+		if (walletBrand === 'walt') {
+			return {
+				label: 'Walt',
+				href: `ton://transfer/${encodeURIComponent(compactValue)}`
+			};
+		}
 		return { label: 'Telegram', href: `tg://sendgrams?to=${encodeURIComponent(compactValue)}` };
 	});
 	const sheetBackground = $derived(
