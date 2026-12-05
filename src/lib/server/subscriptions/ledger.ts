@@ -19,7 +19,7 @@ export interface DonationLedgerInput {
 	amountRub: number;
 	pricePerDay?: number | null;
 	createdAt: Date;
-	source: 'sber' | 'boosty' | 'manual';
+	source: 'sber' | 'boosty' | 'manual' | 'crypto' | 'ton' | 'stars';
 	note?: string | null;
 	idempotencyKey: string;
 }

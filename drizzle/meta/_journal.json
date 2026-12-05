@@ -351,6 +351,13 @@
       "when": 1796485511741,
       "tag": "0049_massive_living_mummy",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796493727109,
+      "tag": "0050_luxuriant_hydra",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | Вход            | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`                                                                               |
 | Подписка        | `TELEGRAM_SUBSCRIPTION_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`; цена — в `/admin/users`      |
 | R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`                                                                   |
+| Крипто-донаты   | `TON_RUB_RATE` (опционально), `TONCENTER_API_KEY`, `CRYPTO_DONATIONS_POLL_MS`                                                                                    |
 | Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                    |
 | Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_WEBSITE_ID`                                                                                 |
 | Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                   |
@@ -118,7 +119,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0049
+pnpm db:migrate      # 0000–0050
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -159,7 +160,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 47 миграций `0000–0049`; `0005` — no-op.
+- 47 миграций `0000–0050`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -171,7 +172,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0049                   |
+| `pnpm db:migrate`  | Применяет 0000–0050                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |

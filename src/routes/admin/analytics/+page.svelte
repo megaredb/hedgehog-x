@@ -41,7 +41,8 @@
 		{ value: 'all', label: 'Все источники' },
 		{ value: 'sber', label: 'Сбербанк' },
 		{ value: 'manual', label: 'Администратор' },
-		{ value: 'boosty', label: 'Boosty' }
+		{ value: 'boosty', label: 'Boosty' },
+		{ value: 'ton', label: 'Криптовалюта (TON)' }
 	];
 
 	const recentDonations = $derived(data.revenue.recent.slice(0, 10));

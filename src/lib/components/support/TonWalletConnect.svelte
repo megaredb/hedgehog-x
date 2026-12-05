@@ -2,8 +2,10 @@
 	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import TonIcon from '$lib/components/ui/brand-icons/TonIcon.svelte';
-	import { Check, Copy, LogOut, Loader2, RefreshCw } from '@lucide/svelte';
+	import { Check, Copy, LogOut, Loader2 } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
+	import { updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
+	import { linkTonWallet } from '$lib/client/wallet-link';
 
 	let { manifestUrl = '' }: { manifestUrl?: string } = $props();
 
@@ -105,6 +107,7 @@
 				unsubscribe = client.onStatusChange(
 					(next) => {
 						wallet = next;
+						publishWallet(next);
 						status = 'ready';
 					},
 					(nextError) => {
@@ -115,6 +118,7 @@
 				await client.connectionRestored;
 				if (!cancelled) {
 					wallet = client.wallet as ConnectedWallet | null;
+					publishWallet(wallet);
 					status = 'ready';
 				}
 			} catch (initError) {
@@ -156,6 +160,7 @@
 		try {
 			await tonConnect.disconnect();
 			wallet = null;
+			publishWallet(null);
 		} catch (disconnectError) {
 			error = errorText(disconnectError);
 		}
@@ -170,6 +175,11 @@
 		} catch {
 			// Clipboard access may be unavailable.
 		}
+	}
+
+	function publishWallet(next: ConnectedWallet | null) {
+		updateTonWallet(next ? { address: next.account.address, appName: next.device.appName } : null);
+		if (next?.account.address) void linkTonWallet(next.account.address, next.device.appName);
 	}
 
 	function shortAddress(address: string): string {
@@ -231,17 +241,7 @@
 				>
 					{#if copied}<Check class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
 				</Button>
-				<Button
-					type="button"
-					variant="ghost"
-					size="icon"
-					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
-					onclick={connect}
-					aria-label="Сменить кошелёк"
-					title="Сменить кошелёк"
-				>
-					<RefreshCw class="h-4 w-4" />
-				</Button>
+
 				<Button
 					type="button"
 					variant="ghost"

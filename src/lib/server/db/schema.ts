@@ -739,6 +739,27 @@ export const subscriptionEvents = pgTable(
 	]
 );
 
+export const userCryptoWallets = pgTable(
+	'user_crypto_wallets',
+	{
+		id: uuid('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		address: varchar('address', { length: 128 }).notNull(),
+		addressRaw: varchar('address_raw', { length: 80 }).notNull(),
+		network: varchar('network', { length: 16 }).notNull().default('ton'),
+		appName: varchar('app_name', { length: 64 }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		uniqueIndex('user_crypto_wallets_address_raw_idx').on(table.addressRaw),
+		index('user_crypto_wallets_user_id_idx').on(table.userId)
+	]
+);
+
 export const donationLedger = pgTable(
 	'donation_ledger',
 	{

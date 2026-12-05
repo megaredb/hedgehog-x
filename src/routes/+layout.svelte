@@ -17,6 +17,7 @@
 	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
 	import { progressSync } from '$lib/client/services/progressSync.svelte';
+	import { flushPendingTonWallets } from '$lib/client/wallet-link';
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
@@ -329,6 +330,14 @@
 			(session.user as { role?: string } | undefined)?.role === 'admin',
 			userId
 		);
+	});
+
+	// A wallet can be connected before the user signs in. Attach it to the
+	// account as soon as the session appears. Multiple wallets are allowed.
+	$effect(() => {
+		const userId = session.user?.id;
+		if (!browser || !userId) return;
+		void flushPendingTonWallets();
 	});
 
 	// Pull remote changes while the app is foreground. This keeps likes and

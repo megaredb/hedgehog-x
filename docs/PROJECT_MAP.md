@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               50 (`0000–0049`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               51 (`0000–0050`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                        |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 50 миграций `0000–0049` + `meta/` (`_journal.json`)                                                                                                                               |
+| `drizzle/`                                                                   | 51 миграций `0000–0050` + `meta/` (`_journal.json`)                                                                                                                               |
 | `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
 | `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
@@ -119,6 +119,7 @@
 | `POST /api/analytics/listen`        | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                                |
 | `GET /api/offline/manifest`         | нет              | —                                                                       | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
 | `GET /api/volumes/[volumeId]/stats` | нет              | —                                                                       | Общие лайки глав и прослушанные секунды тома; `chapterLikes` для списка; `public, max-age=5`                        |
+| `GET/POST /api/user/wallets`        | да               | —                                                                       | Привязка нескольких TON-кошельков; адрес уникален между пользователями                                              |
 | `GET /api/media/[...key]`           | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback; `?proxy=1` — принудительный прокси                                      |
 | `GET /api/metrics`                  | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                                          |
 | `GET /health`                       | нет              | `select 1`                                                              | 200/503                                                                                                             |
@@ -178,6 +179,7 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 | `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                        |
 | `subscriptions/ledger.ts`           | `donorKey`, idempotency                                                               |
 | `site-content.ts`                   | Страницы about/support/community, переводчики, sanitize, defaults                     |
+| `crypto-donations.ts`               | Сканер TON-переводов на адреса поддержки → `donation_ledger`, memo → note             |
 | `site-settings.ts`                  | `site_settings` media/mirrors, direct URL                                             |
 | `integrations/status.ts`            | Статус Telegram/Discord                                                               |
 | `telegram/api.ts`, `discord/api.ts` | Bot API клиенты                                                                       |
@@ -240,8 +242,9 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - Общие: `common/BlurhashImage`, `ListFilterBar`, `CryptoIcon`, `SocialIcon`;
   `icons/TelegramIcon`, `DiscordIcon`.
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.
-  Для GRAM/Telegram Money в QR-модалке есть переход
-  `https://t.me/sendgrams?to=<address>` (открывает нативный кошелёк в Telegram).
+  В QR-модалке GRAM/TON при подключённом Telegram/Walt-кошельке
+  показывается кнопка перехода в это приложение с адресом получателя
+  (`tg://sendgrams?to=...` или `tg://resolve?domain=walt`).
 - Админка: `admin/ConfirmDeleteForm`, `admin/content/{BookDialog,ChapterDialog,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker,HomeMediaPositionEditor}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,
@@ -355,6 +358,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                   |
 | `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                        |
 | `0049`   | `chapters.part_order` — явный порядок частей                                               |
+| `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                              |
 
 ### 8.7. Seed
 

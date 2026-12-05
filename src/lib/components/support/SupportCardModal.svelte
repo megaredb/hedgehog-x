@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { Copy, Monitor, X } from '@lucide/svelte';
+	import { Copy, Wallet, X } from '@lucide/svelte';
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
 	import GramIcon from '$lib/components/ui/brand-icons/GramIcon.svelte';
+	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
+	import { tonWalletState, tonWalletBrand } from '$lib/client/ton-wallet-state.svelte';
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/types/site';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import QRCode from 'qrcode';
@@ -51,11 +53,13 @@
 	const compactValue = $derived(copyValue.replace(/\s+/g, ''));
 	const groups = $derived(compactValue.match(/.{1,4}/g) ?? []);
 	const formatted = $derived(groups.join(' '));
-	const telegramMoneyUrl = $derived(
-		centerLogo === 'gram' && compactValue
-			? `https://t.me/sendgrams?to=${encodeURIComponent(compactValue)}`
-			: ''
-	);
+	const walletBrand = $derived(tonWalletBrand(tonWalletState.appName));
+	const isTonTarget = $derived(centerLogo === 'gram' || network === 'ton');
+	const walletAction = $derived.by(() => {
+		if (!isTonTarget || !tonWalletState.connected || !compactValue || !walletBrand) return null;
+		if (walletBrand === 'walt') return { label: 'Walt', href: 'tg://resolve?domain=walt' };
+		return { label: 'Telegram', href: `tg://sendgrams?to=${encodeURIComponent(compactValue)}` };
+	});
 	const sheetBackground = $derived(
 		flat
 			? colorFrom
@@ -229,8 +233,8 @@
 		}
 	});
 
-	function openTelegramMoney() {
-		if (telegramMoneyUrl) window.open(telegramMoneyUrl, '_blank', 'noopener,noreferrer');
+	function openWalletApp() {
+		if (walletAction) window.location.href = walletAction.href;
 	}
 
 	async function copyValueToClipboard() {
@@ -308,14 +312,18 @@
 											<Copy class="mr-1 inline h-3.5 w-3.5" />
 											{copyLabel}
 										</button>
-										{#if telegramMoneyUrl}
+										{#if walletAction}
 											<button
 												type="button"
 												class="inline-flex items-center gap-1.5 rounded-full bg-[#0878e2] px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-[#076fce]"
-												onclick={openTelegramMoney}
-												title="Открыть Telegram Money с этим адресом"
+												onclick={openWalletApp}
 											>
-												<Monitor class="h-3.5 w-3.5" /> Десктоп
+												{#if walletAction.label === 'Telegram'}
+													<TelegramIcon size={14} />
+												{:else}
+													<Wallet class="h-3.5 w-3.5" />
+												{/if}
+												{walletAction.label}
 											</button>
 										{/if}
 									</div>

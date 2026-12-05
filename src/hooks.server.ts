@@ -9,6 +9,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { ensureDefaultBooks } from '$lib/server/db/seed';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
 import { createLogger } from '$lib/logger';
+import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
 
 const log = createLogger('App');
 
@@ -71,6 +72,8 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	if (!building && event.url.pathname.startsWith('/api/books')) {
 		await ensureDefaultBooks().catch(() => {});
 	}
+
+	if (!building) startCryptoDonationScanner();
 
 	const session = await auth.api.getSession({ headers: event.request.headers });
 
