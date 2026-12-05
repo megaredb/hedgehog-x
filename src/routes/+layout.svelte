@@ -341,17 +341,25 @@
 
 	onNavigate((navigation) => {
 		isNavigating = true;
+		const fromPath = navigation.from?.url.pathname;
+		const toPath = navigation.to?.url.pathname;
+		const pathChanged = fromPath !== toPath;
+		if (pathChanged) document.documentElement.dataset.pageTransition = '1';
+		const cleanup = () => {
+			delete document.documentElement.dataset.pageTransition;
+		};
+
 		if (!document.startViewTransition) {
+			cleanup();
 			void navigation.complete.finally(() => (isNavigating = false));
 			return;
 		}
 
-		return new Promise<void>((resolve) => {
-			document.startViewTransition(async () => {
-				resolve();
-				await navigation.complete;
-			});
-		}).finally(() => {
+		const transition = document.startViewTransition(async () => {
+			await navigation.complete;
+		});
+		void transition.finished.finally(cleanup);
+		return transition.finished.finally(() => {
 			isNavigating = false;
 		});
 	});
@@ -476,11 +484,7 @@
 				</div>
 				<!-- Page Content -->
 				<main class="page-content-transition flex-1">
-					{#key page.url.pathname}
-						<div class="page-enter flex min-h-0 flex-1 flex-col">
-							{@render children()}
-						</div>
-					{/key}
+					{@render children()}
 				</main>
 				<GlobalPlayer />
 				<GuestDataAdoptionModal />
