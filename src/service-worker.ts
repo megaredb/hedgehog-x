@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { CacheFirst, NetworkFirst } from 'workbox-strategies';
+import { registerRoute } from 'workbox-routing';
+import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { RangeRequestsPlugin } from 'workbox-range-requests';
@@ -9,7 +9,6 @@ import {
 	AUTH_PAGE_CACHE,
 	PUBLIC_PAGE_CACHE,
 	VIDEO_CACHE,
-	PAGE_CACHE_DENYLIST,
 	isAuthPage,
 	isNavigationCacheable
 } from './lib/client/page-cache';
@@ -69,44 +68,7 @@ self.addEventListener('fetch', (event) => {
 // Keep the injection point for vite-plugin-pwa; deliberately do not precache it.
 void self.__WB_MANIFEST;
 
-// 2. Navigation HTML requests caching strategy
-const navigationStrategy = new NetworkFirst({
-	cacheName: 'pages-cache',
-	networkTimeoutSeconds: 3,
-	plugins: [new CacheableResponsePlugin({ statuses: [200] })]
-});
-
-const navigationRoute = new NavigationRoute(
-	async (params) => {
-		try {
-			const response = await navigationStrategy.handle(params);
-			// A Cloudflare 502/503 is not a usable page; fall through to cache
-			// or the explicit offline document.
-			if (response?.ok) return response;
-		} catch (error) {
-			log.warn('Network request failed, falling back to cache:', error);
-		}
-
-		// 1. Match exact URL in cache
-		const cachedResponse = await caches.match(params.request);
-		if (cachedResponse) return cachedResponse;
-
-		// 2. Static offline shell. Do not return the home page for arbitrary
-		// URLs: that masks an unavailable page and makes navigation look frozen.
-		return new Response(
-			'<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Оффлайн | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1rem}a{color:#60a5fa;text-decoration:none;margin-top:1rem}</style></head><body><h2>Нет подключения к сети</h2><p style="color:#a1a1aa;max-width:400px">Эта страница ещё не была загружена в оффлайн-кэш. Подключитесь к интернету и откройте её снова.</p><a href="/">Вернуться на главную</a></body></html>',
-			{
-				headers: { 'Content-Type': 'text/html; charset=utf-8' },
-				status: 200
-			}
-		);
-	},
-	{
-		// Never cache authenticated/personal pages in the shared pages-cache.
-		denylist: [...PAGE_CACHE_DENYLIST]
-	}
-);
-registerRoute(navigationRoute);
+// Navigation is handled by the plain fetch listener above.
 
 // 3. SvelteKit route/chunk assets are cached on demand. They are deliberately
 // not precached: iOS can time out a large install and leave the PWA unusable.

@@ -221,13 +221,13 @@ async function prepare(
 		const imageTasks: Task[] = [...new Set(manifest.images ?? [])].map((url) => ({
 			kind: 'image',
 			url,
-			label: 'Изображение',
+			label: /preview|cover/i.test(url) ? 'Обложка' : 'Иллюстрация',
 			bytes: 0
 		}));
 		const videoTasks: Task[] = [...new Set(manifest.videos ?? [])].map((url) => ({
 			kind: 'video',
 			url,
-			label: 'Видео',
+			label: 'Видеофон',
 			bytes: 0
 		}));
 		const audioTasks: Task[] = [...new Set(manifest.audio ?? [])].map((url) => ({
