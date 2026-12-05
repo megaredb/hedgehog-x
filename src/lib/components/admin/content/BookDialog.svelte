@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ImageField from './ImageField.svelte';
+	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
 	import VideoField from './VideoField.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -171,103 +172,18 @@
 					hint="WebM или MP4, до 100 МБ. Проигрывается поверх изображения."
 				/>
 
-				<div class="space-y-2 rounded-lg border border-border/50 bg-background/40 p-3">
-					<p class="text-xs font-medium">Позиция изображения на мобильном</p>
-					<p class="text-[11px] text-muted-foreground">
-						50% — центр. Desktop не меняется, настройка применяется только к мобильным.
-					</p>
-					<div class="grid grid-cols-2 gap-2">
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Портрет X</span>
-							<Input
-								name="homeImagePortraitX"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeImagePortraitX ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Портрет Y</span>
-							<Input
-								name="homeImagePortraitY"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeImagePortraitY ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Ландшафт X</span>
-							<Input
-								name="homeImageLandscapeX"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeImageLandscapeX ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Ландшафт Y</span>
-							<Input
-								name="homeImageLandscapeY"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeImageLandscapeY ?? 50}
-							/>
-						</label>
-					</div>
-				</div>
-
-				<div class="space-y-2 rounded-lg border border-border/50 bg-background/40 p-3">
-					<p class="text-xs font-medium">Позиция видео на мобильном</p>
-					<p class="text-[11px] text-muted-foreground">
-						50% — центр. Desktop не меняется, настройка применяется только к мобильным.
-					</p>
-					<div class="grid grid-cols-2 gap-2">
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Портрет X</span>
-							<Input
-								name="homeVideoPortraitX"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeVideoPortraitX ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Портрет Y</span>
-							<Input
-								name="homeVideoPortraitY"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeVideoPortraitY ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Ландшафт X</span>
-							<Input
-								name="homeVideoLandscapeX"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeVideoLandscapeX ?? 50}
-							/>
-						</label>
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Ландшафт Y</span>
-							<Input
-								name="homeVideoLandscapeY"
-								type="number"
-								min="0"
-								max="100"
-								defaultValue={book?.homeVideoLandscapeY ?? 50}
-							/>
-						</label>
-					</div>
-				</div>
+				<HomeMediaPositionEditor
+					imageUrl={book?.homeImageUrl ?? null}
+					videoUrl={book?.homeVideoUrl ?? null}
+					imagePortraitX={book?.homeImagePortraitX ?? 50}
+					imagePortraitY={book?.homeImagePortraitY ?? 50}
+					imageLandscapeX={book?.homeImageLandscapeX ?? 50}
+					imageLandscapeY={book?.homeImageLandscapeY ?? 50}
+					videoPortraitX={book?.homeVideoPortraitX ?? 50}
+					videoPortraitY={book?.homeVideoPortraitY ?? 50}
+					videoLandscapeX={book?.homeVideoLandscapeX ?? 50}
+					videoLandscapeY={book?.homeVideoLandscapeY ?? 50}
+				/>
 			</div>
 
 			<div class="flex items-center gap-2 pt-1">
