@@ -477,7 +477,7 @@
 				<!-- Page Content -->
 				<main class="page-content-transition flex-1">
 					{#key page.url.pathname}
-						<div class="page-enter flex-1">
+						<div class="page-enter flex min-h-0 flex-1 flex-col">
 							{@render children()}
 						</div>
 					{/key}
