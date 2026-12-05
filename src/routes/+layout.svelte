@@ -2,10 +2,11 @@
 	import './layout.css';
 	import AppNavigation from '$lib/components/header/AppNavigation.svelte';
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { ModeWatcher, mode } from 'mode-watcher';
-	import { beforeNavigate, onNavigate, afterNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate, goto } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
@@ -234,6 +235,31 @@
 	});
 
 	const session = useSession();
+
+	function isProtectedPath(pathname: string): boolean {
+		return (
+			pathname === '/profile' ||
+			pathname === '/bookmarks' ||
+			pathname === '/history' ||
+			pathname === '/downloads' ||
+			pathname === '/settings' ||
+			pathname === '/subscription' ||
+			pathname === '/admin' ||
+			pathname.startsWith('/admin/') ||
+			pathname === '/broadcasts/new' ||
+			pathname.startsWith('/broadcasts/new/')
+		);
+	}
+
+	$effect(() => {
+		if (!browser || session.isPending || session.user) return;
+		const pathname = page.url.pathname;
+		if (!isProtectedPath(pathname)) return;
+		const from = pathname + page.url.search;
+		// Preserve the destination for the login callback.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(`${resolve('/auth')}?from=${encodeURIComponent(from)}`, { replaceState: true });
+	});
 	let lastSyncedUserId: string | null = null;
 
 	$effect(() => {

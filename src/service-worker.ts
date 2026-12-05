@@ -44,7 +44,20 @@ self.addEventListener('fetch', (event) => {
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), 2500);
 			try {
-				const response = await fetch(event.request, { signal: controller.signal });
+				const response = await fetch(event.request, {
+					signal: controller.signal,
+					redirect: 'follow'
+				});
+				// Let the browser follow server-side auth redirects. Returning a
+				// followed 200 page here would keep the protected URL in the address
+				// bar, and returning the offline shell would hide the redirect.
+				if (response.type === 'opaqueredirect') return response;
+				if (response.redirected && response.url) {
+					return new Response(null, {
+						status: 302,
+						headers: { Location: response.url }
+					});
+				}
 				if (response.ok) {
 					await cache.put(event.request, response.clone());
 					return response;
