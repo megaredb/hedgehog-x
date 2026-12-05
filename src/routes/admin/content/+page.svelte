@@ -97,6 +97,8 @@
 	let mediaSrc = $state<string | null>(null);
 	let mediaTitle = $state('Просмотр');
 	let mediaKind = $state<'image' | 'video'>('image');
+	let bookScroller = $state<HTMLDivElement | null>(null);
+	let volumeScroller = $state<HTMLDivElement | null>(null);
 
 	function openMedia(
 		src: string | null | undefined,
@@ -136,6 +138,26 @@
 
 	const selectedBook = $derived(data.selectedBook);
 	const selectedVolume = $derived(data.selectedVolume);
+
+	function scrollSelectedIntoView(
+		container: HTMLDivElement | null,
+		attribute: 'data-book-id' | 'data-volume-id',
+		id: string | undefined
+	) {
+		if (!container || !id) return;
+		requestAnimationFrame(() => {
+			const target = container.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(id)}"]`);
+			target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+		});
+	}
+
+	$effect(() => {
+		scrollSelectedIntoView(bookScroller, 'data-book-id', selectedBook?.id);
+	});
+
+	$effect(() => {
+		scrollSelectedIntoView(volumeScroller, 'data-volume-id', selectedVolume?.id);
+	});
 	const activeTab = $derived(data.tab);
 	const tracksByChapter = $derived.by(() => {
 		const map: Record<string, AdminArchiveTrack[]> = Object.create(null);
@@ -896,7 +918,12 @@
 						<span class="font-mono text-xs text-muted-foreground">({data.books.length})</span>
 					</h2>
 				</div>
-				<div class="flex gap-2.5 overflow-x-auto pb-1" role="list" aria-label="Книги">
+				<div
+					bind:this={bookScroller}
+					class="flex gap-2.5 overflow-x-auto pb-1"
+					role="list"
+					aria-label="Книги"
+				>
 					{#each data.books as book (book.id)}
 						{@const selected = selectedBook?.id === book.id}
 						<div
@@ -1084,11 +1111,12 @@
 							</Button>
 						</div>
 					{:else}
-						<div class="flex gap-2 overflow-x-auto pb-1">
+						<div bind:this={volumeScroller} class="flex gap-2 overflow-x-auto pb-1">
 							{#each sortedVolumes as volume (volume.id)}
 								{@const selected = selectedVolume?.id === volume.id}
 								<button
 									type="button"
+									data-volume-id={volume.id}
 									class={cn(
 										'flex w-[220px] shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
 										selected
