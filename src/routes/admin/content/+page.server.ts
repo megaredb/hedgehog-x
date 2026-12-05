@@ -1076,6 +1076,7 @@ export const actions: Actions = {
 		const volumeId = text(form, 'volumeId');
 		const chapterNumber = parseInteger(form.get('chapterNumber'));
 		const parentChapterId = text(form, 'parentChapterId') || null;
+		const requestedPartOrder = parseInteger(form.get('partOrder'));
 		const title = text(form, 'title');
 		const durationInput = parseNumber(form.get('durationSeconds'));
 		const audioSizeBytesInput = parseOptionalSizeBytes(form.get('audioSizeBytes'));
@@ -1107,7 +1108,11 @@ export const actions: Actions = {
 			.limit(1);
 		if (!volumeRow) return fail(404, { error: 'Том не найден' });
 
+		let partOrder = 1;
 		if (parentChapterId) {
+			if (!Number.isInteger(requestedPartOrder) || requestedPartOrder < 2) {
+				return fail(400, { error: 'Для части укажите порядковый номер 2 или больше' });
+			}
 			const [parent] = await db
 				.select({
 					id: chapters.id,
@@ -1134,6 +1139,14 @@ export const actions: Actions = {
 					.limit(1);
 				if (child) return fail(400, { error: 'Сначала отвяжите части от этой главы' });
 			}
+			const siblings = await db
+				.select({ id: chapters.id, partOrder: chapters.partOrder })
+				.from(chapters)
+				.where(eq(chapters.parentChapterId, parentChapterId));
+			if (siblings.some((item) => item.id !== idInput && item.partOrder === requestedPartOrder)) {
+				return fail(400, { error: 'Этот порядок части уже занят' });
+			}
+			partOrder = requestedPartOrder;
 		}
 
 		const isUpdate = Boolean(idInput);
@@ -1182,6 +1195,7 @@ export const actions: Actions = {
 						volumeId,
 						chapterNumber,
 						parentChapterId,
+						partOrder,
 						title,
 						audioUrl,
 						audioSizeBytes,
@@ -1201,6 +1215,7 @@ export const actions: Actions = {
 				volumeId,
 				chapterNumber,
 				parentChapterId,
+				partOrder,
 				title,
 				audioUrl,
 				audioSizeBytes,

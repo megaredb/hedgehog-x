@@ -100,11 +100,25 @@
 			}
 		};
 		void load();
-		const timer = window.setInterval(load, 10_000);
 		return () => {
 			cancelled = true;
-			window.clearInterval(timer);
 		};
+	});
+
+	$effect(() => {
+		const volumeId = volume?.id;
+		if (!volumeId) return;
+		let lastPosition = audioStore.currentTime;
+		const timer = window.setInterval(() => {
+			const current = audioStore.currentTime;
+			if (audioStore.isPlaying && audioStore.currentTrack?.volumeId === volumeId) {
+				const delta = current - lastPosition;
+				// Count only continuous playback; seeks/buffering jumps are not listening time.
+				if (delta > 0 && delta < 5) totalListenedSeconds += delta;
+			}
+			lastPosition = current;
+		}, 1000);
+		return () => window.clearInterval(timer);
 	});
 
 	function compactNumber(value: number, full: boolean): string {

@@ -29,6 +29,7 @@ export interface OfflineChapter {
 	volumeId: string;
 	chapterNumber: number;
 	parentChapterId?: string | null;
+	partOrder?: number | null;
 	title: string;
 	audioUrl: string;
 	durationSeconds: number;

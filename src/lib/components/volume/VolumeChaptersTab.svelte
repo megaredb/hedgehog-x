@@ -85,16 +85,16 @@
 			if (list) list.push(chapter);
 			else map.set(parentId, [chapter]);
 		}
-		for (const list of map.values()) list.sort((a, b) => a.chapterNumber - b.chapterNumber);
+		for (const list of map.values())
+			list.sort((a, b) => (a.partOrder ?? a.chapterNumber) - (b.partOrder ?? b.chapterNumber));
 		return map;
 	});
 
 	function partNumber(chapter: OfflineChapter): number {
 		if (!chapter.parentChapterId) {
-			return (childrenByParent.get(chapter.id)?.length ?? 0) > 0 ? 1 : 0;
+			return (childrenByParent.get(chapter.id)?.length ?? 0) > 0 ? (chapter.partOrder ?? 1) : 0;
 		}
-		const siblings = childrenByParent.get(chapter.parentChapterId) ?? [];
-		return siblings.findIndex((item) => item.id === chapter.id) + 2;
+		return chapter.partOrder ?? 2;
 	}
 
 	const displayChapters = $derived.by(() => {
@@ -500,9 +500,7 @@
 								{:else if isCurrent}
 									<Play class="ml-0.5 h-4 w-4 fill-current" />
 								{:else}
-									<span class="group-hover:hidden"
-										>{partIndex > 0 ? partIndex : chapter.chapterNumber}</span
-									>
+									<span class="group-hover:hidden">{chapter.chapterNumber}</span>
 									<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
 								{/if}
 							</button>

@@ -110,6 +110,8 @@ export const chapters = pgTable(
 		chapterNumber: integer('chapter_number').notNull(),
 		/** Optional parent chapter when a large chapter is split into several audio files. */
 		parentChapterId: varchar('parent_chapter_id', { length: 128 }),
+		/** Explicit order among the parts of one chapter (1 = first part). */
+		partOrder: integer('part_order'),
 		title: varchar('title', { length: 255 }).notNull(),
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),

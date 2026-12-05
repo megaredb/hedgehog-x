@@ -55,6 +55,7 @@ export interface AdminChapter {
 	volumeId: string;
 	chapterNumber: number;
 	parentChapterId: string | null;
+	partOrder: number | null;
 	title: string;
 	audioUrl: string;
 	audioSizeBytes: number | null;

@@ -44,6 +44,7 @@ export function mapServerChapterToOfflineChapter(
 		volumeId: serverChapter.volumeId,
 		chapterNumber: serverChapter.chapterNumber,
 		parentChapterId: serverChapter.parentChapterId ?? null,
+		partOrder: serverChapter.partOrder ?? null,
 		title: serverChapter.title,
 		audioUrl: serverChapter.audioUrl,
 		durationSeconds: serverChapter.durationSeconds,

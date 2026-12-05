@@ -90,12 +90,21 @@ export const GET: RequestHandler = async ({ locals }) => {
 					})
 				),
 				chapters: chapterRows.map(
-					({ id, volumeId, title, chapterNumber, parentChapterId, durationSeconds }) => ({
+					({
 						id,
 						volumeId,
 						title,
 						chapterNumber,
 						parentChapterId,
+						partOrder,
+						durationSeconds
+					}) => ({
+						id,
+						volumeId,
+						title,
+						chapterNumber,
+						parentChapterId,
+						partOrder,
 						durationSeconds
 					})
 				)

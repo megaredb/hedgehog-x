@@ -69,6 +69,9 @@
 	let chapterNumberValue = $state<number | string>(untrack(() => chapter?.chapterNumber ?? 1));
 	let chapterTitleValue = $state(untrack(() => chapter?.title ?? ''));
 	let parentChapterIdValue = $state(untrack(() => chapter?.parentChapterId ?? ''));
+	let partOrderValue = $state<number | string>(
+		untrack(() => chapter?.partOrder ?? (chapter?.parentChapterId ? 2 : 1))
+	);
 	let durationValue = $state<number>(untrack(() => chapter?.durationSeconds ?? 0));
 	let audioSizeBytesValue = $state<number | null>(untrack(() => chapter?.audioSizeBytes ?? null));
 	let detectingDuration = $state(false);
@@ -140,6 +143,7 @@
 		chapterNumberValue = chapter?.chapterNumber ?? 1;
 		chapterTitleValue = chapter?.title ?? '';
 		parentChapterIdValue = chapter?.parentChapterId ?? '';
+		partOrderValue = chapter?.partOrder ?? (chapter?.parentChapterId ? 2 : 1);
 		durationValue = chapter?.durationSeconds ?? 0;
 		audioSizeBytesValue = chapter?.audioSizeBytes ?? null;
 		published = chapter?.published ?? false;
@@ -413,6 +417,13 @@
 						id="chapter-parent"
 						name="parentChapterId"
 						bind:value={parentChapterIdValue}
+						onchange={() => {
+							partOrderValue = parentChapterIdValue
+								? Number(partOrderValue) < 2
+									? 2
+									: partOrderValue
+								: 1;
+						}}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
 						<option value="">Самостоятельная глава</option>
@@ -425,6 +436,20 @@
 					<p class="text-[11px] text-muted-foreground">
 						Выберите первую часть, если глава разделена на несколько аудиофайлов.
 					</p>
+					<div class="space-y-1.5">
+						<Label for="chapter-part-order" class="text-xs">Порядок части</Label>
+						<Input
+							id="chapter-part-order"
+							name="partOrder"
+							type="number"
+							min="1"
+							bind:value={partOrderValue}
+							class="font-mono text-xs"
+						/>
+						<p class="text-[11px] text-muted-foreground">
+							1 — основная часть. Для следующих частей укажите 2, 3, 4 и т.д.
+						</p>
+					</div>
 				</div>
 			</div>
 
