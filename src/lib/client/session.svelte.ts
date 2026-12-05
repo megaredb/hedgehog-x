@@ -16,10 +16,17 @@ const log = createLogger('Auth');
 // revocation is a logout for local-data purposes too, not just an explicit click.
 let knownSessionUserId: string | null = loadCachedSession()?.user?.id ?? null;
 
+async function clearAuthPageCache(): Promise<void> {
+	if (typeof caches !== 'undefined') {
+		await caches.delete('pages-auth-cache').catch(() => {});
+	}
+}
+
 async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 	if (userId) {
 		if (knownSessionUserId && knownSessionUserId !== userId) {
 			await clearSessionLocalState();
+			await clearAuthPageCache();
 		}
 		knownSessionUserId = userId;
 		return;
@@ -28,6 +35,7 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 	if (knownSessionUserId) {
 		knownSessionUserId = null;
 		await clearSessionLocalState();
+		await clearAuthPageCache();
 	}
 }
 
@@ -219,6 +227,7 @@ export function useSession() {
 				await clearSessionLocalState();
 				if (typeof caches !== 'undefined') {
 					await caches.delete('pages-cache').catch(() => {});
+					await caches.delete('pages-auth-cache').catch(() => {});
 				}
 				knownSessionUserId = null;
 				clearCachedSession();

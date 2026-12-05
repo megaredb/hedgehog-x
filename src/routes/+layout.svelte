@@ -5,7 +5,7 @@
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { ModeWatcher, mode } from 'mode-watcher';
-	import { onNavigate, afterNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
@@ -20,7 +20,8 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { isPageCacheDenied } from '$lib/client/page-cache';
+	import { cachePage } from '$lib/client/page-cache';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 
 	const log = createLogger('SW');
 
@@ -47,6 +48,110 @@
 	const themeColor = $derived(mode.current === 'dark' ? '#09090b' : '#ffffff');
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
+	let isOnline = $state(true);
+	let serverReachable = $state(true);
+	let isPwaStandalone = $state(false);
+	let showOfflineBanner = $state(true);
+	let lastPrefetchedUserId: string | null | undefined = undefined;
+
+	// SvelteKit's client router waits for server data. Offline, that looks like
+	// a frozen page: cancel the SPA transition and let the service worker serve
+	// the cached HTML (or the explicit offline fallback) instead.
+	async function probeServer(): Promise<void> {
+		if (!browser) return;
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			serverReachable = false;
+			return;
+		}
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 3000);
+		try {
+			const response = await fetch(`/health?probe=${Date.now()}`, {
+				cache: 'no-store',
+				signal: controller.signal
+			});
+			serverReachable = response.ok;
+			if (response.ok) showOfflineBanner = false;
+		} catch {
+			if (serverReachable) showOfflineBanner = true;
+			serverReachable = false;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	beforeNavigate(({ to, cancel }) => {
+		if (!browser || !to) return;
+		if (isOnline && serverReachable) return;
+		cancel();
+		window.location.assign(to.url.href);
+	});
+
+	onMount(() => {
+		const standalone = window.matchMedia('(display-mode: standalone)');
+		const syncStandalone = () => {
+			isPwaStandalone =
+				standalone.matches ||
+				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+		};
+		syncStandalone();
+		standalone.addEventListener('change', syncStandalone);
+		return () => standalone.removeEventListener('change', syncStandalone);
+	});
+
+	onMount(() => {
+		const syncOnlineState = () => {
+			isOnline = navigator.onLine;
+			if (!navigator.onLine) {
+				serverReachable = false;
+				showOfflineBanner = true;
+			} else {
+				void probeServer();
+			}
+		};
+		syncOnlineState();
+		const probeTimer = setInterval(() => void probeServer(), 15_000);
+		window.addEventListener('online', syncOnlineState);
+		window.addEventListener('offline', syncOnlineState);
+		return () => {
+			clearInterval(probeTimer);
+			window.removeEventListener('online', syncOnlineState);
+			window.removeEventListener('offline', syncOnlineState);
+		};
+	});
+
+	// SvelteKit still routes clicks through its client router even when the
+	// network is gone. Force a document navigation so the service worker can
+	// serve the cached page instead of leaving the current screen frozen.
+	$effect(() => {
+		if (!browser) return;
+		const onClick = (event: MouseEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return;
+			if (typeof navigator === 'undefined' || (isOnline && serverReachable)) return;
+			const target = event.target as Element | null;
+			const anchor = target?.closest('a');
+			if (!anchor) return;
+			if (anchor.target && anchor.target !== '_self') return;
+			if (anchor.hasAttribute('download')) return;
+			const href = anchor.getAttribute('href');
+			if (!href || href.startsWith('#')) return;
+			const url = new URL(anchor.href, window.location.href);
+			if (url.origin !== window.location.origin) return;
+			event.preventDefault();
+			event.stopPropagation();
+			window.location.assign(url.href);
+		};
+		document.addEventListener('click', onClick, true);
+		return () => document.removeEventListener('click', onClick, true);
+	});
 
 	const session = useSession();
 	let lastSyncedUserId: string | null = null;
@@ -133,11 +238,32 @@
 		void syncService.syncUserData();
 	});
 
+	// Warm the offline page cache for public pages immediately and for
+	// authenticated sections after login. This is also retried on reconnect.
+	$effect(() => {
+		if (!browser || !navigator.onLine) return;
+		const userId = session.user?.id ?? null;
+		if (lastPrefetchedUserId === userId) return;
+		lastPrefetchedUserId = userId;
+		offlinePages.start(
+			Boolean(userId),
+			(session.user as { role?: string } | undefined)?.role === 'admin',
+			userId
+		);
+	});
+
 	// A reconnect must also refresh server data, not only flush local queues.
 	$effect(() => {
 		if (!browser) return;
 
 		const onOnline = () => {
+			isOnline = true;
+			lastPrefetchedUserId = undefined;
+			offlinePages.start(
+				Boolean(session.user?.id),
+				(session.user as { role?: string } | undefined)?.role === 'admin',
+				session.user?.id ?? null
+			);
 			if (session.user?.id) void syncService.syncUserData();
 		};
 		window.addEventListener('online', onOnline);
@@ -157,34 +283,20 @@
 
 	afterNavigate(async ({ to }) => {
 		if (to && typeof navigator !== 'undefined' && navigator.onLine) {
-			if (isPageCacheDenied(to.url.pathname)) return;
-			try {
-				const cache = await caches.open('pages-cache');
-				const exists = await cache.match(to.url.pathname);
-				if (!exists) {
-					const res = await fetch(to.url.pathname);
-					if (res.ok) {
-						await cache.put(to.url.pathname, res);
-					}
-				}
-			} catch {
-				// Background page caching errors should not affect the UI
-			}
+			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
 
 	onMount(async () => {
-		if (pwaInfo) {
-			const { registerSW } = await import('virtual:pwa-register');
-			registerSW({
-				immediate: true,
-				onRegistered(r) {
-					log.debug('Service Worker registered successfully:', r);
-				},
-				onRegisterError(error) {
-					log.error('Service Worker registration error:', error);
-				}
-			});
+		if (pwaInfo && 'serviceWorker' in navigator) {
+			try {
+				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
+				const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+				log.debug('Service Worker registered successfully:', registration);
+				void registration.update();
+			} catch (error) {
+				log.error('Service Worker registration error:', error);
+			}
 		}
 	});
 </script>
@@ -216,6 +328,60 @@
 </svelte:head>
 
 <AudioProvider>
+	{#if browser && (!isOnline || !serverReachable) && showOfflineBanner}
+		<div
+			class="pointer-events-none fixed inset-0 z-[120] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+		>
+			<div
+				class="pointer-events-auto relative w-full max-w-sm rounded-2xl border border-amber-500/40 bg-amber-950/95 p-5 text-sm text-amber-50 shadow-2xl"
+				role="status"
+			>
+				<button
+					type="button"
+					class="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-amber-100/70 transition hover:bg-amber-500/20 hover:text-amber-50"
+					onclick={() => (showOfflineBanner = false)}
+					aria-label="Закрыть уведомление">×</button
+				>
+				<p class="pr-6 leading-relaxed">
+					{isOnline
+						? 'Нет доступа к серверу. Если включён VPN — выключите его и проверьте сеть.'
+						: 'Нет подключения. Показаны сохранённые страницы.'}
+				</p>
+				<button
+					type="button"
+					class="mt-4 rounded-lg bg-amber-500/20 px-3 py-1.5 font-semibold transition hover:bg-amber-500/30"
+					onclick={() => void probeServer()}>Проверить</button
+				>
+			</div>
+		</div>
+	{/if}
+	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+		<div
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,24rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			role="status"
+			aria-live="polite"
+		>
+			<div class="mb-2 flex items-center justify-between gap-3 text-xs">
+				<span class="font-medium">Сохранение страниц PWA</span>
+				<span class="font-mono text-muted-foreground">
+					{offlinePages.state.completed}/{offlinePages.state.total}
+				</span>
+			</div>
+			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
+				<div
+					class="h-full rounded-full bg-primary transition-[width] duration-300"
+					style="width: {offlinePages.state.total
+						? (offlinePages.state.completed / offlinePages.state.total) * 100
+						: 0}%"
+				></div>
+			</div>
+			<div class="mt-1.5 truncate text-[11px] text-muted-foreground">
+				{offlinePages.state.paused
+					? 'Приостановлено — продолжить можно в настройках'
+					: offlinePages.label}
+			</div>
+		</div>
+	{/if}
 	<Tooltip.Provider delayDuration={200}>
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 

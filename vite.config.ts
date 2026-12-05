@@ -6,7 +6,11 @@ import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 
 export default defineConfig({
 	define: {
-		'process.env.NODE_ENV': process.env.NODE_ENV === 'production' ? '"production"' : '"development"'
+		'process.env.NODE_ENV':
+			process.env.NODE_ENV === 'production' ? '"production"' : '"development"',
+		// Bump the service-worker URL on every build. This bypasses stale CDN/
+		// browser copies of service-worker.js after a deployment.
+		__APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? Date.now().toString(36))
 	},
 	plugins: [
 		tailwindcss(),
@@ -39,7 +43,10 @@ export default defineConfig({
 				globPatterns: [
 					'client/**/*.{js,css,ico,png,svg,webp,webmanifest}',
 					'prerendered/**/*.{html,json}'
-				]
+				],
+				// iOS can time out installing a worker that precaches every route
+				// chunk. Keep the app shell in precache and cache route chunks on demand.
+				globIgnores: ['client/_app/immutable/nodes/**', 'client/_app/immutable/chunks/**']
 			},
 
 			manifest: {

@@ -70,16 +70,13 @@ media-proxy.
 3. **Гидратация.** Dexie/liveQuery; `/books/[bookId]/+layout.ts` фоново
    вызывает `syncBookDetails`/`syncUserData`; root layout подписывается на
    сессию, синкает при входе и `online`, применяет зеркала из `site_settings`.
-4. **Навигация.** View Transitions; `afterNavigate` кэширует HTML только если
-   путь не в `PAGE_CACHE_DENYLIST` (`/admin`, `/auth`, `/bookmarks`,
-   `/history`, `/profile`, `/settings`, `/subscription`, `/broadcasts`,
-   `/feedback`, `/api`).
-5. **PWA.** SW регистрируется вручную; страницы — NetworkFirst с тем же
-   denylist, аудио — CacheFirst.
-
-Следствие offline-first: `/bookmarks`, `/history`, `/downloads`, `/settings`,
-`/auth` не отдают контент в HTML. Остальные страницы имеют SSR, включая
-публичный сайт и трансляции.
+4. **Навигация.** View Transitions; `afterNavigate` кэширует HTML в публичный
+   `pages-cache` или, для авторизованных разделов, в `pages-auth-cache`.
+   `/api` и `/auth` не кэшируются; auth-кэш чистится при logout/смене
+   пользователя.
+5. **PWA.** SW регистрируется вручную по URL с build-версией; навигация —
+   cache-first с фоновым обновлением, таймаут сети 2.5 с; аудио, изображения
+   и видео — CacheFirst.
 
 ## 3. Слои и границы
 
@@ -182,13 +179,23 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 
 ### 5.5. Service worker и page cache
 
-- precache `__WB_MANIFEST` (без `.webm`-видео);
-- NavigationRoute NetworkFirst 3 с, 200, denylist из `PAGE_CACHE_DENYLIST`;
-  fallback: точный кэш → `/` → offline HTML;
-- audio CacheFirst, RangeRequests (только same-origin или CORS-запросы), 40 записей/30 дней;
+- установка SW не делает precache (iOS иначе десятки секунд не активирует worker);
+- plain navigation fetch: cache-first, фоновое обновление, таймаут 2.5 с;
+  fallback: offline HTML; ошибки Cloudflare 5xx не считаются страницей;
+- `pages-cache` — публичные страницы; `pages-auth-cache` — авторизованные
+  разделы, чистится при logout/смене пользователя;
+- клиент прогревает публичные страницы сразу, auth-разделы — после входа
+  и повторно при появлении сети; прогресс виден глобально и в настройках,
+  сохранение можно поставить на паузу/продолжить (localStorage);
+- в томе без сети неcкачанные главы disabled; скачанные остаются playable;
+- audio CacheFirst, RangeRequests, 40 записей/30 дней; image CacheFirst;
+  video CacheFirst через same-origin media proxy, 4 записи/30 дней;
 - install `skipWaiting`, activate `clients.claim`;
-- `afterNavigate` использует тот же denylist, поэтому personal/subscription/
-  broadcasts/api не попадают в pages-cache.
+- `/service-worker.js` отдаётся с `no-cache, no-store`, а регистрация использует
+  `?v=<build-id>` — иначе CDN может отдать старый SW;
+- при `offline` SPA-переход отменяется и выполняется full navigation через SW;
+  offline-баннер центрирован и закрывается, safe-area учтена в mobile header
+  и burger-меню.
 
 ### 5.6. Auth cache
 
@@ -407,7 +414,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
-- PWA: manifest #09090b, manual register, pages denylist, audio cache.
+- PWA: manifest #09090b, versioned SW registration, public/auth page caches,
+  image/audio/video cache, мгновенный offline fallback, safe-area и статус-баннер без сети.
 - OG: OpenGraphMeta на книге/томе; у трансляции — ручные meta; sitemap
   только книги/тома; robots закрывает admin/api; `lang=ru`.
 

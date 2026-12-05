@@ -48,6 +48,7 @@
 		type PlaybackRate
 	} from './settings-helpers';
 	import { strings } from '$lib/constants/strings';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import type { SiteMirror } from '$lib/types/site';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
@@ -451,6 +452,47 @@
 						aria-label="Использовано дискового пространства"
 						class="h-2"
 					/>
+				</div>
+
+				<Separator />
+
+				<!-- PWA page prefetch progress -->
+				<div class="space-y-3">
+					<div class="flex items-center justify-between gap-3">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium">Сохранение страниц PWA</span>
+							<p class="text-xs text-muted-foreground">
+								{offlinePages.state.status === 'done'
+									? 'Все страницы сохранены для офлайна'
+									: offlinePages.state.paused
+										? 'Сохранение приостановлено'
+										: offlinePages.state.status === 'running'
+											? 'Страницы сохраняются в фоне'
+											: 'Ожидание запуска'}
+							</p>
+						</div>
+						<Badge variant="secondary" class="shrink-0 font-mono text-xs">
+							{offlinePages.state.completed}/{offlinePages.state.total}
+						</Badge>
+					</div>
+					<Progress
+						value={offlinePages.state.total
+							? (offlinePages.state.completed / offlinePages.state.total) * 100
+							: 0}
+						aria-label="Прогресс сохранения страниц PWA"
+						class="h-2"
+					/>
+					{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() =>
+								offlinePages.state.paused ? offlinePages.resume() : offlinePages.pause()}
+						>
+							{offlinePages.state.paused ? 'Продолжить' : 'Остановить'}
+						</Button>
+					{/if}
 				</div>
 
 				<Separator />
