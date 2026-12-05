@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/utils';
 	import { getMediaUrlCandidates } from '$lib/utils/mirror';
+	import { isImageReady, markImageReady } from '$lib/client/image-cache-state';
 
 	interface Props {
 		src: string | null | undefined;
@@ -38,15 +39,30 @@
 	const candidates = $derived(getMediaUrlCandidates(src));
 	let candidateIndex = $state(0);
 	let imageFailed = $state(false);
+	let hasLoadedBefore = $state(
+		untrack(() => (typeof window !== 'undefined' && src ? isImageReady(src) : false))
+	);
 	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
 
 	$effect(() => {
 		void src;
 		candidateIndex = 0;
 		imageFailed = false;
+		hasLoadedBefore = typeof window !== 'undefined' && src ? isImageReady(src) : false;
 	});
 
 	onMount(() => {
+		if (!hasLoadedBefore && src && typeof caches !== 'undefined') {
+			void caches
+				.match(src)
+				.then((hit) => {
+					if (hit) {
+						hasLoadedBefore = true;
+						markImageReady(src);
+					}
+				})
+				.catch(() => {});
+		}
 		const retry = () => {
 			if (!navigator.onLine || !resolvedSrc) return;
 			candidateIndex = 0;
@@ -67,6 +83,8 @@
 
 	function handleImageLoad() {
 		imageFailed = false;
+		hasLoadedBefore = true;
+		markImageReady(src);
 	}
 
 	$effect(() => {
@@ -85,7 +103,7 @@
 </script>
 
 <div class={cn('relative overflow-hidden bg-muted', className)}>
-	{#if blurhash}
+	{#if blurhash && (!hasLoadedBefore || imageFailed)}
 		<canvas
 			bind:this={canvas}
 			width={32}

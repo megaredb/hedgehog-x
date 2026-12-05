@@ -1,4 +1,5 @@
 import { cachePage, isPageCached } from './page-cache';
+import { markImageReady } from './image-cache-state';
 
 export type OfflinePagesStatus = 'idle' | 'preparing' | 'running' | 'paused' | 'done';
 
@@ -95,10 +96,14 @@ async function probeBytes(url: string): Promise<number> {
 async function cacheImage(url: string): Promise<number> {
 	const cache = await caches.open('image-cache');
 	const existing = await cache.match(url);
-	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	if (existing) {
+		markImageReady(url);
+		return Number(existing.headers.get('content-length') ?? 0) || 1;
+	}
 	const response = await fetch(offlineFetchUrl(url));
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(url, response.clone());
+		markImageReady(url);
 		return Number(response.headers.get('content-length') ?? 0) || 1;
 	}
 	return 0;
@@ -111,6 +116,7 @@ async function cacheVideo(url: string): Promise<number> {
 	const response = await fetch(offlineFetchUrl(url));
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(url, response.clone());
+
 		return Number(response.headers.get('content-length') ?? 0) || 1;
 	}
 	return 0;
@@ -123,6 +129,7 @@ async function cacheAudio(url: string): Promise<number> {
 	const response = await fetch(offlineFetchUrl(url));
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(url, response.clone());
+
 		return Number(response.headers.get('content-length') ?? 0) || 1;
 	}
 	return 0;
