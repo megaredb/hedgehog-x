@@ -434,11 +434,14 @@
 			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
 				<div
 					class="h-full rounded-full bg-primary transition-[width] duration-300"
-					style="width: {offlinePages.state.bytesTotal
-						? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
-						: offlinePages.state.total
-							? (offlinePages.state.completed / offlinePages.state.total) * 100
-							: 0}%"
+					style="width: {Math.min(
+						100,
+						offlinePages.state.bytesTotal
+							? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+							: offlinePages.state.total
+								? (offlinePages.state.completed / offlinePages.state.total) * 100
+								: 0
+					)}%"
 				></div>
 			</div>
 			<div

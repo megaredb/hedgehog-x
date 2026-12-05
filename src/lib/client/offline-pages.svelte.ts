@@ -158,6 +158,7 @@ async function run(): Promise<void> {
 		try {
 			const bytes = await execute(task);
 			if (token === generation) {
+				if (!task.bytes && bytes > 0) state.bytesTotal += bytes;
 				state.bytesDone += task.bytes || bytes || 0;
 			}
 		} catch {
@@ -303,7 +304,7 @@ export const offlinePages = {
 		return state;
 	},
 	get label() {
-		return offlinePageLabel(state.currentPath);
+		return state.currentLabel ?? offlinePageLabel(state.currentPath);
 	},
 	start(authenticatedNow: boolean, isAdmin = false, userId: string | null = null): void {
 		begin(authenticatedNow, isAdmin, userId);

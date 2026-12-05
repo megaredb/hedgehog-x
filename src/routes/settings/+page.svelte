@@ -491,11 +491,14 @@
 						</Badge>
 					</div>
 					<Progress
-						value={offlinePages.state.bytesTotal
-							? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
-							: offlinePages.state.total
-								? (offlinePages.state.completed / offlinePages.state.total) * 100
-								: 0}
+						value={Math.min(
+							100,
+							offlinePages.state.bytesTotal
+								? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+								: offlinePages.state.total
+									? (offlinePages.state.completed / offlinePages.state.total) * 100
+									: 0
+						)}
 						aria-label="Прогресс сохранения данных PWA"
 						class="h-2"
 					/>
