@@ -163,6 +163,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		versionId: string;
 		progressSeconds: number;
 		isCompleted: boolean;
+		updatedAt: number;
 	}> = [];
 	for (const raw of Array.isArray(source.progressUpdates) ? source.progressUpdates : []) {
 		const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
@@ -177,11 +178,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			if (errors.length < 5) errors.push('Invalid progress update');
 			continue;
 		}
+		const rawUpdatedAt = typeof item?.updatedAt === 'number' ? item.updatedAt : 0;
+		const updatedAt =
+			Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0
+				? Math.min(rawUpdatedAt, Date.now() + 5 * 60_000)
+				: Date.now();
 		progress.push({
 			chapterId,
 			versionId: normalizeVersionId(item?.versionId),
 			progressSeconds: Math.floor(progressSeconds),
-			isCompleted: item?.isCompleted === true
+			isCompleted: item?.isCompleted === true,
+			updatedAt
 		});
 	}
 
@@ -363,7 +370,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						versionId: item.versionId,
 						progressSeconds: item.progressSeconds,
 						isCompleted: item.isCompleted,
-						updatedAt: new Date()
+						updatedAt: new Date(item.updatedAt)
 					})
 					.onConflictDoUpdate({
 						target: [
@@ -372,10 +379,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 							listeningProgress.versionId
 						],
 						set: {
-							progressSeconds: sql`GREATEST(${listeningProgress.progressSeconds}, ${item.progressSeconds})`,
+							// Position is last-write-wins by the moment it was heard, so a rewind
+							// on a newer device is not overridden by an older GREATEST value.
+							progressSeconds: item.progressSeconds,
 							isCompleted: sql`COALESCE(${listeningProgress.isCompleted}, false) OR ${item.isCompleted}`,
-							updatedAt: new Date()
-						}
+							updatedAt: new Date(item.updatedAt)
+						},
+						setWhere: sql`${listeningProgress.updatedAt} < ${new Date(item.updatedAt)}`
 					});
 			}
 

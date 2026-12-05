@@ -7,12 +7,17 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ params }) => {
 	const volumeId = params.volumeId;
 	if (!volumeId) return json({ error: 'Not found' }, { status: 404 });
-	const [[likesRow], [secondsRow]] = await Promise.all([
+	const [likeRows, [secondsRow]] = await Promise.all([
 		db
-			.select({ value: count() })
+			.select({
+				chapterId: chapterLikes.chapterId,
+				versionId: chapterLikes.versionId,
+				count: count()
+			})
 			.from(chapterLikes)
 			.innerJoin(chapters, eq(chapterLikes.chapterId, chapters.id))
-			.where(eq(chapters.volumeId, volumeId)),
+			.where(eq(chapters.volumeId, volumeId))
+			.groupBy(chapterLikes.chapterId, chapterLikes.versionId),
 		db
 			.select({ value: sum(listeningSessions.listenedSeconds) })
 			.from(listeningSessions)
@@ -20,7 +25,13 @@ export const GET: RequestHandler = async ({ params }) => {
 	]);
 	return json(
 		{
-			likes: Number(likesRow?.value ?? 0),
+			likes: likeRows.reduce((sum, row) => sum + Number(row.count ?? 0), 0),
+			chapterLikes: Object.fromEntries(
+				likeRows.map((row) => [
+					row.versionId === 'default' ? row.chapterId : `${row.chapterId}::${row.versionId}`,
+					Number(row.count ?? 0)
+				])
+			),
 			listenedSeconds: Number(secondsRow?.value ?? 0)
 		},
 		{ headers: { 'Cache-Control': 'public, max-age=5, stale-while-revalidate=30' } }

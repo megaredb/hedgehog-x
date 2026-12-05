@@ -157,6 +157,39 @@
 		return downloads.isDownloaded(audioVersionKey(chapter.id, activeVersionId));
 	}
 
+	let remoteLikeCounts = $state<Record<string, number>>({});
+
+	$effect(() => {
+		const volumeId = volume?.id;
+		if (!volumeId) return;
+		let cancelled = false;
+		const load = async () => {
+			try {
+				const response = await fetch(`/api/volumes/${encodeURIComponent(volumeId)}/stats`, {
+					cache: 'no-store'
+				});
+				if (!response.ok) return;
+				const data = (await response.json()) as { chapterLikes?: Record<string, number> };
+				if (!cancelled && data.chapterLikes) remoteLikeCounts = data.chapterLikes;
+			} catch {
+				// Keep the last counts while offline.
+			}
+		};
+		void load();
+		const refresh = () => {
+			if (typeof navigator === 'undefined' || navigator.onLine) void load();
+		};
+		window.addEventListener('focus', refresh);
+		window.addEventListener('online', refresh);
+		window.addEventListener('hedgehog:user-data-synced', refresh);
+		return () => {
+			cancelled = true;
+			window.removeEventListener('focus', refresh);
+			window.removeEventListener('online', refresh);
+			window.removeEventListener('hedgehog:user-data-synced', refresh);
+		};
+	});
+
 	const versionLikesMap = $derived(
 		new Map(
 			chapterVersionLikes.map((item) => [
@@ -222,16 +255,28 @@
 		const key = audioVersionKey(chapter.id, activeVersionId);
 		const baseCount =
 			likeCountOverrides[key] ??
+			remoteLikeCounts[audioVersionKey(chapter.id, activeVersionId)] ??
 			versionLikesMap.get(key) ??
 			(activeVersionId === 'default' ? chapter.likesCount : 0);
 		const result = await likeService.toggleChapterLike(chapter.id, baseCount, activeVersionId);
 		likeCountOverrides[key] = result.likesCount;
+		window.dispatchEvent(
+			new CustomEvent('hedgehog:chapter-like-changed', {
+				detail: {
+					volumeId: volume?.id,
+					chapterId: chapter.id,
+					versionId: activeVersionId,
+					liked: result.liked
+				}
+			})
+		);
 	}
 
 	function likesFor(chapter: OfflineChapter): number {
 		const key = audioVersionKey(chapter.id, activeVersionId);
 		return (
 			likeCountOverrides[key] ??
+			remoteLikeCounts[audioVersionKey(chapter.id, activeVersionId)] ??
 			versionLikesMap.get(key) ??
 			(activeVersionId === 'default' ? chapter.likesCount : 0)
 		);

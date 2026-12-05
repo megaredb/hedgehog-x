@@ -131,7 +131,8 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 					chapterId: p.baseChapterId ?? p.chapterId,
 					versionId: p.versionId ?? 'default',
 					progressSeconds: p.progressSeconds,
-					isCompleted: p.isCompleted
+					isCompleted: p.isCompleted,
+					updatedAt: p.updatedAt ?? Date.now()
 				})),
 				historyUpdates: history.slice(start, end).map((h) => ({
 					id: h.id,
@@ -175,6 +176,12 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 
 async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
 	try {
+		// Send the current in-memory position before reading the server snapshot.
+		// Otherwise a periodic pull could replace a newer local position with an
+		// older server row before the 30s progress batch is flushed.
+		if (typeof navigator !== 'undefined' && navigator.onLine) {
+			await progressSync.flushImmediately().catch(() => {});
+		}
 		const res = await fetchFn('/api/user/sync', {
 			headers: { Accept: 'application/json' }
 		});

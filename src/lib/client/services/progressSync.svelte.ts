@@ -10,6 +10,7 @@ interface ProgressUpdate {
 	versionId: string;
 	progressSeconds: number;
 	isCompleted: boolean;
+	updatedAt: number;
 }
 
 class ProgressSyncService {
@@ -46,7 +47,8 @@ class ProgressSyncService {
 			chapterId,
 			versionId,
 			progressSeconds,
-			isCompleted
+			isCompleted,
+			updatedAt: Date.now()
 		});
 
 		if (!this.pendingOwnerPromise) {

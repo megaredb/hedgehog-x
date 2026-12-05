@@ -16,6 +16,7 @@
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
+	import { progressSync } from '$lib/client/services/progressSync.svelte';
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
@@ -328,6 +329,30 @@
 			(session.user as { role?: string } | undefined)?.role === 'admin',
 			userId
 		);
+	});
+
+	// Pull remote changes while the app is foreground. This keeps likes and
+	// progress in sync across devices without a server-driven stats stream.
+	$effect(() => {
+		if (!browser) return;
+		const refresh = async () => {
+			if (!navigator.onLine || !session.user?.id) return;
+			await progressSync.flushImmediately().catch(() => {});
+			await syncService.syncUserData();
+			window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+		};
+		const onFocus = () => void refresh();
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible') void refresh();
+		};
+		window.addEventListener('focus', onFocus);
+		document.addEventListener('visibilitychange', onVisibility);
+		const timer = window.setInterval(refresh, 60_000);
+		return () => {
+			window.removeEventListener('focus', onFocus);
+			document.removeEventListener('visibilitychange', onVisibility);
+			window.clearInterval(timer);
+		};
 	});
 
 	// A reconnect must also refresh server data, not only flush local queues.

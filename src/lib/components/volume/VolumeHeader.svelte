@@ -100,23 +100,30 @@
 			}
 		};
 		void load();
+		const onLikeChanged = (event: Event) => {
+			const detail = (event as CustomEvent<{ liked?: boolean; volumeId?: string }>).detail;
+			if (!detail || (detail.volumeId && detail.volumeId !== volumeId)) return;
+			if (typeof detail.liked === 'boolean') {
+				totalLikes = Math.max(0, totalLikes + (detail.liked ? 1 : -1));
+			}
+			window.setTimeout(() => void load(), 900);
+		};
+		window.addEventListener('hedgehog:chapter-like-changed', onLikeChanged);
 		return () => {
 			cancelled = true;
+			window.removeEventListener('hedgehog:chapter-like-changed', onLikeChanged);
 		};
 	});
 
 	$effect(() => {
 		const volumeId = volume?.id;
 		if (!volumeId) return;
-		let lastPosition = audioStore.currentTime;
 		const timer = window.setInterval(() => {
-			const current = audioStore.currentTime;
 			if (audioStore.isPlaying && audioStore.currentTrack?.volumeId === volumeId) {
-				const delta = current - lastPosition;
-				// Count only continuous playback; seeks/buffering jumps are not listening time.
-				if (delta > 0 && delta < 5) totalListenedSeconds += delta;
+				// Wall-clock tick: statistics visibly advance every second while this
+				// listener is playing, independent of provider timestamp granularity.
+				totalListenedSeconds += 1;
 			}
-			lastPosition = current;
 		}, 1000);
 		return () => window.clearInterval(timer);
 	});
