@@ -94,7 +94,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			]
 		: [];
 	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
-	const canManage = isAdmin || isHost;
+	const canManage = isAdmin || (isHost && subscribed);
 	const hostBookmarks = state.hostUserId
 		? await db
 				.select({

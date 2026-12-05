@@ -244,7 +244,7 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.
   В QR-модалке GRAM/TON при подключённом Telegram/Walt-кошельке
   показывается кнопка перехода в это приложение с адресом получателя
-  (`tg://sendgrams?to=...` или `ton://transfer/<address>`).
+  (`tg://sendgrams?to=...` или `https://t.me/walt/start?startapp=send-<address>`).
 - Админка: `admin/ConfirmDeleteForm`, `admin/content/{BookDialog,ChapterDialog,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker,HomeMediaPositionEditor}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,

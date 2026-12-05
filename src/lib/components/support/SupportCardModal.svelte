@@ -62,7 +62,7 @@
 		if (walletBrand === 'walt') {
 			return {
 				label: 'Walt',
-				href: `ton://transfer/${encodeURIComponent(compactValue)}`
+				href: `https://t.me/walt/start?startapp=send-${encodeURIComponent(compactValue)}`
 			};
 		}
 		return { label: 'Telegram', href: `tg://sendgrams?to=${encodeURIComponent(compactValue)}` };

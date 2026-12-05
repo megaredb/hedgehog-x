@@ -9,9 +9,7 @@ import {
 	volumes,
 	books
 } from '$lib/server/db/schema';
-import { isAdminRole } from '$lib/server/admin';
-import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
-import { loadFeatureSettings } from '$lib/server/site-settings';
+import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
 import { uploadImage } from '$lib/server/storage/r2';
 import { parseMoscowLocalDateTime } from '$lib/utils/time';
 import type { Actions, PageServerLoad } from './$types';
@@ -26,10 +24,7 @@ function text(form: FormData, key: string, maxLength = 5000): string {
 }
 
 async function userCanHost(userId: string, role: string | null | undefined): Promise<boolean> {
-	if (isAdminRole(role)) return true;
-	const features = await loadFeatureSettings();
-	if (features.broadcastCreateAll) return true;
-	return Boolean((await getSubscriptionSummary(userId)).active);
+	return canCreateCommunityBroadcast(userId, role);
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -241,6 +236,9 @@ export const actions: Actions = {
 	updateBroadcast: async ({ request, locals }) => {
 		const currentUser = locals.user;
 		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		if (!(await userCanHost(currentUser.id, currentUser.role))) {
+			return fail(403, { error: 'Нужна активная подписка' });
+		}
 		const form = await request.formData();
 		const id = text(form, 'id', 36);
 		const [existing] = await db

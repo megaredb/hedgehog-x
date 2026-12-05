@@ -12,9 +12,11 @@ import {
 	markBroadcastStarted,
 	syncBroadcast
 } from '$lib/server/broadcasts';
-import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
-import { loadFeatureSettings } from '$lib/server/site-settings';
+import {
+	canCreateCommunityBroadcast,
+	canManageCommunityBroadcast
+} from '$lib/server/subscription-access';
 import { deleteFromStorage } from '$lib/server/storage/r2';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -71,10 +73,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const subscriptionActive = currentUser
 		? Boolean((await getSubscriptionSummary(currentUser.id)).active)
 		: false;
-	const isAdmin = Boolean(currentUser && isAdminRole(currentUser.role));
-	const featureSettings = await loadFeatureSettings();
 	const canHost = Boolean(
-		currentUser && (subscriptionActive || isAdmin || featureSettings.broadcastCreateAll)
+		currentUser && (await canCreateCommunityBroadcast(currentUser.id, currentUser.role))
 	);
 
 	const [broadcastItems, myRows] = await Promise.all([
@@ -108,6 +108,9 @@ export const actions: Actions = {
 	startBroadcast: async ({ request, locals }) => {
 		const currentUser = locals.user;
 		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
+			return fail(403, { error: 'Нужна активная подписка' });
+		}
 		const id = text(await request.formData(), 'id', 36);
 		const state = await loadBroadcastState(id);
 		if (!state) return fail(404, { error: 'Трансляция не найдена' });
@@ -122,6 +125,9 @@ export const actions: Actions = {
 	endBroadcast: async ({ request, locals }) => {
 		const currentUser = locals.user;
 		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
+			return fail(403, { error: 'Нужна активная подписка' });
+		}
 		const id = text(await request.formData(), 'id', 36);
 		const state = await loadBroadcastState(id);
 		if (!state) return fail(404, { error: 'Трансляция не найдена' });
@@ -135,6 +141,9 @@ export const actions: Actions = {
 	deleteBroadcast: async ({ request, locals }) => {
 		const currentUser = locals.user;
 		if (!currentUser) return fail(401, { error: 'Требуется вход' });
+		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
+			return fail(403, { error: 'Нужна активная подписка' });
+		}
 		const id = text(await request.formData(), 'id', 36);
 		const [existing] = await db
 			.select({
