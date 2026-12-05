@@ -90,7 +90,9 @@
 	});
 
 	function partNumber(chapter: OfflineChapter): number {
-		if (!chapter.parentChapterId) return 0;
+		if (!chapter.parentChapterId) {
+			return (childrenByParent.get(chapter.id)?.length ?? 0) > 0 ? 1 : 0;
+		}
 		const siblings = childrenByParent.get(chapter.parentChapterId) ?? [];
 		return siblings.findIndex((item) => item.id === chapter.id) + 2;
 	}
@@ -412,8 +414,6 @@
 		<ul class="divide-y divide-border/40">
 			{#each displayChapters as chapter (chapter.id)}
 				{@const versionTrack = versionTrackFor(chapter.id)}
-				{@const isPart = Boolean(chapter.parentChapterId)}
-				{@const partCount = childrenByParent.get(chapter.id)?.length ?? 0}
 				{@const partIndex = partNumber(chapter)}
 				{@const isAvailable = isDefaultVersion || !!versionTrack}
 				{@const isPlayable = isChapterPlayable(chapter)}
@@ -437,10 +437,7 @@
 						? Math.min(100, Math.max(0, (currentTrackTime / effectiveDuration) * 100))
 						: 0}
 
-				<li
-					class="relative {isPart ? 'ml-4 border-l-2 border-primary/25 sm:ml-6' : ''}"
-					id={`chapter-${chapter.id}`}
-				>
+				<li class="relative" id={`chapter-${chapter.id}`}>
 					<div
 						role="button"
 						tabindex={isPlayable ? 0 : -1}
@@ -504,7 +501,7 @@
 									<Play class="ml-0.5 h-4 w-4 fill-current" />
 								{:else}
 									<span class="group-hover:hidden"
-										>{isPart ? partIndex : chapter.chapterNumber}</span
+										>{partIndex > 0 ? partIndex : chapter.chapterNumber}</span
 									>
 									<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
 								{/if}
@@ -518,15 +515,9 @@
 										: 'text-foreground'}"
 								>
 									{displayTitle}
-									{#if partCount > 0}
+									{#if partIndex > 0}
 										<span
 											class="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-										>
-											{partCount + 1} части
-										</span>
-									{:else if isPart}
-										<span
-											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
 										>
 											Часть {partIndex}
 										</span>

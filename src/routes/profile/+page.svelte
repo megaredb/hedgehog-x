@@ -3,7 +3,9 @@
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import {
+		Camera,
 		Link2Off,
+		Pencil,
 		Plus,
 		LogOut,
 		Trash2,
@@ -14,6 +16,8 @@
 	} from '@lucide/svelte';
 	import { online } from 'svelte/reactivity/window';
 	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
+	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
 	import { useSession } from '$lib/client/session.svelte';
 	import { useAccounts } from '$lib/client/accounts.svelte';
@@ -43,6 +47,56 @@
 	let showDonationAmount = $state(untrack(() => data.donorPrivacy?.showDonationAmount ?? false));
 	let savingPrivacy = $state(false);
 	let privacyStatus = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+	let editProfileOpen = $state(false);
+	let editName = $state('');
+	let editFile = $state<File | null>(null);
+	let editPreview = $state<string | null>(null);
+	let editRemoveAvatar = $state(false);
+	let editSaving = $state(false);
+	let editError = $state<string | null>(null);
+
+	function openProfileEditor() {
+		editName = session.user?.name ?? '';
+		editFile = null;
+		editRemoveAvatar = false;
+		editError = null;
+		if (editPreview) URL.revokeObjectURL(editPreview);
+		editPreview = null;
+		editProfileOpen = true;
+	}
+
+	function handleProfileFile(event: Event) {
+		const file = (event.currentTarget as HTMLInputElement).files?.[0] ?? null;
+		editFile = file;
+		editRemoveAvatar = false;
+		if (editPreview) URL.revokeObjectURL(editPreview);
+		editPreview = file ? URL.createObjectURL(file) : null;
+	}
+
+	async function saveProfile() {
+		if (editSaving || !isOnline) return;
+		editSaving = true;
+		editError = null;
+		try {
+			const body = new FormData();
+			body.set('name', editName);
+			if (editFile) body.set('avatar', editFile);
+			if (editRemoveAvatar) body.set('removeAvatar', 'true');
+			const response = await fetch('/api/user/profile', { method: 'POST', body });
+			const result = (await response.json().catch(() => ({}))) as { error?: string };
+			if (!response.ok) {
+				editError = result.error ?? 'Не удалось сохранить профиль';
+				return;
+			}
+			await session.refetch();
+			editProfileOpen = false;
+		} catch {
+			editError = 'Ошибка сети при сохранении профиля';
+		} finally {
+			editSaving = false;
+		}
+	}
 
 	async function saveDonorPrivacy(nextShowInList: boolean, nextShowAmount: boolean) {
 		if (savingPrivacy || !isOnline) return;
@@ -282,7 +336,19 @@
 						{/if}
 					</div>
 					<div class="min-w-0">
-						<p class="truncate text-xl font-semibold">{session.user.name}</p>
+						<div class="flex flex-wrap items-center gap-2">
+							<p class="truncate text-xl font-semibold">{session.user.name}</p>
+							<Button
+								size="sm"
+								variant="outline"
+								class="gap-1.5"
+								onclick={openProfileEditor}
+								disabled={!isOnline}
+							>
+								<Pencil class="h-3.5 w-3.5" />
+								Изменить
+							</Button>
+						</div>
 						{#if lastProvider}
 							<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
 								<span class="inline-block size-2 rounded-full bg-emerald-500"></span>
@@ -554,6 +620,87 @@
 					<p class="mt-3 text-center text-sm text-destructive">{unlinkError}</p>
 				{/if}
 			</ConfirmModal>
+
+			<BaseModal
+				bind:open={editProfileOpen}
+				title="Изменить профиль"
+				description="Имя и аватар будут показываться при любом способе входа. Данные Telegram и Discord сохраняются отдельно."
+				widthClass="sm:max-w-md"
+			>
+				<div class="space-y-4">
+					<div class="flex items-center gap-4">
+						<div
+							class="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border/60 bg-muted"
+						>
+							{#if editPreview || session.user.image}
+								<img
+									src={editPreview || session.user.image}
+									alt=""
+									class="h-full w-full object-cover"
+								/>
+							{:else}
+								<div class="flex h-full items-center justify-center text-muted-foreground">
+									<UserRound class="h-8 w-8" />
+								</div>
+							{/if}
+						</div>
+						<div class="space-y-2">
+							<label
+								for="profile-avatar-input"
+								class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium transition hover:bg-muted"
+							>
+								<Camera class="h-3.5 w-3.5" />
+								Сменить аватар
+							</label>
+							<input
+								id="profile-avatar-input"
+								type="file"
+								accept="image/png,image/jpeg,image/webp,image/gif"
+								class="sr-only"
+								onchange={handleProfileFile}
+							/>
+							{#if editFile || editRemoveAvatar}
+								<button
+									type="button"
+									class="block text-[11px] text-muted-foreground underline"
+									onclick={() => {
+										editFile = null;
+										editRemoveAvatar = true;
+										if (editPreview) URL.revokeObjectURL(editPreview);
+										editPreview = null;
+									}}
+								>
+									Вернуть аватар платформы
+								</button>
+							{/if}
+						</div>
+					</div>
+
+					<div class="space-y-1.5">
+						<Label for="profile-name-input">Имя</Label>
+						<Input
+							id="profile-name-input"
+							bind:value={editName}
+							maxlength={80}
+							placeholder="Как вас показывать"
+						/>
+						<p class="text-[11px] text-muted-foreground">
+							Оставьте пустым, чтобы вернуть имя платформы.
+						</p>
+					</div>
+
+					{#if editError}
+						<p class="text-sm text-destructive">{editError}</p>
+					{/if}
+
+					<div class="flex justify-end gap-2">
+						<Button variant="outline" onclick={() => (editProfileOpen = false)}>Отмена</Button>
+						<Button onclick={saveProfile} disabled={editSaving || !isOnline}>
+							{editSaving ? 'Сохраняем…' : 'Сохранить'}
+						</Button>
+					</div>
+				</div>
+			</BaseModal>
 		{:else if !isOnline}
 			<section
 				class="mt-8 rounded-2xl border border-border/60 bg-card p-6 text-sm text-muted-foreground"

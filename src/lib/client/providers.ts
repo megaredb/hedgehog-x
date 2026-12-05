@@ -52,6 +52,8 @@ export function providerLabel(id: string): string {
 export type SessionUser = {
 	name?: string | null;
 	image?: string | null;
+	customName?: string | null;
+	customAvatar?: string | null;
 	telegramAvatar?: string | null;
 	telegramOidcUsername?: string | null;
 	discordAvatar?: string | null;

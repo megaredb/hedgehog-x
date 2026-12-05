@@ -41,6 +41,25 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 
 export type { SessionData };
 
+function applyCustomProfile(data: SessionData | null): SessionData | null {
+	if (!data?.user) return data;
+	const raw = data.user as typeof data.user & {
+		customName?: string | null;
+		customAvatar?: string | null;
+	};
+	const customName = raw.customName?.trim();
+	const customAvatar = raw.customAvatar?.trim();
+	if (!customName && !customAvatar) return data;
+	return {
+		...data,
+		user: {
+			...raw,
+			name: customName || raw.name,
+			image: customAvatar || raw.image
+		}
+	};
+}
+
 export interface SessionError {
 	message?: string;
 	status?: number;
@@ -67,7 +86,7 @@ export function useSession() {
 	const cached = loadCachedSession();
 	const serverState = atom.get() as unknown as SessionState;
 
-	const initialData = serverState?.data ?? cached;
+	const initialData = applyCustomProfile(serverState?.data ?? cached);
 	let data = $state<SessionData | null>(initialData);
 	let error = $state<SessionError | null>(serverState?.error ?? null);
 	let isPending = $state(initialData ? false : (serverState?.isPending ?? true));
@@ -78,7 +97,7 @@ export function useSession() {
 		let nextUserId: string | null | undefined;
 
 		if (state.data) {
-			data = state.data;
+			data = applyCustomProfile(state.data);
 			error = null;
 			isPending = false;
 			nextUserId = state.data.user?.id ?? null;

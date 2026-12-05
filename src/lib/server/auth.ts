@@ -91,6 +91,8 @@ export const auth = betterAuth({
 	// Additional user profile fields stored separately for Telegram & Discord
 	user: {
 		additionalFields: {
+			customName: { type: 'string' },
+			customAvatar: { type: 'string' },
 			telegramAvatar: { type: 'string' },
 			telegramOidcUsername: { type: 'string' },
 			discordAvatar: { type: 'string' },

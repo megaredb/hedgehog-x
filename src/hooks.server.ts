@@ -76,7 +76,15 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 
 	if (session) {
 		event.locals.session = session.session;
-		event.locals.user = session.user;
+		const rawUser = session.user as typeof session.user & {
+			customName?: string | null;
+			customAvatar?: string | null;
+		};
+		event.locals.user = {
+			...rawUser,
+			name: rawUser.customName?.trim() || rawUser.name,
+			image: rawUser.customAvatar?.trim() || rawUser.image
+		};
 
 		if (!building) {
 			const subscription = await getSubscriptionRecord(session.user.id).catch(() => null);

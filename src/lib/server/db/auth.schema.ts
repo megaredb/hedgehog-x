@@ -7,6 +7,9 @@ export const user = pgTable('user', {
 	email: text('email').notNull().unique(),
 	emailVerified: boolean('email_verified').default(false).notNull(),
 	image: text('image'),
+	/** User-defined overrides; provider name/image stay untouched. */
+	customName: text('custom_name'),
+	customAvatar: text('custom_avatar'),
 	createdAt: timestamp('created_at').defaultNow().notNull(),
 	updatedAt: timestamp('updated_at')
 		.defaultNow()

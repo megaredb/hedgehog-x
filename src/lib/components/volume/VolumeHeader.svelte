@@ -9,9 +9,6 @@
 		type OfflineProgress
 	} from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { useSession } from '$lib/client/session.svelte';
-	import { likeService } from '$lib/client/services/likeService';
-	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
 	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
@@ -30,8 +27,9 @@
 		Download as DownloadIcon,
 		ZoomIn,
 		Music,
-		Heart,
 		Clock,
+		Headphones,
+		Heart,
 		BookOpen,
 		HardDrive,
 		CheckCircle2,
@@ -75,11 +73,58 @@
 		serverProgress = []
 	}: Props = $props();
 
-	const session = useSession();
 	const manager = useDownloads();
+	let totalLikes = $state(0);
+	let totalListenedSeconds = $state(0);
+	let statsLoaded = $state(false);
+	let showFullLikes = $state(false);
+	let showFullTime = $state(false);
+
+	$effect(() => {
+		const volumeId = volume?.id;
+		if (!volumeId) return;
+		let cancelled = false;
+		const load = async () => {
+			try {
+				const response = await fetch(`/api/volumes/${encodeURIComponent(volumeId)}/stats`, {
+					cache: 'no-store'
+				});
+				if (!response.ok) return;
+				const data = (await response.json()) as { likes?: number; listenedSeconds?: number };
+				if (cancelled) return;
+				totalLikes = Number(data.likes ?? 0);
+				totalListenedSeconds = Number(data.listenedSeconds ?? 0);
+				statsLoaded = true;
+			} catch {
+				// Keep the last known values while offline.
+			}
+		};
+		void load();
+		const timer = window.setInterval(load, 10_000);
+		return () => {
+			cancelled = true;
+			window.clearInterval(timer);
+		};
+	});
+
+	function compactNumber(value: number, full: boolean): string {
+		if (full) return Math.floor(value).toLocaleString('ru-RU');
+		if (value >= 1_000_000)
+			return `${(value / 1_000_000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м`;
+		if (value >= 1000)
+			return `${(value / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}к`;
+		return String(Math.floor(value));
+	}
+
+	function formatOverallTime(seconds: number, full: boolean): string {
+		const safe = Math.max(0, Math.floor(seconds));
+		if (safe < 60) return `${safe} с`;
+		if (safe < 3600) return `${Math.floor(safe / 60)} мин`;
+		const hours = safe / 3600;
+		return `${compactNumber(hours, full)} ч`;
+	}
 
 	let isLightboxOpen = $state(false);
-	let isGuestModalOpen = $state(false);
 	let isShareModalOpen = $state(false);
 	let isDownloadModalOpen = $state(false);
 	let isDeleteVolumeModalOpen = $state(false);
@@ -93,29 +138,6 @@
 		() => targetBookId
 	);
 	const activeBook = $derived(book ?? liveBookQuery.data);
-
-	const volumeLikeQuery = useDexie(
-		() => (volume?.id ? db.volumeLikes.get(volume.id) : Promise.resolve(undefined)),
-		() => undefined,
-		() => volume?.id
-	);
-	const isLiked = $derived(!!volumeLikeQuery.data);
-
-	const liveVolumeQuery = useDexie(
-		() => (volume?.id ? db.volumes.get(volume.id) : Promise.resolve(undefined)),
-		() => undefined,
-		() => volume?.id
-	);
-	const likesCount = $derived(liveVolumeQuery.data?.likesCount ?? volume?.likesCount ?? 0);
-
-	async function handleToggleLike() {
-		if (!volume?.id) return;
-		if (!session.user) {
-			isGuestModalOpen = true;
-			return;
-		}
-		await likeService.toggleVolumeLike(volume.id, likesCount);
-	}
 
 	const isPlayingThisVolume = $derived(
 		audioStore.isPlaying && audioStore.currentTrack?.volumeId === volume?.id
@@ -473,6 +495,37 @@
 							<span class="font-semibold text-foreground">{listenedStats.percent}%</span>
 							<span class="text-muted-foreground">прослушано</span>
 						</div>
+						<button
+							type="button"
+							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40"
+							onclick={() => (showFullLikes = !showFullLikes)}
+							title={showFullLikes ? 'Показать сокращённо' : 'Показать полностью'}
+							aria-pressed={showFullLikes}
+							aria-label="Всего лайков глав: {statsLoaded
+								? compactNumber(totalLikes, showFullLikes)
+								: 'загрузка'}"
+						>
+							<Heart class="h-3.5 w-3.5 shrink-0 text-rose-500" />
+							<span class="font-semibold text-foreground">
+								{statsLoaded ? compactNumber(totalLikes, showFullLikes) : '—'}
+							</span>
+							<span class="text-muted-foreground">лайков</span>
+						</button>
+						<button
+							type="button"
+							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40"
+							onclick={() => (showFullTime = !showFullTime)}
+							title={showFullTime ? 'Показать сокращённо' : 'Показать полностью'}
+							aria-pressed={showFullTime}
+							aria-label="Всего прослушано: {statsLoaded
+								? formatOverallTime(totalListenedSeconds, showFullTime)
+								: 'загрузка'}"
+						>
+							<Headphones class="h-3.5 w-3.5 shrink-0 text-primary" />
+							<span class="font-semibold text-foreground">
+								{statsLoaded ? formatOverallTime(totalListenedSeconds, showFullTime) : '—'}
+							</span>
+						</button>
 						{#if defaultVolumeSizeBytes > 0}
 							<div
 								class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
@@ -531,27 +584,6 @@
 					<Share2 class="h-4 w-4" />
 					<span>Поделиться</span>
 				</Button>
-
-				<!-- Volume like button -->
-				{#if volume}
-					<Button
-						variant={isLiked ? 'secondary' : 'outline'}
-						size="sm"
-						class="gap-1.5 shadow-sm transition-colors {isLiked
-							? 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400'
-							: 'text-muted-foreground hover:text-foreground'}"
-						onclick={handleToggleLike}
-						aria-label={(isLiked ? 'Убрать лайк' : 'Поставить лайк') + ` ${likesCount}`}
-						title={isLiked ? 'Убрать лайк' : 'Поставить лайк'}
-					>
-						<Heart
-							class="h-4 w-4 transition-transform active:scale-125 {isLiked
-								? 'fill-rose-500 text-rose-500'
-								: ''}"
-						/>
-						<span class="font-medium">{likesCount}</span>
-					</Button>
-				{/if}
 			</div>
 		</div>
 	</div>
@@ -641,7 +673,6 @@
 {/if}
 
 <!-- Guest authorization modal on like attempt -->
-<GuestAuthModal bind:open={isGuestModalOpen} />
 
 <!-- Share modal for volume / chapter timestamp -->
 <ShareModal
