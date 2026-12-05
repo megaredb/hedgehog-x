@@ -113,7 +113,7 @@
 </svelte:head>
 
 <!-- Showcase container -->
-<div class="relative isolate flex w-full flex-1 flex-col overflow-hidden">
+<div class="home-showcase relative isolate flex w-full flex-1 flex-col overflow-hidden">
 	<ShowcaseBackground books={showcaseBooks} {currentIndex} {isVideoPlaying} />
 
 	{#if showcaseBooks.length === 0}

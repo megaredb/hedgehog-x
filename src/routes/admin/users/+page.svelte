@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -58,7 +60,14 @@
 	let adjustDonationSubmitting = $state(false);
 	// eslint-disable-next-line svelte/prefer-writable-derived -- modal needs a writable binding
 	let detailsOpen = $state(false);
-	let subscriptionFilter = $state<SubscriptionFilter>('all');
+	let subscriptionFilter = $state<SubscriptionFilter>(
+		untrack(() => {
+			const value = page.url.searchParams.get('subscription');
+			return ['all', 'active', 'expiring', 'lifetime', 'none', 'blocked'].includes(value ?? '')
+				? (value as SubscriptionFilter)
+				: 'all';
+		})
+	);
 	let roleDrafts = $state<Record<string, string>>({});
 	let roleModalOpen = $state(false);
 	let roleTarget = $state<UserRow | null>(null);
@@ -205,6 +214,19 @@
 		}
 		const query = parts.join('&');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
+		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function setSubscriptionFilter(value: SubscriptionFilter) {
+		subscriptionFilter = value;
+		const params = new SvelteURLSearchParams(window.location.search);
+		if (value === 'all') params.delete('subscription');
+		else params.set('subscription', value);
+		const query = params.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
 			keepFocus: true
@@ -558,6 +580,10 @@
 				onsubmit={handleFiltersSubmit}
 				class="grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_170px_180px_auto_auto]"
 			>
+				<input type="hidden" name="subscription" value={subscriptionFilter} />
+				{#if data.selectedUser}
+					<input type="hidden" name="user" value={data.selectedUser.id} />
+				{/if}
 				<div class="relative">
 					<Search
 						class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground"
@@ -647,7 +673,7 @@
 						tab.value
 							? 'bg-foreground text-background'
 							: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-						onclick={() => (subscriptionFilter = tab.value)}
+						onclick={() => setSubscriptionFilter(tab.value)}
 					>
 						{tab.label}
 						<span class="ml-1 opacity-70">{tab.count}</span>

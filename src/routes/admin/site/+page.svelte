@@ -97,8 +97,9 @@
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let selectedBannerId = $state<string | null>(null);
 	let pickerOpen = $state(false);
-	let pickerType = $state<'image' | 'video'>('image');
+	let pickerType = $state<'image' | 'video' | 'audio'>('image');
 	let pickerBannerId = $state<string | null>(null);
+	let pickerTarget = $state<'ad' | 'completion'>('ad');
 	const selectedBanner = $derived(
 		adSettings.banners.find((banner) => banner.id === selectedBannerId) ??
 			adSettings.banners[0] ??
@@ -111,6 +112,8 @@
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
 	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
 	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
+	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
+	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -324,12 +327,23 @@
 	}
 
 	function openMediaPicker(bannerId: string, type: 'image' | 'video') {
+		pickerTarget = 'ad';
 		pickerBannerId = bannerId;
 		pickerType = type;
 		pickerOpen = true;
 	}
 
+	function openCompletionAudioPicker() {
+		pickerTarget = 'completion';
+		pickerType = 'audio';
+		pickerOpen = true;
+	}
+
 	function handleMediaSelect(file: MediaLibraryFile) {
+		if (pickerTarget === 'completion') {
+			completionAudioUrl = file.url;
+			return;
+		}
 		const banner = adSettings.banners.find((item) => item.id === pickerBannerId);
 		if (!banner) return;
 		if (pickerType === 'video') {
@@ -821,6 +835,71 @@
 	{/if}
 
 	{#if activePage === 'settings'}
+		<Card class="border-border/60">
+			<CardHeader class="pb-3">
+				<CardTitle class="flex items-center gap-2 text-base">
+					<Radio class="h-4 w-4 text-primary" /> Аудио завершения тома
+				</CardTitle>
+				<CardDescription class="mt-1 text-xs">
+					Звук, который проигрывается при открытии окна после последней главы тома.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveCompletionAudioSettings"
+					use:enhance={() =>
+						async ({ update }) => {
+							await update({ reset: false });
+						}}
+					class="space-y-4"
+				>
+					<input
+						type="hidden"
+						name="completionAudioEnabled"
+						value={String(completionAudioEnabled)}
+					/>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Проигрывать аудио</p>
+							<p class="text-xs text-muted-foreground">
+								Если выключено, окно завершения тома останется без звука.
+							</p>
+						</div>
+						<Switch
+							bind:checked={completionAudioEnabled}
+							aria-label="Проигрывать аудио завершения тома"
+						/>
+					</div>
+					<div class="space-y-2">
+						<Label for="completion-audio-url">Аудиофайл</Label>
+						<div class="flex flex-col gap-2 sm:flex-row">
+							<Input
+								id="completion-audio-url"
+								name="completionAudioUrl"
+								bind:value={completionAudioUrl}
+								maxlength={1024}
+								placeholder="/api/media/audio/..."
+								class="font-mono text-xs"
+							/>
+							<Button type="button" variant="outline" size="sm" onclick={openCompletionAudioPicker}>
+								Выбрать из R2
+							</Button>
+						</div>
+						{#if completionAudioUrl}
+							<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
+						{/if}
+					</div>
+					<Button type="submit" size="sm" class="gap-1.5">
+						<Save class="h-4 w-4" /> Сохранить
+					</Button>
+					<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
+				</form>
+			</CardContent>
+		</Card>
+
 		<Card class="border-border/60">
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>

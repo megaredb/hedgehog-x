@@ -46,7 +46,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0043). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0046). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -85,7 +85,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm test:e2e`            | Playwright                 | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                 | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff           | После schema                      |
-| `pnpm db:migrate`          | 0000–0043                  | После generate                    |
+| `pnpm db:migrate`          | 0000–0046                  | После generate                    |
 | `pnpm db:seed`             | Seed                       | Локально                          |
 | `pnpm admin:grant <email>` | admin                      | Production                        |
 | `pnpm auth:schema`         | auth-схема                 | С `ALLOW_AUTH_SCHEMA_OVERWRITE=1` |
@@ -100,7 +100,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
           audioStore ↔ htmlAudio (OPFS/cache/URL), broadcast progress отдельно
 Сервер: hooks → SSR/API → Drizzle → PostgreSQL
         broadcasts/subscriptions/site content/R2/media proxy
-PWA: SW injectManifest, pages denylist, audio cache
+PWA: SW injectManifest, страницы/медиа из offline-manifest, audio cache
 ```
 
 - Контент: books → volumes → chapters (published) / illustrations /
@@ -211,8 +211,10 @@ PWA: SW injectManifest, pages denylist, audio cache
 
 - downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
-- SW: pages denylist, audio CacheFirst; manual register.
-- Не кэшировать personal/subscription/broadcasts.
+- SW: pages denylist, audio/image/video CacheFirst; manual register.
+- `/api/offline/manifest` отдаёт страницы/медиа/метаданные; `/settings`
+  кэшируется первым, админка исключена.
+- Не кэшировать личные/подписочные API и админку.
 - `opfsAudioFileName` для версий.
 
 ### 7.7. Админка/R2

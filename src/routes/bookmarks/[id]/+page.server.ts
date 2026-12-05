@@ -55,6 +55,7 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 			chapterPublished: chapters.published,
 			volumeId: volumes.id,
 			volumeNumber: volumes.volumeNumber,
+			volumeSortOrder: volumes.sortOrder,
 			volumeDisplayLabel: volumes.displayLabel,
 			volumeTitle: volumes.title,
 			volumeCoverUrl: volumes.coverUrl,
@@ -189,6 +190,7 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 		volume: {
 			id: row.volumeId,
 			volumeNumber: row.volumeNumber,
+			sortOrder: row.volumeSortOrder,
 			displayLabel: row.volumeDisplayLabel,
 			title: row.volumeTitle,
 			coverUrl: row.volumeCoverUrl,

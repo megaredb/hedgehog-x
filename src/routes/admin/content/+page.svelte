@@ -79,16 +79,26 @@
 	let reorderForm = $state<HTMLFormElement | null>(null);
 	let pendingBookOrder = $state('');
 	let draggedBookId = $state<string | null>(null);
+	const VOLUME_SORTS = ['number', 'title', 'updated', 'chapters'] as const;
+	const CHAPTER_SORTS = ['number', 'title', 'duration', 'updated'] as const;
+	function queryChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+		const value = page.url.searchParams.get(key);
+		return allowed.includes(value as T) ? (value as T) : fallback;
+	}
 	let searchValue = $state(untrack(() => data.q ?? ''));
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	let volumeSort = $state<'number' | 'title' | 'updated' | 'chapters'>('number');
-	let volumeDirection = $state<'asc' | 'desc'>('asc');
-	let chapterSort = $state<'number' | 'title' | 'duration' | 'updated'>('number');
-	let chapterDirection = $state<'asc' | 'desc'>('asc');
+	let volumeSort = $state(untrack(() => queryChoice('vsort', VOLUME_SORTS, 'number')));
+	let volumeDirection = $state(untrack(() => queryChoice('vdir', ['asc', 'desc'] as const, 'asc')));
+	let chapterSort = $state(untrack(() => queryChoice('csort', CHAPTER_SORTS, 'number')));
+	let chapterDirection = $state(
+		untrack(() => queryChoice('cdir', ['asc', 'desc'] as const, 'asc'))
+	);
 	let mediaOpen = $state(false);
 	let mediaSrc = $state<string | null>(null);
 	let mediaTitle = $state('Просмотр');
 	let mediaKind = $state<'image' | 'video'>('image');
+	let bookScroller = $state<HTMLDivElement | null>(null);
+	let volumeScroller = $state<HTMLDivElement | null>(null);
 
 	function openMedia(
 		src: string | null | undefined,
@@ -114,9 +124,40 @@
 		{ value: 'duration', label: 'По длительности' },
 		{ value: 'updated', label: 'По обновлению' }
 	] as const;
+	function updateSortQuery(values: Record<string, string>): void {
+		const url = new URL(page.url);
+		for (const [key, value] of Object.entries(values)) {
+			url.searchParams.set(key, value);
+		}
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(resolve('/admin/content') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
 
 	const selectedBook = $derived(data.selectedBook);
 	const selectedVolume = $derived(data.selectedVolume);
+
+	function scrollSelectedIntoView(
+		container: HTMLDivElement | null,
+		attribute: 'data-book-id' | 'data-volume-id',
+		id: string | undefined
+	) {
+		if (!container || !id) return;
+		requestAnimationFrame(() => {
+			const target = container.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(id)}"]`);
+			target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+		});
+	}
+
+	$effect(() => {
+		scrollSelectedIntoView(bookScroller, 'data-book-id', selectedBook?.id);
+	});
+
+	$effect(() => {
+		scrollSelectedIntoView(volumeScroller, 'data-volume-id', selectedVolume?.id);
+	});
 	const activeTab = $derived(data.tab);
 	const tracksByChapter = $derived.by(() => {
 		const map: Record<string, AdminArchiveTrack[]> = Object.create(null);
@@ -252,7 +293,7 @@
 					difference = a.chapterCount - b.chapterCount;
 					break;
 				default:
-					difference = a.volumeNumber - b.volumeNumber;
+					difference = a.sortOrder - b.sortOrder || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0);
 			}
 			return difference * direction;
 		});
@@ -738,7 +779,7 @@
 										<Layers class="h-4 w-4 shrink-0 text-muted-foreground" />
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												Том {hit.volumeNumber}: {hit.title}
+												{hit.volumeNumber ? `Том ${hit.volumeNumber}` : 'Без номера'}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">{hit.bookTitle}</p>
 										</div>
@@ -766,9 +807,9 @@
 												Глава {hit.chapterNumber}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber} · {formatDuration(
-													hit.durationSeconds
-												)}
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'} · {formatDuration(hit.durationSeconds)}
 											</p>
 										</div>
 									</button>
@@ -793,7 +834,9 @@
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">{hit.title}</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber} · Глава {hit.chapterNumber}:
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'} · Глава {hit.chapterNumber}:
 												{hit.chapterTitle}
 											</p>
 										</div>
@@ -829,7 +872,9 @@
 												{hit.caption || 'Без подписи'}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
-												{hit.bookTitle} · Том {hit.volumeNumber}
+												{hit.bookTitle} · {hit.volumeNumber
+													? `Том ${hit.volumeNumber}`
+													: 'Без номера'}
 											</p>
 										</div>
 									</button>
@@ -873,7 +918,12 @@
 						<span class="font-mono text-xs text-muted-foreground">({data.books.length})</span>
 					</h2>
 				</div>
-				<div class="flex gap-2.5 overflow-x-auto pb-1" role="list" aria-label="Книги">
+				<div
+					bind:this={bookScroller}
+					class="flex gap-2.5 overflow-x-auto pb-1"
+					role="list"
+					aria-label="Книги"
+				>
 					{#each data.books as book (book.id)}
 						{@const selected = selectedBook?.id === book.id}
 						<div
@@ -1011,6 +1061,7 @@
 						<div class="flex flex-wrap items-center justify-end gap-1.5">
 							<select
 								bind:value={volumeSort}
+								onchange={() => updateSortQuery({ vsort: volumeSort })}
 								aria-label="Сортировка томов"
 								class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 							>
@@ -1025,7 +1076,10 @@
 								aria-label={volumeDirection === 'asc'
 									? 'Тома: по возрастанию'
 									: 'Тома: по убыванию'}
-								onclick={() => (volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc')}
+								onclick={() => {
+									volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc';
+									updateSortQuery({ vdir: volumeDirection });
+								}}
 							>
 								{#if volumeDirection === 'asc'}
 									<ArrowUp class="h-3.5 w-3.5" />
@@ -1057,11 +1111,12 @@
 							</Button>
 						</div>
 					{:else}
-						<div class="flex gap-2 overflow-x-auto pb-1">
+						<div bind:this={volumeScroller} class="flex gap-2 overflow-x-auto pb-1">
 							{#each sortedVolumes as volume (volume.id)}
 								{@const selected = selectedVolume?.id === volume.id}
 								<button
 									type="button"
+									data-volume-id={volume.id}
 									class={cn(
 										'flex w-[220px] shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
 										selected
@@ -1107,7 +1162,7 @@
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
-												Том {volume.volumeNumber}
+												Том {volume.volumeNumber ?? '—'}
 											</span>
 											<Badge variant={statusVariant(volume.status)} class="text-[9px]">
 												{statusLabel(volume.status)}
@@ -1178,7 +1233,7 @@
 										<BookOpen class="h-3 w-3" />
 										<span class="truncate">{selectedBook?.title}</span>
 										<ChevronRight class="h-3 w-3 shrink-0" />
-										<span class="truncate">Том {selectedVolume.volumeNumber}</span>
+										<span class="truncate">Том {selectedVolume.volumeNumber ?? '—'}</span>
 									</div>
 									<h2 class="mt-1 truncate text-xl font-bold tracking-tight">
 										{#if selectedBook}
@@ -1309,6 +1364,7 @@
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
 										bind:value={chapterSort}
+										onchange={() => updateSortQuery({ csort: chapterSort })}
 										aria-label="Сортировка глав"
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
@@ -1325,7 +1381,10 @@
 										aria-label={chapterDirection === 'asc'
 											? 'Главы: по возрастанию'
 											: 'Главы: по убыванию'}
-										onclick={() => (chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc')}
+										onclick={() => {
+											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
+											updateSortQuery({ cdir: chapterDirection });
+										}}
 									>
 										{#if chapterDirection === 'asc'}
 											<ArrowUp class="h-3.5 w-3.5" />

@@ -105,8 +105,14 @@ User 1─N BroadcastProgress/Listener/View
    глава скрыта, но существует.
 3. **Обязательные поля.** `chapters.audio_url` и `duration_seconds` (double,
    ≥0). Длительность может быть 0.
-4. **Статус.** `books/volumes.status` — ongoing/completed/hiatus/dropped
-   (CHECK). Бейдж тома: «Завершен» для completed, иначе «Выходит».
+4. **Статус и метки.** `books/volumes.status` — ongoing/completed/hiatus/dropped
+   (CHECK). Бейдж статуса: «Завершен» для completed, иначе «Выходит».
+   `volumes.display_label` заменяет «Том N» у ненумерованных/неофициальных
+   томов, `volumes.badge_label` — необязательная свободная метка
+   («Фанфик», «Спецвыпуск», «Бонус») на карточке и странице тома.
+   `volumes.volume_number` может быть NULL у неофициального тома; порядок
+   задаётся отдельным `volumes.sort_order` (по умолчанию сохраняет старый
+   номер) и не зависит от публичной нумерации.
 5. **Цвет.** `theme_color` — 6 hex или NULL (CHECK).
 6. **Иллюстрации.** `sort_order` целый; у `(volume_id, sort_order)` уникальности
    нет. Для главы — уникальная пара (chapter, illustration) и `show_at_seconds`.
@@ -117,7 +123,8 @@ User 1─N BroadcastProgress/Listener/View
 8. **Версии.** `default` — базовая озвучка (не строка таблицы); `old` — preset.
    `audioPromote` запрещает делать основной объединённую версию.
 9. **Витрина.** `home_image_url`, `video_url`, `sort_order` — отдельно от
-   обложки; порядок главной/каталога.
+   обложки; порядок главной/каталога. Позиции мобильного кадра хранятся в
+   `home_image_*_x/y` и `home_video_*_x/y` (portrait/landscape, 0–100%; 50 = центр).
 10. **Seed.** 2 книги/4 тома/10 глав (`published:true`)/4 иллюстрации; все
     главы на `/audio/sample.mp3` 1123 с.
 

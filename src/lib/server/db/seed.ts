@@ -300,6 +300,7 @@ export async function ensureDefaultBooks(database: typeof db = db): Promise<void
 							id: volume.id,
 							bookId: volume.bookId,
 							volumeNumber: volume.volumeNumber,
+							sortOrder: volume.volumeNumber,
 							title: volume.title,
 							description: volume.description,
 							coverUrl: volume.coverUrl,

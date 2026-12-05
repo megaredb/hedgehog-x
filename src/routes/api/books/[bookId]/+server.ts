@@ -16,7 +16,7 @@ export const GET = async ({ params, request }) => {
 		where: (books, { eq }) => eq(books.id, bookId),
 		with: {
 			volumes: {
-				orderBy: (volumes, { asc }) => [asc(volumes.volumeNumber)],
+				orderBy: (volumes, { asc }) => [asc(volumes.sortOrder), asc(volumes.volumeNumber)],
 				with: {
 					chapters: {
 						where: (chapters, { eq }) => eq(chapters.published, true),

@@ -13,6 +13,14 @@ export interface AdminBook {
 	themeColor: string | null;
 	homeImageUrl: string | null;
 	homeVideoUrl: string | null;
+	homeImagePortraitX: number;
+	homeImagePortraitY: number;
+	homeImageLandscapeX: number;
+	homeImageLandscapeY: number;
+	homeVideoPortraitX: number;
+	homeVideoPortraitY: number;
+	homeVideoLandscapeX: number;
+	homeVideoLandscapeY: number;
 	sortOrder: number;
 	status: string | null;
 	createdAt: Date | string | null;
@@ -24,8 +32,10 @@ export interface AdminVolume {
 	id: string;
 	bookId: string;
 	bookTitle: string;
-	volumeNumber: number;
+	volumeNumber: number | null;
+	sortOrder: number;
 	displayLabel: string | null;
+	badgeLabel: string | null;
 	title: string;
 	description: string | null;
 	coverUrl: string | null;

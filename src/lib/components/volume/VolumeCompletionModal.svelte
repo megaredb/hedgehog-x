@@ -7,12 +7,14 @@
 	import SupportBlock from '$lib/components/support/SupportBlock.svelte';
 	import { Play, Sparkles, BookCheck, Clock } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
+	import { formatVolumeLabel } from '$lib/utils/format';
 
 	interface Props {
 		open: boolean;
 		currentVolume: OfflineVolume | undefined;
 		nextVolume?: OfflineVolume | null;
 		support?: SiteSupportSettings;
+		completionAudio?: { enabled: boolean; url: string };
 		onPlayNextVolume?: () => void;
 	}
 
@@ -21,6 +23,7 @@
 		currentVolume,
 		nextVolume = null,
 		support,
+		completionAudio,
 		onPlayNextVolume
 	}: Props = $props();
 
@@ -29,9 +32,11 @@
 	$effect(() => {
 		if (open && !wasOpen) {
 			try {
-				const jingle = new Audio('/audio/volume-complete.mp3');
-				jingle.volume = 0.6;
-				jingle.play().catch(() => {});
+				if (completionAudio?.enabled && completionAudio.url) {
+					const jingle = new Audio(completionAudio.url);
+					jingle.volume = 0.6;
+					jingle.play().catch(() => {});
+				}
 			} catch {
 				// Autoplay restriction or audio API unavailable
 			}
@@ -59,7 +64,7 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs sm:text-sm">
 				{nextVolume
-					? strings.volume.nextVolumeDescription(currentVolume?.volumeNumber ?? 1)
+					? strings.volume.nextVolumeDescription(currentVolume?.volumeNumber ?? null)
 					: currentVolume?.status === 'completed'
 						? strings.volume.volumeFinishedAll
 						: strings.volume.volumeOngoing}
@@ -83,7 +88,7 @@
 					<div class="flex-1 text-center sm:text-left">
 						<span class="text-xs font-bold tracking-wider text-primary uppercase">
 							{strings.breadcrumbs.volumes}
-							{nextVolume.volumeNumber}
+							{formatVolumeLabel(nextVolume)}
 						</span>
 						<h3 class="text-lg font-bold text-foreground">
 							{nextVolume.title}

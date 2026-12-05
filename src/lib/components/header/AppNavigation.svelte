@@ -788,8 +788,11 @@
 </aside>
 
 <header
-	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden
-	{y > 10 ? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md' : 'border-transparent'}"
+	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {y >
+	10
+		? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md'
+		: 'border-transparent'}"
+	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem); padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right));"
 >
 	<a href={resolve('/')} class="flex items-center gap-2 select-none">
 		<div
@@ -820,7 +823,9 @@
 		</Sheet.Trigger>
 		<Sheet.Content
 			side="right"
+			showCloseButton={false}
 			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
+			style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
 		>
 			{@render navContent(() => (isMobileMenuOpen = false), false, false)}
 		</Sheet.Content>

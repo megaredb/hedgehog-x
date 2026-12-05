@@ -36,6 +36,71 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastCreateAll: false
 };
 
+export interface CompletionAudioSettings {
+	enabled: boolean;
+	url: string;
+}
+
+export const DEFAULT_COMPLETION_AUDIO_SETTINGS: CompletionAudioSettings = {
+	enabled: true,
+	url: '/api/media/audio/volume-complete-boosty.mp3'
+};
+
+function cleanAudioUrl(value: unknown): string {
+	if (typeof value !== 'string') return DEFAULT_COMPLETION_AUDIO_SETTINGS.url;
+	const url = value.trim();
+	if (!url) return '';
+	if (url.startsWith('/api/media/')) return url.slice(0, 1024);
+	try {
+		const parsed = new URL(url);
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+		return parsed.toString().slice(0, 1024);
+	} catch {
+		return '';
+	}
+}
+
+export function normalizeCompletionAudioSettings(value: unknown): CompletionAudioSettings {
+	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	return {
+		enabled: row.enabled !== false,
+		url: cleanAudioUrl(row.url)
+	};
+}
+
+let completionAudioCached: { value: CompletionAudioSettings; expiresAt: number } | null = null;
+
+export async function loadCompletionAudioSettings(force = false): Promise<CompletionAudioSettings> {
+	if (!force && completionAudioCached && completionAudioCached.expiresAt > Date.now()) {
+		return { ...completionAudioCached.value };
+	}
+	const [row] = await db
+		.select()
+		.from(siteSettings)
+		.where(eq(siteSettings.key, 'completion-audio'))
+		.limit(1);
+	const value = row
+		? normalizeCompletionAudioSettings(row.value)
+		: { ...DEFAULT_COMPLETION_AUDIO_SETTINGS };
+	completionAudioCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export async function saveCompletionAudioSettings(
+	input: CompletionAudioSettings
+): Promise<CompletionAudioSettings> {
+	const value = normalizeCompletionAudioSettings(input);
+	await db
+		.insert(siteSettings)
+		.values({ key: 'completion-audio', value: { ...value } })
+		.onConflictDoUpdate({
+			target: siteSettings.key,
+			set: { value: { ...value }, updatedAt: new Date() }
+		});
+	completionAudioCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
 /** Clamps a requested leaderboard size into the supported range. */
 export function normalizeDonorsLimit(
 	value: unknown,

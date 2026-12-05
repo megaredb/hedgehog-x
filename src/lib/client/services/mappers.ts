@@ -23,8 +23,10 @@ export function mapServerVolumeToOfflineVolume(
 	return {
 		id: serverVolume.id,
 		bookId: serverVolume.bookId,
-		volumeNumber: serverVolume.volumeNumber,
+		volumeNumber: serverVolume.volumeNumber ?? null,
+		sortOrder: serverVolume.sortOrder,
 		displayLabel: serverVolume.displayLabel ?? null,
+		badgeLabel: serverVolume.badgeLabel ?? null,
 		title: serverVolume.title,
 		description: serverVolume.description,
 		coverUrl: serverVolume.coverUrl || '',

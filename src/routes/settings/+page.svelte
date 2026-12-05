@@ -48,6 +48,7 @@
 		type PlaybackRate
 	} from './settings-helpers';
 	import { strings } from '$lib/constants/strings';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import type { SiteMirror } from '$lib/types/site';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
@@ -103,6 +104,19 @@
 	// ── Feedback toast ───────────────────────────────────────────────────────
 	let toastMessage = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function formatOfflineEta(seconds: number): string {
+		if (!seconds || seconds <= 0) return 'меньше минуты';
+		const minutes = Math.floor(seconds / 60);
+		const rest = seconds % 60;
+		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+	}
+
+	function formatOfflineBytes(bytes: number): string {
+		if (!bytes || bytes <= 0) return '0 МБ';
+		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+	}
 
 	function showToast(msg: string) {
 		toastMessage = msg;
@@ -451,6 +465,63 @@
 						aria-label="Использовано дискового пространства"
 						class="h-2"
 					/>
+				</div>
+
+				<Separator />
+
+				<!-- PWA page prefetch progress -->
+				<div class="space-y-3">
+					<div class="flex items-center justify-between gap-3">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium">Сохранение данных PWA</span>
+							<p class="text-xs text-muted-foreground">
+								{offlinePages.state.status === 'done'
+									? 'Все данные сохранены для офлайна'
+									: offlinePages.state.paused
+										? 'Сохранение приостановлено'
+										: offlinePages.state.status === 'running'
+											? `Сохраняется: ${offlinePages.label}`
+											: offlinePages.state.status === 'preparing'
+												? 'Проверяем, что нужно сохранить'
+												: 'Ожидание запуска'}
+							</p>
+						</div>
+						<Badge variant="secondary" class="shrink-0 font-mono text-xs">
+							{offlinePages.state.completed}/{offlinePages.state.total}
+						</Badge>
+					</div>
+					<Progress
+						value={Math.min(
+							100,
+							offlinePages.state.bytesTotal
+								? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+								: offlinePages.state.total
+									? (offlinePages.state.completed / offlinePages.state.total) * 100
+									: 0
+						)}
+						aria-label="Прогресс сохранения данных PWA"
+						class="h-2"
+					/>
+					<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+						<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+						<span
+							>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
+								offlinePages.state.bytesTotal
+							)}</span
+						>
+						<span>Осталось: {formatOfflineEta(offlinePages.state.etaSeconds)}</span>
+					</div>
+					{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() =>
+								offlinePages.state.paused ? offlinePages.resume() : offlinePages.pause()}
+						>
+							{offlinePages.state.paused ? 'Продолжить' : 'Остановить'}
+						</Button>
+					{/if}
 				</div>
 
 				<Separator />

@@ -5,7 +5,7 @@
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { ModeWatcher, mode } from 'mode-watcher';
-	import { onNavigate, afterNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
@@ -20,7 +20,8 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { isPageCacheDenied } from '$lib/client/page-cache';
+	import { cachePage } from '$lib/client/page-cache';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 
 	const log = createLogger('SW');
 
@@ -47,6 +48,179 @@
 	const themeColor = $derived(mode.current === 'dark' ? '#09090b' : '#ffffff');
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
+	let isOnline = $state(true);
+	let serverReachable = $state(true);
+	let isPwaStandalone = $state(false);
+	let isNavigating = $state(false);
+	let lastPrefetchedUserId: string | null | undefined = undefined;
+
+	function formatCacheBytes(bytes: number): string {
+		if (!bytes || bytes <= 0) return '0 МБ';
+		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+	}
+
+	function formatEta(seconds: number): string {
+		if (!seconds || seconds <= 0) return 'меньше минуты';
+		const minutes = Math.floor(seconds / 60);
+		const rest = seconds % 60;
+		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+	}
+
+	// SvelteKit's client router waits for server data. Offline, that looks like
+	// a frozen page: cancel the SPA transition and let the service worker serve
+	// the cached HTML (or the explicit offline fallback) instead.
+	async function probeServer(): Promise<void> {
+		if (!browser) return;
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			serverReachable = false;
+			return;
+		}
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 3000);
+		try {
+			const response = await fetch(`/health?probe=${Date.now()}`, {
+				cache: 'no-store',
+				signal: controller.signal
+			});
+			serverReachable = response.ok;
+			if (response.ok) {
+				const userId = session.user?.id ?? null;
+				offlinePages.start(
+					Boolean(userId),
+					(session.user as { role?: string } | undefined)?.role === 'admin',
+					userId
+				);
+			}
+		} catch {
+			serverReachable = false;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	beforeNavigate(({ to, cancel }) => {
+		if (!browser || !to) return;
+		isNavigating = true;
+		if (isOnline && serverReachable) return;
+		cancel();
+		isNavigating = false;
+		window.location.assign(to.url.href);
+	});
+
+	onMount(() => {
+		const standalone = window.matchMedia('(display-mode: standalone)');
+		const syncStandalone = () => {
+			isPwaStandalone =
+				standalone.matches ||
+				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+		};
+		syncStandalone();
+		standalone.addEventListener('change', syncStandalone);
+		return () => standalone.removeEventListener('change', syncStandalone);
+	});
+
+	onMount(() => {
+		const syncOnlineState = () => {
+			isOnline = navigator.onLine;
+			if (!navigator.onLine) {
+				serverReachable = false;
+			} else {
+				void probeServer();
+			}
+		};
+		syncOnlineState();
+		const probeTimer = setInterval(() => void probeServer(), 15_000);
+		window.addEventListener('online', syncOnlineState);
+		window.addEventListener('offline', syncOnlineState);
+		return () => {
+			clearInterval(probeTimer);
+			window.removeEventListener('online', syncOnlineState);
+			window.removeEventListener('offline', syncOnlineState);
+		};
+	});
+
+	// SvelteKit still routes clicks through its client router even when the
+	// network is gone. Force a document navigation so the service worker can
+	// serve the cached page instead of leaving the current screen frozen.
+	$effect(() => {
+		if (!browser) return;
+		const onClick = (event: MouseEvent) => {
+			if (
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.shiftKey ||
+				event.altKey
+			)
+				return;
+			if (typeof navigator === 'undefined' || (isOnline && serverReachable)) return;
+			const target = event.target as Element | null;
+			const anchor = target?.closest('a');
+			if (!anchor) return;
+			if (anchor.target && anchor.target !== '_self') return;
+			if (anchor.hasAttribute('download')) return;
+			const href = anchor.getAttribute('href');
+			if (!href || href.startsWith('#')) return;
+			const url = new URL(anchor.href, window.location.href);
+			if (url.origin !== window.location.origin) return;
+			event.preventDefault();
+			event.stopPropagation();
+			window.location.assign(url.href);
+		};
+		document.addEventListener('click', onClick, true);
+		return () => document.removeEventListener('click', onClick, true);
+	});
+
+	// Never show Chromium/Safari broken-image glyphs. The blurhash or the
+	// component background remains visible; images retry after reconnect.
+	$effect(() => {
+		if (!browser) return;
+		const onImageError = (event: Event) => {
+			const image = event.target;
+			if (!(image instanceof HTMLImageElement)) return;
+			if (!image.dataset.failedSrc) image.dataset.failedSrc = image.currentSrc || image.src;
+			image.style.visibility = 'hidden';
+			image.setAttribute('aria-hidden', 'true');
+		};
+		const retryImages = () => {
+			document.querySelectorAll<HTMLImageElement>('img[data-failed-src]').forEach((image) => {
+				const src = image.dataset.failedSrc;
+				if (!src) return;
+				delete image.dataset.failedSrc;
+				image.style.visibility = '';
+				image.removeAttribute('aria-hidden');
+				image.src = src;
+			});
+		};
+		document.addEventListener('error', onImageError, true);
+		window.addEventListener('online', retryImages);
+		return () => {
+			document.removeEventListener('error', onImageError, true);
+			window.removeEventListener('online', retryImages);
+		};
+	});
+
+	// Light haptic feedback where the platform supports it (Android/Chromium).
+	// iOS Safari has no vibration API; the visual press state remains.
+	$effect(() => {
+		if (!browser || typeof navigator === 'undefined' || !('vibrate' in navigator)) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as Element | null;
+			const control = target?.closest(
+				'button, a, [role="button"], input[type="checkbox"], input[type="radio"], summary'
+			);
+			if (!control || control.getAttribute('aria-disabled') === 'true') return;
+			try {
+				navigator.vibrate(8);
+			} catch {
+				// Haptics are best-effort.
+			}
+		};
+		document.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+		return () => document.removeEventListener('pointerdown', onPointerDown, { capture: true });
+	});
 
 	const session = useSession();
 	let lastSyncedUserId: string | null = null;
@@ -133,11 +307,32 @@
 		void syncService.syncUserData();
 	});
 
+	// Warm the offline page cache for public pages immediately and for
+	// authenticated sections after login. This is also retried on reconnect.
+	$effect(() => {
+		if (!browser || !navigator.onLine) return;
+		const userId = session.user?.id ?? null;
+		if (lastPrefetchedUserId === userId) return;
+		lastPrefetchedUserId = userId;
+		offlinePages.start(
+			Boolean(userId),
+			(session.user as { role?: string } | undefined)?.role === 'admin',
+			userId
+		);
+	});
+
 	// A reconnect must also refresh server data, not only flush local queues.
 	$effect(() => {
 		if (!browser) return;
 
 		const onOnline = () => {
+			isOnline = true;
+			lastPrefetchedUserId = undefined;
+			offlinePages.start(
+				Boolean(session.user?.id),
+				(session.user as { role?: string } | undefined)?.role === 'admin',
+				session.user?.id ?? null
+			);
 			if (session.user?.id) void syncService.syncUserData();
 		};
 		window.addEventListener('online', onOnline);
@@ -145,46 +340,59 @@
 	});
 
 	onNavigate((navigation) => {
-		if (!document.startViewTransition) return;
+		isNavigating = true;
+		const fromPath = navigation.from?.url.pathname;
+		const toPath = navigation.to?.url.pathname;
+		const pathChanged = fromPath !== toPath;
+		if (pathChanged) document.documentElement.dataset.pageTransition = '1';
+		const cleanup = () => {
+			delete document.documentElement.dataset.pageTransition;
+		};
 
-		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
+		if (!document.startViewTransition) {
+			cleanup();
+			void navigation.complete.finally(() => (isNavigating = false));
+			return;
+		}
+
+		return new Promise<void>((resolve) => {
+			const transition = document.startViewTransition(async () => {
+				// Let SvelteKit perform the DOM update; awaiting complete inside the
+				// view-transition callback deadlocks and aborts the transition.
 				resolve();
 				await navigation.complete;
 			});
+			void transition.finished.catch(() => {}).finally(cleanup);
+		}).finally(() => {
+			isNavigating = false;
 		});
 	});
 
 	afterNavigate(async ({ to }) => {
+		isNavigating = false;
 		if (to && typeof navigator !== 'undefined' && navigator.onLine) {
-			if (isPageCacheDenied(to.url.pathname)) return;
-			try {
-				const cache = await caches.open('pages-cache');
-				const exists = await cache.match(to.url.pathname);
-				if (!exists) {
-					const res = await fetch(to.url.pathname);
-					if (res.ok) {
-						await cache.put(to.url.pathname, res);
-					}
-				}
-			} catch {
-				// Background page caching errors should not affect the UI
-			}
+			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
 
+	onMount(() => {
+		document.documentElement.dataset.pageMounted = '1';
+		const timer = window.setTimeout(() => {
+			delete document.documentElement.dataset.pageMounted;
+		}, 320);
+		return () => window.clearTimeout(timer);
+	});
+
 	onMount(async () => {
-		if (pwaInfo) {
-			const { registerSW } = await import('virtual:pwa-register');
-			registerSW({
-				immediate: true,
-				onRegistered(r) {
-					log.debug('Service Worker registered successfully:', r);
-				},
-				onRegisterError(error) {
-					log.error('Service Worker registration error:', error);
-				}
-			});
+		if (pwaInfo && 'serviceWorker' in navigator) {
+			try {
+				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
+				const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+				log.debug('Service Worker registered successfully:', registration);
+				void registration.update();
+			} catch (error) {
+				log.error('Service Worker registration error:', error);
+			}
 		}
 	});
 </script>
@@ -216,6 +424,59 @@
 </svelte:head>
 
 <AudioProvider>
+	{#if browser && isNavigating}
+		<div
+			class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden bg-primary/15"
+		>
+			<div class="h-full w-1/3 animate-[route-progress_1.2s_ease-in-out_infinite] bg-primary"></div>
+		</div>
+	{/if}
+	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+		<div
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			role="status"
+			aria-live="polite"
+		>
+			<div class="mb-2 flex items-start justify-between gap-3 text-xs">
+				<div class="min-w-0">
+					<p class="truncate font-semibold">Сохранение для офлайна</p>
+					<p class="truncate text-[11px] text-muted-foreground">
+						{offlinePages.state.paused ? 'Приостановлено' : offlinePages.label}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="pointer-events-auto -mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+					onclick={() => offlinePages.pause()}
+					aria-label="Остановить сохранение">×</button
+				>
+			</div>
+			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
+				<div
+					class="h-full rounded-full bg-primary transition-[width] duration-300"
+					style="width: {Math.min(
+						100,
+						offlinePages.state.bytesTotal
+							? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+							: offlinePages.state.total
+								? (offlinePages.state.completed / offlinePages.state.total) * 100
+								: 0
+					)}%"
+				></div>
+			</div>
+			<div
+				class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
+			>
+				<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+				<span
+					>{formatCacheBytes(offlinePages.state.bytesDone)} / {formatCacheBytes(
+						offlinePages.state.bytesTotal
+					)}</span
+				>
+				<span>{formatEta(offlinePages.state.etaSeconds)}</span>
+			</div>
+		</div>
+	{/if}
 	<Tooltip.Provider delayDuration={200}>
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 

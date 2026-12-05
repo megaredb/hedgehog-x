@@ -52,10 +52,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				bookId: volumes.bookId,
 				title: volumes.title,
 				volumeNumber: volumes.volumeNumber,
-				displayLabel: volumes.displayLabel
+				displayLabel: volumes.displayLabel,
+				badgeLabel: volumes.badgeLabel
 			})
 			.from(volumes)
-			.orderBy(asc(volumes.volumeNumber), asc(volumes.title)),
+			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
 		db
 			.select({
 				id: chapters.id,

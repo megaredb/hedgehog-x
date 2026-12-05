@@ -58,7 +58,7 @@
 	);
 
 	const allBookVolumesQuery = useDexie(
-		() => db.volumes.where('bookId').equals(data.bookId).sortBy('volumeNumber'),
+		() => db.volumes.where('bookId').equals(data.bookId).sortBy('sortOrder'),
 		() => [] as OfflineVolume[],
 		() => [data.bookId]
 	);
@@ -222,7 +222,8 @@
 	// Next volume in this book series
 	const nextVolume = $derived.by(() => {
 		if (!volume) return null;
-		return allBookVolumes.find((v) => v.volumeNumber === volume.volumeNumber + 1) || null;
+		const currentIndex = allBookVolumes.findIndex((v) => v.id === volume.id);
+		return currentIndex >= 0 ? (allBookVolumes[currentIndex + 1] ?? null) : null;
 	});
 
 	// Latest chapter of the volume that has a Telegram discussion post linked
@@ -419,5 +420,6 @@
 	currentVolume={volume}
 	{nextVolume}
 	support={data.support}
+	completionAudio={data.completionAudio}
 	onPlayNextVolume={handlePlayNextVolume}
 />

@@ -226,3 +226,100 @@ html.sidebar-collapsed .app-navigation-shell aside {
 	width: 72px;
 	padding-inline: 0.625rem;
 }
+/* Pathname-only page transition. The attribute is set by onNavigate only when
+   the route pathname changes, so query/tab updates never replay the animation. */
+html[data-page-transition] .page-content-transition {
+	view-transition-name: page-content;
+}
+
+::view-transition-group(page-content) {
+	animation: none;
+}
+
+::view-transition-old(page-content) {
+	animation: 100ms cubic-bezier(0.4, 0, 1, 1) both fade-out;
+}
+
+::view-transition-new(page-content) {
+	animation:
+		200ms cubic-bezier(0, 0, 0.2, 1) both fade-in,
+		200ms cubic-bezier(0.34, 1.56, 0.64, 1) both slide-up;
+}
+
+@keyframes slide-up {
+	from {
+		transform: translateY(16px);
+	}
+	to {
+		transform: translateY(0);
+	}
+}
+
+@keyframes route-progress {
+	0% {
+		transform: translateX(-120%);
+	}
+	100% {
+		transform: translateX(420%);
+	}
+}
+
+.page-content-transition {
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(page-content),
+	::view-transition-new(page-content) {
+		animation: none !important;
+	}
+}
+
+/* Home showcase framing: desktop keeps the authored center crop; mobile
+   gets independent portrait/landscape positions from the admin. */
+@media (max-width: 767px) and (orientation: portrait) {
+	.showcase-home-image {
+		object-position: var(--home-image-portrait, 50% 50%);
+	}
+	.showcase-home-video {
+		object-position: var(--home-video-portrait, 50% 50%);
+	}
+}
+
+@media (max-width: 1024px) and (orientation: landscape) {
+	.showcase-home-image {
+		object-position: var(--home-image-landscape, 50% 50%);
+	}
+	.showcase-home-video {
+		object-position: var(--home-video-landscape, 50% 50%);
+	}
+}
+
+/* Initial load mirrors the pathname-change slide-up, but only animates the
+   content plane. The home showcase background stays outside the moving layer. */
+@keyframes page-reload {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+html[data-page-mounted] .page-content-transition > :not(.home-showcase) {
+	animation: page-reload 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html[data-page-mounted] .home-showcase .showcase-section .max-w-2xl {
+	animation: page-reload 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-page-mounted] .page-content-transition > :not(.home-showcase),
+	html[data-page-mounted] .home-showcase .showcase-section .max-w-2xl {
+		animation: none;
+	}
+}

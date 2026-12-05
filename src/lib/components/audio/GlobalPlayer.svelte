@@ -25,6 +25,15 @@
 	import { fly } from 'svelte/transition';
 
 	let isDrawerOpen = $state(false);
+	let drawerScrollY = 0;
+
+	function handleDrawerOpenChange(next: boolean) {
+		if (next) {
+			drawerScrollY = window.scrollY;
+			return;
+		}
+		requestAnimationFrame(() => window.scrollTo({ top: drawerScrollY, behavior: 'auto' }));
+	}
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
@@ -532,7 +541,11 @@
 
 		<!-- ── Mobile ── -->
 		<div class="player-mobile block pb-[env(safe-area-inset-bottom)] md:hidden">
-			<Drawer.Root bind:open={isDrawerOpen}>
+			<Drawer.Root
+				bind:open={isDrawerOpen}
+				shouldScaleBackground={false}
+				onOpenChange={handleDrawerOpenChange}
+			>
 				<Drawer.Trigger class="w-full">
 					{#snippet child({ props })}
 						<!-- Mini-bar: cover + title (tappable → opens drawer) | play button -->
@@ -583,6 +596,7 @@
 				<Drawer.Content class="z-[120]">
 					<div
 						class="mx-auto flex w-full max-w-sm flex-col gap-4 px-6 pt-2 pb-10 max-lg:landscape:grid max-lg:landscape:max-w-4xl max-lg:landscape:grid-cols-[minmax(180px,40%)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-8 max-lg:landscape:gap-y-3 max-lg:landscape:px-8 max-lg:landscape:pt-6"
+						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
 						<!-- Header: real track data from store -->
 						<Drawer.Header

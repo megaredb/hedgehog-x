@@ -11,6 +11,6 @@ export const load: PageServerLoad = async ({ params }) => {
 		.select()
 		.from(volumes)
 		.where(eq(volumes.bookId, book.id))
-		.orderBy(asc(volumes.volumeNumber));
+		.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber));
 	return { bookId: params.bookId, book, volumes: volumeRows };
 };

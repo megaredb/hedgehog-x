@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import {
 		db,
@@ -15,6 +16,7 @@
 	import { formatDuration } from '$lib/utils/time';
 	import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
 	import DownloadButton from '$lib/components/audio/Download.svelte';
+	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
 	import ChapterCommentsDrawer from '$lib/components/comments/ChapterCommentsDrawer.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -76,6 +78,28 @@
 
 	function isChapterAvailable(chapter: OfflineChapter): boolean {
 		return isDefaultVersion || !!versionTrackFor(chapter.id);
+	}
+
+	const downloads = useDownloads();
+	let isOnline = $state(true);
+
+	onMount(() => {
+		const sync = () => {
+			isOnline = navigator.onLine;
+		};
+		sync();
+		window.addEventListener('online', sync);
+		window.addEventListener('offline', sync);
+		return () => {
+			window.removeEventListener('online', sync);
+			window.removeEventListener('offline', sync);
+		};
+	});
+
+	function isChapterPlayable(chapter: OfflineChapter): boolean {
+		if (!isChapterAvailable(chapter)) return false;
+		if (isOnline) return true;
+		return downloads.isDownloaded(audioVersionKey(chapter.id, activeVersionId));
 	}
 
 	const versionLikesMap = $derived(
@@ -206,9 +230,15 @@
 	}
 
 	async function handlePlayChapter(chapter: OfflineChapter) {
-		if (!isChapterAvailable(chapter)) return;
+		if (!isChapterPlayable(chapter)) return;
 
-		const tracks = buildSelectedVersionTracks();
+		const tracks = buildSelectedVersionTracks().filter(
+			(track) =>
+				isOnline ||
+				downloads.isDownloaded(
+					audioVersionKey(String(track.id), String(track.versionId ?? 'default'))
+				)
+		);
 		const trackIndex = tracks.findIndex((track) => track.id === chapter.id);
 		if (trackIndex === -1) return;
 
@@ -247,7 +277,7 @@
 		if (e.button !== 0) return;
 		const target = e.target as HTMLElement;
 		if (target.closest('button, a, input, textarea, select')) return;
-		if (!isChapterAvailable(chapter)) return;
+		if (!isChapterPlayable(chapter)) return;
 		const currentVersion = audioStore.currentTrack?.versionId ?? 'default';
 		if (audioStore.currentTrack?.id !== chapter.id || currentVersion !== activeVersionId) return;
 
@@ -270,7 +300,7 @@
 	}
 
 	function handleChapterRowClick(e: MouseEvent, chapter: OfflineChapter) {
-		if (!isChapterAvailable(chapter)) return;
+		if (!isChapterPlayable(chapter)) return;
 		const currentVersion = audioStore.currentTrack?.versionId ?? 'default';
 		const isCurrent =
 			audioStore.currentTrack?.id === chapter.id &&
@@ -330,6 +360,7 @@
 			{#each chapters as chapter (chapter.id)}
 				{@const versionTrack = versionTrackFor(chapter.id)}
 				{@const isAvailable = isDefaultVersion || !!versionTrack}
+				{@const isPlayable = isChapterPlayable(chapter)}
 				{@const currentVersion = audioStore.currentTrack?.versionId ?? 'default'}
 				{@const isCurrent =
 					audioStore.currentTrack?.id === chapter.id &&
@@ -353,8 +384,8 @@
 				<li class="relative" id={`chapter-${chapter.id}`}>
 					<div
 						role="button"
-						tabindex={isAvailable ? 0 : -1}
-						aria-disabled={!isAvailable}
+						tabindex={isPlayable ? 0 : -1}
+						aria-disabled={!isPlayable}
 						onclick={(e) => handleChapterRowClick(e, chapter)}
 						onpointerdown={(e) => handleChapterPointerDown(e, chapter)}
 						onpointermove={(e) => handleChapterPointerMove(e, chapter)}
@@ -368,12 +399,12 @@
 						}}
 						class="group relative flex touch-pan-y items-center justify-between p-3.5 transition-colors select-none focus:outline-none focus-visible:bg-muted/40 {isCurrent
 							? 'bg-primary/5'
-							: isAvailable
+							: isPlayable
 								? 'cursor-pointer hover:bg-muted/30'
 								: 'cursor-not-allowed opacity-50 grayscale'}"
 					>
 						<!-- Row fill is the chapter progress; the whole row remains the seek target. -->
-						{#if isAvailable && progressPercent > 0}
+						{#if isPlayable && progressPercent > 0}
 							<div
 								class="pointer-events-none absolute inset-y-0 left-0 transition-all duration-150 {isCurrent
 									? 'bg-primary/10'
@@ -387,7 +418,7 @@
 							<!-- Play / Pause Button -->
 							<button
 								type="button"
-								disabled={!isAvailable}
+								disabled={!isPlayable}
 								onclick={(e) => {
 									e.stopPropagation();
 									handlePlayChapter(chapter);
@@ -431,6 +462,12 @@
 											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
 										>
 											Нет новой озвучки
+										</span>
+									{:else if !isPlayable}
+										<span
+											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+										>
+											Не скачано
 										</span>
 									{/if}
 								</h2>

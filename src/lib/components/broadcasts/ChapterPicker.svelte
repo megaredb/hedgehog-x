@@ -20,8 +20,9 @@
 	export interface PickerVolume {
 		id: string;
 		title: string;
-		volumeNumber: number;
+		volumeNumber: number | null;
 		displayLabel: string | null;
+		badgeLabel?: string | null;
 		chapters: PickerChapter[];
 	}
 
@@ -39,6 +40,13 @@
 	}
 
 	let { books, selected, selectedVersion }: Props = $props();
+
+	function volumeLabel(volume: PickerVolume): string {
+		return (
+			volume.displayLabel?.trim() ||
+			(volume.volumeNumber != null ? `Том ${volume.volumeNumber}` : 'Без номера')
+		);
+	}
 
 	function findBook(chapterId: string | null): PickerBook | null {
 		if (!chapterId) return null;
@@ -154,7 +162,7 @@
 							onclick={() => selectVolume(volume)}
 						>
 							<span class="block truncate text-xs font-medium">
-								{volume.displayLabel || `Том ${volume.volumeNumber}`}
+								{volumeLabel(volume)}
 							</span>
 							<span class="block truncate text-[10px] text-muted-foreground">
 								{volume.title} · {volume.chapters.length} глав
@@ -240,7 +248,7 @@
 	<p class="mt-2 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
 		{#if selectedChapter && activeVolume && activeBook}
 			Выбрано: <span class="text-foreground"
-				>{activeBook.title} · {activeVolume.displayLabel || `Том ${activeVolume.volumeNumber}`} ·
+				>{activeBook.title} · {volumeLabel(activeVolume)} ·
 				{selectedChapter.title}{selectedVersionMeta ? ` · ${selectedVersionMeta.label}` : ''}</span
 			>
 		{:else}

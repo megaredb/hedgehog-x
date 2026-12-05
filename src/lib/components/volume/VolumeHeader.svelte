@@ -415,9 +415,11 @@
 		<div class="flex flex-1 flex-col justify-between">
 			<div>
 				<div class="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-					<Badge variant="outline" class="text-xs font-semibold">
-						{formatVolumeLabel(volume)}
-					</Badge>
+					{#if volume?.badgeLabel}
+						<Badge variant="outline" class="text-xs font-semibold">
+							{volume.badgeLabel}
+						</Badge>
+					{/if}
 					{#if volume?.status === 'completed'}
 						<Badge
 							variant="secondary"

@@ -104,8 +104,10 @@ export const strings = {
 		volumeCompletedTitle: 'Том завершен',
 		nextVolume: 'Следующий том',
 		volumeFinishedHeading: 'Вы дослушали том!',
-		nextVolumeDescription: (num: number) =>
-			`Том ${num} подошел к концу. Продолжите историю в следующем томе!`,
+		nextVolumeDescription: (num: number | null) =>
+			num
+				? `Том ${num} подошел к концу. Продолжите историю в следующем томе!`
+				: 'Этот том подошел к концу. Продолжите историю в следующем томе!',
 		volumeFinishedAll: 'Этот том полностью озвучен и завершен. Спасибо за прослушивание!',
 		volumeOngoing:
 			'Все вышедшие главы этого тома прослушаны. Озвучка продолжается — ждите новых глав!',

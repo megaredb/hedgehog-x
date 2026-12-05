@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ImageField from './ImageField.svelte';
+	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
 	import VideoField from './VideoField.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -169,6 +170,19 @@
 					value={book?.homeVideoUrl ?? null}
 					label="Видео на главной"
 					hint="WebM или MP4, до 100 МБ. Проигрывается поверх изображения."
+				/>
+
+				<HomeMediaPositionEditor
+					imageUrl={book?.homeImageUrl ?? null}
+					videoUrl={book?.homeVideoUrl ?? null}
+					imagePortraitX={book?.homeImagePortraitX ?? 50}
+					imagePortraitY={book?.homeImagePortraitY ?? 50}
+					imageLandscapeX={book?.homeImageLandscapeX ?? 50}
+					imageLandscapeY={book?.homeImageLandscapeY ?? 50}
+					videoPortraitX={book?.homeVideoPortraitX ?? 50}
+					videoPortraitY={book?.homeVideoPortraitY ?? 50}
+					videoLandscapeX={book?.homeVideoLandscapeX ?? 50}
+					videoLandscapeY={book?.homeVideoLandscapeY ?? 50}
 				/>
 			</div>
 
