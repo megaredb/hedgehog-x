@@ -48,6 +48,7 @@
 	} = $props();
 
 	let rotation = $state(0);
+	let selectedCoin = $state<CryptoCoin | null>(null);
 	let qr = $state('');
 	let marqueeCanvas: HTMLCanvasElement | null = $state(null);
 
@@ -66,6 +67,11 @@
 		}
 		return { label: 'Telegram', href: `tg://sendgrams?to=${encodeURIComponent(compactValue)}` };
 	});
+	$effect(() => {
+		if (!open) return;
+		selectedCoin = walletBrand === 'walt' && coins.includes('usdt') ? 'usdt' : (coins[0] ?? null);
+	});
+
 	const sheetBackground = $derived(
 		flat
 			? colorFrom
@@ -366,14 +372,21 @@
 				{#if coins.length > 0}
 					<div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
 						{#each coins as coin (coin)}
-							<span
-								class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold {light
-									? 'border-slate-900/15 bg-white/40 text-slate-900'
-									: 'border-white/25 bg-black/15 text-white'}"
+							<button
+								type="button"
+								class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition {light
+									? selectedCoin === coin
+										? 'border-transparent bg-white text-slate-900 shadow-sm'
+										: 'border-slate-900/15 bg-white/40 text-slate-900 hover:bg-white/70'
+									: selectedCoin === coin
+										? 'border-transparent bg-white text-slate-900 shadow-sm'
+										: 'border-white/25 bg-black/15 text-white hover:bg-black/25'}"
+								onclick={() => (selectedCoin = coin)}
+								aria-pressed={selectedCoin === coin}
 							>
 								<CryptoIcon symbol={coin} size={13} />
 								{CRYPTO_COIN_LABELS[coin]}
-							</span>
+							</button>
 						{/each}
 					</div>
 				{/if}
