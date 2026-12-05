@@ -1,0 +1,1 @@
+ALTER TABLE "chapters" ADD COLUMN "parent_chapter_id" varchar(128);

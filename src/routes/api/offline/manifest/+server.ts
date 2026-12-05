@@ -89,13 +89,16 @@ export const GET: RequestHandler = async ({ locals }) => {
 						coverUrl
 					})
 				),
-				chapters: chapterRows.map(({ id, volumeId, title, chapterNumber, durationSeconds }) => ({
-					id,
-					volumeId,
-					title,
-					chapterNumber,
-					durationSeconds
-				}))
+				chapters: chapterRows.map(
+					({ id, volumeId, title, chapterNumber, parentChapterId, durationSeconds }) => ({
+						id,
+						volumeId,
+						title,
+						chapterNumber,
+						parentChapterId,
+						durationSeconds
+					})
+				)
 			}
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } }

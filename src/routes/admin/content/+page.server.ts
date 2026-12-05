@@ -1075,6 +1075,7 @@ export const actions: Actions = {
 		const idInput = text(form, 'id');
 		const volumeId = text(form, 'volumeId');
 		const chapterNumber = parseInteger(form.get('chapterNumber'));
+		const parentChapterId = text(form, 'parentChapterId') || null;
 		const title = text(form, 'title');
 		const durationInput = parseNumber(form.get('durationSeconds'));
 		const audioSizeBytesInput = parseOptionalSizeBytes(form.get('audioSizeBytes'));
@@ -1105,6 +1106,35 @@ export const actions: Actions = {
 			.where(eq(volumes.id, volumeId))
 			.limit(1);
 		if (!volumeRow) return fail(404, { error: 'Том не найден' });
+
+		if (parentChapterId) {
+			const [parent] = await db
+				.select({
+					id: chapters.id,
+					volumeId: chapters.volumeId,
+					parentChapterId: chapters.parentChapterId
+				})
+				.from(chapters)
+				.where(eq(chapters.id, parentChapterId))
+				.limit(1);
+			if (!parent || parent.volumeId !== volumeId) {
+				return fail(400, { error: 'Родительская глава должна быть в этом же томе' });
+			}
+			if (idInput && parentChapterId === idInput) {
+				return fail(400, { error: 'Глава не может быть частью самой себя' });
+			}
+			if (parent.parentChapterId) {
+				return fail(400, { error: 'Нельзя вкладывать часть в другую часть' });
+			}
+			if (idInput) {
+				const [child] = await db
+					.select({ id: chapters.id })
+					.from(chapters)
+					.where(eq(chapters.parentChapterId, idInput))
+					.limit(1);
+				if (child) return fail(400, { error: 'Сначала отвяжите части от этой главы' });
+			}
+		}
 
 		const isUpdate = Boolean(idInput);
 		let oldAudioUrl: string | null = null;
@@ -1151,6 +1181,7 @@ export const actions: Actions = {
 					.set({
 						volumeId,
 						chapterNumber,
+						parentChapterId,
 						title,
 						audioUrl,
 						audioSizeBytes,
@@ -1169,6 +1200,7 @@ export const actions: Actions = {
 				id,
 				volumeId,
 				chapterNumber,
+				parentChapterId,
 				title,
 				audioUrl,
 				audioSizeBytes,
@@ -1616,6 +1648,10 @@ export const actions: Actions = {
 				]);
 			}
 
+			await db
+				.update(chapters)
+				.set({ parentChapterId: null })
+				.where(eq(chapters.parentChapterId, id));
 			await db.delete(chapters).where(eq(chapters.id, id));
 			if (deleteFiles && candidateUrls.length > 0) {
 				await removeUnreferencedMedia(candidateUrls);

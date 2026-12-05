@@ -1746,6 +1746,7 @@
 			volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolumeLabel}
 			tracks={chapterDialogChapter ? (tracksByChapter[chapterDialogChapter.id] ?? []) : []}
 			audioVersions={data.audioVersions}
+			chapters={data.chapters}
 			onClose={() => (chapterDialogId = null)}
 			onSaved={handleChapterSaved}
 			onToast={notify}

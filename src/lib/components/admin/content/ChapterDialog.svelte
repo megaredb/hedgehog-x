@@ -41,6 +41,7 @@
 		volumeTitle: string;
 		tracks: AdminArchiveTrack[];
 		audioVersions: AdminAudioVersion[];
+		chapters?: AdminChapter[];
 		onClose: () => void;
 		onSaved: (chapterId: string) => void;
 		onToast: (kind: 'success' | 'error', text: string) => void;
@@ -56,6 +57,7 @@
 		volumeTitle,
 		tracks,
 		audioVersions,
+		chapters = [],
 		onClose,
 		onSaved,
 		onToast
@@ -66,6 +68,7 @@
 	let saveError = $state('');
 	let chapterNumberValue = $state<number | string>(untrack(() => chapter?.chapterNumber ?? 1));
 	let chapterTitleValue = $state(untrack(() => chapter?.title ?? ''));
+	let parentChapterIdValue = $state(untrack(() => chapter?.parentChapterId ?? ''));
 	let durationValue = $state<number>(untrack(() => chapter?.durationSeconds ?? 0));
 	let audioSizeBytesValue = $state<number | null>(untrack(() => chapter?.audioSizeBytes ?? null));
 	let detectingDuration = $state(false);
@@ -93,6 +96,9 @@
 	let deleteConfirmChecked = $state(false);
 
 	const isEditing = $derived(Boolean(chapter));
+	const parentOptions = $derived(
+		chapters.filter((item) => item.id !== chapter?.id && !item.parentChapterId)
+	);
 	const versionsById = $derived(
 		new Map(audioVersions.map((version) => [version.id, version] as const))
 	);
@@ -133,6 +139,7 @@
 		loadedChapterKey = key;
 		chapterNumberValue = chapter?.chapterNumber ?? 1;
 		chapterTitleValue = chapter?.title ?? '';
+		parentChapterIdValue = chapter?.parentChapterId ?? '';
 		durationValue = chapter?.durationSeconds ?? 0;
 		audioSizeBytesValue = chapter?.audioSizeBytes ?? null;
 		published = chapter?.published ?? false;
@@ -399,6 +406,25 @@
 						placeholder="https://t.me/..."
 						class="text-xs"
 					/>
+				</div>
+				<div class="space-y-1.5 sm:col-span-4">
+					<Label for="chapter-parent" class="text-xs">Часть большой главы</Label>
+					<select
+						id="chapter-parent"
+						name="parentChapterId"
+						bind:value={parentChapterIdValue}
+						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
+					>
+						<option value="">Самостоятельная глава</option>
+						{#each parentOptions as option (option.id)}
+							<option value={option.id}>
+								Глава {option.chapterNumber}. {option.title}
+							</option>
+						{/each}
+					</select>
+					<p class="text-[11px] text-muted-foreground">
+						Выберите первую часть, если глава разделена на несколько аудиофайлов.
+					</p>
 				</div>
 			</div>
 

@@ -76,6 +76,37 @@
 		return isDefaultVersion ? undefined : versionTrackMap.get(chapterId);
 	}
 
+	const childrenByParent = $derived.by(() => {
+		const map = new SvelteMap<string, OfflineChapter[]>();
+		for (const chapter of chapters) {
+			const parentId = chapter.parentChapterId;
+			if (!parentId) continue;
+			const list = map.get(parentId);
+			if (list) list.push(chapter);
+			else map.set(parentId, [chapter]);
+		}
+		for (const list of map.values()) list.sort((a, b) => a.chapterNumber - b.chapterNumber);
+		return map;
+	});
+
+	function partNumber(chapter: OfflineChapter): number {
+		if (!chapter.parentChapterId) return 0;
+		const siblings = childrenByParent.get(chapter.parentChapterId) ?? [];
+		return siblings.findIndex((item) => item.id === chapter.id) + 2;
+	}
+
+	const displayChapters = $derived.by(() => {
+		const ids = new Set(chapters.map((chapter) => chapter.id));
+		const roots = chapters.filter(
+			(chapter) => !chapter.parentChapterId || !ids.has(chapter.parentChapterId)
+		);
+		const result: OfflineChapter[] = [];
+		for (const root of roots) {
+			result.push(root, ...(childrenByParent.get(root.id) ?? []));
+		}
+		return result;
+	});
+
 	function isChapterAvailable(chapter: OfflineChapter): boolean {
 		return isDefaultVersion || !!versionTrackFor(chapter.id);
 	}
@@ -379,8 +410,11 @@
 		</div>
 	{:else}
 		<ul class="divide-y divide-border/40">
-			{#each chapters as chapter (chapter.id)}
+			{#each displayChapters as chapter (chapter.id)}
 				{@const versionTrack = versionTrackFor(chapter.id)}
+				{@const isPart = Boolean(chapter.parentChapterId)}
+				{@const partCount = childrenByParent.get(chapter.id)?.length ?? 0}
+				{@const partIndex = partNumber(chapter)}
 				{@const isAvailable = isDefaultVersion || !!versionTrack}
 				{@const isPlayable = isChapterPlayable(chapter)}
 				{@const currentVersion = audioStore.currentTrack?.versionId ?? 'default'}
@@ -403,7 +437,10 @@
 						? Math.min(100, Math.max(0, (currentTrackTime / effectiveDuration) * 100))
 						: 0}
 
-				<li class="relative" id={`chapter-${chapter.id}`}>
+				<li
+					class="relative {isPart ? 'ml-4 border-l-2 border-primary/25 sm:ml-6' : ''}"
+					id={`chapter-${chapter.id}`}
+				>
 					<div
 						role="button"
 						tabindex={isPlayable ? 0 : -1}
@@ -466,7 +503,9 @@
 								{:else if isCurrent}
 									<Play class="ml-0.5 h-4 w-4 fill-current" />
 								{:else}
-									<span class="group-hover:hidden">{chapter.chapterNumber}</span>
+									<span class="group-hover:hidden"
+										>{isPart ? partIndex : chapter.chapterNumber}</span
+									>
 									<Play class="ml-0.5 hidden h-4 w-4 fill-current group-hover:block" />
 								{/if}
 							</button>
@@ -479,6 +518,19 @@
 										: 'text-foreground'}"
 								>
 									{displayTitle}
+									{#if partCount > 0}
+										<span
+											class="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+										>
+											{partCount + 1} части
+										</span>
+									{:else if isPart}
+										<span
+											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+										>
+											Часть {partIndex}
+										</span>
+									{/if}
 									{#if !isAvailable}
 										<span
 											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
