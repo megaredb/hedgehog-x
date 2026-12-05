@@ -1654,6 +1654,7 @@
 													<div class="relative flex items-start justify-between gap-3">
 														<input
 															bind:value={card.brand}
+															placeholder="Например: HEDGEHOG.INC"
 															aria-label="Надпись на карте"
 															maxlength={120}
 															class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
@@ -1663,6 +1664,7 @@
 													<div class="absolute inset-x-5 bottom-5">
 														<input
 															bind:value={card.label}
+															placeholder="Например: Сбербанк"
 															aria-label="Название банка"
 															maxlength={120}
 															class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"

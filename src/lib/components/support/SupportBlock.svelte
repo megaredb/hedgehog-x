@@ -28,6 +28,11 @@
 		compact?: boolean;
 	} = $props();
 
+	const hasSupportWallet = $derived(
+		Boolean(support.telegramWalletEnabled && support.telegramWalletAddress.trim()) ||
+			support.wallets.some((wallet) => wallet.enabled && wallet.address.trim())
+	);
+
 	type PaymentData = {
 		qrValue: string;
 		copyValue: string;
@@ -264,7 +269,7 @@
 		{/if}
 
 		<!-- TON Connect wallet login -->
-		{#if showTonConnect}
+		{#if showTonConnect && hasSupportWallet}
 			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
 		{/if}
 

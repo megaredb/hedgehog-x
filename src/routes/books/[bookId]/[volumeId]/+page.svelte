@@ -384,6 +384,7 @@
 		<Tabs.Content value="illustrations" class="outline-none">
 			<VolumeIllustrationsTab
 				volumeId={data.volumeId}
+				{chapters}
 				timings={data.chapterIllustrationTimings}
 				serverProgress={data.serverProgress}
 			/>
