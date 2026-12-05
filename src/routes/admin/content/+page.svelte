@@ -79,12 +79,20 @@
 	let reorderForm = $state<HTMLFormElement | null>(null);
 	let pendingBookOrder = $state('');
 	let draggedBookId = $state<string | null>(null);
+	const VOLUME_SORTS = ['number', 'title', 'updated', 'chapters'] as const;
+	const CHAPTER_SORTS = ['number', 'title', 'duration', 'updated'] as const;
+	function queryChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+		const value = page.url.searchParams.get(key);
+		return allowed.includes(value as T) ? (value as T) : fallback;
+	}
 	let searchValue = $state(untrack(() => data.q ?? ''));
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	let volumeSort = $state<'number' | 'title' | 'updated' | 'chapters'>('number');
-	let volumeDirection = $state<'asc' | 'desc'>('asc');
-	let chapterSort = $state<'number' | 'title' | 'duration' | 'updated'>('number');
-	let chapterDirection = $state<'asc' | 'desc'>('asc');
+	let volumeSort = $state(untrack(() => queryChoice('vsort', VOLUME_SORTS, 'number')));
+	let volumeDirection = $state(untrack(() => queryChoice('vdir', ['asc', 'desc'] as const, 'asc')));
+	let chapterSort = $state(untrack(() => queryChoice('csort', CHAPTER_SORTS, 'number')));
+	let chapterDirection = $state(
+		untrack(() => queryChoice('cdir', ['asc', 'desc'] as const, 'asc'))
+	);
 	let mediaOpen = $state(false);
 	let mediaSrc = $state<string | null>(null);
 	let mediaTitle = $state('Просмотр');
@@ -114,6 +122,17 @@
 		{ value: 'duration', label: 'По длительности' },
 		{ value: 'updated', label: 'По обновлению' }
 	] as const;
+	function updateSortQuery(values: Record<string, string>): void {
+		const url = new URL(page.url);
+		for (const [key, value] of Object.entries(values)) {
+			url.searchParams.set(key, value);
+		}
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(resolve('/admin/content') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
 
 	const selectedBook = $derived(data.selectedBook);
 	const selectedVolume = $derived(data.selectedVolume);
@@ -1015,6 +1034,7 @@
 						<div class="flex flex-wrap items-center justify-end gap-1.5">
 							<select
 								bind:value={volumeSort}
+								onchange={() => updateSortQuery({ vsort: volumeSort })}
 								aria-label="Сортировка томов"
 								class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 							>
@@ -1029,7 +1049,10 @@
 								aria-label={volumeDirection === 'asc'
 									? 'Тома: по возрастанию'
 									: 'Тома: по убыванию'}
-								onclick={() => (volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc')}
+								onclick={() => {
+									volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc';
+									updateSortQuery({ vdir: volumeDirection });
+								}}
 							>
 								{#if volumeDirection === 'asc'}
 									<ArrowUp class="h-3.5 w-3.5" />
@@ -1313,6 +1336,7 @@
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
 										bind:value={chapterSort}
+										onchange={() => updateSortQuery({ csort: chapterSort })}
 										aria-label="Сортировка глав"
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
@@ -1329,7 +1353,10 @@
 										aria-label={chapterDirection === 'asc'
 											? 'Главы: по возрастанию'
 											: 'Главы: по убыванию'}
-										onclick={() => (chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc')}
+										onclick={() => {
+											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
+											updateSortQuery({ cdir: chapterDirection });
+										}}
 									>
 										{#if chapterDirection === 'asc'}
 											<ArrowUp class="h-3.5 w-3.5" />

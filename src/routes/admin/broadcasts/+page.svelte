@@ -1,7 +1,10 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { tick, untrack } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -49,7 +52,24 @@
 	let chatEnabled = $state(true);
 	let submitting = $state(false);
 	let formOpen = $state(false);
-	let activeFilter = $state<'all' | 'live' | 'scheduled' | 'ended'>('all');
+	let activeFilter = $state<'all' | 'live' | 'scheduled' | 'ended'>(
+		untrack(() => {
+			const value = page.url.searchParams.get('filter');
+			return value === 'live' || value === 'scheduled' || value === 'ended' ? value : 'all';
+		})
+	);
+
+	function setBroadcastFilter(value: 'all' | 'live' | 'scheduled' | 'ended') {
+		activeFilter = value;
+		const url = new URL(page.url);
+		if (value === 'all') url.searchParams.delete('filter');
+		else url.searchParams.set('filter', value);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
 
 	function toLocalInput(date: Date): string {
 		return formatMoscowLocalDateTimeInput(date);
@@ -255,7 +275,7 @@
 				key
 					? 'border-primary bg-primary/10 text-primary'
 					: 'border-border/60 bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}"
-				onclick={() => (activeFilter = key as typeof activeFilter)}
+				onclick={() => setBroadcastFilter(key as typeof activeFilter)}
 				>{label}<span class="rounded-full bg-background/60 px-1.5 py-0.5 text-[9px] font-bold"
 					>{value}</span
 				></button
