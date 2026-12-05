@@ -355,12 +355,17 @@
 			return;
 		}
 
-		const transition = document.startViewTransition(async () => {
-			await navigation.complete;
-		});
-		void transition.finished.finally(cleanup);
-		return transition.finished.finally(() => {
+		return new Promise<void>((resolve) => {
+			const transition = document.startViewTransition(async () => {
+				// Let SvelteKit perform the DOM update; awaiting complete inside the
+				// view-transition callback deadlocks and aborts the transition.
+				resolve();
+				await navigation.complete;
+			});
+			void transition.finished.catch(() => {}).finally(cleanup);
+		}).finally(() => {
 			isNavigating = false;
+			cleanup();
 		});
 	});
 
