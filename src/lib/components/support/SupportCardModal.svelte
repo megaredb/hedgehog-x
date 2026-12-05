@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { Copy, Wallet, X } from '@lucide/svelte';
+	import { Copy, X } from '@lucide/svelte';
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
 	import GramIcon from '$lib/components/ui/brand-icons/GramIcon.svelte';
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
+	import WaltIcon from '$lib/components/ui/brand-icons/WaltIcon.svelte';
 	import { tonWalletState, tonWalletBrand } from '$lib/client/ton-wallet-state.svelte';
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/types/site';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -57,7 +58,7 @@
 	const isTonTarget = $derived(centerLogo === 'gram' || network === 'ton');
 	const walletAction = $derived.by(() => {
 		if (!isTonTarget || !tonWalletState.connected || !compactValue || !walletBrand) return null;
-		if (walletBrand === 'walt') return { label: 'Walt', href: 'tg://resolve?domain=walt' };
+		if (walletBrand === 'walt') return { label: 'Walt', href: 'https://t.me/walt' };
 		return { label: 'Telegram', href: `tg://sendgrams?to=${encodeURIComponent(compactValue)}` };
 	});
 	const sheetBackground = $derived(
@@ -321,7 +322,7 @@
 												{#if walletAction.label === 'Telegram'}
 													<TelegramIcon size={14} />
 												{:else}
-													<Wallet class="h-3.5 w-3.5" />
+													<WaltIcon size={14} />
 												{/if}
 												{walletAction.label}
 											</button>
@@ -385,7 +386,7 @@
 <style>
 	.support-card-flip-container {
 		width: 280px;
-		height: 315px;
+		height: 355px;
 		perspective: 1200px;
 		transform: translate(-50%, -50%);
 		z-index: 2;

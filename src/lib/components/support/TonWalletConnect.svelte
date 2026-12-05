@@ -6,6 +6,7 @@
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
 	import { updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
 	import { linkTonWallet } from '$lib/client/wallet-link';
+	import { toFriendlyTonAddress } from '$lib/utils/ton-address';
 
 	let { manifestUrl = '' }: { manifestUrl?: string } = $props();
 
@@ -14,6 +15,7 @@
 	let wallet = $state<ConnectedWallet | null>(null);
 	let error = $state('');
 	let copied = $state(false);
+	const displayAddress = $derived(wallet ? toFriendlyTonAddress(wallet.account.address) : '');
 	let tonConnect = $state<TonConnectUI | null>(null);
 	let unsubscribe: (() => void) | null = null;
 	const OFFLINE_WALLET_MESSAGE = 'Для подключения кошелька нужно подключение к интернету.';
@@ -169,7 +171,7 @@
 	async function copyAddress() {
 		if (!wallet?.account.address) return;
 		try {
-			await navigator.clipboard.writeText(wallet.account.address);
+			await navigator.clipboard.writeText(displayAddress);
 			copied = true;
 			setTimeout(() => (copied = false), 1500);
 		} catch {
@@ -178,8 +180,9 @@
 	}
 
 	function publishWallet(next: ConnectedWallet | null) {
-		updateTonWallet(next ? { address: next.account.address, appName: next.device.appName } : null);
-		if (next?.account.address) void linkTonWallet(next.account.address, next.device.appName);
+		const address = next ? toFriendlyTonAddress(next.account.address) : '';
+		updateTonWallet(next ? { address, appName: next.device.appName } : null);
+		if (address) void linkTonWallet(address, next?.device.appName ?? 'TON Connect');
 	}
 
 	function shortAddress(address: string): string {
@@ -221,7 +224,7 @@
 				</div>
 				<p class="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
 					<span class="font-mono font-medium text-foreground/90"
-						>{shortAddress(wallet.account.address)}</span
+						>{shortAddress(displayAddress)}</span
 					>
 					<span class="truncate"
 						>· {wallet.device.appName || 'TON-кошелёк'} · {networkName(wallet.account.chain)}</span

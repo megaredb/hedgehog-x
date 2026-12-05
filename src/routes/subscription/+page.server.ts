@@ -2,7 +2,8 @@ import { fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import {
 	getSubscriptionSummary,
-	listSubscriptionEvents
+	listSubscriptionEvents,
+	listUserDonations
 } from '$lib/server/subscriptions/entitlement';
 import {
 	getDiscordIdentityForUser,
@@ -58,20 +59,43 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	}
 
-	const [summary, events, telegram, discord, donations, notices, price] = await Promise.all([
-		getSubscriptionSummary(locals.user.id),
-		listSubscriptionEvents(locals.user.id, 100),
-		getTelegramIdentityForUser(locals.user.id),
-		getDiscordIdentityForUser(locals.user.id),
-		getUserDonationSummary(locals.user.id),
-		getActivePriceNotices(locals.user.id),
-		getSubscriptionPricePerDay()
-	]);
+	const [summary, events, telegram, discord, donations, notices, price, donationRows] =
+		await Promise.all([
+			getSubscriptionSummary(locals.user.id),
+			listSubscriptionEvents(locals.user.id, 100),
+			getTelegramIdentityForUser(locals.user.id),
+			getDiscordIdentityForUser(locals.user.id),
+			getUserDonationSummary(locals.user.id),
+			getActivePriceNotices(locals.user.id),
+			getSubscriptionPricePerDay(),
+			listUserDonations(locals.user.id, 200)
+		]);
+
+	const donationEvents = donationRows.map((donation) => ({
+		id: `donation-${donation.id}`,
+		type: 'donation' as const,
+		source: donation.source,
+		days: null,
+		amountRub: donation.amountRub,
+		pricePerDay: null,
+		beforeExpiresAt: null,
+		afterExpiresAt: null,
+		beforeLifetime: null,
+		afterLifetime: null,
+		provider: null,
+		externalId: null,
+		note: donation.note,
+		createdAt: donation.createdAt
+	}));
+	const mergedEvents = [
+		...events.filter((event) => event.type !== 'donation'),
+		...donationEvents
+	].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
 	return {
 		isGuest: false,
 		summary,
-		events,
+		events: mergedEvents,
 		telegram,
 		discord,
 		donations,

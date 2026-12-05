@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { userCryptoWallets } from '$lib/server/db/schema';
 import { normalizeTonAddress } from '$lib/server/ton-address';
+import { scanTonDonations } from '$lib/server/crypto-donations';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -47,6 +48,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			.update(userCryptoWallets)
 			.set({ address, appName })
 			.where(eq(userCryptoWallets.id, existing.id));
+		void scanTonDonations().catch(() => {});
 		return json({ ok: true, linked: true });
 	}
 	try {
@@ -60,5 +62,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	} catch {
 		return json({ error: 'Этот кошелёк уже привязан к другому аккаунту' }, { status: 409 });
 	}
+	void scanTonDonations().catch(() => {});
 	return json({ ok: true, linked: true });
 };

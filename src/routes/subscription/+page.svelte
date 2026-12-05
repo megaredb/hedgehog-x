@@ -128,7 +128,10 @@
 	const donationSourceOptions = [
 		{ value: 'all', label: 'Все источники' },
 		{ value: 'sber', label: 'Сбербанк' },
-		{ value: 'manual', label: 'Администратор' }
+		{ value: 'manual', label: 'Администратор' },
+		{ value: 'ton', label: 'Криптовалюта (TON)' },
+		{ value: 'stars', label: 'Telegram Stars' },
+		{ value: 'boosty', label: 'Boosty' }
 	];
 	const historySortOptions = [
 		{ value: 'new', label: 'Сначала новые' },
@@ -138,12 +141,15 @@
 		{ value: 'all', label: 'Все источники' },
 		{ value: 'sber', label: 'Сбербанк' },
 		{ value: 'manual', label: 'Администратор' },
+		{ value: 'ton', label: 'Криптовалюта (TON)' },
+		{ value: 'stars', label: 'Telegram Stars' },
+		{ value: 'boosty', label: 'Boosty' },
 		{ value: 'telegram', label: 'Telegram' },
 		{ value: 'discord', label: 'Discord' }
 	];
 
 	function sourceKey(event: (typeof data.events)[number]): string {
-		return event.type === 'donation' ? 'sber' : event.source;
+		return event.source;
 	}
 
 	function inPeriod(value: Date | string, period: string): boolean {
