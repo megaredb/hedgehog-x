@@ -600,6 +600,13 @@ function text(form: FormData, key: string): string {
 	return String(form.get(key) ?? '').trim();
 }
 
+function positionPercent(form: FormData, key: string): number | null {
+	const raw = text(form, key);
+	if (!raw) return 50;
+	const value = Number.parseInt(raw, 10);
+	return Number.isInteger(value) && value >= 0 && value <= 100 ? value : null;
+}
+
 async function ensureAudioVersion(versionId: string): Promise<void> {
 	const [existing] = await db
 		.select({ id: audioVersions.id })
@@ -748,10 +755,32 @@ export const actions: Actions = {
 		const suppliedCoverUrl = text(form, 'coverUrl') || null;
 		const suppliedHomeImageUrl = text(form, 'homeImageUrl') || null;
 		const suppliedHomeVideoUrl = text(form, 'homeVideoUrl') || null;
+		const homeImagePortraitX = positionPercent(form, 'homeImagePortraitX');
+		const homeImagePortraitY = positionPercent(form, 'homeImagePortraitY');
+		const homeImageLandscapeX = positionPercent(form, 'homeImageLandscapeX');
+		const homeImageLandscapeY = positionPercent(form, 'homeImageLandscapeY');
+		const homeVideoPortraitX = positionPercent(form, 'homeVideoPortraitX');
+		const homeVideoPortraitY = positionPercent(form, 'homeVideoPortraitY');
+		const homeVideoLandscapeX = positionPercent(form, 'homeVideoLandscapeX');
+		const homeVideoLandscapeY = positionPercent(form, 'homeVideoLandscapeY');
 
 		if (!title) return fail(400, { error: 'Название книги обязательно' });
 		if (title.length > 255) return fail(400, { error: 'Название книги длиннее 255 символов' });
 		if (!isValidContentStatus(status)) return fail(400, { error: 'Некорректный статус книги' });
+		if (
+			[
+				homeImagePortraitX,
+				homeImagePortraitY,
+				homeImageLandscapeX,
+				homeImageLandscapeY,
+				homeVideoPortraitX,
+				homeVideoPortraitY,
+				homeVideoLandscapeX,
+				homeVideoLandscapeY
+			].some((value) => value === null)
+		) {
+			return fail(400, { error: 'Позиции фона должны быть числами от 0 до 100' });
+		}
 		if (rawTheme && !isValidThemeColor(rawTheme)) {
 			return fail(400, { error: 'Цвет темы должен состоять из 6 HEX-символов' });
 		}
@@ -826,6 +855,14 @@ export const actions: Actions = {
 					title,
 					description,
 					status,
+					homeImagePortraitX: homeImagePortraitX!,
+					homeImagePortraitY: homeImagePortraitY!,
+					homeImageLandscapeX: homeImageLandscapeX!,
+					homeImageLandscapeY: homeImageLandscapeY!,
+					homeVideoPortraitX: homeVideoPortraitX!,
+					homeVideoPortraitY: homeVideoPortraitY!,
+					homeVideoLandscapeX: homeVideoLandscapeX!,
+					homeVideoLandscapeY: homeVideoLandscapeY!,
 					themeColor: themeColor ? themeColor.slice(0, 6) : null
 				};
 				if (uploaded) {
@@ -877,6 +914,14 @@ export const actions: Actions = {
 				blurhash: uploaded?.blurhash ?? null,
 				homeImageUrl,
 				homeVideoUrl,
+				homeImagePortraitX: homeImagePortraitX!,
+				homeImagePortraitY: homeImagePortraitY!,
+				homeImageLandscapeX: homeImageLandscapeX!,
+				homeImageLandscapeY: homeImageLandscapeY!,
+				homeVideoPortraitX: homeVideoPortraitX!,
+				homeVideoPortraitY: homeVideoPortraitY!,
+				homeVideoLandscapeX: homeVideoLandscapeX!,
+				homeVideoLandscapeY: homeVideoLandscapeY!,
 				sortOrder,
 				themeColor: themeColor ? themeColor.slice(0, 6) : null
 			});

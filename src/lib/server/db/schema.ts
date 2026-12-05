@@ -34,6 +34,15 @@ export const books = pgTable(
 		homeImageUrl: varchar('home_image_url', { length: 2048 }),
 		/** Optional background video for the home showcase (R2 URL; legacy column name). */
 		homeVideoUrl: varchar('video_url', { length: 2048 }),
+		/** Mobile object-position percentages (50 = center); desktop keeps center. */
+		homeImagePortraitX: integer('home_image_portrait_x').notNull().default(50),
+		homeImagePortraitY: integer('home_image_portrait_y').notNull().default(50),
+		homeImageLandscapeX: integer('home_image_landscape_x').notNull().default(50),
+		homeImageLandscapeY: integer('home_image_landscape_y').notNull().default(50),
+		homeVideoPortraitX: integer('home_video_portrait_x').notNull().default(50),
+		homeVideoPortraitY: integer('home_video_portrait_y').notNull().default(50),
+		homeVideoLandscapeX: integer('home_video_landscape_x').notNull().default(50),
+		homeVideoLandscapeY: integer('home_video_landscape_y').notNull().default(50),
 		/** Manual order used on the home page and in the public catalog. */
 		sortOrder: integer('sort_order').notNull().default(0),
 		status: varchar('status', { length: 50 }).default('ongoing'),

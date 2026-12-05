@@ -375,6 +375,14 @@
 		}
 	});
 
+	onMount(() => {
+		document.documentElement.dataset.pageMounted = '1';
+		const timer = window.setTimeout(() => {
+			delete document.documentElement.dataset.pageMounted;
+		}, 320);
+		return () => window.clearTimeout(timer);
+	});
+
 	onMount(async () => {
 		if (pwaInfo && 'serviceWorker' in navigator) {
 			try {

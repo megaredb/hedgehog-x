@@ -123,7 +123,8 @@ User 1─N BroadcastProgress/Listener/View
 8. **Версии.** `default` — базовая озвучка (не строка таблицы); `old` — preset.
    `audioPromote` запрещает делать основной объединённую версию.
 9. **Витрина.** `home_image_url`, `video_url`, `sort_order` — отдельно от
-   обложки; порядок главной/каталога.
+   обложки; порядок главной/каталога. Позиции мобильного кадра хранятся в
+   `home_image_*_x/y` и `home_video_*_x/y` (portrait/landscape, 0–100%; 50 = центр).
 10. **Seed.** 2 книги/4 тома/10 глав (`published:true`)/4 иллюстрации; все
     главы на `/audio/sample.mp3` 1123 с.
 

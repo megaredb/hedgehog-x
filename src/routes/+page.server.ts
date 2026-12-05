@@ -12,6 +12,14 @@ export const load: PageServerLoad = async () => {
 			description: books.description,
 			homeImageUrl: books.homeImageUrl,
 			homeVideoUrl: books.homeVideoUrl,
+			homeImagePortraitX: books.homeImagePortraitX,
+			homeImagePortraitY: books.homeImagePortraitY,
+			homeImageLandscapeX: books.homeImageLandscapeX,
+			homeImageLandscapeY: books.homeImageLandscapeY,
+			homeVideoPortraitX: books.homeVideoPortraitX,
+			homeVideoPortraitY: books.homeVideoPortraitY,
+			homeVideoLandscapeX: books.homeVideoLandscapeX,
+			homeVideoLandscapeY: books.homeVideoLandscapeY,
 			blurhash: books.blurhash
 		})
 		.from(books)
@@ -23,7 +31,15 @@ export const load: PageServerLoad = async () => {
 		description: book.description ?? '',
 		bgImage: book.homeImageUrl,
 		bgBlurhash: book.blurhash,
-		bgVideo: book.homeVideoUrl
+		bgVideo: book.homeVideoUrl,
+		bgImagePortraitX: book.homeImagePortraitX,
+		bgImagePortraitY: book.homeImagePortraitY,
+		bgImageLandscapeX: book.homeImageLandscapeX,
+		bgImageLandscapeY: book.homeImageLandscapeY,
+		bgVideoPortraitX: book.homeVideoPortraitX,
+		bgVideoPortraitY: book.homeVideoPortraitY,
+		bgVideoLandscapeX: book.homeVideoLandscapeX,
+		bgVideoLandscapeY: book.homeVideoLandscapeY
 	}));
 
 	return { books: showcaseBooks };

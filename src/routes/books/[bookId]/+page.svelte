@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
-	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import { ArrowUpDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
@@ -11,7 +12,32 @@
 
 	let { data } = $props();
 
+	const VIEW_STORAGE_KEY = 'hedgehog:volumes-view';
+	const SORT_STORAGE_KEY = 'hedgehog:volumes-sort';
 	let viewMode = $state<'grid' | 'list'>('grid');
+	let sortMode = $state<'order' | 'new' | 'title'>('order');
+
+	onMount(() => {
+		try {
+			const savedView = localStorage.getItem(VIEW_STORAGE_KEY);
+			if (savedView === 'grid' || savedView === 'list') viewMode = savedView;
+			const savedSort = localStorage.getItem(SORT_STORAGE_KEY);
+			if (savedSort === 'order' || savedSort === 'new' || savedSort === 'title')
+				sortMode = savedSort;
+		} catch {
+			// Storage may be unavailable in private mode.
+		}
+	});
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.setItem(VIEW_STORAGE_KEY, viewMode);
+			localStorage.setItem(SORT_STORAGE_KEY, sortMode);
+		} catch {
+			// Ignore storage errors.
+		}
+	});
 
 	// Live query directly resolves from cached Dexie database
 	const bookQuery = useDexie(
@@ -42,6 +68,22 @@
 						(a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
 				)
 	);
+	const sortedVolumes = $derived.by(() => {
+		const list = [...volumes];
+		if (sortMode === 'title') {
+			return list.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+		}
+		if (sortMode === 'new') {
+			return list.sort(
+				(a, b) =>
+					(b.sortOrder ?? 0) - (a.sortOrder ?? 0) || (b.volumeNumber ?? 0) - (a.volumeNumber ?? 0)
+			);
+		}
+		return list.sort(
+			(a, b) =>
+				(a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
+		);
+	});
 	const ogTitle = $derived(formatBookOgTitle(book?.title));
 </script>
 
@@ -66,33 +108,48 @@
 			<h1 class="text-4xl font-extrabold tracking-tight">
 				{book?.title || 'Загрузка...'}
 			</h1>
-			<p class="mt-2 text-muted-foreground">Список томов</p>
 		</div>
 
-		<!-- View Mode Toggle -->
-		<div
-			class="flex items-center gap-1 self-start rounded-lg border border-border/50 bg-muted/50 p-1 sm:self-auto"
-		>
-			<button
-				type="button"
-				class="rounded-md p-2 transition-colors {viewMode === 'grid'
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-				onclick={() => (viewMode = 'grid')}
-				aria-label="Сетка"
-			>
-				<LayoutGrid class="h-5 w-5" />
-			</button>
-			<button
-				type="button"
-				class="rounded-md p-2 transition-colors {viewMode === 'list'
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-				onclick={() => (viewMode = 'list')}
-				aria-label="Список"
-			>
-				<ListIcon class="h-5 w-5" />
-			</button>
+		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+			<label class="relative">
+				<span class="sr-only">Сортировка томов</span>
+				<ArrowUpDown
+					class="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+				/>
+				<select
+					bind:value={sortMode}
+					aria-label="Сортировка томов"
+					class="h-10 rounded-lg border border-border/50 bg-muted/50 py-0 pr-8 pl-8 text-sm outline-none focus:border-primary"
+				>
+					<option value="order">По порядку</option>
+					<option value="new">Сначала новые</option>
+					<option value="title">По названию</option>
+				</select>
+			</label>
+
+			<!-- View Mode Toggle -->
+			<div class="flex items-center gap-1 rounded-lg border border-border/50 bg-muted/50 p-1">
+				<button
+					type="button"
+					class="rounded-md p-2 transition-colors {viewMode === 'grid'
+						? 'bg-background text-foreground shadow-sm'
+						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+					onclick={() => (viewMode = 'grid')}
+					aria-label="Сетка"
+				>
+					<LayoutGrid class="h-5 w-5" />
+				</button>
+				<button
+					type="button"
+					class="rounded-md p-2 transition-colors {viewMode === 'list'
+						? 'bg-background text-foreground shadow-sm'
+						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+					onclick={() => (viewMode = 'list')}
+					aria-label="Список"
+				>
+					<ListIcon class="h-5 w-5" />
+				</button>
+			</div>
 		</div>
 	</div>
 
@@ -107,7 +164,7 @@
 				? 'grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 md:gap-6 lg:grid-cols-5'
 				: 'flex flex-col gap-4'}
 		>
-			{#each volumes as volume, i (volume.id)}
+			{#each sortedVolumes as volume, i (volume.id)}
 				<a
 					href={resolve(`/books/${data.bookId}/${volume.id}`)}
 					class="group flex {viewMode === 'grid'

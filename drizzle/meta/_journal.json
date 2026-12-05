@@ -323,6 +323,13 @@
       "when": 1796475137303,
       "tag": "0045_worthless_hellfire_club",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796476156926,
+      "tag": "0046_futuristic_justin_hammer",
+      "breakpoints": true
     }
   ]
 }

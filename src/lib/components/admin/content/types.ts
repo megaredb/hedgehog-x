@@ -13,6 +13,14 @@ export interface AdminBook {
 	themeColor: string | null;
 	homeImageUrl: string | null;
 	homeVideoUrl: string | null;
+	homeImagePortraitX: number;
+	homeImagePortraitY: number;
+	homeImageLandscapeX: number;
+	homeImageLandscapeY: number;
+	homeVideoPortraitX: number;
+	homeVideoPortraitY: number;
+	homeVideoLandscapeX: number;
+	homeVideoLandscapeY: number;
 	sortOrder: number;
 	status: string | null;
 	createdAt: Date | string | null;

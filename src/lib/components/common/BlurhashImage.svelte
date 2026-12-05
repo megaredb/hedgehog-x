@@ -10,6 +10,7 @@
 		blurhash?: string | null;
 		class?: string;
 		imgClass?: string;
+		imgStyle?: string;
 		width?: number;
 		height?: number;
 		loading?: 'eager' | 'lazy';
@@ -24,6 +25,7 @@
 		blurhash = null,
 		class: className,
 		imgClass,
+		imgStyle,
 		width,
 		height,
 		loading = 'lazy',
@@ -105,6 +107,7 @@
 			onerror={handleImageError}
 			onload={handleImageLoad}
 			class={cn('absolute inset-0 h-full w-full object-cover', imgClass)}
+			style={imgStyle}
 		/>
 	{/if}
 </div>

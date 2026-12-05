@@ -823,6 +823,7 @@
 		</Sheet.Trigger>
 		<Sheet.Content
 			side="right"
+			showCloseButton={false}
 			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
 			style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
 		>

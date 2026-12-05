@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               46 (`0000–0045`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               47 (`0000–0046`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
@@ -339,6 +339,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0043`   | `broadcasts.version_id`                                                                    |
 | `0044`   | `volumes.badge_label` — необязательная метка тома                                          |
 | `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов           |
+| `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                       |
 
 ### 8.7. Seed
 

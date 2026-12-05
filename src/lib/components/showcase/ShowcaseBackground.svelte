@@ -101,6 +101,8 @@
 					fetchpriority={i === 0 ? 'high' : 'auto'}
 					decoding="async"
 					class="absolute inset-0"
+					imgClass="showcase-home-image"
+					imgStyle={`--home-image-portrait: ${book.bgImagePortraitX ?? 50}% ${book.bgImagePortraitY ?? 50}%; --home-image-landscape: ${book.bgImageLandscapeX ?? 50}% ${book.bgImageLandscapeY ?? 50}%;`}
 				/>
 			{:else if !book.bgVideo}
 				<div
@@ -118,7 +120,8 @@
 					loop
 					muted
 					playsinline
-					class="absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
+					class="showcase-home-video absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
+					style={`--home-video-portrait: ${book.bgVideoPortraitX ?? 50}% ${book.bgVideoPortraitY ?? 50}%; --home-video-landscape: ${book.bgVideoLandscapeX ?? 50}% ${book.bgVideoLandscapeY ?? 50}%;`}
 					class:opacity-100={isVideoPlaying && currentIndex === i}
 					class:opacity-0={!(isVideoPlaying && currentIndex === i)}
 				></video>
