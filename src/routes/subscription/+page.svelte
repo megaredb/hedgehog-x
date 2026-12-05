@@ -8,6 +8,7 @@
 	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
+	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
 	import {
 		ArrowUpRight,
@@ -633,7 +634,10 @@
 										class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
 									>
 										<div class="min-w-0">
-											<p class="font-medium">
+											<p class="flex items-center gap-1.5 font-medium">
+												{#if event.source === 'ton'}
+													<CryptoIcon symbol="ton" size={14} />
+												{/if}
 												{event.amountRub?.toLocaleString('ru-RU')} ₽
 												{#if event.type === 'donation'}
 													<span class="font-normal text-muted-foreground">· исторический донат</span
@@ -684,7 +688,12 @@
 										class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
 									>
 										<div class="min-w-0">
-											<p class="font-medium">{eventLabel(event)}</p>
+											<p class="flex items-center gap-1.5 font-medium">
+												{#if event.type === 'donation' && event.source === 'ton'}
+													<CryptoIcon symbol="ton" size={14} />
+												{/if}
+												{eventLabel(event)}
+											</p>
 											<p class="truncate text-[10px] text-muted-foreground">
 												{event.note ||
 													(event.source === 'manual' ? 'Администратором' : event.source)}
@@ -818,7 +827,12 @@
 							class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
 						>
 							<div class="min-w-0">
-								<p class="font-medium">{event.amountRub?.toLocaleString('ru-RU')} ₽</p>
+								<p class="flex items-center gap-1.5 font-medium">
+									{#if event.source === 'ton'}
+										<CryptoIcon symbol="ton" size={14} />
+									{/if}
+									{event.amountRub?.toLocaleString('ru-RU')} ₽
+								</p>
 								<p class="truncate text-[10px] text-muted-foreground">{event.note || 'Донат'}</p>
 							</div>
 							<time
@@ -860,7 +874,12 @@
 							class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
 						>
 							<div class="min-w-0">
-								<p class="font-medium">{eventLabel(event)}</p>
+								<p class="flex items-center gap-1.5 font-medium">
+									{#if event.type === 'donation' && event.source === 'ton'}
+										<CryptoIcon symbol="ton" size={14} />
+									{/if}
+									{eventLabel(event)}
+								</p>
 								<p class="truncate text-[10px] text-muted-foreground">
 									{event.note || (event.source === 'manual' ? 'Администратором' : event.source)}
 								</p>

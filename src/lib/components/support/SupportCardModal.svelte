@@ -304,10 +304,12 @@
 									{/if}
 								</div>
 								{#if copyValue}
-									<div class="support-card-actions flex shrink-0 flex-col items-center gap-1.5">
+									<div
+										class="support-card-actions flex shrink-0 flex-nowrap items-center justify-center gap-1"
+									>
 										<button
 											type="button"
-											class="rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
+											class="rounded-full bg-[#e9f3ff] px-2.5 py-1.5 text-[12px] font-semibold text-[#0878e2] sm:text-[13px]"
 											onclick={copyValueToClipboard}
 										>
 											<Copy class="mr-1 inline h-3.5 w-3.5" />
@@ -316,7 +318,7 @@
 										{#if walletAction}
 											<button
 												type="button"
-												class="inline-flex items-center gap-1.5 rounded-full bg-[#0878e2] px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-[#076fce]"
+												class="inline-flex items-center gap-1 rounded-full bg-[#0878e2] px-2.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#076fce] sm:text-[13px]"
 												onclick={openWalletApp}
 											>
 												{#if walletAction.label === 'Telegram'}
@@ -386,7 +388,7 @@
 <style>
 	.support-card-flip-container {
 		width: 280px;
-		height: 355px;
+		height: 315px;
 		perspective: 1200px;
 		transform: translate(-50%, -50%);
 		z-index: 2;

@@ -19,8 +19,10 @@ export function updateTonWallet(wallet: { address: string; appName?: string | nu
 export type TonWalletBrand = 'telegram' | 'walt' | null;
 
 export function tonWalletBrand(appName: string | null | undefined): TonWalletBrand {
-	const app = (appName ?? '').toLowerCase();
-	if (app.includes('walt')) return 'walt';
-	if (app.includes('telegram') || app === 'wallet') return 'telegram';
+	const app = (appName ?? '').trim().toLowerCase();
+	// TonConnect reports Walt as `telegram-wallet` (the former Wallet in
+	// Telegram), while Telegram Money reports `telegram`.
+	if (app === 'telegram-wallet' || app === 'wallet' || app.includes('walt')) return 'walt';
+	if (app.includes('telegram')) return 'telegram';
 	return null;
 }

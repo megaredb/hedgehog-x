@@ -4,7 +4,7 @@
 	import TonIcon from '$lib/components/ui/brand-icons/TonIcon.svelte';
 	import { Check, Copy, LogOut, Loader2 } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
-	import { updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
+	import { tonWalletBrand, updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
 	import { linkTonWallet } from '$lib/client/wallet-link';
 	import { toFriendlyTonAddress } from '$lib/utils/ton-address';
 
@@ -16,6 +16,13 @@
 	let error = $state('');
 	let copied = $state(false);
 	const displayAddress = $derived(wallet ? toFriendlyTonAddress(wallet.account.address) : '');
+	const walletAppName = $derived.by(() => {
+		if (!wallet) return '';
+		const brand = tonWalletBrand(wallet.device.appName);
+		if (brand === 'walt') return 'Walt';
+		if (brand === 'telegram') return 'Telegram';
+		return wallet.device.appName || 'TON-кошелёк';
+	});
 	let tonConnect = $state<TonConnectUI | null>(null);
 	let unsubscribe: (() => void) | null = null;
 	const OFFLINE_WALLET_MESSAGE = 'Для подключения кошелька нужно подключение к интернету.';
@@ -226,9 +233,7 @@
 					<span class="font-mono font-medium text-foreground/90"
 						>{shortAddress(displayAddress)}</span
 					>
-					<span class="truncate"
-						>· {wallet.device.appName || 'TON-кошелёк'} · {networkName(wallet.account.chain)}</span
-					>
+					<span class="truncate">· {walletAppName} · {networkName(wallet.account.chain)}</span>
 				</p>
 			</div>
 
