@@ -239,7 +239,6 @@
 	function isProtectedPath(pathname: string): boolean {
 		return (
 			pathname === '/profile' ||
-			pathname === '/bookmarks' ||
 			pathname === '/history' ||
 			pathname === '/downloads' ||
 			pathname === '/settings' ||
