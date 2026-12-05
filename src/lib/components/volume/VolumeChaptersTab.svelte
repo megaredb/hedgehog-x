@@ -83,14 +83,36 @@
 	const downloads = useDownloads();
 	let isOnline = $state(true);
 
+	async function probeReachability(): Promise<void> {
+		if (!navigator.onLine) {
+			isOnline = false;
+			return;
+		}
+		try {
+			const response = await fetch('/health', {
+				cache: 'no-store',
+				signal: AbortSignal.timeout(2500)
+			});
+			isOnline = response.ok;
+		} catch {
+			// VPN/airplane mode can leave navigator.onLine=true while the server is gone.
+			isOnline = false;
+		}
+	}
+
 	onMount(() => {
+		let disposed = false;
 		const sync = () => {
-			isOnline = navigator.onLine;
+			if (disposed) return;
+			void probeReachability();
 		};
 		sync();
+		const interval = window.setInterval(sync, 15_000);
 		window.addEventListener('online', sync);
 		window.addEventListener('offline', sync);
 		return () => {
+			disposed = true;
+			window.clearInterval(interval);
 			window.removeEventListener('online', sync);
 			window.removeEventListener('offline', sync);
 		};
