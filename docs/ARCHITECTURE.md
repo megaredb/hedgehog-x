@@ -42,7 +42,7 @@ media-proxy.
 │                         │ Drizzle / postgres-js                        │
 └─────────────────────────┼──────────────────────────────────────────────┘
                           ▼
-                PostgreSQL 18 (34 таблицы)
+                PostgreSQL 18 (34 доменные таблицы + 4 auth)
                           ▲
      Cloudflare R2 (медиа) │ Umami │ Telegram Bot API │ Discord API
 ```
@@ -62,6 +62,7 @@ media-proxy.
    - `auth.api.getSession` кладёт `session/user` в `locals`;
    - если у пользователя `subscriptions.blocked_at`, удаляет его сессии и
      возвращает 403 для `/api/*` или 303 `/auth?blocked=1` для страниц;
+   - для защищённых страниц без сессии — `303 /auth?from=...`;
    - `svelteKitHandler` обслуживает `/api/auth/*`;
    - после ответа добавляет security-заголовки и метрики.
 2. **SSR.** Страницы с `+page.server.ts` читают Drizzle: главная, каталог,
@@ -74,7 +75,8 @@ media-proxy.
    `afterNavigate` кэширует HTML в публичный
    `pages-cache` или, для авторизованных разделов, в `pages-auth-cache`.
    `/api` и `/auth` не кэшируются; auth-кэш чистится при logout/смене
-   пользователя.
+   пользователя. При смене пользователя публичные страницы берутся из кэша,
+   auth-страницы обновляются, уже сохранённые медиа не скачиваются повторно.
 5. **PWA.** SW регистрируется вручную по URL с build-версией; навигация —
    cache-first с фоновым обновлением, таймаут сети 2.5 с; аудио, изображения
    и видео — CacheFirst.
@@ -114,7 +116,7 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
   `broadcast_views`, `broadcast_progress`.
 - Подписки: `subscriptions`, `subscription_sources`, `subscription_events`,
   `donation_ledger`, `subscription_settings`, `subscription_price_changes`,
-  `subscription_price_notices`.
+  `subscription_price_notices`, `user_crypto_wallets`.
 - Auth: `user/session/account/verification`; роли `user|admin|author`.
 - `chapters.published` — публичная видимость; по умолчанию false, seed и старт
   эфира выставляют true. API/SSR отдают только опубликованные.
@@ -197,6 +199,10 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
   последовательно, первым — `/settings`;
 - прогресс показывает текущий объект, количество, байты и ETA; закрытие
   баннера ставит очередь на паузу, продолжение — в настройках;
+- при смене пользователя обновляются только auth-страницы, кэш медиа не
+  перекачивается; HEAD-проверки уже сохранённых файлов не выполняются;
+- серверный redirect на `/auth` из SW пробрасывается в браузер, чтобы после
+  logout защищённый URL не оставался в адресной строке;
 - при возврате сети менеджер автоматически продолжает очередь без reload;
 - audio CacheFirst, RangeRequests; image CacheFirst; video CacheFirst через
   same-origin media proxy;
@@ -212,6 +218,16 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `hedgehog_auth_session` хранит user + `{id,userId,expiresAt}`; token не
 пишется и вырезается при чтении. 401/403 → очистка; сеть → кэш; `expiresAt`
 проверяется по часам. Аккаунты — отдельный кэш.
+
+### 5.7. Защищённые страницы и logout
+
+- `/subscription`, `/settings`, `/history`, `/downloads`, `/admin`,
+  `/broadcasts/new` защищены серверным guard; `/profile` — клиентским guard
+  после разрешения сессии.
+- После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
+  layout дополнительно не даёт остаться на защищённом маршруте.
+- `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
+  должен отдавать старую auth-страницу после выхода.
 
 ## 6. Плеер
 
@@ -301,7 +317,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - **Проверки:** после логина (session.create.after), вручную на
   `/subscription` (cooldown 20 с), в админке.
 - **Доступ:** подписка не блокирует книги; она нужна для трансляций/чата и
-  закрытого сообщества. Admin/author имеют доступ всегда.
+  закрытого сообщества. Admin/author имеют доступ всегда. Создание и
+  управление community-эфиром требуют активной подписки; кнопка создания
+  показывается и без неё, но открывает баннер с CTA.
+- **Истёкшая подписка:** `summary.expiredAt` содержит последнюю дату
+  окончания; если записи уже нет, используется последняя дата из
+  `subscription_events`; `/subscription` показывает дату/время и остаток
+  донатов, если его не хватает на день.
 - **Топ донаторов (`/donors`):** агрегируется из `donation_ledger`;
   управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
   (при выключении отдаёт 404 обычным пользователям, админ видит предпросмотр);
@@ -415,6 +437,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `site_settings.mirrors`: список CDN с ролями default/ru/none; root layout
   отдаёт его клиенту, `mirror.ts` применяет; auto выбирает RU на RU-домене.
 - `/feedback` 302 на `about.data.feedbackUrl` (http/https/tg).
+- Поддержка: карты и криптокошельки имеют три настраиваемых цвета; пустые
+  подписи карты не заменяются fallback-текстом; блок TON-кошелька скрыт, если
+  нет ни Telegram-кошелька, ни включённого криптокошелька.
+- Криптодонаты: привязанные `user_crypto_wallets` сканируются на TON-переводы;
+  `donation_ledger` получает source `ton`, memo/idempotency защищает от дублей;
+  донаты видны в истории Premium. Walt открывается через
+  `https://t.me/walt/start?startapp=send` без адреса.
 - Media proxy: safe key (без traversal/control), MIME, Range/416, кэш
   10 МиБ/файл и 100 МиБ total. Новые загрузки всегда получают канонический
   `/api/media/...`; режим проксирования решает, отдать файл сайтом или 302 на
@@ -426,8 +455,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - SSR: `/`, `/books`, книга, том, about/community/support, profile,
   subscription, broadcasts, admin.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
+  history/downloads/settings имеют серверный guard; profile — клиентский guard.
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
+- Иллюстрации тома: группы по главам, скрыты до таймкода или клика;
+  переключатель «Показать все» действует в текущей сессии.
+- Статистика тома/глав: до одного знака после запятой через
+  `formatStatNumber` (`ru-RU`).
 - PWA: manifest #09090b, versioned SW registration, offline-manifest,
   public/auth page caches, image/audio/video cache, offline fallback со ссылкой
   в настройки, safe-area; отдельного баннера «нет сети» нет.

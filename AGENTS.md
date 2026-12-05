@@ -70,6 +70,14 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 17. **Svelte 5 runes.** Без legacy stores/`$:`; общие runes — `*.svelte.ts`.
 18. **SSR/SW-безопасность.** Общие .ts — без `window`/`document` на верхнем
     уровне и без импорта `svelte`.
+19. **Защищённые страницы.** `/subscription`, `/settings`, `/history`,
+    `/downloads`, `/admin`, `/broadcasts/new` — серверный guard; `/profile` —
+    клиентский. Logout уводит с защищённого URL и чистит auth-кэш; SW
+    пробрасывает auth-redirect, а не отдаёт offline-shell.
+20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
+    криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
+    Пустые подписи карт не заменять fallback-текстом; у карт/кошельков 3 цвета.
+21. **Статистика.** Лайки и часы в UI — `formatStatNumber` до 1 знака (`ru-RU`).
 
 ## 3. Команды
 
@@ -214,6 +222,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - SW: pages denylist, audio/image/video CacheFirst; manual register.
 - `/api/offline/manifest` отдаёт страницы/медиа/метаданные; `/settings`
   кэшируется первым, админка исключена.
+- При смене пользователя обновляются auth-страницы; уже сохранённые медиа не
+  перекачиваются и не проверяются HEAD-запросами.
+- Auth-redirect из SW пробрасывать в браузер; не возвращать offline-shell на
+  защищённый URL.
 - Не кэшировать личные/подписочные API и админку.
 - `opfsAudioFileName` для версий.
 
@@ -251,7 +263,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - Manual grant/revoke/restore/block; price/notices.
 - Boosty: Telegram/Discord checks; webhook.
 - Blocked sessions; not a content gate.
-- Tests `subscriptions/domain`, `/admin/users`, `/subscription`.
+- `broadcastCreateAll` не должен обходить истёкшую/отозванную подписку.
+- `expiredAt`/последнее событие — дата окончания; `/subscription` показывает
+  дату/время и нехватку доната до дня.
+- Тесты `subscriptions/domain`, `/admin/users`, `/subscription`.
 
 ### 7.10. Сайт
 

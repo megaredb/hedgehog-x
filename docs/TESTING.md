@@ -126,7 +126,7 @@ broadcast kind/chat/replay, subscription domain, site content/settings,
 feedback, OG-preview, illustration lock, migrations.
 
 E2E: auth, profile, delete-account, catalog, a11y, navigation, sync safety,
-bookmark flush, session isolation.
+bookmark flush, session isolation; client guard профиля и logout-переходы.
 
 Не покрыто: `downloadManager`, `audioStore`, `audio-provider`, `html-audio`,
 admin form actions, broadcast API/live UI, subscription UI, media proxy,
@@ -154,5 +154,13 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
 8. Подписка: статус, Boosty-источник, grant/revoke/block, цена/уведомление,
    blocked login.
 9. Админка: content published/тайминги/R2 picker; broadcasts; site; users.
-10. PWA install/offline/update; мобильный drawer.
-11. A11y: axe на ключевых страницах.
+10. Подписка: истёкшая дата/время, нехватка доната до дня, кнопка
+    создания трансляции без подписки → баннер.
+11. Logout с `/subscription`: переход на `/auth?from=...`, повторный
+    `/subscription` → `/auth`; SW не отдаёт старую страницу.
+12. Иллюстрации: группы по главам, скрытые превью, клик/таймкод, свитчер.
+13. Поддержка: скрытие блока «Кошелёк» без Telegram/крипто, 3 цвета карт,
+    пустые подписи, Walt send-screen.
+14. Статистика тома/глав: дробные лайки/часы с одним знаком (`1,2`).
+15. PWA install/offline/update; смена пользователя не перекачивает кэш.
+16. A11y: axe на ключевых страницах.
