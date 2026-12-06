@@ -26,47 +26,55 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(event.request.url);
 	if (url.origin !== self.location.origin || !isNavigationCacheable(url.pathname)) return;
 
-	const cacheName = isAuthPage(url.pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
+	const isAuthNavigation = isAuthPage(url.pathname);
+	const cacheName = isAuthNavigation ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
 	event.respondWith(
 		(async () => {
 			const cache = await caches.open(cacheName);
-			const cached = await cache.match(event.request, { ignoreSearch: true });
-			if (cached?.ok) {
-				// Return instantly offline and refresh the page in the background.
-				event.waitUntil(
-					fetch(event.request)
-						.then((response) => (response.ok ? cache.put(event.request, response) : undefined))
-						.catch(() => {})
-				);
-				return cached;
+
+			const fetchFromNetwork = async (): Promise<Response | null> => {
+				const controller = new AbortController();
+				const timer = setTimeout(() => controller.abort(), 2500);
+				try {
+					const response = await fetch(event.request, {
+						signal: controller.signal,
+						redirect: 'follow'
+					});
+					if (response.type === 'opaqueredirect') return response;
+					if (response.redirected && response.url) {
+						return new Response(null, {
+							status: 302,
+							headers: { Location: response.url }
+						});
+					}
+					if (response.ok) {
+						await cache.put(event.request, response.clone());
+						return response;
+					}
+				} catch (error) {
+					log.warn('Navigation network request failed:', error);
+				} finally {
+					clearTimeout(timer);
+				}
+				return null;
+			};
+
+			// Auth pages must be network-first: a guest /subscription page can be
+			// cached in the auth cache, and serving it cache-first after login would
+			// leave the user on the guest layout.
+			if (!isAuthNavigation) {
+				const cached = await cache.match(event.request, { ignoreSearch: true });
+				if (cached?.ok) {
+					event.waitUntil(fetchFromNetwork().catch(() => {}));
+					return cached;
+				}
 			}
 
-			const controller = new AbortController();
-			const timer = setTimeout(() => controller.abort(), 2500);
-			try {
-				const response = await fetch(event.request, {
-					signal: controller.signal,
-					redirect: 'follow'
-				});
-				// Let the browser follow server-side auth redirects. Returning a
-				// followed 200 page here would keep the protected URL in the address
-				// bar, and returning the offline shell would hide the redirect.
-				if (response.type === 'opaqueredirect') return response;
-				if (response.redirected && response.url) {
-					return new Response(null, {
-						status: 302,
-						headers: { Location: response.url }
-					});
-				}
-				if (response.ok) {
-					await cache.put(event.request, response.clone());
-					return response;
-				}
-			} catch (error) {
-				log.warn('Navigation network request failed:', error);
-			} finally {
-				clearTimeout(timer);
-			}
+			const fresh = await fetchFromNetwork();
+			if (fresh) return fresh;
+
+			const cached = await cache.match(event.request, { ignoreSearch: true });
+			if (cached?.ok) return cached;
 
 			return new Response(offlineDocument, {
 				headers: { 'Content-Type': 'text/html; charset=utf-8' },

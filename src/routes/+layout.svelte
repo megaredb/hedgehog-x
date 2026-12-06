@@ -6,7 +6,7 @@
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { ModeWatcher, mode } from 'mode-watcher';
-	import { beforeNavigate, onNavigate, afterNavigate, goto } from '$app/navigation';
+	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
@@ -23,7 +23,7 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { cachePage } from '$lib/client/page-cache';
+	import { AUTH_PAGE_CACHE, cachePage } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 
 	const log = createLogger('SW');
@@ -235,6 +235,25 @@
 	});
 
 	const session = useSession();
+	let authCacheUserId: string | null = null;
+
+	$effect(() => {
+		const userId = session.user?.id ?? null;
+		if (!browser || !userId) {
+			authCacheUserId = null;
+			return;
+		}
+		if (authCacheUserId === userId) return;
+		authCacheUserId = userId;
+		// A guest Premium page may have been cached before OAuth. Drop auth-page
+		// HTML on login so the next navigation renders the authenticated version.
+		if (typeof caches !== 'undefined') {
+			void caches.delete(AUTH_PAGE_CACHE).catch(() => {});
+		}
+		// If an old service worker served a cached guest page, refresh the load
+		// data so the current route renders its authenticated branch.
+		void invalidateAll();
+	});
 
 	function isProtectedPath(pathname: string): boolean {
 		return (

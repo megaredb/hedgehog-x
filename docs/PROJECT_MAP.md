@@ -213,8 +213,9 @@ listeningTracker,broadcastProgressSync,guestAdoption}`.
 - `client/broadcast-player.ts` — проверка удаления, resume replay.
 - `client/broadcast-chat.ts` — сохранение/чтение чата в Dexie.
 - `client/services/broadcastProgressSync.ts` — батч 15 с, owner-aware, `pagehide` beacon.
-- `service-worker.ts` — navigation cache, offline-manifest; auth redirect
-  пробрасывается в браузер, а не подменяется offline-shell;
+- `service-worker.ts` — navigation cache, offline-manifest; auth-страницы
+  network-first, auth redirect пробрасывается в браузер, а не подменяется
+  offline-shell; auth-кэш очищается после входа/смены пользователя;
 - `client/page-cache.ts` — единый denylist для SW и `afterNavigate`;
   `client/offline-pages.svelte.ts` — кэш страниц/медиа, auth-страницы обновляются
   при смене пользователя;
