@@ -1,6 +1,15 @@
 <script lang="ts">
-	import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock } from '@lucide/svelte';
+	import {
+		CalendarDays,
+		Check,
+		ChevronDown,
+		ChevronLeft,
+		ChevronRight,
+		Clock
+	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import { Button } from '$lib/components/ui/button';
 	import { cn } from '$lib/utils';
 
 	interface Props {
@@ -61,6 +70,11 @@
 		return mode === 'date' ? day : day + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 	}
 
+	function display(date: Date): string {
+		const day = pad(date.getDate()) + '.' + pad(date.getMonth() + 1) + '.' + date.getFullYear();
+		return mode === 'date' ? day : day + ', ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+	}
+
 	function sameDay(a: Date, b: Date): boolean {
 		return (
 			a.getFullYear() === b.getFullYear() &&
@@ -71,14 +85,18 @@
 
 	const initialDate = untrack(() => parse(value));
 	let selected = $state<Date>(initialDate);
+	let draft = $state<Date>(initialDate);
 	let viewYear = $state(initialDate.getFullYear());
 	let viewMonth = $state(initialDate.getMonth());
 	let lastValue = $state(value);
+	let open = $state(false);
 	let hoursEl = $state<HTMLElement | null>(null);
 	let minutesEl = $state<HTMLElement | null>(null);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
 
 	const inputValue = $derived(format(selected));
+	const displayValue = $derived(value ? display(parse(value)) : '');
+	const draftDisplay = $derived(display(draft));
 
 	$effect(() => {
 		if (value === lastValue) return;
@@ -89,15 +107,26 @@
 		viewMonth = next.getMonth();
 	});
 
+	function scrollColumn(element: HTMLElement | null) {
+		if (!element) return;
+		const active = element.querySelector<HTMLElement>('[data-active="true"]');
+		if (!active) return;
+		element.scrollTop = Math.max(
+			0,
+			active.offsetTop - element.clientHeight / 2 + active.clientHeight / 2
+		);
+	}
+
 	$effect(() => {
-		if (!hoursEl) return;
-		const active = hoursEl.querySelector<HTMLElement>('[data-active="true"]');
-		active?.scrollIntoView({ block: 'center' });
+		if (!open) return;
+		draft.getHours();
+		requestAnimationFrame(() => scrollColumn(hoursEl));
 	});
+
 	$effect(() => {
-		if (!minutesEl) return;
-		const active = minutesEl.querySelector<HTMLElement>('[data-active="true"]');
-		active?.scrollIntoView({ block: 'center' });
+		if (!open) return;
+		draft.getMinutes();
+		requestAnimationFrame(() => scrollColumn(minutesEl));
 	});
 
 	const days = $derived.by(() => {
@@ -124,37 +153,41 @@
 		}, 0);
 	}
 
+	function openPicker() {
+		draft = value ? parse(value) : new Date();
+		viewYear = draft.getFullYear();
+		viewMonth = draft.getMonth();
+		open = true;
+	}
+
 	function chooseDay(date: Date) {
-		selected = new Date(
+		draft = new Date(
 			date.getFullYear(),
 			date.getMonth(),
 			date.getDate(),
-			selected.getHours(),
-			selected.getMinutes()
+			draft.getHours(),
+			draft.getMinutes()
 		);
-		emit();
 	}
 
 	function chooseHour(hour: number) {
-		selected = new Date(
-			selected.getFullYear(),
-			selected.getMonth(),
-			selected.getDate(),
+		draft = new Date(
+			draft.getFullYear(),
+			draft.getMonth(),
+			draft.getDate(),
 			hour,
-			selected.getMinutes()
+			draft.getMinutes()
 		);
-		emit();
 	}
 
 	function chooseMinute(minute: number) {
-		selected = new Date(
-			selected.getFullYear(),
-			selected.getMonth(),
-			selected.getDate(),
-			selected.getHours(),
+		draft = new Date(
+			draft.getFullYear(),
+			draft.getMonth(),
+			draft.getDate(),
+			draft.getHours(),
 			minute
 		);
-		emit();
 	}
 
 	function moveMonth(delta: number) {
@@ -164,71 +197,109 @@
 	}
 
 	function setNow() {
-		selected = new Date();
-		viewYear = selected.getFullYear();
-		viewMonth = selected.getMonth();
+		draft = new Date();
+		viewYear = draft.getFullYear();
+		viewMonth = draft.getMonth();
+	}
+
+	function confirm() {
+		selected = draft;
 		emit();
+		open = false;
 	}
 </script>
 
 <div class="space-y-1.5">
 	{#if label}<span class="text-xs font-medium">{label}</span>{/if}
-	<div class="rounded-xl border border-border/60 bg-card p-3">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-1.5 text-sm font-semibold">
-				<CalendarDays class="h-4 w-4 text-primary" />
-				<span>{MONTHS[viewMonth]} {viewYear}</span>
-			</div>
-			<div class="flex items-center gap-1">
-				<button
-					type="button"
-					class="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:bg-muted"
-					aria-label="Предыдущий месяц"
-					onclick={() => moveMonth(-1)}
-				>
-					<ChevronLeft class="h-3.5 w-3.5" />
-				</button>
-				<button
-					type="button"
-					class="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:bg-muted"
-					aria-label="Следующий месяц"
-					onclick={() => moveMonth(1)}
-				>
-					<ChevronRight class="h-3.5 w-3.5" />
-				</button>
-			</div>
-		</div>
+	<button
+		type="button"
+		class="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-xs transition outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		onclick={openPicker}
+	>
+		<CalendarDays class="h-4 w-4 shrink-0 text-primary" />
+		<span class={cn('min-w-0 truncate', !value && 'text-muted-foreground')}>
+			{value ? displayValue : mode === 'date' ? 'Выберите дату' : 'Выберите дату и время'}
+		</span>
+		<ChevronDown class="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+	</button>
 
-		<div class="mt-2 grid grid-cols-7 text-center text-[10px] font-semibold text-muted-foreground">
-			{#each WEEKDAYS as day (day)}<span>{day}</span>{/each}
-		</div>
-		<div class="mt-1 grid grid-cols-7 gap-0.5">
-			{#each days as cell, index (index)}
-				{#if cell}
+	{#if name}
+		<input bind:this={hiddenInput} type="hidden" {name} value={inputValue} {required} />
+	{/if}
+</div>
+
+<BaseModal
+	bind:open
+	title={mode === 'date' ? 'Выберите дату' : 'Выберите дату и время'}
+	description={mode === 'date'
+		? 'Выберите день в календаре.'
+		: 'Нажмите на день, затем выберите часы и минуты.'}
+	widthClass={mode === 'datetime' ? 'sm:max-w-2xl' : 'sm:max-w-md'}
+>
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+		<div class="min-w-0 flex-1">
+			<div class="flex items-center justify-between">
+				<div class="flex items-center gap-1.5 text-sm font-semibold">
+					<CalendarDays class="h-4 w-4 text-primary" />
+					<span>{MONTHS[viewMonth]} {viewYear}</span>
+				</div>
+				<div class="flex items-center gap-1">
 					<button
 						type="button"
-						class={cn(
-							'flex h-8 items-center justify-center rounded-md text-xs font-medium transition',
-							sameDay(cell.date, selected)
-								? 'bg-primary text-primary-foreground'
-								: sameDay(cell.date, new Date())
-									? 'bg-muted text-foreground'
-									: 'hover:bg-muted'
-						)}
-						aria-label={'Выбрать ' + format(cell.date)}
-						onclick={() => chooseDay(cell.date)}
+						class="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:bg-muted"
+						aria-label="Предыдущий месяц"
+						onclick={() => moveMonth(-1)}
 					>
-						{cell.day}
+						<ChevronLeft class="h-3.5 w-3.5" />
 					</button>
-				{:else}
-					<span class="h-8"></span>
-				{/if}
-			{/each}
+					<button
+						type="button"
+						class="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:bg-muted"
+						aria-label="Следующий месяц"
+						onclick={() => moveMonth(1)}
+					>
+						<ChevronRight class="h-3.5 w-3.5" />
+					</button>
+				</div>
+			</div>
+
+			<div
+				class="mt-3 grid grid-cols-7 text-center text-[10px] font-semibold text-muted-foreground"
+			>
+				{#each WEEKDAYS as day (day)}<span>{day}</span>{/each}
+			</div>
+			<div class="mt-1 grid grid-cols-7 gap-0.5">
+				{#each days as cell, index (index)}
+					{#if cell}
+						<button
+							type="button"
+							class={cn(
+								'flex h-9 items-center justify-center rounded-md text-xs font-medium transition',
+								sameDay(cell.date, draft)
+									? 'bg-primary text-primary-foreground'
+									: sameDay(cell.date, new Date())
+										? 'bg-muted text-foreground'
+										: 'hover:bg-muted'
+							)}
+							aria-label={'Выбрать ' + format(cell.date)}
+							onclick={() => chooseDay(cell.date)}
+						>
+							{cell.day}
+						</button>
+					{:else}
+						<span class="h-9"></span>
+					{/if}
+				{/each}
+			</div>
 		</div>
 
 		{#if mode === 'datetime'}
-			<div class="mt-3 border-t border-border/50 pt-3">
-				<div class="mb-1.5 flex items-center justify-between">
+			<div
+				class="w-full shrink-0 border-t border-border/50 pt-3 sm:w-40 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4"
+			>
+				<div class="mb-2 flex items-center justify-between gap-2">
 					<span class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
 						<Clock class="h-3.5 w-3.5" /> Время
 					</span>
@@ -239,16 +310,16 @@
 					>
 				</div>
 				<div class="grid grid-cols-2 gap-2">
-					<div>
+					<div class="min-w-0">
 						<p class="mb-1 text-[10px] text-muted-foreground">Часы</p>
-						<div bind:this={hoursEl} class="max-h-28 overflow-y-auto rounded-lg border">
+						<div bind:this={hoursEl} class="max-h-64 overflow-y-auto rounded-lg border">
 							{#each Array.from({ length: 24 }, (_, i) => i) as hour (hour)}
 								<button
 									type="button"
-									data-active={selected.getHours() === hour}
+									data-active={draft.getHours() === hour}
 									class={cn(
-										'flex h-7 w-full items-center justify-center text-xs tabular-nums',
-										selected.getHours() === hour
+										'flex h-8 w-full items-center justify-center text-xs tabular-nums',
+										draft.getHours() === hour
 											? 'bg-primary/10 font-bold text-primary'
 											: 'text-muted-foreground hover:bg-muted'
 									)}
@@ -259,16 +330,16 @@
 							{/each}
 						</div>
 					</div>
-					<div>
+					<div class="min-w-0">
 						<p class="mb-1 text-[10px] text-muted-foreground">Минуты</p>
-						<div bind:this={minutesEl} class="max-h-28 overflow-y-auto rounded-lg border">
+						<div bind:this={minutesEl} class="max-h-64 overflow-y-auto rounded-lg border">
 							{#each Array.from({ length: 60 }, (_, i) => i) as minute (minute)}
 								<button
 									type="button"
-									data-active={selected.getMinutes() === minute}
+									data-active={draft.getMinutes() === minute}
 									class={cn(
-										'flex h-7 w-full items-center justify-center text-xs tabular-nums',
-										selected.getMinutes() === minute
+										'flex h-8 w-full items-center justify-center text-xs tabular-nums',
+										draft.getMinutes() === minute
 											? 'bg-primary/10 font-bold text-primary'
 											: 'text-muted-foreground hover:bg-muted'
 									)}
@@ -282,16 +353,20 @@
 				</div>
 			</div>
 		{/if}
-
-		<div class="mt-3 flex items-center justify-between rounded-lg bg-muted/50 px-2.5 py-2">
-			<span class="text-[11px] text-muted-foreground">Выбрано</span>
-			<span class="flex items-center gap-1 font-mono text-xs font-semibold">
-				<Check class="h-3.5 w-3.5 text-primary" />
-				{inputValue.replace('T', ' · ')}
-			</span>
-		</div>
 	</div>
-	{#if name}
-		<input bind:this={hiddenInput} type="hidden" {name} value={inputValue} {required} />
-	{/if}
-</div>
+
+	{#snippet footer()}
+		<div class="flex w-full flex-wrap items-center justify-between gap-3">
+			<span
+				class="flex items-center gap-1.5 rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs font-semibold"
+			>
+				<Check class="h-3.5 w-3.5 text-primary" />
+				{draftDisplay}
+			</span>
+			<div class="ml-auto flex items-center gap-2">
+				<Button type="button" variant="outline" onclick={() => (open = false)}>Отмена</Button>
+				<Button type="button" onclick={confirm}>Готово</Button>
+			</div>
+		</div>
+	{/snippet}
+</BaseModal>
