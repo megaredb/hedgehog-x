@@ -51,7 +51,9 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+	<Dialog.Content
+		class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-y-auto p-4 sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:p-6"
+	>
 		<Dialog.Header class="text-center sm:text-left">
 			<div
 				class="mb-2 inline-flex items-center gap-1.5 self-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary sm:self-start"

@@ -25,7 +25,7 @@
 	widthClass="sm:max-w-2xl"
 	onClose={close}
 >
-	<div class="max-h-[74vh] overflow-y-auto pr-1">
+	<div class="min-h-0 pr-1">
 		<VolumeForm
 			{bookId}
 			onSaved={(volumeId) => {

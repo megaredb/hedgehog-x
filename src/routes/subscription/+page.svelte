@@ -597,7 +597,7 @@
 
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 			<div class="min-w-0 space-y-4">
-				<Card class="overflow-hidden border-border/60">
+				<Card class="overflow-hidden border-border/60 pt-0">
 					<CardHeader
 						class="flex flex-row items-center gap-4 border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
 					>

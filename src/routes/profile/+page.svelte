@@ -578,7 +578,7 @@
 				{/if}
 
 				{#snippet footer()}
-					<div class="flex w-full flex-col gap-2">
+					<div class="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
 						{#each deleteButtons as btn (btn.key)}
 							{#if btn.confirm}
 								<Button

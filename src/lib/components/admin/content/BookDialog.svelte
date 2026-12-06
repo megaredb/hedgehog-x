@@ -58,7 +58,7 @@
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
-	<div class="max-h-[72vh] space-y-4 overflow-y-auto pr-1">
+	<div class="min-h-0 space-y-4 pr-1">
 		{#if error}
 			<div
 				class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"

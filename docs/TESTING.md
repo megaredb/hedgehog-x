@@ -81,7 +81,7 @@ pnpm exec playwright test --workers=1
 `playwright.config.ts`: `pnpm preview` 4173, chromium,
 `testMatch **/*.e2e.{ts,js}`, `reuseExistingServer:!CI`.
 
-9 файлов, 48 прогонов (+1 условный `test.skip` интеграционного файла без секрета):
+10 файлов, 49 прогонов (+1 условный `test.skip` интеграционного файла без секрета):
 
 | Файл                                | Тестов | Что проверяет                           |
 | ----------------------------------- | -----: | --------------------------------------- |
@@ -90,6 +90,7 @@ pnpm exec playwright test --workers=1
 | `bookmark-sync.e2e.ts`              |      1 | offline bookmark → POST                 |
 | `catalog.e2e.ts`                    |      1 | Каталог/фильтр (seed)                   |
 | `delete-account.integration.e2e.ts` |      3 | Реальное удаление + каскады             |
+| `modal-responsive.e2e.ts`           |      1 | Модалка в альбомной ориентации          |
 | `navigation-and-content.e2e.ts`     |      4 | Community/support/mobile/admin redirect |
 | `profile.e2e.ts`                    |     14 | Профиль/accounts/delete                 |
 | `session-isolation.e2e.ts`          |      5 | logout/expiry/owner                     |
@@ -143,6 +144,8 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
 ## 8. Ручная проверка
 
 1. Гость: книга/глава/прогресс после refresh; лайк → модалка входа.
+   В альбомной ориентации модалки не шире экрана, тело прокручивается, кнопки
+   действия доступны; модалки страницы поддержки не затрагиваются.
 2. Вход существующего с гостевыми данными → consent; отказ чистит.
 3. Logout→другой аккаунт: данные/очередь не текут.
 4. Offline: закладка/прогресс/лайк → online flush.

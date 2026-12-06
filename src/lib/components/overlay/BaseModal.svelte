@@ -36,13 +36,16 @@
 >
 	<Dialog.Content
 		data-slot="modal"
-		class={cn('w-full min-w-0 overflow-hidden break-words', widthClass)}
+		class={cn(
+			'flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:gap-6 sm:p-6',
+			widthClass
+		)}
 		{showCloseButton}
 	>
 		{#if header}
 			{@render header()}
 		{:else if title}
-			<Dialog.Header class="min-w-0">
+			<Dialog.Header class="min-w-0 shrink-0 pr-8">
 				<Dialog.Title class="break-words">{title}</Dialog.Title>
 				{#if description}
 					<Dialog.Description class="break-words">{description}</Dialog.Description>
@@ -51,11 +54,13 @@
 		{/if}
 
 		{#if children}
-			<div class="modal-body min-w-0">{@render children()}</div>
+			<div class="modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+				{@render children()}
+			</div>
 		{/if}
 
 		{#if footer}
-			<Dialog.Footer class="min-w-0 gap-2">{@render footer()}</Dialog.Footer>
+			<Dialog.Footer class="min-w-0 shrink-0 flex-wrap gap-2">{@render footer()}</Dialog.Footer>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
