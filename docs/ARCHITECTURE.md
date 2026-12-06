@@ -307,6 +307,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - **Ручная выдача:** 7 ₽ = 1 день по умолчанию; сумма → floor(amount/price);
   продление от `max(now, expiry)`; максимум 36 500 дней/1 000 000 ₽; каждое
   изменение — `subscription_events`.
+- **Новые пользователи:** `subscription_settings.auto_grant_new_users`;
+  после создания user выдаётся `auto_grant_days` (1–36 500) дней. Настройка
+  меняется в `/admin/users`, применяется только к новым регистрациям.
 - **Revoke/restore:** остаток замораживается, restore возвращает.
 - **Block:** замораживает остаток, удаляет сессии; login отклоняется.
 - **Цена:** `subscription_settings.price_per_day` (после первого изменения;

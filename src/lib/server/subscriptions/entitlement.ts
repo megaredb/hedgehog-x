@@ -24,7 +24,7 @@ export class SubscriptionError extends Error {}
 
 export interface ManualGrantInput {
 	userId: string;
-	adminUserId: string;
+	adminUserId: string | null;
 	days?: number | null;
 	amountRub?: number | null;
 	lifetime?: boolean;

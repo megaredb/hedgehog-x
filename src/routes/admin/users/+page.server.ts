@@ -28,6 +28,12 @@ import {
 	PriceChangeError
 } from '$lib/server/subscriptions/pricing';
 import { getDonationSummaries } from '$lib/server/subscriptions/reports';
+import {
+	AUTO_GRANT_MAX_DAYS,
+	AUTO_GRANT_MIN_DAYS,
+	getNewUserGrantSettings,
+	saveNewUserGrantSettings
+} from '$lib/server/subscriptions/new-user';
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
 
@@ -231,7 +237,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		.where(eq(user.role, 'author'))
 		.limit(1);
 
-	const [aboutPage, translatorRows] = await Promise.all([loadSitePage('about'), loadTranslators()]);
+	const [aboutPage, translatorRows, newUserGrant] = await Promise.all([
+		loadSitePage('about'),
+		loadTranslators(),
+		getNewUserGrantSettings()
+	]);
 	const developers = aboutPage.data.developers ?? [];
 	const usersWithLinks = users.map((row) => ({
 		...row,
@@ -252,7 +262,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		currentUserRole: locals.user?.role ?? 'user',
 		subscriptionCounts: { active, boosty, expiring, lifetime, blocked },
 		subscriptionConfig: publicSubscriptionConfig(),
-		subscriptionPrice
+		subscriptionPrice,
+		newUserGrant
 	};
 };
 
@@ -410,6 +421,30 @@ export const actions: Actions = {
 			success: true,
 			message: include ? 'Автор включён в статистику' : 'Автор исключён из статистики',
 			userId
+		};
+	},
+
+	setNewUserGrant: async ({ request, locals }) => {
+		const admin = requireAdmin(locals);
+		const form = await request.formData();
+		const enabled = String(form.get('enabled') ?? '') === 'true';
+		const days = Math.floor(Number(form.get('days') ?? 0));
+		if (!Number.isFinite(days) || days < AUTO_GRANT_MIN_DAYS || days > AUTO_GRANT_MAX_DAYS) {
+			return fail(400, {
+				error: `Количество дней должно быть от ${AUTO_GRANT_MIN_DAYS} до ${AUTO_GRANT_MAX_DAYS}`
+			});
+		}
+		const saved = await saveNewUserGrantSettings({
+			enabled,
+			days,
+			adminUserId: admin.id
+		});
+		return {
+			success: true,
+			message: saved.enabled
+				? `Новым пользователям будет выдаваться ${saved.days} ${pluralDays(saved.days)}`
+				: 'Автоматическая выдача подписки отключена',
+			newUserGrant: saved
 		};
 	},
 

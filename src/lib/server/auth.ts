@@ -10,6 +10,7 @@ import { env } from '$env/dynamic/private';
 import { createLogger } from '$lib/logger';
 import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
+import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
 
 const log = createLogger('Auth');
@@ -122,6 +123,18 @@ export const auth = betterAuth({
 		}
 	},
 	databaseHooks: {
+		user: {
+			create: {
+				after: async (user) => {
+					if (building) return;
+					try {
+						await grantNewUserSubscription(user.id);
+					} catch (error) {
+						log.warn('Failed to grant welcome subscription:', error);
+					}
+				}
+			}
+		},
 		session: {
 			create: {
 				before: async (session) => {

@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               51 (`0000–0050`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               52 (`0000–0051`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                        |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 51 миграций `0000–0050` + `meta/` (`_journal.json`)                                                                                                                               |
+| `drizzle/`                                                                   | 52 миграции `0000–0051` + `meta/` (`_journal.json`)                                                                                                                               |
 | `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
 | `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
@@ -76,7 +76,7 @@
 | `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, визуальная рамка фона, nullable volume number, badge/sort, query-состояние, автоскролл к выбранному тому                                                                    |
 | `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers                                                                         | Создание, старт/конец/публикация, удаление, статистика; фильтр `?filter=`                                                                                                                                                     |
 | `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, «Реклама», позиции фона главной, флаги `broadcastViewAll/broadcastCreateAll`                                                            |
-| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations, price                                                | Роли, подписки, цена дня, донаты, аудит; фильтры/сортировка/выбранный пользователь в query                                                                                                                                    |
+| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations, price                                                | Роли, подписки, цена дня, донаты, аудит; флаг и дни автоподписки новым пользователям; фильтры/сортировка/выбранный пользователь в query                                                                                       |
 | `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                                                                                                                                         |
 | `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                                                                                                                                                  |
 
@@ -322,7 +322,7 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 | `subscription_sources`       | PK(user,provider); provider telegram/discord, external_id, active, checked_at, last_error, metadata                |
 | `subscription_events`        | Аудит: type, source, days, amount_rub, price_per_day, before/after expiry/lifetime, provider/external, admin, note |
 | `donation_ledger`            | id uuid PK, donor_key, user_id SET NULL, amount_rub >0, price_per_day, source, idempotency_key UNIQUE              |
-| `subscription_settings`      | id PK (singleton), price_per_day def 7, updated_by                                                                 |
+| `subscription_settings`      | id PK (singleton), price_per_day def 7, auto_grant_new_users, auto_grant_days (1–36500), updated_by                |
 | `subscription_price_changes` | old/new price, scope all/new, admin, created_at                                                                    |
 | `subscription_price_notices` | user+change unique; old/new, scope, dismissed_at/reason                                                            |
 | `user_crypto_wallets`        | user_id FK, network, address/raw address, appName, created_at; raw-address unique                                  |
@@ -332,47 +332,48 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 `user` (role `user|admin|author`, `include_in_stats`), `session`, `account`
 (индекс provider+account), `verification`.
 
-### 8.6. Миграции (51)
+### 8.6. Миграции (52)
 
 `0000–0014` — базовая часть (15 миграций): схема, провайдеры, listening/
 analytics, версии озвучки, видео/порядок/главная; `0005` — no-op.
 
-| Миграция | Содержимое                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------ |
-| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account) |
-| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                        |
-| `0017`   | revoked/blocked поля                                                                       |
-| `0018`   | donation_ledger                                                                            |
-| `0019`   | user.include_in_stats                                                                      |
-| `0020`   | analytics user_id → ON DELETE SET NULL                                                     |
-| `0021`   | site_pages, translators                                                                    |
-| `0022`   | site_pages.data                                                                            |
-| `0023`   | translators.links                                                                          |
-| `0024`   | translators.enabled                                                                        |
-| `0025`   | translators.user_id                                                                        |
-| `0026`   | site_settings                                                                              |
-| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views      |
-| `0028`   | broadcast_reactions                                                                        |
-| `0029`   | broadcasts.cover_blurhash                                                                  |
-| `0030`   | OG-превью в сообщениях                                                                     |
-| `0031`   | reply_to_*                                                                                 |
-| `0032`   | tagged_illustration_ids                                                                    |
-| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                |
-| `0034`   | broadcast_progress                                                                         |
-| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                   |
-| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                |
-| `0037`   | `listening_history` (сессии прослушивания)                                                 |
-| `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                    |
-| `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`              |
-| `0042`   | `broadcast_messages.offset_seconds`                                                        |
-| `0043`   | `broadcasts.version_id`                                                                    |
-| `0044`   | `volumes.badge_label` — необязательная метка тома                                          |
-| `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов           |
-| `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                       |
-| `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                   |
-| `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                        |
-| `0049`   | `chapters.part_order` — явный порядок частей                                               |
-| `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                              |
+| Миграция | Содержимое                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account)      |
+| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                             |
+| `0017`   | revoked/blocked поля                                                                            |
+| `0018`   | donation_ledger                                                                                 |
+| `0019`   | user.include_in_stats                                                                           |
+| `0020`   | analytics user_id → ON DELETE SET NULL                                                          |
+| `0021`   | site_pages, translators                                                                         |
+| `0022`   | site_pages.data                                                                                 |
+| `0023`   | translators.links                                                                               |
+| `0024`   | translators.enabled                                                                             |
+| `0025`   | translators.user_id                                                                             |
+| `0026`   | site_settings                                                                                   |
+| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views           |
+| `0028`   | broadcast_reactions                                                                             |
+| `0029`   | broadcasts.cover_blurhash                                                                       |
+| `0030`   | OG-превью в сообщениях                                                                          |
+| `0031`   | reply_to_*                                                                                      |
+| `0032`   | tagged_illustration_ids                                                                         |
+| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                     |
+| `0034`   | broadcast_progress                                                                              |
+| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                        |
+| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                     |
+| `0037`   | `listening_history` (сессии прослушивания)                                                      |
+| `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                         |
+| `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`                   |
+| `0042`   | `broadcast_messages.offset_seconds`                                                             |
+| `0043`   | `broadcasts.version_id`                                                                         |
+| `0044`   | `volumes.badge_label` — необязательная метка тома                                               |
+| `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов                |
+| `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                            |
+| `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                        |
+| `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                             |
+| `0049`   | `chapters.part_order` — явный порядок частей                                                    |
+| `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                                   |
+| `0051`   | `subscription_settings.auto_grant_new_users` / `auto_grant_days` — подписка новым пользователям |
 
 ### 8.7. Seed
 

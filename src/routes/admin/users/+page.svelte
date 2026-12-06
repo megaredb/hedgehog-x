@@ -9,6 +9,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
+	import { Switch } from '$lib/components/ui/switch';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
@@ -80,9 +81,17 @@
 	let priceValue = $state(0);
 	let priceScope = $state<'all' | 'new'>('new');
 	let priceSubmitting = $state(false);
+	let autoGrantEnabled = $state(untrack(() => data.newUserGrant.enabled));
+	let autoGrantDays = $state(untrack(() => data.newUserGrant.days));
+	let autoGrantSubmitting = $state(false);
 
 	$effect(() => {
 		detailsOpen = Boolean(data.selectedUser);
+	});
+
+	$effect(() => {
+		autoGrantEnabled = data.newUserGrant.enabled;
+		autoGrantDays = data.newUserGrant.days;
 	});
 
 	const roleLabels: Record<string, string> = {
@@ -564,6 +573,69 @@
 					</Button>
 				</div>
 			</div>
+		</CardContent>
+	</Card>
+
+	<Card class="border-border/60">
+		<CardHeader class="pb-3">
+			<CardTitle class="flex items-center gap-2 text-base">
+				<Gift class="h-4 w-4 text-emerald-500" />
+				Подписка новым пользователям
+			</CardTitle>
+		</CardHeader>
+		<CardContent>
+			<form
+				method="POST"
+				action="?/setNewUserGrant"
+				use:enhance={() => {
+					autoGrantSubmitting = true;
+					return async ({ update }) => {
+						await update();
+						autoGrantSubmitting = false;
+					};
+				}}
+				class="space-y-4"
+			>
+				<input type="hidden" name="enabled" value={autoGrantEnabled ? 'true' : 'false'} />
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+					<label class="flex min-w-0 cursor-pointer items-start gap-3">
+						<Switch
+							bind:checked={autoGrantEnabled}
+							aria-label="Выдавать подписку всем новым пользователям"
+						/>
+						<span>
+							<span class="block text-sm font-medium"
+								>Выдавать подписку всем новым пользователям</span
+							>
+							<span class="mt-0.5 block text-[11px] text-muted-foreground">
+								Срабатывает при регистрации нового аккаунта.
+							</span>
+						</span>
+					</label>
+					<div class="flex shrink-0 items-end gap-2">
+						<label class="space-y-1 text-[11px] text-muted-foreground">
+							<span>Сколько дней</span>
+							<Input
+								name="days"
+								type="number"
+								min={1}
+								max={36500}
+								step={1}
+								bind:value={autoGrantDays}
+								class="w-28"
+								aria-label="Количество дней подписки новым пользователям"
+							/>
+						</label>
+						<Button type="submit" size="sm" disabled={autoGrantSubmitting}>
+							{autoGrantSubmitting ? 'Сохраняем…' : 'Сохранить'}
+						</Button>
+					</div>
+				</div>
+				<p class="text-[11px] text-muted-foreground">
+					При включении каждый новый пользователь получит указанное количество дней подписки.
+					Минимум — 1 день.
+				</p>
+			</form>
 		</CardContent>
 	</Card>
 

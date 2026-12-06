@@ -783,15 +783,26 @@ export const donationLedger = pgTable(
 	]
 );
 
-export const subscriptionSettings = pgTable('subscription_settings', {
-	id: varchar('id', { length: 16 }).primaryKey(),
-	pricePerDay: integer('price_per_day').notNull().default(7),
-	updatedAt: timestamp('updated_at')
-		.defaultNow()
-		.notNull()
-		.$onUpdate(() => new Date()),
-	updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' })
-});
+export const subscriptionSettings = pgTable(
+	'subscription_settings',
+	{
+		id: varchar('id', { length: 16 }).primaryKey(),
+		pricePerDay: integer('price_per_day').notNull().default(7),
+		autoGrantNewUsers: boolean('auto_grant_new_users').notNull().default(false),
+		autoGrantDays: integer('auto_grant_days').notNull().default(1),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date()),
+		updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' })
+	},
+	(table) => [
+		check(
+			'subscription_settings_auto_grant_days_check',
+			sql`${table.autoGrantDays} between 1 and 36500`
+		)
+	]
+);
 
 export const subscriptionPriceChanges = pgTable('subscription_price_changes', {
 	id: varchar('id', { length: 36 })

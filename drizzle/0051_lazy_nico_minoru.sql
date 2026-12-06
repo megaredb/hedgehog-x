@@ -1,0 +1,3 @@
+ALTER TABLE "subscription_settings" ADD COLUMN "auto_grant_new_users" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "subscription_settings" ADD COLUMN "auto_grant_days" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "subscription_settings" ADD CONSTRAINT "subscription_settings_auto_grant_days_check" CHECK ("subscription_settings"."auto_grant_days" between 1 and 36500);

@@ -195,6 +195,8 @@ telegram.active || discord.active)`.
      active.
    - Ручная: 7 ₽/день по умолчанию; floor(amount/price); продление от
      max(now, expiry); лимиты 36 500 дней/1 000 000 ₽.
+   - Новый пользователь: при включённом `auto_grant_new_users` получает
+     `auto_grant_days` дней (1–36 500) после регистрации.
    - Revoke/restore замораживает/возвращает остаток; block удаляет сессии.
    - Цена: `subscription_settings` после первого изменения; scope all
      пересчитывает остаток; lifetime не меняется; notices.
