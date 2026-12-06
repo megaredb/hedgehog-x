@@ -236,77 +236,45 @@
 
 <div class="layout-content space-y-6 py-6">
 	{#if data.isGuest}
-		<header>
-			<Badge variant="outline" class="mb-2">HEDGEHOG.INC</Badge>
-			<h1 class="text-3xl font-bold tracking-tight">Подписка</h1>
-			<p class="mt-2 max-w-2xl text-sm text-muted-foreground">
-				Подписка открывает закрытое сообщество и помогает нам продолжать озвучку книг.
+		<header class="max-w-3xl">
+			<Badge variant="outline" class="mb-3 gap-1.5">
+				<Crown class="h-3.5 w-3.5" /> HEDGEHOG.INC · Premium
+			</Badge>
+			<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Подписка</h1>
+			<p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+				Закрытое сообщество, собственные трансляции, закладки и клипы — в одном аккаунте. Подписка
+				также помогает оплачивать озвучку и новые главы.
 			</p>
 		</header>
 
-		<div class="grid gap-4 sm:grid-cols-3">
-			<Card class="border-border/60">
-				<CardHeader class="pb-2">
-					<div
-						class="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500"
-					>
-						<TelegramIcon class="h-5 w-5" />
-					</div>
-					<CardTitle class="text-base">Закрытая Telegram-группа</CardTitle>
-				</CardHeader>
-				<CardContent class="text-sm text-muted-foreground">
-					Инвайт приходит от @boosty_to_bot после привязки Telegram к Boosty.
-				</CardContent>
-			</Card>
-			<Card class="border-border/60">
-				<CardHeader class="pb-2">
-					<div
-						class="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500"
-					>
-						<DiscordIcon class="h-5 w-5" />
-					</div>
-					<CardTitle class="text-base">Роль в Discord</CardTitle>
-				</CardHeader>
-				<CardContent class="text-sm text-muted-foreground">
-					Роль «Boosty · Подписчик» на сервере HEDGEHOG.INC выдаётся автоматически.
-				</CardContent>
-			</Card>
-			<Card class="border-border/60">
-				<CardHeader class="pb-2">
-					<div
-						class="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500"
-					>
-						<Crown class="h-5 w-5" />
-					</div>
-					<CardTitle class="text-base">Бейдж подписчика</CardTitle>
-				</CardHeader>
-				<CardContent class="text-sm text-muted-foreground">
-					Отображается в профиле и рядом с именем. Виден другим пользователям.
-				</CardContent>
-			</Card>
-		</div>
-
 		<Card
-			class="border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-card to-amber-500/5"
+			class="overflow-hidden border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-card to-card"
 		>
-			<CardContent class="space-y-4 p-6">
-				<div class="flex items-start gap-3">
-					<Heart class="mt-0.5 h-5 w-5 shrink-0 text-rose-500" />
-					<div>
-						<h2 class="text-lg font-semibold">Поддержите проект</h2>
-						<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-							Ваша подписка помогает оплачивать озвучку, монтаж и новые главы. Спасибо, что слушаете
-							и поддерживаете HEDGEHOG.INC.
-						</p>
+			<CardContent class="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+				<div>
+					<div class="flex flex-wrap items-center gap-2">
+						<span
+							class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
+						>
+							<Crown class="h-4 w-4" /> Premium
+						</span>
+						<Badge variant="outline" class="text-[10px]">{data.price} ₽ / день</Badge>
 					</div>
+					<h2 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+						Больше возможностей — без привязки к способу входа
+					</h2>
+					<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+						Оформите Boosty или разовый донат. Доступ привязан к аккаунту: Telegram и Discord можно
+						подключить в профиле.
+					</p>
 				</div>
-				<div class="flex flex-col gap-2 sm:flex-row">
+				<div class="flex flex-col gap-2 sm:flex-row md:flex-col">
 					<Button
 						size="lg"
 						class="gap-2"
 						href={`${resolve('/auth')}?from=${encodeURIComponent('/subscription')}`}
 					>
-						Оформить подписку
+						Войти и оформить
 						<ArrowUpRight class="h-4 w-4" />
 					</Button>
 					<Button
@@ -316,7 +284,104 @@
 						target="_blank"
 						rel="noreferrer"
 					>
-						Узнать о Boosty
+						Открыть Boosty
+					</Button>
+				</div>
+			</CardContent>
+		</Card>
+
+		<section>
+			<div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+				<div>
+					<h2 class="text-lg font-bold tracking-tight">Что входит</h2>
+					<p class="text-xs text-muted-foreground">Возможности для активной подписки.</p>
+				</div>
+				<span class="text-[10px] text-muted-foreground">5 возможностей</span>
+			</div>
+			<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				<div class="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-4">
+					<div
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+					>
+						<MessageCircle class="h-4 w-4" />
+					</div>
+					<p class="mt-3 text-sm font-semibold">Закрытая Telegram-группа</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						Инвайт приходит от @boosty_to_bot после привязки Telegram к Boosty.
+					</p>
+				</div>
+				<div class="rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-4">
+					<div
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+					>
+						<DiscordIcon class="h-4 w-4" />
+					</div>
+					<p class="mt-3 text-sm font-semibold">Роль в Discord</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						Роль «Boosty · Подписчик» на сервере HEDGEHOG.INC выдаётся автоматически.
+					</p>
+				</div>
+				<div class="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
+					<div
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+					>
+						<Crown class="h-4 w-4" />
+					</div>
+					<p class="mt-3 text-sm font-semibold">Бейдж подписчика</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						Отображается в профиле и рядом с именем, виден другим пользователям.
+					</p>
+				</div>
+				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+					<div
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+					>
+						<Radio class="h-4 w-4" />
+					</div>
+					<p class="mt-3 text-sm font-semibold">Создание трансляций</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						Собственные эфиры и записи с чатом и иллюстрациями по таймкоду.
+					</p>
+				</div>
+				<div class="rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-4">
+					<div
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
+					>
+						<Bookmark class="h-4 w-4" />
+					</div>
+					<p class="mt-3 text-sm font-semibold">Закладки и клипы</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						Можно делиться закладками, создавать клипы и сохранять их в профиле.
+					</p>
+				</div>
+			</div>
+		</section>
+
+		<Card class="border-border/60">
+			<CardContent class="grid gap-5 p-5 sm:p-6 md:grid-cols-2">
+				<div>
+					<h2 class="text-sm font-bold">Как получить доступ</h2>
+					<ol class="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
+						<li class="flex gap-2"><span class="text-foreground">1.</span> Войдите в аккаунт.</li>
+						<li class="flex gap-2">
+							<span class="text-foreground">2.</span> Оформите Boosty или разовый донат от {data.price}
+							₽.
+						</li>
+						<li class="flex gap-2">
+							<span class="text-foreground">3.</span> Привяжите Telegram/Discord в профиле, если хотите
+							получать роли и инвайты.
+						</li>
+					</ol>
+				</div>
+				<div class="rounded-xl border border-border/50 bg-muted/20 p-4">
+					<p class="text-xs font-semibold">Разовый донат</p>
+					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+						{data.price} ₽ = 1 день подписки. После перевода администратор начислит дни; цена дня фиксируется
+						на момент доната.
+					</p>
+					<Button href={resolve('/support')} variant="outline" size="sm" class="mt-3 gap-1">
+						Поддержать проект
+						<Heart class="h-3.5 w-3.5" />
 					</Button>
 				</div>
 			</CardContent>
