@@ -115,7 +115,7 @@
 `admin/content`, `admin/errors`, `admin/site`, `admin/users`, `admin/users/integrations`,
 `admin/subscriptions`, `admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
-## 4. API (42 файла `+server.ts`)
+## 4. API (43 файла `+server.ts`)
 
 ### 4.1. Контент, пользователь, служебное
 
@@ -144,21 +144,22 @@
 
 ### 4.2. Трансляции
 
-| Метод и путь                                       | Auth          | Ограничения                                                                 | Ответ                                                      |
-| -------------------------------------------------- | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET /api/broadcasts/active`                       | нет           | —                                                                           | Текущая/ближайшая трансляция, listeners, serverNow         |
-| `GET /api/broadcasts/[id]/state`                   | user + доступ | —                                                                           | Состояние, сообщения, изображения, listeners, participants |
-| `GET /api/broadcasts/[id]/bookmarks`               | user + доступ | —                                                                           | Закладки ведущего для полосы прогресса                     |
-| `GET /api/broadcasts/[id]/status`                  | нет           | —                                                                           | `{exists:true}`/404; для очистки плеера                    |
-| `GET/POST /api/broadcasts/[id]/progress`           | user + доступ | позиция clamp                                                               | Replay/live прогресс                                       |
-| `POST /api/broadcasts/[id]/heartbeat`              | user + доступ | только live                                                                 | Presence, listeners                                        |
-| `POST /api/broadcasts/[id]/leave`                  | user          | —                                                                           | Отметка выхода                                             |
-| `POST /api/broadcasts/[id]/view`                   | user + доступ | live/replay                                                                 | Просмотр                                                   |
-| `POST /api/broadcasts/[id]/messages`               | user + доступ | 500 симв.; 5/10 с; allowlist ссылок; reply/tag                              | Сообщение                                                  |
-| `GET /api/broadcasts/[id]/messages`                | user + доступ | page 30, `before`                                                           | История                                                    |
-| `POST /api/broadcasts/[id]/reactions`              | user + доступ | 👍/❤️/🔥/😂; только live; не своё                                           | Toggle + counts                                            |
-| `POST /api/broadcasts/[id]/host`                   | host/admin    | start/end/seek/illustration/chat/slow_mode/pin/unpin/mute/unmute/purge_user | Модерация и управление эфиром                              |
-| `DELETE /api/broadcasts/[id]/messages/[messageId]` | host/admin    | soft-delete (`deleted_at`, `deleted_by`)                                    | Удаление сообщения                                         |
+| Метод и путь                                       | Auth                       | Ограничения                                                                 | Ответ                                                                          |
+| -------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /api/broadcasts/active`                       | нет                        | —                                                                           | Текущая/ближайшая трансляция, listeners, serverNow                             |
+| `GET /api/bot/widgets`                             | Bearer `WIDGETS_API_TOKEN` | —                                                                           | Данные Telegram-виджетов: эфир, прогресс, лидерборд по Telegram ID; `no-store` |
+| `GET /api/broadcasts/[id]/state`                   | user + доступ              | —                                                                           | Состояние, сообщения, изображения, listeners, participants                     |
+| `GET /api/broadcasts/[id]/bookmarks`               | user + доступ              | —                                                                           | Закладки ведущего для полосы прогресса                                         |
+| `GET /api/broadcasts/[id]/status`                  | нет                        | —                                                                           | `{exists:true}`/404; для очистки плеера                                        |
+| `GET/POST /api/broadcasts/[id]/progress`           | user + доступ              | позиция clamp                                                               | Replay/live прогресс                                                           |
+| `POST /api/broadcasts/[id]/heartbeat`              | user + доступ              | только live                                                                 | Presence, listeners                                                            |
+| `POST /api/broadcasts/[id]/leave`                  | user                       | —                                                                           | Отметка выхода                                                                 |
+| `POST /api/broadcasts/[id]/view`                   | user + доступ              | live/replay                                                                 | Просмотр                                                                       |
+| `POST /api/broadcasts/[id]/messages`               | user + доступ              | 500 симв.; 5/10 с; allowlist ссылок; reply/tag                              | Сообщение                                                                      |
+| `GET /api/broadcasts/[id]/messages`                | user + доступ              | page 30, `before`                                                           | История                                                                        |
+| `POST /api/broadcasts/[id]/reactions`              | user + доступ              | 👍/❤️/🔥/😂; только live; не своё                                           | Toggle + counts                                                                |
+| `POST /api/broadcasts/[id]/host`                   | host/admin                 | start/end/seek/illustration/chat/slow_mode/pin/unpin/mute/unmute/purge_user | Модерация и управление эфиром                                                  |
+| `DELETE /api/broadcasts/[id]/messages/[messageId]` | host/admin                 | soft-delete (`deleted_at`, `deleted_by`)                                    | Удаление сообщения                                                             |
 
 Доступ: `isAdminRole(role)` (admin/author) или активная подписка. Чат —
 live/replay с `chatEnabled`, а для scheduled открывается за 1 час до старта.
