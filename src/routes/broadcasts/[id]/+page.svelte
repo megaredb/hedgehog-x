@@ -1843,14 +1843,14 @@
 				<div
 					class="absolute top-3 left-3 z-30 hidden items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2 py-1 text-[10px] text-white backdrop-blur-md lg:flex"
 				>
-					<ImageIcon class="h-3 w-3" /> Тайминг
+					<ImageIcon class="h-3 w-3" /> Спойлеры
 					<Switch
 						checked={timingIllustrations}
 						onCheckedChange={(checked) => {
 							timingIllustrations = checked;
 							if (checked) selectedImageId = null;
 						}}
-						aria-label="Иллюстрации по таймингу"
+						aria-label="Спойлеры: иллюстрации по таймингу"
 					/>
 				</div>
 				<div
@@ -1956,14 +1956,14 @@
 					<label
 						class="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 					>
-						<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Тайминг</span>
+						<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Спойлеры</span>
 						<Switch
 							checked={timingIllustrations}
 							onCheckedChange={(checked) => {
 								timingIllustrations = checked;
 								if (checked) selectedImageId = null;
 							}}
-							aria-label="Иллюстрации по таймингу"
+							aria-label="Спойлеры: иллюстрации по таймингу"
 						/>
 					</label>
 					<div class="grid grid-cols-2 gap-2">
@@ -2137,14 +2137,14 @@
 						<label
 							class="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 						>
-							<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Тайминг</span>
+							<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Спойлеры</span>
 							<Switch
 								checked={timingIllustrations}
 								onCheckedChange={(checked) => {
 									timingIllustrations = checked;
 									if (checked) selectedImageId = null;
 								}}
-								aria-label="Иллюстрации по таймингу"
+								aria-label="Спойлеры: иллюстрации по таймингу"
 							/>
 						</label>
 
