@@ -11,6 +11,7 @@ import {
 } from '$lib/server/db/schema';
 import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
 import { uploadImage } from '$lib/server/storage/r2';
+import { loadFeatureSettings, loadUploadSettings } from '$lib/server/site-settings';
 import { parseMoscowLocalDateTime } from '$lib/utils/time';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -47,6 +48,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				bookId: volumes.bookId,
 				title: volumes.title,
 				volumeNumber: volumes.volumeNumber,
+				coverUrl: volumes.coverUrl,
 				displayLabel: volumes.displayLabel,
 				badgeLabel: volumes.badgeLabel
 			})
@@ -100,6 +102,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			}))
 	}));
 
+	const featureSettings = await loadFeatureSettings();
+	const uploadSettings = await loadUploadSettings();
+	const coverMap = new Map<string, string>();
+	for (const book of bookRows) if (book.coverUrl) coverMap.set(book.coverUrl, book.title);
+	for (const volume of volumeRows) if (volume.coverUrl) coverMap.set(volume.coverUrl, volume.title);
+	const coverOptions = [...coverMap.entries()].map(([url, label]) => ({ url, label }));
+
 	const editId = url.searchParams.get('edit');
 	let editing = null;
 	if (editId) {
@@ -131,8 +140,27 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				.where(and(eq(broadcasts.hostUserId, currentUser.id), isNull(broadcasts.endedAt)))
 				.limit(1);
 
-	return { library, editing, hasActive: Boolean(active) };
+	return {
+		library,
+		coverOptions,
+		coverUploadsEnabled: featureSettings.broadcastCoverUploads,
+		coverMaxBytes: uploadSettings.imageMaxBytes,
+		editing,
+		hasActive: Boolean(active)
+	};
 };
+
+async function loadAllowedCovers(): Promise<Set<string>> {
+	const [bookRows, volumeRows] = await Promise.all([
+		db.select({ coverUrl: books.coverUrl }).from(books),
+		db.select({ coverUrl: volumes.coverUrl }).from(volumes)
+	]);
+	return new Set(
+		[...bookRows, ...volumeRows]
+			.map((row) => row.coverUrl)
+			.filter((url): url is string => Boolean(url))
+	);
+}
 
 export const actions: Actions = {
 	createBroadcast: async ({ request, locals }) => {
@@ -201,11 +229,23 @@ export const actions: Actions = {
 
 		let coverUrl: string | null = null;
 		let coverBlurhash: string | null = null;
+		const settings = await loadFeatureSettings();
 		const coverFile = form.get('coverFile');
+		const selectedCover = text(form, 'coverUrl', 1024);
 		if (coverFile instanceof File && coverFile.size > 0) {
+			if (!settings.broadcastCoverUploads) {
+				return fail(400, {
+					error: 'Загрузка своей обложки отключена. Выберите готовую обложку из R2.'
+				});
+			}
+			const limits = await loadUploadSettings();
+			if (coverFile.size > limits.imageMaxBytes) {
+				return fail(400, { error: 'Обложка больше допустимого размера' });
+			}
 			try {
 				const uploaded = await uploadImage(Buffer.from(await coverFile.arrayBuffer()), {
-					folder: 'broadcasts'
+					folder: 'broadcasts',
+					maxBytes: limits.imageMaxBytes
 				});
 				coverUrl = uploaded.url;
 				coverBlurhash = uploaded.blurhash;
@@ -214,6 +254,12 @@ export const actions: Actions = {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
 				});
 			}
+		} else if (selectedCover) {
+			const allowed = await loadAllowedCovers();
+			if (!allowed.has(selectedCover)) {
+				return fail(400, { error: 'Можно выбрать только обложку из R2' });
+			}
+			coverUrl = selectedCover;
 		}
 
 		await db.insert(broadcasts).values({
@@ -284,11 +330,23 @@ export const actions: Actions = {
 
 		let coverUrl = existing.coverUrl;
 		let coverBlurhash = existing.coverBlurhash;
+		const settings = await loadFeatureSettings();
 		const coverFile = form.get('coverFile');
+		const selectedCover = text(form, 'coverUrl', 1024);
 		if (coverFile instanceof File && coverFile.size > 0) {
+			if (!settings.broadcastCoverUploads) {
+				return fail(400, {
+					error: 'Загрузка своей обложки отключена. Выберите готовую обложку из R2.'
+				});
+			}
+			const limits = await loadUploadSettings();
+			if (coverFile.size > limits.imageMaxBytes) {
+				return fail(400, { error: 'Обложка больше допустимого размера' });
+			}
 			try {
 				const uploaded = await uploadImage(Buffer.from(await coverFile.arrayBuffer()), {
-					folder: 'broadcasts'
+					folder: 'broadcasts',
+					maxBytes: limits.imageMaxBytes
 				});
 				coverUrl = uploaded.url;
 				coverBlurhash = uploaded.blurhash;
@@ -297,6 +355,13 @@ export const actions: Actions = {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
 				});
 			}
+		} else if (selectedCover && selectedCover !== existing.coverUrl) {
+			const allowed = await loadAllowedCovers();
+			if (!allowed.has(selectedCover)) {
+				return fail(400, { error: 'Можно выбрать только обложку из R2' });
+			}
+			coverUrl = selectedCover;
+			coverBlurhash = null;
 		}
 		await db
 			.update(broadcasts)

@@ -50,7 +50,13 @@
 		</div>
 	{:else}
 		<div class="rounded-2xl border border-border/60 bg-card/50 p-5 md:p-6">
-			<BroadcastForm library={data.library} editing={data.editing} />
+			<BroadcastForm
+				library={data.library}
+				editing={data.editing}
+				coverOptions={data.coverOptions}
+				coverUploadsEnabled={data.coverUploadsEnabled}
+				coverMaxBytes={data.coverMaxBytes}
+			/>
 		</div>
 	{/if}
 

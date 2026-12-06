@@ -4,10 +4,12 @@
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ImageField from './ImageField.svelte';
+	import IllustrationTimingEditor from './IllustrationTimingEditor.svelte';
+	import { autosave } from '$lib/actions/autosave';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { Plus, TriangleAlert, X } from '@lucide/svelte';
+	import { TriangleAlert } from '@lucide/svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { AdminChapter, AdminIllustration } from './types';
 
@@ -35,6 +37,7 @@
 
 	let open = $state(true);
 	let pending = $state(false);
+	let timingsInput = $state<HTMLInputElement | null>(null);
 	let error = $state('');
 	const isEditing = $derived(Boolean(illustration));
 	const chapterById = $derived(new SvelteMap(chapters.map((chapter) => [chapter.id, chapter])));
@@ -63,24 +66,6 @@
 		)
 	);
 
-	function addTiming() {
-		const used = new Set(timingRows.map((row) => row.chapterId));
-		const chapter = chapters.find((item) => !used.has(item.id));
-		if (chapter) timingRows = [...timingRows, { chapterId: chapter.id, seconds: '0' }];
-	}
-
-	function removeTiming(index: number) {
-		timingRows = timingRows.filter((_, i) => i !== index);
-	}
-
-	function setTimingChapter(index: number, chapterId: string) {
-		timingRows = timingRows.map((row, i) => (i === index ? { ...row, chapterId } : row));
-	}
-
-	function setTimingSeconds(index: number, seconds: string) {
-		timingRows = timingRows.map((row, i) => (i === index ? { ...row, seconds } : row));
-	}
-
 	const submit: SubmitFunction = () => {
 		pending = true;
 		error = '';
@@ -89,12 +74,17 @@
 			if (result.type === 'success') {
 				const data = result.data as { illustrationId?: string } | undefined;
 				await update({ reset: false });
+				if (isEditing) {
+					onToast('success', 'Иллюстрация сохранена');
+					return;
+				}
 				open = false;
-				onToast('success', isEditing ? 'Иллюстрация сохранена' : 'Иллюстрация добавлена');
+				onToast('success', 'Иллюстрация добавлена');
 				onSaved(data?.illustrationId ?? illustration?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить иллюстрацию';
+				onToast('error', error);
 				await update({ reset: false });
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
@@ -111,7 +101,7 @@
 <BaseModal
 	bind:open
 	title={isEditing ? 'Редактировать иллюстрацию' : 'Новая иллюстрация'}
-	description="WebP + BlurHash, до 15 МБ"
+	description="Изображение в R2 · WebP + BlurHash"
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -131,6 +121,7 @@
 			action="?/illustrationSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
+			use:autosave={{ enabled: isEditing, delay: 1000 }}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -171,77 +162,25 @@
 				hint="Изображение выбирается из R2 storage."
 			/>
 
-			<div class="space-y-2 rounded-xl border border-border/60 p-3">
-				<div>
-					<p class="text-sm font-semibold">Тайминги иллюстрации</p>
-					<p class="text-[11px] text-muted-foreground">
-						Если указан таймкод, порядок иллюстраций сортируется автоматически. Без таймкода порядок
-						задаётся вручную.
-					</p>
-				</div>
-				{#each timingRows as row, index (row.chapterId)}
-					<div class="grid grid-cols-[minmax(0,1fr)_7rem_2rem] items-end gap-2">
-						<div class="space-y-1">
-							<Label class="text-[10px] text-muted-foreground">Глава</Label>
-							<select
-								class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-								value={row.chapterId}
-								onchange={(event) => setTimingChapter(index, event.currentTarget.value)}
-							>
-								{#each chapters as chapter (chapter.id)}
-									<option
-										value={chapter.id}
-										disabled={timingRows.some(
-											(item) => item.chapterId === chapter.id && item !== row
-										)}
-									>
-										Гл. {chapter.chapterNumber} · {chapter.title}
-									</option>
-								{/each}
-							</select>
-						</div>
-						<div class="space-y-1">
-							<Label class="text-[10px] text-muted-foreground">Секунда</Label>
-							<Input
-								type="number"
-								min="0"
-								max={chapterById.get(row.chapterId)?.durationSeconds ?? undefined}
-								value={row.seconds}
-								oninput={(event) => setTimingSeconds(index, event.currentTarget.value)}
-								class="font-mono text-xs"
-							/>
-						</div>
-						<Button
-							type="button"
-							size="icon-xs"
-							variant="ghost"
-							title="Удалить таймкод"
-							aria-label="Удалить таймкод"
-							onclick={() => removeTiming(index)}
-						>
-							<X class="h-3.5 w-3.5" />
-						</Button>
-					</div>
-				{/each}
-				<input type="hidden" name="timings" value={timingJson} />
-				<Button
-					type="button"
-					size="sm"
-					variant="outline"
-					class="gap-1.5"
-					onclick={addTiming}
-					disabled={chapters.length === 0 || timingRows.length >= chapters.length}
-				>
-					<Plus class="h-3.5 w-3.5" />
-					Добавить таймкод
-				</Button>
-			</div>
-
+			<IllustrationTimingEditor
+				{chapters}
+				bind:timings={timingRows}
+				onchange={() =>
+					setTimeout(() => {
+						timingsInput?.dispatchEvent(new Event('input', { bubbles: true }));
+						timingsInput?.dispatchEvent(new Event('change', { bubbles: true }));
+					}, 0)}
+			/>
+			<input bind:this={timingsInput} type="hidden" name="timings" value={timingJson} />
 			<div class="flex items-center gap-2 pt-1">
-				<Button type="submit" class="flex-1" disabled={pending}>
-					{pending ? 'Сохраняем…' : isEditing ? 'Сохранить иллюстрацию' : 'Добавить иллюстрацию'}
+				{#if !isEditing}
+					<Button type="submit" class="flex-1" disabled={pending}>
+						{pending ? 'Добавляем…' : 'Добавить иллюстрацию'}
+					</Button>
+				{/if}
+				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
+					{isEditing ? 'Закрыть' : 'Отмена'}
 				</Button>
-				<Button type="button" variant="outline" onclick={close}>Отмена</Button>
 			</div>
 		</form>
 	</div>

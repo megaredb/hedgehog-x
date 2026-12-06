@@ -1,6 +1,8 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import AdminToastHost from '$lib/components/admin/AdminToastHost.svelte';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		Card,
@@ -23,6 +25,19 @@
 	} from '@lucide/svelte';
 
 	let { data, children } = $props();
+
+	let lastForm: unknown;
+
+	$effect(() => {
+		const form = page.form;
+		if (form === lastForm) return;
+		lastForm = form;
+		if (!form || typeof form !== 'object') return;
+		if (page.url.pathname.startsWith('/admin/content')) return;
+		const payload = form as { success?: boolean; error?: string; message?: string };
+		if (payload.error) adminToast.error(payload.error);
+		else if (payload.success) adminToast.success(payload.message ?? 'Сохранено');
+	});
 
 	const navItems = [
 		{ href: '/admin', label: 'Обзор', icon: LayoutDashboard },
@@ -118,6 +133,7 @@
 			{@render children()}
 		</main>
 	{/if}
+	<AdminToastHost />
 </div>
 
 <style>

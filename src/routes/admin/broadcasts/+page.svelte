@@ -7,6 +7,9 @@
 	import { tick, untrack } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
+	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
+	import { autosave } from '$lib/actions/autosave';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		Card,
@@ -38,9 +41,9 @@
 		Users
 	} from '@lucide/svelte';
 	import { formatMoscowDateTime, formatMoscowLocalDateTimeInput } from '$lib/utils/time';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
 	let editingId = $state<string | null>(null);
 	let title = $state('');
 	let chapterId = $state('');
@@ -194,22 +197,6 @@
 		</div>
 	</header>
 
-	{#if form?.error}
-		<div
-			class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-			role="alert"
-		>
-			{form.error}
-		</div>
-	{:else if form?.success}
-		<div
-			class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
-			role="status"
-		>
-			{form.message ?? 'Сохранено'}
-		</div>
-	{/if}
-
 	<section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 		<Card class="border-red-500/20 bg-red-500/[0.03]">
 			<CardContent class="flex items-center gap-3 p-4">
@@ -303,9 +290,13 @@
 						return async ({ update, result }) => {
 							await update({ reset: false });
 							submitting = false;
-							if (result.type === 'success') resetForm();
+							if (result.type === 'success') {
+								if (editingId) adminToast.success('Трансляция сохранена');
+								else resetForm();
+							}
 						};
 					}}
+					use:autosave={{ enabled: Boolean(editingId), delay: 1000 }}
 					class="space-y-4"
 				>
 					<input type="hidden" name="id" value={editingId ?? ''} />
@@ -324,11 +315,9 @@
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="broadcast-start">Начало</Label>
-							<Input
-								id="broadcast-start"
+							<DateTimePicker
 								name="scheduledStartAt"
-								type="datetime-local"
+								label="Начало"
 								bind:value={scheduledStartAt}
 								required
 							/>
@@ -389,10 +378,14 @@
 					</div>
 
 					<div class="flex flex-wrap gap-2">
-						<Button type="submit" size="sm" disabled={submitting} class="gap-1.5"
-							><Send class="h-4 w-4" /> {editingId ? 'Сохранить' : 'Создать'}</Button
-						>
-						<Button type="button" variant="outline" size="sm" onclick={resetForm}>Отмена</Button>
+						{#if !editingId}
+							<Button type="submit" size="sm" disabled={submitting} class="gap-1.5"
+								><Send class="h-4 w-4" /> Создать</Button
+							>
+						{/if}
+						<Button type="button" variant="outline" size="sm" onclick={resetForm}>
+							{editingId ? 'Закрыть' : 'Отмена'}
+						</Button>
 					</div>
 				</form>
 			</CardContent>

@@ -44,6 +44,31 @@
 		configureMediaProxy(Boolean(data.mediaProxyEnabled));
 	});
 
+	// Mouse wheels scroll horizontal rails without Shift. Vertical page scroll is
+	// preserved at the edges, and horizontal trackpad gestures are untouched.
+	$effect(() => {
+		if (!browser) return;
+		const onWheel = (event: WheelEvent) => {
+			if (event.defaultPrevented || event.ctrlKey || event.shiftKey) return;
+			if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+			const target = event.target as Element | null;
+			const scroller = target?.closest<HTMLElement>(
+				'.overflow-x-auto, .overflow-x-scroll, .overflow-auto, [data-horizontal-wheel]'
+			);
+			if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+			const max = scroller.scrollWidth - scroller.clientWidth;
+			if (
+				(event.deltaY < 0 && scroller.scrollLeft <= 0) ||
+				(event.deltaY > 0 && scroller.scrollLeft >= max)
+			)
+				return;
+			event.preventDefault();
+			scroller.scrollLeft += event.deltaY;
+		};
+		document.addEventListener('wheel', onWheel, { passive: false });
+		return () => document.removeEventListener('wheel', onWheel);
+	});
+
 	const umamiWebsiteId = env.PUBLIC_UMAMI_WEBSITE_ID || import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
 	const umamiHost =
 		env.PUBLIC_UMAMI_HOST || import.meta.env.PUBLIC_UMAMI_HOST || 'https://cloud.umami.is';

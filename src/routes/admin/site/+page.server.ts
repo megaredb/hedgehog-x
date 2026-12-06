@@ -11,11 +11,15 @@ import {
 	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
+	loadUploadSettings,
 	normalizeDonorsLimit,
 	saveCompletionAudioSettings,
 	saveFeatureSettings,
 	saveMediaSettings,
-	saveMirrors
+	saveMirrors,
+	saveUploadSettings,
+	UPLOAD_MAX_MB,
+	UPLOAD_MIN_MB
 } from '$lib/server/site-settings';
 import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
@@ -38,7 +42,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		mirrors,
 		featureSettings,
 		adSettings,
-		completionAudio
+		completionAudio,
+		uploadSettings
 	] = await Promise.all([
 		loadSitePages(),
 		loadTranslators(),
@@ -46,7 +51,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		loadMirrors(true),
 		loadFeatureSettings(true),
 		loadAdSettings(true),
-		loadCompletionAudioSettings(true)
+		loadCompletionAudioSettings(true),
+		loadUploadSettings(true)
 	]);
 	return {
 		pages,
@@ -55,7 +61,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		mirrors,
 		featureSettings,
 		adSettings,
-		completionAudio
+		completionAudio,
+		uploadSettings
 	};
 };
 
@@ -112,12 +119,14 @@ export const actions: Actions = {
 		const donorsLeaderboardLimit = normalizeDonorsLimit(form.get('donorsLeaderboardLimit'));
 		const broadcastViewAll = form.get('broadcastViewAll') === 'true';
 		const broadcastCreateAll = form.get('broadcastCreateAll') === 'true';
+		const broadcastCoverUploads = form.get('broadcastCoverUploads') !== 'false';
 		await saveFeatureSettings({
 			donorsPageEnabled,
 			donorsLeaderboardUnlimited,
 			donorsLeaderboardLimit,
 			broadcastViewAll,
-			broadcastCreateAll
+			broadcastCreateAll,
+			broadcastCoverUploads
 		});
 		return {
 			success: true,
@@ -128,6 +137,29 @@ export const actions: Actions = {
 				: 'Страница топа донатеров скрыта от пользователей'
 		};
 	},
+	saveUploadSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const fields = ['image', 'audio', 'video', 'document'] as const;
+		const values: Record<string, number> = {};
+		for (const field of fields) {
+			const raw = Number(form.get(field + 'MaxMb'));
+			if (!Number.isFinite(raw) || raw < UPLOAD_MIN_MB || raw > UPLOAD_MAX_MB) {
+				return fail(400, {
+					error: 'Размер должен быть от ' + UPLOAD_MIN_MB + ' до ' + UPLOAD_MAX_MB + ' МБ'
+				});
+			}
+			values[field] = Math.floor(raw * 1024 * 1024);
+		}
+		await saveUploadSettings({
+			imageMaxBytes: values.image,
+			audioMaxBytes: values.audio,
+			videoMaxBytes: values.video,
+			documentMaxBytes: values.document
+		});
+		return { success: true, message: 'Лимиты загрузки сохранены' };
+	},
+
 	saveCompletionAudioSettings: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();

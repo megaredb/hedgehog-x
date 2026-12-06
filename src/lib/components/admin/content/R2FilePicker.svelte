@@ -6,6 +6,7 @@
 	import {
 		ChevronRight,
 		FileAudio,
+		FileText,
 		FileVideo,
 		HardDrive,
 		Loader2,
@@ -28,22 +29,37 @@
 	let error = $state('');
 	let cursor = $state<string | null>(null);
 	let search = $state('');
+	let maxBytes = $state(0);
 	let dragActive = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let requestId = 0;
 
 	const typeLabel = $derived(
-		type === 'image' ? 'изображение' : type === 'audio' ? 'аудио' : 'видео'
+		type === 'image'
+			? 'изображение'
+			: type === 'audio'
+				? 'аудио'
+				: type === 'video'
+					? 'видео'
+					: 'документ'
 	);
 	const title = $derived(
-		type === 'image' ? 'Выбрать изображение' : type === 'audio' ? 'Выбрать аудио' : 'Выбрать видео'
+		type === 'image'
+			? 'Выбрать изображение'
+			: type === 'audio'
+				? 'Выбрать аудио'
+				: type === 'video'
+					? 'Выбрать видео'
+					: 'Выбрать документ'
 	);
 	const accept = $derived(
 		type === 'image'
 			? 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 			: type === 'audio'
 				? 'audio/*,.mp3,.m4a,.ogg,.opus,.wav,.aac'
-				: 'video/*,.webm,.mp4,.mov,.m4v'
+				: type === 'video'
+					? 'video/*,.webm,.mp4,.mov,.m4v'
+					: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.epub'
 	);
 	const filteredFiles = $derived(
 		files.filter((file) => {
@@ -78,6 +94,7 @@
 			if (id !== requestId) return;
 			files = reset ? payload.files : [...files, ...payload.files];
 			cursor = payload.nextCursor ?? null;
+			if (typeof payload.maxBytes === 'number') maxBytes = payload.maxBytes;
 		} catch (e) {
 			if (id === requestId) error = e instanceof Error ? e.message : 'Не удалось загрузить файлы';
 		} finally {
@@ -165,6 +182,17 @@
 				<span class="text-[11px] text-muted-foreground">
 					Нажмите, чтобы выбрать на устройстве, или перетащите файл сюда
 				</span>
+				<span class="text-[10px] text-muted-foreground">
+					{type === 'image'
+						? 'PNG, JPEG, WebP, GIF'
+						: type === 'audio'
+							? 'MP3, M4A, OGG, OPUS, WAV, AAC'
+							: type === 'video'
+								? 'WebM, MP4, MOV, M4V'
+								: 'PDF, DOCX, XLSX, PPTX, ZIP'}
+					{#if maxBytes}
+						· до {formatBytes(maxBytes)}{/if}
+				</span>
 			{/if}
 		</button>
 		<input
@@ -242,8 +270,10 @@
 										<img src={file.url} alt="" class="h-full w-full object-cover" loading="lazy" />
 									{:else if type === 'audio'}
 										<FileAudio class="h-5 w-5 text-primary" />
-									{:else}
+									{:else if type === 'video'}
 										<FileVideo class="h-5 w-5 text-primary" />
+									{:else}
+										<FileText class="h-5 w-5 text-primary" />
 									{/if}
 								</span>
 								<span class="min-w-0 flex-1">

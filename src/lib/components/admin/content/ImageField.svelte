@@ -29,6 +29,7 @@
 
 	let pickerOpen = $state(false);
 	let lightboxOpen = $state(false);
+	let hiddenInput = $state<HTMLInputElement | null>(null);
 	let selectedUrl = $state(value ?? '');
 
 	$effect(() => {
@@ -38,14 +39,21 @@
 
 	const preview = $derived(selectedUrl);
 
+	function notifyForm() {
+		hiddenInput?.dispatchEvent(new Event('input', { bubbles: true }));
+		hiddenInput?.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+
 	function selectFile(file: MediaLibraryFile) {
 		selectedUrl = file.url;
 		value = file.url;
+		notifyForm();
 	}
 
 	function clearSelection() {
 		selectedUrl = '';
 		value = null;
+		notifyForm();
 	}
 
 	function fileLabel(url: string): string {
@@ -121,7 +129,7 @@
 			<p class="truncate text-[11px] text-muted-foreground">
 				{preview ? fileLabel(preview) : hint || 'Изображение выбирается из R2 storage.'}
 			</p>
-			<input type="hidden" name={urlField} value={selectedUrl} />
+			<input bind:this={hiddenInput} type="hidden" name={urlField} value={selectedUrl} />
 		</div>
 	</div>
 </div>

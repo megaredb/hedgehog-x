@@ -1,5 +1,6 @@
 import { db } from '$lib/server/db';
 import { isUniqueViolation } from '$lib/server/db/errors';
+import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import {
 	audioVersions,
 	books,
@@ -15,9 +16,6 @@ import { requireAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
 import {
 	deleteFromStorage,
-	MAX_AUDIO_BYTES,
-	MAX_IMAGE_BYTES,
-	MAX_VIDEO_BYTES,
 	StorageValidationError,
 	uploadAudio,
 	uploadImage,
@@ -516,13 +514,21 @@ async function uploadImageFile(
 	filenamePrefix: string
 ): Promise<ImageUploadResult | UploadFailure | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
-	if (file.size > MAX_IMAGE_BYTES) {
-		return { error: 'Размер изображения не должен превышать 15 МБ', status: 400 };
+	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
+	if (file.size > limits.imageMaxBytes) {
+		return {
+			error:
+				'Размер изображения не должен превышать ' +
+				Math.round(limits.imageMaxBytes / 1024 / 1024) +
+				' МБ',
+			status: 400
+		};
 	}
 	try {
 		const uploaded = await uploadImage(Buffer.from(await file.arrayBuffer()), {
 			folder,
-			filenamePrefix
+			filenamePrefix,
+			maxBytes: limits.imageMaxBytes
 		});
 		return {
 			url: uploaded.url,
@@ -544,14 +550,22 @@ type VideoUploadResult = { url: string } | UploadFailure;
 
 async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
-	if (file.size > MAX_AUDIO_BYTES) {
-		return { error: 'Размер аудиофайла не должен превышать 500 МБ', status: 400 };
+	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
+	if (file.size > limits.audioMaxBytes) {
+		return {
+			error:
+				'Размер аудиофайла не должен превышать ' +
+				Math.round(limits.audioMaxBytes / 1024 / 1024) +
+				' МБ',
+			status: 400
+		};
 	}
 	try {
 		const uploaded = await uploadAudio(Buffer.from(await file.arrayBuffer()), {
 			originalFilename: file.name,
 			contentType: file.type,
-			folder: 'chapters'
+			folder: 'chapters',
+			maxBytes: limits.audioMaxBytes
 		});
 		return { url: uploaded.url, size: file.size };
 	} catch (e) {
@@ -564,14 +578,22 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 
 async function uploadVideoFile(file: FormDataEntryValue | null): Promise<VideoUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
-	if (file.size > MAX_VIDEO_BYTES) {
-		return { error: 'Размер видео не должен превышать 100 МБ', status: 400 };
+	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
+	if (file.size > limits.videoMaxBytes) {
+		return {
+			error:
+				'Размер видео не должен превышать ' +
+				Math.round(limits.videoMaxBytes / 1024 / 1024) +
+				' МБ',
+			status: 400
+		};
 	}
 	try {
 		const uploaded = await uploadVideo(Buffer.from(await file.arrayBuffer()), {
 			originalFilename: file.name,
 			contentType: file.type,
-			folder: 'video'
+			folder: 'video',
+			maxBytes: limits.videoMaxBytes
 		});
 		return { url: uploaded.url };
 	} catch (e) {

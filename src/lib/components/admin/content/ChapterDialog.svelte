@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import { autosave } from '$lib/actions/autosave';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -268,12 +269,17 @@
 			if (result.type === 'success') {
 				const data = result.data as { chapterId?: string } | undefined;
 				await update({ reset: false });
+				if (isEditing) {
+					onToast('success', 'Глава сохранена');
+					return;
+				}
 				open = false;
-				onToast('success', isEditing ? 'Глава сохранена' : 'Глава создана');
+				onToast('success', 'Глава создана');
 				onSaved(data?.chapterId ?? chapter?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
 				saveError = data?.error ?? 'Не удалось сохранить главу';
+				onToast('error', saveError);
 				await update({ reset: false });
 			} else {
 				saveError = 'Ошибка сервера. Попробуйте ещё раз.';
@@ -367,6 +373,7 @@
 			action="?/chapterSave"
 			enctype="multipart/form-data"
 			use:enhance={submitSave}
+			use:autosave={{ enabled: isEditing, delay: 1000 }}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -595,10 +602,14 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
-				<Button type="submit" disabled={pendingSave}>
-					{pendingSave ? 'Сохраняем…' : isEditing ? 'Сохранить главу' : 'Создать главу'}
+				{#if !isEditing}
+					<Button type="submit" disabled={pendingSave}>
+						{pendingSave ? 'Создаём…' : 'Создать главу'}
+					</Button>
+				{/if}
+				<Button type="button" variant="outline" onclick={close}>
+					{isEditing ? 'Закрыть' : 'Отмена'}
 				</Button>
-				<Button type="button" variant="outline" onclick={close}>Отмена</Button>
 			</div>
 		</form>
 

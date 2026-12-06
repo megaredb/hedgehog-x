@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
@@ -7,6 +8,7 @@
 	import { Play } from '@lucide/svelte';
 	import ChapterPicker, { type PickerBook } from './ChapterPicker.svelte';
 	import CoverDropzone from './CoverDropzone.svelte';
+	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 
 	interface Editing {
 		id: string;
@@ -23,9 +25,18 @@
 	interface Props {
 		library: PickerBook[];
 		editing: Editing | null;
+		coverOptions?: Array<{ url: string; label: string }>;
+		coverUploadsEnabled?: boolean;
+		coverMaxBytes?: number;
 	}
 
-	let { library, editing }: Props = $props();
+	let {
+		library,
+		editing,
+		coverOptions = [],
+		coverUploadsEnabled = true,
+		coverMaxBytes = 15 * 1024 * 1024
+	}: Props = $props();
 
 	function moscowInput(value: Date | string): string {
 		const date = value instanceof Date ? value : new Date(value);
@@ -43,6 +54,9 @@
 	}
 
 	const defaultStart = moscowInput(new Date(Date.now() + 15 * 60 * 1000));
+	let scheduledStartAt = $state(
+		untrack(() => (editing ? moscowInput(editing.scheduledStartAt) : defaultStart))
+	);
 </script>
 
 {#if page.form?.error}
@@ -85,15 +99,14 @@
 			/>
 		</label>
 
-		<label class="space-y-1">
-			<Label class="text-xs">Начало (Москва)</Label>
-			<Input
-				type="datetime-local"
+		<div class="space-y-1">
+			<DateTimePicker
 				name="scheduledStartAt"
+				label="Начало (Москва)"
+				bind:value={scheduledStartAt}
 				required
-				value={editing ? moscowInput(editing.scheduledStartAt) : defaultStart}
 			/>
-		</label>
+		</div>
 
 		<label class="space-y-1 sm:col-span-2">
 			<Label class="text-xs">Описание</Label>
@@ -108,7 +121,31 @@
 
 		<div class="space-y-1 sm:col-span-2">
 			<Label class="text-xs">Обложка</Label>
-			<CoverDropzone existingUrl={editing?.coverUrl ?? null} />
+			{#if coverUploadsEnabled}
+				<CoverDropzone existingUrl={editing?.coverUrl ?? null} maxBytes={coverMaxBytes} />
+				<p class="text-[11px] text-muted-foreground">
+					PNG, JPEG, WebP, GIF. Свою обложку можно заменить в любое время до старта.
+				</p>
+			{:else}
+				<select
+					name="coverUrl"
+					class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
+				>
+					<option value="">Без обложки</option>
+					{#each coverOptions as option (option.url)}
+						<option value={option.url} selected={editing?.coverUrl === option.url}
+							>{option.label}</option
+						>
+					{/each}
+					{#if editing?.coverUrl && !coverOptions.some((option) => option.url === editing?.coverUrl)}
+						<option value={editing.coverUrl} selected>Текущая обложка</option>
+					{/if}
+				</select>
+				<p class="text-[11px] text-muted-foreground">
+					Загрузка своих обложек отключена администратором. Доступны изображения из R2 (обложки книг
+					и томов).
+				</p>
+			{/if}
 		</div>
 	</div>
 

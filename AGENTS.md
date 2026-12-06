@@ -88,7 +88,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173               | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check        | Перед PR                          |
 | `pnpm lint`                | prettier + eslint          | Перед PR                          |
-| `pnpm test:unit`           | 309 unit                   | Логика                            |
+| `pnpm test:unit`           | 310 unit                   | Логика                            |
 | `pnpm test:coverage`       | Unit + coverage            | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                 | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                 | CI/по необходимости               |
@@ -233,7 +233,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 ### 7.7. Админка/R2
 
 - `requireAdmin`/full admin; published; validation.
-- R2 limits 15/500/100, magic; rollback; delete old.
+- R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
 - Media library `/api/admin/r2/files`.
 - No pagination content/users; limit search.
 - PROJECT_MAP/ARCHITECTURE §9.
@@ -254,8 +254,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
   остановиться и продолжить с позиции ведущего. End — шапка чата / «Инфо».
   Закладки ведущего видны слушателям на полосе прогресса; вкладка «Закладки»
   и свитчер показа — только у ведущего. Доступ к просмотру/созданию
-  регулируется `featureSettings.broadcastViewAll/broadcastCreateAll`
-  (админка → сайт → настройки).
+  регулируется `featureSettings.broadcastViewAll/broadcastCreateAll`; обложки —
+  `broadcastCoverUploads` (off: только готовые R2-обложки книг/томов, on: своя загрузка).
 - Admin broadcasts + API + tests.
 
 ### 7.9. Подписка
@@ -302,7 +302,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (309).
+- [ ] `pnpm test:unit` (310).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.

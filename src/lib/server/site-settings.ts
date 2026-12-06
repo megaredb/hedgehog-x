@@ -21,6 +21,8 @@ export interface FeatureSettings {
 	broadcastViewAll: boolean;
 	/** When true, any signed-in user can create a community broadcast. */
 	broadcastCreateAll: boolean;
+	/** When false, community broadcast covers may only be picked from existing R2 images. */
+	broadcastCoverUploads: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -33,7 +35,8 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	donorsLeaderboardUnlimited: false,
 	donorsLeaderboardLimit: 50,
 	broadcastViewAll: false,
-	broadcastCreateAll: false
+	broadcastCreateAll: false,
+	broadcastCoverUploads: true
 };
 
 export interface CompletionAudioSettings {
@@ -255,6 +258,77 @@ export function invalidateMirrorsCache(): void {
 	mirrorsCached = null;
 }
 
+export const UPLOAD_MIN_MB = 1;
+export const UPLOAD_MAX_MB = 2048;
+
+export interface UploadSettings {
+	imageMaxBytes: number;
+	audioMaxBytes: number;
+	videoMaxBytes: number;
+	documentMaxBytes: number;
+}
+
+export const DEFAULT_UPLOAD_SETTINGS: UploadSettings = {
+	imageMaxBytes: 15 * 1024 * 1024,
+	audioMaxBytes: 500 * 1024 * 1024,
+	videoMaxBytes: 100 * 1024 * 1024,
+	documentMaxBytes: 25 * 1024 * 1024
+};
+
+function normalizeUploadBytes(value: unknown, fallback: number): number {
+	const parsed = Number(value);
+	if (!Number.isFinite(parsed)) return fallback;
+	return Math.min(
+		UPLOAD_MAX_MB * 1024 * 1024,
+		Math.max(UPLOAD_MIN_MB * 1024 * 1024, Math.floor(parsed))
+	);
+}
+
+export function normalizeUploadSettings(value: unknown): UploadSettings {
+	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	return {
+		imageMaxBytes: normalizeUploadBytes(row.imageMaxBytes, DEFAULT_UPLOAD_SETTINGS.imageMaxBytes),
+		audioMaxBytes: normalizeUploadBytes(row.audioMaxBytes, DEFAULT_UPLOAD_SETTINGS.audioMaxBytes),
+		videoMaxBytes: normalizeUploadBytes(row.videoMaxBytes, DEFAULT_UPLOAD_SETTINGS.videoMaxBytes),
+		documentMaxBytes: normalizeUploadBytes(
+			row.documentMaxBytes,
+			DEFAULT_UPLOAD_SETTINGS.documentMaxBytes
+		)
+	};
+}
+
+let uploadsCached: { value: UploadSettings; expiresAt: number } | null = null;
+
+export async function loadUploadSettings(force = false): Promise<UploadSettings> {
+	if (!force && uploadsCached && uploadsCached.expiresAt > Date.now())
+		return { ...uploadsCached.value };
+	const [row] = await db
+		.select()
+		.from(siteSettings)
+		.where(eq(siteSettings.key, 'uploads'))
+		.limit(1);
+	const value = row ? normalizeUploadSettings(row.value) : { ...DEFAULT_UPLOAD_SETTINGS };
+	uploadsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export async function saveUploadSettings(input: UploadSettings): Promise<UploadSettings> {
+	const value = normalizeUploadSettings(input);
+	await db
+		.insert(siteSettings)
+		.values({ key: 'uploads', value: { ...value } })
+		.onConflictDoUpdate({
+			target: siteSettings.key,
+			set: { value: { ...value }, updatedAt: new Date() }
+		});
+	uploadsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+	return { ...value };
+}
+
+export function invalidateUploadSettingsCache(): void {
+	uploadsCached = null;
+}
+
 export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
@@ -265,7 +339,8 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 			DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit
 		),
 		broadcastViewAll: row.broadcastViewAll === true,
-		broadcastCreateAll: row.broadcastCreateAll === true
+		broadcastCreateAll: row.broadcastCreateAll === true,
+		broadcastCoverUploads: row.broadcastCoverUploads !== false
 	};
 }
 

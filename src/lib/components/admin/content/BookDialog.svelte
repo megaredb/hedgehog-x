@@ -3,6 +3,8 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ImageField from './ImageField.svelte';
+	import { autosave } from '$lib/actions/autosave';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
 	import VideoField from './VideoField.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -33,11 +35,16 @@
 			if (result.type === 'success') {
 				const data = result.data as { bookId?: string } | undefined;
 				await update({ reset: false });
+				if (isEditing) {
+					adminToast.success('Книга сохранена');
+					return;
+				}
 				open = false;
 				onSaved(data?.bookId ?? book?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить книгу';
+				adminToast.error(error);
 				await update({ reset: false });
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
@@ -74,6 +81,7 @@
 			action="?/bookSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
+			use:autosave={{ enabled: isEditing, delay: 1000 }}
 			class="space-y-4"
 		>
 			<input type="hidden" name="mode" value={isEditing ? 'update' : 'create'} />
@@ -169,7 +177,7 @@
 					urlField="homeVideoUrl"
 					value={book?.homeVideoUrl ?? null}
 					label="Видео на главной"
-					hint="WebM или MP4, до 100 МБ. Проигрывается поверх изображения."
+					hint="Видео выбирается из R2 storage. Проигрывается поверх изображения."
 				/>
 
 				<HomeMediaPositionEditor
@@ -187,10 +195,14 @@
 			</div>
 
 			<div class="flex items-center gap-2 pt-1">
-				<Button type="submit" class="flex-1" disabled={pending}>
-					{pending ? 'Сохраняем…' : isEditing ? 'Сохранить книгу' : 'Создать книгу'}
+				{#if !isEditing}
+					<Button type="submit" class="flex-1" disabled={pending}>
+						{pending ? 'Создаём…' : 'Создать книгу'}
+					</Button>
+				{/if}
+				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
+					{isEditing ? 'Закрыть' : 'Отмена'}
 				</Button>
-				<Button type="button" variant="outline" onclick={close}>Отмена</Button>
 			</div>
 		</form>
 	</div>

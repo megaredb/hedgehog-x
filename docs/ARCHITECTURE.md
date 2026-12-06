@@ -392,7 +392,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `/admin/site` — about/support/community, переводчики, соцсети, поддержка,
   feedback URL, media/mirrors, флаги доступа к трансляциям (`broadcastViewAll`,
   `broadcastCreateAll`).
-- R2 pipeline: лимиты 15/500/100 МиБ, magic bytes, WebP/blurhash/theme,
+- R2 pipeline: лимиты из `site_settings.uploads` (дефолт 15/500/100/25 МиБ), magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
   При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
   проверяются по books/volumes/chapters/chapterAudioVersions/illustrations/

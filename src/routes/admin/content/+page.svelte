@@ -7,6 +7,7 @@
 	import { resolve } from '$app/paths';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { page } from '$app/state';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import type { SubmitFunction } from './$types';
 	import BookDialog from '$lib/components/admin/content/BookDialog.svelte';
 	import ChapterDialog from '$lib/components/admin/content/ChapterDialog.svelte';
@@ -43,7 +44,6 @@
 		ArrowUp,
 		BookOpen,
 		ChevronRight,
-		CircleCheck,
 		Disc3,
 		ExternalLink,
 		GripVertical,
@@ -54,7 +54,6 @@
 		Play,
 		Plus,
 		Search,
-		TriangleAlert,
 		X
 	} from '@lucide/svelte';
 	import type {
@@ -72,9 +71,6 @@
 	let volumeDialogOpen = $state(false);
 	let chapterDialogId = $state<string | 'new' | null>(null);
 	let illustrationDialog = $state<{ illustration: AdminIllustration | null } | null>(null);
-	let toast = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
-	let toastTimer: ReturnType<typeof setTimeout> | undefined;
-	let toastVersion = 0;
 	let didInit = false;
 	let reorderForm = $state<HTMLFormElement | null>(null);
 	let pendingBookOrder = $state('');
@@ -354,19 +350,6 @@
 		}
 	});
 
-	function openPublic(href: string) {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(href);
-	}
-
-	function handleTitleKeydown(event: KeyboardEvent, href: string) {
-		if (event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			event.stopPropagation();
-			openPublic(href);
-		}
-	}
-
 	function playChapterAudio(chapter: AdminChapter) {
 		if (!chapter.audioUrl) return;
 		audioStore.setQueueAndPlay(
@@ -388,22 +371,12 @@
 	}
 
 	function notify(kind: 'success' | 'error', text: string) {
-		const version = ++toastVersion;
-		toast = { kind, text };
-		clearTimeout(toastTimer);
-		if (kind === 'success') {
-			toastTimer = setTimeout(() => {
-				if (toastVersion === version) toast = null;
-			}, 5000);
-		}
+		if (kind === 'error') adminToast.error(text);
+		else adminToast.success(text);
 	}
 
 	function notifyError(message: string) {
-		notify('error', message);
-	}
-
-	function dismissToast() {
-		toast = null;
+		adminToast.error(message);
 	}
 
 	function navigate(params: {
@@ -630,7 +603,6 @@
 
 	onDestroy(() => {
 		clearTimeout(searchTimer);
-		clearTimeout(toastTimer);
 	});
 
 	const moveEnhance: SubmitFunction = () => {
@@ -984,17 +956,13 @@
 									{/if}
 								</div>
 								<div class="min-w-0 flex-1">
-									<span
-										role="link"
-										tabindex="0"
+									<a
+										href={resolve(`/books/${book.id}` as '/')}
+										target="_blank"
+										rel="noreferrer"
 										title="Открыть книгу на сайте"
-										class="line-clamp-2 cursor-pointer text-sm leading-tight font-semibold hover:underline"
-										onclick={(event) => {
-											event.stopPropagation();
-											openPublic(`/books/${book.id}`);
-										}}
-										onkeydown={(event) => handleTitleKeydown(event, `/books/${book.id}`)}
-										>{book.title}</span
+										class="line-clamp-2 text-sm leading-tight font-semibold hover:underline"
+										onclick={(event) => event.stopPropagation()}>{book.title}</a
 									>
 									<p class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
 										{book.id}
@@ -1168,19 +1136,15 @@
 												{statusLabel(volume.status)}
 											</Badge>
 										</div>
-										<span
-											role="link"
-											tabindex="0"
+										<a
+											href={selectedBook
+												? resolve(`/books/${selectedBook.id}/${volume.id}` as '/')
+												: undefined}
+											target="_blank"
+											rel="noreferrer"
 											title="Открыть том на сайте"
 											class="mt-0.5 block truncate text-xs font-semibold hover:underline"
-											onclick={(event) => {
-												event.stopPropagation();
-												if (selectedBook) openPublic(`/books/${selectedBook.id}/${volume.id}`);
-											}}
-											onkeydown={(event) => {
-												if (selectedBook)
-													handleTitleKeydown(event, `/books/${selectedBook.id}/${volume.id}`);
-											}}>{volume.title}</span
+											onclick={(event) => event.stopPropagation()}>{volume.title}</a
 										>
 										<p class="mt-1 text-[10px] text-muted-foreground">
 											{volume.chapterCount} гл. · {volume.illustrationCount} илл.
@@ -1443,29 +1407,18 @@
 															class="block max-w-80 text-left"
 															onclick={() => (chapterDialogId = chapter.id)}
 														>
-															<span
-																role="link"
-																tabindex="0"
+															<a
+																href={selectedBook && selectedVolume
+																	? resolve(
+																			`/books/${selectedBook.id}/${selectedVolume.id}?chapter=${chapter.id}` as '/'
+																		)
+																	: undefined}
+																target="_blank"
+																rel="noreferrer"
 																title="Открыть главу на сайте"
-																class="block cursor-pointer truncate text-sm font-medium hover:underline"
-																onkeydown={(event) => {
-																	if (selectedBook && selectedVolume)
-																		handleTitleKeydown(
-																			event,
-																			`/books/${selectedBook.id}/${selectedVolume.id}?chapter=${chapter.id}`
-																		);
-																}}
-																onclick={(event) => {
-																	event.stopPropagation();
-																	if (selectedBook && selectedVolume) {
-																		openPublic(
-																			`/books/${selectedBook.id}/${selectedVolume.id}?chapter=${chapter.id}`
-																		);
-																	}
-																}}
+																class="block truncate text-sm font-medium hover:underline"
+																onclick={(event) => event.stopPropagation()}>{chapter.title}</a
 															>
-																{chapter.title}
-															</span>
 															<span
 																class="block truncate font-mono text-[10px] text-muted-foreground"
 															>
@@ -1773,33 +1726,6 @@
 		onSaved={handleIllustrationSaved}
 		onToast={notify}
 	/>
-{/if}
-
-{#if toast}
-	<div
-		class={cn(
-			'fixed right-4 bottom-4 z-[60] flex max-w-sm items-start gap-2 rounded-xl border bg-background p-3 text-sm shadow-lg',
-			toast.kind === 'error'
-				? 'border-destructive/30 text-destructive'
-				: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
-		)}
-		role={toast.kind === 'error' ? 'alert' : 'status'}
-	>
-		{#if toast.kind === 'error'}
-			<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />
-		{:else}
-			<CircleCheck class="mt-0.5 h-4 w-4 shrink-0" />
-		{/if}
-		<p class="min-w-0 flex-1">{toast.text}</p>
-		<button
-			type="button"
-			class="shrink-0 rounded-md p-0.5 opacity-70 transition hover:bg-foreground/10 hover:opacity-100"
-			aria-label="Скрыть сообщение"
-			onclick={dismissToast}
-		>
-			<X class="h-3.5 w-3.5" />
-		</button>
-	</div>
 {/if}
 
 <MediaLightbox bind:open={mediaOpen} src={mediaSrc} title={mediaTitle} kind={mediaKind} />

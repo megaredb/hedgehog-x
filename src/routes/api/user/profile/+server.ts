@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
-import { MAX_IMAGE_BYTES, StorageValidationError, uploadImage } from '$lib/server/storage/r2';
+import { StorageValidationError, uploadImage } from '$lib/server/storage/r2';
+import { loadUploadSettings } from '$lib/server/site-settings';
 import type { RequestHandler } from './$types';
 
 const MAX_NAME_LENGTH = 80;
@@ -29,13 +30,18 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const removeAvatar = String(form.get('removeAvatar') ?? '') === 'true';
 
 	if (avatar instanceof File && avatar.size > 0) {
-		if (avatar.size > MAX_IMAGE_BYTES) {
-			return json({ error: 'Аватар больше 15 МБ' }, { status: 413 });
+		const limits = await loadUploadSettings().catch(() => ({ imageMaxBytes: 15 * 1024 * 1024 }));
+		if (avatar.size > limits.imageMaxBytes) {
+			return json(
+				{ error: 'Аватар больше ' + Math.round(limits.imageMaxBytes / 1024 / 1024) + ' МБ' },
+				{ status: 413 }
+			);
 		}
 		try {
 			const uploaded = await uploadImage(Buffer.from(await avatar.arrayBuffer()), {
 				folder: 'avatars',
-				filenamePrefix: current.id
+				filenamePrefix: current.id,
+				maxBytes: limits.imageMaxBytes
 			});
 			customAvatar = uploaded.url;
 		} catch (error) {

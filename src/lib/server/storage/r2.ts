@@ -22,9 +22,23 @@ const log = createLogger('R2Storage');
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 500 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024;
 
 const ALLOWED_AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.mp4', '.ogg', '.opus', '.wav', '.aac']);
 const ALLOWED_VIDEO_EXTENSIONS = new Set(['.webm', '.mp4', '.mov', '.m4v']);
+const ALLOWED_DOCUMENT_EXTENSIONS = new Set([
+	'.pdf',
+	'.doc',
+	'.docx',
+	'.xls',
+	'.xlsx',
+	'.ppt',
+	'.pptx',
+	'.txt',
+	'.csv',
+	'.zip',
+	'.epub'
+]);
 
 const AUDIO_CONTENT_TYPES: Record<string, string> = {
 	'.mp3': 'audio/mpeg',
@@ -197,9 +211,9 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
  */
 export async function uploadImage(
 	buffer: Buffer,
-	options: { folder?: string; filenamePrefix?: string } = {}
+	options: { folder?: string; filenamePrefix?: string; maxBytes?: number } = {}
 ): Promise<UploadImageResult> {
-	if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) {
+	if (buffer.length === 0 || buffer.length > (options.maxBytes ?? MAX_IMAGE_BYTES)) {
 		throw new StorageValidationError('Image must be between 1 byte and 15 MB');
 	}
 	if (!isSupportedImage(buffer)) {
@@ -295,9 +309,14 @@ export async function uploadImage(
  */
 export async function uploadAudio(
 	buffer: Buffer,
-	options: { originalFilename?: string; contentType?: string; folder?: string } = {}
+	options: {
+		originalFilename?: string;
+		contentType?: string;
+		folder?: string;
+		maxBytes?: number;
+	} = {}
 ): Promise<UploadAudioResult> {
-	if (buffer.length === 0 || buffer.length > MAX_AUDIO_BYTES) {
+	if (buffer.length === 0 || buffer.length > (options.maxBytes ?? MAX_AUDIO_BYTES)) {
 		throw new StorageValidationError('Audio must be between 1 byte and 500 MB');
 	}
 	if (!isSupportedAudio(buffer)) {
@@ -354,9 +373,14 @@ export async function uploadAudio(
  */
 export async function uploadVideo(
 	buffer: Buffer,
-	options: { originalFilename?: string; contentType?: string; folder?: string } = {}
+	options: {
+		originalFilename?: string;
+		contentType?: string;
+		folder?: string;
+		maxBytes?: number;
+	} = {}
 ): Promise<UploadVideoResult> {
-	if (buffer.length === 0 || buffer.length > MAX_VIDEO_BYTES) {
+	if (buffer.length === 0 || buffer.length > (options.maxBytes ?? MAX_VIDEO_BYTES)) {
 		throw new StorageValidationError('Video must be between 1 byte and 100 MB');
 	}
 	if (!isSupportedVideo(buffer)) {
@@ -407,7 +431,45 @@ export async function uploadVideo(
 	};
 }
 
-export type MediaType = 'image' | 'audio' | 'video';
+/** Uploads a document to R2/local storage. */
+export async function uploadDocument(
+	buffer: Buffer,
+	options: {
+		originalFilename?: string;
+		contentType?: string;
+		folder?: string;
+		maxBytes?: number;
+	} = {}
+): Promise<UploadVideoResult> {
+	if (buffer.length === 0 || buffer.length > (options.maxBytes ?? MAX_DOCUMENT_BYTES)) {
+		throw new StorageValidationError('Document must be between 1 byte and 25 MB');
+	}
+	const folder = options.folder ?? 'documents';
+	const rawExt = options.originalFilename
+		? path.extname(options.originalFilename).toLowerCase()
+		: '';
+	if (!ALLOWED_DOCUMENT_EXTENSIONS.has(rawExt)) {
+		throw new StorageValidationError('Unsupported document format');
+	}
+	const key = folder + '/' + randomUUID() + rawExt;
+	const contentType = options.contentType || 'application/octet-stream';
+	const r2 = getS3Client();
+	if (r2) {
+		await r2.client.send(
+			new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: buffer, ContentType: contentType })
+		);
+		return { url: await publicMediaUrl(r2.publicUrl, key), key };
+	}
+	if (isProduction()) throw new Error('R2 is not configured; uploads are disabled in production');
+	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
+	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
+	if (!localFilePath) throw new StorageValidationError('Invalid upload path');
+	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
+	await fs.writeFile(localFilePath, buffer);
+	return { url: '/uploads/' + key, key };
+}
+
+export type MediaType = 'image' | 'audio' | 'video' | 'document';
 
 export interface MediaLibraryFile {
 	key: string;
@@ -421,6 +483,19 @@ export interface MediaLibraryFile {
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.aac']);
 const VIDEO_EXTENSIONS = new Set(['.webm', '.mp4', '.mov', '.m4v']);
+const DOCUMENT_EXTENSIONS = new Set([
+	'.pdf',
+	'.doc',
+	'.docx',
+	'.xls',
+	'.xlsx',
+	'.ppt',
+	'.pptx',
+	'.txt',
+	'.csv',
+	'.zip',
+	'.epub'
+]);
 
 export function mediaTypeForKey(key: string): MediaType | null {
 	const ext = path.extname(key).toLowerCase();
@@ -428,6 +503,7 @@ export function mediaTypeForKey(key: string): MediaType | null {
 	if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
 	if (ext === '.mp4' && key.startsWith('audio/')) return 'audio';
 	if (VIDEO_EXTENSIONS.has(ext)) return 'video';
+	if (DOCUMENT_EXTENSIONS.has(ext)) return 'document';
 	return null;
 }
 

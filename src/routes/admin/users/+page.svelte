@@ -4,6 +4,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
+	import { autosave } from '$lib/actions/autosave';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -11,6 +12,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
@@ -83,7 +85,6 @@
 	let priceSubmitting = $state(false);
 	let autoGrantEnabled = $state(untrack(() => data.newUserGrant.enabled));
 	let autoGrantDays = $state(untrack(() => data.newUserGrant.days));
-	let autoGrantSubmitting = $state(false);
 
 	$effect(() => {
 		detailsOpen = Boolean(data.selectedUser);
@@ -472,22 +473,6 @@
 </script>
 
 <div class="space-y-6">
-	{#if form?.error}
-		<div
-			class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-			role="alert"
-		>
-			{form.error}
-		</div>
-	{:else if form?.success}
-		<div
-			class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
-			role="status"
-		>
-			{form.message ?? 'Готово'}
-		</div>
-	{/if}
-
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">Пользователи</h1>
@@ -587,11 +572,10 @@
 			<form
 				method="POST"
 				action="?/setNewUserGrant"
+				use:autosave={{ delay: 900 }}
 				use:enhance={() => {
-					autoGrantSubmitting = true;
 					return async ({ update }) => {
 						await update();
-						autoGrantSubmitting = false;
 					};
 				}}
 				class="space-y-4"
@@ -626,9 +610,6 @@
 								aria-label="Количество дней подписки новым пользователям"
 							/>
 						</label>
-						<Button type="submit" size="sm" disabled={autoGrantSubmitting}>
-							{autoGrantSubmitting ? 'Сохраняем…' : 'Сохранить'}
-						</Button>
 					</div>
 				</div>
 				<p class="text-[11px] text-muted-foreground">
@@ -1425,7 +1406,7 @@
 						<span class="text-muted-foreground"
 							>Новая дата окончания (снимет вечную подписку, если была)</span
 						>
-						<Input name="exactDate" type="date" bind:value={adjustExactDate} required />
+						<DateTimePicker name="exactDate" mode="date" bind:value={adjustExactDate} required />
 					</label>
 				{:else}
 					<p class="text-xs text-destructive">

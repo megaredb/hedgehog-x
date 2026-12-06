@@ -8,7 +8,9 @@ import {
 	normalizeDonorsLimit,
 	normalizeFeatureSettings,
 	normalizeMediaSettings,
-	normalizeMirrors
+	normalizeMirrors,
+	normalizeUploadSettings,
+	DEFAULT_UPLOAD_SETTINGS
 } from './site-settings';
 import { DEFAULT_SITE_MIRRORS } from '$lib/types/site';
 
@@ -34,7 +36,8 @@ describe('site settings normalization', () => {
 			donorsLeaderboardUnlimited: false,
 			donorsLeaderboardLimit: DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit,
 			broadcastViewAll: false,
-			broadcastCreateAll: false
+			broadcastCreateAll: false,
+			broadcastCoverUploads: true
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -47,12 +50,27 @@ describe('site settings normalization', () => {
 				donorsLeaderboardUnlimited: true,
 				donorsLeaderboardLimit: 10,
 				broadcastViewAll: false,
-				broadcastCreateAll: false
+				broadcastCreateAll: false,
+				broadcastCoverUploads: true
 			}
 		);
 		assert.equal(normalizeDonorsLimit('5000'), 1000);
 		assert.equal(normalizeDonorsLimit(0), 1);
 		assert.equal(normalizeDonorsLimit('abc'), 50);
+	});
+
+	it('normalizes upload limits and clamps them to the supported range', () => {
+		assert.deepEqual(normalizeUploadSettings(undefined), DEFAULT_UPLOAD_SETTINGS);
+		const normalized = normalizeUploadSettings({
+			imageMaxBytes: 1,
+			audioMaxBytes: 999999999999,
+			videoMaxBytes: 50 * 1024 * 1024,
+			documentMaxBytes: 30 * 1024 * 1024
+		});
+		assert.equal(normalized.imageMaxBytes, 1024 * 1024);
+		assert.equal(normalized.audioMaxBytes, 2048 * 1024 * 1024);
+		assert.equal(normalized.videoMaxBytes, 50 * 1024 * 1024);
+		assert.equal(normalized.documentMaxBytes, 30 * 1024 * 1024);
 	});
 
 	it('derives the media base from the default enabled mirror', () => {

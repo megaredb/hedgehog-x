@@ -2,6 +2,8 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import ImageField from './ImageField.svelte';
+	import { autosave } from '$lib/actions/autosave';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -31,10 +33,15 @@
 			if (result.type === 'success') {
 				const data = result.data as { volumeId?: string } | undefined;
 				await update({ reset: false });
+				if (isEditing) {
+					adminToast.success('Том сохранён');
+					return;
+				}
 				onSaved?.(data?.volumeId ?? volume?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить том';
+				adminToast.error(error);
 				await update({ reset: false });
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
@@ -67,6 +74,7 @@
 		action="?/volumeSave"
 		enctype="multipart/form-data"
 		use:enhance={submit}
+		use:autosave={{ enabled: isEditing, delay: 1000 }}
 		class="space-y-4"
 	>
 		<input type="hidden" name="bookId" value={bookId} />
@@ -178,14 +186,16 @@
 			blurhash={volume?.blurhash}
 			label="Обложка тома"
 			aspect="cover"
-			hint="WebP + BlurHash, до 15 МБ"
+			hint="Изображение выбирается из R2 storage."
 		/>
 
-		<div class="flex flex-wrap items-center gap-2 pt-1">
-			<Button type="submit" disabled={pending}>
-				{pending ? 'Сохраняем…' : isEditing ? 'Сохранить том' : 'Создать том'}
-			</Button>
-		</div>
+		{#if !isEditing}
+			<div class="flex flex-wrap items-center gap-2 pt-1">
+				<Button type="submit" disabled={pending}>
+					{pending ? 'Создаём…' : 'Создать том'}
+				</Button>
+			</div>
+		{/if}
 	</form>
 
 	{#if isEditing}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input';
+	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
 	import type { AdSchedule } from '$lib/ads/types';
@@ -46,11 +47,11 @@
 		<div class="grid gap-2 sm:grid-cols-2">
 			<div class="space-y-1">
 				<Label class="text-xs">С даты</Label>
-				<Input type="date" bind:value={schedule.startsAt} class="text-xs" />
+				<DateTimePicker mode="date" bind:value={schedule.startsAt} />
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">По дату</Label>
-				<Input type="date" bind:value={schedule.endsAt} class="text-xs" />
+				<DateTimePicker mode="date" bind:value={schedule.endsAt} />
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">С времени</Label>

@@ -5,11 +5,10 @@
 	interface Props {
 		name?: string;
 		existingUrl?: string | null;
+		maxBytes?: number;
 	}
 
-	let { name = 'coverFile', existingUrl = null }: Props = $props();
-
-	const MAX_BYTES = 15 * 1024 * 1024;
+	let { name = 'coverFile', existingUrl = null, maxBytes = 15 * 1024 * 1024 }: Props = $props();
 	const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 	let inputEl = $state<HTMLInputElement | null>(null);
@@ -29,8 +28,8 @@
 			error = 'Поддерживаются PNG, JPEG, WebP или GIF.';
 			return;
 		}
-		if (file.size > MAX_BYTES) {
-			error = 'Файл больше 15 МБ.';
+		if (file.size > maxBytes) {
+			error = 'Файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ.';
 			return;
 		}
 		if (!inputEl) return;
@@ -125,7 +124,9 @@
 			</span>
 			<p class="mt-2 text-sm font-medium">Перетащите обложку сюда</p>
 			<p class="mt-0.5 text-[11px] text-muted-foreground">
-				или нажмите, чтобы выбрать файл. PNG, JPEG, WebP, GIF · до 15 МБ
+				или нажмите, чтобы выбрать файл. PNG, JPEG, WebP, GIF · до {Math.round(
+					maxBytes / 1024 / 1024
+				)} МБ
 			</p>
 		{/if}
 	</div>

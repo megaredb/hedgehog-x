@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { autosave } from '$lib/actions/autosave';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
@@ -40,12 +41,12 @@
 		Link2,
 		Megaphone,
 		Plus,
-		Save,
 		Server,
 		Settings,
 		Sparkles,
 		Trash2,
 		Trophy,
+		Upload,
 		UserRound,
 		Users,
 		Wallet
@@ -70,11 +71,11 @@
 		SiteSocialLink,
 		SiteSupportSettings
 	} from '$lib/types/site';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
 
 	type PageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
 
 	const pageTabs: Array<{ key: PageKey; label: string; icon: typeof Info }> = [
 		{ key: 'about', label: 'О сайте', icon: Info },
@@ -112,6 +113,12 @@
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
 	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
 	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
+	let broadcastCoverUploads = $state(untrack(() => data.featureSettings.broadcastCoverUploads));
+	const MB = 1024 * 1024;
+	let imageMaxMb = $state(Math.round(untrack(() => data.uploadSettings.imageMaxBytes) / MB));
+	let audioMaxMb = $state(Math.round(untrack(() => data.uploadSettings.audioMaxBytes) / MB));
+	let videoMaxMb = $state(Math.round(untrack(() => data.uploadSettings.videoMaxBytes) / MB));
+	let documentMaxMb = $state(Math.round(untrack(() => data.uploadSettings.documentMaxBytes) / MB));
 	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
 	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	type PreviewData = {
@@ -466,22 +473,6 @@
 		</p>
 	</header>
 
-	{#if form?.error}
-		<div
-			class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-			role="alert"
-		>
-			{form.error}
-		</div>
-	{:else if form?.success}
-		<div
-			class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
-			role="status"
-		>
-			{form.message ?? 'Сохранено'}
-		</div>
-	{/if}
-
 	<div class="flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1">
 		{#each pageTabs as tab (tab.key)}
 			{@const TabIcon = tab.icon}
@@ -520,6 +511,7 @@
 				async ({ update }) => {
 					await update({ reset: false });
 				}}
+			use:autosave={{ delay: 1000 }}
 			class="space-y-6"
 		>
 			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
@@ -836,12 +828,6 @@
 				</aside>
 			</div>
 
-			<div class="flex justify-end">
-				<Button type="submit" size="sm" class="gap-1.5">
-					<Save class="h-4 w-4" /> Сохранить настройки рекламы
-				</Button>
-			</div>
-
 			<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
 		</form>
 	{/if}
@@ -864,6 +850,7 @@
 						async ({ update }) => {
 							await update({ reset: false });
 						}}
+					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
 				>
 					<input
@@ -904,9 +891,7 @@
 							<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
 						{/if}
 					</div>
-					<Button type="submit" size="sm" class="gap-1.5">
-						<Save class="h-4 w-4" /> Сохранить
-					</Button>
+
 					<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
 				</form>
 			</CardContent>
@@ -943,6 +928,7 @@
 							await update({ reset: false });
 						}}
 					class="space-y-4"
+					use:autosave={{ delay: 900 }}
 				>
 					<input type="hidden" name="donorsPageEnabled" value={String(donorsPageEnabled)} />
 					<input
@@ -952,6 +938,7 @@
 					/>
 					<input type="hidden" name="broadcastViewAll" value={String(broadcastViewAll)} />
 					<input type="hidden" name="broadcastCreateAll" value={String(broadcastCreateAll)} />
+					<input type="hidden" name="broadcastCoverUploads" value={String(broadcastCoverUploads)} />
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
@@ -1023,9 +1010,69 @@
 						</div>
 						<Switch bind:checked={broadcastCreateAll} aria-label="Создавать трансляции могут все" />
 					</div>
-					<Button type="submit" size="sm" class="gap-1.5">
-						<Save class="h-4 w-4" /> Сохранить
-					</Button>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Загружать обложки для трансляций</p>
+							<p class="text-xs text-muted-foreground">
+								Если выключено, пользователи могут выбрать только изображения, уже загруженные в R2;
+								собственная загрузка недоступна.
+							</p>
+						</div>
+						<Switch
+							bind:checked={broadcastCoverUploads}
+							aria-label="Разрешить загрузку обложек трансляций"
+						/>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+
+		<Card class="border-border/60">
+			<CardHeader class="pb-3">
+				<CardTitle class="flex items-center gap-2 text-base">
+					<Upload class="h-4 w-4 text-primary" /> Лимиты загрузки
+				</CardTitle>
+				<CardDescription class="mt-1 text-xs">
+					Максимальный размер файлов в мегабайтах. Лимиты применяются к загрузкам в R2 и к форме
+					пользовательской трансляции.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveUploadSettings"
+					use:autosave={{ delay: 900 }}
+					class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+				>
+					<label class="space-y-1 text-xs">
+						<span class="font-medium">Изображения</span>
+						<Input type="number" name="imageMaxMb" min="1" max="2048" bind:value={imageMaxMb} />
+						<span class="text-[10px] text-muted-foreground">PNG, JPEG, WebP, GIF · МБ</span>
+					</label>
+					<label class="space-y-1 text-xs">
+						<span class="font-medium">Аудио</span>
+						<Input type="number" name="audioMaxMb" min="1" max="2048" bind:value={audioMaxMb} />
+						<span class="text-[10px] text-muted-foreground">MP3, M4A, OGG, OPUS, WAV, AAC · МБ</span
+						>
+					</label>
+					<label class="space-y-1 text-xs">
+						<span class="font-medium">Видео</span>
+						<Input type="number" name="videoMaxMb" min="1" max="2048" bind:value={videoMaxMb} />
+						<span class="text-[10px] text-muted-foreground">WebM, MP4, MOV, M4V · МБ</span>
+					</label>
+					<label class="space-y-1 text-xs">
+						<span class="font-medium">Документы</span>
+						<Input
+							type="number"
+							name="documentMaxMb"
+							min="1"
+							max="2048"
+							bind:value={documentMaxMb}
+						/>
+						<span class="text-[10px] text-muted-foreground">PDF, DOCX, XLSX, PPTX, ZIP · МБ</span>
+					</label>
 				</form>
 			</CardContent>
 		</Card>
@@ -1047,6 +1094,7 @@
 						async ({ update }) => {
 							await update({ reset: false });
 						}}
+					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
 				>
 					<div class="space-y-1.5">
@@ -1059,9 +1107,6 @@
 							placeholder="https://t.me/..."
 						/>
 					</div>
-					<Button type="submit" size="sm" class="gap-1.5">
-						<Save class="h-4 w-4" /> Сохранить
-					</Button>
 				</form>
 			</CardContent>
 		</Card>
@@ -1084,6 +1129,7 @@
 						async ({ update }) => {
 							await update({ reset: false });
 						}}
+					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
 				>
 					<input type="hidden" name="mirrors" value={JSON.stringify(mirrors)} />
@@ -1154,9 +1200,6 @@
 						<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>
 							<Plus class="h-4 w-4" /> Добавить зеркало
 						</Button>
-						<Button type="submit" size="sm" class="gap-1.5">
-							<Save class="h-4 w-4" /> Сохранить
-						</Button>
 					</div>
 				</form>
 			</CardContent>
@@ -1180,6 +1223,7 @@
 						async ({ update }) => {
 							await update({ reset: false });
 						}}
+					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
 				>
 					<input type="hidden" name="key" value={activePage} />
@@ -1861,12 +1905,6 @@
 				</form>
 			</CardContent>
 		</Card>
-
-		<div class="sticky bottom-4 z-30 flex justify-end">
-			<Button type="submit" form="site-page-form" size="sm" class="gap-1.5 shadow-lg">
-				<Save class="h-4 w-4" /> Сохранить страницу
-			</Button>
-		</div>
 	{/if}
 
 	{#if activePage === 'about'}
@@ -1973,6 +2011,7 @@
 									method="POST"
 									action="?/updateTranslator"
 									use:enhance
+									use:autosave={{ delay: 1000 }}
 									class="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2"
 								>
 									<input type="hidden" name="id" value={translator.id} />
@@ -2037,11 +2076,6 @@
 											rows={2}
 											maxlength={2000}
 										/>
-									</div>
-									<div class="md:col-span-2">
-										<Button type="submit" size="sm" class="gap-1.5"
-											><Save class="h-4 w-4" /> Сохранить</Button
-										>
 									</div>
 								</form>
 							</div>
