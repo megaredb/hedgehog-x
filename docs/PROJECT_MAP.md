@@ -20,34 +20,35 @@
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |              309 (311 вызовов) | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-тестов                  |              310 (311 вызовов) | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |      45 (+1 skip; 48 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
 | UI-`.svelte`                 | 158 (187 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
-| Скриптов `package.json`      |                             25 | `Object.keys(scripts).length`                                    |
+| Скриптов `package.json`      |                             26 | `Object.keys(scripts).length`                                    |
 | Переменных в `.env.example`  |                             37 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
-| Файлов в `static/`           |                             20 | `find static -type f`                                            |
+| Файлов в `static/`           |                             24 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
 
-| Путь                                                                         | Назначение                                                                                                                                                                        |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`                                                                       | SvelteKit-приложение                                                                                                                                                              |
-| `drizzle/`                                                                   | 52 миграции `0000–0051` + `meta/` (`_journal.json`)                                                                                                                               |
-| `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                              |
-| `scripts/`                                                                   | 10 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook |
-| `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                         |
-| `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                                                |
-| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, `robots.txt`                                                                                                                           |
-| `server.js`                                                                  | Production HTTP: gzip, cache-заголовки, graceful shutdown                                                                                                                         |
-| `Dockerfile` / `Dockerfile.test`                                             | Production / Playwright-образ                                                                                                                                                     |
-| `compose.yaml`, `compose.dev.yml`, `compose.prod.yml`, `compose.test.yml`    | Инфраструктура                                                                                                                                                                    |
-| `vite.config.ts`                                                             | Единственный конфиг SvelteKit, Tailwind, PWA (отдельного `svelte.config.js` нет)                                                                                                  |
-| `drizzle.config.ts`                                                          | Drizzle Kit (требует `DATABASE_URL`)                                                                                                                                              |
-| `playwright.config.ts`                                                       | Preview `4173`, chromium                                                                                                                                                          |
-| `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                                                     |
-| `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                                              |
+| Путь                                                                         | Назначение                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
+| `drizzle/`                                                                   | 52 миграции `0000–0051` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                                                  |
+| `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
+| `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                                             |
+| `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                                                                    |
+| `assets/appstore-images/`                                                    | Исходные iOS/Android/Windows-иконки; из них пересобираются PWA/Apple/favicon-ассеты                                                                                                                   |
+| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, favicon, `robots.txt`                                                                                                                                      |
+| `server.js`                                                                  | Production HTTP: gzip, cache-заголовки, graceful shutdown                                                                                                                                             |
+| `Dockerfile` / `Dockerfile.test`                                             | Production / Playwright-образ                                                                                                                                                                         |
+| `compose.yaml`, `compose.dev.yml`, `compose.prod.yml`, `compose.test.yml`    | Инфраструктура                                                                                                                                                                                        |
+| `vite.config.ts`                                                             | Единственный конфиг SvelteKit, Tailwind, PWA (отдельного `svelte.config.js` нет)                                                                                                                      |
+| `drizzle.config.ts`                                                          | Drizzle Kit (требует `DATABASE_URL`)                                                                                                                                                                  |
+| `playwright.config.ts`                                                       | Preview `4173`, chromium                                                                                                                                                                              |
+| `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                                                                         |
+| `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                                                                  |
 
 ## 3. Страницы (27)
 
@@ -440,13 +441,14 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 `format`, `test:e2e`, `test:docker`, `test:docker:down`, `test`, `dev:all`,
 `docker:up`, `docker:down`, `docker:logs`, `db:push`, `db:seed`,
 `db:generate`, `db:migrate`, `db:studio`, `auth:schema`, `test:unit`,
-`test:coverage`, `admin:grant`.
+`test:coverage`, `admin:grant`, `icons:generate`.
 
 ## 13. Статика
 
 `static/`: `audio/sample.mp3`, `audio/volume-complete.mp3`, `img/*.webp`,
-`video/*.webm`, `qr/*.svg`, PWA-иконки/screenshots, `favicon.ico`,
-`robots.txt`. `static/uploads/` — gitignored dev-fallback. Всего 19 файлов.
+`video/*.webm`, `qr/*.svg`, PWA-иконки/screenshots, `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `mstile-150x150.png`, `robots.txt`. `static/uploads/` — gitignored dev-fallback. Всего 24 файла.
+
+Иконки приложения генерируются из `assets/appstore-images` командой `pnpm icons:generate`; вручную `static/pwa-*`, `apple-touch-icon-*`, `maskable-icon-*`, `favicon*` и `mstile-*` не редактировать.
 
 ## 14. Внешние сервисы
 

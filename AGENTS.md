@@ -81,22 +81,23 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 
 ## 3. Команды
 
-| Команда                    | Что делает                 | Когда                             |
-| -------------------------- | -------------------------- | --------------------------------- |
-| `pnpm dev`                 | Vite dev 5173              | UI                                |
-| `pnpm build`               | Сборка (типы не проверяет) | Перед PR                          |
-| `pnpm preview`             | Preview 4173               | SSR/бандл                         |
-| `pnpm check`               | sync + svelte-check        | Перед PR                          |
-| `pnpm lint`                | prettier + eslint          | Перед PR                          |
-| `pnpm test:unit`           | 310 unit                   | Логика                            |
-| `pnpm test:coverage`       | Unit + coverage            | По необходимости                  |
-| `pnpm test:e2e`            | Playwright                 | UI/потоки                         |
-| `pnpm test:docker`         | E2E Docker                 | CI/по необходимости               |
-| `pnpm db:generate`         | Миграция из diff           | После schema                      |
-| `pnpm db:migrate`          | 0000–0051                  | После generate                    |
-| `pnpm db:seed`             | Seed                       | Локально                          |
-| `pnpm admin:grant <email>` | admin                      | Production                        |
-| `pnpm auth:schema`         | auth-схема                 | С `ALLOW_AUTH_SCHEMA_OVERWRITE=1` |
+| Команда                    | Что делает                   | Когда                             |
+| -------------------------- | ---------------------------- | --------------------------------- |
+| `pnpm dev`                 | Vite dev 5173                | UI                                |
+| `pnpm build`               | Сборка (типы не проверяет)   | Перед PR                          |
+| `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
+| `pnpm check`               | sync + svelte-check          | Перед PR                          |
+| `pnpm lint`                | prettier + eslint            | Перед PR                          |
+| `pnpm test:unit`           | 310 unit                     | Логика                            |
+| `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
+| `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
+| `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
+| `pnpm db:generate`         | Миграция из diff             | После schema                      |
+| `pnpm db:migrate`          | 0000–0051                    | После generate                    |
+| `pnpm db:seed`             | Seed                         | Локально                          |
+| `pnpm admin:grant <email>` | admin                        | Production                        |
+| `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
+| `pnpm auth:schema`         | auth-схема                   | С `ALLOW_AUTH_SCHEMA_OVERWRITE=1` |
 
 Минимум: unit, check, lint; для UI — build + ручная проверка. `build` не
 заменяет `check`.
@@ -235,6 +236,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - `requireAdmin`/full admin; published; validation.
 - R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
 - Media library `/api/admin/r2/files`.
+- Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
 - No pagination content/users; limit search.
 - PROJECT_MAP/ARCHITECTURE §9.
 
