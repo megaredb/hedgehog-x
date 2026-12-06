@@ -242,8 +242,8 @@
 			</Badge>
 			<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Подписка</h1>
 			<p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-				Закрытое сообщество, собственные трансляции, закладки и клипы — в одном аккаунте. Подписка
-				также помогает оплачивать озвучку и новые главы.
+				Закрытое сообщество, собственные трансляции и закладки — в одном аккаунте. Подписка также
+				помогает оплачивать озвучку и новые главы.
 			</p>
 		</header>
 
@@ -349,9 +349,9 @@
 					>
 						<Bookmark class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Закладки и клипы</p>
+					<p class="mt-3 text-sm font-semibold">Закладки</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Можно делиться закладками, создавать клипы и сохранять их в профиле.
+						Можно делиться закладками и сохранять их в профиле.
 					</p>
 				</div>
 			</div>
@@ -584,20 +584,21 @@
 			<div class="min-w-0 space-y-4">
 				<Card class="overflow-hidden border-border/60">
 					<CardHeader
-						class="border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card pb-4"
+						class="flex flex-row items-center gap-4 border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
 					>
-						<div class="flex items-start gap-3">
-							<div
-								class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
-							>
-								<Crown class="h-5 w-5" />
-							</div>
-							<div>
+						<div
+							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
+						>
+							<Crown class="h-5 w-5" />
+						</div>
+						<div class="min-w-0 flex-1">
+							<div class="flex flex-wrap items-center gap-2">
 								<CardTitle class="text-base">Что даёт подписка</CardTitle>
-								<p class="mt-0.5 text-xs text-muted-foreground">
-									Возможности, которые открываются вместе с активной подпиской.
-								</p>
+								<Badge variant="outline" class="text-[9px]">Premium</Badge>
 							</div>
+							<p class="mt-1 text-xs text-muted-foreground">
+								Возможности, которые открываются вместе с активной подпиской.
+							</p>
 						</div>
 					</CardHeader>
 					<CardContent class="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -688,9 +689,9 @@
 								</div>
 								<Badge variant="outline" class="text-[9px]">Закладки</Badge>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Закладки и клипы</p>
+							<p class="mt-3 text-sm font-semibold">Закладки</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Можно делиться закладками, создавать клипы и сохранять их в профиле.
+								Можно делиться закладками и сохранять их в профиле.
 							</p>
 						</div>
 					</CardContent>

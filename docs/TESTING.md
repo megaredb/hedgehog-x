@@ -38,7 +38,6 @@ pnpm test:coverage   # experimental-test-coverage
 | `src/lib/delete-confirm.test.ts`                      |      6 | Кнопки удаления                 |
 | `src/lib/server/broadcasts.test.ts`                   |      6 | Kind/chat/replay                |
 | `src/lib/client/auth-storage.test.ts`                 |      5 | Кэш без токена/TTL              |
-| `src/lib/clips/domain.test.ts`                        |      5 | Диапазоны/заметки клипов        |
 | `src/lib/server/storage/r2.test.ts`                   |      5 | WebP/blurhash/upload/delete     |
 | `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims      |
 | `src/lib/admin/content-helpers.test.ts`               |      4 | Хелперы админки/анонсы          |

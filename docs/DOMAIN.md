@@ -48,17 +48,17 @@
 
 ### Сайт, плеер, инфраструктура
 
-| Термин                                   | Смысл                                                            |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| **Site page**                            | Редактируемая страница about/support/community (`site_pages`).   |
-| **Translator**                           | Переводчик с соцсетями; связь с user.                            |
-| **Site settings**                        | `media` (proxy/direct) и `mirrors` (CDN-хосты).                  |
-| **Mirror**                               | CDN-хост с ролью default/ru/none; auto выбирает RU на RU-домене. |
-| **Media proxy**                          | `/api/media`: safe key, Range, кэш; 302 direct/fallback R2.      |
-| **OPFS**                                 | Хранилище скачанного аудио; безопасные имена версий.             |
-| **Sleep timer / Undo seek / Clip range** | Таймер сна, отмена seek, диапазон закладки.                      |
-| **R2**                                   | Cloudflare R2 для медиа.                                         |
-| **Traefik / better-auth / Drizzle**      | Reverse proxy / auth / ORM.                                      |
+| Термин                              | Смысл                                                            |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| **Site page**                       | Редактируемая страница about/support/community (`site_pages`).   |
+| **Translator**                      | Переводчик с соцсетями; связь с user.                            |
+| **Site settings**                   | `media` (proxy/direct) и `mirrors` (CDN-хосты).                  |
+| **Mirror**                          | CDN-хост с ролью default/ru/none; auto выбирает RU на RU-домене. |
+| **Media proxy**                     | `/api/media`: safe key, Range, кэш; 302 direct/fallback R2.      |
+| **OPFS**                            | Хранилище скачанного аудио; безопасные имена версий.             |
+| **Sleep timer / Undo seek**         | Таймер сна и отмена seek.                                        |
+| **R2**                              | Cloudflare R2 для медиа.                                         |
+| **Traefik / better-auth / Drizzle** | Reverse proxy / auth / ORM.                                      |
 
 ## 2. Иерархия и идентификаторы
 
@@ -180,9 +180,6 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
 2. **Лайки.** PK(user, volume) / (user, chapter, version); like — DO NOTHING;
    unlike — delete.
 3. **Закладки.** UUID; timestamp 0..86 400; end > start; note ≤500; владелец.
-   Публичная ссылка на фрагмент 5–180 с создаётся с подпиской, переиспользует
-   существующий `clip.id`, скрытая ссылка отдаёт 404 всем; сохранение чужого
-   фрагмента — только с подпиской.
 4. **Гость.** Сервер 401; данные только в Dexie; аналитика с NULL.
 5. **Guest→account.** Новый аккаунт — авто; существующий — consent; отказ
    удаляет локальные данные/очередь; смена аккаунта очищает.

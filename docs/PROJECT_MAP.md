@@ -67,7 +67,6 @@
 | `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                                                                                                                                             |
 | `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты (3 цвета, пустые подписи), крипто-кошельки (3 цвета), Telegram Wallet, Walt; блок «Кошелёк» скрыт без Telegram/крипто-способов; QR                                                                              |
 | `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»                                                                                                                                 |
-| `/bookmarks/[id]`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `shared_clips`, `shared_clip_views`, `chapters`, `volumes`, `books`, `bookmarks`                      | Публичная закладка: фрагмент 5–180 с, OG-теги, уникальные просмотры; скрытая ссылка — 404 всем; «Сохранить в закладки» с подпиской                                                                                            |
 | `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                                                                                                                                                     |
 | `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published, host fields                                                                           | Список эфиров/записей, вкладки «Все/Официальные/Сообщество» + `?scope=`; кнопка создания видна авторизованным, без подписки — баннер; создание/управление только с активной подпиской                                         |
 | `/broadcasts/new`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | books/volumes/chapters (published), host fields                                                       | Создание/редактирование своей трансляции; каскад «книга → том → глава», выбор версии озвучки, drag&drop обложки; редирект на список                                                                                           |
@@ -96,13 +95,13 @@
 - `/profile` защищён клиентским guard после разрешения сессии; при logout
   выполняется переход с защищённой страницы, auth-кэш очищается.
 - `/bookmarks` — локальная страница без серверных приватных данных; при logout
-  Dexie очищается. `/bookmarks/[id]` — публичная shared-ссылка.
+  Dexie очищается.
 - Service worker пробрасывает серверный auth redirect, а не отдаёт offline-shell.
 
 ### 3.2. Load-модули (27)
 
 `+layout.server.ts`, `+page.server.ts`; `about`, `books`, `books/[bookId]`,
-`books/[bookId]/[volumeId]`, `bookmarks/[id]`, `broadcasts`, `broadcasts/new`,
+`books/[bookId]/[volumeId]`, `broadcasts`, `broadcasts/new`,
 `broadcasts/[id]`, `community`, `donors`, `downloads`, `profile`, `subscription`,
 `support`; `admin` layout/page, `admin/analytics`, `admin/broadcasts`,
 `admin/content`, `admin/site`, `admin/users`, `admin/users/integrations`,
@@ -122,10 +121,6 @@
 | `GET /api/user/delete`              | —                | —                                                                       | 405                                                                                                                 |
 | `POST /api/user/progress/clear`     | обязательна      | —                                                                       | Удаляет `listening_progress`; `private, no-store`                                                                   |
 | `POST /api/user/privacy`            | обязательна      | —                                                                       | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                                  |
-| `GET/POST /api/clips`               | обязательна      | POST: подписка (или admin/author); 5–180 с; 20/10 мин                   | Создаёт/возвращает `shared_clips`; `private, no-store`                                                              |
-| `PATCH /api/clips/[id]`             | обязательна      | владелец или full admin                                                 | Публичность и/или таймкод/заметка (правка закладки обновляет ссылку); просмотры сохраняются; `private, no-store`    |
-| `DELETE /api/clips/[id]`            | обязательна      | владелец или full admin                                                 | Удаляет `shared_clips`; `private, no-store`                                                                         |
-| `POST /api/clips/[id]/save`         | обязательна      | подписка (или admin/author)                                             | Копирует фрагмент в `bookmarks` пользователя; идемпотентно; `private, no-store`                                     |
 | `POST /api/user/history/clear`      | обязательна      | —                                                                       | Удаляет `listening_history`; `private, no-store`                                                                    |
 | `POST /api/analytics/listen`        | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                                |
 | `GET /api/offline/manifest`         | нет              | —                                                                       | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
@@ -368,8 +363,6 @@ analytics, версии озвучки, видео/порядок/главная
 | `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                |
 | `0037`   | `listening_history` (сессии прослушивания)                                                 |
 | `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                    |
-| `0039`   | `shared_clips` (публичные аудиофрагменты)                                                  |
-| `0040`   | `shared_clips.is_public`, уникальность ссылки, `shared_clip_views` (анти-накрутка)         |
 | `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`              |
 | `0042`   | `broadcast_messages.offset_seconds`                                                        |
 | `0043`   | `broadcasts.version_id`                                                                    |
