@@ -69,6 +69,16 @@
 				return (
 					'Донат' + (event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
+			case 'balance_charge':
+				return (
+					'Списание за день' +
+					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
+				);
+			case 'balance_credit':
+				return (
+					'Пополнение баланса' +
+					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
+				);
 			case 'revoke':
 				return 'Подписка приостановлена администратором';
 			case 'restore':
@@ -107,7 +117,7 @@
 						? 'Подписка активна'
 						: 'Подписка не активна'
 	);
-	const donationEvents = $derived(data.events.filter((event) => (event.amountRub ?? 0) > 0));
+	const donationEvents = $derived(data.events.filter((event) => event.type === 'donation'));
 	const recentDonations = $derived(donationEvents.slice(0, 10));
 	const recentHistory = $derived(data.events.slice(0, 10));
 
@@ -148,7 +158,8 @@
 		{ value: 'stars', label: 'Telegram Stars' },
 		{ value: 'boosty', label: 'Boosty' },
 		{ value: 'telegram', label: 'Telegram' },
-		{ value: 'discord', label: 'Discord' }
+		{ value: 'discord', label: 'Discord' },
+		{ value: 'balance', label: 'Баланс' }
 	];
 
 	function sourceKey(event: (typeof data.events)[number]): string {
@@ -483,16 +494,20 @@
 								/>{/if}
 						</h2>
 						<p class="mt-1 max-w-xl text-sm text-muted-foreground">{statusText}</p>
-						{#if !data.summary.active && data.donations.totalRub > 0 && data.donations.totalRub < data.price}
+						{#if !data.summary.active && data.balanceRub > 0 && data.balanceRub < data.price}
 							<div
 								class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
 							>
-								На счёте: <strong>{data.donations.totalRub.toLocaleString('ru-RU')} ₽</strong>. Для
-								1 дня подписки нужно <strong>{data.price} ₽</strong>, не хватает
-								<strong>{(data.price - data.donations.totalRub).toLocaleString('ru-RU')} ₽</strong>.
+								Для следующего дня нужно <strong>{data.price} ₽</strong>, не хватает
+								<strong>{(data.price - data.balanceRub).toLocaleString('ru-RU')} ₽</strong>.
 							</div>
 						{/if}
 						<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+							<span
+								>Баланс: <strong class="text-foreground"
+									>{data.balanceRub.toLocaleString('ru-RU')} ₽</strong
+								></span
+							>
 							<span
 								>Пожертвовано: <strong class="text-foreground"
 									>{data.donations.totalRub.toLocaleString('ru-RU')} ₽</strong

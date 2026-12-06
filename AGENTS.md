@@ -268,6 +268,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
   дату/время и нехватку доната до дня.
 - Автоподписка новым: `auto_grant_new_users` + `auto_grant_days` (1–36 500),
   включается в `/admin/users`.
+- Баланс: донаты − ручные amount-гранты − `balance_charge`; списывать
+  только полные дни по цене; при block/revoke не списывать, баланс сохранять.
 - Тесты `subscriptions/domain`, `/admin/users`, `/subscription`.
 
 ### 7.10. Сайт

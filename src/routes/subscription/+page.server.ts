@@ -12,6 +12,7 @@ import {
 	checkAllSubscriptionSources
 } from '$lib/server/subscriptions/sources';
 import { publicSubscriptionConfig } from '$lib/server/subscriptions/config';
+import { getBalanceRub, processBalanceBilling } from '$lib/server/subscriptions/balance-billing';
 import { getUserDonationSummary } from '$lib/server/subscriptions/reports';
 import {
 	dismissPriceNotice,
@@ -54,6 +55,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			discord: null,
 			donations: { totalRub: 0, donationsCount: 0, lastDonationAt: null },
 			lastExpiresAt: null,
+			balanceRub: 0,
 			priceNotices: [],
 			config,
 			price: await getSubscriptionPricePerDay(),
@@ -61,6 +63,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	}
 
+	await processBalanceBilling(locals.user.id);
+	const balanceRub = await getBalanceRub(locals.user.id);
 	const [
 		summary,
 		events,
@@ -108,6 +112,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		isGuest: false,
 		summary,
 		lastExpiresAt,
+		balanceRub,
 		events: mergedEvents,
 		telegram,
 		discord,

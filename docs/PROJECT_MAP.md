@@ -180,6 +180,7 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 | `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                  |
 | `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                    |
 | `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                            |
+| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                |
 | `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                   |
 | `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                    |
 | `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                        |
@@ -316,16 +317,16 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 
 ### 8.4. Подписки (8)
 
-| Таблица                      | Назначение                                                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `subscriptions`              | PK user_id; manual_expires_at, is_lifetime, revoked_at/remaining, blocked_at/reason/remaining, updated_by          |
-| `subscription_sources`       | PK(user,provider); provider telegram/discord, external_id, active, checked_at, last_error, metadata                |
-| `subscription_events`        | Аудит: type, source, days, amount_rub, price_per_day, before/after expiry/lifetime, provider/external, admin, note |
-| `donation_ledger`            | id uuid PK, donor_key, user_id SET NULL, amount_rub >0, price_per_day, source, idempotency_key UNIQUE              |
-| `subscription_settings`      | id PK (singleton), price_per_day def 7, auto_grant_new_users, auto_grant_days (1–36500), updated_by                |
-| `subscription_price_changes` | old/new price, scope all/new, admin, created_at                                                                    |
-| `subscription_price_notices` | user+change unique; old/new, scope, dismissed_at/reason                                                            |
-| `user_crypto_wallets`        | user_id FK, network, address/raw address, appName, created_at; raw-address unique                                  |
+| Таблица                      | Назначение                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscriptions`              | PK user_id; manual_expires_at, is_lifetime, revoked_at/remaining, blocked_at/reason/remaining, updated_by                                           |
+| `subscription_sources`       | PK(user,provider); provider telegram/discord, external_id, active, checked_at, last_error, metadata                                                 |
+| `subscription_events`        | Аудит: type (`grant`, `balance_charge`, ...), source, days, amount_rub, price_per_day, before/after expiry/lifetime, provider/external, admin, note |
+| `donation_ledger`            | id uuid PK, donor_key, user_id SET NULL, amount_rub >0, price_per_day, source, idempotency_key UNIQUE                                               |
+| `subscription_settings`      | id PK (singleton), price_per_day def 7, auto_grant_new_users, auto_grant_days (1–36500), updated_by                                                 |
+| `subscription_price_changes` | old/new price, scope all/new, admin, created_at                                                                                                     |
+| `subscription_price_notices` | user+change unique; old/new, scope, dismissed_at/reason                                                                                             |
+| `user_crypto_wallets`        | user_id FK, network, address/raw address, appName, created_at; raw-address unique                                                                   |
 
 ### 8.5. Auth (4)
 
