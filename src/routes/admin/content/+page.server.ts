@@ -1,6 +1,14 @@
 import { db } from '$lib/server/db';
 import { isUniqueViolation } from '$lib/server/db/errors';
-import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
+import {
+	DEFAULT_UPLOAD_SETTINGS,
+	loadCompletionAudioSettings,
+	loadUploadSettings,
+	saveCompletionAudioSettings,
+	saveUploadSettings,
+	UPLOAD_MAX_MB,
+	UPLOAD_MIN_MB
+} from '$lib/server/site-settings';
 import {
 	audioVersions,
 	books,
@@ -435,7 +443,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		else if (intent === 'volume' || editTarget?.kind === 'volume') tab = 'volume';
 	}
 
+	const [uploadSettings, completionAudio] = await Promise.all([
+		loadUploadSettings(true),
+		loadCompletionAudioSettings(true)
+	]);
+
 	return {
+		uploadSettings,
+		completionAudio,
 		books: bookList,
 		volumes: volumeList,
 		selectedBook,
@@ -742,6 +757,52 @@ function parseOptionalSizeBytes(value: FormDataEntryValue | null): number | null
 }
 
 export const actions: Actions = {
+	saveUploadSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const fields = ['image', 'audio', 'video', 'document'] as const;
+		const values: Record<string, number> = {};
+		for (const field of fields) {
+			const raw = Number(form.get(field + 'MaxMb'));
+			if (!Number.isFinite(raw) || raw < UPLOAD_MIN_MB || raw > UPLOAD_MAX_MB) {
+				return fail(400, {
+					error: 'Размер должен быть от ' + UPLOAD_MIN_MB + ' до ' + UPLOAD_MAX_MB + ' МБ'
+				});
+			}
+			values[field] = Math.floor(raw * 1024 * 1024);
+		}
+		await saveUploadSettings({
+			imageMaxBytes: values.image,
+			audioMaxBytes: values.audio,
+			videoMaxBytes: values.video,
+			documentMaxBytes: values.document
+		});
+		return { success: true, message: 'Лимиты загрузки сохранены' };
+	},
+
+	saveCompletionAudioSettings: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const url = String(form.get('completionAudioUrl') ?? '')
+			.trim()
+			.slice(0, 1024);
+		if (url && !url.startsWith('/api/media/')) {
+			try {
+				const parsed = new URL(url);
+				if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+					return fail(400, { error: 'Аудио должно быть http(s) URL или файлом из R2' });
+				}
+			} catch {
+				return fail(400, { error: 'Некорректный URL аудио' });
+			}
+		}
+		const saved = await saveCompletionAudioSettings({
+			enabled: form.get('completionAudioEnabled') === 'true',
+			url
+		});
+		return { success: true, message: 'Аудио завершения тома сохранено', completionAudio: saved };
+	},
+
 	booksReorder: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();

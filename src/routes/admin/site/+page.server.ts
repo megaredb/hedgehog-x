@@ -7,19 +7,13 @@ import type { SiteSocialLink } from '$lib/types/site';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	deriveMediaDirectBase,
-	loadCompletionAudioSettings,
 	loadFeatureSettings,
 	loadMediaSettings,
 	loadMirrors,
-	loadUploadSettings,
 	normalizeDonorsLimit,
-	saveCompletionAudioSettings,
 	saveFeatureSettings,
 	saveMediaSettings,
-	saveMirrors,
-	saveUploadSettings,
-	UPLOAD_MAX_MB,
-	UPLOAD_MIN_MB
+	saveMirrors
 } from '$lib/server/site-settings';
 import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
@@ -35,34 +29,22 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [
-		pages,
-		translatorRows,
-		mediaSettings,
-		mirrors,
-		featureSettings,
-		adSettings,
-		completionAudio,
-		uploadSettings
-	] = await Promise.all([
-		loadSitePages(),
-		loadTranslators(),
-		loadMediaSettings(true),
-		loadMirrors(true),
-		loadFeatureSettings(true),
-		loadAdSettings(true),
-		loadCompletionAudioSettings(true),
-		loadUploadSettings(true)
-	]);
+	const [pages, translatorRows, mediaSettings, mirrors, featureSettings, adSettings] =
+		await Promise.all([
+			loadSitePages(),
+			loadTranslators(),
+			loadMediaSettings(true),
+			loadMirrors(true),
+			loadFeatureSettings(true),
+			loadAdSettings(true)
+		]);
 	return {
 		pages,
 		translators: translatorRows,
 		mediaSettings,
 		mirrors,
 		featureSettings,
-		adSettings,
-		completionAudio,
-		uploadSettings
+		adSettings
 	};
 };
 
@@ -131,52 +113,6 @@ export const actions: Actions = {
 					? 'Топ донатеров включён без ограничения числа мест'
 					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
 				: 'Страница топа донатеров скрыта от пользователей'
-		};
-	},
-	saveUploadSettings: async ({ request, locals }) => {
-		requireAdmin(locals);
-		const form = await request.formData();
-		const fields = ['image', 'audio', 'video', 'document'] as const;
-		const values: Record<string, number> = {};
-		for (const field of fields) {
-			const raw = Number(form.get(field + 'MaxMb'));
-			if (!Number.isFinite(raw) || raw < UPLOAD_MIN_MB || raw > UPLOAD_MAX_MB) {
-				return fail(400, {
-					error: 'Размер должен быть от ' + UPLOAD_MIN_MB + ' до ' + UPLOAD_MAX_MB + ' МБ'
-				});
-			}
-			values[field] = Math.floor(raw * 1024 * 1024);
-		}
-		await saveUploadSettings({
-			imageMaxBytes: values.image,
-			audioMaxBytes: values.audio,
-			videoMaxBytes: values.video,
-			documentMaxBytes: values.document
-		});
-		return { success: true, message: 'Лимиты загрузки сохранены' };
-	},
-
-	saveCompletionAudioSettings: async ({ request, locals }) => {
-		requireAdmin(locals);
-		const form = await request.formData();
-		const url = text(form, 'completionAudioUrl', 1024);
-		if (url && !url.startsWith('/api/media/')) {
-			try {
-				const parsed = new URL(url);
-				if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-					return fail(400, { error: 'Аудио должно быть http(s) URL или файлом из R2' });
-				}
-			} catch {
-				return fail(400, { error: 'Некорректный URL аудио' });
-			}
-		}
-		const saved = await saveCompletionAudioSettings({
-			enabled: form.get('completionAudioEnabled') === 'true',
-			url
-		});
-		return {
-			success: true,
-			message: saved.enabled ? 'Аудио завершения тома сохранено' : 'Аудио завершения тома отключено'
 		};
 	},
 	saveAdSettings: async ({ request, locals }) => {
