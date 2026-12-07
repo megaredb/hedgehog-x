@@ -36,9 +36,13 @@
 
 	let dialogEl = $state<HTMLDivElement | null>(null);
 	let stageEl = $state<HTMLDivElement | null>(null);
+	let previousFocus: HTMLElement | null = null;
 
 	$effect(() => {
-		if (open) dialogEl?.focus();
+		if (open) {
+			previousFocus = document.activeElement as HTMLElement | null;
+			queueMicrotask(() => dialogEl?.focus());
+		}
 	});
 
 	function resetZoom() {
@@ -50,6 +54,7 @@
 	function close() {
 		open = false;
 		resetZoom();
+		queueMicrotask(() => previousFocus?.focus());
 	}
 
 	/** Zooms toward a viewport coordinate (clientX, clientY), keeping that image pixel under the pointer. */

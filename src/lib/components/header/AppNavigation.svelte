@@ -399,6 +399,7 @@
 							onclick={onLinkClick}
 							title={compact ? link.label : undefined}
 							aria-label={link.label}
+							aria-current={isActive(link.href) ? 'page' : undefined}
 							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
 								? 'mx-auto h-10 w-10 justify-center'
 								: 'gap-3 px-3 py-2'}

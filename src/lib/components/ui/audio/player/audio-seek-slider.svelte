@@ -55,7 +55,7 @@
 
 <div
 	class={cn(
-		'group relative flex w-full cursor-pointer touch-none items-center py-2 select-none',
+		'group relative flex w-full cursor-pointer touch-none items-center py-5 select-none',
 		disabled && 'pointer-events-none opacity-50',
 		className
 	)}

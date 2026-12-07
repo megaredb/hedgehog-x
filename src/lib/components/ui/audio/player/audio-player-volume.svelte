@@ -53,21 +53,40 @@
 	function toggleMute() {
 		audioStore.toggleMute();
 	}
+
+	function handleFocusOut(event: FocusEvent) {
+		const next = event.relatedTarget as Node | null;
+		if (next && (event.currentTarget as HTMLElement).contains(next)) return;
+		hide();
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			open = false;
+			(document.querySelector('[data-slot="audio-volume-button"]') as HTMLElement | null)?.focus();
+		}
+	}
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class={cn('relative hidden md:flex', className)}
 	role="group"
 	aria-label="Громкость"
 	onmouseenter={show}
 	onmouseleave={hide}
+	onfocusin={show}
+	onfocusout={handleFocusOut}
+	onkeydown={handleKeydown}
 >
 	<Button
 		class="shrink-0"
 		data-slot="audio-volume-button"
 		{size}
 		{variant}
-		onclick={toggleMute}
+		onclick={() => (open = !open)}
+		aria-expanded={open}
+		aria-controls="audio-volume-panel"
 		aria-label={audioStore.isMuted ? 'Включить звук' : 'Выключить звук'}
 		title={tooltipLabel}
 	>
@@ -76,6 +95,7 @@
 
 	{#if open}
 		<div
+			id="audio-volume-panel"
 			class="absolute right-0 bottom-full z-50 mb-2 flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-popover p-2 text-popover-foreground shadow-lg"
 			role="group"
 			aria-label="Регулятор громкости"
@@ -97,6 +117,8 @@
 			<Slider
 				type="single"
 				orientation="vertical"
+				aria-label="Громкость"
+				aria-valuetext={`${volumePercent}%`}
 				class="h-24"
 				max={100}
 				min={0}
