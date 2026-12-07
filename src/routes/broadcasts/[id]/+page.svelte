@@ -1,7 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { htmlAudio } from '$lib/html-audio.js';
@@ -47,6 +46,7 @@
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
 	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
+	import BroadcastAccessGate from '$lib/components/broadcasts/BroadcastAccessGate.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1051,16 +1051,6 @@
 		}
 	}
 
-	function formatDuration(seconds: number): string {
-		if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-		const h = Math.floor(seconds / 3600);
-		const m = Math.floor((seconds % 3600) / 60);
-		const s = Math.floor(seconds % 60);
-		return h > 0
-			? h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0')
-			: m + ':' + String(s).padStart(2, '0');
-	}
-
 	function formatCountdown(ms: number): string {
 		const total = Math.max(0, Math.ceil(ms / 1000));
 		const pad = (value: number) => String(value).padStart(2, '0');
@@ -1563,68 +1553,6 @@
 
 <svelte:window onkeydown={handleExpandedKeydown} />
 
-{#snippet accessGate(mode: 'auth' | 'subscribe')}
-	<div class="relative z-10 flex h-full items-center justify-center overflow-y-auto p-3 sm:p-6">
-		<div
-			class="grid w-full max-w-3xl overflow-hidden rounded-3xl border border-white/15 bg-[#120d0d]/90 shadow-2xl backdrop-blur-xl md:grid-cols-[260px_minmax(0,1fr)]"
-		>
-			<div class="relative h-44 md:h-auto">
-				<img
-					src={broadcast.coverUrl ?? '/logo.webp'}
-					alt={broadcast.title}
-					class="h-full w-full object-cover"
-				/>
-				<div
-					class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent md:bg-gradient-to-r"
-				></div>
-				<div class="absolute bottom-3 left-3 flex items-center gap-1.5">
-					<span
-						class="rounded-full bg-red-600 px-2 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase"
-					>
-						{kind === 'live' ? 'В эфире' : kind === 'scheduled' ? 'Скоро' : 'Запись'}
-					</span>
-					<span class="rounded-full bg-black/60 px-2 py-0.5 text-[9px] text-white">
-						{formatDuration(broadcast.durationSeconds)}
-					</span>
-				</div>
-			</div>
-			<div class="p-5 text-white md:p-7">
-				<p class="text-[10px] font-bold tracking-[0.14em] text-red-400 uppercase">
-					Эфиры HEDGEHOG.INC
-				</p>
-				<h1 class="mt-2 text-xl font-bold md:text-2xl">
-					{mode === 'auth' ? 'Войдите, чтобы слушать эфир' : 'Эфир доступен подписчикам'}
-				</h1>
-				<p class="mt-1.5 text-sm text-white/85">{broadcast.title}</p>
-				<p class="mt-0.5 text-xs text-white/50">
-					{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
-				</p>
-				{#if broadcast.hostName}
-					<p class="mt-1 text-[11px] text-white/55">Ведёт: {broadcast.hostName}</p>
-				{/if}
-				<p class="mt-3 text-xs leading-relaxed text-white/60">
-					{mode === 'auth'
-						? 'Войдите в аккаунт, чтобы слушать эфир вместе с другими и писать в чат.'
-						: 'Трансляции, записи и чат доступны подписчикам. Оформите подписку, чтобы присоединиться.'}
-				</p>
-				<div class="mt-4 flex flex-wrap gap-2">
-					{#if mode === 'auth'}
-						<Button
-							href={resolve('/auth') + '?from=' + encodeURIComponent('/broadcasts/' + broadcast.id)}
-						>
-							Войти и слушать
-						</Button>
-						<Button variant="outline" href={resolve('/subscription')}>О подписке</Button>
-					{:else}
-						<Button href={resolve('/subscription')}>Оформить подписку</Button>
-					{/if}
-				</div>
-				<p class="mt-3 text-[10px] text-white/35">Подписка открывает эфиры, записи эфиров и чат.</p>
-			</div>
-		</div>
-	</div>
-{/snippet}
-
 <svelte:head>
 	<title>{broadcast.title} — Трансляция — Hedgehog X</title>
 	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
@@ -1678,9 +1606,9 @@
 	{/if}
 
 	{#if !data.isAuthenticated}
-		{@render accessGate('auth')}
+		<BroadcastAccessGate mode="auth" {broadcast} {kind} />
 	{:else if !data.canWatch}
-		{@render accessGate('subscribe')}
+		<BroadcastAccessGate mode="subscribe" {broadcast} {kind} />
 	{:else}
 		{#if isChatCollapsed}
 			<div
