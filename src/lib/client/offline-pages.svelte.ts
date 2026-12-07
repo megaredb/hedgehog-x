@@ -1,4 +1,5 @@
 import { cachePage, isAuthPage, isPageCached } from './page-cache';
+import { SvelteMap } from 'svelte/reactivity';
 import { markImageReady } from './image-cache-state';
 import { resolveMediaUrl } from '$lib/utils/mirror';
 
@@ -101,7 +102,78 @@ async function cachedMediaBytes(kind: TaskKind, url: string): Promise<number | n
 	}
 }
 
+const SIZE_CACHE_KEY = 'hedgehog:offline-media-sizes';
+const LAST_WARM_KEY = 'hedgehog:offline-last-warm';
+const WARM_TTL_MS = 30 * 60 * 1000;
+const sizeCache = new SvelteMap<string, number>();
+let sizesLoaded = false;
+
+function loadSizes(): void {
+	if (sizesLoaded || typeof localStorage === 'undefined') return;
+	sizesLoaded = true;
+	try {
+		const parsed = JSON.parse(localStorage.getItem(SIZE_CACHE_KEY) ?? '{}') as Record<
+			string,
+			unknown
+		>;
+		for (const [url, bytes] of Object.entries(parsed)) {
+			if (typeof bytes === 'number' && bytes > 0) sizeCache.set(url, bytes);
+		}
+	} catch {
+		// Ignore malformed cache.
+	}
+}
+
+function flushSizes(): void {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		localStorage.setItem(SIZE_CACHE_KEY, JSON.stringify(Object.fromEntries(sizeCache)));
+	} catch {
+		// Storage can be unavailable.
+	}
+}
+
+function recentlyWarmed(context: string): boolean {
+	if (typeof localStorage === 'undefined') return false;
+	try {
+		const raw = JSON.parse(localStorage.getItem(LAST_WARM_KEY) ?? '{}') as Record<string, unknown>;
+		const at = Number(raw[context]);
+		return Number.isFinite(at) && Date.now() - at < WARM_TTL_MS;
+	} catch {
+		return false;
+	}
+}
+
+function markWarmed(context: string): void {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		const raw = JSON.parse(localStorage.getItem(LAST_WARM_KEY) ?? '{}') as Record<string, unknown>;
+		raw[context] = Date.now();
+		localStorage.setItem(LAST_WARM_KEY, JSON.stringify(raw));
+	} catch {
+		// Storage can be unavailable.
+	}
+}
+
+async function mapLimit<T>(
+	items: T[],
+	limit: number,
+	fn: (item: T) => Promise<void>
+): Promise<void> {
+	let index = 0;
+	const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+		while (index < items.length) {
+			const current = items[index++];
+			await fn(current);
+		}
+	});
+	await Promise.all(workers);
+}
+
 async function probeBytes(url: string): Promise<number> {
+	loadSizes();
+	const known = sizeCache.get(url);
+	if (known && known > 0) return known;
 	try {
 		const target = offlineFetchUrl(url);
 		const response = await fetch(target, {
@@ -110,7 +182,9 @@ async function probeBytes(url: string): Promise<number> {
 			cache: 'no-store',
 			signal: AbortSignal.timeout(2500)
 		});
-		return Number(response.headers.get('content-length') ?? 0) || 0;
+		const bytes = Number(response.headers.get('content-length') ?? 0) || 0;
+		if (bytes > 0) sizeCache.set(url, bytes);
+		return bytes;
 	} catch {
 		return 0;
 	}
@@ -278,19 +352,20 @@ async function prepare(
 		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
 		// Settings must be available offline even if the user pauses everything else.
 		await cachePage('/settings', authenticatedNow);
+		const fresh = recentlyWarmed(contextKey);
 		const pageCached = await Promise.all(
-			pageTasks.map(async (task) =>
-				!isAuthPage(task.url) && (await isPageCached(task.url)) ? task : null
-			)
+			pageTasks.map(async (task) => {
+				const cached = await isPageCached(task.url);
+				return cached && (!isAuthPage(task.url) || fresh) ? task : null;
+			})
 		);
 		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
 		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
 		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
-		await Promise.all(
-			mediaTasks.map(async (task) => {
-				task.bytes = (await cachedMediaBytes(task.kind, task.url)) ?? (await probeBytes(task.url));
-			})
-		);
+		await mapLimit(mediaTasks, 4, async (task) => {
+			task.bytes = (await cachedMediaBytes(task.kind, task.url)) ?? (await probeBytes(task.url));
+		});
+		flushSizes();
 		if (token !== generation) return;
 		tasks = [...pendingPages, ...mediaTasks];
 		state.total = allTasks.length;
@@ -299,6 +374,7 @@ async function prepare(
 		state.bytesDone = allTasks
 			.filter((task) => !tasks.includes(task))
 			.reduce((sum, task) => sum + (task.bytes || 0), 0);
+		markWarmed(contextKey);
 		state.paused = initiallyPaused;
 		if (initiallyPaused) {
 			state.status = tasks.length ? 'paused' : 'done';
