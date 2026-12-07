@@ -19,7 +19,6 @@
 	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
 	import { progressSync } from '$lib/client/services/progressSync.svelte';
-	import { flushPendingTonWallets } from '$lib/client/wallet-link';
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
@@ -420,7 +419,6 @@
 	$effect(() => {
 		const userId = session.user?.id;
 		if (!browser || !userId) return;
-		void flushPendingTonWallets();
 	});
 
 	// Pull remote changes while the app is foreground. This keeps likes and

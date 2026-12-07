@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { donationLedger, userCryptoWallets } from '$lib/server/db/schema';
 import { donationLedgerValues } from '$lib/server/subscriptions/ledger';
@@ -77,7 +77,7 @@ export async function scanTonDonations(): Promise<CryptoDonationScanResult> {
 		db
 			.select({ addressRaw: userCryptoWallets.addressRaw, userId: userCryptoWallets.userId })
 			.from(userCryptoWallets)
-			.where(eq(userCryptoWallets.network, 'ton')),
+			.where(and(eq(userCryptoWallets.network, 'ton'), isNotNull(userCryptoWallets.verifiedAt))),
 		loadSitePage('support')
 	]);
 	if (wallets.length === 0) return { scannedAddresses: 0, created: 0 };

@@ -1,0 +1,1 @@
+ALTER TABLE "user_crypto_wallets" ADD COLUMN "verified_at" timestamp;

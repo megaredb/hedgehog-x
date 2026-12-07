@@ -4,6 +4,8 @@ import { db } from '$lib/server/db';
 import { userCryptoWallets } from '$lib/server/db/schema';
 import { normalizeTonAddress } from '$lib/server/ton-address';
 import { scanTonDonations } from '$lib/server/crypto-donations';
+import { consumeTonProofNonce, TON_PROOF_COOKIE } from '$lib/server/ton-proof-nonce';
+import { verifyTonProof, type TonProof } from '$lib/server/ton-proof';
 import type { RequestHandler } from './$types';
 
 const WALLET_RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -22,20 +24,35 @@ function allowWalletChange(userId: string): boolean {
 	return true;
 }
 
+function isTonProof(value: unknown): value is TonProof {
+	if (!value || typeof value !== 'object') return false;
+	const proof = value as Record<string, unknown>;
+	const domain = proof.domain as Record<string, unknown> | undefined;
+	return (
+		(typeof proof.timestamp === 'number' || typeof proof.timestamp === 'string') &&
+		typeof proof.payload === 'string' &&
+		typeof proof.signature === 'string' &&
+		Boolean(domain) &&
+		typeof domain?.value === 'string' &&
+		typeof domain?.lengthBytes === 'number'
+	);
+}
+
 export const GET: RequestHandler = async ({ locals }) => {
 	if (!locals.user) return json({ error: 'Unauthorized' }, { status: 401 });
 	const rows = await db
 		.select({
 			address: userCryptoWallets.address,
 			network: userCryptoWallets.network,
-			appName: userCryptoWallets.appName
+			appName: userCryptoWallets.appName,
+			verifiedAt: userCryptoWallets.verifiedAt
 		})
 		.from(userCryptoWallets)
 		.where(eq(userCryptoWallets.userId, locals.user.id));
-	return json({ wallets: rows });
+	return json({ wallets: rows.map((row) => ({ ...row, verified: Boolean(row.verifiedAt) })) });
 };
 
-export const POST: RequestHandler = async ({ request, locals }) => {
+export const POST: RequestHandler = async ({ request, locals, cookies, url }) => {
 	if (!locals.user) return json({ error: 'Unauthorized' }, { status: 401 });
 	if (!allowWalletChange(locals.user.id)) {
 		return json({ error: 'Слишком много попыток. Попробуйте позже.' }, { status: 429 });
@@ -54,6 +71,38 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const network = typeof body.network === 'string' ? body.network.slice(0, 16) : 'ton';
 	if (network !== 'ton') return json({ error: 'Поддерживается только TON' }, { status: 400 });
 
+	const nonce = cookies.get(TON_PROOF_COOKIE);
+	const proof = body.proof;
+	if (!nonce || !isTonProof(proof) || proof.payload !== nonce) {
+		cookies.delete(TON_PROOF_COOKIE, { path: '/api/user/wallets' });
+		return json(
+			{ error: 'Требуется подтверждение владения кошельком', code: 'proof_required' },
+			{ status: 400 }
+		);
+	}
+	// Single-use nonce: burn it before verification so a failed attempt cannot
+	// be replayed, and a successful one cannot be used twice.
+	const nonceValid = consumeTonProofNonce(nonce, locals.user.id);
+	cookies.delete(TON_PROOF_COOKIE, { path: '/api/user/wallets' });
+	if (!nonceValid) {
+		return json(
+			{ error: 'Подтверждение устарело. Попробуйте ещё раз.', code: 'proof_expired' },
+			{ status: 400 }
+		);
+	}
+	const verification = await verifyTonProof({
+		addressRaw: raw,
+		proof,
+		expectedDomain: url.host
+	});
+	if (!verification.ok) {
+		return json(
+			{ error: 'Не удалось подтвердить владение кошельком', code: 'proof_invalid' },
+			{ status: 400 }
+		);
+	}
+
+	const verifiedAt = new Date();
 	const [existing] = await db
 		.select({ id: userCryptoWallets.id, userId: userCryptoWallets.userId })
 		.from(userCryptoWallets)
@@ -65,10 +114,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (existing) {
 		await db
 			.update(userCryptoWallets)
-			.set({ address, appName })
+			.set({ address, appName, verifiedAt })
 			.where(eq(userCryptoWallets.id, existing.id));
 		void scanTonDonations().catch(() => {});
-		return json({ ok: true, linked: true });
+		return json({ ok: true, linked: true, verified: true });
 	}
 	try {
 		await db.insert(userCryptoWallets).values({
@@ -76,11 +125,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			address,
 			addressRaw: raw,
 			network: 'ton',
-			appName
+			appName,
+			verifiedAt
 		});
 	} catch {
 		return json({ error: 'Этот кошелёк уже привязан к другому аккаунту' }, { status: 409 });
 	}
 	void scanTonDonations().catch(() => {});
-	return json({ ok: true, linked: true });
+	return json({ ok: true, linked: true, verified: true });
 };
