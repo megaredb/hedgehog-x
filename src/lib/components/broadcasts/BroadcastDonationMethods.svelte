@@ -1,0 +1,41 @@
+<script lang="ts">
+	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
+	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
+	import type { SiteCryptoWallet, SiteSupportSettings } from '$lib/types/site';
+
+	interface Props {
+		support: SiteSupportSettings;
+		onTelegramDonate: () => void;
+		onCryptoDonate: (wallet: SiteCryptoWallet) => void;
+	}
+
+	let { support, onTelegramDonate, onCryptoDonate }: Props = $props();
+
+	const wallets = $derived(support.wallets.filter((wallet) => wallet.enabled && wallet.address));
+</script>
+
+<div class="space-y-3">
+	{#if support.telegramWalletEnabled && support.telegramWalletAddress}
+		<button
+			type="button"
+			class="block w-full text-left transition hover:brightness-105"
+			onclick={onTelegramDonate}
+			aria-label="Открыть Telegram"
+		>
+			<TelegramWalletCard />
+		</button>
+	{/if}
+	{#each wallets as wallet (wallet.network + wallet.address)}
+		<button
+			type="button"
+			class="block w-full text-left transition hover:brightness-105"
+			onclick={() => onCryptoDonate(wallet)}
+			aria-label="Открыть QR-код кошелька"
+		>
+			<CryptoWalletCard {wallet} />
+		</button>
+	{/each}
+	{#if !(support.telegramWalletEnabled && support.telegramWalletAddress) && wallets.length === 0}
+		<p class="py-6 text-center text-xs text-muted-foreground">Реквизиты скоро появятся.</p>
+	{/if}
+</div>
