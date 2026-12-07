@@ -2,9 +2,9 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { audioStore } from '$lib/audio-store.svelte';
 	import type { OfflineBook, OfflineBookmark, OfflineChapter, OfflineVolume } from '$lib/client/db';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { playChapter } from '$lib/client/services/playChapter';
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import { Button } from '$lib/components/ui/button';
@@ -46,11 +46,10 @@
 		chapters: OfflineChapter[];
 		volume: OfflineVolume | undefined;
 		book?: OfflineBook;
-		bookId: string;
 		chapterVersions?: ChapterAudioVersion[];
 	}
 
-	let { bookmarks, chapters, volume, book, bookId, chapterVersions = [] }: Props = $props();
+	let { bookmarks, chapters, volume, book, chapterVersions = [] }: Props = $props();
 
 	let bookmarkToDelete = $state<OfflineBookmark | null>(null);
 	let isDeleteModalOpen = $state(false);
@@ -278,81 +277,32 @@
 		});
 	}
 
-	function handlePlayBookmark(bookmark: OfflineBookmark) {
-		const index = chapters.findIndex((chapter) => chapter.id === bookmark.chapterId);
-		if (index === -1) return;
+	async function handlePlayBookmark(bookmark: OfflineBookmark) {
+		const chapter = chapters.find((item) => item.id === bookmark.chapterId);
+		if (!chapter) return;
 		const versionId = bookmark.versionId ?? 'default';
-		const currentVersion =
-			typeof audioStore.currentTrack?.versionId === 'string'
-				? audioStore.currentTrack.versionId
-				: 'default';
-
-		if (
-			audioStore.currentTrack?.id === bookmark.chapterId &&
-			!audioStore.currentTrack.broadcastId &&
-			currentVersion === versionId
-		) {
-			audioStore.setClipRange(bookmark.timestampSeconds, bookmark.endTimestampSeconds);
-			audioStore.seek(bookmark.timestampSeconds);
-			if (!audioStore.isPlaying) audioStore.play();
-			return;
-		}
-
+		const version =
+			versionId !== 'default'
+				? chapterVersions.find(
+						(item) => item.chapterId === bookmark.chapterId && item.versionId === versionId
+					)
+				: null;
 		const hasClip =
 			bookmark.endTimestampSeconds != null &&
 			bookmark.endTimestampSeconds > bookmark.timestampSeconds;
-
-		if (versionId !== 'default') {
-			const version = chapterVersions.find(
-				(item) => item.chapterId === bookmark.chapterId && item.versionId === versionId
-			);
-			const chapter = chapters[index];
-			if (!version) return;
-			audioStore.setQueueAndPlay(
-				[
-					{
-						id: chapter.id,
-						title: version.title,
-						url: version.audioUrl,
-						duration: version.durationSeconds,
-						versionId,
-						artwork: volume?.coverUrl,
-						blurhash: volume?.blurhash,
-						album: volume?.title,
-						artist: book?.title || 'Hedgehog X',
-						volumeId: volume?.id,
-						bookId,
-						startTime: bookmark.timestampSeconds,
-						clipStart: hasClip ? bookmark.timestampSeconds : null,
-						clipEnd: hasClip ? bookmark.endTimestampSeconds : null
-					}
-				],
-				0
-			);
-			return;
-		}
-
-		const tracks = chapters.map((chapter) => ({
-			id: chapter.id,
-			url: chapter.audioUrl,
-			title: chapter.title,
-			duration: chapter.durationSeconds,
-			versionId: 'default',
-			artwork: volume?.coverUrl,
-			blurhash: volume?.blurhash,
-			album: volume?.title,
-			artist: book?.title || 'Hedgehog X',
-			volumeId: volume?.id,
-			bookId,
-			startTime: chapter.id === bookmark.chapterId ? bookmark.timestampSeconds : 0,
-			...(chapter.id === bookmark.chapterId && hasClip
-				? { clipStart: bookmark.timestampSeconds, clipEnd: bookmark.endTimestampSeconds }
-				: {})
-		}));
-
-		audioStore.setQueueAndPlay(tracks, index);
+		await playChapter({
+			chapterId: bookmark.chapterId,
+			versionId,
+			position: bookmark.timestampSeconds,
+			clipStart: hasClip ? bookmark.timestampSeconds : null,
+			clipEnd: hasClip ? bookmark.endTimestampSeconds : null,
+			chapter,
+			chapters,
+			volume,
+			book,
+			version
+		});
 	}
-
 	function openEditModal(bookmark: OfflineBookmark) {
 		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
 		const versionId = bookmark.versionId ?? 'default';

@@ -4,8 +4,6 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { audioStore } from '$lib/audio-store.svelte';
-	import type { Track } from '$lib/html-audio.js';
 	import {
 		db,
 		type OfflineHistoryEntry,
@@ -17,7 +15,7 @@
 	import { historyService } from '$lib/client/services/historyService.svelte';
 	import { formatHistoryDayHeading } from '$lib/client/services/historyPolicy';
 	import { progressSync } from '$lib/client/services/progressSync.svelte';
-	import { syncService } from '$lib/client/services/syncService';
+	import { playChapter } from '$lib/client/services/playChapter';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
@@ -27,7 +25,6 @@
 	import { strings } from '$lib/constants/strings';
 	import { History, Play, Trash2, BookOpen, CheckCircle2, Clock } from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import { formatVolumeLabel } from '$lib/utils/format';
 
 	interface EnrichedHistoryItem extends OfflineHistoryEntry {
 		chapter?: OfflineChapter;
@@ -169,78 +166,16 @@
 		if (!item.chapter) return;
 		const versionId = item.versionId ?? 'default';
 		const targetSeek = item.isCompleted ? 0 : item.endPositionSeconds;
-		const currentVersion =
-			typeof audioStore.currentTrack?.versionId === 'string'
-				? audioStore.currentTrack.versionId
-				: 'default';
-		if (
-			audioStore.currentTrack?.id === item.chapter.id &&
-			!audioStore.currentTrack.broadcastId &&
-			currentVersion === versionId
-		) {
-			audioStore.seek(targetSeek);
-			if (!audioStore.isPlaying) audioStore.play();
-			return;
-		}
-
-		if (versionId !== 'default') {
-			let version = item.version;
-			if (!version && item.book?.id) {
-				await syncService.syncBookDetails(item.book.id);
-				version = await db.chapterAudioVersions
-					.where({ chapterId: item.chapter.id, versionId })
-					.first();
-			}
-			if (!version) return;
-			audioStore.setQueueAndPlay(
-				[
-					{
-						id: item.chapter.id,
-						title: version.title,
-						url: version.audioUrl,
-						duration: version.durationSeconds,
-						versionId,
-						album: item.volume?.title || formatVolumeLabel(item.volume),
-						artist: item.book?.title || 'Hedgehog',
-						artwork: item.volume?.coverUrl || item.book?.coverUrl,
-						blurhash: item.volume?.blurhash || item.book?.blurhash,
-						bookId: item.book?.id,
-						volumeId: item.volume?.id,
-						startTime: targetSeek
-					}
-				],
-				0
-			);
-			return;
-		}
-
-		const volumeId = item.chapter.volumeId;
-		const allChapters = await db.chapters
-			.where('volumeId')
-			.equals(volumeId)
-			.sortBy('chapterNumber');
-
-		const tracks: Track[] = allChapters.map((ch) => ({
-			id: ch.id,
-			title: ch.title,
-			url: ch.audioUrl,
-			duration: ch.durationSeconds,
-			versionId: 'default',
-			album: item.volume?.title || formatVolumeLabel(item.volume),
-			artist: item.book?.title || 'Hedgehog',
-			artwork: item.volume?.coverUrl || item.book?.coverUrl,
-			blurhash: item.volume?.blurhash || item.book?.blurhash,
-			bookId: item.book?.id,
-			volumeId: item.volume?.id
-		}));
-
-		const startIndex = tracks.findIndex((t) => t.id === item.chapterId);
-		if (startIndex !== -1) {
-			tracks[startIndex] = { ...tracks[startIndex], startTime: targetSeek };
-			audioStore.setQueueAndPlay(tracks, startIndex);
-		}
+		await playChapter({
+			chapterId: item.chapter.id,
+			versionId,
+			position: targetSeek,
+			chapter: item.chapter,
+			volume: item.volume,
+			book: item.book,
+			version: item.version
+		});
 	}
-
 	let isClearingHistory = $state(false);
 	let clearHistoryError = $state<string | null>(null);
 
