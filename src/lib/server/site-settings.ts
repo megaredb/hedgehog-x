@@ -204,7 +204,10 @@ export function directMediaUrl(settings: MediaSettings, key: string): string | n
 export async function loadMediaSettings(force = false): Promise<MediaSettings> {
 	if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
 	const [row] = await db.select().from(siteSettings).where(eq(siteSettings.key, 'media')).limit(1);
-	const value = row ? normalizeMediaSettings(row.value) : DEFAULT_MEDIA_SETTINGS;
+	const value = row ? normalizeMediaSettings(row.value) : { ...DEFAULT_MEDIA_SETTINGS };
+	// Dev often has its own R2 bucket without a public custom domain, so the
+	// direct prod CDN URL 404s. This env switch forces the app proxy instead.
+	if (process.env.MEDIA_PROXY_ENABLED === 'true') value.mediaProxyEnabled = true;
 	cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
 	return value;
 }
