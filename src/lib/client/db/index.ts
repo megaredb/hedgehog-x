@@ -105,6 +105,7 @@ export interface OfflineBroadcastChatMessage {
 	id: string;
 	userId: string | null;
 	name: string;
+	role?: string;
 	avatar: string | null;
 	body: string;
 	createdAt: string;

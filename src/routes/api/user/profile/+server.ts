@@ -8,6 +8,19 @@ import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { RequestHandler } from './$types';
 
 const MAX_NAME_LENGTH = 80;
+const RESERVED_NAMES = new Set([
+	'администратор',
+	'администрация',
+	'admin',
+	'moderator',
+	'модератор',
+	'hedgehog',
+	'hedgehog.inc',
+	'поддержка',
+	'support',
+	'владелец',
+	'owner'
+]);
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const current = locals.user;
@@ -23,6 +36,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const rawName = sanitizeDisplayName(form.get('name'), '');
 	if (rawName.length > MAX_NAME_LENGTH) {
 		return json({ error: `Имя не длиннее ${MAX_NAME_LENGTH} символов` }, { status: 400 });
+	}
+	if (rawName && RESERVED_NAMES.has(rawName.toLowerCase())) {
+		return json({ error: 'Это имя зарезервировано' }, { status: 400 });
 	}
 
 	const customName = rawName || null;
