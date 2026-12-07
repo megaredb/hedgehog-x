@@ -37,6 +37,7 @@ import {
 	MAX_CHAT_LENGTH,
 	CHAT_RATE_LIMIT,
 	CHAT_RATE_WINDOW_MS,
+	type BroadcastChatMessage,
 	type BroadcastKind,
 	type BroadcastState
 } from '$lib/broadcasts/domain';
@@ -96,16 +97,8 @@ export function invalidateActiveBroadcastCache(id?: string): void {
 	}
 }
 
-export interface ChatMessage {
-	id: string;
-	userId: string | null;
-	name: string;
+export interface ChatMessage extends BroadcastChatMessage<Date> {
 	role: string;
-	avatar: string | null;
-	body: string;
-	createdAt: Date;
-	offsetSeconds: number;
-	subscription: 'none' | 'active' | 'lifetime';
 	replyToId: string | null;
 	replyToName: string | null;
 	replyToBody: string | null;

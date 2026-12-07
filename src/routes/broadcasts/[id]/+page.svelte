@@ -58,29 +58,14 @@
 		type CryptoCoin,
 		type SiteSupportSettings
 	} from '$lib/types/site';
+	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 	import type { PageData } from './$types';
 
-	interface ChatMessage {
-		id: string;
-		userId: string | null;
-		name: string;
-		role?: string;
-		avatar: string | null;
-		body: string;
-		createdAt: Date | string;
-		offsetSeconds: number;
-		subscription: 'none' | 'active' | 'lifetime';
+	type ChatMessage = BroadcastChatMessage<Date | string> & {
 		reactions: Record<string, number>;
 		myReaction: string | null;
-		replyToId: string | null;
-		replyToName: string | null;
-		replyToBody: string | null;
-		linkUrl: string | null;
-		linkTitle: string | null;
-		linkDescription: string | null;
-		linkImage: string | null;
 		taggedIllustrationIds: string[];
-	}
+	};
 
 	let { data }: { data: PageData } = $props();
 	let broadcast = $state(untrack(() => data.broadcast));
@@ -2586,7 +2571,7 @@
 													<button
 														type="button"
 														class="reply-preview mb-1.5 w-full rounded-lg border-l-2 border-primary/60 bg-background/30 px-2 py-1 text-left transition hover:bg-muted/40"
-														onclick={() => scrollToMessage(message.replyToId)}
+														onclick={() => scrollToMessage(message.replyToId ?? null)}
 													>
 														<p class="text-[9px] font-semibold text-primary">
 															{message.replyToName ?? 'Сообщение'}
