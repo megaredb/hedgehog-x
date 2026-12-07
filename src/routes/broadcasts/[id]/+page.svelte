@@ -46,6 +46,7 @@
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
+	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -2093,94 +2094,20 @@
 						/>
 					</div>
 				{/if}
-				<div
-					class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {desktopTab === 'info'
-						? 'lg:flex'
-						: 'lg:hidden'} {mobileTab === 'info'
-						? 'max-lg:portrait:flex'
-						: 'max-lg:portrait:hidden'} {landscapeTab === 'info'
-						? 'max-lg:landscape:flex'
-						: 'max-lg:landscape:hidden'}"
-				>
-					<h2 class="text-sm font-bold">Информация</h2>
-					<div class="mt-3 grid grid-cols-2 gap-2">
-						<div class="rounded-xl border border-border/50 bg-muted/30 p-3">
-							<p class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
-								Статус
-							</p>
-							<p class="mt-1 flex items-center gap-1 text-sm font-bold">
-								{#if kind === 'live'}<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"
-									></span> LIVE{:else if kind === 'scheduled'}
-									СКОРО{:else}ЗАПИСЬ{/if}
-							</p>
-						</div>
-						<div class="rounded-xl border border-border/50 bg-muted/30 p-3">
-							<p class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
-								{kind === 'live'
-									? 'Сейчас слушают'
-									: kind === 'scheduled'
-										? 'Сейчас на странице'
-										: 'Слушало'}
-							</p>
-							<p class="mt-1 text-sm font-bold">
-								{kind === 'live' || kind === 'scheduled' ? listeners : data.viewersCount}
-							</p>
-						</div>
-					</div>
-					{#if isHost && kind !== 'published'}
-						<label
-							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs lg:hidden"
-						>
-							<span>Чат трансляции</span>
-							<Switch
-								checked={broadcast.chatEnabled}
-								onCheckedChange={hostSetChat}
-								aria-label="Чат трансляции"
-							/>
-						</label>
-					{/if}
-					{#if isHost && kind === 'live'}
-						<Button variant="destructive" class="mt-3 w-full lg:hidden" onclick={hostEndBroadcast}>
-							Завершить трансляцию
-						</Button>
-					{/if}
-					{#if kind === 'published'}
-						<label
-							class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
-						>
-							<span>Чат по записи</span>
-							<Switch bind:checked={chatByRecording} aria-label="Чат по записи" />
-						</label>
-					{/if}
-					<div class="mt-4 flex items-center justify-between gap-2">
-						<h3 class="text-xs font-bold">
-							{kind === 'live' ? 'На трансляции' : kind === 'scheduled' ? 'В чате' : 'Слушали'}
-						</h3>
-						<span
-							class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-							>{participants.length}</span
-						>
-					</div>
-					<div class="mt-2 space-y-1">
-						{#each participants as participant (participant.id)}
-							<div class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-muted/40">
-								<span
-									class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold"
-									>{participant.name.charAt(0).toUpperCase()}{#if participant.image}<img
-											src={participant.image}
-											alt=""
-											class="absolute inset-0 h-full w-full object-cover"
-											loading="lazy"
-											onerror={(event) => event.currentTarget.remove()}
-										/>{/if}</span
-								>
-								<span class="truncate text-xs">{participant.name}</span>
-							</div>
-						{:else}
-							<p class="py-6 text-center text-xs text-muted-foreground">Пока никого нет.</p>
-						{/each}
-					</div>
-				</div>
+				<BroadcastInfoPanel
+					{kind}
+					{listeners}
+					viewersCount={data.viewersCount}
+					{participants}
+					{isHost}
+					chatEnabled={broadcast.chatEnabled}
+					bind:chatByRecording
+					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
+						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
+					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
+					onSetChat={hostSetChat}
+					onEndBroadcast={hostEndBroadcast}
+				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<BroadcastBookmarksPanel
 						bookmarks={displayedBookmarks}
