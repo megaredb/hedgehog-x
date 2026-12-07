@@ -1,0 +1,161 @@
+<script lang="ts">
+	import { Coins, Image as ImageIcon, Paperclip, Send, Users } from '@lucide/svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Textarea } from '$lib/components/ui/textarea';
+	import { splitMentions } from '$lib/broadcasts/chat-view';
+	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
+
+	interface PendingIllustration {
+		id: string;
+		imageUrl: string;
+		caption: string | null;
+		showAtSeconds: number;
+	}
+
+	interface Props {
+		chatText?: string;
+		chatInputEl?: HTMLTextAreaElement | null;
+		attachMenuOpen?: boolean;
+		attachMenuEl?: HTMLDivElement | null;
+		inputMirrorEl?: HTMLDivElement | null;
+		mentionPattern: RegExp | null;
+		maxLength: number;
+		sending: boolean;
+		chatError: string | null;
+		showLinkHint: boolean;
+		pendingLink: string | null;
+		pendingPreview: { image?: string | null } | null;
+		pendingIllustrations: PendingIllustration[];
+		replyTo: { name: string; body: string } | null;
+		timingIllustrations: boolean;
+		pageTimelineTime: number;
+		className?: string;
+		onSend: (event: SubmitEvent) => void;
+		onInput: () => void;
+		onPasteLink: (event: ClipboardEvent) => void;
+		onKeydown: (event: KeyboardEvent) => void;
+		onSyncScroll: () => void;
+		onOpenUserPicker: () => void;
+		onOpenIllustrationPicker: () => void;
+		onOpenDonatePicker: () => void;
+		onClearReply: () => void;
+		onRemoveLink: () => void;
+		onRemoveIllustration: (id: string) => void;
+	}
+
+	let {
+		chatText = $bindable(''),
+		chatInputEl = $bindable(null),
+		attachMenuOpen = $bindable(false),
+		attachMenuEl = $bindable(null),
+		inputMirrorEl = $bindable(null),
+		mentionPattern,
+		maxLength,
+		sending,
+		chatError,
+		showLinkHint,
+		pendingLink,
+		pendingPreview,
+		pendingIllustrations,
+		replyTo,
+		timingIllustrations,
+		pageTimelineTime,
+		className = '',
+		onSend,
+		onInput,
+		onPasteLink,
+		onKeydown,
+		onSyncScroll,
+		onOpenUserPicker,
+		onOpenIllustrationPicker,
+		onOpenDonatePicker,
+		onClearReply,
+		onRemoveLink,
+		onRemoveIllustration
+	}: Props = $props();
+
+	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
+</script>
+
+<form class="border-t border-border/40 p-3 max-lg:landscape:p-2 {className}" onsubmit={onSend}>
+	<BroadcastComposerAttachments
+		{replyTo}
+		{onClearReply}
+		{pendingLink}
+		{pendingPreview}
+		{onRemoveLink}
+		{pendingIllustrations}
+		{timingIllustrations}
+		{pageTimelineTime}
+		{onRemoveIllustration}
+	/>
+	<div class="flex gap-2">
+		<div bind:this={attachMenuEl} class="relative shrink-0">
+			<button
+				type="button"
+				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground"
+				onclick={() => (attachMenuOpen = !attachMenuOpen)}
+				aria-label="Вложения"><Paperclip class="h-4 w-4" /></button
+			>
+			{#if attachMenuOpen}
+				<div
+					class="absolute bottom-full left-0 z-50 mb-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl"
+				>
+					<button
+						type="button"
+						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
+						onclick={onOpenUserPicker}><Users class="h-3.5 w-3.5" /> Пользователь</button
+					>
+					<button
+						type="button"
+						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
+						onclick={onOpenIllustrationPicker}><ImageIcon class="h-3.5 w-3.5" /> Иллюстрация</button
+					>
+				</div>
+			{/if}
+		</div>
+		<button
+			type="button"
+			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-transparent text-amber-500 transition hover:bg-amber-500/10"
+			onclick={onOpenDonatePicker}
+			aria-label="Донат"><Coins class="h-4 w-4" /></button
+		>
+		<div class="relative min-w-0 flex-1">
+			<div
+				bind:this={inputMirrorEl}
+				aria-hidden="true"
+				class="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base leading-5 break-words whitespace-pre-wrap md:text-sm"
+			>
+				{#each chatTextSegments as segment, index (index)}{#if segment.mention}<span
+							class="font-semibold text-sky-400">{segment.text}</span
+						>{:else}{segment.text}{/if}{/each}
+			</div>
+			<Textarea
+				bind:ref={chatInputEl}
+				bind:value={chatText}
+				rows={1}
+				maxlength={maxLength}
+				placeholder={pendingLink ? 'Добавьте текст…' : 'Сообщение…'}
+				aria-label="Сообщение в чат"
+				class="relative max-h-36 min-h-9 resize-none bg-transparent py-2 leading-5 text-transparent caret-foreground landscape:max-h-24 dark:bg-transparent"
+				oninput={onInput}
+				onpaste={onPasteLink}
+				onkeydown={onKeydown}
+				onscroll={onSyncScroll}
+			/>
+		</div>
+		<Button
+			type="submit"
+			size="icon"
+			disabled={sending || (!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
+			aria-label="Отправить"><Send class="h-4 w-4" /></Button
+		>
+	</div>
+	<div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+		<span>{chatText.length} / {maxLength} символов · осталось {maxLength - chatText.length}</span>
+		{#if chatError}<span class="text-destructive" role="alert">{chatError}</span>{/if}
+	</div>
+	{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive" role="alert">
+			Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC.
+		</p>{/if}
+</form>
