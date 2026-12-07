@@ -175,6 +175,21 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 	}
 }
 
+type SnapshotResult =
+	| { kind: 'ok'; payload: UserSyncPayload; userId: string }
+	| { kind: 'unauthenticated' }
+	| { kind: 'error'; status: number };
+
+async function fetchSyncSnapshot(fetchFn: typeof fetch): Promise<SnapshotResult> {
+	const res = await fetchFn('/api/user/sync', { headers: { Accept: 'application/json' } });
+	if (res.status === 401) return { kind: 'unauthenticated' };
+	if (!res.ok) return { kind: 'error', status: res.status };
+	const payload = (await res.json()) as UserSyncPayload;
+	const userId = typeof payload.userId === 'string' ? payload.userId : '';
+	if (!userId) return { kind: 'error', status: res.status };
+	return { kind: 'ok', payload, userId };
+}
+
 async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
 	try {
 		// Send the current in-memory position before reading the server snapshot.
@@ -183,30 +198,18 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 		if (typeof navigator !== 'undefined' && navigator.onLine) {
 			await progressSync.flushImmediately().catch(() => {});
 		}
-		const res = await fetchFn('/api/user/sync', {
-			headers: { Accept: 'application/json' }
-		});
-
-		if (res.status === 401) {
-			// If we still have an owner, the session expired/was revoked: local
-			// personal data must not remain visible to the next guest.
+		const snapshot = await fetchSyncSnapshot(fetchFn);
+		if (snapshot.kind === 'unauthenticated') {
 			const owner = await getSyncOwner();
 			if (owner?.userId) await clearSessionLocalState();
 			return { status: 'unauthenticated' };
 		}
-		if (!res.ok) {
-			log.warn(`User data sync failed with status ${res.status}`);
+		if (snapshot.kind === 'error') {
+			log.warn('User data sync failed with status ' + snapshot.status);
 			return { status: 'error' };
 		}
-
-		let payload = (await res.json()) as UserSyncPayload;
-		const userId = typeof payload.userId === 'string' ? payload.userId : '';
-		if (!userId) {
-			// Compatibility with an older server: never hydrate/purge without
-			// explicit ownership information.
-			log.warn('User data sync response has no userId; keeping local cache.');
-			return { status: 'error' };
-		}
+		let payload = snapshot.payload;
+		const userId = snapshot.userId;
 
 		let [owner, localCounts, pendingMutations] = await Promise.all([
 			getSyncOwner(),
@@ -225,18 +228,16 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 				likeService.syncLikesQueue(fetchFn),
 				flushBookmarkQueue(fetchFn)
 			]);
-			const refreshedRes = await fetchFn('/api/user/sync', {
-				headers: { Accept: 'application/json' }
-			});
-			if (refreshedRes.status === 401) {
+			const refreshed = await fetchSyncSnapshot(fetchFn);
+			if (refreshed.kind === 'unauthenticated') {
 				await clearSessionLocalState();
 				return { status: 'unauthenticated' };
 			}
-			if (!refreshedRes.ok) {
-				log.warn(`User data sync refresh failed with status ${refreshedRes.status}`);
+			if (refreshed.kind === 'error') {
+				log.warn('User data sync refresh failed with status ' + refreshed.status);
 				return { status: 'error' };
 			}
-			payload = (await refreshedRes.json()) as UserSyncPayload;
+			payload = refreshed.payload;
 			[owner, localCounts, pendingMutations] = await Promise.all([
 				getSyncOwner(),
 				countLocalUserData(),
@@ -380,13 +381,21 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 
 		await setSyncOwner(userId);
 		// The queue may contain bookmark/history mutations created before login/offline.
-		void flushBookmarkQueue(fetchFn);
-		void historyService.flushHistoryQueue(fetchFn);
+		await Promise.allSettled([
+			flushBookmarkQueue(fetchFn),
+			historyService.flushHistoryQueue(fetchFn)
+		]);
 		log.info(`User data synchronized (${decision}).`);
 		return { status: 'synced', action: decision, userId };
-	} catch (e) {
-		log.info('User data sync skipped (offline/retry later).', e);
-		return { status: 'offline' };
+	} catch (error) {
+		const offline =
+			(typeof navigator !== 'undefined' && !navigator.onLine) || error instanceof TypeError;
+		if (offline) {
+			log.info('User data sync skipped (offline/retry later).', error);
+			return { status: 'offline' };
+		}
+		log.error('User data sync failed with a programming error.', error);
+		return { status: 'error' };
 	}
 }
 
