@@ -37,7 +37,7 @@
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
-	import { mode, toggleMode } from 'mode-watcher';
+	import { themeState, toggleTheme } from '$lib/theme.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { strings } from '$lib/constants/strings';
 
@@ -580,14 +580,14 @@
 					{#if compact}
 						<button
 							type="button"
-							onclick={toggleMode}
-							title={mode.current === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-							aria-label={mode.current === 'dark'
+							onclick={toggleTheme}
+							title={themeState.mode === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+							aria-label={themeState.mode === 'dark'
 								? 'Включить светлую тему'
 								: 'Включить тёмную тему'}
 							class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
 						>
-							{#if mode.current === 'dark'}
+							{#if themeState.mode === 'dark'}
 								<Sun class="h-4.5 w-4.5" />
 							{:else}
 								<Moon class="h-4.5 w-4.5" />
@@ -599,10 +599,10 @@
 						>
 							<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
 							<Switch
-								checked={mode.current === 'dark'}
+								checked={themeState.mode === 'dark'}
 								onCheckedChange={(checked) => {
 									const target = checked ? 'dark' : 'light';
-									if (mode.current !== target) toggleMode();
+									if (themeState.mode !== target) toggleTheme();
 								}}
 								aria-label="Тёмная тема"
 							/>

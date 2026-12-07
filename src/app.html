@@ -34,7 +34,7 @@
 		/>
 		<meta name="msapplication-TileColor" content="#09090b" />
 		<meta name="msapplication-TileImage" content="/mstile-150x150.png" />
-		<script>
+		<script nonce="%sveltekit.nonce%">
 			(function () {
 				// The sidebar state comes from a cookie: the server renders the right markup and this
 				// pre-paint script applies the width, so a reload never replays the collapse animation.
@@ -57,6 +57,20 @@
 					}
 				} catch (e) {
 					// Storage/cookies may be unavailable (private mode, disabled storage).
+				}
+			})();
+		</script>
+		<script nonce="%sveltekit.nonce%">
+			(function () {
+				try {
+					var mode = localStorage.getItem('hedgehog:theme') || 'dark';
+					var dark =
+						mode === 'dark' ||
+						(mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+					document.documentElement.classList.toggle('dark', dark);
+					document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+				} catch (e) {
+					// Storage can be unavailable in private mode.
 				}
 			})();
 		</script>

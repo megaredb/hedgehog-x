@@ -322,6 +322,6 @@ Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml`.
 - [ ] Subscription env: Telegram chat/webhook secret, Discord guild/roles.
 - [ ] `METRICS_TOKEN` если метрики снаружи.
 - [ ] Первый admin/author назначен.
-- [ ] Понимать: CSP `unsafe-inline`, нет CSRF-токенов, rate limit in-memory,
+- [ ] Понимать: CSP script nonce (style `unsafe-inline`), CSRF через Origin/Sec-Fetch-Site, rate limit in-memory,
       edge-лимит только analytics.
 - [ ] Бэкапы Postgres и lifecycle R2.
