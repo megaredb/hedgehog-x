@@ -23,10 +23,7 @@
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
-		Bookmark as BookmarkIcon,
-		Coins,
 		Image as ImageIcon,
-		Info,
 		Maximize2,
 		MessageCircle,
 		Minimize2,
@@ -48,6 +45,8 @@
 	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
 	import BroadcastAccessGate from '$lib/components/broadcasts/BroadcastAccessGate.svelte';
 	import BroadcastMobileTabs from '$lib/components/broadcasts/BroadcastMobileTabs.svelte';
+	import BroadcastLandscapeTabs from '$lib/components/broadcasts/BroadcastLandscapeTabs.svelte';
+	import BroadcastDesktopTabs from '$lib/components/broadcasts/BroadcastDesktopTabs.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1831,121 +1830,23 @@
 					? 'max-lg:portrait:hidden'
 					: ''}"
 			>
-				<header
-					class="hidden shrink-0 items-center justify-between gap-2 border-b border-border/40 p-3 lg:flex"
-				>
-					<div class="flex items-center gap-1">
-						<button
-							type="button"
-							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'chat'
-								? 'bg-muted text-foreground'
-								: 'text-muted-foreground hover:bg-muted/60'}"
-							onclick={() => setDesktopTab('chat')}
-						>
-							Чат
-						</button>
-						<button
-							type="button"
-							class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab === 'info'
-								? 'bg-muted text-foreground'
-								: 'text-muted-foreground hover:bg-muted/60'}"
-							onclick={() => setDesktopTab('info')}
-						>
-							Инфо
-						</button>
-						{#if isHost}
-							<button
-								type="button"
-								class="rounded-lg px-3 py-1.5 text-xs font-medium transition {desktopTab ===
-								'bookmarks'
-									? 'bg-muted text-foreground'
-									: 'text-muted-foreground hover:bg-muted/60'}"
-								onclick={() => setDesktopTab('bookmarks')}
-							>
-								Закладки
-							</button>
-						{/if}
-					</div>
-					<div class="flex items-center gap-2">
-						{#if isHost && kind !== 'published' && desktopTab === 'chat'}
-							<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-								Чат
-								<Switch
-									checked={broadcast.chatEnabled}
-									onCheckedChange={hostSetChat}
-									aria-label="Чат трансляции"
-								/>
-							</label>
-						{/if}
-						{#if isHost && kind === 'live'}
-							<Button size="sm" variant="destructive" onclick={hostEndBroadcast}>Завершить</Button>
-						{/if}
-					</div>
-				</header>
-				<div
-					class="hidden shrink-0 items-center gap-0.5 border-b border-border/40 bg-card/95 p-1 max-lg:landscape:flex"
-				>
-					<button
-						type="button"
-						class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-						'chat'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:bg-muted/50'}"
-						onclick={() => setLandscapeTab('chat')}
-						><MessageCircle class="h-3.5 w-3.5" /> Чат</button
-					>
-					<button
-						type="button"
-						class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-						'info'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:bg-muted/50'}"
-						onclick={() => setLandscapeTab('info')}><Info class="h-3.5 w-3.5" /> Инфо</button
-					>
-					<button
-						type="button"
-						class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-						'illustrations'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:bg-muted/50'}"
-						onclick={() => setLandscapeTab('illustrations')}
-						><ImageIcon class="h-3 w-3" /> Иллюстр.</button
-					>
-					<button
-						type="button"
-						class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-						'donate'
-							? 'bg-muted text-foreground'
-							: 'text-muted-foreground hover:bg-muted/50'}"
-						onclick={() => setLandscapeTab('donate')}><Coins class="h-3 w-3" /> Донат</button
-					>
-					{#if isHost}
-						<button
-							type="button"
-							class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-							'bookmarks'
-								? 'bg-muted text-foreground'
-								: 'text-muted-foreground hover:bg-muted/50'}"
-							onclick={() => setLandscapeTab('bookmarks')}
-							aria-label="Закладки"><BookmarkIcon class="h-3 w-3" /> Закл.</button
-						>
-					{/if}
-					<button
-						type="button"
-						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-						onclick={toggleExpanded}
-						aria-label={isExpanded ? 'Выйти из полноэкранного режима' : 'На весь экран'}
-						>{#if isExpanded}<Minimize2 class="h-3.5 w-3.5" />{:else}<Maximize2
-								class="h-3.5 w-3.5"
-							/>{/if}</button
-					>
-					<button
-						type="button"
-						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-						onclick={collapseChat}
-						aria-label="Закрыть чат"><X class="h-3.5 w-3.5" /></button
-					>
-				</div>
+				<BroadcastDesktopTabs
+					{desktopTab}
+					{isHost}
+					{kind}
+					chatEnabled={broadcast.chatEnabled}
+					onSelect={setDesktopTab}
+					onSetChat={hostSetChat}
+					onEndBroadcast={hostEndBroadcast}
+				/>
+				<BroadcastLandscapeTabs
+					{landscapeTab}
+					{isHost}
+					{isExpanded}
+					onSelect={setLandscapeTab}
+					onToggleExpanded={toggleExpanded}
+					onCollapseChat={collapseChat}
+				/>
 				{#if landscapeTab === 'illustrations'}
 					<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-3 max-lg:landscape:flex">
 						<label
