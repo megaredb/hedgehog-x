@@ -41,6 +41,7 @@
 	import BroadcastCollapsedControls from '$lib/components/broadcasts/BroadcastCollapsedControls.svelte';
 	import BroadcastMentionPicker from '$lib/components/broadcasts/BroadcastMentionPicker.svelte';
 	import BroadcastStage from '$lib/components/broadcasts/BroadcastStage.svelte';
+	import BroadcastMobileIllustrations from '$lib/components/broadcasts/BroadcastMobileIllustrations.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1649,53 +1650,20 @@
 				onSelectImage={selectImage}
 			/>
 			{#if mobileTab === 'illustrations'}
-				<div
-					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-3 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
-				>
-					<label
-						class="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
-					>
-						<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Спойлеры</span>
-						<Switch
-							checked={timingIllustrations}
-							onCheckedChange={(checked) => {
-								timingIllustrations = checked;
-								if (checked) selectedImageId = null;
-							}}
-							aria-label="Спойлеры: иллюстрации по таймингу"
-						/>
-					</label>
-					<div class="grid grid-cols-2 gap-2">
-						{#each data.images as image (image.id)}
-							<button
-								type="button"
-								class="overflow-hidden rounded-xl border border-border/50 bg-muted/30 text-left transition hover:border-primary/50 disabled:cursor-default"
-								disabled={!isIllustrationRevealed(image)}
-								onclick={() => {
-									if (!isIllustrationRevealed(image)) return;
-									selectImage(image.id);
-									isLightboxOpen = true;
-								}}
-							>
-								<img
-									src={image.imageUrl}
-									alt={image.caption ?? ''}
-									class="aspect-[4/3] w-full object-cover transition {timingIllustrations &&
-									image.showAtSeconds > pageTimelineTime
-										? 'scale-105 blur-xl'
-										: ''}"
-									loading="lazy"
-								/>
-								{#if image.caption}<span
-										class="block truncate px-2 py-1 text-[9px] text-muted-foreground {timingIllustrations &&
-										image.showAtSeconds > pageTimelineTime
-											? 'blur-[5px]'
-											: ''}">{image.caption}</span
-									>{/if}
-							</button>
-						{/each}
-					</div>
-				</div>
+				<BroadcastMobileIllustrations
+					images={data.images}
+					{timingIllustrations}
+					{pageTimelineTime}
+					isRevealed={isIllustrationRevealed}
+					onToggleTiming={(checked) => {
+						timingIllustrations = checked;
+						if (checked) selectedImageId = null;
+					}}
+					onSelect={(id) => {
+						selectImage(id);
+						isLightboxOpen = true;
+					}}
+				/>
 			{/if}
 
 			{#if mobileTab === 'donate'}
