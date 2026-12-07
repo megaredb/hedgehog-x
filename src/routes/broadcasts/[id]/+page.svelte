@@ -22,15 +22,7 @@
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
-	import {
-		Image as ImageIcon,
-		Maximize2,
-		MessageCircle,
-		Minimize2,
-		Play,
-		X,
-		ZoomIn
-	} from '@lucide/svelte';
+	import { Image as ImageIcon, Play, X, ZoomIn } from '@lucide/svelte';
 	import {
 		CRYPTO_NETWORK_COLORS,
 		CRYPTO_NETWORK_LABELS,
@@ -47,6 +39,8 @@
 	import BroadcastMobileTabs from '$lib/components/broadcasts/BroadcastMobileTabs.svelte';
 	import BroadcastLandscapeTabs from '$lib/components/broadcasts/BroadcastLandscapeTabs.svelte';
 	import BroadcastDesktopTabs from '$lib/components/broadcasts/BroadcastDesktopTabs.svelte';
+	import BroadcastCollapsedControls from '$lib/components/broadcasts/BroadcastCollapsedControls.svelte';
+	import BroadcastMentionPicker from '$lib/components/broadcasts/BroadcastMentionPicker.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1611,27 +1605,11 @@
 		<BroadcastAccessGate mode="subscribe" {broadcast} {kind} />
 	{:else}
 		{#if isChatCollapsed}
-			<div
-				class="absolute top-3 right-3 z-50 hidden flex-col items-end gap-2 lg:flex landscape:flex"
-			>
-				<button
-					type="button"
-					class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65"
-					onclick={toggleExpanded}
-					aria-label={isExpanded ? 'Выйти из полноэкранного режима' : 'На весь экран'}
-					>{#if isExpanded}<Minimize2 class="h-4 w-4" />{:else}<Maximize2
-							class="h-4 w-4"
-						/>{/if}</button
-				>
-				{#if isChatCollapsed}
-					<button
-						type="button"
-						class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65"
-						onclick={showChat}
-						aria-label="Открыть чат"><MessageCircle class="h-4 w-4" /></button
-					>
-				{/if}
-			</div>
+			<BroadcastCollapsedControls
+				{isExpanded}
+				onToggleExpanded={toggleExpanded}
+				onShowChat={showChat}
+			/>
 		{/if}
 		<BroadcastMobileTabs
 			{mobileTab}
@@ -1927,38 +1905,15 @@
 					/>
 				{/if}
 				{#if mentionMode === 'users'}
-					<div
-						class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto p-3 {mobileTab !==
-						'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
-					>
-						{#each filteredParticipants as participant, index (participant.id)}
-							<button
-								type="button"
-								class="flex items-center gap-2 rounded-xl px-2 py-2 text-left transition {mentionActiveIndex ===
-								index
-									? 'bg-muted'
-									: 'hover:bg-muted/60'}"
-								onmouseenter={() => (mentionActiveIndex = index)}
-								onclick={() => insertUserMention(participant.name)}
-							>
-								<span
-									class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold"
-									>{participant.name.charAt(0).toUpperCase()}{#if participant.image}<img
-											src={participant.image}
-											alt=""
-											class="absolute inset-0 h-full w-full object-cover"
-											loading="lazy"
-											onerror={(event) => event.currentTarget.remove()}
-										/>{/if}</span
-								>
-								<span class="truncate text-sm">{participant.name}</span>
-							</button>
-						{:else}
-							<p class="py-8 text-center text-xs text-muted-foreground">Пользователи не найдены</p>
-						{/each}
-					</div>
+					<BroadcastMentionPicker
+						participants={filteredParticipants}
+						activeIndex={mentionActiveIndex}
+						onHover={(index) => (mentionActiveIndex = index)}
+						onSelect={insertUserMention}
+						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
+							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
+						}`}
+					/>
 				{:else if mentionMode === 'illustrations'}
 					<BroadcastIllustrationPicker
 						images={data.images}
