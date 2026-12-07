@@ -16,7 +16,6 @@
 	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Textarea } from '$lib/components/ui/textarea';
 	import { Switch } from '$lib/components/ui/switch';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BookmarkEditorModal, {
@@ -35,10 +34,7 @@
 		Maximize2,
 		MessageCircle,
 		Minimize2,
-		Paperclip,
 		Play,
-		Send,
-		Users,
 		X,
 		ZoomIn
 	} from '@lucide/svelte';
@@ -52,8 +48,8 @@
 	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 	import BroadcastMessageRow from '$lib/components/broadcasts/BroadcastMessageRow.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
-	import BroadcastComposerAttachments from '$lib/components/broadcasts/BroadcastComposerAttachments.svelte';
-	import { linkFromText, splitMentions } from '$lib/broadcasts/chat-view';
+	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
+	import { linkFromText } from '$lib/broadcasts/chat-view';
 	import type { PageData } from './$types';
 
 	type ChatMessage = BroadcastChatMessage<Date | string> & {
@@ -322,7 +318,6 @@
 		if (!escaped.length) return null;
 		return new RegExp(`@(?:${escaped.join('|')})(?=\\s|$|[.,!?;:])`, 'gu');
 	});
-	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
 
 	function syncInputScroll() {
 		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
@@ -2388,103 +2383,38 @@
 					</div>
 				{/if}
 				{#if chatOpen && kind !== 'published'}
-					<form
-						class="border-t border-border/40 p-3 max-lg:landscape:p-2 {desktopTab !== 'chat'
-							? 'lg:hidden'
-							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
-							? 'max-lg:landscape:hidden'
-							: ''}"
-						onsubmit={sendMessage}
-					>
-						<BroadcastComposerAttachments
-							replyTo={replyToMessage}
-							onClearReply={clearReplyTo}
-							{pendingLink}
-							{pendingPreview}
-							onRemoveLink={removePendingLink}
-							{pendingIllustrations}
-							{timingIllustrations}
-							{pageTimelineTime}
-							onRemoveIllustration={removePendingIllustration}
-						/>
-						<div class="flex gap-2">
-							<div bind:this={attachMenuEl} class="relative shrink-0">
-								<button
-									type="button"
-									class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground"
-									onclick={() => (attachMenuOpen = !attachMenuOpen)}
-									aria-label="Вложения"><Paperclip class="h-4 w-4" /></button
-								>
-								{#if attachMenuOpen}
-									<div
-										class="absolute bottom-full left-0 z-50 mb-2 w-44 overflow-hidden rounded-xl border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl"
-									>
-										<button
-											type="button"
-											class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
-											onclick={() => openUserPicker('button')}
-											><Users class="h-3.5 w-3.5" /> Пользователь</button
-										>
-										<button
-											type="button"
-											class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
-											onclick={openIllustrationPicker}
-											><ImageIcon class="h-3.5 w-3.5" /> Иллюстрация</button
-										>
-									</div>
-								{/if}
-							</div>
-							<button
-								type="button"
-								class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-transparent text-amber-500 transition hover:bg-amber-500/10"
-								onclick={openDonatePicker}
-								aria-label="Донат"><Coins class="h-4 w-4" /></button
-							>
-							<div class="relative min-w-0 flex-1">
-								<div
-									bind:this={inputMirrorEl}
-									aria-hidden="true"
-									class="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base leading-5 break-words whitespace-pre-wrap md:text-sm"
-								>
-									{#each chatTextSegments as segment, index (index)}{#if segment.mention}<span
-												class="font-semibold text-sky-400">{segment.text}</span
-											>{:else}{segment.text}{/if}{/each}
-								</div>
-								<Textarea
-									bind:ref={chatInputEl}
-									bind:value={chatText}
-									rows={1}
-									maxlength={MAX_CHAT}
-									placeholder={pendingLink ? 'Добавьте текст…' : 'Сообщение…'}
-									aria-label="Сообщение в чат"
-									class="relative max-h-36 min-h-9 resize-none bg-transparent py-2 leading-5 text-transparent caret-foreground landscape:max-h-24 dark:bg-transparent"
-									oninput={handleChatInput}
-									onpaste={attachPastedLink}
-									onkeydown={handleChatKeydown}
-									onscroll={syncInputScroll}
-								/>
-							</div>
-							<Button
-								type="submit"
-								size="icon"
-								disabled={sending ||
-									(!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
-								aria-label="Отправить"><Send class="h-4 w-4" /></Button
-							>
-						</div>
-						<div
-							class="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground"
-						>
-							<span
-								>{chatText.length} / {MAX_CHAT} символов · осталось {MAX_CHAT -
-									chatText.length}</span
-							>
-							{#if chatError}<span class="text-destructive" role="alert">{chatError}</span>{/if}
-						</div>
-						{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive" role="alert">
-								Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC.
-							</p>{/if}
-					</form>
+					<BroadcastChatComposer
+						bind:chatText
+						bind:chatInputEl
+						bind:attachMenuOpen
+						bind:attachMenuEl
+						bind:inputMirrorEl
+						{mentionPattern}
+						maxLength={MAX_CHAT}
+						{sending}
+						{chatError}
+						{showLinkHint}
+						{pendingLink}
+						{pendingPreview}
+						{pendingIllustrations}
+						replyTo={replyToMessage}
+						{timingIllustrations}
+						{pageTimelineTime}
+						className={`${desktopTab !== 'chat' ? 'lg:hidden' : ''} ${
+							mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''
+						} ${landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}`}
+						onSend={sendMessage}
+						onInput={handleChatInput}
+						onPasteLink={attachPastedLink}
+						onKeydown={handleChatKeydown}
+						onSyncScroll={syncInputScroll}
+						onOpenUserPicker={() => openUserPicker('button')}
+						onOpenIllustrationPicker={openIllustrationPicker}
+						onOpenDonatePicker={openDonatePicker}
+						onClearReply={clearReplyTo}
+						onRemoveLink={removePendingLink}
+						onRemoveIllustration={removePendingIllustration}
+					/>
 				{:else if kind === 'published'}
 					<div
 						class="border-t border-border/40 p-3 text-center text-[11px] text-muted-foreground {mobileTab !==
