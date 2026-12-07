@@ -19,6 +19,8 @@ let knownSessionUserId: string | null = loadCachedSession()?.user?.id ?? null;
 async function clearAuthPageCache(): Promise<void> {
 	if (typeof caches !== 'undefined') {
 		await caches.delete('pages-auth-cache').catch(() => {});
+		// Public SSR pages also embed personal flags (Premium badge, admin link).
+		await caches.delete('pages-cache').catch(() => {});
 	}
 }
 

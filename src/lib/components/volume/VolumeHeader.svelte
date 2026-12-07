@@ -749,16 +749,23 @@
 			rgba(59, 130, 246, 0.25),
 			rgb(var(--vol-accent) / 0.3)
 		);
-		background-size: 300% 300%;
-		animation: gradient-shimmer 7s ease infinite;
+		background-size: 100% 100%;
 	}
 
 	.volume-orb {
 		position: absolute;
 		border-radius: 9999px;
-		filter: blur(40px);
-		will-change: transform;
+		filter: blur(20px);
 		pointer-events: none;
+	}
+
+	@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+		.volume-orb {
+			display: none;
+		}
+		.volume-iridescent-bg {
+			animation: none;
+		}
 	}
 
 	.volume-orb-1 {

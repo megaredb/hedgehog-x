@@ -39,9 +39,21 @@ export function isMutationOwnedBy(item: SyncItem, ownerUserId: string | null): b
 	return mutationOwner(item) === ownerUserId;
 }
 
+interface SyncOwnerReader {
+	meta?: {
+		get(key: string): Promise<{ userId?: string | null } | undefined>;
+	};
+}
+
+/** Same owner lookup, but against an injected Dexie-like database (tests). */
+export async function getOwnerIdFrom(database: SyncOwnerReader): Promise<string | null> {
+	if (!database.meta) return null;
+	const record = await database.meta.get(SYNC_OWNER_KEY);
+	return record?.userId ?? null;
+}
+
 export async function getCurrentOwnerId(): Promise<string | null> {
-	const owner = await getSyncOwner();
-	return owner?.userId ?? null;
+	return getOwnerIdFrom(db);
 }
 
 /**
