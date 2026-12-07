@@ -2483,6 +2483,10 @@
 				{:else}
 					<div
 						bind:this={messagesEl}
+						role="log"
+						aria-live="polite"
+						aria-relevant="additions"
+						aria-label="Сообщения чата"
 						onscroll={handleChatScroll}
 						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {desktopTab !==
 						'chat'
@@ -2891,9 +2895,9 @@
 								>{chatText.length} / {MAX_CHAT} символов · осталось {MAX_CHAT -
 									chatText.length}</span
 							>
-							{#if chatError}<span class="text-destructive">{chatError}</span>{/if}
+							{#if chatError}<span class="text-destructive" role="alert">{chatError}</span>{/if}
 						</div>
-						{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive">
+						{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive" role="alert">
 								Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC.
 							</p>{/if}
 					</form>

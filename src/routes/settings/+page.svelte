@@ -60,6 +60,26 @@
 
 	// ── State: Mirror & Network ──────────────────────────────────────────────
 	let mirrorPref = $state<MirrorPreference>('auto');
+
+	function handleMirrorKeydown(event: KeyboardEvent) {
+		const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+		if (!keys.includes(event.key)) return;
+		const group = (event.currentTarget as HTMLElement).parentElement;
+		const radios = group ? [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')] : [];
+		if (radios.length === 0) return;
+		event.preventDefault();
+		const current = radios.indexOf(event.currentTarget as HTMLButtonElement);
+		const next =
+			event.key === 'Home'
+				? 0
+				: event.key === 'End'
+					? radios.length - 1
+					: event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+						? (current - 1 + radios.length) % radios.length
+						: (current + 1) % radios.length;
+		radios[next]?.focus();
+		radios[next]?.click();
+	}
 	const mirrorOptions = $derived([
 		{
 			value: 'auto',
@@ -393,6 +413,8 @@
 							type="button"
 							role="radio"
 							aria-checked={isSelected}
+							tabindex={isSelected ? 0 : -1}
+							onkeydown={handleMirrorKeydown}
 							class="flex flex-col justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden {isSelected
 								? 'border-primary bg-primary/5 shadow-xs'
 								: 'border-border/60 bg-card'}"

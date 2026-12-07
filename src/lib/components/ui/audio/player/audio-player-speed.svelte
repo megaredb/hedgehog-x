@@ -69,6 +69,8 @@
 			<Slider
 				type="single"
 				orientation="vertical"
+				aria-label="Скорость воспроизведения"
+				aria-valuetext={`${speedPercent}%`}
 				class={className}
 				max={200}
 				min={25}

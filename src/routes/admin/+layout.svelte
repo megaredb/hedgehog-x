@@ -104,6 +104,7 @@
 							variant={isActive ? 'secondary' : 'ghost'}
 							size="sm"
 							class="shrink-0 gap-1.5"
+							aria-current={isActive ? 'page' : undefined}
 						>
 							<Icon class="h-4 w-4" />
 							<span>{item.label}</span>
