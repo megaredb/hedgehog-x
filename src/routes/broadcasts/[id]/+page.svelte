@@ -23,8 +23,6 @@
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
-	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
-	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import {
 		Bookmark as BookmarkIcon,
 		Check,
@@ -47,6 +45,7 @@
 	} from '$lib/types/site';
 	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
+	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1682,33 +1681,6 @@
 	{:else if !data.canWatch}
 		{@render accessGate('subscribe')}
 	{:else}
-		{#snippet donationMethods()}
-			<div class="space-y-3">
-				{#if support.telegramWalletEnabled && support.telegramWalletAddress}
-					<button
-						type="button"
-						class="block w-full text-left transition hover:brightness-105"
-						onclick={openTelegramDonate}
-						aria-label="Открыть Telegram"
-					>
-						<TelegramWalletCard />
-					</button>
-				{/if}
-				{#each support.wallets.filter((wallet) => wallet.enabled && wallet.address) as wallet (wallet.network + wallet.address)}
-					<button
-						type="button"
-						class="block w-full text-left transition hover:brightness-105"
-						onclick={() => openCryptoDonate(wallet)}
-						aria-label="Открыть QR-код кошелька"
-					>
-						<CryptoWalletCard {wallet} />
-					</button>
-				{/each}
-				{#if !(support.telegramWalletEnabled && support.telegramWalletAddress) && support.wallets.filter((wallet) => wallet.enabled && wallet.address).length === 0}
-					<p class="py-6 text-center text-xs text-muted-foreground">Реквизиты скоро появятся.</p>
-				{/if}
-			</div>
-		{/snippet}
 		{#if isChatCollapsed}
 			<div
 				class="absolute top-3 right-3 z-50 hidden flex-col items-end gap-2 lg:flex landscape:flex"
@@ -1939,7 +1911,11 @@
 				<div
 					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
 				>
-					{@render donationMethods()}
+					<BroadcastDonationMethods
+						{support}
+						onTelegramDonate={openTelegramDonate}
+						onCryptoDonate={openCryptoDonate}
+					/>
 				</div>
 			{/if}
 
@@ -2110,7 +2086,11 @@
 					</div>
 				{:else if landscapeTab === 'donate'}
 					<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-3 max-lg:landscape:flex">
-						{@render donationMethods()}
+						<BroadcastDonationMethods
+							{support}
+							onTelegramDonate={openTelegramDonate}
+							onCryptoDonate={openCryptoDonate}
+						/>
 					</div>
 				{/if}
 				<div
@@ -2319,7 +2299,11 @@
 							>
 							<span class="text-xs font-semibold">Поддержать</span>
 						</div>
-						{@render donationMethods()}
+						<BroadcastDonationMethods
+							{support}
+							onTelegramDonate={openTelegramDonate}
+							onCryptoDonate={openCryptoDonate}
+						/>
 					</div>
 				{:else}
 					<BroadcastChatList
