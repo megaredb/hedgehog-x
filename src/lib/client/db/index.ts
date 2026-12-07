@@ -87,7 +87,7 @@ export interface OfflineChapterLike {
 export interface OfflineBookmark {
 	id: string;
 	chapterId: string;
-	broadcastId?: string;
+	broadcastId?: string | null;
 	broadcastLive?: boolean;
 	broadcastTitle?: string;
 	broadcastBookTitle?: string;

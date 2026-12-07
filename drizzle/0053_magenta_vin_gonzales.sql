@@ -1,0 +1,1 @@
+ALTER TABLE "bookmarks" ADD COLUMN "broadcast_id" varchar(128);
