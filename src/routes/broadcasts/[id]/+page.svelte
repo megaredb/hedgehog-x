@@ -46,7 +46,7 @@
 		type SiteSupportSettings
 	} from '$lib/types/site';
 	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
-	import BroadcastMessageRow from '$lib/components/broadcasts/BroadcastMessageRow.svelte';
+	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -2322,65 +2322,36 @@
 						{@render donationMethods()}
 					</div>
 				{:else}
-					<div
-						bind:this={messagesEl}
-						role="log"
-						aria-live="polite"
-						aria-relevant="additions"
-						aria-label="Сообщения чата"
-						onscroll={handleChatScroll}
-						class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4 {desktopTab !==
-						'chat'
-							? 'lg:hidden'
-							: ''} {mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} {landscapeTab !== 'chat'
-							? 'max-lg:landscape:hidden'
-							: ''}"
-					>
-						<div class="contents">
-							<div class="contents">
-								{#if visibleMessages.length === 0}<p
-										class="py-10 text-center text-xs text-muted-foreground"
-									>
-										{kind === 'scheduled' && !chatOpen
-											? 'Чат откроется за час до начала трансляции.'
-											: 'Сообщений пока нет. Будьте первым.'}
-									</p>{/if}
-								{#each newestMessages as message (message.id)}
-									<BroadcastMessageRow
-										{message}
-										{kind}
-										{currentUserId}
-										{mentionPattern}
-										images={data.images}
-										{timingIllustrations}
-										{pageTimelineTime}
-										{highlightedMessageId}
-										{chatOpen}
-										{canManage}
-										canSaveClips={data.subscribed || data.isAdmin}
-										{clipSaveStatus}
-										onScrollToMessage={scrollToMessage}
-										onBookmarkClipId={bookmarkClipId}
-										{isOwnSharedClip}
-										onSaveSharedClip={saveSharedClip}
-										onReact={react}
-										onReply={(message) => void setReplyTo(message as ChatMessage)}
-										onDelete={deleteChatMessage}
-									/>
-								{/each}
-								{#if hasMoreMessages}
-									<button
-										type="button"
-										class="mx-auto rounded-full border border-border/40 bg-background/70 px-3 py-1 text-[10px] text-muted-foreground transition hover:bg-muted"
-										onclick={loadOlderMessages}
-										disabled={loadingOlder}
-									>
-										{loadingOlder ? 'Загрузка…' : 'Загрузить ранее'}
-									</button>
-								{/if}
-							</div>
-						</div>
-					</div>
+					<BroadcastChatList
+						bind:messagesEl
+						{visibleMessages}
+						{newestMessages}
+						{kind}
+						{chatOpen}
+						{currentUserId}
+						{mentionPattern}
+						images={data.images}
+						{timingIllustrations}
+						{pageTimelineTime}
+						{highlightedMessageId}
+						{canManage}
+						canSaveClips={data.subscribed || data.isAdmin}
+						{clipSaveStatus}
+						{hasMoreMessages}
+						{loadingOlder}
+						className={`${desktopTab !== 'chat' ? 'lg:hidden' : ''} ${
+							mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''
+						} ${landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}`}
+						onScroll={handleChatScroll}
+						onScrollToMessage={scrollToMessage}
+						onBookmarkClipId={bookmarkClipId}
+						{isOwnSharedClip}
+						onSaveSharedClip={saveSharedClip}
+						onReact={react}
+						onReply={(message) => void setReplyTo(message as ChatMessage)}
+						onDelete={deleteChatMessage}
+						onLoadOlder={loadOlderMessages}
+					/>
 				{/if}
 				{#if chatOpen && kind !== 'published'}
 					<BroadcastChatComposer
@@ -2450,16 +2421,6 @@
 </div>
 
 <style>
-	.chat-scroll {
-		overflow-x: hidden;
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-	}
-
-	.chat-scroll::-webkit-scrollbar {
-		display: none;
-	}
-
 	@media (orientation: landscape) and (max-width: 1023px) {
 		:global(body.broadcast-page) :global(.global-audio-player) {
 			position: fixed;

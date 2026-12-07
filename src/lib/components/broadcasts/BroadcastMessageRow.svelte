@@ -3,6 +3,7 @@
 	import { fly } from 'svelte/transition';
 	import { Bookmark as BookmarkIcon, Link as LinkIcon, Reply, X } from '@lucide/svelte';
 	import {
+		type BroadcastChatRowMessage,
 		displayBody,
 		linkFromText,
 		linkLabel,
@@ -11,27 +12,7 @@
 	} from '$lib/broadcasts/chat-view';
 	import { formatDuration } from '$lib/utils/time';
 
-	interface Message {
-		id: string;
-		userId: string | null;
-		name: string;
-		role?: string;
-		avatar: string | null;
-		body: string;
-		createdAt: Date | string;
-		offsetSeconds: number;
-		replyToId?: string | null;
-		replyToName?: string | null;
-		replyToBody?: string | null;
-		linkUrl?: string | null;
-		linkTitle?: string | null;
-		linkDescription?: string | null;
-		linkImage?: string | null;
-		taggedIllustrationIds?: string[];
-		subscription?: 'none' | 'active' | 'lifetime';
-		reactions?: Record<string, number>;
-		myReaction?: string | null;
-	}
+	type Message = BroadcastChatRowMessage;
 
 	interface Image {
 		id: string;
