@@ -6,8 +6,6 @@
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { audioStore } from '$lib/audio-store.svelte';
-	import type { Track } from '$lib/html-audio.js';
 	import {
 		db,
 		type OfflineBookmark,
@@ -20,7 +18,7 @@
 	import { shareBookmarkClip } from '$lib/client/services/clipShare';
 	import { useSession } from '$lib/client/session.svelte';
 	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
-	import { syncService } from '$lib/client/services/syncService';
+	import { playChapter } from '$lib/client/services/playChapter';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
@@ -50,7 +48,6 @@
 		X
 	} from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import { formatVolumeLabel } from '$lib/utils/format';
 
 	interface EnrichedBookmark extends OfflineBookmark {
 		chapter?: OfflineChapter;
@@ -344,90 +341,20 @@
 		}
 		if (!item.chapter) return;
 		const versionId = item.versionId ?? 'default';
-		const currentVersion =
-			typeof audioStore.currentTrack?.versionId === 'string'
-				? audioStore.currentTrack.versionId
-				: 'default';
-		if (
-			audioStore.currentTrack?.id === item.chapterId &&
-			!audioStore.currentTrack.broadcastId &&
-			currentVersion === versionId
-		) {
-			audioStore.setClipRange(item.timestampSeconds, item.endTimestampSeconds);
-			audioStore.seek(item.timestampSeconds);
-			if (!audioStore.isPlaying) audioStore.play();
-			return;
-		}
-
-		if (versionId !== 'default') {
-			let version = item.version;
-			if (!version && item.book?.id) {
-				await syncService.syncBookDetails(item.book.id);
-				version = await db.chapterAudioVersions
-					.where({ chapterId: item.chapterId, versionId })
-					.first();
-			}
-			if (!version) return;
-			const hasClip =
-				item.endTimestampSeconds != null && item.endTimestampSeconds > item.timestampSeconds;
-			audioStore.setQueueAndPlay(
-				[
-					{
-						id: item.chapter.id,
-						title: version.title,
-						url: version.audioUrl,
-						duration: version.durationSeconds,
-						versionId,
-						album: item.volume?.title || formatVolumeLabel(item.volume),
-						artist: item.book?.title || 'Hedgehog',
-						artwork: item.volume?.coverUrl || item.book?.coverUrl,
-						blurhash: item.volume?.blurhash || item.book?.blurhash,
-						bookId: item.book?.id,
-						volumeId: item.volume?.id,
-						startTime: item.timestampSeconds,
-						clipStart: hasClip ? item.timestampSeconds : null,
-						clipEnd: hasClip ? item.endTimestampSeconds : null
-					}
-				],
-				0
-			);
-			return;
-		}
-
-		const volumeId = item.chapter.volumeId;
-		const allChapters = await db.chapters
-			.where('volumeId')
-			.equals(volumeId)
-			.sortBy('chapterNumber');
-
-		const tracks: Track[] = allChapters.map((ch) => ({
-			id: ch.id,
-			title: ch.title,
-			url: ch.audioUrl,
-			duration: ch.durationSeconds,
-			versionId: 'default',
-			album: item.volume?.title || formatVolumeLabel(item.volume) || 'Без названия',
-			artist: item.book?.title || 'Hedgehog',
-			artwork: item.volume?.coverUrl || item.book?.coverUrl,
-			blurhash: item.volume?.blurhash || item.book?.blurhash,
-			bookId: item.book?.id,
-			volumeId: item.volume?.id
-		}));
-
-		const startIndex = tracks.findIndex((t) => t.id === item.chapterId);
-		if (startIndex !== -1) {
-			const hasClip =
-				item.endTimestampSeconds != null && item.endTimestampSeconds > item.timestampSeconds;
-			tracks[startIndex] = {
-				...tracks[startIndex],
-				startTime: item.timestampSeconds,
-				clipStart: hasClip ? item.timestampSeconds : null,
-				clipEnd: hasClip ? item.endTimestampSeconds : null
-			};
-			audioStore.setQueueAndPlay(tracks, startIndex);
-		}
+		const hasClip =
+			item.endTimestampSeconds != null && item.endTimestampSeconds > item.timestampSeconds;
+		await playChapter({
+			chapterId: item.chapterId,
+			versionId,
+			position: item.timestampSeconds,
+			clipStart: hasClip ? item.timestampSeconds : null,
+			clipEnd: hasClip ? item.endTimestampSeconds : null,
+			chapter: item.chapter,
+			volume: item.volume,
+			book: item.book,
+			version: item.version
+		});
 	}
-
 	function openEditModal(item: EnrichedBookmark) {
 		bookmarkToEdit = item;
 		editTarget = {

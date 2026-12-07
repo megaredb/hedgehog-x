@@ -11,6 +11,7 @@
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { likeService } from '$lib/client/services/likeService';
+	import { playChapter } from '$lib/client/services/playChapter';
 	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import type { Track } from '$lib/html-audio';
 	import { formatDuration } from '$lib/utils/time';
@@ -340,18 +341,7 @@
 					audioVersionKey(String(track.id), String(track.versionId ?? 'default'))
 				)
 		);
-		const trackIndex = tracks.findIndex((track) => track.id === chapter.id);
-		if (trackIndex === -1) return;
-
-		const currentVersion = audioStore.currentTrack?.versionId ?? 'default';
-		if (
-			audioStore.currentTrack?.id === chapter.id &&
-			currentVersion === activeVersionId &&
-			!audioStore.currentTrack.broadcastId
-		) {
-			audioStore.togglePlay();
-			return;
-		}
+		if (!tracks.some((track) => track.id === chapter.id)) return;
 
 		const savedProgress = progressMap.get(audioVersionKey(chapter.id, activeVersionId));
 		const startTime =
@@ -359,8 +349,15 @@
 				? savedProgress.progressSeconds
 				: 0;
 
-		tracks[trackIndex] = { ...tracks[trackIndex], startTime };
-		audioStore.setQueueAndPlay(tracks, trackIndex);
+		await playChapter({
+			chapterId: chapter.id,
+			versionId: activeVersionId,
+			position: startTime,
+			chapter,
+			volume,
+			tracks,
+			toggleCurrent: true
+		});
 	}
 
 	function seekAtClientX(clientX: number, row: HTMLElement, chapter: OfflineChapter) {

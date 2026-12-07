@@ -375,7 +375,6 @@
 				{chapters}
 				{volume}
 				{book}
-				bookId={data.bookId}
 				{chapterVersions}
 			/>
 		</Tabs.Content>
