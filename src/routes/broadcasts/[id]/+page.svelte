@@ -14,7 +14,6 @@
 	import { replayResumeOffset } from '$lib/client/broadcast-player';
 	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BookmarkEditorModal, {
@@ -22,7 +21,7 @@
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
-	import { Image as ImageIcon, Play, X, ZoomIn } from '@lucide/svelte';
+	import { Image as ImageIcon, X } from '@lucide/svelte';
 	import {
 		CRYPTO_NETWORK_COLORS,
 		CRYPTO_NETWORK_LABELS,
@@ -41,6 +40,7 @@
 	import BroadcastDesktopTabs from '$lib/components/broadcasts/BroadcastDesktopTabs.svelte';
 	import BroadcastCollapsedControls from '$lib/components/broadcasts/BroadcastCollapsedControls.svelte';
 	import BroadcastMentionPicker from '$lib/components/broadcasts/BroadcastMentionPicker.svelte';
+	import BroadcastStage from '$lib/components/broadcasts/BroadcastStage.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1621,121 +1621,33 @@
 		<div
 			class="relative z-10 flex h-full min-h-0 flex-col gap-2 p-2 pt-14 sm:gap-3 sm:p-3 lg:flex-row lg:pr-3 landscape:flex-row landscape:pt-2"
 		>
-			<div
-				class="relative flex min-h-0 w-full shrink-0 basis-[38%] flex-col lg:block lg:flex-1 lg:basis-auto landscape:flex-1 landscape:basis-auto {mobileTab !==
-				'overview'
-					? 'max-lg:portrait:hidden'
-					: 'max-lg:portrait:flex-1 max-lg:portrait:basis-auto'}"
-			>
-				<div
-					class="absolute top-3 left-3 z-30 hidden items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2 py-1 text-[10px] text-white backdrop-blur-md lg:flex"
-				>
-					<ImageIcon class="h-3 w-3" /> Спойлеры
-					<Switch
-						checked={timingIllustrations}
-						onCheckedChange={(checked) => {
-							timingIllustrations = checked;
-							if (checked) selectedImageId = null;
-						}}
-						aria-label="Спойлеры: иллюстрации по таймингу"
-					/>
-				</div>
-				<div
-					class="absolute inset-0 flex items-center justify-center p-2 {audioStore.queue.length > 0
-						? 'max-lg:landscape:pb-20'
-						: ''} {timingIllustrations ? 'pb-2 lg:pb-8' : 'pb-2 lg:pb-32'}"
-				>
-					<div class="relative flex h-full w-full items-center justify-center">
-						{#if previewImage}
-							<button
-								type="button"
-								class="group relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,0.55)] {canZoom
-									? 'cursor-zoom-in'
-									: 'cursor-default'}"
-								onclick={() => {
-									if (canZoom && isIllustrationRevealed(previewImage)) isLightboxOpen = true;
-								}}
-								aria-disabled={!canZoom}
-								aria-label="Открыть изображение"
-							>
-								<img
-									src={previewImage.imageUrl}
-									alt={previewImage.caption ?? broadcast.title}
-									class="h-auto max-h-full w-auto max-w-full rounded-2xl object-contain {timingIllustrations &&
-									previewImage.showAtSeconds > pageTimelineTime
-										? 'scale-105 blur-2xl'
-										: ''}"
-								/>
-								{#if canZoom}<span
-										class="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"
-										><span
-											class="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md"
-											><ZoomIn class="h-3.5 w-3.5" /> Увеличить</span
-										></span
-									>{/if}
-							</button>
-						{/if}
-						{#if kind === 'scheduled'}
-							<div
-								class="absolute top-1/2 left-1/2 z-20 w-[min(88vw,32rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-white/20 bg-black/55 px-5 py-6 text-center text-white shadow-2xl backdrop-blur-md sm:px-8 sm:py-8"
-								aria-live="polite"
-							>
-								<p class="text-[10px] font-bold tracking-[0.18em] text-white/75 uppercase">
-									До начала трансляции
-								</p>
-								<p
-									class="mt-2 font-mono text-4xl font-black tracking-tight tabular-nums sm:text-6xl"
-								>
-									{countdownLabel}
-								</p>
-								<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
-								{#if timeUntilStart <= 0}
-									<p class="mt-2 text-[10px] text-white/60">Начинаем эфир…</p>
-								{/if}
-								{#if isHost}
-									<Button size="sm" class="mt-4 gap-1.5" onclick={hostStartBroadcast}>
-										<Play class="h-4 w-4" /> Начать трансляцию
-									</Button>
-								{/if}
-							</div>
-						{:else if !isCurrentBroadcast || !audioStore.isPlaying}
-							<button
-								type="button"
-								class="absolute top-1/2 left-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-2xl backdrop-blur-md transition hover:scale-105 hover:bg-black/60 sm:h-20 sm:w-20"
-								onclick={startListening}
-								aria-label="Слушать эфир"
-							>
-								<Play class="ml-1 h-6 w-6 fill-current sm:h-8 sm:w-8" />
-							</button>
-						{/if}
-					</div>
-				</div>
-				{#if !timingIllustrations && data.images.length > 0}
-					<div class="absolute inset-x-4 bottom-2 z-20 max-lg:hidden">
-						<div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-							{#each data.images as image (image.id)}
-								<button
-									type="button"
-									class="shrink-0 overflow-hidden rounded-lg border-2 transition {previewImage?.id ===
-									image.id
-										? 'border-primary'
-										: 'border-white/20 hover:border-white/50'}"
-									onclick={() => selectImage(image.id)}
-									aria-label={image.caption ?? 'Иллюстрация'}
-								>
-									<img
-										src={image.imageUrl}
-										alt={image.caption ?? ''}
-										class="h-16 w-24 object-cover sm:h-20 sm:w-32"
-										loading="lazy"
-									/>
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/if}
-			</div>
-
+			<BroadcastStage
+				{previewImage}
+				{mobileTab}
+				images={data.images}
+				{canZoom}
+				{timingIllustrations}
+				{pageTimelineTime}
+				broadcastTitle={broadcast.title}
+				{kind}
+				{countdownLabel}
+				{scheduledAtLabel}
+				{timeUntilStart}
+				{isHost}
+				{isCurrentBroadcast}
+				isPlaying={audioStore.isPlaying}
+				hasQueue={audioStore.queue.length > 0}
+				{selectedImageId}
+				isRevealed={isIllustrationRevealed}
+				onToggleTiming={(checked) => {
+					timingIllustrations = checked;
+					if (checked) selectedImageId = null;
+				}}
+				onOpenLightbox={() => (isLightboxOpen = true)}
+				onStartListening={startListening}
+				onStartBroadcast={hostStartBroadcast}
+				onSelectImage={selectImage}
+			/>
 			{#if mobileTab === 'illustrations'}
 				<div
 					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-3 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
