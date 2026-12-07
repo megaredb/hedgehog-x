@@ -1,3 +1,25 @@
+export interface BroadcastChatRowMessage {
+	id: string;
+	userId: string | null;
+	name: string;
+	role?: string;
+	avatar: string | null;
+	body: string;
+	createdAt: Date | string;
+	offsetSeconds: number;
+	replyToId?: string | null;
+	replyToName?: string | null;
+	replyToBody?: string | null;
+	linkUrl?: string | null;
+	linkTitle?: string | null;
+	linkDescription?: string | null;
+	linkImage?: string | null;
+	taggedIllustrationIds?: string[];
+	subscription?: 'none' | 'active' | 'lifetime';
+	reactions?: Record<string, number>;
+	myReaction?: string | null;
+}
+
 export interface ChatMentionSegment {
 	text: string;
 	mention: boolean;
