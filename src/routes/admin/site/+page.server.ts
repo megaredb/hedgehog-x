@@ -6,14 +6,9 @@ import { user } from '$lib/server/db/auth.schema';
 import type { SiteSocialLink } from '$lib/types/site';
 import { requireAdmin } from '$lib/server/admin';
 import {
-	deriveMediaDirectBase,
 	loadFeatureSettings,
-	loadMediaSettings,
-	loadMirrors,
 	normalizeDonorsLimit,
-	saveFeatureSettings,
-	saveMediaSettings,
-	saveMirrors
+	saveFeatureSettings
 } from '$lib/server/site-settings';
 import { loadAdSettings, saveAdSettings } from '$lib/server/ads';
 import {
@@ -29,20 +24,15 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [pages, translatorRows, mediaSettings, mirrors, featureSettings, adSettings] =
-		await Promise.all([
-			loadSitePages(),
-			loadTranslators(),
-			loadMediaSettings(true),
-			loadMirrors(true),
-			loadFeatureSettings(true),
-			loadAdSettings(true)
-		]);
+	const [pages, translatorRows, featureSettings, adSettings] = await Promise.all([
+		loadSitePages(),
+		loadTranslators(),
+		loadFeatureSettings(true),
+		loadAdSettings(true)
+	]);
 	return {
 		pages,
 		translators: translatorRows,
-		mediaSettings,
-		mirrors,
 		featureSettings,
 		adSettings
 	};
@@ -130,34 +120,6 @@ export const actions: Actions = {
 			return fail(500, { error: 'Не удалось сохранить настройки рекламы' });
 		}
 		return { success: true, message: 'Настройки рекламы сохранены' };
-	},
-	saveMirrors: async ({ request, locals }) => {
-		requireAdmin(locals);
-		const form = await request.formData();
-		let mirrors: unknown;
-		try {
-			mirrors = JSON.parse(String(form.get('mirrors') ?? '[]'));
-		} catch {
-			return fail(400, { error: 'Некорректные данные зеркал' });
-		}
-		if (
-			Array.isArray(mirrors) &&
-			mirrors.some(
-				(mirror) =>
-					mirror &&
-					typeof mirror === 'object' &&
-					!String((mirror as { host?: unknown }).host ?? '').trim()
-			)
-		) {
-			return fail(400, { error: 'У каждого зеркала должен быть указан хост' });
-		}
-		const mediaProxyEnabled = String(form.get('mediaProxyEnabled') ?? 'true') !== 'false';
-		const savedMirrors = await saveMirrors(mirrors);
-		await saveMediaSettings({
-			mediaProxyEnabled,
-			mediaDirectBaseUrl: deriveMediaDirectBase(savedMirrors)
-		});
-		return { success: true, message: 'Настройки сохранены' };
 	},
 	savePage: async ({ request, locals }) => {
 		requireAdmin(locals);

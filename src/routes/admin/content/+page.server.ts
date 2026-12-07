@@ -2,9 +2,14 @@ import { db } from '$lib/server/db';
 import { isUniqueViolation } from '$lib/server/db/errors';
 import {
 	DEFAULT_UPLOAD_SETTINGS,
+	deriveMediaDirectBase,
 	loadCompletionAudioSettings,
+	loadMediaSettings,
+	loadMirrors,
 	loadUploadSettings,
 	saveCompletionAudioSettings,
+	saveMediaSettings,
+	saveMirrors,
 	saveUploadSettings,
 	UPLOAD_MAX_MB,
 	UPLOAD_MIN_MB
@@ -443,14 +448,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		else if (intent === 'volume' || editTarget?.kind === 'volume') tab = 'volume';
 	}
 
-	const [uploadSettings, completionAudio] = await Promise.all([
+	const [uploadSettings, completionAudio, mediaSettings, mirrors] = await Promise.all([
 		loadUploadSettings(true),
-		loadCompletionAudioSettings(true)
+		loadCompletionAudioSettings(true),
+		loadMediaSettings(true),
+		loadMirrors(true)
 	]);
 
 	return {
 		uploadSettings,
 		completionAudio,
+		mediaSettings,
+		mirrors,
 		books: bookList,
 		volumes: volumeList,
 		selectedBook,
@@ -778,6 +787,35 @@ export const actions: Actions = {
 			documentMaxBytes: values.document
 		});
 		return { success: true, message: 'Лимиты загрузки сохранены' };
+	},
+
+	saveMirrors: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		let mirrors: unknown;
+		try {
+			mirrors = JSON.parse(String(form.get('mirrors') ?? '[]'));
+		} catch {
+			return fail(400, { error: 'Некорректные данные зеркал' });
+		}
+		if (
+			Array.isArray(mirrors) &&
+			mirrors.some(
+				(mirror) =>
+					mirror &&
+					typeof mirror === 'object' &&
+					!String((mirror as { host?: unknown }).host ?? '').trim()
+			)
+		) {
+			return fail(400, { error: 'У каждого зеркала должен быть указан хост' });
+		}
+		const mediaProxyEnabled = String(form.get('mediaProxyEnabled') ?? 'true') !== 'false';
+		const savedMirrors = await saveMirrors(mirrors);
+		await saveMediaSettings({
+			mediaProxyEnabled,
+			mediaDirectBaseUrl: deriveMediaDirectBase(savedMirrors)
+		});
+		return { success: true, message: 'Зеркала и прокси сохранены' };
 	},
 
 	saveCompletionAudioSettings: async ({ request, locals }) => {

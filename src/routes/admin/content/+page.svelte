@@ -18,6 +18,8 @@
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import { Switch } from '$lib/components/ui/switch';
+	import { Textarea } from '$lib/components/ui/textarea';
+	import type { SiteMirror } from '$lib/types/site';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -56,6 +58,8 @@
 		Play,
 		Plus,
 		Search,
+		Server,
+		Trash2,
 		Upload,
 		X
 	} from '@lucide/svelte';
@@ -78,6 +82,26 @@
 	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
 	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	let mediaPickerOpen = $state(false);
+	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
+	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
+
+	function addMirror() {
+		mirrors = [
+			...mirrors,
+			{
+				id: crypto.randomUUID(),
+				label: '',
+				host: '',
+				description: '',
+				enabled: true,
+				autoRole: 'none'
+			}
+		];
+	}
+
+	function removeMirror(id: string) {
+		mirrors = mirrors.filter((mirror) => mirror.id !== id);
+	}
 
 	function handleMediaSelect(file: { url: string }) {
 		completionAudioUrl = file.url;
@@ -723,6 +747,84 @@
 					<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
 				{/if}
 				<Button type="submit" size="sm">Сохранить аудио</Button>
+			</form>
+			<form
+				method="POST"
+				action="?/saveMirrors"
+				use:enhance
+				class="space-y-4 border-t border-border/50 pt-4"
+			>
+				<div class="flex items-center gap-2">
+					<Server class="h-4 w-4 text-primary" />
+					<p class="text-sm font-semibold">Сеть и зеркала</p>
+				</div>
+				<input type="hidden" name="mirrors" value={JSON.stringify(mirrors)} />
+				<input type="hidden" name="mediaProxyEnabled" value={String(mediaProxyEnabled)} />
+				<label
+					class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+				>
+					<span>
+						<span class="block text-sm font-semibold">Через сайт</span>
+						<span class="text-xs text-muted-foreground">
+							Проксировать медиа через сайт. Выключено — отдавать напрямую с основного зеркала.
+						</span>
+					</span>
+					<Switch bind:checked={mediaProxyEnabled} aria-label="Проксировать медиа через сайт" />
+				</label>
+				{#each mirrors as mirror (mirror.id)}
+					<div class="rounded-xl border bg-card p-4">
+						<div class="flex items-center gap-2">
+							<Input
+								bind:value={mirror.label}
+								placeholder="Название"
+								maxlength={120}
+								class="min-w-0 flex-1"
+							/>
+							<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+								Включено
+								<Switch
+									bind:checked={mirror.enabled}
+									aria-label={`Показывать зеркало ${mirror.label}`}
+								/>
+							</label>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								class="text-muted-foreground hover:text-destructive"
+								onclick={() => removeMirror(mirror.id)}
+								aria-label={`Удалить зеркало ${mirror.label}`}
+							>
+								<Trash2 class="h-4 w-4" />
+							</Button>
+						</div>
+						<div class="mt-2 grid gap-2 sm:grid-cols-[1fr_190px]">
+							<Input bind:value={mirror.host} placeholder="files.example.com" maxlength={255} />
+							<select
+								bind:value={mirror.autoRole}
+								class="h-9 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
+								aria-label={`Автовыбор зеркала ${mirror.label}`}
+							>
+								<option value="default">Основное</option>
+								<option value="ru">Для RU-доменов</option>
+								<option value="none">Не выбирать автоматически</option>
+							</select>
+						</div>
+						<Textarea
+							bind:value={mirror.description}
+							placeholder="Описание для страницы настроек"
+							rows={2}
+							maxlength={500}
+							class="mt-2"
+						/>
+					</div>
+				{/each}
+				<div class="flex flex-wrap gap-2">
+					<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>
+						<Plus class="h-4 w-4" /> Добавить зеркало
+					</Button>
+					<Button type="submit" size="sm">Сохранить зеркала</Button>
+				</div>
 			</form>
 			<R2FilePicker bind:open={mediaPickerOpen} type="audio" onSelect={handleMediaSelect} />
 		</div>
