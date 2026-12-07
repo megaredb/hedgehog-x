@@ -41,7 +41,6 @@
 		Link2,
 		Megaphone,
 		Plus,
-		Server,
 		Settings,
 		Sparkles,
 		Trash2,
@@ -66,7 +65,6 @@
 		SiteBenefit,
 		SiteLink,
 		SitePerson,
-		SiteMirror,
 		SiteSocialLink,
 		SiteSupportSettings
 	} from '$lib/types/site';
@@ -92,8 +90,6 @@
 			? initialTab
 			: 'about'
 	);
-	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
-	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let selectedBannerId = $state<string | null>(null);
 	let pickerOpen = $state(false);
@@ -283,18 +279,6 @@
 			marqueeRepeat: 3
 		};
 		previewOpen = true;
-	}
-
-	function addMirror() {
-		const id = `mirror-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`;
-		mirrors = [
-			...mirrors,
-			{ id, label: 'Новое зеркало', description: '', host: '', enabled: true, autoRole: 'none' }
-		];
-	}
-
-	function removeMirror(id: string) {
-		mirrors = mirrors.filter((mirror) => mirror.id !== id);
 	}
 
 	function addAdBanner() {
@@ -932,100 +916,6 @@
 							maxlength={1024}
 							placeholder="https://t.me/..."
 						/>
-					</div>
-				</form>
-			</CardContent>
-		</Card>
-
-		<Card class="border-border/60">
-			<CardHeader class="pb-3">
-				<CardTitle class="flex items-center gap-2 text-base">
-					<Server class="h-4 w-4 text-primary" /> Сеть и зеркала
-				</CardTitle>
-				<CardDescription class="mt-1 text-xs">
-					Публичные зеркала CDN. «Автоматически» выбирает основное зеркало, а на RU-домене — зеркало
-					с ролью «Для RU-доменов».
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<form
-					method="POST"
-					action="?/saveMirrors"
-					use:enhance={() =>
-						async ({ update }) => {
-							await update({ reset: false });
-						}}
-					use:autosave={{ delay: 1000 }}
-					class="space-y-4"
-				>
-					<input type="hidden" name="mirrors" value={JSON.stringify(mirrors)} />
-					<input type="hidden" name="mediaProxyEnabled" value={String(mediaProxyEnabled)} />
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Через сайт</p>
-							<p class="text-xs text-muted-foreground">
-								Проксировать медиа и аудио через сайт. Если выключено — файлы отдаются напрямую с
-								основного зеркала; если объекта там нет, сайт отдаёт подписанную ссылку R2.
-							</p>
-						</div>
-						<Switch bind:checked={mediaProxyEnabled} aria-label="Проксировать медиа через сайт" />
-					</div>
-					<div class="space-y-3">
-						{#each mirrors as mirror (mirror.id)}
-							<div class="rounded-xl border bg-card p-4">
-								<div class="flex items-center gap-2">
-									<Input
-										bind:value={mirror.label}
-										placeholder="Название"
-										maxlength={120}
-										class="min-w-0 flex-1"
-									/>
-									<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-										Включено
-										<Switch
-											bind:checked={mirror.enabled}
-											aria-label={`Показывать зеркало ${mirror.label}`}
-										/>
-									</label>
-									<Button
-										type="button"
-										variant="ghost"
-										size="icon"
-										class="text-muted-foreground hover:text-destructive"
-										onclick={() => removeMirror(mirror.id)}
-										aria-label={`Удалить зеркало ${mirror.label}`}
-									>
-										<Trash2 class="h-4 w-4" />
-									</Button>
-								</div>
-								<div class="mt-2 grid gap-2 sm:grid-cols-[1fr_190px]">
-									<Input bind:value={mirror.host} placeholder="files.example.com" maxlength={255} />
-									<select
-										bind:value={mirror.autoRole}
-										class="h-9 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-										aria-label={`Автовыбор зеркала ${mirror.label}`}
-									>
-										<option value="default">Основное</option>
-										<option value="ru">Для RU-доменов</option>
-										<option value="none">Не выбирать автоматически</option>
-									</select>
-								</div>
-								<Textarea
-									bind:value={mirror.description}
-									placeholder="Описание для страницы настроек"
-									rows={2}
-									maxlength={500}
-									class="mt-2"
-								/>
-							</div>
-						{/each}
-					</div>
-					<div class="flex flex-wrap gap-2">
-						<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>
-							<Plus class="h-4 w-4" /> Добавить зеркало
-						</Button>
 					</div>
 				</form>
 			</CardContent>
