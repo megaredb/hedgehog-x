@@ -37,6 +37,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | Группа          | Переменные                                                                                                                                                       |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | БД              | `DATABASE_URL`                                                                                                                                                   |
+| CI secrets      | `DEV_SSH_KEY`, `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KNOWN_HOSTS` (pinned host key, предпочтительно)                                                          |
 | Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`, `BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_URL`                                    |
 | Вход            | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`                                                                               |
 | Подписка        | `TELEGRAM_SUBSCRIPTION_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`; цена — в `/admin/users`      |

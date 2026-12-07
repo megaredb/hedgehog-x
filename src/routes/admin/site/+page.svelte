@@ -155,6 +155,7 @@
 	});
 	let newTranslatorLinks = $state<SiteSocialLink[]>([]);
 	let newTranslatorEnabled = $state(true);
+	let newTranslatorOpen = $state(false);
 	const translatorLinkMap = $state<Record<string, SiteSocialLink[]>>(
 		untrack(() =>
 			Object.fromEntries(
@@ -1916,62 +1917,71 @@
 				<CardDescription class="mt-1 text-xs"
 					>Список переводчиков на странице «О сайте».</CardDescription
 				>
+				<Button
+					size="sm"
+					variant="outline"
+					class="mt-3 gap-1.5"
+					onclick={() => (newTranslatorOpen = !newTranslatorOpen)}
+				>
+					<Plus class="h-4 w-4" />
+					{newTranslatorOpen ? 'Свернуть' : 'Добавить переводчика'}
+				</Button>
 			</CardHeader>
 			<CardContent class="space-y-5">
-				<form
-					method="POST"
-					action="?/addTranslator"
-					use:enhance
-					class="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-2"
-				>
-					<div class="space-y-1.5">
-						<Label for="translator-name">Имя</Label>
-						<Input
-							id="translator-name"
-							name="name"
-							placeholder="Имя переводчика"
-							maxlength={255}
-							required
-						/>
-					</div>
-					<div class="space-y-1.5">
-						<Label for="translator-role">Роль</Label>
-						<Input
-							id="translator-role"
-							name="role"
-							placeholder="Например, переводчик"
-							maxlength={120}
-						/>
-					</div>
-					<div class="space-y-1.5">
-						<Label for="translator-user-id">ID пользователя</Label>
-						<Input
-							id="translator-user-id"
-							name="userId"
-							placeholder="Необязательно"
-							maxlength={255}
-						/>
-					</div>
-					<input type="hidden" name="links" value={JSON.stringify(newTranslatorLinks)} />
-					<input type="hidden" name="enabled" value={String(newTranslatorEnabled)} />
-					<label class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
-						Показывать переводчика
-						<Switch bind:checked={newTranslatorEnabled} aria-label="Показывать переводчика" />
-					</label>
-					<div class="space-y-1.5 md:col-span-2">
-						<Label>Соцсети</Label>
-						<SocialLinksEditor bind:links={newTranslatorLinks} />
-					</div>
-					<div class="space-y-1.5 md:col-span-2">
-						<Label for="translator-description">Описание</Label>
-						<Textarea id="translator-description" name="description" rows={2} maxlength={2000} />
-					</div>
-					<div class="md:col-span-2">
-						<Button type="submit" size="sm" class="gap-1.5"
-							><Plus class="h-4 w-4" /> Добавить переводчика</Button
-						>
-					</div>
-				</form>
+				{#if newTranslatorOpen}
+					<form
+						method="POST"
+						action="?/addTranslator"
+						use:enhance
+						class="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-2"
+					>
+						<div class="space-y-1.5">
+							<Label for="translator-name">Имя</Label>
+							<Input
+								id="translator-name"
+								name="name"
+								placeholder="Имя переводчика"
+								maxlength={255}
+								required
+							/>
+						</div>
+						<div class="space-y-1.5">
+							<Label for="translator-role">Роль</Label>
+							<Input
+								id="translator-role"
+								name="role"
+								placeholder="Например, переводчик"
+								maxlength={120}
+							/>
+						</div>
+						<div class="space-y-1.5">
+							<Label for="translator-user-id">ID пользователя</Label>
+							<Input
+								id="translator-user-id"
+								name="userId"
+								placeholder="Необязательно"
+								maxlength={255}
+							/>
+						</div>
+						<input type="hidden" name="links" value={JSON.stringify(newTranslatorLinks)} />
+						<input type="hidden" name="enabled" value={String(newTranslatorEnabled)} />
+						<label class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
+							Показывать переводчика
+							<Switch bind:checked={newTranslatorEnabled} aria-label="Показывать переводчика" />
+						</label>
+						<div class="space-y-1.5 md:col-span-2">
+							<Label>Соцсети</Label>
+							<SocialLinksEditor bind:links={newTranslatorLinks} />
+						</div>
+						<div class="space-y-1.5 md:col-span-2">
+							<Label for="translator-description">Описание</Label>
+							<Textarea id="translator-description" name="description" rows={2} maxlength={2000} />
+						</div>
+						<div class="md:col-span-2">
+							<Button type="submit" size="sm" class="gap-1.5">Сохранить</Button>
+						</div>
+					</form>
+				{/if}
 
 				{#if data.translators.length === 0}
 					<p class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
