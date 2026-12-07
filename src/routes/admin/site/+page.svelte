@@ -111,9 +111,6 @@
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
 	);
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
-	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
-	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
-	let broadcastCoverUploads = $state(untrack(() => data.featureSettings.broadcastCoverUploads));
 	const MB = 1024 * 1024;
 	let imageMaxMb = $state(Math.round(untrack(() => data.uploadSettings.imageMaxBytes) / MB));
 	let audioMaxMb = $state(Math.round(untrack(() => data.uploadSettings.audioMaxBytes) / MB));
@@ -937,9 +934,6 @@
 						name="donorsLeaderboardUnlimited"
 						value={String(donorsLeaderboardUnlimited)}
 					/>
-					<input type="hidden" name="broadcastViewAll" value={String(broadcastViewAll)} />
-					<input type="hidden" name="broadcastCreateAll" value={String(broadcastCreateAll)} />
-					<input type="hidden" name="broadcastCoverUploads" value={String(broadcastCoverUploads)} />
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
@@ -987,43 +981,6 @@
 							bind:value={donorsLeaderboardLimit}
 							disabled={donorsLeaderboardUnlimited}
 							class="w-28"
-						/>
-					</div>
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Смотреть трансляции могут все</p>
-							<p class="text-xs text-muted-foreground">
-								Снять требование активной подписки для просмотра эфиров и чата.
-							</p>
-						</div>
-						<Switch bind:checked={broadcastViewAll} aria-label="Смотреть трансляции могут все" />
-					</div>
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Создавать трансляции могут все</p>
-							<p class="text-xs text-muted-foreground">
-								Разрешить авторизованным пользователям запускать свои эфиры без подписки.
-							</p>
-						</div>
-						<Switch bind:checked={broadcastCreateAll} aria-label="Создавать трансляции могут все" />
-					</div>
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Загружать обложки для трансляций</p>
-							<p class="text-xs text-muted-foreground">
-								Если выключено, пользователи могут выбрать только изображения, уже загруженные в R2;
-								собственная загрузка недоступна.
-							</p>
-						</div>
-						<Switch
-							bind:checked={broadcastCoverUploads}
-							aria-label="Разрешить загрузку обложек трансляций"
 						/>
 					</div>
 				</form>
