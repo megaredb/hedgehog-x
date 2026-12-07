@@ -34,7 +34,8 @@
 		"test:unit": "node --import tsx --test \"src/**/*.test.ts\"",
 		"test:coverage": "node --import tsx --test --experimental-test-coverage \"src/**/*.test.ts\"",
 		"admin:grant": "node scripts/grant-admin.mjs",
-		"icons:generate": "node --import tsx scripts/generate-app-icons.ts"
+		"icons:generate": "node --import tsx scripts/generate-app-icons.ts",
+		"test:db": "node --import tsx --test src/lib/server/subscriptions/entitlement.db.ts"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.0",
