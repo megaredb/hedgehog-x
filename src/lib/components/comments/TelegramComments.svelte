@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
 	import { extractTelegramDiscussion } from '$lib/utils/telegram';
-	import { mode } from 'mode-watcher';
+	import { themeState } from '$lib/theme.svelte';
 	import { WifiOff, MessageSquare, ExternalLink } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 
@@ -15,7 +15,7 @@
 	let isOnline = $state(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
 	const parsedDiscussion = $derived(extractTelegramDiscussion(discussion));
-	const isDark = $derived(mode.current === 'dark');
+	const isDark = $derived(themeState.mode === 'dark');
 
 	function handleOnline() {
 		isOnline = true;

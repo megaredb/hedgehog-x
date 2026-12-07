@@ -495,7 +495,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 ## 15. Ограничения и компромиссы
 
 1. In-memory rate limit'ы и кэши на процесс; multi-replica не делит.
-2. CSP `unsafe-inline`; HSTS/nonce нет; CSRF-токенов нет.
+2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
 4. `buildDailyStatId` — 42 символа.
 5. Admin content/users без пагинации; поиск limit 20/30.

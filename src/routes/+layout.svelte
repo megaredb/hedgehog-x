@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
 	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
-	import { ModeWatcher, mode } from 'mode-watcher';
+	import { themeState } from '$lib/theme.svelte';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
@@ -84,7 +84,7 @@
 	const umamiHost =
 		env.PUBLIC_UMAMI_HOST || import.meta.env.PUBLIC_UMAMI_HOST || 'https://cloud.umami.is';
 
-	const themeColor = $derived(mode.current === 'dark' ? '#09090b' : '#ffffff');
+	const themeColor = $derived(themeState.mode === 'dark' ? '#09090b' : '#ffffff');
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
 	let isOnline = $state(true);
@@ -624,8 +624,6 @@
 		</div>
 	{/if}
 	<Tooltip.Provider delayDuration={200}>
-		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
-
 		<a class="skip-link" href="#main-content">Перейти к содержимому</a>
 		<div class="flex min-h-screen w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->

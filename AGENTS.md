@@ -328,7 +328,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 6. Admin content/users без пагинации; поиск limit 20/30.
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
    `saveRecording && publishedAt`.
-8. CSP `unsafe-inline`; HSTS есть; nonce нет; CSRF-токенов нет.
+8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 9. `/api/user/progress/clear` и `/api/user/delete` без rate limit; delete
    проверяет Origin/Sec-Fetch-Site.
 10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total.

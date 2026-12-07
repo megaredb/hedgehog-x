@@ -16,6 +16,30 @@ export default defineConfig({
 		tailwindcss(),
 
 		sveltekit({
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					// Inline scripts are nonce-protected. External https: stays for
+					// Umami, Telegram and ad widgets until they get explicit hosts.
+					'script-src': ['self', 'https:'],
+					// Svelte 5 emits fixed onload/onerror hydration handlers.
+					'script-src-attr': [
+						'unsafe-hashes',
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+					],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:', 'https:'],
+					'media-src': ['self', 'blob:', 'https:'],
+					'connect-src': ['self', 'https:'],
+					'font-src': ['self', 'data:'],
+					'frame-src': ['self', 'https://t.me', 'https://telegram.org'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self', 'https://t.me'],
+					'frame-ancestors': ['none']
+				}
+			},
 			compilerOptions: {
 				runes: ({ filename }) =>
 					filename ? (filename.split(/[/\\]/).includes('node_modules') ? undefined : true) : true

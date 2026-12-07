@@ -95,7 +95,6 @@
 		"compression": "1.8.1",
 		"dexie": "^4.4.6",
 		"drizzle-orm": "^0.45.4",
-		"mode-watcher": "^1.1.0",
 		"postgres": "^3.4.9",
 		"sharp": "^0.35.5",
 		"svelte": "^5.57.2",
