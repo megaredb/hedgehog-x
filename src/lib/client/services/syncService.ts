@@ -190,6 +190,101 @@ async function fetchSyncSnapshot(fetchFn: typeof fetch): Promise<SnapshotResult>
 	return { kind: 'ok', payload, userId };
 }
 
+async function hydrateUserSnapshot(
+	payload: UserSyncPayload,
+	decision: 'merge' | 'replace'
+): Promise<void> {
+	const purgeScope = decision === 'replace' ? ('all' as const) : undefined;
+	const options = { allowEmptyPurge: decision === 'replace' };
+	const [existingProgress, existingBookmarks, existingHistory] = await Promise.all([
+		db.progress.toArray(),
+		db.bookmarks.toArray(),
+		db.history.toArray()
+	]);
+	const preservedBroadcastProgress = existingProgress.filter(
+		(p) => Boolean(p.broadcastId) || isBroadcastProgressKey(p.chapterId)
+	);
+	const preservedBroadcastHistory = existingHistory.filter((h) => Boolean(h.broadcastId));
+	const existingBookmarkMap = new Map(existingBookmarks.map((b) => [b.id, b]));
+
+	const hydratedHistory = [
+		...(payload.listeningHistory ?? []).map((entry) => ({
+			id: entry.id,
+			chapterId: entry.chapterId,
+			versionId: entry.versionId ?? 'default',
+			startedAt: entry.startedAt,
+			endedAt: entry.endedAt,
+			startPositionSeconds: entry.startPositionSeconds,
+			endPositionSeconds: entry.endPositionSeconds,
+			listenedSeconds: entry.listenedSeconds,
+			isCompleted: Boolean(entry.isCompleted)
+		})),
+		...preservedBroadcastHistory
+	];
+
+	const hydratedProgress = [
+		...(payload.listeningProgress ?? []).map((progress) => ({
+			chapterId: audioVersionKey(progress.chapterId, progress.versionId ?? 'default'),
+			baseChapterId: progress.chapterId,
+			versionId: progress.versionId ?? 'default',
+			progressSeconds: progress.progressSeconds,
+			isCompleted: !!progress.isCompleted,
+			updatedAt: progress.updatedAt ?? 0
+		})),
+		...preservedBroadcastProgress
+	];
+
+	const hydratedBookmarks = (payload.bookmarks ?? []).map((bookmark) => {
+		const existing = existingBookmarkMap.get(bookmark.id);
+		return {
+			id: bookmark.id,
+			chapterId: bookmark.chapterId,
+			broadcastId: bookmark.broadcastId ?? existing?.broadcastId ?? null,
+			versionId: bookmark.versionId ?? 'default',
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			note: bookmark.note ?? '',
+			createdAt: bookmark.createdAt ?? 0,
+			...(existing?.broadcastId
+				? {
+						broadcastLive: existing.broadcastLive,
+						broadcastTitle: existing.broadcastTitle,
+						broadcastBookTitle: existing.broadcastBookTitle,
+						broadcastVolumeTitle: existing.broadcastVolumeTitle,
+						broadcastCoverUrl: existing.broadcastCoverUrl,
+						broadcastHref: existing.broadcastHref
+					}
+				: {})
+		};
+	});
+
+	await Promise.all([
+		hydrate(
+			'chapterLikes',
+			(payload.chapterLikes ?? []).map((like) => ({
+				chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
+				baseChapterId: like.chapterId,
+				versionId: like.versionId ?? 'default',
+				createdAt: like.createdAt ?? 0
+			})),
+			purgeScope,
+			options
+		),
+		hydrate(
+			'volumeLikes',
+			(payload.volumeLikes ?? []).map((like) => ({
+				volumeId: like.volumeId,
+				createdAt: like.createdAt ?? 0
+			})),
+			purgeScope,
+			options
+		),
+		hydrate('progress', hydratedProgress, purgeScope, options),
+		hydrate('history', hydratedHistory, purgeScope, options),
+		hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
+	]);
+}
+
 async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
 	try {
 		// Send the current in-memory position before reading the server snapshot.
@@ -288,96 +383,7 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 			}
 		}
 
-		const purgeScope = decision === 'replace' ? ('all' as const) : undefined;
-		const options = { allowEmptyPurge: decision === 'replace' };
-
-		const [existingProgress, existingBookmarks, existingHistory] = await Promise.all([
-			db.progress.toArray(),
-			db.bookmarks.toArray(),
-			db.history.toArray()
-		]);
-		const preservedBroadcastProgress = existingProgress.filter(
-			(p) => Boolean(p.broadcastId) || isBroadcastProgressKey(p.chapterId)
-		);
-		const preservedBroadcastHistory = existingHistory.filter((h) => Boolean(h.broadcastId));
-		const existingBookmarkMap = new Map(existingBookmarks.map((b) => [b.id, b]));
-
-		const hydratedHistory = [
-			...(payload.listeningHistory ?? []).map((entry) => ({
-				id: entry.id,
-				chapterId: entry.chapterId,
-				versionId: entry.versionId ?? 'default',
-				startedAt: entry.startedAt,
-				endedAt: entry.endedAt,
-				startPositionSeconds: entry.startPositionSeconds,
-				endPositionSeconds: entry.endPositionSeconds,
-				listenedSeconds: entry.listenedSeconds,
-				isCompleted: Boolean(entry.isCompleted)
-			})),
-			...preservedBroadcastHistory
-		];
-
-		const hydratedProgress = [
-			...(payload.listeningProgress ?? []).map((progress) => ({
-				chapterId: audioVersionKey(progress.chapterId, progress.versionId ?? 'default'),
-				baseChapterId: progress.chapterId,
-				versionId: progress.versionId ?? 'default',
-				progressSeconds: progress.progressSeconds,
-				isCompleted: !!progress.isCompleted,
-				updatedAt: progress.updatedAt ?? 0
-			})),
-			...preservedBroadcastProgress
-		];
-
-		const hydratedBookmarks = (payload.bookmarks ?? []).map((bookmark) => {
-			const existing = existingBookmarkMap.get(bookmark.id);
-			return {
-				id: bookmark.id,
-				chapterId: bookmark.chapterId,
-				broadcastId: bookmark.broadcastId ?? existing?.broadcastId ?? null,
-				versionId: bookmark.versionId ?? 'default',
-				timestampSeconds: bookmark.timestampSeconds,
-				endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
-				note: bookmark.note ?? '',
-				createdAt: bookmark.createdAt ?? 0,
-				...(existing?.broadcastId
-					? {
-							broadcastLive: existing.broadcastLive,
-							broadcastTitle: existing.broadcastTitle,
-							broadcastBookTitle: existing.broadcastBookTitle,
-							broadcastVolumeTitle: existing.broadcastVolumeTitle,
-							broadcastCoverUrl: existing.broadcastCoverUrl,
-							broadcastHref: existing.broadcastHref
-						}
-					: {})
-			};
-		});
-
-		await Promise.all([
-			hydrate(
-				'chapterLikes',
-				(payload.chapterLikes ?? []).map((like) => ({
-					chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
-					baseChapterId: like.chapterId,
-					versionId: like.versionId ?? 'default',
-					createdAt: like.createdAt ?? 0
-				})),
-				purgeScope,
-				options
-			),
-			hydrate(
-				'volumeLikes',
-				(payload.volumeLikes ?? []).map((like) => ({
-					volumeId: like.volumeId,
-					createdAt: like.createdAt ?? 0
-				})),
-				purgeScope,
-				options
-			),
-			hydrate('progress', hydratedProgress, purgeScope, options),
-			hydrate('history', hydratedHistory, purgeScope, options),
-			hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
-		]);
+		await hydrateUserSnapshot(payload, decision);
 
 		await setSyncOwner(userId);
 		// The queue may contain bookmark/history mutations created before login/offline.
