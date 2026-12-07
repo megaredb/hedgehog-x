@@ -59,6 +59,13 @@
 		type SiteSupportSettings
 	} from '$lib/types/site';
 	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
+	import {
+		displayBody,
+		linkFromText,
+		linkLabel,
+		reactionOptions,
+		splitMentions
+	} from '$lib/broadcasts/chat-view';
 	import type { PageData } from './$types';
 
 	type ChatMessage = BroadcastChatMessage<Date | string> & {
@@ -328,21 +335,6 @@
 		return new RegExp(`@(?:${escaped.join('|')})(?=\\s|$|[.,!?;:])`, 'gu');
 	});
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
-
-	function splitMentions(text: string, pattern: RegExp | null) {
-		if (!text) return [{ text: '', mention: false }];
-		if (!pattern) return [{ text, mention: false }];
-		const parts: Array<{ text: string; mention: boolean }> = [];
-		let last = 0;
-		for (const match of text.matchAll(pattern)) {
-			const index = match.index ?? 0;
-			if (index > last) parts.push({ text: text.slice(last, index), mention: false });
-			parts.push({ text: match[0], mention: true });
-			last = index + match[0].length;
-		}
-		if (last < text.length) parts.push({ text: text.slice(last), mention: false });
-		return parts;
-	}
 
 	function syncInputScroll() {
 		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
@@ -778,10 +770,6 @@
 		'hedgehog-inc.ru'
 	];
 
-	function linkFromText(text: string): string | null {
-		return text.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? null;
-	}
-
 	function isAllowedLink(raw: string): boolean {
 		try {
 			const url = new URL(raw);
@@ -794,29 +782,6 @@
 		} catch {
 			return false;
 		}
-	}
-
-	function linkLabel(raw: string): { host: string; path: string } {
-		try {
-			const url = new URL(raw);
-			return {
-				host: url.hostname.replace(/^www\./, ''),
-				path: url.pathname === '/' ? '' : url.pathname
-			};
-		} catch {
-			return { host: raw, path: '' };
-		}
-	}
-
-	function displayBody(body: string): string {
-		const messageBody = body || 'Иллюстрации';
-		const link = linkFromText(messageBody);
-		return link ? body.replace(link, '').trim() : body;
-	}
-
-	function reactionOptions(message: ChatMessage): string[] {
-		const order = ['👍', '❤️', '🔥', '😂'];
-		return [...order].sort((a, b) => (message.reactions?.[b] ?? 0) - (message.reactions?.[a] ?? 0));
 	}
 
 	async function setReplyTo(message: ChatMessage) {
