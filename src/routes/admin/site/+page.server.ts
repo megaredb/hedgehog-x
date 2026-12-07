@@ -117,16 +117,12 @@ export const actions: Actions = {
 		const donorsPageEnabled = String(form.get('donorsPageEnabled') ?? 'true') !== 'false';
 		const donorsLeaderboardUnlimited = form.get('donorsLeaderboardUnlimited') === 'true';
 		const donorsLeaderboardLimit = normalizeDonorsLimit(form.get('donorsLeaderboardLimit'));
-		const broadcastViewAll = form.get('broadcastViewAll') === 'true';
-		const broadcastCreateAll = form.get('broadcastCreateAll') === 'true';
-		const broadcastCoverUploads = form.get('broadcastCoverUploads') !== 'false';
+		const current = await loadFeatureSettings(true);
 		await saveFeatureSettings({
+			...current,
 			donorsPageEnabled,
 			donorsLeaderboardUnlimited,
-			donorsLeaderboardLimit,
-			broadcastViewAll,
-			broadcastCreateAll,
-			broadcastCoverUploads
+			donorsLeaderboardLimit
 		});
 		return {
 			success: true,

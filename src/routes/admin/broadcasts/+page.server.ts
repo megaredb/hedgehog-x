@@ -14,6 +14,7 @@ import {
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
+import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
 import { deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
 import { parseMoscowLocalDateTime } from '$lib/utils/time';
 import {
@@ -90,6 +91,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
 		.orderBy(desc(broadcasts.scheduledStartAt));
 
+	const featureSettings = await loadFeatureSettings(true);
 	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));
 	const now = new Date();
 	const since = new Date(now.getTime() - ACTIVE_LISTENER_WINDOW_MS);
@@ -226,12 +228,29 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.orderBy(desc(chapters.createdAt));
 
 	return {
+		featureSettings,
 		broadcasts: liveRows,
 		chapters: chapterRows
 	};
 };
 
 export const actions: Actions = {
+	saveAccess: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const current = await loadFeatureSettings(true);
+		const saved = await saveFeatureSettings({
+			...current,
+			broadcastViewAll: form.get('broadcastViewAll') === 'true',
+			broadcastCreateAll: form.get('broadcastCreateAll') === 'true',
+			broadcastCoverUploads: form.get('broadcastCoverUploads') === 'true'
+		});
+		return {
+			success: true,
+			message: 'Доступ к трансляциям сохранён',
+			featureSettings: saved
+		};
+	},
 	saveBroadcast: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();

@@ -4,13 +4,11 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { autosave } from '$lib/actions/autosave';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
-	import { Switch } from '$lib/components/ui/switch';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -79,21 +77,12 @@
 	let authorModalOpen = $state(false);
 	let authorSubmitting = $state(false);
 	let roleSubmitting = $state(false);
-	let priceOpen = $state(false);
-	let priceValue = $state(0);
-	let priceScope = $state<'all' | 'new'>('new');
-	let priceSubmitting = $state(false);
-	let autoGrantEnabled = $state(untrack(() => data.newUserGrant.enabled));
-	let autoGrantDays = $state(untrack(() => data.newUserGrant.days));
 
 	$effect(() => {
 		detailsOpen = Boolean(data.selectedUser);
 	});
 
-	$effect(() => {
-		autoGrantEnabled = data.newUserGrant.enabled;
-		autoGrantDays = data.newUserGrant.days;
-	});
+	$effect(() => {});
 
 	const roleLabels: Record<string, string> = {
 		all: 'Все роли',
@@ -339,12 +328,6 @@
 		roleModalOpen = false;
 	}
 
-	function openPriceModal() {
-		priceValue = data.subscriptionPrice || 7;
-		priceScope = 'new';
-		priceOpen = true;
-	}
-
 	function statusLabel(item: UserRow): string {
 		const summary = item.subscription;
 		if (!summary) return 'Нет подписки';
@@ -481,9 +464,9 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2 self-start">
-			<Button variant="outline" size="sm" class="gap-1" onclick={openPriceModal}>
+			<Button href={resolve('/admin/subscriptions')} variant="outline" size="sm" class="gap-1">
 				<Wallet class="h-3.5 w-3.5" />
-				Цена дня: {data.subscriptionPrice} ₽
+				Тарифы и автоподписка
 			</Button>
 			<Button href={resolve('/admin/users/integrations')} variant="outline" size="sm" class="gap-1">
 				<Settings2 class="h-3.5 w-3.5" />
@@ -558,65 +541,6 @@
 					</Button>
 				</div>
 			</div>
-		</CardContent>
-	</Card>
-
-	<Card class="border-border/60">
-		<CardHeader class="pb-3">
-			<CardTitle class="flex items-center gap-2 text-base">
-				<Gift class="h-4 w-4 text-emerald-500" />
-				Подписка новым пользователям
-			</CardTitle>
-		</CardHeader>
-		<CardContent>
-			<form
-				method="POST"
-				action="?/setNewUserGrant"
-				use:autosave={{ delay: 900 }}
-				use:enhance={() => {
-					return async ({ update }) => {
-						await update();
-					};
-				}}
-				class="space-y-4"
-			>
-				<input type="hidden" name="enabled" value={autoGrantEnabled ? 'true' : 'false'} />
-				<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-					<label class="flex min-w-0 cursor-pointer items-start gap-3">
-						<Switch
-							bind:checked={autoGrantEnabled}
-							aria-label="Выдавать подписку всем новым пользователям"
-						/>
-						<span>
-							<span class="block text-sm font-medium"
-								>Выдавать подписку всем новым пользователям</span
-							>
-							<span class="mt-0.5 block text-[11px] text-muted-foreground">
-								Срабатывает при регистрации нового аккаунта.
-							</span>
-						</span>
-					</label>
-					<div class="flex shrink-0 items-end gap-2">
-						<label class="space-y-1 text-[11px] text-muted-foreground">
-							<span>Сколько дней</span>
-							<Input
-								name="days"
-								type="number"
-								min={1}
-								max={36500}
-								step={1}
-								bind:value={autoGrantDays}
-								class="w-28"
-								aria-label="Количество дней подписки новым пользователям"
-							/>
-						</label>
-					</div>
-				</div>
-				<p class="text-[11px] text-muted-foreground">
-					При включении каждый новый пользователь получит указанное количество дней подписки.
-					Минимум — 1 день.
-				</p>
-			</form>
 		</CardContent>
 	</Card>
 
@@ -774,6 +698,11 @@
 											<span
 												class="rounded-full border border-violet-500/20 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
 												>Админ</span
+											>
+										{:else if item.role === 'author'}
+											<span
+												class="rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+												>Автор</span
 											>
 										{/if}
 										<span
@@ -1554,87 +1483,6 @@
 			</div>
 		</form>
 	{/if}
-</BaseModal>
-
-<BaseModal
-	bind:open={priceOpen}
-	title="Стоимость дня подписки"
-	description="Настройка цены для ручных донатов и подписок."
-	widthClass="sm:max-w-lg"
-	onClose={() => (priceOpen = false)}
->
-	<form
-		method="POST"
-		action="?/setPrice"
-		use:enhance={() => {
-			priceSubmitting = true;
-			return async ({ result, update }) => {
-				await update();
-				priceSubmitting = false;
-				if (result.type === 'success') priceOpen = false;
-			};
-		}}
-		class="space-y-4"
-	>
-		<input type="hidden" name="scope" value={priceScope} />
-		<div class="flex items-center justify-between rounded-lg border bg-muted/40 p-3 text-sm">
-			<span class="text-muted-foreground">Сейчас</span>
-			<strong>{data.subscriptionPrice} ₽ / день</strong>
-		</div>
-		<label class="block space-y-1.5 text-xs font-medium">
-			Новая цена дня, ₽
-			<Input name="newPrice" type="number" min="1" max="100000" bind:value={priceValue} />
-			<span class="block text-[11px] font-normal text-muted-foreground"
-				>Например, 10 ₽/день. Сумма доната делится на цену и округляется вниз.</span
-			>
-		</label>
-		<div class="space-y-2">
-			<p class="text-xs font-medium">Применить</p>
-			<label
-				class="flex cursor-pointer gap-2 rounded-lg border p-2.5 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-			>
-				<input type="radio" name="scopeChoice" value="new" bind:group={priceScope} class="mt-0.5" />
-				<span
-					><strong>Только для новых</strong><br /><span class="text-muted-foreground"
-						>Старые донаты и выданные дни сохраняют прежнюю цену. Новые донаты и выдачи — по новой.</span
-					></span
-				>
-			</label>
-			<label
-				class="flex cursor-pointer gap-2 rounded-lg border p-2.5 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-			>
-				<input type="radio" name="scopeChoice" value="all" bind:group={priceScope} class="mt-0.5" />
-				<span
-					><strong>Для всех ранее выданных подписок</strong><br /><span
-						class="text-muted-foreground"
-						>Оставшиеся дни активных ручных подписок пересчитываются пропорционально. Lifetime не
-						меняется.</span
-					></span
-				>
-			</label>
-		</div>
-		<div
-			class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
-		>
-			Пример: было 70 ₽ за 10 дней (7 ₽/день), цена стала 10 ₽/день. Только для новых: 70 ₽ остаются
-			10 днями, новые 140 ₽ дадут 14 дней. Для всех: оставшийся срок пересчитывается
-			пропорционально.
-		</div>
-		{#if form?.error}
-			<div
-				class="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive"
-				role="alert"
-			>
-				{form.error}
-			</div>
-		{/if}
-		<div class="flex justify-end gap-2">
-			<Button type="button" variant="outline" onclick={() => (priceOpen = false)}>Отмена</Button>
-			<Button type="submit" disabled={priceSubmitting || priceValue < 1}>
-				{priceSubmitting ? 'Сохраняем…' : 'Изменить цену'}
-			</Button>
-		</div>
-	</form>
 </BaseModal>
 
 <BaseModal

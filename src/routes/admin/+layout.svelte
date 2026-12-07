@@ -20,7 +20,8 @@
 		ChartColumn,
 		Radio,
 		Globe,
-		Users
+		Users,
+		Wallet
 	} from '@lucide/svelte';
 
 	let { data, children } = $props();
@@ -41,9 +42,10 @@
 	const navItems = [
 		{ href: '/admin', label: 'Обзор', icon: LayoutDashboard },
 		{ href: '/admin/content', label: 'Контент', icon: BookOpen },
-		{ href: '/admin/analytics', label: 'Аналитика', icon: ChartColumn },
-		{ href: '/admin/users', label: 'Пользователи', icon: Users },
 		{ href: '/admin/broadcasts', label: 'Трансляции', icon: Radio },
+		{ href: '/admin/subscriptions', label: 'Подписки', icon: Wallet },
+		{ href: '/admin/users', label: 'Пользователи', icon: Users },
+		{ href: '/admin/analytics', label: 'Аналитика', icon: ChartColumn },
 		{ href: '/admin/site', label: 'Сайт', icon: Globe }
 	];
 </script>

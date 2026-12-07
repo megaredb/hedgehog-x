@@ -55,6 +55,9 @@
 	let chatEnabled = $state(true);
 	let submitting = $state(false);
 	let formOpen = $state(false);
+	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
+	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
+	let broadcastCoverUploads = $state(untrack(() => data.featureSettings.broadcastCoverUploads));
 	let activeFilter = $state<'all' | 'live' | 'scheduled' | 'ended'>(
 		untrack(() => {
 			const value = page.url.searchParams.get('filter');
@@ -179,6 +182,61 @@
 <svelte:head><title>Трансляции | Hedgehog Admin</title></svelte:head>
 
 <div class="space-y-6">
+	<Card class="border-border/60">
+		<CardHeader class="pb-3">
+			<CardTitle class="flex items-center gap-2 text-base">
+				<Eye class="h-4 w-4 text-primary" />
+				Доступ к трансляциям
+			</CardTitle>
+			<CardDescription>
+				Глобальные флаги для community-трансляций. Не отключают проверку подписки у ведущего.
+			</CardDescription>
+		</CardHeader>
+		<CardContent>
+			<form method="POST" action="?/saveAccess" use:enhance class="space-y-4">
+				<input type="hidden" name="broadcastViewAll" value={broadcastViewAll ? 'true' : 'false'} />
+				<input
+					type="hidden"
+					name="broadcastCreateAll"
+					value={broadcastCreateAll ? 'true' : 'false'}
+				/>
+				<input
+					type="hidden"
+					name="broadcastCoverUploads"
+					value={broadcastCoverUploads ? 'true' : 'false'}
+				/>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">Смотреть всем</span>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>Открывать эфиры и записи без активной подписки.</span
+						>
+					</span>
+					<Switch bind:checked={broadcastViewAll} aria-label="Смотреть всем" />
+				</label>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">Создавать всем</span>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>Разрешать создание community-эфиров без подписки (старт всё равно требует подписку).</span
+						>
+					</span>
+					<Switch bind:checked={broadcastCreateAll} aria-label="Создавать всем" />
+				</label>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">Свои обложки</span>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>Разрешать загрузку собственной обложки для community-эфира.</span
+						>
+					</span>
+					<Switch bind:checked={broadcastCoverUploads} aria-label="Свои обложки" />
+				</label>
+				<Button type="submit" size="sm">Сохранить доступ</Button>
+			</form>
+		</CardContent>
+	</Card>
+
 	<header class="flex flex-wrap items-end justify-between gap-3">
 		<div>
 			<div class="flex items-center gap-2">
