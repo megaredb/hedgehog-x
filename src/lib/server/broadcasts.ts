@@ -100,6 +100,7 @@ export interface ChatMessage {
 	id: string;
 	userId: string | null;
 	name: string;
+	role: string;
 	avatar: string | null;
 	body: string;
 	createdAt: Date;
@@ -703,6 +704,7 @@ export async function listMessages(
 			offsetSeconds: broadcastMessages.offsetSeconds,
 			createdAt: broadcastMessages.createdAt,
 			name: user.name,
+			role: user.role,
 			image: user.image,
 			telegramAvatar: user.telegramAvatar,
 			discordAvatar: user.discordAvatar
@@ -785,6 +787,7 @@ export async function listMessages(
 			id: row.id,
 			userId: row.userId,
 			name: sanitizeDisplayName(row.name),
+			role: row.role ?? 'user',
 			avatar: row.image || row.telegramAvatar || row.discordAvatar || null,
 			body: row.body,
 			createdAt: row.createdAt,
@@ -904,6 +907,7 @@ export async function addMessage(
 	const [profile] = await db
 		.select({
 			name: user.name,
+			role: user.role,
 			image: user.image,
 			telegramAvatar: user.telegramAvatar,
 			discordAvatar: user.discordAvatar
@@ -918,6 +922,7 @@ export async function addMessage(
 			id: inserted.id,
 			userId,
 			name: sanitizeDisplayName(profile?.name),
+			role: profile?.role ?? 'user',
 			avatar: profile?.image || profile?.telegramAvatar || profile?.discordAvatar || null,
 			body,
 			createdAt: inserted.createdAt,

@@ -102,6 +102,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 			bookmarks: userBookmarks.map((bookmark) => ({
 				id: bookmark.id,
 				chapterId: bookmark.chapterId,
+				broadcastId: bookmark.broadcastId ?? null,
 				versionId: bookmark.versionId,
 				timestampSeconds: bookmark.timestampSeconds,
 				endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
@@ -195,6 +196,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const bookmarkUpdates: Array<{
 		id: string;
 		chapterId: string;
+		broadcastId: string | null;
 		versionId: string;
 		timestampSeconds: number;
 		endTimestampSeconds: number | null;
@@ -211,6 +213,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				? null
 				: time(item.endTimestampSeconds);
 		const note = typeof item?.note === 'string' ? item.note.slice(0, 500) : '';
+		const broadcastId =
+			typeof item?.broadcastId === 'string' ? text(item.broadcastId, 128) || null : null;
 		const action = item?.action === 'delete' ? 'delete' : 'upsert';
 		if (!id || (action === 'upsert' && (!chapterId || timestampSeconds === null))) {
 			if (errors.length < 5) errors.push('Invalid bookmark update');
@@ -227,6 +231,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		bookmarkUpdates.push({
 			id,
 			chapterId: chapterId ?? '',
+			broadcastId,
 			versionId: normalizeVersionId(item?.versionId),
 			timestampSeconds: timestampSeconds ?? 0,
 			endTimestampSeconds: action === 'upsert' ? endTimestampSeconds : null,
@@ -404,6 +409,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					await tx
 						.update(bookmarks)
 						.set({
+							broadcastId: item.broadcastId,
 							versionId: item.versionId,
 							timestampSeconds: item.timestampSeconds,
 							endTimestampSeconds: item.endTimestampSeconds,
@@ -415,6 +421,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						id: item.id,
 						userId: user.id,
 						chapterId: item.chapterId,
+						broadcastId: item.broadcastId,
 						versionId: item.versionId,
 						timestampSeconds: item.timestampSeconds,
 						endTimestampSeconds: item.endTimestampSeconds,

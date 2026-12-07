@@ -47,14 +47,13 @@
 	// Warm the full video once so the toggle/playback works offline too.
 	onMount(() => {
 		const warmVideos = () => {
-			for (const book of books) {
-				if (!book.bgVideo) continue;
-				// The same-origin media proxy has a real 200/CORS response and is the
-				// only candidate that can be safely replayed by the video element offline.
-				const local = sameOriginCandidate(book);
-				const [first] = getMediaUrlCandidates(book.bgVideo);
-				if (local ?? first) void cacheVideoForOffline(local ?? first);
-			}
+			// Only the first hero video is warmed; warming every showcase video
+			// competes with LCP and downloads tens of MB on first load.
+			const book = books[0];
+			if (!book?.bgVideo) return;
+			const local = sameOriginCandidate(book);
+			const [first] = getMediaUrlCandidates(book.bgVideo);
+			if (local ?? first) void cacheVideoForOffline(local ?? first);
 		};
 		// Do not compete with the initial page load for bandwidth.
 		const timer = setTimeout(warmVideos, 3000);

@@ -240,18 +240,35 @@ async function collectCacheFiles(
 }
 
 let pruningCache = false;
+let cacheIndex: Map<string, { size: number; mtimeMs: number }> | null = null;
+let cacheTotal = 0;
+
+async function ensureCacheIndex(): Promise<Map<string, { size: number; mtimeMs: number }>> {
+	if (cacheIndex) return cacheIndex;
+	const files = await collectCacheFiles(CACHE_DIR);
+	const index = new Map<string, { size: number; mtimeMs: number }>();
+	cacheTotal = 0;
+	for (const file of files) {
+		index.set(file.filePath, { size: file.size, mtimeMs: file.mtimeMs });
+		cacheTotal += file.size;
+	}
+	cacheIndex = index;
+	return index;
+}
+
 async function pruneCacheIfNeeded(): Promise<void> {
 	if (pruningCache) return;
 	pruningCache = true;
 	try {
-		const files = await collectCacheFiles(CACHE_DIR);
-		let total = files.reduce((sum, f) => sum + f.size, 0);
-		if (total <= MAX_CACHE_TOTAL_BYTES) return;
-		files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+		const index = await ensureCacheIndex();
+		if (cacheTotal <= MAX_CACHE_TOTAL_BYTES) return;
+		const files = [...index.entries()]
+			.map(([filePath, meta]) => ({ filePath, ...meta }))
+			.sort((a, b) => a.mtimeMs - b.mtimeMs);
 		for (const file of files) {
-			if (total <= MAX_CACHE_TOTAL_BYTES) break;
+			if (cacheTotal <= MAX_CACHE_TOTAL_BYTES) break;
 			await fsp.unlink(file.filePath).catch(() => {});
-			total -= file.size;
+			if (index.delete(file.filePath)) cacheTotal -= file.size;
 		}
 	} finally {
 		pruningCache = false;
@@ -268,6 +285,11 @@ async function cacheImage(key: string, bytes: Uint8Array): Promise<void> {
 		await fsp.mkdir(path.dirname(target), { recursive: true });
 		await fsp.writeFile(tmp, bytes);
 		await fsp.rename(tmp, target);
+		const index = await ensureCacheIndex();
+		const previous = index.get(target);
+		if (previous) cacheTotal -= previous.size;
+		index.set(target, { size: bytes.byteLength, mtimeMs: Date.now() });
+		cacheTotal += bytes.byteLength;
 		void pruneCacheIfNeeded();
 	} catch {
 		await fsp.unlink(tmp).catch(() => {});

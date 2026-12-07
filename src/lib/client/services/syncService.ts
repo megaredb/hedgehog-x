@@ -76,6 +76,7 @@ type UserSyncPayload = {
 	bookmarks?: Array<{
 		id: string;
 		chapterId: string;
+		broadcastId?: string | null;
 		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
@@ -332,6 +333,7 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 			return {
 				id: bookmark.id,
 				chapterId: bookmark.chapterId,
+				broadcastId: bookmark.broadcastId ?? existing?.broadcastId ?? null,
 				versionId: bookmark.versionId ?? 'default',
 				timestampSeconds: bookmark.timestampSeconds,
 				endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
@@ -339,7 +341,6 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 				createdAt: bookmark.createdAt ?? 0,
 				...(existing?.broadcastId
 					? {
-							broadcastId: existing.broadcastId,
 							broadcastLive: existing.broadcastLive,
 							broadcastTitle: existing.broadcastTitle,
 							broadcastBookTitle: existing.broadcastBookTitle,

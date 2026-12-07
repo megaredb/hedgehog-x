@@ -12,6 +12,7 @@ type BookmarkUpdate =
 	| {
 			id: string;
 			chapterId: string;
+			broadcastId: string | null;
 			versionId: string;
 			timestampSeconds: number;
 			endTimestampSeconds: number | null;
@@ -31,6 +32,7 @@ function toUpdate(item: SyncItem): BookmarkUpdate | null {
 		| {
 				id?: string;
 				chapterId?: string;
+				broadcastId?: string;
 				versionId?: string;
 				timestampSeconds?: number;
 				endTimestampSeconds?: number | null;
@@ -51,6 +53,7 @@ function toUpdate(item: SyncItem): BookmarkUpdate | null {
 		return {
 			id: payload.id,
 			chapterId: payload.chapterId,
+			broadcastId: payload.broadcastId ?? null,
 			versionId: payload.versionId ?? 'default',
 			timestampSeconds: start,
 			endTimestampSeconds: end,

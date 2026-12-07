@@ -253,6 +253,7 @@ export const bookmarks = pgTable(
 		chapterId: varchar('chapter_id', { length: 128 })
 			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
+		broadcastId: varchar('broadcast_id', { length: 128 }),
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		timestampSeconds: integer('timestamp_seconds').notNull(),
 		endTimestampSeconds: integer('end_timestamp_seconds'),

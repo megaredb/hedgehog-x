@@ -12,6 +12,7 @@ export async function saveBroadcastChat(input: {
 		id: string;
 		userId: string | null;
 		name: string;
+		role?: string;
 		avatar: string | null;
 		body: string;
 		createdAt: Date | string;
@@ -31,6 +32,7 @@ export async function saveBroadcastChat(input: {
 		id: message.id,
 		userId: message.userId,
 		name: message.name,
+		role: message.role,
 		avatar: message.avatar,
 		body: message.body,
 		createdAt:

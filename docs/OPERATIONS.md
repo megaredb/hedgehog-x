@@ -121,7 +121,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0052
+pnpm db:migrate      # 0000–0053
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -162,7 +162,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 53 миграции `0000–0052`; `0005` — no-op.
+- 54 миграции `0000–0053`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -174,7 +174,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0052                   |
+| `pnpm db:migrate`  | Применяет 0000–0053                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |

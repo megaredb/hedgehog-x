@@ -64,6 +64,7 @@
 		id: string;
 		userId: string | null;
 		name: string;
+		role?: string;
 		avatar: string | null;
 		body: string;
 		createdAt: Date | string;
@@ -2554,6 +2555,17 @@
 										<div class="min-w-0 flex-1">
 											<div class="flex items-center gap-1.5">
 												<span class="truncate text-[11px] font-semibold">{message.name}</span>
+												{#if message.role === 'admin'}
+													<span
+														class="rounded-full border border-violet-500/20 bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300"
+														>Админ</span
+													>
+												{:else if message.role === 'author'}
+													<span
+														class="rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 dark:text-sky-300"
+														>Автор</span
+													>
+												{/if}
 
 												{#if kind === 'published'}<span
 														class="ml-auto shrink-0 font-mono text-[9px] text-muted-foreground"
