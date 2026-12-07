@@ -16,6 +16,8 @@
 	import VolumeCreateDialog from '$lib/components/admin/content/VolumeCreateDialog.svelte';
 	import VolumeForm from '$lib/components/admin/content/VolumeForm.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
+	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
+	import { Switch } from '$lib/components/ui/switch';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -54,6 +56,7 @@
 		Play,
 		Plus,
 		Search,
+		Upload,
 		X
 	} from '@lucide/svelte';
 	import type {
@@ -66,6 +69,20 @@
 	} from '$lib/components/admin/content/types';
 
 	let { data } = $props();
+
+	const MB = 1024 * 1024;
+	let imageMaxMb = $state(Math.round(untrack(() => data.uploadSettings.imageMaxBytes) / MB));
+	let audioMaxMb = $state(Math.round(untrack(() => data.uploadSettings.audioMaxBytes) / MB));
+	let videoMaxMb = $state(Math.round(untrack(() => data.uploadSettings.videoMaxBytes) / MB));
+	let documentMaxMb = $state(Math.round(untrack(() => data.uploadSettings.documentMaxBytes) / MB));
+	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
+	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
+	let mediaPickerOpen = $state(false);
+
+	function handleMediaSelect(file: { url: string }) {
+		completionAudioUrl = file.url;
+		mediaPickerOpen = false;
+	}
 
 	let bookDialog = $state<{ book: AdminBook | null } | null>(null);
 	let volumeDialogOpen = $state(false);
@@ -638,6 +655,78 @@
 			</Button>
 		</div>
 	</header>
+
+	<details class="rounded-xl border border-border/60 bg-card">
+		<summary class="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
+			<Upload class="h-4 w-4 text-primary" />
+			Медиа и загрузки
+		</summary>
+		<div class="space-y-6 border-t border-border/50 p-4">
+			<form method="POST" action="?/saveUploadSettings" use:enhance class="space-y-3">
+				<p class="text-xs text-muted-foreground">
+					Максимальный размер файлов в мегабайтах для R2 и форм загрузки.
+				</p>
+				<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+					<label class="space-y-1 text-xs">
+						Изображения
+						<Input name="imageMaxMb" type="number" min="1" max="2048" bind:value={imageMaxMb} />
+					</label>
+					<label class="space-y-1 text-xs">
+						Аудио
+						<Input name="audioMaxMb" type="number" min="1" max="2048" bind:value={audioMaxMb} />
+					</label>
+					<label class="space-y-1 text-xs">
+						Видео
+						<Input name="videoMaxMb" type="number" min="1" max="2048" bind:value={videoMaxMb} />
+					</label>
+					<label class="space-y-1 text-xs">
+						Документы
+						<Input
+							name="documentMaxMb"
+							type="number"
+							min="1"
+							max="2048"
+							bind:value={documentMaxMb}
+						/>
+					</label>
+				</div>
+				<Button type="submit" size="sm">Сохранить лимиты</Button>
+			</form>
+
+			<form method="POST" action="?/saveCompletionAudioSettings" use:enhance class="space-y-3">
+				<p class="text-xs text-muted-foreground">
+					Звук, который играет при открытии окна после последней главы тома.
+				</p>
+				<input type="hidden" name="completionAudioEnabled" value={String(completionAudioEnabled)} />
+				<label class="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+					<span>Проигрывать аудио</span>
+					<Switch bind:checked={completionAudioEnabled} aria-label="Проигрывать аудио" />
+				</label>
+				<div class="flex flex-col gap-2 sm:flex-row">
+					<Input
+						name="completionAudioUrl"
+						bind:value={completionAudioUrl}
+						maxlength={1024}
+						placeholder="/api/media/audio/..."
+						class="font-mono text-xs"
+					/>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onclick={() => (mediaPickerOpen = true)}
+					>
+						Выбрать из R2
+					</Button>
+				</div>
+				{#if completionAudioUrl}
+					<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
+				{/if}
+				<Button type="submit" size="sm">Сохранить аудио</Button>
+			</form>
+			<R2FilePicker bind:open={mediaPickerOpen} type="audio" onSelect={handleMediaSelect} />
+		</div>
+	</details>
 
 	<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
 		<div class="relative w-full max-w-xl">

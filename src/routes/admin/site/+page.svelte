@@ -46,7 +46,6 @@
 		Sparkles,
 		Trash2,
 		Trophy,
-		Upload,
 		UserRound,
 		Users,
 		Wallet
@@ -100,7 +99,6 @@
 	let pickerOpen = $state(false);
 	let pickerType = $state<'image' | 'video' | 'audio'>('image');
 	let pickerBannerId = $state<string | null>(null);
-	let pickerTarget = $state<'ad' | 'completion'>('ad');
 	const selectedBanner = $derived(
 		adSettings.banners.find((banner) => banner.id === selectedBannerId) ??
 			adSettings.banners[0] ??
@@ -111,13 +109,6 @@
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
 	);
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
-	const MB = 1024 * 1024;
-	let imageMaxMb = $state(Math.round(untrack(() => data.uploadSettings.imageMaxBytes) / MB));
-	let audioMaxMb = $state(Math.round(untrack(() => data.uploadSettings.audioMaxBytes) / MB));
-	let videoMaxMb = $state(Math.round(untrack(() => data.uploadSettings.videoMaxBytes) / MB));
-	let documentMaxMb = $state(Math.round(untrack(() => data.uploadSettings.documentMaxBytes) / MB));
-	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
-	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -334,23 +325,12 @@
 	}
 
 	function openMediaPicker(bannerId: string, type: 'image' | 'video') {
-		pickerTarget = 'ad';
 		pickerBannerId = bannerId;
 		pickerType = type;
 		pickerOpen = true;
 	}
 
-	function openCompletionAudioPicker() {
-		pickerTarget = 'completion';
-		pickerType = 'audio';
-		pickerOpen = true;
-	}
-
 	function handleMediaSelect(file: MediaLibraryFile) {
-		if (pickerTarget === 'completion') {
-			completionAudioUrl = file.url;
-			return;
-		}
 		const banner = adSettings.banners.find((item) => item.id === pickerBannerId);
 		if (!banner) return;
 		if (pickerType === 'video') {
@@ -832,70 +812,6 @@
 
 	{#if activePage === 'settings'}
 		<Card class="border-border/60">
-			<CardHeader class="pb-3">
-				<CardTitle class="flex items-center gap-2 text-base">
-					<Radio class="h-4 w-4 text-primary" /> Аудио завершения тома
-				</CardTitle>
-				<CardDescription class="mt-1 text-xs">
-					Звук, который проигрывается при открытии окна после последней главы тома.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<form
-					method="POST"
-					action="?/saveCompletionAudioSettings"
-					use:enhance={() =>
-						async ({ update }) => {
-							await update({ reset: false });
-						}}
-					use:autosave={{ delay: 1000 }}
-					class="space-y-4"
-				>
-					<input
-						type="hidden"
-						name="completionAudioEnabled"
-						value={String(completionAudioEnabled)}
-					/>
-					<div
-						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div>
-							<p class="text-sm font-semibold">Проигрывать аудио</p>
-							<p class="text-xs text-muted-foreground">
-								Если выключено, окно завершения тома останется без звука.
-							</p>
-						</div>
-						<Switch
-							bind:checked={completionAudioEnabled}
-							aria-label="Проигрывать аудио завершения тома"
-						/>
-					</div>
-					<div class="space-y-2">
-						<Label for="completion-audio-url">Аудиофайл</Label>
-						<div class="flex flex-col gap-2 sm:flex-row">
-							<Input
-								id="completion-audio-url"
-								name="completionAudioUrl"
-								bind:value={completionAudioUrl}
-								maxlength={1024}
-								placeholder="/api/media/audio/..."
-								class="font-mono text-xs"
-							/>
-							<Button type="button" variant="outline" size="sm" onclick={openCompletionAudioPicker}>
-								Выбрать из R2
-							</Button>
-						</div>
-						{#if completionAudioUrl}
-							<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
-						{/if}
-					</div>
-
-					<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
-				</form>
-			</CardContent>
-		</Card>
-
-		<Card class="border-border/60">
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>
 					<CardTitle class="flex items-center gap-2 text-base">
@@ -983,54 +899,6 @@
 							class="w-28"
 						/>
 					</div>
-				</form>
-			</CardContent>
-		</Card>
-
-		<Card class="border-border/60">
-			<CardHeader class="pb-3">
-				<CardTitle class="flex items-center gap-2 text-base">
-					<Upload class="h-4 w-4 text-primary" /> Лимиты загрузки
-				</CardTitle>
-				<CardDescription class="mt-1 text-xs">
-					Максимальный размер файлов в мегабайтах. Лимиты применяются к загрузкам в R2 и к форме
-					пользовательской трансляции.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				<form
-					method="POST"
-					action="?/saveUploadSettings"
-					use:autosave={{ delay: 900 }}
-					class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-				>
-					<label class="space-y-1 text-xs">
-						<span class="font-medium">Изображения</span>
-						<Input type="number" name="imageMaxMb" min="1" max="2048" bind:value={imageMaxMb} />
-						<span class="text-[10px] text-muted-foreground">PNG, JPEG, WebP, GIF · МБ</span>
-					</label>
-					<label class="space-y-1 text-xs">
-						<span class="font-medium">Аудио</span>
-						<Input type="number" name="audioMaxMb" min="1" max="2048" bind:value={audioMaxMb} />
-						<span class="text-[10px] text-muted-foreground">MP3, M4A, OGG, OPUS, WAV, AAC · МБ</span
-						>
-					</label>
-					<label class="space-y-1 text-xs">
-						<span class="font-medium">Видео</span>
-						<Input type="number" name="videoMaxMb" min="1" max="2048" bind:value={videoMaxMb} />
-						<span class="text-[10px] text-muted-foreground">WebM, MP4, MOV, M4V · МБ</span>
-					</label>
-					<label class="space-y-1 text-xs">
-						<span class="font-medium">Документы</span>
-						<Input
-							type="number"
-							name="documentMaxMb"
-							min="1"
-							max="2048"
-							bind:value={documentMaxMb}
-						/>
-						<span class="text-[10px] text-muted-foreground">PDF, DOCX, XLSX, PPTX, ZIP · МБ</span>
-					</label>
 				</form>
 			</CardContent>
 		</Card>
