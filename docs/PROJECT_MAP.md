@@ -107,6 +107,7 @@
 `broadcasts/[id]`, `community`, `donors`, `downloads`, `profile`, `subscription`,
 `support`; `admin` layout/page, `admin/analytics`, `admin/broadcasts`,
 `admin/content`, `admin/site`, `admin/users`, `admin/users/integrations`,
+`admin/subscriptions`,
 `admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
 ## 4. API (34 файла, 41 обработчик)
@@ -498,7 +499,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 | Новая страница | `+page.svelte` (+ `+page.server.ts`)                                                |
 | Синхронизация  | `SyncItem.action` → сервис → flush → `/api/user/sync`                               |
 | Трансляции     | `server/broadcasts.ts`, `lib/broadcasts/domain.ts`, broadcast API, admin/broadcasts |
-| Подписки       | `server/subscriptions/*`, `/subscription`, admin/users                              |
+| Подписки       | `server/subscriptions/*`, `/subscription`, admin/subscriptions, admin/users         |
 | Сайт           | `server/site-content.ts`, `site-settings.ts`, admin/site                            |
 | Плеер          | `audio-store`, `html-audio`, provider, GlobalPlayer                                 |
 | Офлайн-аудио   | downloadManager, html-audio, service-worker                                         |
