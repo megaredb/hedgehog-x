@@ -61,18 +61,17 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_dev
           chmod 600 ~/.ssh/deploy_dev
-          if [ -n "$SSH_KNOWN_HOSTS" ]; then
-            # The secret may be either a full known_hosts line or just the
-            # public key; prefix the host in the latter case.
-            first_field=${SSH_KNOWN_HOSTS%% *}
-            if [ "$first_field" = "$SSH_HOST" ]; then
-              printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-            else
-              printf '%s %s\n' "$SSH_HOST" "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-            fi
+          if [ -z "$SSH_KNOWN_HOSTS" ]; then
+            echo "DEV_SSH_KNOWN_HOSTS is required" >&2
+            exit 1
+          fi
+          # The secret may be either a full known_hosts line or just the
+          # public key; prefix the host in the latter case.
+          first_field=${SSH_KNOWN_HOSTS%% *}
+          if [ "$first_field" = "$SSH_HOST" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
-            # Fallback until DEV_SSH_KNOWN_HOSTS is configured.
-            ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+            printf '%s %s\n' "$SSH_HOST" "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           fi
 
       - name: Upload compose file
