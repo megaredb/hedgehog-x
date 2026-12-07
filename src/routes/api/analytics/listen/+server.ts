@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { listeningSessions, dailyListeningStats, chapters, volumes } from '$lib/server/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
 	validateListenSession,
 	formatDateKey,
@@ -89,18 +89,23 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 	let rejected = rawSessions.length - validatedSessions.length;
 	let recordedSeconds = 0;
 
-	for (const session of validatedSessions) {
-		const [chapterRow] = await db
-			.select({
-				chapterId: chapters.id,
-				volumeId: chapters.volumeId,
-				bookId: volumes.bookId
-			})
-			.from(chapters)
-			.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
-			.where(eq(chapters.id, session.chapterId))
-			.limit(1);
+	// One lookup for the whole batch instead of a query per session.
+	const chapterIds = [...new Set(validatedSessions.map((session) => session.chapterId))];
+	const chapterRows = chapterIds.length
+		? await db
+				.select({
+					chapterId: chapters.id,
+					volumeId: chapters.volumeId,
+					bookId: volumes.bookId
+				})
+				.from(chapters)
+				.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
+				.where(inArray(chapters.id, chapterIds))
+		: [];
+	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
 
+	for (const session of validatedSessions) {
+		const chapterRow = chapterById.get(session.chapterId);
 		if (!chapterRow) {
 			rejected++;
 			if (validationErrors.length < 5) {

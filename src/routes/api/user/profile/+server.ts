@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import { StorageValidationError, uploadImage } from '$lib/server/storage/r2';
 import { loadUploadSettings } from '$lib/server/site-settings';
+import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { RequestHandler } from './$types';
 
 const MAX_NAME_LENGTH = 80;
@@ -19,7 +20,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'Invalid form data' }, { status: 400 });
 	}
 
-	const rawName = String(form.get('name') ?? '').trim();
+	const rawName = sanitizeDisplayName(form.get('name'), '');
 	if (rawName.length > MAX_NAME_LENGTH) {
 		return json({ error: `Имя не длиннее ${MAX_NAME_LENGTH} символов` }, { status: 400 });
 	}

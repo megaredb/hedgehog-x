@@ -20,7 +20,7 @@
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            322 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-тестов                  |                            324 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |      46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
@@ -481,7 +481,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 47 файлов, 322 теста; см. TESTING.
+- Unit: 48 файлов, 324 теста; см. TESTING.
 - E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright

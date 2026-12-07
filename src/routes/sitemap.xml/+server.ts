@@ -1,6 +1,7 @@
 import { db } from '$lib/server/db';
 import { books, volumes } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { publicOrigin } from '$lib/server/public-origin';
 import type { RequestHandler } from './$types';
 
 const escapeXml = (value: string) =>
@@ -10,7 +11,7 @@ const escapeXml = (value: string) =>
 	);
 
 export const GET: RequestHandler = async ({ url }) => {
-	const origin = url.origin;
+	const origin = publicOrigin(url);
 	const rows = await db
 		.select({ bookId: books.id, volumeId: volumes.id })
 		.from(volumes)

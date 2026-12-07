@@ -27,7 +27,7 @@ services:
       HOST_HEADER: x-forwarded-host
       ADDRESS_HEADER: x-forwarded-for
       XFF_DEPTH: 1
-      BETTER_AUTH_ALLOWED_HOSTS: ${APP_HOST:?APP_HOST is required},${APP_HOST_RU:?APP_HOST_RU is required},${BETTER_AUTH_ALLOWED_HOSTS:-localhost}
+      BETTER_AUTH_ALLOWED_HOSTS: ${APP_HOST:?APP_HOST is required},${APP_HOST_RU:?APP_HOST_RU is required}
       BETTER_AUTH_FALLBACK_URL: https://${APP_HOST:?APP_HOST is required}
       BETTER_AUTH_COOKIE_DOMAIN: ${BETTER_AUTH_COOKIE_DOMAIN:-.hedgehog-inc.one}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}

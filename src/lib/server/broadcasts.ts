@@ -17,6 +17,7 @@ import {
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
+import { sanitizeDisplayName } from '$lib/utils/display-name';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import {
 	getSubscriptionSummary,
@@ -777,13 +778,13 @@ export async function listMessages(
 		const replyTarget = row.replyToId ? replyTargetById.get(row.replyToId) : undefined;
 		const resolvedReplyToName = row.replyToId
 			? replyTarget?.userId
-				? (replyTarget.name ?? 'Гость')
+				? sanitizeDisplayName(replyTarget.name)
 				: 'Гость'
 			: null;
 		return {
 			id: row.id,
 			userId: row.userId,
-			name: row.name ?? 'Гость',
+			name: sanitizeDisplayName(row.name),
 			avatar: row.image || row.telegramAvatar || row.discordAvatar || null,
 			body: row.body,
 			createdAt: row.createdAt,
@@ -855,7 +856,7 @@ export async function addMessage(
 			)
 			.limit(1);
 		if (!target) return { message: null, error: 'reply_not_found' };
-		replyToName = target.userId ? (target.name ?? 'Гость') : 'Гость';
+		replyToName = target.userId ? sanitizeDisplayName(target.name) : 'Гость';
 		replyToBody = target.body;
 	}
 	const link = body.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? null;
@@ -916,7 +917,7 @@ export async function addMessage(
 		message: {
 			id: inserted.id,
 			userId,
-			name: profile?.name ?? 'Гость',
+			name: sanitizeDisplayName(profile?.name),
 			avatar: profile?.image || profile?.telegramAvatar || profile?.discordAvatar || null,
 			body,
 			createdAt: inserted.createdAt,

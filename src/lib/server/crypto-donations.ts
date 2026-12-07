@@ -147,18 +147,8 @@ export async function scanTonDonations(): Promise<CryptoDonationScanResult> {
 		return { scannedAddresses: addresses.size, created: 0 };
 	}
 
-	const existingTonNotes = await db
-		.select({ note: donationLedger.note })
-		.from(donationLedger)
-		.where(eq(donationLedger.source, 'ton'));
-	const knownMemos = new Set(
-		existingTonNotes.map((row) => row.note?.trim()).filter((note): note is string => Boolean(note))
-	);
-
 	let created = 0;
 	for (const item of candidates) {
-		const memo = item.memo;
-		if (memo && [...knownMemos].some((note) => note.includes(memo))) continue;
 		const amountRub = Math.floor((item.valueNano / 1_000_000_000) * rate);
 		if (amountRub <= 0) continue;
 		try {
@@ -179,7 +169,6 @@ export async function scanTonDonations(): Promise<CryptoDonationScanResult> {
 				.returning({ id: donationLedger.id });
 			if (result.length > 0) {
 				created += 1;
-				if (item.memo) knownMemos.add(item.memo);
 			}
 		} catch (error) {
 			log.warn('Failed to credit crypto donation:', error);

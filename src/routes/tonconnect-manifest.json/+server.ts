@@ -1,22 +1,13 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
+import { publicOrigin } from '$lib/server/public-origin';
 
-function publicOrigin(url: URL, request: Request): string {
-	const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-	const host = forwardedHost || request.headers.get('host') || url.host;
-	const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
-	const proto =
-		forwardedProto ||
-		(host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
-	return `${proto}://${host}`;
-}
-
-export const GET: RequestHandler = ({ url, request }) => {
-	const origin = publicOrigin(url, request);
+export const GET: RequestHandler = ({ url }) => {
+	const origin = publicOrigin(url);
 	return json(
 		{
 			url: origin,
 			name: 'HEDGEHOG.INC',
-			iconUrl: `${origin}/tonconnect-icon.png`
+			iconUrl: origin + '/tonconnect-icon.png'
 		},
 		{
 			headers: {
