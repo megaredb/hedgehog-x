@@ -205,9 +205,11 @@ export async function loadMediaSettings(force = false): Promise<MediaSettings> {
 	if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
 	const [row] = await db.select().from(siteSettings).where(eq(siteSettings.key, 'media')).limit(1);
 	const value = row ? normalizeMediaSettings(row.value) : { ...DEFAULT_MEDIA_SETTINGS };
-	// Dev often has its own R2 bucket without a public custom domain, so the
-	// direct prod CDN URL 404s. This env switch forces the app proxy instead.
-	if (process.env.MEDIA_PROXY_ENABLED === 'true') value.mediaProxyEnabled = true;
+	// Dev may have its own R2 bucket without a public custom domain. Override
+	// only the direct base (not the admin toggle), so the "Через сайт" switch
+	// continues to work; an empty value makes media use /api/media.
+	const directBaseOverride = process.env.MEDIA_DIRECT_BASE_URL;
+	if (directBaseOverride !== undefined) value.mediaDirectBaseUrl = directBaseOverride.trim();
 	cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
 	return value;
 }
