@@ -729,7 +729,6 @@
 						onclick={() => setSubscriptionFilter(tab.value)}
 					>
 						{tab.label}
-						<span class="ml-1 opacity-70">{tab.count}</span>
 					</button>
 				{/each}
 			</div>

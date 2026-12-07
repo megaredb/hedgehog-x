@@ -724,22 +724,18 @@
 							<p class="mt-1 text-[11px] text-muted-foreground">
 								От 100 ₽/мес. Доступ действует, пока активна подписка.
 							</p>
-							<Button
-								href={data.config.boostyBlogUrl}
-								target="_blank"
-								rel="noreferrer"
-								size="sm"
-								class="mt-3 gap-1">Открыть Boosty<ArrowUpRight class="h-3.5 w-3.5" /></Button
-							>
+							<p class="mt-2 text-[11px] text-muted-foreground">
+								Кнопка «Оформить на Boosty» — в шапке подписки.
+							</p>
 						</div>
 						<div class="rounded-lg border bg-background p-3">
 							<p class="text-xs font-semibold">Разовый донат</p>
 							<p class="mt-1 text-[11px] text-muted-foreground">
 								{data.price} ₽ = 1 день. После перевода администратор начислит дни.
 							</p>
-							<Button href={resolve('/support')} variant="outline" size="sm" class="mt-3 gap-1"
-								>Поддержать проект<Heart class="h-3.5 w-3.5" /></Button
-							>
+							<p class="mt-2 text-[11px] text-muted-foreground">
+								Кнопка «Поддержать проект» — в шапке подписки.
+							</p>
 						</div>
 					</CardContent>
 				</Card>
