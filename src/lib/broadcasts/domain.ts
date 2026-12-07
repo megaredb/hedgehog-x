@@ -13,6 +13,30 @@ export const ALLOWED_CHAT_LINK_HOSTS = [
 ];
 
 export type BroadcastKind = 'scheduled' | 'live' | 'ended' | 'published';
+export type ChatSubscriptionStatus = 'none' | 'active' | 'lifetime';
+
+/** Shared shape for server, client cache and the broadcast page. */
+export interface BroadcastChatMessage<TDate = Date | string> {
+	id: string;
+	userId: string | null;
+	name: string;
+	role?: string;
+	avatar: string | null;
+	body: string;
+	createdAt: TDate;
+	offsetSeconds: number;
+	subscription: ChatSubscriptionStatus;
+	replyToId?: string | null;
+	replyToName?: string | null;
+	replyToBody?: string | null;
+	linkUrl?: string | null;
+	linkTitle?: string | null;
+	linkDescription?: string | null;
+	linkImage?: string | null;
+	taggedIllustrationIds?: string[];
+	reactions?: Record<string, number>;
+	myReaction?: string | null;
+}
 
 export interface BroadcastState {
 	id: string;

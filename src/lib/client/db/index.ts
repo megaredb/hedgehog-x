@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { loadCachedSession } from '$lib/client/auth-storage';
+import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 
 export interface OfflineBook {
 	id: string;
@@ -101,25 +102,7 @@ export interface OfflineBookmark {
 	createdAt: number;
 }
 
-export interface OfflineBroadcastChatMessage {
-	id: string;
-	userId: string | null;
-	name: string;
-	role?: string;
-	avatar: string | null;
-	body: string;
-	createdAt: string;
-	offsetSeconds: number;
-	subscription: 'none' | 'active' | 'lifetime';
-	replyToId?: string | null;
-	replyToName?: string | null;
-	replyToBody?: string | null;
-	linkUrl?: string | null;
-	linkTitle?: string | null;
-	linkDescription?: string | null;
-	linkImage?: string | null;
-	reactions?: Record<string, number>;
-}
+export type OfflineBroadcastChatMessage = BroadcastChatMessage<string>;
 
 export interface OfflineBroadcastChat {
 	broadcastId: string;
