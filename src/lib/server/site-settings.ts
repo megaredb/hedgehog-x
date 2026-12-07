@@ -75,37 +75,21 @@ export function normalizeCompletionAudioSettings(value: unknown): CompletionAudi
 	};
 }
 
-let completionAudioCached: { value: CompletionAudioSettings; expiresAt: number } | null = null;
+const completionAudioCache = createSettingsCache<CompletionAudioSettings>({
+	key: 'completion-audio',
+	normalize: normalizeCompletionAudioSettings,
+	fallback: () => ({ ...DEFAULT_COMPLETION_AUDIO_SETTINGS }),
+	clone: (value) => ({ ...value })
+});
 
-export async function loadCompletionAudioSettings(force = false): Promise<CompletionAudioSettings> {
-	if (!force && completionAudioCached && completionAudioCached.expiresAt > Date.now()) {
-		return { ...completionAudioCached.value };
-	}
-	const [row] = await db
-		.select()
-		.from(siteSettings)
-		.where(eq(siteSettings.key, 'completion-audio'))
-		.limit(1);
-	const value = row
-		? normalizeCompletionAudioSettings(row.value)
-		: { ...DEFAULT_COMPLETION_AUDIO_SETTINGS };
-	completionAudioCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+export function loadCompletionAudioSettings(force = false): Promise<CompletionAudioSettings> {
+	return completionAudioCache.load(force);
 }
 
-export async function saveCompletionAudioSettings(
+export function saveCompletionAudioSettings(
 	input: CompletionAudioSettings
 ): Promise<CompletionAudioSettings> {
-	const value = normalizeCompletionAudioSettings(input);
-	await db
-		.insert(siteSettings)
-		.values({ key: 'completion-audio', value: { ...value } })
-		.onConflictDoUpdate({
-			target: siteSettings.key,
-			set: { value: { ...value }, updatedAt: new Date() }
-		});
-	completionAudioCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+	return completionAudioCache.save(input);
 }
 
 /** Clamps a requested leaderboard size into the supported range. */
@@ -119,9 +103,52 @@ export function normalizeDonorsLimit(
 }
 
 const CACHE_TTL_MS = 15_000;
-let cached: { value: MediaSettings; expiresAt: number } | null = null;
-let mirrorsCached: { value: SiteMirror[]; expiresAt: number } | null = null;
-let featuresCached: { value: FeatureSettings; expiresAt: number } | null = null;
+
+interface SettingsCacheOptions<T> {
+	key: string;
+	normalize: (value: unknown) => T;
+	fallback: () => T;
+	clone: (value: T) => T;
+	fromStored?: (value: unknown) => unknown;
+	toStored?: (value: T) => unknown;
+	afterLoad?: (value: T) => void;
+}
+
+function createSettingsCache<T>(options: SettingsCacheOptions<T>) {
+	let cached: { value: T; expiresAt: number } | null = null;
+	return {
+		async load(force = false): Promise<T> {
+			if (!force && cached && cached.expiresAt > Date.now()) return options.clone(cached.value);
+			const [row] = await db
+				.select()
+				.from(siteSettings)
+				.where(eq(siteSettings.key, options.key))
+				.limit(1);
+			const value = row
+				? options.normalize(options.fromStored ? options.fromStored(row.value) : row.value)
+				: options.fallback();
+			options.afterLoad?.(value);
+			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+			return options.clone(value);
+		},
+		async save(input: T): Promise<T> {
+			const value = options.normalize(input);
+			const stored = options.toStored ? options.toStored(value) : { ...value };
+			await db
+				.insert(siteSettings)
+				.values({ key: options.key, value: stored as Record<string, unknown> })
+				.onConflictDoUpdate({
+					target: siteSettings.key,
+					set: { value: stored as Record<string, unknown>, updatedAt: new Date() }
+				});
+			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+			return options.clone(value);
+		},
+		invalidate(): void {
+			cached = null;
+		}
+	};
+}
 
 function cleanBaseUrl(value: unknown): string {
 	if (typeof value !== 'string' || !value.trim()) return '';
@@ -201,70 +228,54 @@ export function directMediaUrl(settings: MediaSettings, key: string): string | n
 	return `${settings.mediaDirectBaseUrl}/${encodedKey}`;
 }
 
-export async function loadMediaSettings(force = false): Promise<MediaSettings> {
-	if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
-	const [row] = await db.select().from(siteSettings).where(eq(siteSettings.key, 'media')).limit(1);
-	const value = row ? normalizeMediaSettings(row.value) : { ...DEFAULT_MEDIA_SETTINGS };
-	// Dev may have its own R2 bucket without a public custom domain. Override
-	// only the direct base (not the admin toggle), so the "Через сайт" switch
-	// continues to work; an empty value makes media use /api/media.
-	const directBaseOverride = process.env.MEDIA_DIRECT_BASE_URL;
-	if (directBaseOverride !== undefined) value.mediaDirectBaseUrl = directBaseOverride.trim();
-	cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return value;
+const mediaSettingsCache = createSettingsCache<MediaSettings>({
+	key: 'media',
+	normalize: normalizeMediaSettings,
+	fallback: () => ({ ...DEFAULT_MEDIA_SETTINGS }),
+	clone: (value) => ({ ...value }),
+	afterLoad: (value) => {
+		// Dev may have its own R2 bucket without a public custom domain. Override
+		// only the direct base (not the admin toggle), so the "Через сайт" switch
+		// continues to work; an empty value makes media use /api/media.
+		const directBaseOverride = process.env.MEDIA_DIRECT_BASE_URL;
+		if (directBaseOverride !== undefined) value.mediaDirectBaseUrl = directBaseOverride.trim();
+	}
+});
+
+export function loadMediaSettings(force = false): Promise<MediaSettings> {
+	return mediaSettingsCache.load(force);
 }
 
-export async function saveMediaSettings(input: MediaSettings): Promise<MediaSettings> {
-	const value = normalizeMediaSettings(input);
-	await db
-		.insert(siteSettings)
-		.values({ key: 'media', value: { ...value } })
-		.onConflictDoUpdate({
-			target: siteSettings.key,
-			set: { value: { ...value }, updatedAt: new Date() }
-		});
-	cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return value;
+export function saveMediaSettings(input: MediaSettings): Promise<MediaSettings> {
+	return mediaSettingsCache.save(input);
 }
 
 export function invalidateMediaSettingsCache(): void {
-	cached = null;
+	mediaSettingsCache.invalidate();
 }
 
-export async function loadMirrors(force = false): Promise<SiteMirror[]> {
-	if (!force && mirrorsCached && mirrorsCached.expiresAt > Date.now()) {
-		return structuredClone(mirrorsCached.value);
-	}
-	const [row] = await db
-		.select()
-		.from(siteSettings)
-		.where(eq(siteSettings.key, 'mirrors'))
-		.limit(1);
-	const raw = row?.value;
-	const value = normalizeMirrors(
-		raw && typeof raw === 'object' && 'mirrors' in raw
-			? (raw as { mirrors?: unknown }).mirrors
-			: raw
-	);
-	mirrorsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return structuredClone(value);
+const mirrorsCache = createSettingsCache<SiteMirror[]>({
+	key: 'mirrors',
+	normalize: normalizeMirrors,
+	fallback: () => structuredClone(DEFAULT_SITE_MIRRORS),
+	clone: (value) => structuredClone(value),
+	fromStored: (value) =>
+		value && typeof value === 'object' && 'mirrors' in value
+			? (value as { mirrors?: unknown }).mirrors
+			: value,
+	toStored: (value) => ({ mirrors: value })
+});
+
+export function loadMirrors(force = false): Promise<SiteMirror[]> {
+	return mirrorsCache.load(force);
 }
 
 export async function saveMirrors(input: unknown): Promise<SiteMirror[]> {
-	const value = normalizeMirrors(input);
-	await db
-		.insert(siteSettings)
-		.values({ key: 'mirrors', value: { mirrors: value } })
-		.onConflictDoUpdate({
-			target: siteSettings.key,
-			set: { value: { mirrors: value }, updatedAt: new Date() }
-		});
-	mirrorsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return structuredClone(value);
+	return mirrorsCache.save(normalizeMirrors(input));
 }
 
 export function invalidateMirrorsCache(): void {
-	mirrorsCached = null;
+	mirrorsCache.invalidate();
 }
 
 export const UPLOAD_MIN_MB = 1;
@@ -306,36 +317,23 @@ export function normalizeUploadSettings(value: unknown): UploadSettings {
 	};
 }
 
-let uploadsCached: { value: UploadSettings; expiresAt: number } | null = null;
+const uploadSettingsCache = createSettingsCache<UploadSettings>({
+	key: 'uploads',
+	normalize: normalizeUploadSettings,
+	fallback: () => ({ ...DEFAULT_UPLOAD_SETTINGS }),
+	clone: (value) => ({ ...value })
+});
 
-export async function loadUploadSettings(force = false): Promise<UploadSettings> {
-	if (!force && uploadsCached && uploadsCached.expiresAt > Date.now())
-		return { ...uploadsCached.value };
-	const [row] = await db
-		.select()
-		.from(siteSettings)
-		.where(eq(siteSettings.key, 'uploads'))
-		.limit(1);
-	const value = row ? normalizeUploadSettings(row.value) : { ...DEFAULT_UPLOAD_SETTINGS };
-	uploadsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+export function loadUploadSettings(force = false): Promise<UploadSettings> {
+	return uploadSettingsCache.load(force);
 }
 
-export async function saveUploadSettings(input: UploadSettings): Promise<UploadSettings> {
-	const value = normalizeUploadSettings(input);
-	await db
-		.insert(siteSettings)
-		.values({ key: 'uploads', value: { ...value } })
-		.onConflictDoUpdate({
-			target: siteSettings.key,
-			set: { value: { ...value }, updatedAt: new Date() }
-		});
-	uploadsCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+export function saveUploadSettings(input: UploadSettings): Promise<UploadSettings> {
+	return uploadSettingsCache.save(input);
 }
 
 export function invalidateUploadSettingsCache(): void {
-	uploadsCached = null;
+	uploadSettingsCache.invalidate();
 }
 
 export function normalizeFeatureSettings(value: unknown): FeatureSettings {
@@ -353,33 +351,21 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 	};
 }
 
-export async function loadFeatureSettings(force = false): Promise<FeatureSettings> {
-	if (!force && featuresCached && featuresCached.expiresAt > Date.now()) {
-		return { ...featuresCached.value };
-	}
-	const [row] = await db
-		.select()
-		.from(siteSettings)
-		.where(eq(siteSettings.key, 'features'))
-		.limit(1);
-	const value = row ? normalizeFeatureSettings(row.value) : { ...DEFAULT_FEATURE_SETTINGS };
-	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+const featureSettingsCache = createSettingsCache<FeatureSettings>({
+	key: 'features',
+	normalize: normalizeFeatureSettings,
+	fallback: () => ({ ...DEFAULT_FEATURE_SETTINGS }),
+	clone: (value) => ({ ...value })
+});
+
+export function loadFeatureSettings(force = false): Promise<FeatureSettings> {
+	return featureSettingsCache.load(force);
 }
 
-export async function saveFeatureSettings(input: FeatureSettings): Promise<FeatureSettings> {
-	const value = normalizeFeatureSettings(input);
-	await db
-		.insert(siteSettings)
-		.values({ key: 'features', value: { ...value } })
-		.onConflictDoUpdate({
-			target: siteSettings.key,
-			set: { value: { ...value }, updatedAt: new Date() }
-		});
-	featuresCached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-	return { ...value };
+export function saveFeatureSettings(input: FeatureSettings): Promise<FeatureSettings> {
+	return featureSettingsCache.save(input);
 }
 
 export function invalidateFeatureSettingsCache(): void {
-	featuresCached = null;
+	featureSettingsCache.invalidate();
 }
