@@ -19,7 +19,14 @@ let knownSessionUserId: string | null = loadCachedSession()?.user?.id ?? null;
 async function clearAuthPageCache(): Promise<void> {
 	if (typeof caches !== 'undefined') {
 		await caches.delete('pages-auth-cache').catch(() => {});
+		// Public SSR pages also embed personal flags (Premium badge, admin link).
+		await caches.delete('pages-cache').catch(() => {});
 	}
+}
+
+async function clearAudioLocalState(): Promise<void> {
+	const { audioStore } = await import('$lib/audio-store.svelte');
+	audioStore.clearAllLocalState();
 }
 
 async function reconcileSessionIdentity(userId: string | null): Promise<void> {
@@ -27,6 +34,7 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 		if (knownSessionUserId && knownSessionUserId !== userId) {
 			await clearSessionLocalState();
 			await clearAuthPageCache();
+			await clearAudioLocalState();
 		}
 		knownSessionUserId = userId;
 		return;
@@ -36,6 +44,7 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 		knownSessionUserId = null;
 		await clearSessionLocalState();
 		await clearAuthPageCache();
+		await clearAudioLocalState();
 	}
 }
 
@@ -246,6 +255,7 @@ export function useSession() {
 				const { historyService } = await import('./services/historyService.svelte');
 				historyService.resetActiveSession();
 				await clearSessionLocalState();
+				await clearAudioLocalState();
 				if (typeof caches !== 'undefined') {
 					await caches.delete('pages-cache').catch(() => {});
 					await caches.delete('pages-auth-cache').catch(() => {});

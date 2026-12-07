@@ -104,6 +104,22 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 		: [];
 	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
 
+	const sessionRows: (typeof listeningSessions.$inferInsert)[] = [];
+	const statRows = new Map<
+		string,
+		{
+			id: string;
+			date: string;
+			userId: string | null;
+			bookId: string;
+			chapterId: string;
+			versionId: string;
+			totalSeconds: number;
+			sessionsCount: number;
+			updatedAt: Date;
+		}
+	>();
+
 	for (const session of validatedSessions) {
 		const chapterRow = chapterById.get(session.chapterId);
 		if (!chapterRow) {
@@ -116,10 +132,13 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 
 		const resolvedVolumeId = session.volumeId || chapterRow.volumeId;
 		const resolvedBookId = session.bookId || chapterRow.bookId;
-
-		await db.insert(listeningSessions).values({
+		if (!resolvedBookId) {
+			rejected++;
+			continue;
+		}
+		sessionRows.push({
 			userId,
-			bookId: resolvedBookId,
+			bookId: resolvedBookId as string,
 			volumeId: resolvedVolumeId,
 			chapterId: session.chapterId,
 			versionId: session.versionId,
@@ -136,31 +155,47 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 			userId,
 			session.versionId
 		);
-
-		await db
-			.insert(dailyListeningStats)
-			.values({
+		const existing = statRows.get(statId);
+		if (existing) {
+			existing.totalSeconds += session.listenedSeconds;
+			existing.sessionsCount += 1;
+		} else {
+			statRows.set(statId, {
 				id: statId,
 				date: dateKey,
 				userId,
-				bookId: resolvedBookId,
+				bookId: resolvedBookId as string,
 				chapterId: session.chapterId,
 				versionId: session.versionId,
 				totalSeconds: session.listenedSeconds,
 				sessionsCount: 1,
 				updatedAt: new Date()
-			})
-			.onConflictDoUpdate({
-				target: dailyListeningStats.id,
-				set: {
-					totalSeconds: sql`${dailyListeningStats.totalSeconds} + ${session.listenedSeconds}`,
-					sessionsCount: sql`${dailyListeningStats.sessionsCount} + 1`,
-					updatedAt: new Date()
-				}
 			});
+		}
 
 		accepted++;
 		recordedSeconds += session.listenedSeconds;
+	}
+
+	if (sessionRows.length > 0) {
+		await db.transaction(async (tx) => {
+			await tx.insert(listeningSessions).values(sessionRows);
+			if (statRows.size > 0) {
+				await tx
+					.insert(dailyListeningStats)
+					.values([...statRows.values()])
+					.onConflictDoUpdate({
+						target: dailyListeningStats.id,
+						set: {
+							totalSeconds: sql.raw('daily_listening_stats.total_seconds + excluded.total_seconds'),
+							sessionsCount: sql.raw(
+								'daily_listening_stats.sessions_count + excluded.sessions_count'
+							),
+							updatedAt: new Date()
+						}
+					});
+			}
+		});
 	}
 
 	if (rejected > 0) {

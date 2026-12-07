@@ -28,6 +28,7 @@ export async function canManageCommunityBroadcast(
 	userId: string,
 	role: string | null | undefined
 ): Promise<boolean> {
-	if (isAdminRole(role)) return true;
-	return (await getSubscriptionSummary(userId)).active;
+	// Hosting must follow the same rule as creation: otherwise a user allowed
+	// by broadcastCreateAll can schedule a broadcast but cannot start or end it.
+	return canCreateCommunityBroadcast(userId, role);
 }

@@ -314,7 +314,9 @@
 	let highlightedMessageId = $state<string | null>(null);
 	let savedChatForDownload = false;
 	const downloads = useDownloads();
-	const downloadKey = $derived(audioVersionKey(broadcast.chapterId, 'default'));
+	const downloadKey = $derived(
+		audioVersionKey(broadcast.chapterId, broadcast.versionId || 'default')
+	);
 
 	const filteredParticipants = $derived(
 		participants.filter((participant) =>
@@ -510,7 +512,7 @@
 				broadcastLive: false,
 				bookId: broadcast.bookId,
 				volumeId: broadcast.volumeId,
-				versionId: 'default',
+				versionId: broadcast.versionId || 'default',
 				broadcastHref: '/broadcasts/' + broadcast.id,
 				broadcastTitle: broadcast.title,
 				broadcastBookTitle: broadcast.bookTitle,
@@ -1186,7 +1188,7 @@
 					artist: broadcast.bookTitle,
 					bookId: broadcast.bookId,
 					volumeId: broadcast.volumeId,
-					versionId: 'default',
+					versionId: broadcast.versionId || 'default',
 					duration: broadcast.durationSeconds,
 					startTime: offset > 0 ? offset : kind === 'live' ? 0.001 : undefined,
 					broadcastId: broadcast.id,

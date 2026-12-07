@@ -156,6 +156,35 @@ class AudioStore {
 		}
 	}
 
+	/** Drop the previous user's player state on logout/account switch. */
+	clearAllLocalState(): void {
+		this.isPlaying = false;
+		this.isLoading = false;
+		this.isBuffering = false;
+		htmlAudio.cleanup();
+		this.currentTrack = null;
+		this.queue = [];
+		this.currentQueueIndex = -1;
+		this.currentTime = 0;
+		this.duration = 0;
+		this.progress = 0;
+		this.bufferedTime = 0;
+		this.isError = false;
+		this.errorMessage = null;
+		this.clipStart = null;
+		this.clipEnd = null;
+		this.sleepTimerEndsAt = null;
+		this.sleepTimerEndOnTrack = false;
+		this.sleepTimerRemainingSec = 0;
+		if (canUseDOM()) {
+			try {
+				localStorage.removeItem(STORAGE_KEY);
+			} catch {
+				// Storage can be unavailable.
+			}
+		}
+	}
+
 	// ── Playback actions ────────────────────────────────────────────────────
 
 	play(): void {

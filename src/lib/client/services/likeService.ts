@@ -1,5 +1,5 @@
 import { db, type SyncItem } from '$lib/client/db';
-import { isMutationOwnedBy } from '$lib/client/db/syncState';
+import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/client/db/syncState';
 import { audioVersionKey } from '$lib/audio-version';
 import { createLogger } from '$lib/logger';
 
@@ -21,14 +21,7 @@ export function createLikeService(database = db) {
 	let isSyncing = false;
 
 	async function resolveOwner(): Promise<string | null> {
-		const meta = (
-			database as unknown as {
-				meta?: { get(key: string): Promise<{ userId?: string | null } | undefined> };
-			}
-		).meta;
-		if (!meta) return null;
-		const record = await meta.get('syncOwner');
-		return record?.userId ?? null;
+		return getOwnerIdFrom(database);
 	}
 
 	return {
