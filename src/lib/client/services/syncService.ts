@@ -285,6 +285,43 @@ async function hydrateUserSnapshot(
 	]);
 }
 
+async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
+	await Promise.allSettled([
+		progressSync.flushImmediately(),
+		progressSync.flushOfflineQueue(),
+		historyService.flushHistoryQueue(fetchFn),
+		likeService.syncLikesQueue(fetchFn),
+		flushBookmarkQueue(fetchFn)
+	]);
+}
+
+async function resolveGuestAdoption(
+	payload: UserSyncPayload,
+	userId: string,
+	localCounts: Awaited<ReturnType<typeof countLocalUserData>>,
+	fetchFn: typeof fetch
+): Promise<'merge' | 'replace'> {
+	const shouldImport =
+		payload.isNewUser === true ||
+		(await guestAdoption.ask({
+			userId,
+			accountName: payload.userName,
+			counts: localCounts
+		})) === 'import';
+
+	if (shouldImport) {
+		// Upload the snapshot first; if it fails, keep everything and retry later.
+		await pushLocalUserData(fetchFn);
+		// The snapshot already contains the state; queued guest mutations are
+		// now redundant and must not be replayed under this account.
+		await clearPendingUserActivity();
+		return 'merge';
+	}
+	await clearLocalUserData();
+	await clearPendingUserActivity();
+	return 'replace';
+}
+
 async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
 	try {
 		// Send the current in-memory position before reading the server snapshot.
@@ -316,13 +353,7 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 		// first and then re-fetch authoritative server state so replace does not
 		// drop or race local mutations.
 		if (owner?.userId === userId && pendingMutations > 0) {
-			await Promise.allSettled([
-				progressSync.flushImmediately(),
-				progressSync.flushOfflineQueue(),
-				historyService.flushHistoryQueue(fetchFn),
-				likeService.syncLikesQueue(fetchFn),
-				flushBookmarkQueue(fetchFn)
-			]);
+			await flushPendingMutations(fetchFn);
 			const refreshed = await fetchSyncSnapshot(fetchFn);
 			if (refreshed.kind === 'unauthenticated') {
 				await clearSessionLocalState();
@@ -359,28 +390,8 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 		}
 
 		if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
-			// Guest -> authenticated. New accounts may adopt automatically; for an
-			// existing account the user must explicitly choose what happens to the
-			// local data. Never silently mix guest history into an account.
-			const shouldImport =
-				payload.isNewUser === true ||
-				(await guestAdoption.ask({
-					userId,
-					accountName: payload.userName,
-					counts: localCounts
-				})) === 'import';
-
-			if (shouldImport) {
-				// Upload the snapshot first; if it fails, keep everything and retry later.
-				await pushLocalUserData(fetchFn);
-				// The snapshot already contains the state; queued guest mutations are
-				// now redundant and must not be replayed under this account.
-				await clearPendingUserActivity();
-			} else {
-				await clearLocalUserData();
-				await clearPendingUserActivity();
-				decision = 'replace';
-			}
+			// Guest -> authenticated. Never silently mix guest history into an account.
+			decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
 		}
 
 		await hydrateUserSnapshot(payload, decision);
