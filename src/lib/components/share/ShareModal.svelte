@@ -49,6 +49,7 @@
 
 	let copiedLink = $state(false);
 	let copiedText = $state(false);
+	let copyError = $state('');
 
 	let linkTimeout: ReturnType<typeof setTimeout> | null = null;
 	let textTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -149,7 +150,11 @@
 	);
 
 	async function handleCopyLink() {
-		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		copyError = '';
+		if (typeof navigator === 'undefined' || !navigator.clipboard) {
+			copyError = 'Буфер обмена недоступен. Выделите ссылку и скопируйте вручную.';
+			return;
+		}
 		try {
 			await navigator.clipboard.writeText(shareUrl);
 			copiedLink = true;
@@ -158,7 +163,7 @@
 				copiedLink = false;
 			}, 2000);
 		} catch {
-			/* ignore clipboard failure */
+			copyError = 'Не удалось скопировать. Выделите ссылку и скопируйте вручную.';
 		}
 	}
 
@@ -407,6 +412,9 @@
 					{/if}
 				</Button>
 			</div>
+			{#if copyError}
+				<p class="mt-1 text-xs text-destructive" role="alert">{copyError}</p>
+			{/if}
 		</div>
 
 		<!-- Messenger text preview -->

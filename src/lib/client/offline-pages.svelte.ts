@@ -72,7 +72,8 @@ const state = $state({
 	paused,
 	bytesDone: 0,
 	bytesTotal: 0,
-	etaSeconds: 0
+	etaSeconds: 0,
+	failed: 0
 });
 
 function offlineFetchUrl(url: string): string {
@@ -175,18 +176,21 @@ async function run(): Promise<void> {
 		const task = tasks[0];
 		state.currentPath = task.url;
 		state.currentLabel = task.label;
+		let succeeded = false;
 		try {
 			const bytes = await execute(task);
+			succeeded = true;
 			if (token === generation) {
 				if (!task.bytes && bytes > 0) state.bytesTotal += bytes;
 				state.bytesDone += task.bytes || bytes || 0;
 			}
 		} catch {
-			// Leave the task for a reconnect retry.
+			// Retried on the next run; do not count a failed task as completed.
+			if (token === generation) state.failed += 1;
 		} finally {
 			if (token === generation) {
 				tasks.shift();
-				state.completed += 1;
+				if (succeeded) state.completed += 1;
 				const elapsed = (Date.now() - startedAt) / 1000;
 				const remaining = Math.max(0, state.bytesTotal - state.bytesDone);
 				state.etaSeconds =
@@ -317,6 +321,7 @@ function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | nul
 	state.bytesDone = 0;
 	state.bytesTotal = 0;
 	state.etaSeconds = 0;
+	state.failed = 0;
 	tasks = [];
 	void prepare(authenticatedNow, isAdmin, generation, paused);
 }

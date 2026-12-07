@@ -5,7 +5,16 @@ import { books, chapters, illustrations, volumes } from '$lib/server/db/schema';
 import { loadCompletionAudioSettings } from '$lib/server/site-settings';
 import type { RequestHandler } from './$types';
 
+const MANIFEST_TTL_MS = 60_000;
+const manifestCache = new Map<string, { at: number; body: unknown }>();
+
 export const GET: RequestHandler = async ({ locals }) => {
+	const cacheKey = locals.user ? 'auth' : 'guest';
+	const cached = manifestCache.get(cacheKey);
+	if (cached && Date.now() - cached.at < MANIFEST_TTL_MS) {
+		return json(cached.body, { headers: { 'Cache-Control': 'private, no-store' } });
+	}
+
 	const [bookRows, volumeRows, chapterRows, illustrationRows, completionAudio] = await Promise.all([
 		db.select().from(books).orderBy(asc(books.sortOrder)),
 		db.select().from(volumes).orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber)),
@@ -61,55 +70,46 @@ export const GET: RequestHandler = async ({ locals }) => {
 		images.add(illustration.imageUrl);
 	}
 
-	return json(
-		{
-			version: 1,
-			generatedAt: new Date().toISOString(),
-			pages: [...pages],
-			images: [...images],
-			videos: [...videos],
-			audio: completionAudio.enabled && completionAudio.url ? [completionAudio.url] : [],
-			meta: {
-				books: bookRows.map(({ id, title, coverUrl, homeImageUrl, homeVideoUrl }) => ({
+	const body = {
+		version: 1,
+		generatedAt: new Date().toISOString(),
+		pages: [...pages],
+		images: [...images],
+		videos: [...videos],
+		audio: completionAudio.enabled && completionAudio.url ? [completionAudio.url] : [],
+		meta: {
+			books: bookRows.map(({ id, title, coverUrl, homeImageUrl, homeVideoUrl }) => ({
+				id,
+				title,
+				coverUrl,
+				homeImageUrl,
+				homeVideoUrl
+			})),
+			volumes: volumeRows.map(
+				({ id, bookId, title, volumeNumber, sortOrder, displayLabel, badgeLabel, coverUrl }) => ({
 					id,
+					bookId,
 					title,
-					coverUrl,
-					homeImageUrl,
-					homeVideoUrl
-				})),
-				volumes: volumeRows.map(
-					({ id, bookId, title, volumeNumber, sortOrder, displayLabel, badgeLabel, coverUrl }) => ({
-						id,
-						bookId,
-						title,
-						volumeNumber,
-						sortOrder,
-						displayLabel,
-						badgeLabel,
-						coverUrl
-					})
-				),
-				chapters: chapterRows.map(
-					({
-						id,
-						volumeId,
-						title,
-						chapterNumber,
-						parentChapterId,
-						partOrder,
-						durationSeconds
-					}) => ({
-						id,
-						volumeId,
-						title,
-						chapterNumber,
-						parentChapterId,
-						partOrder,
-						durationSeconds
-					})
-				)
-			}
-		},
-		{ headers: { 'Cache-Control': 'private, no-store' } }
-	);
+					volumeNumber,
+					sortOrder,
+					displayLabel,
+					badgeLabel,
+					coverUrl
+				})
+			),
+			chapters: chapterRows.map(
+				({ id, volumeId, title, chapterNumber, parentChapterId, partOrder, durationSeconds }) => ({
+					id,
+					volumeId,
+					title,
+					chapterNumber,
+					parentChapterId,
+					partOrder,
+					durationSeconds
+				})
+			)
+		}
+	};
+	manifestCache.set(cacheKey, { at: Date.now(), body });
+	return json(body, { headers: { 'Cache-Control': 'private, no-store' } });
 };

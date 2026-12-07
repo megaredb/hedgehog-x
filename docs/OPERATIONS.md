@@ -46,7 +46,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_WEBSITE_ID`                                                                                 |
 | Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                   |
 | Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT` |
-| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `COMPOSE_FILE`                                                              |
+| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`                                    |
 
 `PUBLIC_SITE_URL` читается для trusted-host в link-preview, но в
 `.env.example` отсутствует. `UMAMI_WEBSITE_ID` тоже читается, но не описан.
@@ -119,7 +119,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0050
+pnpm db:migrate      # 0000–0051
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -160,7 +160,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 47 миграций `0000–0050`; `0005` — no-op.
+- 52 миграции `0000–0051`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -172,7 +172,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0050                   |
+| `pnpm db:migrate`  | Применяет 0000–0051                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |

@@ -473,7 +473,7 @@
 		</p>
 	</header>
 
-	<div class="flex gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1">
+	<div class="flex flex-wrap gap-1 rounded-xl border bg-muted/30 p-1">
 		{#each pageTabs as tab (tab.key)}
 			{@const TabIcon = tab.icon}
 			<button

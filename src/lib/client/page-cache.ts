@@ -4,7 +4,6 @@ export const VIDEO_CACHE = 'video-cache-v2';
 const APP_ASSET_CACHE = 'app-assets';
 
 const AUTH_PAGE_PATHS: readonly RegExp[] = [
-	/^\/admin(?:\/|$)/,
 	/^\/bookmarks(?:\/|$)/,
 	/^\/history(?:\/|$)/,
 	/^\/downloads(?:\/|$)/,
@@ -16,6 +15,9 @@ const AUTH_PAGE_PATHS: readonly RegExp[] = [
 ];
 
 const NAVIGATION_DENYLIST: readonly RegExp[] = [
+	// Admin HTML contains users, subscriptions and revenue: never put it in
+	// Cache Storage, not even in the auth cache.
+	/^\/admin(?:\/|$)/,
 	/^\/api(?:\/|$)/,
 	/^\/auth(?:\/|$)/,
 	/^\/feedback(?:\/|$)/
@@ -85,11 +87,10 @@ export async function cachePage(pathname: string, authenticated: boolean): Promi
 	}
 }
 
-export function offlinePagePaths(authenticated: boolean, isAdmin = false): string[] {
+export function offlinePagePaths(authenticated: boolean): string[] {
 	const paths = [...PUBLIC_PREFETCH_PATHS];
 	if (authenticated) {
 		paths.push(...AUTH_PREFETCH_PATHS);
-		if (isAdmin) paths.push('/admin');
 	}
 	return [...new Set(paths)];
 }
@@ -104,9 +105,9 @@ export async function isPageCached(pathname: string): Promise<boolean> {
 	}
 }
 
-export async function prefetchOfflinePages(authenticated: boolean, isAdmin = false): Promise<void> {
+export async function prefetchOfflinePages(authenticated: boolean): Promise<void> {
 	if (typeof caches === 'undefined') return;
-	for (const pathname of offlinePagePaths(authenticated, isAdmin)) {
+	for (const pathname of offlinePagePaths(authenticated)) {
 		try {
 			await putPage(pageCacheName(pathname), pathname);
 		} catch {
@@ -131,6 +132,7 @@ export async function cacheVideoForOffline(url: string): Promise<void> {
 
 export const PAGE_CACHE_DENYLIST: readonly RegExp[] = [
 	...AUTH_PAGE_PATHS,
+	/^\/admin(?:\/|$)/,
 	/^\/auth(?:\/|$)/,
 	/^\/feedback(?:\/|$)/,
 	/^\/api(?:\/|$)/

@@ -81,6 +81,7 @@
 								className
 							)}
 							data-slot="audio-sleep-timer-button"
+							aria-label={tooltipLabel}
 							size={isTimerActive ? 'default' : size}
 							{variant}
 							{...dialogProps}

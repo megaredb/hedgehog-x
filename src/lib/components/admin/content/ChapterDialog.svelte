@@ -281,6 +281,9 @@
 				saveError = data?.error ?? 'Не удалось сохранить главу';
 				onToast('error', saveError);
 				await update({ reset: false });
+				if (!audioUrlValue && /аудио/i.test(saveError)) {
+					requestAnimationFrame(() => document.getElementById('chapter-audio-picker')?.focus());
+				}
 			} else {
 				saveError = 'Ошибка сервера. Попробуйте ещё раз.';
 			}
@@ -360,6 +363,7 @@
 	<div class="min-h-0 space-y-5 pr-1">
 		{#if saveError}
 			<div
+				id="chapter-save-error"
 				class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
 				role="alert"
 			>
@@ -520,10 +524,13 @@
 				<input type="hidden" name="audioUrl" value={audioUrlValue} />
 				<div class="flex flex-wrap items-center gap-2">
 					<Button
+						id="chapter-audio-picker"
 						type="button"
 						size="sm"
 						variant="outline"
 						class="gap-1.5"
+						aria-invalid={saveError && !audioUrlValue ? true : undefined}
+						aria-describedby={saveError && !audioUrlValue ? 'chapter-save-error' : undefined}
 						onclick={() => (chapterAudioPickerOpen = true)}
 					>
 						<FolderOpen class="h-3.5 w-3.5" />

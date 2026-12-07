@@ -282,7 +282,7 @@
 	audio={audioOgUrl}
 />
 
-<main class="layout-content mx-auto max-w-5xl py-4 md:py-8">
+<div class="layout-content mx-auto max-w-5xl py-4 md:py-8">
 	<!-- Volume header -->
 	<VolumeHeader
 		{volume}
@@ -413,7 +413,7 @@
 	<div class="mt-8">
 		<AdSlot placement="volume_below_chapters" />
 	</div>
-</main>
+</div>
 
 <!-- Volume completion modal -->
 <VolumeCompletionModal

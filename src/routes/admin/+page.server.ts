@@ -1,11 +1,10 @@
 import { db } from '$lib/server/db';
 import { books, volumes, chapters, illustrations } from '$lib/server/db/schema';
 import { user as userTable } from '$lib/server/db/auth.schema';
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc } from 'drizzle-orm';
 import { countActiveSubscribers } from '$lib/server/subscriptions/reports';
 import { isAdminRole } from '$lib/server/admin';
-import { dev } from '$app/environment';
-import { redirect, type Actions } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -45,18 +44,4 @@ export const load: PageServerLoad = async ({ locals }) => {
 		},
 		recentBooks
 	};
-};
-
-export const actions: Actions = {
-	makeSelfAdmin: async ({ locals }) => {
-		if (!locals.user) {
-			throw redirect(303, '/auth?from=/admin');
-		}
-		if (dev) {
-			await db.update(userTable).set({ role: 'admin' }).where(eq(userTable.id, locals.user.id));
-			locals.user.role = 'admin';
-			return { success: true };
-		}
-		return { success: false, message: 'Доступно только в режиме разработки' };
-	}
 };

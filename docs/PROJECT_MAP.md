@@ -15,14 +15,14 @@
 | Файлов `+server.ts`          |                             35 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      37 (33 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
+| Таблиц БД                    |      38 (34 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
 | Миграций                     |               52 (`0000–0051`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |              310 (311 вызовов) | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-тестов                  |                            317 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
-| E2E-тестов                   |      45 (+1 skip; 48 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
+| E2E-тестов                   |      46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
 | UI-`.svelte`                 | 158 (187 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
 | Скриптов `package.json`      |                             26 | `Object.keys(scripts).length`                                    |
@@ -35,7 +35,7 @@
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
 | `drizzle/`                                                                   | 52 миграции `0000–0051` + `meta/` (`_journal.json`)                                                                                                                                                   |
-| `e2e/`                                                                       | Playwright: 9 файлов                                                                                                                                                                                  |
+| `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                                             |
 | `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                                                                    |
@@ -108,7 +108,7 @@
 `admin/content`, `admin/site`, `admin/users`, `admin/users/integrations`,
 `admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
-## 4. API (30 файлов, 36 обработчиков)
+## 4. API (34 файла, 41 обработчик)
 
 ### 4.1. Контент, пользователь, служебное
 
@@ -165,6 +165,18 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 | `POST /api/link-preview`               | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ |
 | `GET /api/chapters/[id]/illustrations` | нет (admin видит и неопубликованные) | Тайминги иллюстраций главы                                                  |
 
+### 4.1. Публичные ссылки на фрагменты (clips)
+
+| Метод  | Путь            | Назначение                          | Доступ               |
+| ------ | --------------- | ----------------------------------- | -------------------- |
+| GET    | /bookmarks/[id] | Публичная страница фрагмента (SSR)  | только isPublic=true |
+| GET    | /api/clips      | Список ссылок текущего пользователя | auth                 |
+| POST   | /api/clips      | Создать/переиспользовать ссылку     | auth + подписка      |
+| PATCH  | /api/clips/[id] | Изменить диапазон/заметку/видимость | владелец или admin   |
+| DELETE | /api/clips/[id] | Удалить ссылку                      | владелец или admin   |
+
+Таблицы: shared_clips, shared_clip_views; миграции 0039, 0040.
+
 ## 5. Серверные модули
 
 | Файл                                | Ответственность                                                                       |
@@ -173,7 +185,7 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 | `src/lib/server/auth.ts`            | better-auth: Telegram OIDC + Discord, linking, subscription hooks, IPv4/retry, secret |
 | `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                      |
 | `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                       |
-| `db/schema.ts`                      | 30 доменных таблиц + relations                                                        |
+| `db/schema.ts`                      | 34 доменных таблиц + relations                                                        |
 | `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                |
 | `db/seed.ts`                        | 2 книги/4 тома/10 глав/4 иллюстрации; `published:true`                                |
 | `db/errors.ts`                      | `isUniqueViolation` (23505)                                                           |
@@ -466,8 +478,8 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 44 файла, 306 тестов; см. TESTING.
-- E2E: 9 файлов, 48 прогонов (+1 условный skip интеграционного); preview 4173.
+- Unit: 46 файлов, 317 тестов; см. TESTING.
+- E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
   `--workers=1`.

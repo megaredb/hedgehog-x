@@ -230,7 +230,7 @@
 				bind:this={stageEl}
 				role="application"
 				aria-label="Просмотр изображения"
-				class="fixed inset-0 flex h-screen w-screen items-center justify-center overflow-hidden"
+				class="fixed inset-0 flex h-[100dvh] w-screen items-center justify-center overflow-hidden"
 				onclick={(e) => {
 					if (e.target === e.currentTarget && !movedDuringDrag) close();
 					movedDuringDrag = false;

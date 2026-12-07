@@ -96,8 +96,24 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 	const controller = new AbortController();
 	activeDownloads.set(key, controller);
 
+	// Best effort: ask the browser to keep OPFS data instead of evicting it
+	// under storage pressure. Not supported everywhere, failure is harmless.
+	if (navigator.storage?.persist) {
+		void navigator.storage.persist().catch(() => {});
+	}
+
 	const audioUrl = download.audioUrl ?? chapter?.audioUrl;
-	if (!audioUrl) throw new Error('Audio URL is missing');
+	if (!audioUrl) {
+		await db.downloads.put({
+			...download,
+			chapterId: key,
+			status: 'error',
+			error: 'Не указан адрес аудиофайла',
+			createdAt: download.createdAt ?? Date.now()
+		});
+		activeDownloads.delete(key);
+		return;
+	}
 
 	progressMap[key] = { percentage: 0, downloadedBytes: 0, totalBytes: 0 };
 
@@ -212,6 +228,14 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 	} catch (err: unknown) {
 		if (err instanceof Error && err.name === 'AbortError') {
 			log.debug(`Download of chapter ${key} was aborted`);
+			// Do not leave the row in "downloading": it would block the queue.
+			await db.downloads.put({
+				...download,
+				chapterId: key,
+				status: 'error',
+				error: 'Загрузка отменена',
+				createdAt: download.createdAt ?? Date.now()
+			});
 		} else {
 			log.error(`Error downloading chapter ${key}:`, err);
 			await db.downloads.put({

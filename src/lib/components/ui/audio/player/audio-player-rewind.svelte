@@ -35,6 +35,7 @@
 			<Button
 				class={cn(className)}
 				data-slot="audio-rewind-button"
+				aria-label={tooltipLabel}
 				disabled={isDisabled}
 				{size}
 				{variant}

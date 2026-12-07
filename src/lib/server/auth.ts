@@ -94,10 +94,10 @@ export const auth = betterAuth({
 		additionalFields: {
 			customName: { type: 'string' },
 			customAvatar: { type: 'string' },
-			telegramAvatar: { type: 'string' },
-			telegramOidcUsername: { type: 'string' },
-			discordAvatar: { type: 'string' },
-			discordUsername: { type: 'string' },
+			telegramAvatar: { type: 'string', input: false },
+			telegramOidcUsername: { type: 'string', input: false },
+			discordAvatar: { type: 'string', input: false },
+			discordUsername: { type: 'string', input: false },
 			role: { type: 'string', defaultValue: 'user', input: false }
 		}
 	},

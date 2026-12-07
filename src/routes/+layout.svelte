@@ -12,6 +12,7 @@
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
+	import { Button } from '$lib/components/ui/button';
 	import ValueChangeOverlay from '$lib/components/overlay/ValueChangeOverlay.svelte';
 	import GuestDataAdoptionModal from '$lib/components/overlay/GuestDataAdoptionModal.svelte';
 	import { audioStore } from '$lib/audio-store.svelte';
@@ -29,6 +30,16 @@
 	const log = createLogger('SW');
 
 	let { data, children } = $props();
+	let updateReady = $state(false);
+
+	async function applyUpdate() {
+		const registration = await navigator.serviceWorker?.getRegistration();
+		if (!registration?.waiting) {
+			window.location.reload();
+			return;
+		}
+		registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+	}
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
@@ -389,6 +400,11 @@
 	// authenticated sections after login. This is also retried on reconnect.
 	$effect(() => {
 		if (!browser || !navigator.onLine) return;
+		// Respect Data Saver and metered connections: warming pages and cover
+		// images is useful, but not at the cost of the user's traffic.
+		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
+			.connection;
+		if (connection?.saveData) return;
 		const userId = session.user?.id ?? null;
 		if (lastPrefetchedUserId === userId) return;
 		lastPrefetchedUserId = userId;
@@ -423,7 +439,11 @@
 		};
 		window.addEventListener('focus', onFocus);
 		document.addEventListener('visibilitychange', onVisibility);
-		const timer = window.setInterval(refresh, 60_000);
+		// Background sync is a safety net, not a heartbeat. Skip hidden tabs so
+		// every open page no longer rewrites all Dexie tables each minute.
+		const timer = window.setInterval(() => {
+			if (document.visibilityState === 'visible') void refresh();
+		}, 300_000);
 		return () => {
 			window.removeEventListener('focus', onFocus);
 			document.removeEventListener('visibilitychange', onVisibility);
@@ -500,6 +520,22 @@
 				const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
 				log.debug('Service Worker registered successfully:', registration);
 				void registration.update();
+
+				// A new worker waits instead of taking over a live page. Offer the
+				// update only when this is an update (a controller already exists).
+				const offerIfWaiting = () => {
+					if (registration.waiting && navigator.serviceWorker.controller) updateReady = true;
+				};
+				offerIfWaiting();
+				registration.addEventListener('updatefound', () => {
+					const worker = registration.installing;
+					worker?.addEventListener('statechange', () => {
+						if (worker.state === 'installed') offerIfWaiting();
+					});
+				});
+				navigator.serviceWorker.addEventListener('controllerchange', () => {
+					if (updateReady) window.location.reload();
+				});
 			} catch (error) {
 				log.error('Service Worker registration error:', error);
 			}
@@ -590,6 +626,7 @@
 	<Tooltip.Provider delayDuration={200}>
 		<ModeWatcher defaultMode="dark" track={false} disableTransitions={false} />
 
+		<a class="skip-link" href="#main-content">Перейти к содержимому</a>
 		<div class="flex min-h-screen w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
@@ -605,10 +642,30 @@
 					{#if !page.url.pathname.startsWith('/broadcasts/')}<AppBreadcrumbs />{/if}
 				</div>
 				<!-- Page Content -->
-				<main class="page-content-transition flex-1">
+				<main id="main-content" tabindex="-1" class="page-content-transition flex-1">
 					{@render children()}
 				</main>
 				<GlobalPlayer />
+				{#if updateReady}
+					<div
+						class="fixed right-3 bottom-20 z-[120] flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
+						role="status"
+					>
+						<div class="min-w-0 flex-1">
+							<p class="text-sm font-medium">Доступна новая версия</p>
+							<p class="mt-0.5 text-xs text-muted-foreground">
+								Обновите приложение, чтобы получить исправления.
+							</p>
+						</div>
+						<Button size="sm" onclick={applyUpdate}>Обновить</Button>
+						<button
+							type="button"
+							class="text-muted-foreground hover:text-foreground"
+							aria-label="Напомнить позже"
+							onclick={() => (updateReady = false)}>×</button
+						>
+					</div>
+				{/if}
 				<GuestDataAdoptionModal />
 			</div>
 		</div>

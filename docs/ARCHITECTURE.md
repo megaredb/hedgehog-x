@@ -489,8 +489,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0050` (50 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 44 unit-файла / 309 тестов, 9 e2e-файлов / 48 прогонов.
+- Миграции `0000–0051` (52 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 46 unit-файлов / 317 тестов, 10 e2e-файлов / 49 прогонов.
 
 ## 15. Ограничения и компромиссы
 

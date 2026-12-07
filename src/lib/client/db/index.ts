@@ -279,4 +279,9 @@ db.version(7).stores({
 	history: 'id, chapterId, endedAt'
 });
 
+// v8: history lookups by chapter+version need a compound index.
+db.version(8).stores({
+	history: 'id, chapterId, versionId, endedAt, [chapterId+versionId]'
+});
+
 export { db };
