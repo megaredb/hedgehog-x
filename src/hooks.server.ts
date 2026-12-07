@@ -6,7 +6,6 @@ import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
 import { building } from '$app/environment';
 import { auth } from '$lib/server/auth';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
-import { ensureDefaultBooks } from '$lib/server/db/seed';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
 import { createLogger } from '$lib/logger';
 import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
@@ -14,17 +13,31 @@ import { isTrustedRequest } from '$lib/server/request-origin';
 
 const log = createLogger('App');
 
+// Subscription lookup runs for every authenticated request; a short TTL keeps
+// the blocked-account check without a DB round-trip on each navigation.
+const blockedCache = new Map<string, { blocked: boolean; expiresAt: number }>();
+const BLOCKED_TTL_MS = 10_000;
+
+async function isBlockedUser(userId: string): Promise<boolean> {
+	const now = Date.now();
+	const cached = blockedCache.get(userId);
+	if (cached && cached.expiresAt > now) return cached.blocked;
+	const subscription = await getSubscriptionRecord(userId).catch(() => null);
+	const blocked = Boolean(subscription?.blockedAt);
+	if (blockedCache.size > 5000) {
+		for (const [key, value] of blockedCache) {
+			if (value.expiresAt <= now) blockedCache.delete(key);
+		}
+	}
+	blockedCache.set(userId, { blocked, expiresAt: now + BLOCKED_TTL_MS });
+	return blocked;
+}
+
 export const handleError = ({ error, event }: { error: unknown; event: RequestEvent }) => {
 	recordServerError();
 	log.error(`Unhandled error on ${event.url.pathname}`, error);
 	return { message: 'Внутренняя ошибка сервера' };
 };
-
-if (!building) {
-	ensureDefaultBooks().catch((err) => {
-		console.error('[hooks.server] Failed to run initial database seed:', err);
-	});
-}
 
 const MAX_UPLOAD_REQUEST_BYTES = 520 * 1024 * 1024; // 500 MB audio + form overhead
 const MAX_PROFILE_REQUEST_BYTES = 16 * 1024 * 1024;
@@ -116,10 +129,6 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	if (!building && pathname.startsWith('/api/books')) {
-		await ensureDefaultBooks().catch(() => {});
-	}
-
 	if (!building) startCryptoDonationScanner();
 
 	const session = await auth.api.getSession({ headers: event.request.headers });
@@ -137,8 +146,8 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		};
 
 		if (!building) {
-			const subscription = await getSubscriptionRecord(session.user.id).catch(() => null);
-			if (subscription?.blockedAt) {
+			const blocked = await isBlockedUser(session.user.id);
+			if (blocked) {
 				await db
 					.delete(sessionTable)
 					.where(eq(sessionTable.userId, session.user.id))

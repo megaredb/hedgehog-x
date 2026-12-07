@@ -22,11 +22,17 @@ async function clearAuthPageCache(): Promise<void> {
 	}
 }
 
+async function clearAudioLocalState(): Promise<void> {
+	const { audioStore } = await import('$lib/audio-store.svelte');
+	audioStore.clearAllLocalState();
+}
+
 async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 	if (userId) {
 		if (knownSessionUserId && knownSessionUserId !== userId) {
 			await clearSessionLocalState();
 			await clearAuthPageCache();
+			await clearAudioLocalState();
 		}
 		knownSessionUserId = userId;
 		return;
@@ -36,6 +42,7 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 		knownSessionUserId = null;
 		await clearSessionLocalState();
 		await clearAuthPageCache();
+		await clearAudioLocalState();
 	}
 }
 
@@ -246,6 +253,7 @@ export function useSession() {
 				const { historyService } = await import('./services/historyService.svelte');
 				historyService.resetActiveSession();
 				await clearSessionLocalState();
+				await clearAudioLocalState();
 				if (typeof caches !== 'undefined') {
 					await caches.delete('pages-cache').catch(() => {});
 					await caches.delete('pages-auth-cache').catch(() => {});

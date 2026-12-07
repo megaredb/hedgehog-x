@@ -75,16 +75,16 @@
 		)}
 	>
 		<div
-			class="absolute left-0 h-full rounded-full bg-muted-foreground/40 transition-[width] duration-200"
-			style="width: {pct(bufferValue)}"
+			class="absolute left-0 h-full w-full origin-left rounded-full bg-muted-foreground/40 transition-transform duration-200"
+			style="transform: scaleX({Math.max(0, Math.min(100, bufferValue)) / 100})"
 		></div>
 
 		<div
 			class={cn(
-				'absolute left-0 h-full rounded-full bg-primary',
-				!isDragging && 'transition-[width] duration-200'
+				'absolute left-0 h-full w-full origin-left rounded-full bg-primary',
+				!isDragging && 'transition-transform duration-200'
 			)}
-			style="width: {pct(value)}"
+			style="transform: scaleX({Math.max(0, Math.min(100, value)) / 100})"
 		></div>
 
 		{#each markers as marker (marker.id)}
