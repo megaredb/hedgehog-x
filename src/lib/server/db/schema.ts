@@ -752,6 +752,7 @@ export const userCryptoWallets = pgTable(
 		addressRaw: varchar('address_raw', { length: 80 }).notNull(),
 		network: varchar('network', { length: 16 }).notNull().default('ton'),
 		appName: varchar('app_name', { length: 64 }),
+		verifiedAt: timestamp('verified_at'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(table) => [

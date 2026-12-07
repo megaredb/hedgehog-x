@@ -5,7 +5,7 @@
 	import { Check, Copy, LogOut, Loader2 } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
 	import { tonWalletBrand, updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
-	import { linkTonWallet } from '$lib/client/wallet-link';
+	import { linkTonWallet, type TonProofPayload } from '$lib/client/wallet-link';
 	import { toFriendlyTonAddress } from '$lib/utils/ton-address';
 
 	let { manifestUrl = '' }: { manifestUrl?: string } = $props();
@@ -13,6 +13,9 @@
 	type Status = 'loading' | 'ready' | 'opening' | 'error';
 	let status = $state<Status>('loading');
 	let wallet = $state<ConnectedWallet | null>(null);
+	let verified = $state(false);
+	let verifying = $state(false);
+	let submittedProof = '';
 	let error = $state('');
 	let copied = $state(false);
 	const displayAddress = $derived(wallet ? toFriendlyTonAddress(wallet.account.address) : '');
@@ -118,6 +121,7 @@
 						wallet = next;
 						publishWallet(next);
 						status = 'ready';
+						if (next) void handleConnected(next);
 					},
 					(nextError) => {
 						error = errorText(nextError);
@@ -129,6 +133,7 @@
 					wallet = client.wallet as ConnectedWallet | null;
 					publishWallet(wallet);
 					status = 'ready';
+					if (wallet) void checkVerified(wallet);
 				}
 			} catch (initError) {
 				if (!cancelled) {
@@ -154,8 +159,21 @@
 		if (!tonConnect) return;
 		error = '';
 		status = 'opening';
+		submittedProof = '';
+		verified = false;
 		try {
 			if (tonConnect.connected) await tonConnect.disconnect();
+			const response = await fetch('/api/user/wallets/proof', {
+				headers: { Accept: 'application/json' }
+			});
+			const data = (await response.json().catch(() => null)) as { nonce?: string } | null;
+			if (!response.ok || !data?.nonce) {
+				throw new Error('Не удалось получить подтверждение. Войдите и попробуйте снова.');
+			}
+			tonConnect.setConnectRequestParameters({
+				state: 'ready',
+				value: { tonProof: data.nonce }
+			});
 			await tonConnect.openModal();
 			status = 'ready';
 		} catch (connectError) {
@@ -169,6 +187,7 @@
 		try {
 			await tonConnect.disconnect();
 			wallet = null;
+			verified = false;
 			publishWallet(null);
 		} catch (disconnectError) {
 			error = errorText(disconnectError);
@@ -189,7 +208,66 @@
 	function publishWallet(next: ConnectedWallet | null) {
 		const address = next ? toFriendlyTonAddress(next.account.address) : '';
 		updateTonWallet(next ? { address, appName: next.device.appName } : null);
-		if (address) void linkTonWallet(address, next?.device.appName ?? 'TON Connect');
+		if (!next) verified = false;
+	}
+
+	function extractProof(next: ConnectedWallet): TonProofPayload | null {
+		const connectItems = (
+			next as unknown as {
+				connectItems?: { tonProof?: { proof?: TonProofPayload } };
+			}
+		).connectItems;
+		const proof = connectItems?.tonProof;
+		return proof && typeof proof === 'object' && proof.proof ? proof.proof : null;
+	}
+
+	async function handleConnected(next: ConnectedWallet) {
+		const proof = extractProof(next);
+		if (proof) {
+			await submitProof(next, proof);
+			return;
+		}
+		await checkVerified(next);
+	}
+
+	async function submitProof(next: ConnectedWallet, proof: TonProofPayload) {
+		if (submittedProof === proof.signature) return;
+		submittedProof = proof.signature;
+		verifying = true;
+		const address = toFriendlyTonAddress(next.account.address);
+		const result = await linkTonWallet(address, next.device.appName, proof);
+		verifying = false;
+		if (result.ok) {
+			verified = true;
+			error = '';
+			return;
+		}
+		verified = false;
+		error = result.error ?? 'Не удалось подтвердить кошелёк';
+	}
+
+	async function checkVerified(next: ConnectedWallet) {
+		try {
+			const response = await fetch('/api/user/wallets', {
+				headers: { Accept: 'application/json' }
+			});
+			if (!response.ok) return;
+			const data = (await response.json()) as {
+				wallets?: Array<{ address?: string; verified?: boolean }>;
+			};
+			const address = toFriendlyTonAddress(next.account.address);
+			verified = Boolean(data.wallets?.some((item) => item.address === address && item.verified));
+		} catch {
+			// Offline: keep the unverified state and offer the button.
+		}
+	}
+
+	async function verifyWallet() {
+		if (!tonConnect) return;
+		await tonConnect.disconnect();
+		wallet = null;
+		publishWallet(null);
+		await connect();
 	}
 
 	function shortAddress(address: string): string {
@@ -223,10 +301,16 @@
 				<div class="flex min-w-0 items-center gap-2">
 					<h2 class="truncate text-sm font-semibold">Кошелёк подключён</h2>
 					<span
-						class="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:inline-flex dark:border-emerald-400/20 dark:text-emerald-400"
+						class={verified
+							? 'hidden shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:inline-flex dark:border-emerald-400/20 dark:text-emerald-400'
+							: 'hidden shrink-0 items-center gap-1 rounded-full border border-amber-600/20 bg-amber-500/10 px-2 py-0.5 text-[9px] font-semibold text-amber-700 sm:inline-flex dark:border-amber-400/20 dark:text-amber-400'}
 					>
-						<span class="h-1 w-1 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
-						Подключён
+						<span
+							class={verified
+								? 'h-1 w-1 rounded-full bg-emerald-500 dark:bg-emerald-400'
+								: 'h-1 w-1 rounded-full bg-amber-500 dark:bg-amber-400'}
+						></span>
+						{verified ? 'Подтверждён' : 'Не подтверждён'}
 					</span>
 				</div>
 				<p class="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
@@ -238,6 +322,19 @@
 			</div>
 
 			<div class="flex shrink-0 items-center gap-1">
+				{#if !verified}
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="h-8 gap-1 px-2 text-[11px]"
+						disabled={verifying || status === 'opening'}
+						onclick={verifyWallet}
+					>
+						{#if verifying}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}
+						Подтвердить
+					</Button>
+				{/if}
 				<Button
 					type="button"
 					variant="ghost"

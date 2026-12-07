@@ -16,11 +16,11 @@
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      38 (34 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               52 (`0000–0051`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |               52 (`0000–0052`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
 | Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            317 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| Unit-тестов                  |                            322 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
 | E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |      46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
-| `drizzle/`                                                                   | 52 миграции `0000–0051` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `drizzle/`                                                                   | 53 миграции `0000–0052` + `meta/` (`_journal.json`)                                                                                                                                                   |
 | `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
 | `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                                             |
@@ -126,7 +126,8 @@
 | `POST /api/analytics/listen`        | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                          | Частичный приём, `accepted/rejected`                                                                                |
 | `GET /api/offline/manifest`         | нет              | —                                                                       | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
 | `GET /api/volumes/[volumeId]/stats` | нет              | —                                                                       | Общие лайки глав и прослушанные секунды тома; `chapterLikes` для списка; `public, max-age=5`                        |
-| `GET/POST /api/user/wallets`        | да               | —                                                                       | Привязка нескольких TON-кошельков; raw-адрес уникален; после привязки — скан донатов                                |
+| `GET/POST /api/user/wallets`        | да               | —                                                                       | Привязка TON-кошельков только после ton_proof; raw-адрес уникален; скан донатов только по verified_at               |
+| `GET /api/user/wallets/proof`       | да               | —                                                                       | Одноразовый nonce в HttpOnly-cookie для ton_proof                                                                   |
 | `GET /api/media/[...key]`           | нет              | safe-key (без traversal/control), MIME; Range; 10 МиБ/файл, 100 МиБ кэш | 200/206/302/416; direct/signed R2 fallback; `?proxy=1` — принудительный прокси                                      |
 | `GET /api/metrics`                  | admin или Bearer | `timingSafeEqual`                                                       | Prometheus                                                                                                          |
 | `GET /health`                       | нет              | `select 1`                                                              | 200/503                                                                                                             |
@@ -389,6 +390,8 @@ analytics, версии озвучки, видео/порядок/главная
 | `0049`   | `chapters.part_order` — явный порядок частей                                                    |
 | `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                                   |
 | `0051`   | `subscription_settings.auto_grant_new_users` / `auto_grant_days` — подписка новым пользователям |
+| `0052`   | `user_crypto_wallets.verified_at` — подтверждение владения кошельком через ton_proof            |
+| `0052`   | `user_crypto_wallets.verified_at` — подтверждение владения кошельком через ton_proof            |
 
 ### 8.7. Seed
 
@@ -478,7 +481,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 46 файлов, 317 тестов; см. TESTING.
+- Unit: 47 файлов, 322 теста; см. TESTING.
 - E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
