@@ -90,6 +90,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
 | `pnpm test:unit`           | 330 unit                     | Логика                            |
+| `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
