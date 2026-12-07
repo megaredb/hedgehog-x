@@ -25,7 +25,6 @@
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
 		Bookmark as BookmarkIcon,
-		Check,
 		Coins,
 		Image as ImageIcon,
 		Info,
@@ -46,6 +45,7 @@
 	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
+	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -2231,59 +2231,18 @@
 						{/each}
 					</div>
 				{:else if mentionMode === 'illustrations'}
-					<div
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {mobileTab !== 'chat'
-							? 'max-lg:portrait:hidden'
-							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
-					>
-						<div class="mb-2 flex items-center justify-between gap-2">
-							<button
-								type="button"
-								class="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-								onclick={cancelIllustrationPicker}
-								aria-label="Отменить выбор иллюстраций"><X class="h-4 w-4" /></button
-							>
-							<button
-								type="button"
-								class="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-semibold text-primary-foreground disabled:opacity-40"
-								disabled={selectedIllustrationIds.length === 0}
-								onclick={confirmIllustrationTags}
-								><Check class="h-3 w-3" /> Готово ({selectedIllustrationIds.length})</button
-							>
-						</div>
-						<div class="grid grid-cols-3 gap-2">
-							{#each data.images as image (image.id)}
-								<button
-									type="button"
-									class="relative overflow-hidden rounded-lg border-2 transition {selectedIllustrationIds.includes(
-										image.id
-									)
-										? 'border-primary'
-										: 'border-transparent hover:border-border'}"
-									onclick={() => toggleIllustrationTag(image.id)}
-									aria-pressed={selectedIllustrationIds.includes(image.id)}
-								>
-									<img
-										src={image.imageUrl}
-										alt={image.caption ?? ''}
-										class="aspect-square w-full object-cover {timingIllustrations &&
-										image.showAtSeconds > pageTimelineTime
-											? 'blur-xl'
-											: ''}"
-										loading="lazy"
-									/>
-									<span
-										class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[8px] text-white"
-										>{formatDuration(image.showAtSeconds)}</span
-									>
-									{#if selectedIllustrationIds.includes(image.id)}<span
-											class="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground"
-											><Check class="h-2.5 w-2.5" /></span
-										>{/if}
-								</button>
-							{/each}
-						</div>
-					</div>
+					<BroadcastIllustrationPicker
+						images={data.images}
+						selectedIds={selectedIllustrationIds}
+						{timingIllustrations}
+						{pageTimelineTime}
+						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
+							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
+						}`}
+						onCancel={cancelIllustrationPicker}
+						onConfirm={confirmIllustrationTags}
+						onToggle={toggleIllustrationTag}
+					/>
 				{:else if mentionMode === 'donate'}
 					<div
 						class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {mobileTab !== 'chat'
