@@ -1,24 +1,20 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
-	chapterIllustrations,
 	chapterAudioVersions,
 	audioVersions,
 	broadcastListeners,
 	broadcastReactions,
 	broadcastMessages,
-	broadcastProgress,
 	broadcastViews,
 	broadcasts,
 	books,
 	chapters,
-	illustrations,
 	volumes
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { isAdminRole } from '$lib/server/admin';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
-import { loadFeatureSettings } from '$lib/server/site-settings';
+import { getBroadcastIllustrations } from './broadcast-illustrations';
 import {
 	getSubscriptionSummary,
 	getSubscriptionSummaries
@@ -63,7 +59,6 @@ export const CHAT_PAGE_SIZE = 30;
 
 const MAX_ACTIVE_BROADCAST_CACHE = 200;
 const MAX_LISTENER_COUNT_CACHE = 500;
-const MAX_SUBSCRIPTION_CACHE = 2000;
 const VIEW_DEDUP_WINDOW_MS = 60_000;
 
 const activeBroadcastCache = new Map<string, { value: BroadcastState; expiresAt: number }>();
@@ -309,8 +304,6 @@ export async function publishBroadcast(id: string): Promise<void> {
 	invalidateActiveBroadcastCache(id);
 }
 
-const subscriptionCache = new Map<string, { active: boolean; expiresAt: number }>();
-
 export async function loadActiveBroadcast(now = new Date()): Promise<BroadcastState | null> {
 	const rows = await db
 		.select({ id: broadcasts.id })
@@ -344,22 +337,6 @@ export async function loadActiveBroadcast(now = new Date()): Promise<BroadcastSt
 		}
 	}
 	return null;
-}
-
-export function isBroadcastHost(
-	user: { id: string; role?: string | null } | null | undefined,
-	state: { hostUserId: string | null }
-): boolean {
-	return Boolean(user && state.hostUserId && user.id === state.hostUserId);
-}
-
-export function canManageBroadcast(
-	user: { id: string; role?: string | null } | null | undefined,
-	state: { hostUserId: string | null }
-): boolean {
-	if (!user) return false;
-	if (isAdminRole(user.role)) return true;
-	return isBroadcastHost(user, state);
 }
 
 /** Host-only playback control for subscriber broadcasts. */
@@ -428,30 +405,6 @@ export async function deleteBroadcastMessage(
 		.where(and(eq(broadcastMessages.broadcastId, broadcastId), eq(broadcastMessages.id, messageId)))
 		.returning({ id: broadcastMessages.id });
 	return deleted.length > 0;
-}
-
-export async function hasBroadcastSubscription(userId: string): Promise<boolean> {
-	const cached = subscriptionCache.get(userId);
-	if (cached && cached.expiresAt > Date.now()) return cached.active;
-	const summary = await getSubscriptionSummary(userId);
-	const active = Boolean(summary.active);
-	setBoundedCache(
-		subscriptionCache,
-		userId,
-		{ active, expiresAt: Date.now() + 10_000 },
-		MAX_SUBSCRIPTION_CACHE
-	);
-	return active;
-}
-
-export async function hasBroadcastAccess(
-	currentUser: { id: string; role?: string | null } | null | undefined
-): Promise<boolean> {
-	if (!currentUser) return false;
-	if (isAdminRole(currentUser.role)) return true;
-	const features = await loadFeatureSettings();
-	if (features.broadcastViewAll) return true;
-	return hasBroadcastSubscription(currentUser.id);
 }
 
 export async function activeListenerCount(broadcastId: string, now = new Date()): Promise<number> {
@@ -537,71 +490,6 @@ export async function leaveListener(broadcastId: string, userId: string): Promis
 		.where(
 			and(eq(broadcastListeners.broadcastId, broadcastId), eq(broadcastListeners.userId, userId))
 		);
-}
-
-export interface StoredBroadcastProgress {
-	positionSeconds: number;
-	kind: 'live' | 'replay';
-	isCompleted: boolean;
-	updatedAt: Date;
-}
-
-export async function loadBroadcastProgress(
-	userId: string,
-	broadcastId: string
-): Promise<StoredBroadcastProgress | null> {
-	const [row] = await db
-		.select({
-			positionSeconds: broadcastProgress.positionSeconds,
-			kind: broadcastProgress.kind,
-			isCompleted: broadcastProgress.isCompleted,
-			updatedAt: broadcastProgress.updatedAt
-		})
-		.from(broadcastProgress)
-		.where(
-			and(eq(broadcastProgress.userId, userId), eq(broadcastProgress.broadcastId, broadcastId))
-		)
-		.limit(1);
-	if (!row) return null;
-	return { ...row, kind: row.kind === 'live' ? 'live' : 'replay' };
-}
-
-/** Upsert progress: last-write-wins for replay so seeking backwards and re-watching work. */
-export async function saveBroadcastProgress(params: {
-	userId: string;
-	broadcastId: string;
-	kind: 'live' | 'replay';
-	positionSeconds: number;
-	isCompleted: boolean;
-}): Promise<void> {
-	const now = new Date();
-	await db
-		.insert(broadcastProgress)
-		.values({
-			userId: params.userId,
-			broadcastId: params.broadcastId,
-			kind: params.kind,
-			positionSeconds: params.positionSeconds,
-			isCompleted: params.isCompleted,
-			updatedAt: now
-		})
-		.onConflictDoUpdate({
-			target: [broadcastProgress.userId, broadcastProgress.broadcastId],
-			set:
-				params.kind === 'replay'
-					? {
-							kind: params.kind,
-							positionSeconds: params.positionSeconds,
-							isCompleted: params.isCompleted,
-							updatedAt: now
-						}
-					: {
-							kind: params.kind,
-							positionSeconds: sql`GREATEST(${broadcastProgress.positionSeconds}, ${params.positionSeconds})`,
-							isCompleted: sql`${broadcastProgress.isCompleted} OR ${params.isCompleted}`,
-							updatedAt: now
-						}
-		});
 }
 
 export async function recordBroadcastView(
@@ -943,27 +831,15 @@ export async function broadcastViewerCount(broadcastId: string): Promise<number>
 	return Number(row?.value ?? 0);
 }
 
-export async function getChapterIllustrations(chapterId: string) {
-	return db
-		.select({
-			id: chapterIllustrations.id,
-			imageUrl: illustrations.imageUrl,
-			caption: illustrations.caption,
-			showAtSeconds: chapterIllustrations.showAtSeconds,
-			sortOrder: chapterIllustrations.sortOrder
-		})
-		.from(chapterIllustrations)
-		.innerJoin(illustrations, eq(illustrations.id, chapterIllustrations.illustrationId))
-		.where(eq(chapterIllustrations.chapterId, chapterId))
-		.orderBy(asc(chapterIllustrations.showAtSeconds), asc(chapterIllustrations.sortOrder));
-}
-
-export async function getBroadcastIllustrations(broadcastId: string) {
-	const [broadcast] = await db
-		.select({ chapterId: broadcasts.chapterId })
-		.from(broadcasts)
-		.where(eq(broadcasts.id, broadcastId))
-		.limit(1);
-	if (!broadcast) return [];
-	return getChapterIllustrations(broadcast.chapterId);
-}
+export { getBroadcastIllustrations, getChapterIllustrations } from './broadcast-illustrations';
+export {
+	canManageBroadcast,
+	hasBroadcastAccess,
+	hasBroadcastSubscription,
+	isBroadcastHost
+} from './broadcast-access';
+export {
+	loadBroadcastProgress,
+	saveBroadcastProgress,
+	type StoredBroadcastProgress
+} from './broadcast-progress';
