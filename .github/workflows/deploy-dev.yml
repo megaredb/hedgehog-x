@@ -82,6 +82,13 @@ jobs:
           ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" 'mkdir -p /home/deployer/hedgehog-x-dev'
           scp -i ~/.ssh/deploy_dev deploy/dev/compose.yaml "$SSH_USER@$SSH_HOST:/home/deployer/hedgehog-x-dev/compose.yaml"
 
+      - name: Free disk space
+        env:
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEV_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_dev "$SSH_USER@$SSH_HOST" "docker image prune -af >/dev/null 2>&1 || true; docker builder prune -af >/dev/null 2>&1 || true; df -h / /var/lib/docker 2>/dev/null || df -h /"
+
       - name: Pull and restart app
         env:
           SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
