@@ -47,6 +47,7 @@
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
 	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
 	import BroadcastAccessGate from '$lib/components/broadcasts/BroadcastAccessGate.svelte';
+	import BroadcastMobileTabs from '$lib/components/broadcasts/BroadcastMobileTabs.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import { linkFromText } from '$lib/broadcasts/chat-view';
@@ -1633,41 +1634,13 @@
 				{/if}
 			</div>
 		{/if}
-		<div
-			class="absolute inset-x-2 top-2 z-40 hidden items-center gap-0.5 rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
-		>
-			{#each [['overview', 'Обзор', ImageIcon], ['illustrations', 'Иллюстрации', ImageIcon], ['chat', 'Чат', MessageCircle], ['info', 'Инфо', Info], ['donate', 'Донат', Coins]] as const as [key, label, Icon] (key)}
-				<button
-					type="button"
-					class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
-					key
-						? 'bg-white/20'
-						: 'text-white/70 hover:bg-white/10'}"
-					onclick={() => setMobileTab(key)}
-					aria-label={label}><Icon class="h-3 w-3 shrink-0" /> {label}</button
-				>
-			{/each}
-			{#if isHost}
-				<button
-					type="button"
-					class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
-					'bookmarks'
-						? 'bg-white/20'
-						: 'text-white/70 hover:bg-white/10'}"
-					onclick={() => setMobileTab('bookmarks')}
-					aria-label="Закладки"><BookmarkIcon class="h-3 w-3 shrink-0" /> Закладки</button
-				>
-			{/if}
-			<button
-				type="button"
-				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"
-				onclick={toggleExpanded}
-				aria-label={isExpanded ? 'Выйти из полноэкранного режима' : 'На весь экран'}
-				>{#if isExpanded}<Minimize2 class="h-4 w-4" />{:else}<Maximize2
-						class="h-4 w-4"
-					/>{/if}</button
-			>
-		</div>
+		<BroadcastMobileTabs
+			{mobileTab}
+			{isHost}
+			{isExpanded}
+			onSelect={setMobileTab}
+			onToggleExpanded={toggleExpanded}
+		/>
 		<div
 			class="relative z-10 flex h-full min-h-0 flex-col gap-2 p-2 pt-14 sm:gap-3 sm:p-3 lg:flex-row lg:pr-3 landscape:flex-row landscape:pt-2"
 		>
