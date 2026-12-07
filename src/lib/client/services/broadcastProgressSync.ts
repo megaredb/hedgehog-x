@@ -18,6 +18,7 @@ class BroadcastProgressSyncService {
 	private ownerPromise: Promise<string | null> | null = null;
 	private cachedOwnerId: string | null = null;
 	private hasCachedOwner = false;
+	private flushing = false;
 
 	constructor() {
 		if (typeof window === 'undefined') return;
@@ -69,6 +70,16 @@ class BroadcastProgressSyncService {
 	}
 
 	async flush(): Promise<void> {
+		if (this.flushing) return;
+		this.flushing = true;
+		try {
+			await this.flushNow();
+		} finally {
+			this.flushing = false;
+		}
+	}
+
+	private async flushNow(): Promise<void> {
 		if (this.timer) {
 			clearTimeout(this.timer);
 			this.timer = null;

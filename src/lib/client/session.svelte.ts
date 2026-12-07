@@ -243,6 +243,8 @@ export function useSession() {
 			} finally {
 				// Local personal data must never survive into a guest session or
 				// another account, even if the server signOut failed offline.
+				const { historyService } = await import('./services/historyService.svelte');
+				historyService.resetActiveSession();
 				await clearSessionLocalState();
 				if (typeof caches !== 'undefined') {
 					await caches.delete('pages-cache').catch(() => {});

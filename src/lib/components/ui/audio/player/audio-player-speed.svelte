@@ -38,6 +38,7 @@
 						<Button
 							class={cn('hidden md:flex', className)}
 							data-slot="audio-speed-button"
+							aria-label={tooltipLabel}
 							{size}
 							{variant}
 							{...dropdownProps}

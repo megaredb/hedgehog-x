@@ -102,7 +102,7 @@
 	{/each}
 </svelte:head>
 
-<main class="layout-content py-4 md:py-8">
+<div class="layout-content py-4 md:py-8">
 	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 		<div>
 			<h1 class="text-4xl font-extrabold tracking-tight">
@@ -236,4 +236,4 @@
 	<div class="mt-8">
 		<AdSlot placement="book_below_volumes" />
 	</div>
-</main>
+</div>

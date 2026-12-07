@@ -40,6 +40,7 @@
 			<Button
 				class={cn(className)}
 				data-slot="audio-fast-forward-button"
+				aria-label={tooltipLabel}
 				disabled={isDisabled}
 				{size}
 				{variant}

@@ -6,6 +6,7 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { strings } from '$lib/constants/strings';
+	import { pluralRu } from '$lib/utils/plural';
 
 	let { data }: { data: PageData } = $props();
 </script>
@@ -23,7 +24,7 @@
 	{/if}
 </svelte:head>
 
-<main class="layout-content mx-auto max-w-6xl px-4 py-8">
+<div class="layout-content mx-auto max-w-6xl px-4 py-8">
 	<div class="mb-8">
 		<h1 class="text-3xl font-bold tracking-tight">{strings.nav.catalog}</h1>
 	</div>
@@ -71,13 +72,16 @@
 						<div class="flex items-center gap-4 text-xs text-muted-foreground">
 							<span class="inline-flex items-center gap-1">
 								<Layers class="h-3.5 w-3.5" />
-								{book.volumeCount} томов
+								{book.volumeCount}
+								{pluralRu(book.volumeCount, 'том', 'тома', 'томов')}
 							</span>
-							<span>{book.chapterCount} глав</span>
+							<span
+								>{book.chapterCount} {pluralRu(book.chapterCount, 'глава', 'главы', 'глав')}</span
+							>
 						</div>
 					</div>
 				</a>
 			{/each}
 		</div>
 	{/if}
-</main>
+</div>

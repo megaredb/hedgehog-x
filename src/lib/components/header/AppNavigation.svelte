@@ -426,7 +426,7 @@
 				href={resolve('/subscription')}
 				onclick={onLinkClick}
 				title={'Мой Premium — ' + premiumUntil}
-				aria-label={'Мой Premium. ' + premiumUntil}
+				aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
 				class="mx-auto mb-1 flex h-10 w-10 items-center justify-center rounded-xl shadow-sm transition hover:brightness-110 {subscriptionLifetime
 					? 'bg-amber-400 text-amber-950'
 					: 'bg-emerald-700 text-white'}"
@@ -441,7 +441,7 @@
 					? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
 					: 'bg-emerald-700 text-white'}"
 				title={premiumUntil}
-				aria-label={'Мой Premium. ' + premiumUntil}
+				aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
 			>
 				<div
 					class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
@@ -519,7 +519,9 @@
 					>
 				</div>
 				<Crown class="relative h-4 w-4 shrink-0" />
-				<span class="relative truncate text-sm font-bold tracking-tight">Мой Premium</span>
+				<span class="relative truncate text-sm font-bold tracking-tight"
+					>{subscriptionActive ? 'Мой Premium' : 'Оформить Premium'}</span
+				>
 				<ArrowUpRight class="relative ml-auto h-3.5 w-3.5 text-white/80" />
 			</a>
 		{/if}
@@ -859,7 +861,7 @@
 		</Sheet.Trigger>
 		<Sheet.Content
 			side="right"
-			showCloseButton={false}
+			aria-label="Меню"
 			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
 			style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
 		>

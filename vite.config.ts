@@ -54,7 +54,11 @@ export default defineConfig({
 				short_name: 'HEDGEHOG.INC',
 				description: 'Аудиокниги от HEDGEHOG.INC',
 				lang: 'ru',
+				dir: 'ltr',
 				display: 'standalone',
+				display_override: ['standalone', 'minimal-ui'],
+				orientation: 'any',
+				categories: ['books', 'entertainment'],
 				theme_color: '#09090b',
 				background_color: '#09090b',
 				start_url: '/',
@@ -65,14 +69,21 @@ export default defineConfig({
 						src: 'screenshot-1920x1080.webp',
 						sizes: '1920x1080',
 						type: 'image/webp',
-						form_factor: 'wide'
+						form_factor: 'wide',
+						label: 'Главная: аудиокнига дня'
 					},
 					{
 						src: 'screenshot-1170x2532.webp',
 						sizes: '1170x2532',
 						type: 'image/webp',
-						form_factor: 'narrow'
+						form_factor: 'narrow',
+						label: 'Главная на телефоне'
 					}
+				],
+				shortcuts: [
+					{ name: 'Каталог', url: '/books', description: 'Все аудиокниги' },
+					{ name: 'Трансляции', url: '/broadcasts', description: 'Эфиры и записи' },
+					{ name: 'Загрузки', url: '/downloads', description: 'Скачанные главы' }
 				],
 				icons: [
 					{ src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png', purpose: 'any' },

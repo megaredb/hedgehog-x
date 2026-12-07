@@ -20,7 +20,7 @@ services:
       SHUTDOWN_TIMEOUT: 30
       # SvelteKit default is 512K; covers admin image/audio forms.
       BODY_SIZE_LIMIT: 550M
-      DATABASE_URL: postgres://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:-mysecretpassword}@db:5432/${POSTGRES_DB:-local}
+      DATABASE_URL: postgres://${POSTGRES_USER:-root}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-local}
       # Two public hosts share one app. Let adapter-node derive the origin from
       # Traefik's forwarded headers instead of pinning a single ORIGIN.
       PROTOCOL_HEADER: x-forwarded-proto

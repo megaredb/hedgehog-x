@@ -7,7 +7,7 @@
 	<title>{page.status} | Hedgehog X</title>
 </svelte:head>
 
-<main
+<div
 	class="layout-content flex min-h-[60vh] flex-col items-center justify-center py-16 text-center"
 >
 	<p class="text-sm font-semibold tracking-widest text-muted-foreground">ОШИБКА {page.status}</p>
@@ -23,4 +23,4 @@
 	>
 		На главную
 	</a>
-</main>
+</div>

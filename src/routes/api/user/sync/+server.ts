@@ -54,10 +54,10 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 	const [userChapterLikes, userVolumeLikes, userProgress, userBookmarks, userHistory] =
 		await Promise.all([
-			db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)),
-			db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)),
-			db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)),
-			db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)),
+			db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
+			db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
+			db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)).limit(5000),
+			db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)).limit(2000),
 			db
 				.select()
 				.from(listeningHistory)

@@ -175,6 +175,11 @@
 					Входя через Telegram, вы соглашаетесь на передачу имени, username и фото профиля. Входя
 					через Discord — на передачу имени и аватара.
 				</p>
+				<p class="text-center text-xs text-muted-foreground">
+					<a class="underline" href={resolve('/privacy')}>Политика конфиденциальности</a>
+					<span aria-hidden="true"> · </span>
+					<a class="underline" href={resolve('/terms')}>Условия использования</a>
+				</p>
 			</div>
 		{/if}
 	</div>

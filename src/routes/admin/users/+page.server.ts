@@ -614,6 +614,14 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
+		const [target] = await db
+			.select({ role: user.role })
+			.from(user)
+			.where(eq(user.id, userId))
+			.limit(1);
+		if (admin.role !== 'admin' && target?.role !== 'user') {
+			return fail(403, { error: 'Только администратор может управлять подпиской персонала' });
+		}
 		const changed = await revokeManual(
 			userId,
 			admin.id,
@@ -633,6 +641,14 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
+		const [target] = await db
+			.select({ role: user.role })
+			.from(user)
+			.where(eq(user.id, userId))
+			.limit(1);
+		if (admin.role !== 'admin' && target?.role !== 'user') {
+			return fail(403, { error: 'Только администратор может управлять подпиской персонала' });
+		}
 		const changed = await restoreSubscription(
 			userId,
 			admin.id,
@@ -660,8 +676,8 @@ export const actions: Actions = {
 		if (block && userId === admin.id) {
 			return fail(400, { error: 'Нельзя заблокировать самого себя' });
 		}
-		if (block && admin.role === 'author' && target.role === 'admin') {
-			return fail(403, { error: 'Автор не может заблокировать администратора' });
+		if (block && admin.role !== 'admin' && target.role !== 'user') {
+			return fail(403, { error: 'Только администратор может блокировать персонал' });
 		}
 		await setBlocked(userId, block, admin.id, String(form.get('reason') ?? '').trim() || null);
 		return {

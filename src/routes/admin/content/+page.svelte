@@ -956,14 +956,7 @@
 									{/if}
 								</div>
 								<div class="min-w-0 flex-1">
-									<a
-										href={resolve(`/books/${book.id}` as '/')}
-										target="_blank"
-										rel="noreferrer"
-										title="Открыть книгу на сайте"
-										class="line-clamp-2 text-sm leading-tight font-semibold hover:underline"
-										onclick={(event) => event.stopPropagation()}>{book.title}</a
-									>
+									<span class="line-clamp-2 text-sm leading-tight font-semibold">{book.title}</span>
 									<p class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
 										{book.id}
 									</p>
@@ -984,6 +977,17 @@
 									{book.themeColor ? '#' + book.themeColor : 'Без темы'}
 								</span>
 								<div class="flex items-center gap-0.5">
+									<Button
+										size="icon-xs"
+										variant="ghost"
+										href={resolve(`/books/${book.id}` as '/')}
+										target="_blank"
+										rel="noreferrer"
+										title="Открыть книгу на сайте"
+										aria-label={'Открыть книгу ' + book.title + ' на сайте'}
+									>
+										<ExternalLink class="h-3 w-3" />
+									</Button>
 									<Button
 										size="icon-xs"
 										variant="ghost"
@@ -1650,7 +1654,7 @@
 						</Card>
 					{/if}
 				</div>
-			{:else if selectedBook}
+			{:else if selectedBook && data.volumes.length > 0}
 				<Card class="border-border/50">
 					<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 						<Layers class="h-9 w-9 text-muted-foreground" />

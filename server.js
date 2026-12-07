@@ -12,7 +12,11 @@ const compress = compression({ threshold: 1024 });
 
 function cacheHeaders(req, res, next) {
 	const url = (req.url ?? '').split('?')[0];
-	if (url === '/service-worker.js') {
+	if (url === '/manifest.webmanifest') {
+		// The manifest changes on every icon/name update; an hour is short enough
+		// for browsers to pick it up without hitting the origin on every load.
+		res.setHeader('Cache-Control', 'public, max-age=3600');
+	} else if (url === '/service-worker.js') {
 		// The worker must be revalidated on every load; otherwise a stale CDN
 		// copy can reference chunk hashes from an older build and never install.
 		res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

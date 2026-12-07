@@ -45,12 +45,12 @@ export interface CompletionAudioSettings {
 }
 
 export const DEFAULT_COMPLETION_AUDIO_SETTINGS: CompletionAudioSettings = {
-	enabled: true,
-	url: '/api/media/audio/volume-complete-boosty.mp3'
+	enabled: false,
+	url: ''
 };
 
 function cleanAudioUrl(value: unknown): string {
-	if (typeof value !== 'string') return DEFAULT_COMPLETION_AUDIO_SETTINGS.url;
+	if (typeof value !== 'string') return '';
 	const url = value.trim();
 	if (!url) return '';
 	if (url.startsWith('/api/media/')) return url.slice(0, 1024);
@@ -65,9 +65,13 @@ function cleanAudioUrl(value: unknown): string {
 
 export function normalizeCompletionAudioSettings(value: unknown): CompletionAudioSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+	const url = cleanAudioUrl(row.url);
+	// Legacy default pointed at a file that was never uploaded. Treat it as
+	// "disabled" so existing settings stop producing a 404 on every page.
+	const legacyMissing = url === '/api/media/audio/volume-complete-boosty.mp3';
 	return {
-		enabled: row.enabled !== false,
-		url: cleanAudioUrl(row.url)
+		enabled: row.enabled !== false && !legacyMissing && url !== '',
+		url: legacyMissing ? '' : url
 	};
 }
 

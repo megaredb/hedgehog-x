@@ -19,6 +19,7 @@ class ProgressSyncService {
 	private pendingOwner: string | null = null;
 	private pendingOwnerPromise: Promise<string | null> | null = null;
 	private readonly BATCH_INTERVAL_MS = 30000;
+	private flushing = false;
 
 	constructor() {
 		if (typeof window !== 'undefined') {
@@ -85,6 +86,18 @@ class ProgressSyncService {
 	 * queued under the original owner instead of being sent under a new session.
 	 */
 	async flushImmediately() {
+		// A second flush while the first one awaits the network used to snapshot
+		// and clear the same pending map, dropping updates. Serialise flushes.
+		if (this.flushing) return;
+		this.flushing = true;
+		try {
+			await this.flushNow();
+		} finally {
+			this.flushing = false;
+		}
+	}
+
+	private async flushNow() {
 		if (this.syncTimer) {
 			clearTimeout(this.syncTimer);
 			this.syncTimer = null;

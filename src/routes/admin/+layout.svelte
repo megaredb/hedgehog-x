@@ -17,7 +17,6 @@
 		BookOpen,
 		LayoutDashboard,
 		ArrowLeft,
-		ShieldCheck,
 		ChartColumn,
 		Radio,
 		Globe,
@@ -63,24 +62,9 @@
 					<CardDescription>У вашей учетной записи нет прав администратора.</CardDescription>
 				</CardHeader>
 				<CardContent class="space-y-4">
-					{#if data.isDev}
-						<div
-							class="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-200"
-						>
-							<strong>Режим разработки:</strong> Вы можете выдать себе права администратора нажатием кнопки
-							ниже.
-						</div>
-						<form method="POST" action="/admin?/makeSelfAdmin">
-							<Button type="submit" class="w-full gap-2">
-								<ShieldCheck class="h-4 w-4" />
-								Сделать меня администратором
-							</Button>
-						</form>
-					{:else}
-						<p class="text-center text-xs text-muted-foreground">
-							Обратитесь к главному администратору сайта для получения доступа.
-						</p>
-					{/if}
+					<p class="text-center text-xs text-muted-foreground">
+						Обратитесь к главному администратору сайта для получения доступа.
+					</p>
 
 					<Button variant="outline" href="/" class="w-full gap-2">
 						<ArrowLeft class="h-4 w-4" />
@@ -97,12 +81,16 @@
 			>
 				<div class="flex items-center gap-3">
 					<span class="text-lg font-bold tracking-tight">Hedgehog Admin</span>
-					<Badge variant="secondary" class="border-primary/20 bg-primary/10 text-primary">
-						Cloudflare R2
-					</Badge>
+					{#if data.r2Configured}
+						<Badge variant="secondary" class="border-primary/20 bg-primary/10 text-primary">
+							Cloudflare R2
+						</Badge>
+					{:else}
+						<Badge variant="destructive">R2 не настроен</Badge>
+					{/if}
 				</div>
 
-				<div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+				<div class="flex w-full flex-wrap items-center gap-2 pb-1 sm:w-auto sm:flex-nowrap sm:pb-0">
 					{#each navItems as item (item.href)}
 						{@const isActive =
 							item.href === '/admin'

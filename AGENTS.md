@@ -88,7 +88,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 310 unit                     | Логика                            |
+| `pnpm test:unit`           | 317 unit                     | Логика                            |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
@@ -304,7 +304,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (310).
+- [ ] `pnpm test:unit` (317).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -328,7 +328,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 6. Admin content/users без пагинации; поиск limit 20/30.
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
    `saveRecording && publishedAt`.
-8. CSP `unsafe-inline`; HSTS/nonce нет; CSRF-токенов нет.
+8. CSP `unsafe-inline`; HSTS есть; nonce нет; CSRF-токенов нет.
 9. `/api/user/progress/clear` и `/api/user/delete` без rate limit; delete
    проверяет Origin/Sec-Fetch-Site.
 10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total.

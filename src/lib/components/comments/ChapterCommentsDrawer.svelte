@@ -14,7 +14,7 @@
 </script>
 
 <Drawer.Root bind:open>
-	<Drawer.Content class="max-h-[85vh]">
+	<Drawer.Content class="max-h-[85dvh]">
 		<div class="mx-auto w-full max-w-2xl px-4 py-4 sm:px-6">
 			<Drawer.Header class="px-0 pt-0 text-left">
 				<div class="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -29,7 +29,7 @@
 				</Drawer.Description>
 			</Drawer.Header>
 
-			<div class="mt-4 max-h-[60vh] overflow-y-auto pb-6">
+			<div class="mt-4 max-h-[60dvh] overflow-y-auto pb-6">
 				{#if chapter}
 					<TelegramComments discussion={chapter.telegramPostUrl} />
 				{/if}

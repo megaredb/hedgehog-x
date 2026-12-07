@@ -141,6 +141,10 @@ const AUDIO_EXT_RE = /\.(?:mp3|m4a|ogg|opus|aac|wav)$/i;
 registerRoute(
 	({ request, url }) => {
 		if (request.method !== 'GET') return false;
+		// Downloaded chapters are stored once in OPFS. The download pipeline adds
+		// ?_cors=1 to bypass HTTP caches; caching that request here would keep a
+		// second full copy in Cache Storage and double the storage quota.
+		if (url.searchParams.get('_cors') === '1') return false;
 		const isAudio = request.destination === 'audio' || AUDIO_EXT_RE.test(url.pathname);
 		if (!isAudio) return false;
 		return url.origin === self.location.origin || request.mode === 'cors';
@@ -156,9 +160,31 @@ registerRoute(
 );
 
 // 4. Instant activation and root page pre-warming
+// Do not take over an open page silently: the client asks the waiting worker
+// to activate only after the user confirms the update.
 self.addEventListener('install', () => {
-	self.skipWaiting();
+	// no-op: activation is triggered by SKIP_WAITING from the page
+});
+
+self.addEventListener('message', (event) => {
+	if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 self.addEventListener('activate', (event) => {
-	event.waitUntil(self.clients.claim());
+	event.waitUntil(
+		(async () => {
+			await self.clients.claim();
+			const keep = new Set([
+				'pages-cache',
+				'pages-auth-cache',
+				'app-assets',
+				'image-cache',
+				'video-cache-v2',
+				'audio-cache',
+				'offline-meta'
+			]);
+			for (const key of await caches.keys()) {
+				if (!keep.has(key)) await caches.delete(key);
+			}
+		})()
+	);
 });
