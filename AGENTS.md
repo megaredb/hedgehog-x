@@ -89,7 +89,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 336 unit                     | Логика                            |
+| `pnpm test:unit`           | 338 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
@@ -306,7 +306,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (336).
+- [ ] `pnpm test:unit` (338).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -325,7 +325,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
    cache 10 с, active broadcast cache.
 2. `broadcast_illustrations` — legacy; читается `chapter_illustrations`.
 3. `chapters.published` default false; забытая публикация скрывает главу.
-4. `buildDailyStatId` — 42 символа.
+4. `buildDailyStatId`: 34 символа для default-версии, 42 — для именованной; не хардкодить длину.
 5. `syncBookDetails` — `Promise.all`, не атомарно.
 6. Admin content/users без пагинации; поиск limit 20/30.
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
@@ -337,11 +337,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 11. OPFS-имена версий кодируются; default старый формат.
 12. `role=author` исключён из статистики; управление ролями — только full admin.
 13. Blocked subscription удаляет сессии; restore/revoke замораживает остаток.
-14. Bookmark с чужим id → PK-конфликт sync → 500.
-15. Analytics/ listen без транзакции; nullable UNIQUE.
-16. Нет UI repeat/shuffle/queue и мобильной громкости; setPositionState нет.
-17. Media proxy/mirrors из site_settings; admin site управляет.
-18. Удаление аккаунта обезличивает аналитику/донаты, но не удаляет их.
+14. Analytics/ listen без транзакции; nullable UNIQUE.
+15. Нет UI repeat/shuffle/queue и мобильной громкости; setPositionState нет.
+16. Media proxy/mirrors из site_settings; admin site управляет.
+17. Удаление аккаунта обезличивает аналитику/донаты, но не удаляет их.
 
 ## 10. Отчёт
 

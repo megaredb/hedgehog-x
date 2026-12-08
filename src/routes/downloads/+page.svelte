@@ -276,7 +276,7 @@
 											<BlurhashImage
 												src={group.volume.coverUrl}
 												blurhash={group.volume.blurhash}
-												alt="Cover"
+												alt="Обложка"
 												class="aspect-[7/10] w-10 rounded-md shadow-sm"
 											/>
 										</a>
@@ -427,7 +427,7 @@
 										<BlurhashImage
 											src={group.volume.coverUrl}
 											blurhash={group.volume.blurhash}
-											alt="Cover"
+											alt="Обложка"
 											class="aspect-[7/10] w-10 rounded-md shadow-sm"
 										/>
 									</a>

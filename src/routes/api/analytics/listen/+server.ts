@@ -130,8 +130,10 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 			continue;
 		}
 
-		const resolvedVolumeId = session.volumeId || chapterRow.volumeId;
-		const resolvedBookId = session.bookId || chapterRow.bookId;
+		// Never trust book/volume ids from an anonymous client: the chapter is
+		// authoritative, so a session cannot credit another book's statistics.
+		const resolvedVolumeId = chapterRow.volumeId;
+		const resolvedBookId = chapterRow.bookId;
 		if (!resolvedBookId) {
 			rejected++;
 			continue;

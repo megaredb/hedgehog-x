@@ -17,6 +17,25 @@
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
+	html {
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	button,
+	a,
+	[role='button'],
+	summary,
+	input,
+	select,
+	textarea {
+		touch-action: manipulation;
+	}
+
+	.text-xxs {
+		font-size: 0.75rem;
+		line-height: 1rem;
+	}
+
 	.skip-link {
 		position: fixed;
 		left: 12px;
