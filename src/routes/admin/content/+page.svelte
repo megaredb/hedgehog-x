@@ -1841,16 +1841,18 @@
 											>
 												<div class="flex items-center justify-between gap-2 px-2 pt-2">
 													{#if !timing}
-														<button
-															type="button"
+														<!-- A <button> never starts a native HTML5 drag in Chrome, so the
+														grip is a plain element; keyboard users set the order in the dialog. -->
+														<span
 															class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 															draggable="true"
-															aria-label={'Перетащить: ' + (illustration.caption || 'иллюстрация')}
+															title="Перетащить"
+															aria-hidden="true"
 															ondragstart={(event) => startIllustrationDrag(event, illustration)}
 															ondragend={endIllustrationDrag}
 														>
 															<GripVertical class="h-3.5 w-3.5" />
-														</button>
+														</span>
 													{:else}
 														<span class="text-[10px] text-muted-foreground">Авто по таймингу</span>
 													{/if}
@@ -1858,12 +1860,24 @@
 														>№ {illustration.sortOrder}</span
 													>
 												</div>
-												<button
-													type="button"
-													class="block aspect-[4/3] w-full bg-muted"
+												<!-- role=button instead of <button>: form controls swallow the native
+												drag, and the card image is the largest grab area. -->
+												<div
+													role="button"
+													tabindex="0"
+													class="block aspect-[4/3] w-full cursor-pointer bg-muted"
 													aria-label={'Открыть иллюстрацию ' + (illustration.caption ?? '')}
 													onclick={() =>
 														openMedia(illustration.imageUrl, illustration.caption || 'Иллюстрация')}
+													onkeydown={(event) => {
+														if (event.key === 'Enter' || event.key === ' ') {
+															event.preventDefault();
+															openMedia(
+																illustration.imageUrl,
+																illustration.caption || 'Иллюстрация'
+															);
+														}
+													}}
 												>
 													<BlurhashImage
 														src={illustration.imageUrl}
@@ -1872,7 +1886,7 @@
 														loading="lazy"
 														blurhash={illustration.blurhash}
 													/>
-												</button>
+												</div>
 												<div class="space-y-1.5 p-2">
 													<p class="truncate text-xs font-medium">
 														{illustration.caption || 'Без подписи'}
