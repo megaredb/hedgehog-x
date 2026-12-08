@@ -74,7 +74,7 @@ pnpm dev                      # http://localhost:5173
 | `pnpm preview`              | Preview (4173)                          |
 | `pnpm check`                | sync + svelte-check                     |
 | `pnpm lint` / `pnpm format` | prettier + eslint / автоформат          |
-| `pnpm test:unit`            | Unit (50 файлов, 330 тестов)            |
+| `pnpm test:unit`            | Unit (51 файл, 332 теста)               |
 | `pnpm test:coverage`        | Unit + experimental coverage            |
 | `pnpm test:e2e`             | Playwright (нужен `BETTER_AUTH_SECRET`) |
 | `pnpm test:docker`          | E2E в Docker                            |

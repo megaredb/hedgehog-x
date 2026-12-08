@@ -4,11 +4,10 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
-	import GlobalPlayer from '$lib/components/audio/GlobalPlayer.svelte';
 	import { themeState } from '$lib/theme.svelte';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Component } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
@@ -30,6 +29,13 @@
 
 	let { data, children } = $props();
 	let updateReady = $state(false);
+	let GlobalPlayer = $state<Component | null>(null);
+
+	onMount(() => {
+		void import('$lib/components/audio/GlobalPlayer.svelte').then((module) => {
+			GlobalPlayer = module.default;
+		});
+	});
 
 	async function applyUpdate() {
 		const registration = await navigator.serviceWorker?.getRegistration();
@@ -641,7 +647,7 @@
 				<main id="main-content" tabindex="-1" class="page-content-transition flex-1">
 					{@render children()}
 				</main>
-				<GlobalPlayer />
+				{#if GlobalPlayer}<GlobalPlayer />{/if}
 				{#if updateReady}
 					<div
 						class="fixed right-3 bottom-20 z-[120] flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
