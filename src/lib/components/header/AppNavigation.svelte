@@ -148,9 +148,14 @@
 		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		void refreshActiveBroadcast();
-		broadcastTimer = setInterval(refreshActiveBroadcast, 10_000);
+		const refreshWhenVisible = () => {
+			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
+		};
+		broadcastTimer = setInterval(refreshWhenVisible, 30_000);
+		document.addEventListener('visibilitychange', refreshWhenVisible);
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
+			document.removeEventListener('visibilitychange', refreshWhenVisible);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
 		};

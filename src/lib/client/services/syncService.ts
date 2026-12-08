@@ -420,6 +420,8 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 let activeUserSync: Promise<UserSyncResult> | null = null;
 let consecutiveSyncFailures = 0;
 let nextSyncAttemptAt = 0;
+let lastSyncFinishedAt = 0;
+const SYNC_DEDUP_MS = 1000;
 
 function withRequestTimeout(fetchFn: typeof fetch, timeoutMs = 20_000): typeof fetch {
 	return ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -512,6 +514,9 @@ export const syncService = {
 		if (nextSyncAttemptAt > now || sharedCooldown > now) {
 			return { status: 'skipped' };
 		}
+		if (now - lastSyncFinishedAt < SYNC_DEDUP_MS) {
+			return { status: 'skipped' };
+		}
 
 		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn))
 			.then((result) => {
@@ -527,6 +532,7 @@ export const syncService = {
 				return result;
 			})
 			.finally(() => {
+				lastSyncFinishedAt = Date.now();
 				activeUserSync = null;
 			});
 
