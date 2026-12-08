@@ -281,31 +281,75 @@
 		orderedIllustrations.filter((illustration) => !illustrationTimingsById.has(illustration.id))
 	);
 	let illustrationDragId = $state<string | null>(null);
-	let illustrationDropTargetId = $state<string | null>(null);
+	let illustrationDropIndex = $state<number | null>(null);
 	let illustrationOrder = $state('[]');
 	let illustrationReorderForm = $state<HTMLFormElement | null>(null);
+	let illustrationGrid = $state<HTMLDivElement | null>(null);
 
 	function startIllustrationDrag(event: DragEvent, illustration: AdminIllustration) {
 		if (illustrationTimingsById.has(illustration.id)) return;
 		illustrationDragId = illustration.id;
-		illustrationDropTargetId = null;
+		illustrationDropIndex = null;
 		if (event.dataTransfer) {
 			event.dataTransfer.effectAllowed = 'move';
 			event.dataTransfer.setData('text/plain', illustration.id);
 		}
 	}
 
-	function allowIllustrationDrop(event: DragEvent, targetId: string) {
-		if (!illustrationDragId || illustrationDragId === targetId) return;
-		if (!draggableIllustrations.some((illustration) => illustration.id === targetId)) return;
-		event.preventDefault();
-		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-		illustrationDropTargetId = targetId;
-	}
-
 	function endIllustrationDrag() {
 		illustrationDragId = null;
-		illustrationDropTargetId = null;
+		illustrationDropIndex = null;
+	}
+
+	/**
+	 * Index in the movable list where the card would land, based on the pointer
+	 * position. Works for any distance: a card can be dropped onto any other
+	 * card, into the gaps between cards, or over a fixed (timed) card.
+	 */
+	function illustrationDropIndexAt(clientX: number, clientY: number): number {
+		const ids = draggableIllustrations.map((illustration) => illustration.id);
+		const cards = illustrationGrid
+			? [
+					...illustrationGrid.querySelectorAll<HTMLElement>(
+						'[data-illustration-id][data-movable="true"]'
+					)
+				]
+			: [];
+		if (cards.length === 0) return 0;
+
+		const hit = document
+			.elementFromPoint(clientX, clientY)
+			?.closest<HTMLElement>('[data-illustration-id][data-movable="true"]');
+		if (hit && illustrationGrid?.contains(hit)) {
+			const index = ids.indexOf(hit.dataset.illustrationId ?? '');
+			if (index !== -1) {
+				const rect = hit.getBoundingClientRect();
+				return clientX > rect.left + rect.width / 2 ? index + 1 : index;
+			}
+		}
+
+		let closestIndex = ids.length;
+		let closestDistance = Number.POSITIVE_INFINITY;
+		let closestAfter = false;
+		for (const [position, card] of cards.entries()) {
+			const rect = card.getBoundingClientRect();
+			const dx = Math.max(rect.left - clientX, 0, clientX - rect.right);
+			const dy = Math.max(rect.top - clientY, 0, clientY - rect.bottom);
+			const distance = Math.hypot(dx, dy);
+			if (distance < closestDistance) {
+				closestDistance = distance;
+				closestIndex = position;
+				closestAfter = clientX > rect.left + rect.width / 2;
+			}
+		}
+		return closestAfter ? closestIndex + 1 : closestIndex;
+	}
+
+	function handleIllustrationDragOver(event: DragEvent) {
+		if (!illustrationDragId) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		illustrationDropIndex = illustrationDropIndexAt(event.clientX, event.clientY);
 	}
 
 	async function submitIllustrationOrder(ids: string[]) {
@@ -314,36 +358,21 @@
 		illustrationReorderForm?.requestSubmit();
 	}
 
-	/** Keyboard/pointer fallback for drag-and-drop ordering. */
-	async function moveIllustration(illustrationId: string, delta: number) {
+	async function handleIllustrationDrop(event: DragEvent) {
+		event.preventDefault();
+		const sourceId = illustrationDragId;
+		const insertAt = illustrationDropIndexAt(event.clientX, event.clientY);
+		endIllustrationDrag();
+		if (!sourceId) return;
 		const ids = draggableIllustrations.map((illustration) => illustration.id);
-		const from = ids.indexOf(illustrationId);
-		const to = from + delta;
-		if (from === -1 || to < 0 || to >= ids.length) return;
-		const [moved] = ids.splice(from, 1);
-		ids.splice(to, 0, moved);
+		const from = ids.indexOf(sourceId);
+		if (from === -1) return;
+		ids.splice(from, 1);
+		const target = Math.max(0, Math.min(ids.length, from < insertAt ? insertAt - 1 : insertAt));
+		ids.splice(target, 0, sourceId);
 		await submitIllustrationOrder(ids);
 	}
 
-	async function dropIllustration(event: DragEvent, targetId: string) {
-		event.preventDefault();
-		const sourceId = illustrationDragId;
-		if (!sourceId || sourceId === targetId) {
-			endIllustrationDrag();
-			return;
-		}
-		const ids = draggableIllustrations.map((illustration) => illustration.id);
-		const from = ids.indexOf(sourceId);
-		const to = ids.indexOf(targetId);
-		if (from === -1 || to === -1) {
-			endIllustrationDrag();
-			return;
-		}
-		const [moved] = ids.splice(from, 1);
-		ids.splice(to, 0, moved);
-		endIllustrationDrag();
-		await submitIllustrationOrder(ids);
-	}
 	const sortedVolumes = $derived.by(() => {
 		const rows = [...data.volumes];
 		const direction = volumeDirection === 'asc' ? 1 : -1;
@@ -1742,8 +1771,7 @@
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
 										Иллюстрации с таймкодом сортируются автоматически. Остальные можно перетаскивать
-										за ручку или менять стрелками; порядок также задаётся вручную в карточке
-										иллюстрации.
+										в любое место сетки; порядок также задаётся вручную в карточке иллюстрации.
 									</CardDescription>
 								</div>
 								<Button
@@ -1783,24 +1811,32 @@
 										</Button>
 									</div>
 								{:else}
-									<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" role="list">
+									<div
+										bind:this={illustrationGrid}
+										class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+										role="list"
+										ondragover={handleIllustrationDragOver}
+										ondrop={(event) => void handleIllustrationDrop(event)}
+									>
 										{#each orderedIllustrations as illustration (illustration.id)}
 											{@const timing = illustrationTimingsById.get(illustration.id)}
 											<div
 												role="listitem"
 												aria-label={illustration.caption || 'Иллюстрация'}
+												data-illustration-id={illustration.id}
+												data-movable={timing ? 'false' : 'true'}
 												class="overflow-hidden rounded-lg border border-border/50 transition {timing
 													? 'border-primary/20'
 													: 'cursor-grab active:cursor-grabbing'} {illustrationDragId ===
 												illustration.id
 													? 'opacity-50'
-													: ''} {illustrationDropTargetId === illustration.id
-													? 'ring-2 ring-primary'
+													: ''} {!timing &&
+												illustrationDropIndex ===
+													draggableIllustrations.findIndex((item) => item.id === illustration.id)
+													? 'ring-2 ring-primary ring-offset-2'
 													: ''}"
 												draggable={!timing}
 												ondragstart={(event) => startIllustrationDrag(event, illustration)}
-												ondragover={(event) => allowIllustrationDrop(event, illustration.id)}
-												ondrop={(event) => void dropIllustration(event, illustration.id)}
 												ondragend={endIllustrationDrag}
 											>
 												<div class="flex items-center justify-between gap-2 px-2 pt-2">
@@ -1852,30 +1888,10 @@
 													{:else}
 														<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
 															<GripVertical class="h-3 w-3" />
-															Без таймкода · перетащите или стрелками
+															Без таймкода · перетащите
 														</p>
 													{/if}
 													<div class="flex items-center justify-end gap-0.5">
-														{#if !timing}
-															<Button
-																size="icon-xs"
-																variant="ghost"
-																title="Выше"
-																aria-label="Поднять иллюстрацию"
-																onclick={() => void moveIllustration(illustration.id, -1)}
-															>
-																<ArrowUp class="h-3 w-3" />
-															</Button>
-															<Button
-																size="icon-xs"
-																variant="ghost"
-																title="Ниже"
-																aria-label="Опустить иллюстрацию"
-																onclick={() => void moveIllustration(illustration.id, 1)}
-															>
-																<ArrowDown class="h-3 w-3" />
-															</Button>
-														{/if}
 														<Button
 															size="icon-xs"
 															variant="ghost"
