@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
@@ -242,7 +243,7 @@
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
-	<title>{data.isGuest ? 'Подписка' : 'Моя подписка'} · HEDGEHOG.INC</title>
+	<title>{pageTitle(data.isGuest ? 'Подписка' : 'Моя подписка')}</title>
 </svelte:head>
 
 <div class="layout-content space-y-6 py-6">

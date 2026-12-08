@@ -451,22 +451,20 @@
 						: 0}
 
 				<li class="relative" id={`chapter-${chapter.id}`}>
+					<!--
+						Pointer-only seek surface. Keyboard/AT users operate the real <button>
+						controls inside (play, like, comments, download); a button role here made
+						every inner control nested-interactive (axe: nested-interactive).
+					-->
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
-						role="button"
-						tabindex={isPlayable ? 0 : -1}
-						aria-disabled={!isPlayable}
 						onclick={(e) => handleChapterRowClick(e, chapter)}
 						onpointerdown={(e) => handleChapterPointerDown(e, chapter)}
 						onpointermove={(e) => handleChapterPointerMove(e, chapter)}
 						onpointerup={(e) => handleChapterPointerUp(e, chapter)}
 						onpointercancel={(e) => handleChapterPointerUp(e, chapter)}
-						onkeydown={(e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								e.preventDefault();
-								handlePlayChapter(chapter);
-							}
-						}}
-						class="group relative flex touch-pan-y items-center justify-between p-3.5 transition-colors select-none focus:outline-none focus-visible:bg-muted/40 {isCurrent
+						class="group relative flex touch-pan-y items-center justify-between p-3.5 transition-colors select-none {isCurrent
 							? 'bg-primary/5'
 							: isPlayable
 								? 'cursor-pointer hover:bg-muted/30'

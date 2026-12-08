@@ -1,5 +1,20 @@
 @import 'tailwindcss';
 
+/*
+ * WCAG 2.2.2: the "reduce motion" preference from /settings stops the
+ * automatically scrolling marquee (and other looping decoration) without
+ * requiring the user to change an OS-level setting.
+ */
+html[data-reduce-motion='true'] .marquee-text.is-overflow .marquee-track {
+	animation: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+html[data-reduce-motion='true'] .live-bars span {
+	animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

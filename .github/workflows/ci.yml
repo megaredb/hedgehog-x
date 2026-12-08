@@ -53,7 +53,22 @@ jobs:
       - run: pnpm db:generate
       - run: git diff --exit-code -- drizzle
       - run: pnpm db:seed
+      - run: pnpm test:db
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+
+      # Browser binaries are the slowest and flakiest part of this job: without a
+      # cache every run downloads ~170 MB from the Playwright CDN and a stalled
+      # download blocks the whole pipeline (PR #79 had to be merged manually).
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
 
       - run: pnpm exec playwright test --workers=1

@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { onDestroy } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -41,7 +42,7 @@
 		`${resolve(`/books/${data.book.id}/${data.volume.id}`)}?chapter=${encodeURIComponent(data.chapter.id)}&t=${data.clip.startSeconds}${data.clip.versionId !== 'default' ? `&version=${encodeURIComponent(data.clip.versionId)}` : ''}`
 	);
 
-	const ogTitle = $derived(`${data.chapter.title} · ${data.book.title} | Фрагмент | Hedgehog X`);
+	const ogTitle = $derived(pageTitle(`${data.chapter.title} · ${data.book.title} — Фрагмент`));
 	const ogDescription = $derived(
 		data.clip.note
 			? `«${data.clip.note}» — фрагмент ${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)} (${volumeLabel})`

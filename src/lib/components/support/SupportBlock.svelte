@@ -285,8 +285,8 @@
 						type="button"
 						onclick={openTelegramWallet}
 						class="group block w-full text-left transition hover:brightness-105"
-						aria-label="Открыть Telegram"
 					>
+						<span class="sr-only">Открыть Telegram-кошелёк</span>
 						<TelegramWalletCard />
 					</button>
 				</section>
@@ -305,8 +305,8 @@
 									type="button"
 									onclick={() => openWallet(wallet)}
 									class="block w-full text-left transition hover:brightness-105"
-									aria-label="Открыть QR-код кошелька"
 								>
+									<span class="sr-only">Открыть QR-код кошелька</span>
 									<CryptoWalletCard {wallet} />
 								</button>
 							{/if}
@@ -352,8 +352,8 @@
 												type="button"
 												class="pointer-events-auto relative z-20 mt-1 block max-w-full cursor-pointer truncate text-left font-mono text-[13px] tracking-[0.05em] whitespace-nowrap text-white select-all sm:text-[14px] xl:text-[15px]"
 												onclick={() => copyCardNumber(card.number)}
-												aria-label="Скопировать номер карты"
 											>
+												<span class="sr-only">Скопировать номер карты</span>
 												{#if copiedCard === card.number}
 													Скопировано
 												{:else}

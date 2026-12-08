@@ -22,6 +22,10 @@ export function parseAutoAdvance(raw: string | null): boolean | null {
 	return null;
 }
 
+export function parseReduceMotion(raw: string | null): boolean | null {
+	return parseAutoAdvance(raw);
+}
+
 export function isValidSeekStep(val: unknown): val is SeekStep {
 	return typeof val === 'number' && (SEEK_STEPS as readonly number[]).includes(val);
 }

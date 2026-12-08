@@ -7,27 +7,27 @@
 
 | Метрика                      |                       Значение | Проверка                                                         |
 | ---------------------------- | -----------------------------: | ---------------------------------------------------------------- |
-| Файлов в `src/`              |                            480 | `find src -type f`                                               |
-| `.svelte`                    |                            248 | `find src -name '*.svelte'`                                      |
-| `.ts`                        |                            229 | `find src -name '*.ts'`                                          |
-| Строк `src/**/*.{ts,svelte}` |                         64 756 | `wc -l` по файлам                                                |
-| Страниц (`+page.svelte`)     |                             27 | `find src/routes -name '+page.svelte'`                           |
-| Файлов `+server.ts`          |                             35 | `find src/routes -name '+server.ts'`                             |
+| Файлов в `src/`              |                            556 | `find src -type f`                                               |
+| `.svelte`                    |                            272 | `find src -name '*.svelte'`                                      |
+| `.ts`                        |                            281 | `find src -name '*.ts'`                                          |
+| Строк `src/**/*.{ts,svelte}` |                         71 043 | `wc -l` по файлам                                                |
+| Страниц (`+page.svelte`)     |                             30 | `find src/routes -name '+page.svelte'`                           |
+| Файлов `+server.ts`          |                             39 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
-| Load-модулей                 |                             27 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
+| Load-модулей                 |                             28 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |      38 (34 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
 | Миграций                     |               54 (`0000–0053`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                             10 | `SyncItem.action`                                                |
-| Unit-файлов                  |                             44 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            339 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
-| E2E-файлов                   |                              9 | `ls e2e/*.e2e.ts`                                                |
+| Unit-файлов                  |                             56 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                            346 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
+| E2E-файлов                   |                             10 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |      46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
-| UI-`.svelte`                 | 158 (187 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
-| Скриптов `package.json`      |                             26 | `Object.keys(scripts).length`                                    |
-| Переменных в `.env.example`  |                             37 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
-| Файлов в `static/`           |                             24 | `find static -type f`                                            |
+| UI-`.svelte`                 | 160 (189 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
+| Скриптов `package.json`      |                             27 | `Object.keys(scripts).length`                                    |
+| Переменных в `.env.example`  |                             41 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
+| Файлов в `static/`           |                             28 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
 
@@ -50,7 +50,7 @@
 | `eslint.config.js`, `prettier.config.js`, `tsconfig.json`, `components.json` | Качество кода и shadcn-алиасы                                                                                                                                                                         |
 | `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`                                    | Node 26, pnpm 11.7.0                                                                                                                                                                                  |
 
-## 3. Страницы (27)
+## 3. Страницы (30)
 
 | URL                          | Файлы                                                                    | SSR             | Данные                                                                                                | Возможности                                                                                                                                                                                                                                                                                                         |
 | ---------------------------- | ------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,7 +100,7 @@
   Dexie очищается.
 - Service worker пробрасывает серверный auth redirect, а не отдаёт offline-shell.
 
-### 3.2. Load-модули (27)
+### 3.2. Load-модули (28)
 
 `+layout.server.ts`, `+page.server.ts`; `about`, `books`, `books/[bookId]`,
 `books/[bookId]/[volumeId]`, `broadcasts`, `broadcasts/new`,
@@ -483,7 +483,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 55 файлов, 339 тестов; см. TESTING.
+- Unit: 56 файлов, 346 тестов; см. TESTING.
 - E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
@@ -510,13 +510,15 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 17. Особенности реализации
 
-1. Rate limit'ы in-memory: sync 120/мин, analytics 60/мин, admin/API admin 30/мин,
+1. Rate limit'ы in-memory: sync 120/мин, analytics 60/мин (+120 анонимных
+   сессий/час на IP), admin/API admin 30/мин,
    чат 5/10 с, link-preview 20/мин, проверка подписки — cooldown 20 с.
 2. `broadcasts` kind вычисляется лениво; live = `startedAt + duration`; replay
    только при `saveRecording && publishedAt`.
 3. `broadcast_illustrations` — legacy-таблица; после 0033 код читает
    `chapter_illustrations`.
-4. `buildDailyStatId` — 42 символа.
+4. `buildDailyStatId` — длина зависит от версии: 34 символа для default
+   (4 части), 42 для именованной (5 частей); не хардкодить.
 5. `syncBookDetails` гидрирует 5 таблиц через `Promise.all` — не атомарно.
 6. `admin/content` и `admin/users` без пагинации; поиск limit 20/30.
 7. `chapters.published` default false; seed и старт эфира публикуют главу.

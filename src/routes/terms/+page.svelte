@@ -1,5 +1,9 @@
+<script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
+</script>
+
 <svelte:head>
-	<title>Условия использования — HEDGEHOG.INC</title>
+	<title>{pageTitle('Условия использования')}</title>
 	<meta name="description" content="Правила использования сайта и аккаунта HEDGEHOG.INC." />
 </svelte:head>
 

@@ -1,5 +1,7 @@
 export interface RateLimiter {
 	allow(key: string, now?: number): boolean;
+	/** Tokens left in the current window without consuming any of them. */
+	remaining(key: string, now?: number): number;
 }
 
 /** Small in-process limiter for destructive user actions. */
@@ -20,6 +22,11 @@ export function createRateLimiter(limit: number, windowMs: number): RateLimiter 
 			if (bucket.count >= limit) return false;
 			bucket.count += 1;
 			return true;
+		},
+		remaining(key, now = Date.now()) {
+			const bucket = buckets.get(key);
+			if (!bucket || bucket.resetAt <= now) return limit;
+			return Math.max(0, limit - bucket.count);
 		}
 	};
 }

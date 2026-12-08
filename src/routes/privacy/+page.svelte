@@ -1,5 +1,9 @@
+<script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
+</script>
+
 <svelte:head>
-	<title>Политика конфиденциальности — HEDGEHOG.INC</title>
+	<title>{pageTitle('Политика конфиденциальности')}</title>
 	<meta
 		name="description"
 		content="Какие данные собирает HEDGEHOG.INC, где они хранятся и как удалить аккаунт."

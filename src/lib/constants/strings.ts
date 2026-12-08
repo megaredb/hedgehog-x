@@ -1,9 +1,11 @@
+import { APP_NAME } from './brand.js';
+
 /**
  * Centralized dictionary of user-facing UI strings (Russian).
  */
 export const strings = {
 	common: {
-		appName: 'HEDGEHOG.INC',
+		appName: APP_NAME,
 		loading: 'Загрузка...',
 		cancel: 'Отмена',
 		delete: 'Удалить',
@@ -173,6 +175,9 @@ export const strings = {
 		wakeLock: 'Не давать экрану гаснуть',
 		wakeLockDesc: 'Оставлять экран включённым во время прослушивания. Может расходовать батарею.',
 		wakeLockUnsupported: 'Этот браузер не поддерживает блокировку сна экрана.',
+		reduceMotion: 'Уменьшить анимации',
+		reduceMotionDesc:
+			'Останавливать бегущие строки и повторяющиеся анимации. Воспроизведение не затрагивается.',
 		networkSection: 'Сеть и зеркала',
 		mirrorPreference: 'Активное зеркало CDN',
 		mirrorPreferenceDesc: 'Выберите сервер для загрузки аудио и обложек',

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { APP_NAME } from '$lib/constants/brand';
 	import { resolveOgMetadata, type OpenGraphMetaProps } from './og.js';
 
 	let {
@@ -9,7 +10,7 @@
 		type = 'website',
 		audio = null,
 		url = null,
-		siteName = 'Hedgehog X'
+		siteName = APP_NAME
 	}: OpenGraphMetaProps = $props();
 
 	const meta = $derived.by(() => {

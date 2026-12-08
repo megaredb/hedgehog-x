@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -123,7 +124,7 @@
 <svelte:window onkeydown={handleExpandedKeydown} />
 
 <svelte:head>
-	<title>{broadcast.title} — Трансляция — Hedgehog X</title>
+	<title>{pageTitle(`${broadcast.title} — Трансляция`)}</title>
 	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={broadcast.title + ' — Hedgehog X'} />

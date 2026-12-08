@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -270,7 +271,7 @@
 </script>
 
 <svelte:head>
-	<title>Профиль — HEDGEHOG.INC</title>
+	<title>{pageTitle('Профиль')}</title>
 	<meta name="description" content="Управление аккаунтом, способами входа и данными профиля." />
 </svelte:head>
 

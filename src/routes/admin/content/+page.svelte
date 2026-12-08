@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { onDestroy, tick, untrack } from 'svelte';
@@ -658,6 +659,8 @@
 		};
 	};
 </script>
+
+<svelte:head><title>{adminTitle('Контент')}</title></svelte:head>
 
 <div class="space-y-5">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

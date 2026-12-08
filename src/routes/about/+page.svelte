@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { Code, Award, Heart, Languages } from '@lucide/svelte';
 	import * as Avatar from '$lib/components/ui/avatar';
@@ -9,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.page.title} & Авторы — Hedgehog X</title>
+	<title>{pageTitle(`${data.page.title} — Авторы`)}</title>
 	<meta name="description" content={data.page.intro} />
 </svelte:head>
 

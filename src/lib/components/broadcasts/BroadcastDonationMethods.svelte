@@ -20,8 +20,8 @@
 			type="button"
 			class="block w-full text-left transition hover:brightness-105"
 			onclick={onTelegramDonate}
-			aria-label="Открыть Telegram"
 		>
+			<span class="sr-only">Открыть Telegram-кошелёк</span>
 			<TelegramWalletCard />
 		</button>
 	{/if}
@@ -30,8 +30,8 @@
 			type="button"
 			class="block w-full text-left transition hover:brightness-105"
 			onclick={() => onCryptoDonate(wallet)}
-			aria-label="Открыть QR-код кошелька"
 		>
+			<span class="sr-only">Открыть QR-код кошелька</span>
 			<CryptoWalletCard {wallet} />
 		</button>
 	{/each}

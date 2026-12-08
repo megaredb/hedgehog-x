@@ -12,8 +12,12 @@
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
 	import { Button } from '$lib/components/ui/button';
-	import ValueChangeOverlay from '$lib/components/overlay/ValueChangeOverlay.svelte';
-	import GuestDataAdoptionModal from '$lib/components/overlay/GuestDataAdoptionModal.svelte';
+	// Overlays are not part of the first screen: load them after hydration so
+	// their chunks stay off the critical path (same pattern as GlobalPlayer).
+	let ValueChangeOverlay = $state<Component<{ supervisedValues: (string | number)[] }> | null>(
+		null
+	);
+	let GuestDataAdoptionModal = $state<Component | null>(null);
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
@@ -24,6 +28,8 @@
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import { AUTH_PAGE_CACHE, cachePage } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
+	import { APP_NAME, pageTitle } from '$lib/constants/brand';
+	import { initReduceMotion } from '$lib/settings/motion';
 
 	const log = createLogger('SW');
 
@@ -146,6 +152,16 @@
 		cancel();
 		isNavigating = false;
 		window.location.assign(to.url.href);
+	});
+
+	onMount(() => {
+		initReduceMotion();
+		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
+			ValueChangeOverlay = module.default;
+		});
+		void import('$lib/components/overlay/GuestDataAdoptionModal.svelte').then((module) => {
+			GuestDataAdoptionModal = module.default;
+		});
 	});
 
 	onMount(() => {
@@ -421,6 +437,13 @@
 		const start = () => {
 			if (timer === undefined) return;
 			timer = undefined;
+			// Never let the warm-up compete with the document still loading: its
+			// manifest pulls every cover of the catalog, which used to land inside
+			// the first-screen window and inflate the request count.
+			if (document.readyState !== 'complete') {
+				timer = setTimeout(start, 1000);
+				return;
+			}
 			lastPrefetchedUserId = userId;
 			offlinePages.start(Boolean(userId), data.userRole === 'admin', userId);
 		};
@@ -562,14 +585,14 @@
 	<link rel="icon" href="/pwa-64x64.png" type="image/png" />
 	<meta name="theme-color" content={themeColor} />
 	{#if defaultOg}
-		<meta property="og:site_name" content="Hedgehog X" />
+		<meta property="og:site_name" content={APP_NAME} />
 		<meta property="og:type" content="website" />
-		<meta property="og:title" content="Hedgehog X — аудиокниги HEDGEHOG.INC" />
+		<meta property="og:title" content={pageTitle('Аудиокниги')} />
 		<meta property="og:description" content="Слушайте аудиокниги HEDGEHOG.INC онлайн и офлайн." />
 		<meta property="og:image" content={defaultOgImage} />
 		<meta property="og:url" content={page.url.href} />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content="Hedgehog X — аудиокниги HEDGEHOG.INC" />
+		<meta name="twitter:title" content={pageTitle('Аудиокниги')} />
 		<meta name="twitter:description" content="Слушайте аудиокниги HEDGEHOG.INC онлайн и офлайн." />
 		<meta name="twitter:image" content={defaultOgImage} />
 	{/if}
@@ -679,13 +702,15 @@
 						>
 					</div>
 				{/if}
-				<GuestDataAdoptionModal />
+				{#if GuestDataAdoptionModal}<GuestDataAdoptionModal />{/if}
 			</div>
 		</div>
 	</Tooltip.Provider>
 </AudioProvider>
 
-<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />
+{#if ValueChangeOverlay}
+	<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />
+{/if}
 
 <style>
 	:global(body.broadcast-expanded) .app-navigation-shell,

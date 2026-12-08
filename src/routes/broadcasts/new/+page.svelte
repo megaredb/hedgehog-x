@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { pageTitle } from '$lib/constants/brand';
 	import { ArrowLeft, Radio } from '@lucide/svelte';
 	import BroadcastForm from '$lib/components/broadcasts/BroadcastForm.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -9,7 +10,8 @@
 </script>
 
 <svelte:head
-	><title>{data.editing ? 'Редактировать трансляцию' : 'Новая трансляция'} — Hedgehog X</title
+	><title
+		>{data.editing ? pageTitle('Редактировать трансляцию') : pageTitle('Новая трансляция')}</title
 	></svelte:head
 >
 

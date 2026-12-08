@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { listeningSessions, dailyListeningStats, chapters, volumes } from '$lib/server/db/schema';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
 	validateListenSession,
 	formatDateKey,
@@ -9,30 +9,23 @@ import {
 	type ValidatedListenSession
 } from '$lib/analytics/stats';
 import { createLogger } from '$lib/logger';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AnalyticsAPI');
 const MAX_BATCH = 100;
 const RATE_LIMIT = 60;
 const RATE_WINDOW_MS = 60_000;
-const buckets = new Map<string, { count: number; resetAt: number }>();
+/**
+ * A guest has no account to attribute listening to, so one IP could otherwise
+ * forge unlimited sessions and inflate public/admin statistics. Each accepted
+ * anonymous session costs one token from an hourly per-IP budget.
+ */
+const ANON_SESSION_LIMIT = 120;
+const ANON_SESSION_WINDOW_MS = 60 * 60_000;
 
-function allowRequest(key: string): boolean {
-	const now = Date.now();
-	const bucket = buckets.get(key);
-	if (!bucket || bucket.resetAt <= now) {
-		buckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-		if (buckets.size > 5000) {
-			for (const [k, value] of buckets) {
-				if (value.resetAt <= now) buckets.delete(k);
-			}
-		}
-		return true;
-	}
-	if (bucket.count >= RATE_LIMIT) return false;
-	bucket.count++;
-	return true;
-}
+const requestLimiter = createRateLimiter(RATE_LIMIT, RATE_WINDOW_MS);
+const anonSessionLimiter = createRateLimiter(ANON_SESSION_LIMIT, ANON_SESSION_WINDOW_MS);
 
 export const POST: RequestHandler = async ({ request, locals, getClientAddress }) => {
 	let body: Record<string, unknown>;
@@ -51,7 +44,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 		}
 	})();
 	const rateKey = userId ? 'user:' + userId : 'ip:' + ip;
-	if (!allowRequest(rateKey)) {
+	if (!requestLimiter.allow(rateKey)) {
 		return json(
 			{ error: 'Too many analytics requests' },
 			{ status: 429, headers: { 'Retry-After': '60' } }
@@ -85,6 +78,22 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 		validatedSessions.push(validation.session);
 	}
 
+	if (!userId && validatedSessions.length > 0) {
+		const left = anonSessionLimiter.remaining(rateKey);
+		if (left < validatedSessions.length) {
+			log.warn('Anonymous analytics budget exhausted', {
+				ip,
+				requested: validatedSessions.length,
+				left
+			});
+			return json(
+				{ error: 'Too many anonymous listen sessions', retryAfterSeconds: 3600 },
+				{ status: 429, headers: { 'Retry-After': '3600' } }
+			);
+		}
+		for (let i = 0; i < validatedSessions.length; i++) anonSessionLimiter.allow(rateKey);
+	}
+
 	let accepted = 0;
 	let rejected = rawSessions.length - validatedSessions.length;
 	let recordedSeconds = 0;
@@ -100,7 +109,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress }
 				})
 				.from(chapters)
 				.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
-				.where(inArray(chapters.id, chapterIds))
+				.where(and(inArray(chapters.id, chapterIds), eq(chapters.published, true)))
 		: [];
 	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
 

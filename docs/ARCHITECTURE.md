@@ -366,8 +366,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `listeningTracker`: активное время, heartbeat 30 с (≤300 с), flush на
   pause/скрытие/выгрузку; offline → `LISTEN_SESSION`; батч.
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
-  окно startedAt, insert session + upsert daily stats; без транзакции.
-- `buildDailyStatId` — 42 символа.
+  ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
+  только опубликованные главы, окно startedAt, insert session + upsert daily
+  stats; без транзакции.
+- `buildDailyStatId` — 34 символа для default (4 части), 42 для именованной
+  (5 частей); не хардкодить длину.
 - Админ-аналитика: прослушивания, 30 дней, top-5, 10 сессий, unique listeners
   (исключая авторов с `includeInStats=false`) + revenue/donations из
   `donation_ledger` (всего/30 дней/донатеры/последние).
@@ -493,15 +496,15 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0053` (53 файла); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 55 unit-файлов / 339 тестов, 10 e2e-файлов / 49 прогонов.
+- Миграции `0000–0053` (54 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 56 unit-файлов / 346 тестов, 10 e2e-файлов / 49 прогонов.
 
 ## 15. Ограничения и компромиссы
 
 1. In-memory rate limit'ы и кэши на процесс; multi-replica не делит.
 2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
-4. `buildDailyStatId` — 42 символа.
+4. `buildDailyStatId` — 34 символа для default, 42 для именованной версии.
 5. Admin content/users без пагинации; поиск limit 20/30.
 6. `broadcast_illustrations` — legacy, данные в `chapter_illustrations`.
 7. `chapters.published` default false; забытая публикация скрывает главу.

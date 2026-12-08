@@ -1,3 +1,5 @@
+import { APP_NAME, joinTitle } from '$lib/constants/brand';
+
 export type OgType = 'website' | 'book' | 'music.album' | 'music.song';
 
 export interface OpenGraphMetaProps {
@@ -20,7 +22,7 @@ export interface ResolvedOgMetadata {
 	siteName: string;
 }
 
-export const DEFAULT_OG_SITE_NAME = 'Hedgehog X';
+export const DEFAULT_OG_SITE_NAME = APP_NAME;
 export const DEFAULT_OG_DESCRIPTION = 'Слушайте аудиокниги онлайн на Hedgehog X';
 export const DEFAULT_OG_IMAGE = '/logo.webp';
 export const DEFAULT_OG_TYPE: OgType = 'website';
@@ -117,7 +119,7 @@ export function resolveOgMetadata(
  */
 export function formatBookOgTitle(bookTitle?: string | null, fallback = 'Книга'): string {
 	const title = bookTitle?.trim() || fallback;
-	return `${title} | Тома`;
+	return joinTitle([title, 'Тома']);
 }
 
 /**
@@ -131,14 +133,8 @@ export function formatVolumeOgTitle(
 	const cleanVolume = volumeTitle?.trim();
 	const cleanBook = bookTitle?.trim();
 
-	if (cleanVolume && cleanBook) {
-		return `${cleanVolume} | ${cleanBook} | ${siteName}`;
-	}
-	if (cleanVolume) {
-		return `${cleanVolume} | ${siteName}`;
-	}
-	if (cleanBook) {
-		return `${cleanBook} | ${siteName}`;
-	}
-	return `Аудиокнига | ${siteName}`;
+	if (cleanVolume && cleanBook) return joinTitle([cleanVolume, cleanBook, siteName]);
+	if (cleanVolume) return joinTitle([cleanVolume, siteName]);
+	if (cleanBook) return joinTitle([cleanBook, siteName]);
+	return joinTitle(['Аудиокнига', siteName]);
 }

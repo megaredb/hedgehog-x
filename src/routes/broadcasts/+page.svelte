@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -84,7 +85,7 @@
 	}
 </script>
 
-<svelte:head><title>Трансляции — Hedgehog X</title></svelte:head>
+<svelte:head><title>{pageTitle('Трансляции')}</title></svelte:head>
 
 {#snippet hostBadge(broadcast: (typeof data.broadcasts)[number])}
 	{#if broadcast.hostUserId}

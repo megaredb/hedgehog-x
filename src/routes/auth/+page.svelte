@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -108,7 +109,7 @@
 </script>
 
 <svelte:head>
-	<title>Вход — HEDGEHOG.INC</title>
+	<title>{pageTitle('Вход')}</title>
 	<meta name="description" content="Вход в аккаунт HEDGEHOG.INC" />
 </svelte:head>
 
