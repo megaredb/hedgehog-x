@@ -390,7 +390,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 							isCompleted: sql`COALESCE(${listeningProgress.isCompleted}, false) OR ${item.isCompleted}`,
 							updatedAt: new Date(item.updatedAt)
 						},
-						setWhere: sql`${listeningProgress.updatedAt} < ${new Date(item.updatedAt)}`
+						setWhere: sql`${listeningProgress.updatedAt} < ${new Date(item.updatedAt).toISOString()}::timestamptz`
 					});
 			}
 

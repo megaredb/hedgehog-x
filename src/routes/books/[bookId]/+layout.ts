@@ -14,7 +14,8 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 			.syncBookDetails(bookId, fetch)
 			.catch((err) => log.error('Failed to sync book data:', err));
 
-		// Keep user sync authoritative; the sync endpoint returns 401 for guests by design.
+		// The root layout owns the long-lived sync, but a direct book entry can
+		// outrun its session effect; backoff in syncService prevents retry storms.
 		syncService.syncUserData(fetch).catch((err) => log.error('Failed to sync user data:', err));
 	}
 

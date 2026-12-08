@@ -494,7 +494,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
   Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
 - Миграции `0000–0053` (53 файла); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 52 unit-файла / 335 тестов, 10 e2e-файлов / 49 прогонов.
+- Тесты: 53 unit-файла / 336 тестов, 10 e2e-файлов / 49 прогонов.
 
 ## 15. Ограничения и компромиссы
 

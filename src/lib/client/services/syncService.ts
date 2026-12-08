@@ -18,6 +18,7 @@ import { historyService } from './historyService.svelte';
 import { likeService } from './likeService';
 import { progressSync } from './progressSync.svelte';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
+import { readSharedSyncCooldown, syncCooldownMs, writeSharedSyncCooldown } from './syncBackoff';
 import {
 	mapServerBookToOfflineBook,
 	mapServerVolumeToOfflineVolume,
@@ -417,6 +418,18 @@ async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResul
 }
 
 let activeUserSync: Promise<UserSyncResult> | null = null;
+let consecutiveSyncFailures = 0;
+let nextSyncAttemptAt = 0;
+
+function withRequestTimeout(fetchFn: typeof fetch, timeoutMs = 20_000): typeof fetch {
+	return ((input: RequestInfo | URL, init?: RequestInit) => {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		return fetchFn(input, { ...init, signal: controller.signal }).finally(() =>
+			clearTimeout(timer)
+		);
+	}) as typeof fetch;
+}
 
 export const syncService = {
 	/**
@@ -494,9 +507,28 @@ export const syncService = {
 		if (!browser) return { status: 'skipped' };
 		if (activeUserSync) return activeUserSync;
 
-		activeUserSync = performUserDataSync(fetchFn).finally(() => {
-			activeUserSync = null;
-		});
+		const now = Date.now();
+		const sharedCooldown = readSharedSyncCooldown(now);
+		if (nextSyncAttemptAt > now || sharedCooldown > now) {
+			return { status: 'skipped' };
+		}
+
+		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn))
+			.then((result) => {
+				if (result.status === 'error') {
+					consecutiveSyncFailures += 1;
+					nextSyncAttemptAt = Date.now() + syncCooldownMs(consecutiveSyncFailures);
+					writeSharedSyncCooldown(nextSyncAttemptAt);
+				} else if (result.status === 'synced') {
+					consecutiveSyncFailures = 0;
+					nextSyncAttemptAt = 0;
+					writeSharedSyncCooldown(0);
+				}
+				return result;
+			})
+			.finally(() => {
+				activeUserSync = null;
+			});
 
 		return activeUserSync;
 	}
