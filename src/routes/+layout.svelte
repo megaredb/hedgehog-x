@@ -30,8 +30,12 @@
 	let { data, children } = $props();
 	let updateReady = $state(false);
 	let GlobalPlayer = $state<Component | null>(null);
+	let playerImportStarted = false;
 
-	onMount(() => {
+	$effect(() => {
+		if (playerImportStarted) return;
+		if (!audioStore.currentTrack && audioStore.queue.length === 0) return;
+		playerImportStarted = true;
 		void import('$lib/components/audio/GlobalPlayer.svelte').then((module) => {
 			GlobalPlayer = module.default;
 		});
