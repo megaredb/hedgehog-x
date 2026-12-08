@@ -132,14 +132,6 @@
 				signal: controller.signal
 			});
 			serverReachable = response.ok;
-			if (response.ok) {
-				const userId = session.user?.id ?? null;
-				offlinePages.start(
-					Boolean(userId),
-					(session.user as { role?: string } | undefined)?.role === 'admin',
-					userId
-				);
-			}
 		} catch {
 			serverReachable = false;
 		} finally {
