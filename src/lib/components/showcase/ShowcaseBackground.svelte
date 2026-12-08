@@ -106,6 +106,23 @@
 		};
 	});
 
+	// Action updates can run before the video element has a source; retry once
+	// the DOM is settled so reload/remount starts playback without a tab switch.
+	$effect(() => {
+		if (!isVideoPlaying) return;
+		const timer = setTimeout(() => {
+			const video = videoElements[currentIndex];
+			if (!video) return;
+			video.muted = true;
+			if (video.networkState === 0) {
+				video.preload = 'metadata';
+				video.load();
+			}
+			void video.play().catch(() => {});
+		}, 0);
+		return () => clearTimeout(timer);
+	});
+
 	// Never compete with LCP: cache the video only after the user starts it.
 	$effect(() => {
 		if (!isVideoPlaying) return;
