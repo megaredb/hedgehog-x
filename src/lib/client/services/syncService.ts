@@ -323,88 +323,110 @@ async function resolveGuestAdoption(
 	return 'replace';
 }
 
+type SyncOwnerState = Awaited<ReturnType<typeof getSyncOwner>>;
+type LocalSyncCounts = Awaited<ReturnType<typeof countLocalUserData>>;
+
+type LoadedSyncState = {
+	payload: UserSyncPayload;
+	userId: string;
+	owner: SyncOwnerState;
+	localCounts: LocalSyncCounts;
+	pendingMutations: number;
+};
+
+type LoadSyncResult =
+	{ kind: 'ok'; state: LoadedSyncState } | { kind: 'unauthenticated' } | { kind: 'error' };
+
+async function readSyncCounts() {
+	return Promise.all([getSyncOwner(), countLocalUserData(), countPendingUserMutations()]);
+}
+
+/**
+ * Fetch an authoritative snapshot and flush queued mutations first when the
+ * same account has pending work, so a replace cannot race the local queue.
+ */
+async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
+	if (typeof navigator !== 'undefined' && navigator.onLine) {
+		await progressSync.flushImmediately().catch(() => {});
+	}
+	const snapshot = await fetchSyncSnapshot(fetchFn);
+	if (snapshot.kind === 'unauthenticated') {
+		const owner = await getSyncOwner();
+		if (owner?.userId) await clearSessionLocalState();
+		return { kind: 'unauthenticated' };
+	}
+	if (snapshot.kind === 'error') {
+		log.warn('User data sync failed with status ' + snapshot.status);
+		return { kind: 'error' };
+	}
+
+	let payload = snapshot.payload;
+	const userId = snapshot.userId;
+	let [owner, localCounts, pendingMutations] = await readSyncCounts();
+
+	if (owner?.userId === userId && pendingMutations > 0) {
+		await flushPendingMutations(fetchFn);
+		const refreshed = await fetchSyncSnapshot(fetchFn);
+		if (refreshed.kind === 'unauthenticated') {
+			await clearSessionLocalState();
+			return { kind: 'unauthenticated' };
+		}
+		if (refreshed.kind === 'error') {
+			log.warn('User data sync refresh failed with status ' + refreshed.status);
+			return { kind: 'error' };
+		}
+		payload = refreshed.payload;
+		[owner, localCounts, pendingMutations] = await readSyncCounts();
+	}
+
+	return { kind: 'ok', state: { payload, userId, owner, localCounts, pendingMutations } };
+}
+
+async function decideAndApply(
+	state: LoadedSyncState,
+	fetchFn: typeof fetch
+): Promise<'merge' | 'replace' | null> {
+	const { payload, userId, owner, localCounts, pendingMutations } = state;
+	const hasLocal = Object.values(localCounts).some((count) => count > 0);
+	let decision = decideSyncAction({
+		serverUserId: userId,
+		localOwner: owner?.userId,
+		hasLocalData: hasLocal,
+		hasPendingMutations: pendingMutations > 0
+	});
+
+	if (decision === 'skip') return null;
+	if (decision === 'switch') {
+		// Never send the previous account's data or queue under the new user.
+		await clearLocalUserData();
+		await clearPendingUserActivity();
+		decision = 'replace';
+	}
+	if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
+		// Guest -> authenticated. Never silently mix guest history into an account.
+		decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
+	}
+
+	await hydrateUserSnapshot(payload, decision);
+	await setSyncOwner(userId);
+	// The queue may contain bookmark/history mutations created before login/offline.
+	await Promise.allSettled([
+		flushBookmarkQueue(fetchFn),
+		historyService.flushHistoryQueue(fetchFn)
+	]);
+	return decision;
+}
+
 async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
 	try {
-		// Send the current in-memory position before reading the server snapshot.
-		// Otherwise a periodic pull could replace a newer local position with an
-		// older server row before the 30s progress batch is flushed.
-		if (typeof navigator !== 'undefined' && navigator.onLine) {
-			await progressSync.flushImmediately().catch(() => {});
-		}
-		const snapshot = await fetchSyncSnapshot(fetchFn);
-		if (snapshot.kind === 'unauthenticated') {
-			const owner = await getSyncOwner();
-			if (owner?.userId) await clearSessionLocalState();
-			return { status: 'unauthenticated' };
-		}
-		if (snapshot.kind === 'error') {
-			log.warn('User data sync failed with status ' + snapshot.status);
-			return { status: 'error' };
-		}
-		let payload = snapshot.payload;
-		const userId = snapshot.userId;
+		const loaded = await loadSyncState(fetchFn);
+		if (loaded.kind === 'unauthenticated') return { status: 'unauthenticated' };
+		if (loaded.kind === 'error') return { status: 'error' };
 
-		let [owner, localCounts, pendingMutations] = await Promise.all([
-			getSyncOwner(),
-			countLocalUserData(),
-			countPendingUserMutations()
-		]);
-
-		// When the same authenticated user has queued offline mutations, flush them
-		// first and then re-fetch authoritative server state so replace does not
-		// drop or race local mutations.
-		if (owner?.userId === userId && pendingMutations > 0) {
-			await flushPendingMutations(fetchFn);
-			const refreshed = await fetchSyncSnapshot(fetchFn);
-			if (refreshed.kind === 'unauthenticated') {
-				await clearSessionLocalState();
-				return { status: 'unauthenticated' };
-			}
-			if (refreshed.kind === 'error') {
-				log.warn('User data sync refresh failed with status ' + refreshed.status);
-				return { status: 'error' };
-			}
-			payload = refreshed.payload;
-			[owner, localCounts, pendingMutations] = await Promise.all([
-				getSyncOwner(),
-				countLocalUserData(),
-				countPendingUserMutations()
-			]);
-		}
-
-		const hasLocal = Object.values(localCounts).some((count) => count > 0);
-
-		let decision = decideSyncAction({
-			serverUserId: userId,
-			localOwner: owner?.userId,
-			hasLocalData: hasLocal,
-			hasPendingMutations: pendingMutations > 0
-		});
-
-		if (decision === 'skip') return { status: 'error' };
-
-		if (decision === 'switch') {
-			// Never send the previous account's data or queue under the new user.
-			await clearLocalUserData();
-			await clearPendingUserActivity();
-			decision = 'replace';
-		}
-
-		if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
-			// Guest -> authenticated. Never silently mix guest history into an account.
-			decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
-		}
-
-		await hydrateUserSnapshot(payload, decision);
-
-		await setSyncOwner(userId);
-		// The queue may contain bookmark/history mutations created before login/offline.
-		await Promise.allSettled([
-			flushBookmarkQueue(fetchFn),
-			historyService.flushHistoryQueue(fetchFn)
-		]);
+		const decision = await decideAndApply(loaded.state, fetchFn);
+		if (!decision) return { status: 'error' };
 		log.info(`User data synchronized (${decision}).`);
-		return { status: 'synced', action: decision, userId };
+		return { status: 'synced', action: decision, userId: loaded.state.userId };
 	} catch (error) {
 		const offline =
 			(typeof navigator !== 'undefined' && !navigator.onLine) || error instanceof TypeError;
