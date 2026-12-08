@@ -1,34 +1,11 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
-	import { htmlAudio } from '$lib/html-audio.js';
-	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
-	import { audioVersionKey } from '$lib/audio-version';
-	import { db } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { saveBroadcastChat } from '$lib/client/broadcast-chat';
-	import { bookmarkService } from '$lib/client/services/bookmarkService';
-	import { shareBookmarkClip } from '$lib/client/services/clipShare';
-	import { replayResumeOffset } from '$lib/client/broadcast-player';
-	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
-	import BookmarkEditorModal, {
-		type BookmarkEditorTarget,
-		type BookmarkSavePayload
-	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+	import BookmarkEditorModal from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import { X } from '@lucide/svelte';
-	import {
-		CRYPTO_NETWORK_COLORS,
-		CRYPTO_NETWORK_LABELS,
-		DEFAULT_SUPPORT_SETTINGS,
-		type CryptoCoin,
-		type SiteSupportSettings
-	} from '$lib/types/site';
-	import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
@@ -44,1506 +21,103 @@
 	import BroadcastLandscapeIllustrations from '$lib/components/broadcasts/BroadcastLandscapeIllustrations.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
-	import { linkFromText } from '$lib/broadcasts/chat-view';
 	import type { PageData } from './$types';
 
-	type ChatMessage = BroadcastChatMessage<Date | string> & {
-		reactions: Record<string, number>;
-		myReaction: string | null;
-		taggedIllustrationIds: string[];
-	};
-
+	import { untrack } from 'svelte';
+	import { useBroadcastPage } from './page-controller.svelte';
 	let { data }: { data: PageData } = $props();
-	let broadcast = $state(untrack(() => data.broadcast));
-	const broadcastBookmarksQuery = useDexie(
-		() => db.bookmarks.where('chapterId').equals(broadcast.chapterId).toArray(),
-		() => [],
-		() => broadcast.chapterId
-	);
-	let liveHostBookmarks = $state(untrack(() => data.hostBookmarks ?? []));
-	let showBroadcastBookmarks = $state(true);
-	let bookmarksFetchedAt = 0;
-	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
-	let ownClipIds = $state<string[]>([]);
-	let bookmarkStatus = $state<string | null>(null);
-	let clipSaveStatus = $state<Record<string, string>>({});
-	let bookmarkEditOpen = $state(false);
-	let bookmarkEditTarget = $state<BookmarkEditorTarget | null>(null);
-	let editingBookmarkId = $state<string | null>(null);
-	let bookmarkBusy = $state(false);
-	let kind = $state(untrack(() => data.kind));
-	let messages = $state<ChatMessage[]>(untrack(() => data.messages as unknown as ChatMessage[]));
-	let listeners = $state(untrack(() => data.listeners ?? 0));
-	type BroadcastParticipant = { id: string; name: string; image: string | null };
-	let participants = $state<BroadcastParticipant[]>(untrack(() => data.participants ?? []));
-	const support = $derived<SiteSupportSettings>(
-		(data.support as SiteSupportSettings | null) ?? DEFAULT_SUPPORT_SETTINGS
-	);
-	type SupportPayment = {
-		qrValue: string;
-		copyValue: string;
-		copyLabel: string;
-		title: string;
-		hint: string;
-		colorFrom: string;
-		colorTo: string;
-		colorMid?: string;
-		colorEnd?: string;
-		accent: string;
-		flat?: boolean;
-		light?: boolean;
-		marqueeRepeat?: number;
-		coins?: CryptoCoin[];
-		centerLogo?: 'gram' | 'network';
-		network?: import('$lib/types/site').CryptoNetwork;
-	};
-	let supportModalOpen = $state(false);
-	let supportPayment = $state<SupportPayment>({
-		qrValue: '',
-		copyValue: '',
-		copyLabel: 'Копировать',
-		title: 'QR-код',
-		hint: 'Скопируйте значение или сканируйте QR-код.',
-		colorFrom: '#0b84ff',
-		colorTo: '#087cf5',
-		accent: '#55b7ff'
-	});
-	function openTelegramDonate() {
-		if (!support.telegramWalletAddress) return;
-		supportPayment = {
-			qrValue: support.telegramWalletAddress,
-			copyValue: support.telegramWalletAddress,
-			copyLabel: 'Копировать адрес',
-			title: 'Telegram',
-			hint: 'Скопируйте этот адрес или сканируйте QR-код.',
-			colorFrom: '#0b84ff',
-			colorMid: '#2d9cff',
-			colorEnd: '#087cf5',
-			colorTo: '#2d9cff',
-			accent: '#55b7ff',
-			marqueeRepeat: 2,
-			centerLogo: 'gram'
-		};
-		supportModalOpen = true;
-	}
-	function openCryptoDonate(wallet: (typeof support.wallets)[number]) {
-		const palette = CRYPTO_NETWORK_COLORS[wallet.network];
-		supportPayment = {
-			qrValue: wallet.address,
-			copyValue: wallet.address,
-			copyLabel: 'Копировать адрес',
-			title: CRYPTO_NETWORK_LABELS[wallet.network],
-			hint: 'Скопируйте адрес или сканируйте QR-код.',
-			colorFrom: wallet.colorFrom || palette.card,
-			colorMid: wallet.colorMid || palette.card,
-			colorTo: wallet.colorTo || palette.card,
-			accent: palette.accent,
-			flat: true,
-			light: true,
-			marqueeRepeat: 2,
-			coins: wallet.coins,
-			centerLogo: 'network',
-			network: wallet.network
-		};
-		supportModalOpen = true;
-	}
-
-	let serverNow = $state(untrack(() => new Date(data.serverNow).toISOString()));
-	let clockSkew = $state(untrack(() => Date.now() - new Date(data.serverNow).getTime()));
-	let nowMs = $state(Date.now());
-	let previousKind = untrack(() => kind);
-	let autoStartRequested = false;
-	let autoplayPriming = false;
-	let autoplayWasMuted = false;
-	let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
-	let chatText = $state('');
-	let chatError = $state('');
-	let showLinkHint = $state(false);
-	let pendingLink = $state<string | null>(null);
-	let attachMenuOpen = $state(false);
-	let attachMenuEl = $state<HTMLDivElement | null>(null);
-	let mentionMode = $state<'users' | 'illustrations' | 'donate' | null>(null);
-	let mentionQuery = $state('');
-	let mentionActiveIndex = $state(0);
-	let mentionSource = $state<'typing' | 'button' | null>(null);
-	let mentionTags = $state<string[]>([]);
-	let inputMirrorEl = $state<HTMLDivElement | null>(null);
-	let selectedIllustrationIds = $state<string[]>([]);
-	let pendingIllustrations = $state<
-		Array<{ id: string; imageUrl: string; caption: string | null; showAtSeconds: number }>
-	>([]);
-	function updateTabQuery(name: 'tab' | 'ltab', value: string) {
-		if (typeof window === 'undefined') return;
-		const url = new URL(page.url);
-		url.searchParams.set(name, value);
-		window.history.replaceState(window.history.state, '', url);
-	}
-
-	function closeChatOverlays() {
-		attachMenuOpen = false;
-		mentionMode = null;
-		mentionSource = null;
-		mentionQuery = '';
-		selectedIllustrationIds = [];
-	}
-
-	function setMobileTab(tab: MobileTab) {
-		closeChatOverlays();
-		mobileTab = tab;
-		updateTabQuery('tab', tab);
-	}
-
-	function setDesktopTab(tab: DesktopTab) {
-		closeChatOverlays();
-		desktopTab = tab;
-		updateTabQuery('tab', tab);
-	}
-
-	function collapseChat() {
-		isChatCollapsed = true;
-		document.body.classList.add('broadcast-chat-collapsed');
-		closeChatOverlays();
-		if (mobileTab === 'chat') setMobileTab('overview');
-	}
-
-	function showChat() {
-		isChatCollapsed = false;
-		document.body.classList.remove('broadcast-chat-collapsed');
-		if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-			setMobileTab('chat');
-			setLandscapeTab('chat');
-		}
-	}
-
-	function setLandscapeTab(tab: LandscapeTab) {
-		closeChatOverlays();
-		landscapeTab = tab;
-		updateTabQuery('ltab', tab);
-	}
-
-	function openDonatePicker() {
-		mentionMode = 'donate';
-		mentionSource = 'button';
-		mentionQuery = '';
-		selectedIllustrationIds = [];
-		attachMenuOpen = false;
-	}
-
-	let replyToMessage = $state<ChatMessage | null>(null);
-	let pendingPreview = $state<{
-		title: string | null;
-		description: string | null;
-		image: string | null;
-	} | null>(null);
-	let sending = $state(false);
-	let timingIllustrations = $state(true);
-	let chatByRecording = $state(false);
-	let isLightboxOpen = $state(false);
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
-	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
-	const MOBILE_TABS: MobileTab[] = [
-		'overview',
-		'illustrations',
-		'chat',
-		'info',
-		'bookmarks',
-		'donate'
-	];
-	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate', 'bookmarks'];
-	function normalizeMobileTab(value: string | null): MobileTab {
-		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
-	}
-	function normalizeLandscapeTab(value: string | null): LandscapeTab {
-		return LANDSCAPE_TABS.includes(value as LandscapeTab) ? (value as LandscapeTab) : 'chat';
-	}
-	function normalizeDesktopTab(value: string | null): DesktopTab {
-		return value === 'info' || value === 'bookmarks' ? value : 'chat';
-	}
-	const initialMobileTab = untrack(() => page.url.searchParams.get('tab'));
-	const initialLandscapeTab = untrack(() => page.url.searchParams.get('ltab'));
-	const initialIsHost = untrack(() => Boolean(data.isHost));
-	type DesktopTab = 'chat' | 'info' | 'bookmarks';
-	let desktopTab = $state<DesktopTab>(
-		initialMobileTab === 'bookmarks' && !initialIsHost
-			? 'chat'
-			: normalizeDesktopTab(initialMobileTab)
-	);
-	let mobileTab = $state<MobileTab>(normalizeMobileTab(initialMobileTab));
-	let landscapeTab = $state<LandscapeTab>(
-		initialLandscapeTab
-			? normalizeLandscapeTab(initialLandscapeTab)
-			: LANDSCAPE_TABS.includes(initialMobileTab as LandscapeTab)
-				? (initialMobileTab as LandscapeTab)
-				: 'chat'
-	);
-	let isExpanded = $state(false);
-	const hasPlayer = $derived(audioStore.queue.length > 0);
-	let isChatCollapsed = $state(false);
-	let messagesEl = $state<HTMLDivElement | null>(null);
-	let chatInputEl = $state<HTMLTextAreaElement | null>(null);
-	let hasMoreMessages = $state(untrack(() => data.hasMoreMessages ?? false));
-	let loadingOlder = $state(false);
-	let highlightedMessageId = $state<string | null>(null);
-	let savedChatForDownload = false;
-	const downloads = useDownloads();
-	const downloadKey = $derived(
-		audioVersionKey(broadcast.chapterId, broadcast.versionId || 'default')
-	);
-
-	const filteredParticipants = $derived(
-		participants.filter((participant) =>
-			participant.name.toLowerCase().includes(mentionQuery.trim().toLowerCase())
-		)
-	);
-	const knownMentionNames = $derived([
-		...new Set(
-			[
-				...participants.map((participant) => participant.name),
-				...mentionTags,
-				...messages.map((message) => message.name),
-				data.user?.name
-			].filter((name): name is string => Boolean(name))
-		)
-	]);
-	const mentionPattern = $derived.by(() => {
-		const escaped = knownMentionNames
-			.filter(Boolean)
-			.sort((a, b) => b.length - a.length)
-			.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-		if (!escaped.length) return null;
-		return new RegExp(`@(?:${escaped.join('|')})(?=\\s|$|[.,!?;:])`, 'gu');
-	});
-
-	function syncInputScroll() {
-		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
-	}
-
-	const currentTime = $derived(audioStore.currentTime);
-	const isCurrentBroadcast = $derived(audioStore.currentTrack?.broadcastId === broadcast.id);
-	const liveOffset = $derived.by(() => {
-		void currentTime;
-		void serverNow;
-		if (broadcast.playbackPositionSeconds != null && broadcast.playbackUpdatedAt) {
-			const base = Math.max(0, broadcast.playbackPositionSeconds);
-			const elapsed = broadcast.playbackPlaying
-				? Math.max(
-						0,
-						(Date.now() - clockSkew - new Date(broadcast.playbackUpdatedAt).getTime()) / 1000
-					)
-				: 0;
-			return Math.max(0, Math.min(base + elapsed, broadcast.durationSeconds));
-		}
-		if (!broadcast.startedAt) return 0;
-		const expected = (Date.now() - clockSkew - new Date(broadcast.startedAt).getTime()) / 1000;
-		return Math.max(0, Math.min(expected, broadcast.durationSeconds));
-	});
-	const CHAT_EARLY_OPEN_MS = 60 * 60 * 1000;
-	const timeUntilStart = $derived.by(() => {
-		void nowMs;
-		const startsAt = new Date(broadcast.scheduledStartAt).getTime();
-		return Math.max(0, startsAt - (nowMs - clockSkew));
-	});
-	const chatOpen = $derived(
-		broadcast.chatEnabled &&
-			(kind === 'live' ||
-				(kind === 'scheduled' && timeUntilStart <= CHAT_EARLY_OPEN_MS) ||
-				(kind === 'published' && Boolean(data.chatOpen)))
-	);
-	const scheduledAtLabel = $derived(
-		new Intl.DateTimeFormat('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
-		}).format(new Date(broadcast.scheduledStartAt))
-	);
-	const countdownLabel = $derived(formatCountdown(timeUntilStart));
-	const pageTimelineTime = $derived.by(() => {
-		if (kind === 'live') return liveOffset;
-		if (isCurrentBroadcast) return currentTime;
-		const requested = Number(page.url.searchParams.get('t') ?? 0);
-		return Number.isFinite(requested) && requested > 0 ? requested : 0;
-	});
-	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
-	const isHost = $derived(Boolean(data.isHost));
-	const canManage = $derived(Boolean(data.canManage));
-	const displayedBookmarks = $derived(
-		isHost ? (broadcastBookmarksQuery.data ?? []) : liveHostBookmarks
-	);
-
-	$effect(() => {
-		const visible = isHost ? showBroadcastBookmarks : true;
-		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastBookmarksVisible !== visible) {
-			audioStore.updateTrackMetadata({ broadcastBookmarksVisible: visible });
-		}
-	});
-	const forcedImage = $derived(
-		broadcast.activeIllustrationId
-			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
-			: null
-	);
-
-	$effect(() => {
-		const playing = audioStore.isPlaying;
-		if (playing && !listenerWasPlaying && !isHost && kind === 'live' && isCurrentBroadcast) {
-			audioStore.seek(liveOffset, false);
-		}
-		listenerWasPlaying = playing;
-	});
-	let listenerWasPlaying = $state(false);
-	const currentImage = $derived(
-		timingIllustrations
-			? [...data.images].reverse().find((image) => image.showAtSeconds <= pageTimelineTime)
-			: null
-	);
-	const visibleMessages = $derived(
-		kind === 'live' || !chatByRecording
-			? messages
-			: messages.filter((message) => message.offsetSeconds <= pageTimelineTime)
-	);
-	let selectedImageId = $state<string | null>(null);
-	const previewImage = $derived.by(() => {
-		if (selectedImageId) {
-			return data.images.find((image) => image.id === selectedImageId) ?? currentImage;
-		}
-		return currentImage ?? data.images[0] ?? null;
-	});
-
-	function isIllustrationRevealed(image: { showAtSeconds: number }) {
-		return !timingIllustrations || image.showAtSeconds <= pageTimelineTime;
-	}
-
-	function selectImage(id: string) {
-		selectedImageId = id;
-	}
-
-	let lastNewestMessageId: string | null = null;
-	$effect(() => {
-		const newestId = visibleMessages.at(-1)?.id ?? null;
-		if (!messagesEl || newestId === lastNewestMessageId) return;
-		lastNewestMessageId = newestId;
-		requestAnimationFrame(() => {
-			if (messagesEl) messagesEl.scrollTop = 0;
-		});
-	});
-
-	$effect(() => {
-		if (
-			kind !== 'published' ||
-			savedChatForDownload ||
-			!downloads.isDownloaded(downloadKey) ||
-			messages.length === 0
-		)
-			return;
-		savedChatForDownload = true;
-		void saveBroadcastChat({
-			broadcastId: broadcast.id,
-			chapterId: broadcast.chapterId,
-			title: broadcast.title,
-			bookTitle: broadcast.bookTitle,
-			volumeTitle: broadcast.volumeTitle,
-			coverUrl: broadcast.coverUrl,
-			href: '/broadcasts/' + broadcast.id,
-			messages
-		});
-	});
-
-	$effect(() => {
-		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastHost !== isHost) {
-			audioStore.updateTrackMetadata({ broadcastHost: isHost });
-		}
-	});
-
-	$effect(() => {
-		if (
-			kind === 'published' &&
-			isCurrentBroadcast &&
-			(audioStore.currentTrack?.broadcastLive === true ||
-				audioStore.currentTrack?.broadcastTitle !== broadcast.title ||
-				audioStore.currentTrack?.id !== broadcast.chapterId)
-		) {
-			audioStore.updateTrackMetadata({
-				id: broadcast.chapterId,
-				broadcastLive: false,
-				bookId: broadcast.bookId,
-				volumeId: broadcast.volumeId,
-				versionId: broadcast.versionId || 'default',
-				broadcastHref: '/broadcasts/' + broadcast.id,
-				broadcastTitle: broadcast.title,
-				broadcastBookTitle: broadcast.bookTitle,
-				broadcastVolumeTitle: broadcast.volumeTitle,
-				broadcastCoverUrl: broadcast.coverUrl
-			});
-		}
-	});
-
-	function bookmarkClipKey(bookmark: {
-		versionId?: string;
-		timestampSeconds: number;
-		endTimestampSeconds?: number | null;
-	}): string {
-		const range = resolveClipRangeForBookmark({
-			timestampSeconds: bookmark.timestampSeconds,
-			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
-			durationSeconds: broadcast.durationSeconds
-		});
-		return [
-			broadcast.chapterId,
-			bookmark.versionId ?? 'default',
-			range.startSeconds,
-			range.endSeconds
-		].join(':');
-	}
-
-	function sharedClipLookupKey(clip: {
-		versionId?: string;
-		startSeconds: number;
-		endSeconds: number;
-	}): string {
-		return [
-			broadcast.chapterId,
-			clip.versionId ?? 'default',
-			clip.startSeconds,
-			clip.endSeconds
-		].join(':');
-	}
-
-	function sharedClipFor(bookmark: {
-		versionId?: string;
-		timestampSeconds: number;
-		endTimestampSeconds?: number | null;
-	}): { id: string; isPublic: boolean } | null {
-		return sharedClips[bookmarkClipKey(bookmark)] ?? null;
-	}
-
-	function bookmarkClipId(link: string): string | null {
-		try {
-			const base = typeof window !== 'undefined' ? window.location.origin : 'https://local';
-			const url = new URL(link, base);
-			const match = url.pathname.match(/^\/bookmarks\/([A-Za-z0-9_-]{1,16})$/);
-			return match?.[1] ?? null;
-		} catch {
-			return null;
-		}
-	}
-
-	async function saveSharedClip(clipId: string) {
-		if (clipSaveStatus[clipId]) return;
-		clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Сохраняем…' };
-		try {
-			const res = await fetch('/api/clips/' + encodeURIComponent(clipId) + '/save', {
-				method: 'POST'
-			});
-			const payload = await res.json().catch(() => null);
-			if (res.ok) {
-				clipSaveStatus = {
-					...clipSaveStatus,
-					[clipId]: payload?.alreadySaved ? 'Уже в закладках' : 'Добавлено в закладки'
-				};
-			} else {
-				clipSaveStatus = {
-					...clipSaveStatus,
-					[clipId]: payload?.needsSubscription ? 'Нужна подписка' : 'Не удалось сохранить'
-				};
-			}
-		} catch {
-			clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Ошибка сети' };
-		}
-	}
-
-	function isOwnSharedClip(clipId: string): boolean {
-		return ownClipIds.includes(clipId);
-	}
-
-	async function loadSharedClips() {
-		if (!data.isAuthenticated) return;
-		try {
-			const res = await fetch('/api/clips', { cache: 'no-store' });
-			if (!res.ok) return;
-			const payload = await res.json();
-			ownClipIds = Array.isArray(payload.clips)
-				? payload.clips.map((clip: { id: string }) => clip.id)
-				: [];
-			if (!isHost) return;
-			const map: Record<string, { id: string; isPublic: boolean }> = {};
-			for (const clip of payload.clips ?? []) {
-				map[sharedClipLookupKey(clip)] = { id: clip.id, isPublic: clip.isPublic };
-			}
-			sharedClips = map;
-		} catch {
-			// Best effort.
-		}
-	}
-
-	$effect(() => {
-		if (data.isAuthenticated) void loadSharedClips();
-	});
-
-	function seekBookmark(bookmark: { timestampSeconds: number }) {
-		if (!isCurrentBroadcast) {
-			startListening();
-			setTimeout(() => audioStore.seek(bookmark.timestampSeconds), 350);
-			return;
-		}
-		audioStore.seek(bookmark.timestampSeconds);
-	}
-
-	async function copyBookmarkLink(clipId: string) {
-		if (typeof navigator === 'undefined' || !navigator.clipboard) {
-			bookmarkStatus = 'Ссылка: ' + location.origin + '/bookmarks/' + clipId;
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(location.origin + '/bookmarks/' + clipId);
-			bookmarkStatus = 'Ссылка на закладку скопирована';
-		} catch {
-			bookmarkStatus = 'Не удалось скопировать ссылку';
-		}
-	}
-
-	async function shareBookmark(bookmark: {
-		timestampSeconds: number;
-		versionId?: string;
-		endTimestampSeconds?: number | null;
-		note?: string | null;
-	}) {
-		bookmarkStatus = null;
-		const existing = sharedClipFor(bookmark);
-		if (existing) {
-			if (!existing.isPublic) {
-				const res = await fetch('/api/clips/' + existing.id, {
-					method: 'PATCH',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ isPublic: true })
-				});
-				if (!res.ok) {
-					bookmarkStatus = 'Не удалось открыть публичный доступ';
-					return;
-				}
-				sharedClips = {
-					...sharedClips,
-					[bookmarkClipKey(bookmark)]: { ...existing, isPublic: true }
-				};
-			}
-			await copyBookmarkLink(existing.id);
-			return;
-		}
-		bookmarkBusy = true;
-		const result = await shareBookmarkClip({
-			chapterId: broadcast.chapterId,
-			versionId: bookmark.versionId,
-			startSeconds: bookmark.timestampSeconds,
-			endSeconds: bookmark.endTimestampSeconds,
-			note: bookmark.note
-		});
-		bookmarkBusy = false;
-		if (!result.ok) {
-			bookmarkStatus = result.error;
-			return;
-		}
-		sharedClips = {
-			...sharedClips,
-			[bookmarkClipKey(bookmark)]: { id: result.id, isPublic: true }
-		};
-		bookmarkStatus = result.copied ? 'Ссылка на закладку скопирована' : 'Ссылка: ' + result.url;
-	}
-
-	async function toggleBookmarkPublic(bookmark: {
-		versionId?: string;
-		timestampSeconds: number;
-		endTimestampSeconds?: number | null;
-	}) {
-		const clip = sharedClipFor(bookmark);
-		if (!clip) return;
-		const isPublic = !clip.isPublic;
-		const res = await fetch('/api/clips/' + clip.id, {
-			method: 'PATCH',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ isPublic })
-		});
-		if (res.ok) {
-			sharedClips = {
-				...sharedClips,
-				[bookmarkClipKey(bookmark)]: { ...clip, isPublic }
-			};
-			bookmarkStatus = isPublic
-				? 'Публичный доступ включён'
-				: 'Публичный доступ по ссылке выключен';
-		}
-	}
-
-	function editBookmark(bookmark: {
-		id: string;
-		timestampSeconds: number;
-		endTimestampSeconds?: number | null;
-		note?: string | null;
-	}) {
-		editingBookmarkId = bookmark.id;
-		bookmarkEditTarget = {
-			title: broadcast.title,
-			subtitle: broadcast.chapterTitle,
-			audioUrl: broadcast.audioUrl,
-			durationSeconds: broadcast.durationSeconds,
-			initialStart: bookmark.timestampSeconds,
-			initialEnd: bookmark.endTimestampSeconds ?? null,
-			initialNote: bookmark.note ?? ''
-		};
-		bookmarkEditOpen = true;
-	}
-
-	async function saveBookmarkEdit(payload: BookmarkSavePayload) {
-		if (!editingBookmarkId) return;
-		bookmarkBusy = true;
-		const updated = await bookmarkService.updateBookmark(editingBookmarkId, payload);
-		bookmarkBusy = false;
-		if (!updated) {
-			bookmarkStatus = 'Не удалось изменить закладку';
-			return;
-		}
-		bookmarkEditOpen = false;
-		bookmarkStatus = 'Закладка обновлена';
-	}
-
-	async function removeBookmark(bookmark: { id: string }) {
-		await bookmarkService.deleteBookmark(bookmark.id);
-		bookmarkStatus = 'Закладка удалена';
-	}
-
-	const newestMessages = $derived([...visibleMessages].reverse());
-
-	async function loadOlderMessages() {
-		if (!hasMoreMessages || loadingOlder || messages.length === 0) return;
-		loadingOlder = true;
-		try {
-			const oldest = messages[0];
-			const before = oldest?.createdAt ? new Date(oldest.createdAt).toISOString() : '';
-			const queryParts: string[] = [];
-			if (before) queryParts.push('before=' + encodeURIComponent(before));
-			if (oldest?.id) queryParts.push('beforeId=' + encodeURIComponent(oldest.id));
-			const res = await fetch(
-				'/api/broadcasts/' + broadcast.id + '/messages?' + queryParts.join('&'),
-				{ cache: 'no-store' }
-			);
-			if (!res.ok) return;
-			const payload = await res.json();
-			const older = Array.isArray(payload.messages) ? payload.messages : [];
-			hasMoreMessages = Boolean(payload.hasMore);
-			if (older.length) messages = [...older, ...messages];
-		} finally {
-			loadingOlder = false;
-		}
-	}
-
-	const currentUserId = $derived(data.user?.id ?? null);
-	const MAX_CHAT = 500;
-	const ALLOWED_LINK_HOSTS = [
-		't.me',
-		'telegram.me',
-		'telegram.org',
-		'boosty.to',
-		'discord.gg',
-		'discord.com',
-		'hedgehog-inc.one',
-		'hedgehog-inc.ru'
-	];
-
-	function isAllowedLink(raw: string): boolean {
-		try {
-			const url = new URL(raw);
-			const host = url.hostname.toLowerCase();
-			const hosts =
-				typeof window === 'undefined'
-					? ALLOWED_LINK_HOSTS
-					: [...ALLOWED_LINK_HOSTS, window.location.hostname.toLowerCase()];
-			return hosts.some((allowed) => host === allowed || host.endsWith('.' + allowed));
-		} catch {
-			return false;
-		}
-	}
-
-	async function setReplyTo(message: ChatMessage) {
-		replyToMessage = message;
-		clearChatError();
-		await tick();
-		chatInputEl?.focus();
-	}
-
-	function clearReplyTo() {
-		replyToMessage = null;
-		clearChatError();
-	}
-
-	async function loadPendingPreview(link: string) {
-		pendingPreview = null;
-		try {
-			const res = await fetch('/api/link-preview', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ url: link })
-			});
-			if (!res.ok || pendingLink !== link) return;
-			const payload = await res.json();
-			if (pendingLink === link && payload.preview) pendingPreview = payload.preview;
-		} catch {
-			// The preview is optional; the link itself still works.
-		}
-	}
-
-	function handleChatScroll(event: Event) {
-		const el = event.currentTarget as HTMLDivElement;
-		if (!hasMoreMessages || loadingOlder) return;
-		if (el.scrollTop < -(el.scrollHeight - el.clientHeight - 120)) {
-			void loadOlderMessages();
-		}
-	}
-
-	async function scrollToMessage(messageId: string | null) {
-		if (!messageId) return;
-		const find = () => document.getElementById('broadcast-message-' + messageId);
-		let element = find();
-		let attempts = 0;
-		while (!element && hasMoreMessages && attempts < 5) {
-			await loadOlderMessages();
-			await tick();
-			element = find();
-			attempts++;
-		}
-		if (!element) return;
-		highlightedMessageId = messageId;
-		element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-		setTimeout(() => {
-			if (highlightedMessageId === messageId) highlightedMessageId = null;
-		}, 1800);
-	}
-
-	function clearChatError() {
-		chatError = '';
-		showLinkHint = false;
-	}
-
-	function attachPastedLink(event: ClipboardEvent) {
-		const pasted = event.clipboardData?.getData('text') ?? '';
-		const link = linkFromText(pasted);
-		if (!link) return;
-		event.preventDefault();
-		if (!isAllowedLink(link)) {
-			chatError = '';
-			showLinkHint = true;
-			return;
-		}
-		pendingLink = link;
-		pendingPreview = null;
-		chatText = pasted.replace(link, '').trim();
-		clearChatError();
-		void loadPendingPreview(link);
-	}
-
-	function removePendingLink() {
-		pendingLink = null;
-		pendingPreview = null;
-		clearChatError();
-	}
-
-	function updateMentionState() {
-		const input = chatInputEl;
-		if (!input) return;
-		const before = chatText.slice(0, input.selectionStart ?? chatText.length);
-		const match = before.match(/(?:^|\s)@([^\s@]*)$/);
-		if (match) {
-			mentionMode = 'users';
-			mentionSource = 'typing';
-			mentionQuery = match[1] ?? '';
-			mentionActiveIndex = 0;
-			attachMenuOpen = false;
-		} else if (mentionSource === 'typing') {
-			mentionMode = null;
-			mentionSource = null;
-			mentionQuery = '';
-		}
-	}
-
-	async function insertUserMention(name: string) {
-		const input = chatInputEl;
-		const cursor = input?.selectionStart ?? chatText.length;
-		const before = chatText.slice(0, cursor);
-		const at = before.lastIndexOf('@');
-		const next =
-			at >= 0
-				? before.slice(0, at) + '@' + name + ' ' + chatText.slice(cursor)
-				: chatText + (chatText && !chatText.endsWith(' ') ? ' ' : '') + '@' + name + ' ';
-		chatText = next.slice(0, MAX_CHAT);
-		if (!mentionTags.includes(name)) mentionTags = [...mentionTags, name];
-		mentionMode = null;
-		mentionSource = null;
-		mentionQuery = '';
-		mentionActiveIndex = 0;
-		await tick();
-		input?.focus();
-		input?.setSelectionRange(chatText.length, chatText.length);
-	}
-
-	function removeMentionTag(direction: 'backspace' | 'delete'): boolean {
-		const input = chatInputEl;
-		if (!input || !mentionTags.length) return false;
-		if (input.selectionStart !== input.selectionEnd) return false;
-		const cursor = input.selectionStart ?? chatText.length;
-		const before = chatText.slice(0, cursor);
-		const after = chatText.slice(cursor);
-		for (const name of [...mentionTags].sort((a, b) => b.length - a.length)) {
-			const tag = '@' + name;
-			if (direction === 'backspace') {
-				const withSpace = before.endsWith(tag + ' ');
-				if (!withSpace && !before.endsWith(tag)) continue;
-				const removed = withSpace ? tag.length + 1 : tag.length;
-				const start = cursor - removed;
-				chatText = chatText.slice(0, start) + after;
-				mentionTags = mentionTags.filter((item) => item !== name);
-				void tick().then(() => {
-					chatInputEl?.focus();
-					chatInputEl?.setSelectionRange(start, start);
-					updateMentionState();
-				});
-				return true;
-			}
-			const withSpace = after.startsWith(tag + ' ');
-			if (!withSpace && !after.startsWith(tag)) continue;
-			const removed = withSpace ? tag.length + 1 : tag.length;
-			chatText = before + after.slice(removed);
-			mentionTags = mentionTags.filter((item) => item !== name);
-			void tick().then(() => {
-				chatInputEl?.focus();
-				chatInputEl?.setSelectionRange(cursor, cursor);
-				updateMentionState();
-			});
-			return true;
-		}
-		return false;
-	}
-
-	async function openUserPicker(source: 'typing' | 'button') {
-		mentionMode = 'users';
-		mentionSource = source;
-		mentionQuery = '';
-		attachMenuOpen = false;
-		await tick();
-		chatInputEl?.focus();
-	}
-
-	function openIllustrationPicker() {
-		mentionMode = 'illustrations';
-		mentionSource = 'button';
-		mentionQuery = '';
-		selectedIllustrationIds = [];
-		attachMenuOpen = false;
-	}
-
-	function toggleIllustrationTag(id: string) {
-		selectedIllustrationIds = selectedIllustrationIds.includes(id)
-			? selectedIllustrationIds.filter((item) => item !== id)
-			: [...selectedIllustrationIds, id];
-	}
-
-	function cancelIllustrationPicker() {
-		mentionMode = null;
-		mentionSource = null;
-		selectedIllustrationIds = [];
-		void tick().then(() => chatInputEl?.focus());
-	}
-
-	function confirmIllustrationTags() {
-		pendingIllustrations = data.images.filter((image) =>
-			selectedIllustrationIds.includes(image.id)
-		);
-		mentionMode = null;
-		mentionSource = null;
-		selectedIllustrationIds = [];
-		void tick().then(() => chatInputEl?.focus());
-	}
-
-	function removePendingIllustration(id: string) {
-		pendingIllustrations = pendingIllustrations.filter((image) => image.id !== id);
-	}
-
-	function cycleMention(delta: number) {
-		const list = filteredParticipants;
-		if (!list.length) return;
-		if (list.length === 1) {
-			void insertUserMention(list[0].name);
-			return;
-		}
-		mentionActiveIndex = (mentionActiveIndex + delta + list.length) % list.length;
-	}
-
-	function chooseActiveMention() {
-		const list = filteredParticipants;
-		if (!list.length) return;
-		const participant = list[Math.min(mentionActiveIndex, list.length - 1)];
-		if (participant) void insertUserMention(participant.name);
-	}
-
-	function handleChatKeydown(event: KeyboardEvent) {
-		if (event.key === 'Backspace' && removeMentionTag('backspace')) {
-			event.preventDefault();
-			return;
-		}
-		if (event.key === 'Delete' && removeMentionTag('delete')) {
-			event.preventDefault();
-			return;
-		}
-		if (mentionMode === 'users') {
-			if (event.key === 'Tab') {
-				event.preventDefault();
-				cycleMention(event.shiftKey ? -1 : 1);
-				return;
-			}
-			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-				event.preventDefault();
-				cycleMention(event.key === 'ArrowDown' ? 1 : -1);
-				return;
-			}
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				chooseActiveMention();
-				return;
-			}
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				mentionMode = null;
-				mentionSource = null;
-				mentionQuery = '';
-				return;
-			}
-			// Let the user keep typing so the suggestion list filters.
-			return;
-		}
-		if (mentionMode) {
-			// Let native deletion run so a bare "@" can be removed and the
-			// picker can close through updateMentionState().
-			if (event.key === 'Backspace' || event.key === 'Delete') return;
-			event.preventDefault();
-			return;
-		}
-		if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-		event.preventDefault();
-		(event.currentTarget as HTMLTextAreaElement).closest('form')?.requestSubmit();
-	}
-
-	function handleChatInput() {
-		clearChatError();
-		updateMentionState();
-		if (pendingLink) return;
-		const link = linkFromText(chatText);
-		if (!link || link !== chatText.trim()) return;
-		if (isAllowedLink(link)) {
-			pendingLink = link;
-			pendingPreview = null;
-			chatText = '';
-			void loadPendingPreview(link);
-		} else {
-			chatError = '';
-			showLinkHint = true;
-		}
-	}
-
-	function formatCountdown(ms: number): string {
-		const total = Math.max(0, Math.ceil(ms / 1000));
-		const pad = (value: number) => String(value).padStart(2, '0');
-		const days = Math.floor(total / 86_400);
-		const hours = Math.floor((total % 86_400) / 3_600);
-		const minutes = Math.floor((total % 3_600) / 60);
-		const seconds = total % 60;
-		const time = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-		return days > 0 ? `${days} д ${time}` : time;
-	}
-
-	function finishAutoplayPriming() {
-		if (!autoplayPriming) return;
-		autoplayPriming = false;
-		audioStore.isMuted = autoplayWasMuted;
-		htmlAudio.setMuted(autoplayWasMuted);
-		if (autoplayTimer) {
-			clearTimeout(autoplayTimer);
-			autoplayTimer = null;
-		}
-	}
-
-	function startListeningWithAutoplay() {
-		autoplayWasMuted = audioStore.isMuted;
-		autoplayPriming = true;
-		audioStore.isMuted = true;
-		htmlAudio.setMuted(true);
-		startListening();
-		if (autoplayTimer) clearTimeout(autoplayTimer);
-		autoplayTimer = setTimeout(finishAutoplayPriming, 4000);
-	}
-
-	function updateClock(server: string) {
-		const parsed = new Date(server).getTime();
-		if (Number.isNaN(parsed)) return;
-		serverNow = server;
-		clockSkew = Date.now() - parsed;
-		if (kind === 'live' && isCurrentBroadcast) {
-			audioStore.updateTrackMetadata({ clockSkewMs: clockSkew });
-		}
-	}
-
-	function startListening() {
-		const requested = Number(page.url.searchParams.get('t') ?? 0);
-		const savedOffset = replayResumeOffset(data.savedProgress, broadcast.durationSeconds);
-		const offset =
-			kind === 'live'
-				? liveOffset
-				: Number.isFinite(requested) && requested > 0
-					? Math.min(requested, broadcast.durationSeconds)
-					: savedOffset;
-		audioStore.setQueueAndPlay(
-			[
-				{
-					id: broadcast.chapterId,
-					url: broadcast.audioUrl,
-					title: broadcast.title,
-					album: broadcast.chapterTitle,
-					artist: broadcast.bookTitle,
-					bookId: broadcast.bookId,
-					volumeId: broadcast.volumeId,
-					versionId: broadcast.versionId || 'default',
-					duration: broadcast.durationSeconds,
-					startTime: offset > 0 ? offset : kind === 'live' ? 0.001 : undefined,
-					broadcastId: broadcast.id,
-					broadcastHref: '/broadcasts/' + broadcast.id,
-					broadcastTitle: broadcast.title,
-					broadcastBookTitle: broadcast.bookTitle,
-					broadcastVolumeTitle: broadcast.volumeTitle,
-					broadcastCoverUrl: broadcast.coverUrl,
-					broadcastLive: kind === 'live',
-					broadcastHost: isHost,
-					broadcastBookmarks: liveHostBookmarks,
-					broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
-					broadcastStartedAt: broadcast.startedAt
-						? new Date(broadcast.startedAt).getTime()
-						: undefined,
-					clockSkewMs: kind === 'live' ? clockSkew : undefined,
-					illustrationTimes: data.images.map((image) => image.showAtSeconds),
-					illustrations: data.images.map((image) => ({
-						id: image.id,
-						imageUrl: image.imageUrl,
-						showAtSeconds: image.showAtSeconds
-					})),
-					artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp'
-				}
-			],
-			0
-		);
-	}
-
-	async function poll(broadcastId: string, signal: AbortSignal) {
-		try {
-			const lastMessage = messages[messages.length - 1];
-			const queryParts: string[] = [];
-			if (lastMessage?.createdAt) {
-				queryParts.push(
-					'after=' + encodeURIComponent(new Date(lastMessage.createdAt).toISOString())
-				);
-				if (lastMessage.id) queryParts.push('afterId=' + encodeURIComponent(lastMessage.id));
-			}
-			const query = queryParts.join('&');
-			const res = await fetch(
-				'/api/broadcasts/' + broadcastId + '/state' + (query ? '?' + query : ''),
-				{
-					cache: 'no-store',
-					signal
-				}
-			);
-			if (!res.ok || signal.aborted || broadcast.id !== broadcastId) return;
-			const payload = await res.json();
-			if (signal.aborted || broadcast.id !== broadcastId) return;
-			updateClock(payload.serverNow);
-			broadcast = payload.broadcast;
-			kind = payload.broadcast.kind;
-			listeners = payload.listeners;
-			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
-				bookmarksFetchedAt = Date.now();
-				try {
-					const bmRes = await fetch('/api/broadcasts/' + broadcastId + '/bookmarks', {
-						cache: 'no-store',
-						signal
-					});
-					if (bmRes.ok) {
-						const bmPayload = await bmRes.json();
-						if (Array.isArray(bmPayload.bookmarks)) {
-							liveHostBookmarks = bmPayload.bookmarks;
-							audioStore.updateTrackMetadata({ broadcastBookmarks: liveHostBookmarks });
-						}
-					}
-				} catch {
-					// Best effort.
-				}
-			}
-			participants = Array.isArray(payload.participants) ? payload.participants : participants;
-			if (Array.isArray(payload.messages) && payload.messages.length) {
-				const incoming = new Map<string, ChatMessage>(
-					payload.messages.map((message: ChatMessage) => [message.id, message])
-				);
-				const known = new Set(messages.map((message) => message.id));
-				messages = messages.map((message) => incoming.get(message.id) ?? message);
-				messages = [
-					...messages,
-					...payload.messages.filter((message: ChatMessage) => !known.has(message.id))
-				];
-			}
-			if (
-				kind === 'live' &&
-				isCurrentBroadcast &&
-				broadcast.playbackPositionSeconds != null &&
-				!broadcast.playbackPlaying &&
-				audioStore.isPlaying
-			) {
-				audioStore.pause();
-			}
-			if (kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
-				const drift = currentTime - liveOffset;
-				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
-			}
-		} catch {
-			// Polling is best-effort.
-		}
-	}
-
-	async function hostAction(action: string, extra: Record<string, unknown> = {}): Promise<boolean> {
-		if (!canManage) return false;
-		try {
-			const res = await fetch('/api/broadcasts/' + broadcast.id + '/host', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ action, ...extra })
-			});
-			if (!res.ok) return false;
-			const payload = await res.json();
-			if (payload?.broadcast) {
-				broadcast = payload.broadcast;
-				kind = payload.broadcast.kind ?? kind;
-			}
-			return true;
-		} catch {
-			return false;
-		}
-	}
-
-	async function hostSetChat(enabled: boolean) {
-		await hostAction('chat', { enabled });
-	}
-
-	async function hostStartBroadcast() {
-		await hostAction('start');
-	}
-
-	async function hostEndBroadcast() {
-		await hostAction('end');
-	}
-
-	async function deleteChatMessage(messageId: string) {
-		const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + messageId, {
-			method: 'DELETE'
-		});
-		if (res.ok) messages = messages.filter((message) => message.id !== messageId);
-	}
-
-	async function heartbeat(broadcastId: string, signal: AbortSignal) {
-		try {
-			const res = await fetch('/api/broadcasts/' + broadcastId + '/heartbeat', {
-				method: 'POST',
-				signal
-			});
-			if (res.ok && !signal.aborted && broadcast.id === broadcastId) {
-				const payload = await res.json();
-				listeners = payload.listeners;
-				participants = Array.isArray(payload.participants) ? payload.participants : participants;
-				updateClock(payload.serverNow);
-			}
-		} catch {
-			// Ignore transient network errors.
-		}
-	}
-
-	async function sendMessage(event: SubmitEvent) {
-		event.preventDefault();
-		clearChatError();
-		const text = chatText.trim();
-		const body = [text, pendingLink].filter(Boolean).join(' ').trim();
-		if (!body && pendingIllustrations.length === 0) {
-			chatError = 'Введите сообщение';
-			return;
-		}
-		if ([...body].length > MAX_CHAT) {
-			chatError = 'Сообщение слишком длинное: максимум 500 символов';
-			return;
-		}
-		const messageBody = body || 'Иллюстрации';
-		const link = linkFromText(messageBody);
-		if (link && !isAllowedLink(link)) {
-			chatError = '';
-			showLinkHint = true;
-			return;
-		}
-		if (sending) return;
-		sending = true;
-		try {
-			const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					body: messageBody,
-					replyToId: replyToMessage?.id ?? null,
-					illustrationIds: pendingIllustrations.map((image) => image.id)
-				})
-			});
-			const payload = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				chatError = payload?.message ?? 'Не удалось отправить сообщение';
-				showLinkHint = false;
-				return;
-			}
-			messages = [...messages, payload.message];
-			chatText = '';
-			mentionTags = [];
-			pendingIllustrations = [];
-			mentionMode = null;
-			mentionQuery = '';
-			pendingLink = null;
-			replyToMessage = null;
-			pendingPreview = null;
-		} catch {
-			chatError = 'Не удалось отправить сообщение';
-		} finally {
-			sending = false;
-		}
-	}
-
-	async function react(messageId: string, emoji: string) {
-		try {
-			const res = await fetch('/api/broadcasts/' + broadcast.id + '/reactions', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ messageId, emoji })
-			});
-			if (!res.ok) return;
-			const payload = await res.json();
-			messages = messages.map((message) =>
-				message.id === messageId
-					? {
-							...message,
-							reactions: payload.reactions ?? {},
-							myReaction: payload.myReaction ?? null
-						}
-					: message
-			);
-		} catch {
-			// The next poll restores reaction state.
-		}
-	}
-
-	function handleExpandedKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && isExpanded) {
-			isExpanded = false;
-			document.body.classList.remove('broadcast-expanded');
-		}
-	}
-
-	function toggleExpanded() {
-		isExpanded = !isExpanded;
-		document.body.classList.toggle('broadcast-expanded', isExpanded);
-	}
-
-	function handleAttachOutside(event: PointerEvent) {
-		if (!attachMenuOpen) return;
-		if (attachMenuEl && !attachMenuEl.contains(event.target as Node)) attachMenuOpen = false;
-	}
-
-	onMount(() => {
-		const previousOverflow = document.body.style.overflow;
-		document.addEventListener('pointerdown', handleAttachOutside);
-		document.body.style.overflow = 'hidden';
-		document.body.classList.add('broadcast-page');
-		const clockTimer = setInterval(() => {
-			nowMs = Date.now();
-		}, 1000);
-		return () => {
-			clearInterval(clockTimer);
-			if (autoplayTimer) clearTimeout(autoplayTimer);
-			if (autoplayPriming) {
-				audioStore.isMuted = autoplayWasMuted;
-				htmlAudio.setMuted(autoplayWasMuted);
-			}
-			document.removeEventListener('pointerdown', handleAttachOutside);
-			document.body.style.overflow = previousOverflow;
-			document.body.classList.remove('broadcast-expanded');
-			document.body.classList.remove('broadcast-page');
-			document.body.classList.remove('broadcast-chat-collapsed');
-		};
-	});
-
-	$effect(() => {
-		const currentId = data.broadcast.id;
-		const canWatch = data.canWatch;
-		const initialKind = data.kind;
-		untrack(() => {
-			if (broadcast.id !== currentId) {
-				broadcast = data.broadcast;
-				kind = data.kind;
-				messages = data.messages as unknown as ChatMessage[];
-				participants = data.participants ?? [];
-				hasMoreMessages = data.hasMoreMessages ?? false;
-				serverNow = new Date(data.serverNow).toISOString();
-				clockSkew = Date.now() - new Date(data.serverNow).getTime();
-				nowMs = Date.now();
-				previousKind = data.kind;
-				autoStartRequested = false;
-				autoplayPriming = false;
-				if (autoplayTimer) {
-					clearTimeout(autoplayTimer);
-					autoplayTimer = null;
-				}
-				listeners = data.listeners ?? 0;
-				selectedImageId = null;
-				savedChatForDownload = false;
-				lastNewestMessageId = null;
-				replyToMessage = null;
-				pendingLink = null;
-				pendingPreview = null;
-				pendingIllustrations = [];
-				chatText = '';
-				chatError = '';
-				showLinkHint = false;
-				mentionTags = [];
-				closeChatOverlays();
-			}
-		});
-
-		const controller = new AbortController();
-		let active = true;
-		let pollTimeout: ReturnType<typeof setTimeout> | null = null;
-		let heartbeatTimeout: ReturnType<typeof setTimeout> | null = null;
-		let leaveSent = false;
-
-		function sendLeaveBeacon() {
-			if (leaveSent || !canWatch) return;
-			const currentKind = untrack(() => kind);
-			if (currentKind !== 'live' && currentKind !== 'scheduled') return;
-			const stillPlaying =
-				audioStore.isPlaying && audioStore.currentTrack?.broadcastId === currentId;
-			if (stillPlaying) return;
-			leaveSent = true;
-			try {
-				navigator.sendBeacon('/api/broadcasts/' + currentId + '/leave');
-			} catch {
-				// Best-effort leave notification.
-			}
-		}
-
-		if (canWatch && (initialKind === 'live' || initialKind === 'published')) {
-			void fetch('/api/broadcasts/' + currentId + '/view', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ kind: initialKind === 'published' ? 'replay' : 'live' }),
-				signal: controller.signal
-			}).catch(() => {});
-		}
-
-		function schedulePoll(delay = 2000) {
-			if (!active || !canWatch || document.hidden) return;
-			if (pollTimeout) clearTimeout(pollTimeout);
-			pollTimeout = setTimeout(async () => {
-				if (!active || document.hidden) return;
-				await poll(currentId, controller.signal);
-				schedulePoll(2000);
-			}, delay);
-		}
-
-		function scheduleHeartbeat(delay = 10_000) {
-			if (!active || !canWatch || document.hidden) return;
-			if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
-			heartbeatTimeout = setTimeout(async () => {
-				if (!active || document.hidden) return;
-				const currentKind = untrack(() => kind);
-				if (currentKind === 'live' || currentKind === 'scheduled') {
-					await heartbeat(currentId, controller.signal);
-				}
-				scheduleHeartbeat(10_000);
-			}, delay);
-		}
-
-		function handleVisibilityChange() {
-			if (document.hidden) {
-				if (pollTimeout) {
-					clearTimeout(pollTimeout);
-					pollTimeout = null;
-				}
-				if (heartbeatTimeout) {
-					clearTimeout(heartbeatTimeout);
-					heartbeatTimeout = null;
-				}
-			} else if (canWatch && active) {
-				schedulePoll(0);
-				const currentKind = untrack(() => kind);
-				if (currentKind === 'live' || currentKind === 'scheduled') {
-					void heartbeat(currentId, controller.signal);
-				}
-				scheduleHeartbeat(10_000);
-			}
-		}
-
-		if (canWatch) {
-			if (!document.hidden) {
-				schedulePoll(2000);
-				if (initialKind === 'live' || initialKind === 'scheduled')
-					void heartbeat(currentId, controller.signal);
-				scheduleHeartbeat(10_000);
-			}
-			document.addEventListener('visibilitychange', handleVisibilityChange);
-			window.addEventListener('pagehide', sendLeaveBeacon);
-		}
-
-		return () => {
-			active = false;
-			controller.abort();
-			if (pollTimeout) clearTimeout(pollTimeout);
-			if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
-			document.removeEventListener('visibilitychange', handleVisibilityChange);
-			window.removeEventListener('pagehide', sendLeaveBeacon);
-			sendLeaveBeacon();
-		};
-	});
-
-	async function nudgeBroadcastLive() {
-		if (untrack(() => kind) !== 'scheduled') return;
-		const controller = new AbortController();
-		for (let attempt = 0; attempt < 4; attempt += 1) {
-			await poll(broadcast.id, controller.signal);
-			if (untrack(() => kind) === 'live') return;
-			await new Promise((resolve) => setTimeout(resolve, 1000));
-		}
-	}
-
-	$effect(() => {
-		void nowMs;
-		if (kind === 'scheduled' && timeUntilStart <= 0 && !autoStartRequested) {
-			autoStartRequested = true;
-			void nudgeBroadcastLive();
-		}
-	});
-
-	$effect(() => {
-		const current = kind;
-		if (previousKind === 'scheduled' && current === 'live' && broadcast.audioUrl) {
-			startListeningWithAutoplay();
-		}
-		previousKind = current;
-	});
-
-	$effect(() => {
-		if (autoplayPriming && audioStore.isPlaying) finishAutoplayPriming();
-	});
+	const vm = useBroadcastPage(untrack(() => data));
+	const broadcast = $derived(vm.broadcast);
+	const bookmarkStatus = $derived(vm.bookmarkStatus);
+	const clipSaveStatus = $derived(vm.clipSaveStatus);
+	const bookmarkEditTarget = $derived(vm.bookmarkEditTarget);
+	const bookmarkBusy = $derived(vm.bookmarkBusy);
+	const kind = $derived(vm.kind);
+	const listeners = $derived(vm.listeners);
+	const participants = $derived(vm.participants);
+	const support = $derived(vm.support);
+	const supportPayment = $derived(vm.supportPayment);
+	const chatError = $derived(vm.chatError);
+	const showLinkHint = $derived(vm.showLinkHint);
+	const pendingLink = $derived(vm.pendingLink);
+	const selectedIllustrationIds = $derived(vm.selectedIllustrationIds);
+	const pendingIllustrations = $derived(vm.pendingIllustrations);
+	const replyToMessage = $derived(vm.replyToMessage);
+	const pendingPreview = $derived(vm.pendingPreview);
+	const sending = $derived(vm.sending);
+	const desktopTab = $derived(vm.desktopTab);
+	const mobileTab = $derived(vm.mobileTab);
+	const landscapeTab = $derived(vm.landscapeTab);
+	const isExpanded = $derived(vm.isExpanded);
+	const hasPlayer = $derived(vm.hasPlayer);
+	const isChatCollapsed = $derived(vm.isChatCollapsed);
+	const hasMoreMessages = $derived(vm.hasMoreMessages);
+	const loadingOlder = $derived(vm.loadingOlder);
+	const highlightedMessageId = $derived(vm.highlightedMessageId);
+	const filteredParticipants = $derived(vm.filteredParticipants);
+	const mentionPattern = $derived(vm.mentionPattern);
+	const isCurrentBroadcast = $derived(vm.isCurrentBroadcast);
+	const timeUntilStart = $derived(vm.timeUntilStart);
+	const chatOpen = $derived(vm.chatOpen);
+	const scheduledAtLabel = $derived(vm.scheduledAtLabel);
+	const countdownLabel = $derived(vm.countdownLabel);
+	const pageTimelineTime = $derived(vm.pageTimelineTime);
+	const canZoom = $derived(vm.canZoom);
+	const isHost = $derived(vm.isHost);
+	const canManage = $derived(vm.canManage);
+	const displayedBookmarks = $derived(vm.displayedBookmarks);
+	const forcedImage = $derived(vm.forcedImage);
+	const visibleMessages = $derived(vm.visibleMessages);
+	const previewImage = $derived(vm.previewImage);
+	const newestMessages = $derived(vm.newestMessages);
+	const currentUserId = $derived(vm.currentUserId);
+	const MAX_CHAT = $derived(vm.MAX_CHAT);
+	const openTelegramDonate = vm.openTelegramDonate;
+	const openCryptoDonate = vm.openCryptoDonate;
+	const setMobileTab = vm.setMobileTab;
+	const setDesktopTab = vm.setDesktopTab;
+	const collapseChat = vm.collapseChat;
+	const showChat = vm.showChat;
+	const setLandscapeTab = vm.setLandscapeTab;
+	const openDonatePicker = vm.openDonatePicker;
+	const syncInputScroll = vm.syncInputScroll;
+	const isIllustrationRevealed = vm.isIllustrationRevealed;
+	const selectImage = vm.selectImage;
+	const sharedClipFor = vm.sharedClipFor;
+	const bookmarkClipId = vm.bookmarkClipId;
+	const saveSharedClip = vm.saveSharedClip;
+	const isOwnSharedClip = vm.isOwnSharedClip;
+	const seekBookmark = vm.seekBookmark;
+	const shareBookmark = vm.shareBookmark;
+	const toggleBookmarkPublic = vm.toggleBookmarkPublic;
+	const editBookmark = vm.editBookmark;
+	const saveBookmarkEdit = vm.saveBookmarkEdit;
+	const removeBookmark = vm.removeBookmark;
+	const loadOlderMessages = vm.loadOlderMessages;
+	const setReplyTo = vm.setReplyTo;
+	const clearReplyTo = vm.clearReplyTo;
+	const handleChatScroll = vm.handleChatScroll;
+	const scrollToMessage = vm.scrollToMessage;
+	const attachPastedLink = vm.attachPastedLink;
+	const removePendingLink = vm.removePendingLink;
+	const insertUserMention = vm.insertUserMention;
+	const openUserPicker = vm.openUserPicker;
+	const openIllustrationPicker = vm.openIllustrationPicker;
+	const toggleIllustrationTag = vm.toggleIllustrationTag;
+	const cancelIllustrationPicker = vm.cancelIllustrationPicker;
+	const confirmIllustrationTags = vm.confirmIllustrationTags;
+	const removePendingIllustration = vm.removePendingIllustration;
+	const handleChatKeydown = vm.handleChatKeydown;
+	const handleChatInput = vm.handleChatInput;
+	const startListening = vm.startListening;
+	const hostSetChat = vm.hostSetChat;
+	const hostStartBroadcast = vm.hostStartBroadcast;
+	const hostEndBroadcast = vm.hostEndBroadcast;
+	const deleteChatMessage = vm.deleteChatMessage;
+	const sendMessage = vm.sendMessage;
+	const react = vm.react;
+	const handleExpandedKeydown = vm.handleExpandedKeydown;
+	const toggleExpanded = vm.toggleExpanded;
 </script>
 
 <svelte:window onkeydown={handleExpandedKeydown} />
@@ -1627,7 +201,7 @@
 				{mobileTab}
 				images={data.images}
 				{canZoom}
-				{timingIllustrations}
+				timingIllustrations={vm.timingIllustrations}
 				{pageTimelineTime}
 				broadcastTitle={broadcast.title}
 				{kind}
@@ -1638,13 +212,13 @@
 				{isCurrentBroadcast}
 				isPlaying={audioStore.isPlaying}
 				hasQueue={audioStore.queue.length > 0}
-				{selectedImageId}
+				selectedImageId={vm.selectedImageId}
 				isRevealed={isIllustrationRevealed}
 				onToggleTiming={(checked) => {
-					timingIllustrations = checked;
-					if (checked) selectedImageId = null;
+					vm.timingIllustrations = checked;
+					if (checked) vm.selectedImageId = null;
 				}}
-				onOpenLightbox={() => (isLightboxOpen = true)}
+				onOpenLightbox={() => (vm.isLightboxOpen = true)}
 				onStartListening={startListening}
 				onStartBroadcast={hostStartBroadcast}
 				onSelectImage={selectImage}
@@ -1652,16 +226,16 @@
 			{#if mobileTab === 'illustrations'}
 				<BroadcastMobileIllustrations
 					images={data.images}
-					{timingIllustrations}
+					timingIllustrations={vm.timingIllustrations}
 					{pageTimelineTime}
 					isRevealed={isIllustrationRevealed}
 					onToggleTiming={(checked) => {
-						timingIllustrations = checked;
-						if (checked) selectedImageId = null;
+						vm.timingIllustrations = checked;
+						if (checked) vm.selectedImageId = null;
 					}}
 					onSelect={(id) => {
 						selectImage(id);
-						isLightboxOpen = true;
+						vm.isLightboxOpen = true;
 					}}
 				/>
 			{/if}
@@ -1708,16 +282,16 @@
 				{#if landscapeTab === 'illustrations'}
 					<BroadcastLandscapeIllustrations
 						images={data.images}
-						{timingIllustrations}
+						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
 						isRevealed={isIllustrationRevealed}
 						onToggleTiming={(checked) => {
-							timingIllustrations = checked;
-							if (checked) selectedImageId = null;
+							vm.timingIllustrations = checked;
+							if (checked) vm.selectedImageId = null;
 						}}
 						onSelect={(id) => {
 							selectImage(id);
-							isLightboxOpen = true;
+							vm.isLightboxOpen = true;
 						}}
 					/>
 				{:else if landscapeTab === 'donate'}
@@ -1736,7 +310,7 @@
 					{participants}
 					{isHost}
 					chatEnabled={broadcast.chatEnabled}
-					bind:chatByRecording
+					bind:chatByRecording={vm.chatByRecording}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
 						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
@@ -1746,7 +320,7 @@
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<BroadcastBookmarksPanel
 						bookmarks={displayedBookmarks}
-						bind:showOnTimeline={showBroadcastBookmarks}
+						bind:showOnTimeline={vm.showBroadcastBookmarks}
 						{sharedClipFor}
 						onSeek={seekBookmark}
 						onShare={shareBookmark}
@@ -1759,21 +333,21 @@
 						} ${landscapeTab === 'bookmarks' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
 					/>
 				{/if}
-				{#if mentionMode === 'users'}
+				{#if vm.mentionMode === 'users'}
 					<BroadcastMentionPicker
 						participants={filteredParticipants}
-						activeIndex={mentionActiveIndex}
-						onHover={(index) => (mentionActiveIndex = index)}
+						activeIndex={vm.mentionActiveIndex}
+						onHover={(index) => (vm.mentionActiveIndex = index)}
 						onSelect={insertUserMention}
 						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
 							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
 						}`}
 					/>
-				{:else if mentionMode === 'illustrations'}
+				{:else if vm.mentionMode === 'illustrations'}
 					<BroadcastIllustrationPicker
 						images={data.images}
 						selectedIds={selectedIllustrationIds}
-						{timingIllustrations}
+						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
 						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
 							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
@@ -1782,7 +356,7 @@
 						onConfirm={confirmIllustrationTags}
 						onToggle={toggleIllustrationTag}
 					/>
-				{:else if mentionMode === 'donate'}
+				{:else if vm.mentionMode === 'donate'}
 					<div
 						class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {mobileTab !== 'chat'
 							? 'max-lg:portrait:hidden'
@@ -1792,7 +366,7 @@
 							<button
 								type="button"
 								class="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-								onclick={() => (mentionMode = null)}
+								onclick={() => (vm.mentionMode = null)}
 								aria-label="Закрыть способы доната"><X class="h-4 w-4" /></button
 							>
 							<span class="text-xs font-semibold">Поддержать</span>
@@ -1805,7 +379,7 @@
 					</div>
 				{:else}
 					<BroadcastChatList
-						bind:messagesEl
+						bind:messagesEl={vm.messagesEl}
 						{visibleMessages}
 						{newestMessages}
 						{kind}
@@ -1813,7 +387,7 @@
 						{currentUserId}
 						{mentionPattern}
 						images={data.images}
-						{timingIllustrations}
+						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
 						{highlightedMessageId}
 						{canManage}
@@ -1830,18 +404,18 @@
 						{isOwnSharedClip}
 						onSaveSharedClip={saveSharedClip}
 						onReact={react}
-						onReply={(message) => void setReplyTo(message as ChatMessage)}
+						onReply={(message) => void setReplyTo(message as Parameters<typeof setReplyTo>[0])}
 						onDelete={deleteChatMessage}
 						onLoadOlder={loadOlderMessages}
 					/>
 				{/if}
 				{#if chatOpen && kind !== 'published'}
 					<BroadcastChatComposer
-						bind:chatText
-						bind:chatInputEl
-						bind:attachMenuOpen
-						bind:attachMenuEl
-						bind:inputMirrorEl
+						bind:chatText={vm.chatText}
+						bind:chatInputEl={vm.chatInputEl}
+						bind:attachMenuOpen={vm.attachMenuOpen}
+						bind:attachMenuEl={vm.attachMenuEl}
+						bind:inputMirrorEl={vm.inputMirrorEl}
 						{mentionPattern}
 						maxLength={MAX_CHAT}
 						{sending}
@@ -1851,7 +425,7 @@
 						{pendingPreview}
 						{pendingIllustrations}
 						replyTo={replyToMessage}
-						{timingIllustrations}
+						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
 						className={`${desktopTab !== 'chat' ? 'lg:hidden' : ''} ${
 							mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''
@@ -1882,22 +456,22 @@
 		</div>
 	{/if}
 	{#if previewImage}<ImageLightbox
-			bind:open={isLightboxOpen}
+			bind:open={vm.isLightboxOpen}
 			src={previewImage.imageUrl}
 			alt={previewImage.caption ?? broadcast.title}
 			caption={previewImage.caption ?? broadcast.title}
 		/>{/if}
-	<SupportCardModal bind:open={supportModalOpen} {...supportPayment} />
+	<SupportCardModal bind:open={vm.supportModalOpen} {...supportPayment} />
 	<BookmarkEditorModal
-		bind:open={bookmarkEditOpen}
+		bind:open={vm.bookmarkEditOpen}
 		mode="edit"
 		target={bookmarkEditTarget}
 		saving={bookmarkBusy}
 		saved={false}
 		onSave={saveBookmarkEdit}
 		onClose={() => {
-			bookmarkEditOpen = false;
-			editingBookmarkId = null;
+			vm.bookmarkEditOpen = false;
+			vm.editingBookmarkId = null;
 		}}
 	/>
 </div>
