@@ -17,6 +17,8 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		ads,
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
+		userId: locals.user?.id ?? null,
+		userRole: locals.user?.role ?? null,
 		isAdmin: isAdminRole(locals.user?.role),
 		sidebarCollapsed: cookies.get('sidebar_collapsed') === '1',
 		subscriptionActive: Boolean(subscription?.active),
