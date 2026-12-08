@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import {
 		Card,
 		CardHeader,
@@ -168,6 +169,8 @@
 		}
 	]);
 </script>
+
+<svelte:head><title>{adminTitle('Аналитика')}</title></svelte:head>
 
 <div class="space-y-8">
 	<!-- Page Header -->

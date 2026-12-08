@@ -285,8 +285,8 @@
 						type="button"
 						onclick={openTelegramWallet}
 						class="group block w-full text-left transition hover:brightness-105"
-						aria-label="Открыть Telegram"
 					>
+						<span class="sr-only">Открыть Telegram-кошелёк</span>
 						<TelegramWalletCard />
 					</button>
 				</section>

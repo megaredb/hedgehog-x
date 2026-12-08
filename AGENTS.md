@@ -89,7 +89,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 339 unit                     | Логика                            |
+| `pnpm test:unit`           | 346 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
@@ -306,7 +306,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (339).
+- [ ] `pnpm test:unit` (346).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -320,7 +320,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 9. Ловушки
 
-1. Rate limit'ы/кэши in-memory на процесс: sync 120/мин, analytics 60/мин,
+1. Rate limit'ы/кэши in-memory на процесс: sync 120/мин, analytics 60/мин
+   (+120 анонимных сессий/час на IP),
    admin/API admin 30/мин, chat 5/10 с, link-preview 20/мин, subscription
    cache 10 с, active broadcast cache.
 2. `broadcast_illustrations` — legacy; читается `chapter_illustrations`.

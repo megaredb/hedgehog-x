@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { onMount, onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { page } from '$app/state';
@@ -48,6 +49,7 @@
 		type PlaybackRate
 	} from './settings-helpers';
 	import { strings } from '$lib/constants/strings';
+	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import type { SiteMirror } from '$lib/types/site';
 
@@ -55,6 +57,7 @@
 	let currentSeekStep = $state<SeekStep>(10);
 	let currentPlaybackRate = $state<PlaybackRate>(1);
 	let autoAdvance = $state(true);
+	let reduceMotion = $state(false);
 	let wakeLockEnabled = $state(false);
 	let wakeLockSupported = $state(false);
 
@@ -165,6 +168,12 @@
 		showToast(enabled ? 'Автопереход включён' : 'Автопереход выключён');
 	}
 
+	function handleReduceMotionChange(enabled: boolean) {
+		reduceMotion = enabled;
+		setStoredReduceMotion(enabled);
+		showToast(enabled ? 'Анимации уменьшены' : 'Анимации включены');
+	}
+
 	function handleWakeLockChange(enabled: boolean) {
 		wakeLockEnabled = enabled;
 		audioStore.setWakeLockEnabled(enabled);
@@ -232,6 +241,7 @@
 		currentSeekStep = (audioStore.seekStep as SeekStep) || 10;
 		currentPlaybackRate = (audioStore.playbackRate as PlaybackRate) || 1;
 		autoAdvance = audioStore.autoAdvance;
+		reduceMotion = getStoredReduceMotion();
 		wakeLockEnabled = audioStore.wakeLockEnabled;
 		wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 		mirrorPref = getMirrorPreference();
@@ -261,7 +271,7 @@
 </script>
 
 <svelte:head>
-	<title>{strings.settings.title} — {strings.common.appName}</title>
+	<title>{pageTitle(strings.settings.title)}</title>
 	<meta name="description" content="Настройки воспроизведения, зеркал и офлайн-кэша." />
 </svelte:head>
 
@@ -381,6 +391,26 @@
 						disabled={!wakeLockSupported}
 						onCheckedChange={handleWakeLockChange}
 						aria-label={strings.settings.wakeLock}
+					/>
+				</div>
+
+				<Separator />
+
+				<!-- Reduce motion (WCAG 2.2.2) -->
+				<div class="flex items-center justify-between gap-4">
+					<div class="space-y-0.5">
+						<label for="reduce-motion-toggle" class="cursor-pointer text-sm font-medium">
+							{strings.settings.reduceMotion}
+						</label>
+						<p class="text-xs text-muted-foreground">
+							{strings.settings.reduceMotionDesc}
+						</p>
+					</div>
+					<Switch
+						id="reduce-motion-toggle"
+						checked={reduceMotion}
+						onCheckedChange={handleReduceMotionChange}
+						aria-label={strings.settings.reduceMotion}
 					/>
 				</div>
 			</CardContent>

@@ -2,7 +2,9 @@
 # Build: docker build -t hedgehog-x:prod .
 # Runtime contains only production dependencies and the built server.
 
-FROM node:26-bookworm-slim AS base
+# Pinned by digest (resolved 2026-12-08) so a re-tag upstream cannot silently
+# change the runtime that builds and serves the app.
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS base
 RUN npm install -g pnpm@11.7.0
 WORKDIR /app
 
@@ -16,7 +18,7 @@ RUN node ./node_modules/@sveltejs/kit/svelte-kit.js sync \
  && node ./node_modules/vite/bin/vite.js build \
  && find build -name '*.map' -delete
 
-FROM node:26-bookworm-slim AS runtime
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS runtime
 RUN npm install -g pnpm@11.7.0
 WORKDIR /app
 

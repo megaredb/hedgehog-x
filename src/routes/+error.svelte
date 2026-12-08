@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 </script>
 
 <svelte:head>
-	<title>{page.status} | Hedgehog X</title>
+	<title>{pageTitle(String(page.status))}</title>
 </svelte:head>
 
 <div

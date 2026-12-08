@@ -17,6 +17,9 @@ import {
 	AUTO_ADVANCE_STORAGE_KEY,
 	PLAYBACK_RATE_STORAGE_KEY
 } from './settings-helpers';
+import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
+import { parseReduceMotion } from '$lib/settings/values';
+import { REDUCE_MOTION_STORAGE_KEY } from '$lib/constants/settings';
 import {
 	getMirrorPreference,
 	setMirrorPreference,
@@ -250,6 +253,22 @@ describe('Settings Center Utilities & Formatters', () => {
 			assert.equal(AUTO_ADVANCE_STORAGE_KEY, 'hedgehog:auto_advance');
 			assert.equal(PLAYBACK_RATE_STORAGE_KEY, 'hedgehog:playback_rate');
 			assert.equal(MIRROR_STORAGE_KEY, 'hedgehog:mirror_preference');
+		});
+
+		it('parses the reduce-motion flag and defaults it off', () => {
+			assert.equal(parseReduceMotion('true'), true);
+			assert.equal(parseReduceMotion('false'), false);
+			assert.equal(parseReduceMotion(null), null);
+			assert.equal(getStoredReduceMotion(), false);
+		});
+
+		it('persists the reduce-motion preference', () => {
+			setStoredReduceMotion(true);
+			assert.equal(globalThis.localStorage.getItem(REDUCE_MOTION_STORAGE_KEY), 'true');
+			assert.equal(getStoredReduceMotion(), true);
+
+			setStoredReduceMotion(false);
+			assert.equal(getStoredReduceMotion(), false);
 		});
 
 		it('round-trips settings state without interference across keys', () => {

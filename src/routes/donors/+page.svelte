@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/ui/button';
@@ -48,7 +49,7 @@
 </script>
 
 <svelte:head>
-	<title>Топ донатеров | Hedgehog X</title>
+	<title>{pageTitle('Топ донатеров')}</title>
 	<meta
 		name="description"
 		content="Слушатели, которые поддерживают озвучку аудиокниг HEDGEHOG.INC."

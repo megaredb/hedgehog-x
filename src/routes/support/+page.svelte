@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import SupportBlock from '$lib/components/support/SupportBlock.svelte';
 
 	let { data } = $props();
 </script>
 
 <svelte:head>
-	<title>{data.page.title} | Hedgehog X</title>
+	<title>{pageTitle(data.page.title)}</title>
 	<meta name="description" content={data.page.intro} />
 </svelte:head>
 

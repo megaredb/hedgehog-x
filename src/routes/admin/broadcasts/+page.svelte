@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -179,7 +180,7 @@
 	resetForm();
 </script>
 
-<svelte:head><title>Трансляции | Hedgehog Admin</title></svelte:head>
+<svelte:head><title>{adminTitle('Трансляции')}</title></svelte:head>
 
 <div class="space-y-6">
 	<Card class="border-border/60">

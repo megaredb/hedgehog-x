@@ -82,7 +82,7 @@ User 1─N BroadcastProgress/Listener/View
 | broadcast message/reaction/view | UUID 36; реакция PK(message,user,emoji)                        |
 | bookmark                        | UUID 36                                                        |
 | listening session               | UUID 36                                                        |
-| daily stat                      | date + 4 FNV-хеша (42 символа)                                 |
+| daily stat                      | date + 3–4 хэша; 34 символа для default, 42 для именованной    |
 | subscription                    | PK user_id                                                     |
 | subscription source             | PK(user_id, provider)                                          |
 | donation                        | UUID + unique idempotency_key                                  |
@@ -286,8 +286,10 @@ Blocked удаляет сессии; revoked сохраняет остаток.
   админке и broadcast-админке.
 - `broadcastKind` вычисляется лениво; `startedAt + duration` определяет live.
 - Replay доступен только при `saveRecording && publishedAt`; иначе 404.
-- `buildDailyStatId` 42 символа; nullable в UNIQUE не конфликтуют.
-- Вставка закладки с чужим id → PK-конфликт sync → 500.
+- `buildDailyStatId` — 34 символа для default, 42 для именованной;
+  nullable в UNIQUE не конфликтуют.
+- Вставка закладки с чужим id перегенерирует id на сервере
+  (`resolveBookmarkId`), sync не падает.
 - `versionId` серверной версии `chapterId:versionId`; локальный ключ
   `chapterId::versionId`; broadcast — `broadcast-progress:<id>`.
 - OPFS-имя версии кодируется; default сохраняет обратную совместимость.

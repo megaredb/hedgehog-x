@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -421,7 +422,7 @@
 </script>
 
 <svelte:head>
-	<title>Сайт | Hedgehog Admin</title>
+	<title>{adminTitle('Сайт')}</title>
 </svelte:head>
 
 <div class="space-y-6">

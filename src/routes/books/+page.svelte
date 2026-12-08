@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import type { PageData } from './$types';
 	import { resolve } from '$app/paths';
 	import { BookOpen, Layers } from '@lucide/svelte';
@@ -12,7 +13,7 @@
 </script>
 
 <svelte:head>
-	<title>Каталог | HEDGEHOG.INC</title>
+	<title>{pageTitle('Каталог')}</title>
 	<meta name="description" content="Все аудиокниги HEDGEHOG.INC: описания, тома и главы." />
 	{#if data.books[0]?.coverUrl}
 		<link

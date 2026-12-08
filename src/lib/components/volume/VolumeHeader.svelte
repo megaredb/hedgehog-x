@@ -514,10 +514,9 @@
 							onclick={() => (showFullLikes = !showFullLikes)}
 							title={showFullLikes ? 'Показать сокращённо' : 'Показать полностью'}
 							aria-pressed={showFullLikes}
-							aria-label="Всего лайков глав: {statsLoaded
-								? compactNumber(totalLikes, showFullLikes)
-								: 'загрузка'}"
 						>
+							<!-- Visible label must stay inside the accessible name (WCAG 2.5.3). -->
+							<span class="sr-only">Всего лайков глав:</span>
 							<Heart class="h-3.5 w-3.5 shrink-0 text-rose-500" />
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? compactNumber(totalLikes, showFullLikes) : '—'}
@@ -530,10 +529,8 @@
 							onclick={() => (showFullTime = !showFullTime)}
 							title={showFullTime ? 'Показать сокращённо' : 'Показать полностью'}
 							aria-pressed={showFullTime}
-							aria-label="Всего прослушано: {statsLoaded
-								? formatOverallTime(totalListenedSeconds, showFullTime)
-								: 'загрузка'}"
 						>
+							<span class="sr-only">Всего прослушано:</span>
 							<Headphones class="h-3.5 w-3.5 shrink-0 text-primary" />
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? formatOverallTime(totalListenedSeconds, showFullTime) : '—'}

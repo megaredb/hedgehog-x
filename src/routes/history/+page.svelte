@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -227,7 +228,7 @@
 </script>
 
 <svelte:head>
-	<title>{strings.history.title} | Hedgehog X</title>
+	<title>{pageTitle(strings.history.title)}</title>
 	<meta name="description" content="Журнал сессий прослушивания аудиокниг." />
 </svelte:head>
 

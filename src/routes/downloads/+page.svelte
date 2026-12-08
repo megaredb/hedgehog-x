@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
 	import { db } from '$lib/client/db';
@@ -214,7 +215,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>Менеджер загрузок | Hedgehog.inc</title>
+	<title>{pageTitle('Менеджер загрузок')}</title>
 	<meta name="description" content="Скачанные главы аудиокниг для офлайн-прослушивания." />
 </svelte:head>
 

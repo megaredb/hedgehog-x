@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	import { onMount, untrack } from 'svelte';
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -105,7 +106,7 @@
 </script>
 
 <svelte:head>
-	<title>Hedgehog X - Главная</title>
+	<title>{pageTitle('Аудиокниги')}</title>
 	<meta
 		name="description"
 		content="Аудиокниги HEDGEHOG.INC: «Повелитель», «Реинкарнация безработного» и другие книги."

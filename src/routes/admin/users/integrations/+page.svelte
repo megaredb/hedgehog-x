@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
@@ -58,6 +59,8 @@
 
 	onMount(refreshStatus);
 </script>
+
+<svelte:head><title>{adminTitle('Интеграции')}</title></svelte:head>
 
 <div class="space-y-6">
 	<a

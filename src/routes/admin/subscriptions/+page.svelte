@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -24,6 +25,8 @@
 	let grantDays = $state(untrack(() => data.newUserGrant.days));
 	let grantSubmitting = $state(false);
 </script>
+
+<svelte:head><title>{adminTitle('Подписки')}</title></svelte:head>
 
 <div class="space-y-6">
 	<header>

@@ -186,39 +186,39 @@ describe('OpenGraph & SEO Helpers (og.ts)', () => {
 
 	describe('Title Formatting Helpers', () => {
 		describe('formatBookOgTitle', () => {
-			it('formats book title with " | Тома"', () => {
-				assert.equal(formatBookOgTitle('Гарри Поттер'), 'Гарри Поттер | Тома');
+			it('formats book title with the canonical separator', () => {
+				assert.equal(formatBookOgTitle('Гарри Поттер'), 'Гарри Поттер — Тома');
 			});
 
 			it('uses fallback when book title is empty or null', () => {
-				assert.equal(formatBookOgTitle(null), 'Книга | Тома');
-				assert.equal(formatBookOgTitle('   '), 'Книга | Тома');
-				assert.equal(formatBookOgTitle(undefined, 'Аудиокнига'), 'Аудиокнига | Тома');
+				assert.equal(formatBookOgTitle(null), 'Книга — Тома');
+				assert.equal(formatBookOgTitle('   '), 'Книга — Тома');
+				assert.equal(formatBookOgTitle(undefined, 'Аудиокнига'), 'Аудиокнига — Тома');
 			});
 		});
 
 		describe('formatVolumeOgTitle', () => {
 			it('formats both volume and book title with siteName', () => {
 				assert.equal(
-					formatVolumeOgTitle('Том 1: Начало', 'Магия и Меч', 'Hedgehog X'),
-					'Том 1: Начало | Магия и Меч | Hedgehog X'
+					formatVolumeOgTitle('Том 1: Начало', 'Магия и Меч', 'HEDGEHOG.INC'),
+					'Том 1: Начало — Магия и Меч — HEDGEHOG.INC'
 				);
 			});
 
 			it('formats volume only with siteName', () => {
-				assert.equal(formatVolumeOgTitle('Том 2', null, 'Hedgehog X'), 'Том 2 | Hedgehog X');
+				assert.equal(formatVolumeOgTitle('Том 2', null, 'HEDGEHOG.INC'), 'Том 2 — HEDGEHOG.INC');
 			});
 
 			it('formats book only with siteName', () => {
 				assert.equal(
-					formatVolumeOgTitle(null, 'Магия и Меч', 'Hedgehog X'),
-					'Магия и Меч | Hedgehog X'
+					formatVolumeOgTitle(null, 'Магия и Меч', 'HEDGEHOG.INC'),
+					'Магия и Меч — HEDGEHOG.INC'
 				);
 			});
 
 			it('returns generic fallback when both are null or empty', () => {
-				assert.equal(formatVolumeOgTitle(null, null, 'Hedgehog X'), 'Аудиокнига | Hedgehog X');
-				assert.equal(formatVolumeOgTitle('   ', '', 'Hedgehog X'), 'Аудиокнига | Hedgehog X');
+				assert.equal(formatVolumeOgTitle(null, null, 'HEDGEHOG.INC'), 'Аудиокнига — HEDGEHOG.INC');
+				assert.equal(formatVolumeOgTitle('   ', '', 'HEDGEHOG.INC'), 'Аудиокнига — HEDGEHOG.INC');
 			});
 		});
 	});

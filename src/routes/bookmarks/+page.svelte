@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -488,7 +489,7 @@
 </script>
 
 <svelte:head>
-	<title>{strings.bookmarks.title} | Hedgehog X</title>
+	<title>{pageTitle(strings.bookmarks.title)}</title>
 	<meta name="description" content="Сохранённые фрагменты и заметки к прослушанным аудиокнигам." />
 </svelte:head>
 
