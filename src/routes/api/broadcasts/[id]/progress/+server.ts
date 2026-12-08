@@ -7,6 +7,7 @@ import {
 	saveBroadcastProgress,
 	syncBroadcast
 } from '$lib/server/broadcasts';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import type { RequestHandler } from './$types';
 
 function requireUser(locals: App.Locals) {
@@ -20,6 +21,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const broadcastId = params.id ?? '';
 	const state = await syncBroadcast(broadcastId);
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastVisible(user, state);
 	const progress = await loadBroadcastProgress(user.id, broadcastId);
 	return json(
 		{
@@ -40,6 +42,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const broadcastId = params.id ?? '';
 	const state = await syncBroadcast(broadcastId);
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastVisible(user, state);
 	const currentKind = broadcastKind(state);
 	if (currentKind !== 'live' && !canReplay(state)) throw error(409, 'Трансляция недоступна');
 
