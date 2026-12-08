@@ -38,12 +38,21 @@
 		return candidates[idx] ?? candidates[0] ?? '';
 	}
 
-	function handleVideoError(book: ShowcaseBook) {
+	function handleVideoError(book: ShowcaseBook, index: number) {
 		const candidates = getMediaUrlCandidates(book.bgVideo);
 		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
 		if (next < candidates.length) {
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
 		}
+		// The first CDN candidate may be blocked while the media proxy works.
+		// Reload after the candidate state has been applied and retry playback.
+		setTimeout(() => {
+			const video = videoElements[index];
+			if (!video) return;
+			video.preload = 'metadata';
+			video.load();
+			if (isVideoPlaying && currentIndex === index) void video.play().catch(() => {});
+		}, 100);
 	}
 
 	const warmedVideoIds = new SvelteSet<string>();
@@ -184,7 +193,7 @@
 					bind:this={videoElements[i]}
 					use:autoplayVideo={isVideoPlaying && currentIndex === i}
 					src={videoSrcFor(book)}
-					onerror={() => handleVideoError(book)}
+					onerror={() => handleVideoError(book, i)}
 					preload="none"
 					loop
 					muted
