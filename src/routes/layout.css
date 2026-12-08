@@ -275,9 +275,9 @@
 .app-navigation-shell aside {
 	width: 286px;
 	padding-inline: 1rem;
-	transition:
-		width 200ms ease,
-		padding-inline 200ms ease;
+	/* Width is a layout property; keep the collapse instant instead of
+	   animating every sidebar child on each frame. */
+	transition: padding-inline 200ms ease;
 }
 
 html.sidebar-collapsed .app-navigation-shell aside {
