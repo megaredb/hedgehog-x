@@ -82,25 +82,37 @@
 			const alternativeVolumeIds = new Set(
 				alternativeChapters.filter(Boolean).map((chapter) => chapter!.volumeId)
 			);
-			const enriched: EnrichedHistoryItem[] = await Promise.all(
-				entries.map(async (entry) => {
-					const chapter = await db.chapters.get(entry.chapterId);
-					const volume = chapter ? await db.volumes.get(chapter.volumeId) : undefined;
-					const book = volume ? await db.books.get(volume.bookId) : undefined;
-					const version = versionRows.find(
-						(v) => v.chapterId === entry.chapterId && v.versionId === (entry.versionId ?? 'default')
-					);
-					return {
-						...entry,
-						chapter,
-						volume,
-						book,
-						version,
-						hasMultipleVersions: volume ? alternativeVolumeIds.has(volume.id) : false
-					};
-				})
+			const chapterIds = [...new Set(entries.map((entry) => entry.chapterId))];
+			const chapterRows = await db.chapters.bulkGet(chapterIds);
+			const chapterMap = new Map(
+				chapterRows.filter(Boolean).map((chapter) => [chapter!.id, chapter!])
 			);
-			return enriched;
+			const volumeIds = [
+				...new Set(chapterRows.filter(Boolean).map((chapter) => chapter!.volumeId))
+			];
+			const volumeRows = await db.volumes.bulkGet(volumeIds);
+			const volumeMap = new Map(volumeRows.filter(Boolean).map((volume) => [volume!.id, volume!]));
+			const bookIds = [...new Set(volumeRows.filter(Boolean).map((volume) => volume!.bookId))];
+			const bookRows = await db.books.bulkGet(bookIds);
+			const bookMap = new Map(bookRows.filter(Boolean).map((book) => [book!.id, book!]));
+			const versionMap = new Map(
+				versionRows.map((version) => [version.chapterId + ':' + version.versionId, version])
+			);
+
+			return entries.map((entry) => {
+				const chapter = chapterMap.get(entry.chapterId);
+				const volume = chapter ? volumeMap.get(chapter.volumeId) : undefined;
+				const book = volume ? bookMap.get(volume.bookId) : undefined;
+				const version = versionMap.get(entry.chapterId + ':' + (entry.versionId ?? 'default'));
+				return {
+					...entry,
+					chapter,
+					volume,
+					book,
+					version,
+					hasMultipleVersions: volume ? alternativeVolumeIds.has(volume.id) : false
+				};
+			});
 		},
 		() => [] as EnrichedHistoryItem[]
 	);

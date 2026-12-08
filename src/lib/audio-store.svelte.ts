@@ -389,10 +389,6 @@ class AudioStore {
 		this.currentTrack = current;
 	}
 
-	getCurrentQueueIndex(): number {
-		return this.currentQueueIndex;
-	}
-
 	clearQueue(): void {
 		this.queue = [];
 	}

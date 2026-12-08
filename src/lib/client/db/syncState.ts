@@ -11,8 +11,7 @@ export const USER_MUTATION_ACTIONS = [
 	'UNLIKE_CHAPTER',
 	'ADD_BOOKMARK',
 	'REMOVE_BOOKMARK',
-	'UPSERT_HISTORY',
-	'CLEAR_HISTORY'
+	'UPSERT_HISTORY'
 ] as const;
 
 /** Data mutations plus analytics events that must not leak to another account. */

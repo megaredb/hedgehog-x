@@ -30,10 +30,11 @@
 	</div>
 
 	{#if data.books.length === 0}
-		<div
-			class="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground"
-		>
-			{strings.common.notFound}
+		<div class="rounded-xl border border-dashed border-border p-10 text-center">
+			<h2 class="text-lg font-semibold">В каталоге пока нет книг</h2>
+			<p class="mt-2 text-sm text-muted-foreground">
+				Как только появятся новые аудиокниги, они будут здесь.
+			</p>
 		</div>
 	{:else}
 		<div class="mb-6">

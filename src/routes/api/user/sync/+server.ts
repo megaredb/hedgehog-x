@@ -12,6 +12,7 @@ import {
 } from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
 import { normalizeVersionId } from '$lib/audio-version';
+import { resolveBookmarkId } from '$lib/server/bookmark-id';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
 import type { RequestHandler } from './$types';
 
@@ -417,8 +418,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						})
 						.where(and(eq(bookmarks.id, item.id), eq(bookmarks.userId, user.id)));
 				} else {
+					// A guest bookmark may carry an id owned by another account. Reassign
+					// instead of failing the whole sync transaction with a PK conflict.
+					const bookmarkId = resolveBookmarkId(item.id, ownBookmarkIds);
 					await tx.insert(bookmarks).values({
-						id: item.id,
+						id: bookmarkId,
 						userId: user.id,
 						chapterId: item.chapterId,
 						broadcastId: item.broadcastId,
@@ -428,7 +432,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						note: item.note,
 						createdAt: new Date()
 					});
-					ownBookmarkIds.add(item.id);
+					ownBookmarkIds.add(bookmarkId);
 				}
 			}
 

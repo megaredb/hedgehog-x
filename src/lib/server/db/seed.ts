@@ -4,7 +4,7 @@ import { createLogger } from '../../logger';
 
 const log = createLogger('DB:Seed');
 
-// All seeded chapters point at static/audio/sample.mp3 (ffprobe: 1122.68s).
+// All seeded chapters point at static/audio/sample.mp3 (ffprobe: 1122.72s, 12 kbps mono).
 // Keep seeded progress/analytics consistent with the actual asset.
 const SAMPLE_AUDIO_DURATION_SECONDS = 1123;
 

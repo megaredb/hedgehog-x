@@ -20,7 +20,7 @@ async function outputPng(
 	const target = path.join(staticDir, filename);
 	await sharp(source)
 		.resize(size, size, { fit: options.fit ?? 'cover', position: 'centre' })
-		.png({ compressionLevel: 9 })
+		.png({ compressionLevel: 9, palette: true, quality: 90 })
 		.toFile(target);
 	return target;
 }
@@ -72,7 +72,7 @@ await sharp({
 	}
 })
 	.composite([{ input: androidIcon, left: 56, top: 56 }])
-	.png({ compressionLevel: 9 })
+	.png({ compressionLevel: 9, palette: true, quality: 90 })
 	.toFile(path.join(staticDir, 'maskable-icon-512x512.png'));
 
 const faviconSizes = [16, 32, 48];
@@ -81,7 +81,7 @@ const faviconImages = await Promise.all(
 		size,
 		data: await sharp(IOS_ICON)
 			.resize(size, size, { fit: 'cover', position: 'centre' })
-			.png({ compressionLevel: 9 })
+			.png({ compressionLevel: 9, palette: true, quality: 90 })
 			.toBuffer()
 	}))
 );

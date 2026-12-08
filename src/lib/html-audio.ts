@@ -361,30 +361,6 @@ class HtmlAudio {
 		}
 	}
 
-	private reloadAudio(): void {
-		if (!this.isClient()) return;
-		const audio = this.ensureAudio();
-		const currentTime = audio.currentTime;
-		const wasPlaying = !audio.paused;
-		const currentSrc = audio.src;
-
-		audio.pause();
-		audio.src = '';
-		audio.load();
-		audio.src = currentSrc;
-		audio.preload = 'auto';
-		audio.load();
-
-		const setTimeAndPlay = () => {
-			if (audio.readyState >= audio.HAVE_METADATA) {
-				audio.currentTime = currentTime;
-				if (wasPlaying) this.play().catch(() => {});
-				audio.removeEventListener('loadedmetadata', setTimeAndPlay);
-			}
-		};
-		audio.addEventListener('loadedmetadata', setTimeAndPlay);
-	}
-
 	pause(): void {
 		this.ifClient(() => {
 			const audio = this.ensureAudio();
