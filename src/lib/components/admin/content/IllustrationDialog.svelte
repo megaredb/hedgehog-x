@@ -6,6 +6,7 @@
 	import ImageField from './ImageField.svelte';
 	import IllustrationTimingEditor from './IllustrationTimingEditor.svelte';
 	import { autosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
@@ -73,7 +74,9 @@
 			pending = false;
 			if (result.type === 'success') {
 				const data = result.data as { illustrationId?: string } | undefined;
-				await update({ reset: false });
+				// Autosave must not refetch the whole admin page: that repaint moved
+				// the scroll position and disturbed the open dialog on every keystroke.
+				await preserveScroll(() => update({ reset: false, invalidateAll: !isEditing }));
 				if (isEditing) {
 					onToast('success', 'Иллюстрация сохранена');
 					return;
@@ -85,7 +88,7 @@
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить иллюстрацию';
 				onToast('error', error);
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
 			}
@@ -146,10 +149,13 @@
 						id="illustration-sort"
 						name="sortOrder"
 						type="number"
+						min="0"
 						defaultValue={illustration?.sortOrder ?? nextSortOrder}
-						disabled={timingRows.length > 0}
 						class="font-mono text-xs"
 					/>
+					<p class="text-[11px] text-muted-foreground">
+						Подставляется автоматически, можно изменить.
+					</p>
 				</div>
 			</div>
 

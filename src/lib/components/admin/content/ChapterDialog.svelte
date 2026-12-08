@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import { autosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -268,7 +269,7 @@
 			pendingSave = false;
 			if (result.type === 'success') {
 				const data = result.data as { chapterId?: string } | undefined;
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 				if (isEditing) {
 					onToast('success', 'Глава сохранена');
 					return;
@@ -280,7 +281,7 @@
 				const data = result.data as { error?: string } | undefined;
 				saveError = data?.error ?? 'Не удалось сохранить главу';
 				onToast('error', saveError);
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 				if (!audioUrlValue && /аудио/i.test(saveError)) {
 					requestAnimationFrame(() => document.getElementById('chapter-audio-picker')?.focus());
 				}
@@ -298,13 +299,13 @@
 			if (result.type === 'success') {
 				archiveAudioUrl = '';
 				archiveAudioSizeBytes = null;
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 				showArchiveForm = false;
 				onToast('success', 'Архивная версия добавлена');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
 				archiveError = data?.error ?? 'Не удалось добавить версию';
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 			} else {
 				archiveError = 'Ошибка сервера. Попробуйте ещё раз.';
 			}
@@ -321,12 +322,12 @@
 					promoteConfirmId = null;
 					deleteConfirmId = null;
 					deleteConfirmChecked = false;
-					await update({ reset: false });
+					await preserveScroll(() => update({ reset: false }));
 					onToast('success', successText);
 				} else if (result.type === 'failure') {
 					const data = result.data as { error?: string } | undefined;
 					archiveError = data?.error ?? 'Не удалось изменить версию';
-					await update({ reset: false });
+					await preserveScroll(() => update({ reset: false }));
 				} else {
 					archiveError = 'Ошибка сервера. Попробуйте ещё раз.';
 				}
