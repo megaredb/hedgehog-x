@@ -333,7 +333,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 9. `/api/user/progress/clear` и `/api/user/delete` без rate limit; delete
    проверяет Origin/Sec-Fetch-Site.
-10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total.
+10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total; hero-варианты `?w=...&f=avif|webp` только для `home/*`.
 11. OPFS-имена версий кодируются; default старый формат.
 12. `role=author` исключён из статистики; управление ролями — только full admin.
 13. Blocked subscription удаляет сессии; restore/revoke замораживает остаток.
