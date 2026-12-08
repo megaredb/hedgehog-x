@@ -12,6 +12,7 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -19,11 +20,9 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	if (!currentUser) throw error(401, 'Требуется вход');
 	const state = await syncBroadcast(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastVisible(currentUser, state);
 	const kind = broadcastKind(state);
 	const admin = isAdminRole(currentUser.role);
-	if (kind === 'ended' && !canReplay(state) && !admin) {
-		throw error(404, 'Трансляция не опубликована');
-	}
 	const canWatch = await hasBroadcastAccess(currentUser);
 	if (!canWatch) {
 		throw error(403, 'Нужна активная подписка');

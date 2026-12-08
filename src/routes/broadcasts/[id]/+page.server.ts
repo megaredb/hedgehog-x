@@ -7,7 +7,6 @@ import {
 	activeListenerCount,
 	broadcastKind,
 	broadcastViewerParticipants,
-	canReplay,
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
 	getBroadcastIllustrations,
@@ -17,6 +16,7 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
 import type { PageServerLoad } from './$types';
 
@@ -26,9 +26,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	if (!state) throw error(404, 'Трансляция не найдена');
 	const kind = broadcastKind(state);
 	const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'author';
-	if (kind === 'ended' && !canReplay(state) && !isAdmin) {
-		throw error(404, 'Трансляция не опубликована');
-	}
+	assertBroadcastVisible(currentUser, state);
 	if (kind === 'scheduled' && !isAdmin && state.startedAt) {
 		throw error(404, 'Трансляция недоступна');
 	}
