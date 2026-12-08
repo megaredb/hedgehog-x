@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
@@ -46,6 +47,26 @@
 	}
 
 	const warmedVideoIds = new SvelteSet<string>();
+
+	// A page restored from the back-forward cache keeps the component state but
+	// browsers pause media. The preference is still "on", so resume explicitly
+	// instead of waiting for a user gesture that the persisted state never gets.
+	onMount(() => {
+		const resume = () => {
+			if (!isVideoPlaying) return;
+			const video = videoElements[currentIndex];
+			if (video?.paused) void video.play().catch(() => {});
+		};
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible') resume();
+		};
+		window.addEventListener('pageshow', resume);
+		document.addEventListener('visibilitychange', onVisibility);
+		return () => {
+			window.removeEventListener('pageshow', resume);
+			document.removeEventListener('visibilitychange', onVisibility);
+		};
+	});
 
 	// Never compete with LCP: cache the video only after the user starts it.
 	$effect(() => {
