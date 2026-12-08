@@ -12,6 +12,7 @@
 	import { useSession } from '$lib/client/session.svelte';
 	import { likeService } from '$lib/client/services/likeService';
 	import { playChapter } from '$lib/client/services/playChapter';
+	import { loadVolumeStats } from '$lib/client/services/volumeStats';
 	import GuestAuthModal from '$lib/components/auth/GuestAuthModal.svelte';
 	import type { Track } from '$lib/html-audio';
 	import { formatDuration } from '$lib/utils/time';
@@ -116,38 +117,14 @@
 	}
 
 	const downloads = useDownloads();
-	let isOnline = $state(true);
-
-	async function probeReachability(): Promise<void> {
-		if (!navigator.onLine) {
-			isOnline = false;
-			return;
-		}
-		try {
-			const response = await fetch('/health', {
-				cache: 'no-store',
-				signal: AbortSignal.timeout(2500)
-			});
-			isOnline = response.ok;
-		} catch {
-			// VPN/airplane mode can leave navigator.onLine=true while the server is gone.
-			isOnline = false;
-		}
-	}
+	let isOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
 
 	onMount(() => {
-		let disposed = false;
-		const sync = () => {
-			if (disposed) return;
-			void probeReachability();
-		};
+		const sync = () => (isOnline = navigator.onLine);
 		sync();
-		const interval = window.setInterval(sync, 15_000);
 		window.addEventListener('online', sync);
 		window.addEventListener('offline', sync);
 		return () => {
-			disposed = true;
-			window.clearInterval(interval);
 			window.removeEventListener('online', sync);
 			window.removeEventListener('offline', sync);
 		};
@@ -165,17 +142,9 @@
 		const volumeId = volume?.id;
 		if (!volumeId) return;
 		let cancelled = false;
-		const load = async () => {
-			try {
-				const response = await fetch(`/api/volumes/${encodeURIComponent(volumeId)}/stats`, {
-					cache: 'no-store'
-				});
-				if (!response.ok) return;
-				const data = (await response.json()) as { chapterLikes?: Record<string, number> };
-				if (!cancelled && data.chapterLikes) remoteLikeCounts = data.chapterLikes;
-			} catch {
-				// Keep the last counts while offline.
-			}
+		const load = async (force = false) => {
+			const data = await loadVolumeStats(volumeId, { force });
+			if (!cancelled && data?.chapterLikes) remoteLikeCounts = data.chapterLikes;
 		};
 		void load();
 		const refresh = () => {
@@ -183,12 +152,13 @@
 		};
 		window.addEventListener('focus', refresh);
 		window.addEventListener('online', refresh);
-		window.addEventListener('hedgehog:user-data-synced', refresh);
+		const refreshAfterSync = () => void load(true);
+		window.addEventListener('hedgehog:user-data-synced', refreshAfterSync);
 		return () => {
 			cancelled = true;
 			window.removeEventListener('focus', refresh);
 			window.removeEventListener('online', refresh);
-			window.removeEventListener('hedgehog:user-data-synced', refresh);
+			window.removeEventListener('hedgehog:user-data-synced', refreshAfterSync);
 		};
 	});
 

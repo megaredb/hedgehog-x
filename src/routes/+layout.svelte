@@ -178,11 +178,18 @@
 			}
 		};
 		syncOnlineState();
-		const probeTimer = setInterval(() => void probeServer(), 15_000);
+		const probeTimer = setInterval(() => {
+			if (document.visibilityState === 'visible') void probeServer();
+		}, 30_000);
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible') void probeServer();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
 		window.addEventListener('online', syncOnlineState);
 		window.addEventListener('offline', syncOnlineState);
 		return () => {
 			clearInterval(probeTimer);
+			document.removeEventListener('visibilitychange', onVisibility);
 			window.removeEventListener('online', syncOnlineState);
 			window.removeEventListener('offline', syncOnlineState);
 		};

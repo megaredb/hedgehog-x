@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
 	import { audioStore } from '$lib/audio-store.svelte';
+	import { invalidateVolumeStats, loadVolumeStats } from '$lib/client/services/volumeStats';
 	import {
 		db,
 		type OfflineVolume,
@@ -84,20 +85,12 @@
 		const volumeId = volume?.id;
 		if (!volumeId) return;
 		let cancelled = false;
-		const load = async () => {
-			try {
-				const response = await fetch(`/api/volumes/${encodeURIComponent(volumeId)}/stats`, {
-					cache: 'no-store'
-				});
-				if (!response.ok) return;
-				const data = (await response.json()) as { likes?: number; listenedSeconds?: number };
-				if (cancelled) return;
-				totalLikes = Number(data.likes ?? 0);
-				totalListenedSeconds = Number(data.listenedSeconds ?? 0);
-				statsLoaded = true;
-			} catch {
-				// Keep the last known values while offline.
-			}
+		const load = async (force = false) => {
+			const data = await loadVolumeStats(volumeId, { force });
+			if (!data || cancelled) return;
+			totalLikes = Number(data.likes ?? 0);
+			totalListenedSeconds = Number(data.listenedSeconds ?? 0);
+			statsLoaded = true;
 		};
 		void load();
 		const onLikeChanged = (event: Event) => {
@@ -106,7 +99,8 @@
 			if (typeof detail.liked === 'boolean') {
 				totalLikes = Math.max(0, totalLikes + (detail.liked ? 1 : -1));
 			}
-			window.setTimeout(() => void load(), 900);
+			invalidateVolumeStats(volumeId);
+			window.setTimeout(() => void load(true), 900);
 		};
 		window.addEventListener('hedgehog:chapter-like-changed', onLikeChanged);
 		return () => {
