@@ -18,6 +18,9 @@
 		fetchpriority?: 'high' | 'low' | 'auto';
 		decoding?: 'sync' | 'async' | 'auto';
 		sizes?: string;
+		srcset?: string;
+		avifSrcset?: string;
+		webpSrcset?: string;
 	}
 
 	let {
@@ -32,7 +35,10 @@
 		loading = 'lazy',
 		fetchpriority = 'auto',
 		decoding = 'async',
-		sizes
+		sizes,
+		srcset,
+		avifSrcset,
+		webpSrcset
 	}: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
@@ -113,19 +119,28 @@
 		></canvas>
 	{/if}
 	{#if resolvedSrc && !imageFailed}
-		<img
-			src={resolvedSrc}
-			{alt}
-			{width}
-			{height}
-			{loading}
-			{fetchpriority}
-			{decoding}
-			{sizes}
-			onerror={handleImageError}
-			onload={handleImageLoad}
-			class={cn('absolute inset-0 h-full w-full object-cover', imgClass)}
-			style={imgStyle}
-		/>
+		<picture class="contents">
+			{#if avifSrcset}
+				<source type="image/avif" srcset={avifSrcset} {sizes} />
+			{/if}
+			{#if webpSrcset}
+				<source type="image/webp" srcset={webpSrcset} {sizes} />
+			{/if}
+			<img
+				src={resolvedSrc}
+				{srcset}
+				{alt}
+				{width}
+				{height}
+				{loading}
+				{fetchpriority}
+				{decoding}
+				{sizes}
+				onerror={handleImageError}
+				onload={handleImageLoad}
+				class={cn('absolute inset-0 h-full w-full object-cover', imgClass)}
+				style={imgStyle}
+			/>
+		</picture>
 	{/if}
 </div>
