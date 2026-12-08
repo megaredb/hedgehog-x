@@ -186,16 +186,29 @@
 		if (!container || !id) return;
 		requestAnimationFrame(() => {
 			const target = container.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(id)}"]`);
-			target?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+			if (!target) return;
+			// Scroll the strip itself: scrollIntoView also drags the page, which is
+			// what threw the admin to another section after every autosave.
+			const containerRect = container.getBoundingClientRect();
+			const targetRect = target.getBoundingClientRect();
+			const left =
+				container.scrollLeft +
+				(targetRect.left - containerRect.left) -
+				(containerRect.width - targetRect.width) / 2;
+			container.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
 		});
 	}
 
 	$effect(() => {
-		scrollSelectedIntoView(bookScroller, 'data-book-id', selectedBook?.id);
+		// Depend on the id, not the object: invalidateAll returns new objects and
+		// used to re-run this scroll on every autosave.
+		const bookId = selectedBook?.id;
+		scrollSelectedIntoView(bookScroller, 'data-book-id', bookId);
 	});
 
 	$effect(() => {
-		scrollSelectedIntoView(volumeScroller, 'data-volume-id', selectedVolume?.id);
+		const volumeId = selectedVolume?.id;
+		scrollSelectedIntoView(volumeScroller, 'data-volume-id', volumeId);
 	});
 	const activeTab = $derived(data.tab);
 	const tracksByChapter = $derived.by(() => {
