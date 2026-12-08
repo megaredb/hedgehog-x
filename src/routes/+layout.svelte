@@ -413,14 +413,10 @@
 		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
 			.connection;
 		if (connection?.saveData) return;
-		const userId = session.user?.id ?? null;
+		const userId = data.userId ?? null;
 		if (lastPrefetchedUserId === userId) return;
 		lastPrefetchedUserId = userId;
-		offlinePages.start(
-			Boolean(userId),
-			(session.user as { role?: string } | undefined)?.role === 'admin',
-			userId
-		);
+		offlinePages.start(Boolean(userId), data.userRole === 'admin', userId);
 	});
 
 	// A wallet can be connected before the user signs in. Attach it to the
