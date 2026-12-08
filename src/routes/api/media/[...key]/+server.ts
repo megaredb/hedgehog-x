@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import sharp from 'sharp';
 import { getMediaObject, getPresignedMediaUrl } from '$lib/server/storage/r2';
 import { directMediaUrl, loadMediaSettings } from '$lib/server/site-settings';
 
@@ -12,6 +13,9 @@ const MAX_CACHE_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_CACHE_TOTAL_BYTES = Number(process.env.MEDIA_CACHE_MAX_BYTES ?? 100 * 1024 * 1024);
 
 const MAX_MEDIA_KEY_LENGTH = 2048;
+const VARIANT_WIDTHS = new Set([640, 960, 1440, 1920]);
+const VARIANT_FORMATS = new Set(['avif', 'webp']);
+const VARIANT_QUALITY = { avif: 55, webp: 78 } as const;
 
 const ALLOWED_IMAGE_MIME = new Set([
 	'image/webp',
@@ -297,6 +301,91 @@ async function cacheImage(key: string, bytes: Uint8Array): Promise<void> {
 	}
 }
 
+const VARIANT_EXT = /.(?:webp|png|jpe?g|avif)$/i;
+
+function variantCachePath(key: string, width: number, format: string): string {
+	return path.join(CACHE_DIR, 'variants', key, String(width) + '.' + format);
+}
+
+async function writeVariant(target: string, bytes: Uint8Array): Promise<void> {
+	const tmp = target + '.' + randomUUID() + '.tmp';
+	await fsp.mkdir(path.dirname(target), { recursive: true });
+	await fsp.writeFile(tmp, bytes);
+	await fsp.rename(tmp, target);
+	const index = await ensureCacheIndex();
+	const previous = index.get(target);
+	if (previous) cacheTotal -= previous.size;
+	index.set(target, { size: bytes.byteLength, mtimeMs: Date.now() });
+	cacheTotal += bytes.byteLength;
+	void pruneCacheIfNeeded();
+}
+
+async function serveImageVariant(
+	key: string,
+	width: number,
+	format: 'avif' | 'webp'
+): Promise<Response> {
+	if (!VARIANT_EXT.test(key)) throw error(400, 'Variants are only available for images');
+	if (!VARIANT_WIDTHS.has(width) || !VARIANT_FORMATS.has(format)) {
+		throw error(400, 'Unsupported image variant');
+	}
+	const target = variantCachePath(key, width, format);
+	try {
+		const cached = await fsp.readFile(target);
+		return new Response(cached as unknown as BodyInit, {
+			headers: {
+				'Content-Type': 'image/' + format,
+				'Content-Length': String(cached.byteLength),
+				'Cache-Control': 'public, max-age=31536000, immutable',
+				'X-Content-Type-Options': 'nosniff'
+			}
+		});
+	} catch {
+		// Not cached yet.
+	}
+
+	let source: Uint8Array | null = null;
+	const local = cachePath(key);
+	if (local) {
+		try {
+			source = await fsp.readFile(local);
+		} catch {
+			source = null;
+		}
+	}
+	if (!source) {
+		const object = await getMediaObject(key);
+		if (!object?.Body) throw error(404, 'Not found');
+		source = await object.Body.transformToByteArray();
+	}
+	if (source.byteLength > MAX_CACHE_FILE_BYTES) throw error(413, 'Image too large');
+
+	try {
+		const pipeline = sharp(Buffer.from(source), { failOn: 'none' })
+			.rotate()
+			.resize({ width, withoutEnlargement: true });
+		const output =
+			format === 'avif'
+				? await pipeline.avif({ quality: VARIANT_QUALITY.avif, effort: 3 }).toBuffer()
+				: await pipeline.webp({ quality: VARIANT_QUALITY.webp, effort: 3 }).toBuffer();
+		if (!output.byteLength || output.byteLength > MAX_CACHE_FILE_BYTES) {
+			throw new Error('Variant output is empty or too large');
+		}
+		void writeVariant(target, output).catch(() => {});
+		return new Response(output as unknown as BodyInit, {
+			headers: {
+				'Content-Type': 'image/' + format,
+				'Content-Length': String(output.byteLength),
+				'Cache-Control': 'public, max-age=31536000, immutable',
+				'X-Content-Type-Options': 'nosniff'
+			}
+		});
+	} catch (e) {
+		console.error('[media] Failed to build image variant', key, width, format, e);
+		throw error(500, 'Image variant failed');
+	}
+}
+
 export const GET: RequestHandler = async ({ params, request }) => {
 	const key = params.key?.trim();
 	if (!key || !isAllowedMediaKey(key)) throw error(404, 'Not found');
@@ -309,7 +398,17 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		});
 	}
 
-	const forceProxy = new URL(request.url).searchParams.get('proxy') === '1';
+	const url = new URL(request.url);
+	const variantWidth = Number(url.searchParams.get('w'));
+	const variantFormat = url.searchParams.get('f');
+	if (url.searchParams.has('w') || url.searchParams.has('f')) {
+		if (!VARIANT_WIDTHS.has(variantWidth) || !VARIANT_FORMATS.has(variantFormat ?? '')) {
+			throw error(400, 'Unsupported image variant');
+		}
+		return serveImageVariant(key, variantWidth, variantFormat as 'avif' | 'webp');
+	}
+
+	const forceProxy = url.searchParams.get('proxy') === '1';
 	const mediaSettings = await loadMediaSettings();
 	const directUrl = forceProxy ? null : directMediaUrl(mediaSettings, key);
 	if (directUrl) {

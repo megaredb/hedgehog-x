@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { cacheVideoForOffline } from '$lib/client/page-cache';
+	import { showcasePreloadHref, showcaseSrcset } from '$lib/client/showcase-image';
+	import { SvelteSet } from 'svelte/reactivity';
 
 	let {
 		books,
@@ -44,20 +45,17 @@
 		}
 	}
 
-	// Warm the full video once so the toggle/playback works offline too.
-	onMount(() => {
-		const warmVideos = () => {
-			// Only the first hero video is warmed; warming every showcase video
-			// competes with LCP and downloads tens of MB on first load.
-			const book = books[0];
-			if (!book?.bgVideo) return;
-			const local = sameOriginCandidate(book);
-			const [first] = getMediaUrlCandidates(book.bgVideo);
-			if (local ?? first) void cacheVideoForOffline(local ?? first);
-		};
-		// Do not compete with the initial page load for bandwidth.
-		const timer = setTimeout(warmVideos, 3000);
-		return () => clearTimeout(timer);
+	const warmedVideoIds = new SvelteSet<string>();
+
+	// Never compete with LCP: cache the video only after the user starts it.
+	$effect(() => {
+		if (!isVideoPlaying) return;
+		const book = books[currentIndex];
+		if (!book?.bgVideo || warmedVideoIds.has(book.id)) return;
+		warmedVideoIds.add(book.id);
+		const local = sameOriginCandidate(book);
+		const [first] = getMediaUrlCandidates(book.bgVideo);
+		if (local ?? first) void cacheVideoForOffline(local ?? first);
 	});
 
 	// Play active video and pause inactive videos
@@ -78,7 +76,14 @@
 
 <svelte:head>
 	{#if books[0]?.bgImage}
-		<link rel="preload" as="image" href={resolveMediaUrl(books[0].bgImage)} fetchpriority="high" />
+		<link
+			rel="preload"
+			as="image"
+			href={showcasePreloadHref(books[0].bgImage) ?? resolveMediaUrl(books[0].bgImage)}
+			imagesrcset={showcaseSrcset(books[0].bgImage, 'avif')}
+			imagesizes="100vw"
+			fetchpriority="high"
+		/>
 	{/if}
 </svelte:head>
 
@@ -99,6 +104,9 @@
 					loading={i === 0 ? 'eager' : 'lazy'}
 					fetchpriority={i === 0 ? 'high' : 'auto'}
 					decoding="async"
+					sizes="100vw"
+					avifSrcset={showcaseSrcset(book.bgImage, 'avif')}
+					webpSrcset={showcaseSrcset(book.bgImage, 'webp')}
 					class="absolute inset-0"
 					imgClass="showcase-home-image"
 					imgStyle={`--home-image-portrait: ${book.bgImagePortraitX ?? 50}% ${book.bgImagePortraitY ?? 50}%; --home-image-landscape: ${book.bgImageLandscapeX ?? 50}% ${book.bgImageLandscapeY ?? 50}%;`}
