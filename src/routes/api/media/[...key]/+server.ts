@@ -16,6 +16,7 @@ const MAX_MEDIA_KEY_LENGTH = 2048;
 const VARIANT_WIDTHS = new Set([640, 960, 1440, 1920]);
 const VARIANT_FORMATS = new Set(['avif', 'webp']);
 const VARIANT_QUALITY = { avif: 55, webp: 78 } as const;
+const VARIANT_KEY_PREFIX = 'home/';
 
 const ALLOWED_IMAGE_MIME = new Set([
 	'image/webp',
@@ -325,7 +326,9 @@ async function serveImageVariant(
 	width: number,
 	format: 'avif' | 'webp'
 ): Promise<Response> {
-	if (!VARIANT_EXT.test(key)) throw error(400, 'Variants are only available for images');
+	if (!key.startsWith(VARIANT_KEY_PREFIX) || !VARIANT_EXT.test(key)) {
+		throw error(400, 'Variants are only available for home images');
+	}
 	if (!VARIANT_WIDTHS.has(width) || !VARIANT_FORMATS.has(format)) {
 		throw error(400, 'Unsupported image variant');
 	}
@@ -366,7 +369,7 @@ async function serveImageVariant(
 			.resize({ width, withoutEnlargement: true });
 		const output =
 			format === 'avif'
-				? await pipeline.avif({ quality: VARIANT_QUALITY.avif, effort: 3 }).toBuffer()
+				? await pipeline.avif({ quality: VARIANT_QUALITY.avif, effort: 2 }).toBuffer()
 				: await pipeline.webp({ quality: VARIANT_QUALITY.webp, effort: 3 }).toBuffer();
 		if (!output.byteLength || output.byteLength > MAX_CACHE_FILE_BYTES) {
 			throw new Error('Variant output is empty or too large');
