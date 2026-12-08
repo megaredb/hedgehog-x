@@ -195,7 +195,15 @@ const baseHandle: Handle = handleBetterAuth;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const startedAt = performance.now();
-	const response = await baseHandle({ event, resolve });
+	const isHome = event.url.pathname === '/';
+	const preloadFilter = isHome
+		? ({ type }: { type: 'font' | 'css' | 'js' | 'asset' }) => type !== 'js'
+		: undefined;
+	const response = await baseHandle({
+		event,
+		resolve: (ev, options) =>
+			resolve(ev, { ...options, preload: preloadFilter ?? options?.preload })
+	});
 	recordHttpRequest(response.status, performance.now() - startedAt);
 	if (event.url.pathname === '/api/user/sync') recordSyncRequest(response.status);
 	return response;
