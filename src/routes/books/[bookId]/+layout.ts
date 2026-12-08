@@ -14,8 +14,9 @@ export const load: LayoutLoad = async ({ params, fetch }) => {
 			.syncBookDetails(bookId, fetch)
 			.catch((err) => log.error('Failed to sync book data:', err));
 
-		// User sync is owned by the root layout; doing it on every book layout
-		// load caused a new POST after each failed attempt.
+		// The root layout owns the long-lived sync, but a direct book entry can
+		// outrun its session effect; backoff in syncService prevents retry storms.
+		syncService.syncUserData(fetch).catch((err) => log.error('Failed to sync user data:', err));
 	}
 
 	return {
