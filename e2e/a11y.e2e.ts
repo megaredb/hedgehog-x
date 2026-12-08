@@ -11,7 +11,6 @@ const pages = [
 	{ path: '/about', name: 'о сайте' },
 	{ path: '/privacy', name: 'политика конфиденциальности' },
 	{ path: '/terms', name: 'условия использования' },
-	{ path: '/donors', name: 'топ донатеров' },
 	{ path: '/subscription', name: 'подписка (гость)' },
 	{ path: '/settings', name: 'настройки' },
 	{ path: '/support', name: 'поддержка' },

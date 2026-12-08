@@ -30,8 +30,8 @@
 			type="button"
 			class="block w-full text-left transition hover:brightness-105"
 			onclick={() => onCryptoDonate(wallet)}
-			aria-label="Открыть QR-код кошелька"
 		>
+			<span class="sr-only">Открыть QR-код кошелька</span>
 			<CryptoWalletCard {wallet} />
 		</button>
 	{/each}
