@@ -13,7 +13,8 @@ RUN pnpm install --frozen-lockfile
 FROM deps AS build
 COPY . .
 RUN node ./node_modules/@sveltejs/kit/svelte-kit.js sync \
- && node ./node_modules/vite/bin/vite.js build
+ && node ./node_modules/vite/bin/vite.js build \
+ && find build -name '*.map' -delete
 
 FROM node:26-bookworm-slim AS runtime
 RUN npm install -g pnpm@11.7.0

@@ -35,11 +35,14 @@ import {
 	uploadVideo
 } from '$lib/server/storage/r2';
 import { fail, type Actions } from '@sveltejs/kit';
+import { createLogger } from '$lib/logger';
 import { randomUUID } from 'node:crypto';
 import { slugify } from '$lib/utils/slugify';
 import { collectUniqueMediaUrls, filterUnreferencedUrls } from '$lib/admin/content-helpers';
 import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
 import type { PageServerLoad } from './$types';
+
+const log = createLogger('AdminContent');
 import type {
 	AdminArchiveTrack,
 	AdminAudioVersion,
@@ -1350,9 +1353,8 @@ export const actions: Actions = {
 			if (isUniqueViolation(e)) {
 				return fail(400, { error: 'Глава с таким номером уже существует в этом томе' });
 			}
-			return fail(500, {
-				error: 'Ошибка сохранения главы: ' + (e instanceof Error ? e.message : String(e))
-			});
+			log.error('chapterSave failed', e);
+			return fail(500, { error: 'Не удалось сохранить главу' });
 		}
 	},
 
