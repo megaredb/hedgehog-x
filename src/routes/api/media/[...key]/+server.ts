@@ -369,7 +369,7 @@ async function serveImageVariant(
 			.resize({ width, withoutEnlargement: true });
 		const output =
 			format === 'avif'
-				? await pipeline.avif({ quality: VARIANT_QUALITY.avif, effort: 2 }).toBuffer()
+				? await pipeline.avif({ quality: VARIANT_QUALITY.avif, effort: 1 }).toBuffer()
 				: await pipeline.webp({ quality: VARIANT_QUALITY.webp, effort: 3 }).toBuffer();
 		if (!output.byteLength || output.byteLength > MAX_CACHE_FILE_BYTES) {
 			throw new Error('Variant output is empty or too large');

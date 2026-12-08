@@ -28,7 +28,7 @@
 
 	let currentIndex = $state(initialIndex);
 	// Video backgrounds play by default; a saved user preference can disable them.
-	let isVideoPlaying = $state(true);
+	let isVideoPlaying = $state(false);
 	let scrollContainer: HTMLDivElement | null = $state(null);
 	let isProgrammaticScroll = $state(false);
 	let scrollTimeoutId: number | undefined;
