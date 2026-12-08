@@ -415,8 +415,20 @@
 		if (connection?.saveData) return;
 		const userId = data.userId ?? null;
 		if (lastPrefetchedUserId === userId) return;
-		lastPrefetchedUserId = userId;
-		offlinePages.start(Boolean(userId), data.userRole === 'admin', userId);
+		// Warm the offline cache after the first screen has settled: covers and
+		// page HTML otherwise compete with hero/LCP requests on a cold load.
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const start = () => {
+			if (timer === undefined) return;
+			timer = undefined;
+			lastPrefetchedUserId = userId;
+			offlinePages.start(Boolean(userId), data.userRole === 'admin', userId);
+		};
+		timer = setTimeout(start, 3000);
+		return () => {
+			if (timer !== undefined) clearTimeout(timer);
+			timer = undefined;
+		};
 	});
 
 	// A wallet can be connected before the user signs in. Attach it to the

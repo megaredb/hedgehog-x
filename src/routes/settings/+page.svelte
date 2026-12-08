@@ -526,12 +526,14 @@
 					/>
 					<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
 						<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
-						<span
-							>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
-								offlinePages.state.bytesTotal
-							)}</span
-						>
-						<span>Осталось: {formatOfflineEta(offlinePages.state.etaSeconds)}</span>
+						{#if offlinePages.state.bytesTotal > 0}
+							<span
+								>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
+									offlinePages.state.bytesTotal
+								)}</span
+							>
+							<span>Осталось: {formatOfflineEta(offlinePages.state.etaSeconds)}</span>
+						{/if}
 					</div>
 					{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
 						<Button
