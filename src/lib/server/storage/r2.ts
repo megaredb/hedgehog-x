@@ -452,7 +452,9 @@ export async function uploadDocument(
 		throw new StorageValidationError('Unsupported document format');
 	}
 	const key = folder + '/' + randomUUID() + rawExt;
-	const contentType = options.contentType || 'application/octet-stream';
+	// Never trust a browser-supplied MIME for documents; the extension is
+	// validated above, so serve the matching fixed content type.
+	const contentType = DOCUMENT_CONTENT_TYPES[rawExt] ?? 'application/octet-stream';
 	const r2 = getS3Client();
 	if (r2) {
 		await r2.client.send(
@@ -483,6 +485,20 @@ export interface MediaLibraryFile {
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.aac']);
 const VIDEO_EXTENSIONS = new Set(['.webm', '.mp4', '.mov', '.m4v']);
+const DOCUMENT_CONTENT_TYPES: Record<string, string> = {
+	'.pdf': 'application/pdf',
+	'.doc': 'application/msword',
+	'.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'.xls': 'application/vnd.ms-excel',
+	'.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+	'.ppt': 'application/vnd.ms-powerpoint',
+	'.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+	'.txt': 'text/plain; charset=utf-8',
+	'.csv': 'text/csv; charset=utf-8',
+	'.zip': 'application/zip',
+	'.epub': 'application/epub+zip'
+};
+
 const DOCUMENT_EXTENSIONS = new Set([
 	'.pdf',
 	'.doc',
