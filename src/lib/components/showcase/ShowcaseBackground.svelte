@@ -48,6 +48,38 @@
 
 	const warmedVideoIds = new SvelteSet<string>();
 
+	/**
+	 * bind:this on an array index is not reactive enough to replay after a
+	 * reload/remount, so let the action own play/pause for the active slide.
+	 */
+	function autoplayVideo(node: HTMLVideoElement, enabled: boolean) {
+		let active = enabled;
+		const play = () => {
+			if (!active) return;
+			node.muted = true;
+			void node.play().catch(() => {
+				// Autoplay may still be blocked; a later ready event retries.
+			});
+		};
+		const onReady = () => play();
+		node.addEventListener('loadedmetadata', onReady);
+		node.addEventListener('loadeddata', onReady);
+		node.addEventListener('canplay', onReady);
+		play();
+		return {
+			update(next: boolean) {
+				active = next;
+				if (active) play();
+				else node.pause();
+			},
+			destroy() {
+				node.removeEventListener('loadedmetadata', onReady);
+				node.removeEventListener('loadeddata', onReady);
+				node.removeEventListener('canplay', onReady);
+			}
+		};
+	}
+
 	// A page restored from the back-forward cache keeps the component state but
 	// browsers pause media. The preference is still "on", so resume explicitly
 	// instead of waiting for a user gesture that the persisted state never gets.
@@ -77,21 +109,6 @@
 		const local = sameOriginCandidate(book);
 		const [first] = getMediaUrlCandidates(book.bgVideo);
 		if (local ?? first) void cacheVideoForOffline(local ?? first);
-	});
-
-	// Play active video and pause inactive videos
-	$effect(() => {
-		videoElements.forEach((video, index) => {
-			if (!video) return;
-
-			if (index === currentIndex && isVideoPlaying) {
-				video.play().catch(() => {
-					// Ignore browser autoplay restrictions
-				});
-			} else {
-				video.pause();
-			}
-		});
 	});
 </script>
 
@@ -142,6 +159,7 @@
 			{#if book.bgVideo}
 				<video
 					bind:this={videoElements[i]}
+					use:autoplayVideo={isVideoPlaying && currentIndex === i}
 					src={videoSrcFor(book)}
 					onerror={() => handleVideoError(book)}
 					preload="none"
