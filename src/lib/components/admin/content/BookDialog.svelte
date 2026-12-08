@@ -4,6 +4,7 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ImageField from './ImageField.svelte';
 	import { autosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
 	import VideoField from './VideoField.svelte';
@@ -34,7 +35,7 @@
 			pending = false;
 			if (result.type === 'success') {
 				const data = result.data as { bookId?: string } | undefined;
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 				if (isEditing) {
 					adminToast.success('Книга сохранена');
 					return;
@@ -45,7 +46,7 @@
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить книгу';
 				adminToast.error(error);
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
 			}

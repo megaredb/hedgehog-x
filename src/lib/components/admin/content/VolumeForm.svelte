@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import ImageField from './ImageField.svelte';
 	import { autosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -32,7 +33,7 @@
 			pending = false;
 			if (result.type === 'success') {
 				const data = result.data as { volumeId?: string } | undefined;
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 				if (isEditing) {
 					adminToast.success('Том сохранён');
 					return;
@@ -42,7 +43,7 @@
 				const data = result.data as { error?: string } | undefined;
 				error = data?.error ?? 'Не удалось сохранить том';
 				adminToast.error(error);
-				await update({ reset: false });
+				await preserveScroll(() => update({ reset: false }));
 			} else {
 				error = 'Ошибка сервера. Попробуйте ещё раз.';
 			}

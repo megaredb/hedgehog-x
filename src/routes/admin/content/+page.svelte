@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
@@ -17,6 +17,7 @@
 	import VolumeCreateDialog from '$lib/components/admin/content/VolumeCreateDialog.svelte';
 	import VolumeForm from '$lib/components/admin/content/VolumeForm.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -294,6 +295,23 @@
 		illustrationDropTargetId = null;
 	}
 
+	async function submitIllustrationOrder(ids: string[]) {
+		illustrationOrder = JSON.stringify(ids);
+		await tick();
+		illustrationReorderForm?.requestSubmit();
+	}
+
+	/** Keyboard/pointer fallback for drag-and-drop ordering. */
+	async function moveIllustration(illustrationId: string, delta: number) {
+		const ids = draggableIllustrations.map((illustration) => illustration.id);
+		const from = ids.indexOf(illustrationId);
+		const to = from + delta;
+		if (from === -1 || to < 0 || to >= ids.length) return;
+		const [moved] = ids.splice(from, 1);
+		ids.splice(to, 0, moved);
+		await submitIllustrationOrder(ids);
+	}
+
 	async function dropIllustration(event: DragEvent, targetId: string) {
 		event.preventDefault();
 		const sourceId = illustrationDragId;
@@ -310,10 +328,8 @@
 		}
 		const [moved] = ids.splice(from, 1);
 		ids.splice(to, 0, moved);
-		illustrationOrder = JSON.stringify(ids);
 		endIllustrationDrag();
-		await tick();
-		illustrationReorderForm?.requestSubmit();
+		await submitIllustrationOrder(ids);
 	}
 	const sortedVolumes = $derived.by(() => {
 		const rows = [...data.volumes];
@@ -594,6 +610,16 @@
 		illustrationDialog = null;
 	}
 
+	/** Autosave in dialogs skips page invalidation; refresh once, without scrolling. */
+	async function refreshKeepingScroll() {
+		await preserveScroll(() => invalidateAll());
+	}
+
+	function closeIllustrationDialog() {
+		illustrationDialog = null;
+		void refreshKeepingScroll();
+	}
+
 	const reorderEnhance: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
@@ -655,7 +681,7 @@
 			} else if (result.type === 'error') {
 				notifyError('Ошибка сервера при изменении порядка');
 			}
-			await update({ reset: false });
+			await preserveScroll(() => update({ reset: false }));
 		};
 	};
 </script>
@@ -1702,8 +1728,9 @@
 										Иллюстрации
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
-										Иллюстрации с таймкодом сортируются автоматически. Остальные можно
-										перетаскивать.
+										Иллюстрации с таймкодом сортируются автоматически. Остальные можно перетаскивать
+										за ручку или менять стрелками; порядок также задаётся вручную в карточке
+										иллюстрации.
 									</CardDescription>
 								</div>
 								<Button
@@ -1763,6 +1790,25 @@
 												ondrop={(event) => void dropIllustration(event, illustration.id)}
 												ondragend={endIllustrationDrag}
 											>
+												<div class="flex items-center justify-between gap-2 px-2 pt-2">
+													{#if !timing}
+														<button
+															type="button"
+															class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+															draggable="true"
+															aria-label={'Перетащить: ' + (illustration.caption || 'иллюстрация')}
+															ondragstart={(event) => startIllustrationDrag(event, illustration)}
+															ondragend={endIllustrationDrag}
+														>
+															<GripVertical class="h-3.5 w-3.5" />
+														</button>
+													{:else}
+														<span class="text-[10px] text-muted-foreground">Авто по таймингу</span>
+													{/if}
+													<span class="font-mono text-[10px] text-muted-foreground"
+														>№ {illustration.sortOrder}</span
+													>
+												</div>
 												<button
 													type="button"
 													class="block aspect-[4/3] w-full bg-muted"
@@ -1793,10 +1839,30 @@
 													{:else}
 														<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
 															<GripVertical class="h-3 w-3" />
-															Без таймкода · перетащите
+															Без таймкода · перетащите или стрелками
 														</p>
 													{/if}
 													<div class="flex items-center justify-end gap-0.5">
+														{#if !timing}
+															<Button
+																size="icon-xs"
+																variant="ghost"
+																title="Выше"
+																aria-label="Поднять иллюстрацию"
+																onclick={() => void moveIllustration(illustration.id, -1)}
+															>
+																<ArrowUp class="h-3 w-3" />
+															</Button>
+															<Button
+																size="icon-xs"
+																variant="ghost"
+																title="Ниже"
+																aria-label="Опустить иллюстрацию"
+																onclick={() => void moveIllustration(illustration.id, 1)}
+															>
+																<ArrowDown class="h-3 w-3" />
+															</Button>
+														{/if}
 														<Button
 															size="icon-xs"
 															variant="ghost"
@@ -1920,7 +1986,7 @@
 						showAtSeconds: timing.showAtSeconds
 					}))
 			: []}
-		onClose={() => (illustrationDialog = null)}
+		onClose={closeIllustrationDialog}
 		onSaved={handleIllustrationSaved}
 		onToast={notify}
 	/>

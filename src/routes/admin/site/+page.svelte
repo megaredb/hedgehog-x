@@ -6,7 +6,8 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { autosave } from '$lib/actions/autosave';
+	import { autosave, notifyAutosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
@@ -327,6 +328,11 @@
 		}
 	}
 
+	/** Structural edits (add/remove a row) fire no input event, so the form needs a nudge. */
+	function touchAutosave(event: Event) {
+		notifyAutosave(event.currentTarget as Element);
+	}
+
 	function addDeveloper() {
 		about.developers = [
 			...about.developers,
@@ -472,7 +478,7 @@
 			action="?/saveAdSettings"
 			use:enhance={() =>
 				async ({ update }) => {
-					await update({ reset: false });
+					await preserveScroll(() => update({ reset: false }));
 				}}
 			use:autosave={{ delay: 1000 }}
 			class="space-y-6"
@@ -824,7 +830,7 @@
 					action="?/saveFeatureSettings"
 					use:enhance={() =>
 						async ({ update }) => {
-							await update({ reset: false });
+							await preserveScroll(() => update({ reset: false }));
 						}}
 					class="space-y-4"
 					use:autosave={{ delay: 900 }}
@@ -903,7 +909,7 @@
 					action="?/saveFeedbackSettings"
 					use:enhance={() =>
 						async ({ update }) => {
-							await update({ reset: false });
+							await preserveScroll(() => update({ reset: false }));
 						}}
 					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
@@ -938,7 +944,7 @@
 					action="?/savePage"
 					use:enhance={() =>
 						async ({ update }) => {
-							await update({ reset: false });
+							await preserveScroll(() => update({ reset: false }));
 						}}
 					use:autosave={{ delay: 1000 }}
 					class="space-y-4"
@@ -1050,7 +1056,10 @@
 									variant="outline"
 									size="sm"
 									class="gap-1.5"
-									onclick={addDeveloper}
+									onclick={(event) => {
+										addDeveloper();
+										touchAutosave(event);
+									}}
 								>
 									<Plus class="h-4 w-4" /> Добавить
 								</Button>
@@ -1079,8 +1088,10 @@
 											variant="ghost"
 											size="icon"
 											class="text-muted-foreground hover:text-destructive"
-											onclick={() =>
-												(about.developers = about.developers.filter((_, i) => i !== index))}
+											onclick={(event) => {
+												about.developers = about.developers.filter((_, i) => i !== index);
+												touchAutosave(event);
+											}}
 											aria-label="Удалить разработчика"
 										>
 											<Trash2 class="h-4 w-4" />
@@ -1205,7 +1216,10 @@
 										variant="outline"
 										size="sm"
 										class="gap-1.5"
-										onclick={addWallet}
+										onclick={(event) => {
+											addWallet();
+											touchAutosave(event);
+										}}
 									>
 										<Plus class="h-4 w-4" /> Добавить кошелёк
 									</Button>
@@ -1240,8 +1254,10 @@
 													variant="ghost"
 													size="icon"
 													class="text-muted-foreground hover:text-destructive"
-													onclick={() =>
-														(support.wallets = support.wallets.filter((_, i) => i !== index))}
+													onclick={(event) => {
+														support.wallets = support.wallets.filter((_, i) => i !== index);
+														touchAutosave(event);
+													}}
 													aria-label="Удалить кошелёк"
 												>
 													<Trash2 class="h-4 w-4" />
@@ -1351,7 +1367,10 @@
 										variant="outline"
 										size="sm"
 										class="gap-1.5"
-										onclick={addCard}
+										onclick={(event) => {
+											addCard();
+											touchAutosave(event);
+										}}
 									>
 										<Plus class="h-4 w-4" /> Добавить карту
 									</Button>
@@ -1386,8 +1405,10 @@
 													variant="ghost"
 													size="icon"
 													class="text-muted-foreground hover:text-destructive"
-													onclick={() =>
-														(support.cards = support.cards.filter((_, i) => i !== index))}
+													onclick={(event) => {
+														support.cards = support.cards.filter((_, i) => i !== index);
+														touchAutosave(event);
+													}}
 													aria-label="Удалить карту"
 												>
 													<Trash2 class="h-4 w-4" />
@@ -1524,7 +1545,16 @@
 									</p>
 									<p class="text-xs text-muted-foreground">Площадки и каналы.</p>
 								</div>
-								<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addLink}>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									class="gap-1.5"
+									onclick={(event) => {
+										addLink();
+										touchAutosave(event);
+									}}
+								>
 									<Plus class="h-4 w-4" /> Добавить
 								</Button>
 							</div>
@@ -1544,8 +1574,10 @@
 											variant="ghost"
 											size="icon"
 											class="text-muted-foreground hover:text-destructive"
-											onclick={() =>
-												(community.links = community.links.filter((_, i) => i !== index))}
+											onclick={(event) => {
+												community.links = community.links.filter((_, i) => i !== index);
+												touchAutosave(event);
+											}}
 											aria-label="Удалить ссылку"
 										>
 											<Trash2 class="h-4 w-4" />
@@ -1583,7 +1615,10 @@
 									variant="outline"
 									size="sm"
 									class="gap-1.5"
-									onclick={addBenefit}
+									onclick={(event) => {
+										addBenefit();
+										touchAutosave(event);
+									}}
 								>
 									<Plus class="h-4 w-4" /> Добавить
 								</Button>
@@ -1601,8 +1636,10 @@
 											variant="ghost"
 											size="icon"
 											class="text-muted-foreground hover:text-destructive"
-											onclick={() =>
-												(community.benefits = community.benefits.filter((_, i) => i !== index))}
+											onclick={(event) => {
+												community.benefits = community.benefits.filter((_, i) => i !== index);
+												touchAutosave(event);
+											}}
 											aria-label="Удалить преимущество"
 										>
 											<Trash2 class="h-4 w-4" />

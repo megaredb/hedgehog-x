@@ -10,6 +10,7 @@
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import { autosave } from '$lib/actions/autosave';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -347,7 +348,7 @@
 					use:enhance={() => {
 						submitting = true;
 						return async ({ update, result }) => {
-							await update({ reset: false });
+							await preserveScroll(() => update({ reset: false }));
 							submitting = false;
 							if (result.type === 'success') {
 								if (editingId) adminToast.success('Трансляция сохранена');
