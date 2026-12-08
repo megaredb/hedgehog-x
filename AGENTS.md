@@ -89,7 +89,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 338 unit                     | Логика                            |
+| `pnpm test:unit`           | 339 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
@@ -306,7 +306,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (338).
+- [ ] `pnpm test:unit` (339).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -331,7 +331,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
    `saveRecording && publishedAt`.
 8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
-9. `/api/user/progress/clear` и `/api/user/delete` без rate limit; delete
+9. `/api/user/progress/clear` — 10/мин, `/api/user/delete` — 3/час; delete
    проверяет Origin/Sec-Fetch-Site.
 10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total; hero-варианты `?w=...&f=avif|webp` только для `home/*`.
 11. OPFS-имена версий кодируются; default старый формат.

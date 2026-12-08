@@ -96,7 +96,7 @@ async function cachedMediaBytes(kind: TaskKind, url: string): Promise<number | n
 		const target = offlineFetchUrl(url);
 		const response = (await cache.match(target)) ?? (await cache.match(url));
 		if (!response) return null;
-		return Number(response.headers.get('content-length') ?? 0) || 1;
+		return Number(response.headers.get('content-length') ?? 0) || 0;
 	} catch {
 		return null;
 	}
@@ -197,14 +197,14 @@ async function cacheImage(url: string): Promise<number> {
 	if (existing) {
 		markImageReady(url);
 		markImageReady(target);
-		return Number(existing.headers.get('content-length') ?? 0) || 1;
+		return Number(existing.headers.get('content-length') ?? 0) || 0;
 	}
 	const response = await fetch(target, { mode: offlineFetchMode(target) });
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(target, response.clone());
 		markImageReady(url);
 		markImageReady(target);
-		return Number(response.headers.get('content-length') ?? 0) || 1;
+		return Number(response.headers.get('content-length') ?? 0) || 0;
 	}
 	return 0;
 }
@@ -213,12 +213,12 @@ async function cacheVideo(url: string): Promise<number> {
 	const cache = await caches.open('video-cache-v2');
 	const target = offlineFetchUrl(url);
 	const existing = (await cache.match(target)) ?? (await cache.match(url));
-	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 0;
 	const response = await fetch(target, { mode: offlineFetchMode(target) });
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(target, response.clone());
 
-		return Number(response.headers.get('content-length') ?? 0) || 1;
+		return Number(response.headers.get('content-length') ?? 0) || 0;
 	}
 	return 0;
 }
@@ -227,12 +227,12 @@ async function cacheAudio(url: string): Promise<number> {
 	const cache = await caches.open(AUDIO_CACHE);
 	const target = offlineFetchUrl(url);
 	const existing = (await cache.match(target)) ?? (await cache.match(url));
-	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 1;
+	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 0;
 	const response = await fetch(target, { mode: offlineFetchMode(target) });
 	if (response.ok || response.type === 'opaque') {
 		await cache.put(target, response.clone());
 
-		return Number(response.headers.get('content-length') ?? 0) || 1;
+		return Number(response.headers.get('content-length') ?? 0) || 0;
 	}
 	return 0;
 }

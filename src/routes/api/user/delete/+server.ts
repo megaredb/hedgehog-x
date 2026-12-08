@@ -12,8 +12,10 @@ import {
 } from '$lib/server/db/schema';
 import { session } from '$lib/server/db/auth.schema';
 import { createLogger } from '$lib/logger';
+import { createRateLimiter } from '$lib/server/rate-limit';
 
 const log = createLogger('API');
+const deleteLimiter = createRateLimiter(3, 60 * 60_000);
 
 /** Same-origin check that also works behind the local Traefik HTTPS proxy. */
 function isTrustedOrigin(request: Request, url: URL): boolean {
@@ -44,6 +46,12 @@ export const POST = async ({ request, locals, cookies, url }) => {
 
 	if (!isTrustedOrigin(request, url)) {
 		return json({ error: 'Invalid origin' }, { status: 403 });
+	}
+	if (!deleteLimiter.allow(currentUser.id)) {
+		return json(
+			{ error: 'Too many requests' },
+			{ status: 429, headers: { 'Retry-After': '3600' } }
+		);
 	}
 
 	try {
