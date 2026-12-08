@@ -57,8 +57,14 @@
 		const play = () => {
 			if (!active) return;
 			node.muted = true;
+			// With preload="none" some browsers reject play() before the source
+			// is selected, so kick off loading and retry from the ready events.
+			if (node.networkState === 0) {
+				node.preload = 'metadata';
+				node.load();
+			}
 			void node.play().catch(() => {
-				// Autoplay may still be blocked; a later ready event retries.
+				// A later loadedmetadata/canplay event retries.
 			});
 		};
 		const onReady = () => play();
