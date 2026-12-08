@@ -238,6 +238,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - `requireAdmin`/full admin; published; validation.
 - R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
 - Media library `/api/admin/r2/files`.
+- Автосохранение (`$lib/actions/autosave`): формы с `use:enhance` не шлют
+  `autosave-done`, поэтому in-flight снимается watchdog'ом; структурные правки
+  (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`,
+  иначе они не сохранятся. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
 - No pagination content/users; limit search.
 - PROJECT_MAP/ARCHITECTURE §9.
