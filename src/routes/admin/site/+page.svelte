@@ -31,6 +31,7 @@
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
+		CloudDownload,
 		Code,
 		CreditCard,
 		ExternalLink,
@@ -53,6 +54,7 @@
 	} from '@lucide/svelte';
 	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
@@ -92,6 +94,28 @@
 			? initialTab
 			: 'about'
 	);
+	const offlineStatus = $derived(offlinePages.state.status);
+	const offlineRunning = $derived(offlineStatus === 'running' || offlineStatus === 'preparing');
+	const offlineSummary = $derived.by(() => {
+		const snapshot = offlinePages.state;
+		if (offlineRunning) {
+			const percent =
+				snapshot.total > 0 ? Math.round((snapshot.completed / snapshot.total) * 100) : 0;
+			return (percent + '% · ' + (snapshot.currentLabel ?? snapshot.currentPath ?? '')).trim();
+		}
+		if (offlineStatus === 'paused') {
+			return 'Приостановлено: ' + snapshot.completed + ' из ' + snapshot.total;
+		}
+		if (offlineStatus === 'done') return 'Готово: ' + snapshot.total + ' объектов';
+		return 'Не запускалось в этой сессии';
+	});
+
+	function startOfflineWarm() {
+		const userId = (page.data as { userId?: string | null }).userId ?? null;
+		const role = (page.data as { userRole?: string }).userRole;
+		offlinePages.start(Boolean(userId), role === 'admin', userId);
+	}
+
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let selectedBannerId = $state<string | null>(null);
 	let pickerOpen = $state(false);
@@ -802,6 +826,37 @@
 	{/if}
 
 	{#if activePage === 'settings'}
+		<Card class="border-border/60">
+			<CardHeader class="pb-3">
+				<CardTitle class="flex items-center gap-2 text-base">
+					<CloudDownload class="h-4 w-4 text-primary" /> Офлайн-доступ
+				</CardTitle>
+				<CardDescription class="mt-1 text-xs">
+					Автоматически страницы и обложки прогреваются только в установленном PWA. Кнопка запускает
+					прогрев вручную — в текущем браузере.
+				</CardDescription>
+			</CardHeader>
+			<CardContent class="space-y-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<Button size="sm" class="gap-1.5" onclick={startOfflineWarm} disabled={offlineRunning}>
+						<CloudDownload class="h-3.5 w-3.5" />
+						{offlineRunning ? 'Прогреваем…' : 'Прогреть офлайн-кэш'}
+					</Button>
+					{#if offlineRunning}
+						<Button size="sm" variant="outline" onclick={() => offlinePages.pause()}>Пауза</Button>
+					{:else if offlineStatus === 'paused'}
+						<Button size="sm" variant="outline" onclick={() => offlinePages.resume()}>
+							Продолжить
+						</Button>
+					{/if}
+					<span class="text-xs text-muted-foreground">{offlineSummary}</span>
+				</div>
+				<p class="text-[11px] text-muted-foreground">
+					Скачиваются HTML страниц из манифеста, обложки и иллюстрации. Аудио не входит.
+				</p>
+			</CardContent>
+		</Card>
+
 		<Card class="border-border/60">
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>

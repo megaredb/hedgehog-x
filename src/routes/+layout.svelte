@@ -422,8 +422,10 @@
 
 	// Warm the offline page cache for public pages immediately and for
 	// authenticated sections after login. This is also retried on reconnect.
+	// Only the installed PWA keeps the whole site offline; in a regular tab the
+	// warm-up is available on demand from /admin/site?tab=settings.
 	$effect(() => {
-		if (!browser || !navigator.onLine) return;
+		if (!browser || !isPwaStandalone || !navigator.onLine) return;
 		// Respect Data Saver and metered connections: warming pages and cover
 		// images is useful, but not at the cost of the user's traffic.
 		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
@@ -496,11 +498,13 @@
 		const onOnline = () => {
 			isOnline = true;
 			lastPrefetchedUserId = undefined;
-			offlinePages.start(
-				Boolean(session.user?.id),
-				(session.user as { role?: string } | undefined)?.role === 'admin',
-				session.user?.id ?? null
-			);
+			if (isPwaStandalone) {
+				offlinePages.start(
+					Boolean(session.user?.id),
+					(session.user as { role?: string } | undefined)?.role === 'admin',
+					session.user?.id ?? null
+				);
+			}
 			if (session.user?.id) void syncService.syncUserData();
 		};
 		window.addEventListener('online', onOnline);
@@ -538,7 +542,7 @@
 
 	afterNavigate(async ({ to }) => {
 		isNavigating = false;
-		if (to && typeof navigator !== 'undefined' && navigator.onLine) {
+		if (to && isPwaStandalone && typeof navigator !== 'undefined' && navigator.onLine) {
 			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
