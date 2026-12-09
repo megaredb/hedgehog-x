@@ -37,7 +37,8 @@ describe('site settings normalization', () => {
 			donorsLeaderboardLimit: DEFAULT_FEATURE_SETTINGS.donorsLeaderboardLimit,
 			broadcastViewAll: false,
 			broadcastCreateAll: false,
-			broadcastCoverUploads: true
+			broadcastCoverUploads: true,
+			offlineWarmAll: false
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -51,9 +52,12 @@ describe('site settings normalization', () => {
 				donorsLeaderboardLimit: 10,
 				broadcastViewAll: false,
 				broadcastCreateAll: false,
-				broadcastCoverUploads: true
+				broadcastCoverUploads: true,
+				offlineWarmAll: false
 			}
 		);
+		assert.equal(normalizeFeatureSettings({ offlineWarmAll: true }).offlineWarmAll, true);
+		assert.equal(normalizeFeatureSettings({ offlineWarmAll: 'yes' }).offlineWarmAll, false);
 		assert.equal(normalizeDonorsLimit('5000'), 1000);
 		assert.equal(normalizeDonorsLimit(0), 1);
 		assert.equal(normalizeDonorsLimit('abc'), 50);

@@ -23,6 +23,12 @@ export interface FeatureSettings {
 	broadcastCreateAll: boolean;
 	/** When false, community broadcast covers may only be picked from existing R2 images. */
 	broadcastCoverUploads: boolean;
+	/**
+	 * Warm the offline page/media cache for every visitor, not only for the
+	 * installed PWA. Off by default: a regular tab must not download the whole
+	 * offline manifest unless the admin opts in.
+	 */
+	offlineWarmAll: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -36,7 +42,8 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	donorsLeaderboardLimit: 50,
 	broadcastViewAll: false,
 	broadcastCreateAll: false,
-	broadcastCoverUploads: true
+	broadcastCoverUploads: true,
+	offlineWarmAll: false
 };
 
 export interface CompletionAudioSettings {
@@ -347,7 +354,8 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		),
 		broadcastViewAll: row.broadcastViewAll === true,
 		broadcastCreateAll: row.broadcastCreateAll === true,
-		broadcastCoverUploads: row.broadcastCoverUploads !== false
+		broadcastCoverUploads: row.broadcastCoverUploads !== false,
+		offlineWarmAll: row.offlineWarmAll === true
 	};
 }
 

@@ -223,8 +223,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
 - SW: pages denylist, audio/image/video CacheFirst; manual register.
-- Прогрев страниц/медиа — только в установленном PWA (`display-mode: standalone`);
-  в обычной вкладке — по кнопке в `/admin/site?tab=settings` («Прогреть офлайн-кэш»).
+- Прогрев страниц/медиа — по умолчанию только в установленном PWA
+  (`display-mode: standalone`); переключатель «Прогревать офлайн-кэш всем
+  посетителям» в `/admin/site?tab=settings` (site setting `features.offlineWarmAll`)
+  включает прогрев для всех посетителей.
 - `/api/offline/manifest` отдаёт страницы/медиа/метаданные; `/settings`
   кэшируется первым, админка исключена.
 - При смене пользователя обновляются auth-страницы; уже сохранённые медиа не

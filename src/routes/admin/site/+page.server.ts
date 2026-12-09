@@ -86,24 +86,37 @@ export const actions: Actions = {
 	saveFeatureSettings: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();
-		const donorsPageEnabled = String(form.get('donorsPageEnabled') ?? 'true') !== 'false';
-		const donorsLeaderboardUnlimited = form.get('donorsLeaderboardUnlimited') === 'true';
-		const donorsLeaderboardLimit = normalizeDonorsLimit(form.get('donorsLeaderboardLimit'));
 		const current = await loadFeatureSettings(true);
+		// Each control posts only its own fields, so missing keys keep the stored value.
+		const donorsPageEnabled = form.has('donorsPageEnabled')
+			? String(form.get('donorsPageEnabled')) !== 'false'
+			: current.donorsPageEnabled;
+		const donorsLeaderboardUnlimited = form.has('donorsLeaderboardUnlimited')
+			? form.get('donorsLeaderboardUnlimited') === 'true'
+			: current.donorsLeaderboardUnlimited;
+		const donorsLeaderboardLimit = form.has('donorsLeaderboardLimit')
+			? normalizeDonorsLimit(form.get('donorsLeaderboardLimit'))
+			: current.donorsLeaderboardLimit;
+		const offlineWarmAll = form.has('offlineWarmAll')
+			? form.get('offlineWarmAll') === 'true'
+			: current.offlineWarmAll;
 		await saveFeatureSettings({
 			...current,
 			donorsPageEnabled,
 			donorsLeaderboardUnlimited,
-			donorsLeaderboardLimit
+			donorsLeaderboardLimit,
+			offlineWarmAll
 		});
-		return {
-			success: true,
-			message: donorsPageEnabled
+		const message = form.has('offlineWarmAll')
+			? offlineWarmAll
+				? 'Офлайн-прогрев включён для всех посетителей'
+				: 'Офлайн-прогрев только в установленном PWA'
+			: donorsPageEnabled
 				? donorsLeaderboardUnlimited
 					? 'Топ донатеров включён без ограничения числа мест'
 					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
-				: 'Страница топа донатеров скрыта от пользователей'
-		};
+				: 'Страница топа донатеров скрыта от пользователей';
+		return { success: true, message };
 	},
 	saveAdSettings: async ({ request, locals }) => {
 		requireAdmin(locals);
