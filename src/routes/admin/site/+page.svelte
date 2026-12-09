@@ -54,7 +54,6 @@
 	} from '@lucide/svelte';
 	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
@@ -94,28 +93,6 @@
 			? initialTab
 			: 'about'
 	);
-	const offlineStatus = $derived(offlinePages.state.status);
-	const offlineRunning = $derived(offlineStatus === 'running' || offlineStatus === 'preparing');
-	const offlineSummary = $derived.by(() => {
-		const snapshot = offlinePages.state;
-		if (offlineRunning) {
-			const percent =
-				snapshot.total > 0 ? Math.round((snapshot.completed / snapshot.total) * 100) : 0;
-			return (percent + '% · ' + (snapshot.currentLabel ?? snapshot.currentPath ?? '')).trim();
-		}
-		if (offlineStatus === 'paused') {
-			return 'Приостановлено: ' + snapshot.completed + ' из ' + snapshot.total;
-		}
-		if (offlineStatus === 'done') return 'Готово: ' + snapshot.total + ' объектов';
-		return 'Не запускалось в этой сессии';
-	});
-
-	function startOfflineWarm() {
-		const userId = (page.data as { userId?: string | null }).userId ?? null;
-		const role = (page.data as { userRole?: string }).userRole;
-		offlinePages.start(Boolean(userId), role === 'admin', userId);
-	}
-
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let selectedBannerId = $state<string | null>(null);
 	let pickerOpen = $state(false);
@@ -126,6 +103,7 @@
 			adSettings.banners[0] ??
 			null
 	);
+	let offlineWarmAll = $state(untrack(() => data.featureSettings.offlineWarmAll));
 	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
 	let donorsLeaderboardUnlimited = $state(
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
@@ -832,28 +810,38 @@
 					<CloudDownload class="h-4 w-4 text-primary" /> Офлайн-доступ
 				</CardTitle>
 				<CardDescription class="mt-1 text-xs">
-					Автоматически страницы и обложки прогреваются только в установленном PWA. Кнопка запускает
-					прогрев вручную — в текущем браузере.
+					Включено — офлайн-кэш прогревают все посетители сразу при открытии сайта. Выключено —
+					только установленное PWA.
 				</CardDescription>
 			</CardHeader>
-			<CardContent class="space-y-3">
-				<div class="flex flex-wrap items-center gap-2">
-					<Button size="sm" class="gap-1.5" onclick={startOfflineWarm} disabled={offlineRunning}>
-						<CloudDownload class="h-3.5 w-3.5" />
-						{offlineRunning ? 'Прогреваем…' : 'Прогреть офлайн-кэш'}
-					</Button>
-					{#if offlineRunning}
-						<Button size="sm" variant="outline" onclick={() => offlinePages.pause()}>Пауза</Button>
-					{:else if offlineStatus === 'paused'}
-						<Button size="sm" variant="outline" onclick={() => offlinePages.resume()}>
-							Продолжить
-						</Button>
-					{/if}
-					<span class="text-xs text-muted-foreground">{offlineSummary}</span>
-				</div>
-				<p class="text-[11px] text-muted-foreground">
-					Скачиваются HTML страниц из манифеста, обложки и иллюстрации. Аудио не входит.
-				</p>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveFeatureSettings"
+					use:enhance={() =>
+						async ({ update }) => {
+							await preserveScroll(() => update({ reset: false }));
+						}}
+					use:autosave={{ delay: 900 }}
+					class="space-y-4"
+				>
+					<input type="hidden" name="offlineWarmAll" value={String(offlineWarmAll)} />
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Прогревать офлайн-кэш всем посетителям</p>
+							<p class="text-xs text-muted-foreground">
+								Страницы из манифеста, обложки и иллюстрации. Выключено — прогрев только в
+								установленном PWA.
+							</p>
+						</div>
+						<Switch
+							bind:checked={offlineWarmAll}
+							aria-label="Прогревать офлайн-кэш всем посетителям"
+						/>
+					</div>
+				</form>
 			</CardContent>
 		</Card>
 

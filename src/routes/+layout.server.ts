@@ -17,6 +17,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		ads,
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
+		offlineWarmAll: featureSettings.offlineWarmAll,
 		userId: locals.user?.id ?? null,
 		userRole: locals.user?.role ?? null,
 		isAdmin: isAdminRole(locals.user?.role),

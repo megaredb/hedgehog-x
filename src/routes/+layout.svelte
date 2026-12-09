@@ -105,6 +105,9 @@
 	let isOnline = $state(true);
 	let serverReachable = $state(true);
 	let isPwaStandalone = $state(false);
+	// Warm the whole offline cache only in the installed app, unless an admin
+	// opted every visitor in from /admin/site?tab=settings.
+	const offlineWarmAllowed = $derived(isPwaStandalone || Boolean(data.offlineWarmAll));
 	let isNavigating = $state(false);
 	let lastPrefetchedUserId: string | null | undefined = undefined;
 
@@ -425,7 +428,7 @@
 	// Only the installed PWA keeps the whole site offline; in a regular tab the
 	// warm-up is available on demand from /admin/site?tab=settings.
 	$effect(() => {
-		if (!browser || !isPwaStandalone || !navigator.onLine) return;
+		if (!browser || !offlineWarmAllowed || !navigator.onLine) return;
 		// Respect Data Saver and metered connections: warming pages and cover
 		// images is useful, but not at the cost of the user's traffic.
 		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
@@ -498,7 +501,7 @@
 		const onOnline = () => {
 			isOnline = true;
 			lastPrefetchedUserId = undefined;
-			if (isPwaStandalone) {
+			if (offlineWarmAllowed) {
 				offlinePages.start(
 					Boolean(session.user?.id),
 					(session.user as { role?: string } | undefined)?.role === 'admin',
@@ -542,7 +545,7 @@
 
 	afterNavigate(async ({ to }) => {
 		isNavigating = false;
-		if (to && isPwaStandalone && typeof navigator !== 'undefined' && navigator.onLine) {
+		if (to && offlineWarmAllowed && typeof navigator !== 'undefined' && navigator.onLine) {
 			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
