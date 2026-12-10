@@ -37,6 +37,7 @@
 		CreditCard,
 		ExternalLink,
 		Globe,
+		GripVertical,
 		Image as ImageIcon,
 		Heart,
 		Info,
@@ -343,6 +344,65 @@
 	/** Structural edits (add/remove a row) fire no input event, so the form needs a nudge. */
 	function touchAutosave(event: Event) {
 		notifyAutosave(event.currentTarget as Element);
+	}
+
+	let linkDragIndex = $state<number | null>(null);
+	let linkDropIndex = $state<number | null>(null);
+	let benefitDragIndex = $state<number | null>(null);
+	let benefitDropIndex = $state<number | null>(null);
+
+	type CardKind = 'link' | 'benefit';
+
+	function startCardDrag(event: DragEvent, index: number, kind: CardKind) {
+		if (kind === 'link') {
+			linkDragIndex = index;
+			linkDropIndex = null;
+		} else {
+			benefitDragIndex = index;
+			benefitDropIndex = null;
+		}
+		if (event.dataTransfer) {
+			event.dataTransfer.effectAllowed = 'move';
+			event.dataTransfer.setData('text/plain', String(index));
+		}
+	}
+
+	function overCard(event: DragEvent, index: number, kind: CardKind) {
+		if (kind === 'link' ? linkDragIndex === null : benefitDragIndex === null) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+		if (kind === 'link') linkDropIndex = index;
+		else benefitDropIndex = index;
+	}
+
+	function endCardDrag(kind: CardKind) {
+		if (kind === 'link') {
+			linkDragIndex = null;
+			linkDropIndex = null;
+		} else {
+			benefitDragIndex = null;
+			benefitDropIndex = null;
+		}
+	}
+
+	function dropCard(event: DragEvent, index: number, kind: CardKind) {
+		event.preventDefault();
+		const from = kind === 'link' ? linkDragIndex : benefitDragIndex;
+		endCardDrag(kind);
+		if (from === null || from === index) return;
+		if (kind === 'link') {
+			const items = [...community.links];
+			const [moved] = items.splice(from, 1);
+			items.splice(Math.min(index, items.length), 0, moved);
+			community.links = items;
+		} else {
+			const items = [...community.benefits];
+			const [moved] = items.splice(from, 1);
+			items.splice(Math.min(index, items.length), 0, moved);
+			community.benefits = items;
+		}
+		// Structural change fires no input event, so nudge the autosave form.
+		touchAutosave(event);
 	}
 
 	function addDeveloper() {
@@ -1612,9 +1672,19 @@
 								</Button>
 							</div>
 
-							<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+							<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
 								{#each community.links as link, index (index)}
-									<div class="rounded-2xl border border-border/60 bg-card p-5">
+									<div
+										role="listitem"
+										class="rounded-2xl border border-border/60 bg-card p-5 transition {linkDragIndex ===
+										index
+											? 'opacity-50'
+											: ''} {linkDropIndex === index && linkDragIndex !== null
+											? 'ring-2 ring-primary'
+											: ''}"
+										ondragover={(event) => overCard(event, index, 'link')}
+										ondrop={(event) => dropCard(event, index, 'link')}
+									>
 										<div class="mb-3 flex items-start justify-between gap-3">
 											<div
 												class="flex h-11 w-11 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm"
@@ -1622,6 +1692,16 @@
 												<SocialIcon type={link.icon} size={22} />
 											</div>
 											<div class="flex items-center gap-1">
+												<span
+													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+													draggable="true"
+													title="Перетащить"
+													aria-hidden="true"
+													ondragstart={(event) => startCardDrag(event, index, 'link')}
+													ondragend={() => endCardDrag('link')}
+												>
+													<GripVertical class="h-4 w-4" />
+												</span>
 												<Switch bind:checked={link.enabled} aria-label="Показывать ссылку" />
 												<Button
 													type="button"
@@ -1690,10 +1770,19 @@
 								</Button>
 							</div>
 
-							<div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+							<div class="grid grid-cols-1 gap-6 sm:grid-cols-3" role="list">
 								{#each community.benefits as benefit, index (index)}
 									{@const BenefitIcon = BENEFIT_ICONS[benefit.icon] ?? Sparkles}
-									<div class="flex flex-col gap-3">
+									<div
+										role="listitem"
+										class="flex flex-col gap-3 rounded-xl transition {benefitDragIndex === index
+											? 'opacity-50'
+											: ''} {benefitDropIndex === index && benefitDragIndex !== null
+											? 'ring-2 ring-primary'
+											: ''}"
+										ondragover={(event) => overCard(event, index, 'benefit')}
+										ondrop={(event) => dropCard(event, index, 'benefit')}
+									>
 										<div class="flex items-start justify-between gap-2">
 											<div
 												class="flex h-12 w-12 items-center justify-center rounded-xl shadow-xs {BENEFIT_COLORS[
@@ -1703,6 +1792,16 @@
 												<BenefitIcon class="h-6 w-6" />
 											</div>
 											<div class="flex items-center gap-1">
+												<span
+													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+													draggable="true"
+													title="Перетащить"
+													aria-hidden="true"
+													ondragstart={(event) => startCardDrag(event, index, 'benefit')}
+													ondragend={() => endCardDrag('benefit')}
+												>
+													<GripVertical class="h-4 w-4" />
+												</span>
 												<Switch
 													bind:checked={benefit.enabled}
 													aria-label="Показывать преимущество"
