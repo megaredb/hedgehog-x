@@ -106,6 +106,7 @@
 	}
 
 	let y = $state(0);
+	let headerHidden = $state(false);
 	let isMobileMenuOpen = $state(false);
 	let isOnline = $state(true);
 	let isCollapsed = $state(Boolean(page.data.sidebarCollapsed));
@@ -145,6 +146,18 @@
 		syncOnline();
 		window.addEventListener('online', syncOnline);
 		window.addEventListener('offline', syncOnline);
+		let lastScrollY = window.scrollY;
+		const onScroll = () => {
+			const nextY = window.scrollY;
+			const delta = nextY - lastScrollY;
+			lastScrollY = nextY;
+			y = nextY;
+			if (nextY < 96) headerHidden = false;
+			else if (delta > 6) headerHidden = true;
+			else if (delta < -6) headerHidden = false;
+		};
+		onScroll();
+		window.addEventListener('scroll', onScroll, { passive: true });
 		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		void refreshActiveBroadcast();
@@ -158,6 +171,7 @@
 			document.removeEventListener('visibilitychange', refreshWhenVisible);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
+			window.removeEventListener('scroll', onScroll);
 		};
 	});
 
@@ -343,21 +357,8 @@
 
 {#snippet navContent(onLinkClick: () => void, showBrand: boolean, compact: boolean)}
 	{#if !showBrand}
-		<div class="mb-4 flex shrink-0 items-center gap-1 border-b border-border/40 pb-4">
+		<div class="mb-4 flex shrink-0 items-center gap-1 border-b border-border/40 pr-12 pb-4">
 			{@render profileLink(onLinkClick, false)}
-			{#if session.user}
-				<Button
-					type="button"
-					variant="ghost"
-					size="icon"
-					class="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-					onclick={() => (logoutModalOpen = true)}
-					title="Завершить сеанс"
-					aria-label="Завершить сеанс"
-				>
-					<LogOut class="h-4 w-4" />
-				</Button>
-			{/if}
 		</div>
 	{/if}
 
@@ -803,6 +804,18 @@
 				</Button>
 			{/if}
 		</div>
+	{:else if session.user}
+		<div class="mt-4 shrink-0 border-t border-border/40 pt-4">
+			<Button
+				type="button"
+				variant="ghost"
+				class="h-11 w-full justify-center gap-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+				onclick={() => (logoutModalOpen = true)}
+			>
+				<LogOut class="h-4 w-4" />
+				Выйти
+			</Button>
+		</div>
 	{/if}
 {/snippet}
 
@@ -832,8 +845,9 @@
 </aside>
 
 <header
-	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {y >
-	10
+	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {headerHidden
+		? '-translate-y-full'
+		: 'translate-y-0'} {y > 10
 		? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md'
 		: 'border-transparent'}"
 	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem); padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right));"
