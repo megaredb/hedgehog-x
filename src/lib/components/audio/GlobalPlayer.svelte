@@ -571,7 +571,7 @@
 
 				<Drawer.Content class="z-[120]">
 					<div
-						class="mx-auto flex w-full max-w-[36rem] flex-col gap-3 px-5 pt-2 pb-10 sm:gap-4 sm:px-6"
+						class="mx-auto flex w-full max-w-[36rem] flex-col gap-3 px-5 pt-2 pb-10 sm:gap-4 sm:px-6 max-lg:landscape:grid max-lg:landscape:max-w-5xl max-lg:landscape:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-6 max-lg:landscape:gap-y-2 max-lg:landscape:px-6 max-lg:landscape:py-4"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
 						<!-- Header: real track data from store -->
@@ -612,7 +612,7 @@
 									class="mx-auto block max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:self-center"
 								>
 									<BlurhashImage
-										class="h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64"
+										class="h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-52 max-lg:landscape:w-52"
 										src={coverSrc}
 										alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 										blurhash={audioStore.currentTrack?.blurhash}
@@ -621,7 +621,7 @@
 								</a>
 							{:else}
 								<BlurhashImage
-									class="mx-auto h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64"
+									class="mx-auto h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-52 max-lg:landscape:w-52"
 									src={coverSrc}
 									alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 									blurhash={audioStore.currentTrack?.blurhash}
@@ -671,7 +671,7 @@
 						<!-- Secondary controls -->
 						{#if !isLiveBroadcast || isBroadcastHost}
 							<div
-								class="flex items-center justify-evenly gap-2 pt-2 max-lg:landscape:col-start-2 max-lg:landscape:row-start-4 max-lg:landscape:justify-start max-lg:landscape:gap-4"
+								class="flex items-center justify-evenly gap-2 pt-2 max-lg:landscape:col-start-2 max-lg:landscape:row-start-4 max-lg:landscape:justify-start max-lg:landscape:gap-3 max-lg:landscape:pt-0"
 							>
 								<Tooltip.Root>
 									<Tooltip.Trigger>
