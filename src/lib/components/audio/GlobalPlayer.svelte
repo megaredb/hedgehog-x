@@ -400,25 +400,25 @@
 {#snippet drawerControls()}
 	<!-- Mobile-optimized controls: tighter gaps, all in one row -->
 	<div class="flex w-full items-center justify-center gap-2">
-		<AudioPlayer.TimeDisplay class="w-[4.25rem] shrink-0 text-right text-xs" />
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2">
+		<AudioPlayer.TimeDisplay class="w-[4.5rem] shrink-0 text-right text-sm tabular-nums" />
+		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-3">
 			{#if !isLiveBroadcast || isBroadcastHost}
-				{#if !isBroadcast}<AudioPlayer.SkipBack size="sm" />{/if}
-				<AudioPlayer.Rewind size="sm" />
+				{#if !isBroadcast}<AudioPlayer.SkipBack class="h-11 w-11" />{/if}
+				<AudioPlayer.Rewind class="h-11 w-11" />
 			{/if}
-			<AudioPlayer.Play />
+			<AudioPlayer.Play class="h-12 w-12" />
 			{#if !isLiveBroadcast || isBroadcastHost}
-				<AudioPlayer.FastForward size="sm" />
-				{#if !isBroadcast}<AudioPlayer.SkipForward size="sm" />{/if}
+				<AudioPlayer.FastForward class="h-11 w-11" />
+				{#if !isBroadcast}<AudioPlayer.SkipForward class="h-11 w-11" />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-[4.25rem] shrink-0 text-left text-xs" remaining />
+		<AudioPlayer.TimeDisplay class="w-[4.5rem] shrink-0 text-left text-sm tabular-nums" remaining />
 	</div>
 {/snippet}
 
 {#if audioStore.queue.length > 0}
 	<AudioPlayer.Root
-		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-t bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40"
+		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40"
 	>
 		<!-- Undo seek floating badge -->
 		{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
@@ -595,7 +595,7 @@
 
 				<Drawer.Content class="z-[120]">
 					<div
-						class="mx-auto flex w-full max-w-sm flex-col gap-4 px-6 pt-2 pb-10 max-lg:landscape:grid max-lg:landscape:max-w-4xl max-lg:landscape:grid-cols-[minmax(180px,40%)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-8 max-lg:landscape:gap-y-3 max-lg:landscape:px-8 max-lg:landscape:pt-6"
+						class="mx-auto flex w-full max-w-[36rem] flex-col gap-4 px-6 pt-2 pb-10 max-lg:landscape:grid max-lg:landscape:max-w-4xl max-lg:landscape:grid-cols-[minmax(180px,40%)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-8 max-lg:landscape:gap-y-3 max-lg:landscape:px-8 max-lg:landscape:pt-6"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
 						<!-- Header: real track data from store -->
@@ -636,7 +636,7 @@
 									class="mx-auto block max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:self-center"
 								>
 									<BlurhashImage
-										class="h-48 w-48 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:h-56 max-lg:landscape:w-56"
+										class="h-64 w-64 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:h-72 max-lg:landscape:w-72"
 										src={coverSrc}
 										alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 										blurhash={audioStore.currentTrack?.blurhash}
@@ -645,7 +645,7 @@
 								</a>
 							{:else}
 								<BlurhashImage
-									class="mx-auto h-48 w-48 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:h-56 max-lg:landscape:w-56 max-lg:landscape:self-center"
+									class="mx-auto h-64 w-64 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:h-72 max-lg:landscape:w-72 max-lg:landscape:self-center"
 									src={coverSrc}
 									alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 									blurhash={audioStore.currentTrack?.blurhash}
@@ -704,11 +704,11 @@
 												{...props}
 												variant="ghost"
 												size="icon"
-												class="h-9 w-9 text-muted-foreground hover:text-foreground"
+												class="h-11 w-11 text-muted-foreground hover:text-foreground"
 												onclick={openBookmarkModal}
 												aria-label={strings.player.addBookmark}
 											>
-												<BookmarkIcon class="h-4 w-4" />
+												<BookmarkIcon class="h-5 w-5" />
 											</Button>
 										{/snippet}
 									</Tooltip.Trigger>

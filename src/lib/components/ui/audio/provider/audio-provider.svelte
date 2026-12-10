@@ -136,6 +136,7 @@
 		if (
 			audioStore.currentTrack?.id &&
 			!audioStore.currentTrack.broadcastLive &&
+			!audioStore.isSeeking &&
 			audio.currentTime > 0 &&
 			now - lastProgressSaveTime >= PROGRESS_SAVE_INTERVAL
 		) {
@@ -220,7 +221,11 @@
 
 		// Persist broadcast position for resume on another device (live and replay).
 		const broadcastTrack = audioStore.currentTrack;
-		if (broadcastTrack?.broadcastId && now - lastBroadcastProgressTime >= PROGRESS_SAVE_INTERVAL) {
+		if (
+			broadcastTrack?.broadcastId &&
+			!audioStore.isSeeking &&
+			now - lastBroadcastProgressTime >= PROGRESS_SAVE_INTERVAL
+		) {
 			lastBroadcastProgressTime = now;
 			broadcastProgressSync.record(
 				String(broadcastTrack.broadcastId),
@@ -231,7 +236,12 @@
 		}
 
 		// Track listening duration during active playback
-		if (audioStore.currentTrack?.id && audioStore.isPlaying && !audio.paused) {
+		if (
+			audioStore.currentTrack?.id &&
+			audioStore.isPlaying &&
+			!audioStore.isSeeking &&
+			!audio.paused
+		) {
 			const track = audioStore.currentTrack;
 			listeningTracker.tick(
 				String(track.id),
@@ -241,6 +251,18 @@
 			);
 		}
 	}
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const onSeekEnd = () => {
+			// Persist the committed position right away without waiting for the
+			// next 5-second window. While scrubbing saves are skipped.
+			lastProgressSaveTime = 0;
+			throttledTimeUpdate();
+		};
+		window.addEventListener('audio:seek-end', onSeekEnd);
+		return () => window.removeEventListener('audio:seek-end', onSeekEnd);
+	});
 
 	function preloadTrack(song: Track) {
 		if (!preloadAudio || preloadAudio.src === song.url) return;
