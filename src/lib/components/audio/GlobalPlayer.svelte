@@ -418,7 +418,7 @@
 
 {#if audioStore.queue.length > 0}
 	<AudioPlayer.Root
-		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40"
+		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-0 bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40 md:border"
 	>
 		<!-- Undo seek floating badge -->
 		{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
