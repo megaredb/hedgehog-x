@@ -715,6 +715,26 @@
 		clearTimeout(searchTimer);
 	});
 
+	/**
+	 * Settings forms keep their typed values after a successful save. SvelteKit's
+	 * default enhance callback resets the form, which cleared inputs bound to
+	 * component state (limits, completion audio) right after saving.
+	 */
+	function settingsEnhance(successMessage: string): SubmitFunction {
+		return () =>
+			async ({ result, update }) => {
+				if (result.type === 'failure') {
+					const failure = result.data as { error?: string } | undefined;
+					notifyError(failure?.error ?? 'Не удалось сохранить настройки');
+				} else if (result.type === 'error') {
+					notifyError('Ошибка сервера при сохранении настроек');
+				} else {
+					notify('success', successMessage);
+				}
+				await preserveScroll(() => update({ reset: false }));
+			};
+	}
+
 	const moveEnhance: SubmitFunction = () => {
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
@@ -757,7 +777,12 @@
 			Медиа и загрузки
 		</summary>
 		<div class="space-y-6 border-t border-border/50 p-4">
-			<form method="POST" action="?/saveUploadSettings" use:enhance class="space-y-3">
+			<form
+				method="POST"
+				action="?/saveUploadSettings"
+				use:enhance={settingsEnhance('Лимиты загрузки сохранены')}
+				class="space-y-3"
+			>
 				<p class="text-xs text-muted-foreground">
 					Максимальный размер файлов в мегабайтах для R2 и форм загрузки.
 				</p>
@@ -788,7 +813,12 @@
 				<Button type="submit" size="sm">Сохранить лимиты</Button>
 			</form>
 
-			<form method="POST" action="?/saveCompletionAudioSettings" use:enhance class="space-y-3">
+			<form
+				method="POST"
+				action="?/saveCompletionAudioSettings"
+				use:enhance={settingsEnhance('Аудио завершения тома сохранено')}
+				class="space-y-3"
+			>
 				<p class="text-xs text-muted-foreground">
 					Звук, который играет при открытии окна после последней главы тома.
 				</p>
@@ -822,7 +852,7 @@
 			<form
 				method="POST"
 				action="?/saveMirrors"
-				use:enhance
+				use:enhance={settingsEnhance('Зеркала и прокси сохранены')}
 				class="space-y-4 border-t border-border/50 pt-4"
 			>
 				<div class="flex items-center gap-2">
