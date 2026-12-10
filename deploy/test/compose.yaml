@@ -72,3 +72,5 @@ networks:
   proxy:
     external: true
     name: hedgehog-deploy_default
+
+# test branch: deployed to test.hedgehog-inc.one / ru.test.hedgehog-inc.one.
