@@ -7,7 +7,7 @@
 - DB: `hedgehog-x-test-db` (volume `hedgehog-x-test_db_data`)
 - Проект compose: `/home/deployer/hedgehog-x-test`
 - Образ: `ghcr.io/megaredb/hedgehog-x:test`, собирается workflow `Deploy test`
-  из ветки `test`
+  из ветки `test-env` (или `test`)
 
 Nginx проксирует оба публичных хоста на alias
 `hedgehog-frontend-svelte-test:3000`. `ru.test` — прямой DNS-only хост с
