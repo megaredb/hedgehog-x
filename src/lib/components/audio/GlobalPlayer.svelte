@@ -571,7 +571,7 @@
 
 				<Drawer.Content class="z-[120]">
 					<div
-						class="mx-auto flex w-full max-w-[36rem] flex-col gap-3 px-5 pt-2 pb-10 sm:gap-4 sm:px-6 max-lg:landscape:grid max-lg:landscape:max-w-5xl max-lg:landscape:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-6 max-lg:landscape:gap-y-2 max-lg:landscape:px-6 max-lg:landscape:py-4"
+						class="mx-auto flex max-h-full w-full max-w-[36rem] flex-col gap-2 overflow-y-auto overscroll-contain px-5 pt-2 pb-6 sm:gap-4 sm:px-6 max-lg:landscape:grid max-lg:landscape:max-w-5xl max-lg:landscape:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-5 max-lg:landscape:gap-y-1 max-lg:landscape:px-5 max-lg:landscape:py-3"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
 						<!-- Header: real track data from store -->
@@ -612,7 +612,7 @@
 									class="mx-auto block max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:self-center"
 								>
 									<BlurhashImage
-										class="h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-52 max-lg:landscape:w-52"
+										class="h-44 w-44 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-40 max-lg:landscape:w-40 [@media(max-height:700px)]:h-36 [@media(max-height:700px)]:w-36"
 										src={coverSrc}
 										alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 										blurhash={audioStore.currentTrack?.blurhash}
@@ -621,7 +621,7 @@
 								</a>
 							{:else}
 								<BlurhashImage
-									class="mx-auto h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-52 max-lg:landscape:w-52"
+									class="mx-auto h-44 w-44 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64 max-lg:landscape:h-40 max-lg:landscape:w-40 [@media(max-height:700px)]:h-36 [@media(max-height:700px)]:w-36"
 									src={coverSrc}
 									alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 									blurhash={audioStore.currentTrack?.blurhash}
