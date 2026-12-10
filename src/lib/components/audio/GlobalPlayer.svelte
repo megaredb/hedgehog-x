@@ -693,6 +693,24 @@
 								<AudioPlayer.Speed class="flex" />
 							</div>
 						{/if}
+
+						{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+							<div
+								class="flex items-center justify-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-2 text-sm font-medium shadow-sm"
+							>
+								<RotateCcw class="h-4 w-4 text-primary" />
+								<span class="text-muted-foreground"
+									>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+								>
+								<button
+									type="button"
+									class="cursor-pointer font-bold text-primary hover:underline"
+									onclick={() => audioStore.undoSeek()}
+								>
+									{strings.player.undoSeek}
+								</button>
+							</div>
+						{/if}
 					</div>
 				</Drawer.Content>
 			</Drawer.Root>
@@ -701,7 +719,7 @@
 
 	<!-- Undo seek badge lives outside the player root so it stays clickable
 	     above the open drawer overlay. -->
-	{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+	{#if !isDrawerOpen && !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
 		<div
 			class="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[200] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-lg backdrop-blur-md"
 			transition:fly={{ y: 8, duration: 200 }}
