@@ -6,13 +6,13 @@
 
 ## Хосты
 
-| Server block | Upstream | TLS |
-|---|---|---|
-| `dev.hedgehog-inc.one` (:80) | `hedgehog-frontend-svelte-dev:3000` | Cloudflare → origin HTTP |
-| `test.hedgehog-inc.one` (:80) | `hedgehog-frontend-svelte-test:3000` | Cloudflare → origin HTTP |
-| `ru.dev.hedgehog-inc.one` (:443) | `hedgehog-frontend-svelte-dev:3000` | Let's Encrypt `dev-test-edge` |
-| `ru.test.hedgehog-inc.one` (:443) | `hedgehog-frontend-svelte-test:3000` | Let's Encrypt `dev-test-edge` |
-| `ru-dev-files.hedgehog-inc.one` (:443) | `https://dev-files.hedgehog-inc.one` | Let's Encrypt `dev-test-edge` |
+| Server block                            | Upstream                              | TLS                           |
+| --------------------------------------- | ------------------------------------- | ----------------------------- |
+| `dev.hedgehog-inc.one` (:80)            | `hedgehog-frontend-svelte-dev:3000`   | Cloudflare → origin HTTP      |
+| `test.hedgehog-inc.one` (:80)           | `hedgehog-frontend-svelte-test:3000`  | Cloudflare → origin HTTP      |
+| `ru.dev.hedgehog-inc.one` (:443)        | `hedgehog-frontend-svelte-dev:3000`   | Let's Encrypt `dev-test-edge` |
+| `ru.test.hedgehog-inc.one` (:443)       | `hedgehog-frontend-svelte-test:3000`  | Let's Encrypt `dev-test-edge` |
+| `ru-dev-files.hedgehog-inc.one` (:443)  | `https://dev-files.hedgehog-inc.one`  | Let's Encrypt `dev-test-edge` |
 | `ru-test-files.hedgehog-inc.one` (:443) | `https://test-files.hedgehog-inc.one` | Let's Encrypt `dev-test-edge` |
 
 Существующие блоки `ru.hedgehog-inc.one` / `ru-files.hedgehog-inc.one`
