@@ -3,7 +3,7 @@
 	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -85,8 +85,27 @@
 	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	let mediaPickerOpen = $state(false);
 	// <details> keeps its open state only in the DOM; a settings save re-renders
-	// the page and used to collapse the whole "Медиа и загрузки" block.
+	// the page and used to collapse the whole "Медиа и загрузки" block. The state
+	// is mirrored to sessionStorage so it also survives a full remount.
+	const MEDIA_SECTION_KEY = 'hedgehog:admin-content-media-open';
 	let mediaSectionOpen = $state(false);
+	let mediaSectionRestored = false;
+	onMount(() => {
+		try {
+			mediaSectionOpen = sessionStorage.getItem(MEDIA_SECTION_KEY) === '1';
+		} catch {
+			// Storage can be unavailable.
+		}
+		mediaSectionRestored = true;
+	});
+	$effect(() => {
+		if (!mediaSectionRestored || typeof sessionStorage === 'undefined') return;
+		try {
+			sessionStorage.setItem(MEDIA_SECTION_KEY, mediaSectionOpen ? '1' : '0');
+		} catch {
+			// Storage can be unavailable.
+		}
+	});
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 
@@ -734,7 +753,9 @@
 				} else {
 					notify('success', successMessage);
 				}
-				await preserveScroll(() => update({ reset: false }));
+				// Settings live in local state after saving, so page data does not need
+				// a full invalidation (it used to remount the block and close it).
+				await preserveScroll(() => update({ reset: false, invalidateAll: false }));
 			};
 	}
 
