@@ -2,7 +2,7 @@ name: Deploy test
 
 on:
   push:
-    branches: [test]
+    branches: [test, test-env]
     paths-ignore:
       - 'docs/**'
       - 'AGENTS.md'
