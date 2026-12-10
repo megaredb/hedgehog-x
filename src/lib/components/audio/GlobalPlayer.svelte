@@ -420,34 +420,6 @@
 	<AudioPlayer.Root
 		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-0 bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40 md:border"
 	>
-		<!-- Undo seek floating badge -->
-		{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
-			<div
-				class="absolute -top-11 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-lg backdrop-blur-md"
-				transition:fly={{ y: 8, duration: 200 }}
-			>
-				<RotateCcw class="h-3.5 w-3.5 text-primary" />
-				<span class="text-muted-foreground"
-					>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
-				>
-				<button
-					type="button"
-					class="cursor-pointer font-bold text-primary hover:underline"
-					onclick={() => audioStore.undoSeek()}
-				>
-					{strings.player.undoSeek}
-				</button>
-				<button
-					type="button"
-					class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
-					onclick={() => audioStore.dismissUndoSeek()}
-					aria-label={strings.common.close}
-				>
-					<X class="h-3.5 w-3.5" />
-				</button>
-			</div>
-		{/if}
-
 		<!-- Read-only progress for listeners; the host gets the normal seek bar. -->
 		{#if isLiveBroadcast && !isBroadcastHost}
 			<div
@@ -726,6 +698,35 @@
 			</Drawer.Root>
 		</div>
 	</AudioPlayer.Root>
+
+	<!-- Undo seek badge lives outside the player root so it stays clickable
+	     above the open drawer overlay. -->
+	{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+		<div
+			class="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[200] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-lg backdrop-blur-md"
+			transition:fly={{ y: 8, duration: 200 }}
+		>
+			<RotateCcw class="h-3.5 w-3.5 text-primary" />
+			<span class="text-muted-foreground"
+				>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+			>
+			<button
+				type="button"
+				class="cursor-pointer font-bold text-primary hover:underline"
+				onclick={() => audioStore.undoSeek()}
+			>
+				{strings.player.undoSeek}
+			</button>
+			<button
+				type="button"
+				class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
+				onclick={() => audioStore.dismissUndoSeek()}
+				aria-label={strings.common.close}
+			>
+				<X class="h-3.5 w-3.5" />
+			</button>
+		</div>
+	{/if}
 {/if}
 
 <!-- Add Bookmark Dialog with visual timeline -->
