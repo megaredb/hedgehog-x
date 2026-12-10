@@ -1,0 +1,104 @@
+name: Deploy test
+
+on:
+  push:
+    branches: [test]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - '*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-test
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ghcr.io/megaredb/hedgehog-x:test
+            ghcr.io/megaredb/hedgehog-x:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to test server
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same host as dev, so the existing dev SSH secrets are reused.
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEV_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_test
+          chmod 600 ~/.ssh/deploy_test
+          if [ -z "$SSH_KNOWN_HOSTS" ]; then
+            echo "DEV_SSH_KNOWN_HOSTS is required" >&2
+            exit 1
+          fi
+          first_field=${SSH_KNOWN_HOSTS%% *}
+          if [ "$first_field" = "$SSH_HOST" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            printf '%s %s\n' "$SSH_HOST" "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          fi
+
+      - name: Upload compose file
+        env:
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEV_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" 'mkdir -p /home/deployer/hedgehog-x-test'
+          scp -i ~/.ssh/deploy_test deploy/test/compose.yaml "$SSH_USER@$SSH_HOST:/home/deployer/hedgehog-x-test/compose.yaml"
+
+      - name: Free disk space
+        env:
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEV_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" "docker image prune -af >/dev/null 2>&1 || true; docker builder prune -af >/dev/null 2>&1 || true; df -h / /var/lib/docker 2>/dev/null || df -h /"
+
+      - name: Pull and restart app
+        env:
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEV_SSH_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" \
+            "install -d -m 700 /home/deployer/hedgehog-x-test/.docker"
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" \
+            "DOCKER_CONFIG=/home/deployer/hedgehog-x-test/.docker docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" \
+            "cd /home/deployer/hedgehog-x-test && DOCKER_CONFIG=/home/deployer/hedgehog-x-test/.docker docker compose pull app && DOCKER_CONFIG=/home/deployer/hedgehog-x-test/.docker docker compose up -d --wait --remove-orphans app && docker compose ps"
+          ssh -i ~/.ssh/deploy_test "$SSH_USER@$SSH_HOST" \
+            "cd /home/deployer/hedgehog-x-test && docker compose exec -T app node -e \"fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
