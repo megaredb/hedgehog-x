@@ -8,6 +8,7 @@
 		FileAudio,
 		FileText,
 		FileVideo,
+		Check,
 		HardDrive,
 		Loader2,
 		Search,
@@ -18,10 +19,12 @@
 	interface Props {
 		open?: boolean;
 		type: MediaType;
+		multiple?: boolean;
 		onSelect: (file: MediaLibraryFile) => void;
+		onSelectMany?: (files: MediaLibraryFile[]) => void;
 	}
 
-	let { open = $bindable(false), type, onSelect }: Props = $props();
+	let { open = $bindable(false), type, multiple = false, onSelect, onSelectMany }: Props = $props();
 
 	let files = $state<MediaLibraryFile[]>([]);
 	let loading = $state(false);
@@ -33,6 +36,8 @@
 	let dragActive = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let requestId = 0;
+	let selectedKeys = $state<string[]>([]);
+	const selectedFiles = $derived(files.filter((file) => selectedKeys.includes(file.key)));
 
 	const typeLabel = $derived(
 		type === 'image'
@@ -84,6 +89,7 @@
 			cursor = null;
 			search = '';
 			error = '';
+			selectedKeys = [];
 		}
 		loading = true;
 		try {
@@ -259,6 +265,12 @@
 								type="button"
 								class="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-muted/40"
 								onclick={() => {
+									if (multiple) {
+										selectedKeys = selectedKeys.includes(file.key)
+											? selectedKeys.filter((key) => key !== file.key)
+											: [...selectedKeys, file.key];
+										return;
+									}
 									onSelect(file);
 									open = false;
 								}}
@@ -287,7 +299,11 @@
 											· {formatDate(file.lastModified)}{/if}
 									</span>
 								</span>
-								<ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground" />
+								{#if multiple && selectedKeys.includes(file.key)}
+									<Check class="h-4 w-4 shrink-0 text-primary" />
+								{:else}
+									<ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground" />
+								{/if}
 							</button>
 						</li>
 					{/each}
@@ -307,5 +323,21 @@
 				{/if}
 			{/if}
 		</div>
+
+		{#if multiple}
+			<div class="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+				<p class="text-xs text-muted-foreground">Выбрано: {selectedKeys.length}</p>
+				<Button
+					size="sm"
+					disabled={selectedKeys.length === 0}
+					onclick={() => {
+						onSelectMany?.(selectedFiles);
+						open = false;
+					}}
+				>
+					Добавить выбранные
+				</Button>
+			</div>
+		{/if}
 	</div>
 </BaseModal>

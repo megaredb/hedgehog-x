@@ -398,10 +398,13 @@
 {/snippet}
 
 {#snippet drawerControls()}
-	<!-- Mobile-optimized controls: tighter gaps, all in one row -->
-	<div class="flex w-full items-center justify-center gap-2">
-		<AudioPlayer.TimeDisplay class="w-[4.5rem] shrink-0 text-right text-sm tabular-nums" />
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-3">
+	<!-- Touch-first controls: times above, 44-48px targets below -->
+	<div class="flex w-full flex-col gap-1.5">
+		<div class="flex items-center justify-between px-1 text-xs text-muted-foreground tabular-nums">
+			<AudioPlayer.TimeDisplay class="text-xs tabular-nums" />
+			<AudioPlayer.TimeDisplay class="text-xs tabular-nums" remaining />
+		</div>
+		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 sm:gap-3">
 			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack class="h-11 w-11" />{/if}
 				<AudioPlayer.Rewind class="h-11 w-11" />
@@ -412,7 +415,6 @@
 				{#if !isBroadcast}<AudioPlayer.SkipForward class="h-11 w-11" />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-[4.5rem] shrink-0 text-left text-sm tabular-nums" remaining />
 	</div>
 {/snippet}
 
@@ -530,7 +532,7 @@
 						>
 							<!-- Cover art -->
 							<BlurhashImage
-								class="h-10 w-10 shrink-0 rounded-md border border-border/40 object-cover shadow-sm"
+								class="h-12 w-12 shrink-0 rounded-md border border-border/40 object-cover shadow-sm"
 								src={audioStore.currentTrack?.artwork ??
 									audioStore.currentTrack?.images?.[0] ??
 									'/logo.webp'}
@@ -541,14 +543,16 @@
 
 							<!-- Track info — takes remaining space, truncates -->
 							<div class="flex min-w-0 flex-1 flex-col text-left">
-								<p class="flex max-w-[50%] items-center gap-1.5 text-sm leading-tight font-medium">
+								<p
+									class="flex max-w-[58%] items-center gap-1.5 text-base leading-tight font-medium"
+								>
 									<MarqueeText
 										class="min-w-0 flex-1"
 										text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 									/>
 									{@render sourceBadge()}
 								</p>
-								<p class="truncate text-xs leading-tight text-muted-foreground">
+								<p class="truncate text-sm leading-tight text-muted-foreground">
 									{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 								</p>
 							</div>
@@ -567,7 +571,7 @@
 
 				<Drawer.Content class="z-[120]">
 					<div
-						class="mx-auto flex w-full max-w-[36rem] flex-col gap-4 px-6 pt-2 pb-10 max-lg:landscape:grid max-lg:landscape:max-w-4xl max-lg:landscape:grid-cols-[minmax(180px,40%)_minmax(0,1fr)] max-lg:landscape:items-center max-lg:landscape:gap-x-8 max-lg:landscape:gap-y-3 max-lg:landscape:px-8 max-lg:landscape:pt-6"
+						class="mx-auto flex w-full max-w-[36rem] flex-col gap-3 px-5 pt-2 pb-10 sm:gap-4 sm:px-6"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
 						<!-- Header: real track data from store -->
@@ -608,7 +612,7 @@
 									class="mx-auto block max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:self-center"
 								>
 									<BlurhashImage
-										class="h-64 w-64 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:h-72 max-lg:landscape:w-72"
+										class="h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64"
 										src={coverSrc}
 										alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 										blurhash={audioStore.currentTrack?.blurhash}
@@ -617,7 +621,7 @@
 								</a>
 							{:else}
 								<BlurhashImage
-									class="mx-auto h-64 w-64 rounded-xl border border-border/40 object-cover shadow-lg max-lg:landscape:col-start-1 max-lg:landscape:row-span-4 max-lg:landscape:row-start-1 max-lg:landscape:h-72 max-lg:landscape:w-72 max-lg:landscape:self-center"
+									class="mx-auto h-52 w-52 rounded-xl border border-border/40 object-cover shadow-lg sm:h-64 sm:w-64"
 									src={coverSrc}
 									alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 									blurhash={audioStore.currentTrack?.blurhash}
