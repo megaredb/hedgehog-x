@@ -24,7 +24,7 @@
 
 <section
 	use:inview={handleInView}
-	class="showcase-section relative flex h-full w-full snap-start snap-always flex-col justify-end overflow-hidden px-8 pb-24 md:px-16 md:pb-32 lg:px-24"
+	class="showcase-section relative flex h-full w-full snap-start snap-always flex-col justify-end overflow-hidden px-8 pb-40 md:px-16 md:pb-36 lg:px-24"
 >
 	<div class="max-w-2xl space-y-6">
 		{#if index === 0}

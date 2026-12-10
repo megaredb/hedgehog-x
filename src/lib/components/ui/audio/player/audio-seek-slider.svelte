@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { cn } from '$lib/utils.js';
 
 	interface Props {
@@ -33,6 +34,7 @@
 
 	let isPointerDown = false;
 	let isDragging = $state(false);
+	let isHovering = $state(false);
 	let hoveredMarker = $state<{
 		id: string;
 		percent: number;
@@ -43,6 +45,16 @@
 
 	function handleHover(event: MouseEvent) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		// The wrapper keeps a generous touch target, but hover/active styling may
+		// only react near the actual track. Otherwise moving over the player
+		// buttons just above the bar triggers the progress-bar hover.
+		const distanceFromTrack = Math.abs(event.clientY - (rect.top + rect.height / 2));
+		const interactive = isDragging || isPointerDown || distanceFromTrack <= 12;
+		isHovering = interactive;
+		if (!interactive) {
+			hoveredMarker = null;
+			return;
+		}
 		const percent = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
 		hoverPercent = percent;
 		hoveredMarker =
@@ -64,14 +76,25 @@
 		handleHover(event);
 		onMouseMove?.(event);
 	}}
-	onmouseleave={() => (hoveredMarker = null)}
+	onmouseleave={() => {
+		hoveredMarker = null;
+		isHovering = false;
+	}}
 	onpointermove={(event) => handleHover(event)}
-	onpointerdown={(event) => handleHover(event)}
+	onpointerdown={(event) => {
+		audioStore.beginSeek();
+		handleHover(event);
+	}}
+	onpointerup={() => audioStore.endSeek()}
+	onpointercancel={() => audioStore.endSeek()}
+	onlostpointercapture={() => audioStore.endSeek()}
+	ontouchend={() => audioStore.endSeek()}
+	ontouchcancel={() => audioStore.endSeek()}
 >
 	<div
 		class={cn(
 			'relative w-full overflow-hidden rounded-full bg-muted/60 transition-all duration-200',
-			isDragging ? 'h-2' : 'h-1 group-hover:h-2'
+			isDragging || isHovering ? 'h-2' : 'h-1'
 		)}
 	>
 		<div
@@ -119,9 +142,7 @@
 	<div
 		class={cn(
 			'pointer-events-none absolute top-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm',
-			isDragging
-				? 'scale-100 opacity-100'
-				: 'scale-0 opacity-0 group-hover:scale-100 group-hover:opacity-100',
+			isDragging || isHovering ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
 			!isDragging && 'transition-all duration-200'
 		)}
 		style="left: clamp(7px, {pct(value)}, calc(100% - 7px))"
@@ -140,6 +161,7 @@
 		onmousemove={onMouseMove}
 		ontouchstart={(e) => {
 			isPointerDown = true;
+			audioStore.beginSeek();
 			onTouchStart?.(e);
 		}}
 		ontouchmove={(e) => {
@@ -149,9 +171,12 @@
 		ontouchend={() => {
 			isPointerDown = false;
 			isDragging = false;
+			audioStore.endSeek();
 		}}
-		onpointerdown={() => {
+		onpointerdown={(e) => {
 			isPointerDown = true;
+			audioStore.beginSeek();
+			(e.currentTarget as HTMLInputElement).setPointerCapture?.(e.pointerId);
 		}}
 		onpointermove={() => {
 			if (isPointerDown) isDragging = true;
@@ -159,10 +184,12 @@
 		onpointerup={() => {
 			isPointerDown = false;
 			isDragging = false;
+			audioStore.endSeek();
 		}}
 		onpointercancel={() => {
 			isPointerDown = false;
 			isDragging = false;
+			audioStore.endSeek();
 		}}
 	/>
 </div>
