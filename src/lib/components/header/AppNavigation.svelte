@@ -150,7 +150,9 @@
 		const onScroll = (event: Event) => {
 			const target = event.target;
 			const nextY =
-				target instanceof HTMLElement ? target.scrollTop : (document.scrollingElement?.scrollTop ?? 0);
+				target instanceof HTMLElement
+					? target.scrollTop
+					: (document.scrollingElement?.scrollTop ?? 0);
 			const delta = nextY - lastScrollY;
 			lastScrollY = nextY;
 			y = nextY;
