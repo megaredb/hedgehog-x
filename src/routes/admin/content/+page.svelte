@@ -138,6 +138,8 @@
 	let volumeDialogOpen = $state(false);
 	let chapterDialogId = $state<string | 'new' | null>(null);
 	let illustrationDialog = $state<{ illustration: AdminIllustration | null } | null>(null);
+	let illustrationBulkPickerOpen = $state(false);
+	let illustrationBulkSaving = $state(false);
 	let didInit = false;
 	let reorderForm = $state<HTMLFormElement | null>(null);
 	let pendingBookOrder = $state('');
@@ -502,6 +504,82 @@
 	function notifyError(message: string) {
 		adminToast.error(message);
 	}
+
+	async function bulkCreateIllustrations(items: Array<{ url: string; caption?: string }>) {
+		if (!items.length || !data.selectedVolume) return false;
+		illustrationBulkSaving = true;
+		try {
+			const body = new URLSearchParams({
+				volumeId: data.selectedVolume.id,
+				items: JSON.stringify(items)
+			});
+			const res = await fetch('?/illustrationBulkSave', {
+				method: 'POST',
+				headers: { 'content-type': 'application/x-www-form-urlencoded' },
+				body
+			});
+			const payload = (await res.json().catch(() => null)) as {
+				type?: string;
+				data?: { count?: number; error?: string };
+			} | null;
+			if (!res.ok || payload?.type === 'failure') {
+				notifyError(payload?.data?.error ?? 'Не удалось добавить иллюстрации');
+				return false;
+			}
+			adminToast.success('Добавлено иллюстраций: ' + (payload?.data?.count ?? items.length));
+			await invalidateAll();
+			return true;
+		} catch {
+			notifyError('Не удалось добавить иллюстрации');
+			return false;
+		} finally {
+			illustrationBulkSaving = false;
+		}
+	}
+
+	async function handleBulkIllustrationPick(files: Array<{ url: string }>) {
+		if (files.length) await bulkCreateIllustrations(files.map((file) => ({ url: file.url })));
+	}
+
+	async function handleIllustrationPaste(event: ClipboardEvent) {
+		if (activeTab !== 'illustrations' || !data.selectedVolume) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+		const imageFiles: File[] = [];
+		for (const item of Array.from(event.clipboardData?.items ?? [])) {
+			if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+			const file = item.getAsFile();
+			if (file) imageFiles.push(file);
+		}
+		if (!imageFiles.length) return;
+		event.preventDefault();
+		illustrationBulkSaving = true;
+		try {
+			const uploaded: Array<{ url: string }> = [];
+			for (const file of imageFiles) {
+				const form = new FormData();
+				form.set('type', 'image');
+				form.set('file', file);
+				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
+				const payload = await res.json().catch(() => null);
+				if (!res.ok || !payload?.file?.url) {
+					notifyError(payload?.message ?? 'Не удалось загрузить изображение');
+					return;
+				}
+				uploaded.push({ url: payload.file.url });
+			}
+			await bulkCreateIllustrations(uploaded);
+		} finally {
+			illustrationBulkSaving = false;
+		}
+	}
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const onPaste = (event: ClipboardEvent) => void handleIllustrationPaste(event);
+		window.addEventListener('paste', onPaste);
+		return () => window.removeEventListener('paste', onPaste);
+	});
 
 	function fileName(url: string): string {
 		if (!url) return '—';
@@ -983,6 +1061,13 @@
 				</div>
 			</form>
 			<R2FilePicker bind:open={mediaPickerOpen} type="audio" onSelect={handleMediaSelect} />
+			<R2FilePicker
+				bind:open={illustrationBulkPickerOpen}
+				type="image"
+				multiple
+				onSelect={() => {}}
+				onSelectMany={handleBulkIllustrationPick}
+			/>
 		</div>
 	</details>
 
@@ -1859,14 +1944,26 @@
 										в любое место сетки; порядок также задаётся вручную в карточке иллюстрации.
 									</CardDescription>
 								</div>
-								<Button
-									size="sm"
-									class="gap-1.5"
-									onclick={() => (illustrationDialog = { illustration: null })}
-								>
-									<Plus class="h-3.5 w-3.5" />
-									Добавить иллюстрацию
-								</Button>
+								<div class="flex flex-wrap items-center gap-2">
+									<Button
+										size="sm"
+										variant="outline"
+										class="gap-1.5"
+										disabled={illustrationBulkSaving}
+										onclick={() => (illustrationBulkPickerOpen = true)}
+									>
+										<Upload class="h-3.5 w-3.5" />
+										Импорт из R2
+									</Button>
+									<Button
+										size="sm"
+										class="gap-1.5"
+										onclick={() => (illustrationDialog = { illustration: null })}
+									>
+										<Plus class="h-3.5 w-3.5" />
+										Добавить иллюстрацию
+									</Button>
+								</div>
 							</CardHeader>
 							<CardContent>
 								<form

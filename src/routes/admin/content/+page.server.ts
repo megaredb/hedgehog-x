@@ -1618,6 +1618,51 @@ export const actions: Actions = {
 		}
 	},
 
+	illustrationBulkSave: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const volumeId = text(form, 'volumeId');
+		if (!volumeId) return fail(400, { error: 'Необходимо выбрать том' });
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(text(form, 'items') || '[]');
+		} catch {
+			return fail(400, { error: 'Некорректный список файлов' });
+		}
+		const items = Array.isArray(parsed) ? parsed.slice(0, 80) : [];
+		const prepared: Array<{ url: string; caption: string | null }> = [];
+		for (const item of items) {
+			if (!item || typeof item !== 'object') continue;
+			const row = item as { url?: unknown; caption?: unknown };
+			const url = typeof row.url === 'string' ? row.url.trim() : '';
+			if (!url.startsWith('/api/media/') && !/^https?:\/\//.test(url)) continue;
+			const caption = typeof row.caption === 'string' ? row.caption.trim().slice(0, 255) : '';
+			prepared.push({ url: url.slice(0, 1024), caption: caption || null });
+		}
+		if (!prepared.length) return fail(400, { error: 'Не выбрано ни одного изображения' });
+		const [volumeRow] = await db
+			.select({ id: volumes.id })
+			.from(volumes)
+			.where(eq(volumes.id, volumeId))
+			.limit(1);
+		if (!volumeRow) return fail(404, { error: 'Том не найден' });
+		const [last] = await db
+			.select({ sortOrder: max(illustrations.sortOrder) })
+			.from(illustrations)
+			.where(eq(illustrations.volumeId, volumeId));
+		const start = Number(last?.sortOrder ?? -1) + 1;
+		const values = prepared.map((item, index) => ({
+			id: 'ill_' + volumeId + '_' + randomUUID().slice(0, 8),
+			volumeId,
+			imageUrl: item.url,
+			blurhash: null,
+			caption: item.caption,
+			sortOrder: start + index
+		}));
+		await db.insert(illustrations).values(values);
+		return { success: true, count: values.length };
+	},
+
 	illustrationMove: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();
