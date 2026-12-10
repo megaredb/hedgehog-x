@@ -73,12 +73,11 @@ function cleanAudioUrl(value: unknown): string {
 export function normalizeCompletionAudioSettings(value: unknown): CompletionAudioSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	const url = cleanAudioUrl(row.url);
-	// Legacy default pointed at a file that was never uploaded. Treat it as
-	// "disabled" so existing settings stop producing a 404 on every page.
-	const legacyMissing = url === '/api/media/audio/volume-complete-boosty.mp3';
+	// The old default pointed at a file that did not exist yet; it is a regular
+	// R2 object now, so a deliberately picked URL must not be dropped here.
 	return {
-		enabled: row.enabled !== false && !legacyMissing && url !== '',
-		url: legacyMissing ? '' : url
+		enabled: row.enabled !== false && url !== '',
+		url
 	};
 }
 

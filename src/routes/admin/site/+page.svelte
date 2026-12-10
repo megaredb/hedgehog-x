@@ -31,6 +31,7 @@
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
+		Bell,
 		CloudDownload,
 		Code,
 		CreditCard,
@@ -43,6 +44,7 @@
 		Languages,
 		Link2,
 		Megaphone,
+		MessageCircle,
 		Plus,
 		Settings,
 		Sparkles,
@@ -54,6 +56,7 @@
 	} from '@lucide/svelte';
 	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
@@ -76,6 +79,13 @@
 	type PageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
 
 	let { data }: { data: PageData } = $props();
+
+	const BENEFIT_ICONS = { bell: Bell, message: MessageCircle, sparkles: Sparkles };
+	const BENEFIT_COLORS: Record<string, string> = {
+		bell: 'bg-amber-500/10 text-amber-500',
+		message: 'bg-emerald-500/10 text-emerald-500',
+		sparkles: 'bg-violet-500/10 text-violet-500'
+	};
 
 	const pageTabs: Array<{ key: PageKey; label: string; icon: typeof Info }> = [
 		{ key: 'about', label: 'О сайте', icon: Info },
@@ -1581,12 +1591,12 @@
 						<SupportCardModal bind:open={previewOpen} {...preview} />
 					{:else}
 						<div class="space-y-3">
-							<div class="flex items-center justify-between gap-3">
+							<div class="flex flex-wrap items-end justify-between gap-3">
 								<div>
-									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<Link2 class="h-4 w-4 text-primary" /> Ссылки сообщества
+									<h3 class="text-xl font-bold tracking-tight">Наши каналы и площадки</h3>
+									<p class="mt-1 text-xs text-muted-foreground">
+										Карточки как на странице «Сообщество». Правки применяются сразу.
 									</p>
-									<p class="text-xs text-muted-foreground">Площадки и каналы.</p>
 								</div>
 								<Button
 									type="button"
@@ -1598,60 +1608,73 @@
 										touchAutosave(event);
 									}}
 								>
-									<Plus class="h-4 w-4" /> Добавить
+									<Plus class="h-4 w-4" /> Добавить площадку
 								</Button>
 							</div>
-							{#each community.links as link, index (index)}
-								<div class="rounded-xl border bg-card p-4">
-									<div class="flex items-start gap-3">
-										<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
-											<Input bind:value={link.title} placeholder="Название" maxlength={255} />
-											<SocialIconSelect
-												bind:value={link.icon}
-												types={['vk', 'telegram', 'discord', 'boosty', 'website']}
-											/>
+
+							<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+								{#each community.links as link, index (index)}
+									<div class="rounded-2xl border border-border/60 bg-card p-5">
+										<div class="mb-3 flex items-start justify-between gap-3">
+											<div
+												class="flex h-11 w-11 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm"
+											>
+												<SocialIcon type={link.icon} size={22} />
+											</div>
+											<div class="flex items-center gap-1">
+												<Switch bind:checked={link.enabled} aria-label="Показывать ссылку" />
+												<Button
+													type="button"
+													variant="ghost"
+													size="icon"
+													class="text-muted-foreground hover:text-destructive"
+													onclick={(event) => {
+														community.links = community.links.filter((_, i) => i !== index);
+														touchAutosave(event);
+													}}
+													aria-label="Удалить ссылку"
+												>
+													<Trash2 class="h-4 w-4" />
+												</Button>
+											</div>
 										</div>
-										<Switch bind:checked={link.enabled} aria-label="Показывать ссылку" />
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="text-muted-foreground hover:text-destructive"
-											onclick={(event) => {
-												community.links = community.links.filter((_, i) => i !== index);
-												touchAutosave(event);
-											}}
-											aria-label="Удалить ссылку"
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
-									</div>
-									<div class="mt-3 grid gap-3 md:grid-cols-2">
+										<Input
+											bind:value={link.title}
+											placeholder="Название"
+											maxlength={255}
+											class="font-semibold"
+										/>
 										<Input
 											bind:value={link.url}
 											placeholder="https://..."
 											maxlength={1024}
-											class="md:col-span-2"
+											class="mt-2 font-mono text-xs"
 										/>
 										<Textarea
 											bind:value={link.description}
 											placeholder="Описание"
 											rows={2}
 											maxlength={1000}
-											class="md:col-span-2"
+											class="mt-2"
 										/>
+										<div class="mt-2">
+											<SocialIconSelect
+												bind:value={link.icon}
+												types={['vk', 'telegram', 'discord', 'boosty', 'website']}
+											/>
+										</div>
 									</div>
-								</div>
-							{/each}
+								{/each}
+							</div>
 						</div>
 
-						<div class="space-y-3">
-							<div class="flex items-center justify-between gap-3">
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-6">
+							<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
 								<div>
-									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<Sparkles class="h-4 w-4 text-primary" /> Преимущества
+									<h3 class="text-xl font-bold tracking-tight">Почему стоит подписаться?</h3>
+									<p class="mt-1 text-xs text-muted-foreground">
+										Блок преимуществ на публичной странице.
 									</p>
-									<p class="text-xs text-muted-foreground">Блок «Почему стоит подписаться».</p>
 								</div>
 								<Button
 									type="button"
@@ -1663,40 +1686,60 @@
 										touchAutosave(event);
 									}}
 								>
-									<Plus class="h-4 w-4" /> Добавить
+									<Plus class="h-4 w-4" /> Добавить преимущество
 								</Button>
 							</div>
-							{#each community.benefits as benefit, index (index)}
-								<div class="rounded-xl border bg-card p-4">
-									<div class="flex items-start gap-3">
-										<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
-											<Input bind:value={benefit.title} placeholder="Заголовок" maxlength={255} />
+
+							<div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
+								{#each community.benefits as benefit, index (index)}
+									{@const BenefitIcon = BENEFIT_ICONS[benefit.icon] ?? Sparkles}
+									<div class="flex flex-col gap-3">
+										<div class="flex items-start justify-between gap-2">
+											<div
+												class="flex h-12 w-12 items-center justify-center rounded-xl shadow-xs {BENEFIT_COLORS[
+													benefit.icon
+												] ?? 'bg-primary/10'}"
+											>
+												<BenefitIcon class="h-6 w-6" />
+											</div>
+											<div class="flex items-center gap-1">
+												<Switch
+													bind:checked={benefit.enabled}
+													aria-label="Показывать преимущество"
+												/>
+												<Button
+													type="button"
+													variant="ghost"
+													size="icon"
+													class="text-muted-foreground hover:text-destructive"
+													onclick={(event) => {
+														community.benefits = community.benefits.filter((_, i) => i !== index);
+														touchAutosave(event);
+													}}
+													aria-label="Удалить преимущество"
+												>
+													<Trash2 class="h-4 w-4" />
+												</Button>
+											</div>
+										</div>
+										<Input
+											bind:value={benefit.title}
+											placeholder="Заголовок"
+											maxlength={255}
+											class="font-semibold"
+										/>
+										<Textarea
+											bind:value={benefit.description}
+											placeholder="Описание"
+											rows={2}
+											maxlength={1000}
+										/>
+										<div>
 											<BenefitIconSelect bind:value={benefit.icon} />
 										</div>
-										<Switch bind:checked={benefit.enabled} aria-label="Показывать преимущество" />
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="text-muted-foreground hover:text-destructive"
-											onclick={(event) => {
-												community.benefits = community.benefits.filter((_, i) => i !== index);
-												touchAutosave(event);
-											}}
-											aria-label="Удалить преимущество"
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
 									</div>
-									<Textarea
-										bind:value={benefit.description}
-										placeholder="Описание"
-										rows={2}
-										maxlength={1000}
-										class="mt-3"
-									/>
-								</div>
-							{/each}
+								{/each}
+							</div>
 						</div>
 					{/if}
 				</form>

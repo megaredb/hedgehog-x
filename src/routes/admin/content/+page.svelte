@@ -41,6 +41,7 @@
 		TableRow
 	} from '$lib/components/ui/table';
 	import { cn } from '$lib/utils';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
 	import { formatDuration } from '$lib/utils/time';
 	import { audioStore } from '$lib/audio-store.svelte';
@@ -52,6 +53,7 @@
 		ChevronRight,
 		Disc3,
 		ExternalLink,
+		FolderOpen,
 		GripVertical,
 		Image as ImageIcon,
 		Layers,
@@ -501,6 +503,16 @@
 		adminToast.error(message);
 	}
 
+	function fileName(url: string): string {
+		if (!url) return '—';
+		try {
+			const parsed = new URL(url, 'http://local');
+			return decodeURIComponent(parsed.pathname.split('/').pop() ?? '') || url;
+		} catch {
+			return url;
+		}
+	}
+
 	function navigate(params: {
 		book?: string | null;
 		volume?: string | null;
@@ -851,26 +863,45 @@
 					<span>Проигрывать аудио</span>
 					<Switch bind:checked={completionAudioEnabled} aria-label="Проигрывать аудио" />
 				</label>
-				<div class="flex flex-col gap-2 sm:flex-row">
-					<Input
-						name="completionAudioUrl"
-						bind:value={completionAudioUrl}
-						maxlength={1024}
-						placeholder="/api/media/audio/..."
-						class="font-mono text-xs"
-					/>
+				<input type="hidden" name="completionAudioUrl" value={completionAudioUrl} />
+				{#if completionAudioUrl}
+					<audio
+						controls
+						preload="none"
+						src={resolveMediaUrl(completionAudioUrl)}
+						class="w-full"
+						aria-label="Аудио завершения тома"
+					></audio>
+					<p class="truncate font-mono text-[11px] text-muted-foreground">
+						{fileName(completionAudioUrl)}
+					</p>
+				{:else}
+					<p class="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">
+						Аудио не выбрано
+					</p>
+				{/if}
+				<div class="flex flex-wrap items-center gap-2">
 					<Button
 						type="button"
 						variant="outline"
 						size="sm"
+						class="gap-1.5"
 						onclick={() => (mediaPickerOpen = true)}
 					>
-						Выбрать из R2
+						<FolderOpen class="h-3.5 w-3.5" />
+						{completionAudioUrl ? 'Заменить аудио в R2' : 'Выбрать аудио в R2'}
 					</Button>
+					{#if completionAudioUrl}
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onclick={() => (completionAudioUrl = '')}
+						>
+							Убрать
+						</Button>
+					{/if}
 				</div>
-				{#if completionAudioUrl}
-					<audio controls preload="none" src={completionAudioUrl} class="w-full"></audio>
-				{/if}
 				<Button type="submit" size="sm">Сохранить аудио</Button>
 			</form>
 			<form
