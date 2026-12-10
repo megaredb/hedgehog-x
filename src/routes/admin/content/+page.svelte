@@ -84,6 +84,9 @@
 	let completionAudioEnabled = $state(untrack(() => data.completionAudio.enabled));
 	let completionAudioUrl = $state(untrack(() => data.completionAudio.url));
 	let mediaPickerOpen = $state(false);
+	// <details> keeps its open state only in the DOM; a settings save re-renders
+	// the page and used to collapse the whole "Медиа и загрузки" block.
+	let mediaSectionOpen = $state(false);
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
 
@@ -771,7 +774,7 @@
 		</div>
 	</header>
 
-	<details class="rounded-xl border border-border/60 bg-card">
+	<details bind:open={mediaSectionOpen} class="rounded-xl border border-border/60 bg-card">
 		<summary class="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
 			<Upload class="h-4 w-4 text-primary" />
 			Медиа и загрузки
