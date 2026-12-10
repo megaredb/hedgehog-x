@@ -147,8 +147,12 @@
 		window.addEventListener('online', syncOnline);
 		window.addEventListener('offline', syncOnline);
 		let lastScrollY = window.scrollY;
-		const onScroll = () => {
-			const nextY = window.scrollY;
+		const onScroll = (event: Event) => {
+			const target = event.target;
+			const nextY =
+				target instanceof HTMLElement
+					? target.scrollTop
+					: (document.scrollingElement?.scrollTop ?? 0);
 			const delta = nextY - lastScrollY;
 			lastScrollY = nextY;
 			y = nextY;
@@ -156,8 +160,9 @@
 			else if (delta > 6) headerHidden = true;
 			else if (delta < -6) headerHidden = false;
 		};
-		onScroll();
-		window.addEventListener('scroll', onScroll, { passive: true });
+		onScroll(new Event('scroll'));
+		// The home showcase scrolls an inner container, so capture scroll events.
+		window.addEventListener('scroll', onScroll, { passive: true, capture: true });
 		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		void refreshActiveBroadcast();
