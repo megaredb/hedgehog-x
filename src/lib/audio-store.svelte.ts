@@ -74,6 +74,9 @@ class AudioStore {
 	// ── Undo seek state ──────────────────────────────────────────────────────
 	lastSeekFrom: number | null = $state(null);
 	undoSeekAvailable = $state(false);
+	/** True while the user drags the progress bar; progress must not be persisted yet. */
+	isSeeking = $state(false);
+	private seekAnchor: number | null = null;
 	private undoTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor() {
@@ -232,10 +235,46 @@ class AudioStore {
 		this.clipEnd = null;
 	}
 
+	/** Starts a scrub gesture: remembers the position the user started from. */
+	beginSeek(): void {
+		if (this.isSeeking) return;
+		this.isSeeking = true;
+		this.seekAnchor = this.currentTime;
+	}
+
+	/**
+	 * Ends a scrub gesture. Only now the undo entry is created, so dragging the
+	 * bar does not overwrite lastSeekFrom on every pointer move.
+	 */
+	endSeek(): void {
+		if (!this.isSeeking) return;
+		this.isSeeking = false;
+		const anchor = this.seekAnchor;
+		this.seekAnchor = null;
+		if (anchor !== null && Math.abs(this.currentTime - anchor) > 10) {
+			this.lastSeekFrom = anchor;
+			this.undoSeekAvailable = true;
+			if (this.undoTimer) clearTimeout(this.undoTimer);
+			this.undoTimer = setTimeout(() => {
+				this.undoSeekAvailable = false;
+			}, 6000);
+		}
+		if (typeof window !== 'undefined') {
+			window.dispatchEvent(
+				new CustomEvent('audio:user-seek', { detail: { time: this.currentTime } })
+			);
+			window.dispatchEvent(
+				new CustomEvent('audio:seek-end', { detail: { time: this.currentTime } })
+			);
+		}
+	}
+
 	seek(time: number, isInteractive = true): void {
 		const valid =
 			this.duration > 0 ? Math.max(0, Math.min(time, this.duration)) : Math.max(0, time);
-		if (isInteractive && Math.abs(valid - this.currentTime) > 10) {
+		// While scrubbing the anchor is captured once in beginSeek/endSeek; do not
+		// move it on every pointer move.
+		if (isInteractive && !this.isSeeking && Math.abs(valid - this.currentTime) > 10) {
 			this.lastSeekFrom = this.currentTime;
 			this.undoSeekAvailable = true;
 			if (this.undoTimer) clearTimeout(this.undoTimer);
@@ -248,7 +287,7 @@ class AudioStore {
 		// Directly seek the audio element so fast drags are applied immediately.
 		// The $effect in AudioProvider will skip the redundant seek via lastSeekTime.
 		htmlAudio.setCurrentTime(valid);
-		if (isInteractive && typeof window !== 'undefined') {
+		if (isInteractive && !this.isSeeking && typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: valid } }));
 		}
 	}
@@ -259,6 +298,10 @@ class AudioStore {
 			this.undoSeekAvailable = false;
 			this.lastSeekFrom = null;
 			this.seek(target, false);
+			if (typeof window !== 'undefined') {
+				window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: target } }));
+				window.dispatchEvent(new CustomEvent('audio:seek-end', { detail: { time: target } }));
+			}
 		}
 	}
 

@@ -25,13 +25,47 @@
 		isLiveStream ? 'Недоступно для прямого эфира' : 'Перемотать вперёд'
 	);
 
+	let holdTimer: ReturnType<typeof setTimeout> | null = null;
+	let holdRate: number | null = null;
+	let holdWasPlaying = false;
+	let ignoreClickUntil = 0;
+
+	function startHold() {
+		if (isDisabled || isLiveStream || holdTimer !== null) return;
+		holdTimer = setTimeout(() => {
+			holdTimer = null;
+			if (!audioStore.currentTrack || isLiveStream) return;
+			holdRate = audioStore.playbackRate;
+			holdWasPlaying = audioStore.isPlaying;
+			audioStore.setPlaybackRate(2);
+			if (!holdWasPlaying) audioStore.play();
+			ignoreClickUntil = Date.now() + 800;
+		}, 280);
+	}
+
+	function endHold() {
+		if (holdTimer !== null) {
+			clearTimeout(holdTimer);
+			holdTimer = null;
+		}
+		if (holdRate !== null) {
+			audioStore.setPlaybackRate(holdRate);
+			holdRate = null;
+			if (!holdWasPlaying && audioStore.isPlaying) audioStore.pause();
+			ignoreClickUntil = Date.now() + 500;
+		}
+	}
+
 	function handleClick() {
+		if (Date.now() < ignoreClickUntil) return;
 		if (!isLiveStream) {
 			audioStore.seek(
 				Math.min(audioStore.currentTime + (audioStore.seekStep || 10), audioStore.duration)
 			);
 		}
 	}
+
+	$effect(() => () => endHold());
 </script>
 
 <Tooltip.Root>
@@ -50,6 +84,11 @@
 					(props as { onclick?: (e: MouseEvent) => void }).onclick?.(e);
 					handleClick();
 				}}
+				onpointerdown={startHold}
+				onpointerup={endHold}
+				onpointercancel={endHold}
+				onpointerleave={endHold}
+				oncontextmenu={(e) => e.preventDefault()}
 			>
 				<FastForward fill="currentColor" />
 			</Button>
