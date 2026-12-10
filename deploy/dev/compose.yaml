@@ -39,7 +39,7 @@ services:
       PROTOCOL_HEADER: x-forwarded-proto
       HOST_HEADER: host
       BETTER_AUTH_URL: https://dev.hedgehog-inc.one
-      BETTER_AUTH_ALLOWED_HOSTS: dev.hedgehog-inc.one,localhost
+      BETTER_AUTH_ALLOWED_HOSTS: dev.hedgehog-inc.one,ru.dev.hedgehog-inc.one,localhost
       BETTER_AUTH_FALLBACK_URL: https://dev.hedgehog-inc.one
       # Dev bucket has no public custom domain; use /api/media instead of a direct CDN.
       MEDIA_DIRECT_BASE_URL: ''
