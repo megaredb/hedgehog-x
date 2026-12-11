@@ -244,7 +244,7 @@
 					onerror={() => handleVideoError(book, i)}
 					onloadeddata={() => markVideoReady(book, i)}
 					onplaying={() => markVideoReady(book, i)}
-					preload="none"
+					preload={isVideoPlaying && currentIndex === i ? 'auto' : 'none'}
 					loop
 					muted
 					playsinline
