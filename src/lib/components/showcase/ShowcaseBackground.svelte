@@ -20,6 +20,15 @@
 	// Video element references for playback management
 	let videoElements = $state<(HTMLVideoElement | null)[]>([]);
 	let videoCandidateIndices = $state<Record<string, number>>({});
+	// The video is layered above the still image. Rendering it at opacity:1 from
+	// the start made its first decoded frame pop in abruptly (the CSS transition
+	// never ran because the class never changed). Wait for a frame, then fade.
+	let readyVideoIds = $state<Record<string, boolean>>({});
+
+	function markVideoReady(book: ShowcaseBook) {
+		if (readyVideoIds[book.id]) return;
+		readyVideoIds = { ...readyVideoIds, [book.id]: true };
+	}
 
 	function sameOriginCandidate(book: ShowcaseBook): string | undefined {
 		return getMediaUrlCandidates(book.bgVideo).find((candidate) => {
@@ -44,6 +53,7 @@
 		if (next < candidates.length) {
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
 		}
+		readyVideoIds = { ...readyVideoIds, [book.id]: false };
 		// The first CDN candidate may be blocked while the media proxy works.
 		// Reload after the candidate state has been applied and retry playback.
 		setTimeout(() => {
@@ -194,14 +204,16 @@
 					use:autoplayVideo={isVideoPlaying && currentIndex === i}
 					src={videoSrcFor(book)}
 					onerror={() => handleVideoError(book, i)}
+					onloadeddata={() => markVideoReady(book)}
+					onplaying={() => markVideoReady(book)}
 					preload="none"
 					loop
 					muted
 					playsinline
 					class="showcase-home-video absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
 					style={`--home-video-portrait: ${book.bgVideoPortraitX ?? 50}% ${book.bgVideoPortraitY ?? 50}%; --home-video-landscape: ${book.bgVideoLandscapeX ?? 50}% ${book.bgVideoLandscapeY ?? 50}%;`}
-					class:opacity-100={isVideoPlaying && currentIndex === i}
-					class:opacity-0={!(isVideoPlaying && currentIndex === i)}
+					class:opacity-100={isVideoPlaying && currentIndex === i && readyVideoIds[book.id]}
+					class:opacity-0={!(isVideoPlaying && currentIndex === i && readyVideoIds[book.id])}
 				></video>
 			{/if}
 		</div>
