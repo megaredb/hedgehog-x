@@ -733,7 +733,7 @@
 
 							{#if isSpeedMenuOpen}
 								<div
-									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2"
+									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2 max-lg:landscape:ml-40 max-lg:landscape:flex-nowrap max-lg:landscape:justify-end max-lg:landscape:gap-1 max-lg:landscape:overflow-x-auto max-lg:landscape:px-2 max-lg:landscape:py-1.5 max-lg:landscape:[&_button]:h-8 max-lg:landscape:[&_button]:min-w-10 max-lg:landscape:[&_button]:px-1.5 max-lg:landscape:[&_button]:text-[11px]"
 								>
 									<span class="mr-1 text-xs text-muted-foreground">Скорость</span>
 									{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
