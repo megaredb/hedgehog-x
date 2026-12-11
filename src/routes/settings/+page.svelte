@@ -52,7 +52,7 @@
 	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
-	import { cachePage, markPageAppReady } from '$lib/client/page-cache';
+	import { markPageAppReady } from '$lib/client/page-cache';
 	import type { SiteMirror } from '$lib/types/site';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
@@ -213,8 +213,24 @@
 		if (enabled) {
 			// Keep /settings available offline: it is the only place where the
 			// forced mode can be switched off after a reload.
-			await cachePage('/settings', true);
-			await markPageAppReady('/settings');
+			try {
+				const response = await fetch('/settings', {
+					headers: { accept: 'text/html' },
+					credentials: 'same-origin',
+					cache: 'no-store'
+				});
+				if (
+					response.ok &&
+					(response.headers.get('content-type') ?? '').includes('text/html') &&
+					typeof caches !== 'undefined'
+				) {
+					const cache = await caches.open('pages-auth-cache');
+					await cache.put('/settings', response.clone());
+					await markPageAppReady('/settings');
+				}
+			} catch {
+				// The currently open page is still usable; the warm-up retries later.
+			}
 		}
 		await forceOffline.set(enabled);
 		if (enabled) {
