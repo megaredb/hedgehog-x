@@ -26,7 +26,7 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { AUTH_PAGE_CACHE, cachePage } from '$lib/client/page-cache';
+	import { AUTH_PAGE_CACHE, cachePage, markPageAppReady } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
@@ -110,6 +110,9 @@
 	const offlineWarmAllowed = $derived(isPwaStandalone || Boolean(data.offlineWarmAll));
 	let isNavigating = $state(false);
 	let lastPrefetchedUserId: string | null | undefined = undefined;
+	// Chunks fetched before the SW controlled the page are not in app-assets.
+	const hadControllerWhenLoaded =
+		browser && 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
 
 	function formatCacheBytes(bytes: number): string {
 		if (!bytes || bytes <= 0) return '0 МБ';
@@ -543,14 +546,21 @@
 		});
 	});
 
-	afterNavigate(async ({ to }) => {
+	afterNavigate(async ({ from, to }) => {
 		isNavigating = false;
-		if (to && offlineWarmAllowed && typeof navigator !== 'undefined' && navigator.onLine) {
+		if (!to || typeof navigator === 'undefined') return;
+		if (navigator.onLine && (from || hadControllerWhenLoaded)) {
+			void markPageAppReady(to.url.pathname);
+		}
+		if (offlineWarmAllowed && navigator.onLine) {
 			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
 
 	onMount(() => {
+		if (hadControllerWhenLoaded && navigator.onLine) {
+			void markPageAppReady(page.url.pathname);
+		}
 		document.documentElement.dataset.pageMounted = '1';
 		const timer = window.setTimeout(() => {
 			delete document.documentElement.dataset.pageMounted;
@@ -635,12 +645,23 @@
 						{offlinePages.state.paused ? 'Приостановлено' : offlinePages.label}
 					</p>
 				</div>
-				<button
-					type="button"
-					class="pointer-events-auto -mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
-					onclick={() => offlinePages.pause()}
-					aria-label="Остановить сохранение">×</button
-				>
+				<div class="pointer-events-auto -mt-1 -mr-1 flex shrink-0 items-center gap-1">
+					{#if offlinePages.state.paused}
+						<button
+							type="button"
+							class="rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90"
+							onclick={() => offlinePages.resume()}
+						>
+							Продолжить
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="flex h-8 w-8 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+						onclick={() => offlinePages.pause()}
+						aria-label="Остановить сохранение">×</button
+					>
+				</div>
 			</div>
 			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
 				<div
@@ -666,6 +687,12 @@
 				>
 				<span>{formatEta(offlinePages.state.etaSeconds)}</span>
 			</div>
+			<p class="mt-1 text-[10px] text-muted-foreground">
+				Продолжить сохранение можно в
+				<a class="pointer-events-auto underline underline-offset-2" href={resolve('/settings')}
+					>настройках</a
+				>.
+			</p>
 		</div>
 	{/if}
 	<Tooltip.Provider delayDuration={200}>

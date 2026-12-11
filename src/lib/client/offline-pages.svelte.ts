@@ -1,4 +1,5 @@
-import { cachePage, isAuthPage, isPageCached } from './page-cache';
+import { preloadData } from '$app/navigation';
+import { cachePage, isAuthPage, isPageCached, markPageAppReady } from './page-cache';
 import { SvelteMap } from 'svelte/reactivity';
 import { markImageReady } from './image-cache-state';
 import { resolveMediaUrl } from '$lib/utils/mirror';
@@ -241,6 +242,17 @@ async function execute(task: Task): Promise<number> {
 	switch (task.kind) {
 		case 'page':
 			await cachePage(task.url, authenticated);
+			// HTML alone is not enough: SvelteKit lazy-loads the route's node chunks.
+			// Preloading the data makes the browser fetch those chunks, and the
+			// service worker caches them under /_app/immutable/ for offline use.
+			if (typeof navigator !== 'undefined' && navigator.onLine) {
+				try {
+					await preloadData(task.url);
+					await markPageAppReady(new URL(task.url, location.origin).pathname);
+				} catch {
+					// A page can be unavailable for this user; other pages still warm.
+				}
+			}
 			return task.bytes;
 		case 'image':
 			return cacheImage(task.url);
@@ -350,8 +362,15 @@ async function prepare(
 			bytes: 0
 		}));
 		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
-		// Settings must be available offline even if the user pauses everything else.
+		// Settings must be available offline even if the user pauses everything else:
+		// it is where the warm-up can be resumed. Preload its route chunks too.
 		await cachePage('/settings', authenticatedNow);
+		try {
+			await preloadData('/settings');
+			await markPageAppReady('/settings');
+		} catch {
+			// Still offer the page; offline navigation will fall back if chunks are missing.
+		}
 		const fresh = recentlyWarmed(contextKey);
 		const pageCached = await Promise.all(
 			pageTasks.map(async (task) => {
