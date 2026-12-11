@@ -364,7 +364,7 @@ async function prepare(
 		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
 		// Settings must be available offline even if the user pauses everything else:
 		// it is where the warm-up can be resumed. Preload its route chunks too.
-		await cachePage('/settings', authenticatedNow);
+		await cachePage('/settings', true);
 		try {
 			await preloadData('/settings');
 			await markPageAppReady('/settings');
