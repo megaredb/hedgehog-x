@@ -5,7 +5,7 @@
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { cacheVideoForOffline } from '$lib/client/page-cache';
 	import { showcasePreloadHref, showcaseSrcset } from '$lib/client/showcase-image';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	let {
 		books,
@@ -20,6 +20,65 @@
 	// Video element references for playback management
 	let videoElements = $state<(HTMLVideoElement | null)[]>([]);
 	let videoCandidateIndices = $state<Record<string, number>>({});
+	// The video is layered above the still image. Rendering it at opacity:1 from
+	// the start made its first decoded frame pop in abruptly (the CSS transition
+	// never ran because the class never changed). Wait for a frame, then fade.
+	let readyVideoIds = $state<Record<string, boolean>>({});
+	// Playback starts only after the cross-fade; the first frame is frozen under
+	// the still image so the video cannot fade in already zoomed by its intro.
+	let playingVideoIds = $state<Record<string, boolean>>({});
+	const revealTimers = new SvelteMap<string, ReturnType<typeof setTimeout>>();
+
+	function markVideoReady(book: ShowcaseBook, index: number) {
+		if (readyVideoIds[book.id]) return;
+		const video = videoElements[index];
+		// Freeze the first frame while the still image cross-fades into the
+		// video. Otherwise the video keeps playing under the fade and becomes
+		// visible already zoomed/panned, which looks like a jump on every load.
+		if (video) {
+			video.pause();
+			try {
+				video.currentTime = 0;
+			} catch {
+				// Seeking can fail before the metadata is ready.
+			}
+		}
+		readyVideoIds = { ...readyVideoIds, [book.id]: true };
+		const timer = setTimeout(() => {
+			revealTimers.delete(book.id);
+			playingVideoIds = { ...playingVideoIds, [book.id]: true };
+		}, 1100);
+		revealTimers.set(book.id, timer);
+	}
+
+	// With preload="auto" the active video can finish loading before Svelte
+	// attaches the loadeddata listener. Poll readyState once for that case.
+	$effect(() => {
+		const index = currentIndex;
+		const book = books[index];
+		const video = videoElements[index];
+		if (!book || !video || readyVideoIds[book.id]) return;
+		let cancelled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const check = () => {
+			if (cancelled) return;
+			if (video.readyState >= 2) {
+				markVideoReady(book, index);
+				return;
+			}
+			timer = setTimeout(check, 100);
+		};
+		timer = setTimeout(check, 0);
+		return () => {
+			cancelled = true;
+			if (timer) clearTimeout(timer);
+		};
+	});
+
+	$effect(() => () => {
+		for (const timer of revealTimers.values()) clearTimeout(timer);
+		revealTimers.clear();
+	});
 
 	function sameOriginCandidate(book: ShowcaseBook): string | undefined {
 		return getMediaUrlCandidates(book.bgVideo).find((candidate) => {
@@ -43,6 +102,13 @@
 		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
 		if (next < candidates.length) {
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
+		}
+		readyVideoIds = { ...readyVideoIds, [book.id]: false };
+		playingVideoIds = { ...playingVideoIds, [book.id]: false };
+		const pending = revealTimers.get(book.id);
+		if (pending) {
+			clearTimeout(pending);
+			revealTimers.delete(book.id);
 		}
 		// The first CDN candidate may be blocked while the media proxy works.
 		// Reload after the candidate state has been applied and retry playback.
@@ -101,6 +167,8 @@
 	onMount(() => {
 		const resume = () => {
 			if (!isVideoPlaying) return;
+			const book = books[currentIndex];
+			if (!book || !playingVideoIds[book.id]) return;
 			const video = videoElements[currentIndex];
 			if (video?.paused) void video.play().catch(() => {});
 		};
@@ -119,6 +187,8 @@
 	// the DOM is settled so reload/remount starts playback without a tab switch.
 	$effect(() => {
 		if (!isVideoPlaying) return;
+		const book = books[currentIndex];
+		if (!book || !playingVideoIds[book.id] || !readyVideoIds[book.id]) return;
 		const timer = setTimeout(() => {
 			const video = videoElements[currentIndex];
 			if (!video) return;
@@ -191,17 +261,21 @@
 			{#if book.bgVideo}
 				<video
 					bind:this={videoElements[i]}
-					use:autoplayVideo={isVideoPlaying && currentIndex === i}
+					use:autoplayVideo={isVideoPlaying &&
+						currentIndex === i &&
+						Boolean(playingVideoIds[book.id])}
 					src={videoSrcFor(book)}
 					onerror={() => handleVideoError(book, i)}
-					preload="none"
+					onloadeddata={() => markVideoReady(book, i)}
+					onplaying={() => markVideoReady(book, i)}
+					preload={isVideoPlaying && currentIndex === i ? 'auto' : 'none'}
 					loop
 					muted
 					playsinline
 					class="showcase-home-video absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
 					style={`--home-video-portrait: ${book.bgVideoPortraitX ?? 50}% ${book.bgVideoPortraitY ?? 50}%; --home-video-landscape: ${book.bgVideoLandscapeX ?? 50}% ${book.bgVideoLandscapeY ?? 50}%;`}
-					class:opacity-100={isVideoPlaying && currentIndex === i}
-					class:opacity-0={!(isVideoPlaying && currentIndex === i)}
+					class:opacity-100={isVideoPlaying && currentIndex === i && readyVideoIds[book.id]}
+					class:opacity-0={!(isVideoPlaying && currentIndex === i && readyVideoIds[book.id])}
 				></video>
 			{/if}
 		</div>

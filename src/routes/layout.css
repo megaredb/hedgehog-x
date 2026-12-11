@@ -356,13 +356,21 @@ html[data-page-transition] .page-content-transition {
 }
 
 /* Home showcase framing: desktop keeps the authored center crop; mobile
-   gets independent portrait/landscape positions from the admin. */
-@media (max-width: 767px) and (orientation: portrait) {
-	.showcase-home-image {
-		object-position: var(--home-image-portrait, 50% 50%);
-	}
+   gets independent portrait/landscape positions from the admin.
+   The portrait value is the base rule on purpose: before the orientation
+   media query settles the image must not be painted with the 50% default and
+   then jump to the authored crop. Desktop overrides it back to center. */
+.showcase-home-image {
+	object-position: var(--home-image-portrait, 50% 50%);
+}
+.showcase-home-video {
+	object-position: var(--home-video-portrait, 50% 50%);
+}
+
+@media (min-width: 768px) {
+	.showcase-home-image,
 	.showcase-home-video {
-		object-position: var(--home-video-portrait, 50% 50%);
+		object-position: 50% 50%;
 	}
 }
 
