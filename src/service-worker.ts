@@ -17,11 +17,61 @@ import {
 
 const log = createLogger('SW');
 
+const FORCE_OFFLINE_CACHE = 'offline-meta';
+const FORCE_OFFLINE_KEY = '/__force-offline';
+let forceOffline = false;
+let forceOfflineLoaded = false;
+
+async function loadForceOffline(): Promise<boolean> {
+	if (forceOfflineLoaded) return forceOffline;
+	try {
+		const cache = await caches.open(FORCE_OFFLINE_CACHE);
+		const response = await cache.match(FORCE_OFFLINE_KEY);
+		forceOffline = response ? (await response.json()) === true : false;
+	} catch {
+		forceOffline = false;
+	}
+	forceOfflineLoaded = true;
+	return forceOffline;
+}
+
+async function setForceOffline(value: boolean): Promise<void> {
+	forceOffline = value;
+	forceOfflineLoaded = true;
+	try {
+		const cache = await caches.open(FORCE_OFFLINE_CACHE);
+		await cache.put(FORCE_OFFLINE_KEY, new Response(JSON.stringify(value)));
+	} catch {
+		// Cache Storage can be unavailable.
+	}
+}
+
+async function offlineResponse(request: Request): Promise<Response> {
+	try {
+		const cached = await caches.match(request);
+		if (cached) return cached;
+	} catch {
+		// Fall through to the synthetic offline response.
+	}
+	return new Response(JSON.stringify({ error: 'offline', message: 'Включён офлайн-режим' }), {
+		status: 503,
+		headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+	});
+}
+
 declare let self: ServiceWorkerGlobalScope;
 
 // 1. Navigation must be handled by a plain fetch listener on WebKit. Workbox
 // NavigationRoute can silently fall through to the network in standalone iOS.
 const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a href="/settings">Открыть настройки</a></body></html>`;
+
+// PWA-only forced offline mode: every non-navigation request is resolved from
+// Cache Storage (or fails with 503) without touching the network.
+self.addEventListener('fetch', (event) => {
+	if (event.request.mode === 'navigate') return;
+	if (!forceOffline) return;
+	event.respondWith(offlineResponse(event.request));
+});
 
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode !== 'navigate') return;
@@ -32,6 +82,7 @@ self.addEventListener('fetch', (event) => {
 	const cacheName = isAuthNavigation ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
 	event.respondWith(
 		(async () => {
+			const forced = await loadForceOffline();
 			const cache = await caches.open(cacheName);
 
 			const fetchFromNetwork = async (): Promise<Response | null> => {
@@ -71,12 +122,12 @@ self.addEventListener('fetch', (event) => {
 			if (!isAuthNavigation) {
 				const cached = await cache.match(event.request, { ignoreSearch: true });
 				if (cached?.ok && (await canUseCachedDocument(url.pathname))) {
-					event.waitUntil(fetchFromNetwork().catch(() => {}));
+					if (!forced) event.waitUntil(fetchFromNetwork().catch(() => {}));
 					return cached;
 				}
 			}
 
-			const fresh = await fetchFromNetwork();
+			const fresh = forced ? null : await fetchFromNetwork();
 			if (fresh) return fresh;
 
 			const cached = await cache.match(event.request, { ignoreSearch: true });
@@ -174,6 +225,9 @@ self.addEventListener('install', () => {
 
 self.addEventListener('message', (event) => {
 	if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+	if (event.data && event.data.type === 'SET_FORCE_OFFLINE') {
+		event.waitUntil(setForceOffline(event.data.value === true));
+	}
 });
 self.addEventListener('activate', (event) => {
 	event.waitUntil(
@@ -181,6 +235,7 @@ self.addEventListener('activate', (event) => {
 			await self.clients.claim();
 			// A new build changes chunk URLs, so old readiness markers are unsafe.
 			await clearAppReady();
+			await loadForceOffline();
 			const keep = new Set([
 				'pages-cache',
 				'pages-auth-cache',
