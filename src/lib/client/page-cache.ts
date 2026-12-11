@@ -2,6 +2,8 @@ export const PUBLIC_PAGE_CACHE = 'pages-cache';
 export const AUTH_PAGE_CACHE = 'pages-auth-cache';
 export const VIDEO_CACHE = 'video-cache-v2';
 const APP_ASSET_CACHE = 'app-assets';
+const OFFLINE_META_CACHE = 'offline-meta';
+const APP_READY_KEY = '/__offline-app-ready';
 
 const AUTH_PAGE_PATHS: readonly RegExp[] = [
 	/^\/bookmarks(?:\/|$)/,
@@ -45,6 +47,56 @@ export function isNavigationCacheable(pathname: string): boolean {
 
 export function pageCacheName(pathname: string): string {
 	return isAuthPage(pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
+}
+
+async function readReadyPages(): Promise<Set<string>> {
+	try {
+		const cache = await caches.open(OFFLINE_META_CACHE);
+		const response = await cache.match(APP_READY_KEY);
+		if (!response) return new Set();
+		const parsed: unknown = await response.json();
+		return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []);
+	} catch {
+		return new Set();
+	}
+}
+
+/**
+ * A cached HTML document is only safe to serve offline after SvelteKit's lazy
+ * route chunks are in Cache Storage. Otherwise hydration fails and the client
+ * reloads the same page forever. Warm/after-navigation mark pages as ready.
+ */
+export async function markPageAppReady(pathname: string): Promise<void> {
+	if (typeof caches === 'undefined' || !pathname.startsWith('/')) return;
+	try {
+		const ready = await readReadyPages();
+		if (ready.has(pathname)) return;
+		ready.add(pathname);
+		const cache = await caches.open(OFFLINE_META_CACHE);
+		await cache.put(
+			APP_READY_KEY,
+			new Response(JSON.stringify([...ready]), {
+				headers: { 'Content-Type': 'application/json' }
+			})
+		);
+	} catch {
+		// Readiness metadata is best-effort.
+	}
+}
+
+export async function isPageAppReady(pathname: string): Promise<boolean> {
+	if (typeof caches === 'undefined') return false;
+	return (await readReadyPages()).has(pathname);
+}
+
+export async function clearAppReady(): Promise<void> {
+	if (typeof caches === 'undefined') return;
+	try {
+		const cache = await caches.open(OFFLINE_META_CACHE);
+		await cache.delete(APP_READY_KEY);
+	} catch {
+		// Best-effort cleanup.
+	}
 }
 
 async function cacheAppAssets(html: string): Promise<void> {

@@ -10,7 +10,9 @@ import {
 	PUBLIC_PAGE_CACHE,
 	VIDEO_CACHE,
 	isAuthPage,
-	isNavigationCacheable
+	isNavigationCacheable,
+	isPageAppReady,
+	clearAppReady
 } from './lib/client/page-cache';
 
 const log = createLogger('SW');
@@ -62,9 +64,13 @@ self.addEventListener('fetch', (event) => {
 			// Auth pages must be network-first: a guest /subscription page can be
 			// cached in the auth cache, and serving it cache-first after login would
 			// leave the user on the guest layout.
+			// Never serve cached HTML whose SvelteKit chunks are not known to be
+			// cached: hydration would fail and the client would reload in a loop.
+			const canUseCachedDocument = (pathname: string) => isPageAppReady(pathname);
+
 			if (!isAuthNavigation) {
 				const cached = await cache.match(event.request, { ignoreSearch: true });
-				if (cached?.ok) {
+				if (cached?.ok && (await canUseCachedDocument(url.pathname))) {
 					event.waitUntil(fetchFromNetwork().catch(() => {}));
 					return cached;
 				}
@@ -74,7 +80,7 @@ self.addEventListener('fetch', (event) => {
 			if (fresh) return fresh;
 
 			const cached = await cache.match(event.request, { ignoreSearch: true });
-			if (cached?.ok) return cached;
+			if (cached?.ok && (await canUseCachedDocument(url.pathname))) return cached;
 
 			return new Response(offlineDocument, {
 				headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -173,6 +179,8 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			await self.clients.claim();
+			// A new build changes chunk URLs, so old readiness markers are unsafe.
+			await clearAppReady();
 			const keep = new Set([
 				'pages-cache',
 				'pages-auth-cache',
