@@ -28,6 +28,7 @@
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import { AUTH_PAGE_CACHE, cachePage, markPageAppReady } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
 
@@ -132,6 +133,10 @@
 	// the cached HTML (or the explicit offline fallback) instead.
 	async function probeServer(): Promise<void> {
 		if (!browser) return;
+		if (forceOffline.enabled) {
+			serverReachable = false;
+			return;
+		}
 		if (typeof navigator !== 'undefined' && !navigator.onLine) {
 			serverReachable = false;
 			return;
@@ -161,6 +166,7 @@
 	});
 
 	onMount(() => {
+		forceOffline.init();
 		initReduceMotion();
 		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
 			ValueChangeOverlay = module.default;
@@ -431,7 +437,12 @@
 	// Only the installed PWA keeps the whole site offline; in a regular tab the
 	// warm-up is available on demand from /admin/site?tab=settings.
 	$effect(() => {
-		if (!browser || !offlineWarmAllowed || !navigator.onLine) return;
+		if (forceOffline.enabled) serverReachable = false;
+		else if (browser && navigator.onLine) void probeServer();
+	});
+
+	$effect(() => {
+		if (!browser || !offlineWarmAllowed || forceOffline.enabled || !navigator.onLine) return;
 		// Respect Data Saver and metered connections: warming pages and cover
 		// images is useful, but not at the cost of the user's traffic.
 		const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
@@ -504,6 +515,10 @@
 		const onOnline = () => {
 			isOnline = true;
 			lastPrefetchedUserId = undefined;
+			if (forceOffline.enabled) {
+				serverReachable = false;
+				return;
+			}
 			if (offlineWarmAllowed) {
 				offlinePages.start(
 					Boolean(session.user?.id),
@@ -549,10 +564,10 @@
 	afterNavigate(async ({ from, to }) => {
 		isNavigating = false;
 		if (!to || typeof navigator === 'undefined') return;
-		if (navigator.onLine && (from || hadControllerWhenLoaded)) {
+		if (!forceOffline.enabled && navigator.onLine && (from || hadControllerWhenLoaded)) {
 			void markPageAppReady(to.url.pathname);
 		}
-		if (offlineWarmAllowed && navigator.onLine) {
+		if (offlineWarmAllowed && !forceOffline.enabled && navigator.onLine) {
 			await cachePage(to.url.pathname, Boolean(session.user?.id));
 		}
 	});
@@ -650,7 +665,13 @@
 						<button
 							type="button"
 							class="rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground transition hover:bg-primary/90"
-							onclick={() => offlinePages.resume()}
+							onclick={() => {
+								if (forceOffline.enabled) {
+									window.location.assign(resolve('/settings'));
+									return;
+								}
+								offlinePages.resume();
+							}}
 						>
 							Продолжить
 						</button>
