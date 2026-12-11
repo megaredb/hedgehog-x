@@ -227,6 +227,24 @@
 					const cache = await caches.open('pages-auth-cache');
 					await cache.put('/settings', response.clone());
 					await markPageAppReady('/settings');
+					// Cache every app asset this page already executed. A forced
+					// reload cannot hydrate without start/app/route chunks.
+					const assetCache = await caches.open('app-assets');
+					const assetUrls = new Set(
+						performance
+							.getEntriesByType('resource')
+							.map((entry) => entry.name)
+							.filter((url) => url.includes('/_app/immutable/'))
+					);
+					for (const url of [...assetUrls].slice(0, 120)) {
+						try {
+							if (await assetCache.match(url)) continue;
+							const asset = await fetch(url);
+							if (asset.ok) await assetCache.put(url, asset);
+						} catch {
+							// Best effort: the page may still load from HTTP cache.
+						}
+					}
 				}
 			} catch {
 				// The currently open page is still usable; the warm-up retries later.
