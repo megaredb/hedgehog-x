@@ -52,7 +52,7 @@
 	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
-	import { cachePage } from '$lib/client/page-cache';
+	import { cachePage, markPageAppReady } from '$lib/client/page-cache';
 	import type { SiteMirror } from '$lib/types/site';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
@@ -214,6 +214,7 @@
 			// Keep /settings available offline: it is the only place where the
 			// forced mode can be switched off after a reload.
 			await cachePage('/settings', true);
+			await markPageAppReady('/settings');
 		}
 		await forceOffline.set(enabled);
 		if (enabled) {
