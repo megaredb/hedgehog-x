@@ -117,10 +117,12 @@ self.addEventListener('fetch', (event) => {
 			// leave the user on the guest layout.
 			// Never serve cached HTML whose SvelteKit chunks are not known to be
 			// cached: hydration would fail and the client would reload in a loop.
-			// /settings is the escape hatch from forced offline mode: serve its
-			// cached HTML even if the app-ready marker was cleared by an SW update.
+			// In forced offline mode every cached page is considered usable: the
+			// user explicitly saved them and blocked the network themselves. The
+			// app-ready marker is only a stale-UI guard for implicit offline loads.
+			// /settings is always served as the escape hatch from the mode.
 			const canUseCachedDocument = (pathname: string) =>
-				pathname === '/settings' || isPageAppReady(pathname);
+				forced || pathname === '/settings' || isPageAppReady(pathname);
 
 			if (!isAuthNavigation) {
 				const cached = await cache.match(event.request, { ignoreSearch: true });
