@@ -268,6 +268,12 @@
 					onerror={() => handleVideoError(book, i)}
 					onloadeddata={() => markVideoReady(book, i)}
 					onplaying={() => markVideoReady(book, i)}
+					onended={() => {
+						const node = videoElements[i];
+						if (!node) return;
+						node.currentTime = 0;
+						if (isVideoPlaying && currentIndex === i) void node.play().catch(() => {});
+					}}
 					preload={isVideoPlaying && currentIndex === i ? 'auto' : 'none'}
 					loop
 					muted

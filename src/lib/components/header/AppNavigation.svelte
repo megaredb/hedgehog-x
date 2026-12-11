@@ -156,6 +156,11 @@
 			const delta = nextY - lastScrollY;
 			lastScrollY = nextY;
 			y = nextY;
+			// The home page is a full-screen showcase; keep its header visible.
+			if (page.url.pathname === '/') {
+				headerHidden = false;
+				return;
+			}
 			if (nextY < 96) headerHidden = false;
 			else if (delta > 6) headerHidden = true;
 			else if (delta < -6) headerHidden = false;
