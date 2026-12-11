@@ -51,6 +51,30 @@
 		revealTimers.set(book.id, timer);
 	}
 
+	// With preload="auto" the active video can finish loading before Svelte
+	// attaches the loadeddata listener. Poll readyState once for that case.
+	$effect(() => {
+		const index = currentIndex;
+		const book = books[index];
+		const video = videoElements[index];
+		if (!book || !video || readyVideoIds[book.id]) return;
+		let cancelled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const check = () => {
+			if (cancelled) return;
+			if (video.readyState >= 2) {
+				markVideoReady(book, index);
+				return;
+			}
+			timer = setTimeout(check, 100);
+		};
+		timer = setTimeout(check, 0);
+		return () => {
+			cancelled = true;
+			if (timer) clearTimeout(timer);
+		};
+	});
+
 	$effect(() => () => {
 		for (const timer of revealTimers.values()) clearTimeout(timer);
 		revealTimers.clear();
