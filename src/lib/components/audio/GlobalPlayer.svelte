@@ -20,7 +20,7 @@
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
-	import { Bookmark as BookmarkIcon, RotateCcw, X } from '@lucide/svelte';
+	import { Bookmark as BookmarkIcon, Gauge, RotateCcw, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 
@@ -166,6 +166,7 @@
 	});
 
 	let isBookmarkModalOpen = $state(false);
+	let isSpeedMenuOpen = $state(false);
 	let bookmarkTarget = $state<BookmarkEditorTarget | null>(null);
 	let isSavingBookmark = $state(false);
 	let isBookmarkSaved = $state(false);
@@ -713,8 +714,46 @@
 								</Tooltip.Root>
 								{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 								<AudioPlayer.SleepTimer class="flex" />
-								<AudioPlayer.Speed class="flex" />
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
+									onclick={() => (isSpeedMenuOpen = !isSpeedMenuOpen)}
+									aria-label={`Скорость ${Math.round(audioStore.playbackRate * 100)}%`}
+								>
+									<Gauge class="h-5 w-5" />
+									<span
+										class="absolute -right-0.5 -bottom-0.5 rounded bg-background px-0.5 text-[8px] font-semibold tabular-nums"
+									>
+										{Math.round(audioStore.playbackRate * 100)}%
+									</span>
+								</Button>
 							</div>
+
+							{#if isSpeedMenuOpen}
+								<div
+									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2"
+								>
+									<span class="mr-1 text-xs text-muted-foreground">Скорость</span>
+									{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
+										<button
+											type="button"
+											class="min-w-12 cursor-pointer rounded-lg px-2 py-1.5 font-mono text-xs tabular-nums transition {Math.abs(
+												audioStore.playbackRate - rate
+											) < 0.01
+												? 'bg-primary text-primary-foreground'
+												: 'bg-background text-foreground hover:bg-muted'}"
+											onclick={() => {
+												audioStore.setPlaybackRate(rate);
+												isSpeedMenuOpen = false;
+											}}
+										>
+											{Math.round(rate * 100)}%
+										</button>
+									{/each}
+								</div>
+							{/if}
 						{/if}
 
 						{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
