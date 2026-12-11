@@ -51,6 +51,8 @@
 	import { strings } from '$lib/constants/strings';
 	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { markPageAppReady } from '$lib/client/page-cache';
 	import type { SiteMirror } from '$lib/types/site';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
@@ -108,6 +110,8 @@
 		percentage: 0
 	});
 	let isClearModalOpen = $state(false);
+	let isOfflineResumeModalOpen = $state(false);
+	let isPwaStandalone = $state(false);
 	let isClearing = $state(false);
 
 	// Live Dexie queries
@@ -205,6 +209,74 @@
 		}
 	}
 
+	async function handleForceOfflineChange(enabled: boolean) {
+		if (enabled) {
+			// Keep /settings available offline: it is the only place where the
+			// forced mode can be switched off after a reload.
+			try {
+				const response = await fetch('/settings', {
+					headers: { accept: 'text/html' },
+					credentials: 'same-origin',
+					cache: 'no-store'
+				});
+				if (
+					response.ok &&
+					(response.headers.get('content-type') ?? '').includes('text/html') &&
+					typeof caches !== 'undefined'
+				) {
+					const cache = await caches.open('pages-auth-cache');
+					await cache.put('/settings', response.clone());
+					await markPageAppReady('/settings');
+					// Cache every app asset this page already executed. A forced
+					// reload cannot hydrate without start/app/route chunks.
+					const assetCache = await caches.open('app-assets');
+					const assetUrls = new Set(
+						performance
+							.getEntriesByType('resource')
+							.map((entry) => entry.name)
+							.filter((url) => url.includes('/_app/immutable/'))
+					);
+					for (const url of [...assetUrls].slice(0, 120)) {
+						try {
+							if (await assetCache.match(url)) continue;
+							const asset = await fetch(url);
+							if (asset.ok) await assetCache.put(url, asset);
+						} catch {
+							// Best effort: the page may still load from HTTP cache.
+						}
+					}
+				}
+			} catch {
+				// The currently open page is still usable; the warm-up retries later.
+			}
+		}
+		await forceOffline.set(enabled);
+		if (enabled) {
+			offlinePages.pause();
+			isOnline = false;
+			showToast('Офлайн-режим включён: приложение не обращается к сети');
+		} else {
+			isOnline = navigator.onLine;
+			showToast('Офлайн-режим выключен');
+		}
+	}
+
+	function handleResumeOfflineCache() {
+		if (forceOffline.enabled) {
+			isOfflineResumeModalOpen = true;
+			return;
+		}
+		offlinePages.resume();
+	}
+
+	async function handleConfirmOfflineResume() {
+		await forceOffline.set(false);
+		isOfflineResumeModalOpen = false;
+		isOnline = navigator.onLine;
+		offlinePages.resume();
+		showToast('Офлайн-режим выключен, сохранение продолжено');
+	}
+
 	// ── Handlers: Sync ───────────────────────────────────────────────────────
 	async function handleManualSync() {
 		if (!isOnline || isSyncing) return;
@@ -235,6 +307,19 @@
 		isOnline = false;
 		showToast('Нет подключения к сети');
 	}
+
+	onMount(() => {
+		forceOffline.init();
+		const standalone = window.matchMedia('(display-mode: standalone)');
+		const syncStandalone = () => {
+			isPwaStandalone =
+				standalone.matches ||
+				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+		};
+		syncStandalone();
+		standalone.addEventListener('change', syncStandalone);
+		return () => standalone.removeEventListener('change', syncStandalone);
+	});
 
 	onMount(async () => {
 		// Initialize state from audioStore / storage
@@ -521,6 +606,28 @@
 
 				<Separator />
 
+				{#if isPwaStandalone}
+					<div class="flex items-center justify-between gap-4">
+						<div class="space-y-0.5">
+							<label for="force-offline-toggle" class="cursor-pointer text-sm font-medium">
+								Офлайн-режим
+							</label>
+							<p class="text-xs text-muted-foreground">
+								Принудительно не обращаться к интернету. Работают только уже сохранённые данные;
+								если чего-то нет в кэше, запрос завершится ошибкой.
+							</p>
+						</div>
+						<Switch
+							id="force-offline-toggle"
+							checked={forceOffline.enabled}
+							onCheckedChange={handleForceOfflineChange}
+							aria-label="Офлайн-режим"
+						/>
+					</div>
+
+					<Separator />
+				{/if}
+
 				<!-- PWA page prefetch progress -->
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
@@ -571,7 +678,7 @@
 							variant="outline"
 							size="sm"
 							onclick={() =>
-								offlinePages.state.paused ? offlinePages.resume() : offlinePages.pause()}
+								offlinePages.state.paused ? handleResumeOfflineCache() : offlinePages.pause()}
 						>
 							{offlinePages.state.paused ? 'Продолжить' : 'Остановить'}
 						</Button>
@@ -720,6 +827,17 @@
 		</Card>
 	</div>
 </div>
+
+<!-- Resume PWA caching in forced offline mode -->
+<ConfirmModal
+	bind:open={isOfflineResumeModalOpen}
+	title="Выключить офлайн-режим?"
+	description="Чтобы продолжить сохранение данных для PWA, приложению нужен интернет. Офлайн-режим будет выключен."
+	confirmLabel="Выключить и продолжить"
+	cancelLabel="Отмена"
+	onConfirm={handleConfirmOfflineResume}
+	onCancel={() => (isOfflineResumeModalOpen = false)}
+/>
 
 <!-- Cache clear confirmation modal -->
 <ConfirmModal
