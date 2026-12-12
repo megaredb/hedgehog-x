@@ -4,7 +4,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import type { AdminChapter } from './types';
+	import type { AdminChapterOption } from './types';
 
 	interface TimingRow {
 		chapterId: string;
@@ -12,7 +12,7 @@
 	}
 
 	interface Props {
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		timings?: TimingRow[];
 		onchange?: (rows: TimingRow[]) => void;
 	}

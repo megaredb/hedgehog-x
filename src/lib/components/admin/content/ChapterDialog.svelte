@@ -31,7 +31,12 @@
 	import { formatBytes } from '$lib/utils/format';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { buildTelegramAnnouncement } from '$lib/admin/content-helpers';
-	import type { AdminArchiveTrack, AdminAudioVersion, AdminChapter } from './types';
+	import type {
+		AdminArchiveTrack,
+		AdminAudioVersion,
+		AdminChapter,
+		AdminChapterOption
+	} from './types';
 
 	interface Props {
 		chapter?: AdminChapter | null;
@@ -43,7 +48,7 @@
 		volumeTitle: string;
 		tracks: AdminArchiveTrack[];
 		audioVersions: AdminAudioVersion[];
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		onClose: () => void;
 		onSaved: (chapterId: string) => void;
 		onToast: (kind: 'success' | 'error', text: string) => void;

@@ -287,8 +287,8 @@
 		</div>
 	{/each}
 
-	<!-- Dark gradient overlay for text readability -->
+	<!-- Gradient overlay tuned for both light and dark modes -->
 	<div
-		class="pointer-events-none absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/10"
+		class="pointer-events-none absolute inset-0 bg-linear-to-t from-background/95 via-background/35 to-transparent dark:from-background dark:via-background/60 dark:to-background/10"
 	></div>
 </div>

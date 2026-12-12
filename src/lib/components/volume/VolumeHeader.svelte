@@ -13,6 +13,7 @@
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
 	import { formatBytes, formatStatNumber, formatVolumeLabel } from '$lib/utils/format';
+	import { pluralRu } from '$lib/utils/plural';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
 	import { Button } from '$lib/components/ui/button';
@@ -458,14 +459,14 @@
 					{#if volume?.status === 'completed'}
 						<Badge
 							variant="secondary"
-							class="border-emerald-500/20 bg-emerald-500/10 text-xs text-emerald-300"
+							class="border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
 						>
 							Завершен
 						</Badge>
 					{:else}
 						<Badge
 							variant="secondary"
-							class="border-amber-500/20 bg-amber-500/10 text-xs text-amber-600"
+							class="border-amber-500/30 bg-amber-500/15 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
 						>
 							Выходит
 						</Badge>
@@ -491,7 +492,9 @@
 						>
 							<BookOpen class="h-3.5 w-3.5 shrink-0 text-primary" />
 							<span class="font-semibold text-foreground">{chapters.length}</span>
-							<span class="text-muted-foreground">глав</span>
+							<span class="text-muted-foreground"
+								>{pluralRu(chapters.length, 'глава', 'главы', 'глав')}</span
+							>
 						</div>
 						<div
 							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
@@ -510,7 +513,7 @@
 						</div>
 						<button
 							type="button"
-							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40"
+							class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40 sm:min-h-0"
 							onclick={() => (showFullLikes = !showFullLikes)}
 							title={showFullLikes ? 'Показать сокращённо' : 'Показать полностью'}
 							aria-pressed={showFullLikes}
@@ -521,13 +524,19 @@
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? compactNumber(totalLikes, showFullLikes) : '—'}
 							</span>
-							<span class="text-muted-foreground">лайков</span>
+							<span class="text-muted-foreground">
+								{statsLoaded && !showFullLikes && totalLikes >= 1000
+									? 'лайков'
+									: pluralRu(Math.floor(totalLikes), 'лайк', 'лайка', 'лайков')}
+							</span>
 						</button>
 						<button
 							type="button"
-							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40"
+							class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40 sm:min-h-0"
 							onclick={() => (showFullTime = !showFullTime)}
-							title={showFullTime ? 'Показать сокращённо' : 'Показать полностью'}
+							title={'Общее время прослушивания тома (' +
+								(showFullTime ? 'показать сокращённо' : 'показать полностью') +
+								')'}
 							aria-pressed={showFullTime}
 						>
 							<span class="sr-only">Всего прослушано:</span>
@@ -535,6 +544,7 @@
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? formatOverallTime(totalListenedSeconds, showFullTime) : '—'}
 							</span>
+							<span class="text-muted-foreground">слушали</span>
 						</button>
 						{#if defaultVolumeSizeBytes > 0}
 							<div
@@ -557,7 +567,8 @@
 					<Button
 						variant="outline"
 						size="sm"
-						class="gap-1.5 shadow-sm {isFullyDownloaded && availableVersions.length <= 1
+						class="min-h-11 gap-1.5 shadow-sm sm:min-h-9 {isFullyDownloaded &&
+						availableVersions.length <= 1
 							? 'border-emerald-500/30 text-emerald-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-emerald-400'
 							: ''}"
 						onclick={openDownloadManager}
@@ -587,7 +598,7 @@
 				<Button
 					variant="ghost"
 					size="sm"
-					class="gap-1.5 text-muted-foreground hover:text-foreground"
+					class="min-h-11 gap-1.5 text-muted-foreground hover:text-foreground sm:min-h-9"
 					onclick={handleShare}
 					aria-label="Поделиться томом или таймкодом"
 				>

@@ -12,13 +12,13 @@
 	import { Label } from '$lib/components/ui/label';
 	import { TriangleAlert } from '@lucide/svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import type { AdminChapter, AdminIllustration } from './types';
+	import type { AdminChapterOption, AdminIllustration } from './types';
 
 	interface Props {
 		illustration?: AdminIllustration | null;
 		volumeId: string;
 		nextSortOrder: number;
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		timings?: Array<{ chapterId: string; showAtSeconds: number }>;
 		onClose: () => void;
 		onSaved: (illustrationId: string) => void;

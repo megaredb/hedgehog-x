@@ -60,6 +60,7 @@ export default defineConfig({
 
 		SvelteKitPWA({
 			strategies: 'injectManifest',
+			injectRegister: null,
 			srcDir: 'src',
 			filename: 'service-worker.ts',
 
@@ -131,8 +132,8 @@ export default defineConfig({
 	],
 	server: {
 		allowedHosts: [
-			'hedgehog-inc.localhost',
-			'preview.hedgehog-inc.localhost',
+			'.hedgehog-inc.localhost',
+			'.hedgehog-inc.one',
 			'6b4veh-138-124-9-161.a.2na.am',
 			'.serveousercontent.com'
 		]

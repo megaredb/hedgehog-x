@@ -46,7 +46,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0053). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0054). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -89,13 +89,13 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 346 unit                     | Логика                            |
+| `pnpm test:unit`           | 365 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0053                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0054                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -140,6 +140,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 | PWA            | `service-worker.ts`, `client/page-cache.ts`, `vite.config.ts`                                   |
 | R2             | `server/storage/r2.ts`, `admin/content`, `admin/broadcasts`                                     |
 | Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`             |
+| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`           |
+| Настройки/Sync | `lib/settings/preferences.ts`, `client/ui-cookies.ts`, `client/services/preferencesSync.ts`     |
 | Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                              |
 
 ## 6. Код
@@ -247,7 +249,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
   (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`,
   иначе они не сохранятся. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
-- No pagination content/users; limit search.
+- Не размещать не-пагинируемые админ-списки: `admin/users` — SQL-пагинация по 25,
+  `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
 - PROJECT_MAP/ARCHITECTURE §9.
 
 ### 7.8. Трансляции
@@ -314,7 +317,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (346).
+- [ ] `pnpm test:unit` (365).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -336,7 +339,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 3. `chapters.published` default false; забытая публикация скрывает главу.
 4. `buildDailyStatId`: 34 символа для default-версии, 42 — для именованной; не хардкодить длину.
 5. `syncBookDetails` — `Promise.all`, не атомарно.
-6. Admin content/users без пагинации; поиск limit 20/30.
+6. `admin/users` использует SQL-пагинацию по 25 записей, `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
    `saveRecording && publishedAt`.
 8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.

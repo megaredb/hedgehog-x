@@ -1,0 +1,140 @@
+# Parameterized Docker Compose stack for Dokploy / Coolify
+# Deploy one stack per environment (dev, test, prod) using its matching .env.* template.
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hedgehog}
+      POSTGRES_USER: ${POSTGRES_USER:-hedgehog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - internal
+
+  app:
+    image: ghcr.io/megaredb/hedgehog-x:${APP_IMAGE_TAG:-prod-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      SHUTDOWN_TIMEOUT: 30
+      BODY_SIZE_LIMIT: 550M
+      DATABASE_URL: postgres://${POSTGRES_USER:-hedgehog}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-hedgehog}
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: 1
+      APP_HOST: ${APP_HOST:?APP_HOST is required}
+      APP_HOST_RU: ${APP_HOST_RU:?APP_HOST_RU is required}
+      BETTER_AUTH_ALLOWED_HOSTS: ${BETTER_AUTH_ALLOWED_HOSTS:?BETTER_AUTH_ALLOWED_HOSTS is required}
+      BETTER_AUTH_FALLBACK_URL: ${BETTER_AUTH_FALLBACK_URL:?BETTER_AUTH_FALLBACK_URL is required}
+      BETTER_AUTH_COOKIE_DOMAIN: ${BETTER_AUTH_COOKIE_DOMAIN:-.hedgehog-inc.one}
+      BETTER_AUTH_COOKIE_PREFIX: ${BETTER_AUTH_COOKIE_PREFIX:-hedgehog}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      DISALLOW_INDEXING: ${DISALLOW_INDEXING:-false}
+      PRIMARY_FILES_HOST: ${PRIMARY_FILES_HOST:-}
+      RU_FILES_HOST: ${RU_FILES_HOST:-}
+      MEDIA_DIRECT_BASE_URL: ${MEDIA_DIRECT_BASE_URL:-}
+      MEDIA_CACHE_DIR: ${MEDIA_CACHE_DIR:-/tmp/hedgehog-media}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_OIDC_CLIENT_ID: ${TELEGRAM_OIDC_CLIENT_ID:-}
+      TELEGRAM_OIDC_CLIENT_SECRET: ${TELEGRAM_OIDC_CLIENT_SECRET:-}
+      TELEGRAM_SUBSCRIPTION_CHAT_ID: ${TELEGRAM_SUBSCRIPTION_CHAT_ID:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      DISCORD_SUBSCRIBER_ROLE_IDS: ${DISCORD_SUBSCRIBER_ROLE_IDS:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      TON_RUB_RATE: ${TON_RUB_RATE:-}
+      TONCENTER_API_KEY: ${TONCENTER_API_KEY:-}
+      CRYPTO_DONATIONS_POLL_MS: ${CRYPTO_DONATIONS_POLL_MS:-120000}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      PUBLIC_UMAMI_HOST: ${PUBLIC_UMAMI_HOST:-}
+      PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
+    expose:
+      - '3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 35s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+  # Reverse proxy for RU media domain (ru-files / ru-dev-files / ru-test-files -> *-files R2 CDN).
+  # Point Dokploy/Coolify domain routing for $RU_FILES_HOST to port 8080 on this service.
+  files-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    environment:
+      PRIMARY_FILES_HOST: ${PRIMARY_FILES_HOST:-files.hedgehog-inc.one}
+      RU_FILES_HOST: ${RU_FILES_HOST:-ru-files.hedgehog-inc.one}
+      APP_HOST: ${APP_HOST:-hedgehog-inc.one}
+      APP_HOST_RU: ${APP_HOST_RU:-ru.hedgehog-inc.one}
+    volumes:
+      - ./files-proxy.nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    command:
+      [
+        'sh',
+        '-c',
+        "envsubst '$${PRIMARY_FILES_HOST} $${RU_FILES_HOST} $${APP_HOST} $${APP_HOST_RU}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"
+      ]
+    expose:
+      - '8080'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/_health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  umami:
+    profiles: ['analytics']
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-hedgehog}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${UMAMI_DB:-umami}
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET is required when analytics profile is enabled}
+    expose:
+      - '3000'
+    networks:
+      - internal
+
+volumes:
+  db_data:
+
+networks:
+  internal:

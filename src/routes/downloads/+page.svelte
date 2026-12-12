@@ -233,9 +233,15 @@
 			</span>
 		{/if}
 	</div>
-	<p class="mb-8 text-muted-foreground">
+	<p class="mb-3 text-muted-foreground">
 		Менеджер загрузок. Здесь вы можете управлять сохраненными аудиокнигами для
 		оффлайн-прослушивания.
+	</p>
+	<p
+		class="mb-8 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground"
+	>
+		Скачанные главы (OPFS) и офлайн-кэш браузера привязаны к текущему домену. Прогресс, закладки,
+		история и настройки синхронизируются с вашим аккаунтом автоматически на любом зеркале.
 	</p>
 
 	<!-- Active download queue -->

@@ -10,11 +10,15 @@ import {
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
 	getBroadcastIllustrations,
+	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
+	listActiveBroadcastMutes,
 	listMessages,
+	loadPinnedBroadcastMessage,
 	syncBroadcast
 } from '$lib/server/broadcasts';
+import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
@@ -92,7 +96,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			]
 		: [];
 	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
-	const canManage = isAdmin || (isHost && subscribed);
+	const canManage =
+		isAdmin ||
+		(isHost &&
+			currentUser != null &&
+			(await canManageCommunityBroadcast(currentUser.id, currentUser.role)));
+	const [pinnedMessage, myMute, mutedUsers] = await Promise.all([
+		canWatch ? loadPinnedBroadcastMessage(state.id, state.pinnedMessageId) : Promise.resolve(null),
+		currentUser
+			? getMyBroadcastMute(state.id, currentUser.id, state.endedAt)
+			: Promise.resolve(null),
+		canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([])
+	]);
 	const hostBookmarks = state.hostUserId
 		? await db
 				.select({
@@ -122,6 +137,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chatEnabled: state.chatEnabled,
 		chatOpen: canReadChat,
 		messages,
+		pinnedMessage,
+		myMute,
+		mutedUsers,
 		hasMoreMessages,
 		viewersCount,
 		participants,

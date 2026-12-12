@@ -2,7 +2,24 @@ import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastListeners, broadcastViews } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
+import { sanitizeDisplayName } from '$lib/utils/display-name';
 import { setBoundedCache } from './broadcast-cache';
+
+function mapParticipantRow(row: {
+	id: string;
+	name: string;
+	customName: string | null;
+	image: string | null;
+	customAvatar: string | null;
+	telegramAvatar: string | null;
+	discordAvatar: string | null;
+}): BroadcastParticipant {
+	return {
+		id: row.id,
+		name: sanitizeDisplayName(row.customName?.trim() || row.name),
+		image: row.customAvatar?.trim() || row.image || row.telegramAvatar || row.discordAvatar || null
+	};
+}
 
 export const ACTIVE_LISTENER_WINDOW_MS = 30_000;
 const MAX_LISTENER_COUNT_CACHE = 500;
@@ -40,8 +57,16 @@ export async function activeBroadcastParticipants(
 	now = new Date()
 ): Promise<BroadcastParticipant[]> {
 	const since = new Date(now.getTime() - ACTIVE_LISTENER_WINDOW_MS);
-	return db
-		.select({ id: user.id, name: user.name, image: user.image })
+	const rows = await db
+		.select({
+			id: user.id,
+			name: user.name,
+			customName: user.customName,
+			image: user.image,
+			customAvatar: user.customAvatar,
+			telegramAvatar: user.telegramAvatar,
+			discordAvatar: user.discordAvatar
+		})
 		.from(broadcastListeners)
 		.innerJoin(user, eq(user.id, broadcastListeners.userId))
 		.where(
@@ -53,19 +78,37 @@ export async function activeBroadcastParticipants(
 		)
 		.orderBy(asc(user.name))
 		.limit(100);
+	return rows.map(mapParticipantRow);
 }
 
 export async function broadcastViewerParticipants(
 	broadcastId: string
 ): Promise<BroadcastParticipant[]> {
-	return db
-		.select({ id: user.id, name: user.name, image: user.image })
+	const rows = await db
+		.select({
+			id: user.id,
+			name: user.name,
+			customName: user.customName,
+			image: user.image,
+			customAvatar: user.customAvatar,
+			telegramAvatar: user.telegramAvatar,
+			discordAvatar: user.discordAvatar
+		})
 		.from(broadcastViews)
 		.innerJoin(user, eq(user.id, broadcastViews.userId))
 		.where(eq(broadcastViews.broadcastId, broadcastId))
-		.groupBy(user.id, user.name, user.image)
+		.groupBy(
+			user.id,
+			user.name,
+			user.customName,
+			user.image,
+			user.customAvatar,
+			user.telegramAvatar,
+			user.discordAvatar
+		)
 		.orderBy(asc(user.name))
 		.limit(100);
+	return rows.map(mapParticipantRow);
 }
 
 export async function touchListener(

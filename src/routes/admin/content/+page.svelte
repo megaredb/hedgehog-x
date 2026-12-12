@@ -40,6 +40,7 @@
 		TableHeader,
 		TableRow
 	} from '$lib/components/ui/table';
+	import { PaginationBar } from '$lib/components/ui/pagination';
 	import { cn } from '$lib/utils';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
@@ -189,10 +190,11 @@
 		{ value: 'duration', label: 'По длительности' },
 		{ value: 'updated', label: 'По обновлению' }
 	] as const;
-	function updateSortQuery(values: Record<string, string>): void {
+	function updateSortQuery(values: Record<string, string | null>): void {
 		const url = new URL(page.url);
 		for (const [key, value] of Object.entries(values)) {
-			url.searchParams.set(key, value);
+			if (value === null || value === '') url.searchParams.delete(key);
+			else url.searchParams.set(key, value);
 		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(resolve('/admin/content') + url.search + url.hash, {
@@ -246,24 +248,20 @@
 		}
 		return map;
 	});
-	const totalDuration = $derived(
-		data.chapters.reduce((sum, chapter) => sum + chapter.durationSeconds, 0)
-	);
+	const totalDuration = $derived(data.totalDuration);
 	const chapterDialogChapter = $derived(
 		chapterDialogId && chapterDialogId !== 'new'
 			? (data.chapters.find((chapter) => chapter.id === chapterDialogId) ?? null)
 			: null
 	);
-	const nextIllustrationSort = $derived(
-		data.illustrations.reduce((max, illustration) => Math.max(max, illustration.sortOrder), 0) + 1
-	);
+	const nextIllustrationSort = $derived(data.nextIllustrationSort);
 	interface IllustrationTimingInfo {
 		chapterNumber: number;
 		chapterTitle: string;
 		showAtSeconds: number;
 	}
 	const illustrationTimingsById = $derived.by(() => {
-		const chaptersById = new SvelteMap(data.chapters.map((chapter) => [chapter.id, chapter]));
+		const chaptersById = new SvelteMap(data.chapterOptions.map((chapter) => [chapter.id, chapter]));
 		const map = new SvelteMap<string, IllustrationTimingInfo>();
 		for (const timing of data.chapterIllustrationTimings) {
 			const chapter = chaptersById.get(timing.chapterId);
@@ -601,8 +599,15 @@
 		q?: string | null;
 	}) {
 		const url = new URL(page.url);
+		const sameVolume =
+			(params.book ?? null) === (selectedBook?.id ?? null) &&
+			(params.volume ?? null) === (selectedVolume?.id ?? null);
 		for (const key of ['book', 'volume', 'tab', 'edit', 'chapter', 'new', 'q']) {
 			url.searchParams.delete(key);
+		}
+		if (!sameVolume) {
+			url.searchParams.delete('cpage');
+			url.searchParams.delete('ipage');
 		}
 		if (params.book) url.searchParams.set('book', params.book);
 		if (params.volume) url.searchParams.set('volume', params.volume);
@@ -1654,17 +1659,17 @@
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<Disc3 class="h-3 w-3" />
-											{data.chapters.length}
-											{plural(data.chapters.length, ['глава', 'главы', 'глав'])}
+											{selectedVolume.chapterCount}
+											{plural(selectedVolume.chapterCount, ['глава', 'главы', 'глав'])}
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<Archive class="h-3 w-3" />
-											{data.tracks.length} в архиве
+											{selectedVolume.archiveCount} в архиве
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<ImageIcon class="h-3 w-3" />
-											{data.illustrations.length}
-											{plural(data.illustrations.length, [
+											{selectedVolume.illustrationCount}
+											{plural(selectedVolume.illustrationCount, [
 												'иллюстрация',
 												'иллюстрации',
 												'иллюстраций'
@@ -1712,7 +1717,8 @@
 						>
 							<Disc3 class="h-3.5 w-3.5" />
 							Главы
-							<span class="font-mono text-[10px] text-muted-foreground">{data.chapters.length}</span
+							<span class="font-mono text-[10px] text-muted-foreground"
+								>{selectedVolume.chapterCount}</span
 							>
 						</button>
 						<button
@@ -1728,7 +1734,7 @@
 							<ImageIcon class="h-3.5 w-3.5" />
 							Иллюстрации
 							<span class="font-mono text-[10px] text-muted-foreground">
-								{data.illustrations.length}
+								{selectedVolume.illustrationCount}
 							</span>
 						</button>
 						<button
@@ -1755,8 +1761,8 @@
 										Главы
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
-										{data.chapters.length}
-										{plural(data.chapters.length, ['глава', 'главы', 'глав'])} · {formatDuration(
+										{selectedVolume.chapterCount}
+										{plural(selectedVolume.chapterCount, ['глава', 'главы', 'глав'])} · {formatDuration(
 											totalDuration
 										)} общей длительности
 									</CardDescription>
@@ -1764,7 +1770,7 @@
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
 										bind:value={chapterSort}
-										onchange={() => updateSortQuery({ csort: chapterSort })}
+										onchange={() => updateSortQuery({ csort: chapterSort, cpage: null })}
 										aria-label="Сортировка глав"
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
@@ -1783,7 +1789,7 @@
 											: 'Главы: по убыванию'}
 										onclick={() => {
 											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
-											updateSortQuery({ cdir: chapterDirection });
+											updateSortQuery({ cdir: chapterDirection, cpage: null });
 										}}
 									>
 										{#if chapterDirection === 'asc'}
@@ -1928,6 +1934,17 @@
 											{/each}
 										</TableBody>
 									</Table>
+									{#if data.chapterPagination.total > data.chapterPagination.pageSize}
+										<div class="border-t border-border/50 px-4 py-1">
+											<PaginationBar
+												totalItems={data.chapterPagination.total}
+												currentPage={data.chapterPagination.page}
+												pageSize={data.chapterPagination.pageSize}
+												onPageChange={(nextPage) =>
+													updateSortQuery({ cpage: nextPage <= 1 ? null : String(nextPage) })}
+											/>
+										</div>
+									{/if}
 								{/if}
 							</CardContent>
 						</Card>
@@ -2110,6 +2127,17 @@
 											</div>
 										{/each}
 									</div>
+									{#if data.illustrationPagination.total > data.illustrationPagination.pageSize}
+										<div class="mt-4 border-t border-border/50 pt-2">
+											<PaginationBar
+												totalItems={data.illustrationPagination.total}
+												currentPage={data.illustrationPagination.page}
+												pageSize={data.illustrationPagination.pageSize}
+												onPageChange={(nextPage) =>
+													updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
+											/>
+										</div>
+									{/if}
 								{/if}
 							</CardContent>
 						</Card>
@@ -2188,7 +2216,7 @@
 			volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolumeLabel}
 			tracks={chapterDialogChapter ? (tracksByChapter[chapterDialogChapter.id] ?? []) : []}
 			audioVersions={data.audioVersions}
-			chapters={data.chapters}
+			chapters={data.chapterOptions}
 			onClose={() => (chapterDialogId = null)}
 			onSaved={handleChapterSaved}
 			onToast={notify}
@@ -2202,7 +2230,7 @@
 		illustration={illustrationDialog.illustration}
 		volumeId={selectedVolume.id}
 		nextSortOrder={nextIllustrationSort}
-		chapters={data.chapters}
+		chapters={data.chapterOptions}
 		timings={illustrationDialog.illustration
 			? data.chapterIllustrationTimings
 					.filter((timing) => timing.illustrationId === dialogIllustrationId)

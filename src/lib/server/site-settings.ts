@@ -269,7 +269,21 @@ const mirrorsCache = createSettingsCache<SiteMirror[]>({
 		value && typeof value === 'object' && 'mirrors' in value
 			? (value as { mirrors?: unknown }).mirrors
 			: value,
-	toStored: (value) => ({ mirrors: value })
+	toStored: (value) => ({ mirrors: value }),
+	afterLoad: (mirrors) => {
+		const primaryHost = cleanHost(process.env.PRIMARY_FILES_HOST);
+		const ruHost = cleanHost(process.env.RU_FILES_HOST);
+		for (const mirror of mirrors) {
+			if (primaryHost && mirror.autoRole === 'default') {
+				mirror.host = primaryHost;
+				mirror.description = `${primaryHost} (основной CDN)`;
+			}
+			if (ruHost && mirror.autoRole === 'ru') {
+				mirror.host = ruHost;
+				mirror.description = `${ruHost} (RU-прокси)`;
+			}
+		}
+	}
 });
 
 export function loadMirrors(force = false): Promise<SiteMirror[]> {

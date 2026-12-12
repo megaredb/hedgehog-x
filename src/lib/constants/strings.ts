@@ -43,7 +43,7 @@ export const strings = {
 		support: 'Поддержать',
 		donors: 'Топ донаторов',
 		subscription: 'Подписка',
-		about: 'О проекте',
+		about: 'О сайте',
 		profile: 'Профиль',
 		settings: 'Настройки',
 		admin: 'Панель управления',

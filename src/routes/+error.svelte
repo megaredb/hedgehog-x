@@ -16,7 +16,13 @@
 		{page.status === 404 ? 'Страница не найдена' : 'Не удалось открыть страницу'}
 	</h1>
 	<p class="mt-3 max-w-md text-muted-foreground">
-		{page.error?.message ?? 'Попробуйте вернуться на главную или обновить страницу.'}
+		{page.status === 404 &&
+		(!page.error?.message ||
+			page.error.message === 'Not Found' ||
+			page.error.message === 'Страница не найдена' ||
+			page.error.message === 'Внутренняя ошибка сервера')
+			? 'Запрашиваемая страница не найдена или была удалена.'
+			: (page.error?.message ?? 'Попробуйте вернуться на главную или обновить страницу.')}
 	</p>
 	<a
 		href={resolve('/')}

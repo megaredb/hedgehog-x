@@ -10,6 +10,7 @@ import {
 	volumes
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
+import { sanitizeDisplayName } from '$lib/utils/display-name';
 import {
 	broadcastKind,
 	broadcastPlaybackPosition,
@@ -41,6 +42,8 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			saveRecording: broadcasts.saveRecording,
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
+			chatSlowModeSeconds: broadcasts.chatSlowModeSeconds,
+			pinnedMessageId: broadcasts.pinnedMessageId,
 			publishedAt: broadcasts.publishedAt,
 			versionId: broadcasts.versionId,
 			versionTitle: audioVersions.label,
@@ -48,6 +51,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			versionDurationSeconds: chapterAudioVersions.durationSeconds,
 			hostUserId: broadcasts.hostUserId,
 			hostName: user.name,
+			hostCustomName: user.customName,
 			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
 			playbackUpdatedAt: broadcasts.playbackUpdatedAt,
 			playbackPlaying: broadcasts.playbackPlaying,
@@ -77,8 +81,12 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		.where(eq(broadcasts.id, id))
 		.limit(1);
 	if (!row) return null;
+	const resolvedHostName = row.hostUserId
+		? sanitizeDisplayName(row.hostCustomName?.trim() || row.hostName)
+		: null;
 	return {
 		...row,
+		hostName: resolvedHostName,
 		audioUrl: row.versionAudioUrl ?? row.audioUrl,
 		durationSeconds: row.versionDurationSeconds ?? row.durationSeconds,
 		coverUrl: row.coverUrl || row.volumeCoverUrl || null

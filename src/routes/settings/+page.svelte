@@ -50,6 +50,9 @@
 	} from './settings-helpers';
 	import { strings } from '$lib/constants/strings';
 	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
+	import { enqueuePreferencesUpdate } from '$lib/client/services/preferencesSync';
+	import { getPairedMirrorUrl, isRuHost } from '$lib/utils/mirror';
+	import { pluralRu } from '$lib/utils/plural';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { markPageAppReady } from '$lib/client/page-cache';
@@ -65,6 +68,9 @@
 
 	// ── State: Mirror & Network ──────────────────────────────────────────────
 	let mirrorPref = $state<MirrorPreference>('auto');
+	let isSwitchingMirror = $state(false);
+	const pairedMirrorUrl = $derived(getPairedMirrorUrl(page.url.href));
+	const currentHostIsRu = $derived(isRuHost(page.url.hostname));
 
 	function handleMirrorKeydown(event: KeyboardEvent) {
 		const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -175,6 +181,7 @@
 	function handleReduceMotionChange(enabled: boolean) {
 		reduceMotion = enabled;
 		setStoredReduceMotion(enabled);
+		void enqueuePreferencesUpdate({ reduceMotion: enabled });
 		showToast(enabled ? 'Анимации уменьшены' : 'Анимации включены');
 	}
 
@@ -189,6 +196,22 @@
 		mirrorPref = pref;
 		setMirrorPreference(pref);
 		showToast(`Источник CDN: ${mirrorOptions.find((m) => m.value === pref)?.label ?? pref}`);
+	}
+
+	async function handleSwitchWebMirror() {
+		if (!pairedMirrorUrl || isSwitchingMirror) return;
+		isSwitchingMirror = true;
+		try {
+			await performManualSync();
+			const [{ progressSync }, { broadcastProgressSync }] = await Promise.all([
+				import('$lib/client/services/progressSync.svelte'),
+				import('$lib/client/services/broadcastProgressSync')
+			]);
+			await Promise.allSettled([progressSync.flushImmediately(), broadcastProgressSync.flush()]);
+		} catch {
+			// Best effort flush before navigating to the paired domain.
+		}
+		window.location.assign(pairedMirrorUrl);
 	}
 
 	// ── Handlers: Cache ──────────────────────────────────────────────────────
@@ -570,6 +593,37 @@
 						{activeHost}
 					</Badge>
 				</div>
+
+				{#if pairedMirrorUrl}
+					<div
+						class="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div class="space-y-1">
+							<p class="text-sm font-medium">
+								{currentHostIsRu ? 'Основной домен сайта' : 'Российское зеркало сайта'}
+							</p>
+							<p class="text-xs text-muted-foreground">
+								Авторизация, прогресс, закладки, история и настройки перенесутся автоматически.
+								Скачанные главы (OPFS) и кэш PWA привязаны к текущему домену.
+							</p>
+						</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="shrink-0"
+							disabled={isSwitchingMirror}
+							onclick={handleSwitchWebMirror}
+						>
+							<ArrowUpDown class="mr-2 size-4" />
+							{isSwitchingMirror
+								? 'Переключение...'
+								: currentHostIsRu
+									? 'Перейти на основной домен'
+									: 'Перейти на RU-зеркало'}
+						</Button>
+					</div>
+				{/if}
 			</CardContent>
 		</Card>
 
@@ -695,16 +749,13 @@
 							<span class="text-sm font-medium">Офлайн-главы в базе данных</span>
 						</div>
 						<p class="text-xs text-muted-foreground">
-							Сохранено для прослушивания без подключения к сети
+							Сохранено для прослушивания без подключения к сети на домене {page.url.hostname} (скачанные
+							файлы OPFS и кэш PWA не переносятся между основным доменом и RU-зеркалом)
 						</p>
 					</div>
 					<Badge variant="secondary" class="w-fit font-mono text-xs">
 						{downloadsCountQuery.data}
-						{downloadsCountQuery.data === 1
-							? 'глава'
-							: downloadsCountQuery.data >= 2 && downloadsCountQuery.data <= 4
-								? 'главы'
-								: 'глав'}
+						{pluralRu(downloadsCountQuery.data, 'глава', 'главы', 'глав')}
 					</Badge>
 				</div>
 

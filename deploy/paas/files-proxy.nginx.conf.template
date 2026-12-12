@@ -1,0 +1,41 @@
+map $http_origin $hedgehog_cors_origin {
+    default "";
+    "https://${APP_HOST}" "https://${APP_HOST}";
+    "https://${APP_HOST_RU}" "https://${APP_HOST_RU}";
+}
+
+server {
+    listen 8080;
+    server_name ${RU_FILES_HOST} _;
+
+    resolver 1.1.1.1 8.8.8.8 valid=60s ipv6=off;
+
+    location = /_health {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location / {
+        proxy_pass https://${PRIMARY_FILES_HOST};
+        proxy_http_version 1.1;
+        proxy_set_header Host ${PRIMARY_FILES_HOST};
+        proxy_set_header Connection "";
+        proxy_set_header Range $http_range;
+        proxy_set_header If-Range $http_if_range;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${PRIMARY_FILES_HOST};
+
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Methods;
+        add_header Access-Control-Allow-Origin $hedgehog_cors_origin always;
+        add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+        add_header Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges" always;
+        add_header Vary "Origin" always;
+
+        if ($request_method = OPTIONS) {
+            return 204;
+        }
+    }
+}

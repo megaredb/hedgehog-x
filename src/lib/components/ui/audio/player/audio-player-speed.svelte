@@ -57,6 +57,7 @@
 			<!-- Fast reset to 100% button -->
 			<button
 				type="button"
+				title="Сбросить скорость на 100%"
 				aria-label="Сбросить скорость на 100%"
 				class="cursor-pointer font-mono text-xs tabular-nums transition-colors hover:text-primary"
 				onclick={resetSpeed}
@@ -64,7 +65,7 @@
 				{speedPercent}%
 			</button>
 
-			<Gauge class="size-4 opacity-60" />
+			<Gauge class="size-4 opacity-60" aria-hidden="true" />
 
 			<Slider
 				type="single"
@@ -81,14 +82,7 @@
 				}}
 			/>
 
-			<button
-				type="button"
-				aria-label="Сбросить скорость на 100%"
-				class="shrink-0 cursor-pointer opacity-60 transition-opacity hover:opacity-100"
-				onclick={resetSpeed}
-			>
-				<Gauge class="size-4 -scale-x-100" />
-			</button>
+			<Gauge class="size-4 -scale-x-100 opacity-60" aria-hidden="true" />
 		</div>
 	</DropdownMenu.Content>
 </DropdownMenu.Root>

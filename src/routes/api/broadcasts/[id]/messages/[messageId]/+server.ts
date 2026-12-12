@@ -17,7 +17,10 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!state) throw error(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(currentUser, state)) throw error(403, 'Недостаточно прав');
 	const messageId = params.messageId ?? '';
-	const deleted = await deleteBroadcastMessage(state.id, messageId);
+	const deleted = await deleteBroadcastMessage(state.id, messageId, currentUser.id);
 	if (!deleted) throw error(404, 'Сообщение не найдено');
-	return json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
+	return json(
+		{ ok: true, deletedId: messageId },
+		{ headers: { 'Cache-Control': 'private, no-store' } }
+	);
 };

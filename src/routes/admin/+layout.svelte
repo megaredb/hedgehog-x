@@ -15,6 +15,7 @@
 	import {
 		ShieldAlert,
 		BookOpen,
+		Bug,
 		LayoutDashboard,
 		ArrowLeft,
 		ChartColumn,
@@ -46,6 +47,7 @@
 		{ href: '/admin/subscriptions', label: 'Подписки', icon: Wallet },
 		{ href: '/admin/users', label: 'Пользователи', icon: Users },
 		{ href: '/admin/analytics', label: 'Аналитика', icon: ChartColumn },
+		{ href: '/admin/errors', label: 'Ошибки', icon: Bug },
 		{ href: '/admin/site', label: 'Сайт', icon: Globe }
 	];
 </script>

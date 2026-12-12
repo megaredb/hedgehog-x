@@ -4,7 +4,8 @@
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
-	import { ArrowUpDown, ChevronDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import { ArrowUpDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import * as Select from '$lib/components/ui/select';
 	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
@@ -16,6 +17,11 @@
 	const SORT_STORAGE_KEY = 'hedgehog:volumes-sort';
 	let viewMode = $state<'grid' | 'list'>('grid');
 	let sortMode = $state<'order' | 'new' | 'title'>('order');
+	const sortLabels: Record<'order' | 'new' | 'title', string> = {
+		order: 'По порядку',
+		new: 'Сначала новые',
+		title: 'По названию'
+	};
 
 	onMount(() => {
 		try {
@@ -111,24 +117,22 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-			<label class="relative">
-				<span class="sr-only">Сортировка томов</span>
-				<ArrowUpDown
-					class="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-				<select
-					bind:value={sortMode}
+			<Select.Root type="single" bind:value={sortMode}>
+				<Select.Trigger
 					aria-label="Сортировка томов"
-					class="h-10 min-w-40 appearance-none rounded-lg border border-border/50 bg-muted/50 py-0 pr-9 pl-9 text-sm outline-none focus:border-primary"
+					class="h-10 min-w-44 rounded-lg border-border/50 bg-muted/50 px-3 text-sm text-foreground"
 				>
-					<option value="order">По порядку</option>
-					<option value="new">Сначала новые</option>
-					<option value="title">По названию</option>
-				</select>
-				<ChevronDown
-					class="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-			</label>
+					<span class="flex items-center gap-2">
+						<ArrowUpDown class="h-4 w-4 text-muted-foreground" />
+						<span>{sortLabels[sortMode]}</span>
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value="order" label="По порядку" />
+					<Select.Item value="new" label="Сначала новые" />
+					<Select.Item value="title" label="По названию" />
+				</Select.Content>
+			</Select.Root>
 
 			<!-- View Mode Toggle -->
 			<div class="flex items-center gap-1 rounded-lg border border-border/50 bg-muted/50 p-1">

@@ -114,7 +114,9 @@
 </svelte:head>
 
 <!-- Showcase container -->
-<div class="home-showcase relative isolate flex w-full flex-1 flex-col overflow-hidden">
+<div
+	class="home-showcase relative isolate flex min-h-0 w-full flex-1 flex-col overflow-hidden overflow-x-clip"
+>
 	<ShowcaseBackground books={showcaseBooks} {currentIndex} {isVideoPlaying} />
 
 	{#if showcaseBooks.length === 0}
@@ -149,7 +151,7 @@
 				updateUrl(showcaseBooks[currentIndex].id);
 				scrollToIndex(currentIndex);
 			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute top-20 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground"
+			class="showcase-scroll-indicator pointer-events-auto absolute top-4 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:top-16"
 			title="Previous"
 		>
 			<ChevronUp class="h-8 w-8" />
@@ -173,7 +175,7 @@
 				updateUrl(showcaseBooks[currentIndex].id);
 				scrollToIndex(currentIndex);
 			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground"
+			class="showcase-scroll-indicator pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:bottom-8"
 			title="Next"
 		>
 			<ChevronDown class="h-8 w-8" />

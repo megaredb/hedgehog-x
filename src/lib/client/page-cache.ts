@@ -122,6 +122,7 @@ async function putPage(cacheName: string, pathname: string): Promise<void> {
 		credentials: 'same-origin',
 		headers: { accept: 'text/html' }
 	});
+	if (response.redirected) return;
 	if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
 		const html = await response.clone().text();
 		await cache.put(pathname, response);

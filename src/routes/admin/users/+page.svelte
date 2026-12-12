@@ -3,13 +3,12 @@
 	import { adminTitle } from '$lib/constants/brand';
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
-	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
+	import { PaginationBar } from '$lib/components/ui/pagination';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -62,14 +61,7 @@
 	let adjustDonationSubmitting = $state(false);
 	// eslint-disable-next-line svelte/prefer-writable-derived -- modal needs a writable binding
 	let detailsOpen = $state(false);
-	let subscriptionFilter = $state<SubscriptionFilter>(
-		untrack(() => {
-			const value = page.url.searchParams.get('subscription');
-			return ['all', 'active', 'expiring', 'lifetime', 'none', 'blocked'].includes(value ?? '')
-				? (value as SubscriptionFilter)
-				: 'all';
-		})
-	);
+	const subscriptionFilter = $derived((data.filters.subscription as SubscriptionFilter) ?? 'all');
 	let roleDrafts = $state<Record<string, string>>({});
 	let roleModalOpen = $state(false);
 	let roleTarget = $state<UserRow | null>(null);
@@ -113,41 +105,17 @@
 	]);
 	const useProviderTabs = $derived(providerOptions.length < 3);
 
-	const filteredUsers = $derived(
-		data.users.filter((item) => {
-			const summary = item.subscription;
-			switch (subscriptionFilter) {
-				case 'active':
-					return Boolean(summary?.active);
-				case 'expiring':
-					return Boolean(
-						summary &&
-						!summary.blocked &&
-						summary.daysLeft != null &&
-						summary.daysLeft > 0 &&
-						summary.daysLeft <= 7
-					);
-				case 'lifetime':
-					return Boolean(summary?.isLifetime);
-				case 'none':
-					return !summary?.active;
-				case 'blocked':
-					return Boolean(summary?.blocked);
-				default:
-					return true;
-			}
-		})
-	);
+	const filteredUsers = $derived(data.users);
 
 	const filterTabs = $derived<Array<{ value: SubscriptionFilter; label: string; count: number }>>([
-		{ value: 'all', label: 'Все', count: data.users.length },
+		{ value: 'all', label: 'Все', count: data.baseCount },
 		{ value: 'active', label: 'Активные', count: data.subscriptionCounts.active },
 		{ value: 'expiring', label: 'Истекают', count: data.subscriptionCounts.expiring },
 		{ value: 'lifetime', label: 'Вечные', count: data.subscriptionCounts.lifetime },
 		{
 			value: 'none',
 			label: 'Без подписки',
-			count: data.users.length - data.subscriptionCounts.active
+			count: Math.max(0, data.baseCount - data.subscriptionCounts.active)
 		},
 		{ value: 'blocked', label: 'Заблокированы', count: data.subscriptionCounts.blocked }
 	]);
@@ -206,13 +174,16 @@
 	function handleFiltersSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		const formEl = event.currentTarget as HTMLFormElement;
-		const parts: string[] = [];
+		const params = new SvelteURLSearchParams();
 		for (const [key, value] of new FormData(formEl).entries()) {
-			if (typeof value === 'string' && value) {
-				parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+			if (typeof value === 'string' && value && key !== 'page') {
+				params.set(key, value);
 			}
 		}
-		const query = parts.join('&');
+		if (data.pagination.pageSize !== 50) {
+			params.set('pageSize', String(data.pagination.pageSize));
+		}
+		const query = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
@@ -221,10 +192,22 @@
 	}
 
 	function setSubscriptionFilter(value: SubscriptionFilter) {
-		subscriptionFilter = value;
 		const params = new SvelteURLSearchParams(window.location.search);
 		if (value === 'all') params.delete('subscription');
 		else params.set('subscription', value);
+		params.delete('page');
+		const query = params.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
+		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function goToUsersPage(nextPage: number) {
+		const params = new SvelteURLSearchParams(window.location.search);
+		if (nextPage <= 1) params.delete('page');
+		else params.set('page', String(nextPage));
 		const query = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
@@ -463,7 +446,7 @@
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">Пользователи</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Поиск, роли, вход и подписки. Найдено {data.users.length} из {data.totalUsers}.
+				Поиск, роли, вход и подписки. Найдено {data.filteredTotalCount} из {data.totalUsers}.
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2 self-start">
@@ -486,7 +469,7 @@
 			</Button>
 			<Badge variant="outline" class="gap-1 self-center font-mono text-[11px]">
 				<Users class="h-3 w-3" />
-				{data.users.length} / {data.totalUsers}
+				{data.filteredTotalCount} / {data.totalUsers}
 			</Badge>
 		</div>
 	</header>
@@ -664,7 +647,7 @@
 
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
-			<CardTitle class="text-base">Пользователи ({filteredUsers.length})</CardTitle>
+			<CardTitle class="text-base">Пользователи ({data.filteredTotalCount})</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-2">
 			{#if filteredUsers.length === 0}
@@ -856,6 +839,15 @@
 						{/if}
 					</div>
 				{/each}
+			{/if}
+
+			{#if data.pagination.totalItems > data.pagination.pageSize}
+				<PaginationBar
+					totalItems={data.pagination.totalItems}
+					currentPage={data.pagination.currentPage}
+					pageSize={data.pagination.pageSize}
+					onPageChange={goToUsersPage}
+				/>
 			{/if}
 		</CardContent>
 	</Card>

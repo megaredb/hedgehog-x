@@ -1,6 +1,75 @@
 export const MAX_CHAT_LENGTH = 500;
 export const CHAT_RATE_LIMIT = 5;
 export const CHAT_RATE_WINDOW_MS = 10_000;
+export const CHAT_SLOW_MODE_OPTIONS = [0, 5, 15, 30, 60] as const;
+export type ChatSlowModeSeconds = (typeof CHAT_SLOW_MODE_OPTIONS)[number];
+export const MUTE_DURATIONS_MINUTES = [5, 15] as const;
+export type MuteDurationMinutes = (typeof MUTE_DURATIONS_MINUTES)[number] | null;
+
+export interface BroadcastPinnedMessage {
+	id: string;
+	userId: string | null;
+	name: string;
+	body: string;
+	createdAt: string;
+}
+
+export interface BroadcastChatMuteEntry {
+	userId: string;
+	name: string;
+	image: string | null;
+	expiresAt: string | null;
+	createdAt: string;
+}
+
+export interface MyBroadcastMute {
+	expiresAt: string | null;
+	untilEnd: boolean;
+}
+
+export function normalizeSlowModeSeconds(value: unknown): ChatSlowModeSeconds {
+	const num = Number(value);
+	return (CHAT_SLOW_MODE_OPTIONS as readonly number[]).includes(num)
+		? (num as ChatSlowModeSeconds)
+		: 0;
+}
+
+export function isMuteActive(
+	mute: { expiresAt: Date | null; createdAt?: Date | null },
+	endedAt: Date | null,
+	now = new Date()
+): boolean {
+	if (mute.expiresAt !== null) {
+		return mute.expiresAt.getTime() > now.getTime();
+	}
+	// Null expiresAt means "until the broadcast ends"; if issued after end, keep until unmuted.
+	if (!endedAt) return true;
+	if (mute.createdAt && mute.createdAt.getTime() < endedAt.getTime()) {
+		return now.getTime() < endedAt.getTime();
+	}
+	return true;
+}
+
+export function isProtectedFromMute(
+	targetUserId: string,
+	targetRole: string | null | undefined,
+	hostUserId: string | null
+): boolean {
+	if (hostUserId && targetUserId === hostUserId) return true;
+	return targetRole === 'admin' || targetRole === 'author';
+}
+
+export function slowModeRemainingSeconds(
+	lastSentAt: Date | null,
+	slowModeSeconds: number,
+	now = new Date()
+): number {
+	if (!lastSentAt || slowModeSeconds <= 0) return 0;
+	const elapsedMs = Math.max(0, now.getTime() - lastSentAt.getTime());
+	const requiredMs = slowModeSeconds * 1000;
+	if (elapsedMs >= requiredMs) return 0;
+	return Math.ceil((requiredMs - elapsedMs) / 1000);
+}
 export const ALLOWED_CHAT_LINK_HOSTS = [
 	't.me',
 	'telegram.me',
@@ -52,6 +121,8 @@ export interface BroadcastState {
 	saveRecording: boolean;
 	publishAfterEnd: boolean;
 	chatEnabled: boolean;
+	chatSlowModeSeconds?: number;
+	pinnedMessageId?: string | null;
 	publishedAt: Date | null;
 	/** Owner of a subscriber-hosted broadcast; null for official broadcasts. */
 	hostUserId: string | null;

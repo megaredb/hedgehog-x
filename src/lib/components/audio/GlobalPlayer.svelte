@@ -329,11 +329,11 @@
 
 {#snippet shortBookInfo()}
 	<!-- Book info — tapping navigates to the volume page -->
-	<div class="flex h-fit max-w-[min(21vw,280px)] min-w-0 items-center gap-2">
+	<div class="flex h-fit min-w-0 flex-1 items-center gap-2">
 		{#if volumeHref}
 			<a
 				href={resolve(volumeHref as '/')}
-				class="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
+				class="flex min-w-0 flex-1 items-center gap-2 transition-opacity hover:opacity-80"
 			>
 				<BlurhashImage
 					class="h-10 w-10 shrink-0 rounded-sm border object-cover"
@@ -344,8 +344,8 @@
 					blurhash={audioStore.currentTrack?.blurhash}
 					loading="eager"
 				/>
-				<div class="flex min-w-0 flex-col">
-					<p class="flex items-center gap-1.5 text-sm font-medium">
+				<div class="flex min-w-0 flex-1 flex-col">
+					<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
 						<MarqueeText
 							class="min-w-0 flex-1"
 							text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
@@ -367,11 +367,14 @@
 				blurhash={audioStore.currentTrack?.blurhash}
 				loading="eager"
 			/>
-			<div class="flex min-w-0 flex-col">
-				<MarqueeText
-					class="text-sm font-medium"
-					text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-				/>
+			<div class="flex min-w-0 flex-1 flex-col">
+				<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+					<MarqueeText
+						class="min-w-0 flex-1"
+						text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+					/>
+					{@render sourceBadge()}
+				</p>
 				<p class="truncate text-xs text-muted-foreground">
 					{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 				</p>
@@ -381,9 +384,9 @@
 {/snippet}
 
 {#snippet desktopControls()}
-	<div class="flex items-center justify-center gap-3">
-		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-right" />
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-4 text-center">
+	<div class="flex items-center justify-center gap-2 lg:gap-3">
+		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-right lg:w-16" />
+		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 text-center lg:gap-4">
 			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack />{/if}
 				<AudioPlayer.Rewind />
@@ -394,7 +397,7 @@
 				{#if !isBroadcast}<AudioPlayer.SkipForward />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-left" remaining />
+		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-left lg:w-16" remaining />
 	</div>
 {/snippet}
 
@@ -489,8 +492,10 @@
 
 		<!-- ── Desktop ── -->
 		<div class="player-desktop hidden px-4 py-2 md:block">
-			<AudioPlayer.ControlBar class="relative flex items-center justify-between">
-				<div class="flex w-fit min-w-0 items-center gap-2">
+			<AudioPlayer.ControlBar
+				class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"
+			>
+				<div class="flex min-w-0 items-center gap-1.5">
 					{@render shortBookInfo()}
 					{#if !isLiveBroadcast || isBroadcastHost}
 						<Tooltip.Root>
@@ -500,7 +505,7 @@
 										{...props}
 										variant="ghost"
 										size="icon"
-										class="h-8 w-8 text-muted-foreground hover:text-foreground"
+										class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
 										onclick={openBookmarkModal}
 										aria-label={strings.player.addBookmark}
 									>
@@ -515,13 +520,11 @@
 					{/if}
 				</div>
 
-				<div
-					class="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2"
-				>
+				<div class="flex shrink-0 items-center justify-center">
 					{@render desktopControls()}
 				</div>
 
-				<div class="flex w-1/4 items-center justify-end gap-2">
+				<div class="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
 					{#if !isLiveBroadcast || isBroadcastHost}
 						{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 						<AudioPlayer.SleepTimer />
@@ -562,9 +565,7 @@
 
 							<!-- Track info — takes remaining space, truncates -->
 							<div class="flex min-w-0 flex-1 flex-col text-left">
-								<p
-									class="flex max-w-[58%] items-center gap-1.5 text-base leading-tight font-medium"
-								>
+								<p class="flex min-w-0 items-center gap-1.5 text-base leading-tight font-medium">
 									<MarqueeText
 										class="min-w-0 flex-1"
 										text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
@@ -593,9 +594,20 @@
 						class="relative mx-auto flex max-h-full w-full max-w-[36rem] flex-col gap-2 overflow-hidden px-5 pt-2 pb-6 sm:gap-4 sm:px-6 max-lg:landscape:max-w-5xl max-lg:landscape:gap-1 max-lg:landscape:px-6 max-lg:landscape:py-3"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							class="absolute top-2 right-3 z-20 h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
+							style="top: calc(env(safe-area-inset-top) + 0.25rem);"
+							onclick={() => (isDrawerOpen = false)}
+							aria-label="Свернуть плеер"
+						>
+							<X class="h-5 w-5" />
+						</Button>
 						<!-- Header: real track data from store -->
 						<Drawer.Header
-							class="p-0 text-center max-lg:landscape:pl-40 max-lg:landscape:text-left"
+							class="p-0 px-11 text-center max-lg:landscape:px-0 max-lg:landscape:pr-12 max-lg:landscape:pl-40 max-lg:landscape:text-left"
 						>
 							<div
 								class="mx-auto flex max-w-full items-start justify-center gap-2 max-lg:landscape:mx-0 max-lg:landscape:justify-start"

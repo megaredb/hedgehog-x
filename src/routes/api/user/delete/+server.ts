@@ -11,32 +11,18 @@ import {
 	user
 } from '$lib/server/db/schema';
 import { session } from '$lib/server/db/auth.schema';
+import { env } from '$env/dynamic/private';
 import { createLogger } from '$lib/logger';
+import {
+	clearSessionCookies,
+	normalizeCookieDomain,
+	normalizeCookiePrefix
+} from '$lib/server/auth-cookies';
+import { isTrustedRequest } from '$lib/server/request-origin';
 import { createRateLimiter } from '$lib/server/rate-limit';
 
 const log = createLogger('API');
 const deleteLimiter = createRateLimiter(3, 60 * 60_000);
-
-/** Same-origin check that also works behind the local Traefik HTTPS proxy. */
-function isTrustedOrigin(request: Request, url: URL): boolean {
-	const origin = request.headers.get('origin');
-	const secFetchSite = request.headers.get('sec-fetch-site');
-	if (!origin) return secFetchSite === 'same-origin';
-	if (origin === url.origin) return true;
-	if (secFetchSite === 'same-origin') return true;
-
-	const rawForwardedHost = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
-	const forwardedHost = rawForwardedHost?.split(',')[0]?.trim();
-	if (!forwardedHost) return false;
-	const forwardedProto = (request.headers.get('x-forwarded-proto') ?? url.protocol.slice(0, -1))
-		.split(',')[0]
-		.trim();
-	try {
-		return new URL(origin).origin === `${forwardedProto}://${forwardedHost}`;
-	} catch {
-		return false;
-	}
-}
 
 export const POST = async ({ request, locals, cookies, url }) => {
 	const currentUser = locals.user;
@@ -44,7 +30,7 @@ export const POST = async ({ request, locals, cookies, url }) => {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	if (!isTrustedOrigin(request, url)) {
+	if (!isTrustedRequest(request, url)) {
 		return json({ error: 'Invalid origin' }, { status: 403 });
 	}
 	if (!deleteLimiter.allow(currentUser.id)) {
@@ -93,9 +79,11 @@ export const POST = async ({ request, locals, cookies, url }) => {
 			await tx.delete(session).where(eq(session.userId, currentUser.id));
 			await tx.delete(user).where(eq(user.id, currentUser.id));
 		});
-		for (const name of ['better-auth.session_token', '__Secure-better-auth.session_token']) {
-			cookies.delete(name, { path: '/' });
-		}
+		clearSessionCookies(
+			cookies,
+			normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX),
+			normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN)
+		);
 		return json({ ok: true });
 	} catch (e) {
 		log.error('Failed to delete user:', e);

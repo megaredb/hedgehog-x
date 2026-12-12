@@ -6,6 +6,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { ArrowRight, CalendarDays, Play, Radio, Users } from '@lucide/svelte';
 	import BroadcastHostPanel from '$lib/components/broadcasts/BroadcastHostPanel.svelte';
+	import { pluralRu } from '$lib/utils/plural';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -137,7 +138,9 @@
 				</span>
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
 					<span class="font-bold text-foreground">{replays.length}</span>
-					<span class="text-muted-foreground">записей</span>
+					<span class="text-muted-foreground"
+						>{pluralRu(replays.length, 'запись', 'записи', 'записей')}</span
+					>
 				</span>
 			</div>
 		</div>
@@ -315,26 +318,18 @@
 		</section>
 	{/if}
 
-	<section class="space-y-4">
-		<div class="flex flex-wrap items-end justify-between gap-2">
-			<div>
-				<h2 class="text-xl font-bold tracking-tight">Записи эфиров</h2>
-				<p class="mt-1 text-xs text-muted-foreground">
-					Слушайте в любое время, продолжайте с любого места.
-				</p>
+	{#if replays.length > 0}
+		<section class="space-y-4">
+			<div class="flex flex-wrap items-end justify-between gap-2">
+				<div>
+					<h2 class="text-xl font-bold tracking-tight">Записи эфиров</h2>
+					<p class="mt-1 text-xs text-muted-foreground">
+						Слушайте в любое время, продолжайте с любого места.
+					</p>
+				</div>
+				<Badge variant="outline">{replays.length}</Badge>
 			</div>
-			{#if replays.length > 0}<Badge variant="outline">{replays.length}</Badge>{/if}
-		</div>
 
-		{#if replays.length === 0}
-			<div class="rounded-2xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
-				<Radio class="mx-auto h-9 w-9 text-muted-foreground/50" />
-				<p class="mt-3 text-sm font-medium">Записей пока нет</p>
-				<p class="mt-1 text-xs text-muted-foreground">
-					Первая запись появится здесь после завершения эфира.
-				</p>
-			</div>
-		{:else}
 			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each replays as broadcast (broadcast.id)}
 					<a
@@ -407,6 +402,16 @@
 					</a>
 				{/each}
 			</div>
-		{/if}
-	</section>
+		</section>
+	{:else if scopedBroadcasts.length === 0}
+		<div class="rounded-2xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
+			<Radio class="mx-auto h-9 w-9 text-muted-foreground/50" />
+			<p class="mt-3 text-sm font-medium">
+				{scope === 'all' ? 'Трансляций пока нет' : 'В этом разделе трансляций пока нет'}
+			</p>
+			<p class="mt-1 text-xs text-muted-foreground">
+				Прямые эфиры, расписание и записи появятся здесь сразу после добавления.
+			</p>
+		</div>
+	{/if}
 </div>

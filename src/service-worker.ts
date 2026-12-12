@@ -21,23 +21,32 @@ const FORCE_OFFLINE_CACHE = 'offline-meta';
 const FORCE_OFFLINE_KEY = '/__force-offline';
 let forceOffline = false;
 let forceOfflineLoaded = false;
+let forceOfflinePromise: Promise<boolean> | null = null;
 
 async function loadForceOffline(): Promise<boolean> {
 	if (forceOfflineLoaded) return forceOffline;
-	try {
-		const cache = await caches.open(FORCE_OFFLINE_CACHE);
-		const response = await cache.match(FORCE_OFFLINE_KEY);
-		forceOffline = response ? (await response.json()) === true : false;
-	} catch {
-		forceOffline = false;
+	if (!forceOfflinePromise) {
+		forceOfflinePromise = (async () => {
+			try {
+				const cache = await caches.open(FORCE_OFFLINE_CACHE);
+				const response = await cache.match(FORCE_OFFLINE_KEY);
+				forceOffline = response ? (await response.json()) === true : false;
+			} catch {
+				forceOffline = false;
+			}
+			forceOfflineLoaded = true;
+			return forceOffline;
+		})();
 	}
-	forceOfflineLoaded = true;
-	return forceOffline;
+	return forceOfflinePromise;
 }
+
+void loadForceOffline();
 
 async function setForceOffline(value: boolean): Promise<void> {
 	forceOffline = value;
 	forceOfflineLoaded = true;
+	forceOfflinePromise = Promise.resolve(value);
 	try {
 		const cache = await caches.open(FORCE_OFFLINE_CACHE);
 		await cache.put(FORCE_OFFLINE_KEY, new Response(JSON.stringify(value)));
@@ -69,8 +78,30 @@ const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf
 // Cache Storage (or fails with 503) without touching the network.
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode === 'navigate') return;
-	if (!forceOffline) return;
-	event.respondWith(offlineResponse(event.request));
+	if (forceOfflineLoaded) {
+		if (!forceOffline) return;
+		event.respondWith(offlineResponse(event.request));
+		return;
+	}
+	event.respondWith(
+		(async () => {
+			const forced = await loadForceOffline();
+			if (forced) return offlineResponse(event.request);
+			try {
+				const cached = await caches.match(event.request);
+				if (
+					cached &&
+					event.request.method === 'GET' &&
+					event.request.url.startsWith(`${self.location.origin}/_app/immutable/`)
+				) {
+					return cached;
+				}
+			} catch {
+				// Fall through to network fetch.
+			}
+			return fetch(event.request);
+		})()
+	);
 });
 
 self.addEventListener('fetch', (event) => {
@@ -104,6 +135,12 @@ self.addEventListener('fetch', (event) => {
 						await cache.put(event.request, response.clone());
 						return response;
 					}
+					// Gateway/upstream failures fall back to offline cache or offline shell.
+					if (response.status >= 502 && response.status <= 504) {
+						return null;
+					}
+					// Pass real application errors (e.g. 404/403/500) directly to the user.
+					return response;
 				} catch (error) {
 					log.warn('Navigation network request failed:', error);
 				} finally {

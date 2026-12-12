@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastMessages, broadcastReactions } from '$lib/server/db/schema';
 import { hasBroadcastAccess, isBroadcastChatOpen, syncBroadcast } from '$lib/server/broadcasts';
@@ -22,7 +22,13 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const [message] = await db
 		.select({ id: broadcastMessages.id, userId: broadcastMessages.userId })
 		.from(broadcastMessages)
-		.where(and(eq(broadcastMessages.id, messageId), eq(broadcastMessages.broadcastId, state.id)))
+		.where(
+			and(
+				eq(broadcastMessages.id, messageId),
+				eq(broadcastMessages.broadcastId, state.id),
+				isNull(broadcastMessages.deletedAt)
+			)
+		)
 		.limit(1);
 	if (!message) throw error(404, 'Сообщение не найдено');
 	if (message.userId === currentUser.id) throw error(403, 'Нельзя реагировать на своё сообщение');

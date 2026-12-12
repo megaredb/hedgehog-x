@@ -39,10 +39,11 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | БД              | `DATABASE_URL`                                                                                                                                                   |
 | CI secrets      | `DEV_SSH_KEY`, `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KNOWN_HOSTS` (pinned host key, предпочтительно)                                                          |
 | Dev media       | `MEDIA_DIRECT_BASE_URL=''` — dev-R2 без публичного домена отдаётся через `/api/media`; переключатель «Через сайт» работает                                       |
-| Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`, `BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_URL`                                    |
+| Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`, `BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_COOKIE_PREFIX`, `BETTER_AUTH_URL`       |
+| SEO/Индексация  | `DISALLOW_INDEXING` (`true` на dev/test/legacy — отдаёт `X-Robots-Tag: noindex, nofollow` и `Disallow: /` в `/robots.txt`)                                       |
 | Вход            | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`                                                                               |
 | Подписка        | `TELEGRAM_SUBSCRIPTION_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`; цена — в `/admin/users`      |
-| R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`                                                                   |
+| R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PRIMARY_FILES_HOST`, `RU_FILES_HOST`, `MEDIA_DIRECT_BASE_URL`   |
 | Крипто-донаты   | `TON_RUB_RATE` (опционально), `TONCENTER_API_KEY`, `CRYPTO_DONATIONS_POLL_MS`                                                                                    |
 | Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                    |
 | Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_WEBSITE_ID`                                                                                 |
@@ -121,7 +122,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0053
+pnpm db:migrate      # 0000–0054
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -162,7 +163,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 54 миграции `0000–0053`; `0005` — no-op.
+- 55 миграций `0000–0054`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -174,7 +175,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0053                   |
+| `pnpm db:migrate`  | Применяет 0000–0054                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |
@@ -255,9 +256,8 @@ docker compose -f compose.yaml -f compose.prod.yml up -d --build
   `proxy_busy_buffers_size` и передаётся `X-Forwarded-Proto: https`
   (иначе better-auth строит OAuth redirect на `http://`). Бэкапы конфига —
   `/home/deployer/nginx.conf.bak-*`.
-- Секреты GitHub: `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KEY`.
-- Образ: `ghcr.io/megaredb/hedgehog-x:dev`; серверный pull использует
-  отдельный `DOCKER_CONFIG=/home/deployer/hedgehog-x-dev/.docker`.
+- CI workflows `.github/workflows/deploy-dev.yml`, `deploy-test.yml`, `deploy-prod.yml` собирают образ в GHCR и опционально вызывают `DOKPLOY_WEBHOOK_DEV`/`DOKPLOY_WEBHOOK_TEST`/`DOKPLOY_WEBHOOK_PROD` (без SSH).
+- Для Dokploy / Coolify используется параметризованный стек `deploy/paas/compose.yaml` (см. [OPEN_TESTING_CHECKLIST.md](OPEN_TESTING_CHECKLIST.md)), а для старого Nuxt+Go сайта на период миграции — `deploy/legacy/compose.yaml`.
 - OAuth/R2 на dev не настроены: публичные страницы работают, вход и загрузки
   требуют добавить `TELEGRAM_OIDC_*`/`DISCORD_*`/`R2_*` в серверный `.env`.
 
@@ -279,7 +279,7 @@ Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml`.
 
 - `createLogger`; prod browser warn, server info; `LOG_FORMAT=json`.
 - `/health` — PostgreSQL; `/api/metrics` — Prometheus (admin/Bearer).
-- `handleError` + счётчики; внешнего APM нет.
+- `handleError` + `recordAppError` (`app_error_logs`, `POST /api/client-errors`, просмотр и разбор в `/admin/errors`) + счётчики Prometheus.
 - Broadcast caches: active/listener/subscription — in-memory TTL (1–10 с).
 - `/admin/analytics` — прослушивания/доходы; `/admin/users/integrations` —
   Telegram/Discord статус.

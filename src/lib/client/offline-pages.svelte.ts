@@ -1,6 +1,6 @@
 import { preloadData } from '$app/navigation';
 import { cachePage, isAuthPage, isPageCached, markPageAppReady } from './page-cache';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { markImageReady } from './image-cache-state';
 import { resolveMediaUrl } from '$lib/utils/mirror';
 
@@ -177,6 +177,8 @@ async function probeBytes(url: string): Promise<number> {
 	if (known && known > 0) return known;
 	try {
 		const target = offlineFetchUrl(url);
+		// Cross-origin no-cors HEAD requests produce opaque responses with no readable headers.
+		if (offlineFetchMode(target) === 'no-cors') return 0;
 		const response = await fetch(target, {
 			method: 'HEAD',
 			mode: offlineFetchMode(target),
@@ -381,12 +383,25 @@ async function prepare(
 		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
 		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
 		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
+		const cachedMedia = new SvelteSet<Task>();
+		loadSizes();
 		await mapLimit(mediaTasks, 4, async (task) => {
-			task.bytes = (await cachedMediaBytes(task.kind, task.url)) ?? (await probeBytes(task.url));
+			const cachedBytes = await cachedMediaBytes(task.kind, task.url);
+			if (cachedBytes !== null) {
+				cachedMedia.add(task);
+				task.bytes = cachedBytes || sizeCache.get(task.url) || 0;
+				if (task.kind === 'image') {
+					markImageReady(task.url);
+					markImageReady(offlineFetchUrl(task.url));
+				}
+				return;
+			}
+			task.bytes = await probeBytes(task.url);
 		});
 		flushSizes();
 		if (token !== generation) return;
-		tasks = [...pendingPages, ...mediaTasks];
+		const pendingMedia = mediaTasks.filter((task) => !cachedMedia.has(task));
+		tasks = [...pendingPages, ...pendingMedia];
 		state.total = allTasks.length;
 		state.completed = allTasks.length - tasks.length;
 		state.bytesTotal = allTasks.reduce((sum, task) => sum + (task.bytes || 0), 0) + 1;

@@ -73,25 +73,33 @@
 	>
 		<!-- Horizontal scroll container (hide scrollbar) -->
 		<div class="no-scrollbar flex min-h-[32px] w-full items-center overflow-x-auto">
-			<Breadcrumb.Root>
-				<Breadcrumb.List class="flex-nowrap whitespace-nowrap">
-					<Breadcrumb.Item>
+			<Breadcrumb.Root class="min-w-0 flex-1">
+				<Breadcrumb.List class="min-w-0 flex-nowrap whitespace-nowrap">
+					<Breadcrumb.Item class="shrink-0">
 						<Breadcrumb.Link href="/">{strings.breadcrumbs.home}</Breadcrumb.Link>
 					</Breadcrumb.Item>
 
 					{#each breadcrumbs as bc, i (bc.segment)}
 						{#if breadcrumbs.length <= 3 || i === 0 || i >= breadcrumbs.length - 2}
-							<Breadcrumb.Separator />
-							<Breadcrumb.Item>
+							<Breadcrumb.Separator class="shrink-0" />
+							<Breadcrumb.Item class={bc.isLast ? 'flex min-w-0 flex-1' : 'min-w-0 shrink-0'}>
 								{#if bc.isLast}
-									<Breadcrumb.Page>{bc.title}</Breadcrumb.Page>
+									<Breadcrumb.Page class="block min-w-0 truncate" title={bc.title}>
+										{bc.title}
+									</Breadcrumb.Page>
 								{:else}
-									<Breadcrumb.Link href={bc.href}>{bc.title}</Breadcrumb.Link>
+									<Breadcrumb.Link
+										href={bc.href}
+										class="block max-w-[85px] truncate sm:max-w-[200px] md:max-w-none"
+										title={bc.title}
+									>
+										{bc.title}
+									</Breadcrumb.Link>
 								{/if}
 							</Breadcrumb.Item>
 						{:else if i === 1}
-							<Breadcrumb.Separator />
-							<Breadcrumb.Item>
+							<Breadcrumb.Separator class="shrink-0" />
+							<Breadcrumb.Item class="shrink-0">
 								<Breadcrumb.Ellipsis />
 							</Breadcrumb.Item>
 						{/if}

@@ -31,6 +31,8 @@
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
+	import { runLegacyBrowserCleanup } from '$lib/client/legacy-cleanup';
+	import { configureUiCookieDomain } from '$lib/client/ui-cookies';
 
 	const log = createLogger('SW');
 
@@ -65,10 +67,12 @@
 
 	configureMirrors(untrack(() => data.mirrors ?? []));
 	configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
+	configureUiCookieDomain(untrack(() => data.uiCookieDomain ?? null));
 
 	$effect(() => {
 		configureMirrors(data.mirrors ?? []);
 		configureMediaProxy(Boolean(data.mediaProxyEnabled));
+		configureUiCookieDomain(data.uiCookieDomain ?? null);
 	});
 
 	// Mouse wheels scroll horizontal rails without Shift. Vertical page scroll is
@@ -473,13 +477,6 @@
 		};
 	});
 
-	// A wallet can be connected before the user signs in. Attach it to the
-	// account as soon as the session appears. Multiple wallets are allowed.
-	$effect(() => {
-		const userId = session.user?.id;
-		if (!browser || !userId) return;
-	});
-
 	// Pull remote changes while the app is foreground. This keeps likes and
 	// progress in sync across devices without a server-driven stats stream.
 	$effect(() => {
@@ -584,6 +581,7 @@
 	});
 
 	onMount(async () => {
+		await runLegacyBrowserCleanup().catch(() => {});
 		if (pwaInfo && 'serviceWorker' in navigator) {
 			try {
 				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
@@ -647,7 +645,7 @@
 			<div class="h-full w-1/3 animate-[route-progress_1.2s_ease-in-out_infinite] bg-primary"></div>
 		</div>
 	{/if}
-	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+	{#if browser && offlineWarmAllowed && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
 		<div
 			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
 			role="status"

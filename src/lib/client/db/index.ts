@@ -153,7 +153,8 @@ export interface SyncItem {
 		| 'ADD_BOOKMARK'
 		| 'REMOVE_BOOKMARK'
 		| 'LISTEN_SESSION'
-		| 'UPSERT_HISTORY';
+		| 'UPSERT_HISTORY'
+		| 'UPDATE_PREFERENCES';
 	payload: unknown;
 	timestamp: number;
 	/** Owner of the mutation. null/undefined = guest; never send under another account. */

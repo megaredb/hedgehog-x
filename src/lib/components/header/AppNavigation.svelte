@@ -39,6 +39,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { themeState, toggleTheme } from '$lib/theme.svelte';
 	import { useSession } from '$lib/client/session.svelte';
+	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
@@ -118,12 +119,15 @@
 		isCollapsed = !isCollapsed;
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
 		const value = isCollapsed ? '1' : '0';
-		document.cookie = `sidebar_collapsed=${value};path=/;max-age=31536000;SameSite=Lax`;
+		writeUiCookie(SIDEBAR_COLLAPSED_COOKIE, value);
 		try {
 			localStorage.setItem(SIDEBAR_STORAGE_KEY, value);
 		} catch {
 			// Ignore storage errors (private mode, etc.)
 		}
+		void import('$lib/client/services/preferencesSync').then((mod) =>
+			mod.enqueuePreferencesUpdate({ sidebarCollapsed: isCollapsed })
+		);
 	}
 
 	async function confirmSignOut() {
@@ -170,6 +174,11 @@
 		window.addEventListener('scroll', onScroll, { passive: true, capture: true });
 		// The initial value comes from the server (cookie); keep the pre-paint class in sync.
 		document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
+		const onSidebarSynced = (event: Event) => {
+			const collapsed = (event as CustomEvent<{ collapsed?: boolean }>).detail?.collapsed;
+			if (typeof collapsed === 'boolean') isCollapsed = collapsed;
+		};
+		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 		void refreshActiveBroadcast();
 		const refreshWhenVisible = () => {
 			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
@@ -179,6 +188,7 @@
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
 			document.removeEventListener('visibilitychange', refreshWhenVisible);
+			window.removeEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
 			window.removeEventListener('scroll', onScroll);
@@ -274,9 +284,9 @@
 			}
 		}}
 		title={session.user ? session.user.name : `${strings.common.guest} — ${strings.common.signIn}`}
-		class="flex min-w-0 flex-1 items-center rounded-xl p-1.5 text-left transition-colors select-none hover:bg-muted/40 focus:outline-none {compact
-			? 'justify-center'
-			: 'gap-3'}"
+		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none {compact
+			? 'justify-center p-1'
+			: 'gap-3 p-1.5'}"
 	>
 		{#if session.user}
 			<div
@@ -401,396 +411,403 @@
 		</div>
 	{/if}
 
-	<nav class="sidebar-nav-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
-		{#each groups as group, groupIndex (groupIndex)}
-			{#if groupIndex > 0}
-				<div class="my-2 border-t border-border/40"></div>
+	<nav
+		class="sidebar-nav-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto {compact
+			? 'sidebar-nav-compact pr-0'
+			: 'pr-0.5'}"
+	>
+		<div class="flex shrink-0 flex-col gap-1">
+			{#each groups as group, groupIndex (groupIndex)}
+				{#if groupIndex > 0}
+					<div class="my-2 border-t border-border/40"></div>
+				{/if}
+				<ul class="space-y-0.5">
+					{#each group.links as link (link.href)}
+						{@const Icon = link.icon}
+						<li>
+							<a
+								href={resolve(link.href as '/')}
+								onclick={onLinkClick}
+								title={compact ? link.label : undefined}
+								aria-label={link.label}
+								aria-current={isActive(link.href) ? 'page' : undefined}
+								class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+									? 'mx-auto h-10 w-10 justify-center'
+									: 'gap-3 px-3 py-2'}
+							{isActive(link.href)
+									? 'bg-accent font-semibold text-accent-foreground shadow-sm'
+									: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+							>
+								<Icon
+									class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+								/>
+								{#if !compact}
+									<span class="truncate">{link.label}</span>
+								{/if}
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/each}
+
+			<!-- Dedicated Subscription & Settings section -->
+			<div class="my-2 border-t border-border/40"></div>
+
+			{#if compact}
+				<a
+					href={resolve('/subscription')}
+					onclick={onLinkClick}
+					title={'Мой Premium — ' + premiumUntil}
+					aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
+					class="mx-auto mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition hover:brightness-110 {subscriptionLifetime
+						? 'bg-amber-400 text-amber-950'
+						: 'bg-emerald-700 text-white'}"
+				>
+					<Crown class="h-4.5 w-4.5" />
+				</a>
+			{:else}
+				<a
+					href={resolve('/subscription')}
+					onclick={onLinkClick}
+					class="group relative mb-1.5 flex h-9 shrink-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 {subscriptionLifetime
+						? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
+						: 'bg-emerald-700 text-white'}"
+					title={premiumUntil}
+					aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
+				>
+					<div
+						class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+						aria-hidden="true"
+					>
+						<svg
+							class="absolute top-0 left-2 h-2.5 w-2.5 text-white/30"
+							style="transform: rotate(20deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute top-4 left-14 h-3.5 w-3.5 text-white/30"
+							style="transform: rotate(-25deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute top-1 left-28 h-3 w-3 text-white/40"
+							style="transform: rotate(15deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute bottom-0 left-8 h-3 w-3 text-white/35"
+							style="transform: rotate(-18deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute bottom-2 left-22 h-2.5 w-2.5 text-white/30"
+							style="transform: rotate(28deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute top-0 right-4 h-3 w-3 text-white/40"
+							style="transform: rotate(-20deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute right-12 bottom-1 h-2.5 w-2.5 text-white/35"
+							style="transform: rotate(18deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute top-5 right-22 h-2 w-2 text-white/30"
+							style="transform: rotate(-30deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute bottom-0 left-38 h-2 w-2 text-white/30"
+							style="transform: rotate(22deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+						<svg
+							class="absolute top-2 left-46 h-2.5 w-2.5 text-white/35"
+							style="transform: rotate(-15deg)"
+							viewBox="0 0 24 24"
+							fill="currentColor"
+							><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
+						>
+					</div>
+					<Crown class="relative h-4 w-4 shrink-0" />
+					<span class="relative truncate text-sm font-bold tracking-tight"
+						>{subscriptionActive ? 'Мой Premium' : 'Оформить Premium'}</span
+					>
+					<ArrowUpRight class="relative ml-auto h-3.5 w-3.5 text-white/80" />
+				</a>
 			{/if}
-			<ul class="space-y-0.5">
-				{#each group.links as link (link.href)}
-					{@const Icon = link.icon}
+
+			{#if compact}
+				<button
+					type="button"
+					onclick={() => (otherOpen = !otherOpen)}
+					aria-expanded={otherOpen}
+					title="Другое"
+					aria-label="Другое"
+					class="mx-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground {otherOpen
+						? 'bg-muted/50 text-foreground'
+						: ''}"
+				>
+					<Ellipsis class="h-4.5 w-4.5" />
+				</button>
+			{:else}
+				<button
+					type="button"
+					class="flex w-full shrink-0 items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+					aria-expanded={otherOpen}
+					onclick={() => (otherOpen = !otherOpen)}
+				>
+					<span>Другое</span>
+					<ChevronDown
+						class="h-4 w-4 transition-transform duration-200 {otherOpen ? 'rotate-180' : ''}"
+					/>
+				</button>
+			{/if}
+
+			{#if otherOpen}
+				<ul class="space-y-0.5">
 					<li>
 						<a
-							href={resolve(link.href as '/')}
+							href={resolve('/settings')}
 							onclick={onLinkClick}
-							title={compact ? link.label : undefined}
-							aria-label={link.label}
-							aria-current={isActive(link.href) ? 'page' : undefined}
+							title={compact ? 'Настройки' : undefined}
+							aria-label="Настройки"
 							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
 								? 'mx-auto h-10 w-10 justify-center'
 								: 'gap-3 px-3 py-2'}
-							{isActive(link.href)
+						{isActive('/settings')
 								? 'bg-accent font-semibold text-accent-foreground shadow-sm'
 								: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
 						>
-							<Icon
+							<Settings
 								class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
 							/>
 							{#if !compact}
-								<span class="truncate">{link.label}</span>
+								<span class="truncate">Настройки</span>
 							{/if}
 						</a>
 					</li>
-				{/each}
-			</ul>
-		{/each}
+					<li>
+						{#if compact}
+							<button
+								type="button"
+								onclick={toggleTheme}
+								title={themeState.mode === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+								aria-label={themeState.mode === 'dark'
+									? 'Включить светлую тему'
+									: 'Включить тёмную тему'}
+								class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+							>
+								{#if themeState.mode === 'dark'}
+									<Sun class="h-4.5 w-4.5" />
+								{:else}
+									<Moon class="h-4.5 w-4.5" />
+								{/if}
+							</button>
+						{:else}
+							<div
+								class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground"
+							>
+								<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
+								<Switch
+									checked={themeState.mode === 'dark'}
+									onCheckedChange={(checked) => {
+										const target = checked ? 'dark' : 'light';
+										if (themeState.mode !== target) toggleTheme();
+									}}
+									aria-label="Тёмная тема"
+								/>
+							</div>
+						{/if}
+					</li>
+					<li>
+						{#if isOnline}
+							<a
+								href={resolve('/feedback')}
+								onclick={onLinkClick}
+								title={compact ? 'Обратная связь' : undefined}
+								aria-label="Обратная связь"
+								class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
+									? 'mx-auto h-10 w-10 justify-center'
+									: 'gap-3 px-3 py-2'}"
+							>
+								<MessageSquare
+									class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+								/>
+								{#if !compact}
+									<span class="truncate">Обратная связь</span>
+								{/if}
+							</a>
+						{:else}
+							<span
+								title="Требуется подключение к интернету"
+								aria-label="Обратная связь — требуется подключение к интернету"
+								aria-disabled="true"
+								class="group flex cursor-not-allowed items-center rounded-lg text-sm font-medium text-muted-foreground/45 {compact
+									? 'mx-auto h-10 w-10 justify-center'
+									: 'gap-3 px-3 py-2'}"
+							>
+								<MessageSquare class="h-4.5 w-4.5 shrink-0" />
+								{#if !compact}
+									<span class="truncate">Обратная связь</span>
+								{/if}
+							</span>
+						{/if}
+					</li>
+				</ul>
+			{/if}
 
-		<!-- Dedicated Subscription & Settings section -->
-		<div class="my-2 border-t border-border/40"></div>
-
-		{#if compact}
-			<a
-				href={resolve('/subscription')}
-				onclick={onLinkClick}
-				title={'Мой Premium — ' + premiumUntil}
-				aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
-				class="mx-auto mb-1 flex h-10 w-10 items-center justify-center rounded-xl shadow-sm transition hover:brightness-110 {subscriptionLifetime
-					? 'bg-amber-400 text-amber-950'
-					: 'bg-emerald-700 text-white'}"
-			>
-				<Crown class="h-4.5 w-4.5" />
-			</a>
-		{:else}
-			<a
-				href={resolve('/subscription')}
-				onclick={onLinkClick}
-				class="group relative mb-1.5 flex h-9 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 {subscriptionLifetime
-					? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
-					: 'bg-emerald-700 text-white'}"
-				title={premiumUntil}
-				aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
-			>
-				<div
-					class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
-					aria-hidden="true"
-				>
-					<svg
-						class="absolute top-0 left-2 h-2.5 w-2.5 text-white/30"
-						style="transform: rotate(20deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute top-4 left-14 h-3.5 w-3.5 text-white/30"
-						style="transform: rotate(-25deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute top-1 left-28 h-3 w-3 text-white/40"
-						style="transform: rotate(15deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute bottom-0 left-8 h-3 w-3 text-white/35"
-						style="transform: rotate(-18deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute bottom-2 left-22 h-2.5 w-2.5 text-white/30"
-						style="transform: rotate(28deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute top-0 right-4 h-3 w-3 text-white/40"
-						style="transform: rotate(-20deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute right-12 bottom-1 h-2.5 w-2.5 text-white/35"
-						style="transform: rotate(18deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute top-5 right-22 h-2 w-2 text-white/30"
-						style="transform: rotate(-30deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute bottom-0 left-38 h-2 w-2 text-white/30"
-						style="transform: rotate(22deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-					<svg
-						class="absolute top-2 left-46 h-2.5 w-2.5 text-white/35"
-						style="transform: rotate(-15deg)"
-						viewBox="0 0 24 24"
-						fill="currentColor"
-						><path d="m3 7 4 4 5-7 5 7 4-4-2 12H5L3 7Z" /><path d="M5 19h14v1.5H5z" /></svg
-					>
-				</div>
-				<Crown class="relative h-4 w-4 shrink-0" />
-				<span class="relative truncate text-sm font-bold tracking-tight"
-					>{subscriptionActive ? 'Мой Premium' : 'Оформить Premium'}</span
-				>
-				<ArrowUpRight class="relative ml-auto h-3.5 w-3.5 text-white/80" />
-			</a>
-		{/if}
-
-		{#if compact}
-			<button
-				type="button"
-				onclick={() => (otherOpen = !otherOpen)}
-				aria-expanded={otherOpen}
-				title="Другое"
-				aria-label="Другое"
-				class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground {otherOpen
-					? 'bg-muted/50 text-foreground'
-					: ''}"
-			>
-				<Ellipsis class="h-4.5 w-4.5" />
-			</button>
-		{:else}
-			<button
-				type="button"
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
-				aria-expanded={otherOpen}
-				onclick={() => (otherOpen = !otherOpen)}
-			>
-				<span>Другое</span>
-				<ChevronDown
-					class="h-4 w-4 transition-transform duration-200 {otherOpen ? 'rotate-180' : ''}"
-				/>
-			</button>
-		{/if}
-
-		{#if otherOpen}
-			<ul class="space-y-0.5">
-				<li>
+			{#if scheduledBroadcast}
+				{#if compact}
 					<a
-						href={resolve('/settings')}
+						href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
 						onclick={onLinkClick}
-						title={compact ? 'Настройки' : undefined}
-						aria-label="Настройки"
-						class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
-							? 'mx-auto h-10 w-10 justify-center'
-							: 'gap-3 px-3 py-2'}
-						{isActive('/settings')
-							? 'bg-accent font-semibold text-accent-foreground shadow-sm'
-							: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+						title={'Запланировано: ' +
+							scheduledBroadcast.title +
+							(scheduledBroadcast.hostName ? ' · ' + scheduledBroadcast.hostName : '')}
+						aria-label={'Запланирована трансляция: ' +
+							scheduledBroadcast.title +
+							(scheduledBroadcast.hostName ? ', ведёт ' + scheduledBroadcast.hostName : '')}
+						class="mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-300"
 					>
-						<Settings
-							class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-						/>
+						<CalendarClock class="h-4.5 w-4.5" />
+					</a>
+				{:else}
+					<a
+						href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
+						onclick={onLinkClick}
+						class="mt-2 mb-1 flex shrink-0 items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-foreground shadow-[0_8px_20px_rgba(245,158,11,0.12)] transition hover:bg-amber-500/15"
+					>
+						<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-amber-500/15">
+							{#if scheduledBroadcast.coverUrl}<BlurhashImage
+									src={scheduledBroadcast.coverUrl}
+									alt={scheduledBroadcast.title}
+									class="h-full w-full"
+									imgClass="object-cover"
+									loading="eager"
+								/>{:else}<div class="flex h-full w-full items-center justify-center">
+									<CalendarClock class="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+								</div>{/if}
+						</div>
+						<div class="min-w-0 flex-1">
+							<p
+								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-amber-700 uppercase dark:text-amber-300"
+							>
+								<CalendarClock class="h-2.5 w-2.5" />
+								Запланировано
+							</p>
+							<MarqueeText class="mt-0.5 text-[10px] font-bold" text={scheduledBroadcast.title} />
+							<p class="truncate text-[8px] text-muted-foreground">
+								{formatScheduledAt(scheduledBroadcast.scheduledStartAt)}
+							</p>
+							<p class="truncate text-[8px] text-muted-foreground">
+								Ведёт: {scheduledBroadcast.hostName ?? 'HEDGEHOG.INC'}
+							</p>
+							{@render broadcastAvatars(scheduledBroadcast, false)}
+						</div>
+						<ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground" />
+					</a>
+				{/if}
+			{/if}
+
+			{#if liveBroadcast}
+				{#if compact}
+					<a
+						href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
+						onclick={onLinkClick}
+						title={'В эфире: ' +
+							liveBroadcast.title +
+							(liveBroadcast.hostName ? ' · ' + liveBroadcast.hostName : '')}
+						aria-label={'Сейчас в эфире: ' +
+							liveBroadcast.title +
+							(liveBroadcast.hostName ? ', ведёт ' + liveBroadcast.hostName : '')}
+						class="relative mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b94a48] text-white shadow-sm transition hover:brightness-110"
+					>
+						<Radio class="h-4.5 w-4.5" />
+						<span class="absolute top-1.5 right-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-white"
+						></span>
+					</a>
+				{:else}
+					<a
+						href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
+						onclick={onLinkClick}
+						class="mt-2 mb-1 flex shrink-0 items-center gap-2.5 rounded-xl bg-[#b94a48] px-3 py-2.5 text-white shadow-[0_10px_25px_rgba(221,91,93,0.16)] transition hover:brightness-110"
+					>
+						<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-black/20">
+							{#if liveBroadcast.coverUrl}<BlurhashImage
+									src={liveBroadcast.coverUrl}
+									alt={liveBroadcast.title}
+									class="h-full w-full"
+									imgClass="object-cover"
+									loading="eager"
+								/>{:else}<div class="flex h-full w-full items-center justify-center">
+									<Radio class="h-3.5 w-3.5" />
+								</div>{/if}
+							<span
+								class="absolute top-0.5 right-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-white"
+							></span>
+						</div>
+						<div class="min-w-0 flex-1">
+							<p
+								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-white uppercase"
+							>
+								<span class="h-1 w-1 rounded-full bg-white"></span>
+								<span class="truncate">Сейчас слушают</span>
+								<LiveBars tone="light" size="xs" class="shrink-0" />
+							</p>
+							<MarqueeText class="mt-0.5 text-[10px] font-bold" text={liveBroadcast.title} />
+							<p class="truncate text-[8px] text-white">
+								Ведёт: {liveBroadcast.hostName ?? 'HEDGEHOG.INC'}
+							</p>
+							{@render broadcastAvatars(liveBroadcast, true)}
+						</div>
+						<ArrowUpRight class="h-3.5 w-3.5 text-white/80" />
+					</a>
+				{/if}
+			{/if}
+
+			{#if showAdmin}
+				<div class="mt-2 shrink-0 border-t border-border/40 pt-2">
+					<a
+						href={resolve('/admin')}
+						onclick={onLinkClick}
+						title={compact ? 'Панель управления' : undefined}
+						aria-label="Панель управления"
+						class="flex items-center rounded-lg border border-primary/15 bg-primary/5 text-sm font-medium transition hover:bg-primary/10 hover:text-foreground {compact
+							? 'mx-auto h-10 w-10 justify-center'
+							: 'gap-3 px-3 py-2'} {isActive('/admin')
+							? 'border-primary/40 bg-primary/10 font-semibold text-foreground'
+							: 'text-muted-foreground'}"
+					>
+						<ShieldCheck class="h-4.5 w-4.5 shrink-0" />
 						{#if !compact}
-							<span class="truncate">Настройки</span>
+							<span class="truncate">Панель управления</span>
 						{/if}
 					</a>
-				</li>
-				<li>
-					{#if compact}
-						<button
-							type="button"
-							onclick={toggleTheme}
-							title={themeState.mode === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-							aria-label={themeState.mode === 'dark'
-								? 'Включить светлую тему'
-								: 'Включить тёмную тему'}
-							class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
-						>
-							{#if themeState.mode === 'dark'}
-								<Sun class="h-4.5 w-4.5" />
-							{:else}
-								<Moon class="h-4.5 w-4.5" />
-							{/if}
-						</button>
-					{:else}
-						<div
-							class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground"
-						>
-							<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
-							<Switch
-								checked={themeState.mode === 'dark'}
-								onCheckedChange={(checked) => {
-									const target = checked ? 'dark' : 'light';
-									if (themeState.mode !== target) toggleTheme();
-								}}
-								aria-label="Тёмная тема"
-							/>
-						</div>
-					{/if}
-				</li>
-				<li>
-					{#if isOnline}
-						<a
-							href={resolve('/feedback')}
-							onclick={onLinkClick}
-							title={compact ? 'Обратная связь' : undefined}
-							aria-label="Обратная связь"
-							class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
-								? 'mx-auto h-10 w-10 justify-center'
-								: 'gap-3 px-3 py-2'}"
-						>
-							<MessageSquare
-								class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-							/>
-							{#if !compact}
-								<span class="truncate">Обратная связь</span>
-							{/if}
-						</a>
-					{:else}
-						<span
-							title="Требуется подключение к интернету"
-							aria-label="Обратная связь — требуется подключение к интернету"
-							aria-disabled="true"
-							class="group flex cursor-not-allowed items-center rounded-lg text-sm font-medium text-muted-foreground/45 {compact
-								? 'mx-auto h-10 w-10 justify-center'
-								: 'gap-3 px-3 py-2'}"
-						>
-							<MessageSquare class="h-4.5 w-4.5 shrink-0" />
-							{#if !compact}
-								<span class="truncate">Обратная связь</span>
-							{/if}
-						</span>
-					{/if}
-				</li>
-			</ul>
-		{/if}
-
-		{#if scheduledBroadcast}
-			{#if compact}
-				<a
-					href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
-					onclick={onLinkClick}
-					title={'Запланировано: ' +
-						scheduledBroadcast.title +
-						(scheduledBroadcast.hostName ? ' · ' + scheduledBroadcast.hostName : '')}
-					aria-label={'Запланирована трансляция: ' +
-						scheduledBroadcast.title +
-						(scheduledBroadcast.hostName ? ', ведёт ' + scheduledBroadcast.hostName : '')}
-					class="mx-auto mt-2 flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-300"
-				>
-					<CalendarClock class="h-4.5 w-4.5" />
-				</a>
-			{:else}
-				<a
-					href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
-					onclick={onLinkClick}
-					class="mt-2 mb-1 flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-foreground shadow-[0_8px_20px_rgba(245,158,11,0.12)] transition hover:bg-amber-500/15"
-				>
-					<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-amber-500/15">
-						{#if scheduledBroadcast.coverUrl}<BlurhashImage
-								src={scheduledBroadcast.coverUrl}
-								alt={scheduledBroadcast.title}
-								class="h-full w-full"
-								imgClass="object-cover"
-								loading="eager"
-							/>{:else}<div class="flex h-full w-full items-center justify-center">
-								<CalendarClock class="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
-							</div>{/if}
-					</div>
-					<div class="min-w-0 flex-1">
-						<p
-							class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-amber-700 uppercase dark:text-amber-300"
-						>
-							<CalendarClock class="h-2.5 w-2.5" />
-							Запланировано
-						</p>
-						<MarqueeText class="mt-0.5 text-[10px] font-bold" text={scheduledBroadcast.title} />
-						<p class="truncate text-[8px] text-muted-foreground">
-							{formatScheduledAt(scheduledBroadcast.scheduledStartAt)}
-						</p>
-						<p class="truncate text-[8px] text-muted-foreground">
-							Ведёт: {scheduledBroadcast.hostName ?? 'HEDGEHOG.INC'}
-						</p>
-						{@render broadcastAvatars(scheduledBroadcast, false)}
-					</div>
-					<ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground" />
-				</a>
+				</div>
 			{/if}
-		{/if}
-
-		{#if liveBroadcast}
-			{#if compact}
-				<a
-					href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
-					onclick={onLinkClick}
-					title={'В эфире: ' +
-						liveBroadcast.title +
-						(liveBroadcast.hostName ? ' · ' + liveBroadcast.hostName : '')}
-					aria-label={'Сейчас в эфире: ' +
-						liveBroadcast.title +
-						(liveBroadcast.hostName ? ', ведёт ' + liveBroadcast.hostName : '')}
-					class="relative mx-auto mt-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#b94a48] text-white shadow-sm transition hover:brightness-110"
-				>
-					<Radio class="h-4.5 w-4.5" />
-					<span class="absolute top-1.5 right-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-white"
-					></span>
-				</a>
-			{:else}
-				<a
-					href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
-					onclick={onLinkClick}
-					class="mt-2 mb-1 flex items-center gap-2.5 rounded-xl bg-[#b94a48] px-3 py-2.5 text-white shadow-[0_10px_25px_rgba(221,91,93,0.16)] transition hover:brightness-110"
-				>
-					<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-black/20">
-						{#if liveBroadcast.coverUrl}<BlurhashImage
-								src={liveBroadcast.coverUrl}
-								alt={liveBroadcast.title}
-								class="h-full w-full"
-								imgClass="object-cover"
-								loading="eager"
-							/>{:else}<div class="flex h-full w-full items-center justify-center">
-								<Radio class="h-3.5 w-3.5" />
-							</div>{/if}
-						<span class="absolute top-0.5 right-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-white"
-						></span>
-					</div>
-					<div class="min-w-0 flex-1">
-						<p
-							class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-white uppercase"
-						>
-							<span class="h-1 w-1 rounded-full bg-white"></span>
-							<span class="truncate">Сейчас слушают</span>
-							<LiveBars tone="light" size="xs" class="shrink-0" />
-						</p>
-						<MarqueeText class="mt-0.5 text-[10px] font-bold" text={liveBroadcast.title} />
-						<p class="truncate text-[8px] text-white">
-							Ведёт: {liveBroadcast.hostName ?? 'HEDGEHOG.INC'}
-						</p>
-						{@render broadcastAvatars(liveBroadcast, true)}
-					</div>
-					<ArrowUpRight class="h-3.5 w-3.5 text-white/80" />
-				</a>
-			{/if}
-		{/if}
-
-		{#if showAdmin}
-			<div class="mt-2 border-t border-border/40 pt-2">
-				<a
-					href={resolve('/admin')}
-					onclick={onLinkClick}
-					title={compact ? 'Панель управления' : undefined}
-					aria-label="Панель управления"
-					class="flex items-center rounded-lg border border-primary/15 bg-primary/5 text-sm font-medium transition hover:bg-primary/10 hover:text-foreground {compact
-						? 'mx-auto h-10 w-10 justify-center'
-						: 'gap-3 px-3 py-2'} {isActive('/admin')
-						? 'border-primary/40 bg-primary/10 font-semibold text-foreground'
-						: 'text-muted-foreground'}"
-				>
-					<ShieldCheck class="h-4.5 w-4.5 shrink-0" />
-					{#if !compact}
-						<span class="truncate">Панель управления</span>
-					{/if}
-				</a>
-			</div>
-		{/if}
+		</div>
 	</nav>
 
 	{#if showBrand}
@@ -830,7 +847,7 @@
 {/snippet}
 
 <aside
-	class="relative sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)]"
+	class="sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)]"
 	aria-label="Боковое меню"
 >
 	<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -913,6 +930,8 @@
 
 <style>
 	.sidebar-nav-scroll {
+		scrollbar-gutter: stable;
+		overscroll-behavior: contain;
 		scrollbar-width: thin;
 		scrollbar-color: transparent transparent;
 	}
@@ -921,20 +940,31 @@
 		scrollbar-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent) transparent;
 	}
 
-	.sidebar-nav-scroll::-webkit-scrollbar {
-		width: 4px;
+	.sidebar-nav-compact {
+		scrollbar-gutter: auto;
+		scrollbar-width: none;
 	}
 
-	.sidebar-nav-scroll::-webkit-scrollbar-track {
-		background: transparent;
+	.sidebar-nav-compact::-webkit-scrollbar {
+		display: none;
 	}
 
-	.sidebar-nav-scroll::-webkit-scrollbar-thumb {
-		border-radius: 9999px;
-		background-color: transparent;
-	}
+	@supports not (scrollbar-color: auto) {
+		.sidebar-nav-scroll::-webkit-scrollbar {
+			width: 4px;
+		}
 
-	.sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
-		background-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
+		.sidebar-nav-scroll::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		.sidebar-nav-scroll::-webkit-scrollbar-thumb {
+			border-radius: 9999px;
+			background-color: transparent;
+		}
+
+		.sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
+			background-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
+		}
 	}
 </style>

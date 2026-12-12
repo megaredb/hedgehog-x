@@ -65,6 +65,24 @@ function toUpdate(item: SyncItem): BookmarkUpdate | null {
 	return { id: payload.id, action: 'delete' };
 }
 
+export async function reconcileBookmarkIds(bookmarkIdMap: unknown): Promise<void> {
+	if (!bookmarkIdMap || typeof bookmarkIdMap !== 'object') return;
+	const entries = Object.entries(bookmarkIdMap as Record<string, unknown>).filter(
+		(entry): entry is [string, string] =>
+			typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[0] !== entry[1]
+	);
+	if (entries.length === 0) return;
+
+	await db.transaction('rw', db.bookmarks, async () => {
+		for (const [oldId, newId] of entries) {
+			const existing = await db.bookmarks.get(oldId);
+			if (!existing) continue;
+			await db.bookmarks.put({ ...existing, id: newId });
+			await db.bookmarks.delete(oldId);
+		}
+	});
+}
+
 async function flush(fetchFn: typeof fetch): Promise<number> {
 	const ownerUserId = await getCurrentOwnerId();
 	if (!ownerUserId) return 0;
@@ -125,6 +143,15 @@ async function flush(fetchFn: typeof fetch): Promise<number> {
 			// 401 for guests, 429, or 5xx: keep remaining chunks for retry.
 			log.info('Bookmark sync postponed (HTTP ' + res.status + ').');
 			break;
+		}
+
+		if (typeof res.json === 'function') {
+			try {
+				const payload = (await res.json()) as { bookmarkIdMap?: Record<string, string> };
+				await reconcileBookmarkIds(payload?.bookmarkIdMap);
+			} catch {
+				// Ignore non-JSON mock responses or unreadable bodies.
+			}
 		}
 
 		await db.syncQueue.bulkDelete(chunkIds);

@@ -490,7 +490,7 @@
 									e.stopPropagation();
 									handlePlayChapter(chapter);
 								}}
-								class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 {isCurrent
+								class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 sm:h-9 sm:w-9 {isCurrent
 									? 'scale-105 bg-primary text-primary-foreground shadow-sm'
 									: isAvailable
 										? 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
@@ -577,7 +577,7 @@
 							<Button
 								variant="ghost"
 								size="sm"
-								class="h-8 gap-1 px-2 text-xs transition-colors {likedChapterIds.has(
+								class="h-11 min-w-11 gap-1 px-2.5 text-xs transition-colors sm:h-8 sm:min-w-0 sm:px-2 {likedChapterIds.has(
 									audioVersionKey(chapter.id, activeVersionId)
 								)
 									? 'text-rose-500 hover:text-rose-600'
@@ -604,9 +604,10 @@
 							<Button
 								variant="ghost"
 								size="icon"
-								class="h-8 w-8 text-muted-foreground hover:text-foreground"
+								class="h-11 w-11 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
 								onclick={(e) => openComments(e, chapter)}
 								title="Комментарии к главе"
+								aria-label={'Комментарии к главе ' + chapter.title}
 							>
 								<MessageSquare class="h-4 w-4" />
 							</Button>
@@ -624,7 +625,7 @@
 												audioSizeBytes: versionTrack.audioSizeBytes
 											}
 										: undefined}
-									class="h-8 min-w-8"
+									class="h-11 min-w-11 sm:h-8 sm:min-w-8"
 								/>
 							{/if}
 						</div>

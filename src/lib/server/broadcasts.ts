@@ -49,7 +49,15 @@ export {
 	addMessage,
 	chatRateLimitMessage,
 	deleteBroadcastMessage,
+	getMyBroadcastMute,
+	listActiveBroadcastMutes,
+	listDeletedMessageIds,
 	listMessages,
+	loadPinnedBroadcastMessage,
+	muteBroadcastUser,
+	purgeUserBroadcastMessages,
+	setBroadcastPinnedMessage,
+	unmuteBroadcastUser,
 	type AddMessageResult,
 	type ChatMessage
 } from './broadcast-chat';
@@ -68,7 +76,8 @@ export {
 export {
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
-	setBroadcastPlayback
+	setBroadcastPlayback,
+	setBroadcastSlowMode
 } from './broadcast-host';
 export {
 	ACTIVE_LISTENER_WINDOW_MS,

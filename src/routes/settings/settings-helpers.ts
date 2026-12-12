@@ -272,6 +272,13 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 			} catch {
 				// Listening stats will retry later; do not fail the whole manual sync.
 			}
+
+			try {
+				const { flushPreferencesQueue } = await import('$lib/client/services/preferencesSync');
+				await flushPreferencesQueue(fetchFn);
+			} catch {
+				// Preferences sync will retry on next load/online event.
+			}
 		}
 
 		return {

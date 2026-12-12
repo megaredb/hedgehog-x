@@ -12,6 +12,7 @@ import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
 import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
+import { normalizeCookieDomain, normalizeCookiePrefix } from '$lib/server/auth-cookies';
 
 const log = createLogger('Auth');
 
@@ -60,7 +61,9 @@ const baseURL = allowedHosts?.length
 	? { allowedHosts, fallback: env.BETTER_AUTH_FALLBACK_URL }
 	: undefined;
 
-const cookieDomain = env.BETTER_AUTH_COOKIE_DOMAIN?.trim();
+const cookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
+const rawCookiePrefix = env.BETTER_AUTH_COOKIE_PREFIX?.trim();
+const cookiePrefix = rawCookiePrefix ? normalizeCookiePrefix(rawCookiePrefix) : undefined;
 
 // better-auth requires string provider credentials even when an optional provider
 // is not configured. Empty values keep the provider registered and let better-auth
@@ -79,14 +82,20 @@ if (!building && (!authSecret || authSecret.length < 32)) {
 export const auth = betterAuth({
 	baseURL,
 	secret: authSecret ?? 'build-time-placeholder-secret-32-chars',
-	advanced: cookieDomain
-		? {
-				crossSubDomainCookies: {
-					enabled: true,
-					domain: cookieDomain
+	advanced: {
+		ipAddress: {
+			ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for', 'x-real-ip']
+		},
+		...(cookiePrefix ? { cookiePrefix } : {}),
+		...(cookieDomain
+			? {
+					crossSubDomainCookies: {
+						enabled: true,
+						domain: cookieDomain
+					}
 				}
-			}
-		: undefined,
+			: {})
+	},
 	database: drizzleAdapter(db, { provider: 'pg' }),
 	emailAndPassword: { enabled: false },
 	// Additional user profile fields stored separately for Telegram & Discord

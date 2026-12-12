@@ -35,14 +35,14 @@ media-proxy.
                 │ HTTPS: SSR HTML, /api/*
 ┌───────────────▼──────────────── Node (adapter-node) ──────────────────┐
 │ hooks: seed, auth → locals, blocked accounts, rate limit, CSP, metrics│
-│ /api/books, /api/user/sync, /api/analytics/listen, /api/user/delete    │
-│ /api/broadcasts/**, /api/media, /api/metrics, /api/admin/**, /health   │
-│ /api/telegram/webhook, /api/link-preview, /api/chapters/[id]/...       │
-│ /api/auth/* (svelteKitHandler), /admin/** form actions                 │
+│ /api/books, /api/user/sync, /api/analytics/listen, /api/client-errors   │
+│ /api/user/delete, /api/broadcasts/**, /api/media, /api/metrics        │
+│ /api/admin/**, /health, /robots.txt, /api/telegram/webhook            │
+│ /api/link-preview, /api/chapters/[id]/..., /api/auth/*, /admin/**     │
 │                         │ Drizzle / postgres-js                        │
 └─────────────────────────┼──────────────────────────────────────────────┘
                           ▼
-                PostgreSQL 18 (34 доменные таблицы + 4 auth)
+                PostgreSQL 18 (37 доменных таблиц + 4 auth)
                           ▲
      Cloudflare R2 (медиа) │ Umami │ Telegram Bot API │ Discord API
 ```
@@ -107,13 +107,17 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 
 - Контент: `books → volumes → chapters/illustrations`, версии
   `audio_versions → chapter_audio_versions`, тайминги `chapter_illustrations`.
-- Активность: `listening_progress`, `volume_likes`, `chapter_likes`,
-  `bookmarks`; ключи включают `version_id`.
-- Аналитика: `listening_sessions`, `daily_listening_stats`.
+- Активность и настройки: `listening_progress`, `volume_likes`,
+  `chapter_likes`, `bookmarks`, `user_preferences`; ключи контента включают
+  `version_id`. Настройки темы (`hedgehog_theme`) и свёрнутости сайдбара
+  (`sidebar_collapsed`) дополнительно дублируются в cookie на родительском
+  домене для мгновенного SSR между Main ↔ RU.
+- Аналитика и ошибки: `listening_sessions`, `daily_listening_stats`,
+  `app_error_logs`.
 - Сайт: `site_pages`, `site_settings`, `translators`.
-- Трансляции: `broadcasts`, `broadcast_messages`, `broadcast_listeners`,
-  `broadcast_illustrations` (legacy), `broadcast_reactions`,
-  `broadcast_views`, `broadcast_progress`.
+- Трансляции: `broadcasts`, `broadcast_messages`, `broadcast_chat_mutes`,
+  `broadcast_listeners`, `broadcast_illustrations` (legacy),
+  `broadcast_reactions`, `broadcast_views`, `broadcast_progress`.
 - Подписки: `subscriptions`, `subscription_sources`, `subscription_events`,
   `donation_ledger`, `subscription_settings`, `subscription_price_changes`,
   `subscription_price_notices`, `user_crypto_wallets`.
@@ -162,13 +166,15 @@ Logout/expiry/смена пользователя очищают личные д
 signOut сначала флашит очереди (online). `blocked` аккаунт теряет сессии на
 сервере.
 
-### 5.3. Очередь
+### 5.3. Очередь и синхронизация между Main и RU
 
-10 actions: progress/likes/bookmarks/history/listen; FLUSH-точки — online, visibility,
-30 с progress, 10 с listen, старт, manual sync, signOut. Owner фильтруется;
-401/429/5xx сохраняются, прочие 4xx для progress/bookmarks/history дропаются.
+11 actions: progress/likes/bookmarks/history/listen + `UPDATE_PREFERENCES`; FLUSH-точки — online, visibility,
+30 с progress, 10 с listen, debounce 300 мс на настройки, старт, manual sync, signOut, переключение зеркала в `/settings`.
+Owner фильтруется; 401/429/5xx сохраняются, прочие 4xx для progress/bookmarks/history дропаются.
+UUID закладки сохраняется при синхронизации, перегенерация делается только при коллизии с чужим `user_id` (`bookmarkIdMap`).
 Прогресс трансляций в `syncQueue` не входит: `broadcastProgressSync` шлёт
 `/api/broadcasts/[id]/progress` батчем 15 с + `pagehide` beacon.
+Офлайн-аудио (OPFS) и CacheStorage привязаны браузером к origin (Main и RU хранят их отдельно).
 
 **Конфликты прогресса:** позиция главы — last-write-wins по клиентскому
 `updatedAt`; сервер применяет update только если он новее сохранённого.
@@ -387,7 +393,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 - `/admin` — counts + активные подписчики + recent books.
 - `/admin/content` — 13 actions: книги/тома/главы (published)/версии/
-  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, без пагинации;
+  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
   URL хранит выбранные книгу/том/таб, поиск и сортировки;
@@ -412,8 +418,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   проверяются по books/volumes/chapters/chapterAudioVersions/illustrations/
   broadcasts и удаляются только неиспользуемые (`removeUnreferencedMedia`);
   без флага файлы сохраняются.
-- Ограничения: нет пагинации content/users; файл буферизуется в память;
-  нет транскодинга.
+- Ограничения: файлы медиа загружаются буфером в память без транскодинга;
+  списки `/admin/users` (по 25) и `/admin/content` (>100, по 50) пагинируются.
+- `/admin/errors` — журнал дедуплицированных серверных и клиентских ошибок (`app_error_logs`).
 
 ## 10. Трансляции
 
@@ -434,9 +441,12 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Аудио — та же глава; live синхронизируется по `startedAt/serverNow`
   (коррекция при дрейфе), replay — по серверному прогрессу; live всегда с края.
 - Чат: live/replay с chatEnabled; для scheduled открывается за 1 час до старта;
-  500 символов, 5/10 с, allowlist
-  Telegram/Boosty/Discord/сайта; reply, tagged illustrations, 4 реакции,
-  нельзя реагировать на своё; page 30.
+  500 символов, 5/10 с (+ настраиваемый slow-mode 0–60 с), allowlist
+  Telegram/Boosty/Discord/сайта; reply, tagged illustrations (раскрытие в
+  `ImageLightbox` с учётом спойлеров и zoom OG-картинок), 4 реакции,
+  нельзя реагировать на своё; модерация (soft-delete с обновлением у слушателей,
+  очистка всех сообщений пользователя, мут 5м/15м/до конца эфира, закрепление
+  сообщений); page 30.
 - Иллюстрации: `chapter_illustrations` по `showAtSeconds`; legacy
   `broadcast_illustrations` не читается (0033 скопировала данные).
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
@@ -480,45 +490,51 @@ manual_expires_at > now || telegram.active || discord.active)`.
   переключатель «Показать все» действует в текущей сессии.
 - Статистика тома/глав: до одного знака после запятой через
   `formatStatNumber` (`ru-RU`).
-- PWA: manifest #09090b, versioned SW registration, offline-manifest,
-  public/auth page caches, image/audio/video cache, offline fallback со ссылкой
-  в настройки, safe-area; отдельного баннера «нет сети» нет.
+- PWA: manifest #09090b, ручная версионированная регистрация SW (`injectRegister: null`),
+  offline-manifest, public/auth page caches (без редиректов), image/audio/video cache,
+  офлайн fallback со ссылкой в настройки, safe-area; одноразовая очистка остатков
+  прежнего Nuxt-приложения (`legacy-cleanup.ts`).
 - Главная: позиции мобильного кадра изображения/видео задаются отдельно для
   portrait/landscape; админка показывает drag-рамку и кнопку
   «Подогнать видео под изображение».
-- OG: OpenGraphMeta на книге/томе; у трансляции — ручные meta; sitemap
-  только книги/тома; robots закрывает admin/api; `lang=ru`.
+- OG/SEO: OpenGraphMeta на книге/томе; у трансляции — ручные meta; sitemap
+  только книги/тома; динамический `/robots.txt` + `X-Robots-Tag` на non-prod
+  через `DISALLOW_INDEXING=true`; `lang=ru`.
 
 ## 13. Ошибки, логирование, наблюдаемость
 
-- `handleError` + `createLogger`; prod browser warn, server info,
-  `LOG_FORMAT=json`; SW console.
+- `handleError` + `recordAppError` (`app_error_logs`, `POST /api/client-errors`,
+  `hooks.client.ts`, `/admin/errors`) + `createLogger` (`LOG_FORMAT=json`).
 - `/api/metrics` — Prometheus; `/health` — БД; Docker healthcheck.
-- Внешнего APM/Sentry/OTel нет; `/admin/analytics` — продуктовая панель.
+- `/admin/analytics` — продуктовая панель прослушиваний и донатов.
 
 ## 14. Сборка, конфигурация, деплой
 
 - SvelteKit-конфиг в `vite.config.ts`; `pnpm build` → `build/`;
   production — `node server.js` (gzip, cache, graceful).
 - Dev Vite 5173; preview 4173; Traefik dev 5173/5174; production app 3000.
-- Docker: multi-stage, non-root, миграции в entrypoint, healthcheck,
-  Traefik LE, edge rate limit только analytics; BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0053` (54 файла); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 56 unit-файлов / 346 тестов, 10 e2e-файлов / 49 прогонов.
+- Docker/PaaS: `deploy/paas/compose.yaml` (dev/test/prod + `files-proxy` для RU),
+  `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
+  multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
+  edge rate limit analytics, BODY_SIZE_LIMIT 550M.
+- Миграции `0000–0054` (55 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 62 unit-файла / 365 тестов, 10 e2e-файлов / 49 прогонов.
 
 ## 15. Ограничения и компромиссы
 
 1. In-memory rate limit'ы и кэши на процесс; multi-replica не делит.
-2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
+2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS и `X-Robots-Tag`; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
 4. `buildDailyStatId` — 34 символа для default, 42 для именованной версии.
-5. Admin content/users без пагинации; поиск limit 20/30.
+5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.
 6. `broadcast_illustrations` — legacy, данные в `chapter_illustrations`.
 7. `chapters.published` default false; забытая публикация скрывает главу.
-8. OPFS-имена версий кодируются; старый default сохранён.
-9. Закладка с чужим id → PK-конфликт sync → 500.
+8. OPFS и CacheStorage привязаны браузером к origin (отдельно для Main и RU);
+   имена версий в OPFS кодируются, старый default сохранён.
+9. Закладка сохраняет клиентский UUID и перегенерируется сервером только при
+   конфликте с чужим `user_id` (`bookmarkIdMap`).
 10. analytics/listen без транзакции; nullable UNIQUE не конфликтуют.
-11. progress/clear и delete без rate limit; delete проверяет Origin.
+11. `progress/clear` и `history/clear` — 10/мин, `delete` — 3/час с проверкой Origin.
 12. R2-удаление только admin content/broadcasts.
 13. Нет UI repeat/shuffle/queue и мобильной громкости; setPositionState нет.
 14. Broadcast chat/reactions только при активной подписке; live/replay.

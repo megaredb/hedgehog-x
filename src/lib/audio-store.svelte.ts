@@ -441,6 +441,11 @@ class AudioStore {
 	setVolume(params: { volume: number }): void {
 		this.volume = params.volume;
 		this.isMuted = params.volume === 0;
+		if (canUseDOM() && Number.isFinite(params.volume)) {
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ volume: params.volume })
+			);
+		}
 	}
 
 	toggleMute(): void {
@@ -460,6 +465,11 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			if (isValidPlaybackRate(rate)) {
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ playbackRate: rate })
+				);
+			}
 		}
 	}
 
@@ -472,6 +482,9 @@ class AudioStore {
 				} catch {
 					/* ignore */
 				}
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ seekStep: step as 5 | 10 | 15 | 30 })
+				);
 			}
 		}
 	}
@@ -484,6 +497,9 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ autoAdvance: val })
+			);
 		}
 	}
 
@@ -495,7 +511,65 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ wakeLock: val })
+			);
 		}
+	}
+
+	applySyncedPreferences(prefs: {
+		seekStep?: number | null;
+		playbackRate?: number | null;
+		autoAdvance?: boolean | null;
+		wakeLock?: boolean | null;
+		volume?: number | null;
+	}): void {
+		if (typeof prefs.seekStep === 'number' && [5, 10, 15, 30].includes(prefs.seekStep)) {
+			this.seekStep = prefs.seekStep;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(SEEK_STEP_STORAGE_KEY, String(prefs.seekStep));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (isValidPlaybackRate(prefs.playbackRate)) {
+			this.setPlaybackRate(prefs.playbackRate);
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(prefs.playbackRate));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.autoAdvance === 'boolean') {
+			this.autoAdvance = prefs.autoAdvance;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(AUTO_ADVANCE_STORAGE_KEY, String(prefs.autoAdvance));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.wakeLock === 'boolean') {
+			this.wakeLockEnabled = prefs.wakeLock;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(WAKE_LOCK_STORAGE_KEY, String(prefs.wakeLock));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.volume === 'number' && Number.isFinite(prefs.volume)) {
+			const clamped = Math.max(0, Math.min(1, prefs.volume));
+			this.volume = clamped;
+			this.isMuted = clamped === 0;
+		}
+		this.saveToStorage();
 	}
 
 	changeRepeatMode(): void {

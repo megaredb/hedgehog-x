@@ -22,7 +22,7 @@
 </script>
 
 <div
-	class="showcase-nav pointer-events-auto absolute top-1/2 right-4 z-10 flex -translate-y-1/2 flex-col items-center gap-4 md:right-8"
+	class="showcase-nav pointer-events-auto absolute top-[42%] right-3 z-10 flex -translate-y-1/2 flex-col items-center gap-3 md:top-1/2 md:right-8 md:gap-4"
 >
 	<!-- Navigation controls -->
 	<div

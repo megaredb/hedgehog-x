@@ -3,6 +3,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { splitMentions } from '$lib/broadcasts/chat-view';
+	import type { MyBroadcastMute } from '$lib/broadcasts/domain';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
 
 	interface PendingIllustration {
@@ -29,6 +30,10 @@
 		replyTo: { name: string; body: string } | null;
 		timingIllustrations: boolean;
 		pageTimelineTime: number;
+		myMute?: MyBroadcastMute | null;
+		slowModeSeconds?: number;
+		slowModeWaitSeconds?: number;
+		canManage?: boolean;
 		className?: string;
 		onSend: (event: SubmitEvent) => void;
 		onInput: () => void;
@@ -60,6 +65,10 @@
 		replyTo,
 		timingIllustrations,
 		pageTimelineTime,
+		myMute = null,
+		slowModeSeconds = 0,
+		slowModeWaitSeconds = 0,
+		canManage = false,
 		className = '',
 		onSend,
 		onInput,
@@ -78,6 +87,16 @@
 </script>
 
 <form class="border-t border-border/40 p-3 max-lg:landscape:p-2 {className}" onsubmit={onSend}>
+	{#if myMute}
+		<div
+			class="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300"
+			role="status"
+		>
+			{myMute.untilEnd || !myMute.expiresAt
+				? 'Вы ограничены в чате этой трансляции.'
+				: `Вы ограничены в чате до ${new Date(myMute.expiresAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}.`}
+		</div>
+	{/if}
 	<BroadcastComposerAttachments
 		{replyTo}
 		{onClearReply}
@@ -147,12 +166,23 @@
 		<Button
 			type="submit"
 			size="icon"
-			disabled={sending || (!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
+			disabled={Boolean(myMute) ||
+				(!canManage && slowModeWaitSeconds > 0) ||
+				sending ||
+				(!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
 			aria-label="Отправить"><Send class="h-4 w-4" /></Button
 		>
 	</div>
 	<div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-		<span>{chatText.length} / {maxLength} символов · осталось {maxLength - chatText.length}</span>
+		<span>
+			{#if !canManage && slowModeWaitSeconds > 0}
+				Медленный режим: подождите {slowModeWaitSeconds} с
+			{:else if !canManage && slowModeSeconds > 0}
+				Медленный режим ({slowModeSeconds} с) · {chatText.length} / {maxLength}
+			{:else}
+				{chatText.length} / {maxLength} символов · осталось {maxLength - chatText.length}
+			{/if}
+		</span>
 		{#if chatError}<span class="text-destructive" role="alert">{chatError}</span>{/if}
 	</div>
 	{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive" role="alert">
