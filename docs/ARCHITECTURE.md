@@ -242,9 +242,9 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 
 ### 5.7. Защищённые страницы и logout
 
-- `/history`, `/downloads`, `/admin`, `/broadcasts/new` защищены серверным
-  guard; `/profile` — клиентским. `/subscription` и `/settings` доступны
-  гостям.
+- `/history`, `/admin`, `/broadcasts/new` защищены серверным
+  guard; `/profile` — клиентским. `/subscription`, `/settings` и `/downloads`
+  доступны гостям (загрузки хранятся локально в OPFS/Dexie).
 - После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
   layout дополнительно не даёт остаться на защищённом маршруте.
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
@@ -483,7 +483,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - SSR: `/`, `/books`, книга, том, about/community/support, profile,
   subscription, broadcasts, admin.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
-  history/downloads/settings имеют серверный guard; profile — клиентский guard.
+  history имеет серверный guard; downloads/settings доступны гостям; profile — клиентский guard.
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
 - Иллюстрации тома: группы по главам, скрыты до таймкода или клика;

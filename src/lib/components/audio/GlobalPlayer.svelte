@@ -792,31 +792,37 @@
 	</AudioPlayer.Root>
 
 	<!-- Undo seek badge lives outside the player root so it stays clickable
-	     above the open drawer overlay. -->
+	     above the open drawer overlay. The zero-height sticky wrapper spans the
+	     content column (not the viewport), so the badge is centred on the page
+	     content regardless of the sidebar width. -->
 	{#if !isDrawerOpen && !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
 		<div
-			class="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[200] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-lg backdrop-blur-md"
-			transition:fly={{ y: 8, duration: 200 }}
+			class="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[200] h-0 w-full"
 		>
-			<RotateCcw class="h-3.5 w-3.5 text-primary" />
-			<span class="text-muted-foreground"
-				>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+			<div
+				class="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium whitespace-nowrap shadow-lg backdrop-blur-md"
+				transition:fly={{ y: 8, duration: 200 }}
 			>
-			<button
-				type="button"
-				class="cursor-pointer font-bold text-primary hover:underline"
-				onclick={() => audioStore.undoSeek()}
-			>
-				{strings.player.undoSeek}
-			</button>
-			<button
-				type="button"
-				class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
-				onclick={() => audioStore.dismissUndoSeek()}
-				aria-label={strings.common.close}
-			>
-				<X class="h-3.5 w-3.5" />
-			</button>
+				<RotateCcw class="h-3.5 w-3.5 text-primary" />
+				<span class="text-muted-foreground"
+					>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+				>
+				<button
+					type="button"
+					class="cursor-pointer font-bold text-primary hover:underline"
+					onclick={() => audioStore.undoSeek()}
+				>
+					{strings.player.undoSeek}
+				</button>
+				<button
+					type="button"
+					class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
+					onclick={() => audioStore.dismissUndoSeek()}
+					aria-label={strings.common.close}
+				>
+					<X class="h-3.5 w-3.5" />
+				</button>
+			</div>
 		</div>
 	{/if}
 {/if}

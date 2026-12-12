@@ -93,6 +93,8 @@ export const strings = {
 		emptyDescription: 'Начните слушать аудиокниги в каталоге, и они появятся здесь.',
 		resume: 'Продолжить',
 		completed: 'Прослушано',
+		listenedPrefix: 'Слушал',
+		listenedHint: 'Сколько времени вы слушали в этой сессии',
 		clearHistory: 'Очистить историю',
 		clearConfirmTitle: 'Очистить историю?',
 		clearConfirmDescription: 'Вы уверены, что хотите очистить всю локальную историю прослушиваний?',

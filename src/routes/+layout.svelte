@@ -335,7 +335,6 @@
 		return (
 			pathname === '/profile' ||
 			pathname === '/history' ||
-			pathname === '/downloads' ||
 			pathname === '/admin' ||
 			pathname.startsWith('/admin/') ||
 			pathname === '/broadcasts/new' ||

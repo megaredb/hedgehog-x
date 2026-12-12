@@ -70,9 +70,9 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 17. **Svelte 5 runes.** Без legacy stores/`$:`; общие runes — `*.svelte.ts`.
 18. **SSR/SW-безопасность.** Общие .ts — без `window`/`document` на верхнем
     уровне и без импорта `svelte`.
-19. **Защищённые страницы.** `/history`, `/downloads`, `/admin`,
+19. **Защищённые страницы.** `/history`, `/admin`,
     `/broadcasts/new` — серверный guard; `/profile` — клиентский.
-    `/subscription` и `/settings` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
+    `/subscription`, `/settings` и `/downloads` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
     пробрасывает auth-redirect, а не отдаёт offline-shell.
 20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
     криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
