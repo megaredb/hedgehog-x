@@ -9,7 +9,8 @@ import {
 	bookmarks,
 	chapters,
 	volumes,
-	userPreferences
+	userPreferences,
+	broadcastProgress
 } from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
 import { normalizeVersionId } from '$lib/audio-version';
@@ -61,7 +62,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 		userProgress,
 		userBookmarks,
 		userHistory,
-		userPrefsRows
+		userPrefsRows,
+		userBroadcastProgress
 	] = await Promise.all([
 		db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
 		db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
@@ -73,7 +75,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 			.where(eq(listeningHistory.userId, user.id))
 			.orderBy(desc(listeningHistory.endedAt))
 			.limit(500),
-		db.select().from(userPreferences).where(eq(userPreferences.userId, user.id)).limit(1)
+		db.select().from(userPreferences).where(eq(userPreferences.userId, user.id)).limit(1),
+		db.select().from(broadcastProgress).where(eq(broadcastProgress.userId, user.id)).limit(500)
 	]);
 	const pref = userPrefsRows[0] ?? null;
 
@@ -120,6 +123,13 @@ export const GET: RequestHandler = async ({ locals }) => {
 				note: bookmark.note || '',
 				createdAt: bookmark.createdAt?.getTime() || 0
 			})),
+			broadcastProgress: userBroadcastProgress.map((bp) => ({
+				broadcastId: bp.broadcastId,
+				kind: bp.kind,
+				positionSeconds: bp.positionSeconds,
+				isCompleted: bp.isCompleted,
+				updatedAt: bp.updatedAt?.getTime() || 0
+			})),
 			preferences: pref
 				? {
 						theme: pref.theme,
@@ -130,6 +140,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 						wakeLock: pref.wakeLock,
 						reduceMotion: pref.reduceMotion,
 						volume: pref.volume,
+						lastPlayerState: pref.lastPlayerState ?? null,
 						updatedAt: pref.updatedAt?.getTime() || 0
 					}
 				: null
@@ -587,6 +598,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						? { reduceMotion: preferencesUpdate.reduceMotion }
 						: {}),
 					...(preferencesUpdate.volume !== undefined ? { volume: preferencesUpdate.volume } : {}),
+					...(preferencesUpdate.lastPlayerState !== undefined
+						? { lastPlayerState: preferencesUpdate.lastPlayerState }
+						: {}),
 					updatedAt: prefUpdatedAt
 				};
 				const updateSet = {
@@ -610,6 +624,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						? { reduceMotion: preferencesUpdate.reduceMotion }
 						: {}),
 					...(preferencesUpdate.volume !== undefined ? { volume: preferencesUpdate.volume } : {}),
+					...(preferencesUpdate.lastPlayerState !== undefined
+						? { lastPlayerState: preferencesUpdate.lastPlayerState }
+						: {}),
 					updatedAt: prefUpdatedAt
 				};
 				await tx

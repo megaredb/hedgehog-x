@@ -18,6 +18,7 @@ import {
 import { relations, sql } from 'drizzle-orm';
 import { user } from './auth.schema';
 import type { SitePageData, SiteSocialLink } from '$lib/types/site';
+import type { LastPlayerState } from '$lib/settings/preferences';
 
 export const books = pgTable(
 	'books',
@@ -932,6 +933,8 @@ export const userPreferences = pgTable('user_preferences', {
 	wakeLock: boolean('wake_lock'),
 	reduceMotion: boolean('reduce_motion'),
 	volume: doublePrecision('volume'),
+	lastPlayerState: jsonb('last_player_state').$type<LastPlayerState | null>(),
+	fieldTimestamps: jsonb('field_timestamps').$type<Record<string, number>>().notNull().default({}),
 	updatedAt: timestamp('updated_at')
 		.defaultNow()
 		.notNull()

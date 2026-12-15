@@ -211,11 +211,16 @@
 		isSwitchingMirror = true;
 		try {
 			await performManualSync();
-			const [{ progressSync }, { broadcastProgressSync }] = await Promise.all([
+			const [{ progressSync }, { broadcastProgressSync }, { historyService }] = await Promise.all([
 				import('$lib/client/services/progressSync.svelte'),
-				import('$lib/client/services/broadcastProgressSync')
+				import('$lib/client/services/broadcastProgressSync'),
+				import('$lib/client/services/historyService.svelte')
 			]);
-			await Promise.allSettled([progressSync.flushImmediately(), broadcastProgressSync.flush()]);
+			await Promise.allSettled([
+				progressSync.flushImmediately(),
+				historyService.flushHistoryQueue(),
+				broadcastProgressSync.flush()
+			]);
 		} catch {
 			// Best effort flush before navigating to the paired domain.
 		}
@@ -382,13 +387,17 @@
 		};
 	});
 
-	onMount(async () => {
-		// Initialize state from audioStore / storage
+	function syncControlsFromStore() {
 		currentSeekStep = (audioStore.seekStep as SeekStep) || 10;
 		currentPlaybackRate = (audioStore.playbackRate as PlaybackRate) || 1;
 		autoAdvance = audioStore.autoAdvance;
 		reduceMotion = getStoredReduceMotion();
 		wakeLockEnabled = audioStore.wakeLockEnabled;
+	}
+
+	onMount(() => {
+		// Initialize state from audioStore / storage
+		syncControlsFromStore();
 		wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 		mirrorPref = getMirrorPreference();
 		if (!mirrorOptions.some((option) => option.value === mirrorPref)) {
@@ -402,16 +411,21 @@
 		}
 		window.addEventListener('online', handleOnline);
 		window.addEventListener('offline', handleOffline);
+		window.addEventListener('hedgehog:user-data-synced', syncControlsFromStore);
 
 		// Initial storage estimate
-		storageInfo = await fetchStorageEstimate();
+		void fetchStorageEstimate().then((info) => {
+			storageInfo = info;
+		});
+
+		return () => {
+			window.removeEventListener('online', handleOnline);
+			window.removeEventListener('offline', handleOffline);
+			window.removeEventListener('hedgehog:user-data-synced', syncControlsFromStore);
+		};
 	});
 
 	onDestroy(() => {
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('online', handleOnline);
-			window.removeEventListener('offline', handleOffline);
-		}
 		if (toastTimer) clearTimeout(toastTimer);
 	});
 </script>

@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
-	import { themeState } from '$lib/theme.svelte';
+	import { themeState, setTheme } from '$lib/theme.svelte';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack, type Component } from 'svelte';
@@ -33,7 +33,11 @@
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
 	import { runLegacyBrowserCleanup } from '$lib/client/legacy-cleanup';
-	import { configureUiCookieDomain } from '$lib/client/ui-cookies';
+	import {
+		backfillUiCookies,
+		configureUiCookieDomain,
+		configureUiCookiePrefix
+	} from '$lib/client/ui-cookies';
 
 	const log = createLogger('SW');
 
@@ -68,12 +72,23 @@
 
 	configureMirrors(untrack(() => data.mirrors ?? []));
 	configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
+	configureUiCookiePrefix(untrack(() => data.uiCookiePrefix ?? null));
 	configureUiCookieDomain(untrack(() => data.uiCookieDomain ?? null));
+	if (browser) {
+		const initialTheme = untrack(() => data.initialTheme);
+		if (initialTheme && initialTheme !== themeState.mode) {
+			setTheme(initialTheme, { sync: false });
+		}
+		backfillUiCookies();
+		audioStore.reapplyMirrorUrls();
+	}
 
 	$effect(() => {
 		configureMirrors(data.mirrors ?? []);
 		configureMediaProxy(Boolean(data.mediaProxyEnabled));
+		configureUiCookiePrefix(data.uiCookiePrefix ?? null);
 		configureUiCookieDomain(data.uiCookieDomain ?? null);
+		audioStore.reapplyMirrorUrls();
 	});
 
 	// Mouse wheels scroll horizontal rails without Shift. Vertical page scroll is
@@ -334,7 +349,7 @@
 		return () => document.removeEventListener('pointerdown', onPointerDown, { capture: true });
 	});
 
-	const session = useSession();
+	const session = useSession(() => data.ssrUser);
 	let authCacheUserId: string | null = null;
 
 	$effect(() => {
@@ -456,7 +471,11 @@
 		if (lastSyncedUserId === userId) return;
 
 		lastSyncedUserId = userId;
-		void syncService.syncUserData();
+		void syncService.syncUserData().then((result) => {
+			if (result.status === 'synced') {
+				window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+			}
+		});
 	});
 
 	// Warm the offline page cache for public pages immediately and for

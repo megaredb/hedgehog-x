@@ -2,6 +2,17 @@ import { isValidPlaybackRate, isValidSeekStep, type PlaybackRate, type SeekStep 
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export interface LastPlayerState {
+	chapterId: string;
+	versionId: string;
+	currentTime: number;
+	duration?: number;
+	trackTitle?: string;
+	bookId?: string;
+	volumeId?: string;
+	updatedAt: number;
+}
+
 export interface UserPreferencesPatch {
 	theme?: ThemePreference;
 	sidebarCollapsed?: boolean;
@@ -11,6 +22,7 @@ export interface UserPreferencesPatch {
 	wakeLock?: boolean;
 	reduceMotion?: boolean;
 	volume?: number;
+	lastPlayerState?: LastPlayerState | null;
 	updatedAt?: number;
 }
 
@@ -23,6 +35,7 @@ export interface UserPreferencesRecord {
 	wakeLock: boolean | null;
 	reduceMotion: boolean | null;
 	volume: number | null;
+	lastPlayerState: LastPlayerState | null;
 	updatedAt: number;
 }
 
@@ -36,6 +49,52 @@ export function isValidVolume(val: unknown): val is number {
 
 export function clampVolume(val: number): number {
 	return Math.round(Math.max(0, Math.min(1, val)) * 1000) / 1000;
+}
+
+export function normalizeLastPlayerState(
+	raw: unknown,
+	now = Date.now()
+): LastPlayerState | null {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const row = raw as Record<string, unknown>;
+	const chapterId = typeof row.chapterId === 'string' ? row.chapterId.trim().slice(0, 128) : '';
+	if (!chapterId) return null;
+	const rawVersion = typeof row.versionId === 'string' ? row.versionId.trim().slice(0, 64) : '';
+	const versionId = rawVersion || 'default';
+	const rawTime = Number(row.currentTime);
+	const currentTime =
+		Number.isFinite(rawTime) && rawTime >= 0 ? Math.min(86_400, Math.floor(rawTime)) : 0;
+	const rawDuration = Number(row.duration);
+	const duration =
+		Number.isFinite(rawDuration) && rawDuration > 0
+			? Math.min(86_400, Math.floor(rawDuration))
+			: undefined;
+	const trackTitle =
+		typeof row.trackTitle === 'string' && row.trackTitle.trim()
+			? row.trackTitle.trim().slice(0, 255)
+			: undefined;
+	const bookId =
+		typeof row.bookId === 'string' && row.bookId.trim()
+			? row.bookId.trim().slice(0, 128)
+			: undefined;
+	const volumeId =
+		typeof row.volumeId === 'string' && row.volumeId.trim()
+			? row.volumeId.trim().slice(0, 128)
+			: undefined;
+	const rawUpdated = typeof row.updatedAt === 'number' ? row.updatedAt : now;
+	const updatedAt =
+		Number.isFinite(rawUpdated) && rawUpdated > 0 ? Math.min(rawUpdated, now + 5 * 60_000) : now;
+
+	return {
+		chapterId,
+		versionId,
+		currentTime,
+		...(duration !== undefined ? { duration } : {}),
+		...(trackTitle !== undefined ? { trackTitle } : {}),
+		...(bookId !== undefined ? { bookId } : {}),
+		...(volumeId !== undefined ? { volumeId } : {}),
+		updatedAt
+	};
 }
 
 /**
@@ -82,6 +141,18 @@ export function normalizePreferencesPatch(
 	if (isValidVolume(row.volume)) {
 		out.volume = clampVolume(row.volume);
 		hasField = true;
+	}
+	if ('lastPlayerState' in row) {
+		if (row.lastPlayerState === null) {
+			out.lastPlayerState = null;
+			hasField = true;
+		} else {
+			const normalizedState = normalizeLastPlayerState(row.lastPlayerState, now);
+			if (normalizedState) {
+				out.lastPlayerState = normalizedState;
+				hasField = true;
+			}
+		}
 	}
 
 	if (!hasField) return null;

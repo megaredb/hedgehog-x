@@ -153,4 +153,40 @@ describe('preferencesSync service', () => {
 		assert.deepEqual(applied, ['theme:light', 'sidebar:true', 'motion:true', 'audio:15:0.75']);
 		svc.clearPendingTimer();
 	});
+
+	it('normalizes and applies lastPlayerState across subdomains', async () => {
+		const mock = createMockDb('user-1');
+		const restored: Array<{ chapterId: string; versionId: string; currentTime: number }> = [];
+		const svc = createPreferencesSync(mock.db, {
+			applyLastPlayerState: (s) => {
+				restored.push({
+					chapterId: s.chapterId,
+					versionId: s.versionId,
+					currentTime: s.currentTime
+				});
+			}
+		});
+
+		await svc.enqueuePreferencesUpdate({
+			lastPlayerState: {
+				chapterId: 'ch-1',
+				versionId: 'old',
+				currentTime: 123,
+				updatedAt: 5000
+			}
+		});
+		assert.equal(mock.items.size, 1);
+		mock.items.clear();
+
+		await svc.applyRemotePreferences({
+			lastPlayerState: {
+				chapterId: 'ch-2',
+				versionId: 'default',
+				currentTime: 456,
+				updatedAt: 6000
+			}
+		});
+		assert.deepEqual(restored, [{ chapterId: 'ch-2', versionId: 'default', currentTime: 456 }]);
+		svc.clearPendingTimer();
+	});
 });

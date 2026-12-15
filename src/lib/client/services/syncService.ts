@@ -11,7 +11,7 @@ import {
 	setSyncOwner
 } from '$lib/client/db/syncState';
 import { createLogger } from '$lib/logger';
-import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
+import { audioVersionKey, broadcastProgressKey, isBroadcastProgressKey } from '$lib/audio-version';
 import { flushBookmarkQueue, reconcileBookmarkIds } from './bookmarkSync';
 import { guestAdoption } from './guestAdoption.svelte';
 import { historyService } from './historyService.svelte';
@@ -90,6 +90,13 @@ type UserSyncPayload = {
 		note?: string;
 		createdAt?: number;
 	}>;
+	broadcastProgress?: Array<{
+		broadcastId: string;
+		kind?: string;
+		positionSeconds: number;
+		isCompleted?: boolean;
+		updatedAt?: number;
+	}>;
 	preferences?: Partial<UserPreferencesRecord> | null;
 };
 
@@ -110,18 +117,21 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 		(p) => !p.broadcastId && !isBroadcastProgressKey(p.chapterId)
 	);
 	const history = rawHistory.filter((h) => !h.broadcastId);
+	const localPreferences = collectLocalPreferencesSnapshot();
 
 	if (
 		progress.length === 0 &&
 		history.length === 0 &&
 		bookmarks.length === 0 &&
 		volumeLikes.length === 0 &&
-		chapterLikes.length === 0
+		chapterLikes.length === 0 &&
+		!localPreferences
 	) {
 		return;
 	}
 
 	const totalBatches = Math.max(
+		1,
 		Math.ceil(progress.length / MAX_SYNC_BATCH),
 		Math.ceil(history.length / MAX_SYNC_BATCH),
 		Math.ceil(bookmarks.length / MAX_SYNC_BATCH),
@@ -174,7 +184,7 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 					versionId: l.versionId ?? 'default',
 					action: 'like'
 				})),
-				...(i === 0 ? { preferencesUpdate: collectLocalPreferencesSnapshot() ?? undefined } : {})
+				...(i === 0 ? { preferencesUpdate: localPreferences ?? undefined } : {})
 			})
 		});
 
@@ -239,6 +249,27 @@ async function hydrateUserSnapshot(
 		...preservedBroadcastHistory
 	];
 
+	const localBroadcastByKey = new Map(
+		preservedBroadcastProgress.map((p) => [p.chapterId, p])
+	);
+	for (const remoteBp of payload.broadcastProgress ?? []) {
+		const key = broadcastProgressKey(remoteBp.broadcastId);
+		const localBp = localBroadcastByKey.get(key);
+		const remoteUpdatedAt = remoteBp.updatedAt ?? 0;
+		const localUpdatedAt = localBp?.updatedAt ?? 0;
+		if (!localBp || remoteUpdatedAt >= localUpdatedAt) {
+			localBroadcastByKey.set(key, {
+				chapterId: key,
+				baseChapterId: key,
+				versionId: 'default',
+				broadcastId: remoteBp.broadcastId,
+				progressSeconds: remoteBp.positionSeconds,
+				isCompleted: Boolean(remoteBp.isCompleted || localBp?.isCompleted),
+				updatedAt: Math.max(remoteUpdatedAt, localUpdatedAt)
+			});
+		}
+	}
+
 	const hydratedProgress = [
 		...(payload.listeningProgress ?? []).map((progress) => ({
 			chapterId: audioVersionKey(progress.chapterId, progress.versionId ?? 'default'),
@@ -248,7 +279,7 @@ async function hydrateUserSnapshot(
 			isCompleted: !!progress.isCompleted,
 			updatedAt: progress.updatedAt ?? 0
 		})),
-		...preservedBroadcastProgress
+		...localBroadcastByKey.values()
 	];
 
 	const hydratedBookmarks = (payload.bookmarks ?? []).map((bookmark) => {

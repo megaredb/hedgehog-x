@@ -5,13 +5,21 @@ import {
 	isValidThemePreference,
 	isValidVolume,
 	mergePreferencesPatches,
+	normalizeLastPlayerState,
 	normalizePreferencesPatch,
+	type LastPlayerState,
 	type UserPreferencesPatch,
 	type UserPreferencesRecord
 } from '$lib/settings/preferences';
 import { isValidPlaybackRate, isValidSeekStep } from '$lib/settings/values';
 import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
-import { REDUCE_MOTION_STORAGE_KEY } from '$lib/constants/settings';
+import {
+	AUTO_ADVANCE_STORAGE_KEY,
+	PLAYBACK_RATE_STORAGE_KEY,
+	REDUCE_MOTION_STORAGE_KEY,
+	SEEK_STEP_STORAGE_KEY,
+	WAKE_LOCK_STORAGE_KEY
+} from '$lib/constants/settings';
 import { setStoredReduceMotion } from '$lib/settings/motion';
 
 const log = createLogger('PreferencesSync');
@@ -39,6 +47,7 @@ export interface PreferencesAppliers {
 	applySidebarCollapsed?: (collapsed: boolean) => void | Promise<void>;
 	applyReduceMotion?: (enabled: boolean) => void | Promise<void>;
 	applyAudioPreferences?: (prefs: Partial<UserPreferencesRecord>) => void | Promise<void>;
+	applyLastPlayerState?: (state: LastPlayerState) => void | Promise<void>;
 }
 
 function canSyncNetwork(): boolean {
@@ -230,6 +239,18 @@ export function createPreferencesSync(
 			}
 		}
 
+		if (remote.lastPlayerState) {
+			const normalized = normalizeLastPlayerState(remote.lastPlayerState);
+			if (normalized) {
+				if (appliers?.applyLastPlayerState) {
+					await appliers.applyLastPlayerState(normalized);
+				} else if (typeof window !== 'undefined') {
+					const { audioStore } = await import('$lib/audio-store.svelte');
+					void audioStore.restoreLastPlayerState(normalized);
+				}
+			}
+		}
+
 		return true;
 	}
 
@@ -243,6 +264,12 @@ export function createPreferencesSync(
 }
 
 const defaultPreferencesSync = createPreferencesSync();
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+	window.addEventListener('online', () => {
+		void defaultPreferencesSync.flushPreferencesQueue();
+	});
+}
 
 export const enqueuePreferencesUpdate = defaultPreferencesSync.enqueuePreferencesUpdate;
 export const flushPreferencesQueue = defaultPreferencesSync.flushPreferencesQueue;
@@ -265,16 +292,44 @@ export function collectLocalPreferencesSnapshot(): UserPreferencesPatch | null {
 		}
 		const audioUiRaw = localStorage.getItem('audio:ui:store');
 		if (audioUiRaw) {
-			const parsed = JSON.parse(audioUiRaw) as { volume?: unknown };
+			const parsed = JSON.parse(audioUiRaw) as {
+				volume?: unknown;
+				currentTime?: unknown;
+				currentTrack?: {
+					id?: unknown;
+					versionId?: unknown;
+					duration?: unknown;
+					title?: unknown;
+					bookId?: unknown;
+					volumeId?: unknown;
+					broadcastId?: unknown;
+				} | null;
+			};
 			if (isValidVolume(parsed.volume)) patch.volume = parsed.volume;
+			if (parsed.currentTrack && !parsed.currentTrack.broadcastId && parsed.currentTrack.id) {
+				const lastState = normalizeLastPlayerState({
+					chapterId: String(parsed.currentTrack.id),
+					versionId:
+						typeof parsed.currentTrack.versionId === 'string'
+							? parsed.currentTrack.versionId
+							: 'default',
+					currentTime: Number(parsed.currentTime ?? 0),
+					duration: parsed.currentTrack.duration,
+					trackTitle: parsed.currentTrack.title,
+					bookId: parsed.currentTrack.bookId,
+					volumeId: parsed.currentTrack.volumeId,
+					updatedAt: Date.now()
+				});
+				if (lastState) patch.lastPlayerState = lastState;
+			}
 		}
-		const seekRaw = Number(localStorage.getItem('hedgehog:audio:seek_step'));
+		const seekRaw = Number(localStorage.getItem(SEEK_STEP_STORAGE_KEY));
 		if (isValidSeekStep(seekRaw)) patch.seekStep = seekRaw;
-		const rateRaw = Number(localStorage.getItem('hedgehog:audio:playback_rate'));
+		const rateRaw = Number(localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY));
 		if (isValidPlaybackRate(rateRaw)) patch.playbackRate = rateRaw;
-		const autoRaw = localStorage.getItem('hedgehog:audio:auto_advance');
+		const autoRaw = localStorage.getItem(AUTO_ADVANCE_STORAGE_KEY);
 		if (autoRaw === 'true' || autoRaw === 'false') patch.autoAdvance = autoRaw === 'true';
-		const wakeRaw = localStorage.getItem('hedgehog:audio:wake_lock');
+		const wakeRaw = localStorage.getItem(WAKE_LOCK_STORAGE_KEY);
 		if (wakeRaw === 'true' || wakeRaw === 'false') patch.wakeLock = wakeRaw === 'true';
 	} catch {
 		// Ignore localStorage parse failures.

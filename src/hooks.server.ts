@@ -13,6 +13,7 @@ import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import {
 	clearSessionCookies,
+	cookieDomainAppliesToHost,
 	hasSessionCookieHeader,
 	normalizeCookieDomain,
 	normalizeCookiePrefix
@@ -211,7 +212,36 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	const response = await svelteKitHandler({ event, resolve, auth, building });
+	const cookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
+	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
+	const activeCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, event.url.hostname)
+		? rawCookieDomain
+		: undefined;
+
+	const wrappedResolve: Parameters<Handle>[0]['resolve'] = (ev, opts) =>
+		resolve(ev, {
+			...opts,
+			transformPageChunk: ({ html, done }) => {
+				const replaced = html.replace('%hedgehog.uiCookiePrefix%', cookiePrefix);
+				return opts?.transformPageChunk
+					? opts.transformPageChunk({ html: replaced, done })
+					: replaced;
+			}
+		});
+
+	const response = await svelteKitHandler({
+		event,
+		resolve: wrappedResolve,
+		auth,
+		building
+	});
+
+	// On sign-out, expire both parent-domain cookies and any legacy host-only
+	// session cookies so stale host-only cookies cannot keep a user signed in
+	// on a paired subdomain.
+	if (!building && event.request.method === 'POST' && pathname === '/api/auth/sign-out') {
+		clearSessionCookies(event.cookies, cookiePrefix, activeCookieDomain);
+	}
 	// Baseline security headers; inline Umami/bootstrap scripts still require
 	// 'unsafe-inline' until moved behind a per-request nonce.
 	response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

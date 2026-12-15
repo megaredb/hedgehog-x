@@ -13,6 +13,29 @@ export function normalizeCookieDomain(raw: string | undefined): string | undefin
 	return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * Returns true when a configured parent cookie domain (e.g. `.hedgehog-inc.one`)
+ * is valid for the current request hostname. Prevents setting or reading broken
+ * domain-scoped cookies on `localhost` or preview tunnel hosts.
+ */
+export function cookieDomainAppliesToHost(
+	cookieDomain: string | undefined | null,
+	hostname: string | undefined | null
+): boolean {
+	const domain = normalizeCookieDomain(cookieDomain ?? undefined);
+	const host = hostname?.trim().toLowerCase();
+	if (!domain || !host) return false;
+	const bareDomain = domain.replace(/^\.+/, '').toLowerCase();
+	if (!bareDomain) return false;
+	return host === bareDomain || host.endsWith(`.${bareDomain}`);
+}
+
+export function prefixedUiCookieName(baseName: string, prefix = DEFAULT_COOKIE_PREFIX): string {
+	const normalized = normalizeCookiePrefix(prefix);
+	if (normalized === DEFAULT_COOKIE_PREFIX) return baseName;
+	return `${normalized}_${baseName}`;
+}
+
 function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

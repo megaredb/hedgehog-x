@@ -308,6 +308,13 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 			}
 
 			try {
+				const { historyService } = await import('$lib/client/services/historyService.svelte');
+				await historyService.flushHistoryQueue(fetchFn);
+			} catch {
+				// History sync will retry on next load/online event.
+			}
+
+			try {
 				const { listeningTracker } = await import('$lib/client/services/listeningTracker.svelte');
 				listeningTracker.flush();
 				await listeningTracker.flushOfflineQueue();

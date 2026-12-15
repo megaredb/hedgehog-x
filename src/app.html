@@ -37,25 +37,30 @@
 		/>
 		<meta name="msapplication-TileColor" content="#09090b" />
 		<meta name="msapplication-TileImage" content="/mstile-150x150.png" />
+		<meta name="ui-cookie-prefix" content="%hedgehog.uiCookiePrefix%" />
 		<script nonce="%sveltekit.nonce%">
 			(function () {
 				// The sidebar state comes from a cookie: the server renders the right markup and this
 				// pre-paint script applies the width, so a reload never replays the collapse animation.
 				try {
-					var key = 'hedgehog:sidebar_collapsed';
-					var match = document.cookie.match(/(?:^|;\s*)sidebar_collapsed=([^;]+)/);
-					var stored = localStorage.getItem(key);
-
-					if (!match && stored === '1' && !sessionStorage.getItem('sidebar_migration_done')) {
-						// One-time migration of the pre-cookie preference: persist it and reload so SSR
-						// returns the compact navigation immediately.
-						sessionStorage.setItem('sidebar_migration_done', '1');
-						document.cookie = 'sidebar_collapsed=1;path=/;max-age=31536000;SameSite=Lax';
-						window.location.reload();
-						return;
+					var meta = document.querySelector('meta[name="ui-cookie-prefix"]');
+					var rawPrefix = meta ? meta.getAttribute('content') || '' : '';
+					var prefix =
+						rawPrefix && rawPrefix.indexOf('%') === -1 && rawPrefix !== 'better-auth'
+							? rawPrefix
+							: '';
+					function readCookieValue(baseName) {
+						var names = prefix ? [prefix + '_' + baseName, baseName] : [baseName];
+						for (var i = 0; i < names.length; i++) {
+							var escaped = names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+							var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + escaped + '=([^;]+)'));
+							if (m) return decodeURIComponent(m[1]);
+						}
+						return null;
 					}
-
-					if (match && match[1] === '1') {
+					var cookieSidebar = readCookieValue('sidebar_collapsed');
+					var storedSidebar = localStorage.getItem('hedgehog:sidebar_collapsed');
+					if (cookieSidebar === '1' || (!cookieSidebar && storedSidebar === '1')) {
 						document.documentElement.classList.add('sidebar-collapsed');
 					}
 				} catch (e) {
@@ -66,8 +71,22 @@
 		<script nonce="%sveltekit.nonce%">
 			(function () {
 				try {
-					var themeCookie = document.cookie.match(/(?:^|;\s*)hedgehog_theme=([^;]+)/);
-					var cookieMode = themeCookie ? decodeURIComponent(themeCookie[1]) : null;
+					var meta = document.querySelector('meta[name="ui-cookie-prefix"]');
+					var rawPrefix = meta ? meta.getAttribute('content') || '' : '';
+					var prefix =
+						rawPrefix && rawPrefix.indexOf('%') === -1 && rawPrefix !== 'better-auth'
+							? rawPrefix
+							: '';
+					function readThemeCookie() {
+						var names = prefix ? [prefix + '_hedgehog_theme', 'hedgehog_theme'] : ['hedgehog_theme'];
+						for (var i = 0; i < names.length; i++) {
+							var escaped = names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+							var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + escaped + '=([^;]+)'));
+							if (m) return decodeURIComponent(m[1]);
+						}
+						return null;
+					}
+					var cookieMode = readThemeCookie();
 					var validCookie =
 						cookieMode === 'light' || cookieMode === 'dark' || cookieMode === 'system'
 							? cookieMode

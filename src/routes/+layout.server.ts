@@ -1,12 +1,17 @@
 import { env } from '$env/dynamic/private';
 import { isAdminRole } from '$lib/server/admin';
-import { normalizeCookieDomain } from '$lib/server/auth-cookies';
+import {
+	cookieDomainAppliesToHost,
+	normalizeCookieDomain,
+	normalizeCookiePrefix,
+	prefixedUiCookieName
+} from '$lib/server/auth-cookies';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadAdSettings } from '$lib/server/ads';
 import { loadFeatureSettings, loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals, cookies }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 	const [subscription, mirrors, mediaSettings, featureSettings, ads] = await Promise.all([
 		locals.user ? getSubscriptionSummary(locals.user.id) : null,
 		loadMirrors(),
@@ -14,21 +19,54 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		loadFeatureSettings(),
 		loadAdSettings()
 	]);
-	const rawTheme = cookies.get('hedgehog_theme');
-	const initialTheme =
+	const uiCookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
+	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
+	const uiCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, url.hostname)
+		? (rawCookieDomain ?? null)
+		: null;
+
+	const rawTheme =
+		cookies.get(prefixedUiCookieName('hedgehog_theme', uiCookiePrefix)) ??
+		cookies.get('hedgehog_theme');
+	const initialTheme: 'light' | 'dark' | 'system' | null =
 		rawTheme === 'light' || rawTheme === 'dark' || rawTheme === 'system' ? rawTheme : null;
+	const rawSidebar =
+		cookies.get(prefixedUiCookieName('sidebar_collapsed', uiCookiePrefix)) ??
+		cookies.get('sidebar_collapsed');
+
+	const ssrUser = locals.user
+		? {
+				id: locals.user.id,
+				name: locals.user.name,
+				email: locals.user.email,
+				image: locals.user.image ?? null,
+				role: locals.user.role ?? 'user',
+				customName: (locals.user as { customName?: string | null }).customName ?? null,
+				customAvatar: (locals.user as { customAvatar?: string | null }).customAvatar ?? null,
+				telegramAvatar:
+					(locals.user as { telegramAvatar?: string | null }).telegramAvatar ?? null,
+				telegramOidcUsername:
+					(locals.user as { telegramOidcUsername?: string | null }).telegramOidcUsername ?? null,
+				discordAvatar: (locals.user as { discordAvatar?: string | null }).discordAvatar ?? null,
+				discordUsername:
+					(locals.user as { discordUsername?: string | null }).discordUsername ?? null
+			}
+		: null;
+
 	return {
 		mirrors,
 		ads,
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
 		offlineWarmAll: featureSettings.offlineWarmAll,
-		uiCookieDomain: normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN) ?? null,
+		uiCookieDomain,
+		uiCookiePrefix,
 		initialTheme,
+		ssrUser,
 		userId: locals.user?.id ?? null,
 		userRole: locals.user?.role ?? null,
 		isAdmin: isAdminRole(locals.user?.role),
-		sidebarCollapsed: cookies.get('sidebar_collapsed') === '1',
+		sidebarCollapsed: rawSidebar === '1',
 		subscriptionActive: Boolean(subscription?.active),
 		subscriptionLifetime: Boolean(subscription?.isLifetime),
 		subscriptionExpiresAt: subscription?.expiresAt?.toISOString() ?? null

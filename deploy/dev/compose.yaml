@@ -37,10 +37,11 @@ services:
       BODY_SIZE_LIMIT: 550M
       DATABASE_URL: postgres://${POSTGRES_USER:-hedgehog}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@hedgehog-x-dev-db:5432/${POSTGRES_DB:-hedgehog}
       PROTOCOL_HEADER: x-forwarded-proto
-      HOST_HEADER: host
-      BETTER_AUTH_URL: https://dev.hedgehog-inc.one
-      BETTER_AUTH_ALLOWED_HOSTS: dev.hedgehog-inc.one,ru.dev.hedgehog-inc.one,localhost
+      HOST_HEADER: x-forwarded-host
+      BETTER_AUTH_ALLOWED_HOSTS: dev.hedgehog-inc.one,ru-dev.hedgehog-inc.one,ru.dev.hedgehog-inc.one,localhost
       BETTER_AUTH_FALLBACK_URL: https://dev.hedgehog-inc.one
+      BETTER_AUTH_COOKIE_DOMAIN: ${BETTER_AUTH_COOKIE_DOMAIN:-.hedgehog-inc.one}
+      BETTER_AUTH_COOKIE_PREFIX: ${BETTER_AUTH_COOKIE_PREFIX:-hedgehog-dev}
       # Dev bucket has no public custom domain; use /api/media instead of a direct CDN.
       MEDIA_DIRECT_BASE_URL: ''
       ADDRESS_HEADER: x-forwarded-for
