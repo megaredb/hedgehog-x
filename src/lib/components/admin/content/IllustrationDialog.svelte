@@ -3,9 +3,11 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import ImageField from './ImageField.svelte';
 	import IllustrationTimingEditor from './IllustrationTimingEditor.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -39,6 +41,9 @@
 
 	let open = $state(true);
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
 	let timingsInput = $state<HTMLInputElement | null>(null);
 	let error = $state('');
 	const isEditing = $derived(Boolean(illustration));
@@ -75,10 +80,10 @@
 			pending = false;
 			if (result.type === 'success') {
 				const data = result.data as { illustrationId?: string } | undefined;
-				// Autosave must not refetch the whole admin page: that repaint moved
-				// the scroll position and disturbed the open dialog on every keystroke.
 				await preserveScroll(() => update({ reset: false, invalidateAll: !isEditing }));
+				dirty = false;
 				if (isEditing) {
+					justSaved = true;
 					onToast('success', strings.admin.illustrationSaved);
 					return;
 				}
@@ -96,9 +101,19 @@
 		};
 	};
 
-	function close() {
+	function forceClose() {
+		dirty = false;
+		confirmDiscardOpen = false;
 		open = false;
 		onClose();
+	}
+
+	function close() {
+		if (isEditing && dirty && !pending) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
@@ -125,7 +140,13 @@
 			action="?/illustrationSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirty = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -183,16 +204,35 @@
 					}, 0)}
 			/>
 			<input bind:this={timingsInput} type="hidden" name="timings" value={timingJson} />
-			<div class="flex items-center gap-2 pt-1">
-				{#if !isEditing}
+			{#if isEditing}
+				<AdminFormSaveBar {dirty} {pending} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
+						</Button>
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
 						{pending ? strings.admin.illustrationAdding : strings.admin.illustrationAddBtn}
 					</Button>
-				{/if}
-				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? strings.common.close : strings.common.cancel}
-				</Button>
-			</div>
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	</div>
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>

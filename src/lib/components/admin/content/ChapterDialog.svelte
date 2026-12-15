@@ -3,7 +3,9 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import { dirtyForm, notifyAutosave } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -241,8 +243,10 @@
 	function selectChapterAudio(file: MediaLibraryFile) {
 		audioUrlValue = file.url;
 		audioSizeBytesValue = file.size > 0 ? file.size : null;
+		notifyAutosave(chapterFormEl);
 		probeAudioDuration(file.url, (seconds) => {
 			durationValue = seconds;
+			notifyAutosave(chapterFormEl);
 		});
 	}
 
@@ -268,6 +272,11 @@
 		}
 	}
 
+	let chapterFormEl = $state<HTMLFormElement | null>(null);
+	let dirtySave = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
+
 	const submitSave: SubmitFunction = () => {
 		pendingSave = true;
 		saveError = '';
@@ -276,7 +285,9 @@
 			if (result.type === 'success') {
 				const data = result.data as { chapterId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirtySave = false;
 				if (isEditing) {
+					justSaved = true;
 					onToast('success', strings.admin.chapterSaved);
 					return;
 				}
@@ -356,9 +367,19 @@
 		return strings.admin.chapterPromoteTitle;
 	}
 
-	function close() {
+	function forceClose() {
+		dirtySave = false;
+		confirmDiscardOpen = false;
 		open = false;
 		onClose();
+	}
+
+	function close() {
+		if (isEditing && dirtySave && !pendingSave) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
@@ -384,11 +405,18 @@
 		{/if}
 
 		<form
+			bind:this={chapterFormEl}
 			method="POST"
 			action="?/chapterSave"
 			enctype="multipart/form-data"
 			use:enhance={submitSave}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirtySave = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -512,6 +540,7 @@
 								onclick={() =>
 									probeAudioDuration(audioUrlValue, (seconds) => {
 										durationValue = seconds;
+										notifyAutosave(chapterFormEl);
 									})}
 								title={strings.admin.chapterRecalculateTitle}
 							>
@@ -559,6 +588,7 @@
 							onclick={() => {
 								audioUrlValue = '';
 								audioSizeBytesValue = null;
+								notifyAutosave(chapterFormEl);
 							}}>{strings.admin.chapterRemoveAudioBtn}</Button
 						>
 					{/if}
@@ -568,73 +598,81 @@
 				</p>
 			</div>
 
-			<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div class="flex items-center gap-1.5 text-xs font-semibold">
-						<Send class="h-3.5 w-3.5 text-sky-500" />
-						<span>{strings.admin.chapterTelegramAnnouncementTitle}</span>
-					</div>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
-					>
-						{showTelegramBuilder
-							? strings.admin.chapterTelegramHideBtn
-							: strings.admin.chapterTelegramBuildBtn}
-					</Button>
-				</div>
-				{#if showTelegramBuilder}
-					<Textarea
-						rows={5}
-						value={telegramPostText}
-						oninput={(event) => {
-							customTelegramText = (event.currentTarget as HTMLTextAreaElement).value;
-						}}
-						class="font-mono text-xs"
-					/>
-					<div class="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							size="sm"
-							variant="secondary"
-							class="gap-1.5"
-							onclick={copyTelegramAnnouncement}
-						>
-							{#if copiedTelegram}
-								<Check class="h-3.5 w-3.5 text-emerald-500" />
-								{strings.admin.chapterTelegramCopiedBtn}
-							{:else}
-								<Copy class="h-3.5 w-3.5" />
-								{strings.admin.chapterTelegramCopyBtn}
-							{/if}
+			{#if isEditing}
+				<AdminFormSaveBar dirty={dirtySave} pending={pendingSave} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
 						</Button>
-						{#if customTelegramText !== null}
-							<Button
-								type="button"
-								size="sm"
-								variant="ghost"
-								onclick={() => (customTelegramText = null)}
-							>
-								{strings.admin.chapterTelegramResetBtn}
-							</Button>
-						{/if}
-					</div>
-				{/if}
-			</div>
-
-			<div class="flex flex-wrap items-center gap-2">
-				{#if !isEditing}
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex flex-wrap items-center gap-2">
 					<Button type="submit" disabled={pendingSave}>
 						{pendingSave ? strings.admin.bookCreating : strings.admin.chapterCreateBtn}
 					</Button>
-				{/if}
-				<Button type="button" variant="outline" onclick={close}>
-					{isEditing ? strings.common.close : strings.common.cancel}
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
+					</Button>
+				</div>
+			{/if}
+		</form>
+
+		<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-1.5 text-xs font-semibold">
+					<Send class="h-3.5 w-3.5 text-sky-500" />
+					<span>{strings.admin.chapterTelegramAnnouncementTitle}</span>
+				</div>
+				<Button
+					type="button"
+					size="xs"
+					variant="ghost"
+					onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
+				>
+					{showTelegramBuilder
+						? strings.admin.chapterTelegramHideBtn
+						: strings.admin.chapterTelegramBuildBtn}
 				</Button>
 			</div>
-		</form>
+			{#if showTelegramBuilder}
+				<Textarea
+					rows={5}
+					value={telegramPostText}
+					oninput={(event) => {
+						customTelegramText = (event.currentTarget as HTMLTextAreaElement).value;
+					}}
+					class="font-mono text-xs"
+				/>
+				<div class="flex flex-wrap items-center gap-2">
+					<Button
+						type="button"
+						size="sm"
+						variant="secondary"
+						class="gap-1.5"
+						onclick={copyTelegramAnnouncement}
+					>
+						{#if copiedTelegram}
+							<Check class="h-3.5 w-3.5 text-emerald-500" />
+							{strings.admin.chapterTelegramCopiedBtn}
+						{:else}
+							<Copy class="h-3.5 w-3.5" />
+							{strings.admin.chapterTelegramCopyBtn}
+						{/if}
+					</Button>
+					{#if customTelegramText !== null}
+						<Button
+							type="button"
+							size="sm"
+							variant="ghost"
+							onclick={() => (customTelegramText = null)}
+						>
+							{strings.admin.chapterTelegramResetBtn}
+						</Button>
+					{/if}
+				</div>
+			{/if}
+		</div>
 
 		{#if isEditing && chapter}
 			<div class="space-y-3 border-t border-border/50 pt-4">
@@ -980,3 +1018,14 @@
 	<R2FilePicker bind:open={chapterAudioPickerOpen} type="audio" onSelect={selectChapterAudio} />
 	<R2FilePicker bind:open={archiveAudioPickerOpen} type="audio" onSelect={selectArchiveAudio} />
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>

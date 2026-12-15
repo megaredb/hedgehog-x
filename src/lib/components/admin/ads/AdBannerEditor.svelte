@@ -2,6 +2,7 @@
 	import { Image as ImageIcon, Link2, Trash2, Upload, Video } from '@lucide/svelte';
 	import type { CustomAdBanner } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import strings from '$lib/constants/strings';
 
 	interface Props {
@@ -29,12 +30,17 @@
 		const node = event.currentTarget as HTMLElement;
 		const raw = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
 		const limits = { title: 120, description: 260, ctaLabel: 40, targetUrl: 1024 } as const;
-		banner[field] = raw.slice(0, limits[field]);
+		const next = raw.slice(0, limits[field]);
+		if (banner[field] !== next) {
+			banner[field] = next;
+			notifyAutosave(node);
+		}
 	}
 
-	function clearMedia() {
+	function clearMedia(event?: Event) {
 		banner.imageUrl = '';
 		banner.videoUrl = '';
+		notifyAutosave(event?.currentTarget ?? null);
 	}
 </script>
 
@@ -75,7 +81,7 @@
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
 								title={strings.admin.adBannerDeleteVideo}
-								onclick={clearMedia}
+								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>
@@ -105,7 +111,7 @@
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
 								title={strings.admin.adBannerDeleteImage}
-								onclick={clearMedia}
+								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>
@@ -202,7 +208,10 @@
 						aria-label={color
 							? strings.admin.adBannerAccentColorPrefix + color
 							: strings.admin.adBannerNoAccent}
-						onclick={() => (banner.accentColor = color)}
+						onclick={(event) => {
+							banner.accentColor = color;
+							notifyAutosave(event.currentTarget);
+						}}
 					></button>
 				{/each}
 			</div>

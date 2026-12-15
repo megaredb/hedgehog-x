@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import type { SocialIconType } from '$lib/types/site';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import strings from '$lib/constants/strings';
 
 	let {
@@ -27,7 +28,10 @@
 				: 'border-border/60 bg-background hover:bg-muted'}"
 			title={labels[type]}
 			aria-label={labels[type]}
-			onclick={() => (value = type)}
+			onclick={(event) => {
+				value = type;
+				notifyAutosave(event.currentTarget);
+			}}
 		>
 			<SocialIcon {type} size={16} />
 		</button>

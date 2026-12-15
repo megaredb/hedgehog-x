@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import type { CryptoCoin } from '$lib/types/site';
 
 	let {
@@ -17,13 +18,14 @@
 	];
 	const options = $derived(allOptions.filter((option) => allowed.includes(option.type)));
 
-	function toggle(type: CryptoCoin) {
+	function toggle(type: CryptoCoin, target?: EventTarget | null) {
 		if (coins.includes(type)) {
 			if (coins.length === 1) return;
 			coins = coins.filter((coin) => coin !== type);
 		} else {
 			coins = [...coins, type];
 		}
+		notifyAutosave(target);
 	}
 </script>
 
@@ -38,7 +40,7 @@
 			title={option.label}
 			aria-label={option.label}
 			aria-pressed={selected}
-			onclick={() => toggle(option.type)}
+			onclick={(event) => toggle(option.type, event.currentTarget)}
 		>
 			<CryptoIcon symbol={option.type} size={14} />
 			{option.label}

@@ -7,7 +7,15 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { autosave, notifyAutosave } from '$lib/actions/autosave';
+	import {
+		autosave,
+		autosaveEnhance,
+		dirtyForm,
+		notifyAutosave,
+		type AutosaveStatus
+	} from '$lib/actions/autosave';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -110,6 +118,42 @@
 			: 'about'
 	);
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
+	let adFormEl = $state<HTMLFormElement | null>(null);
+	let adDirty = $state(false);
+	let adPending = $state(false);
+	let adSaved = $state(false);
+	let offlineWarmStatus = $state<AutosaveStatus>('idle');
+	let donorsStatus = $state<AutosaveStatus>('idle');
+	let feedbackStatus = $state<AutosaveStatus>('idle');
+	let pageDirty = $state<Record<'about' | 'support' | 'community', boolean>>({
+		about: false,
+		support: false,
+		community: false
+	});
+	let pagePending = $state(false);
+	let pageSaved = $state(false);
+	let confirmTabSwitchOpen = $state(false);
+	let pendingTabTarget = $state<PageKey | null>(null);
+	let translatorDirty = $state<Record<string, boolean>>({});
+	let translatorPending = $state<Record<string, boolean>>({});
+	let translatorSaved = $state<Record<string, boolean>>({});
+	let translatorDrafts = $state<
+		Record<string, { name: string; role: string; userId: string; description: string }>
+	>(
+		untrack(() =>
+			Object.fromEntries(
+				data.translators.map((translator) => [
+					translator.id,
+					{
+						name: translator.name,
+						role: translator.role ?? '',
+						userId: translator.userId ?? '',
+						description: translator.description ?? ''
+					}
+				])
+			)
+		)
+	);
 	let selectedBannerId = $state<string | null>(null);
 	let pickerOpen = $state(false);
 	let pickerType = $state<'image' | 'video' | 'audio'>('image');
@@ -195,6 +239,14 @@
 				translatorLinkMap[translator.id] = structuredClone(translator.links);
 				translatorEnabledMap[translator.id] = translator.enabled;
 			}
+			if (!(translator.id in translatorDrafts)) {
+				translatorDrafts[translator.id] = {
+					name: translator.name,
+					role: translator.role ?? '',
+					userId: translator.userId ?? '',
+					description: translator.description ?? ''
+				};
+			}
 		}
 	});
 
@@ -242,15 +294,29 @@
 	$effect(() => {
 		const tab = page.url.searchParams.get('tab');
 		if (
-			(tab === 'about' || tab === 'support' || tab === 'community' || tab === 'settings') &&
+			(tab === 'about' ||
+				tab === 'support' ||
+				tab === 'community' ||
+				tab === 'ads' ||
+				tab === 'settings') &&
 			tab !== activePage
 		) {
 			activePage = tab;
 		}
 	});
 
-	function selectPage(tab: PageKey) {
+	function hasUnsavedOnCurrentTab(): boolean {
+		if (activePage === 'ads') return adDirty && !adPending;
+		if (activePage === 'about' || activePage === 'support' || activePage === 'community') {
+			return pageDirty[activePage] && !pagePending;
+		}
+		return false;
+	}
+
+	function applySelectPage(tab: PageKey) {
 		activePage = tab;
+		pageSaved = false;
+		adSaved = false;
 		const url = new URL(page.url);
 		url.searchParams.set('tab', tab);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -259,6 +325,16 @@
 			noScroll: true,
 			keepFocus: true
 		});
+	}
+
+	function selectPage(tab: PageKey) {
+		if (tab === activePage) return;
+		if (hasUnsavedOnCurrentTab()) {
+			pendingTabTarget = tab;
+			confirmTabSwitchOpen = true;
+			return;
+		}
+		applySelectPage(tab);
 	}
 
 	async function scanR2Orphans() {
@@ -391,11 +467,13 @@
 			}
 		];
 		selectedBannerId = id;
+		notifyAutosave(adFormEl);
 	}
 
 	function removeAdBanner(id: string) {
 		adSettings.banners = adSettings.banners.filter((banner) => banner.id !== id);
 		if (selectedBannerId === id) selectedBannerId = null;
+		notifyAutosave(adFormEl);
 	}
 
 	function openMediaPicker(bannerId: string, type: 'image' | 'video') {
@@ -414,6 +492,7 @@
 			banner.imageUrl = file.url;
 			banner.mediaType = 'image';
 		}
+		notifyAutosave(adFormEl);
 	}
 
 	/** Structural edits (add/remove a row) fire no input event, so the form needs a nudge. */
@@ -621,16 +700,30 @@
 
 	{#if activePage === 'ads'}
 		<form
+			bind:this={adFormEl}
 			method="POST"
 			action="?/saveAdSettings"
-			use:enhance={() =>
-				async ({ update }) => {
-					await preserveScroll(() => update({ reset: false }));
-				}}
-			use:autosave={{ delay: 1000 }}
+			use:enhance={() => {
+				adPending = true;
+				return async ({ update, result }) => {
+					await preserveScroll(() => update({ reset: false, invalidateAll: false }));
+					adPending = false;
+					if (result.type === 'success') {
+						adDirty = false;
+						adSaved = true;
+					}
+				};
+			}}
+			use:dirtyForm={{
+				onDirtyChange: (v) => {
+					adDirty = v;
+					if (v) adSaved = false;
+				}
+			}}
 			class="space-y-6"
 		>
 			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
+			<AdminFormSaveBar dirty={adDirty} pending={adPending} justSaved={adSaved} />
 
 			<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
 				<div class="space-y-6">
@@ -887,7 +980,10 @@
 												'all'
 													? 'border-primary bg-primary text-primary-foreground'
 													: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
-												onclick={() => (selectedBanner.placement = 'all')}
+												onclick={(event) => {
+													selectedBanner.placement = 'all';
+													touchAutosave(event);
+												}}
 											>
 												{strings.admin.siteAdsPlacementAll}
 											</button>
@@ -898,7 +994,10 @@
 													pid
 														? 'border-primary bg-primary text-primary-foreground'
 														: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
-													onclick={() => (selectedBanner.placement = pid)}
+													onclick={(event) => {
+														selectedBanner.placement = pid;
+														touchAutosave(event);
+													}}
 												>
 													{pid === 'catalog_top'
 														? strings.admin.siteAdsPlacementCatalog
@@ -966,24 +1065,29 @@
 
 	{#if activePage === 'settings'}
 		<Card class="border-border/60">
-			<CardHeader class="pb-3">
-				<CardTitle class="flex items-center gap-2 text-base">
-					<CloudDownload class="h-4 w-4 text-primary" />
-					{strings.admin.siteOfflineTitle}
-				</CardTitle>
-				<CardDescription class="mt-1 text-xs">
-					{strings.admin.siteOfflineDesc}
-				</CardDescription>
+			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+				<div>
+					<CardTitle class="flex items-center gap-2 text-base">
+						<CloudDownload class="h-4 w-4 text-primary" />
+						{strings.admin.siteOfflineTitle}
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						{strings.admin.siteOfflineDesc}
+					</CardDescription>
+				</div>
+				<AutosaveStatusPill status={offlineWarmStatus} />
 			</CardHeader>
 			<CardContent>
 				<form
 					method="POST"
 					action="?/saveFeatureSettings"
-					use:enhance={() =>
-						async ({ update }) => {
-							await preserveScroll(() => update({ reset: false }));
-						}}
-					use:autosave={{ delay: 900 }}
+					use:enhance={autosaveEnhance()}
+					use:autosave={{
+						delay: 700,
+						onStatusChange: (status) => {
+							offlineWarmStatus = status;
+						}
+					}}
 					class="space-y-4"
 				>
 					<input type="hidden" name="offlineWarmAll" value={String(offlineWarmAll)} />
@@ -1016,26 +1120,31 @@
 						{strings.admin.siteDonorsDesc}
 					</CardDescription>
 				</div>
-				<a
-					href={resolve('/donors')}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-				>
-					{strings.admin.siteDonorsOpenLink}
-					<ExternalLink class="h-3 w-3" />
-				</a>
+				<div class="flex items-center gap-2">
+					<AutosaveStatusPill status={donorsStatus} />
+					<a
+						href={resolve('/donors')}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+					>
+						{strings.admin.siteDonorsOpenLink}
+						<ExternalLink class="h-3 w-3" />
+					</a>
+				</div>
 			</CardHeader>
 			<CardContent>
 				<form
 					method="POST"
 					action="?/saveFeatureSettings"
-					use:enhance={() =>
-						async ({ update }) => {
-							await preserveScroll(() => update({ reset: false }));
-						}}
+					use:enhance={autosaveEnhance()}
 					class="space-y-4"
-					use:autosave={{ delay: 900 }}
+					use:autosave={{
+						delay: 700,
+						onStatusChange: (status) => {
+							donorsStatus = status;
+						}
+					}}
 				>
 					<input type="hidden" name="donorsPageEnabled" value={String(donorsPageEnabled)} />
 					<input
@@ -1095,24 +1204,29 @@
 		</Card>
 
 		<Card class="border-border/60">
-			<CardHeader class="pb-3">
-				<CardTitle class="flex items-center gap-2 text-base">
-					<Radio class="h-4 w-4 text-primary" />
-					{strings.admin.siteFeedbackTitle}
-				</CardTitle>
-				<CardDescription class="mt-1 text-xs">
-					{strings.admin.siteFeedbackDesc}
-				</CardDescription>
+			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+				<div>
+					<CardTitle class="flex items-center gap-2 text-base">
+						<Radio class="h-4 w-4 text-primary" />
+						{strings.admin.siteFeedbackTitle}
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						{strings.admin.siteFeedbackDesc}
+					</CardDescription>
+				</div>
+				<AutosaveStatusPill status={feedbackStatus} />
 			</CardHeader>
 			<CardContent>
 				<form
 					method="POST"
 					action="?/saveFeedbackSettings"
-					use:enhance={() =>
-						async ({ update }) => {
-							await preserveScroll(() => update({ reset: false }));
-						}}
-					use:autosave={{ delay: 1000 }}
+					use:enhance={autosaveEnhance()}
+					use:autosave={{
+						delay: 1000,
+						onStatusChange: (status) => {
+							feedbackStatus = status;
+						}
+					}}
 					class="space-y-4"
 				>
 					<div class="space-y-1.5">
@@ -1240,17 +1354,36 @@
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<form
-					id="site-page-form"
-					method="POST"
-					action="?/savePage"
-					use:enhance={() =>
-						async ({ update }) => {
-							await preserveScroll(() => update({ reset: false }));
+				{#key activePage}
+					{@const currentTabKey = activePage}
+					<form
+						id="site-page-form"
+						method="POST"
+						action="?/savePage"
+						use:enhance={() => {
+							pagePending = true;
+							return async ({ update, result }) => {
+								await preserveScroll(() => update({ reset: false, invalidateAll: false }));
+								pagePending = false;
+								if (result.type === 'success') {
+									pageDirty[currentTabKey] = false;
+									pageSaved = true;
+								}
+							};
 						}}
-					use:autosave={{ delay: 1000 }}
-					class="space-y-4"
-				>
+						use:dirtyForm={{
+							onDirtyChange: (v) => {
+								pageDirty[currentTabKey] = v;
+								if (v) pageSaved = false;
+							}
+						}}
+						class="space-y-4"
+					>
+						<AdminFormSaveBar
+							dirty={pageDirty[currentTabKey]}
+							pending={pagePending}
+							justSaved={pageSaved}
+						/>
 					<input type="hidden" name="key" value={activePage} />
 					<input type="hidden" name="data" value={pageDataJson()} />
 					<div class="rounded-xl border bg-muted/20 p-4">
@@ -2078,7 +2211,13 @@
 							</div>
 						</div>
 					{/if}
-				</form>
+					<AdminFormSaveBar
+						dirty={pageDirty[currentTabKey]}
+						pending={pagePending}
+						justSaved={pageSaved}
+					/>
+					</form>
+				{/key}
 			</CardContent>
 		</Card>
 	{/if}
@@ -2197,8 +2336,23 @@
 								<form
 									method="POST"
 									action="?/updateTranslator"
-									use:enhance
-									use:autosave={{ delay: 1000 }}
+									use:enhance={() => {
+										translatorPending[translator.id] = true;
+										return async ({ update, result }) => {
+											await preserveScroll(() => update({ reset: false, invalidateAll: false }));
+											translatorPending[translator.id] = false;
+											if (result.type === 'success') {
+												translatorDirty[translator.id] = false;
+												translatorSaved[translator.id] = true;
+											}
+										};
+									}}
+									use:dirtyForm={{
+										onDirtyChange: (v) => {
+											translatorDirty[translator.id] = v;
+											if (v) translatorSaved[translator.id] = false;
+										}
+									}}
 									class="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2"
 								>
 									<input type="hidden" name="id" value={translator.id} />
@@ -2209,7 +2363,7 @@
 										<Input
 											id="edit-name-{translator.id}"
 											name="name"
-											value={translator.name}
+											bind:value={translatorDrafts[translator.id].name}
 											maxlength={255}
 											required
 										/>
@@ -2221,7 +2375,7 @@
 										<Input
 											id="edit-role-{translator.id}"
 											name="role"
-											value={translator.role ?? ''}
+											bind:value={translatorDrafts[translator.id].role}
 											maxlength={120}
 										/>
 									</div>
@@ -2230,7 +2384,7 @@
 										<Input
 											id="edit-user-{translator.id}"
 											name="userId"
-											value={translator.userId ?? ''}
+											bind:value={translatorDrafts[translator.id].userId}
 											placeholder={strings.admin.siteOptionalPlaceholder}
 											maxlength={255}
 										/>
@@ -2265,9 +2419,16 @@
 										<Textarea
 											id="edit-description-{translator.id}"
 											name="description"
-											value={translator.description ?? ''}
+											bind:value={translatorDrafts[translator.id].description}
 											rows={2}
 											maxlength={2000}
+										/>
+									</div>
+									<div class="md:col-span-2">
+										<AdminFormSaveBar
+											dirty={Boolean(translatorDirty[translator.id])}
+											pending={Boolean(translatorPending[translator.id])}
+											justSaved={Boolean(translatorSaved[translator.id])}
 										/>
 									</div>
 								</form>
@@ -2293,5 +2454,28 @@
 	onConfirm={() => void confirmDeleteR2Orphans()}
 	onCancel={() => {
 		if (!orphanDeleting) orphanConfirmOpen = false;
+	}}
+/>
+
+<ConfirmModal
+	bind:open={confirmTabSwitchOpen}
+	title="Есть несохранённые изменения"
+	description="Переключить вкладку без сохранения внесённых изменений?"
+	confirmLabel="Переключить без сохранения"
+	cancelLabel="Остаться на вкладке"
+	destructive={true}
+	onConfirm={() => {
+		const target = pendingTabTarget;
+		confirmTabSwitchOpen = false;
+		pendingTabTarget = null;
+		if (activePage === 'ads') adDirty = false;
+		else if (activePage === 'about' || activePage === 'support' || activePage === 'community') {
+			pageDirty[activePage] = false;
+		}
+		if (target) applySelectPage(target);
+	}}
+	onCancel={() => {
+		confirmTabSwitchOpen = false;
+		pendingTabTarget = null;
 	}}
 />

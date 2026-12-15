@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import type { CryptoNetwork } from '$lib/types/site';
 
 	let {
@@ -25,9 +26,10 @@
 				: 'border-border/60 bg-background hover:bg-muted'}"
 			title={option.label}
 			aria-label={option.label}
-			onclick={() => {
+			onclick={(event) => {
 				value = option.type;
 				onchange?.(option.type);
+				notifyAutosave(event.currentTarget);
 			}}
 		>
 			<CryptoIcon symbol={option.type} size={16} kind="network" />

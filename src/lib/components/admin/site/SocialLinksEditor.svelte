@@ -3,6 +3,7 @@
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import type { SiteSocialLink, SocialIconType } from '$lib/types/site';
 	import { toggleSocialLink } from '$lib/utils/social-links';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import strings from '$lib/constants/strings';
 
 	let {
@@ -25,11 +26,13 @@
 		website: strings.admin.socialWebsiteLabel
 	};
 
-	function toggle(type: SocialIconType) {
+	function toggle(type: SocialIconType, target?: EventTarget | null) {
 		links = toggleSocialLink(links, type);
+		notifyAutosave(target);
 	}
-	function remove(index: number) {
+	function remove(index: number, target?: EventTarget | null) {
 		links = links.filter((_, i) => i !== index);
+		notifyAutosave(target);
 	}
 </script>
 
@@ -61,7 +64,7 @@
 						: strings.admin.socialRemovePrefix + labels[type]
 					: strings.admin.socialAddPrefix + labels[type]}
 				aria-pressed={selected}
-				onclick={() => toggle(type)}
+				onclick={(event) => toggle(type, event.currentTarget)}
 			>
 				<SocialIcon {type} size={16} class={active ? '' : 'opacity-45'} />
 			</button>
@@ -82,7 +85,7 @@
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 				aria-label={strings.admin.socialDeletePrefix + labels[link.type]}
 				title={strings.admin.socialDeletePrefix + labels[link.type]}
-				onclick={() => remove(index)}
+				onclick={(event) => remove(index, event.currentTarget)}
 			>
 				<X class="h-3.5 w-3.5" />
 			</button>

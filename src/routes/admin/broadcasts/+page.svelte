@@ -11,9 +11,16 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
+	import {
+		autosave,
+		autosaveEnhance,
+		dirtyForm,
+		type AutosaveStatus
+	} from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		Card,
@@ -66,6 +73,13 @@
 	let publishAfterEnd = $state(true);
 	let chatEnabled = $state(true);
 	let submitting = $state(false);
+	let editorDirty = $state(false);
+	let editorSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
+	let pendingDiscardAction: (() => void) | null = null;
+	let deleteConfirmId = $state<string | null>(null);
+	let deleteFormEl = $state<HTMLFormElement | null>(null);
+	let accessStatus = $state<AutosaveStatus>('idle');
 	let formOpen = $state(false);
 	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
 	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
@@ -108,31 +122,48 @@
 		saveRecording = true;
 		publishAfterEnd = true;
 		chatEnabled = true;
+		editorDirty = false;
+		editorSaved = false;
 		formOpen = false;
 	}
 
+	function guardDirty(action: () => void) {
+		if (formOpen && editingId && editorDirty && !submitting) {
+			pendingDiscardAction = action;
+			confirmDiscardOpen = true;
+			return;
+		}
+		action();
+	}
+
 	function startCreate() {
-		resetForm();
-		formOpen = true;
-		void tick().then(() =>
-			document
-				.getElementById('broadcast-editor')
-				?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-		);
+		guardDirty(() => {
+			resetForm();
+			formOpen = true;
+			void tick().then(() =>
+				document
+					.getElementById('broadcast-editor')
+					?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+			);
+		});
 	}
 
 	function editBroadcast(row: PageData['broadcasts'][number]) {
-		editingId = row.id;
-		editingStarted = Boolean(row.startedAt);
-		title = row.title;
-		chapterId = row.chapterId;
-		scheduledStartAt = toLocalInput(new Date(row.scheduledStartAt));
-		coverUrl = row.coverUrl ?? '';
-		description = row.description ?? '';
-		saveRecording = row.saveRecording;
-		publishAfterEnd = row.publishAfterEnd;
-		chatEnabled = row.chatEnabled;
-		formOpen = true;
+		guardDirty(() => {
+			editingId = row.id;
+			editingStarted = Boolean(row.startedAt);
+			title = row.title;
+			chapterId = row.chapterId;
+			scheduledStartAt = toLocalInput(new Date(row.scheduledStartAt));
+			coverUrl = row.coverUrl ?? '';
+			description = row.description ?? '';
+			saveRecording = row.saveRecording;
+			publishAfterEnd = row.publishAfterEnd;
+			chatEnabled = row.chatEnabled;
+			editorDirty = false;
+			editorSaved = false;
+			formOpen = true;
+		});
 	}
 
 	function broadcastElapsed(row: PageData['broadcasts'][number]): number {
@@ -203,17 +234,31 @@
 
 <div class="space-y-6">
 	<Card class="border-border/60">
-		<CardHeader class="pb-3">
-			<CardTitle class="flex items-center gap-2 text-base">
-				<Eye class="h-4 w-4 text-primary" />
-				{strings.admin.broadcastsAccessTitle}
-			</CardTitle>
-			<CardDescription>
-				{strings.admin.broadcastsAccessDesc}
-			</CardDescription>
+		<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+			<div>
+				<CardTitle class="flex items-center gap-2 text-base">
+					<Eye class="h-4 w-4 text-primary" />
+					{strings.admin.broadcastsAccessTitle}
+				</CardTitle>
+				<CardDescription>
+					{strings.admin.broadcastsAccessDesc}
+				</CardDescription>
+			</div>
+			<AutosaveStatusPill status={accessStatus} />
 		</CardHeader>
 		<CardContent>
-			<form method="POST" action="?/saveAccess" use:enhance class="space-y-4">
+			<form
+				method="POST"
+				action="?/saveAccess"
+				use:enhance={autosaveEnhance()}
+				use:autosave={{
+					delay: 600,
+					onStatusChange: (status) => {
+						accessStatus = status;
+					}
+				}}
+				class="space-y-4"
+			>
 				<input type="hidden" name="broadcastViewAll" value={broadcastViewAll ? 'true' : 'false'} />
 				<input
 					type="hidden"
@@ -263,7 +308,6 @@
 						aria-label={strings.admin.broadcastsCoverUploadsLabel}
 					/>
 				</label>
-				<Button type="submit" size="sm">{strings.admin.broadcastsSaveAccessBtn}</Button>
 			</form>
 		</CardContent>
 	</Card>
@@ -382,12 +426,22 @@
 							await preserveScroll(() => update({ reset: false }));
 							submitting = false;
 							if (result.type === 'success') {
-								if (editingId) adminToast.success(strings.admin.broadcastsSavedToast);
-								else resetForm();
+								editorDirty = false;
+								if (editingId) {
+									editorSaved = true;
+								} else {
+									resetForm();
+								}
 							}
 						};
 					}}
-					use:autosave={{ enabled: Boolean(editingId), delay: 1000 }}
+					use:dirtyForm={{
+						enabled: Boolean(editingId),
+						onDirtyChange: (v) => {
+							editorDirty = v;
+							if (v) editorSaved = false;
+						}
+					}}
 					class="space-y-4"
 				>
 					<input type="hidden" name="id" value={editingId ?? ''} />
@@ -476,16 +530,24 @@
 						>
 					</div>
 
-					<div class="flex flex-wrap gap-2">
-						{#if !editingId}
+					{#if editingId}
+						<AdminFormSaveBar dirty={editorDirty} pending={submitting} justSaved={editorSaved}>
+							{#snippet extraActions()}
+								<Button type="button" variant="outline" size="sm" onclick={() => guardDirty(resetForm)}>
+									{strings.common.close}
+								</Button>
+							{/snippet}
+						</AdminFormSaveBar>
+					{:else}
+						<div class="flex flex-wrap gap-2">
 							<Button type="submit" size="sm" disabled={submitting} class="gap-1.5"
 								><Send class="h-4 w-4" /> {strings.admin.broadcastsCreateBtn}</Button
 							>
-						{/if}
-						<Button type="button" variant="outline" size="sm" onclick={resetForm}>
-							{editingId ? strings.common.close : strings.common.cancel}
-						</Button>
-					</div>
+							<Button type="button" variant="outline" size="sm" onclick={resetForm}>
+								{strings.common.cancel}
+							</Button>
+						</div>
+					{/if}
 				</form>
 			</CardContent>
 		</Card>
@@ -685,15 +747,14 @@
 										>
 									</form>
 								{/if}
-								<form method="POST" action="?/deleteBroadcast" use:enhance>
-									<input type="hidden" name="id" value={row.id} /><Button
-										type="submit"
-										variant="ghost"
-										size="sm"
-										class="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
-										><Trash2 class="h-3 w-3" /> {strings.common.delete}</Button
-									>
-								</form>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									class="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+									onclick={() => (deleteConfirmId = row.id)}
+									><Trash2 class="h-3 w-3" /> {strings.common.delete}</Button
+								>
 							</div>
 						</div>
 					</div>
@@ -702,3 +763,41 @@
 		</CardContent>
 	</Card>
 </div>
+
+<form bind:this={deleteFormEl} method="POST" action="?/deleteBroadcast" use:enhance class="hidden">
+	<input type="hidden" name="id" value={deleteConfirmId ?? ''} />
+</form>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть редактор трансляции без сохранения изменений?"
+	confirmLabel="Продолжить без сохранения"
+	cancelLabel="Вернуться к редактированию"
+	destructive={true}
+	onConfirm={() => {
+		confirmDiscardOpen = false;
+		editorDirty = false;
+		const fn = pendingDiscardAction;
+		pendingDiscardAction = null;
+		fn?.();
+	}}
+	onCancel={() => {
+		confirmDiscardOpen = false;
+		pendingDiscardAction = null;
+	}}
+/>
+
+<ConfirmModal
+	open={Boolean(deleteConfirmId)}
+	title="Удалить трансляцию?"
+	description="Трансляция, её сообщения и статистика будут удалены без возможности восстановления."
+	confirmLabel={strings.common.delete}
+	cancelLabel={strings.common.cancel}
+	destructive={true}
+	onConfirm={() => {
+		deleteFormEl?.requestSubmit();
+		deleteConfirmId = null;
+	}}
+	onCancel={() => (deleteConfirmId = null)}
+/>

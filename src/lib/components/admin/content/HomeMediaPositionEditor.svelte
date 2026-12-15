@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import strings from '$lib/constants/strings';
 
 	interface Props {
@@ -29,6 +30,7 @@
 		videoLandscapeY = 50
 	}: Props = $props();
 
+	let rootEl = $state<HTMLElement | null>(null);
 	let orientation = $state<'portrait' | 'landscape'>('portrait');
 	let imagePX = $state(untrack(() => imagePortraitX));
 	let imagePY = $state(untrack(() => imagePortraitY));
@@ -111,6 +113,7 @@
 			} catch {
 				/* noop */
 			}
+			notifyAutosave(frame);
 		};
 		frame.setPointerCapture(event.pointerId);
 		frame.addEventListener('pointermove', onMove);
@@ -124,6 +127,7 @@
 		videoPY = imagePY;
 		videoLX = imageLX;
 		videoLY = imageLY;
+		notifyAutosave(rootEl);
 	}
 
 	function resetToCenter(): void {
@@ -135,10 +139,11 @@
 		videoPY = 50;
 		videoLX = 50;
 		videoLY = 50;
+		notifyAutosave(rootEl);
 	}
 </script>
 
-<div class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
+<div bind:this={rootEl} class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
 			<p class="text-xs font-medium">{strings.admin.homeMediaMobileFrameTitle}</p>

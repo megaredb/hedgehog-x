@@ -85,6 +85,7 @@
 	let hoursEl = $state<HTMLElement | null>(null);
 	let minutesEl = $state<HTMLElement | null>(null);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
+	let wrapperEl = $state<HTMLElement | null>(null);
 
 	const minDate = $derived(resolveMinPickerDate({ disallowPast, min, mode, nowMs }));
 	const canPrevMonth = $derived(canMoveToPrevMonth(viewYear, viewMonth, minDate));
@@ -156,8 +157,9 @@
 		lastValue = next;
 		onchange?.(next);
 		setTimeout(() => {
-			hiddenInput?.dispatchEvent(new Event('input', { bubbles: true }));
-			hiddenInput?.dispatchEvent(new Event('change', { bubbles: true }));
+			const target = hiddenInput ?? wrapperEl;
+			target?.dispatchEvent(new Event('input', { bubbles: true }));
+			target?.dispatchEvent(new Event('change', { bubbles: true }));
 		}, 0);
 	}
 
@@ -244,7 +246,7 @@
 	}
 </script>
 
-<div class="space-y-1.5">
+<div bind:this={wrapperEl} class="space-y-1.5">
 	{#if label}<span class="text-xs font-medium">{label}</span>{/if}
 	<button
 		type="button"

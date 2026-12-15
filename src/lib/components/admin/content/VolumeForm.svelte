@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { beforeNavigate } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import ImageField from './ImageField.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
@@ -24,8 +26,21 @@
 	let { bookId, volume = null, onSaved, onDeleted }: Props = $props();
 
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
 	let error = $state('');
 	const isEditing = $derived(Boolean(volume));
+
+	beforeNavigate((navigation) => {
+		if (isEditing && dirty && !pending) {
+			if (
+				typeof window !== 'undefined' &&
+				!window.confirm('Есть несохранённые изменения тома. Покинуть страницу?')
+			) {
+				navigation.cancel();
+			}
+		}
+	});
 
 	const submit: SubmitFunction = () => {
 		pending = true;
@@ -35,7 +50,9 @@
 			if (result.type === 'success') {
 				const data = result.data as { volumeId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirty = false;
 				if (isEditing) {
+					justSaved = true;
 					adminToast.success(strings.admin.volumeSaved);
 					return;
 				}
@@ -52,6 +69,7 @@
 	};
 
 	function handleDeleted() {
+		dirty = false;
 		onDeleted?.();
 	}
 
@@ -76,7 +94,13 @@
 		action="?/volumeSave"
 		enctype="multipart/form-data"
 		use:enhance={submit}
-		use:autosave={{ enabled: isEditing, delay: 1000 }}
+		use:dirtyForm={{
+			enabled: isEditing,
+			onDirtyChange: (v) => {
+				dirty = v;
+				if (v) justSaved = false;
+			}
+		}}
 		class="space-y-4"
 	>
 		<input type="hidden" name="bookId" value={bookId} />
@@ -192,7 +216,9 @@
 			hint={strings.admin.r2ImageHint}
 		/>
 
-		{#if !isEditing}
+		{#if isEditing}
+			<AdminFormSaveBar {dirty} {pending} {justSaved} />
+		{:else}
 			<div class="flex flex-wrap items-center gap-2 pt-1">
 				<Button type="submit" disabled={pending}>
 					{pending ? strings.admin.bookCreating : strings.admin.volumeCreateBtn}

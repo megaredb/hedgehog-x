@@ -4,6 +4,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
 	import type { AdSchedule } from '$lib/ads/types';
+	import { notifyAutosave } from '$lib/actions/autosave';
 	import strings from '$lib/constants/strings';
 
 	interface Props {
@@ -15,10 +16,11 @@
 
 	const weekdays = strings.admin.adWeekdays;
 
-	function toggleDay(day: number) {
+	function toggleDay(day: number, target?: EventTarget | null) {
 		schedule.days = schedule.days.includes(day)
 			? schedule.days.filter((value) => value !== day)
 			: [...schedule.days, day].sort((a, b) => a - b);
+		notifyAutosave(target);
 	}
 </script>
 
@@ -65,7 +67,7 @@
 				{#each weekdays as day (day.value)}
 					<button
 						type="button"
-						onclick={() => toggleDay(day.value)}
+						onclick={(event) => toggleDay(day.value, event.currentTarget)}
 						class="h-7 min-w-9 rounded-md border px-2 text-[11px] font-medium transition {schedule.days.includes(
 							day.value
 						)

@@ -2,8 +2,10 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import ImageField from './ImageField.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
@@ -26,6 +28,9 @@
 
 	let open = $state(true);
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
 	let error = $state('');
 	const isEditing = $derived(Boolean(book));
 
@@ -37,7 +42,9 @@
 			if (result.type === 'success') {
 				const data = result.data as { bookId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirty = false;
 				if (isEditing) {
+					justSaved = true;
 					adminToast.success(strings.admin.bookSaved);
 					return;
 				}
@@ -54,9 +61,19 @@
 		};
 	};
 
-	function close() {
+	function forceClose() {
+		dirty = false;
+		confirmDiscardOpen = false;
 		open = false;
 		onClose();
+	}
+
+	function close() {
+		if (isEditing && dirty && !pending) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
@@ -83,7 +100,13 @@
 			action="?/bookSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirty = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="mode" value={isEditing ? 'update' : 'create'} />
@@ -196,16 +219,35 @@
 				/>
 			</div>
 
-			<div class="flex items-center gap-2 pt-1">
-				{#if !isEditing}
+			{#if isEditing}
+				<AdminFormSaveBar {dirty} {pending} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
+						</Button>
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
 						{pending ? strings.admin.bookCreating : strings.admin.bookCreateBtn}
 					</Button>
-				{/if}
-				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? strings.common.close : strings.common.cancel}
-				</Button>
-			</div>
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	</div>
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>
