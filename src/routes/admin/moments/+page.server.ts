@@ -82,7 +82,9 @@ export const actions: Actions = {
 		const admin = requireAdmin(locals);
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '').trim();
-		const rawTitle = String(form.get('title') ?? '').trim().slice(0, 255);
+		const rawTitle = String(form.get('title') ?? '')
+			.trim()
+			.slice(0, 255);
 		const rawTime = Number(form.get('timestampSeconds'));
 		if (!id) return fail(400, { error: 'Не указана заявка' });
 
@@ -138,7 +140,10 @@ export const actions: Actions = {
 					timestampSeconds: finalTime,
 					reviewedBy: admin.id,
 					reviewedAt: new Date(),
-					reviewComment: String(form.get('reviewComment') ?? '').trim().slice(0, 300) || null
+					reviewComment:
+						String(form.get('reviewComment') ?? '')
+							.trim()
+							.slice(0, 300) || null
 				})
 				.where(eq(momentSubmissions.id, id));
 		});
@@ -150,7 +155,10 @@ export const actions: Actions = {
 		const admin = requireAdmin(locals);
 		const form = await request.formData();
 		const id = String(form.get('id') ?? '').trim();
-		const reviewComment = String(form.get('reviewComment') ?? '').trim().slice(0, 300) || null;
+		const reviewComment =
+			String(form.get('reviewComment') ?? '')
+				.trim()
+				.slice(0, 300) || null;
 		if (!id) return fail(400, { error: 'Не указана заявка' });
 
 		const [submission] = await db

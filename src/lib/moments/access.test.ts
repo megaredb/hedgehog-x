@@ -3,12 +3,18 @@ import { describe, it } from 'node:test';
 import { canUserSubmitTimecodes, normalizeTimecodeAccess } from './access';
 
 describe('timecode submission access control', () => {
-	const enabledAll = { timecodeSubmissionsEnabled: true, timecodeSubmissionsAccessMode: 'all' as const };
+	const enabledAll = {
+		timecodeSubmissionsEnabled: true,
+		timecodeSubmissionsAccessMode: 'all' as const
+	};
 	const enabledWhitelist = {
 		timecodeSubmissionsEnabled: true,
 		timecodeSubmissionsAccessMode: 'whitelist' as const
 	};
-	const disabled = { timecodeSubmissionsEnabled: false, timecodeSubmissionsAccessMode: 'all' as const };
+	const disabled = {
+		timecodeSubmissionsEnabled: false,
+		timecodeSubmissionsAccessMode: 'all' as const
+	};
 
 	it('rejects guests and when feature toggle is off', () => {
 		assert.equal(canUserSubmitTimecodes(null, enabledAll), false);
@@ -25,15 +31,24 @@ describe('timecode submission access control', () => {
 			true
 		);
 		assert.equal(
-			canUserSubmitTimecodes({ id: 'u1', role: 'user', timecodeAccess: 'default' }, enabledWhitelist),
+			canUserSubmitTimecodes(
+				{ id: 'u1', role: 'user', timecodeAccess: 'default' },
+				enabledWhitelist
+			),
 			false
 		);
 		assert.equal(
-			canUserSubmitTimecodes({ id: 'u1', role: 'user', timecodeAccess: 'whitelist' }, enabledWhitelist),
+			canUserSubmitTimecodes(
+				{ id: 'u1', role: 'user', timecodeAccess: 'whitelist' },
+				enabledWhitelist
+			),
 			true
 		);
 		assert.equal(
-			canUserSubmitTimecodes({ id: 'u1', role: 'admin', timecodeAccess: 'default' }, enabledWhitelist),
+			canUserSubmitTimecodes(
+				{ id: 'u1', role: 'admin', timecodeAccess: 'default' },
+				enabledWhitelist
+			),
 			true
 		);
 		assert.equal(

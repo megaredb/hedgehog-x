@@ -1010,10 +1010,7 @@ export const mediaAssets = pgTable(
 		index('media_assets_content_hash_idx').on(table.contentHash),
 		index('media_assets_book_id_idx').on(table.bookId),
 		index('media_assets_volume_id_idx').on(table.volumeId),
-		check(
-			'media_assets_type_check',
-			sql`${table.type} in ('image','audio','video','document')`
-		)
+		check('media_assets_type_check', sql`${table.type} in ('image','audio','video','document')`)
 	]
 );
 
@@ -1065,9 +1062,12 @@ export const momentSubmissions = pgTable(
 			.notNull(),
 		versionId: varchar('version_id', { length: 64 }).default('default').notNull(),
 		action: varchar('action', { length: 16 }).default('create').notNull(),
-		targetMomentId: varchar('target_moment_id', { length: 36 }).references(() => chapterMoments.id, {
-			onDelete: 'set null'
-		}),
+		targetMomentId: varchar('target_moment_id', { length: 36 }).references(
+			() => chapterMoments.id,
+			{
+				onDelete: 'set null'
+			}
+		),
 		illustrationId: varchar('illustration_id', { length: 128 }).references(() => illustrations.id, {
 			onDelete: 'set null',
 			onUpdate: 'cascade'

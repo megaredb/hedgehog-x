@@ -135,8 +135,7 @@ export async function playChapter(input: ChapterPlaybackInput): Promise<boolean>
 			if (tracks.length === 0) {
 				const version = await resolveVersion(input, versionId);
 				if (!version) return false;
-				const chapter =
-					input.chapter ?? chapters.find((item) => item.id === input.chapterId);
+				const chapter = input.chapter ?? chapters.find((item) => item.id === input.chapterId);
 				tracks = [
 					{
 						id: input.chapterId,

@@ -2077,7 +2077,8 @@
 										audioVersions={data.audioVersions}
 										illustrations={data.illustrations}
 										moments={data.chapterMoments ?? []}
-										onToast={(kind, text) => (kind === 'error' ? notifyError(text) : notify(kind, text))}
+										onToast={(kind, text) =>
+											kind === 'error' ? notifyError(text) : notify(kind, text)}
 									/>
 								{:else}
 									<form
@@ -2107,145 +2108,146 @@
 											</Button>
 										</div>
 									{:else}
-									<div
-										bind:this={illustrationGrid}
-										class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
-										role="list"
-										ondragover={handleIllustrationDragOver}
-										ondrop={(event) => void handleIllustrationDrop(event)}
-									>
-										{#each orderedIllustrations as illustration (illustration.id)}
-											{@const timing = illustrationTimingsById.get(illustration.id)}
-											<div
-												role="listitem"
-												aria-label={illustration.caption ||
-													strings.admin.contentIllustrationFallback}
-												data-illustration-id={illustration.id}
-												data-movable={timing ? 'false' : 'true'}
-												class="overflow-hidden rounded-lg border border-border/50 transition {timing
-													? 'border-primary/20'
-													: 'cursor-grab active:cursor-grabbing'} {illustrationDragId ===
-												illustration.id
-													? 'opacity-50'
-													: ''} {!timing &&
-												illustrationDropIndex ===
-													draggableIllustrations.findIndex((item) => item.id === illustration.id)
-													? 'ring-2 ring-primary ring-offset-2'
-													: ''}"
-												draggable={!timing}
-												ondragstart={(event) => startIllustrationDrag(event, illustration)}
-												ondragend={endIllustrationDrag}
-											>
-												<div class="flex items-center justify-between gap-2 px-2 pt-2">
-													{#if !timing}
-														<!-- A <button> never starts a native HTML5 drag in Chrome, so the
-														grip is a plain element; keyboard users set the order in the dialog. -->
-														<span
-															class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
-															draggable="true"
-															title={strings.admin.contentDragActionTitle}
-															aria-hidden="true"
-															ondragstart={(event) => startIllustrationDrag(event, illustration)}
-															ondragend={endIllustrationDrag}
-														>
-															<GripVertical class="h-3.5 w-3.5" />
-														</span>
-													{:else}
-														<span class="text-[10px] text-muted-foreground"
-															>{strings.admin.contentAutoByTiming}</span
-														>
-													{/if}
-													<span class="font-mono text-[10px] text-muted-foreground"
-														>№ {illustration.sortOrder}</span
-													>
-												</div>
-												<!-- role=button instead of <button>: form controls swallow the native
-												drag, and the card image is the largest grab area. -->
+										<div
+											bind:this={illustrationGrid}
+											class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+											role="list"
+											ondragover={handleIllustrationDragOver}
+											ondrop={(event) => void handleIllustrationDrop(event)}
+										>
+											{#each orderedIllustrations as illustration (illustration.id)}
+												{@const timing = illustrationTimingsById.get(illustration.id)}
 												<div
-													role="button"
-													tabindex="0"
-													class="block aspect-[4/3] w-full cursor-pointer bg-muted"
-													aria-label={strings.admin.contentOpenIllustrationAriaPrefix +
-														(illustration.caption ?? '')}
-													onclick={() =>
-														openMedia(
-															illustration.imageUrl,
-															illustration.caption || strings.admin.contentIllustrationFallback
-														)}
-													onkeydown={(event) => {
-														if (event.key === 'Enter' || event.key === ' ') {
-															event.preventDefault();
+													role="listitem"
+													aria-label={illustration.caption ||
+														strings.admin.contentIllustrationFallback}
+													data-illustration-id={illustration.id}
+													data-movable={timing ? 'false' : 'true'}
+													class="overflow-hidden rounded-lg border border-border/50 transition {timing
+														? 'border-primary/20'
+														: 'cursor-grab active:cursor-grabbing'} {illustrationDragId ===
+													illustration.id
+														? 'opacity-50'
+														: ''} {!timing &&
+													illustrationDropIndex ===
+														draggableIllustrations.findIndex((item) => item.id === illustration.id)
+														? 'ring-2 ring-primary ring-offset-2'
+														: ''}"
+													draggable={!timing}
+													ondragstart={(event) => startIllustrationDrag(event, illustration)}
+													ondragend={endIllustrationDrag}
+												>
+													<div class="flex items-center justify-between gap-2 px-2 pt-2">
+														{#if !timing}
+															<!-- A <button> never starts a native HTML5 drag in Chrome, so the
+														grip is a plain element; keyboard users set the order in the dialog. -->
+															<span
+																class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+																draggable="true"
+																title={strings.admin.contentDragActionTitle}
+																aria-hidden="true"
+																ondragstart={(event) => startIllustrationDrag(event, illustration)}
+																ondragend={endIllustrationDrag}
+															>
+																<GripVertical class="h-3.5 w-3.5" />
+															</span>
+														{:else}
+															<span class="text-[10px] text-muted-foreground"
+																>{strings.admin.contentAutoByTiming}</span
+															>
+														{/if}
+														<span class="font-mono text-[10px] text-muted-foreground"
+															>№ {illustration.sortOrder}</span
+														>
+													</div>
+													<!-- role=button instead of <button>: form controls swallow the native
+												drag, and the card image is the largest grab area. -->
+													<div
+														role="button"
+														tabindex="0"
+														class="block aspect-[4/3] w-full cursor-pointer bg-muted"
+														aria-label={strings.admin.contentOpenIllustrationAriaPrefix +
+															(illustration.caption ?? '')}
+														onclick={() =>
 															openMedia(
 																illustration.imageUrl,
 																illustration.caption || strings.admin.contentIllustrationFallback
-															);
-														}
-													}}
-												>
-													<BlurhashImage
-														src={illustration.imageUrl}
-														alt={illustration.caption ?? strings.admin.contentIllustrationFallback}
-														class="h-full w-full object-cover"
-														loading="lazy"
-														blurhash={illustration.blurhash}
-													/>
-												</div>
-												<div class="space-y-1.5 p-2">
-													<p class="truncate text-xs font-medium">
-														{illustration.caption || strings.admin.contentNoCaption}
-													</p>
-													{#if timing}
-														<p
-															class="truncate text-[10px] text-primary"
-															title={timing.chapterTitle}
-														>
-															{strings.admin.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
-																timing.showAtSeconds
 															)}
-														</p>
-														<p class="text-[9px] text-muted-foreground">
-															{strings.admin.contentAutoByTiming}
-														</p>
-													{:else}
-														<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
-															<GripVertical class="h-3 w-3" />
-															{strings.admin.contentNoTimecodeDrag}
-														</p>
-													{/if}
-													<div class="flex items-center justify-end gap-0.5">
-														<Button
-															size="icon-xs"
-															variant="ghost"
-															title={strings.common.edit}
-															aria-label={strings.admin.contentEditIllustrationAria}
-															onclick={() => (illustrationDialog = { illustration })}
-														>
-															<Pencil class="h-3 w-3" />
-														</Button>
-														<ConfirmDeleteForm
-															id={illustration.id}
-															action="?/illustrationDelete"
-															title={strings.admin.contentDeleteIllustrationTitle}
-															description={strings.admin.contentDeleteIllustrationDesc}
-															onDeleted={() => handleIllustrationDeleted(illustration.id)}
-															onError={notifyError}
+														onkeydown={(event) => {
+															if (event.key === 'Enter' || event.key === ' ') {
+																event.preventDefault();
+																openMedia(
+																	illustration.imageUrl,
+																	illustration.caption || strings.admin.contentIllustrationFallback
+																);
+															}
+														}}
+													>
+														<BlurhashImage
+															src={illustration.imageUrl}
+															alt={illustration.caption ??
+																strings.admin.contentIllustrationFallback}
+															class="h-full w-full object-cover"
+															loading="lazy"
+															blurhash={illustration.blurhash}
 														/>
 													</div>
+													<div class="space-y-1.5 p-2">
+														<p class="truncate text-xs font-medium">
+															{illustration.caption || strings.admin.contentNoCaption}
+														</p>
+														{#if timing}
+															<p
+																class="truncate text-[10px] text-primary"
+																title={timing.chapterTitle}
+															>
+																{strings.admin.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
+																	timing.showAtSeconds
+																)}
+															</p>
+															<p class="text-[9px] text-muted-foreground">
+																{strings.admin.contentAutoByTiming}
+															</p>
+														{:else}
+															<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
+																<GripVertical class="h-3 w-3" />
+																{strings.admin.contentNoTimecodeDrag}
+															</p>
+														{/if}
+														<div class="flex items-center justify-end gap-0.5">
+															<Button
+																size="icon-xs"
+																variant="ghost"
+																title={strings.common.edit}
+																aria-label={strings.admin.contentEditIllustrationAria}
+																onclick={() => (illustrationDialog = { illustration })}
+															>
+																<Pencil class="h-3 w-3" />
+															</Button>
+															<ConfirmDeleteForm
+																id={illustration.id}
+																action="?/illustrationDelete"
+																title={strings.admin.contentDeleteIllustrationTitle}
+																description={strings.admin.contentDeleteIllustrationDesc}
+																onDeleted={() => handleIllustrationDeleted(illustration.id)}
+																onError={notifyError}
+															/>
+														</div>
+													</div>
 												</div>
-											</div>
-										{/each}
-									</div>
-									{#if data.illustrationPagination.total > data.illustrationPagination.pageSize}
-										<div class="mt-4 border-t border-border/50 pt-2">
-											<PaginationBar
-												totalItems={data.illustrationPagination.total}
-												currentPage={data.illustrationPagination.page}
-												pageSize={data.illustrationPagination.pageSize}
-												onPageChange={(nextPage) =>
-													updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
-											/>
+											{/each}
 										</div>
-									{/if}
+										{#if data.illustrationPagination.total > data.illustrationPagination.pageSize}
+											<div class="mt-4 border-t border-border/50 pt-2">
+												<PaginationBar
+													totalItems={data.illustrationPagination.total}
+													currentPage={data.illustrationPagination.page}
+													pageSize={data.illustrationPagination.pageSize}
+													onPageChange={(nextPage) =>
+														updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
+												/>
+											</div>
+										{/if}
 									{/if}
 								{/if}
 							</CardContent>

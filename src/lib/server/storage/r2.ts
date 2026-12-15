@@ -164,9 +164,14 @@ export const MEDIA_FOLDERS = [
 
 export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
 
-export function sanitizeMediaFolder(raw: string | null | undefined, fallback: MediaFolder = 'library'): MediaFolder {
+export function sanitizeMediaFolder(
+	raw: string | null | undefined,
+	fallback: MediaFolder = 'library'
+): MediaFolder {
 	const cleaned = (raw ?? '').trim().toLowerCase();
-	return (MEDIA_FOLDERS as readonly string[]).includes(cleaned) ? (cleaned as MediaFolder) : fallback;
+	return (MEDIA_FOLDERS as readonly string[]).includes(cleaned)
+		? (cleaned as MediaFolder)
+		: fallback;
 }
 
 export function folderFromKey(key: string): string {

@@ -803,7 +803,11 @@ async function uploadAudioFile(
 			volumeId: context?.volumeId ?? null,
 			uploadedBy: context?.uploadedBy ?? null
 		});
-		return { url: uploaded.url, size: uploaded.size || file.size, deduplicated: uploaded.deduplicated };
+		return {
+			url: uploaded.url,
+			size: uploaded.size || file.size,
+			deduplicated: uploaded.deduplicated
+		};
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки аудиофайла: ' + (e instanceof Error ? e.message : String(e)),
@@ -1793,10 +1797,7 @@ export const actions: Actions = {
 							.select()
 							.from(chapterMoments)
 							.where(
-								and(
-									eq(chapterMoments.illustrationId, id),
-									eq(chapterMoments.versionId, 'default')
-								)
+								and(eq(chapterMoments.illustrationId, id), eq(chapterMoments.versionId, 'default'))
 							);
 						const existingByChapter = new Map(existingMoments.map((m) => [m.chapterId, m]));
 						const nextChapterIds = new Set(timingRows.map((r) => r.chapterId));
@@ -1883,7 +1884,11 @@ export const actions: Actions = {
 			if (!item || typeof item !== 'object') continue;
 			const row = item as { url?: unknown; caption?: unknown };
 			const url = typeof row.url === 'string' ? row.url.trim() : '';
-			if (!url.startsWith('/api/media/') && !url.startsWith('/uploads/') && !/^https?:\/\//.test(url)) {
+			if (
+				!url.startsWith('/api/media/') &&
+				!url.startsWith('/uploads/') &&
+				!/^https?:\/\//.test(url)
+			) {
 				continue;
 			}
 			const caption = typeof row.caption === 'string' ? row.caption.trim().slice(0, 255) : '';

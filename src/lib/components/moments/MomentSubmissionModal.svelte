@@ -251,7 +251,9 @@
 			{/if}
 
 			<div class="space-y-1.5">
-				<Label for="moment-submit-note" class="text-xs">Комментарий модератору (необязательно)</Label>
+				<Label for="moment-submit-note" class="text-xs"
+					>Комментарий модератору (необязательно)</Label
+				>
 				<Textarea
 					id="moment-submit-note"
 					bind:value={note}

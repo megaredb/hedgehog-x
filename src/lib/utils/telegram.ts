@@ -24,7 +24,9 @@ export function extractTelegramDiscussion(urlOrPath: string | null | undefined):
 	if (urlMatch) {
 		const [, channel, postId] = urlMatch;
 		// Reject forum topic paths like t.me/channel/5/123 (two numeric segments after channel)
-		const afterPost = trimmed.slice(trimmed.indexOf(`${channel}/${postId}`) + `${channel}/${postId}`.length);
+		const afterPost = trimmed.slice(
+			trimmed.indexOf(`${channel}/${postId}`) + `${channel}/${postId}`.length
+		);
 		if (/^\/\d+/.test(afterPost)) return null;
 		return `${channel}/${postId}`;
 	}

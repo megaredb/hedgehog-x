@@ -68,7 +68,13 @@ test('checks cookieDomainAppliesToHost and scopes UI cookie names by env prefix'
 	assert.equal(cookieDomainAppliesToHost('.hedgehog-inc.one', 'ru.hedgehog-inc.one'), true);
 	assert.equal(cookieDomainAppliesToHost('.hedgehog-inc.one', 'hedgehog-inc.one'), true);
 	assert.equal(cookieDomainAppliesToHost('.hedgehog-inc.one', 'localhost'), false);
-	assert.equal(cookieDomainAppliesToHost('.test.hedgehog-inc.one', 'ru-test.hedgehog-inc.one'), false);
-	assert.equal(prefixedUiCookieName('hedgehog_theme', 'hedgehog-test'), 'hedgehog-test_hedgehog_theme');
+	assert.equal(
+		cookieDomainAppliesToHost('.test.hedgehog-inc.one', 'ru-test.hedgehog-inc.one'),
+		false
+	);
+	assert.equal(
+		prefixedUiCookieName('hedgehog_theme', 'hedgehog-test'),
+		'hedgehog-test_hedgehog_theme'
+	);
 	assert.equal(prefixedUiCookieName('hedgehog_theme', undefined), 'hedgehog_theme');
 });

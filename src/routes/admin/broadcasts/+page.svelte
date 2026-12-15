@@ -14,12 +14,7 @@
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
-	import {
-		autosave,
-		autosaveEnhance,
-		dirtyForm,
-		type AutosaveStatus
-	} from '$lib/actions/autosave';
+	import { autosave, autosaveEnhance, dirtyForm, type AutosaveStatus } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -533,7 +528,12 @@
 					{#if editingId}
 						<AdminFormSaveBar dirty={editorDirty} pending={submitting} justSaved={editorSaved}>
 							{#snippet extraActions()}
-								<Button type="button" variant="outline" size="sm" onclick={() => guardDirty(resetForm)}>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onclick={() => guardDirty(resetForm)}
+								>
 									{strings.common.close}
 								</Button>
 							{/snippet}

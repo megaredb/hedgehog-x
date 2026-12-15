@@ -106,7 +106,7 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 ### 4.1. Схема
 
 - Контент: `books → volumes → chapters/illustrations`, версии
-  `audio_versions → chapter_audio_versions`, тайминги `chapter_illustrations`.
+  `audio_versions → chapter_audio_versions`, моменты и тайминги `chapter_moments` (+ legacy `chapter_illustrations`), медиа-каталог `media_assets`, модерация `moment_submissions`.
 - Активность и настройки: `listening_progress`, `volume_likes`,
   `chapter_likes`, `bookmarks`, `user_preferences`; ключи контента включают
   `version_id`. Настройки темы (`hedgehog_theme`) и свёрнутости сайдбара
@@ -392,8 +392,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 ## 9. Админка
 
 - `/admin` — counts + активные подписчики + recent books.
-- `/admin/content` — 13 actions: книги/тома/главы (published)/версии/
-  иллюстрации и тайминги; R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях;
+- `/admin/content` — книги/тома/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
   URL хранит выбранные книгу/том/таб, поиск и сортировки;
@@ -401,6 +400,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   удаление книги/тома/главы/архивной версии — с обязательным чекбоксом
   «Я понимаю, что действие необратимо»; для тома/главы дополнительно
   опциональный чекбокс «также удалить файлы из R2» (off по умолчанию).
+- `/admin/media` — медиатека R2: коллаж (masonry) и список, поиск по имени/alt/тегам/ключу, фильтры по типу/папке/использованиям, SHA-256 дедупликация, индексация R2 ↔ `media_assets`, редактирование метаданных и безопасная очистка неиспользуемых объектов (`scope=user_uploads|all`).
+- `/admin/moments` — модерация предложенных пользователями таймкодов и привязок иллюстраций (`moment_submissions`: `pending`/`approved`/`rejected`) с аудио-предпрослушкой и 1-click белым/чёрным списком (`user.timecode_access`).
 - `/admin/broadcasts` — создание эфира на главе, расписание (вводится и
   показывается в локальном часовом поясе пользователя с фолбэком
   `Europe/Moscow` на SSR/без JS, в БД хранится UTC), флаги
@@ -448,8 +449,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   нельзя реагировать на своё; модерация (soft-delete с обновлением у слушателей,
   очистка всех сообщений пользователя, мут 5м/15м/до конца эфира, закрепление
   сообщений); page 30.
-- Иллюстрации: `chapter_illustrations` по `showAtSeconds`; legacy
-  `broadcast_illustrations` не читается (0033 скопировала данные).
+- Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
+  `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление ловится status-поллингом 5 с.
 - Offline: чат сохраняется в Dexie `broadcastChats`; downloads
@@ -518,8 +519,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0054` (55 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 62 unit-файла / 365 тестов, 10 e2e-файлов / 49 прогонов.
+- Миграции `0000–0055` (56 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 399 unit-тестов, 10 e2e-файлов / 49 прогонов.
 
 ## 15. Ограничения и компромиссы
 
@@ -528,7 +529,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
 4. `buildDailyStatId` — 34 символа для default, 42 для именованной версии.
 5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.
-6. `broadcast_illustrations` — legacy, данные в `chapter_illustrations`.
+6. `broadcast_illustrations` и `chapter_illustrations` — legacy, данные перенесены в `chapter_moments`.
 7. `chapters.published` default false; забытая публикация скрывает главу.
 8. OPFS и CacheStorage привязаны браузером к origin (отдельно для Main и RU);
    имена версий в OPFS кодируются, старый default сохранён.
@@ -537,7 +538,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 10. analytics/listen без транзакции; nullable UNIQUE не конфликтуют.
 11. `progress/clear` и `history/clear` — 10/мин, `delete` — 3/час с проверкой Origin.
 12. R2-удаление только admin content/broadcasts.
-13. Нет UI repeat/shuffle/queue и мобильной громкости; setPositionState нет.
+13. Нет UI repeat/shuffle/queue и мобильной громкости; `mediaSession.setPositionState` обновляется при воспроизведении.
 14. Broadcast chat/reactions только при активной подписке; live/replay.
 15. Subscription — не гейт книг; только broadcasts/community.
 

@@ -67,7 +67,7 @@
 
 	const versionTimings = $derived.by(() => {
 		const active = selectedVersionId || 'default';
-		const hasCustomVersionByChapter = new Set<string>();
+		const hasCustomVersionByChapter = new SvelteSet<string>();
 		for (const t of timings) {
 			if ((t.versionId ?? 'default') === active && active !== 'default') {
 				hasCustomVersionByChapter.add(t.chapterId);

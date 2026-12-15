@@ -287,9 +287,7 @@
 		return [...picked].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 	});
 
-	const isChapterCompletedForMoments = $derived(
-		Boolean(activeProgressQuery.data?.isCompleted)
-	);
+	const isChapterCompletedForMoments = $derived(Boolean(activeProgressQuery.data?.isCompleted));
 	const reachedMomentSeconds = $derived(
 		Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
 	);
@@ -1071,9 +1069,7 @@
 								<span class="min-w-0 flex-1 truncate font-medium">{moment.title}</span>
 							{/if}
 							{#if moment.illustrationId}
-								<span
-									class="h-2 w-2 shrink-0 rounded-full bg-violet-500"
-									title="Иллюстрация"
+								<span class="h-2 w-2 shrink-0 rounded-full bg-violet-500" title="Иллюстрация"
 								></span>
 							{/if}
 						</button>

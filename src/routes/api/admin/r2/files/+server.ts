@@ -34,8 +34,7 @@ function parseType(value: string | null): MediaType {
 export const GET: RequestHandler = async ({ locals, url }) => {
 	requireAdmin(locals);
 	const rawType = url.searchParams.get('type');
-	const type: MediaType | 'all' =
-		!rawType || rawType === 'all' ? 'all' : parseType(rawType);
+	const type: MediaType | 'all' = !rawType || rawType === 'all' ? 'all' : parseType(rawType);
 	const folder = url.searchParams.get('folder');
 	const q = url.searchParams.get('q');
 	const bookId = url.searchParams.get('bookId');

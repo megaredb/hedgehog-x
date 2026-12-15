@@ -669,7 +669,9 @@
 							<button
 								type="button"
 								onclick={toggleTheme}
-								title={themeState.resolved === 'dark' ? strings.nav.lightTheme : strings.nav.darkTheme}
+								title={themeState.resolved === 'dark'
+									? strings.nav.lightTheme
+									: strings.nav.darkTheme}
 								aria-label={themeState.resolved === 'dark'
 									? strings.nav.enableLightTheme
 									: strings.nav.enableDarkTheme}
@@ -955,6 +957,7 @@
 
 	<div class="flex items-center gap-1.5">
 		{#if session.user && (syncStatus.isSyncing || syncStatus.pendingCount > 0 || syncStatus.status === 'error')}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				href={`${resolve('/settings')}#sync`}
 				aria-label="Очередь синхронизации"
@@ -971,30 +974,31 @@
 					<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span>
 				{/if}
 			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/if}
 		<Sheet.Root bind:open={isMobileMenuOpen}>
-		<Sheet.Trigger>
-			{#snippet child({ props })}
-				<Button
-					{...props}
-					variant="ghost"
-					size="icon"
-					class="h-9 w-9 text-muted-foreground hover:text-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
-				>
-					<Menu class="h-5 w-5" />
-					<span class="sr-only">{strings.nav.openMenuSr}</span>
-				</Button>
-			{/snippet}
-		</Sheet.Trigger>
-		<Sheet.Content
-			side="right"
-			aria-label={strings.nav.menuAria}
-			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
-			style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
-		>
-			{@render navContent(() => (isMobileMenuOpen = false), false, false)}
-		</Sheet.Content>
-	</Sheet.Root>
+			<Sheet.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon"
+						class="h-9 w-9 text-muted-foreground hover:text-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
+					>
+						<Menu class="h-5 w-5" />
+						<span class="sr-only">{strings.nav.openMenuSr}</span>
+					</Button>
+				{/snippet}
+			</Sheet.Trigger>
+			<Sheet.Content
+				side="right"
+				aria-label={strings.nav.menuAria}
+				class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
+				style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
+			>
+				{@render navContent(() => (isMobileMenuOpen = false), false, false)}
+			</Sheet.Content>
+		</Sheet.Root>
 	</div>
 </header>
 

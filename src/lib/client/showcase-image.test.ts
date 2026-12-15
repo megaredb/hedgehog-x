@@ -10,7 +10,10 @@ import {
 describe('showcase-image & universal media resize URLs', () => {
 	it('extracts storage keys for any /api/media/ image folder', () => {
 		assert.equal(showcaseMediaKey('/api/media/home/hero.webp'), 'home/hero.webp');
-		assert.equal(showcaseMediaKey('/api/media/illustrations/scene%201.png'), 'illustrations/scene%201.png');
+		assert.equal(
+			showcaseMediaKey('/api/media/illustrations/scene%201.png'),
+			'illustrations/scene%201.png'
+		);
 		assert.equal(showcaseMediaKey('/api/media/library/cover.jpg'), 'library/cover.jpg');
 		assert.equal(showcaseMediaKey('/api/media/audio/ch1.mp3'), null);
 		assert.equal(showcaseMediaKey('https://evil.example/api/media/home/hero.webp'), null);

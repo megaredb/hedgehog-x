@@ -44,8 +44,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 				role: locals.user.role ?? 'user',
 				customName: (locals.user as { customName?: string | null }).customName ?? null,
 				customAvatar: (locals.user as { customAvatar?: string | null }).customAvatar ?? null,
-				telegramAvatar:
-					(locals.user as { telegramAvatar?: string | null }).telegramAvatar ?? null,
+				telegramAvatar: (locals.user as { telegramAvatar?: string | null }).telegramAvatar ?? null,
 				telegramOidcUsername:
 					(locals.user as { telegramOidcUsername?: string | null }).telegramOidcUsername ?? null,
 				discordAvatar: (locals.user as { discordAvatar?: string | null }).discordAvatar ?? null,

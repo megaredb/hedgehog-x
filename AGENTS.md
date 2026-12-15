@@ -46,7 +46,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0054). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0055). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -89,13 +89,13 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 379 unit                     | Логика                            |
+| `pnpm test:unit`           | 399 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0054                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0055                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -115,13 +115,13 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 ```
 
 - Контент: books → volumes → chapters (published) / illustrations /
-  chapter_illustrations.
+  chapter_moments (legacy: chapter_illustrations) / moment_submissions / media_assets.
 - Личное: progress/likes/bookmarks, version_id в ключе.
 - Broadcasts: состояние, чат, слушатели, просмотры, прогресс.
 - Subscriptions: manual/Boosty Telegram/Discord, events, price, donations.
 - Site: site_pages/site_settings/translators.
 - Auth: better-auth, roles user/admin/author.
-- Админка: content/broadcasts/site/users/integrations.
+- Админка: content/media/moments/broadcasts/site/users/integrations.
 
 ## 5. Где что искать
 
@@ -138,7 +138,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 | Плеер          | `audio-store`, `html-audio`, `ui/audio/provider`, `components/audio/*`                          |
 | Загрузки/OPFS  | `client/downloads/*`, `html-audio.ts`                                                           |
 | PWA            | `service-worker.ts`, `client/page-cache.ts`, `vite.config.ts`                                   |
-| R2             | `server/storage/r2.ts`, `admin/content`, `admin/broadcasts`                                     |
+| R2             | `server/storage/r2.ts`, `server/storage/media-catalog.ts`, `admin/media`, `admin/content`       |
 | Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`             |
 | Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`           |
 | Настройки/Sync | `lib/settings/preferences.ts`, `client/ui-cookies.ts`, `client/services/preferencesSync.ts`     |
@@ -247,13 +247,10 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - `requireAdmin`/full admin; published; validation.
 - R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
-- Media library `/api/admin/r2/files`; очистка осиротевших `avatars/` и `broadcasts/` старше 24 ч — `/api/admin/r2/orphans` (`requireFullAdmin`).
+- Media library `/api/admin/r2/files` (`/admin/media`, каталог `media_assets`, SHA-256 дедупликация); очистка осиротевших объектов старше 24 ч (все папки R2) — `/api/admin/r2/orphans` (`requireFullAdmin`).
 - Удаление объектов в R2 управляется `R2_ALLOW_DELETE` (`false` по умолчанию вне production для защиты общих бакетов, `true` в production).
 - Замена/удаление обложек трансляций, пользовательских аватаров и медиа контента в `admin/content` — только с проверкой нормализованного ключа по всем таблицам БД (`deleteUnusedStorageMedia` / `maybeDeleteUnusedBroadcastCover` / `maybeDeleteUnusedAvatar`); прямой `deleteFromStorage` — только для отката свежезагруженного файла при ошибке валидации/БД.
-- Автосохранение (`$lib/actions/autosave`): формы с `use:enhance` не шлют
-  `autosave-done`, поэтому in-flight снимается watchdog'ом; структурные правки
-  (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`,
-  иначе они не сохранятся. `update()` в модалке — через `preserveScroll`.
+- Сохранение в админке: сложные формы и модалки используют явное сохранение (`AdminFormSaveBar` + `Ctrl/Cmd+S` + dirty guard); для свитчей и inline-настроек используется `$lib/actions/autosave`, где структурные правки (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
 - Не размещать не-пагинируемые админ-списки: `admin/users` — SQL-пагинация по 25,
   `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
@@ -323,7 +320,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (379).
+- [ ] `pnpm test:unit` (399).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -341,7 +338,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
    (+120 анонимных сессий/час на IP),
    admin/API admin 30/мин, chat 5/10 с, link-preview 20/мин, subscription
    cache 10 с, active broadcast cache.
-2. `broadcast_illustrations` — legacy; читается `chapter_illustrations`.
+2. `broadcast_illustrations` — legacy; `chapter_illustrations` сохраняется для совместимости, основной источник — `chapter_moments`.
 3. `chapters.published` default false; забытая публикация скрывает главу.
 4. `buildDailyStatId`: 34 символа для default-версии, 42 — для именованной; не хардкодить длину.
 5. `syncBookDetails` — `Promise.all`, не атомарно.
@@ -351,12 +348,12 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 9. `/api/user/progress/clear` — 10/мин, `/api/user/delete` — 3/час; delete
    проверяет Origin/Sec-Fetch-Site.
-10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total; hero-варианты `?w=...&f=avif|webp` только для `home/*`.
+10. `/api/media` 302 при direct; кэш 10 МиБ/файл и 100 МиБ total; ресайз-варианты `?w=...&f=avif|webp` работают для R2-изображений (ширина `320`–`1920`).
 11. OPFS-имена версий кодируются; default старый формат.
 12. `role=author` исключён из статистики; управление ролями — только full admin.
 13. Blocked subscription удаляет сессии; restore/revoke замораживает остаток.
 14. Analytics/ listen без транзакции; nullable UNIQUE.
-15. Нет UI repeat/shuffle/queue и мобильной громкости; setPositionState нет.
+15. Автопереход на следующую главу предзагружает трек за <= 25 с и обновляет MediaSession `setPositionState`.
 16. Media proxy/mirrors из site_settings; admin site управляет.
 17. Удаление аккаунта обезличивает аналитику/донаты, но не удаляет их.
 

@@ -312,7 +312,8 @@
 			if (
 				audioStore.autoAdvance &&
 				!track.broadcastLive &&
-				(remaining <= 25 || (Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 30))
+				(remaining <= 25 ||
+					(Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 30))
 			) {
 				void prepareNextTrackForAutoAdvance();
 			}

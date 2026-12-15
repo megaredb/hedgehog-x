@@ -274,9 +274,7 @@ async function hydrateUserSnapshot(
 		...preservedBroadcastHistory
 	];
 
-	const localBroadcastByKey = new Map(
-		preservedBroadcastProgress.map((p) => [p.chapterId, p])
-	);
+	const localBroadcastByKey = new Map(preservedBroadcastProgress.map((p) => [p.chapterId, p]));
 	for (const remoteBp of payload.broadcastProgress ?? []) {
 		const key = broadcastProgressKey(remoteBp.broadcastId);
 		const localBp = localBroadcastByKey.get(key);
@@ -329,10 +327,7 @@ async function hydrateUserSnapshot(
 		}
 	}
 
-	const hydratedProgress = [
-		...mergedProgressMap.values(),
-		...localBroadcastByKey.values()
-	];
+	const hydratedProgress = [...mergedProgressMap.values(), ...localBroadcastByKey.values()];
 
 	const hydratedBookmarks = (payload.bookmarks ?? []).map((bookmark) => {
 		const existing = existingBookmarkMap.get(bookmark.id);

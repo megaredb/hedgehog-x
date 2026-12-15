@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		Check,
 		FileAudio,
@@ -165,7 +166,7 @@
 		}
 		loading = true;
 		try {
-			const params = new URLSearchParams();
+			const params = new SvelteURLSearchParams();
 			params.set('type', lockedType ?? activeType);
 			params.set('page', String(nextPage));
 			params.set('limit', viewMode === 'masonry' ? '36' : '40');
@@ -440,10 +441,12 @@
 		{:else}
 			<UploadCloud class="h-6 w-6 text-primary" />
 			<span class="text-sm font-medium">
-				Перетащите {multiple || mode === 'manage' ? 'один или несколько файлов' : 'файл'} или выберите на диске
+				Перетащите {multiple || mode === 'manage' ? 'один или несколько файлов' : 'файл'} или выберите
+				на диске
 			</span>
 			<span class="text-[11px] text-muted-foreground">
-				Папка: <strong>{folderLabel(defaultFolder || activeFolder || 'по типу')}</strong> · SHA-256 защита от дубликатов
+				Папка: <strong>{folderLabel(defaultFolder || activeFolder || 'по типу')}</strong> · SHA-256
+				защита от дубликатов
 				{#if maxBytes}· до {formatBytes(maxBytes)}{/if}
 			</span>
 		{/if}
@@ -563,7 +566,11 @@
 	<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
 		<span>Найдено файлов: <strong class="text-foreground">{total}</strong></span>
 		{#if defaultFolder}
-			<span>Контекст загрузки: <code class="rounded bg-muted px-1 py-0.5 text-[11px]">{defaultFolder}/</code></span>
+			<span
+				>Контекст загрузки: <code class="rounded bg-muted px-1 py-0.5 text-[11px]"
+					>{defaultFolder}/</code
+				></span
+			>
 		{/if}
 	</div>
 
@@ -575,7 +582,9 @@
 		)}
 	>
 		{#if loading && files.length === 0}
-			<div class="flex flex-col items-center justify-center gap-2 p-12 text-xs text-muted-foreground">
+			<div
+				class="flex flex-col items-center justify-center gap-2 p-12 text-xs text-muted-foreground"
+			>
 				<Loader2 class="h-6 w-6 animate-spin" />
 				{strings.admin.r2LoadingFiles}
 			</div>
@@ -695,8 +704,10 @@
 									{#if mode === 'manage' && isFullAdmin && usageCount === 0}
 										<button
 											type="button"
-											class="flex h-6 w-6 items-center justify-center rounded-md bg-background/85 text-destructive opacity-0 shadow backdrop-blur transition group-hover:opacity-100 hover:bg-destructive hover:text-destructive-foreground"
-											title={deleteAllowed ? 'Удалить файл' : 'Удаление из R2 отключено в этой среде'}
+											class="hover:text-destructive-foreground flex h-6 w-6 items-center justify-center rounded-md bg-background/85 text-destructive opacity-0 shadow backdrop-blur transition group-hover:opacity-100 hover:bg-destructive"
+											title={deleteAllowed
+												? 'Удалить файл'
+												: 'Удаление из R2 отключено в этой среде'}
 											onclick={(e) => askDelete(file, e)}
 										>
 											<Trash2 class="h-3 w-3" />

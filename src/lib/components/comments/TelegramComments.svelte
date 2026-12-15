@@ -229,15 +229,14 @@
 			<!-- Telegram comments widget container via Svelte action -->
 			<div
 				use:telegramWidget={{ discussion: parsedDiscussion, dark: isDark, nonce: reloadNonce }}
-				class="flex min-h-40 w-full justify-center {inDrawer ? '' : 'overflow-x-hidden'} {widgetStatus ===
-				'error'
-					? 'hidden'
-					: ''}"
+				class="flex min-h-40 w-full justify-center {inDrawer
+					? ''
+					: 'overflow-x-hidden'} {widgetStatus === 'error' ? 'hidden' : ''}"
 			></div>
 
 			{#if directUrl && widgetStatus !== 'error'}
 				<div class="flex justify-end">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={directUrl}
 						target="_blank"
@@ -247,6 +246,7 @@
 						<span>{strings.comments.openInTelegram}</span>
 						<ExternalLink class="h-3 w-3" />
 					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</div>
 			{/if}
 		</div>

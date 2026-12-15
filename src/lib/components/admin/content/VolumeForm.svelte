@@ -54,6 +54,7 @@
 		pendingNavUrl = null;
 		if (target) {
 			bypassLeaveGuard = true;
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			await goto(target);
 		}
 	}

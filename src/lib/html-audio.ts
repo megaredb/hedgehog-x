@@ -177,7 +177,10 @@ class HtmlAudio {
 			const candidates = [url, ...getMediaUrlCandidates(url)];
 			for (const candidate of candidates) {
 				if (!candidate) continue;
-				const cachedResponse = await cache.match(candidate, { ignoreSearch: true, ignoreVary: true });
+				const cachedResponse = await cache.match(candidate, {
+					ignoreSearch: true,
+					ignoreVary: true
+				});
 				if (cachedResponse) {
 					const blob = await cachedResponse.blob();
 					return URL.createObjectURL(blob);

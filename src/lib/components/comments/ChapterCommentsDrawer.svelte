@@ -36,10 +36,7 @@
 				</Drawer.Description>
 			</Drawer.Header>
 
-			<div
-				data-vaul-no-drag
-				class="mt-4 max-h-[60dvh] overflow-y-auto overscroll-contain pb-6"
-			>
+			<div data-vaul-no-drag class="mt-4 max-h-[60dvh] overflow-y-auto overscroll-contain pb-6">
 				{#if chapter}
 					<TelegramComments discussion={chapter.telegramPostUrl} inDrawer={true} />
 				{/if}

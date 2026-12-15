@@ -58,7 +58,9 @@ class SyncStatusStore {
 				db.chapters.toArray(),
 				db.volumes.toArray()
 			]);
-			const chapterTitles = new Map(chapters.map((c) => [c.id, `Гл. ${c.chapterNumber}. ${c.title}`]));
+			const chapterTitles = new Map(
+				chapters.map((c) => [c.id, `Гл. ${c.chapterNumber}. ${c.title}`])
+			);
 			const volumeTitles = new Map(volumes.map((v) => [v.id, v.title]));
 			const owned = allItems.filter((item) => isMutationOwnedBy(item, ownerId));
 			return owned

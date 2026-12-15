@@ -235,7 +235,7 @@ class AudioStore {
 		const blurhash = volume?.blurhash || book?.blurhash || undefined;
 		const artist = book?.title || 'Hedgehog X';
 
-		let queue: Track[] = [];
+		let queue: Track[];
 		if (versionId !== 'default') {
 			const versionTracks = await db.chapterAudioVersions
 				.where('chapterId')

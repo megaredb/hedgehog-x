@@ -344,7 +344,9 @@ export async function uploadAndCatalogFile(params: {
 	});
 }
 
-async function resolveUsagesForKeys(keys: readonly string[]): Promise<Map<string, MediaAssetUsage[]>> {
+async function resolveUsagesForKeys(
+	keys: readonly string[]
+): Promise<Map<string, MediaAssetUsage[]>> {
 	const result = new Map<string, MediaAssetUsage[]>();
 	if (keys.length === 0) return result;
 	const targetSet = new Set(keys);
@@ -381,7 +383,9 @@ async function resolveUsagesForKeys(keys: readonly string[]): Promise<Map<string
 			})
 			.from(books),
 		db.select({ id: volumes.id, title: volumes.title, coverUrl: volumes.coverUrl }).from(volumes),
-		db.select({ id: chapters.id, title: chapters.title, audioUrl: chapters.audioUrl }).from(chapters),
+		db
+			.select({ id: chapters.id, title: chapters.title, audioUrl: chapters.audioUrl })
+			.from(chapters),
 		db
 			.select({
 				id: chapterAudioVersions.id,
@@ -511,12 +515,18 @@ export async function syncR2ToMediaAssets(): Promise<{
 		}
 	}
 
-	const [{ count }] = await db
-		.select({ count: sql<number>`count(*)::int` })
-		.from(mediaAssets);
+	const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(mediaAssets);
 
-	log.info(`Synced media_assets from ${scan.source}: added=${added}, removed=${removed}, total=${count}`);
-	return { added, removed, total: Number(count ?? 0), truncated: scan.truncated, source: scan.source };
+	log.info(
+		`Synced media_assets from ${scan.source}: added=${added}, removed=${removed}, total=${count}`
+	);
+	return {
+		added,
+		removed,
+		total: Number(count ?? 0),
+		truncated: scan.truncated,
+		source: scan.source
+	};
 }
 
 export async function queryMediaAssets(query: MediaCatalogQuery): Promise<MediaCatalogResult> {
@@ -577,10 +587,7 @@ export async function queryMediaAssets(query: MediaCatalogQuery): Promise<MediaC
 			.select({ count: sql<number>`count(*)::int` })
 			.from(mediaAssets)
 			.where(whereClause),
-		db
-			.selectDistinct({ folder: mediaAssets.folder })
-			.from(mediaAssets)
-			.orderBy(mediaAssets.folder)
+		db.selectDistinct({ folder: mediaAssets.folder }).from(mediaAssets).orderBy(mediaAssets.folder)
 	]);
 
 	const hasMore = rows.length > limit;

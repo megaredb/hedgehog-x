@@ -4,7 +4,6 @@
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { Badge } from '$lib/components/ui/badge';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -120,7 +119,10 @@
 
 	function seekTo(seconds: number) {
 		if (!audioEl) return;
-		const clamped = Math.max(0, effectiveDuration > 0 ? Math.min(seconds, effectiveDuration) : seconds);
+		const clamped = Math.max(
+			0,
+			effectiveDuration > 0 ? Math.min(seconds, effectiveDuration) : seconds
+		);
 		audioEl.currentTime = clamped;
 		currentTime = clamped;
 	}
@@ -299,13 +301,7 @@
 					>
 						<RotateCcw class="h-3.5 w-3.5" />
 					</Button>
-					<Button
-						type="button"
-						size="sm"
-						class="gap-1.5"
-						onclick={togglePlay}
-						disabled={!audioSrc}
-					>
+					<Button type="button" size="sm" class="gap-1.5" onclick={togglePlay} disabled={!audioSrc}>
 						{#if isPlaying}
 							<Pause class="h-3.5 w-3.5" />
 							Пауза
@@ -334,7 +330,8 @@
 						{#each [1, 1.25, 1.5, 2] as rate (rate)}
 							<button
 								type="button"
-								class="rounded px-1.5 py-0.5 text-[11px] font-medium transition {playbackRate === rate
+								class="rounded px-1.5 py-0.5 text-[11px] font-medium transition {playbackRate ===
+								rate
 									? 'bg-primary text-primary-foreground'
 									: 'text-muted-foreground hover:text-foreground'}"
 								onclick={() => (playbackRate = rate)}
@@ -487,7 +484,9 @@
 
 		<!-- Moments list -->
 		{#if filteredMoments.length === 0}
-			<div class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed py-10 text-center">
+			<div
+				class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed py-10 text-center"
+			>
 				<Clock class="h-6 w-6 text-muted-foreground/60" />
 				<p class="text-sm font-medium">В этой главе пока нет моментов</p>
 				<p class="text-xs text-muted-foreground">

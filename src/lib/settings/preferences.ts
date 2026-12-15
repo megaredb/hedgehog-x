@@ -51,10 +51,7 @@ export function clampVolume(val: number): number {
 	return Math.round(Math.max(0, Math.min(1, val)) * 1000) / 1000;
 }
 
-export function normalizeLastPlayerState(
-	raw: unknown,
-	now = Date.now()
-): LastPlayerState | null {
+export function normalizeLastPlayerState(raw: unknown, now = Date.now()): LastPlayerState | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const row = raw as Record<string, unknown>;
 	const chapterId = typeof row.chapterId === 'string' ? row.chapterId.trim().slice(0, 128) : '';

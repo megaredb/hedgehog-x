@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -20,7 +21,7 @@
 	let { data } = $props();
 
 	let activeAudioId = $state<string | null>(null);
-	let audioElements = new Map<string, HTMLAudioElement>();
+	let audioElements = new SvelteMap<string, HTMLAudioElement>();
 
 	function registerAudio(node: HTMLAudioElement, key: string) {
 		audioElements.set(key, node);
@@ -43,6 +44,7 @@
 	}
 
 	function switchStatus(status: 'pending' | 'approved' | 'rejected') {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(`${resolve('/admin/moments')}?status=${status}`);
 	}
 </script>
@@ -162,9 +164,7 @@
 										<Button
 											type="submit"
 											size="sm"
-											variant={sub.userTimecodeAccess === 'blacklist'
-												? 'destructive'
-												: 'outline'}
+											variant={sub.userTimecodeAccess === 'blacklist' ? 'destructive' : 'outline'}
 											class="h-7 gap-1 text-[11px]"
 										>
 											<ShieldBan class="h-3.5 w-3.5" />
@@ -233,7 +233,9 @@
 									>
 										<input type="hidden" name="id" value={sub.id} />
 										<div class="space-y-1">
-											<Label for={`title-${sub.id}`} class="text-xs">Название (можно уточнить)</Label>
+											<Label for={`title-${sub.id}`} class="text-xs"
+												>Название (можно уточнить)</Label
+											>
 											<Input
 												id={`title-${sub.id}`}
 												name="title"

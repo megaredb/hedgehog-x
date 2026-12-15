@@ -1461,838 +1461,840 @@
 							pending={pagePending}
 							justSaved={pageSaved}
 						/>
-					<input type="hidden" name="key" value={activePage} />
-					<input type="hidden" name="data" value={pageDataJson()} />
-					<div class="rounded-xl border bg-muted/20 p-4">
-						<div class="mb-3 flex items-center gap-2">
-							<Info class="h-4 w-4 text-primary" />
-							<p class="text-sm font-semibold">{strings.admin.siteMainSectionTitle}</p>
-						</div>
-						<div class="grid gap-4 md:grid-cols-2">
-							<div class="space-y-1.5 md:col-span-2">
-								<Label for="site-title">{strings.admin.siteTitleFieldLabel}</Label>
-								<Input
-									id="site-title"
-									name="title"
-									bind:value={currentPage.title}
-									maxlength={255}
-									required
-								/>
-							</div>
-							<div class="space-y-1.5 md:col-span-2">
-								<Label for="site-intro">{strings.admin.siteIntroFieldLabel}</Label>
-								<Textarea
-									id="site-intro"
-									name="intro"
-									bind:value={currentPage.intro}
-									rows={3}
-									maxlength={4000}
-								/>
-							</div>
-							{#if activePage !== 'about'}
-								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-content">{strings.admin.siteExtraTextFieldLabel}</Label>
-									<Textarea
-										id="site-content"
-										name="content"
-										bind:value={currentPage.content}
-										rows={4}
-										maxlength={12000}
-									/>
-								</div>
-							{/if}
-						</div>
-					</div>
-
-					{#if activePage === 'about'}
-						<div class="rounded-xl border bg-card p-4">
-							<div class="mb-4 flex items-center gap-3">
-								<div
-									class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-secondary/60"
-								>
-									{#if about.authorLogoUrl}
-										<img
-											src={about.authorLogoUrl}
-											alt={about.authorName}
-											class="h-11 w-11 rounded-xl object-cover"
-										/>
-									{:else}
-										<UserRound class="h-6 w-6 text-muted-foreground" />
-									{/if}
-								</div>
-								<div class="min-w-0 flex-1">
-									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<UserRound class="h-4 w-4 text-primary" />
-										{strings.admin.siteAuthorTitle}
-									</p>
-									<p class="text-xs text-muted-foreground">
-										{strings.admin.siteAuthorCardDesc}
-									</p>
-								</div>
-								<label class="flex items-center gap-2 text-xs text-muted-foreground">
-									{strings.admin.siteShowLabel}
-									<Switch
-										bind:checked={about.authorEnabled}
-										aria-label={strings.admin.siteShowAuthorAria}
-									/>
-								</label>
+						<input type="hidden" name="key" value={activePage} />
+						<input type="hidden" name="data" value={pageDataJson()} />
+						<div class="rounded-xl border bg-muted/20 p-4">
+							<div class="mb-3 flex items-center gap-2">
+								<Info class="h-4 w-4 text-primary" />
+								<p class="text-sm font-semibold">{strings.admin.siteMainSectionTitle}</p>
 							</div>
 							<div class="grid gap-4 md:grid-cols-2">
-								<div class="space-y-1.5">
-									<Label for="author-name">{strings.admin.siteAuthorNameLabel}</Label>
-									<Input id="author-name" bind:value={about.authorName} maxlength={255} />
-								</div>
-								<div class="space-y-1.5">
-									<Label for="author-logo">{strings.admin.siteAuthorLogoLabel}</Label>
-									<Input id="author-logo" bind:value={about.authorLogoUrl} maxlength={1024} />
-								</div>
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-content">{strings.admin.siteAuthorDescLabel}</Label>
-									<Textarea
-										id="site-content"
-										name="content"
-										bind:value={currentPage.content}
-										rows={3}
-										maxlength={12000}
+									<Label for="site-title">{strings.admin.siteTitleFieldLabel}</Label>
+									<Input
+										id="site-title"
+										name="title"
+										bind:value={currentPage.title}
+										maxlength={255}
+										required
 									/>
 								</div>
+								<div class="space-y-1.5 md:col-span-2">
+									<Label for="site-intro">{strings.admin.siteIntroFieldLabel}</Label>
+									<Textarea
+										id="site-intro"
+										name="intro"
+										bind:value={currentPage.intro}
+										rows={3}
+										maxlength={4000}
+									/>
+								</div>
+								{#if activePage !== 'about'}
+									<div class="space-y-1.5 md:col-span-2">
+										<Label for="site-content">{strings.admin.siteExtraTextFieldLabel}</Label>
+										<Textarea
+											id="site-content"
+											name="content"
+											bind:value={currentPage.content}
+											rows={4}
+											maxlength={12000}
+										/>
+									</div>
+								{/if}
 							</div>
 						</div>
 
-						<div class="space-y-3">
-							<div class="flex items-center justify-between gap-3">
-								<div>
-									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<Code class="h-4 w-4 text-primary" />
-										{strings.admin.siteDevelopersTitle}
-									</p>
-									<p class="text-xs text-muted-foreground">{strings.admin.siteDevelopersDesc}</p>
-								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									class="gap-1.5"
-									onclick={(event) => {
-										addDeveloper();
-										touchAutosave(event);
-									}}
-								>
-									<Plus class="h-4 w-4" />
-									{strings.admin.siteAddBtn}
-								</Button>
-							</div>
-							{#each about.developers as developer, index (index)}
-								<div class="rounded-xl border bg-card p-4">
-									<div class="flex items-start gap-3">
-										<div
-											class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-extrabold text-primary"
-										>
-											{developer.name.charAt(0).toUpperCase() || '?'}
-										</div>
-										<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
-											<Input
-												bind:value={developer.name}
-												placeholder={strings.admin.siteNamePlaceholder}
-												maxlength={255}
+						{#if activePage === 'about'}
+							<div class="rounded-xl border bg-card p-4">
+								<div class="mb-4 flex items-center gap-3">
+									<div
+										class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-secondary/60"
+									>
+										{#if about.authorLogoUrl}
+											<img
+												src={about.authorLogoUrl}
+												alt={about.authorName}
+												class="h-11 w-11 rounded-xl object-cover"
 											/>
-											<Input
-												bind:value={developer.role}
-												placeholder={strings.admin.siteRolePlaceholder}
-												maxlength={120}
-											/>
-											<Input
-												bind:value={developer.userId}
-												placeholder={strings.admin.siteUserIdOptionalPlaceholder}
-												maxlength={255}
-												class="sm:col-span-2"
-											/>
-										</div>
-										<Switch
-											bind:checked={developer.enabled}
-											aria-label={strings.admin.siteShowDeveloperAria}
-										/>
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="text-muted-foreground hover:text-destructive"
-											onclick={(event) => {
-												about.developers = about.developers.filter((_, i) => i !== index);
-												touchAutosave(event);
-											}}
-											aria-label={strings.admin.siteDeleteDeveloperAria}
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
+										{:else}
+											<UserRound class="h-6 w-6 text-muted-foreground" />
+										{/if}
 									</div>
-									<div class="mt-3 space-y-3">
-										<div class="space-y-1.5">
-											<Label>{strings.admin.siteSocialLinksLabel}</Label>
-											<SocialLinksEditor bind:links={developer.links} includeGithub />
-										</div>
-										<Textarea
-											bind:value={developer.description}
-											placeholder={strings.admin.siteDescPlaceholder}
-											rows={2}
-											maxlength={2000}
-										/>
-									</div>
-								</div>
-							{/each}
-						</div>
-					{:else if activePage === 'support'}
-						<div class="space-y-4">
-							<div class="rounded-xl border bg-muted/20 p-4">
-								<div class="mb-3 flex items-center justify-between gap-3">
-									<div class="flex items-center gap-2">
-										<BoostyIcon size={18} class="text-orange-600" />
-										<p class="text-sm font-semibold">Boosty</p>
+									<div class="min-w-0 flex-1">
+										<p class="flex items-center gap-1.5 text-sm font-semibold">
+											<UserRound class="h-4 w-4 text-primary" />
+											{strings.admin.siteAuthorTitle}
+										</p>
+										<p class="text-xs text-muted-foreground">
+											{strings.admin.siteAuthorCardDesc}
+										</p>
 									</div>
 									<label class="flex items-center gap-2 text-xs text-muted-foreground">
 										{strings.admin.siteShowLabel}
 										<Switch
-											bind:checked={support.boostyEnabled}
-											aria-label={strings.admin.siteShowBoostyAria}
+											bind:checked={about.authorEnabled}
+											aria-label={strings.admin.siteShowAuthorAria}
 										/>
 									</label>
 								</div>
 								<div class="grid gap-4 md:grid-cols-2">
+									<div class="space-y-1.5">
+										<Label for="author-name">{strings.admin.siteAuthorNameLabel}</Label>
+										<Input id="author-name" bind:value={about.authorName} maxlength={255} />
+									</div>
+									<div class="space-y-1.5">
+										<Label for="author-logo">{strings.admin.siteAuthorLogoLabel}</Label>
+										<Input id="author-logo" bind:value={about.authorLogoUrl} maxlength={1024} />
+									</div>
 									<div class="space-y-1.5 md:col-span-2">
-										<Label for="boosty-url">{strings.admin.siteLinkFieldLabel}</Label>
-										<Input
-											id="boosty-url"
-											type="url"
-											bind:value={support.boostyUrl}
-											maxlength={1024}
-										/>
-									</div>
-									<div class="space-y-1.5">
-										<Label for="boosty-title">{strings.admin.siteTitleFieldLabel}</Label>
-										<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
-									</div>
-									<div class="space-y-1.5">
-										<Label for="boosty-desc">{strings.admin.siteDescPlaceholder}</Label>
-										<Input
-											id="boosty-desc"
-											bind:value={support.boostyDescription}
-											maxlength={1000}
+										<Label for="site-content">{strings.admin.siteAuthorDescLabel}</Label>
+										<Textarea
+											id="site-content"
+											name="content"
+											bind:value={currentPage.content}
+											rows={3}
+											maxlength={12000}
 										/>
 									</div>
 								</div>
 							</div>
 
-							<div class="rounded-2xl border bg-card p-4">
-								<div class="mb-4 flex items-start justify-between gap-3">
-									<div class="flex min-w-0 items-start gap-2">
-										<span
-											class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
-											><TelegramIcon size={16} /></span
-										>
-										<div>
-											<p class="text-sm font-semibold">Telegram</p>
-											<p class="text-xs text-muted-foreground">
-												{strings.admin.siteTgWalletDesc}
-											</p>
+							<div class="space-y-3">
+								<div class="flex items-center justify-between gap-3">
+									<div>
+										<p class="flex items-center gap-1.5 text-sm font-semibold">
+											<Code class="h-4 w-4 text-primary" />
+											{strings.admin.siteDevelopersTitle}
+										</p>
+										<p class="text-xs text-muted-foreground">{strings.admin.siteDevelopersDesc}</p>
+									</div>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										class="gap-1.5"
+										onclick={(event) => {
+											addDeveloper();
+											touchAutosave(event);
+										}}
+									>
+										<Plus class="h-4 w-4" />
+										{strings.admin.siteAddBtn}
+									</Button>
+								</div>
+								{#each about.developers as developer, index (index)}
+									<div class="rounded-xl border bg-card p-4">
+										<div class="flex items-start gap-3">
+											<div
+												class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-extrabold text-primary"
+											>
+												{developer.name.charAt(0).toUpperCase() || '?'}
+											</div>
+											<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+												<Input
+													bind:value={developer.name}
+													placeholder={strings.admin.siteNamePlaceholder}
+													maxlength={255}
+												/>
+												<Input
+													bind:value={developer.role}
+													placeholder={strings.admin.siteRolePlaceholder}
+													maxlength={120}
+												/>
+												<Input
+													bind:value={developer.userId}
+													placeholder={strings.admin.siteUserIdOptionalPlaceholder}
+													maxlength={255}
+													class="sm:col-span-2"
+												/>
+											</div>
+											<Switch
+												bind:checked={developer.enabled}
+												aria-label={strings.admin.siteShowDeveloperAria}
+											/>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="text-muted-foreground hover:text-destructive"
+												onclick={(event) => {
+													about.developers = about.developers.filter((_, i) => i !== index);
+													touchAutosave(event);
+												}}
+												aria-label={strings.admin.siteDeleteDeveloperAria}
+											>
+												<Trash2 class="h-4 w-4" />
+											</Button>
+										</div>
+										<div class="mt-3 space-y-3">
+											<div class="space-y-1.5">
+												<Label>{strings.admin.siteSocialLinksLabel}</Label>
+												<SocialLinksEditor bind:links={developer.links} includeGithub />
+											</div>
+											<Textarea
+												bind:value={developer.description}
+												placeholder={strings.admin.siteDescPlaceholder}
+												rows={2}
+												maxlength={2000}
+											/>
 										</div>
 									</div>
-									<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-										{strings.admin.siteShowLabel}
-										<Switch
-											bind:checked={support.telegramWalletEnabled}
-											aria-label={strings.admin.siteShowTgWalletAria}
-										/>
-									</label>
+								{/each}
+							</div>
+						{:else if activePage === 'support'}
+							<div class="space-y-4">
+								<div class="rounded-xl border bg-muted/20 p-4">
+									<div class="mb-3 flex items-center justify-between gap-3">
+										<div class="flex items-center gap-2">
+											<BoostyIcon size={18} class="text-orange-600" />
+											<p class="text-sm font-semibold">Boosty</p>
+										</div>
+										<label class="flex items-center gap-2 text-xs text-muted-foreground">
+											{strings.admin.siteShowLabel}
+											<Switch
+												bind:checked={support.boostyEnabled}
+												aria-label={strings.admin.siteShowBoostyAria}
+											/>
+										</label>
+									</div>
+									<div class="grid gap-4 md:grid-cols-2">
+										<div class="space-y-1.5 md:col-span-2">
+											<Label for="boosty-url">{strings.admin.siteLinkFieldLabel}</Label>
+											<Input
+												id="boosty-url"
+												type="url"
+												bind:value={support.boostyUrl}
+												maxlength={1024}
+											/>
+										</div>
+										<div class="space-y-1.5">
+											<Label for="boosty-title">{strings.admin.siteTitleFieldLabel}</Label>
+											<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
+										</div>
+										<div class="space-y-1.5">
+											<Label for="boosty-desc">{strings.admin.siteDescPlaceholder}</Label>
+											<Input
+												id="boosty-desc"
+												bind:value={support.boostyDescription}
+												maxlength={1000}
+											/>
+										</div>
+									</div>
 								</div>
-								<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
-									<div>
-										<button
+
+								<div class="rounded-2xl border bg-card p-4">
+									<div class="mb-4 flex items-start justify-between gap-3">
+										<div class="flex min-w-0 items-start gap-2">
+											<span
+												class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+												><TelegramIcon size={16} /></span
+											>
+											<div>
+												<p class="text-sm font-semibold">Telegram</p>
+												<p class="text-xs text-muted-foreground">
+													{strings.admin.siteTgWalletDesc}
+												</p>
+											</div>
+										</div>
+										<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+											{strings.admin.siteShowLabel}
+											<Switch
+												bind:checked={support.telegramWalletEnabled}
+												aria-label={strings.admin.siteShowTgWalletAria}
+											/>
+										</label>
+									</div>
+									<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
+										<div>
+											<button
+												type="button"
+												class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
+												onclick={openTelegramPreview}
+												aria-label={strings.admin.siteOpenTgPreviewAria}
+											>
+												<TelegramWalletCard />
+											</button>
+											<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
+												{strings.admin.siteClickCardPreviewHint}
+											</p>
+										</div>
+										<div class="space-y-3">
+											<div class="space-y-1.5">
+												<Label for="telegram-wallet-address"
+													>{strings.admin.siteWalletAddressLabel}</Label
+												>
+												<Input
+													id="telegram-wallet-address"
+													bind:value={support.telegramWalletAddress}
+													maxlength={255}
+													placeholder="UQ..."
+												/>
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="space-y-3">
+									<div class="flex items-center justify-between gap-3">
+										<div class="flex items-center gap-2">
+											<Wallet class="h-4 w-4 text-sky-500" />
+											<div>
+												<p class="text-sm font-semibold">{strings.admin.siteCryptoTitle}</p>
+												<p class="text-xs text-muted-foreground">
+													{strings.admin.siteCryptoDesc}
+												</p>
+											</div>
+										</div>
+										<Button
 											type="button"
-											class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
-											onclick={openTelegramPreview}
-											aria-label={strings.admin.siteOpenTgPreviewAria}
+											variant="outline"
+											size="sm"
+											class="gap-1.5"
+											onclick={(event) => {
+												addWallet();
+												touchAutosave(event);
+											}}
 										>
-											<TelegramWalletCard />
-										</button>
-										<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
-											{strings.admin.siteClickCardPreviewHint}
+											<Plus class="h-4 w-4" />
+											{strings.admin.siteAddWalletBtn}
+										</Button>
+									</div>
+
+									{#if support.wallets.length === 0}
+										<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+											{strings.admin.siteNoWallets}
+										</p>
+									{/if}
+
+									{#each support.wallets as wallet, index (index)}
+										<div class="rounded-2xl border bg-card p-4">
+											<div class="mb-4 flex items-start justify-between gap-3">
+												<div class="flex min-w-0 items-start gap-2">
+													<span
+														class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+														><Wallet size={16} /></span
+													>
+													<div>
+														<p class="text-sm font-semibold">
+															{strings.admin.siteCryptoWalletTitle}
+														</p>
+														<p class="text-xs text-muted-foreground">
+															{strings.admin.siteCryptoWalletDesc}
+														</p>
+													</div>
+												</div>
+												<div class="flex shrink-0 items-center gap-2">
+													<label class="flex items-center gap-2 text-xs text-muted-foreground">
+														{strings.admin.siteShowLabel}
+														<Switch
+															bind:checked={wallet.enabled}
+															aria-label={strings.admin.siteShowWalletAria}
+														/>
+													</label>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon"
+														class="text-muted-foreground hover:text-destructive"
+														onclick={(event) => {
+															support.wallets = support.wallets.filter((_, i) => i !== index);
+															touchAutosave(event);
+														}}
+														aria-label={strings.admin.siteDeleteWalletAria}
+													>
+														<Trash2 class="h-4 w-4" />
+													</Button>
+												</div>
+											</div>
+											<div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
+												<div>
+													<button
+														type="button"
+														class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
+														onclick={() => openCryptoPreview(wallet)}
+														aria-label={strings.admin.siteOpenWalletPreviewAria}
+													>
+														<CryptoWalletCard {wallet} />
+													</button>
+												</div>
+												<div class="space-y-3">
+													<div class="space-y-1.5">
+														<Label>{strings.admin.siteNetworkLabel}</Label>
+														<CryptoNetworkSelect
+															bind:value={wallet.network}
+															onchange={(network) => updateWalletNetwork(wallet, network)}
+														/>
+													</div>
+													<div class="space-y-1.5">
+														<Label>{strings.admin.siteCoinsLabel}</Label>
+														<CryptoCoinSelect
+															bind:coins={wallet.coins}
+															allowed={CRYPTO_NETWORK_COINS[wallet.network]}
+														/>
+													</div>
+													<div class="space-y-1.5">
+														<Label for="wallet-address-{index}"
+															>{strings.admin.siteAddressLabel}</Label
+														>
+														<Input
+															id="wallet-address-{index}"
+															bind:value={wallet.address}
+															maxlength={255}
+														/>
+													</div>
+													<div class="grid grid-cols-3 gap-2">
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor1}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={wallet.colorFrom}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor1Aria}
+																/>
+																<input
+																	bind:value={wallet.colorFrom}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor2}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={wallet.colorMid}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor2Aria}
+																/>
+																<input
+																	bind:value={wallet.colorMid}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor3}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={wallet.colorTo}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor3Aria}
+																/>
+																<input
+																	bind:value={wallet.colorTo}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+													</div>
+												</div>
+											</div>
+										</div>
+									{/each}
+								</div>
+								<div class="space-y-3">
+									<div class="flex items-center justify-between gap-3">
+										<div class="flex items-center gap-2">
+											<CreditCard class="h-4 w-4 text-primary" />
+											<div>
+												<p class="text-sm font-semibold">{strings.admin.siteCardTransferTitle}</p>
+												<p class="text-xs text-muted-foreground">
+													{strings.admin.siteCardTransferDesc}
+												</p>
+											</div>
+										</div>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											class="gap-1.5"
+											onclick={(event) => {
+												addCard();
+												touchAutosave(event);
+											}}
+										>
+											<Plus class="h-4 w-4" />
+											{strings.admin.siteAddCardBtn}
+										</Button>
+									</div>
+
+									{#if support.cards.length === 0}
+										<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+											{strings.admin.siteNoCards}
+										</p>
+									{/if}
+
+									{#each support.cards as card, index (index)}
+										<div class="rounded-2xl border bg-card p-4">
+											<div class="mb-4 flex items-start justify-between gap-3">
+												<div class="flex min-w-0 items-start gap-2">
+													<span
+														class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+														><CreditCard size={16} /></span
+													>
+													<div>
+														<p class="text-sm font-semibold">{strings.admin.siteBankCardTitle}</p>
+														<p class="text-xs text-muted-foreground">
+															{strings.admin.siteBankCardDesc}
+														</p>
+													</div>
+												</div>
+												<div class="flex shrink-0 items-center gap-2">
+													<label class="flex items-center gap-2 text-xs text-muted-foreground">
+														{strings.admin.siteShowLabel}
+														<Switch
+															bind:checked={card.enabled}
+															aria-label={strings.admin.siteShowCardAria}
+														/>
+													</label>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon"
+														class="text-muted-foreground hover:text-destructive"
+														onclick={(event) => {
+															support.cards = support.cards.filter((_, i) => i !== index);
+															touchAutosave(event);
+														}}
+														aria-label={strings.admin.siteDeleteCardAria}
+													>
+														<Trash2 class="h-4 w-4" />
+													</Button>
+												</div>
+											</div>
+											<div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
+												<div>
+													<div
+														class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl p-5 text-white shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+														style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
+														role="button"
+														tabindex="0"
+														onclick={(event) => {
+															if ((event.target as HTMLElement).tagName !== 'INPUT')
+																openBankPreview(card);
+														}}
+														onkeydown={(event) => {
+															if (event.key === 'Enter' || event.key === ' ') {
+																event.preventDefault();
+																openBankPreview(card);
+															}
+														}}
+													>
+														<div class="relative flex items-start justify-between gap-3">
+															<input
+																bind:value={card.brand}
+																placeholder={strings.admin.siteCardBrandPlaceholder}
+																aria-label={strings.admin.siteCardBrandAria}
+																maxlength={120}
+																class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
+															/>
+															<CreditCard class="h-5 w-5 text-white/60" />
+														</div>
+														<div class="absolute inset-x-5 bottom-5">
+															<input
+																bind:value={card.label}
+																placeholder={strings.admin.siteCardBankPlaceholder}
+																aria-label={strings.admin.siteCardBankAria}
+																maxlength={120}
+																class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"
+															/>
+															<input
+																value={card.number}
+																oninput={(event) => {
+																	const formatted = formatCardNumber(event.currentTarget.value);
+																	event.currentTarget.value = formatted;
+																	card.number = formatted;
+																}}
+																placeholder="0000 0000 0000 0000"
+																aria-label={strings.admin.siteCardNumberAria}
+																maxlength={64}
+																class="mt-1 w-full bg-transparent font-mono text-lg tracking-[0.12em] text-white outline-none placeholder:text-white/35 sm:text-xl"
+															/>
+														</div>
+													</div>
+												</div>
+												<div class="space-y-3">
+													<div class="space-y-1.5">
+														<Label for="card-pay-{index}" class="flex items-center gap-1.5">
+															<Link2 class="h-3.5 w-3.5" />
+															{strings.admin.siteCardPayUrlLabel}
+														</Label>
+														<Input
+															id="card-pay-{index}"
+															type="url"
+															bind:value={card.payUrl}
+															maxlength={1024}
+															placeholder="https://..."
+														/>
+													</div>
+													<div class="grid grid-cols-3 gap-2">
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor1}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={card.colorFrom}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor1Aria}
+																/>
+																<input
+																	bind:value={card.colorFrom}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor2}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={card.colorMid}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor2Aria}
+																/>
+																<input
+																	bind:value={card.colorMid}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+														<label class="space-y-1 text-[11px] text-muted-foreground">
+															<span>{strings.admin.siteColor3}</span>
+															<span class="flex items-center gap-1.5">
+																<input
+																	type="color"
+																	bind:value={card.colorTo}
+																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
+																	aria-label={strings.admin.siteColor3Aria}
+																/>
+																<input
+																	bind:value={card.colorTo}
+																	maxlength="7"
+																	class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
+																/>
+															</span>
+														</label>
+													</div>
+												</div>
+											</div>
+										</div>
+									{/each}
+								</div>
+							</div>
+							<SupportCardModal bind:open={previewOpen} {...preview} />
+						{:else}
+							<div class="space-y-3">
+								<div class="flex flex-wrap items-end justify-between gap-3">
+									<div>
+										<h3 class="text-xl font-bold tracking-tight">
+											{strings.admin.siteChannelsTitle}
+										</h3>
+										<p class="mt-1 text-xs text-muted-foreground">
+											{strings.admin.siteChannelsDesc}
 										</p>
 									</div>
-									<div class="space-y-3">
-										<div class="space-y-1.5">
-											<Label for="telegram-wallet-address"
-												>{strings.admin.siteWalletAddressLabel}</Label
-											>
-											<Input
-												id="telegram-wallet-address"
-												bind:value={support.telegramWalletAddress}
-												maxlength={255}
-												placeholder="UQ..."
-											/>
-										</div>
-									</div>
-								</div>
-							</div>
-
-							<div class="space-y-3">
-								<div class="flex items-center justify-between gap-3">
-									<div class="flex items-center gap-2">
-										<Wallet class="h-4 w-4 text-sky-500" />
-										<div>
-											<p class="text-sm font-semibold">{strings.admin.siteCryptoTitle}</p>
-											<p class="text-xs text-muted-foreground">
-												{strings.admin.siteCryptoDesc}
-											</p>
-										</div>
-									</div>
 									<Button
 										type="button"
 										variant="outline"
 										size="sm"
 										class="gap-1.5"
 										onclick={(event) => {
-											addWallet();
+											addLink();
 											touchAutosave(event);
 										}}
 									>
 										<Plus class="h-4 w-4" />
-										{strings.admin.siteAddWalletBtn}
+										{strings.admin.siteAddChannelBtn}
 									</Button>
 								</div>
 
-								{#if support.wallets.length === 0}
-									<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-										{strings.admin.siteNoWallets}
-									</p>
-								{/if}
-
-								{#each support.wallets as wallet, index (index)}
-									<div class="rounded-2xl border bg-card p-4">
-										<div class="mb-4 flex items-start justify-between gap-3">
-											<div class="flex min-w-0 items-start gap-2">
-												<span
-													class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
-													><Wallet size={16} /></span
-												>
-												<div>
-													<p class="text-sm font-semibold">{strings.admin.siteCryptoWalletTitle}</p>
-													<p class="text-xs text-muted-foreground">
-														{strings.admin.siteCryptoWalletDesc}
-													</p>
-												</div>
-											</div>
-											<div class="flex shrink-0 items-center gap-2">
-												<label class="flex items-center gap-2 text-xs text-muted-foreground">
-													{strings.admin.siteShowLabel}
-													<Switch
-														bind:checked={wallet.enabled}
-														aria-label={strings.admin.siteShowWalletAria}
-													/>
-												</label>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													class="text-muted-foreground hover:text-destructive"
-													onclick={(event) => {
-														support.wallets = support.wallets.filter((_, i) => i !== index);
-														touchAutosave(event);
-													}}
-													aria-label={strings.admin.siteDeleteWalletAria}
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
-											</div>
-										</div>
-										<div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
-											<div>
-												<button
-													type="button"
-													class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
-													onclick={() => openCryptoPreview(wallet)}
-													aria-label={strings.admin.siteOpenWalletPreviewAria}
-												>
-													<CryptoWalletCard {wallet} />
-												</button>
-											</div>
-											<div class="space-y-3">
-												<div class="space-y-1.5">
-													<Label>{strings.admin.siteNetworkLabel}</Label>
-													<CryptoNetworkSelect
-														bind:value={wallet.network}
-														onchange={(network) => updateWalletNetwork(wallet, network)}
-													/>
-												</div>
-												<div class="space-y-1.5">
-													<Label>{strings.admin.siteCoinsLabel}</Label>
-													<CryptoCoinSelect
-														bind:coins={wallet.coins}
-														allowed={CRYPTO_NETWORK_COINS[wallet.network]}
-													/>
-												</div>
-												<div class="space-y-1.5">
-													<Label for="wallet-address-{index}"
-														>{strings.admin.siteAddressLabel}</Label
-													>
-													<Input
-														id="wallet-address-{index}"
-														bind:value={wallet.address}
-														maxlength={255}
-													/>
-												</div>
-												<div class="grid grid-cols-3 gap-2">
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor1}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={wallet.colorFrom}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor1Aria}
-															/>
-															<input
-																bind:value={wallet.colorFrom}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor2}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={wallet.colorMid}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor2Aria}
-															/>
-															<input
-																bind:value={wallet.colorMid}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor3}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={wallet.colorTo}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor3Aria}
-															/>
-															<input
-																bind:value={wallet.colorTo}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
-												</div>
-											</div>
-										</div>
-									</div>
-								{/each}
-							</div>
-							<div class="space-y-3">
-								<div class="flex items-center justify-between gap-3">
-									<div class="flex items-center gap-2">
-										<CreditCard class="h-4 w-4 text-primary" />
-										<div>
-											<p class="text-sm font-semibold">{strings.admin.siteCardTransferTitle}</p>
-											<p class="text-xs text-muted-foreground">
-												{strings.admin.siteCardTransferDesc}
-											</p>
-										</div>
-									</div>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										class="gap-1.5"
-										onclick={(event) => {
-											addCard();
-											touchAutosave(event);
-										}}
-									>
-										<Plus class="h-4 w-4" />
-										{strings.admin.siteAddCardBtn}
-									</Button>
-								</div>
-
-								{#if support.cards.length === 0}
-									<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-										{strings.admin.siteNoCards}
-									</p>
-								{/if}
-
-								{#each support.cards as card, index (index)}
-									<div class="rounded-2xl border bg-card p-4">
-										<div class="mb-4 flex items-start justify-between gap-3">
-											<div class="flex min-w-0 items-start gap-2">
-												<span
-													class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-													><CreditCard size={16} /></span
-												>
-												<div>
-													<p class="text-sm font-semibold">{strings.admin.siteBankCardTitle}</p>
-													<p class="text-xs text-muted-foreground">
-														{strings.admin.siteBankCardDesc}
-													</p>
-												</div>
-											</div>
-											<div class="flex shrink-0 items-center gap-2">
-												<label class="flex items-center gap-2 text-xs text-muted-foreground">
-													{strings.admin.siteShowLabel}
-													<Switch
-														bind:checked={card.enabled}
-														aria-label={strings.admin.siteShowCardAria}
-													/>
-												</label>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													class="text-muted-foreground hover:text-destructive"
-													onclick={(event) => {
-														support.cards = support.cards.filter((_, i) => i !== index);
-														touchAutosave(event);
-													}}
-													aria-label={strings.admin.siteDeleteCardAria}
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
-											</div>
-										</div>
-										<div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
-											<div>
+								<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+									{#each community.links as link, index (index)}
+										<div
+											role="listitem"
+											class="rounded-2xl border border-border/60 bg-card p-5 transition {linkDragIndex ===
+											index
+												? 'opacity-50'
+												: ''} {linkDropIndex === index && linkDragIndex !== null
+												? 'ring-2 ring-primary'
+												: ''}"
+											ondragover={(event) => overCard(event, index, 'link')}
+											ondrop={(event) => dropCard(event, index, 'link')}
+										>
+											<div class="mb-3 flex items-start justify-between gap-3">
 												<div
-													class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl p-5 text-white shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-													style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
-													role="button"
-													tabindex="0"
-													onclick={(event) => {
-														if ((event.target as HTMLElement).tagName !== 'INPUT')
-															openBankPreview(card);
-													}}
-													onkeydown={(event) => {
-														if (event.key === 'Enter' || event.key === ' ') {
-															event.preventDefault();
-															openBankPreview(card);
-														}
-													}}
+													class="flex h-11 w-11 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm"
 												>
-													<div class="relative flex items-start justify-between gap-3">
-														<input
-															bind:value={card.brand}
-															placeholder={strings.admin.siteCardBrandPlaceholder}
-															aria-label={strings.admin.siteCardBrandAria}
-															maxlength={120}
-															class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
-														/>
-														<CreditCard class="h-5 w-5 text-white/60" />
-													</div>
-													<div class="absolute inset-x-5 bottom-5">
-														<input
-															bind:value={card.label}
-															placeholder={strings.admin.siteCardBankPlaceholder}
-															aria-label={strings.admin.siteCardBankAria}
-															maxlength={120}
-															class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"
-														/>
-														<input
-															value={card.number}
-															oninput={(event) => {
-																const formatted = formatCardNumber(event.currentTarget.value);
-																event.currentTarget.value = formatted;
-																card.number = formatted;
-															}}
-															placeholder="0000 0000 0000 0000"
-															aria-label={strings.admin.siteCardNumberAria}
-															maxlength={64}
-															class="mt-1 w-full bg-transparent font-mono text-lg tracking-[0.12em] text-white outline-none placeholder:text-white/35 sm:text-xl"
-														/>
-													</div>
+													<SocialIcon type={link.icon} size={22} />
 												</div>
-											</div>
-											<div class="space-y-3">
-												<div class="space-y-1.5">
-													<Label for="card-pay-{index}" class="flex items-center gap-1.5">
-														<Link2 class="h-3.5 w-3.5" />
-														{strings.admin.siteCardPayUrlLabel}
-													</Label>
-													<Input
-														id="card-pay-{index}"
-														type="url"
-														bind:value={card.payUrl}
-														maxlength={1024}
-														placeholder="https://..."
+												<div class="flex items-center gap-1">
+													<span
+														class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+														draggable="true"
+														title={strings.admin.contentDragActionTitle}
+														aria-hidden="true"
+														ondragstart={(event) => startCardDrag(event, index, 'link')}
+														ondragend={() => endCardDrag('link')}
+													>
+														<GripVertical class="h-4 w-4" />
+													</span>
+													<Switch
+														bind:checked={link.enabled}
+														aria-label={strings.admin.siteShowLinkAria}
 													/>
-												</div>
-												<div class="grid grid-cols-3 gap-2">
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor1}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={card.colorFrom}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor1Aria}
-															/>
-															<input
-																bind:value={card.colorFrom}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor2}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={card.colorMid}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor2Aria}
-															/>
-															<input
-																bind:value={card.colorMid}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
-													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>{strings.admin.siteColor3}</span>
-														<span class="flex items-center gap-1.5">
-															<input
-																type="color"
-																bind:value={card.colorTo}
-																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label={strings.admin.siteColor3Aria}
-															/>
-															<input
-																bind:value={card.colorTo}
-																maxlength="7"
-																class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
-															/>
-														</span>
-													</label>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon"
+														class="text-muted-foreground hover:text-destructive"
+														onclick={(event) => {
+															community.links = community.links.filter((_, i) => i !== index);
+															touchAutosave(event);
+														}}
+														aria-label={strings.admin.siteDeleteLinkAria}
+													>
+														<Trash2 class="h-4 w-4" />
+													</Button>
 												</div>
 											</div>
-										</div>
-									</div>
-								{/each}
-							</div>
-						</div>
-						<SupportCardModal bind:open={previewOpen} {...preview} />
-					{:else}
-						<div class="space-y-3">
-							<div class="flex flex-wrap items-end justify-between gap-3">
-								<div>
-									<h3 class="text-xl font-bold tracking-tight">
-										{strings.admin.siteChannelsTitle}
-									</h3>
-									<p class="mt-1 text-xs text-muted-foreground">
-										{strings.admin.siteChannelsDesc}
-									</p>
-								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									class="gap-1.5"
-									onclick={(event) => {
-										addLink();
-										touchAutosave(event);
-									}}
-								>
-									<Plus class="h-4 w-4" />
-									{strings.admin.siteAddChannelBtn}
-								</Button>
-							</div>
-
-							<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
-								{#each community.links as link, index (index)}
-									<div
-										role="listitem"
-										class="rounded-2xl border border-border/60 bg-card p-5 transition {linkDragIndex ===
-										index
-											? 'opacity-50'
-											: ''} {linkDropIndex === index && linkDragIndex !== null
-											? 'ring-2 ring-primary'
-											: ''}"
-										ondragover={(event) => overCard(event, index, 'link')}
-										ondrop={(event) => dropCard(event, index, 'link')}
-									>
-										<div class="mb-3 flex items-start justify-between gap-3">
-											<div
-												class="flex h-11 w-11 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm"
-											>
-												<SocialIcon type={link.icon} size={22} />
-											</div>
-											<div class="flex items-center gap-1">
-												<span
-													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
-													draggable="true"
-													title={strings.admin.contentDragActionTitle}
-													aria-hidden="true"
-													ondragstart={(event) => startCardDrag(event, index, 'link')}
-													ondragend={() => endCardDrag('link')}
-												>
-													<GripVertical class="h-4 w-4" />
-												</span>
-												<Switch
-													bind:checked={link.enabled}
-													aria-label={strings.admin.siteShowLinkAria}
-												/>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													class="text-muted-foreground hover:text-destructive"
-													onclick={(event) => {
-														community.links = community.links.filter((_, i) => i !== index);
-														touchAutosave(event);
-													}}
-													aria-label={strings.admin.siteDeleteLinkAria}
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
-											</div>
-										</div>
-										<Input
-											bind:value={link.title}
-											placeholder={strings.admin.siteTitlePlaceholder}
-											maxlength={255}
-											class="font-semibold"
-										/>
-										<Input
-											bind:value={link.url}
-											placeholder="https://..."
-											maxlength={1024}
-											class="mt-2 font-mono text-xs"
-										/>
-										<Textarea
-											bind:value={link.description}
-											placeholder={strings.admin.siteDescPlaceholder}
-											rows={2}
-											maxlength={1000}
-											class="mt-2"
-										/>
-										<div class="mt-2">
-											<SocialIconSelect
-												bind:value={link.icon}
-												types={['vk', 'telegram', 'discord', 'boosty', 'website']}
+											<Input
+												bind:value={link.title}
+												placeholder={strings.admin.siteTitlePlaceholder}
+												maxlength={255}
+												class="font-semibold"
 											/>
-										</div>
-									</div>
-								{/each}
-							</div>
-						</div>
-
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-6">
-							<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-								<div>
-									<h3 class="text-xl font-bold tracking-tight">
-										{strings.admin.siteWhySubscribeTitle}
-									</h3>
-									<p class="mt-1 text-xs text-muted-foreground">
-										{strings.admin.siteWhySubscribeDesc}
-									</p>
-								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									class="gap-1.5"
-									onclick={(event) => {
-										addBenefit();
-										touchAutosave(event);
-									}}
-								>
-									<Plus class="h-4 w-4" />
-									{strings.admin.siteAddBenefitBtn}
-								</Button>
-							</div>
-
-							<div class="grid grid-cols-1 gap-6 sm:grid-cols-3" role="list">
-								{#each community.benefits as benefit, index (index)}
-									{@const BenefitIcon = BENEFIT_ICONS[benefit.icon] ?? Sparkles}
-									<div
-										role="listitem"
-										class="flex flex-col gap-3 rounded-xl transition {benefitDragIndex === index
-											? 'opacity-50'
-											: ''} {benefitDropIndex === index && benefitDragIndex !== null
-											? 'ring-2 ring-primary'
-											: ''}"
-										ondragover={(event) => overCard(event, index, 'benefit')}
-										ondrop={(event) => dropCard(event, index, 'benefit')}
-									>
-										<div class="flex items-start justify-between gap-2">
-											<div
-												class="flex h-12 w-12 items-center justify-center rounded-xl shadow-xs {BENEFIT_COLORS[
-													benefit.icon
-												] ?? 'bg-primary/10'}"
-											>
-												<BenefitIcon class="h-6 w-6" />
-											</div>
-											<div class="flex items-center gap-1">
-												<span
-													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
-													draggable="true"
-													title={strings.admin.contentDragActionTitle}
-													aria-hidden="true"
-													ondragstart={(event) => startCardDrag(event, index, 'benefit')}
-													ondragend={() => endCardDrag('benefit')}
-												>
-													<GripVertical class="h-4 w-4" />
-												</span>
-												<Switch
-													bind:checked={benefit.enabled}
-													aria-label={strings.admin.siteShowBenefitAria}
+											<Input
+												bind:value={link.url}
+												placeholder="https://..."
+												maxlength={1024}
+												class="mt-2 font-mono text-xs"
+											/>
+											<Textarea
+												bind:value={link.description}
+												placeholder={strings.admin.siteDescPlaceholder}
+												rows={2}
+												maxlength={1000}
+												class="mt-2"
+											/>
+											<div class="mt-2">
+												<SocialIconSelect
+													bind:value={link.icon}
+													types={['vk', 'telegram', 'discord', 'boosty', 'website']}
 												/>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													class="text-muted-foreground hover:text-destructive"
-													onclick={(event) => {
-														community.benefits = community.benefits.filter((_, i) => i !== index);
-														touchAutosave(event);
-													}}
-													aria-label={strings.admin.siteDeleteBenefitAria}
-												>
-													<Trash2 class="h-4 w-4" />
-												</Button>
 											</div>
 										</div>
-										<Input
-											bind:value={benefit.title}
-											placeholder={strings.admin.siteTitleFieldLabel}
-											maxlength={255}
-											class="font-semibold"
-										/>
-										<Textarea
-											bind:value={benefit.description}
-											placeholder={strings.admin.siteDescPlaceholder}
-											rows={2}
-											maxlength={1000}
-										/>
-										<div>
-											<BenefitIconSelect bind:value={benefit.icon} />
-										</div>
-									</div>
-								{/each}
+									{/each}
+								</div>
 							</div>
-						</div>
-					{/if}
-					<AdminFormSaveBar
-						dirty={pageDirty[currentTabKey]}
-						pending={pagePending}
-						justSaved={pageSaved}
-					/>
+
+							<div class="rounded-2xl border border-border/60 bg-muted/20 p-6">
+								<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+									<div>
+										<h3 class="text-xl font-bold tracking-tight">
+											{strings.admin.siteWhySubscribeTitle}
+										</h3>
+										<p class="mt-1 text-xs text-muted-foreground">
+											{strings.admin.siteWhySubscribeDesc}
+										</p>
+									</div>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										class="gap-1.5"
+										onclick={(event) => {
+											addBenefit();
+											touchAutosave(event);
+										}}
+									>
+										<Plus class="h-4 w-4" />
+										{strings.admin.siteAddBenefitBtn}
+									</Button>
+								</div>
+
+								<div class="grid grid-cols-1 gap-6 sm:grid-cols-3" role="list">
+									{#each community.benefits as benefit, index (index)}
+										{@const BenefitIcon = BENEFIT_ICONS[benefit.icon] ?? Sparkles}
+										<div
+											role="listitem"
+											class="flex flex-col gap-3 rounded-xl transition {benefitDragIndex === index
+												? 'opacity-50'
+												: ''} {benefitDropIndex === index && benefitDragIndex !== null
+												? 'ring-2 ring-primary'
+												: ''}"
+											ondragover={(event) => overCard(event, index, 'benefit')}
+											ondrop={(event) => dropCard(event, index, 'benefit')}
+										>
+											<div class="flex items-start justify-between gap-2">
+												<div
+													class="flex h-12 w-12 items-center justify-center rounded-xl shadow-xs {BENEFIT_COLORS[
+														benefit.icon
+													] ?? 'bg-primary/10'}"
+												>
+													<BenefitIcon class="h-6 w-6" />
+												</div>
+												<div class="flex items-center gap-1">
+													<span
+														class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+														draggable="true"
+														title={strings.admin.contentDragActionTitle}
+														aria-hidden="true"
+														ondragstart={(event) => startCardDrag(event, index, 'benefit')}
+														ondragend={() => endCardDrag('benefit')}
+													>
+														<GripVertical class="h-4 w-4" />
+													</span>
+													<Switch
+														bind:checked={benefit.enabled}
+														aria-label={strings.admin.siteShowBenefitAria}
+													/>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon"
+														class="text-muted-foreground hover:text-destructive"
+														onclick={(event) => {
+															community.benefits = community.benefits.filter((_, i) => i !== index);
+															touchAutosave(event);
+														}}
+														aria-label={strings.admin.siteDeleteBenefitAria}
+													>
+														<Trash2 class="h-4 w-4" />
+													</Button>
+												</div>
+											</div>
+											<Input
+												bind:value={benefit.title}
+												placeholder={strings.admin.siteTitleFieldLabel}
+												maxlength={255}
+												class="font-semibold"
+											/>
+											<Textarea
+												bind:value={benefit.description}
+												placeholder={strings.admin.siteDescPlaceholder}
+												rows={2}
+												maxlength={1000}
+											/>
+											<div>
+												<BenefitIconSelect bind:value={benefit.icon} />
+											</div>
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/if}
+						<AdminFormSaveBar
+							dirty={pageDirty[currentTabKey]}
+							pending={pagePending}
+							justSaved={pageSaved}
+						/>
 					</form>
 				{/key}
 			</CardContent>

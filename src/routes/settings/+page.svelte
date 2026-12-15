@@ -969,7 +969,9 @@
 					</div>
 
 					{#if syncStatus.lastError}
-						<p class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+						<p
+							class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+						>
 							Последняя ошибка: {syncStatus.lastError}
 						</p>
 					{/if}

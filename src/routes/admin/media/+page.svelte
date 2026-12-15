@@ -81,7 +81,8 @@
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">Медиатека R2</h1>
 			<p class="text-sm text-muted-foreground">
-				Коллаж изображений, поиск по тегам и именам, дедупликация по SHA-256 и контроль использований.
+				Коллаж изображений, поиск по тегам и именам, дедупликация по SHA-256 и контроль
+				использований.
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
@@ -159,16 +160,20 @@
 				</div>
 
 				{#if scanResult}
-					<div class="rounded-lg border border-border/50 bg-muted/20 p-3 text-xs space-y-1.5">
+					<div class="space-y-1.5 rounded-lg border border-border/50 bg-muted/20 p-3 text-xs">
 						<p>
-							Найдено: <strong>{scanResult.totalCount}</strong> ({formatBytes(scanResult.totalBytes)}) ·
-							avatars: {scanResult.avatarCount}, broadcasts: {scanResult.broadcastCount}, прочее: {scanResult.otherCount}
+							Найдено: <strong>{scanResult.totalCount}</strong> ({formatBytes(
+								scanResult.totalBytes
+							)}) · avatars: {scanResult.avatarCount}, broadcasts: {scanResult.broadcastCount},
+							прочее: {scanResult.otherCount}
 							{#if scanResult.truncated}
 								<Badge variant="outline" class="ml-1 text-[10px]">выборка неполная</Badge>
 							{/if}
 						</p>
 						{#if scanResult.sampleKeys.length > 0}
-							<ul class="max-h-36 space-y-0.5 overflow-y-auto font-mono text-[11px] text-muted-foreground">
+							<ul
+								class="max-h-36 space-y-0.5 overflow-y-auto font-mono text-[11px] text-muted-foreground"
+							>
 								{#each scanResult.sampleKeys as sample (sample.key)}
 									<li>{sample.key} ({formatBytes(sample.size)})</li>
 								{/each}

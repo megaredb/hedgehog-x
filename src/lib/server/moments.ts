@@ -39,10 +39,7 @@ export async function getChapterMoments(
 			.from(chapterMoments)
 			.leftJoin(illustrations, eq(illustrations.id, chapterMoments.illustrationId))
 			.where(
-				and(
-					eq(chapterMoments.chapterId, chapterId),
-					eq(chapterMoments.versionId, targetVersion)
-				)
+				and(eq(chapterMoments.chapterId, chapterId), eq(chapterMoments.versionId, targetVersion))
 			)
 			.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder));
 
