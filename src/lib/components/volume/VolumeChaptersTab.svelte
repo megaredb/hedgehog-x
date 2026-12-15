@@ -23,6 +23,7 @@
 	import ChapterCommentsDrawer from '$lib/components/comments/ChapterCommentsDrawer.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { strings } from '$lib/constants/strings';
 	import { Play, Pause, Loader2, MessageSquare, Check, Heart } from '@lucide/svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
@@ -421,7 +422,7 @@
 		</ul>
 	{:else if chapters.length === 0}
 		<div class="p-10 text-center">
-			<p class="text-sm text-muted-foreground">Главы не найдены или загружаются...</p>
+			<p class="text-sm text-muted-foreground">{strings.volume.chaptersEmptyOrLoading}</p>
 		</div>
 	{:else}
 		<ul class="divide-y divide-border/40">
@@ -490,14 +491,14 @@
 									e.stopPropagation();
 									handlePlayChapter(chapter);
 								}}
-								class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 {isCurrent
+								class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-all duration-200 sm:h-9 sm:w-9 {isCurrent
 									? 'scale-105 bg-primary text-primary-foreground shadow-sm'
 									: isAvailable
 										? 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
 										: 'bg-muted text-muted-foreground'}"
 								aria-label={isPlaying
-									? `Пауза: ${chapter.chapterNumber}. ${chapter.title}`
-									: `Воспроизвести: ${chapter.chapterNumber}. ${chapter.title}`}
+									? strings.volume.pauseChapterAria(chapter.chapterNumber, chapter.title)
+									: strings.volume.playChapterAria(chapter.chapterNumber, chapter.title)}
 							>
 								{#if isLoading}
 									<Loader2 class="h-4 w-4 animate-spin group-hover:hidden" />
@@ -528,20 +529,20 @@
 										<span
 											class="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
 										>
-											Часть {partIndex}
+											{strings.volume.partLabel(partIndex)}
 										</span>
 									{/if}
 									{#if !isAvailable}
 										<span
 											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
 										>
-											Нет новой озвучки
+											{strings.volume.noNewVoiceover}
 										</span>
 									{:else if !isPlayable}
 										<span
 											class="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
 										>
-											Не скачано
+											{strings.volume.notDownloadedBadge}
 										</span>
 									{/if}
 								</h2>
@@ -558,7 +559,7 @@
 											class="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400"
 										>
 											<Check class="h-3 w-3" />
-											<span>Прослушано</span>
+											<span>{strings.volume.completedLabel}</span>
 										</span>
 									{:else if saved && saved.progressSeconds > 0}
 										<span class="font-mono">
@@ -577,18 +578,19 @@
 							<Button
 								variant="ghost"
 								size="sm"
-								class="h-8 gap-1 px-2 text-xs transition-colors {likedChapterIds.has(
+								class="h-11 min-w-11 gap-1 px-2.5 text-xs transition-colors sm:h-8 sm:min-w-0 sm:px-2 {likedChapterIds.has(
 									audioVersionKey(chapter.id, activeVersionId)
 								)
 									? 'text-rose-500 hover:text-rose-600'
 									: 'text-muted-foreground hover:text-foreground'}"
 								onclick={(e) => handleToggleChapterLike(e, chapter)}
 								title={likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
-									? 'Убрать лайк'
-									: 'Поставить лайк'}
+									? strings.volume.removeLikeTitle
+									: strings.volume.addLikeTitle}
 								aria-label={(likedChapterIds.has(audioVersionKey(chapter.id, activeVersionId))
-									? `Убрать лайк с ${chapter.title}`
-									: `Лайкнуть ${chapter.title}`) + ` ${formatStatNumber(likesFor(chapter))}`}
+									? strings.volume.removeLikeAria(chapter.title)
+									: strings.volume.addLikeAria(chapter.title)) +
+									` ${formatStatNumber(likesFor(chapter))}`}
 							>
 								<Heart
 									class="h-3.5 w-3.5 transition-transform active:scale-125 {likedChapterIds.has(
@@ -604,9 +606,10 @@
 							<Button
 								variant="ghost"
 								size="icon"
-								class="h-8 w-8 text-muted-foreground hover:text-foreground"
+								class="h-11 w-11 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
 								onclick={(e) => openComments(e, chapter)}
-								title="Комментарии к главе"
+								title={strings.volume.chapterCommentsTitle}
+								aria-label={strings.volume.chapterCommentsAria(chapter.title)}
 							>
 								<MessageSquare class="h-4 w-4" />
 							</Button>
@@ -624,7 +627,7 @@
 												audioSizeBytes: versionTrack.audioSizeBytes
 											}
 										: undefined}
-									class="h-8 min-w-8"
+									class="h-11 min-w-11 sm:h-8 sm:min-w-8"
 								/>
 							{/if}
 						</div>

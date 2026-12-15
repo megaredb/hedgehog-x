@@ -374,6 +374,8 @@ export const broadcasts = pgTable(
 		saveRecording: boolean('save_recording').notNull().default(true),
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
+		chatSlowModeSeconds: integer('chat_slow_mode_seconds').notNull().default(0),
+		pinnedMessageId: varchar('pinned_message_id', { length: 36 }),
 		publishedAt: timestamp('published_at'),
 		/** Audio version selected for this broadcast; 'default' means the chapter's own audio. */
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
@@ -424,9 +426,35 @@ export const broadcastMessages = pgTable(
 			.default(sql`'[]'::jsonb`),
 		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
 		offsetSeconds: integer('offset_seconds'),
+		deletedAt: timestamp('deleted_at'),
+		deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
-	(t) => [index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt)]
+	(t) => [
+		index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt),
+		index('broadcast_messages_broadcast_active_idx').on(t.broadcastId, t.deletedAt, t.createdAt)
+	]
+);
+
+export const broadcastChatMutes = pgTable(
+	'broadcast_chat_mutes',
+	{
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		mutedBy: text('muted_by').references(() => user.id, { onDelete: 'set null' }),
+		/** Null means muted until the broadcast ends (or until unmuted if already ended). */
+		expiresAt: timestamp('expires_at'),
+		reason: varchar('reason', { length: 240 }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.broadcastId, t.userId] }),
+		index('broadcast_chat_mutes_broadcast_idx').on(t.broadcastId)
+	]
 );
 
 export const broadcastListeners = pgTable(
@@ -889,6 +917,53 @@ export const sharedClipViews = pgTable(
 	(table) => [
 		primaryKey({ columns: [table.clipId, table.viewerKey, table.viewedOn] }),
 		index('shared_clip_views_clip_idx').on(table.clipId)
+	]
+);
+
+export const userPreferences = pgTable('user_preferences', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	theme: varchar('theme', { length: 16 }),
+	sidebarCollapsed: boolean('sidebar_collapsed'),
+	seekStep: integer('seek_step'),
+	playbackRate: doublePrecision('playback_rate'),
+	autoAdvance: boolean('auto_advance'),
+	wakeLock: boolean('wake_lock'),
+	reduceMotion: boolean('reduce_motion'),
+	volume: doublePrecision('volume'),
+	updatedAt: timestamp('updated_at')
+		.defaultNow()
+		.notNull()
+		.$onUpdate(() => new Date())
+});
+
+export const appErrorLogs = pgTable(
+	'app_error_logs',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		source: varchar('source', { length: 16 }).notNull(),
+		level: varchar('level', { length: 16 }).notNull().default('error'),
+		message: text('message').notNull(),
+		stack: text('stack'),
+		route: varchar('route', { length: 255 }),
+		url: varchar('url', { length: 1024 }),
+		method: varchar('method', { length: 16 }),
+		status: integer('status'),
+		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+		userAgent: varchar('user_agent', { length: 512 }),
+		fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+		occurrences: integer('occurrences').notNull().default(1),
+		firstSeenAt: timestamp('first_seen_at').defaultNow().notNull(),
+		lastSeenAt: timestamp('last_seen_at').defaultNow().notNull(),
+		resolvedAt: timestamp('resolved_at')
+	},
+	(table) => [
+		uniqueIndex('app_error_logs_fingerprint_idx').on(table.fingerprint),
+		index('app_error_logs_resolved_last_seen_idx').on(table.resolvedAt, table.lastSeenAt),
+		index('app_error_logs_source_idx').on(table.source)
 	]
 );
 

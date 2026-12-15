@@ -34,7 +34,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		pages,
 		translators: translatorRows,
 		featureSettings,
-		adSettings
+		adSettings,
+		isFullAdmin: locals.user?.role === 'admin'
 	};
 };
 

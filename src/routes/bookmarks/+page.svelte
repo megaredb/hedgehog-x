@@ -201,7 +201,7 @@
 		if (item.broadcastId || !item.chapter || sharingBookmarkId) return;
 		if (!canShareClip) {
 			shareNeedsSub = true;
-			shareErrorText = 'Создание ссылки на аудиофрагмент доступно слушателям с активной подпиской.';
+			shareErrorText = strings.bookmarks.shareSubscriptionRequired;
 			shareErrorModalOpen = true;
 			return;
 		}
@@ -359,7 +359,11 @@
 	function openEditModal(item: EnrichedBookmark) {
 		bookmarkToEdit = item;
 		editTarget = {
-			title: item.broadcastTitle ?? item.version?.title ?? item.chapter?.title ?? 'Глава',
+			title:
+				item.broadcastTitle ??
+				item.version?.title ??
+				item.chapter?.title ??
+				strings.bookmarks.chapterFallbackTitle,
 			subtitle: item.volume?.title ?? item.broadcastVolumeTitle ?? null,
 			audioUrl: item.version?.audioUrl || item.chapter?.audioUrl || null,
 			durationSeconds: item.version?.durationSeconds || item.chapter?.durationSeconds || 300,
@@ -424,7 +428,7 @@
 							error?: string;
 						} | null;
 						shareNeedsSub = false;
-						shareErrorText = errorPayload?.error ?? 'Не удалось обновить публичную ссылку';
+						shareErrorText = errorPayload?.error ?? strings.bookmarks.shareUpdateFailed;
 						shareErrorModalOpen = true;
 					}
 				} catch {
@@ -490,7 +494,7 @@
 
 <svelte:head>
 	<title>{pageTitle(strings.bookmarks.title)}</title>
-	<meta name="description" content="Сохранённые фрагменты и заметки к прослушанным аудиокнигам." />
+	<meta name="description" content={strings.bookmarks.metaDescription} />
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
@@ -542,7 +546,7 @@
 			<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
 				<label class="space-y-1">
 					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>Поиск</span
+						>{strings.bookmarks.searchLabel}</span
 					>
 					<div class="relative">
 						<Search
@@ -550,20 +554,20 @@
 						/>
 						<input
 							bind:value={searchQuery}
-							placeholder="Заметка, глава, книга…"
+							placeholder={strings.bookmarks.searchPlaceholder}
 							class="h-9 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 						/>
 					</div>
 				</label>
 				<label class="space-y-1">
 					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>Книга</span
+						>{strings.bookmarks.bookLabel}</span
 					>
 					<select
 						bind:value={bookFilter}
 						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 					>
-						<option value="all">Все книги</option>
+						<option value="all">{strings.bookmarks.allBooks}</option>
 						{#each bookOptions as option (option.id)}
 							<option value={option.id}>{option.title}</option>
 						{/each}
@@ -571,35 +575,40 @@
 				</label>
 				<label class="space-y-1">
 					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>Тип</span
+						>{strings.bookmarks.typeLabel}</span
 					>
 					<select
 						bind:value={kindFilter}
 						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 					>
-						<option value="all">Все закладки</option>
-						<option value="chapters">Только главы</option>
-						<option value="broadcasts">Трансляции / Replay</option>
-						<option value="clips">С интервалом (фрагменты)</option>
-						<option value="notes">С текстовой заметкой</option>
+						<option value="all">{strings.bookmarks.typeAll}</option>
+						<option value="chapters">{strings.bookmarks.typeChapters}</option>
+						<option value="broadcasts">{strings.bookmarks.typeBroadcasts}</option>
+						<option value="clips">{strings.bookmarks.typeClips}</option>
+						<option value="notes">{strings.bookmarks.typeNotes}</option>
 					</select>
 				</label>
 				<label class="space-y-1">
 					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>Сортировка</span
+						>{strings.bookmarks.sortLabel}</span
 					>
 					<select
 						bind:value={sortBy}
 						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 					>
-						<option value="new">Сначала новые</option>
-						<option value="old">Сначала старые</option>
-						<option value="chapter">По главам и таймкоду</option>
+						<option value="new">{strings.bookmarks.sortNew}</option>
+						<option value="old">{strings.bookmarks.sortOld}</option>
+						<option value="chapter">{strings.bookmarks.sortChapter}</option>
 					</select>
 				</label>
 			</div>
 			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-				<span>Найдено: {filteredBookmarks.length} из {bookmarksQuery.data.length}</span>
+				<span
+					>{strings.bookmarks.foundCount(
+						filteredBookmarks.length,
+						bookmarksQuery.data.length
+					)}</span
+				>
 				{#if hasActiveFilters}
 					<button
 						type="button"
@@ -607,7 +616,7 @@
 						onclick={resetFilters}
 					>
 						<X class="h-3.5 w-3.5" />
-						Сбросить фильтры
+						{strings.bookmarks.resetFilters}
 					</button>
 				{/if}
 			</div>
@@ -617,9 +626,9 @@
 			<div
 				class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 p-10 text-center"
 			>
-				<p class="text-sm font-semibold text-foreground">По выбранным фильтрам закладок нет</p>
+				<p class="text-sm font-semibold text-foreground">{strings.bookmarks.noFilterMatches}</p>
 				<Button variant="outline" size="sm" class="mt-4" onclick={resetFilters}>
-					Сбросить фильтры
+					{strings.bookmarks.resetFilters}
 				</Button>
 			</div>
 		{:else}
@@ -633,7 +642,11 @@
 							<!-- Book & Chapter info -->
 							<div class="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-4">
 								{#if item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-									<a href={chapterHref(item)} aria-label="Перейти к главе" class="shrink-0">
+									<a
+										href={chapterHref(item)}
+										aria-label={strings.bookmarks.goToChapterAria}
+										class="shrink-0"
+									>
 										<BlurhashImage
 											src={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
 											blurhash={item.volume?.blurhash || item.book?.blurhash}
@@ -667,10 +680,12 @@
 										</span>
 										{#if item.broadcastId}<span
 												class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-												>{item.broadcastLive ? 'Трансляция' : 'Replay'}</span
+												>{item.broadcastLive
+													? strings.bookmarks.broadcastBadge
+													: strings.bookmarks.replayBadge}</span
 											>{:else}<span
 												class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-												>Глава</span
+												>{strings.bookmarks.chapterBadge}</span
 											>{/if}
 										{#if item.createdAt}
 											<span class="text-xxs text-muted-foreground/70">
@@ -684,15 +699,17 @@
 													? 'border-primary/30 bg-primary/10 text-primary'
 													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
 												>{item.versionId === 'default' || !item.versionId
-													? 'Новая версия'
-													: 'Старая версия'}</span
+													? strings.books.newVersionLabel
+													: strings.books.oldVersionLabel}</span
 											>{/if}
 										{#if shared}
 											<span
 												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
 													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
 													: 'border-border bg-muted text-muted-foreground'}"
-												>{shared.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}</span
+												>{shared.isPublic
+													? strings.bookmarks.linkActiveBadge
+													: strings.bookmarks.linkHiddenBadge}</span
 											>
 										{/if}
 									</div>
@@ -754,13 +771,13 @@
 										onclick={() => handleShareBookmark(item)}
 										disabled={sharingBookmarkId === item.id}
 										title={copiedBookmarkId === item.id
-											? 'Ссылка скопирована!'
+											? strings.bookmarks.linkCopiedTitle
 											: shared?.isPublic
-												? 'Скопировать ссылку на закладку'
+												? strings.bookmarks.copyLinkTitle
 												: shared
-													? 'Сделать ссылку активной и скопировать'
-													: 'Поделиться закладкой'}
-										aria-label="Поделиться закладкой"
+													? strings.bookmarks.activateAndCopyTitle
+													: strings.bookmarks.shareBookmarkTitle}
+										aria-label={strings.bookmarks.shareBookmarkTitle}
 									>
 										{#if sharingBookmarkId === item.id}
 											<Loader2 class="h-4 w-4 animate-spin" />
@@ -776,8 +793,12 @@
 											size="icon"
 											class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
 											onclick={() => setClipVisibility(item, !shared.isPublic)}
-											title={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
-											aria-label={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+											title={shared.isPublic
+												? strings.bookmarks.hideLinkTitle
+												: strings.bookmarks.activateLinkTitle}
+											aria-label={shared.isPublic
+												? strings.bookmarks.hideLinkTitle
+												: strings.bookmarks.activateLinkTitle}
 										>
 											{#if shared.isPublic}
 												<EyeOff class="h-4 w-4" />
@@ -792,8 +813,8 @@
 									size="icon"
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
 									onclick={() => openEditModal(item)}
-									title="Редактировать закладку"
-									aria-label="Редактировать закладку"
+									title={strings.bookmarks.editBookmarkTitle}
+									aria-label={strings.bookmarks.editBookmarkTitle}
 								>
 									<Pencil class="h-4 w-4" />
 								</Button>
@@ -846,16 +867,20 @@
 
 <BaseModal
 	bind:open={shareErrorModalOpen}
-	title={shareNeedsSub ? 'Функция по подписке' : 'Не удалось поделиться'}
+	title={shareNeedsSub
+		? strings.bookmarks.subscriptionFeatureTitle
+		: strings.bookmarks.shareFailedTitle}
 	description={shareErrorText}
 	widthClass="sm:max-w-sm"
 >
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}>Закрыть</Button>
+		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}
+			>{strings.common.close}</Button
+		>
 		{#if shareNeedsSub}
 			<Button href={resolve('/subscription')} class="gap-1.5">
 				<Crown class="h-4 w-4" />
-				<span>Оформить подписку</span>
+				<span>{strings.bookmarks.subscribeBtn}</span>
 			</Button>
 		{/if}
 	{/snippet}

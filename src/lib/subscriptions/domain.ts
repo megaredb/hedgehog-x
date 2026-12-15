@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 export const DEFAULT_PRICE_PER_DAY_RUB = 7;
 export const MAX_MANUAL_DAYS = 36500;
 export const MAX_MANUAL_AMOUNT_RUB = 1000000;
@@ -162,16 +164,16 @@ export function summarizeSubscription(params: {
 export function pluralDays(value: number): string {
 	const abs = Math.abs(value) % 100;
 	const last = abs % 10;
-	if (abs > 10 && abs < 20) return 'дней';
-	if (last > 1 && last < 5) return 'дня';
-	if (last === 1) return 'день';
-	return 'дней';
+	if (abs > 10 && abs < 20) return strings.helpers.pluralDays.many;
+	if (last > 1 && last < 5) return strings.helpers.pluralDays.few;
+	if (last === 1) return strings.helpers.pluralDays.one;
+	return strings.helpers.pluralDays.many;
 }
 
 export function sourceLabel(summary: SubscriptionSummary): string {
-	if (summary.blocked) return 'Заблокирована';
-	if (summary.revoked) return 'Отозвана';
-	if (summary.isLifetime) return 'Вечная';
-	if (summary.active) return 'Активна';
-	return 'Нет подписки';
+	if (summary.blocked) return strings.helpers.subStatusBlocked;
+	if (summary.revoked) return strings.helpers.subStatusRevoked;
+	if (summary.isLifetime) return strings.helpers.subStatusLifetime;
+	if (summary.active) return strings.helpers.subStatusActive;
+	return strings.helpers.subStatusNone;
 }

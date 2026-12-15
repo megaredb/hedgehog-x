@@ -8,6 +8,7 @@
 	import { audioVersionKey } from '$lib/audio-version';
 	import { formatBytes } from '$lib/utils/format';
 	import { cn } from '$lib/utils.js';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		chapter: OfflineChapter;
@@ -68,13 +69,13 @@
 	const tooltipText = $derived.by(() => {
 		if (isDownloaded) {
 			return displaySizeBytes > 0
-				? `Удалить из памяти (${formatBytes(displaySizeBytes)})`
-				: 'Удалить из памяти';
+				? strings.player.deleteFromMemoryWithSize(formatBytes(displaySizeBytes))
+				: strings.player.deleteFromMemory;
 		}
-		if (isDownloading || isQueued) return 'Отменить загрузку';
+		if (isDownloading || isQueued) return strings.player.cancelDownload;
 		return expectedSizeBytes > 0
-			? `Скачать для офлайн (${formatBytes(expectedSizeBytes)})`
-			: 'Скачать для прослушивания оффлайн';
+			? strings.player.downloadOfflineWithSize(formatBytes(expectedSizeBytes))
+			: strings.player.downloadOffline;
 	});
 
 	const buttonVariant = $derived<ButtonVariant>(isDownloading || isQueued ? 'secondary' : variant);
@@ -138,7 +139,7 @@
 					<span class="font-mono text-xs">{stats.percentage}%</span>
 				{:else if isQueued}
 					<Clock class="h-3.5 w-3.5 shrink-0" />
-					<span class="font-mono text-xs">В очер.</span>
+					<span class="font-mono text-xs">{strings.player.inQueueShort}</span>
 				{:else}
 					<DownloadIcon class="h-4 w-4 shrink-0" />
 					{#if expectedSizeBytes > 0}

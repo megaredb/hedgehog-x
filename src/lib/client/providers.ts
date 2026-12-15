@@ -1,6 +1,7 @@
 import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
 import type { Component } from 'svelte';
+import strings from '$lib/constants/strings';
 
 /**
  * UI description of supported OAuth providers.
@@ -20,7 +21,7 @@ export const AUTH_PROVIDERS: AuthProvider[] = [
 	{
 		id: 'telegram-oidc',
 		label: 'Telegram',
-		description: 'Вход через Telegram',
+		description: strings.helpers.telegramAuthDesc,
 		icon: TelegramIcon,
 		brandColor: '#1A7BAC',
 		brandForeground: '#ffffff',
@@ -30,7 +31,7 @@ export const AUTH_PROVIDERS: AuthProvider[] = [
 	{
 		id: 'discord',
 		label: 'Discord',
-		description: 'Вход через Discord',
+		description: strings.helpers.discordAuthDesc,
 		icon: DiscordIcon,
 		brandColor: '#5865F2',
 		brandForeground: '#ffffff',

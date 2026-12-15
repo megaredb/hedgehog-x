@@ -15,6 +15,7 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
 	import { formatDuration } from '$lib/utils/time';
+	import { strings } from '$lib/constants/strings';
 	import {
 		illustrationChapterIds,
 		illustrationUnlockSeconds,
@@ -108,7 +109,7 @@
 				key: chapter.id,
 				title: /^Глава\s/i.test(chapter.title)
 					? chapter.title
-					: `Глава ${chapter.chapterNumber}. ${chapter.title}`,
+					: strings.volume.illustrationsChapterHeading(chapter.chapterNumber, chapter.title),
 				items: []
 			};
 			group.items.push(item);
@@ -120,7 +121,11 @@
 				(chapterById.get(a.key)?.chapterNumber ?? 0) - (chapterById.get(b.key)?.chapterNumber ?? 0)
 		);
 		if (ungrouped.length > 0) {
-			ordered.push({ key: 'volume', title: 'Иллюстрации тома', items: ungrouped });
+			ordered.push({
+				key: 'volume',
+				title: strings.volume.illustrationsVolumeHeading,
+				items: ungrouped
+			});
 		}
 		return ordered;
 	});
@@ -137,8 +142,8 @@
 
 	function lockLabel(item: OfflineIllustration): string {
 		const sec = illustrationUnlockSeconds(item.id, timings);
-		if (sec != null && sec > 0) return `Спойлер (${formatDuration(sec)})`;
-		return 'Спойлер главы';
+		if (sec != null && sec > 0) return strings.volume.spoilerWithTime(formatDuration(sec));
+		return strings.volume.spoilerChapter;
 	}
 
 	function handleIllustrationClick(item: OfflineIllustration) {
@@ -166,9 +171,11 @@
 			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-12 text-center"
 		>
 			<ImageIcon class="mb-3 h-10 w-10 text-muted-foreground/60" />
-			<h3 class="text-base font-semibold text-foreground">Иллюстраций пока нет</h3>
+			<h3 class="text-base font-semibold text-foreground">
+				{strings.volume.illustrationsEmptyTitle}
+			</h3>
 			<p class="mt-1 max-w-sm text-xs text-muted-foreground">
-				Для этого тома ещё не добавлены официальные иллюстрации.
+				{strings.volume.illustrationsEmptyDesc}
 			</p>
 		</div>
 	{:else}
@@ -179,11 +186,12 @@
 				<Eye class="h-4 w-4 text-primary" />
 				<div>
 					<p class="font-semibold">
-						{showAllIllustrations ? 'Скрыть спойлеры' : 'Показать все иллюстрации'}
+						{showAllIllustrations
+							? strings.volume.hideSpoilersBtn
+							: strings.volume.showAllIllustrationsBtn}
 					</p>
 					<p class="text-[11px] text-muted-foreground">
-						Иллюстрации скрыты до прослушивания таймкода или нажатия. Переключатель показывает всё
-						сразу.
+						{strings.volume.spoilersHint}
 					</p>
 				</div>
 			</div>
@@ -193,7 +201,7 @@
 					showAllIllustrations = checked;
 					if (!checked) revealedIds.clear();
 				}}
-				aria-label="Показать все иллюстрации"
+				aria-label={strings.volume.showAllIllustrationsBtn}
 			/>
 		</label>
 
@@ -214,14 +222,14 @@
 										handleIllustrationClick(ill);
 									}
 								}}
-								title={locked ? 'Нажмите, чтобы открыть спойлер' : 'Нажмите, чтобы увеличить'}
+								title={locked ? strings.volume.clickToRevealSpoiler : strings.volume.clickToZoom}
 								class="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
 							>
 								<div class="relative aspect-3/4 w-full overflow-hidden bg-muted">
 									<BlurhashImage
 										src={ill.imageUrl}
 										blurhash={ill.blurhash}
-										alt={ill.caption || 'Иллюстрация'}
+										alt={ill.caption || strings.broadcasts.illustrationFallback}
 										class="absolute inset-0 transition-all duration-300 {locked
 											? 'scale-105 blur-xl'
 											: ''}"
@@ -236,7 +244,7 @@
 												class="flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md"
 											>
 												<ZoomIn class="h-3.5 w-3.5" />
-												<span>Увеличить</span>
+												<span>{strings.broadcasts.zoomInLabel}</span>
 											</div>
 										</div>
 									{:else}
@@ -252,7 +260,7 @@
 											<span
 												class="rounded-full bg-black/45 px-2.5 py-0.5 text-[10px] text-white/85 opacity-90 transition-opacity group-hover:opacity-100"
 											>
-												Нажмите, чтобы открыть
+												{strings.volume.clickToOpen}
 											</span>
 										</div>
 									{/if}
@@ -281,7 +289,7 @@
 	<ImageLightbox
 		bind:open={isLightboxOpen}
 		src={selectedIllustration.imageUrl}
-		alt={selectedIllustration.caption || 'Иллюстрация'}
+		alt={selectedIllustration.caption || strings.broadcasts.illustrationFallback}
 		caption={selectedIllustration.caption}
 	/>
 {/if}

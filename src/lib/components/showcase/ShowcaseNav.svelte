@@ -2,6 +2,7 @@
 	import { ChevronUp, ChevronDown, MonitorPlay, MonitorOff } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import type { ShowcaseBook } from '$lib/types/showcase';
+	import { strings } from '$lib/constants/strings';
 
 	let {
 		books,
@@ -22,7 +23,7 @@
 </script>
 
 <div
-	class="showcase-nav pointer-events-auto absolute top-1/2 right-4 z-10 flex -translate-y-1/2 flex-col items-center gap-4 md:right-8"
+	class="showcase-nav pointer-events-auto absolute top-[42%] right-3 z-10 flex -translate-y-1/2 flex-col items-center gap-3 md:top-1/2 md:right-8 md:gap-4"
 >
 	<!-- Navigation controls -->
 	<div
@@ -34,10 +35,10 @@
 			class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
 			disabled={!hasPrev}
 			onclick={() => onScrollTo(currentIndex - 1)}
-			title={hasPrev ? `К предыдущей: ${books[currentIndex - 1].title}` : ''}
+			title={hasPrev ? strings.showcase.prevTitle(books[currentIndex - 1].title) : ''}
 		>
 			<ChevronUp class="h-7 w-7" />
-			<span class="sr-only">Вверх</span>
+			<span class="sr-only">{strings.showcase.upSr}</span>
 		</Button>
 
 		<div class="h-px w-full bg-border/40"></div>
@@ -48,10 +49,10 @@
 			class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
 			disabled={!hasNext}
 			onclick={() => onScrollTo(currentIndex + 1)}
-			title={hasNext ? `К следующей: ${books[currentIndex + 1].title}` : ''}
+			title={hasNext ? strings.showcase.nextTitle(books[currentIndex + 1].title) : ''}
 		>
 			<ChevronDown class="h-7 w-7" />
-			<span class="sr-only">Вниз</span>
+			<span class="sr-only">{strings.showcase.downSr}</span>
 		</Button>
 	</div>
 
@@ -61,14 +62,14 @@
 		size="icon"
 		class="mt-2 h-12 w-12 rounded-full border border-border/40 bg-background/50 text-foreground shadow-xl backdrop-blur-md transition-all duration-300 hover:bg-foreground/10"
 		onclick={onToggleVideo}
-		title={isVideoPlaying ? 'Выключить видеофон' : 'Включить видеофон'}
+		title={isVideoPlaying ? strings.showcase.disableVideoBg : strings.showcase.enableVideoBg}
 	>
 		{#if isVideoPlaying}
 			<MonitorOff class="h-5 w-5" />
 		{:else}
 			<MonitorPlay class="h-5 w-5" />
 		{/if}
-		<span class="sr-only">Переключить видео</span>
+		<span class="sr-only">{strings.showcase.toggleVideoSr}</span>
 	</Button>
 </div>
 

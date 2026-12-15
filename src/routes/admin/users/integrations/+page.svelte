@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import strings from '$lib/constants/strings';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
@@ -37,7 +38,7 @@
 				headers: { accept: 'application/json' },
 				signal: controller.signal
 			});
-			if (!response.ok) throw new Error('Не удалось проверить интеграции');
+			if (!response.ok) throw new Error(strings.admin.integrationsCheckError);
 			const payload = (await response.json()) as {
 				telegram: TelegramStatus;
 				discord: DiscordStatus;
@@ -47,10 +48,10 @@
 		} catch (error) {
 			statusError =
 				error instanceof DOMException && error.name === 'AbortError'
-					? 'Проверка заняла слишком много времени. Попробуйте ещё раз.'
+					? strings.admin.integrationsTimeoutError
 					: error instanceof Error
 						? error.message
-						: 'Ошибка проверки интеграций';
+						: strings.admin.integrationsGenericError;
 		} finally {
 			clearTimeout(timeout);
 			statusLoading = false;
@@ -60,7 +61,7 @@
 	onMount(refreshStatus);
 </script>
 
-<svelte:head><title>{adminTitle('Интеграции')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.integrationsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<a
@@ -68,14 +69,13 @@
 		href={resolve('/admin/users')}
 	>
 		<ArrowLeft class="h-3.5 w-3.5" />
-		К пользователям
+		{strings.admin.integrationsBackToUsers}
 	</a>
 
 	<header>
-		<h1 class="text-2xl font-bold tracking-tight">Интеграции</h1>
+		<h1 class="text-2xl font-bold tracking-tight">{strings.admin.integrationsTitle}</h1>
 		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			Источники подписок для страницы «Пользователи». Boosty настраивается отдельно; приложение не
-			хранит токены Boosty.
+			{strings.admin.integrationsSubtitle}
 		</p>
 	</header>
 
@@ -84,7 +84,8 @@
 			class="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground"
 			role="status"
 		>
-			<RefreshCw class="h-4 w-4 animate-spin" /> Проверяем Telegram и Discord…
+			<RefreshCw class="h-4 w-4 animate-spin" />
+			{strings.admin.integrationsCheckingAll}
 		</div>
 	{:else if statusError}
 		<div
@@ -107,7 +108,7 @@
 			class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
 			role="status"
 		>
-			{form.message ?? 'Готово'}
+			{form.message ?? strings.common.done}
 		</div>
 	{/if}
 
@@ -125,23 +126,23 @@
 						class="ml-auto text-[10px]"
 					>
 						{statusLoading
-							? 'Проверяем…'
+							? strings.admin.integrationsCheckingBadge
 							: data.config.telegramConfigured
 								? telegram.error
-									? 'Настроено · ошибка'
-									: 'Настроено'
-								: 'Не настроено'}
+									? strings.admin.integrationsConfiguredError
+									: strings.admin.integrationsConfigured
+								: strings.admin.integrationsNotConfigured}
 					</Badge>
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-3 text-sm">
 				<dl class="space-y-2">
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Бот</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsBotLabel}</dt>
 						<dd class="text-right">{telegram.bot ? '@' + telegram.bot.username : '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Группа</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsGroupLabel}</dt>
 						<dd class="text-right">{telegram.chat?.title ?? '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
@@ -149,11 +150,15 @@
 						<dd class="text-right font-mono text-xs">{telegram.chat?.id ?? '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Webhook</dt>
-						<dd class="text-right">{telegram.webhook?.url ? 'Настроен' : 'Не настроен'}</dd>
+						<dt class="text-muted-foreground">{strings.admin.integrationsWebhookLabel}</dt>
+						<dd class="text-right">
+							{telegram.webhook?.url
+								? strings.admin.integrationsWebhookConfigured
+								: strings.admin.integrationsWebhookNotConfigured}
+						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Очередь обновлений</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsPendingUpdates}</dt>
 						<dd class="text-right">{telegram.webhook?.pending ?? 0}</dd>
 					</div>
 				</dl>
@@ -179,13 +184,12 @@
 						class="gap-1"
 						disabled={statusLoading}
 						onclick={refreshStatus}
-						><RefreshCw
-							class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}"
-						/>Проверить</Button
+						><RefreshCw class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}" />{strings.admin
+							.integrationsCheckBtn}</Button
 					>
 					<form method="POST" action="?/setWebhook" use:enhance>
 						<Button type="submit" size="sm" variant="outline" class="gap-1"
-							><Settings2 class="h-3.5 w-3.5" />Настроить webhook</Button
+							><Settings2 class="h-3.5 w-3.5" />{strings.admin.integrationsSetWebhookBtn}</Button
 						>
 					</form>
 				</div>
@@ -202,45 +206,48 @@
 					Discord
 					<Badge variant={discord.configured ? 'default' : 'outline'} class="ml-auto text-[10px]">
 						{statusLoading
-							? 'Проверяем…'
+							? strings.admin.integrationsCheckingBadge
 							: discord.configured
 								? discord.mode === 'bot'
-									? 'Бот'
+									? strings.admin.integrationsDiscordModeBot
 									: 'OAuth'
-								: 'Не настроено'}
+								: strings.admin.integrationsNotConfigured}
 					</Badge>
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-3 text-sm">
 				<dl class="space-y-2">
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Режим</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsModeLabel}</dt>
 						<dd class="text-right">
 							{discord.mode === 'bot'
-								? 'Бот'
+								? strings.admin.integrationsDiscordModeBot
 								: discord.mode === 'oauth'
-									? 'OAuth пользователя'
+									? strings.admin.integrationsDiscordModeOAuth
 									: '—'}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Сервер</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsServerLabel}</dt>
 						<dd class="text-right">
-							{discord.guild?.name ?? (data.config.discordGuildConfigured ? 'настроен' : '—')}
+							{discord.guild?.name ??
+								(data.config.discordGuildConfigured
+									? strings.admin.integrationsServerConfiguredLower
+									: '—')}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Роли</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsRolesLabel}</dt>
 						<dd class="text-right">
 							{discord.roles.length
 								? discord.roles.map((role) => role.name).join(', ')
 								: data.config.discordGuildConfigured
-									? 'настроены (OAuth)'
+									? strings.admin.integrationsRolesConfiguredOAuth
 									: '—'}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">Бот</dt>
+						<dt class="text-muted-foreground">{strings.admin.integrationsBotLabel}</dt>
 						<dd class="text-right">{discord.bot?.username ?? '—'}</dd>
 					</div>
 				</dl>
@@ -264,9 +271,8 @@
 						class="gap-1"
 						disabled={statusLoading}
 						onclick={refreshStatus}
-						><RefreshCw
-							class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}"
-						/>Проверить</Button
+						><RefreshCw class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}" />{strings.admin
+							.integrationsCheckBtn}</Button
 					>
 				</div>
 			</CardContent>
@@ -284,7 +290,7 @@
 			>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Аккаунт автора
+						{strings.admin.integrationsAuthorAccountLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">{data.config.boostyBlogName}</p>
 					<button
@@ -295,30 +301,32 @@
 					>
 				</div>
 				<Badge variant={data.config.boostyConfigured ? 'default' : 'outline'} class="text-[10px]">
-					{data.config.boostyConfigured ? 'Настроен' : 'Не настроен'}
+					{data.config.boostyConfigured
+						? strings.admin.integrationsBoostyConfigured
+						: strings.admin.integrationsBoostyNotConfigured}
 				</Badge>
 			</div>
 			<p class="max-w-3xl text-muted-foreground">
-				Boosty-бот @boosty_to_bot добавляет платных подписчиков в Telegram-группу и выдаёт роль в
-				Discord. Приложение не хранит токены Boosty и не вызывает его API — проверяет результат
-				через Telegram и Discord.
+				{strings.admin.integrationsBoostyDescription}
 			</p>
 			<ul class="space-y-1.5">
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />Аккаунт Boosty: {data.config
-						.boostyBlogName}
+					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
+						.integrationsBoostyAccountPrefix}{data.config.boostyBlogName}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />Telegram-группа: {telegram.chat
-						?.title ?? 'настроена'}
+					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
+						.integrationsBoostyTgPrefix}{telegram.chat?.title ??
+						strings.admin.integrationsBoostyTgFallback}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />Discord-сервер: {discord.guild
-						?.name ?? 'настроен'}
+					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
+						.integrationsBoostyDiscordPrefix}{discord.guild?.name ??
+						strings.admin.integrationsServerConfiguredLower}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />Платёж/подписка Boosty →
-					Telegram/Discord → источник приложения
+					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
+						.integrationsBoostyFlow}
 				</li>
 			</ul>
 			<div class="flex flex-wrap gap-2">
@@ -328,14 +336,16 @@
 					rel="noreferrer"
 					variant="outline"
 					size="sm"
-					class="gap-1">Открыть Boosty<ExternalLink class="h-3.5 w-3.5" /></Button
+					class="gap-1"
+					>{strings.admin.integrationsOpenBoosty}<ExternalLink class="h-3.5 w-3.5" /></Button
 				>
 				<Button
 					href="https://boosty.to/boosty/posts/9b7e8eab-2a04-4fd9-a261-7e33f995f0ab"
 					target="_blank"
 					rel="noreferrer"
 					size="sm"
-					class="gap-1">Инструкция Boosty<ExternalLink class="h-3.5 w-3.5" /></Button
+					class="gap-1"
+					>{strings.admin.integrationsBoostyGuide}<ExternalLink class="h-3.5 w-3.5" /></Button
 				>
 			</div>
 		</CardContent>

@@ -111,13 +111,17 @@
 		chapterVersions.some((version) => version.versionId !== 'default')
 	);
 	const versionOptions = $derived([
-		{ id: 'default', label: 'Новая версия', description: 'Текущая озвучка' },
+		{
+			id: 'default',
+			label: strings.books.newVersionLabel,
+			description: strings.books.newVersionDescription
+		},
 		...(hasAlternativeVersions
 			? audioVersions
 					.filter((version) => version.id !== 'default')
 					.map((version) => ({
 						id: version.id,
-						label: version.id === 'old' ? 'Старая версия' : version.label,
+						label: version.id === 'old' ? strings.books.oldVersionLabel : version.label,
 						description: version.description ?? ''
 					}))
 			: [])
@@ -276,7 +280,7 @@
 
 <OpenGraphMeta
 	title={ogTitle}
-	description={volume?.description || 'Слушайте аудиокнигу онлайн на Hedgehog X'}
+	description={volume?.description || strings.books.volumeFallbackDescription}
 	image={volume?.coverUrl}
 	type="music.album"
 	audio={audioOgUrl}
@@ -333,7 +337,7 @@
 				<div
 					class="order-2 flex w-full items-center gap-1 rounded-xl border border-border/60 bg-card/60 p-1 lg:order-2 lg:w-auto lg:shrink-0"
 					role="radiogroup"
-					aria-label="Версия озвучки"
+					aria-label={strings.books.voiceVersionAria}
 				>
 					{#each versionOptions as version (version.id)}
 						<button

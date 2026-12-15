@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { Code, Award, Heart, Languages } from '@lucide/svelte';
 	import * as Avatar from '$lib/components/ui/avatar';
@@ -10,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(`${data.page.title} — Авторы`)}</title>
+	<title>{pageTitle(`${data.page.title} — ${strings.about.titleSuffix}`)}</title>
 	<meta name="description" content={data.page.intro} />
 </svelte:head>
 
@@ -32,7 +33,9 @@
 		<div class="space-y-6">
 			<div class="flex items-center gap-2 border-b border-border/40 pb-2">
 				<Award class="h-5 w-5 text-primary" />
-				<h2 class="text-xl font-bold tracking-tight text-foreground">Автор контента</h2>
+				<h2 class="text-xl font-bold tracking-tight text-foreground">
+					{strings.about.contentAuthorHeading}
+				</h2>
 			</div>
 
 			<div
@@ -74,7 +77,9 @@
 		<div class="space-y-6">
 			<div class="flex items-center gap-2 border-b border-border/40 pb-2">
 				<Languages class="h-5 w-5 text-primary" />
-				<h2 class="text-xl font-bold tracking-tight text-foreground">Переводчики</h2>
+				<h2 class="text-xl font-bold tracking-tight text-foreground">
+					{strings.about.translatorsHeading}
+				</h2>
 			</div>
 
 			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -135,7 +140,9 @@
 		<div class="space-y-6">
 			<div class="flex items-center gap-2 border-b border-border/40 pb-2">
 				<Code class="h-5 w-5 text-primary" />
-				<h2 class="text-xl font-bold tracking-tight text-foreground">Разработчики</h2>
+				<h2 class="text-xl font-bold tracking-tight text-foreground">
+					{strings.about.developersHeading}
+				</h2>
 			</div>
 
 			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -202,8 +209,8 @@
 	>
 		<div class="flex items-center gap-1.5">
 			<Heart class="h-4 w-4 animate-pulse text-destructive" />
-			<span>Сделано с любовью командой разработчиков</span>
+			<span>{strings.about.madeWithLove}</span>
 		</div>
-		<div class="font-medium">Copyright © 2026 HEDGEHOG.INC</div>
+		<div class="font-medium">{strings.about.copyright}</div>
 	</div>
 </div>

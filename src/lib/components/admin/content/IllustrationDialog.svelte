@@ -12,13 +12,14 @@
 	import { Label } from '$lib/components/ui/label';
 	import { TriangleAlert } from '@lucide/svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import type { AdminChapter, AdminIllustration } from './types';
+	import type { AdminChapterOption, AdminIllustration } from './types';
+	import strings from '$lib/constants/strings';
 
 	interface Props {
 		illustration?: AdminIllustration | null;
 		volumeId: string;
 		nextSortOrder: number;
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		timings?: Array<{ chapterId: string; showAtSeconds: number }>;
 		onClose: () => void;
 		onSaved: (illustrationId: string) => void;
@@ -78,19 +79,19 @@
 				// the scroll position and disturbed the open dialog on every keystroke.
 				await preserveScroll(() => update({ reset: false, invalidateAll: !isEditing }));
 				if (isEditing) {
-					onToast('success', 'Иллюстрация сохранена');
+					onToast('success', strings.admin.illustrationSaved);
 					return;
 				}
 				open = false;
-				onToast('success', 'Иллюстрация добавлена');
+				onToast('success', strings.admin.illustrationAdded);
 				onSaved(data?.illustrationId ?? illustration?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить иллюстрацию';
+				error = data?.error ?? strings.admin.illustrationSaveError;
 				onToast('error', error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = strings.admin.serverRetryError;
 			}
 		};
 	};
@@ -103,8 +104,8 @@
 
 <BaseModal
 	bind:open
-	title={isEditing ? 'Редактировать иллюстрацию' : 'Новая иллюстрация'}
-	description="Изображение в R2 · WebP + BlurHash"
+	title={isEditing ? strings.admin.illustrationEditTitle : strings.admin.illustrationNewTitle}
+	description={strings.admin.illustrationModalDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -134,17 +135,21 @@
 
 			<div class="grid gap-3 sm:grid-cols-3">
 				<div class="space-y-1.5 sm:col-span-2">
-					<Label for="illustration-caption" class="text-xs">Подпись</Label>
+					<Label for="illustration-caption" class="text-xs"
+						>{strings.admin.illustrationCaptionLabel}</Label
+					>
 					<Input
 						id="illustration-caption"
 						name="caption"
 						defaultValue={illustration?.caption ?? ''}
 						maxlength={255}
-						placeholder="Цветная вклейка / Персонажи"
+						placeholder={strings.admin.illustrationCaptionPlaceholder}
 					/>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="illustration-sort" class="text-xs">Порядок</Label>
+					<Label for="illustration-sort" class="text-xs"
+						>{strings.admin.illustrationSortLabel}</Label
+					>
 					<Input
 						id="illustration-sort"
 						name="sortOrder"
@@ -154,7 +159,7 @@
 						class="font-mono text-xs"
 					/>
 					<p class="text-[11px] text-muted-foreground">
-						Подставляется автоматически, можно изменить.
+						{strings.admin.illustrationSortHint}
 					</p>
 				</div>
 			</div>
@@ -163,9 +168,9 @@
 				urlField="imageUrl"
 				value={illustration?.imageUrl ?? null}
 				blurhash={illustration?.blurhash}
-				label="Изображение иллюстрации"
+				label={strings.admin.illustrationImageLabel}
 				aspect="wide"
-				hint="Изображение выбирается из R2 storage."
+				hint={strings.admin.r2ImageHint}
 			/>
 
 			<IllustrationTimingEditor
@@ -181,11 +186,11 @@
 			<div class="flex items-center gap-2 pt-1">
 				{#if !isEditing}
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? 'Добавляем…' : 'Добавить иллюстрацию'}
+						{pending ? strings.admin.illustrationAdding : strings.admin.illustrationAddBtn}
 					</Button>
 				{/if}
 				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? 'Закрыть' : 'Отмена'}
+					{isEditing ? strings.common.close : strings.common.cancel}
 				</Button>
 			</div>
 		</form>

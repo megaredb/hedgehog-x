@@ -1,4 +1,5 @@
 import { APP_NAME, joinTitle } from '$lib/constants/brand';
+import { strings } from '$lib/constants/strings';
 
 export type OgType = 'website' | 'book' | 'music.album' | 'music.song';
 
@@ -23,7 +24,7 @@ export interface ResolvedOgMetadata {
 }
 
 export const DEFAULT_OG_SITE_NAME = APP_NAME;
-export const DEFAULT_OG_DESCRIPTION = 'Слушайте аудиокниги онлайн на Hedgehog X';
+export const DEFAULT_OG_DESCRIPTION = strings.seo.defaultOgDescription;
 export const DEFAULT_OG_IMAGE = '/logo.webp';
 export const DEFAULT_OG_TYPE: OgType = 'website';
 
@@ -117,9 +118,12 @@ export function resolveOgMetadata(
 /**
  * Helper to build formatted title for book pages.
  */
-export function formatBookOgTitle(bookTitle?: string | null, fallback = 'Книга'): string {
+export function formatBookOgTitle(
+	bookTitle?: string | null,
+	fallback: string = strings.seo.bookFallback
+): string {
 	const title = bookTitle?.trim() || fallback;
-	return joinTitle([title, 'Тома']);
+	return joinTitle([title, strings.seo.volumesSuffix]);
 }
 
 /**
@@ -136,5 +140,5 @@ export function formatVolumeOgTitle(
 	if (cleanVolume && cleanBook) return joinTitle([cleanVolume, cleanBook, siteName]);
 	if (cleanVolume) return joinTitle([cleanVolume, siteName]);
 	if (cleanBook) return joinTitle([cleanBook, siteName]);
-	return joinTitle(['Аудиокнига', siteName]);
+	return joinTitle([strings.seo.audiobookPrefix, siteName]);
 }

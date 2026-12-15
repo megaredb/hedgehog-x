@@ -7,6 +7,7 @@
 		CRYPTO_NETWORK_LABELS,
 		type SiteCryptoWallet
 	} from '$lib/types/site';
+	import { strings } from '$lib/constants/strings';
 
 	let { wallet, class: className = '' }: { wallet: SiteCryptoWallet; class?: string } = $props();
 
@@ -24,7 +25,9 @@
 		<div class="flex min-w-0 items-center gap-2.5">
 			<CryptoIcon symbol={wallet.network} size={30} kind="network" />
 			<div class="min-w-0">
-				<p class="text-[10px] font-semibold tracking-[0.16em] text-slate-900/60 uppercase">Сеть</p>
+				<p class="text-[10px] font-semibold tracking-[0.16em] text-slate-900/60 uppercase">
+					{strings.support.networkLabel}
+				</p>
 				<p class="mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl">
 					{CRYPTO_NETWORK_LABELS[wallet.network]}
 				</p>
@@ -38,7 +41,9 @@
 	</div>
 
 	<div class="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
-		<p class="text-[10px] font-semibold tracking-[0.16em] text-slate-900/60 uppercase">Кошелёк</p>
+		<p class="text-[10px] font-semibold tracking-[0.16em] text-slate-900/60 uppercase">
+			{strings.support.walletLabel}
+		</p>
 		<div class="mt-1.5 flex flex-wrap gap-1">
 			{#each wallet.coins as coin (coin)}
 				<span

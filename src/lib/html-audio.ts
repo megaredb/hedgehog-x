@@ -24,6 +24,12 @@ export type Track = {
 	clipEnd?: number | null;
 	/** Server-vs-client clock skew in ms (Date.now() - serverNow) for live broadcasts. */
 	clockSkewMs?: number;
+	/** Host-controlled live playback anchor position in seconds. */
+	broadcastPlaybackPosition?: number | null;
+	/** Epoch ms (server clock) when the host playback anchor was last updated. */
+	broadcastPlaybackUpdatedAt?: number | null;
+	/** Whether the host playback is currently playing. */
+	broadcastPlaybackPlaying?: boolean;
 	[key: string]: unknown;
 };
 

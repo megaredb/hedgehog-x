@@ -52,7 +52,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
-		class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-y-auto p-4 sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:p-6"
+		class="max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-y-auto overscroll-contain p-4 sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-xl sm:p-6"
 	>
 		<Dialog.Header class="text-center sm:text-left">
 			<div

@@ -106,25 +106,24 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Аудиокниги')}</title>
-	<meta
-		name="description"
-		content="Аудиокниги HEDGEHOG.INC: «Повелитель», «Реинкарнация безработного» и другие книги."
-	/>
+	<title>{pageTitle(strings.home.pageTitle)}</title>
+	<meta name="description" content={strings.home.metaDescription} />
 </svelte:head>
 
 <!-- Showcase container -->
-<div class="home-showcase relative isolate flex w-full flex-1 flex-col overflow-hidden">
+<div
+	class="home-showcase relative isolate flex min-h-0 w-full flex-1 flex-col overflow-hidden overflow-x-clip"
+>
 	<ShowcaseBackground books={showcaseBooks} {currentIndex} {isVideoPlaying} />
 
 	{#if showcaseBooks.length === 0}
 		<div class="relative z-10 flex flex-1 items-center justify-center px-6 text-center">
 			<div class="max-w-md space-y-3">
-				<h1 class="text-3xl font-extrabold tracking-tight">Скоро здесь появятся книги</h1>
+				<h1 class="text-3xl font-extrabold tracking-tight">{strings.home.emptyTitle}</h1>
 				<p class="text-sm text-muted-foreground">
-					Добавьте книги и видеофон в панели управления контентом.
+					{strings.home.emptyDescription}
 				</p>
-				<Button href={resolve('/books')} variant="outline">Перейти в каталог</Button>
+				<Button href={resolve('/books')} variant="outline">{strings.home.goToCatalog}</Button>
 			</div>
 		</div>
 	{/if}
@@ -132,6 +131,7 @@
 	<!-- Showcase scroll viewport -->
 	<div
 		bind:this={scrollContainer}
+		data-page-scroller
 		class="absolute inset-0 no-scrollbar w-full snap-y snap-mandatory overflow-y-scroll"
 	>
 		{#each showcaseBooks as book, index (book.id)}
@@ -149,7 +149,7 @@
 				updateUrl(showcaseBooks[currentIndex].id);
 				scrollToIndex(currentIndex);
 			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute top-20 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground"
+			class="showcase-scroll-indicator pointer-events-auto absolute top-4 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:top-16"
 			title="Previous"
 		>
 			<ChevronUp class="h-8 w-8" />
@@ -173,7 +173,7 @@
 				updateUrl(showcaseBooks[currentIndex].id);
 				scrollToIndex(currentIndex);
 			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground"
+			class="showcase-scroll-indicator pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:bottom-8"
 			title="Next"
 		>
 			<ChevronDown class="h-8 w-8" />

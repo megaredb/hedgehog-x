@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import {
 	addMessage,
 	broadcastPlaybackPosition,
+	canManageBroadcast,
 	getBroadcastIllustrations,
 	isBroadcastChatOpen,
 	CHAT_PAGE_SIZE,
@@ -51,6 +52,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	const offsetSeconds =
 		broadcastPlaybackPosition(state, now) ??
 		(state.startedAt ? Math.max(0, (now.getTime() - state.startedAt.getTime()) / 1000) : 0);
+	const bypassLimits = canManageBroadcast(currentUser, state);
 	const result = await addMessage(
 		state.id,
 		currentUser.id,
@@ -58,10 +60,40 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		url.hostname,
 		replyToId,
 		illustrationIds,
-		offsetSeconds
+		offsetSeconds,
+		{
+			slowModeSeconds: state.chatSlowModeSeconds ?? 0,
+			bypassLimits,
+			endedAt: state.endedAt
+		}
 	);
 	if (!result.message) {
 		if (result.error === 'reply_not_found') throw error(400, 'Сообщение для ответа не найдено');
+		if (result.error === 'muted') {
+			const msg = result.mute.untilEnd
+				? 'Вы ограничены в чате этой трансляции'
+				: `Вы ограничены в чате до ${new Date(result.mute.expiresAt!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
+			return json(
+				{ message: msg, error: 'muted', mute: result.mute },
+				{ status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+			);
+		}
+		if (result.error === 'slow_mode') {
+			return json(
+				{
+					message: `Медленный режим: подождите ${result.retryAfterSeconds} с`,
+					error: 'slow_mode',
+					retryAfterSeconds: result.retryAfterSeconds
+				},
+				{
+					status: 429,
+					headers: {
+						'Retry-After': String(result.retryAfterSeconds),
+						'Cache-Control': 'private, no-store'
+					}
+				}
+			);
+		}
 		throw error(429, 'Слишком много сообщений, подождите немного');
 	}
 	const message = result.message;

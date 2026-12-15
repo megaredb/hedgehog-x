@@ -8,14 +8,15 @@
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/types/site';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import QRCode from 'qrcode';
+	import { strings } from '$lib/constants/strings';
 
 	let {
 		open = $bindable(false),
 		qrValue = '',
 		copyValue = '',
-		copyLabel = 'Копировать',
-		title = 'QR-код',
-		hint = 'Скопируйте значение или сканируйте QR-код.',
+		copyLabel = strings.broadcasts.qrCopyLabel,
+		title = strings.broadcasts.qrTitle,
+		hint = strings.broadcasts.qrHint,
 		colorFrom = '#0b84ff',
 		colorTo = '#087cf5',
 		colorMid,
@@ -259,7 +260,7 @@
 		class="max-h-[94dvh] w-[calc(100%-1rem)] max-w-[400px] overflow-hidden border-0 bg-transparent p-0 shadow-none ring-0"
 	>
 		<div
-			class="relative max-h-[94dvh] overflow-y-auto rounded-[32px] px-4 pt-14 pb-5 shadow-2xl {light
+			class="relative max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[32px] px-4 pt-14 pb-5 shadow-2xl {light
 				? 'text-slate-900'
 				: 'text-white'}"
 			style={`background: ${sheetBackground}`}
@@ -286,14 +287,14 @@
 									{#if qr}
 										<img
 											src={qr}
-											alt="QR-код"
+											alt={strings.broadcasts.qrTitle}
 											class="h-[262px] w-[262px] rounded-[18px] object-contain"
 										/>
 									{:else}
 										<div
 											class="flex h-[262px] w-[262px] items-center justify-center rounded-[18px] bg-slate-50 text-xs text-slate-400"
 										>
-											QR-код
+											{strings.broadcasts.qrTitle}
 										</div>
 									{/if}
 									{#if centerLogo}
@@ -348,7 +349,7 @@
 										{/each}
 									</div>
 									<p class="mt-4 text-center text-[13px] font-semibold text-[#0878dc]">
-										✓ Скопировано
+										{strings.support.copiedCheck}
 									</p>
 								</div>
 								<button
@@ -356,7 +357,7 @@
 									class="shrink-0 rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
 									onclick={() => (rotation += 180)}
 								>
-									Показать QR-код
+									{strings.support.showQrBtn}
 								</button>
 							</div>
 						</div>

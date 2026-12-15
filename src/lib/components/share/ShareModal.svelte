@@ -127,9 +127,12 @@
 
 	const shareTitle = $derived.by(() => {
 		if (scope === 'chapter' && selectedChapter) {
-			return `${selectedChapter.title} | ${volume?.title || 'Том'} | Hedgehog X`;
+			return strings.share.shareTitleChapter(
+				selectedChapter.title,
+				volume?.title || strings.share.volumeFallback
+			);
 		}
-		return `${volume?.title || 'Том'} | Hedgehog X`;
+		return strings.share.shareTitleVolume(volume?.title || strings.share.volumeFallback);
 	});
 
 	const shareText = $derived.by(() => {
@@ -152,7 +155,7 @@
 	async function handleCopyLink() {
 		copyError = '';
 		if (typeof navigator === 'undefined' || !navigator.clipboard) {
-			copyError = 'Буфер обмена недоступен. Выделите ссылку и скопируйте вручную.';
+			copyError = strings.share.clipboardUnavailable;
 			return;
 		}
 		try {
@@ -163,7 +166,7 @@
 				copiedLink = false;
 			}, 2000);
 		} catch {
-			copyError = 'Не удалось скопировать. Выделите ссылку и скопируйте вручную.';
+			copyError = strings.share.copyFailedManual;
 		}
 	}
 
@@ -291,7 +294,7 @@
 											: 'text-muted-foreground hover:text-foreground'}"
 										onclick={() => (userSelectedChapterId = ch.id)}
 									>
-										Глава {ch.chapterNumber}: {ch.title}
+										{strings.share.chapterOption(ch.chapterNumber, ch.title)}
 									</button>
 								{/each}
 							</div>
@@ -304,7 +307,7 @@
 							>
 								{#each chapters as ch (ch.id)}
 									<option value={ch.id}>
-										Глава {ch.chapterNumber}: {ch.title}
+										{strings.share.chapterOption(ch.chapterNumber, ch.title)}
 									</option>
 								{/each}
 							</select>

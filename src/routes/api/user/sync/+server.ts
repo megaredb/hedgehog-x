@@ -8,11 +8,13 @@ import {
 	listeningHistory,
 	bookmarks,
 	chapters,
-	volumes
+	volumes,
+	userPreferences
 } from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
 import { normalizeVersionId } from '$lib/audio-version';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
+import { normalizePreferencesPatch } from '$lib/settings/preferences';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
 import type { RequestHandler } from './$types';
 
@@ -53,19 +55,27 @@ export const GET: RequestHandler = async ({ locals }) => {
 		userCreatedAt > 0 &&
 		Math.abs(sessionCreatedAt - userCreatedAt) < 60_000;
 
-	const [userChapterLikes, userVolumeLikes, userProgress, userBookmarks, userHistory] =
-		await Promise.all([
-			db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
-			db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
-			db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)).limit(5000),
-			db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)).limit(2000),
-			db
-				.select()
-				.from(listeningHistory)
-				.where(eq(listeningHistory.userId, user.id))
-				.orderBy(desc(listeningHistory.endedAt))
-				.limit(500)
-		]);
+	const [
+		userChapterLikes,
+		userVolumeLikes,
+		userProgress,
+		userBookmarks,
+		userHistory,
+		userPrefsRows
+	] = await Promise.all([
+		db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
+		db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
+		db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)).limit(5000),
+		db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)).limit(2000),
+		db
+			.select()
+			.from(listeningHistory)
+			.where(eq(listeningHistory.userId, user.id))
+			.orderBy(desc(listeningHistory.endedAt))
+			.limit(500),
+		db.select().from(userPreferences).where(eq(userPreferences.userId, user.id)).limit(1)
+	]);
+	const pref = userPrefsRows[0] ?? null;
 
 	return json(
 		{
@@ -109,7 +119,20 @@ export const GET: RequestHandler = async ({ locals }) => {
 				endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
 				note: bookmark.note || '',
 				createdAt: bookmark.createdAt?.getTime() || 0
-			}))
+			})),
+			preferences: pref
+				? {
+						theme: pref.theme,
+						sidebarCollapsed: pref.sidebarCollapsed,
+						seekStep: pref.seekStep,
+						playbackRate: pref.playbackRate,
+						autoAdvance: pref.autoAdvance,
+						wakeLock: pref.wakeLock,
+						reduceMotion: pref.reduceMotion,
+						volume: pref.volume,
+						updatedAt: pref.updatedAt?.getTime() || 0
+					}
+				: null
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } }
 	);
@@ -158,6 +181,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		if (Array.isArray(value) && value.length > MAX_ITEMS)
 			return json({ error: 'Too many items in one batch', max: MAX_ITEMS }, { status: 413 });
 	}
+
+	const rawPrefs = body.preferencesUpdate;
+	if (
+		rawPrefs !== undefined &&
+		rawPrefs !== null &&
+		(typeof rawPrefs !== 'object' || Array.isArray(rawPrefs))
+	) {
+		return json({ error: 'preferencesUpdate must be a JSON object' }, { status: 400 });
+	}
+	const preferencesUpdate = normalizePreferencesPatch(rawPrefs);
 
 	const errors: string[] = [];
 	const progress: Array<{
@@ -395,18 +428,28 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					});
 			}
 
-			const ownBookmarks = await tx
-				.select({ id: bookmarks.id })
-				.from(bookmarks)
-				.where(eq(bookmarks.userId, user.id));
-			const ownBookmarkIds = new Set(ownBookmarks.map((item) => item.id));
+			const bookmarkCandidateIds = [...new Set(validBookmarks.map((item) => item.id))];
+			const existingBookmarks = bookmarkCandidateIds.length
+				? await tx
+						.select({ id: bookmarks.id, userId: bookmarks.userId })
+						.from(bookmarks)
+						.where(inArray(bookmarks.id, bookmarkCandidateIds))
+				: [];
+			const ownBookmarkIds = new Set(
+				existingBookmarks.filter((item) => item.userId === user.id).map((item) => item.id)
+			);
+			const foreignBookmarkIds = new Set(
+				existingBookmarks.filter((item) => item.userId !== user.id).map((item) => item.id)
+			);
+			const bookmarkIdMap: Record<string, string> = {};
 			for (const item of validBookmarks) {
+				const targetId = bookmarkIdMap[item.id] ?? item.id;
 				if (item.action === 'delete') {
 					await tx
 						.delete(bookmarks)
-						.where(and(eq(bookmarks.id, item.id), eq(bookmarks.userId, user.id)));
-					ownBookmarkIds.delete(item.id);
-				} else if (ownBookmarkIds.has(item.id)) {
+						.where(and(eq(bookmarks.id, targetId), eq(bookmarks.userId, user.id)));
+					ownBookmarkIds.delete(targetId);
+				} else if (ownBookmarkIds.has(targetId)) {
 					await tx
 						.update(bookmarks)
 						.set({
@@ -416,11 +459,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 							endTimestampSeconds: item.endTimestampSeconds,
 							note: item.note
 						})
-						.where(and(eq(bookmarks.id, item.id), eq(bookmarks.userId, user.id)));
+						.where(and(eq(bookmarks.id, targetId), eq(bookmarks.userId, user.id)));
 				} else {
-					// A guest bookmark may carry an id owned by another account. Reassign
-					// instead of failing the whole sync transaction with a PK conflict.
-					const bookmarkId = resolveBookmarkId(item.id, ownBookmarkIds);
+					// Preserve client-generated UUIDs so subsequent edits/deletes match;
+					// only reassign if another user already owns the id.
+					const bookmarkId = resolveBookmarkId(item.id, foreignBookmarkIds);
+					if (bookmarkId !== item.id) {
+						bookmarkIdMap[item.id] = bookmarkId;
+					}
 					await tx.insert(bookmarks).values({
 						id: bookmarkId,
 						userId: user.id,
@@ -516,12 +562,75 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				}
 			}
 
+			let preferencesUpdated = false;
+			if (preferencesUpdate) {
+				const prefUpdatedAt = new Date(preferencesUpdate.updatedAt ?? Date.now());
+				const values = {
+					userId: user.id,
+					...(preferencesUpdate.theme !== undefined ? { theme: preferencesUpdate.theme } : {}),
+					...(preferencesUpdate.sidebarCollapsed !== undefined
+						? { sidebarCollapsed: preferencesUpdate.sidebarCollapsed }
+						: {}),
+					...(preferencesUpdate.seekStep !== undefined
+						? { seekStep: preferencesUpdate.seekStep }
+						: {}),
+					...(preferencesUpdate.playbackRate !== undefined
+						? { playbackRate: preferencesUpdate.playbackRate }
+						: {}),
+					...(preferencesUpdate.autoAdvance !== undefined
+						? { autoAdvance: preferencesUpdate.autoAdvance }
+						: {}),
+					...(preferencesUpdate.wakeLock !== undefined
+						? { wakeLock: preferencesUpdate.wakeLock }
+						: {}),
+					...(preferencesUpdate.reduceMotion !== undefined
+						? { reduceMotion: preferencesUpdate.reduceMotion }
+						: {}),
+					...(preferencesUpdate.volume !== undefined ? { volume: preferencesUpdate.volume } : {}),
+					updatedAt: prefUpdatedAt
+				};
+				const updateSet = {
+					...(preferencesUpdate.theme !== undefined ? { theme: preferencesUpdate.theme } : {}),
+					...(preferencesUpdate.sidebarCollapsed !== undefined
+						? { sidebarCollapsed: preferencesUpdate.sidebarCollapsed }
+						: {}),
+					...(preferencesUpdate.seekStep !== undefined
+						? { seekStep: preferencesUpdate.seekStep }
+						: {}),
+					...(preferencesUpdate.playbackRate !== undefined
+						? { playbackRate: preferencesUpdate.playbackRate }
+						: {}),
+					...(preferencesUpdate.autoAdvance !== undefined
+						? { autoAdvance: preferencesUpdate.autoAdvance }
+						: {}),
+					...(preferencesUpdate.wakeLock !== undefined
+						? { wakeLock: preferencesUpdate.wakeLock }
+						: {}),
+					...(preferencesUpdate.reduceMotion !== undefined
+						? { reduceMotion: preferencesUpdate.reduceMotion }
+						: {}),
+					...(preferencesUpdate.volume !== undefined ? { volume: preferencesUpdate.volume } : {}),
+					updatedAt: prefUpdatedAt
+				};
+				await tx
+					.insert(userPreferences)
+					.values(values)
+					.onConflictDoUpdate({
+						target: userPreferences.userId,
+						set: updateSet,
+						setWhere: sql`${userPreferences.updatedAt} <= ${prefUpdatedAt.toISOString()}::timestamptz`
+					});
+				preferencesUpdated = true;
+			}
+
 			return {
 				progressCount: validProgress.length,
 				bookmarksCount: validBookmarks.length,
+				bookmarkIdMap,
 				volumeLikesCount: validVolumeLikes.length,
 				chapterLikesCount: validChapterLikes.length,
 				historyCount: validHistory.length,
+				preferencesUpdated,
 				skipped
 			};
 		});

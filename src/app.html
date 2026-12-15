@@ -66,7 +66,20 @@
 		<script nonce="%sveltekit.nonce%">
 			(function () {
 				try {
-					var mode = localStorage.getItem('hedgehog:theme') || 'dark';
+					var themeCookie = document.cookie.match(/(?:^|;\s*)hedgehog_theme=([^;]+)/);
+					var cookieMode = themeCookie ? decodeURIComponent(themeCookie[1]) : null;
+					var validCookie =
+						cookieMode === 'light' || cookieMode === 'dark' || cookieMode === 'system'
+							? cookieMode
+							: null;
+					var mode = validCookie || localStorage.getItem('hedgehog:theme') || 'dark';
+					if (validCookie) {
+						try {
+							localStorage.setItem('hedgehog:theme', validCookie);
+						} catch (err) {
+							// Ignore private storage errors.
+						}
+					}
 					var dark =
 						mode === 'dark' ||
 						(mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

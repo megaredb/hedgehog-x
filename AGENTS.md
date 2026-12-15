@@ -46,7 +46,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0053). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0054). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -70,9 +70,9 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 17. **Svelte 5 runes.** Без legacy stores/`$:`; общие runes — `*.svelte.ts`.
 18. **SSR/SW-безопасность.** Общие .ts — без `window`/`document` на верхнем
     уровне и без импорта `svelte`.
-19. **Защищённые страницы.** `/history`, `/downloads`, `/admin`,
+19. **Защищённые страницы.** `/history`, `/admin`,
     `/broadcasts/new` — серверный guard; `/profile` — клиентский.
-    `/subscription` и `/settings` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
+    `/subscription`, `/settings` и `/downloads` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
     пробрасывает auth-redirect, а не отдаёт offline-shell.
 20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
     криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
@@ -89,13 +89,13 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 346 unit                     | Логика                            |
+| `pnpm test:unit`           | 379 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0053                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0054                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -140,6 +140,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 | PWA            | `service-worker.ts`, `client/page-cache.ts`, `vite.config.ts`                                   |
 | R2             | `server/storage/r2.ts`, `admin/content`, `admin/broadcasts`                                     |
 | Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`             |
+| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`           |
+| Настройки/Sync | `lib/settings/preferences.ts`, `client/ui-cookies.ts`, `client/services/preferencesSync.ts`     |
 | Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                              |
 
 ## 6. Код
@@ -222,18 +224,22 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
-- SW: pages denylist, audio/image/video CacheFirst; manual register.
+- SW: pages denylist, audio/image/video CacheFirst (`forceOfflinePlugin`); manual register;
+  при `activate` очищаются `pages-cache` и `pages-auth-cache`.
 - Прогрев страниц/медиа — по умолчанию только в установленном PWA
-  (`display-mode: standalone`); переключатель «Прогревать офлайн-кэш всем
+  (`display-mode: standalone` или `minimal-ui`); переключатель «Прогревать офлайн-кэш всем
   посетителям» в `/admin/site?tab=settings` (site setting `features.offlineWarmAll`)
   включает прогрев для всех посетителей.
 - `/api/offline/manifest` отдаёт страницы/медиа/метаданные; `/settings`
   кэшируется первым, админка исключена.
 - При смене пользователя обновляются auth-страницы; уже сохранённые медиа не
-  перекачиваются и не проверяются HEAD-запросами.
+  перекачиваются и не проверяются HEAD-запросами. Гостевое кэширование разрешено
+  для `/settings`, `/downloads`, `/broadcasts`, `/subscription`, `/donors` (в `pages-auth-cache`);
+  строго защищённые `/bookmarks`, `/history`, `/profile`, `/broadcasts/new` гостям не кэшируются.
 - Auth-redirect из SW пробрасывать в браузер; не возвращать offline-shell на
-  защищённый URL. Auth-страницы — network-first; после входа/смены
-  пользователя очищать `pages-auth-cache`, чтобы гостевая Premium не осталась.
+  защищённый URL. Все кэшируемые HTML-навигации (public и auth) — network-first
+  (таймаут 2,5 с → нормализованный кэш); после входа/смены пользователя очищать
+  `pages-auth-cache`, чтобы гостевая Premium не осталась.
 - Не кэшировать личные/подписочные API и админку.
 - `opfsAudioFileName` для версий.
 
@@ -241,13 +247,16 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - `requireAdmin`/full admin; published; validation.
 - R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
-- Media library `/api/admin/r2/files`.
+- Media library `/api/admin/r2/files`; очистка осиротевших `avatars/` и `broadcasts/` старше 24 ч — `/api/admin/r2/orphans` (`requireFullAdmin`).
+- Удаление объектов в R2 управляется `R2_ALLOW_DELETE` (`false` по умолчанию вне production для защиты общих бакетов, `true` в production).
+- Замена/удаление обложек трансляций, пользовательских аватаров и медиа контента в `admin/content` — только с проверкой нормализованного ключа по всем таблицам БД (`deleteUnusedStorageMedia` / `maybeDeleteUnusedBroadcastCover` / `maybeDeleteUnusedAvatar`); прямой `deleteFromStorage` — только для отката свежезагруженного файла при ошибке валидации/БД.
 - Автосохранение (`$lib/actions/autosave`): формы с `use:enhance` не шлют
   `autosave-done`, поэтому in-flight снимается watchdog'ом; структурные правки
   (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`,
   иначе они не сохранятся. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
-- No pagination content/users; limit search.
+- Не размещать не-пагинируемые админ-списки: `admin/users` — SQL-пагинация по 25,
+  `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
 - PROJECT_MAP/ARCHITECTURE §9.
 
 ### 7.8. Трансляции
@@ -314,7 +323,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (346).
+- [ ] `pnpm test:unit` (379).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.
@@ -336,7 +345,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 3. `chapters.published` default false; забытая публикация скрывает главу.
 4. `buildDailyStatId`: 34 символа для default-версии, 42 — для именованной; не хардкодить длину.
 5. `syncBookDetails` — `Promise.all`, не атомарно.
-6. Admin content/users без пагинации; поиск limit 20/30.
+6. `admin/users` использует SQL-пагинацию по 25 записей, `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
 7. `broadcastKind` ленивый; live = startedAt+duration; replay требует
    `saveRecording && publishedAt`.
 8. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.

@@ -54,16 +54,44 @@
 	async function postHostPlayback(playing: boolean, position?: number) {
 		const id = audioStore.currentTrack?.broadcastId;
 		if (!isBroadcastHost || typeof id !== 'string') return;
+		const targetPosition =
+			typeof position === 'number' && Number.isFinite(position) ? position : audioStore.currentTime;
+		const clockSkewMs =
+			typeof audioStore.currentTrack?.clockSkewMs === 'number' &&
+			Number.isFinite(audioStore.currentTrack.clockSkewMs)
+				? audioStore.currentTrack.clockSkewMs
+				: 0;
+		audioStore.updateTrackMetadata({
+			broadcastPlaybackPosition: targetPosition,
+			broadcastPlaybackUpdatedAt: Date.now() - clockSkewMs,
+			broadcastPlaybackPlaying: playing
+		});
 		try {
-			await fetch('/api/broadcasts/' + id + '/host', {
+			const res = await fetch('/api/broadcasts/' + id + '/host', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
+				keepalive: true,
 				body: JSON.stringify({
 					action: 'seek',
-					positionSeconds: typeof position === 'number' ? position : audioStore.currentTime,
+					positionSeconds: targetPosition,
 					playing
 				})
 			});
+			if (res.ok && typeof window !== 'undefined') {
+				const payload = (await res.json().catch(() => null)) as {
+					broadcast?: {
+						id?: string;
+						playbackPositionSeconds?: number | null;
+						playbackUpdatedAt?: string | null;
+						playbackPlaying?: boolean;
+					};
+				} | null;
+				if (payload?.broadcast) {
+					window.dispatchEvent(
+						new CustomEvent('broadcast:host-playback', { detail: payload.broadcast })
+					);
+				}
+			}
 		} catch {
 			// Best effort: the next poll will reconcile the listener side.
 		}
@@ -90,21 +118,36 @@
 	});
 
 	let hostSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	let pendingHostSeek: number | null = null;
 	$effect(() => {
 		if (typeof window === 'undefined') return;
+		const flushPendingSeek = () => {
+			if (hostSeekTimer) {
+				clearTimeout(hostSeekTimer);
+				hostSeekTimer = null;
+			}
+			if (pendingHostSeek === null || !isBroadcastHost) return;
+			const target = pendingHostSeek;
+			pendingHostSeek = null;
+			void postHostPlayback(audioStore.isPlaying, target);
+		};
 		const onSeek = (event: Event) => {
 			if (!isBroadcastHost) return;
 			const time = (event as CustomEvent<{ time?: number }>).detail?.time;
 			if (typeof time !== 'number' || !Number.isFinite(time)) return;
+			pendingHostSeek = time;
 			if (hostSeekTimer) clearTimeout(hostSeekTimer);
-			hostSeekTimer = setTimeout(() => {
-				void postHostPlayback(audioStore.isPlaying, time);
-			}, 180);
+			hostSeekTimer = setTimeout(flushPendingSeek, 120);
 		};
 		window.addEventListener('audio:user-seek', onSeek);
+		window.addEventListener('pagehide', flushPendingSeek);
 		return () => {
 			window.removeEventListener('audio:user-seek', onSeek);
-			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+			window.removeEventListener('pagehide', flushPendingSeek);
+			if (hostSeekTimer) {
+				clearTimeout(hostSeekTimer);
+				hostSeekTimer = null;
+			}
 		};
 	});
 	const playbackSource = $derived(isLiveBroadcast ? 'live' : isBroadcast ? 'replay' : 'regular');
@@ -321,19 +364,23 @@
 				: playbackSource === 'replay'
 					? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
 					: 'bg-muted text-muted-foreground'}"
-			title={playbackSource === 'regular' ? 'Обычная глава, не трансляция' : undefined}
-			>{playbackSource === 'live' ? 'LIVE' : playbackSource === 'replay' ? 'REPLAY' : 'ГЛАВА'}</span
+			title={playbackSource === 'regular' ? strings.player.regularChapterTitle : undefined}
+			>{playbackSource === 'live'
+				? 'LIVE'
+				: playbackSource === 'replay'
+					? 'REPLAY'
+					: strings.player.badgeChapterUpper}</span
 		>
 	{/if}
 {/snippet}
 
 {#snippet shortBookInfo()}
 	<!-- Book info — tapping navigates to the volume page -->
-	<div class="flex h-fit max-w-[min(21vw,280px)] min-w-0 items-center gap-2">
+	<div class="flex h-fit max-w-full min-w-0 items-center gap-2">
 		{#if volumeHref}
 			<a
 				href={resolve(volumeHref as '/')}
-				class="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
+				class="flex max-w-full min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
 			>
 				<BlurhashImage
 					class="h-10 w-10 shrink-0 rounded-sm border object-cover"
@@ -345,9 +392,9 @@
 					loading="eager"
 				/>
 				<div class="flex min-w-0 flex-col">
-					<p class="flex items-center gap-1.5 text-sm font-medium">
+					<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
 						<MarqueeText
-							class="min-w-0 flex-1"
+							class="min-w-0"
 							text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 						/>
 						{@render sourceBadge()}
@@ -368,10 +415,13 @@
 				loading="eager"
 			/>
 			<div class="flex min-w-0 flex-col">
-				<MarqueeText
-					class="text-sm font-medium"
-					text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-				/>
+				<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+					<MarqueeText
+						class="min-w-0"
+						text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+					/>
+					{@render sourceBadge()}
+				</p>
 				<p class="truncate text-xs text-muted-foreground">
 					{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 				</p>
@@ -381,9 +431,9 @@
 {/snippet}
 
 {#snippet desktopControls()}
-	<div class="flex items-center justify-center gap-3">
-		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-right" />
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-4 text-center">
+	<div class="flex items-center justify-center gap-2 lg:gap-3">
+		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-right lg:w-16" />
+		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 text-center lg:gap-4">
 			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast}<AudioPlayer.SkipBack />{/if}
 				<AudioPlayer.Rewind />
@@ -394,7 +444,7 @@
 				{#if !isBroadcast}<AudioPlayer.SkipForward />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-20 shrink-0 text-left" remaining />
+		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-left lg:w-16" remaining />
 	</div>
 {/snippet}
 
@@ -456,7 +506,7 @@
 						<span
 							class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 							style="left: {left}%"
-							title="Иллюстрация"
+							title={strings.player.illustrationTitle}
 						></span>
 					{/each}
 					{#each bookmarkMarkers as marker (marker.id)}
@@ -479,7 +529,7 @@
 							<span
 								class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 								style="left: {left}%"
-								title="Иллюстрация"
+								title={strings.player.illustrationTitle}
 							></span>
 						{/each}
 					</div>
@@ -489,8 +539,10 @@
 
 		<!-- ── Desktop ── -->
 		<div class="player-desktop hidden px-4 py-2 md:block">
-			<AudioPlayer.ControlBar class="relative flex items-center justify-between">
-				<div class="flex w-fit min-w-0 items-center gap-2">
+			<AudioPlayer.ControlBar
+				class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3"
+			>
+				<div class="flex min-w-0 items-center gap-1.5">
 					{@render shortBookInfo()}
 					{#if !isLiveBroadcast || isBroadcastHost}
 						<Tooltip.Root>
@@ -500,7 +552,7 @@
 										{...props}
 										variant="ghost"
 										size="icon"
-										class="h-8 w-8 text-muted-foreground hover:text-foreground"
+										class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
 										onclick={openBookmarkModal}
 										aria-label={strings.player.addBookmark}
 									>
@@ -515,13 +567,11 @@
 					{/if}
 				</div>
 
-				<div
-					class="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2"
-				>
+				<div class="flex shrink-0 items-center justify-center">
 					{@render desktopControls()}
 				</div>
 
-				<div class="flex w-1/4 items-center justify-end gap-2">
+				<div class="flex min-w-0 items-center justify-end gap-1.5 lg:gap-2">
 					{#if !isLiveBroadcast || isBroadcastHost}
 						{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 						<AudioPlayer.SleepTimer />
@@ -562,11 +612,9 @@
 
 							<!-- Track info — takes remaining space, truncates -->
 							<div class="flex min-w-0 flex-1 flex-col text-left">
-								<p
-									class="flex max-w-[58%] items-center gap-1.5 text-base leading-tight font-medium"
-								>
+								<p class="flex min-w-0 items-center gap-1.5 text-base leading-tight font-medium">
 									<MarqueeText
-										class="min-w-0 flex-1"
+										class="min-w-0"
 										text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 									/>
 									{@render sourceBadge()}
@@ -593,9 +641,20 @@
 						class="relative mx-auto flex max-h-full w-full max-w-[36rem] flex-col gap-2 overflow-hidden px-5 pt-2 pb-6 sm:gap-4 sm:px-6 max-lg:landscape:max-w-5xl max-lg:landscape:gap-1 max-lg:landscape:px-6 max-lg:landscape:py-3"
 						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
 					>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							class="absolute top-2 right-3 z-20 h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
+							style="top: calc(env(safe-area-inset-top) + 0.25rem);"
+							onclick={() => (isDrawerOpen = false)}
+							aria-label={strings.player.collapsePlayerAria}
+						>
+							<X class="h-5 w-5" />
+						</Button>
 						<!-- Header: real track data from store -->
 						<Drawer.Header
-							class="p-0 text-center max-lg:landscape:pl-40 max-lg:landscape:text-left"
+							class="p-0 px-11 text-center max-lg:landscape:px-0 max-lg:landscape:pr-12 max-lg:landscape:pl-40 max-lg:landscape:text-left"
 						>
 							<div
 								class="mx-auto flex max-w-full items-start justify-center gap-2 max-lg:landscape:mx-0 max-lg:landscape:justify-start"
@@ -650,7 +709,7 @@
 						{/if}
 
 						<div class="w-full max-lg:landscape:pl-40">
-							{#if isLiveBroadcast}
+							{#if isLiveBroadcast && !isBroadcastHost}
 								<div class="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
 									<div
 										class="h-full rounded-full bg-primary transition-[width]"
@@ -660,7 +719,7 @@
 										<span
 											class="pointer-events-none absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 											style="left: {left}%"
-											title="Иллюстрация"
+											title={strings.player.illustrationTitle}
 										></span>
 									{/each}
 								</div>
@@ -674,7 +733,7 @@
 											<span
 												class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 												style="left: {left}%"
-												title="Иллюстрация"
+												title={strings.player.illustrationTitle}
 											></span>
 										{/each}
 									</div>
@@ -720,7 +779,7 @@
 									size="icon"
 									class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
 									onclick={() => (isSpeedMenuOpen = !isSpeedMenuOpen)}
-									aria-label={`Скорость ${Math.round(audioStore.playbackRate * 100)}%`}
+									aria-label={strings.player.speedAria(Math.round(audioStore.playbackRate * 100))}
 								>
 									<Gauge class="h-5 w-5" />
 									<span
@@ -735,7 +794,8 @@
 								<div
 									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2 max-lg:landscape:ml-40 max-lg:landscape:flex-nowrap max-lg:landscape:justify-end max-lg:landscape:gap-1 max-lg:landscape:overflow-x-auto max-lg:landscape:px-2 max-lg:landscape:py-1.5 max-lg:landscape:[&_button]:h-8 max-lg:landscape:[&_button]:min-w-10 max-lg:landscape:[&_button]:px-1.5 max-lg:landscape:[&_button]:text-[11px]"
 								>
-									<span class="mr-1 text-xs text-muted-foreground">Скорость</span>
+									<span class="mr-1 text-xs text-muted-foreground">{strings.player.speedLabel}</span
+									>
 									{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
 										<button
 											type="button"
@@ -780,31 +840,37 @@
 	</AudioPlayer.Root>
 
 	<!-- Undo seek badge lives outside the player root so it stays clickable
-	     above the open drawer overlay. -->
+	     above the open drawer overlay. The zero-height sticky wrapper spans the
+	     content column (not the viewport), so the badge is centred on the page
+	     content regardless of the sidebar width. -->
 	{#if !isDrawerOpen && !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
 		<div
-			class="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[200] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-lg backdrop-blur-md"
-			transition:fly={{ y: 8, duration: 200 }}
+			class="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[200] h-0 w-full"
 		>
-			<RotateCcw class="h-3.5 w-3.5 text-primary" />
-			<span class="text-muted-foreground"
-				>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+			<div
+				class="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium whitespace-nowrap shadow-lg backdrop-blur-md"
+				transition:fly={{ y: 8, duration: 200 }}
 			>
-			<button
-				type="button"
-				class="cursor-pointer font-bold text-primary hover:underline"
-				onclick={() => audioStore.undoSeek()}
-			>
-				{strings.player.undoSeek}
-			</button>
-			<button
-				type="button"
-				class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
-				onclick={() => audioStore.dismissUndoSeek()}
-				aria-label={strings.common.close}
-			>
-				<X class="h-3.5 w-3.5" />
-			</button>
+				<RotateCcw class="h-3.5 w-3.5 text-primary" />
+				<span class="text-muted-foreground"
+					>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
+				>
+				<button
+					type="button"
+					class="cursor-pointer font-bold text-primary hover:underline"
+					onclick={() => audioStore.undoSeek()}
+				>
+					{strings.player.undoSeek}
+				</button>
+				<button
+					type="button"
+					class="ml-1 cursor-pointer text-muted-foreground hover:text-foreground"
+					onclick={() => audioStore.dismissUndoSeek()}
+					aria-label={strings.common.close}
+				>
+					<X class="h-3.5 w-3.5" />
+				</button>
+			</div>
 		</div>
 	{/if}
 {/if}

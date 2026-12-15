@@ -3,6 +3,7 @@ import { resolveMediaUrl } from '$lib/utils/mirror.js';
 import { calculateNextIndex, calculatePreviousIndex, type RepeatMode } from '$lib/audio-queue.js';
 import { db } from '$lib/client/db';
 import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/audio-version';
+import { resolveLiveBroadcastResumeOffset } from '$lib/broadcasts/domain';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
@@ -192,17 +193,9 @@ class AudioStore {
 
 	play(): void {
 		if (this.isLoading) return;
-		if (this.currentTrack?.broadcastLive) {
-			const startedAt = Number(this.currentTrack.broadcastStartedAt);
-			const clockSkewMs =
-				typeof this.currentTrack.clockSkewMs === 'number' &&
-				Number.isFinite(this.currentTrack.clockSkewMs)
-					? this.currentTrack.clockSkewMs
-					: 0;
-			if (Number.isFinite(startedAt) && startedAt > 0) {
-				const offset = Math.max(0, (Date.now() - clockSkewMs - startedAt) / 1000);
-				if (offset < (this.currentTrack.duration ?? Infinity)) this.seek(offset, false);
-			}
+		const liveResumeOffset = resolveLiveBroadcastResumeOffset(this.currentTrack);
+		if (liveResumeOffset !== null) {
+			this.seek(liveResumeOffset, false);
 		}
 		this.isPlaying = true;
 		void htmlAudio.play().catch((error) => {
@@ -441,6 +434,11 @@ class AudioStore {
 	setVolume(params: { volume: number }): void {
 		this.volume = params.volume;
 		this.isMuted = params.volume === 0;
+		if (canUseDOM() && Number.isFinite(params.volume)) {
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ volume: params.volume })
+			);
+		}
 	}
 
 	toggleMute(): void {
@@ -460,6 +458,11 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			if (isValidPlaybackRate(rate)) {
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ playbackRate: rate })
+				);
+			}
 		}
 	}
 
@@ -472,6 +475,9 @@ class AudioStore {
 				} catch {
 					/* ignore */
 				}
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ seekStep: step as 5 | 10 | 15 | 30 })
+				);
 			}
 		}
 	}
@@ -484,6 +490,9 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ autoAdvance: val })
+			);
 		}
 	}
 
@@ -495,7 +504,65 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ wakeLock: val })
+			);
 		}
+	}
+
+	applySyncedPreferences(prefs: {
+		seekStep?: number | null;
+		playbackRate?: number | null;
+		autoAdvance?: boolean | null;
+		wakeLock?: boolean | null;
+		volume?: number | null;
+	}): void {
+		if (typeof prefs.seekStep === 'number' && [5, 10, 15, 30].includes(prefs.seekStep)) {
+			this.seekStep = prefs.seekStep;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(SEEK_STEP_STORAGE_KEY, String(prefs.seekStep));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (isValidPlaybackRate(prefs.playbackRate)) {
+			this.setPlaybackRate(prefs.playbackRate);
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(prefs.playbackRate));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.autoAdvance === 'boolean') {
+			this.autoAdvance = prefs.autoAdvance;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(AUTO_ADVANCE_STORAGE_KEY, String(prefs.autoAdvance));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.wakeLock === 'boolean') {
+			this.wakeLockEnabled = prefs.wakeLock;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(WAKE_LOCK_STORAGE_KEY, String(prefs.wakeLock));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.volume === 'number' && Number.isFinite(prefs.volume)) {
+			const clamped = Math.max(0, Math.min(1, prefs.volume));
+			this.volume = clamped;
+			this.isMuted = clamped === 0;
+		}
+		this.saveToStorage();
 	}
 
 	changeRepeatMode(): void {

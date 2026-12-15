@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '$lib/logger';
-import { loadMediaSettings } from '$lib/server/site-settings';
+import { loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
 
 const dynamicPrivate = await import('$env/dynamic/private').catch(() => ({ env: process.env }));
 const env = dynamicPrivate.env;
@@ -86,6 +86,17 @@ export class StorageValidationError extends Error {
 
 function isProduction(): boolean {
 	return process.env.NODE_ENV === 'production';
+}
+
+export function parseR2DeleteAllowed(rawValue: string | undefined, production: boolean): boolean {
+	const normalized = rawValue?.trim().toLowerCase();
+	if (normalized === 'true' || normalized === '1') return true;
+	if (normalized === 'false' || normalized === '0') return false;
+	return production;
+}
+
+export function isR2DeleteAllowed(): boolean {
+	return parseR2DeleteAllowed(env.R2_ALLOW_DELETE ?? process.env.R2_ALLOW_DELETE, isProduction());
 }
 
 function isSupportedImage(buffer: Buffer): boolean {
@@ -605,60 +616,235 @@ export async function listMediaFiles(options: {
 	};
 }
 
+export type UserUploadPrefix = 'avatars/' | 'broadcasts/';
+
+export interface ListedStorageObject {
+	key: string;
+	size: number;
+	lastModifiedMs: number | null;
+}
+
+export function isUserUploadKey(key: string): boolean {
+	return key.startsWith('avatars/') || key.startsWith('broadcasts/');
+}
+
+function parseSafeSegments(rawPath: string, decode: boolean): string | null {
+	const cleaned = rawPath.split(/[?#]/)[0] ?? '';
+	if (!cleaned || cleaned.includes('\\') || cleaned.includes('\0')) return null;
+	const parts = cleaned.split('/');
+	const segments: string[] = [];
+	for (const part of parts) {
+		let segment = part;
+		if (decode) {
+			try {
+				segment = decodeURIComponent(part);
+			} catch {
+				return null;
+			}
+		}
+		if (
+			segment === '' ||
+			segment === '.' ||
+			segment === '..' ||
+			segment.includes('\0') ||
+			segment.includes('\\')
+		) {
+			return null;
+		}
+		segments.push(segment);
+	}
+	return segments.length > 0 ? segments.join('/') : null;
+}
+
+/**
+ * Extracts a safe relative storage key from a stored `/api/media/...`, `/uploads/...`,
+ * allowed CDN URL, or bare relative key. Rejects unknown origins and path traversal.
+ */
+export function extractStorageKey(
+	keyOrUrl: string,
+	allowedOrigins?: ReadonlySet<string>
+): string | null {
+	const trimmed = keyOrUrl.trim();
+	if (!trimmed || trimmed.includes('\0')) return null;
+
+	if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+		if (!allowedOrigins || allowedOrigins.size === 0) return null;
+		let parsed: URL;
+		try {
+			parsed = new URL(trimmed);
+		} catch {
+			return null;
+		}
+		if (!allowedOrigins.has(parsed.origin)) return null;
+		return parseSafeSegments(parsed.pathname.replace(/^\/+/, ''), true);
+	}
+
+	if (trimmed.startsWith('/uploads/')) {
+		return parseSafeSegments(trimmed.slice('/uploads/'.length), true);
+	}
+
+	if (trimmed.startsWith('/api/media/')) {
+		return parseSafeSegments(trimmed.slice('/api/media/'.length), true);
+	}
+
+	if (trimmed.startsWith('/') || trimmed.includes('\\') || trimmed.includes('://')) {
+		return null;
+	}
+
+	return parseSafeSegments(trimmed, false);
+}
+
+async function loadAllowedMediaOrigins(r2PublicUrl?: string | null): Promise<Set<string>> {
+	const allowedOrigins = new Set<string>();
+	if (r2PublicUrl) {
+		try {
+			allowedOrigins.add(new URL(r2PublicUrl).origin);
+		} catch {
+			// ignore invalid publicUrl
+		}
+	}
+	const [media, mirrors] = await Promise.all([
+		loadMediaSettings().catch(() => null),
+		loadMirrors().catch(() => [])
+	]);
+	if (media?.mediaDirectBaseUrl) {
+		try {
+			allowedOrigins.add(new URL(media.mediaDirectBaseUrl).origin);
+		} catch {
+			// ignore invalid mediaDirectBaseUrl
+		}
+	}
+	for (const mirror of mirrors) {
+		const host = mirror.host?.trim();
+		if (!host) continue;
+		try {
+			allowedOrigins.add(new URL(`https://${host}`).origin);
+		} catch {
+			// ignore invalid mirror host
+		}
+	}
+	return allowedOrigins;
+}
+
+export async function getAllowedMediaOrigins(): Promise<Set<string>> {
+	const r2 = getS3Client();
+	return loadAllowedMediaOrigins(r2?.publicUrl ?? null);
+}
+
+export async function resolveManagedStorageKey(keyOrUrl: string): Promise<string | null> {
+	const r2 = getS3Client();
+	const allowedOrigins = await loadAllowedMediaOrigins(r2?.publicUrl ?? null);
+	return extractStorageKey(keyOrUrl, allowedOrigins);
+}
+
+async function listLocalPrefixObjects(
+	rootDir: string,
+	prefix: UserUploadPrefix
+): Promise<ListedStorageObject[]> {
+	const cleanPrefix = prefix.replace(/\/$/, '');
+	const startDir = path.resolve(rootDir, cleanPrefix);
+	const rootResolved = path.resolve(rootDir);
+	if (!startDir.startsWith(rootResolved + path.sep)) return [];
+
+	const results: ListedStorageObject[] = [];
+	const walk = async (dir: string, relDir: string): Promise<void> => {
+		let entries: import('node:fs').Dirent[];
+		try {
+			entries = await fs.readdir(dir, { withFileTypes: true });
+		} catch {
+			return;
+		}
+		for (const entry of entries) {
+			const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+			const fullPath = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				await walk(fullPath, nextRel);
+			} else if (entry.isFile()) {
+				const stat = await fs.stat(fullPath).catch(() => null);
+				if (!stat) continue;
+				results.push({
+					key: `${prefix}${nextRel}`,
+					size: stat.size,
+					lastModifiedMs: stat.mtimeMs
+				});
+			}
+		}
+	};
+	await walk(startDir, '');
+	return results;
+}
+
+export async function listObjectsByPrefix(
+	prefix: UserUploadPrefix,
+	maxPages = 20
+): Promise<{
+	objects: ListedStorageObject[];
+	truncated: boolean;
+	source: 'r2' | 'local' | 'none';
+}> {
+	const r2 = getS3Client();
+	if (!r2) {
+		if (isProduction()) {
+			return { objects: [], truncated: false, source: 'none' };
+		}
+		const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
+		const objects = await listLocalPrefixObjects(uploadRoot, prefix);
+		return { objects, truncated: false, source: 'local' };
+	}
+
+	const objects: ListedStorageObject[] = [];
+	let continuationToken: string | undefined;
+	let truncated = false;
+
+	for (let page = 0; page < maxPages; page += 1) {
+		const result = await r2.client.send(
+			new ListObjectsV2Command({
+				Bucket: r2.bucket,
+				Prefix: prefix,
+				MaxKeys: 1000,
+				ContinuationToken: continuationToken
+			})
+		);
+		for (const object of result.Contents ?? []) {
+			if (!object.Key || !object.Key.startsWith(prefix)) continue;
+			objects.push({
+				key: object.Key,
+				size: object.Size ?? 0,
+				lastModifiedMs: object.LastModified ? object.LastModified.getTime() : null
+			});
+		}
+		if (result.IsTruncated && result.NextContinuationToken) {
+			continuationToken = result.NextContinuationToken;
+			if (page + 1 >= maxPages) truncated = true;
+		} else {
+			truncated = Boolean(result.IsTruncated);
+			break;
+		}
+	}
+
+	return { objects, truncated, source: 'r2' };
+}
+
 /**
  * Deletes an object by key or public URL from R2 or fallback local static files.
  */
 export async function deleteFromStorage(keyOrUrl: string): Promise<boolean> {
 	const r2 = getS3Client();
-	let key = keyOrUrl.trim();
-	if (!key) return false;
-
-	if (key.startsWith('http://') || key.startsWith('https://')) {
-		if (!r2) return false;
-		let parsed: URL;
-		try {
-			parsed = new URL(key);
-		} catch {
-			return false;
-		}
-		const allowedOrigins = new Set<string>();
-		try {
-			allowedOrigins.add(new URL(r2.publicUrl).origin);
-		} catch {
-			// ignore invalid publicUrl
-		}
-		const media = await loadMediaSettings().catch(() => null);
-		if (media?.mediaDirectBaseUrl) {
-			try {
-				allowedOrigins.add(new URL(media.mediaDirectBaseUrl).origin);
-			} catch {
-				// ignore invalid mediaDirectBaseUrl
-			}
-		}
-		if (!allowedOrigins.has(parsed.origin)) {
-			return false;
-		}
-		try {
-			const segments = parsed.pathname
-				.replace(/^\/+/, '')
-				.split('/')
-				.map((segment) => decodeURIComponent(segment));
-			if (segments.some((seg) => seg === '' || seg === '.' || seg === '..' || seg.includes('\0'))) {
-				return false;
-			}
-			key = segments.join('/');
-		} catch {
-			return false;
-		}
-	} else if (key.startsWith('/uploads/')) {
-		key = key.replace(/^\/uploads\//, '');
-	} else if (key.startsWith('/api/media/')) {
-		key = key.replace(/^\/api\/media\//, '');
+	const trimmed = keyOrUrl.trim();
+	if (!trimmed) return false;
+	if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) && !r2) {
+		return false;
 	}
 
-	if (!key || key.includes('\0')) return false;
+	const allowedOrigins = r2 ? await loadAllowedMediaOrigins(r2.publicUrl) : undefined;
+	const key = extractStorageKey(trimmed, allowedOrigins);
+	if (!key) return false;
 
 	if (r2) {
+		if (!isR2DeleteAllowed()) {
+			log.info(`Skipping R2 delete for ${key}: R2_ALLOW_DELETE is disabled`);
+			return false;
+		}
 		try {
 			await r2.client.send(
 				new DeleteObjectCommand({

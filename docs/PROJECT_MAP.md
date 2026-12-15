@@ -5,42 +5,44 @@
 
 ## 1. Масштаб
 
-| Метрика                      |                       Значение | Проверка                                                         |
-| ---------------------------- | -----------------------------: | ---------------------------------------------------------------- |
-| Файлов в `src/`              |                            556 | `find src -type f`                                               |
-| `.svelte`                    |                            272 | `find src -name '*.svelte'`                                      |
-| `.ts`                        |                            281 | `find src -name '*.ts'`                                          |
-| Строк `src/**/*.{ts,svelte}` |                         71 043 | `wc -l` по файлам                                                |
-| Страниц (`+page.svelte`)     |                             30 | `find src/routes -name '+page.svelte'`                           |
-| Файлов `+server.ts`          |                             39 | `find src/routes -name '+server.ts'`                             |
-| HTTP-обработчиков            |                             36 | GET/POST в нескольких файлах                                     |
-| Load-модулей                 |                             28 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |      38 (34 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |               54 (`0000–0053`) | `ls drizzle/*.sql`                                               |
-| Dexie stores                 |                        14 (v7) | `src/lib/client/db/index.ts`                                     |
-| Действий очереди             |                             10 | `SyncItem.action`                                                |
-| Unit-файлов                  |                             56 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                            346 | `grep -rhoE '\b(test\|it)\(' src --include='*.test.ts'`          |
-| E2E-файлов                   |                             10 | `ls e2e/*.e2e.ts`                                                |
-| E2E-тестов                   |      46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
-| UI-каталогов                 |                             29 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
-| UI-`.svelte`                 | 160 (189 файлов, 27 barrel'ов) | `find src/lib/components/ui -name '*.svelte'`                    |
-| Скриптов `package.json`      |                             27 | `Object.keys(scripts).length`                                    |
-| Переменных в `.env.example`  |                             41 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
-| Файлов в `static/`           |                             28 | `find static -type f`                                            |
+| Метрика                      |                      Значение | Проверка                                                         |
+| ---------------------------- | ----------------------------: | ---------------------------------------------------------------- |
+| Файлов в `src/`              |                           580 | `find src -type f`                                               |
+| `.svelte`                    |                           273 | `find src -name '*.svelte'`                                      |
+| `.ts`                        |                           304 | `find src -name '*.ts'`                                          |
+| Строк `src/**/*.{ts,svelte}` |                        76 960 | `find src ... \| wc -l`                                          |
+| Страниц (`+page.svelte`)     |                            31 | `find src/routes -name '+page.svelte'`                           |
+| Файлов `+server.ts`          |                            42 | `find src/routes -name '+server.ts'`                             |
+| HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
+| Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
+| Таблиц БД                    |     41 (37 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |              55 (`0000–0054`) | `ls drizzle/*.sql`                                               |
+| Dexie stores                 |                       14 (v7) | `src/lib/client/db/index.ts`                                     |
+| Действий очереди             |                            11 | `SyncItem.action`                                                |
+| Unit-файлов                  |                            64 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                           379 | `node --import tsx --test "src/**/*.test.ts"`                    |
+| E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
+| E2E-тестов                   |     46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
+| UI-каталогов                 |                            28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
+| UI-`.svelte`                 | 160 (28 каталогов, 27 barrel) | `find src/lib/components/ui -name '*.svelte'`                    |
+| Скриптов `package.json`      |                            27 | `Object.keys(scripts).length`                                    |
+| Переменных в `.env.example`  |                            47 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
+| Файлов в `static/`           |                            27 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
 
 | Путь                                                                         | Назначение                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
-| `drizzle/`                                                                   | 54 миграции `0000–0053` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `drizzle/`                                                                   | 55 миграций `0000–0054` + `meta/` (`_journal.json`)                                                                                                                                                   |
 | `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
-| `dynamic/`                                                                   | Traefik file-provider dev                                                                                                                                                                             |
+| `dynamic/`                                                                   | Traefik file-provider dev (`*.hedgehog-inc.localhost`)                                                                                                                                                |
+| `deploy/paas/`                                                               | Единый Docker Compose для Dokploy / Coolify (`compose.yaml`, `files-proxy`, `.env.{dev,test,prod}.example`)                                                                                           |
+| `deploy/legacy/`                                                             | Стек временного сосуществования старого Nuxt+Go сайта с `X-Robots-Tag: noindex, nofollow`                                                                                                             |
 | `docker/`                                                                    | `init-umami-db.sh`                                                                                                                                                                                    |
 | `assets/appstore-images/`                                                    | Исходные iOS/Android/Windows-иконки; из них пересобираются PWA/Apple/favicon-ассеты                                                                                                                   |
-| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, favicon, `robots.txt`                                                                                                                                      |
+| `static/`                                                                    | Аудио, изображения, видео, QR, PWA-иконки, favicon (27 файлов; `robots.txt` динамический)                                                                                                             |
 | `server.js`                                                                  | Production HTTP: gzip, cache-заголовки, graceful shutdown                                                                                                                                             |
 | `Dockerfile` / `Dockerfile.test`                                             | Production / Playwright-образ                                                                                                                                                                         |
 | `compose.yaml`, `compose.dev.yml`, `compose.prod.yml`, `compose.test.yml`    | Инфраструктура                                                                                                                                                                                        |
@@ -52,46 +54,48 @@
 
 ## 3. Страницы (30)
 
-| URL                          | Файлы                                                                    | SSR             | Данные                                                                                                | Возможности                                                                                                                                                                                                                                                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                          | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `books`                                                                                               | Витрина, `?book=`, видео-фон opt-in                                                                                                                                                                                                                                                                                 |
-| `/books`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | книги + counts                                                                                        | Каталог без поиска; считаются только опубликованные главы                                                                                                                                                                                                                                                           |
-| `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список с сохранением вида, сортировка томов, OG, фоновый sync; 404                                                                                                                                                                                                                                            |
-| `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal; иллюстрации сгруппированы по главам, скрыты до таймкода/клика, есть свитчер «Показать все»; лайки и часы — до 1 знака                                                                                       |
-| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Локальная страница; после logout данные очищаются. Поиск, фильтры, сортировка, пагинация, play, редактор, delete, share/public link                                                                                                                                                                                 |
-| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Серверный guard → `/auth`; группировка по дням, пагинация, play, полная очистка                                                                                                                                                                                                                                     |
-| `/downloads`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`; replay ids из `broadcasts`                | Серверный guard → `/auth`; очередь, сохранённые тома, удаление с предупреждением о чатах                                                                                                                                                                                                                            |
-| `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Доступна гостю; seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                                                                                                                                                                                                             |
-| `/profile`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | subscription, session, accounts                                                                       | Карточка подписки, link/unlink, удаление                                                                                                                                                                                                                                                                            |
-| `/subscription`              | `+page.svelte`, `+page.server.ts`                                        | да, БД          | subscriptions, sources, events, price notices/settings, donations                                     | Гость видит CTA, цену дня и витрину преимуществ; статус, дата окончания, баланс/нехватка до дня, преимущества, Boosty, донаты, история, цена, уведомления, `?/check`, `?/dismissNotice`                                                                                                                             |
-| `/auth`                      | `+page.svelte`                                                           | каркас          | better-auth                                                                                           | Telegram/Discord, ошибки, safe `from`                                                                                                                                                                                                                                                                               |
-| `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                                                                                                                                                                                                                                   |
-| `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты (3 цвета, пустые подписи), крипто-кошельки (3 цвета), Telegram Wallet, Walt; блок «Кошелёк» скрыт без Telegram/крипто-способов; QR                                                                                                                                                                    |
-| `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»                                                                                                                                                                                                                       |
-| `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                                                                                                                                                                                                                                           |
-| `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published, host fields                                                                           | Список эфиров/записей, вкладки «Все/Официальные/Сообщество» + `?scope=`; кнопка создания видна авторизованным, без подписки — баннер; создание/управление только с активной подпиской                                                                                                                               |
-| `/broadcasts/new`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | books/volumes/chapters (published), host fields                                                       | Создание/редактирование своей трансляции; каскад «книга → том → глава», версия озвучки, drag&drop или готовая обложка R2 по политике `broadcastCoverUploads`; редирект на список                                                                                                                                    |
-| `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress, host bookmarks                                      | Live/scheduled/replay; ведущий управляет плеером, слушатель — только локально; вкладки «Чат/Инфо/Закладки» (`?tab=`/`?ltab=`), end в шапке чата/«Инфо»; чат, реакции, иллюстрации, OG                                                                                                                               |
-| `/admin`                     | `+layout.server.ts`, `+layout.svelte`, `+page.server.ts`, `+page.svelte` | да, БД          | counts, recent, active subscribers                                                                    | Dev self-promote                                                                                                                                                                                                                                                                                                    |
-| `/admin/analytics`           | `+page.server.ts`, `+page.svelte`                                        | да, БД          | listening + revenue                                                                                   | 30 дней, top-5, сессии, донаты, Umami                                                                                                                                                                                                                                                                               |
-| `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, визуальная рамка фона, nullable volume number, badge/sort, query-состояние, автоскролл к выбранному тому; edit-формы сохраняются автосохранением без кнопки, тайминги иллюстраций — ползунок + таймкод, дата/время — модальный календарь с часами/минутами справа |
-| `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers, site_settings                                                          | Создание, старт/конец/публикация, удаление, статистика; фильтр `?filter=`; флаги `broadcastViewAll/broadcastCreateAll/broadcastCoverUploads`                                                                                                                                                                        |
-| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, «Реклама», позиции фона главной, лимиты загрузки image/audio/video/document; автосохранение и toast                                                                                                                           |
-| `/admin/subscriptions`       | `+page.server.ts`, `+page.svelte`                                        | да, БД          | subscriptions, subscription_settings                                                                  | Цена дня, автоподписка новым пользователям; выдача конкретному пользователю — в `/admin/users`                                                                                                                                                                                                                      |
-| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations                                                       | Роли (бейдж в карточке), подписки, донаты, аудит; фильтры/сортировка/выбранный пользователь в query                                                                                                                                                                                                                 |
-| `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                                                                                                                                                                                                                               |
-| `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                                                                                                                                                                                                                                        |
+| URL                          | Файлы                                                                    | SSR             | Данные                                                                                                | Возможности                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `books`                                                                                               | Витрина, `?book=`, видео-фон opt-in                                                                                                                                                                                                                                                                                                             |
+| `/books`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | книги + counts                                                                                        | Каталог без поиска; считаются только опубликованные главы                                                                                                                                                                                                                                                                                       |
+| `/books/[bookId]`            | `+page.svelte`, `+page.server.ts`, `+layout.ts`                          | да, БД + Dexie  | книга/тома                                                                                            | Сетка/список с сохранением вида, сортировка томов, OG, фоновый sync; 404                                                                                                                                                                                                                                                                        |
+| `/books/[bookId]/[volumeId]` | `+page.svelte`, `+page.server.ts`, `+page.ts`                            | да, БД + Dexie  | книга, тома, опубликованные главы, иллюстрации и тайминги, версии, лайки, серверный прогресс, support | Табы главы/закладки/иллюстрации/обсуждение, версия, `?chapter=&version=&tab=`, плеер, completion modal; иллюстрации сгруппированы по главам, скрыты до таймкода/клика, есть свитчер «Показать все»; лайки и часы — до 1 знака                                                                                                                   |
+| `/bookmarks`                 | `+page.svelte`                                                           | каркас          | Dexie + broadcast-метаданные                                                                          | Локальная страница; после logout данные очищаются. Поиск, фильтры, сортировка, пагинация, play, редактор, delete, share/public link                                                                                                                                                                                                             |
+| `/history`                   | `+page.svelte`                                                           | каркас          | Dexie `history` (сессии прослушивания; fallback — `progress`)                                         | Серверный guard → `/auth`; группировка по дням, пагинация, play, полная очистка                                                                                                                                                                                                                                                                 |
+| `/downloads`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | Dexie `downloads`, `chapters`, `volumes`, `broadcastChats`; replay ids из `broadcasts`                | Доступна гостям (без guard); очередь, сохранённые тома, удаление с предупреждением о чатах                                                                                                                                                                                                                                                      |
+| `/settings`                  | `+page.svelte`, `settings-helpers.ts`                                    | каркас          | localStorage, Dexie, manager                                                                          | Доступна гостю; seek step, rate, auto-advance, wake lock, зеркала из БД, кэш/OPFS, sync                                                                                                                                                                                                                                                         |
+| `/profile`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД + каркас | subscription, session, accounts                                                                       | Карточка подписки, link/unlink, удаление                                                                                                                                                                                                                                                                                                        |
+| `/subscription`              | `+page.svelte`, `+page.server.ts`                                        | да, БД          | subscriptions, sources, events, price notices/settings, donations                                     | Гость видит CTA, цену дня и витрину преимуществ; статус, дата окончания, баланс/нехватка до дня, преимущества, Boosty, донаты, история, цена, уведомления, `?/check`, `?/dismissNotice`                                                                                                                                                         |
+| `/auth`                      | `+page.svelte`                                                           | каркас          | better-auth                                                                                           | Telegram/Discord, ошибки, safe `from`                                                                                                                                                                                                                                                                                                           |
+| `/community`                 | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Соцсети и преимущества из админки                                                                                                                                                                                                                                                                                                               |
+| `/support`                   | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`                                                                                     | Boosty, карты (3 цвета, пустые подписи), крипто-кошельки (3 цвета), Telegram Wallet, Walt; блок «Кошелёк» скрыт без Telegram/крипто-способов; QR                                                                                                                                                                                                |
+| `/donors`                    | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `donation_ledger`, `user`, `site_settings.features`                                                   | Топ донаторов (всё время / 30 дней), приватность сумм, лимит мест или режим «без ограничения»                                                                                                                                                                                                                                                   |
+| `/about`                     | `+page.svelte`, `+page.server.ts`                                        | да, БД          | `site_pages.data`, `translators`                                                                      | Автор, разработчики, переводчики, аватары                                                                                                                                                                                                                                                                                                       |
+| `/broadcasts`                | `+page.svelte`, `+page.server.ts`                                        | да, БД          | live/published, host fields                                                                           | Список эфиров/записей, вкладки «Все/Официальные/Сообщество» + `?scope=`; кнопка создания видна авторизованным, без подписки — баннер; создание/управление только с активной подпиской                                                                                                                                                           |
+| `/broadcasts/new`            | `+page.svelte`, `+page.server.ts`                                        | да, БД          | books/volumes/chapters (published), host fields                                                       | Создание/редактирование своей трансляции; каскад «книга → том → глава», версия озвучки, drag&drop или готовая обложка R2 по политике `broadcastCoverUploads`; редирект на список                                                                                                                                                                |
+| `/broadcasts/[id]`           | `+page.svelte`, `+page.server.ts`                                        | да, БД + client | broadcast, messages, images, listeners, progress, host bookmarks                                      | Live/scheduled/replay; ведущий управляет плеером, слушатель — только локально; вкладки «Чат/Инфо/Закладки» (`?tab=`/`?ltab=`), end в шапке чата/«Инфо»; чат, реакции, иллюстрации, OG                                                                                                                                                           |
+| `/admin`                     | `+layout.server.ts`, `+layout.svelte`, `+page.server.ts`, `+page.svelte` | да, БД          | counts, recent, active subscribers                                                                    | Dev self-promote                                                                                                                                                                                                                                                                                                                                |
+| `/admin/analytics`           | `+page.server.ts`, `+page.svelte`                                        | да, БД          | listening + revenue                                                                                   | 30 дней, top-5, сессии, донаты, Umami                                                                                                                                                                                                                                                                                                           |
+| `/admin/content`             | `+page.server.ts`, `+page.svelte`                                        | да, БД          | книги, тома, главы, версии, иллюстрации, тайминги, broadcasts.coverUrl                                | 13 actions, published, R2 picker, media lightbox, визуальная рамка фона, nullable volume number, badge/sort, query-состояние, автоскролл к выбранному тому, SQL-пагинация по 50 (>100); edit-формы сохраняются автосохранением без кнопки, тайминги иллюстраций — ползунок + таймкод, дата/время — модальный календарь с часами/минутами справа |
+| `/admin/broadcasts`          | `+page.server.ts`, `+page.svelte`                                        | да, БД          | broadcasts, chapters, viewers, site_settings                                                          | Создание, старт/конец/публикация, удаление, статистика; фильтр `?filter=`; флаги `broadcastViewAll/broadcastCreateAll/broadcastCoverUploads`                                                                                                                                                                                                    |
+| `/admin/site`                | `+page.server.ts`, `+page.svelte`                                        | да, БД          | site_pages, translators, site_settings, user                                                          | Тексты страниц, поддержка, соцсети, переводчики, медиа-прокси, зеркала, feedback URL, «Реклама», позиции фона главной, лимиты загрузки image/audio/video/document; автосохранение и toast                                                                                                                                                       |
+| `/admin/subscriptions`       | `+page.server.ts`, `+page.svelte`                                        | да, БД          | subscriptions, subscription_settings                                                                  | Цена дня, автоподписка новым пользователям; выдача конкретному пользователю — в `/admin/users`                                                                                                                                                                                                                                                  |
+| `/admin/users`               | `+page.server.ts`, `+page.svelte`                                        | да, БД          | user, account, subscriptions, events, donations                                                       | Роли (бейдж в карточке), подписки, донаты, аудит; фильтры, SQL-пагинация по 25 и выбор пользователя в query                                                                                                                                                                                                                                     |
+| `/admin/users/integrations`  | `+page.server.ts`, `+page.svelte`                                        | да, БД          | Telegram/Discord API                                                                                  | Статус, webhook, роли                                                                                                                                                                                                                                                                                                                           |
+| `/admin/errors`              | `+page.server.ts`, `+page.svelte`                                        | да, БД          | `app_error_logs`, `user`                                                                              | Журнал серверных и клиентских ошибок: дедуп-отпечатки, счётчик повторов, фильтры (открытые/решённые, источник), разбор/очистка                                                                                                                                                                                                                  |
+| `/admin/[legacy]`            | `+page.server.ts`, `+page.svelte`                                        | 303             | —                                                                                                     | Редирект на `/admin/content`                                                                                                                                                                                                                                                                                                                    |
 
 Особые маршруты:
 
 - `/feedback` — `+server.ts`, 302 на `safeFeedbackTarget(about.data.feedbackUrl)` (http/https/tg).
 - `/health` — `select 1`.
+- `/robots.txt` — динамическая выдача (`Disallow: /` при `DISALLOW_INDEXING=true`, стандартные правила в `prod`).
 - `/sitemap.xml` — книги/тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
 
 ### 3.1. Защита маршрутов
 
-- Серверный guard в `hooks.server.ts` для `/history`, `/downloads`, `/admin`,
+- Серверный guard в `hooks.server.ts` для `/history`, `/admin`,
   `/broadcasts/new`; гость получает `303 /auth?from=...`.
   `/subscription` доступна гостю как CTA-страница.
 - `/profile` защищён клиентским guard после разрешения сессии; при logout
@@ -106,11 +110,10 @@
 `books/[bookId]/[volumeId]`, `broadcasts`, `broadcasts/new`,
 `broadcasts/[id]`, `community`, `donors`, `downloads`, `profile`, `subscription`,
 `support`; `admin` layout/page, `admin/analytics`, `admin/broadcasts`,
-`admin/content`, `admin/site`, `admin/users`, `admin/users/integrations`,
-`admin/subscriptions`,
-`admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
+`admin/content`, `admin/errors`, `admin/site`, `admin/users`, `admin/users/integrations`,
+`admin/subscriptions`, `admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
-## 4. API (34 файла, 41 обработчик)
+## 4. API (42 файла `+server.ts`)
 
 ### 4.1. Контент, пользователь, служебное
 
@@ -118,14 +121,15 @@
 | ----------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/books`                    | нет              | —                                                                                                                               | Все книги, `created_at DESC`, без кэша                                                                              |
 | `GET /api/books/[bookId]`           | нет              | —                                                                                                                               | Дерево книги; только `chapters.published=true`; ETag SHA1; 304/404; `public, max-age=0, must-revalidate`            |
-| `GET /api/user/sync`                | обязательна      | —                                                                                                                               | Личные лайки/прогресс/закладки/история (≤500 записей); `isNewUser`; `private, no-store`                             |
-| `POST /api/user/sync`               | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                                                                                  | counts, `skipped/rejected/errors`; 400/413/429/500                                                                  |
-| `POST /api/user/delete`             | обязательна      | `Origin`/`Sec-Fetch-Site`                                                                                                       | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся                    |
+| `GET /api/user/sync`                | обязательна      | —                                                                                                                               | Личные лайки/прогресс/закладки (с маппингом чужих ID)/история/preferences (≤500 записей); `isNewUser`; `no-store`   |
+| `POST /api/user/sync`               | обязательна      | body ≤1 МиБ; массивы ≤100; 120/мин; транзакция                                                                                  | counts, `bookmarkIdMap`, `skipped/rejected/errors`; 400/413/429/500                                                 |
+| `POST /api/user/delete`             | обязательна      | `Origin`/`Sec-Fetch-Site`; 3/час                                                                                                | Удаляет user, сессии, обнуляет ссылки админа; аналитика и донаты обезличиваются; cookie чистятся                    |
 | `GET /api/user/delete`              | —                | —                                                                                                                               | 405                                                                                                                 |
-| `POST /api/user/progress/clear`     | обязательна      | —                                                                                                                               | Удаляет `listening_progress`; `private, no-store`                                                                   |
+| `POST /api/user/progress/clear`     | обязательна      | 10/мин                                                                                                                          | Удаляет `listening_progress`; `private, no-store`                                                                   |
 | `POST /api/user/privacy`            | обязательна      | —                                                                                                                               | Обновляет `user.show_in_donors_list` / `show_donation_amount`; `private, no-store`                                  |
-| `POST /api/user/history/clear`      | обязательна      | —                                                                                                                               | Удаляет `listening_history`; `private, no-store`                                                                    |
+| `POST /api/user/history/clear`      | обязательна      | 10/мин                                                                                                                          | Удаляет `listening_history`; `private, no-store`                                                                    |
 | `POST /api/analytics/listen`        | гость допустим   | batch ≤100; 60/мин; 1..300 с; окно `startedAt`                                                                                  | Частичный приём, `accepted/rejected`                                                                                |
+| `POST /api/client-errors`           | гость допустим   | `isTrustedRequest`; 10/мин на IP; 4 КиБ стек                                                                                    | Дедуп-логирование клиентских JS/Promise/SW ошибок в `app_error_logs`; 204/400/429                                   |
 | `GET /api/offline/manifest`         | нет              | —                                                                                                                               | Страницы, книги/тома/главы-метаданные, изображения, видео, аудио завершения; `private, no-store`; админка исключена |
 | `GET /api/volumes/[volumeId]/stats` | нет              | —                                                                                                                               | Общие лайки глав и прослушанные секунды тома; `chapterLikes` для списка; `public, max-age=5`                        |
 | `GET/POST /api/user/wallets`        | да               | —                                                                                                                               | Привязка TON-кошельков только после ton_proof; raw-адрес уникален; скан донатов только по verified_at               |
@@ -138,35 +142,37 @@
 
 ### 4.2. Трансляции
 
-| Метод и путь                                       | Auth          | Ограничения                                    | Ответ                                                      |
-| -------------------------------------------------- | ------------- | ---------------------------------------------- | ---------------------------------------------------------- |
-| `GET /api/broadcasts/active`                       | нет           | —                                              | Текущая/ближайшая трансляция, listeners, serverNow         |
-| `GET /api/broadcasts/[id]/state`                   | user + доступ | —                                              | Состояние, сообщения, изображения, listeners, participants |
-| `GET /api/broadcasts/[id]/bookmarks`               | user + доступ | —                                              | Закладки ведущего для полосы прогресса                     |
-| `GET /api/broadcasts/[id]/status`                  | нет           | —                                              | `{exists:true}`/404; для очистки плеера                    |
-| `GET/POST /api/broadcasts/[id]/progress`           | user + доступ | позиция clamp                                  | Replay/live прогресс                                       |
-| `POST /api/broadcasts/[id]/heartbeat`              | user + доступ | только live                                    | Presence, listeners                                        |
-| `POST /api/broadcasts/[id]/leave`                  | user          | —                                              | Отметка выхода                                             |
-| `POST /api/broadcasts/[id]/view`                   | user + доступ | live/replay                                    | Просмотр                                                   |
-| `POST /api/broadcasts/[id]/messages`               | user + доступ | 500 симв.; 5/10 с; allowlist ссылок; reply/tag | Сообщение                                                  |
-| `GET /api/broadcasts/[id]/messages`                | user + доступ | page 30, `before`                              | История                                                    |
-| `POST /api/broadcasts/[id]/reactions`              | user + доступ | 👍/❤️/🔥/😂; только live; не своё              | Toggle + counts                                            |
-| `POST /api/broadcasts/[id]/host`                   | host/admin    | start/end/seek/illustration/chat               | Управление своей трансляцией                               |
-| `DELETE /api/broadcasts/[id]/messages/[messageId]` | host/admin    | —                                              | Удаление сообщения                                         |
+| Метод и путь                                       | Auth          | Ограничения                                                                 | Ответ                                                      |
+| -------------------------------------------------- | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/broadcasts/active`                       | нет           | —                                                                           | Текущая/ближайшая трансляция, listeners, serverNow         |
+| `GET /api/broadcasts/[id]/state`                   | user + доступ | —                                                                           | Состояние, сообщения, изображения, listeners, participants |
+| `GET /api/broadcasts/[id]/bookmarks`               | user + доступ | —                                                                           | Закладки ведущего для полосы прогресса                     |
+| `GET /api/broadcasts/[id]/status`                  | нет           | —                                                                           | `{exists:true}`/404; для очистки плеера                    |
+| `GET/POST /api/broadcasts/[id]/progress`           | user + доступ | позиция clamp                                                               | Replay/live прогресс                                       |
+| `POST /api/broadcasts/[id]/heartbeat`              | user + доступ | только live                                                                 | Presence, listeners                                        |
+| `POST /api/broadcasts/[id]/leave`                  | user          | —                                                                           | Отметка выхода                                             |
+| `POST /api/broadcasts/[id]/view`                   | user + доступ | live/replay                                                                 | Просмотр                                                   |
+| `POST /api/broadcasts/[id]/messages`               | user + доступ | 500 симв.; 5/10 с; allowlist ссылок; reply/tag                              | Сообщение                                                  |
+| `GET /api/broadcasts/[id]/messages`                | user + доступ | page 30, `before`                                                           | История                                                    |
+| `POST /api/broadcasts/[id]/reactions`              | user + доступ | 👍/❤️/🔥/😂; только live; не своё                                           | Toggle + counts                                            |
+| `POST /api/broadcasts/[id]/host`                   | host/admin    | start/end/seek/illustration/chat/slow_mode/pin/unpin/mute/unmute/purge_user | Модерация и управление эфиром                              |
+| `DELETE /api/broadcasts/[id]/messages/[messageId]` | host/admin    | soft-delete (`deleted_at`, `deleted_by`)                                    | Удаление сообщения                                         |
 
 Доступ: `isAdminRole(role)` (admin/author) или активная подписка. Чат —
 live/replay с `chatEnabled`, а для scheduled открывается за 1 час до старта.
 
 ### 4.3. Админ/интеграции
 
-| Метод и путь                           | Auth                                 | Назначение                                                                  |
-| -------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------- |
-| `GET /api/admin/integrations`          | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                           |
-| `GET /api/admin/r2/files`              | `requireAdmin`                       | Библиотека R2: type=image/audio/video/document, cursor, `maxBytes`          |
-| `POST /api/admin/r2/files`             | `requireAdmin`                       | Загрузка в R2; лимиты из `site_settings.uploads` (1–2048 МБ на тип)         |
-| `POST /api/telegram/webhook`           | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                             |
-| `POST /api/link-preview`               | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ |
-| `GET /api/chapters/[id]/illustrations` | нет (admin видит и неопубликованные) | Тайминги иллюстраций главы                                                  |
+| Метод и путь                           | Auth                                 | Назначение                                                                                        |
+| -------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/integrations`          | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                 |
+| `GET /api/admin/r2/files`              | `requireAdmin`                       | Библиотека R2: type=image/audio/video/document, cursor, `maxBytes`                                |
+| `POST /api/admin/r2/files`             | `requireAdmin`                       | Загрузка в R2; лимиты из `site_settings.uploads` (1–2048 МБ на тип)                               |
+| `GET /api/admin/r2/orphans`            | `requireFullAdmin`                   | Превью неиспользуемых файлов (`avatars/` и `broadcasts/`, старше 24 ч) в R2/локальном хранилище   |
+| `POST /api/admin/r2/orphans`           | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`avatars/` и `broadcasts/`, старше 24 ч); CSRF `isTrustedRequest` |
+| `POST /api/telegram/webhook`           | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                   |
+| `POST /api/link-preview`               | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                       |
+| `GET /api/chapters/[id]/illustrations` | нет (admin видит и неопубликованные) | Тайминги иллюстраций главы                                                                        |
 
 ### 4.1. Публичные ссылки на фрагменты (clips)
 
@@ -182,38 +188,43 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ## 5. Серверные модули
 
-| Файл                                | Ответственность                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `src/hooks.server.ts`               | seed; auth → locals; блокировка аккаунта; rate limit admin/API; CSP/security; метрики |
-| `src/lib/server/auth.ts`            | better-auth: Telegram OIDC + Discord, linking, subscription hooks, IPv4/retry, secret |
-| `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                      |
-| `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                       |
-| `db/schema.ts`                      | 34 доменных таблиц + relations                                                        |
-| `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                |
-| `db/seed.ts`                        | 2 книги/4 тома/10 глав/4 иллюстрации; `published:true`                                |
-| `db/errors.ts`                      | `isUniqueViolation` (23505)                                                           |
-| `broadcasts.ts`                     | Состояние live/replay, доступ, слушатели, чат, реакции, иллюстрации, прогресс, кэши   |
-| `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                  |
-| `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                    |
-| `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                            |
-| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                |
-| `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                   |
-| `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                    |
-| `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                        |
-| `subscriptions/ledger.ts`           | `donorKey`, idempotency                                                               |
-| `subscription-access.ts`            | `canCreateCommunityBroadcast` / `canManageCommunityBroadcast` с учётом срока подписки |
-| `ton-address.ts`                    | Raw/friendly TON-адреса, валидация                                                    |
-| `site-content.ts`                   | Страницы about/support/community, переводчики, sanitize, defaults                     |
-| `crypto-donations.ts`               | Сканер TON-переводов на адреса поддержки → `donation_ledger`, memo → note             |
-| `site-settings.ts`                  | `site_settings` media/mirrors/uploads/features, direct URL                            |
-| `integrations/status.ts`            | Статус Telegram/Discord                                                               |
-| `telegram/api.ts`, `discord/api.ts` | Bot API клиенты                                                                       |
-| `og-preview.ts`                     | SSRF-safe OG-парсер                                                                   |
-| `feedback.ts`                       | safe redirect                                                                         |
-| `storage/r2.ts`                     | R2, sharp/WebP/blurhash, media library, document, configurable maxBytes, delete       |
-| `metrics.ts`                        | Prometheus-счётчики                                                                   |
-| `analytics/stats.ts`                | Даты, ID, валидация                                                                   |
-| `logger.ts`                         | `createLogger`                                                                        |
+| Файл                                | Ответственность                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/hooks.server.ts`               | seed; auth → locals; блокировка аккаунта; `X-Robots-Tag`; rate limit admin/API; CSP/security; `recordAppError`; метрики                                      |
+| `src/lib/server/auth.ts`            | better-auth: Telegram OIDC + Discord, `cookiePrefix`/`cookieDomain`, trusted proxy IP, linking, subscription hooks                                           |
+| `src/lib/server/auth-cookies.ts`    | Очистка и определение сессионных cookie с учётом `BETTER_AUTH_COOKIE_PREFIX` и `BETTER_AUTH_COOKIE_DOMAIN`                                                   |
+| `src/lib/server/bookmark-id.ts`     | Проверка и безопасная перегенерация конфликтующих ID закладок при синхронизации                                                                              |
+| `src/lib/server/robots.ts`          | Генерация `/robots.txt` с учётом `DISALLOW_INDEXING`                                                                                                         |
+| `src/lib/server/error-logs.ts`      | Дедуплицированная запись серверных и клиентских ошибок в `app_error_logs` (`error-log-utils.ts` для чистых правил)                                           |
+| `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                                                                                             |
+| `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                                                                                              |
+| `db/schema.ts`                      | 37 доменных таблиц + relations                                                                                                                               |
+| `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                                                                                       |
+| `db/seed.ts`                        | 2 книги/4 тома/10 глав/4 иллюстрации; `published:true`                                                                                                       |
+| `db/errors.ts`                      | `isUniqueViolation` (23505)                                                                                                                                  |
+| `broadcasts.ts`                     | Состояние live/replay, доступ, слушатели, чат, реакции, иллюстрации, прогресс, кэши                                                                          |
+| `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                                                                                         |
+| `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                                                                                           |
+| `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                                                                                                   |
+| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                                                                                       |
+| `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                                                                                          |
+| `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                                                                                           |
+| `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                                                                                               |
+| `subscriptions/ledger.ts`           | `donorKey`, idempotency                                                                                                                                      |
+| `subscription-access.ts`            | `canCreateCommunityBroadcast` / `canManageCommunityBroadcast` с учётом срока подписки                                                                        |
+| `ton-address.ts`                    | Raw/friendly TON-адреса, валидация                                                                                                                           |
+| `site-content.ts`                   | Страницы about/support/community, переводчики, sanitize, defaults                                                                                            |
+| `crypto-donations.ts`               | Сканер TON-переводов на адреса поддержки → `donation_ledger`, memo → note                                                                                    |
+| `site-settings.ts`                  | `site_settings` media/mirrors/uploads/features, direct URL                                                                                                   |
+| `integrations/status.ts`            | Статус Telegram/Discord                                                                                                                                      |
+| `telegram/api.ts`, `discord/api.ts` | Bot API клиенты                                                                                                                                              |
+| `og-preview.ts`                     | SSRF-safe OG-парсер                                                                                                                                          |
+| `feedback.ts`                       | safe redirect                                                                                                                                                |
+| `storage/r2.ts`                     | R2, sharp/WebP/blurhash, media library, document, configurable maxBytes, delete                                                                              |
+| `storage/r2-orphans.ts`             | Проверка ссылок по нормализованному ключу (`deleteUnusedStorageMedia`), lifecycle аватаров/обложек трансляций и очистка осиротевших `avatars/`/`broadcasts/` |
+| `metrics.ts`                        | Prometheus-счётчики                                                                                                                                          |
+| `analytics/stats.ts`                | Даты, ID, валидация                                                                                                                                          |
+| `logger.ts`                         | `createLogger`                                                                                                                                               |
 
 ## 6. Клиентские модули
 
@@ -222,7 +233,9 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 `client/db/index.ts` (Dexie v7, 14 stores), `hydrate.ts`, `syncState.ts`,
 `useLiveQuery.svelte.ts`; `services/{syncService,syncPolicy,mappers,likeService,
 bookmarkService,bookmarkSync,progressSync,historyService,historyPolicy,
-listeningTracker,broadcastProgressSync,guestAdoption}`.
+listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
+`client/ui-cookies.ts` (parent-domain SSR cookies темы/сайдбара),
+`client/legacy-cleanup.ts` (одноразовая очистка остатков Nuxt PWA).
 
 ### 6.2. Трансляции
 
@@ -286,14 +299,15 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 - UI: 28 каталогов, 157 `.svelte`, 27 barrel'ов; новые brand-icons (Bitcoin,
   Ethereum, Github, Gram, Tether, Tron, Vk, Xaut); корневого `ui/index.ts` нет.
 
-## 8. База данных (38 таблиц)
+## 8. База данных (41 таблица)
 
-### 8.1. Контент и активность (14)
+### 8.1. Контент, пользователь и активность (16)
 
 `books`, `volumes`, `chapters` (+ `published`), `audio_versions`,
 `chapter_audio_versions`, `illustrations`, `chapter_illustrations`,
 `listening_progress`, `listening_history`, `volume_likes`, `chapter_likes`,
-`bookmarks`, `listening_sessions`, `daily_listening_stats`.
+`bookmarks`, `listening_sessions`, `daily_listening_stats`, `user_preferences`,
+`app_error_logs`.
 
 Ключевые изменения:
 
@@ -320,17 +334,18 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 - `translators`: id, name, role, description, url, links jsonb, user_id FK SET NULL,
   enabled, sort_order, timestamps.
 
-### 8.3. Трансляции (7)
+### 8.3. Трансляции (8)
 
-| Таблица                   | Колонки                                                                                                                                                                                                                                                                                                                  | Ключи                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `broadcasts`              | id 36, chapter_id FK, title, description, cover_url, cover_blurhash, scheduled_start_at, started_at, ended_at, save_recording, publish_after_end, chat_enabled, published_at, created_by, host_user_id, playback_position_seconds, playback_updated_at, playback_playing, active_illustration_id, version_id, timestamps | PK; idx chapter/start/published/host |
-| `broadcast_messages`      | id 36, broadcast_id FK, user_id FK SET NULL, body, offset_seconds, reply_to_id/name/body, link_url/title/description/image, tagged_illustration_ids jsonb, created_at                                                                                                                                                    | idx(broadcast, created_at)           |
-| `broadcast_listeners`     | broadcast_id, user_id, joined_at, last_seen_at, left_at                                                                                                                                                                                                                                                                  | PK(broadcast,user); idx last_seen    |
-| `broadcast_illustrations` | id, broadcast_id, illustration_id, show_at_seconds int, sort_order                                                                                                                                                                                                                                                       | unique; **legacy/unused** после 0033 |
-| `broadcast_reactions`     | message_id, user_id, emoji, created_at                                                                                                                                                                                                                                                                                   | PK(message,user,emoji)               |
-| `broadcast_views`         | id, broadcast_id, user_id SET NULL, kind, started_at, last_seen_at                                                                                                                                                                                                                                                       | idx broadcast/start, user/kind       |
-| `broadcast_progress`      | user_id, broadcast_id, kind live/replay, position_seconds, is_completed, updated_at                                                                                                                                                                                                                                      | PK(user,broadcast); idx              |
+| Таблица                   | Колонки                                                                                                                                                                                                                                                                                                                                                             | Ключи                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `broadcasts`              | id 36, chapter_id FK, title, description, cover_url, cover_blurhash, scheduled_start_at, started_at, ended_at, save_recording, publish_after_end, chat_enabled, chat_slow_mode_seconds, pinned_message_id, published_at, created_by, host_user_id, playback_position_seconds, playback_updated_at, playback_playing, active_illustration_id, version_id, timestamps | PK; idx chapter/start/published/host       |
+| `broadcast_messages`      | id 36, broadcast_id FK, user_id FK SET NULL, body, offset_seconds, reply_to_id/name/body, link_url/title/description/image, tagged_illustration_ids jsonb, deleted_at, deleted_by, created_at                                                                                                                                                                       | idx(broadcast, created_at), active partial |
+| `broadcast_chat_mutes`    | broadcast_id FK, user_id FK, muted_by FK SET NULL, expires_at, reason, created_at                                                                                                                                                                                                                                                                                   | PK(broadcast,user); idx broadcast          |
+| `broadcast_listeners`     | broadcast_id, user_id, joined_at, last_seen_at, left_at                                                                                                                                                                                                                                                                                                             | PK(broadcast,user); idx last_seen          |
+| `broadcast_illustrations` | id, broadcast_id, illustration_id, show_at_seconds int, sort_order                                                                                                                                                                                                                                                                                                  | unique; **legacy/unused** после 0033       |
+| `broadcast_reactions`     | message_id, user_id, emoji, created_at                                                                                                                                                                                                                                                                                                                              | PK(message,user,emoji)                     |
+| `broadcast_views`         | id, broadcast_id, user_id SET NULL, kind, started_at, last_seen_at                                                                                                                                                                                                                                                                                                  | idx broadcast/start, user/kind             |
+| `broadcast_progress`      | user_id, broadcast_id, kind live/replay, position_seconds, is_completed, updated_at                                                                                                                                                                                                                                                                                 | PK(user,broadcast); idx                    |
 
 ### 8.4. Подписки (8)
 
@@ -350,50 +365,51 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 `user` (role `user|admin|author`, `include_in_stats`), `session`, `account`
 (индекс provider+account), `verification`.
 
-### 8.6. Миграции (52)
+### 8.6. Миграции (55)
 
 `0000–0014` — базовая часть (15 миграций): схема, провайдеры, listening/
 analytics, версии озвучки, видео/порядок/главная; `0005` — no-op.
 
-| Миграция | Содержимое                                                                                      |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account)      |
-| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                             |
-| `0017`   | revoked/blocked поля                                                                            |
-| `0018`   | donation_ledger                                                                                 |
-| `0019`   | user.include_in_stats                                                                           |
-| `0020`   | analytics user_id → ON DELETE SET NULL                                                          |
-| `0021`   | site_pages, translators                                                                         |
-| `0022`   | site_pages.data                                                                                 |
-| `0023`   | translators.links                                                                               |
-| `0024`   | translators.enabled                                                                             |
-| `0025`   | translators.user_id                                                                             |
-| `0026`   | site_settings                                                                                   |
-| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views           |
-| `0028`   | broadcast_reactions                                                                             |
-| `0029`   | broadcasts.cover_blurhash                                                                       |
-| `0030`   | OG-превью в сообщениях                                                                          |
-| `0031`   | reply_to_*                                                                                      |
-| `0032`   | tagged_illustration_ids                                                                         |
-| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                     |
-| `0034`   | broadcast_progress                                                                              |
-| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                        |
-| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                     |
-| `0037`   | `listening_history` (сессии прослушивания)                                                      |
-| `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                         |
-| `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`                   |
-| `0042`   | `broadcast_messages.offset_seconds`                                                             |
-| `0043`   | `broadcasts.version_id`                                                                         |
-| `0044`   | `volumes.badge_label` — необязательная метка тома                                               |
-| `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов                |
-| `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                            |
-| `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                        |
-| `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                             |
-| `0049`   | `chapters.part_order` — явный порядок частей                                                    |
-| `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                                   |
-| `0051`   | `subscription_settings.auto_grant_new_users` / `auto_grant_days` — подписка новым пользователям |
-| `0052`   | `user_crypto_wallets.verified_at` — подтверждение владения кошельком через ton_proof            |
-| `0052`   | `user_crypto_wallets.verified_at` — подтверждение владения кошельком через ton_proof            |
+| Миграция | Содержимое                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `0015`   | subscriptions, subscription_sources, subscription_events, индекс account(provider,account)                |
+| `0016`   | price settings/changes/notices, `subscription_events.price_per_day`                                       |
+| `0017`   | revoked/blocked поля                                                                                      |
+| `0018`   | donation_ledger                                                                                           |
+| `0019`   | user.include_in_stats                                                                                     |
+| `0020`   | analytics user_id → ON DELETE SET NULL                                                                    |
+| `0021`   | site_pages, translators                                                                                   |
+| `0022`   | site_pages.data                                                                                           |
+| `0023`   | translators.links                                                                                         |
+| `0024`   | translators.enabled                                                                                       |
+| `0025`   | translators.user_id                                                                                       |
+| `0026`   | site_settings                                                                                             |
+| `0027`   | chapters.published (backfill true), broadcasts/messages/listeners/illustrations/views                     |
+| `0028`   | broadcast_reactions                                                                                       |
+| `0029`   | broadcasts.cover_blurhash                                                                                 |
+| `0030`   | OG-превью в сообщениях                                                                                    |
+| `0031`   | reply_to_*                                                                                                |
+| `0032`   | tagged_illustration_ids                                                                                   |
+| `0033`   | chapter_illustrations + backfill из broadcast_illustrations                                               |
+| `0034`   | broadcast_progress                                                                                        |
+| `0035`   | индексы listeners/views/broadcasts/chapter_illustrations                                                  |
+| `0036`   | `volumes.display_label`, `chapters/chapter_audio_versions.audio_size_bytes`                               |
+| `0037`   | `listening_history` (сессии прослушивания)                                                                |
+| `0038`   | `user.show_in_donors_list`, `user.show_donation_amount`                                                   |
+| `0041`   | community broadcasts: `host_user_id`, host playback, `active_illustration_id`                             |
+| `0042`   | `broadcast_messages.offset_seconds`                                                                       |
+| `0043`   | `broadcasts.version_id`                                                                                   |
+| `0044`   | `volumes.badge_label` — необязательная метка тома                                                         |
+| `0045`   | nullable `volumes.volume_number` + `sort_order`, перенумерация официальных томов                          |
+| `0046`   | позиции фона главной для мобильных: image/video × portrait/landscape                                      |
+| `0047`   | `chapters.parent_chapter_id` — части одной большой главы                                                  |
+| `0048`   | `user.custom_name`, `user.custom_avatar` — пользовательский профиль                                       |
+| `0049`   | `chapters.part_order` — явный порядок частей                                                              |
+| `0050`   | `user_crypto_wallets` — привязанные TON-кошельки пользователя                                             |
+| `0051`   | `subscription_settings.auto_grant_new_users` / `auto_grant_days` — подписка новым пользователям           |
+| `0052`   | `user_crypto_wallets.verified_at` — подтверждение владения кошельком через ton_proof                      |
+| `0053`   | `shared_clips` / `chapters` дополнительные поля                                                           |
+| `0054`   | `user_preferences`, `broadcast_chat_mutes`, `broadcasts`/`broadcast_messages` модерация, `app_error_logs` |
 
 ### 8.7. Seed
 
@@ -415,7 +431,7 @@ analytics, версии озвучки, видео/порядок/главная
 
 Версии: v1 база; v2 meta; v3 owner; v4 версии озвучки; v5 broadcastChats;
 v6 перенос broadcast progress на отдельный ключ; v7 `history` (посессионная
-история). `SyncItem.action` — 10 действий.
+история). `SyncItem.action` — 11 действий (включая `UPDATE_PREFERENCES`).
 
 ## 10. Конфигурация
 
@@ -430,12 +446,14 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 ### 11.1. Читается кодом
 
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`,
-`BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_URL`
-(fallback в link-preview), `DISCORD_CLIENT_ID/SECRET`, `DISCORD_BOT_TOKEN`,
+`BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`,
+`BETTER_AUTH_COOKIE_PREFIX`, `BETTER_AUTH_URL` (fallback в link-preview),
+`DISALLOW_INDEXING`, `DISCORD_CLIENT_ID/SECRET`, `DISCORD_BOT_TOKEN`,
 `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`, `TELEGRAM_BOT_TOKEN`,
 `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `TELEGRAM_SUBSCRIPTION_CHAT_ID`,
 `TELEGRAM_WEBHOOK_SECRET`,
 `R2_ACCOUNT_ID/ACCESS_KEY_ID/SECRET_ACCESS_KEY/BUCKET_NAME/PUBLIC_URL`,
+`PRIMARY_FILES_HOST`, `RU_FILES_HOST`, `MEDIA_DIRECT_BASE_URL`,
 `LOCAL_UPLOAD_DIR`, `NODE_ENV`, `LOG_FORMAT`, `METRICS_TOKEN`,
 `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `PORT`, `HOST`,
 `SHUTDOWN_TIMEOUT`, `PUBLIC_SITE_URL`, `PUBLIC_UMAMI_HOST/WEBSITE_ID`,
@@ -445,11 +463,11 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ### 11.2. Только compose/фреймворк
 
-`APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `BODY_SIZE_LIMIT`, `PROTOCOL_HEADER`,
-`HOST_HEADER`, `ADDRESS_HEADER`, `XFF_DEPTH`, `COMPOSE_FILE`, `POSTGRES_*`,
-`UMAMI_APP_SECRET`, `ACME_EMAIL`.
+`APP_HOST`, `APP_HOST_RU`, `APP_IMAGE_TAG`, `ORIGIN`, `BODY_SIZE_LIMIT`,
+`PROTOCOL_HEADER`, `HOST_HEADER`, `ADDRESS_HEADER`, `XFF_DEPTH`, `COMPOSE_FILE`,
+`POSTGRES_*`, `UMAMI_APP_SECRET`, `ACME_EMAIL`.
 
-`.env.example` — 37 имён; `PUBLIC_SITE_URL`, `MEDIA_CACHE_MAX_BYTES`,
+`.env.example` — 46 имён; `PUBLIC_SITE_URL`, `MEDIA_CACHE_MAX_BYTES`,
 `UMAMI_WEBSITE_ID` читаются, но в примере отсутствуют.
 
 ## 12. Скрипты (25)
@@ -463,7 +481,10 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 ## 13. Статика
 
 `static/`: `audio/sample.mp3`, `audio/volume-complete.mp3`, `img/*.webp`,
-`video/*.webm`, `qr/*.svg`, PWA-иконки/screenshots, `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `mstile-150x150.png`, `robots.txt`. `static/uploads/` — gitignored dev-fallback. Всего 24 файла.
+`video/*.webm`, `qr/*.svg`, PWA-иконки/screenshots, `favicon.ico`,
+`favicon-16x16.png`, `favicon-32x32.png`, `mstile-150x150.png`. `static/uploads/` —
+gitignored dev-fallback. Всего 27 файлов (`robots.txt` перенесён в динамический
+route `/robots.txt`).
 
 Иконки приложения генерируются из `assets/appstore-images` командой `pnpm icons:generate`; вручную `static/pwa-*`, `apple-touch-icon-*`, `maskable-icon-*`, `favicon*` и `mstile-*` не редактировать.
 
@@ -483,7 +504,7 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 
 ## 15. Тесты и CI
 
-- Unit: 56 файлов, 346 тестов; см. TESTING.
+- Unit: 64 файла, 379 тестов; см. TESTING.
 - E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
@@ -520,13 +541,15 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 4. `buildDailyStatId` — длина зависит от версии: 34 символа для default
    (4 части), 42 для именованной (5 частей); не хардкодить.
 5. `syncBookDetails` гидрирует 5 таблиц через `Promise.all` — не атомарно.
-6. `admin/content` и `admin/users` без пагинации; поиск limit 20/30.
+6. `admin/users` использует SQL-пагинацию по 25 записей, `admin/content` — по 50
+   при >100 главах/иллюстрациях; поиск limit 20/30.
 7. `chapters.published` default false; seed и старт эфира публикуют главу.
 8. `page-cache` denylist общий для SW и `afterNavigate`: personal/subscription/
    broadcasts/api не кэшируются.
 9. `opfsAudioFileName` кодирует версии; старые имена сохраняются для default.
-10. CSP с `'unsafe-inline'`; HSTS/nonce нет; CSRF-токенов нет (у delete —
-    Origin/Sec-Fetch-Site).
+10. CSP: script nonce (без `'unsafe-inline'`), style `'unsafe-inline'`; HSTS
+    и `X-Robots-Tag` (при `DISALLOW_INDEXING=true`); CSRF — `Origin`/`Sec-Fetch-Site`
+    в hooks, токенов нет.
 11. R2-удаление — только в admin/content и admin/broadcasts.
 12. `role=author` — доступ к контенту/админке, но не к управлению ролями/автором;
     его статистика исключается из админ-аналитики.

@@ -1,13 +1,29 @@
 <script lang="ts">
 	import { Bell, MessageCircle, Sparkles } from '@lucide/svelte';
 	import type { SiteBenefitIcon } from '$lib/types/site';
+	import strings from '$lib/constants/strings';
 
 	let { value = $bindable<SiteBenefitIcon>('sparkles') }: { value?: SiteBenefitIcon } = $props();
 
 	const options = [
-		{ type: 'bell' as const, label: 'Уведомления', icon: Bell, color: 'text-amber-500' },
-		{ type: 'message' as const, label: 'Общение', icon: MessageCircle, color: 'text-emerald-500' },
-		{ type: 'sparkles' as const, label: 'Эксклюзивы', icon: Sparkles, color: 'text-violet-500' }
+		{
+			type: 'bell' as const,
+			label: strings.admin.benefitNotifications,
+			icon: Bell,
+			color: 'text-amber-500'
+		},
+		{
+			type: 'message' as const,
+			label: strings.admin.benefitCommunity,
+			icon: MessageCircle,
+			color: 'text-emerald-500'
+		},
+		{
+			type: 'sparkles' as const,
+			label: strings.admin.benefitExclusives,
+			icon: Sparkles,
+			color: 'text-violet-500'
+		}
 	];
 </script>
 

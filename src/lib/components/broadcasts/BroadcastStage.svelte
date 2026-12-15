@@ -2,6 +2,7 @@
 	import { Image as ImageIcon, Play, ZoomIn } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import { strings } from '$lib/constants/strings';
 
 	interface Image {
 		id: string;
@@ -70,11 +71,12 @@
 	<div
 		class="absolute top-3 left-3 z-30 hidden items-center gap-1 rounded-full border border-white/20 bg-black/45 px-2 py-1 text-[10px] text-white backdrop-blur-md lg:flex"
 	>
-		<ImageIcon class="h-3 w-3" /> Спойлеры
+		<ImageIcon class="h-3 w-3" />
+		{strings.broadcasts.spoilersLabel}
 		<Switch
 			checked={timingIllustrations}
 			onCheckedChange={onToggleTiming}
-			aria-label="Спойлеры: иллюстрации по таймингу"
+			aria-label={strings.broadcasts.spoilersAria}
 		/>
 	</div>
 	<div
@@ -93,7 +95,7 @@
 						if (canZoom && isRevealed(previewImage)) onOpenLightbox();
 					}}
 					aria-disabled={!canZoom}
-					aria-label="Открыть изображение"
+					aria-label={strings.broadcasts.openImageAria}
 				>
 					<img
 						src={previewImage.imageUrl}
@@ -107,7 +109,7 @@
 							class="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"
 							><span
 								class="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md"
-								><ZoomIn class="h-3.5 w-3.5" /> Увеличить</span
+								><ZoomIn class="h-3.5 w-3.5" /> {strings.broadcasts.zoomInLabel}</span
 							></span
 						>{/if}
 				</button>
@@ -118,18 +120,21 @@
 					aria-live="polite"
 				>
 					<p class="text-[10px] font-bold tracking-[0.18em] text-white/75 uppercase">
-						До начала трансляции
+						{strings.broadcasts.beforeBroadcastStart}
 					</p>
 					<p class="mt-2 font-mono text-4xl font-black tracking-tight tabular-nums sm:text-6xl">
 						{countdownLabel}
 					</p>
 					<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
 					{#if timeUntilStart <= 0}
-						<p class="mt-2 text-[10px] text-white/60">Начинаем эфир…</p>
+						<p class="mt-2 text-[10px] text-white/60">
+							{strings.broadcasts.startingBroadcastEllipsis}
+						</p>
 					{/if}
 					{#if isHost}
 						<Button size="sm" class="mt-4 gap-1.5" onclick={onStartBroadcast}>
-							<Play class="h-4 w-4" /> Начать трансляцию
+							<Play class="h-4 w-4" />
+							{strings.broadcasts.startBroadcastBtn}
 						</Button>
 					{/if}
 				</div>
@@ -138,7 +143,7 @@
 					type="button"
 					class="absolute top-1/2 left-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-2xl backdrop-blur-md transition hover:scale-105 hover:bg-black/60 sm:h-20 sm:w-20"
 					onclick={onStartListening}
-					aria-label="Слушать эфир"
+					aria-label={strings.broadcasts.listenBroadcastAria}
 				>
 					<Play class="ml-1 h-6 w-6 fill-current sm:h-8 sm:w-8" />
 				</button>
@@ -156,7 +161,7 @@
 							? 'border-primary'
 							: 'border-white/20 hover:border-white/50'}"
 						onclick={() => onSelectImage(image.id)}
-						aria-label={image.caption ?? 'Иллюстрация'}
+						aria-label={image.caption ?? strings.broadcasts.illustrationFallback}
 					>
 						<img
 							src={image.imageUrl}

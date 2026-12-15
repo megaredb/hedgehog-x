@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import strings from '$lib/constants/strings';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -61,6 +62,10 @@
 	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
+	import { formatBytes } from '$lib/utils/format';
+	import { HardDrive, RefreshCw } from '@lucide/svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
 	import {
 		CRYPTO_NETWORK_COINS,
@@ -89,11 +94,11 @@
 	};
 
 	const pageTabs: Array<{ key: PageKey; label: string; icon: typeof Info }> = [
-		{ key: 'about', label: 'О сайте', icon: Info },
-		{ key: 'support', label: 'Поддержать', icon: Heart },
-		{ key: 'community', label: 'Сообщество', icon: Users },
-		{ key: 'ads', label: 'Реклама', icon: Megaphone },
-		{ key: 'settings', label: 'Настройки', icon: Settings }
+		{ key: 'about', label: strings.admin.siteTabAbout, icon: Info },
+		{ key: 'support', label: strings.admin.siteTabSupport, icon: Heart },
+		{ key: 'community', label: strings.admin.siteTabCommunity, icon: Users },
+		{ key: 'ads', label: strings.admin.siteTabAds, icon: Megaphone },
+		{ key: 'settings', label: strings.admin.siteTabSettings, icon: Settings }
 	];
 	const initialTab = page.url.searchParams.get('tab');
 	let activePage = $state<PageKey>(
@@ -120,6 +125,22 @@
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
 	);
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
+
+	interface OrphanScanReport {
+		totalCount: number;
+		avatarCount: number;
+		broadcastCount: number;
+		totalBytes: number;
+		truncated: boolean;
+		source: 'r2' | 'local' | 'none';
+		deleteAllowed?: boolean;
+		minAgeHours: number;
+		sampleKeys: Array<{ key: string; size: number; lastModified: string | null }>;
+	}
+	let orphanReport = $state<OrphanScanReport | null>(null);
+	let orphanScanning = $state(false);
+	let orphanDeleting = $state(false);
+	let orphanConfirmOpen = $state(false);
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -142,9 +163,9 @@
 	let preview = $state<PreviewData>({
 		qrValue: '',
 		copyValue: '',
-		copyLabel: 'Копировать',
-		title: 'QR-код',
-		hint: 'Скопируйте значение или сканируйте QR-код.',
+		copyLabel: strings.admin.siteQrCopy,
+		title: strings.admin.siteQrTitle,
+		hint: strings.admin.siteQrHint,
 		colorFrom: '#0b84ff',
 		colorTo: '#2d9cff',
 		colorMid: '#2d9cff',
@@ -240,13 +261,67 @@
 		});
 	}
 
+	async function scanR2Orphans() {
+		if (orphanScanning || orphanDeleting) return;
+		orphanScanning = true;
+		try {
+			const res = await fetch('/api/admin/r2/orphans', { cache: 'no-store' });
+			const payload = await res.json().catch(() => null);
+			if (!res.ok) {
+				adminToast.error(payload?.message ?? strings.admin.siteR2CheckError);
+				return;
+			}
+			orphanReport = payload as OrphanScanReport;
+		} catch {
+			adminToast.error(strings.admin.siteR2CheckNetworkError);
+		} finally {
+			orphanScanning = false;
+		}
+	}
+
+	async function confirmDeleteR2Orphans() {
+		if (orphanDeleting) return;
+		orphanDeleting = true;
+		try {
+			const res = await fetch('/api/admin/r2/orphans', { method: 'POST' });
+			const payload = await res.json().catch(() => null);
+			if (!res.ok) {
+				adminToast.error(payload?.message ?? strings.admin.siteR2DeleteError);
+				return;
+			}
+			const deleted = Number(payload?.deletedCount ?? 0);
+			const freed = Number(payload?.freedBytes ?? 0);
+			const failed = Number(payload?.failedCount ?? 0);
+			const remaining = Number(payload?.remainingCount ?? 0);
+			orphanConfirmOpen = false;
+			if (failed > 0) {
+				adminToast.error(
+					`${strings.admin.siteR2DeletedPrefix}${deleted} (${formatBytes(freed)})${strings.admin.siteR2DeleteFailedSuffix}${failed}`
+				);
+			} else if (remaining > 0) {
+				adminToast.success(
+					`${strings.admin.siteR2DeletedPrefix}${deleted}${strings.admin.siteR2FilesWord}${formatBytes(freed)}${strings.admin.siteR2RemainingPrefix}${remaining}${strings.admin.siteR2RemainingSuffix}`
+				);
+			} else {
+				adminToast.success(
+					`${strings.admin.siteR2DeletedPrefix}${deleted}${strings.admin.siteR2FilesWord}${formatBytes(freed)})`
+				);
+			}
+			await scanR2Orphans();
+		} catch {
+			adminToast.error(strings.admin.siteR2DeleteNetworkError);
+		} finally {
+			orphanDeleting = false;
+		}
+	}
+
 	function openTelegramPreview() {
 		preview = {
 			qrValue: support.telegramWalletAddress,
 			copyValue: support.telegramWalletAddress,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.admin.siteCopyAddressLabel,
 			title: 'Telegram',
-			hint: 'Скопируйте этот адрес или сканируйте QR-код.',
+			hint: strings.admin.siteCopyAddressHint,
 			colorFrom: '#0b84ff',
 			colorTo: '#2d9cff',
 			colorMid: '#2d9cff',
@@ -263,9 +338,9 @@
 		preview = {
 			qrValue: wallet.address,
 			copyValue: wallet.address,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.admin.siteCopyAddressLabel,
 			title: wallet.network,
-			hint: 'Скопируйте адрес или сканируйте QR-код.',
+			hint: strings.admin.siteCopyAddressShortHint,
 			colorFrom: wallet.colorFrom || palette.card,
 			colorMid: wallet.colorMid || palette.card,
 			colorTo: wallet.colorTo || palette.card,
@@ -284,9 +359,9 @@
 		preview = {
 			qrValue: card.payUrl || card.number,
 			copyValue: card.number,
-			copyLabel: 'Копировать номер карты',
-			title: card.label || 'Банковская карта',
-			hint: 'Скопируйте номер карты или сканируйте QR-код.',
+			copyLabel: strings.admin.siteCopyCardLabel,
+			title: card.label || strings.admin.siteBankCardFallbackTitle,
+			hint: strings.admin.siteCopyCardHint,
 			colorFrom: card.colorFrom || '#0f172a',
 			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
@@ -306,7 +381,7 @@
 				placement: 'all',
 				title: '',
 				description: '',
-				ctaLabel: 'Подробнее',
+				ctaLabel: strings.admin.siteBannerDefaultCta,
 				targetUrl: '',
 				imageUrl: '',
 				videoUrl: '',
@@ -500,17 +575,17 @@
 </script>
 
 <svelte:head>
-	<title>{adminTitle('Сайт')}</title>
+	<title>{adminTitle(strings.admin.siteTitle)}</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<header>
 		<div class="flex items-center gap-2">
 			<Globe class="h-5 w-5 text-primary" />
-			<h1 class="text-2xl font-bold tracking-tight">Сайт</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{strings.admin.siteTitle}</h1>
 		</div>
 		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			Информация и ссылки на публичных страницах. Изменения сразу отображаются на сайте.
+			{strings.admin.siteSubtitle}
 		</p>
 	</header>
 
@@ -538,7 +613,7 @@
 				rel="noopener noreferrer"
 				class="ml-auto inline-flex shrink-0 items-center gap-1 px-3 text-xs text-muted-foreground hover:text-foreground"
 			>
-				Открыть страницу
+				{strings.admin.siteOpenPageLink}
 				<ExternalLink class="h-3 w-3" />
 			</a>
 		{/if}
@@ -562,11 +637,11 @@
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
 							<CardTitle class="flex items-center gap-2 text-base">
-								<Megaphone class="h-4 w-4 text-primary" /> Модуль рекламы
+								<Megaphone class="h-4 w-4 text-primary" />
+								{strings.admin.siteAdsModuleTitle}
 							</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								Глобальный рубильник, скрытие для подписчиков и отдельные графики показа для каждого
-								блока.
+								{strings.admin.siteAdsModuleDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -574,28 +649,28 @@
 								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div>
-									<p class="text-sm font-semibold">Включить рекламу на сайте</p>
+									<p class="text-sm font-semibold">{strings.admin.siteAdsEnableLabel}</p>
 									<p class="text-xs text-muted-foreground">
-										При выключении все рекламные слоты полностью скрыты.
+										{strings.admin.siteAdsEnableDesc}
 									</p>
 								</div>
 								<Switch
 									bind:checked={adSettings.adsEnabled}
-									aria-label="Включить рекламу на сайте"
+									aria-label={strings.admin.siteAdsEnableLabel}
 								/>
 							</div>
 							<div
 								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div>
-									<p class="text-sm font-semibold">Скрывать рекламу для подписчиков и админов</p>
+									<p class="text-sm font-semibold">{strings.admin.siteAdsHideForSubsLabel}</p>
 									<p class="text-xs text-muted-foreground">
-										Пользователи с активной подпиской не будут видеть рекламные блоки.
+										{strings.admin.siteAdsHideForSubsDesc}
 									</p>
 								</div>
 								<Switch
 									bind:checked={adSettings.hideForSubscribers}
-									aria-label="Скрывать рекламу для подписчиков"
+									aria-label={strings.admin.siteAdsHideForSubsLabel}
 								/>
 							</div>
 						</CardContent>
@@ -603,9 +678,9 @@
 
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">Блоки, провайдеры и графики</CardTitle>
+							<CardTitle class="text-base">{strings.admin.siteAdsBlocksTitle}</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								У каждого блока свой провайдер, высота и расписание. Время московское.
+								{strings.admin.siteAdsBlocksDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -619,25 +694,30 @@
 											<p class="text-xs text-muted-foreground">{meta.description}</p>
 										</div>
 										<label class="flex items-center gap-2 text-xs text-muted-foreground">
-											Активен
-											<Switch bind:checked={slot.enabled} aria-label={`Слот ${meta.label}`} />
+											{strings.admin.siteAdsSlotActive}
+											<Switch
+												bind:checked={slot.enabled}
+												aria-label={`${strings.admin.siteAdsSlotAriaPrefix}${meta.label}`}
+											/>
 										</label>
 									</div>
 
 									<div class="grid gap-3 sm:grid-cols-3">
 										<div class="space-y-1">
-											<Label class="text-xs">Провайдер</Label>
+											<Label class="text-xs">{strings.admin.siteAdsProviderLabel}</Label>
 											<select
 												bind:value={slot.provider}
 												class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 											>
-												<option value="custom">Свои баннеры</option>
-												<option value="yandex_rtb">Яндекс РСЯ (RTB)</option>
-												<option value="external_iframe">Внешний сервис (iframe)</option>
+												<option value="custom">{strings.admin.siteAdsProviderCustom}</option>
+												<option value="yandex_rtb">{strings.admin.siteAdsProviderYandex}</option>
+												<option value="external_iframe"
+													>{strings.admin.siteAdsProviderIframe}</option
+												>
 											</select>
 										</div>
 										<div class="space-y-1">
-											<Label class="text-xs">Высота блока, px</Label>
+											<Label class="text-xs">{strings.admin.siteAdsBlockHeightLabel}</Label>
 											<Input
 												type="number"
 												min={60}
@@ -648,7 +728,7 @@
 										</div>
 										{#if slot.provider === 'yandex_rtb'}
 											<div class="space-y-1">
-												<Label class="text-xs">ID блока РСЯ (blockId)</Label>
+												<Label class="text-xs">{strings.admin.siteAdsRtbBlockIdLabel}</Label>
 												<Input
 													bind:value={slot.yandexBlockId}
 													placeholder="R-A-123456-1"
@@ -658,7 +738,7 @@
 											</div>
 										{:else if slot.provider === 'external_iframe'}
 											<div class="space-y-1">
-												<Label class="text-xs">HTTPS URL iframe</Label>
+												<Label class="text-xs">{strings.admin.siteAdsIframeUrlLabel}</Label>
 												<Input
 													bind:value={slot.iframeUrl}
 													placeholder="https://partner.example.com/banner"
@@ -668,12 +748,15 @@
 											</div>
 										{:else}
 											<div class="flex items-end pb-2 text-xs text-muted-foreground">
-												Используются активные баннеры из списка ниже.
+												{strings.admin.siteAdsCustomBannersHint}
 											</div>
 										{/if}
 									</div>
 
-									<AdScheduleEditor bind:schedule={slot.schedule} label="График показа блока" />
+									<AdScheduleEditor
+										bind:schedule={slot.schedule}
+										label={strings.admin.siteAdsBlockScheduleLabel}
+									/>
 								</div>
 							{/each}
 						</CardContent>
@@ -682,10 +765,12 @@
 					<Card class="border-border/60">
 						<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 							<div>
-								<CardTitle class="text-base">Свои баннеры ({adSettings.banners.length})</CardTitle>
+								<CardTitle class="text-base"
+									>{strings.admin.siteAdsCustomBannersTitle} ({adSettings.banners
+										.length})</CardTitle
+								>
 								<CardDescription class="mt-1 text-xs">
-									Выберите баннер — справа откроется визуальный редактор. Текст и медиа меняются
-									прямо в баннере.
+									{strings.admin.siteAdsCustomBannersDesc}
 								</CardDescription>
 							</div>
 							<Button
@@ -695,7 +780,8 @@
 								class="gap-1.5"
 								onclick={addAdBanner}
 							>
-								<Plus class="h-4 w-4" /> Добавить баннер
+								<Plus class="h-4 w-4" />
+								{strings.admin.siteAdsAddBannerBtn}
 							</Button>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -703,7 +789,7 @@
 								<p
 									class="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground"
 								>
-									Собственных баннеров пока нет. Нажмите «Добавить баннер», чтобы создать первый.
+									{strings.admin.siteAdsNoBanners}
 								</p>
 							{:else}
 								{#each adSettings.banners as banner (banner.id)}
@@ -738,19 +824,22 @@
 										</div>
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-semibold">
-												{banner.title || 'Без заголовка'}
+												{banner.title || strings.admin.siteAdsUntitledBanner}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{banner.placement === 'all'
-													? 'Все блоки'
+													? strings.admin.siteAdsAllBlocks
 													: AD_PLACEMENT_META[banner.placement].label}
-												· вес {banner.weight}
+												{strings.admin.siteAdsWeightPrefix}{banner.weight}
 											</p>
 										</div>
 										<div class="flex items-center gap-2">
 											<label class="flex items-center gap-2 text-xs text-muted-foreground">
-												Включён
-												<Switch bind:checked={banner.enabled} aria-label="Включить баннер" />
+												{strings.admin.siteAdsBannerEnabled}
+												<Switch
+													bind:checked={banner.enabled}
+													aria-label={strings.admin.siteAdsEnableBannerAria}
+												/>
 											</label>
 											<Button
 												type="button"
@@ -758,7 +847,7 @@
 												variant={selectedBanner?.id === banner.id ? 'default' : 'outline'}
 												onclick={() => (selectedBannerId = banner.id)}
 											>
-												Редактировать
+												{strings.common.edit}
 											</Button>
 											<Button
 												type="button"
@@ -766,7 +855,7 @@
 												size="icon"
 												class="h-8 w-8 text-muted-foreground hover:text-destructive"
 												onclick={() => removeAdBanner(banner.id)}
-												aria-label="Удалить баннер"
+												aria-label={strings.admin.siteAdsDeleteBannerAria}
 											>
 												<Trash2 class="h-4 w-4" />
 											</Button>
@@ -781,16 +870,16 @@
 				<aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">Редактор баннера</CardTitle>
+							<CardTitle class="text-base">{strings.admin.siteAdsBannerEditorTitle}</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								Кликните по тексту, чтобы изменить. Медиа выбирается кликом по области.
+								{strings.admin.siteAdsBannerEditorDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{#if selectedBanner}
 								<div class="space-y-4">
 									<div>
-										<p class="mb-1.5 text-xs font-medium">Где показывать</p>
+										<p class="mb-1.5 text-xs font-medium">{strings.admin.siteAdsWhereShowLabel}</p>
 										<div class="flex flex-wrap gap-1">
 											<button
 												type="button"
@@ -800,7 +889,7 @@
 													: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
 												onclick={() => (selectedBanner.placement = 'all')}
 											>
-												Все
+												{strings.admin.siteAdsPlacementAll}
 											</button>
 											{#each AD_PLACEMENT_IDS as pid (pid)}
 												<button
@@ -812,10 +901,10 @@
 													onclick={() => (selectedBanner.placement = pid)}
 												>
 													{pid === 'catalog_top'
-														? 'Каталог'
+														? strings.admin.siteAdsPlacementCatalog
 														: pid === 'book_below_volumes'
-															? 'Книга'
-															: 'Том'}
+															? strings.admin.siteAdsPlacementBook
+															: strings.admin.siteAdsPlacementVolume}
 												</button>
 											{/each}
 										</div>
@@ -831,7 +920,7 @@
 
 									<label class="block space-y-1">
 										<span class="flex items-center justify-between text-xs text-muted-foreground">
-											Вес ротации
+											{strings.admin.siteAdsRotationWeightLabel}
 											<span class="font-mono text-foreground">{selectedBanner.weight}</span>
 										</span>
 										<input
@@ -840,17 +929,19 @@
 											max="100"
 											bind:value={selectedBanner.weight}
 											class="w-full accent-primary"
-											aria-label="Вес ротации баннера"
+											aria-label={strings.admin.siteAdsRotationWeightAria}
 										/>
 									</label>
 
 									<div
 										class="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2"
 									>
-										<span class="text-xs text-muted-foreground">Баннер включён</span>
+										<span class="text-xs text-muted-foreground"
+											>{strings.admin.siteAdsSelectedBannerEnabled}</span
+										>
 										<Switch
 											bind:checked={selectedBanner.enabled}
-											aria-label="Включить выбранный баннер"
+											aria-label={strings.admin.siteAdsSelectedBannerAria}
 										/>
 									</div>
 								</div>
@@ -858,13 +949,13 @@
 								<p
 									class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 								>
-									Добавьте баннер и выберите его — здесь появится визуальный редактор.
+									{strings.admin.siteAdsSelectBannerHint}
 								</p>
 							{/if}
 						</CardContent>
 					</Card>
 					<p class="text-[11px] text-muted-foreground">
-						График и провайдер применяются к блоку, медиа и текст — к баннеру.
+						{strings.admin.siteAdsSidebarNote}
 					</p>
 				</aside>
 			</div>
@@ -877,11 +968,11 @@
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<CloudDownload class="h-4 w-4 text-primary" /> Офлайн-доступ
+					<CloudDownload class="h-4 w-4 text-primary" />
+					{strings.admin.siteOfflineTitle}
 				</CardTitle>
 				<CardDescription class="mt-1 text-xs">
-					Включено — офлайн-кэш прогревают все посетители сразу при открытии сайта. Выключено —
-					только установленное PWA.
+					{strings.admin.siteOfflineDesc}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -900,15 +991,14 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">Прогревать офлайн-кэш всем посетителям</p>
+							<p class="text-sm font-semibold">{strings.admin.siteOfflineWarmAllLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								Страницы из манифеста, обложки и иллюстрации. Выключено — прогрев только в
-								установленном PWA.
+								{strings.admin.siteOfflineWarmAllDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={offlineWarmAll}
-							aria-label="Прогревать офлайн-кэш всем посетителям"
+							aria-label={strings.admin.siteOfflineWarmAllLabel}
 						/>
 					</div>
 				</form>
@@ -919,12 +1009,11 @@
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>
 					<CardTitle class="flex items-center gap-2 text-base">
-						<Trophy class="h-4 w-4 text-primary" /> Топ донатеров
+						<Trophy class="h-4 w-4 text-primary" />
+						{strings.admin.siteDonorsTitle}
 					</CardTitle>
 					<CardDescription class="mt-1 text-xs">
-						Публичная страница рейтинга поддержавших проект. Когда выключена, пункт скрывается из
-						меню, а прямой переход отдаёт 404 обычным пользователям (администраторы видят
-						предпросмотр).
+						{strings.admin.siteDonorsDesc}
 					</CardDescription>
 				</div>
 				<a
@@ -933,7 +1022,7 @@
 					rel="noopener noreferrer"
 					class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 				>
-					Открыть /donors
+					{strings.admin.siteDonorsOpenLink}
 					<ExternalLink class="h-3 w-3" />
 				</a>
 			</CardHeader>
@@ -958,39 +1047,37 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">Показывать страницу «Топ донаторов»</p>
+							<p class="text-sm font-semibold">{strings.admin.siteDonorsShowPageLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								Суммы донатов по умолчанию скрыты — отображаются только у пользователей, которые
-								сами включили показ суммы в профиле.
+								{strings.admin.siteDonorsShowPageDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={donorsPageEnabled}
-							aria-label="Показывать страницу топа донатеров"
+							aria-label={strings.admin.siteDonorsShowPageLabel}
 						/>
 					</div>
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">Не ограничивать число мест</p>
+							<p class="text-sm font-semibold">{strings.admin.siteDonorsUnlimitedLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								Показывать всех донатеров, которые разрешили публикацию (безопасный максимум — 1000
-								записей).
+								{strings.admin.siteDonorsUnlimitedDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={donorsLeaderboardUnlimited}
-							aria-label="Не ограничивать число мест в топе донатеров"
+							aria-label={strings.admin.siteDonorsUnlimitedLabel}
 						/>
 					</div>
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">Сколько мест показывать</p>
+							<p class="text-sm font-semibold">{strings.admin.siteDonorsLimitLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								От 1 до 1000. Действует, когда не включён режим «без ограничения».
+								{strings.admin.siteDonorsLimitDesc}
 							</p>
 						</div>
 						<Input
@@ -1010,10 +1097,11 @@
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<Radio class="h-4 w-4 text-primary" /> Обратная связь
+					<Radio class="h-4 w-4 text-primary" />
+					{strings.admin.siteFeedbackTitle}
 				</CardTitle>
 				<CardDescription class="mt-1 text-xs">
-					Куда перенаправлять пункт «Обратная связь» в меню сайта.
+					{strings.admin.siteFeedbackDesc}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -1028,7 +1116,7 @@
 					class="space-y-4"
 				>
 					<div class="space-y-1.5">
-						<Label for="feedback-url">Адрес редиректа</Label>
+						<Label for="feedback-url">{strings.admin.siteFeedbackUrlLabel}</Label>
 						<Input
 							id="feedback-url"
 							name="feedbackUrl"
@@ -1040,6 +1128,107 @@
 				</form>
 			</CardContent>
 		</Card>
+
+		{#if data.isFullAdmin}
+			<Card class="border-border/60">
+				<CardHeader class="pb-3">
+					<CardTitle class="flex items-center gap-2 text-base">
+						<HardDrive class="h-4 w-4 text-primary" />
+						{strings.admin.siteOrphansTitle}
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						{strings.admin.siteOrphansDescPrefix}<code>avatars/</code>{strings.admin
+							.siteOrphansDescMiddle}<code>broadcasts/</code>{strings.admin.siteOrphansDescSuffix}
+					</CardDescription>
+				</CardHeader>
+				<CardContent class="space-y-4">
+					<div class="flex flex-wrap items-center gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={orphanScanning || orphanDeleting}
+							onclick={() => void scanR2Orphans()}
+						>
+							<RefreshCw class="mr-1.5 h-3.5 w-3.5 {orphanScanning ? 'animate-spin' : ''}" />
+							{orphanScanning
+								? strings.admin.siteOrphansChecking
+								: strings.admin.siteOrphansCheckBtn}
+						</Button>
+						{#if orphanReport && orphanReport.totalCount > 0 && orphanReport.deleteAllowed !== false}
+							<Button
+								type="button"
+								variant="destructive"
+								size="sm"
+								disabled={orphanScanning || orphanDeleting}
+								onclick={() => (orphanConfirmOpen = true)}
+							>
+								<Trash2 class="mr-1.5 h-3.5 w-3.5" />
+								{strings.admin.siteOrphansDeleteFoundPrefix}{orphanReport.totalCount})
+							</Button>
+						{/if}
+					</div>
+
+					{#if orphanReport}
+						<div class="space-y-2 rounded-xl border bg-muted/20 p-4 text-xs">
+							{#if orphanReport.source === 'r2' && orphanReport.deleteAllowed === false}
+								<p class="text-amber-600 dark:text-amber-400">
+									{strings.admin.siteOrphansDeleteDisabledNotePrefix}<code
+										>R2_ALLOW_DELETE=true</code
+									>).
+								</p>
+							{/if}
+							{#if orphanReport.source === 'none'}
+								<p class="text-muted-foreground">{strings.admin.siteOrphansNotConfigured}</p>
+							{:else if orphanReport.totalCount === 0}
+								<p class="font-medium text-emerald-600 dark:text-emerald-400">
+									{strings.admin.siteOrphansNoneFoundPrefix}{orphanReport.minAgeHours}{strings.admin
+										.siteOrphansNoneFoundSuffix}
+								</p>
+							{:else}
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<p class="font-semibold">
+										{strings.admin.siteOrphansFoundPrefix}{orphanReport.totalCount}{strings.admin
+											.siteOrphansFoundAvatars}{orphanReport.avatarCount}{strings.admin
+											.siteOrphansFoundCovers}{orphanReport.broadcastCount})
+									</p>
+									<span class="font-mono text-muted-foreground">
+										{formatBytes(orphanReport.totalBytes)}
+									</span>
+								</div>
+								{#if orphanReport.truncated}
+									<p class="text-amber-600 dark:text-amber-400">
+										{strings.admin.siteOrphansTruncatedNote}
+									</p>
+								{/if}
+								{#if orphanReport.sampleKeys.length > 0}
+									<details class="pt-1">
+										<summary
+											class="cursor-pointer font-medium text-muted-foreground hover:text-foreground"
+										>
+											{strings.admin.siteOrphansSamplePrefix}{orphanReport.sampleKeys
+												.length}{strings.admin.siteOrphansSampleMiddle}{orphanReport.totalCount})
+										</summary>
+										<ul
+											class="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border bg-background/60 p-2 font-mono text-[11px]"
+										>
+											{#each orphanReport.sampleKeys as item (item.key)}
+												<li class="flex items-center justify-between gap-2">
+													<span class="truncate">{item.key}</span>
+													<span class="shrink-0 text-muted-foreground"
+														>{formatBytes(item.size)}</span
+													>
+												</li>
+											{/each}
+										</ul>
+									</details>
+								{/if}
+							{/if}
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
+		{/if}
 	{:else if activePage === 'about' || activePage === 'support' || activePage === 'community'}
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
@@ -1047,7 +1236,7 @@
 					>{pageTabs.find((tab) => tab.key === activePage)?.label}</CardTitle
 				>
 				<CardDescription class="mt-1 text-xs">
-					Заголовок, вступление и дополнительные блоки.
+					{strings.admin.sitePageDesc}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -1067,11 +1256,11 @@
 					<div class="rounded-xl border bg-muted/20 p-4">
 						<div class="mb-3 flex items-center gap-2">
 							<Info class="h-4 w-4 text-primary" />
-							<p class="text-sm font-semibold">Основное</p>
+							<p class="text-sm font-semibold">{strings.admin.siteMainSectionTitle}</p>
 						</div>
 						<div class="grid gap-4 md:grid-cols-2">
 							<div class="space-y-1.5 md:col-span-2">
-								<Label for="site-title">Заголовок</Label>
+								<Label for="site-title">{strings.admin.siteTitleFieldLabel}</Label>
 								<Input
 									id="site-title"
 									name="title"
@@ -1081,7 +1270,7 @@
 								/>
 							</div>
 							<div class="space-y-1.5 md:col-span-2">
-								<Label for="site-intro">Вступление</Label>
+								<Label for="site-intro">{strings.admin.siteIntroFieldLabel}</Label>
 								<Textarea
 									id="site-intro"
 									name="intro"
@@ -1092,7 +1281,7 @@
 							</div>
 							{#if activePage !== 'about'}
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-content">Дополнительный текст</Label>
+									<Label for="site-content">{strings.admin.siteExtraTextFieldLabel}</Label>
 									<Textarea
 										id="site-content"
 										name="content"
@@ -1123,28 +1312,32 @@
 								</div>
 								<div class="min-w-0 flex-1">
 									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<UserRound class="h-4 w-4 text-primary" /> Автор
+										<UserRound class="h-4 w-4 text-primary" />
+										{strings.admin.siteAuthorTitle}
 									</p>
 									<p class="text-xs text-muted-foreground">
-										Карточка автора на странице «О сайте».
+										{strings.admin.siteAuthorCardDesc}
 									</p>
 								</div>
 								<label class="flex items-center gap-2 text-xs text-muted-foreground">
-									Показывать
-									<Switch bind:checked={about.authorEnabled} aria-label="Показывать автора" />
+									{strings.admin.siteShowLabel}
+									<Switch
+										bind:checked={about.authorEnabled}
+										aria-label={strings.admin.siteShowAuthorAria}
+									/>
 								</label>
 							</div>
 							<div class="grid gap-4 md:grid-cols-2">
 								<div class="space-y-1.5">
-									<Label for="author-name">Имя автора</Label>
+									<Label for="author-name">{strings.admin.siteAuthorNameLabel}</Label>
 									<Input id="author-name" bind:value={about.authorName} maxlength={255} />
 								</div>
 								<div class="space-y-1.5">
-									<Label for="author-logo">Логотип автора (URL)</Label>
+									<Label for="author-logo">{strings.admin.siteAuthorLogoLabel}</Label>
 									<Input id="author-logo" bind:value={about.authorLogoUrl} maxlength={1024} />
 								</div>
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-content">Описание автора</Label>
+									<Label for="site-content">{strings.admin.siteAuthorDescLabel}</Label>
 									<Textarea
 										id="site-content"
 										name="content"
@@ -1160,9 +1353,10 @@
 							<div class="flex items-center justify-between gap-3">
 								<div>
 									<p class="flex items-center gap-1.5 text-sm font-semibold">
-										<Code class="h-4 w-4 text-primary" /> Разработчики
+										<Code class="h-4 w-4 text-primary" />
+										{strings.admin.siteDevelopersTitle}
 									</p>
-									<p class="text-xs text-muted-foreground">Блок «Разработчики» на странице.</p>
+									<p class="text-xs text-muted-foreground">{strings.admin.siteDevelopersDesc}</p>
 								</div>
 								<Button
 									type="button"
@@ -1174,7 +1368,8 @@
 										touchAutosave(event);
 									}}
 								>
-									<Plus class="h-4 w-4" /> Добавить
+									<Plus class="h-4 w-4" />
+									{strings.admin.siteAddBtn}
 								</Button>
 							</div>
 							{#each about.developers as developer, index (index)}
@@ -1186,16 +1381,27 @@
 											{developer.name.charAt(0).toUpperCase() || '?'}
 										</div>
 										<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
-											<Input bind:value={developer.name} placeholder="Имя" maxlength={255} />
-											<Input bind:value={developer.role} placeholder="Роль" maxlength={120} />
+											<Input
+												bind:value={developer.name}
+												placeholder={strings.admin.siteNamePlaceholder}
+												maxlength={255}
+											/>
+											<Input
+												bind:value={developer.role}
+												placeholder={strings.admin.siteRolePlaceholder}
+												maxlength={120}
+											/>
 											<Input
 												bind:value={developer.userId}
-												placeholder="ID пользователя (необязательно)"
+												placeholder={strings.admin.siteUserIdOptionalPlaceholder}
 												maxlength={255}
 												class="sm:col-span-2"
 											/>
 										</div>
-										<Switch bind:checked={developer.enabled} aria-label="Показывать разработчика" />
+										<Switch
+											bind:checked={developer.enabled}
+											aria-label={strings.admin.siteShowDeveloperAria}
+										/>
 										<Button
 											type="button"
 											variant="ghost"
@@ -1205,19 +1411,19 @@
 												about.developers = about.developers.filter((_, i) => i !== index);
 												touchAutosave(event);
 											}}
-											aria-label="Удалить разработчика"
+											aria-label={strings.admin.siteDeleteDeveloperAria}
 										>
 											<Trash2 class="h-4 w-4" />
 										</Button>
 									</div>
 									<div class="mt-3 space-y-3">
 										<div class="space-y-1.5">
-											<Label>Соцсети</Label>
+											<Label>{strings.admin.siteSocialLinksLabel}</Label>
 											<SocialLinksEditor bind:links={developer.links} includeGithub />
 										</div>
 										<Textarea
 											bind:value={developer.description}
-											placeholder="Описание"
+											placeholder={strings.admin.siteDescPlaceholder}
 											rows={2}
 											maxlength={2000}
 										/>
@@ -1234,13 +1440,16 @@
 										<p class="text-sm font-semibold">Boosty</p>
 									</div>
 									<label class="flex items-center gap-2 text-xs text-muted-foreground">
-										Показывать
-										<Switch bind:checked={support.boostyEnabled} aria-label="Показывать Boosty" />
+										{strings.admin.siteShowLabel}
+										<Switch
+											bind:checked={support.boostyEnabled}
+											aria-label={strings.admin.siteShowBoostyAria}
+										/>
 									</label>
 								</div>
 								<div class="grid gap-4 md:grid-cols-2">
 									<div class="space-y-1.5 md:col-span-2">
-										<Label for="boosty-url">Ссылка</Label>
+										<Label for="boosty-url">{strings.admin.siteLinkFieldLabel}</Label>
 										<Input
 											id="boosty-url"
 											type="url"
@@ -1249,11 +1458,11 @@
 										/>
 									</div>
 									<div class="space-y-1.5">
-										<Label for="boosty-title">Заголовок</Label>
+										<Label for="boosty-title">{strings.admin.siteTitleFieldLabel}</Label>
 										<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
 									</div>
 									<div class="space-y-1.5">
-										<Label for="boosty-desc">Описание</Label>
+										<Label for="boosty-desc">{strings.admin.siteDescPlaceholder}</Label>
 										<Input
 											id="boosty-desc"
 											bind:value={support.boostyDescription}
@@ -1273,15 +1482,15 @@
 										<div>
 											<p class="text-sm font-semibold">Telegram</p>
 											<p class="text-xs text-muted-foreground">
-												Отдельный способ поддержки через Telegram Wallet.
+												{strings.admin.siteTgWalletDesc}
 											</p>
 										</div>
 									</div>
 									<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-										Показывать
+										{strings.admin.siteShowLabel}
 										<Switch
 											bind:checked={support.telegramWalletEnabled}
-											aria-label="Показывать Telegram Wallet"
+											aria-label={strings.admin.siteShowTgWalletAria}
 										/>
 									</label>
 								</div>
@@ -1291,17 +1500,19 @@
 											type="button"
 											class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 											onclick={openTelegramPreview}
-											aria-label="Открыть предпросмотр Telegram"
+											aria-label={strings.admin.siteOpenTgPreviewAria}
 										>
 											<TelegramWalletCard />
 										</button>
 										<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
-											Нажмите на карту, чтобы открыть предпросмотр
+											{strings.admin.siteClickCardPreviewHint}
 										</p>
 									</div>
 									<div class="space-y-3">
 										<div class="space-y-1.5">
-											<Label for="telegram-wallet-address">Адрес кошелька</Label>
+											<Label for="telegram-wallet-address"
+												>{strings.admin.siteWalletAddressLabel}</Label
+											>
 											<Input
 												id="telegram-wallet-address"
 												bind:value={support.telegramWalletAddress}
@@ -1318,9 +1529,9 @@
 									<div class="flex items-center gap-2">
 										<Wallet class="h-4 w-4 text-sky-500" />
 										<div>
-											<p class="text-sm font-semibold">Криптовалюта</p>
+											<p class="text-sm font-semibold">{strings.admin.siteCryptoTitle}</p>
 											<p class="text-xs text-muted-foreground">
-												Можно добавить несколько кошельков и сетей.
+												{strings.admin.siteCryptoDesc}
 											</p>
 										</div>
 									</div>
@@ -1334,13 +1545,14 @@
 											touchAutosave(event);
 										}}
 									>
-										<Plus class="h-4 w-4" /> Добавить кошелёк
+										<Plus class="h-4 w-4" />
+										{strings.admin.siteAddWalletBtn}
 									</Button>
 								</div>
 
 								{#if support.wallets.length === 0}
 									<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-										Кошельки не добавлены.
+										{strings.admin.siteNoWallets}
 									</p>
 								{/if}
 
@@ -1353,14 +1565,19 @@
 													><Wallet size={16} /></span
 												>
 												<div>
-													<p class="text-sm font-semibold">Криптокошелёк</p>
-													<p class="text-xs text-muted-foreground">Сеть, монеты и адрес.</p>
+													<p class="text-sm font-semibold">{strings.admin.siteCryptoWalletTitle}</p>
+													<p class="text-xs text-muted-foreground">
+														{strings.admin.siteCryptoWalletDesc}
+													</p>
 												</div>
 											</div>
 											<div class="flex shrink-0 items-center gap-2">
 												<label class="flex items-center gap-2 text-xs text-muted-foreground">
-													Показывать
-													<Switch bind:checked={wallet.enabled} aria-label="Показывать кошелёк" />
+													{strings.admin.siteShowLabel}
+													<Switch
+														bind:checked={wallet.enabled}
+														aria-label={strings.admin.siteShowWalletAria}
+													/>
 												</label>
 												<Button
 													type="button"
@@ -1371,7 +1588,7 @@
 														support.wallets = support.wallets.filter((_, i) => i !== index);
 														touchAutosave(event);
 													}}
-													aria-label="Удалить кошелёк"
+													aria-label={strings.admin.siteDeleteWalletAria}
 												>
 													<Trash2 class="h-4 w-4" />
 												</Button>
@@ -1383,28 +1600,30 @@
 													type="button"
 													class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 													onclick={() => openCryptoPreview(wallet)}
-													aria-label="Открыть предпросмотр кошелька"
+													aria-label={strings.admin.siteOpenWalletPreviewAria}
 												>
 													<CryptoWalletCard {wallet} />
 												</button>
 											</div>
 											<div class="space-y-3">
 												<div class="space-y-1.5">
-													<Label>Сеть</Label>
+													<Label>{strings.admin.siteNetworkLabel}</Label>
 													<CryptoNetworkSelect
 														bind:value={wallet.network}
 														onchange={(network) => updateWalletNetwork(wallet, network)}
 													/>
 												</div>
 												<div class="space-y-1.5">
-													<Label>Криптовалюты</Label>
+													<Label>{strings.admin.siteCoinsLabel}</Label>
 													<CryptoCoinSelect
 														bind:coins={wallet.coins}
 														allowed={CRYPTO_NETWORK_COINS[wallet.network]}
 													/>
 												</div>
 												<div class="space-y-1.5">
-													<Label for="wallet-address-{index}">Адрес</Label>
+													<Label for="wallet-address-{index}"
+														>{strings.admin.siteAddressLabel}</Label
+													>
 													<Input
 														id="wallet-address-{index}"
 														bind:value={wallet.address}
@@ -1413,13 +1632,13 @@
 												</div>
 												<div class="grid grid-cols-3 gap-2">
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 1</span>
+														<span>{strings.admin.siteColor1}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={wallet.colorFrom}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Первый цвет градиента"
+																aria-label={strings.admin.siteColor1Aria}
 															/>
 															<input
 																bind:value={wallet.colorFrom}
@@ -1429,13 +1648,13 @@
 														</span>
 													</label>
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 2</span>
+														<span>{strings.admin.siteColor2}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={wallet.colorMid}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Второй цвет градиента"
+																aria-label={strings.admin.siteColor2Aria}
 															/>
 															<input
 																bind:value={wallet.colorMid}
@@ -1445,13 +1664,13 @@
 														</span>
 													</label>
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 3</span>
+														<span>{strings.admin.siteColor3}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={wallet.colorTo}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Третий цвет градиента"
+																aria-label={strings.admin.siteColor3Aria}
 															/>
 															<input
 																bind:value={wallet.colorTo}
@@ -1471,8 +1690,10 @@
 									<div class="flex items-center gap-2">
 										<CreditCard class="h-4 w-4 text-primary" />
 										<div>
-											<p class="text-sm font-semibold">Перевод по карте</p>
-											<p class="text-xs text-muted-foreground">Можно добавить несколько карт.</p>
+											<p class="text-sm font-semibold">{strings.admin.siteCardTransferTitle}</p>
+											<p class="text-xs text-muted-foreground">
+												{strings.admin.siteCardTransferDesc}
+											</p>
 										</div>
 									</div>
 									<Button
@@ -1485,13 +1706,14 @@
 											touchAutosave(event);
 										}}
 									>
-										<Plus class="h-4 w-4" /> Добавить карту
+										<Plus class="h-4 w-4" />
+										{strings.admin.siteAddCardBtn}
 									</Button>
 								</div>
 
 								{#if support.cards.length === 0}
 									<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-										Карты не добавлены.
+										{strings.admin.siteNoCards}
 									</p>
 								{/if}
 
@@ -1504,14 +1726,19 @@
 													><CreditCard size={16} /></span
 												>
 												<div>
-													<p class="text-sm font-semibold">Банковская карта</p>
-													<p class="text-xs text-muted-foreground">Реквизиты и внешний вид.</p>
+													<p class="text-sm font-semibold">{strings.admin.siteBankCardTitle}</p>
+													<p class="text-xs text-muted-foreground">
+														{strings.admin.siteBankCardDesc}
+													</p>
 												</div>
 											</div>
 											<div class="flex shrink-0 items-center gap-2">
 												<label class="flex items-center gap-2 text-xs text-muted-foreground">
-													Показывать
-													<Switch bind:checked={card.enabled} aria-label="Показывать карту" />
+													{strings.admin.siteShowLabel}
+													<Switch
+														bind:checked={card.enabled}
+														aria-label={strings.admin.siteShowCardAria}
+													/>
 												</label>
 												<Button
 													type="button"
@@ -1522,7 +1749,7 @@
 														support.cards = support.cards.filter((_, i) => i !== index);
 														touchAutosave(event);
 													}}
-													aria-label="Удалить карту"
+													aria-label={strings.admin.siteDeleteCardAria}
 												>
 													<Trash2 class="h-4 w-4" />
 												</Button>
@@ -1549,8 +1776,8 @@
 													<div class="relative flex items-start justify-between gap-3">
 														<input
 															bind:value={card.brand}
-															placeholder="Например: HEDGEHOG.INC"
-															aria-label="Надпись на карте"
+															placeholder={strings.admin.siteCardBrandPlaceholder}
+															aria-label={strings.admin.siteCardBrandAria}
 															maxlength={120}
 															class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
 														/>
@@ -1559,8 +1786,8 @@
 													<div class="absolute inset-x-5 bottom-5">
 														<input
 															bind:value={card.label}
-															placeholder="Например: Сбербанк"
-															aria-label="Название банка"
+															placeholder={strings.admin.siteCardBankPlaceholder}
+															aria-label={strings.admin.siteCardBankAria}
 															maxlength={120}
 															class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"
 														/>
@@ -1572,7 +1799,7 @@
 																card.number = formatted;
 															}}
 															placeholder="0000 0000 0000 0000"
-															aria-label="Номер карты"
+															aria-label={strings.admin.siteCardNumberAria}
 															maxlength={64}
 															class="mt-1 w-full bg-transparent font-mono text-lg tracking-[0.12em] text-white outline-none placeholder:text-white/35 sm:text-xl"
 														/>
@@ -1582,7 +1809,8 @@
 											<div class="space-y-3">
 												<div class="space-y-1.5">
 													<Label for="card-pay-{index}" class="flex items-center gap-1.5">
-														<Link2 class="h-3.5 w-3.5" /> Ссылка на оплату
+														<Link2 class="h-3.5 w-3.5" />
+														{strings.admin.siteCardPayUrlLabel}
 													</Label>
 													<Input
 														id="card-pay-{index}"
@@ -1594,13 +1822,13 @@
 												</div>
 												<div class="grid grid-cols-3 gap-2">
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 1</span>
+														<span>{strings.admin.siteColor1}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={card.colorFrom}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Первый цвет градиента"
+																aria-label={strings.admin.siteColor1Aria}
 															/>
 															<input
 																bind:value={card.colorFrom}
@@ -1610,13 +1838,13 @@
 														</span>
 													</label>
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 2</span>
+														<span>{strings.admin.siteColor2}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={card.colorMid}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Второй цвет градиента"
+																aria-label={strings.admin.siteColor2Aria}
 															/>
 															<input
 																bind:value={card.colorMid}
@@ -1626,13 +1854,13 @@
 														</span>
 													</label>
 													<label class="space-y-1 text-[11px] text-muted-foreground">
-														<span>Цвет 3</span>
+														<span>{strings.admin.siteColor3}</span>
 														<span class="flex items-center gap-1.5">
 															<input
 																type="color"
 																bind:value={card.colorTo}
 																class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																aria-label="Третий цвет градиента"
+																aria-label={strings.admin.siteColor3Aria}
 															/>
 															<input
 																bind:value={card.colorTo}
@@ -1653,9 +1881,11 @@
 						<div class="space-y-3">
 							<div class="flex flex-wrap items-end justify-between gap-3">
 								<div>
-									<h3 class="text-xl font-bold tracking-tight">Наши каналы и площадки</h3>
+									<h3 class="text-xl font-bold tracking-tight">
+										{strings.admin.siteChannelsTitle}
+									</h3>
 									<p class="mt-1 text-xs text-muted-foreground">
-										Карточки как на странице «Сообщество». Правки применяются сразу.
+										{strings.admin.siteChannelsDesc}
 									</p>
 								</div>
 								<Button
@@ -1668,7 +1898,8 @@
 										touchAutosave(event);
 									}}
 								>
-									<Plus class="h-4 w-4" /> Добавить площадку
+									<Plus class="h-4 w-4" />
+									{strings.admin.siteAddChannelBtn}
 								</Button>
 							</div>
 
@@ -1695,14 +1926,17 @@
 												<span
 													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 													draggable="true"
-													title="Перетащить"
+													title={strings.admin.contentDragActionTitle}
 													aria-hidden="true"
 													ondragstart={(event) => startCardDrag(event, index, 'link')}
 													ondragend={() => endCardDrag('link')}
 												>
 													<GripVertical class="h-4 w-4" />
 												</span>
-												<Switch bind:checked={link.enabled} aria-label="Показывать ссылку" />
+												<Switch
+													bind:checked={link.enabled}
+													aria-label={strings.admin.siteShowLinkAria}
+												/>
 												<Button
 													type="button"
 													variant="ghost"
@@ -1712,7 +1946,7 @@
 														community.links = community.links.filter((_, i) => i !== index);
 														touchAutosave(event);
 													}}
-													aria-label="Удалить ссылку"
+													aria-label={strings.admin.siteDeleteLinkAria}
 												>
 													<Trash2 class="h-4 w-4" />
 												</Button>
@@ -1720,7 +1954,7 @@
 										</div>
 										<Input
 											bind:value={link.title}
-											placeholder="Название"
+											placeholder={strings.admin.siteTitlePlaceholder}
 											maxlength={255}
 											class="font-semibold"
 										/>
@@ -1732,7 +1966,7 @@
 										/>
 										<Textarea
 											bind:value={link.description}
-											placeholder="Описание"
+											placeholder={strings.admin.siteDescPlaceholder}
 											rows={2}
 											maxlength={1000}
 											class="mt-2"
@@ -1751,9 +1985,11 @@
 						<div class="rounded-2xl border border-border/60 bg-muted/20 p-6">
 							<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
 								<div>
-									<h3 class="text-xl font-bold tracking-tight">Почему стоит подписаться?</h3>
+									<h3 class="text-xl font-bold tracking-tight">
+										{strings.admin.siteWhySubscribeTitle}
+									</h3>
 									<p class="mt-1 text-xs text-muted-foreground">
-										Блок преимуществ на публичной странице.
+										{strings.admin.siteWhySubscribeDesc}
 									</p>
 								</div>
 								<Button
@@ -1766,7 +2002,8 @@
 										touchAutosave(event);
 									}}
 								>
-									<Plus class="h-4 w-4" /> Добавить преимущество
+									<Plus class="h-4 w-4" />
+									{strings.admin.siteAddBenefitBtn}
 								</Button>
 							</div>
 
@@ -1795,7 +2032,7 @@
 												<span
 													class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 													draggable="true"
-													title="Перетащить"
+													title={strings.admin.contentDragActionTitle}
 													aria-hidden="true"
 													ondragstart={(event) => startCardDrag(event, index, 'benefit')}
 													ondragend={() => endCardDrag('benefit')}
@@ -1804,7 +2041,7 @@
 												</span>
 												<Switch
 													bind:checked={benefit.enabled}
-													aria-label="Показывать преимущество"
+													aria-label={strings.admin.siteShowBenefitAria}
 												/>
 												<Button
 													type="button"
@@ -1815,7 +2052,7 @@
 														community.benefits = community.benefits.filter((_, i) => i !== index);
 														touchAutosave(event);
 													}}
-													aria-label="Удалить преимущество"
+													aria-label={strings.admin.siteDeleteBenefitAria}
 												>
 													<Trash2 class="h-4 w-4" />
 												</Button>
@@ -1823,13 +2060,13 @@
 										</div>
 										<Input
 											bind:value={benefit.title}
-											placeholder="Заголовок"
+											placeholder={strings.admin.siteTitleFieldLabel}
 											maxlength={255}
 											class="font-semibold"
 										/>
 										<Textarea
 											bind:value={benefit.description}
-											placeholder="Описание"
+											placeholder={strings.admin.siteDescPlaceholder}
 											rows={2}
 											maxlength={1000}
 										/>
@@ -1850,11 +2087,10 @@
 		<Card class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base"
-					><Languages class="h-4 w-4 text-primary" /> Переводчики</CardTitle
+					><Languages class="h-4 w-4 text-primary" />
+					{strings.admin.siteTranslatorsTitle}</CardTitle
 				>
-				<CardDescription class="mt-1 text-xs"
-					>Список переводчиков на странице «О сайте».</CardDescription
-				>
+				<CardDescription class="mt-1 text-xs">{strings.admin.siteTranslatorsDesc}</CardDescription>
 				<Button
 					size="sm"
 					variant="outline"
@@ -1862,7 +2098,7 @@
 					onclick={() => (newTranslatorOpen = !newTranslatorOpen)}
 				>
 					<Plus class="h-4 w-4" />
-					{newTranslatorOpen ? 'Свернуть' : 'Добавить переводчика'}
+					{newTranslatorOpen ? strings.admin.siteCollapseBtn : strings.admin.siteAddTranslatorBtn}
 				</Button>
 			</CardHeader>
 			<CardContent class="space-y-5">
@@ -1874,56 +2110,59 @@
 						class="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-2"
 					>
 						<div class="space-y-1.5">
-							<Label for="translator-name">Имя</Label>
+							<Label for="translator-name">{strings.admin.siteNamePlaceholder}</Label>
 							<Input
 								id="translator-name"
 								name="name"
-								placeholder="Имя переводчика"
+								placeholder={strings.admin.siteTranslatorNamePlaceholder}
 								maxlength={255}
 								required
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="translator-role">Роль</Label>
+							<Label for="translator-role">{strings.admin.siteRolePlaceholder}</Label>
 							<Input
 								id="translator-role"
 								name="role"
-								placeholder="Например, переводчик"
+								placeholder={strings.admin.siteTranslatorRolePlaceholder}
 								maxlength={120}
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="translator-user-id">ID пользователя</Label>
+							<Label for="translator-user-id">{strings.admin.siteUserIdLabel}</Label>
 							<Input
 								id="translator-user-id"
 								name="userId"
-								placeholder="Необязательно"
+								placeholder={strings.admin.siteOptionalPlaceholder}
 								maxlength={255}
 							/>
 						</div>
 						<input type="hidden" name="links" value={JSON.stringify(newTranslatorLinks)} />
 						<input type="hidden" name="enabled" value={String(newTranslatorEnabled)} />
 						<label class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
-							Показывать переводчика
-							<Switch bind:checked={newTranslatorEnabled} aria-label="Показывать переводчика" />
+							{strings.admin.siteShowTranslatorAria}
+							<Switch
+								bind:checked={newTranslatorEnabled}
+								aria-label={strings.admin.siteShowTranslatorAria}
+							/>
 						</label>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label>Соцсети</Label>
+							<Label>{strings.admin.siteSocialLinksLabel}</Label>
 							<SocialLinksEditor bind:links={newTranslatorLinks} />
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="translator-description">Описание</Label>
+							<Label for="translator-description">{strings.admin.siteDescPlaceholder}</Label>
 							<Textarea id="translator-description" name="description" rows={2} maxlength={2000} />
 						</div>
 						<div class="md:col-span-2">
-							<Button type="submit" size="sm" class="gap-1.5">Сохранить</Button>
+							<Button type="submit" size="sm" class="gap-1.5">{strings.common.save}</Button>
 						</div>
 					</form>
 				{/if}
 
 				{#if data.translators.length === 0}
 					<p class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-						Переводчики пока не добавлены.
+						{strings.admin.siteNoTranslators}
 					</p>
 				{:else}
 					<div class="space-y-3">
@@ -1948,8 +2187,8 @@
 											variant="ghost"
 											size="icon"
 											class="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-											title="Удалить переводчика"
-											aria-label="Удалить переводчика"
+											title={strings.admin.siteDeleteTranslatorTitle}
+											aria-label={strings.admin.siteDeleteTranslatorTitle}
 										>
 											<Trash2 class="h-4 w-4" />
 										</Button>
@@ -1964,7 +2203,9 @@
 								>
 									<input type="hidden" name="id" value={translator.id} />
 									<div class="space-y-1.5">
-										<Label for="edit-name-{translator.id}">Имя</Label>
+										<Label for="edit-name-{translator.id}"
+											>{strings.admin.siteNamePlaceholder}</Label
+										>
 										<Input
 											id="edit-name-{translator.id}"
 											name="name"
@@ -1974,7 +2215,9 @@
 										/>
 									</div>
 									<div class="space-y-1.5">
-										<Label for="edit-role-{translator.id}">Роль</Label>
+										<Label for="edit-role-{translator.id}"
+											>{strings.admin.siteRolePlaceholder}</Label
+										>
 										<Input
 											id="edit-role-{translator.id}"
 											name="role"
@@ -1983,12 +2226,12 @@
 										/>
 									</div>
 									<div class="space-y-1.5">
-										<Label for="edit-user-{translator.id}">ID пользователя</Label>
+										<Label for="edit-user-{translator.id}">{strings.admin.siteUserIdLabel}</Label>
 										<Input
 											id="edit-user-{translator.id}"
 											name="userId"
 											value={translator.userId ?? ''}
-											placeholder="Необязательно"
+											placeholder={strings.admin.siteOptionalPlaceholder}
 											maxlength={255}
 										/>
 									</div>
@@ -2005,18 +2248,20 @@
 									<label
 										class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2"
 									>
-										Показывать переводчика
+										{strings.admin.siteShowTranslatorAria}
 										<Switch
 											bind:checked={translatorEnabledMap[translator.id]}
-											aria-label="Показывать переводчика"
+											aria-label={strings.admin.siteShowTranslatorAria}
 										/>
 									</label>
 									<div class="space-y-1.5 md:col-span-2">
-										<Label>Соцсети</Label>
+										<Label>{strings.admin.siteSocialLinksLabel}</Label>
 										<SocialLinksEditor bind:links={translatorLinkMap[translator.id]} />
 									</div>
 									<div class="space-y-1.5 md:col-span-2">
-										<Label for="edit-description-{translator.id}">Описание</Label>
+										<Label for="edit-description-{translator.id}"
+											>{strings.admin.siteDescPlaceholder}</Label
+										>
 										<Textarea
 											id="edit-description-{translator.id}"
 											name="description"
@@ -2034,3 +2279,19 @@
 		</Card>
 	{/if}
 </div>
+
+<ConfirmModal
+	bind:open={orphanConfirmOpen}
+	title={strings.admin.siteOrphansConfirmTitle}
+	description={orphanReport
+		? `${strings.admin.siteOrphansConfirmDescPrefix}${Math.min(orphanReport.totalCount, 500)}${strings.admin.siteOrphansConfirmDescMiddle}${orphanReport.totalCount}${strings.admin.siteOrphansConfirmDescSuffix}${formatBytes(orphanReport.totalBytes)}${strings.admin.siteOrphansConfirmDescEnd}`
+		: ''}
+	confirmLabel={strings.admin.siteOrphansConfirmBtn}
+	cancelLabel={strings.common.cancel}
+	destructive={true}
+	confirming={orphanDeleting}
+	onConfirm={() => void confirmDeleteR2Orphans()}
+	onCancel={() => {
+		if (!orphanDeleting) orphanConfirmOpen = false;
+	}}
+/>

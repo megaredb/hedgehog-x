@@ -4,15 +4,21 @@ import {
 	activeListenerCount,
 	broadcastKind,
 	broadcastViewerParticipants,
+	canManageBroadcast,
 	canReplay,
 	getBroadcastIllustrations,
+	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
+	listActiveBroadcastMutes,
+	listDeletedMessageIds,
 	listMessages,
+	loadPinnedBroadcastMessage,
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -44,18 +50,28 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const afterId = url.searchParams.get('afterId') ?? undefined;
 	const afterDate = after ? new Date(after) : undefined;
 	const canReadChat = chatOpen;
-	const messages = canReadChat
-		? await listMessages(
-				state.id,
-				state.startedAt,
-				afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
-				currentUser.id,
-				undefined,
-				undefined,
-				afterId
-			)
-		: [];
-	const images = canRevealImages ? await getBroadcastIllustrations(state.id) : [];
+	const canManage =
+		canManageBroadcast(currentUser, state) &&
+		(await canManageCommunityBroadcast(currentUser.id, currentUser.role));
+	const [messages, images, pinnedMessage, myMute, mutedUsers, deletedMessageIds] =
+		await Promise.all([
+			canReadChat
+				? listMessages(
+						state.id,
+						state.startedAt,
+						afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
+						currentUser.id,
+						undefined,
+						undefined,
+						afterId
+					)
+				: Promise.resolve([]),
+			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
+			loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
+			getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
+			canManage ? listActiveBroadcastMutes(state.id, state.endedAt, now) : Promise.resolve([]),
+			listDeletedMessageIds(state.id)
+		]);
 
 	return json({
 		broadcast: {
@@ -69,6 +85,10 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			canReplay: canReplay(state)
 		},
 		messages,
+		deletedMessageIds,
+		pinnedMessage,
+		myMute,
+		mutedUsers,
 		images,
 		chatOpen,
 		listeners,

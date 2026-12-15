@@ -9,6 +9,7 @@
 		Minimize2,
 		X
 	} from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
 
@@ -25,10 +26,10 @@
 		$props();
 
 	const tabs = [
-		['chat', 'Чат', MessageCircle],
-		['info', 'Инфо', Info],
-		['illustrations', 'Иллюстр.', ImageIcon],
-		['donate', 'Донат', Coins]
+		['chat', strings.broadcasts.tabChat, MessageCircle],
+		['info', strings.broadcasts.tabInfo, Info],
+		['illustrations', strings.broadcasts.tabIllustrationsShort, ImageIcon],
+		['donate', strings.broadcasts.tabDonate, Coins]
 	] as const;
 </script>
 
@@ -53,14 +54,17 @@
 				? 'bg-muted text-foreground'
 				: 'text-muted-foreground hover:bg-muted/50'}"
 			onclick={() => onSelect('bookmarks')}
-			aria-label="Закладки"><BookmarkIcon class="h-3 w-3" /> Закл.</button
+			aria-label={strings.broadcasts.tabBookmarks}
+			><BookmarkIcon class="h-3 w-3" /> {strings.broadcasts.tabBookmarksShort}</button
 		>
 	{/if}
 	<button
 		type="button"
 		class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
 		onclick={onToggleExpanded}
-		aria-label={isExpanded ? 'Выйти из полноэкранного режима' : 'На весь экран'}
+		aria-label={isExpanded
+			? strings.broadcasts.exitFullscreenAria
+			: strings.broadcasts.enterFullscreenAria}
 		>{#if isExpanded}<Minimize2 class="h-3.5 w-3.5" />{:else}<Maximize2
 				class="h-3.5 w-3.5"
 			/>{/if}</button
@@ -69,6 +73,6 @@
 		type="button"
 		class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
 		onclick={onCollapseChat}
-		aria-label="Закрыть чат"><X class="h-3.5 w-3.5" /></button
+		aria-label={strings.broadcasts.closeChatAria}><X class="h-3.5 w-3.5" /></button
 	>
 </div>

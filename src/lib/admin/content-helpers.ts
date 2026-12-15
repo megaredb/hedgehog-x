@@ -1,3 +1,4 @@
+import strings from '$lib/constants/strings';
 import { formatDuration } from '$lib/utils/time';
 
 /**
@@ -53,7 +54,9 @@ export function buildTelegramAnnouncement(params: TelegramAnnouncementParams): s
 	const book = params.bookTitle?.trim();
 	const volumeLabel = params.volumeLabel?.trim();
 	const volumeTitle = params.volumeTitle?.trim();
-	const chapterTitle = params.chapterTitle.trim() || `Глава ${params.chapterNumber}`;
+	const chapterTitle =
+		params.chapterTitle.trim() ||
+		`${strings.helpers.announcementChapterPrefix}${params.chapterNumber}`;
 
 	const headerParts: string[] = [];
 	if (book) headerParts.push(book);
@@ -68,17 +71,19 @@ export function buildTelegramAnnouncement(params: TelegramAnnouncementParams): s
 	if (headerParts.length > 0) {
 		lines.push(`🎧 ${headerParts.join(' · ')}`);
 	}
-	lines.push(`Новая глава: Глава ${params.chapterNumber} — ${chapterTitle}`);
+	lines.push(
+		`${strings.helpers.announcementNewChapterPrefix}${params.chapterNumber} — ${chapterTitle}`
+	);
 
 	const duration = Number(params.durationSeconds ?? 0);
 	if (Number.isFinite(duration) && duration > 0) {
-		lines.push(`⏱ Длительность: ${formatDuration(duration)}`);
+		lines.push(`${strings.helpers.announcementDurationPrefix}${formatDuration(duration)}`);
 	}
 
 	const url = params.chapterUrl?.trim();
 	if (url) {
 		lines.push('');
-		lines.push(`Слушать на сайте: ${url}`);
+		lines.push(`${strings.helpers.announcementListenPrefix}${url}`);
 	}
 
 	return lines.join('\n');

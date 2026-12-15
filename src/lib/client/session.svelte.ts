@@ -207,12 +207,14 @@ export function useSession() {
 					const [
 						{ likeService },
 						{ flushBookmarkQueue },
+						{ flushPreferencesQueue, clearPendingPreferencesTimer },
 						{ progressSync },
 						{ listeningTracker },
 						{ broadcastProgressSync }
 					] = await Promise.all([
 						import('./services/likeService'),
 						import('./services/bookmarkSync'),
+						import('./services/preferencesSync'),
 						import('./services/progressSync.svelte'),
 						import('./services/listeningTracker.svelte'),
 						import('./services/broadcastProgressSync')
@@ -224,19 +226,27 @@ export function useSession() {
 					await Promise.allSettled([
 						likeService.syncLikesQueue(),
 						flushBookmarkQueue(),
+						flushPreferencesQueue(),
 						listeningTracker.flushOfflineQueue(),
 						broadcastProgressSync.flush()
 					]);
+					clearPendingPreferencesTimer();
 					progressSync.clearPending();
 					listeningTracker.reset();
 					(broadcastProgressSync as { clear?: () => void }).clear?.();
 				} else {
-					const [{ progressSync }, { listeningTracker }, { broadcastProgressSync }] =
-						await Promise.all([
-							import('./services/progressSync.svelte'),
-							import('./services/listeningTracker.svelte'),
-							import('./services/broadcastProgressSync')
-						]);
+					const [
+						{ clearPendingPreferencesTimer },
+						{ progressSync },
+						{ listeningTracker },
+						{ broadcastProgressSync }
+					] = await Promise.all([
+						import('./services/preferencesSync'),
+						import('./services/progressSync.svelte'),
+						import('./services/listeningTracker.svelte'),
+						import('./services/broadcastProgressSync')
+					]);
+					clearPendingPreferencesTimer();
 					progressSync.clearPending();
 					listeningTracker.reset();
 					(broadcastProgressSync as { clear?: () => void }).clear?.();

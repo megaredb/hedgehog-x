@@ -165,10 +165,12 @@
 		if (!seconds || seconds < 30) return '';
 		const mins = Math.round(seconds / 60);
 		if (mins < 1) return '';
-		if (mins < 60) return `+${mins} мин`;
+		if (mins < 60) return `${strings.history.listenedPrefix} ${mins} мин`;
 		const h = Math.floor(mins / 60);
 		const m = mins % 60;
-		return m > 0 ? `+${h} ч ${m} мин` : `+${h} ч`;
+		return m > 0
+			? `${strings.history.listenedPrefix} ${h} ч ${m} мин`
+			: `${strings.history.listenedPrefix} ${h} ч`;
 	}
 
 	async function handleResume(item: EnrichedHistoryItem) {
@@ -365,6 +367,7 @@
 													{/if}
 													{#if deltaLabel}
 														<span
+															title={strings.history.listenedHint}
 															class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
 														>
 															{deltaLabel}

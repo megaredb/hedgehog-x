@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Link as LinkIcon, Reply, X } from '@lucide/svelte';
 	import { linkLabel } from '$lib/broadcasts/chat-view';
+	import { strings } from '$lib/constants/strings';
 
 	interface PendingIllustration {
 		id: string;
@@ -38,14 +39,16 @@
 	<div class="mb-2 flex items-center gap-2 rounded-xl border border-primary/25 bg-muted/40 p-2">
 		<Reply class="h-4 w-4 shrink-0 text-primary" />
 		<div class="min-w-0 flex-1">
-			<p class="text-[10px] font-semibold text-primary">Ответ {replyTo.name}</p>
+			<p class="text-[10px] font-semibold text-primary">
+				{strings.broadcasts.replyToName(replyTo.name)}
+			</p>
 			<p class="truncate text-[9px] text-muted-foreground">{replyTo.body}</p>
 		</div>
 		<button
 			type="button"
 			class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
 			onclick={onClearReply}
-			aria-label="Отменить ответ"><X class="h-3.5 w-3.5" /></button
+			aria-label={strings.broadcasts.cancelReplyAria}><X class="h-3.5 w-3.5" /></button
 		>
 	</div>
 {/if}
@@ -74,7 +77,7 @@
 			type="button"
 			class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
 			onclick={onRemoveLink}
-			aria-label="Удалить ссылку"><X class="h-3.5 w-3.5" /></button
+			aria-label={strings.broadcasts.removeLinkAria}><X class="h-3.5 w-3.5" /></button
 		>
 	</div>
 {/if}
@@ -96,7 +99,7 @@
 					type="button"
 					class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-background text-foreground shadow"
 					onclick={() => onRemoveIllustration(image.id)}
-					aria-label="Убрать иллюстрацию"><X class="h-2.5 w-2.5" /></button
+					aria-label={strings.broadcasts.removeIllustrationAria}><X class="h-2.5 w-2.5" /></button
 				>
 			</div>
 		{/each}

@@ -3,7 +3,9 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { splitMentions } from '$lib/broadcasts/chat-view';
+	import type { MyBroadcastMute } from '$lib/broadcasts/domain';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
+	import { strings } from '$lib/constants/strings';
 
 	interface PendingIllustration {
 		id: string;
@@ -29,6 +31,10 @@
 		replyTo: { name: string; body: string } | null;
 		timingIllustrations: boolean;
 		pageTimelineTime: number;
+		myMute?: MyBroadcastMute | null;
+		slowModeSeconds?: number;
+		slowModeWaitSeconds?: number;
+		canManage?: boolean;
 		className?: string;
 		onSend: (event: SubmitEvent) => void;
 		onInput: () => void;
@@ -60,6 +66,10 @@
 		replyTo,
 		timingIllustrations,
 		pageTimelineTime,
+		myMute = null,
+		slowModeSeconds = 0,
+		slowModeWaitSeconds = 0,
+		canManage = false,
 		className = '',
 		onSend,
 		onInput,
@@ -75,9 +85,30 @@
 	}: Props = $props();
 
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
+
+	$effect(() => {
+		if (myMute) {
+			attachMenuOpen = false;
+		}
+	});
 </script>
 
 <form class="border-t border-border/40 p-3 max-lg:landscape:p-2 {className}" onsubmit={onSend}>
+	{#if myMute}
+		<div
+			class="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300"
+			role="status"
+		>
+			{myMute.untilEnd || !myMute.expiresAt
+				? strings.broadcasts.mutedGeneric
+				: strings.broadcasts.mutedUntil(
+						new Date(myMute.expiresAt).toLocaleTimeString('ru-RU', {
+							hour: '2-digit',
+							minute: '2-digit'
+						})
+					)}
+		</div>
+	{/if}
 	<BroadcastComposerAttachments
 		{replyTo}
 		{onClearReply}
@@ -93,9 +124,10 @@
 		<div bind:this={attachMenuEl} class="relative shrink-0">
 			<button
 				type="button"
-				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground"
+				disabled={Boolean(myMute)}
+				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
 				onclick={() => (attachMenuOpen = !attachMenuOpen)}
-				aria-label="Вложения"><Paperclip class="h-4 w-4" /></button
+				aria-label={strings.broadcasts.attachmentsAria}><Paperclip class="h-4 w-4" /></button
 			>
 			{#if attachMenuOpen}
 				<div
@@ -104,12 +136,14 @@
 					<button
 						type="button"
 						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
-						onclick={onOpenUserPicker}><Users class="h-3.5 w-3.5" /> Пользователь</button
+						onclick={onOpenUserPicker}
+						><Users class="h-3.5 w-3.5" /> {strings.broadcasts.mentionUserBtn}</button
 					>
 					<button
 						type="button"
 						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
-						onclick={onOpenIllustrationPicker}><ImageIcon class="h-3.5 w-3.5" /> Иллюстрация</button
+						onclick={onOpenIllustrationPicker}
+						><ImageIcon class="h-3.5 w-3.5" /> {strings.broadcasts.attachIllustrationBtn}</button
 					>
 				</div>
 			{/if}
@@ -118,7 +152,7 @@
 			type="button"
 			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-transparent text-amber-500 transition hover:bg-amber-500/10"
 			onclick={onOpenDonatePicker}
-			aria-label="Донат"><Coins class="h-4 w-4" /></button
+			aria-label={strings.broadcasts.donateAria}><Coins class="h-4 w-4" /></button
 		>
 		<div class="relative min-w-0 flex-1">
 			<div
@@ -135,8 +169,13 @@
 				bind:value={chatText}
 				rows={1}
 				maxlength={maxLength}
-				placeholder={pendingLink ? 'Добавьте текст…' : 'Сообщение…'}
-				aria-label="Сообщение в чат"
+				disabled={Boolean(myMute)}
+				placeholder={myMute
+					? strings.broadcasts.chatInputMutedPlaceholder
+					: pendingLink
+						? strings.broadcasts.chatInputAddTextPlaceholder
+						: strings.broadcasts.chatInputPlaceholder}
+				aria-label={strings.broadcasts.chatInputAria}
 				class="relative max-h-36 min-h-9 resize-none bg-transparent py-2 leading-5 text-transparent caret-foreground landscape:max-h-24 dark:bg-transparent"
 				oninput={onInput}
 				onpaste={onPasteLink}
@@ -147,15 +186,26 @@
 		<Button
 			type="submit"
 			size="icon"
-			disabled={sending || (!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
-			aria-label="Отправить"><Send class="h-4 w-4" /></Button
+			disabled={Boolean(myMute) ||
+				(!canManage && slowModeWaitSeconds > 0) ||
+				sending ||
+				(!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
+			aria-label={strings.broadcasts.sendAria}><Send class="h-4 w-4" /></Button
 		>
 	</div>
 	<div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-		<span>{chatText.length} / {maxLength} символов · осталось {maxLength - chatText.length}</span>
+		<span>
+			{#if !canManage && slowModeWaitSeconds > 0}
+				{strings.broadcasts.slowModeWaitLabel(slowModeWaitSeconds)}
+			{:else if !canManage && slowModeSeconds > 0}
+				{strings.broadcasts.slowModeCounter(slowModeSeconds, chatText.length, maxLength)}
+			{:else}
+				{strings.broadcasts.charCounter(chatText.length, maxLength)}
+			{/if}
+		</span>
 		{#if chatError}<span class="text-destructive" role="alert">{chatError}</span>{/if}
 	</div>
 	{#if showLinkHint}<p class="mt-1 text-[10px] text-destructive" role="alert">
-			Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC.
+			{strings.broadcasts.allowedLinksHint}
 		</p>{/if}
 </form>

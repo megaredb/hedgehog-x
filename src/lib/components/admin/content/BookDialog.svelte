@@ -14,6 +14,7 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminBook } from './types';
+	import strings from '$lib/constants/strings';
 
 	interface Props {
 		book?: AdminBook | null;
@@ -37,18 +38,18 @@
 				const data = result.data as { bookId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
 				if (isEditing) {
-					adminToast.success('Книга сохранена');
+					adminToast.success(strings.admin.bookSaved);
 					return;
 				}
 				open = false;
 				onSaved(data?.bookId ?? book?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить книгу';
+				error = data?.error ?? strings.admin.bookSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = strings.admin.serverRetryError;
 			}
 		};
 	};
@@ -61,8 +62,8 @@
 
 <BaseModal
 	bind:open
-	title={isEditing ? 'Редактировать книгу' : 'Новая книга'}
-	description={isEditing ? (book?.id ?? '') : 'Создайте серию, к которой будут привязаны тома'}
+	title={isEditing ? strings.admin.bookEditTitle : strings.admin.bookNewTitle}
+	description={isEditing ? (book?.id ?? '') : strings.admin.bookNewDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -90,50 +91,50 @@
 				<input type="hidden" name="id" value={book?.id ?? ''} />
 			{:else}
 				<div class="space-y-1.5">
-					<Label for="book-dialog-id" class="text-xs">ID книги (slug, опционально)</Label>
+					<Label for="book-dialog-id" class="text-xs">{strings.admin.bookIdLabel}</Label>
 					<Input
 						id="book-dialog-id"
 						name="id"
-						placeholder="overlord — по умолчанию из названия"
+						placeholder={strings.admin.bookIdPlaceholder}
 						class="font-mono text-xs"
 					/>
 				</div>
 			{/if}
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-title" class="text-xs">Название книги *</Label>
+				<Label for="book-dialog-title" class="text-xs">{strings.admin.bookTitleLabel}</Label>
 				<Input
 					id="book-dialog-title"
 					name="title"
 					defaultValue={book?.title ?? ''}
 					required
 					maxlength={255}
-					placeholder="Владыка (Overlord)"
+					placeholder={strings.admin.bookTitlePlaceholder}
 				/>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="book-dialog-status" class="text-xs">Статус</Label>
+					<Label for="book-dialog-status" class="text-xs">{strings.admin.contentStatusLabel}</Label>
 					<select
 						id="book-dialog-status"
 						name="status"
 						defaultValue={book?.status ?? 'ongoing'}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
-						<option value="ongoing">Выходит</option>
-						<option value="completed">Завершён</option>
-						<option value="hiatus">Пауза</option>
-						<option value="dropped">Заморожен</option>
+						<option value="ongoing">{strings.admin.contentStatusOngoing}</option>
+						<option value="completed">{strings.admin.contentStatusCompleted}</option>
+						<option value="hiatus">{strings.admin.contentStatusHiatus}</option>
+						<option value="dropped">{strings.admin.contentStatusDropped}</option>
 					</select>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="book-dialog-color" class="text-xs">Цвет темы (HEX)</Label>
+					<Label for="book-dialog-color" class="text-xs">{strings.admin.bookThemeColorLabel}</Label>
 					<Input
 						id="book-dialog-color"
 						name="themeColor"
 						defaultValue={book?.themeColor ?? ''}
-						placeholder="auto из обложки"
+						placeholder={strings.admin.bookThemeColorPlaceholder}
 						class="font-mono text-xs uppercase"
 						maxlength={6}
 					/>
@@ -141,13 +142,13 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-description" class="text-xs">Описание</Label>
+				<Label for="book-dialog-description" class="text-xs">{strings.admin.bookDescLabel}</Label>
 				<Textarea
 					id="book-dialog-description"
 					name="description"
 					defaultValue={book?.description ?? ''}
 					rows={3}
-					placeholder="Краткое описание произведения..."
+					placeholder={strings.admin.bookDescPlaceholder}
 				/>
 			</div>
 
@@ -155,30 +156,30 @@
 				urlField="coverUrl"
 				value={book?.coverUrl ?? null}
 				blurhash={book?.blurhash}
-				label="Обложка книги"
+				label={strings.admin.bookCoverLabel}
 				aspect="cover"
-				hint="Обложка выбирается из R2 storage."
+				hint={strings.admin.bookCoverHint}
 			/>
 
 			<div class="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-3">
 				<div>
-					<p class="text-xs font-semibold">Главная страница</p>
+					<p class="text-xs font-semibold">{strings.admin.bookHomeSectionTitle}</p>
 					<p class="mt-0.5 text-[11px] text-muted-foreground">
-						Отдельные изображение и видео для витрины. Не привязаны к обложке книги.
+						{strings.admin.bookHomeSectionDesc}
 					</p>
 				</div>
 				<ImageField
 					urlField="homeImageUrl"
 					value={book?.homeImageUrl ?? null}
-					label="Изображение на главной"
+					label={strings.admin.bookHomeImageLabel}
 					aspect="wide"
-					hint="Фон витрины выбирается из R2 storage."
+					hint={strings.admin.bookHomeImageHint}
 				/>
 				<VideoField
 					urlField="homeVideoUrl"
 					value={book?.homeVideoUrl ?? null}
-					label="Видео на главной"
-					hint="Видео выбирается из R2 storage. Проигрывается поверх изображения."
+					label={strings.admin.bookHomeVideoLabel}
+					hint={strings.admin.bookHomeVideoHint}
 				/>
 
 				<HomeMediaPositionEditor
@@ -198,11 +199,11 @@
 			<div class="flex items-center gap-2 pt-1">
 				{#if !isEditing}
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? 'Создаём…' : 'Создать книгу'}
+						{pending ? strings.admin.bookCreating : strings.admin.bookCreateBtn}
 					</Button>
 				{/if}
 				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? 'Закрыть' : 'Отмена'}
+					{isEditing ? strings.common.close : strings.common.cancel}
 				</Button>
 			</div>
 		</form>

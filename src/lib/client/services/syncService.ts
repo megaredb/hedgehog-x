@@ -12,12 +12,18 @@ import {
 } from '$lib/client/db/syncState';
 import { createLogger } from '$lib/logger';
 import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
-import { flushBookmarkQueue } from './bookmarkSync';
+import { flushBookmarkQueue, reconcileBookmarkIds } from './bookmarkSync';
 import { guestAdoption } from './guestAdoption.svelte';
 import { historyService } from './historyService.svelte';
 import { likeService } from './likeService';
+import {
+	applyRemotePreferences,
+	collectLocalPreferencesSnapshot,
+	flushPreferencesQueue
+} from './preferencesSync';
 import { progressSync } from './progressSync.svelte';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
+import type { UserPreferencesRecord } from '$lib/settings/preferences';
 import { readSharedSyncCooldown, syncCooldownMs, writeSharedSyncCooldown } from './syncBackoff';
 import {
 	mapServerBookToOfflineBook,
@@ -84,6 +90,7 @@ type UserSyncPayload = {
 		note?: string;
 		createdAt?: number;
 	}>;
+	preferences?: Partial<UserPreferencesRecord> | null;
 };
 
 /**
@@ -166,12 +173,21 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 					chapterId: l.baseChapterId ?? l.chapterId,
 					versionId: l.versionId ?? 'default',
 					action: 'like'
-				}))
+				})),
+				...(i === 0 ? { preferencesUpdate: collectLocalPreferencesSnapshot() ?? undefined } : {})
 			})
 		});
 
 		if (!res.ok) {
 			throw new Error(`Failed to adopt local user data: HTTP ${res.status}`);
+		}
+		if (typeof res.json === 'function') {
+			try {
+				const payload = (await res.json()) as { bookmarkIdMap?: Record<string, string> };
+				await reconcileBookmarkIds(payload?.bookmarkIdMap);
+			} catch {
+				// Ignore non-JSON mock responses.
+			}
 		}
 	}
 }
@@ -284,6 +300,9 @@ async function hydrateUserSnapshot(
 		hydrate('history', hydratedHistory, purgeScope, options),
 		hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
 	]);
+	if (payload.preferences) {
+		await applyRemotePreferences(payload.preferences).catch(() => {});
+	}
 }
 
 async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
@@ -292,7 +311,8 @@ async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
 		progressSync.flushOfflineQueue(),
 		historyService.flushHistoryQueue(fetchFn),
 		likeService.syncLikesQueue(fetchFn),
-		flushBookmarkQueue(fetchFn)
+		flushBookmarkQueue(fetchFn),
+		flushPreferencesQueue(fetchFn)
 	]);
 }
 
@@ -409,10 +429,11 @@ async function decideAndApply(
 
 	await hydrateUserSnapshot(payload, decision);
 	await setSyncOwner(userId);
-	// The queue may contain bookmark/history mutations created before login/offline.
+	// The queue may contain bookmark/history/preferences mutations created before login/offline.
 	await Promise.allSettled([
 		flushBookmarkQueue(fetchFn),
-		historyService.flushHistoryQueue(fetchFn)
+		historyService.flushHistoryQueue(fetchFn),
+		flushPreferencesQueue(fetchFn)
 	]);
 	return decision;
 }

@@ -9,6 +9,7 @@
 	} from './pagination';
 	import { ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		totalItems: number;
@@ -55,7 +56,7 @@
 </script>
 
 <nav
-	aria-label="Пагинация"
+	aria-label={strings.ui.paginationAria}
 	class={cn(
 		'flex flex-col items-center justify-between gap-3 py-3 sm:flex-row sm:gap-4',
 		className
@@ -77,10 +78,10 @@
 			class="h-8 gap-1 px-2.5 text-xs"
 			disabled={clampedCurrentPage <= 1}
 			onclick={() => goToPage(clampedCurrentPage - 1)}
-			aria-label="Предыдущая страница"
+			aria-label={strings.ui.prevPageAria}
 		>
 			<ChevronLeft class="h-4 w-4" />
-			<span class="hidden sm:inline">Назад</span>
+			<span class="hidden sm:inline">{strings.ui.prevPageLabel}</span>
 		</Button>
 
 		<!-- Page Numbers -->
@@ -92,7 +93,7 @@
 						aria-hidden="true"
 					>
 						<MoreHorizontal class="h-4 w-4" />
-						<span class="sr-only">Еще страницы</span>
+						<span class="sr-only">{strings.ui.morePagesSr}</span>
 					</span>
 				{:else}
 					<Button
@@ -100,7 +101,7 @@
 						size="sm"
 						class="h-8 min-w-8 px-2 font-mono text-xs"
 						aria-current={clampedCurrentPage === pageItem ? 'page' : undefined}
-						aria-label={`Страница ${pageItem}`}
+						aria-label={strings.ui.pageAria(pageItem)}
 						onclick={() => goToPage(pageItem)}
 					>
 						{pageItem}
@@ -116,9 +117,9 @@
 			class="h-8 gap-1 px-2.5 text-xs"
 			disabled={clampedCurrentPage >= totalPages}
 			onclick={() => goToPage(clampedCurrentPage + 1)}
-			aria-label="Следующая страница"
+			aria-label={strings.ui.nextPageAria}
 		>
-			<span class="hidden sm:inline">Вперед</span>
+			<span class="hidden sm:inline">{strings.ui.nextPageLabel}</span>
 			<ChevronRight class="h-4 w-4" />
 		</Button>
 	</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Search, X } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	export interface FilterOption {
 		value: string;
@@ -11,7 +12,7 @@
 		period = $bindable('all'),
 		source = $bindable('all'),
 		sort = $bindable('new'),
-		searchPlaceholder = 'Поиск',
+		searchPlaceholder = strings.filterBar.searchPlaceholder,
 		sourceOptions,
 		sortOptions,
 		resultCount,
@@ -31,9 +32,9 @@
 	} = $props();
 
 	const periods: FilterOption[] = [
-		{ value: 'all', label: 'Всё время' },
-		{ value: '30', label: '30 дней' },
-		{ value: '365', label: 'Год' }
+		{ value: 'all', label: strings.filterBar.periodAll },
+		{ value: '30', label: strings.filterBar.period30Days },
+		{ value: '365', label: strings.filterBar.periodYear }
 	];
 
 	const activePeriod = $derived(periods.find((option) => option.value === period));
@@ -53,7 +54,7 @@
 	<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 		<label class="space-y-1">
 			<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-				>Поиск</span
+				>{strings.filterBar.searchLabel}</span
 			>
 			<div class="relative">
 				<Search
@@ -68,7 +69,7 @@
 		</label>
 		<label class="space-y-1">
 			<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-				>Период</span
+				>{strings.filterBar.periodLabel}</span
 			>
 			<select
 				bind:value={period}
@@ -81,7 +82,7 @@
 		</label>
 		<label class="space-y-1">
 			<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-				>Источник</span
+				>{strings.filterBar.sourceLabel}</span
 			>
 			<select
 				bind:value={source}
@@ -94,7 +95,7 @@
 		</label>
 		<label class="space-y-1">
 			<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-				>Сортировка</span
+				>{strings.filterBar.sortLabel}</span
 			>
 			<select
 				bind:value={sort}
@@ -135,10 +136,12 @@
 					class="h-6 px-1 text-[10px] text-muted-foreground transition hover:text-foreground"
 					onclick={reset}
 				>
-					Сбросить всё
+					{strings.filterBar.resetAll}
 				</button>
 			{/if}
 		</div>
-		<span class="text-[10px] text-muted-foreground">Найдено: {resultCount} из {totalCount}</span>
+		<span class="text-[10px] text-muted-foreground"
+			>{strings.filterBar.foundCount(resultCount, totalCount)}</span
+		>
 	</div>
 </div>

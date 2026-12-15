@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BookmarkEditorModal from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import { X } from '@lucide/svelte';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
@@ -24,10 +26,9 @@
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import type { PageData } from './$types';
 
-	import { untrack } from 'svelte';
 	import { useBroadcastPage } from './page-controller.svelte';
 	let { data }: { data: PageData } = $props();
-	const vm = useBroadcastPage(untrack(() => data));
+	const vm = useBroadcastPage(() => data);
 	const broadcast = $derived(vm.broadcast);
 	const bookmarkStatus = $derived(vm.bookmarkStatus);
 	const clipSaveStatus = $derived(vm.clipSaveStatus);
@@ -70,6 +71,13 @@
 	const forcedImage = $derived(vm.forcedImage);
 	const visibleMessages = $derived(vm.visibleMessages);
 	const previewImage = $derived(vm.previewImage);
+	const lightboxMedia = $derived(vm.lightboxMedia);
+	const pinnedMessage = $derived(vm.pinnedMessage);
+	const myMute = $derived(vm.myMute);
+	const mutedUsers = $derived(vm.mutedUsers);
+	const slowModeWaitSeconds = $derived(vm.slowModeWaitSeconds);
+	const purgeTarget = $derived(vm.purgeTarget);
+	const purging = $derived(vm.purging);
 	const newestMessages = $derived(vm.newestMessages);
 	const currentUserId = $derived(vm.currentUserId);
 	const MAX_CHAT = $derived(vm.MAX_CHAT);
@@ -112,6 +120,15 @@
 	const handleChatInput = vm.handleChatInput;
 	const startListening = vm.startListening;
 	const hostSetChat = vm.hostSetChat;
+	const hostSetSlowMode = vm.hostSetSlowMode;
+	const hostPinMessage = vm.hostPinMessage;
+	const hostMuteUser = vm.hostMuteUser;
+	const hostUnmuteUser = vm.hostUnmuteUser;
+	const requestPurgeUser = vm.requestPurgeUser;
+	const cancelPurgeUser = vm.cancelPurgeUser;
+	const confirmPurgeUser = vm.confirmPurgeUser;
+	const openPreviewLightbox = vm.openPreviewLightbox;
+	const openChatImageLightbox = vm.openChatImageLightbox;
 	const hostStartBroadcast = vm.hostStartBroadcast;
 	const hostEndBroadcast = vm.hostEndBroadcast;
 	const deleteChatMessage = vm.deleteChatMessage;
@@ -124,13 +141,13 @@
 <svelte:window onkeydown={handleExpandedKeydown} />
 
 <svelte:head>
-	<title>{pageTitle(`${broadcast.title} — Трансляция`)}</title>
-	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
+	<title>{pageTitle(`${broadcast.title} — ${strings.broadcasts.detailTitleSuffix}`)}</title>
+	<meta name="description" content={broadcast.description ?? strings.broadcasts.liveMetaFallback} />
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={broadcast.title + ' — Hedgehog X'} />
 	<meta
 		property="og:description"
-		content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'}
+		content={broadcast.description ?? strings.broadcasts.liveMetaFallback}
 	/>
 	<meta
 		property="og:image"
@@ -166,11 +183,14 @@
 		>
 			<img
 				src={forcedImage.imageUrl}
-				alt={forcedImage.caption ?? 'Иллюстрация'}
+				alt={forcedImage.caption ?? strings.broadcasts.illustrationFallback}
 				class="h-28 w-full object-cover"
 			/>
 			<div class="p-2 text-[10px] leading-tight text-white/85">
-				{forcedImage.caption ?? 'Иллюстрация'} · показывает {broadcast.hostName ?? 'ведущий'}
+				{strings.broadcasts.forcedImageCaption(
+					forcedImage.caption ?? strings.broadcasts.illustrationFallback,
+					broadcast.hostName ?? strings.broadcasts.hostFallback
+				)}
 			</div>
 		</div>
 	{/if}
@@ -219,7 +239,7 @@
 					vm.timingIllustrations = checked;
 					if (checked) vm.selectedImageId = null;
 				}}
-				onOpenLightbox={() => (vm.isLightboxOpen = true)}
+				onOpenLightbox={openPreviewLightbox}
 				onStartListening={startListening}
 				onStartBroadcast={hostStartBroadcast}
 				onSelectImage={selectImage}
@@ -236,14 +256,14 @@
 					}}
 					onSelect={(id) => {
 						selectImage(id);
-						vm.isLightboxOpen = true;
+						openPreviewLightbox();
 					}}
 				/>
 			{/if}
 
 			{#if mobileTab === 'donate'}
 				<div
-					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
+					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
 				>
 					<BroadcastDonationMethods
 						{support}
@@ -266,6 +286,7 @@
 				<BroadcastDesktopTabs
 					{desktopTab}
 					{isHost}
+					{canManage}
 					{kind}
 					chatEnabled={broadcast.chatEnabled}
 					onSelect={setDesktopTab}
@@ -292,11 +313,13 @@
 						}}
 						onSelect={(id) => {
 							selectImage(id);
-							vm.isLightboxOpen = true;
+							openPreviewLightbox();
 						}}
 					/>
 				{:else if landscapeTab === 'donate'}
-					<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-3 max-lg:landscape:flex">
+					<div
+						class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 max-lg:landscape:flex"
+					>
 						<BroadcastDonationMethods
 							{support}
 							onTelegramDonate={openTelegramDonate}
@@ -309,13 +332,20 @@
 					{listeners}
 					viewersCount={data.viewersCount}
 					{participants}
-					{isHost}
+					{canManage}
+					{currentUserId}
+					hostUserId={broadcast.hostUserId}
 					chatEnabled={broadcast.chatEnabled}
+					slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
+					{mutedUsers}
 					bind:chatByRecording={vm.chatByRecording}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
 						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
 					onSetChat={hostSetChat}
+					onSetSlowMode={hostSetSlowMode}
+					onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
+					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
@@ -359,7 +389,8 @@
 					/>
 				{:else if vm.mentionMode === 'donate'}
 					<div
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {mobileTab !== 'chat'
+						class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {mobileTab !==
+						'chat'
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
@@ -383,8 +414,13 @@
 						bind:messagesEl={vm.messagesEl}
 						{visibleMessages}
 						{newestMessages}
+						{pinnedMessage}
+						hostUserId={broadcast.hostUserId}
 						{kind}
 						{chatOpen}
+						{myMute}
+						mutedUserIds={vm.mutedUserIds}
+						chatNotice={vm.chatNotice}
 						{currentUserId}
 						{mentionPattern}
 						images={data.images}
@@ -407,6 +443,11 @@
 						onReact={react}
 						onReply={(message) => void setReplyTo(message as Parameters<typeof setReplyTo>[0])}
 						onDelete={deleteChatMessage}
+						onPin={(messageId) => void hostPinMessage(messageId)}
+						onPurgeUser={(userId, name) => requestPurgeUser(userId, name)}
+						onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
+						onUnmuteUser={hostUnmuteUser}
+						onOpenImage={openChatImageLightbox}
 						onLoadOlder={loadOlderMessages}
 					/>
 				{/if}
@@ -428,6 +469,10 @@
 						replyTo={replyToMessage}
 						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
+						{myMute}
+						slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
+						{slowModeWaitSeconds}
+						{canManage}
 						className={`${desktopTab !== 'chat' ? 'lg:hidden' : ''} ${
 							mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''
 						} ${landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}`}
@@ -450,18 +495,28 @@
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
-						Это запись эфира. Чат доступен в режиме replay.
+						{strings.broadcasts.replayChatNotice}
 					</div>
 				{/if}
 			</aside>
 		</div>
 	{/if}
-	{#if previewImage}<ImageLightbox
+	{#if lightboxMedia}<ImageLightbox
 			bind:open={vm.isLightboxOpen}
-			src={previewImage.imageUrl}
-			alt={previewImage.caption ?? broadcast.title}
-			caption={previewImage.caption ?? broadcast.title}
+			src={lightboxMedia.src}
+			alt={lightboxMedia.alt}
+			caption={lightboxMedia.caption}
 		/>{/if}
+	<ConfirmModal
+		open={Boolean(purgeTarget)}
+		title={strings.broadcasts.purgeUserTitle}
+		description={purgeTarget ? strings.broadcasts.purgeUserDesc(purgeTarget.name) : ''}
+		confirmLabel={strings.broadcasts.purgeUserConfirm}
+		destructive={true}
+		confirming={purging}
+		onConfirm={() => void confirmPurgeUser()}
+		onCancel={cancelPurgeUser}
+	/>
 	<SupportCardModal bind:open={vm.supportModalOpen} {...supportPayment} />
 	<BookmarkEditorModal
 		bind:open={vm.bookmarkEditOpen}

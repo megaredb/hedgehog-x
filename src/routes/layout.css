@@ -94,6 +94,23 @@ html[data-reduce-motion='true'] .live-bars span {
 	}
 }
 
+/* Isolate internal scrollable containers from chaining scroll to the page. */
+.overflow-y-auto,
+.overflow-y-scroll,
+.overflow-auto {
+	overscroll-behavior-y: contain;
+}
+
+/* Prevent overscroll bounce when modals/sheets/broadcast lock body scrolling.
+   Keep html at overflow: visible so body's overflow: hidden propagates to the
+   viewport instead of turning body into a separate scroll container (which
+   detaches position: sticky elements like the sidebar on scrolled pages). */
+html:has(body[style*='overflow: hidden']),
+html:has(body[style*='overflow:hidden']),
+html:has(body.broadcast-page) {
+	overscroll-behavior: none;
+}
+
 :root {
 	--background: oklch(0.96 0.02 85);
 	--foreground: oklch(0.2 0.02 85);

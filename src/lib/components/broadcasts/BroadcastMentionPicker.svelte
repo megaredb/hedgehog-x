@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { strings } from '$lib/constants/strings';
+
 	interface Participant {
 		id: string;
 		name: string;
@@ -16,7 +18,9 @@
 	let { participants, activeIndex, onHover, onSelect, className = '' }: Props = $props();
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto p-3 {className}">
+<div
+	class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto overscroll-contain p-3 {className}"
+>
 	{#each participants as participant, index (participant.id)}
 		<button
 			type="button"
@@ -40,6 +44,8 @@
 			<span class="truncate text-sm">{participant.name}</span>
 		</button>
 	{:else}
-		<p class="py-8 text-center text-xs text-muted-foreground">Пользователи не найдены</p>
+		<p class="py-8 text-center text-xs text-muted-foreground">
+			{strings.broadcasts.usersNotFound}
+		</p>
 	{/each}
 </div>

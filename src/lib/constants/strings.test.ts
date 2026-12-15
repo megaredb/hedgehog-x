@@ -14,7 +14,7 @@ test('strings: contains valid translation namespaces and keys', () => {
 	assert.equal(strings.breadcrumbs.downloads, 'Загрузки');
 	assert.equal(strings.breadcrumbs.community, 'Сообщество');
 	assert.equal(strings.breadcrumbs.support, 'Поддержать');
-	assert.equal(strings.breadcrumbs.about, 'О проекте');
+	assert.equal(strings.breadcrumbs.about, 'О сайте');
 	assert.equal(strings.breadcrumbs.profile, 'Профиль');
 	assert.equal(strings.breadcrumbs.settings, 'Настройки');
 	assert.equal(strings.breadcrumbs.admin, 'Панель управления');

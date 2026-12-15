@@ -2,7 +2,8 @@ import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
-import { StorageValidationError, uploadImage } from '$lib/server/storage/r2';
+import { StorageValidationError, deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
+import { maybeDeleteUnusedAvatar } from '$lib/server/storage/r2-orphans';
 import { loadUploadSettings } from '$lib/server/site-settings';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { RequestHandler } from './$types';
@@ -43,6 +44,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const customName = rawName || null;
 	let customAvatar: string | null | undefined;
+	let uploadedAvatarKey: string | null = null;
 	const avatar = form.get('avatar');
 	const removeAvatar = String(form.get('removeAvatar') ?? '') === 'true';
 
@@ -61,6 +63,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				maxBytes: limits.imageMaxBytes
 			});
 			customAvatar = uploaded.url;
+			uploadedAvatarKey = uploaded.key;
 		} catch (error) {
 			const message =
 				error instanceof StorageValidationError ? error.message : 'Не удалось загрузить аватар';
@@ -70,9 +73,33 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		customAvatar = null;
 	}
 
+	const [existingUser] =
+		customAvatar !== undefined
+			? await db
+					.select({ customAvatar: user.customAvatar })
+					.from(user)
+					.where(eq(user.id, current.id))
+					.limit(1)
+			: [];
+
 	const update: { customName: string | null; customAvatar?: string | null } = { customName };
 	if (customAvatar !== undefined) update.customAvatar = customAvatar;
-	await db.update(user).set(update).where(eq(user.id, current.id));
+	try {
+		await db.update(user).set(update).where(eq(user.id, current.id));
+	} catch (error) {
+		if (uploadedAvatarKey) {
+			await deleteFromStorage(uploadedAvatarKey).catch(() => {});
+		}
+		throw error;
+	}
+
+	if (
+		customAvatar !== undefined &&
+		existingUser?.customAvatar &&
+		existingUser.customAvatar !== customAvatar
+	) {
+		await maybeDeleteUnusedAvatar(existingUser.customAvatar, current.id);
+	}
 
 	return json({ ok: true, customName, customAvatar: customAvatar ?? null });
 };

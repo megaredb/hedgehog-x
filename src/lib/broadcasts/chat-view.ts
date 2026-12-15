@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 export interface BroadcastChatRowMessage {
 	id: string;
 	userId: string | null;
@@ -45,7 +47,7 @@ export function linkFromText(text: string): string | null {
 }
 
 export function displayBody(body: string): string {
-	const messageBody = body || 'Иллюстрации';
+	const messageBody = body || strings.helpers.chatIllustrationsFallback;
 	const link = linkFromText(messageBody);
 	return link ? body.replace(link, '').trim() : body;
 }

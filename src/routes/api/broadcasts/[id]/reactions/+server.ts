@@ -1,8 +1,16 @@
 import { error, json } from '@sveltejs/kit';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastMessages, broadcastReactions } from '$lib/server/db/schema';
-import { hasBroadcastAccess, isBroadcastChatOpen, syncBroadcast } from '$lib/server/broadcasts';
+import {
+	broadcastKind,
+	canManageBroadcast,
+	getMyBroadcastMute,
+	hasBroadcastAccess,
+	isBroadcastChatOpen,
+	syncBroadcast
+} from '$lib/server/broadcasts';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import type { RequestHandler } from './$types';
 
 const ALLOWED = new Set(['👍', '❤️', '🔥', '😂']);
@@ -13,8 +21,21 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!(await hasBroadcastAccess(currentUser))) throw error(403, 'Нужна подписка');
 	const state = await syncBroadcast(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastVisible(currentUser, state);
 	if (!state.chatEnabled) throw error(403, 'Чат отключён');
-	if (!isBroadcastChatOpen(state)) throw error(409, 'Реакции доступны только в чате');
+	const kind = broadcastKind(state);
+	if (kind !== 'live' && !(kind === 'scheduled' && isBroadcastChatOpen(state))) {
+		throw error(409, 'Реакции доступны только во время трансляции');
+	}
+	if (!canManageBroadcast(currentUser, state)) {
+		const activeMute = await getMyBroadcastMute(state.id, currentUser.id, state.endedAt);
+		if (activeMute) {
+			return json(
+				{ message: 'Вы ограничены в чате этой трансляции', error: 'muted', mute: activeMute },
+				{ status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+			);
+		}
+	}
 	const payload = await request.json().catch(() => null);
 	const messageId = typeof payload?.messageId === 'string' ? payload.messageId : '';
 	const emoji = typeof payload?.emoji === 'string' ? payload.emoji : '';
@@ -22,7 +43,13 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const [message] = await db
 		.select({ id: broadcastMessages.id, userId: broadcastMessages.userId })
 		.from(broadcastMessages)
-		.where(and(eq(broadcastMessages.id, messageId), eq(broadcastMessages.broadcastId, state.id)))
+		.where(
+			and(
+				eq(broadcastMessages.id, messageId),
+				eq(broadcastMessages.broadcastId, state.id),
+				isNull(broadcastMessages.deletedAt)
+			)
+		)
 		.limit(1);
 	if (!message) throw error(404, 'Сообщение не найдено');
 	if (message.userId === currentUser.id) throw error(403, 'Нельзя реагировать на своё сообщение');

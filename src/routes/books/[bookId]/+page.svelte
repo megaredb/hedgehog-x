@@ -4,11 +4,13 @@
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
-	import { ArrowUpDown, ChevronDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import { ArrowUpDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import * as Select from '$lib/components/ui/select';
 	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
+	import { strings } from '$lib/constants/strings';
 
 	let { data } = $props();
 
@@ -16,6 +18,11 @@
 	const SORT_STORAGE_KEY = 'hedgehog:volumes-sort';
 	let viewMode = $state<'grid' | 'list'>('grid');
 	let sortMode = $state<'order' | 'new' | 'title'>('order');
+	const sortLabels: Record<'order' | 'new' | 'title', string> = {
+		order: strings.books.sortOrder,
+		new: strings.books.sortNew,
+		title: strings.books.sortTitle
+	};
 
 	onMount(() => {
 		try {
@@ -89,7 +96,7 @@
 
 <OpenGraphMeta
 	title={ogTitle}
-	description={book?.description || 'Список томов аудиокниги на Hedgehog X'}
+	description={book?.description || strings.books.bookMetaDescriptionFallback}
 	image={book?.coverUrl}
 	type="book"
 />
@@ -106,29 +113,27 @@
 	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 		<div>
 			<h1 class="text-4xl font-extrabold tracking-tight">
-				{book?.title || 'Загрузка...'}
+				{book?.title || strings.common.loading}
 			</h1>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-			<label class="relative">
-				<span class="sr-only">Сортировка томов</span>
-				<ArrowUpDown
-					class="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-				<select
-					bind:value={sortMode}
-					aria-label="Сортировка томов"
-					class="h-10 min-w-40 appearance-none rounded-lg border border-border/50 bg-muted/50 py-0 pr-9 pl-9 text-sm outline-none focus:border-primary"
+			<Select.Root type="single" bind:value={sortMode}>
+				<Select.Trigger
+					aria-label={strings.books.sortVolumesAria}
+					class="h-10 min-w-44 rounded-lg border-border/50 bg-muted/50 px-3 text-sm text-foreground"
 				>
-					<option value="order">По порядку</option>
-					<option value="new">Сначала новые</option>
-					<option value="title">По названию</option>
-				</select>
-				<ChevronDown
-					class="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-			</label>
+					<span class="flex items-center gap-2">
+						<ArrowUpDown class="h-4 w-4 text-muted-foreground" />
+						<span>{sortLabels[sortMode]}</span>
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					<Select.Item value="order" label={strings.books.sortOrder} />
+					<Select.Item value="new" label={strings.books.sortNew} />
+					<Select.Item value="title" label={strings.books.sortTitle} />
+				</Select.Content>
+			</Select.Root>
 
 			<!-- View Mode Toggle -->
 			<div class="flex items-center gap-1 rounded-lg border border-border/50 bg-muted/50 p-1">
@@ -138,7 +143,7 @@
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'grid')}
-					aria-label="Сетка"
+					aria-label={strings.books.viewGridAria}
 				>
 					<LayoutGrid class="h-5 w-5" />
 				</button>
@@ -148,7 +153,7 @@
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'list')}
-					aria-label="Список"
+					aria-label={strings.books.viewListAria}
 				>
 					<ListIcon class="h-5 w-5" />
 				</button>
@@ -158,7 +163,7 @@
 
 	{#if volumes.length === 0}
 		<div class="rounded-2xl border-2 border-dashed border-border/50 bg-muted/30 p-8 text-center">
-			<p class="text-lg text-muted-foreground">Тома не найдены или загружаются...</p>
+			<p class="text-lg text-muted-foreground">{strings.books.volumesEmptyOrLoading}</p>
 		</div>
 	{:else}
 		<div
@@ -183,7 +188,7 @@
 							<BlurhashImage
 								src={volume.coverUrl}
 								blurhash={volume.blurhash}
-								alt={`Обложка ${volume.title}`}
+								alt={strings.books.coverAlt(volume.title)}
 								width={300}
 								height={400}
 								class="absolute inset-0"
@@ -195,7 +200,7 @@
 							<div class="absolute inset-0 flex items-center justify-center bg-secondary/50">
 								<span
 									class="px-2 text-center text-xs font-medium text-secondary-foreground/50 sm:text-sm"
-									>Без обложки</span
+									>{strings.books.noCover}</span
 								>
 							</div>
 						{/if}
@@ -225,7 +230,7 @@
 						</h2>
 						{#if viewMode === 'list'}
 							<p class="mt-2 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-3">
-								{volume.description || 'Описание отсутствует'}
+								{volume.description || strings.books.noDescription}
 							</p>
 						{/if}
 					</div>

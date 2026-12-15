@@ -3,6 +3,7 @@
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import type { SiteSocialLink, SocialIconType } from '$lib/types/site';
 	import { toggleSocialLink } from '$lib/utils/social-links';
+	import strings from '$lib/constants/strings';
 
 	let {
 		links = $bindable<SiteSocialLink[]>([]),
@@ -21,7 +22,7 @@
 		discord: 'Discord',
 		boosty: 'Boosty',
 		github: 'GitHub',
-		website: 'Сайт'
+		website: strings.admin.socialWebsiteLabel
 	};
 
 	function toggle(type: SocialIconType) {
@@ -48,17 +49,17 @@
 				title={selected
 					? link?.url.trim()
 						? active
-							? 'Отключить ' + labels[type]
-							: 'Включить ' + labels[type]
-						: 'Убрать ' + labels[type]
-					: 'Добавить ' + labels[type]}
+							? strings.admin.socialDisablePrefix + labels[type]
+							: strings.admin.socialEnablePrefix + labels[type]
+						: strings.admin.socialRemovePrefix + labels[type]
+					: strings.admin.socialAddPrefix + labels[type]}
 				aria-label={selected
 					? link?.url.trim()
 						? active
-							? 'Отключить ' + labels[type]
-							: 'Включить ' + labels[type]
-						: 'Убрать ' + labels[type]
-					: 'Добавить ' + labels[type]}
+							? strings.admin.socialDisablePrefix + labels[type]
+							: strings.admin.socialEnablePrefix + labels[type]
+						: strings.admin.socialRemovePrefix + labels[type]
+					: strings.admin.socialAddPrefix + labels[type]}
 				aria-pressed={selected}
 				onclick={() => toggle(type)}
 			>
@@ -72,15 +73,15 @@
 			<SocialIcon type={link.type} size={16} class="h-8 w-8 rounded-lg bg-muted/40" />
 			<input
 				bind:value={link.url}
-				placeholder={'Ссылка ' + labels[link.type]}
+				placeholder={strings.admin.socialLinkPlaceholderPrefix + labels[link.type]}
 				maxlength="1024"
 				class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 			/>
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-				aria-label={'Удалить ' + labels[link.type]}
-				title={'Удалить ' + labels[link.type]}
+				aria-label={strings.admin.socialDeletePrefix + labels[link.type]}
+				title={strings.admin.socialDeletePrefix + labels[link.type]}
 				onclick={() => remove(index)}
 			>
 				<X class="h-3.5 w-3.5" />

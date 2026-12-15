@@ -52,6 +52,11 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
 
+	test('гость видит /downloads без редиректа на /auth', async ({ page }) => {
+		await page.goto('/downloads');
+		await expect(page).toHaveURL(/\/downloads$/);
+	});
+
 	test('неавторизованный пользователь при переходе в /admin перенаправляется на /auth', async ({
 		page
 	}) => {

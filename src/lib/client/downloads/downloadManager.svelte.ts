@@ -5,6 +5,7 @@ import { createLogger } from '$lib/logger';
 import { getMediaUrlCandidates } from '$lib/utils/mirror';
 import { parseContentLength, hasEnoughDownloadSpace, buildCorsUrl } from './downloadUtils';
 import { audioVersionKey, opfsAudioFileName, splitAudioVersionKey } from '$lib/audio-version';
+import strings from '$lib/constants/strings';
 
 const log = createLogger('Downloads');
 
@@ -108,7 +109,7 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 			...download,
 			chapterId: key,
 			status: 'error',
-			error: 'Не указан адрес аудиофайла',
+			error: strings.helpers.downloadNoAudioUrl,
 			createdAt: download.createdAt ?? Date.now()
 		});
 		activeDownloads.delete(key);
@@ -233,7 +234,7 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 				...download,
 				chapterId: key,
 				status: 'error',
-				error: 'Загрузка отменена',
+				error: strings.helpers.downloadCancelled,
 				createdAt: download.createdAt ?? Date.now()
 			});
 		} else {

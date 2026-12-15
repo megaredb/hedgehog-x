@@ -1,6 +1,8 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
+	import { pluralRu } from '$lib/utils/plural';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/ui/button';
@@ -19,12 +21,7 @@
 	const profilePrivacyHref = `${resolve('/profile')}#donor-privacy`;
 
 	function donationWord(count: number): string {
-		const mod10 = count % 10;
-		const mod100 = count % 100;
-		if (mod100 >= 11 && mod100 <= 14) return 'донатов';
-		if (mod10 === 1) return 'донат';
-		if (mod10 >= 2 && mod10 <= 4) return 'доната';
-		return 'донатов';
+		return pluralRu(count, ...strings.donors.donationForms);
 	}
 
 	function medalAccent(rank: number): string {
@@ -49,11 +46,8 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Топ донатеров')}</title>
-	<meta
-		name="description"
-		content="Слушатели, которые поддерживают озвучку аудиокниг HEDGEHOG.INC."
-	/>
+	<title>{pageTitle(strings.donors.pageTitle)}</title>
+	<meta name="description" content={strings.donors.metaDescription} />
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
@@ -64,11 +58,13 @@
 			<div class="flex items-center gap-2">
 				<EyeOff class="h-4 w-4 shrink-0" />
 				<span>
-					<strong>Режим предпросмотра для администратора:</strong> страница «Топ донатеров» сейчас скрыта
-					от обычных пользователей (отдаёт 404).
+					<strong>{strings.donors.adminPreviewPrefix}</strong>
+					{strings.donors.adminPreviewText}
 				</span>
 			</div>
-			<a href={adminSettingsHref} class="font-semibold underline"> Настроить видимость </a>
+			<a href={adminSettingsHref} class="font-semibold underline">
+				{strings.donors.configureVisibility}
+			</a>
 		</div>
 	{/if}
 
@@ -80,16 +76,18 @@
 				<Trophy class="h-5 w-5" />
 			</div>
 			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Топ донатеров</h1>
+				<h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+					{strings.donors.heading}
+				</h1>
 				<p class="text-xs text-muted-foreground sm:text-sm">
-					Спасибо всем, кто помогает озвучке выходить чаще и оставаться бесплатной.
+					{strings.donors.subtitle}
 				</p>
 			</div>
 		</div>
 
 		<Button href={resolve('/support')} size="sm" class="gap-1.5 self-start rounded-xl sm:self-auto">
 			<Heart class="h-4 w-4" />
-			<span>Поддержать проект</span>
+			<span>{strings.donors.supportProject}</span>
 		</Button>
 	</div>
 
@@ -101,7 +99,7 @@
 					? 'bg-background text-foreground shadow-xs'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
-				За всё время
+				{strings.donors.periodAll}
 			</a>
 			<a
 				href={monthPeriodHref}
@@ -109,7 +107,7 @@
 					? 'bg-background text-foreground shadow-xs'
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
-				За 30 дней
+				{strings.donors.periodMonth}
 			</a>
 		</div>
 
@@ -120,8 +118,13 @@
 			>
 				<Settings class="h-3.5 w-3.5" />
 				<span>
-					Приватность: {data.myPrivacy.showInDonorsList ? 'вы в списке' : 'скрыт из списка'},
-					{data.myPrivacy.showDonationAmount ? 'сумма видна' : 'сумма скрыта'}
+					{strings.donors.privacyPrefix}
+					{data.myPrivacy.showInDonorsList
+						? strings.donors.privacyInList
+						: strings.donors.privacyHiddenFromList},
+					{data.myPrivacy.showDonationAmount
+						? strings.donors.privacyAmountVisible
+						: strings.donors.privacyAmountHidden}
 				</span>
 			</a>
 		{/if}
@@ -137,16 +140,14 @@
 				<Trophy class="h-7 w-7" />
 			</div>
 			<h2 class="text-lg font-semibold text-foreground">
-				{data.period === 'month'
-					? 'За последние 30 дней пока нет публичных донатов'
-					: 'Список донатеров пока пуст'}
+				{data.period === 'month' ? strings.donors.emptyMonthTitle : strings.donors.emptyAllTitle}
 			</h2>
 			<p class="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
-				Станьте первым, кто поддержит проект — каждый вклад помогает выходу новых глав.
+				{strings.donors.emptyDescription}
 			</p>
 			<Button href={resolve('/support')} class="mt-6 gap-2">
 				<Heart class="h-4 w-4" />
-				<span>Поддержать</span>
+				<span>{strings.donors.supportBtn}</span>
 			</Button>
 		</div>
 	{:else}
@@ -205,7 +206,7 @@
 								{#if donor.isLifetime}
 									<span
 										class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 ring-2 ring-background"
-										title="Бессрочная подписка"
+										title={strings.donors.lifetimeTitle}
 									>
 										∞
 									</span>
@@ -230,7 +231,7 @@
 										class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
 									>
 										<Lock class="h-3 w-3" />
-										Сумма скрыта
+										{strings.donors.amountHidden}
 									</span>
 								{/if}
 							</div>
@@ -242,7 +243,7 @@
 						)}"
 						aria-hidden="true"
 					>
-						{donor.rank} место
+						{strings.donors.rankPlace(donor.rank)}
 					</div>
 				</div>
 			{/each}
@@ -298,7 +299,7 @@
 								{:else}
 									<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
 										<Lock class="h-3 w-3" />
-										Скрыто
+										{strings.donors.hiddenShort}
 									</span>
 								{/if}
 							</div>
@@ -310,13 +311,13 @@
 
 		{#if data.leaderboardLimit !== null && data.leaderboard.donors.length >= data.leaderboardLimit}
 			<p class="mt-4 text-center text-xs text-muted-foreground">
-				Показаны первые {data.leaderboardLimit} мест. Остальные участники скрыты настройкой лимита.
+				{strings.donors.limitNotice(data.leaderboardLimit)}
 			</p>
 		{/if}
 
 		{#if data.leaderboard.hiddenDonorsCount > 0}
 			<p class="mt-4 text-center text-xs text-muted-foreground">
-				Ещё {data.leaderboard.hiddenDonorsCount} поддержавших предпочли не отображаться в публичном списке.
+				{strings.donors.hiddenCountNotice(data.leaderboard.hiddenDonorsCount)}
 			</p>
 		{/if}
 	{/if}

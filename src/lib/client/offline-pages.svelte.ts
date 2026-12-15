@@ -1,7 +1,14 @@
 import { preloadData } from '$app/navigation';
-import { cachePage, isAuthPage, isPageCached, markPageAppReady } from './page-cache';
-import { SvelteMap } from 'svelte/reactivity';
+import {
+	cachePage,
+	isAuthPage,
+	isPageAppReady,
+	isPageCached,
+	markPageAppReady
+} from './page-cache';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { markImageReady } from './image-cache-state';
+import strings from '$lib/constants/strings';
 import { resolveMediaUrl } from '$lib/utils/mirror';
 
 export type OfflinePagesStatus = 'idle' | 'preparing' | 'running' | 'paused' | 'done';
@@ -10,25 +17,11 @@ const PAUSE_KEY = 'hedgehog:offline-pages-paused';
 const META_CACHE = 'offline-meta';
 const AUDIO_CACHE = 'audio-cache';
 
-const PAGE_LABELS: Record<string, string> = {
-	'/': 'Главная',
-	'/books': 'Каталог',
-	'/broadcasts': 'Трансляции',
-	'/bookmarks': 'Закладки',
-	'/history': 'История',
-	'/downloads': 'Загрузки',
-	'/community': 'Сообщество',
-	'/support': 'Поддержать',
-	'/about': 'О сайте',
-	'/profile': 'Профиль',
-	'/settings': 'Настройки',
-	'/subscription': 'Premium',
-	'/donors': 'Топ донатеров'
-};
+const PAGE_LABELS: Record<string, string> = strings.helpers.offlinePageLabels;
 
 export function offlinePageLabel(pathname: string | null): string {
-	if (!pathname) return 'Подготовка...';
-	if (pathname.startsWith('/books/')) return 'Страница книги';
+	if (!pathname) return strings.helpers.offlinePreparing;
+	if (pathname.startsWith('/books/')) return strings.helpers.offlineBookPage;
 	return PAGE_LABELS[pathname] ?? pathname;
 }
 
@@ -177,6 +170,8 @@ async function probeBytes(url: string): Promise<number> {
 	if (known && known > 0) return known;
 	try {
 		const target = offlineFetchUrl(url);
+		// Cross-origin no-cors HEAD requests produce opaque responses with no readable headers.
+		if (offlineFetchMode(target) === 'no-cors') return 0;
 		const response = await fetch(target, {
 			method: 'HEAD',
 			mode: offlineFetchMode(target),
@@ -240,12 +235,12 @@ async function cacheAudio(url: string): Promise<number> {
 
 async function execute(task: Task): Promise<number> {
 	switch (task.kind) {
-		case 'page':
-			await cachePage(task.url, authenticated);
+		case 'page': {
+			const stored = await cachePage(task.url, authenticated);
 			// HTML alone is not enough: SvelteKit lazy-loads the route's node chunks.
 			// Preloading the data makes the browser fetch those chunks, and the
 			// service worker caches them under /_app/immutable/ for offline use.
-			if (typeof navigator !== 'undefined' && navigator.onLine) {
+			if (stored && typeof navigator !== 'undefined' && navigator.onLine) {
 				try {
 					await preloadData(task.url);
 					await markPageAppReady(new URL(task.url, location.origin).pathname);
@@ -254,6 +249,7 @@ async function execute(task: Task): Promise<number> {
 				}
 			}
 			return task.bytes;
+		}
 		case 'image':
 			return cacheImage(task.url);
 		case 'video':
@@ -346,47 +342,67 @@ async function prepare(
 		const imageTasks: Task[] = [...new Set(manifest.images ?? [])].map((url) => ({
 			kind: 'image',
 			url,
-			label: /preview|cover/i.test(url) ? 'Обложка' : 'Иллюстрация',
+			label: /preview|cover/i.test(url)
+				? strings.helpers.offlineCover
+				: strings.helpers.offlineIllustration,
 			bytes: 0
 		}));
 		const videoTasks: Task[] = [...new Set(manifest.videos ?? [])].map((url) => ({
 			kind: 'video',
 			url,
-			label: 'Видеофон',
+			label: strings.helpers.offlineVideoBg,
 			bytes: 0
 		}));
 		const audioTasks: Task[] = [...new Set(manifest.audio ?? [])].map((url) => ({
 			kind: 'audio',
 			url,
-			label: 'Аудио завершения тома',
+			label: strings.helpers.offlineCompletionAudio,
 			bytes: 0
 		}));
 		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
 		// Settings must be available offline even if the user pauses everything else:
 		// it is where the warm-up can be resumed. Preload its route chunks too.
-		await cachePage('/settings', true);
-		try {
-			await preloadData('/settings');
-			await markPageAppReady('/settings');
-		} catch {
-			// Still offer the page; offline navigation will fall back if chunks are missing.
+		const storedSettings = await cachePage('/settings', true);
+		if (storedSettings) {
+			try {
+				await preloadData('/settings');
+				await markPageAppReady('/settings');
+			} catch {
+				// Still offer the page; offline navigation will fall back if chunks are missing.
+			}
 		}
 		const fresh = recentlyWarmed(contextKey);
 		const pageCached = await Promise.all(
 			pageTasks.map(async (task) => {
-				const cached = await isPageCached(task.url);
-				return cached && (!isAuthPage(task.url) || fresh) ? task : null;
+				const [cached, ready] = await Promise.all([
+					isPageCached(task.url),
+					isPageAppReady(task.url)
+				]);
+				return cached && ready && (!isAuthPage(task.url) || fresh) ? task : null;
 			})
 		);
 		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
 		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
 		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
+		const cachedMedia = new SvelteSet<Task>();
+		loadSizes();
 		await mapLimit(mediaTasks, 4, async (task) => {
-			task.bytes = (await cachedMediaBytes(task.kind, task.url)) ?? (await probeBytes(task.url));
+			const cachedBytes = await cachedMediaBytes(task.kind, task.url);
+			if (cachedBytes !== null) {
+				cachedMedia.add(task);
+				task.bytes = cachedBytes || sizeCache.get(task.url) || 0;
+				if (task.kind === 'image') {
+					markImageReady(task.url);
+					markImageReady(offlineFetchUrl(task.url));
+				}
+				return;
+			}
+			task.bytes = await probeBytes(task.url);
 		});
 		flushSizes();
 		if (token !== generation) return;
-		tasks = [...pendingPages, ...mediaTasks];
+		const pendingMedia = mediaTasks.filter((task) => !cachedMedia.has(task));
+		tasks = [...pendingPages, ...pendingMedia];
 		state.total = allTasks.length;
 		state.completed = allTasks.length - tasks.length;
 		state.bytesTotal = allTasks.reduce((sum, task) => sum + (task.bytes || 0), 0) + 1;
@@ -435,6 +451,32 @@ function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | nul
 	void prepare(authenticatedNow, isAdmin, generation, paused);
 }
 
+function reset(): void {
+	generation += 1;
+	contextKey = '';
+	running = false;
+	paused = false;
+	savePaused(false);
+	tasks = [];
+	state.status = 'idle';
+	state.completed = 0;
+	state.total = 0;
+	state.currentPath = null;
+	state.currentLabel = null;
+	state.paused = false;
+	state.bytesDone = 0;
+	state.bytesTotal = 0;
+	state.etaSeconds = 0;
+	state.failed = 0;
+	if (typeof localStorage !== 'undefined') {
+		try {
+			localStorage.removeItem(LAST_WARM_KEY);
+		} catch {
+			// Storage can be unavailable.
+		}
+	}
+}
+
 export const offlinePages = {
 	get state() {
 		return state;
@@ -444,6 +486,13 @@ export const offlinePages = {
 	},
 	start(authenticatedNow: boolean, isAdmin = false, userId: string | null = null): void {
 		begin(authenticatedNow, isAdmin, userId);
+	},
+	forceStart(authenticatedNow = false, isAdmin = false, userId: string | null = null): void {
+		reset();
+		begin(authenticatedNow, isAdmin, userId);
+	},
+	reset(): void {
+		reset();
 	},
 	pause(): void {
 		paused = true;

@@ -50,12 +50,67 @@ export function getMirrorOptions(): Array<{
 }
 
 /**
- * Checks if the current browser hostname belongs to the Russian domain/mirror.
+ * Checks if a hostname belongs to a Russian domain or file mirror.
  */
-export function isRuHost(): boolean {
-	if (typeof window === 'undefined') return false;
-	const hostname = window.location.hostname.toLowerCase();
-	return hostname.startsWith('ru.') || hostname.includes('ru-files') || hostname.endsWith('.ru');
+export function isRuHost(hostnameArg?: string): boolean {
+	const hostname = (
+		hostnameArg ?? (typeof window !== 'undefined' ? window.location.hostname : '')
+	).toLowerCase();
+	if (!hostname) return false;
+	return (
+		hostname.startsWith('ru.') ||
+		hostname.startsWith('ru-') ||
+		hostname.includes('ru-files') ||
+		hostname.endsWith('.ru')
+	);
+}
+
+/**
+ * Returns the paired Main ↔ RU web hostname for seamless mirror switching,
+ * or null for standalone/unknown hosts (e.g. plain localhost or IP addresses).
+ *
+ * Canonical pairs:
+ * - hedgehog-inc.one <-> ru.hedgehog-inc.one
+ * - dev.hedgehog-inc.one <-> ru-dev.hedgehog-inc.one
+ * - test.hedgehog-inc.one <-> ru-test.hedgehog-inc.one
+ * - hedgehog-inc.localhost <-> ru.hedgehog-inc.localhost (plus dev/test)
+ */
+export function getPairedMirrorHostname(hostname: string): string | null {
+	const host = hostname.trim().toLowerCase();
+	if (!host) return null;
+
+	const envRuMatch = host.match(/^ru-(dev|test)\.(hedgehog-inc\.(?:one|localhost))$/);
+	if (envRuMatch) return `${envRuMatch[1]}.${envRuMatch[2]}`;
+
+	const legacyEnvRuMatch = host.match(/^ru\.(dev|test)\.(hedgehog-inc\.(?:one|localhost))$/);
+	if (legacyEnvRuMatch) return `${legacyEnvRuMatch[1]}.${legacyEnvRuMatch[2]}`;
+
+	const envMainMatch = host.match(/^(dev|test)\.(hedgehog-inc\.(?:one|localhost))$/);
+	if (envMainMatch) return `ru-${envMainMatch[1]}.${envMainMatch[2]}`;
+
+	const rootRuMatch = host.match(/^ru\.(hedgehog-inc\.(?:one|localhost))$/);
+	if (rootRuMatch) return rootRuMatch[1];
+
+	const rootMainMatch = host.match(/^(hedgehog-inc\.(?:one|localhost))$/);
+	if (rootMainMatch) return `ru.${rootMainMatch[1]}`;
+
+	return null;
+}
+
+/**
+ * Builds the full destination URL on the paired Main ↔ RU mirror, preserving
+ * scheme, port, path, query string, and hash.
+ */
+export function getPairedMirrorUrl(currentUrl: string | URL): string | null {
+	try {
+		const url = currentUrl instanceof URL ? new URL(currentUrl.href) : new URL(currentUrl);
+		const targetHost = getPairedMirrorHostname(url.hostname);
+		if (!targetHost) return null;
+		url.hostname = targetHost;
+		return url.toString();
+	} catch {
+		return null;
+	}
 }
 
 function autoMirror(): SiteMirror | null {

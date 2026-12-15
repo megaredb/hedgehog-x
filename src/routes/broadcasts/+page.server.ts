@@ -17,7 +17,7 @@ import {
 	canCreateCommunityBroadcast,
 	canManageCommunityBroadcast
 } from '$lib/server/subscription-access';
-import { deleteFromStorage } from '$lib/server/storage/r2';
+import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import type { Actions, PageServerLoad } from './$types';
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -170,7 +170,9 @@ export const actions: Actions = {
 			return fail(400, { error: 'Сначала завершите трансляцию' });
 		}
 		await db.delete(broadcasts).where(eq(broadcasts.id, id));
-		if (existing.coverUrl) await deleteFromStorage(existing.coverUrl).catch(() => {});
+		if (existing.coverUrl) {
+			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
+		}
 		return { success: true, message: 'Трансляция удалена' };
 	}
 };

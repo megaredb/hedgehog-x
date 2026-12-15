@@ -1,4 +1,5 @@
 import type { LocalUserDataCounts } from '$lib/client/db/syncState';
+import strings from '$lib/constants/strings';
 
 export type GuestAdoptionDecision = 'import' | 'discard';
 
@@ -37,7 +38,7 @@ class GuestAdoptionStore {
 	}
 
 	get accountName(): string {
-		return this.request?.accountName || 'аккаунт';
+		return this.request?.accountName || strings.helpers.guestAccountFallback;
 	}
 
 	get total(): number {
