@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { isAdminRole } from '$lib/server/admin';
 import { getS3Client } from '$lib/server/storage/r2';
+import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
@@ -16,9 +17,12 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		throw error(403, 'Доступ только для администраторов');
 	}
 
+	const pendingMomentsCount = await getPendingMomentSubmissionsCount().catch(() => 0);
+
 	return {
 		user: locals.user,
 		isAdmin,
+		pendingMomentsCount,
 		r2Configured: Boolean(getS3Client())
 	};
 };

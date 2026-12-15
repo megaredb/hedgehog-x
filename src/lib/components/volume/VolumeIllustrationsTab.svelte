@@ -10,7 +10,9 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { Eye, Image as ImageIcon, Lock, ZoomIn } from '@lucide/svelte';
+	import MomentSubmissionModal from '$lib/components/moments/MomentSubmissionModal.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Clock, Eye, Image as ImageIcon, Lock, ZoomIn } from '@lucide/svelte';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
@@ -26,8 +28,12 @@
 	interface Props {
 		volumeId: string;
 		chapters?: OfflineChapter[];
+		illustrations?: OfflineIllustration[];
+		selectedVersionId?: string;
+		canSubmitTimecodes?: boolean;
 		timings?: Array<{
 			chapterId: string;
+			versionId?: string;
 			illustrationId: string;
 			showAtSeconds: number;
 		}>;
@@ -39,7 +45,15 @@
 		}>;
 	}
 
-	let { volumeId, chapters = [], timings = [], serverProgress = [] }: Props = $props();
+	let {
+		volumeId,
+		chapters = [],
+		illustrations = [],
+		selectedVersionId = 'default',
+		canSubmitTimecodes = false,
+		timings = [],
+		serverProgress = []
+	}: Props = $props();
 
 	const illustrationsQuery = useDexie(
 		() => db.illustrations.where('volumeId').equals(volumeId).sortBy('sortOrder'),
@@ -47,9 +61,30 @@
 		() => [volumeId]
 	);
 
+	const effectiveIllustrations = $derived(
+		illustrationsQuery.data.length > 0 ? illustrationsQuery.data : illustrations
+	);
+
+	const versionTimings = $derived.by(() => {
+		const active = selectedVersionId || 'default';
+		const hasCustomVersionByChapter = new Set<string>();
+		for (const t of timings) {
+			if ((t.versionId ?? 'default') === active && active !== 'default') {
+				hasCustomVersionByChapter.add(t.chapterId);
+			}
+		}
+		return timings.filter((t) => {
+			const tv = t.versionId ?? 'default';
+			if (hasCustomVersionByChapter.has(t.chapterId)) return tv === active;
+			return tv === 'default';
+		});
+	});
+
 	let selectedIllustration = $state<OfflineIllustration | null>(null);
 	let isLightboxOpen = $state(false);
 	let showAllIllustrations = $state(false);
+	let proposeModalOpen = $state(false);
+	let proposeIllustrationId = $state<string | null>(null);
 	const revealedIds = new SvelteSet<string>();
 
 	const progressQuery = useDexie(
@@ -98,8 +133,8 @@
 		>();
 		const ungrouped: OfflineIllustration[] = [];
 
-		for (const item of illustrationsQuery.data) {
-			const ids = illustrationChapterIds(item.id, timings);
+		for (const item of effectiveIllustrations) {
+			const ids = illustrationChapterIds(item.id, versionTimings);
 			const chapter = chapters.find((candidate) => ids.includes(candidate.id));
 			if (!chapter) {
 				ungrouped.push(item);
@@ -131,19 +166,24 @@
 	});
 
 	function isTimingLocked(item: OfflineIllustration): boolean {
-		return isIllustrationTimingLocked(item.id, timings, progressByChapterId);
+		return isIllustrationTimingLocked(item.id, versionTimings, progressByChapterId);
 	}
 
 	function isLocked(item: OfflineIllustration): boolean {
 		if (showAllIllustrations || revealedIds.has(item.id)) return false;
-		if (illustrationChapterIds(item.id, timings).length === 0) return true;
 		return isTimingLocked(item);
 	}
 
 	function lockLabel(item: OfflineIllustration): string {
-		const sec = illustrationUnlockSeconds(item.id, timings);
+		const sec = illustrationUnlockSeconds(item.id, versionTimings);
 		if (sec != null && sec > 0) return strings.volume.spoilerWithTime(formatDuration(sec));
 		return strings.volume.spoilerChapter;
+	}
+
+	function openProposeTiming(event: MouseEvent, item: OfflineIllustration) {
+		event.stopPropagation();
+		proposeIllustrationId = item.id;
+		proposeModalOpen = true;
 	}
 
 	function handleIllustrationClick(item: OfflineIllustration) {
@@ -157,7 +197,7 @@
 </script>
 
 <div class="py-2">
-	{#if illustrationsQuery.isLoading}
+	{#if illustrationsQuery.isLoading && effectiveIllustrations.length === 0}
 		<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
 			{#each Array.from({ length: 6 }, (_, k) => k) as idx (idx)}
 				<div class="space-y-2">
@@ -166,7 +206,7 @@
 				</div>
 			{/each}
 		</div>
-	{:else if illustrationsQuery.data.length === 0}
+	{:else if effectiveIllustrations.length === 0}
 		<div
 			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-12 text-center"
 		>
@@ -265,15 +305,29 @@
 										</div>
 									{/if}
 								</div>
-								{#if ill.caption}
-									<div class="p-3">
-										<p
-											class="line-clamp-2 text-xs leading-snug font-medium text-foreground {locked
-												? 'blur-[5px] select-none'
-												: ''}"
-										>
-											{ill.caption}
-										</p>
+								{#if ill.caption || canSubmitTimecodes}
+									<div class="space-y-1.5 p-3">
+										{#if ill.caption}
+											<p
+												class="line-clamp-2 text-xs leading-snug font-medium text-foreground {locked
+													? 'blur-[5px] select-none'
+													: ''}"
+											>
+												{ill.caption}
+											</p>
+										{/if}
+										{#if canSubmitTimecodes && chapters.length > 0}
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												class="h-7 w-full gap-1 text-[11px]"
+												onclick={(e) => openProposeTiming(e, ill)}
+											>
+												<Clock class="h-3 w-3" />
+												Предложить таймкод
+											</Button>
+										{/if}
 									</div>
 								{/if}
 							</div>
@@ -291,5 +345,16 @@
 		src={selectedIllustration.imageUrl}
 		alt={selectedIllustration.caption || strings.broadcasts.illustrationFallback}
 		caption={selectedIllustration.caption}
+	/>
+{/if}
+
+{#if canSubmitTimecodes}
+	<MomentSubmissionModal
+		bind:open={proposeModalOpen}
+		{volumeId}
+		versionId={selectedVersionId}
+		initialIllustrationId={proposeIllustrationId}
+		{chapters}
+		illustrations={effectiveIllustrations}
 	/>
 {/if}

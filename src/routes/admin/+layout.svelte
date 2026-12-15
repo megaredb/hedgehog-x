@@ -20,6 +20,7 @@
 		ShieldAlert,
 		BookOpen,
 		Bug,
+		Clock,
 		Image,
 		LayoutDashboard,
 		ArrowLeft,
@@ -50,6 +51,7 @@
 		{ href: '/admin', label: strings.admin.navOverview, icon: LayoutDashboard },
 		{ href: '/admin/content', label: strings.admin.navContent, icon: BookOpen },
 		{ href: '/admin/media', label: 'Медиатека', icon: Image },
+		{ href: '/admin/moments', label: 'Моменты', icon: Clock },
 		{ href: '/admin/broadcasts', label: strings.admin.navBroadcasts, icon: Radio },
 		{ href: '/admin/subscriptions', label: strings.admin.navSubscriptions, icon: Wallet },
 		{ href: '/admin/users', label: strings.admin.navUsers, icon: Users },
@@ -189,6 +191,11 @@
 							>
 								<Icon class="h-3.5 w-3.5" />
 								<span>{item.label}</span>
+								{#if item.href === '/admin/moments' && (data.pendingMomentsCount ?? 0) > 0}
+									<Badge variant="destructive" class="h-4 px-1 text-[10px]">
+										{data.pendingMomentsCount}
+									</Badge>
+								{/if}
 							</Button>
 						{/each}
 					</nav>

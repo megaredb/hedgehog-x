@@ -28,6 +28,8 @@
 		RefreshCw,
 		Search,
 		Settings2,
+		ShieldBan,
+		ShieldCheck,
 		SlidersHorizontal,
 		Trash2,
 		Users,
@@ -304,6 +306,14 @@
 			method: 'POST',
 			body
 		});
+		if (response.ok) await invalidateAll();
+	}
+
+	async function setTimecodeAccess(item: UserRow, access: 'default' | 'whitelist' | 'blacklist') {
+		const body = new FormData();
+		body.set('userId', item.id);
+		body.set('timecodeAccess', access);
+		const response = await fetch('?/setTimecodeAccess', { method: 'POST', body });
 		if (response.ok) await invalidateAll();
 	}
 
@@ -817,6 +827,17 @@
 										>
 									{/if}
 									<span class="text-[11px] text-muted-foreground">{expiryLabel(item)}</span>
+									{#if item.timecodeAccess === 'whitelist'}
+										<span
+											class="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+											>Таймкоды: WL</span
+										>
+									{:else if item.timecodeAccess === 'blacklist'}
+										<span
+											class="inline-flex items-center gap-1 rounded border border-destructive/25 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+											>Таймкоды: ЧС</span
+										>
+									{/if}
 								</div>
 								<div class="flex flex-wrap gap-1.5">
 									<Button
@@ -887,6 +908,33 @@
 													? strings.admin.usersRemoveTranslator
 													: strings.admin.usersMarkTranslator}
 											</DropdownMenu.Item>
+											{#if data.currentUserRole === 'admin'}
+												<DropdownMenu.Separator />
+												<DropdownMenu.Item
+													onSelect={() =>
+														setTimecodeAccess(
+															item,
+															item.timecodeAccess === 'whitelist' ? 'default' : 'whitelist'
+														)}
+												>
+													<ShieldCheck class="h-4 w-4" />
+													{item.timecodeAccess === 'whitelist'
+														? 'Таймкоды: убрать из WL'
+														: 'Таймкоды: в белый список'}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item
+													onSelect={() =>
+														setTimecodeAccess(
+															item,
+															item.timecodeAccess === 'blacklist' ? 'default' : 'blacklist'
+														)}
+												>
+													<ShieldBan class="h-4 w-4" />
+													{item.timecodeAccess === 'blacklist'
+														? 'Таймкоды: снять ЧС'
+														: 'Таймкоды: в чёрный список'}
+												</DropdownMenu.Item>
+											{/if}
 										</DropdownMenu.Content>
 									</DropdownMenu.Root>
 								</div>

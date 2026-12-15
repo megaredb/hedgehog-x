@@ -1,5 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { isAdminRole } from '$lib/server/admin';
+import { canUserSubmitTimecodes } from '$lib/moments/access';
 import {
 	cookieDomainAppliesToHost,
 	normalizeCookieDomain,
@@ -53,12 +54,25 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 			}
 		: null;
 
+	const canSubmitTimecodes = canUserSubmitTimecodes(
+		locals.user
+			? {
+					id: locals.user.id,
+					role: locals.user.role,
+					timecodeAccess: (locals.user as { timecodeAccess?: string | null }).timecodeAccess
+				}
+			: null,
+		featureSettings,
+		{ isSubscriptionBlocked: Boolean(subscription?.blocked) }
+	);
+
 	return {
 		mirrors,
 		ads,
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
 		offlineWarmAll: featureSettings.offlineWarmAll,
+		canSubmitTimecodes,
 		uiCookieDomain,
 		uiCookiePrefix,
 		initialTheme,

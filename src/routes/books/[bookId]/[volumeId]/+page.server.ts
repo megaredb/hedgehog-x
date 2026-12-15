@@ -6,7 +6,7 @@ import {
 	books,
 	chapters,
 	chapterAudioVersions,
-	chapterIllustrations,
+	chapterMoments,
 	chapterLikes,
 	illustrations,
 	listeningProgress,
@@ -54,21 +54,36 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		loadSitePage('support'),
 		loadCompletionAudioSettings()
 	]);
-	const chapterIllustrationTimings = chapterRows.length
+	const chapterMomentsList = chapterRows.length
 		? await db
 				.select({
-					chapterId: chapterIllustrations.chapterId,
-					illustrationId: chapterIllustrations.illustrationId,
-					showAtSeconds: chapterIllustrations.showAtSeconds
+					id: chapterMoments.id,
+					chapterId: chapterMoments.chapterId,
+					versionId: chapterMoments.versionId,
+					title: chapterMoments.title,
+					timestampSeconds: chapterMoments.timestampSeconds,
+					illustrationId: chapterMoments.illustrationId,
+					sortOrder: chapterMoments.sortOrder
 				})
-				.from(chapterIllustrations)
+				.from(chapterMoments)
 				.where(
 					inArray(
-						chapterIllustrations.chapterId,
+						chapterMoments.chapterId,
 						chapterRows.map((chapter) => chapter.id)
 					)
 				)
+				.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder))
 		: [];
+	const chapterIllustrationTimings = chapterMomentsList
+		.filter((moment): moment is typeof moment & { illustrationId: string } =>
+			Boolean(moment.illustrationId)
+		)
+		.map((moment) => ({
+			chapterId: moment.chapterId,
+			versionId: moment.versionId,
+			illustrationId: moment.illustrationId,
+			showAtSeconds: moment.timestampSeconds
+		}));
 	const serverProgress =
 		locals.user && chapterRows.length
 			? await db
@@ -116,6 +131,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chapters: chapterRows,
 		illustrations: illustrationRows,
 		chapterIllustrationTimings,
+		chapterMoments: chapterMomentsList,
 		audioVersions: versionRows,
 		chapterVersions: chapterVersionRows.map(({ chapter_audio_versions }) => chapter_audio_versions),
 		chapterVersionLikes,

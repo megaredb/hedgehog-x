@@ -3,10 +3,18 @@
 	import { cn } from '$lib/utils.js';
 	import { strings } from '$lib/constants/strings';
 
+	interface SeekMarker {
+		id: string;
+		percent: number;
+		endPercent?: number;
+		note?: string;
+		kind?: 'bookmark' | 'illustration' | 'moment';
+	}
+
 	interface Props {
 		value?: number; // 0–100
 		bufferValue?: number; // 0–100
-		markers?: Array<{ id: string; percent: number; endPercent?: number; note?: string }>;
+		markers?: SeekMarker[];
 		disabled?: boolean;
 		class?: string;
 		onValueChange?: (values: number[]) => void;
@@ -36,12 +44,7 @@
 	let isPointerDown = false;
 	let isDragging = $state(false);
 	let isHovering = $state(false);
-	let hoveredMarker = $state<{
-		id: string;
-		percent: number;
-		endPercent?: number;
-		note?: string;
-	} | null>(null);
+	let hoveredMarker = $state<SeekMarker | null>(null);
 	let hoverPercent = $state(0);
 
 	function handleHover(event: MouseEvent) {
@@ -112,6 +115,12 @@
 		></div>
 
 		{#each markers as marker (marker.id)}
+			{@const markerClass =
+				marker.kind === 'moment'
+					? 'bg-emerald-500'
+					: marker.kind === 'illustration'
+						? 'bg-violet-500'
+						: 'bg-amber-500'}
 			{#if marker.endPercent && marker.endPercent > marker.percent}
 				<span
 					class="pointer-events-none absolute inset-y-0 bg-amber-400/50"
@@ -119,12 +128,18 @@
 				></span>
 			{/if}
 			<span
-				class="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-amber-500 shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
+				class={cn(
+					'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
+					markerClass
+				)}
 				style="left: {pct(marker.percent)}"
 			></span>
 			{#if marker.endPercent}
 				<span
-					class="pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-amber-500 shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
+					class={cn(
+						'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
+						markerClass
+					)}
 					style="left: {pct(marker.endPercent)}"
 				></span>
 			{/if}

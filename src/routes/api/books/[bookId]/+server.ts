@@ -3,9 +3,10 @@ import {
 	volumeLikes,
 	chapterLikes,
 	audioVersions,
-	chapterAudioVersions
+	chapterAudioVersions,
+	chapterMoments
 } from '$lib/server/db/schema';
-import { inArray, count } from 'drizzle-orm';
+import { asc, inArray, count } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 
 export const GET = async ({ params, request }) => {
@@ -37,36 +38,44 @@ export const GET = async ({ params, request }) => {
 	const volumeIds = bookData.volumes.map((v) => v.id);
 	const chapterIds = bookData.volumes.flatMap((v) => v.chapters.map((c) => c.id));
 
-	const [volLikesCounts, chLikesCounts, audioVersionRows, chapterVersionRows] = await Promise.all([
-		volumeIds.length > 0
-			? db
-					.select({
-						volumeId: volumeLikes.volumeId,
-						count: count()
-					})
-					.from(volumeLikes)
-					.where(inArray(volumeLikes.volumeId, volumeIds))
-					.groupBy(volumeLikes.volumeId)
-			: [],
-		chapterIds.length > 0
-			? db
-					.select({
-						chapterId: chapterLikes.chapterId,
-						versionId: chapterLikes.versionId,
-						count: count()
-					})
-					.from(chapterLikes)
-					.where(inArray(chapterLikes.chapterId, chapterIds))
-					.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
-			: [],
-		db.select().from(audioVersions).orderBy(audioVersions.sortOrder),
-		chapterIds.length > 0
-			? db
-					.select()
-					.from(chapterAudioVersions)
-					.where(inArray(chapterAudioVersions.chapterId, chapterIds))
-			: []
-	]);
+	const [volLikesCounts, chLikesCounts, audioVersionRows, chapterVersionRows, chapterMomentRows] =
+		await Promise.all([
+			volumeIds.length > 0
+				? db
+						.select({
+							volumeId: volumeLikes.volumeId,
+							count: count()
+						})
+						.from(volumeLikes)
+						.where(inArray(volumeLikes.volumeId, volumeIds))
+						.groupBy(volumeLikes.volumeId)
+				: [],
+			chapterIds.length > 0
+				? db
+						.select({
+							chapterId: chapterLikes.chapterId,
+							versionId: chapterLikes.versionId,
+							count: count()
+						})
+						.from(chapterLikes)
+						.where(inArray(chapterLikes.chapterId, chapterIds))
+						.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
+				: [],
+			db.select().from(audioVersions).orderBy(audioVersions.sortOrder),
+			chapterIds.length > 0
+				? db
+						.select()
+						.from(chapterAudioVersions)
+						.where(inArray(chapterAudioVersions.chapterId, chapterIds))
+				: [],
+			chapterIds.length > 0
+				? db
+						.select()
+						.from(chapterMoments)
+						.where(inArray(chapterMoments.chapterId, chapterIds))
+						.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder))
+				: []
+		]);
 
 	const volLikesMap = new Map(volLikesCounts.map((v) => [v.volumeId, Number(v.count)]));
 	const chLikesMap = new Map(
@@ -94,7 +103,8 @@ export const GET = async ({ params, request }) => {
 		volumes: enrichedVolumes,
 		chapterVersionLikes,
 		audioVersions: audioVersionRows,
-		chapterAudioVersions: chapterVersionRows
+		chapterAudioVersions: chapterVersionRows,
+		chapterMoments: chapterMomentRows
 	};
 
 	const payloadString = JSON.stringify(responsePayload);

@@ -389,6 +389,9 @@
 			<VolumeIllustrationsTab
 				volumeId={data.volumeId}
 				{chapters}
+				illustrations={data.illustrations}
+				{selectedVersionId}
+				canSubmitTimecodes={Boolean(data.canSubmitTimecodes)}
 				timings={data.chapterIllustrationTimings}
 				serverProgress={data.serverProgress}
 			/>

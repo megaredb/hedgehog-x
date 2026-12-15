@@ -59,6 +59,7 @@ import {
 } from '$lib/server/subscriptions/new-user';
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
+import { normalizeTimecodeAccess } from '$lib/moments/access';
 
 const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
@@ -271,7 +272,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			discordAvatar: user.discordAvatar,
 			telegramOidcUsername: user.telegramOidcUsername,
 			discordUsername: user.discordUsername,
-			includeInStats: user.includeInStats
+			includeInStats: user.includeInStats,
+			timecodeAccess: user.timecodeAccess
 		})
 		.from(user)
 		.leftJoin(subscriptions, eq(subscriptions.userId, user.id))
@@ -311,7 +313,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 							discordAvatar: user.discordAvatar,
 							telegramOidcUsername: user.telegramOidcUsername,
 							discordUsername: user.discordUsername,
-							includeInStats: user.includeInStats
+							includeInStats: user.includeInStats,
+							timecodeAccess: user.timecodeAccess
 						})
 						.from(user)
 						.where(eq(user.id, selectedUserId))
@@ -515,6 +518,25 @@ export const actions: Actions = {
 
 		await db.update(user).set({ role }).where(eq(user.id, id));
 		return { success: true, message: 'Роль обновлена' };
+	},
+
+	setTimecodeAccess: async ({ request, locals }) => {
+		requireFullAdmin(locals);
+		const form = await request.formData();
+		const id = parseUserId(form.get('userId'));
+		const access = normalizeTimecodeAccess(form.get('timecodeAccess'));
+		if (!id) return fail(400, { error: 'Не указан пользователь' });
+		if (!(await assertUserExists(id))) return fail(404, { error: 'Пользователь не найден' });
+		await db.update(user).set({ timecodeAccess: access }).where(eq(user.id, id));
+		return {
+			success: true,
+			message:
+				access === 'whitelist'
+					? 'Пользователь добавлен в белый список таймкодов'
+					: access === 'blacklist'
+						? 'Пользователь добавлен в чёрный список таймкодов'
+						: 'Доступ к таймкодам сброшен на обычный'
+		};
 	},
 
 	setAuthor: async ({ request, locals }) => {

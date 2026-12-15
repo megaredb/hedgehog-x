@@ -164,6 +164,13 @@
 			null
 	);
 	let offlineWarmAll = $state(untrack(() => data.featureSettings.offlineWarmAll));
+	let timecodeSubmissionsEnabled = $state(
+		untrack(() => data.featureSettings.timecodeSubmissionsEnabled)
+	);
+	let timecodeSubmissionsAccessMode = $state<'all' | 'whitelist'>(
+		untrack(() => data.featureSettings.timecodeSubmissionsAccessMode)
+	);
+	let timecodeSettingsStatus = $state<AutosaveStatus>('idle');
 	let donorsPageEnabled = $state(untrack(() => data.featureSettings.donorsPageEnabled));
 	let donorsLeaderboardUnlimited = $state(
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
@@ -1104,6 +1111,76 @@
 							bind:checked={offlineWarmAll}
 							aria-label={strings.admin.siteOfflineWarmAllLabel}
 						/>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+
+		<Card class="border-border/60">
+			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+				<div>
+					<CardTitle class="text-base">Таймкоды сообщества (тестовая среда)</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						Позволяет участникам предлагать таймкоды сцен и привязки иллюстраций на модерацию.
+					</CardDescription>
+				</div>
+				<AutosaveStatusPill status={timecodeSettingsStatus} />
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveFeatureSettings"
+					use:enhance={autosaveEnhance()}
+					use:autosave={{
+						delay: 700,
+						onStatusChange: (status) => {
+							timecodeSettingsStatus = status;
+						}
+					}}
+					class="space-y-4"
+				>
+					<input
+						type="hidden"
+						name="timecodeSubmissionsEnabled"
+						value={String(timecodeSubmissionsEnabled)}
+					/>
+					<input
+						type="hidden"
+						name="timecodeSubmissionsAccessMode"
+						value={timecodeSubmissionsAccessMode}
+					/>
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Приём таймкодов от пользователей</p>
+							<p class="text-xs text-muted-foreground">
+								Включает кнопку «Предложить таймкод» в плеере и на вкладке иллюстраций.
+							</p>
+						</div>
+						<Switch
+							bind:checked={timecodeSubmissionsEnabled}
+							aria-label="Приём таймкодов от пользователей"
+						/>
+					</div>
+
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">Доступ участников</p>
+							<p class="text-xs text-muted-foreground">
+								«Все авторизованные» — кроме чёрного списка. «Белый список» — только выбранные
+								пользователи и админы.
+							</p>
+						</div>
+						<select
+							class="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+							bind:value={timecodeSubmissionsAccessMode}
+						>
+							<option value="all">Все авторизованные</option>
+							<option value="whitelist">Только белый список</option>
+						</select>
 					</div>
 				</form>
 			</CardContent>

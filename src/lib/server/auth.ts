@@ -107,7 +107,8 @@ export const auth = betterAuth({
 			telegramOidcUsername: { type: 'string', input: false },
 			discordAvatar: { type: 'string', input: false },
 			discordUsername: { type: 'string', input: false },
-			role: { type: 'string', defaultValue: 'user', input: false }
+			role: { type: 'string', defaultValue: 'user', input: false },
+			timecodeAccess: { type: 'string', defaultValue: 'default', input: false }
 		}
 	},
 	socialProviders: {

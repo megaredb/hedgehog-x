@@ -1017,4 +1017,79 @@ export const mediaAssets = pgTable(
 	]
 );
 
+export const chapterMoments = pgTable(
+	'chapter_moments',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).default('default').notNull(),
+		title: varchar('title', { length: 255 }).notNull(),
+		timestampSeconds: doublePrecision('timestamp_seconds').notNull().default(0),
+		illustrationId: varchar('illustration_id', { length: 128 }).references(() => illustrations.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade'
+		}),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date())
+	},
+	(table) => [
+		index('chapter_moments_chapter_version_time_idx').on(
+			table.chapterId,
+			table.versionId,
+			table.timestampSeconds
+		),
+		index('chapter_moments_illustration_idx').on(table.illustrationId)
+	]
+);
+
+export const momentSubmissions = pgTable(
+	'moment_submissions',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).default('default').notNull(),
+		action: varchar('action', { length: 16 }).default('create').notNull(),
+		targetMomentId: varchar('target_moment_id', { length: 36 }).references(() => chapterMoments.id, {
+			onDelete: 'set null'
+		}),
+		illustrationId: varchar('illustration_id', { length: 128 }).references(() => illustrations.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade'
+		}),
+		title: varchar('title', { length: 255 }).notNull(),
+		timestampSeconds: doublePrecision('timestamp_seconds').notNull().default(0),
+		note: text('note'),
+		status: varchar('status', { length: 16 }).default('pending').notNull(),
+		reviewedBy: text('reviewed_by').references(() => user.id, { onDelete: 'set null' }),
+		reviewedAt: timestamp('reviewed_at'),
+		reviewComment: text('review_comment'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(table) => [
+		index('moment_submissions_status_created_idx').on(table.status, table.createdAt),
+		index('moment_submissions_user_created_idx').on(table.userId, table.createdAt),
+		check('moment_submissions_action_check', sql`${table.action} in ('create','update')`),
+		check(
+			'moment_submissions_status_check',
+			sql`${table.status} in ('pending','approved','rejected')`
+		)
+	]
+);
+
 export * from './auth.schema';

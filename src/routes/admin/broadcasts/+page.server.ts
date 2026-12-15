@@ -1,9 +1,9 @@
 import { fail } from '@sveltejs/kit';
-import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	books,
-	chapterIllustrations,
+	chapterMoments,
 	broadcastListeners,
 	broadcastMessages,
 	broadcastReactions,
@@ -124,12 +124,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 					chapterIds.length > 0
 						? db
 								.select({
-									chapterId: chapterIllustrations.chapterId,
+									chapterId: chapterMoments.chapterId,
 									value: count()
 								})
-								.from(chapterIllustrations)
-								.where(inArray(chapterIllustrations.chapterId, chapterIds))
-								.groupBy(chapterIllustrations.chapterId)
+								.from(chapterMoments)
+								.where(
+									and(
+										inArray(chapterMoments.chapterId, chapterIds),
+										isNotNull(chapterMoments.illustrationId)
+									)
+								)
+								.groupBy(chapterMoments.chapterId)
 						: Promise.resolve([]),
 					db
 						.select({

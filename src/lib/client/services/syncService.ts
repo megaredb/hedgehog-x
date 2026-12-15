@@ -41,6 +41,7 @@ type ServerIllustration = typeof import('$lib/server/db/schema').illustrations.$
 type ServerChapterAudioVersion =
 	typeof import('$lib/server/db/schema').chapterAudioVersions.$inferSelect;
 type ServerAudioVersion = typeof import('$lib/server/db/schema').audioVersions.$inferSelect;
+type ServerChapterMoment = typeof import('$lib/server/db/schema').chapterMoments.$inferSelect;
 
 type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inferSelect & {
 	volumes: (ServerVolume & {
@@ -49,6 +50,7 @@ type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inf
 	})[];
 	audioVersions?: ServerAudioVersion[];
 	chapterAudioVersions?: ServerChapterAudioVersion[];
+	chapterMoments?: ServerChapterMoment[];
 };
 
 export type UserSyncResult =
@@ -646,11 +648,21 @@ export const syncService = {
 				chapterStart: version.chapterStart,
 				chapterEnd: version.chapterEnd
 			}));
+			const offlineChapterMoments = (bookData.chapterMoments ?? []).map((moment) => ({
+				id: moment.id,
+				chapterId: moment.chapterId,
+				versionId: moment.versionId ?? 'default',
+				title: moment.title,
+				timestampSeconds: moment.timestampSeconds,
+				illustrationId: moment.illustrationId ?? null,
+				sortOrder: moment.sortOrder ?? 0
+			}));
 
 			const existingVolumes = await db.volumes.where('bookId').equals(bookId).toArray();
 			const allVolumeIds = Array.from(
 				new Set([...existingVolumes.map((v) => v.id), ...offlineVolumes.map((v) => v.id)])
 			);
+			const allChapterIds = offlineChapters.map((chapter) => chapter.id);
 
 			await Promise.all([
 				hydrate('books', offlineBook),
@@ -658,9 +670,13 @@ export const syncService = {
 				hydrate('chapters', offlineChapters, { index: 'volumeId', values: allVolumeIds }),
 				hydrate('chapterAudioVersions', offlineChapterVersions, {
 					index: 'chapterId',
-					values: offlineChapters.map((chapter) => chapter.id)
+					values: allChapterIds
 				}),
-				hydrate('illustrations', offlineIllustrations, { index: 'volumeId', values: allVolumeIds })
+				hydrate('illustrations', offlineIllustrations, { index: 'volumeId', values: allVolumeIds }),
+				hydrate('chapterMoments', offlineChapterMoments, {
+					index: 'chapterId',
+					values: allChapterIds
+				})
 			]);
 
 			log.info(`Book ${bookId} synchronized successfully.`);

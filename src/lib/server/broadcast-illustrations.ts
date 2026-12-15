@@ -1,28 +1,18 @@
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts, chapterIllustrations, illustrations } from '$lib/server/db/schema';
+import { broadcasts } from '$lib/server/db/schema';
+import { getChapterIllustrationMoments } from '$lib/server/moments';
 
-export async function getChapterIllustrations(chapterId: string) {
-	return db
-		.select({
-			id: chapterIllustrations.id,
-			imageUrl: illustrations.imageUrl,
-			caption: illustrations.caption,
-			showAtSeconds: chapterIllustrations.showAtSeconds,
-			sortOrder: chapterIllustrations.sortOrder
-		})
-		.from(chapterIllustrations)
-		.innerJoin(illustrations, eq(illustrations.id, chapterIllustrations.illustrationId))
-		.where(eq(chapterIllustrations.chapterId, chapterId))
-		.orderBy(asc(chapterIllustrations.showAtSeconds), asc(chapterIllustrations.sortOrder));
+export async function getChapterIllustrations(chapterId: string, versionId = 'default') {
+	return getChapterIllustrationMoments(chapterId, versionId);
 }
 
 export async function getBroadcastIllustrations(broadcastId: string) {
 	const [broadcast] = await db
-		.select({ chapterId: broadcasts.chapterId })
+		.select({ chapterId: broadcasts.chapterId, versionId: broadcasts.versionId })
 		.from(broadcasts)
 		.where(eq(broadcasts.id, broadcastId))
 		.limit(1);
 	if (!broadcast) return [];
-	return getChapterIllustrations(broadcast.chapterId);
+	return getChapterIllustrationMoments(broadcast.chapterId, broadcast.versionId ?? 'default');
 }

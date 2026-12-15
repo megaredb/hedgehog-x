@@ -6,7 +6,13 @@
 
 	interface Props {
 		class?: string;
-		markers?: Array<{ id: string; percent: number; endPercent?: number; note?: string }>;
+		markers?: Array<{
+			id: string;
+			percent: number;
+			endPercent?: number;
+			note?: string;
+			kind?: 'bookmark' | 'illustration' | 'moment';
+		}>;
 	}
 
 	let { class: className = '', markers = [] }: Props = $props();

@@ -101,22 +101,34 @@ export const actions: Actions = {
 		const offlineWarmAll = form.has('offlineWarmAll')
 			? form.get('offlineWarmAll') === 'true'
 			: current.offlineWarmAll;
+		const timecodeSubmissionsEnabled = form.has('timecodeSubmissionsEnabled')
+			? form.get('timecodeSubmissionsEnabled') === 'true'
+			: current.timecodeSubmissionsEnabled;
+		const timecodeSubmissionsAccessMode = form.has('timecodeSubmissionsAccessMode')
+			? form.get('timecodeSubmissionsAccessMode') === 'whitelist'
+				? 'whitelist'
+				: 'all'
+			: current.timecodeSubmissionsAccessMode;
 		await saveFeatureSettings({
 			...current,
 			donorsPageEnabled,
 			donorsLeaderboardUnlimited,
 			donorsLeaderboardLimit,
-			offlineWarmAll
+			offlineWarmAll,
+			timecodeSubmissionsEnabled,
+			timecodeSubmissionsAccessMode
 		});
 		const message = form.has('offlineWarmAll')
 			? offlineWarmAll
 				? 'Офлайн-прогрев включён для всех посетителей'
 				: 'Офлайн-прогрев только в установленном PWA'
-			: donorsPageEnabled
-				? donorsLeaderboardUnlimited
-					? 'Топ донатеров включён без ограничения числа мест'
-					: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
-				: 'Страница топа донатеров скрыта от пользователей';
+			: form.has('timecodeSubmissionsEnabled') || form.has('timecodeSubmissionsAccessMode')
+				? 'Настройки приёма таймкодов сохранены'
+				: donorsPageEnabled
+					? donorsLeaderboardUnlimited
+						? 'Топ донатеров включён без ограничения числа мест'
+						: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
+					: 'Страница топа донатеров скрыта от пользователей';
 		return { success: true, message };
 	},
 	saveAdSettings: async ({ request, locals }) => {

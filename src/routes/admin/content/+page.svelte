@@ -14,6 +14,9 @@
 	import BookDialog from '$lib/components/admin/content/BookDialog.svelte';
 	import ChapterDialog from '$lib/components/admin/content/ChapterDialog.svelte';
 	import IllustrationDialog from '$lib/components/admin/content/IllustrationDialog.svelte';
+	import ChapterTimelineStudio from '$lib/components/admin/content/ChapterTimelineStudio.svelte';
+
+	let illustrationSubTab = $state<'gallery' | 'timeline'>('gallery');
 	import MediaLightbox from '$lib/components/admin/content/MediaLightbox.svelte';
 	import VolumeCreateDialog from '$lib/components/admin/content/VolumeCreateDialog.svelte';
 	import VolumeForm from '$lib/components/admin/content/VolumeForm.svelte';
@@ -2012,64 +2015,98 @@
 					{:else if activeTab === 'illustrations'}
 						<Card class="border-border/50">
 							<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
-								<div>
-									<CardTitle class="flex items-center gap-2 text-base">
-										<ImageIcon class="h-4 w-4 text-primary" />
-										{strings.admin.contentIllustrationsLabel}
-									</CardTitle>
-									<CardDescription class="mt-1 text-xs">
-										{strings.admin.contentIllustrationsHelp}
-									</CardDescription>
+								<div class="space-y-2">
+									<div>
+										<CardTitle class="flex items-center gap-2 text-base">
+											<ImageIcon class="h-4 w-4 text-primary" />
+											{strings.admin.contentIllustrationsLabel}
+										</CardTitle>
+										<CardDescription class="mt-1 text-xs">
+											{strings.admin.contentIllustrationsHelp}
+										</CardDescription>
+									</div>
+									<div class="inline-flex rounded-lg bg-muted p-0.5">
+										<Button
+											type="button"
+											size="sm"
+											variant={illustrationSubTab === 'gallery' ? 'default' : 'ghost'}
+											class="h-7 text-xs"
+											onclick={() => (illustrationSubTab = 'gallery')}
+										>
+											Галерея тома
+										</Button>
+										<Button
+											type="button"
+											size="sm"
+											variant={illustrationSubTab === 'timeline' ? 'default' : 'ghost'}
+											class="h-7 text-xs"
+											onclick={() => (illustrationSubTab = 'timeline')}
+										>
+											Таймлайн главы ({data.chapterMoments?.length ?? 0})
+										</Button>
+									</div>
 								</div>
-								<div class="flex flex-wrap items-center gap-2">
-									<Button
-										size="sm"
-										variant="outline"
-										class="gap-1.5"
-										disabled={illustrationBulkSaving}
-										onclick={() => (illustrationBulkPickerOpen = true)}
-									>
-										<Upload class="h-3.5 w-3.5" />
-										{strings.admin.contentImportR2Btn}
-									</Button>
-									<Button
-										size="sm"
-										class="gap-1.5"
-										onclick={() => (illustrationDialog = { illustration: null })}
-									>
-										<Plus class="h-3.5 w-3.5" />
-										{strings.admin.illustrationAddBtn}
-									</Button>
-								</div>
-							</CardHeader>
-							<CardContent>
-								<form
-									bind:this={illustrationReorderForm}
-									method="POST"
-									action="?/illustrationReorder"
-									use:enhance={moveEnhance}
-									class="hidden"
-								>
-									<input type="hidden" name="volumeId" value={data.selectedVolume?.id ?? ''} />
-									<input type="hidden" name="order" value={illustrationOrder} />
-								</form>
-								{#if data.illustrations.length === 0}
-									<div class="flex flex-col items-center gap-1 py-12 text-center">
-										<ImageIcon class="h-8 w-8 text-muted-foreground" />
-										<p class="text-sm font-medium">{strings.admin.contentNoIllustrationsYet}</p>
-										<p class="text-xs text-muted-foreground">
-											{strings.admin.contentNoIllustrationsHint}
-										</p>
+								{#if illustrationSubTab === 'gallery'}
+									<div class="flex flex-wrap items-center gap-2">
 										<Button
 											size="sm"
-											class="mt-2 gap-1.5"
+											variant="outline"
+											class="gap-1.5"
+											disabled={illustrationBulkSaving}
+											onclick={() => (illustrationBulkPickerOpen = true)}
+										>
+											<Upload class="h-3.5 w-3.5" />
+											{strings.admin.contentImportR2Btn}
+										</Button>
+										<Button
+											size="sm"
+											class="gap-1.5"
 											onclick={() => (illustrationDialog = { illustration: null })}
 										>
-											<Plus class="h-4 w-4" />
+											<Plus class="h-3.5 w-3.5" />
 											{strings.admin.illustrationAddBtn}
 										</Button>
 									</div>
+								{/if}
+							</CardHeader>
+							<CardContent>
+								{#if illustrationSubTab === 'timeline'}
+									<ChapterTimelineStudio
+										chapters={data.chapterOptions}
+										volumeTracks={data.allVolumeTracks ?? []}
+										audioVersions={data.audioVersions}
+										illustrations={data.illustrations}
+										moments={data.chapterMoments ?? []}
+										onToast={(kind, text) => (kind === 'error' ? notifyError(text) : notify(kind, text))}
+									/>
 								{:else}
+									<form
+										bind:this={illustrationReorderForm}
+										method="POST"
+										action="?/illustrationReorder"
+										use:enhance={moveEnhance}
+										class="hidden"
+									>
+										<input type="hidden" name="volumeId" value={data.selectedVolume?.id ?? ''} />
+										<input type="hidden" name="order" value={illustrationOrder} />
+									</form>
+									{#if data.illustrations.length === 0}
+										<div class="flex flex-col items-center gap-1 py-12 text-center">
+											<ImageIcon class="h-8 w-8 text-muted-foreground" />
+											<p class="text-sm font-medium">{strings.admin.contentNoIllustrationsYet}</p>
+											<p class="text-xs text-muted-foreground">
+												{strings.admin.contentNoIllustrationsHint}
+											</p>
+											<Button
+												size="sm"
+												class="mt-2 gap-1.5"
+												onclick={() => (illustrationDialog = { illustration: null })}
+											>
+												<Plus class="h-4 w-4" />
+												{strings.admin.illustrationAddBtn}
+											</Button>
+										</div>
+									{:else}
 									<div
 										bind:this={illustrationGrid}
 										class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
@@ -2208,6 +2245,7 @@
 													updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
 											/>
 										</div>
+									{/if}
 									{/if}
 								{/if}
 							</CardContent>

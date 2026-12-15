@@ -19,11 +19,11 @@ import {
 	books,
 	chapters,
 	chapterAudioVersions,
-	chapterIllustrations,
+	chapterMoments,
 	illustrations,
 	volumes
 } from '$lib/server/db/schema';
-import { asc, count, desc, eq, ilike, inArray, max, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, max, or, sql } from 'drizzle-orm';
 import { clampPage } from '$lib/utils/pagination';
 import { requireAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
@@ -39,6 +39,7 @@ import { randomUUID } from 'node:crypto';
 import { slugify } from '$lib/utils/slugify';
 import { collectUniqueMediaUrls } from '$lib/admin/content-helpers';
 import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
+import { normalizeVersionId } from '$lib/audio-version';
 import type { PageServerLoad } from './$types';
 
 const log = createLogger('AdminContent');
@@ -47,6 +48,7 @@ import type {
 	AdminAudioVersion,
 	AdminBook,
 	AdminChapter,
+	AdminChapterMoment,
 	AdminChapterOption,
 	AdminIllustration,
 	AdminVolume,
@@ -228,7 +230,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	let totalDuration = 0;
 	let nextIllustrationSort = 1;
 	let trackList: AdminArchiveTrack[] = [];
+	let allVolumeTracks: Array<{
+		id: string;
+		chapterId: string;
+		versionId: string;
+		title: string;
+		audioUrl: string;
+		durationSeconds: number;
+	}> = [];
 	let illustrationList: AdminIllustration[] = [];
+	let chapterMomentList: AdminChapterMoment[] = [];
 	let chapterIllustrationTimings: Array<{
 		chapterId: string;
 		illustrationId: string;
@@ -326,7 +337,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 						chapterNumber: chapters.chapterNumber,
 						title: chapters.title,
 						durationSeconds: chapters.durationSeconds,
-						parentChapterId: chapters.parentChapterId
+						parentChapterId: chapters.parentChapterId,
+						audioUrl: chapters.audioUrl
 					})
 					.from(chapters)
 					.where(eq(chapters.volumeId, selectedVolume.id))
@@ -355,7 +367,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 		const chapterIds = chapterList.map((chapter) => chapter.id);
 		const allChapterIds = chapterOptions.map((chapter) => chapter.id);
-		[trackList, chapterIllustrationTimings] = await Promise.all([
+		[trackList, chapterMomentList, allVolumeTracks] = await Promise.all([
 			chapterIds.length
 				? db
 						.select({
@@ -381,14 +393,41 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			allChapterIds.length
 				? db
 						.select({
-							chapterId: chapterIllustrations.chapterId,
-							illustrationId: chapterIllustrations.illustrationId,
-							showAtSeconds: chapterIllustrations.showAtSeconds
+							id: chapterMoments.id,
+							chapterId: chapterMoments.chapterId,
+							versionId: chapterMoments.versionId,
+							title: chapterMoments.title,
+							timestampSeconds: chapterMoments.timestampSeconds,
+							illustrationId: chapterMoments.illustrationId,
+							sortOrder: chapterMoments.sortOrder
 						})
-						.from(chapterIllustrations)
-						.where(inArray(chapterIllustrations.chapterId, allChapterIds))
+						.from(chapterMoments)
+						.where(inArray(chapterMoments.chapterId, allChapterIds))
+						.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder))
+				: Promise.resolve([]),
+			allChapterIds.length
+				? db
+						.select({
+							id: chapterAudioVersions.id,
+							chapterId: chapterAudioVersions.chapterId,
+							versionId: chapterAudioVersions.versionId,
+							title: chapterAudioVersions.title,
+							audioUrl: chapterAudioVersions.audioUrl,
+							durationSeconds: chapterAudioVersions.durationSeconds
+						})
+						.from(chapterAudioVersions)
+						.where(inArray(chapterAudioVersions.chapterId, allChapterIds))
 				: Promise.resolve([])
 		]);
+		chapterIllustrationTimings = chapterMomentList
+			.filter((m): m is AdminChapterMoment & { illustrationId: string } =>
+				Boolean(m.illustrationId)
+			)
+			.map((m) => ({
+				chapterId: m.chapterId,
+				illustrationId: m.illustrationId,
+				showAtSeconds: m.timestampSeconds
+			}));
 	}
 
 	if (openChapterId && !chapterList.some((chapter) => chapter.id === openChapterId)) {
@@ -619,7 +658,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		chapterPagination,
 		illustrationPagination,
 		tracks: trackList,
+		allVolumeTracks,
 		illustrations: illustrationList,
+		chapterMoments: chapterMomentList,
 		chapterIllustrationTimings,
 		audioVersions: versionRows,
 		tab,
@@ -1692,25 +1733,27 @@ export const actions: Actions = {
 		const sortOrder = Number.isInteger(sortOrderInput) ? sortOrderInput : (existingSortOrder ?? 0);
 		const id = isUpdate ? idInput : 'ill_' + volumeId + '_' + randomUUID().slice(0, 8);
 
+		const hasTimingsPayload = form.has('timings');
 		const rawTimings: unknown = (() => {
+			if (!hasTimingsPayload) return [];
 			try {
 				return JSON.parse(String(form.get('timings') ?? '[]'));
 			} catch {
 				return [];
 			}
 		})();
-		const chapterRows = await db
-			.select({ id: chapters.id, durationSeconds: chapters.durationSeconds })
-			.from(chapters)
-			.where(eq(chapters.volumeId, volumeId));
-		const chapterById = new Map(chapterRows.map((chapter) => [chapter.id, chapter]));
 		const timingRows: Array<{
 			illustrationId: string;
 			chapterId: string;
 			showAtSeconds: number;
 			sortOrder: number;
 		}> = [];
-		if (Array.isArray(rawTimings)) {
+		if (hasTimingsPayload && Array.isArray(rawTimings)) {
+			const chapterRows = await db
+				.select({ id: chapters.id, durationSeconds: chapters.durationSeconds })
+				.from(chapters)
+				.where(eq(chapters.volumeId, volumeId));
+			const chapterById = new Map(chapterRows.map((chapter) => [chapter.id, chapter]));
 			const seen = new Set<string>();
 			for (const item of rawTimings.slice(0, 50)) {
 				if (!item || typeof item !== 'object') continue;
@@ -1743,9 +1786,48 @@ export const actions: Actions = {
 					};
 					if (illMeta.blurhash) data.blurhash = illMeta.blurhash;
 					await tx.update(illustrations).set(data).where(eq(illustrations.id, id));
-					await tx.delete(chapterIllustrations).where(eq(chapterIllustrations.illustrationId, id));
-					if (timingRows.length) {
-						await tx.insert(chapterIllustrations).values(timingRows);
+
+					// Preserve existing chapter_moments UUIDs: only sync default timings if explicitly provided.
+					if (hasTimingsPayload) {
+						const existingMoments = await tx
+							.select()
+							.from(chapterMoments)
+							.where(
+								and(
+									eq(chapterMoments.illustrationId, id),
+									eq(chapterMoments.versionId, 'default')
+								)
+							);
+						const existingByChapter = new Map(existingMoments.map((m) => [m.chapterId, m]));
+						const nextChapterIds = new Set(timingRows.map((r) => r.chapterId));
+						for (const prev of existingMoments) {
+							if (!nextChapterIds.has(prev.chapterId)) {
+								await tx.delete(chapterMoments).where(eq(chapterMoments.id, prev.id));
+							}
+						}
+						for (const row of timingRows) {
+							const match = existingByChapter.get(row.chapterId);
+							if (match) {
+								await tx
+									.update(chapterMoments)
+									.set({
+										timestampSeconds: row.showAtSeconds,
+										sortOrder: row.sortOrder,
+										updatedAt: new Date()
+									})
+									.where(eq(chapterMoments.id, match.id));
+							} else {
+								await tx.insert(chapterMoments).values({
+									chapterId: row.chapterId,
+									versionId: 'default',
+									title: caption || 'Иллюстрация',
+									timestampSeconds: row.showAtSeconds,
+									illustrationId: id,
+									sortOrder: row.sortOrder,
+									createdBy: locals.user?.id ?? null
+								});
+							}
+						}
 					}
 					return;
 				}
@@ -1759,7 +1841,17 @@ export const actions: Actions = {
 					sortOrder
 				});
 				if (timingRows.length) {
-					await tx.insert(chapterIllustrations).values(timingRows);
+					await tx.insert(chapterMoments).values(
+						timingRows.map((row) => ({
+							chapterId: row.chapterId,
+							versionId: 'default',
+							title: caption || 'Иллюстрация',
+							timestampSeconds: row.showAtSeconds,
+							illustrationId: id,
+							sortOrder: row.sortOrder,
+							createdBy: locals.user?.id ?? null
+						}))
+					);
 				}
 			});
 			if (isUpdate && oldImageUrl && oldImageUrl !== imageUrl) {
@@ -1887,11 +1979,11 @@ export const actions: Actions = {
 			.where(eq(illustrations.volumeId, volumeId))
 			.orderBy(asc(illustrations.sortOrder), asc(illustrations.createdAt), asc(illustrations.id));
 		const timedRows = await db
-			.select({ illustrationId: chapterIllustrations.illustrationId })
-			.from(chapterIllustrations)
-			.innerJoin(chapters, eq(chapterIllustrations.chapterId, chapters.id))
-			.where(eq(chapters.volumeId, volumeId));
-		const timedIds = new Set(timedRows.map((row) => row.illustrationId));
+			.select({ illustrationId: chapterMoments.illustrationId })
+			.from(chapterMoments)
+			.innerJoin(chapters, eq(chapterMoments.chapterId, chapters.id))
+			.where(and(eq(chapters.volumeId, volumeId), isNotNull(chapterMoments.illustrationId)));
+		const timedIds = new Set(timedRows.map((row) => row.illustrationId).filter(Boolean));
 		const editableIds = rows.map((row) => row.id).filter((id) => !timedIds.has(id));
 		const editableSet = new Set(editableIds);
 		const ordered = submitted
@@ -2032,6 +2124,115 @@ export const actions: Actions = {
 		} catch (e) {
 			return fail(500, {
 				error: 'Ошибка удаления иллюстрации: ' + (e instanceof Error ? e.message : String(e))
+			});
+		}
+	},
+
+	momentSave: async ({ request, locals }) => {
+		const admin = requireAdmin(locals);
+		const form = await request.formData();
+		const id = text(form, 'id');
+		const chapterId = text(form, 'chapterId');
+		const versionId = normalizeVersionId(text(form, 'versionId') || 'default');
+		const title = text(form, 'title').slice(0, 255);
+		const illustrationId = text(form, 'illustrationId') || null;
+		const rawTime = Number(form.get('timestampSeconds'));
+
+		if (!chapterId) return fail(400, { error: 'Выберите главу' });
+		if (!title) return fail(400, { error: 'Укажите название момента' });
+		if (!Number.isFinite(rawTime) || rawTime < 0) {
+			return fail(400, { error: 'Укажите корректный таймкод' });
+		}
+
+		const [chapter] = await db
+			.select({
+				id: chapters.id,
+				volumeId: chapters.volumeId,
+				durationSeconds: chapters.durationSeconds
+			})
+			.from(chapters)
+			.where(eq(chapters.id, chapterId))
+			.limit(1);
+		if (!chapter) return fail(404, { error: 'Глава не найдена' });
+
+		let maxDuration = chapter.durationSeconds;
+		if (versionId !== 'default') {
+			const [ver] = await db
+				.select({ durationSeconds: chapterAudioVersions.durationSeconds })
+				.from(chapterAudioVersions)
+				.where(
+					and(
+						eq(chapterAudioVersions.chapterId, chapterId),
+						eq(chapterAudioVersions.versionId, versionId)
+					)
+				)
+				.limit(1);
+			if (ver && ver.durationSeconds > 0) maxDuration = ver.durationSeconds;
+		}
+		const timestampSeconds = Math.max(
+			0,
+			maxDuration > 0 ? Math.min(Math.round(rawTime), Math.ceil(maxDuration)) : Math.round(rawTime)
+		);
+
+		if (illustrationId) {
+			const [ill] = await db
+				.select({ id: illustrations.id, volumeId: illustrations.volumeId })
+				.from(illustrations)
+				.where(eq(illustrations.id, illustrationId))
+				.limit(1);
+			if (!ill || ill.volumeId !== chapter.volumeId) {
+				return fail(400, { error: 'Иллюстрация не принадлежит этому тому' });
+			}
+		}
+
+		try {
+			if (id) {
+				const [updated] = await db
+					.update(chapterMoments)
+					.set({
+						title,
+						timestampSeconds,
+						illustrationId,
+						versionId,
+						updatedAt: new Date()
+					})
+					.where(and(eq(chapterMoments.id, id), eq(chapterMoments.chapterId, chapterId)))
+					.returning({ id: chapterMoments.id });
+				if (!updated) return fail(404, { error: 'Момент не найден' });
+				return { success: true, momentId: updated.id };
+			}
+
+			const [inserted] = await db
+				.insert(chapterMoments)
+				.values({
+					chapterId,
+					versionId,
+					title,
+					timestampSeconds,
+					illustrationId,
+					sortOrder: 0,
+					createdBy: admin.id
+				})
+				.returning({ id: chapterMoments.id });
+			return { success: true, momentId: inserted.id };
+		} catch (e) {
+			return fail(500, {
+				error: 'Ошибка сохранения момента: ' + (e instanceof Error ? e.message : String(e))
+			});
+		}
+	},
+
+	momentDelete: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const id = text(form, 'id');
+		if (!id) return fail(400, { error: 'ID момента обязателен' });
+		try {
+			await db.delete(chapterMoments).where(eq(chapterMoments.id, id));
+			return { success: true };
+		} catch (e) {
+			return fail(500, {
+				error: 'Ошибка удаления момента: ' + (e instanceof Error ? e.message : String(e))
 			});
 		}
 	}

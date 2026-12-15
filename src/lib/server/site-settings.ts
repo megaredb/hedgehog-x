@@ -29,6 +29,10 @@ export interface FeatureSettings {
 	 * offline manifest unless the admin opts in.
 	 */
 	offlineWarmAll: boolean;
+	/** Test-mode switch: allows community members to propose chapter timecodes & illustration timings. */
+	timecodeSubmissionsEnabled: boolean;
+	/** Who can propose timecodes when enabled: 'all' (except blacklist) or 'whitelist' only. */
+	timecodeSubmissionsAccessMode: 'all' | 'whitelist';
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -43,7 +47,9 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastViewAll: false,
 	broadcastCreateAll: false,
 	broadcastCoverUploads: true,
-	offlineWarmAll: false
+	offlineWarmAll: false,
+	timecodeSubmissionsEnabled: false,
+	timecodeSubmissionsAccessMode: 'all'
 };
 
 export interface CompletionAudioSettings {
@@ -368,7 +374,10 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		broadcastViewAll: row.broadcastViewAll === true,
 		broadcastCreateAll: row.broadcastCreateAll === true,
 		broadcastCoverUploads: row.broadcastCoverUploads !== false,
-		offlineWarmAll: row.offlineWarmAll === true
+		offlineWarmAll: row.offlineWarmAll === true,
+		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
+		timecodeSubmissionsAccessMode:
+			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all'
 	};
 }
 

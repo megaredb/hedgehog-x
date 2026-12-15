@@ -10,17 +10,28 @@
 		type BookmarkEditorTarget,
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+	import MomentSubmissionModal from '$lib/components/moments/MomentSubmissionModal.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
+	import { audioVersionKey } from '$lib/audio-version';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
-	import { Bookmark as BookmarkIcon, Gauge, RotateCcw, X } from '@lucide/svelte';
+	import {
+		Bookmark as BookmarkIcon,
+		Clock,
+		Eye,
+		Gauge,
+		ListMusic,
+		Lock,
+		RotateCcw,
+		X
+	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 
@@ -156,7 +167,22 @@
 	);
 	const showSourceBadge = $derived(playbackSource !== 'regular' || isBroadcastPage);
 	type ScheduledArtwork = { id?: string; imageUrl: string; showAtSeconds: number };
+	type ChapterMomentItem = {
+		id: string;
+		chapterId: string;
+		versionId: string;
+		title: string;
+		timestampSeconds: number;
+		illustrationId?: string | null;
+		imageUrl?: string | null;
+	};
 	let fetchedArtworks = $state<ScheduledArtwork[]>([]);
+	let fetchedMoments = $state<ChapterMomentItem[]>([]);
+	let isMomentsPanelOpen = $state(false);
+	let showSpoilerMoments = $state(false);
+	let isSubmitMomentModalOpen = $state(false);
+	const canSubmitTimecodes = $derived(Boolean(page.data.canSubmitTimecodes));
+
 	const scheduledArtworks = $derived.by(() => {
 		const raw = audioStore.currentTrack?.illustrations;
 		const source = Array.isArray(raw) ? raw : fetchedArtworks;
@@ -189,24 +215,90 @@
 	$effect(() => {
 		const track = audioStore.currentTrack;
 		const chapterId = String(track?.id ?? '');
-		if (!chapterId || Array.isArray(track?.illustrations)) {
+		const versionId = typeof track?.versionId === 'string' ? track.versionId : 'default';
+		if (!chapterId) {
 			fetchedArtworks = [];
+			fetchedMoments = [];
 			return;
 		}
 		const controller = new AbortController();
-		fetch('/api/chapters/' + encodeURIComponent(chapterId) + '/illustrations', {
-			signal: controller.signal,
-			cache: 'no-store'
-		})
+		fetch(
+			'/api/chapters/' +
+				encodeURIComponent(chapterId) +
+				'/illustrations?versionId=' +
+				encodeURIComponent(versionId),
+			{
+				signal: controller.signal,
+				cache: 'no-store'
+			}
+		)
 			.then((response) => (response.ok ? response.json() : null))
 			.then((payload) => {
-				if (!controller.signal.aborted && Array.isArray(payload?.illustrations)) {
+				if (controller.signal.aborted) return;
+				if (!Array.isArray(track?.illustrations) && Array.isArray(payload?.illustrations)) {
 					fetchedArtworks = payload.illustrations;
+				}
+				if (Array.isArray(payload?.moments)) {
+					fetchedMoments = payload.moments;
 				}
 			})
 			.catch(() => {});
 		return () => controller.abort();
 	});
+
+	const localMomentsQuery = useDexie(
+		() => {
+			const chapterId = audioStore.currentTrack?.id;
+			if (chapterId === undefined || chapterId === null) return Promise.resolve([]);
+			return db.chapterMoments.where('chapterId').equals(String(chapterId)).toArray();
+		},
+		() => [],
+		() => [
+			String(audioStore.currentTrack?.id ?? ''),
+			audioStore.currentTrack?.versionId ?? 'default'
+		]
+	);
+
+	const activeProgressQuery = useDexie(
+		() => {
+			const track = audioStore.currentTrack;
+			if (!track?.id || track.broadcastId) return Promise.resolve(undefined);
+			const versionId = typeof track.versionId === 'string' ? track.versionId : 'default';
+			return db.progress.get(audioVersionKey(String(track.id), versionId));
+		},
+		() => undefined,
+		() => [
+			String(audioStore.currentTrack?.id ?? ''),
+			audioStore.currentTrack?.versionId ?? 'default',
+			Math.floor(audioStore.currentTime / 15)
+		]
+	);
+
+	const activeChapterMoments = $derived.by<ChapterMomentItem[]>(() => {
+		const versionId = audioStore.currentTrack?.versionId ?? 'default';
+		if (fetchedMoments.length > 0) return fetchedMoments;
+		const rows = localMomentsQuery.data;
+		if (!rows.length) return [];
+		const versionRows = rows.filter((m) => (m.versionId ?? 'default') === versionId);
+		const picked =
+			versionRows.length > 0 || versionId === 'default'
+				? versionRows
+				: rows.filter((m) => (m.versionId ?? 'default') === 'default');
+		return [...picked].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+	});
+
+	const isChapterCompletedForMoments = $derived(
+		Boolean(activeProgressQuery.data?.isCompleted)
+	);
+	const reachedMomentSeconds = $derived(
+		Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
+	);
+
+	function isMomentLocked(moment: ChapterMomentItem): boolean {
+		if (showSpoilerMoments || isBroadcast || isChapterCompletedForMoments) return false;
+		if (moment.timestampSeconds <= 0) return reachedMomentSeconds <= 0;
+		return moment.timestampSeconds > reachedMomentSeconds;
+	}
 
 	let isBookmarkModalOpen = $state(false);
 	let isSpeedMenuOpen = $state(false);
@@ -267,6 +359,26 @@
 			return Object.values(merged);
 		}
 		return localMarkers;
+	});
+
+	const combinedSeekMarkers = $derived.by(() => {
+		const duration = audioStore.duration;
+		const bookmarks = bookmarkMarkers.map((m) => ({ ...m, kind: 'bookmark' as const }));
+		if (!duration || isLiveBroadcast || !activeChapterMoments.length) return bookmarks;
+		const moments = activeChapterMoments
+			.filter((m) => m.timestampSeconds >= 0 && m.timestampSeconds <= duration)
+			.map((m) => {
+				const locked = isMomentLocked(m);
+				return {
+					id: 'moment-' + m.id,
+					percent: Math.max(0, Math.min(100, (m.timestampSeconds / duration) * 100)),
+					kind: (m.illustrationId ? 'illustration' : 'moment') as 'illustration' | 'moment',
+					note: locked
+						? `Спойлер · ${formatDuration(m.timestampSeconds)}`
+						: `${m.title} (${formatDuration(m.timestampSeconds)})`
+				};
+			});
+		return [...bookmarks, ...moments];
 	});
 
 	function openBookmarkModal() {
@@ -537,7 +649,7 @@
 		{:else}
 			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip">
 				<div class="relative w-full">
-					<AudioPlayer.SeekBar class="relative z-[80]" markers={bookmarkMarkers} />
+					<AudioPlayer.SeekBar class="relative z-[80]" markers={combinedSeekMarkers} />
 					<div
 						class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1 -translate-y-1/2 overflow-hidden"
 					>
@@ -580,6 +692,32 @@
 								{strings.player.addBookmark}
 							</Tooltip.Content>
 						</Tooltip.Root>
+						{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
+							<Button
+								type="button"
+								variant={isMomentsPanelOpen ? 'secondary' : 'ghost'}
+								size="sm"
+								class="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+								onclick={() => (isMomentsPanelOpen = !isMomentsPanelOpen)}
+								title="Таймкоды и моменты главы"
+							>
+								<ListMusic class="h-3.5 w-3.5" />
+								<span class="hidden xl:inline">Моменты ({activeChapterMoments.length})</span>
+							</Button>
+						{/if}
+						{#if canSubmitTimecodes && !isBroadcast}
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+								onclick={() => (isSubmitMomentModalOpen = true)}
+								title="Предложить таймкод"
+								aria-label="Предложить таймкод"
+							>
+								<Clock class="h-4 w-4" />
+							</Button>
+						{/if}
 					{/if}
 				</div>
 
@@ -741,7 +879,7 @@
 								</div>
 							{:else}
 								<div class="relative">
-									<AudioPlayer.SeekBar class="w-full" markers={bookmarkMarkers} />
+									<AudioPlayer.SeekBar class="w-full" markers={combinedSeekMarkers} />
 									<div
 										class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1.5 -translate-y-1/2 overflow-hidden"
 									>
@@ -787,6 +925,35 @@
 										{strings.player.addBookmark}
 									</Tooltip.Content>
 								</Tooltip.Root>
+								{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
+									<Button
+										type="button"
+										variant={isMomentsPanelOpen ? 'secondary' : 'ghost'}
+										size="icon"
+										class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
+										onclick={() => (isMomentsPanelOpen = !isMomentsPanelOpen)}
+										aria-label="Моменты главы"
+									>
+										<ListMusic class="h-5 w-5" />
+										<span
+											class="absolute -right-0.5 -bottom-0.5 rounded bg-background px-1 text-[9px] font-semibold tabular-nums"
+										>
+											{activeChapterMoments.length}
+										</span>
+									</Button>
+								{/if}
+								{#if canSubmitTimecodes && !isBroadcast}
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										class="h-11 w-11 text-muted-foreground hover:text-foreground"
+										onclick={() => (isSubmitMomentModalOpen = true)}
+										aria-label="Предложить таймкод"
+									>
+										<Clock class="h-5 w-5" />
+									</Button>
+								{/if}
 								{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
 								<AudioPlayer.SleepTimer class="flex" />
 								<Button
@@ -855,6 +1022,67 @@
 		</div>
 	</AudioPlayer.Root>
 
+	{#if isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
+		<div
+			class="fixed right-3 bottom-[5.5rem] z-[95] w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur"
+		>
+			<div class="mb-2 flex items-center justify-between gap-2">
+				<p class="text-xs font-semibold">Моменты главы ({activeChapterMoments.length})</p>
+				<div class="flex items-center gap-1.5">
+					<button
+						type="button"
+						class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+						onclick={() => (showSpoilerMoments = !showSpoilerMoments)}
+					>
+						<Eye class="h-3 w-3" />
+						{showSpoilerMoments ? 'Скрыть спойлеры' : 'Показать все'}
+					</button>
+					<button
+						type="button"
+						class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+						aria-label={strings.common.close}
+						onclick={() => (isMomentsPanelOpen = false)}
+					>
+						<X class="h-3.5 w-3.5" />
+					</button>
+				</div>
+			</div>
+			<ul class="max-h-60 space-y-1 overflow-y-auto overscroll-contain pr-1">
+				{#each activeChapterMoments as moment (moment.id)}
+					{@const locked = isMomentLocked(moment)}
+					<li>
+						<button
+							type="button"
+							class="flex w-full items-center gap-2 rounded-lg border border-border/40 px-2.5 py-1.5 text-left text-xs transition hover:bg-muted/50"
+							onclick={() => {
+								audioStore.seek(moment.timestampSeconds);
+								if (!audioStore.isPlaying) audioStore.play();
+							}}
+						>
+							<span class="shrink-0 font-mono text-[11px] text-primary tabular-nums">
+								{formatDuration(moment.timestampSeconds)}
+							</span>
+							{#if locked}
+								<span class="flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">
+									<Lock class="h-3 w-3 shrink-0" />
+									<span class="truncate">Спойлер</span>
+								</span>
+							{:else}
+								<span class="min-w-0 flex-1 truncate font-medium">{moment.title}</span>
+							{/if}
+							{#if moment.illustrationId}
+								<span
+									class="h-2 w-2 shrink-0 rounded-full bg-violet-500"
+									title="Иллюстрация"
+								></span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+
 	<!-- Undo seek badge lives outside the player root so it stays clickable
 	     above the open drawer overlay. The zero-height sticky wrapper spans the
 	     content column (not the viewport), so the badge is centred on the page
@@ -903,3 +1131,17 @@
 		bookmarkTarget = null;
 	}}
 />
+
+{#if canSubmitTimecodes && audioStore.currentTrack && !isBroadcast}
+	<MomentSubmissionModal
+		bind:open={isSubmitMomentModalOpen}
+		chapterId={String(audioStore.currentTrack.id ?? '')}
+		volumeId={typeof audioStore.currentTrack.volumeId === 'string'
+			? audioStore.currentTrack.volumeId
+			: ''}
+		versionId={typeof audioStore.currentTrack.versionId === 'string'
+			? audioStore.currentTrack.versionId
+			: 'default'}
+		initialSeconds={audioStore.currentTime}
+	/>
+{/if}
