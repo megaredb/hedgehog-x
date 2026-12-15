@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import strings from '$lib/constants/strings';
 	import {
 		Card,
 		CardHeader,
@@ -33,17 +34,17 @@
 	let donationSource = $state('all');
 
 	const donationSortOptions = [
-		{ value: 'new', label: 'Сначала новые' },
-		{ value: 'old', label: 'Сначала старые' },
-		{ value: 'amount_desc', label: 'Сумма: по убыванию' },
-		{ value: 'amount_asc', label: 'Сумма: по возрастанию' }
+		{ value: 'new', label: strings.admin.analyticsSortNew },
+		{ value: 'old', label: strings.admin.analyticsSortOld },
+		{ value: 'amount_desc', label: strings.admin.analyticsSortAmountDesc },
+		{ value: 'amount_asc', label: strings.admin.analyticsSortAmountAsc }
 	];
 	const donationSourceOptions = [
-		{ value: 'all', label: 'Все источники' },
-		{ value: 'sber', label: 'Сбербанк' },
-		{ value: 'manual', label: 'Администратор' },
-		{ value: 'boosty', label: 'Boosty' },
-		{ value: 'ton', label: 'Криптовалюта (TON)' }
+		{ value: 'all', label: strings.admin.analyticsSourceAll },
+		{ value: 'sber', label: strings.admin.analyticsSourceSber },
+		{ value: 'manual', label: strings.admin.analyticsSourceManual },
+		{ value: 'boosty', label: strings.admin.analyticsSourceBoosty },
+		{ value: 'ton', label: strings.admin.analyticsSourceTon }
 	];
 
 	const recentDonations = $derived(data.revenue.recent.slice(0, 10));
@@ -76,10 +77,10 @@
 	function donationWord(value: number): string {
 		const mod10 = value % 10;
 		const mod100 = value % 100;
-		if (mod100 >= 11 && mod100 <= 14) return 'донатов';
-		if (mod10 === 1) return 'донат';
-		if (mod10 >= 2 && mod10 <= 4) return 'доната';
-		return 'донатов';
+		if (mod100 >= 11 && mod100 <= 14) return strings.admin.analyticsDonationWords.many;
+		if (mod10 === 1) return strings.admin.analyticsDonationWords.one;
+		if (mod10 >= 2 && mod10 <= 4) return strings.admin.analyticsDonationWords.few;
+		return strings.admin.analyticsDonationWords.many;
 	}
 
 	function formatDateTime(value: Date | string | null | undefined): string {
@@ -105,7 +106,9 @@
 	// For small libraries the daily activity is more readable in minutes. Switch
 	// the whole chart to hours only when there is at least an hour of listening.
 	const useMinutes = $derived(data.summary.totalSeconds < 3600);
-	const chartUnit = $derived(useMinutes ? 'мин' : 'ч');
+	const chartUnit = $derived(
+		useMinutes ? strings.admin.analyticsChartMinUnit : strings.admin.analyticsChartHourUnit
+	);
 	const chartRows = $derived(
 		data.dailyBreakdown.map(
 			(day: { date: string; minutes: number; hours: number; sessionsCount: number }) => ({
@@ -133,52 +136,52 @@
 
 	const summaryCards = $derived([
 		{
-			label: 'Всего времени',
-			value: `${data.summary.totalHours} ч`,
+			label: strings.admin.analyticsTotalTimeLabel,
+			value: `${data.summary.totalHours}${strings.admin.analyticsHoursSuffix}`,
 			subtext: data.summary.formattedTotalTime,
 			icon: Clock,
 			color: 'text-blue-500'
 		},
 		{
-			label: 'Всего прослушиваний',
+			label: strings.admin.analyticsTotalSessionsLabel,
 			value: data.summary.totalSessions.toLocaleString('ru-RU'),
-			subtext: 'Успешных сессий',
+			subtext: strings.admin.analyticsSuccessSessionsSub,
 			icon: Headphones,
 			color: 'text-emerald-500'
 		},
 		{
-			label: 'Уникальных слушателей',
+			label: strings.admin.analyticsUniqueListenersLabel,
 			value: data.summary.uniqueListeners.toLocaleString('ru-RU'),
-			subtext: 'Зарегистрированных',
+			subtext: strings.admin.analyticsRegisteredSub,
 			icon: Users,
 			color: 'text-purple-500'
 		},
 		{
-			label: 'Средняя сессия',
-			value: `${avgMinutesPerSession} мин`,
-			subtext: 'На одно включение',
+			label: strings.admin.analyticsAvgSessionLabel,
+			value: `${avgMinutesPerSession}${strings.admin.analyticsMinSuffix}`,
+			subtext: strings.admin.analyticsPerListenSub,
 			icon: Activity,
 			color: 'text-amber-500'
 		},
 		{
-			label: 'Доходы',
+			label: strings.admin.analyticsRevenueLabel,
 			value: `${formatMoney(data.revenue.totalRub)} ₽`,
-			subtext: `За 30 дней: ${formatMoney(data.revenue.last30Rub)} ₽`,
+			subtext: `${strings.admin.analyticsLast30DaysPrefix}${formatMoney(data.revenue.last30Rub)} ₽`,
 			icon: Wallet,
 			color: 'text-emerald-500'
 		}
 	]);
 </script>
 
-<svelte:head><title>{adminTitle('Аналитика')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.analyticsTitle)}</title></svelte:head>
 
 <div class="space-y-8">
 	<!-- Page Header -->
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Аналитика</h1>
+			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.analyticsTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Прослушивания, доходы от ручных донатов и активность слушателей.
+				{strings.admin.analyticsSubtitle}
 			</p>
 		</div>
 
@@ -186,7 +189,7 @@
 			{#if data.isUmamiConfigured}
 				<Badge variant="secondary" class="border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
 					<Radio class="mr-1.5 h-3.5 w-3.5 animate-pulse" />
-					Umami активен
+					{strings.admin.analyticsUmamiActive}
 				</Badge>
 				{#if data.umamiHost}
 					<a
@@ -195,13 +198,13 @@
 						rel="external noopener noreferrer"
 						class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 					>
-						Панель
+						{strings.admin.analyticsUmamiPanel}
 						<ExternalLink class="h-3 w-3" />
 					</a>
 				{/if}
 			{:else}
 				<Badge variant="outline" class="border-amber-500/30 bg-amber-500/10 text-amber-500">
-					Umami не настроен
+					{strings.admin.analyticsUmamiNotConfigured}
 				</Badge>
 			{/if}
 		</div>
@@ -232,18 +235,16 @@
 			<div>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Wallet class="h-4 w-4 text-emerald-500" />
-					Доходы от ручных донатов
+					{strings.admin.analyticsManualRevenueTitle}
 				</CardTitle>
-				<CardDescription
-					>Суммы, по которым администратор выдал подписку. Boosty-платежи не импортируются.</CardDescription
-				>
+				<CardDescription>{strings.admin.analyticsManualRevenueDesc}</CardDescription>
 			</div>
 			<div class="flex items-center gap-2">
 				<Badge variant="outline"
 					>{data.revenue.donationsCount} {donationWord(data.revenue.donationsCount)}</Badge
 				>
 				<Button variant="outline" size="sm" onclick={() => (donationsOpen = true)}
-					>Все донаты</Button
+					>{strings.admin.analyticsAllDonationsBtn}</Button
 				>
 			</div>
 		</CardHeader>
@@ -251,13 +252,13 @@
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Всего
+						{strings.admin.analyticsTotalLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{formatMoney(data.revenue.totalRub)} ₽</p>
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						30 дней
+						{strings.admin.analytics30DaysLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{formatMoney(data.revenue.last30Rub)} ₽</p>
 					<p class="text-[10px] text-muted-foreground">
@@ -267,13 +268,13 @@
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Донатеров
+						{strings.admin.analyticsDonorsLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{data.revenue.donors}</p>
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Средний донат
+						{strings.admin.analyticsAvgDonationLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">
 						{data.revenue.donationsCount > 0
@@ -284,16 +285,18 @@
 			</div>
 			{#if data.revenue.recent.length === 0}
 				<div class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-					Пока нет ручных донатов.
+					{strings.admin.analyticsNoManualDonations}
 				</div>
 			{:else}
 				<div class="overflow-hidden rounded-lg border border-border/60">
 					<div
 						class="grid grid-cols-[1fr_auto] gap-2 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase sm:grid-cols-[1.5fr_1fr_1fr_auto]"
 					>
-						<span>Пользователь</span><span class="hidden sm:block">Сумма</span><span
-							class="hidden sm:block">Цена дня</span
-						><span>Когда</span>
+						<span>{strings.admin.analyticsUserCol}</span><span class="hidden sm:block"
+							>{strings.admin.analyticsAmountCol}</span
+						><span class="hidden sm:block">{strings.admin.analyticsDayPriceCol}</span><span
+							>{strings.admin.analyticsWhenCol}</span
+						>
 					</div>
 					{#each recentDonations as donation (donation.id)}
 						<div
@@ -301,15 +304,20 @@
 						>
 							<div class="min-w-0">
 								<p class="truncate font-medium">
-									{donation.userName || donation.userId || 'Удалённый донор'}
+									{donation.userName || donation.userId || strings.admin.analyticsDeletedDonor}
 								</p>
 								<p class="truncate text-[10px] text-muted-foreground">
-									{donation.note || (donation.days != null ? donation.days + ' дней' : '')}
+									{donation.note ||
+										(donation.days != null
+											? donation.days + strings.admin.analyticsDaysSuffix
+											: '')}
 								</p>
 							</div>
 							<span class="hidden font-semibold sm:block">{formatMoney(donation.amountRub)} ₽</span>
 							<span class="hidden text-muted-foreground sm:block"
-								>{donation.pricePerDay != null ? donation.pricePerDay + ' ₽/день' : '—'}</span
+								>{donation.pricePerDay != null
+									? donation.pricePerDay + strings.admin.analyticsPerDayUnit
+									: '—'}</span
 							>
 							<time
 								class="text-right text-[10px] text-muted-foreground"
@@ -320,8 +328,7 @@
 				</div>
 			{/if}
 			<p class="text-[10px] text-muted-foreground">
-				Ручной донат фиксируется в момент выдачи подписки. Изменение цены не переписывает
-				исторические суммы.
+				{strings.admin.analyticsManualDonationNote}
 			</p>
 		</CardContent>
 	</Card>
@@ -331,10 +338,12 @@
 		<CardHeader>
 			<CardTitle class="flex items-center gap-2 text-base">
 				<BarChart3 class="h-4 w-4 text-primary" />
-				Динамика активности по дням
+				{strings.admin.analyticsDailyActivityTitle}
 			</CardTitle>
 			<CardDescription>
-				Количество {useMinutes ? 'минут' : 'часов'} прослушивания за последние дни (daily_listening_stats).
+				{strings.admin.analyticsDailyActivityPrefix}{useMinutes
+					? strings.admin.analyticsDailyActivityMinutes
+					: strings.admin.analyticsDailyActivityHours}{strings.admin.analyticsDailyActivitySuffix}
 			</CardDescription>
 		</CardHeader>
 		<CardContent>
@@ -343,9 +352,9 @@
 					<div class="rounded-full bg-muted/50 p-4 text-muted-foreground">
 						<BarChart3 class="h-8 w-8" />
 					</div>
-					<p class="mt-3 text-sm font-medium">Статистика пока не собрана</p>
+					<p class="mt-3 text-sm font-medium">{strings.admin.analyticsNoStatsYet}</p>
 					<p class="mt-1 text-xs text-muted-foreground">
-						Данные появятся автоматически при воспроизведении глав пользователями.
+						{strings.admin.analyticsNoStatsHint}
 					</p>
 				</div>
 			{:else}
@@ -357,10 +366,14 @@
 							<span class="font-mono font-semibold text-foreground">{activeDay.date}</span>
 							<div class="flex items-center gap-3 text-muted-foreground">
 								<span>
-									Прослушано: <strong class="text-foreground">{activeDay.value} {chartUnit}</strong>
+									{strings.admin.analyticsListenedPrefix}<strong class="text-foreground"
+										>{activeDay.value} {chartUnit}</strong
+									>
 								</span>
 								<span>
-									Сессий: <strong class="text-foreground">{activeDay.sessionsCount}</strong>
+									{strings.admin.analyticsSessionsPrefix}<strong class="text-foreground"
+										>{activeDay.sessionsCount}</strong
+									>
 								</span>
 							</div>
 						</div>
@@ -373,7 +386,7 @@
 							<button
 								type="button"
 								class="group flex h-full min-w-[20px] flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount} сессий`}
+								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount}${strings.admin.analyticsChartDayAriaSessionsSuffix}`}
 								onmouseenter={() => (hoveredDayDate = day.date)}
 								onfocus={() => (hoveredDayDate = day.date)}
 								onclick={() => (hoveredDayDate = day.date)}
@@ -410,7 +423,10 @@
 						class="flex justify-between border-t border-border/40 pt-2 text-xs text-muted-foreground"
 					>
 						<span>0 {chartUnit}</span>
-						<span>30 дней · Пик: {maxDailyValue} {chartUnit}/день</span>
+						<span
+							>{strings.admin.analyticsChart30DaysPeakPrefix}{maxDailyValue}
+							{chartUnit}{strings.admin.analyticsChartPerDaySuffix}</span
+						>
 					</div>
 				</div>
 			{/if}
@@ -424,13 +440,15 @@
 			<CardHeader>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<BookOpen class="h-4 w-4 text-blue-500" />
-					Популярные книги
+					{strings.admin.analyticsTopBooksTitle}
 				</CardTitle>
-				<CardDescription>Книги с наибольшим суммарным временем прослушивания.</CardDescription>
+				<CardDescription>{strings.admin.analyticsTopBooksDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{#if data.topBooks.length === 0}
-					<p class="py-6 text-center text-xs text-muted-foreground">Нет данных по книгам</p>
+					<p class="py-6 text-center text-xs text-muted-foreground">
+						{strings.admin.analyticsNoBookData}
+					</p>
 				{:else}
 					<div class="space-y-3">
 						{#each data.topBooks as book, i (book.bookId)}
@@ -446,7 +464,7 @@
 									<div>
 										<p class="text-sm leading-none font-medium">{book.title}</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{book.sessionsCount} прослушиваний
+											{book.sessionsCount}{strings.admin.analyticsListensSuffix}
 										</p>
 									</div>
 								</div>
@@ -465,13 +483,15 @@
 			<CardHeader>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Disc3 class="h-4 w-4 text-purple-500" />
-					Популярные аудиоглавы
+					{strings.admin.analyticsTopChaptersTitle}
 				</CardTitle>
-				<CardDescription>Главы с наибольшим временем воспроизведения.</CardDescription>
+				<CardDescription>{strings.admin.analyticsTopChaptersDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{#if data.topChapters.length === 0}
-					<p class="py-6 text-center text-xs text-muted-foreground">Нет данных по главам</p>
+					<p class="py-6 text-center text-xs text-muted-foreground">
+						{strings.admin.analyticsNoChapterData}
+					</p>
 				{:else}
 					<div class="space-y-3">
 						{#each data.topChapters as ch, i (`${ch.chapterId}:${ch.versionId}`)}
@@ -489,10 +509,10 @@
 											{ch.chapterTitle}
 										</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{ch.bookTitle ?? ''} • {ch.sessionsCount} прослушиваний • {ch.versionId ===
-											'default'
-												? 'Новая версия'
-												: 'Старая версия'}
+											{ch.bookTitle ?? ''} • {ch.sessionsCount}{strings.admin
+												.analyticsListensSuffix} • {ch.versionId === 'default'
+												? strings.admin.analyticsVersionNew
+												: strings.admin.analyticsVersionOld}
 										</p>
 									</div>
 								</div>
@@ -512,22 +532,24 @@
 		<CardHeader>
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Activity class="h-4 w-4 text-emerald-500" />
-				Последние сессии прослушивания
+				{strings.admin.analyticsRecentSessionsTitle}
 			</CardTitle>
-			<CardDescription>Недавние поступления в listening_sessions.</CardDescription>
+			<CardDescription>{strings.admin.analyticsRecentSessionsDesc}</CardDescription>
 		</CardHeader>
 		<CardContent>
 			{#if data.recentSessions.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">Сессии еще не зафиксированы</p>
+				<p class="py-6 text-center text-xs text-muted-foreground">
+					{strings.admin.analyticsNoSessionsYet}
+				</p>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
 						<thead class="border-b border-border/40 text-muted-foreground">
 							<tr>
-								<th class="pb-2 font-medium">Глава / Книга</th>
-								<th class="pb-2 font-medium">Слушатель</th>
-								<th class="pb-2 font-medium">Время прослушивания</th>
-								<th class="pb-2 font-medium">Дата и время</th>
+								<th class="pb-2 font-medium">{strings.admin.analyticsChapterBookCol}</th>
+								<th class="pb-2 font-medium">{strings.admin.analyticsListenerCol}</th>
+								<th class="pb-2 font-medium">{strings.admin.analyticsListeningTimeCol}</th>
+								<th class="pb-2 font-medium">{strings.admin.analyticsDateTimeCol}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border/20">
@@ -537,7 +559,9 @@
 										<div>{session.chapterTitle}</div>
 										<div class="text-[11px] text-muted-foreground">
 											{session.bookTitle} •
-											{session.versionId === 'default' ? 'Новая версия' : 'Старая версия'}
+											{session.versionId === 'default'
+												? strings.admin.analyticsVersionNew
+												: strings.admin.analyticsVersionOld}
 										</div>
 									</td>
 									<td class="py-2.5 text-muted-foreground">{session.user}</td>
@@ -562,14 +586,13 @@
 	<Card class="border-border/40 bg-card/40">
 		<CardContent class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
 			<div class="space-y-1">
-				<p class="text-sm font-semibold">Внешняя аналитика Umami</p>
+				<p class="text-sm font-semibold">{strings.admin.analyticsUmamiExternalTitle}</p>
 				<p class="text-xs text-muted-foreground">
 					{#if data.isUmamiConfigured}
-						Umami подключен и собирает аналитику страниц и прослушиваний.
+						{strings.admin.analyticsUmamiConnectedDesc}
 					{:else}
-						Umami обеспечивает конфиденциальный сбор просмотров страниц и событий без использования
-						cookie. Для включения добавьте переменную окружения <code>PUBLIC_UMAMI_WEBSITE_ID</code>
-						в <code>.env</code>.
+						{strings.admin.analyticsUmamiDocsDescPrefix}<code>PUBLIC_UMAMI_WEBSITE_ID</code>{strings
+							.admin.analyticsUmamiDocsDescMiddle}<code>.env</code>.
 					{/if}
 				</p>
 			</div>
@@ -579,7 +602,9 @@
 				rel="external noopener noreferrer"
 				class="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
 			>
-				{data.isUmamiConfigured ? 'Панель управления Umami' : 'Документация Umami'}
+				{data.isUmamiConfigured
+					? strings.admin.analyticsUmamiControlPanel
+					: strings.admin.analyticsUmamiDocs}
 				<ExternalLink class="h-3.5 w-3.5" />
 			</a>
 		</CardContent>
@@ -588,8 +613,8 @@
 
 <BaseModal
 	bind:open={donationsOpen}
-	title="Все донаты"
-	description="Фильтры, сортировка и поиск по финансовому ledger."
+	title={strings.admin.analyticsAllDonationsBtn}
+	description={strings.admin.analyticsAllDonationsDesc}
 	widthClass="sm:max-w-4xl"
 >
 	<div class="space-y-4">
@@ -598,18 +623,21 @@
 			bind:period={donationPeriod}
 			bind:source={donationSource}
 			bind:sort={donationSort}
-			searchPlaceholder="Имя, Telegram ID, примечание"
+			searchPlaceholder={strings.admin.analyticsSearchDonationsPlaceholder}
 			sourceOptions={donationSourceOptions}
 			sortOptions={donationSortOptions}
 			resultCount={filteredDonations.length}
 			totalCount={data.revenue.donationsCount}
 		/>
 
-		<div class="max-h-[55vh] overflow-y-auto rounded-lg border">
+		<div class="max-h-[55vh] overflow-y-auto overscroll-contain rounded-lg border">
 			<div
 				class="grid grid-cols-[1.5fr_1fr_1fr_auto] gap-2 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 			>
-				<span>Пользователь</span><span>Сумма</span><span>Цена дня</span><span>Когда</span>
+				<span>{strings.admin.analyticsUserCol}</span><span>{strings.admin.analyticsAmountCol}</span
+				><span>{strings.admin.analyticsDayPriceCol}</span><span
+					>{strings.admin.analyticsWhenCol}</span
+				>
 			</div>
 			{#each filteredDonations as donation (donation.id)}
 				<div
@@ -617,13 +645,17 @@
 				>
 					<div class="min-w-0">
 						<p class="truncate font-medium">
-							{donation.userName || donation.userId || 'Удалённый донор'}
+							{donation.userName || donation.userId || strings.admin.analyticsDeletedDonor}
 						</p>
-						<p class="truncate text-[10px] text-muted-foreground">{donation.note || 'Донат'}</p>
+						<p class="truncate text-[10px] text-muted-foreground">
+							{donation.note || strings.admin.analyticsDonationDefaultNote}
+						</p>
 					</div>
 					<span class="font-semibold">{formatMoney(donation.amountRub)} ₽</span>
 					<span class="text-muted-foreground"
-						>{donation.pricePerDay != null ? donation.pricePerDay + ' ₽/день' : '—'}</span
+						>{donation.pricePerDay != null
+							? donation.pricePerDay + strings.admin.analyticsPerDayUnit
+							: '—'}</span
 					>
 					<time
 						class="text-right text-[10px] text-muted-foreground"
@@ -631,11 +663,14 @@
 					>
 				</div>
 			{:else}
-				<p class="p-6 text-center text-sm text-muted-foreground">Ничего не найдено</p>
+				<p class="p-6 text-center text-sm text-muted-foreground">
+					{strings.admin.analyticsNothingFound}
+				</p>
 			{/each}
 		</div>
 	</div>
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (donationsOpen = false)}>Закрыть</Button>
+		<Button variant="outline" onclick={() => (donationsOpen = false)}>{strings.common.close}</Button
+		>
 	{/snippet}
 </BaseModal>

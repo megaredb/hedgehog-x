@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 /**
  * Analytics math, date utilities, and validation helpers.
  */
@@ -184,7 +186,7 @@ export function formatListeningDuration(totalSeconds: number): {
 		return {
 			hours: 0,
 			minutes: 0,
-			formatted: `${safeSeconds} сек`
+			formatted: `${safeSeconds} ${strings.helpers.statsSecUnit}`
 		};
 	}
 
@@ -192,7 +194,7 @@ export function formatListeningDuration(totalSeconds: number): {
 		return {
 			hours: 0,
 			minutes,
-			formatted: `${minutes} мин`
+			formatted: `${minutes} ${strings.helpers.statsMinUnit}`
 		};
 	}
 
@@ -200,14 +202,14 @@ export function formatListeningDuration(totalSeconds: number): {
 		return {
 			hours,
 			minutes: 0,
-			formatted: `${hours} ч`
+			formatted: `${hours} ${strings.helpers.statsHourUnit}`
 		};
 	}
 
 	return {
 		hours,
 		minutes,
-		formatted: `${hours} ч ${minutes} мин`
+		formatted: `${hours} ${strings.helpers.statsHourUnit} ${minutes} ${strings.helpers.statsMinUnit}`
 	};
 }
 

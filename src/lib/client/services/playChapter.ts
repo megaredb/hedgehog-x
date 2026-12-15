@@ -4,6 +4,7 @@ import { db, type OfflineBook, type OfflineChapter, type OfflineVolume } from '$
 import { normalizeVersionId } from '$lib/audio-version';
 import { formatVolumeLabel } from '$lib/utils/format';
 import { syncService } from './syncService';
+import strings from '$lib/constants/strings';
 
 export interface ChapterPlaybackInput {
 	chapterId: string;
@@ -29,7 +30,7 @@ function safePosition(value: number | undefined): number {
 function metadata(input: ChapterPlaybackInput) {
 	const album = input.volume?.title || formatVolumeLabel(input.volume ?? null);
 	return {
-		album: album || 'Без названия',
+		album: album || strings.helpers.untitledAlbum,
 		artist: input.book?.title || 'Hedgehog X',
 		artwork: input.volume?.coverUrl || input.book?.coverUrl || undefined,
 		blurhash: input.volume?.blurhash || input.book?.blurhash || undefined,
@@ -94,7 +95,7 @@ export async function playChapter(input: ChapterPlaybackInput): Promise<boolean>
 			tracks = [
 				{
 					id: input.chapterId,
-					title: version.title || chapter?.title || 'Глава',
+					title: version.title || chapter?.title || strings.helpers.chapterFallback,
 					url: version.audioUrl,
 					duration: version.durationSeconds,
 					versionId,

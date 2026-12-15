@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -41,6 +42,7 @@
 	import { useSession } from '$lib/client/session.svelte';
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
+	import { formatLocalDateTime } from '$lib/utils/time';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
@@ -95,15 +97,11 @@
 	}
 
 	function formatScheduledAt(value: string): string {
-		const date = new Date(value);
-		if (Number.isNaN(date.getTime())) return 'Скоро';
-		return new Intl.DateTimeFormat('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
-		}).format(date);
+		const formatted = formatLocalDateTime(value, {
+			style: 'long',
+			timeZone: browser ? undefined : 'Europe/Moscow'
+		});
+		return formatted === '—' ? 'Скоро' : formatted;
 	}
 
 	let y = $state(0);
@@ -114,6 +112,7 @@
 	let otherOpen = $state(false);
 	let logoutModalOpen = $state(false);
 	let isSigningOut = $state(false);
+	let desktopAsideEl = $state<HTMLElement | null>(null);
 
 	function toggleCollapsed() {
 		isCollapsed = !isCollapsed;
@@ -153,6 +152,14 @@
 		let lastScrollY = window.scrollY;
 		const onScroll = (event: Event) => {
 			const target = event.target;
+			const isPageScroller =
+				target === null ||
+				target === document ||
+				target === document.documentElement ||
+				target === document.body ||
+				(target instanceof HTMLElement && target.hasAttribute('data-page-scroller'));
+			if (!isPageScroller) return;
+
 			const nextY =
 				target instanceof HTMLElement
 					? target.scrollTop
@@ -191,7 +198,7 @@
 			window.removeEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
-			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('scroll', onScroll, { capture: true });
 		};
 	});
 
@@ -208,6 +215,33 @@
 		closeOnDesktop();
 		media.addEventListener('change', closeOnDesktop);
 		return () => media.removeEventListener('change', closeOnDesktop);
+	});
+
+	$effect(() => {
+		const aside = desktopAsideEl;
+		if (!aside) return;
+		const onSidebarWheel = (event: WheelEvent) => {
+			if (event.ctrlKey || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+			const nav = aside.querySelector<HTMLElement>('.sidebar-nav-scroll');
+			if (!nav || nav.scrollHeight <= nav.clientHeight + 1) {
+				event.preventDefault();
+				return;
+			}
+			const target = event.target as Node | null;
+			if (!target || !nav.contains(target)) {
+				event.preventDefault();
+				return;
+			}
+			if (event.deltaY < 0 && nav.scrollTop <= 0) {
+				event.preventDefault();
+				return;
+			}
+			if (event.deltaY > 0 && nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 1) {
+				event.preventDefault();
+			}
+		};
+		aside.addEventListener('wheel', onSidebarWheel, { passive: false });
+		return () => aside.removeEventListener('wheel', onSidebarWheel);
 	});
 
 	const premiumUntil = $derived.by(() => {
@@ -457,8 +491,10 @@
 				<a
 					href={resolve('/subscription')}
 					onclick={onLinkClick}
-					title={'Мой Premium — ' + premiumUntil}
-					aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
+					title={`${strings.nav.myPremium} — ${premiumUntil}`}
+					aria-label={subscriptionActive
+						? strings.nav.myPremiumAria(premiumUntil)
+						: strings.nav.getPremium}
 					class="mx-auto mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition hover:brightness-110 {subscriptionLifetime
 						? 'bg-amber-400 text-amber-950'
 						: 'bg-emerald-700 text-white'}"
@@ -473,7 +509,9 @@
 						? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
 						: 'bg-emerald-700 text-white'}"
 					title={premiumUntil}
-					aria-label={subscriptionActive ? 'Мой Premium. ' + premiumUntil : 'Оформить Premium'}
+					aria-label={subscriptionActive
+						? strings.nav.myPremiumAria(premiumUntil)
+						: strings.nav.getPremium}
 				>
 					<div
 						class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
@@ -552,7 +590,7 @@
 					</div>
 					<Crown class="relative h-4 w-4 shrink-0" />
 					<span class="relative truncate text-sm font-bold tracking-tight"
-						>{subscriptionActive ? 'Мой Premium' : 'Оформить Premium'}</span
+						>{subscriptionActive ? strings.nav.myPremium : strings.nav.getPremium}</span
 					>
 					<ArrowUpRight class="relative ml-auto h-3.5 w-3.5 text-white/80" />
 				</a>
@@ -563,8 +601,8 @@
 					type="button"
 					onclick={() => (otherOpen = !otherOpen)}
 					aria-expanded={otherOpen}
-					title="Другое"
-					aria-label="Другое"
+					title={strings.nav.more}
+					aria-label={strings.nav.more}
 					class="mx-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground {otherOpen
 						? 'bg-muted/50 text-foreground'
 						: ''}"
@@ -578,7 +616,7 @@
 					aria-expanded={otherOpen}
 					onclick={() => (otherOpen = !otherOpen)}
 				>
-					<span>Другое</span>
+					<span>{strings.nav.more}</span>
 					<ChevronDown
 						class="h-4 w-4 transition-transform duration-200 {otherOpen ? 'rotate-180' : ''}"
 					/>
@@ -591,8 +629,8 @@
 						<a
 							href={resolve('/settings')}
 							onclick={onLinkClick}
-							title={compact ? 'Настройки' : undefined}
-							aria-label="Настройки"
+							title={compact ? strings.nav.settings : undefined}
+							aria-label={strings.nav.settings}
 							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
 								? 'mx-auto h-10 w-10 justify-center'
 								: 'gap-3 px-3 py-2'}
@@ -604,7 +642,7 @@
 								class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
 							/>
 							{#if !compact}
-								<span class="truncate">Настройки</span>
+								<span class="truncate">{strings.nav.settings}</span>
 							{/if}
 						</a>
 					</li>
@@ -613,10 +651,10 @@
 							<button
 								type="button"
 								onclick={toggleTheme}
-								title={themeState.mode === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+								title={themeState.mode === 'dark' ? strings.nav.lightTheme : strings.nav.darkTheme}
 								aria-label={themeState.mode === 'dark'
-									? 'Включить светлую тему'
-									: 'Включить тёмную тему'}
+									? strings.nav.enableLightTheme
+									: strings.nav.enableDarkTheme}
 								class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
 							>
 								{#if themeState.mode === 'dark'}
@@ -629,14 +667,16 @@
 							<div
 								class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground"
 							>
-								<span class="flex items-center gap-3"><Moon class="h-4.5 w-4.5" />Тёмная тема</span>
+								<span class="flex items-center gap-3"
+									><Moon class="h-4.5 w-4.5" />{strings.nav.darkTheme}</span
+								>
 								<Switch
 									checked={themeState.mode === 'dark'}
 									onCheckedChange={(checked) => {
 										const target = checked ? 'dark' : 'light';
 										if (themeState.mode !== target) toggleTheme();
 									}}
-									aria-label="Тёмная тема"
+									aria-label={strings.nav.darkTheme}
 								/>
 							</div>
 						{/if}
@@ -646,8 +686,8 @@
 							<a
 								href={resolve('/feedback')}
 								onclick={onLinkClick}
-								title={compact ? 'Обратная связь' : undefined}
-								aria-label="Обратная связь"
+								title={compact ? strings.nav.feedback : undefined}
+								aria-label={strings.nav.feedback}
 								class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
 									? 'mx-auto h-10 w-10 justify-center'
 									: 'gap-3 px-3 py-2'}"
@@ -656,13 +696,13 @@
 									class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
 								/>
 								{#if !compact}
-									<span class="truncate">Обратная связь</span>
+									<span class="truncate">{strings.nav.feedback}</span>
 								{/if}
 							</a>
 						{:else}
 							<span
-								title="Требуется подключение к интернету"
-								aria-label="Обратная связь — требуется подключение к интернету"
+								title={strings.nav.feedbackOfflineTitle}
+								aria-label={strings.nav.feedbackOfflineAria}
 								aria-disabled="true"
 								class="group flex cursor-not-allowed items-center rounded-lg text-sm font-medium text-muted-foreground/45 {compact
 									? 'mx-auto h-10 w-10 justify-center'
@@ -670,7 +710,7 @@
 							>
 								<MessageSquare class="h-4.5 w-4.5 shrink-0" />
 								{#if !compact}
-									<span class="truncate">Обратная связь</span>
+									<span class="truncate">{strings.nav.feedback}</span>
 								{/if}
 							</span>
 						{/if}
@@ -683,12 +723,14 @@
 					<a
 						href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
 						onclick={onLinkClick}
-						title={'Запланировано: ' +
+						title={strings.nav.scheduledPrefix +
 							scheduledBroadcast.title +
 							(scheduledBroadcast.hostName ? ' · ' + scheduledBroadcast.hostName : '')}
-						aria-label={'Запланирована трансляция: ' +
+						aria-label={strings.nav.scheduledAriaPrefix +
 							scheduledBroadcast.title +
-							(scheduledBroadcast.hostName ? ', ведёт ' + scheduledBroadcast.hostName : '')}
+							(scheduledBroadcast.hostName
+								? strings.nav.hostSuffix(scheduledBroadcast.hostName)
+								: '')}
 						class="mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-300"
 					>
 						<CalendarClock class="h-4.5 w-4.5" />
@@ -715,14 +757,14 @@
 								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-amber-700 uppercase dark:text-amber-300"
 							>
 								<CalendarClock class="h-2.5 w-2.5" />
-								Запланировано
+								{strings.nav.scheduledBadge}
 							</p>
 							<MarqueeText class="mt-0.5 text-[10px] font-bold" text={scheduledBroadcast.title} />
 							<p class="truncate text-[8px] text-muted-foreground">
 								{formatScheduledAt(scheduledBroadcast.scheduledStartAt)}
 							</p>
 							<p class="truncate text-[8px] text-muted-foreground">
-								Ведёт: {scheduledBroadcast.hostName ?? 'HEDGEHOG.INC'}
+								{strings.nav.hostedBy(scheduledBroadcast.hostName ?? strings.common.appName)}
 							</p>
 							{@render broadcastAvatars(scheduledBroadcast, false)}
 						</div>
@@ -736,12 +778,12 @@
 					<a
 						href={resolve('/broadcasts/[id]', { id: liveBroadcast.id })}
 						onclick={onLinkClick}
-						title={'В эфире: ' +
+						title={strings.nav.livePrefix +
 							liveBroadcast.title +
 							(liveBroadcast.hostName ? ' · ' + liveBroadcast.hostName : '')}
-						aria-label={'Сейчас в эфире: ' +
+						aria-label={strings.nav.liveAriaPrefix +
 							liveBroadcast.title +
-							(liveBroadcast.hostName ? ', ведёт ' + liveBroadcast.hostName : '')}
+							(liveBroadcast.hostName ? strings.nav.hostSuffix(liveBroadcast.hostName) : '')}
 						class="relative mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b94a48] text-white shadow-sm transition hover:brightness-110"
 					>
 						<Radio class="h-4.5 w-4.5" />
@@ -773,12 +815,12 @@
 								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-white uppercase"
 							>
 								<span class="h-1 w-1 rounded-full bg-white"></span>
-								<span class="truncate">Сейчас слушают</span>
+								<span class="truncate">{strings.nav.listeningNow}</span>
 								<LiveBars tone="light" size="xs" class="shrink-0" />
 							</p>
 							<MarqueeText class="mt-0.5 text-[10px] font-bold" text={liveBroadcast.title} />
 							<p class="truncate text-[8px] text-white">
-								Ведёт: {liveBroadcast.hostName ?? 'HEDGEHOG.INC'}
+								{strings.nav.hostedBy(liveBroadcast.hostName ?? strings.common.appName)}
 							</p>
 							{@render broadcastAvatars(liveBroadcast, true)}
 						</div>
@@ -792,8 +834,8 @@
 					<a
 						href={resolve('/admin')}
 						onclick={onLinkClick}
-						title={compact ? 'Панель управления' : undefined}
-						aria-label="Панель управления"
+						title={compact ? strings.nav.adminPanel : undefined}
+						aria-label={strings.nav.adminPanel}
 						class="flex items-center rounded-lg border border-primary/15 bg-primary/5 text-sm font-medium transition hover:bg-primary/10 hover:text-foreground {compact
 							? 'mx-auto h-10 w-10 justify-center'
 							: 'gap-3 px-3 py-2'} {isActive('/admin')
@@ -802,7 +844,7 @@
 					>
 						<ShieldCheck class="h-4.5 w-4.5 shrink-0" />
 						{#if !compact}
-							<span class="truncate">Панель управления</span>
+							<span class="truncate">{strings.nav.adminPanel}</span>
 						{/if}
 					</a>
 				</div>
@@ -824,8 +866,8 @@
 					size="icon"
 					class="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 					onclick={() => (logoutModalOpen = true)}
-					title="Завершить сеанс"
-					aria-label="Завершить сеанс"
+					title={strings.nav.endSession}
+					aria-label={strings.nav.endSession}
 				>
 					<LogOut class="h-4 w-4" />
 				</Button>
@@ -840,15 +882,16 @@
 				onclick={() => (logoutModalOpen = true)}
 			>
 				<LogOut class="h-4 w-4" />
-				Выйти
+				{strings.common.signOut}
 			</Button>
 		</div>
 	{/if}
 {/snippet}
 
 <aside
+	bind:this={desktopAsideEl}
 	class="sticky top-0 z-20 hidden h-screen shrink-0 flex-col border-r border-border/40 bg-muted/30 py-5 shadow-[4px_0_24px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:flex dark:shadow-[4px_0_24px_rgba(0,0,0,0.2)]"
-	aria-label="Боковое меню"
+	aria-label={strings.nav.sidebarAria}
 >
 	<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
 		{@render navContent(() => {}, true, isCollapsed)}
@@ -859,8 +902,8 @@
 		type="button"
 		class="absolute top-6 -right-3 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 		onclick={toggleCollapsed}
-		title={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
-		aria-label={isCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+		title={isCollapsed ? strings.nav.expandMenu : strings.nav.collapseMenu}
+		aria-label={isCollapsed ? strings.nav.expandMenu : strings.nav.collapseMenu}
 		aria-expanded={!isCollapsed}
 	>
 		{#if isCollapsed}
@@ -902,13 +945,13 @@
 					class="h-9 w-9 text-muted-foreground hover:text-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
 				>
 					<Menu class="h-5 w-5" />
-					<span class="sr-only">Открыть меню</span>
+					<span class="sr-only">{strings.nav.openMenuSr}</span>
 				</Button>
 			{/snippet}
 		</Sheet.Trigger>
 		<Sheet.Content
 			side="right"
-			aria-label="Меню"
+			aria-label={strings.nav.menuAria}
 			class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
 			style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
 		>
@@ -919,10 +962,10 @@
 
 <ConfirmModal
 	bind:open={logoutModalOpen}
-	title="Выйти из аккаунта?"
-	description="Локальный прогресс и закладки будут предварительно синхронизированы с сервером (если есть сеть), а сессия на этом устройстве завершится."
-	confirmLabel="Выйти"
-	cancelLabel="Отмена"
+	title={strings.nav.signOutConfirmTitle}
+	description={strings.nav.signOutConfirmDesc}
+	confirmLabel={strings.common.signOut}
+	cancelLabel={strings.common.cancel}
 	confirming={isSigningOut}
 	onConfirm={confirmSignOut}
 	onCancel={() => (logoutModalOpen = false)}

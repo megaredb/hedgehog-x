@@ -13,8 +13,8 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Каталог')}</title>
-	<meta name="description" content="Все аудиокниги HEDGEHOG.INC: описания, тома и главы." />
+	<title>{pageTitle(strings.books.catalogTitle)}</title>
+	<meta name="description" content={strings.books.catalogMetaDescription} />
 	{#if data.books[0]?.coverUrl}
 		<link
 			rel="preload"
@@ -32,9 +32,9 @@
 
 	{#if data.books.length === 0}
 		<div class="rounded-xl border border-dashed border-border p-10 text-center">
-			<h2 class="text-lg font-semibold">В каталоге пока нет книг</h2>
+			<h2 class="text-lg font-semibold">{strings.books.catalogEmptyTitle}</h2>
 			<p class="mt-2 text-sm text-muted-foreground">
-				Как только появятся новые аудиокниги, они будут здесь.
+				{strings.books.catalogEmptyDescription}
 			</p>
 		</div>
 	{:else}
@@ -69,16 +69,17 @@
 					<div class="space-y-2 p-5">
 						<h2 class="line-clamp-1 text-lg font-semibold">{book.title}</h2>
 						<p class="line-clamp-2 min-h-10 text-sm text-muted-foreground">
-							{book.description || 'Аудиокнига HEDGEHOG.INC'}
+							{book.description || strings.books.bookFallbackDescription}
 						</p>
 						<div class="flex items-center gap-4 text-xs text-muted-foreground">
 							<span class="inline-flex items-center gap-1">
 								<Layers class="h-3.5 w-3.5" />
 								{book.volumeCount}
-								{pluralRu(book.volumeCount, 'том', 'тома', 'томов')}
+								{pluralRu(book.volumeCount, ...strings.books.volumeForms)}
 							</span>
 							<span
-								>{book.chapterCount} {pluralRu(book.chapterCount, 'глава', 'главы', 'глав')}</span
+								>{book.chapterCount}
+								{pluralRu(book.chapterCount, ...strings.books.chapterForms)}</span
 							>
 						</div>
 					</div>

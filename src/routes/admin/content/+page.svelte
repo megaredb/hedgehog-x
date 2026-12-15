@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import strings from '$lib/constants/strings';
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -161,7 +162,7 @@
 	);
 	let mediaOpen = $state(false);
 	let mediaSrc = $state<string | null>(null);
-	let mediaTitle = $state('Просмотр');
+	let mediaTitle = $state<string>(strings.admin.mediaLightboxTitle);
 	let mediaKind = $state<'image' | 'video'>('image');
 	let bookScroller = $state<HTMLDivElement | null>(null);
 	let volumeScroller = $state<HTMLDivElement | null>(null);
@@ -179,16 +180,16 @@
 	}
 
 	const volumeSortOptions = [
-		{ value: 'number', label: 'По номеру' },
-		{ value: 'title', label: 'По названию' },
-		{ value: 'updated', label: 'По обновлению' },
-		{ value: 'chapters', label: 'По главам' }
+		{ value: 'number', label: strings.admin.contentSortByNumber },
+		{ value: 'title', label: strings.admin.contentSortByTitle },
+		{ value: 'updated', label: strings.admin.contentSortByUpdated },
+		{ value: 'chapters', label: strings.admin.contentSortByChapters }
 	] as const;
 	const chapterSortOptions = [
-		{ value: 'number', label: 'По номеру' },
-		{ value: 'title', label: 'По названию' },
-		{ value: 'duration', label: 'По длительности' },
-		{ value: 'updated', label: 'По обновлению' }
+		{ value: 'number', label: strings.admin.contentSortByNumber },
+		{ value: 'title', label: strings.admin.contentSortByTitle },
+		{ value: 'duration', label: strings.admin.contentSortByDuration },
+		{ value: 'updated', label: strings.admin.contentSortByUpdated }
 	] as const;
 	function updateSortQuery(values: Record<string, string | null>): void {
 		const url = new URL(page.url);
@@ -444,10 +445,10 @@
 	});
 
 	const statusLabels: Record<string, string> = {
-		ongoing: 'Выходит',
-		completed: 'Завершён',
-		hiatus: 'Пауза',
-		dropped: 'Заморожен'
+		ongoing: strings.admin.contentStatusOngoing,
+		completed: strings.admin.contentStatusCompleted,
+		hiatus: strings.admin.contentStatusHiatus,
+		dropped: strings.admin.contentStatusDropped
 	};
 
 	$effect(() => {
@@ -521,14 +522,16 @@
 				data?: { count?: number; error?: string };
 			} | null;
 			if (!res.ok || payload?.type === 'failure') {
-				notifyError(payload?.data?.error ?? 'Не удалось добавить иллюстрации');
+				notifyError(payload?.data?.error ?? strings.admin.contentBulkAddIllError);
 				return false;
 			}
-			adminToast.success('Добавлено иллюстраций: ' + (payload?.data?.count ?? items.length));
+			adminToast.success(
+				strings.admin.contentBulkAddedIllPrefix + (payload?.data?.count ?? items.length)
+			);
 			await invalidateAll();
 			return true;
 		} catch {
-			notifyError('Не удалось добавить иллюстрации');
+			notifyError(strings.admin.contentBulkAddIllError);
 			return false;
 		} finally {
 			illustrationBulkSaving = false;
@@ -561,7 +564,7 @@
 				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
 				const payload = await res.json().catch(() => null);
 				if (!res.ok || !payload?.file?.url) {
-					notifyError(payload?.message ?? 'Не удалось загрузить изображение');
+					notifyError(payload?.message ?? strings.admin.contentUploadImageError);
 					return;
 				}
 				uploaded.push({ url: payload.file.url });
@@ -706,7 +709,7 @@
 		window.open(url, '_blank', 'noopener,noreferrer');
 	}
 
-	function plural(count: number, forms: [string, string, string]): string {
+	function plural(count: number, forms: readonly [string, string, string]): string {
 		const mod10 = count % 10;
 		const mod100 = count % 100;
 		if (mod10 === 1 && mod100 !== 11) return forms[0];
@@ -725,39 +728,39 @@
 	function handleBookSaved(bookId: string) {
 		const wasCreating = !bookDialog?.book;
 		bookDialog = null;
-		notify('success', wasCreating ? 'Книга создана' : 'Книга сохранена');
+		notify('success', wasCreating ? strings.admin.contentBookCreated : strings.admin.bookSaved);
 		if (wasCreating && bookId) selectBook(bookId);
 	}
 
 	function handleBookDeleted(wasSelected: boolean) {
-		notify('success', 'Книга удалена');
+		notify('success', strings.admin.contentBookDeleted);
 		if (wasSelected) void goto(resolve('/admin/content'));
 	}
 
 	function handleVolumeCreated(volumeId: string) {
 		volumeDialogOpen = false;
-		notify('success', 'Том создан');
+		notify('success', strings.admin.contentVolumeCreated);
 		if (selectedBook) {
 			navigate({ book: selectedBook.id, volume: volumeId, tab: 'chapters' });
 		}
 	}
 
 	function handleVolumeInlineSaved() {
-		notify('success', 'Том сохранён');
+		notify('success', strings.admin.volumeSaved);
 	}
 
 	function handleVolumeDeleted() {
-		notify('success', 'Том удалён');
+		notify('success', strings.admin.contentVolumeDeleted);
 		if (selectedBook) navigate({ book: selectedBook.id, tab: 'volume' });
 	}
 
 	function handleChapterDeleted(chapterId: string) {
-		notify('success', 'Глава удалена');
+		notify('success', strings.admin.contentChapterDeleted);
 		if (chapterDialogId === chapterId) chapterDialogId = null;
 	}
 
 	function handleIllustrationDeleted(illustrationId: string) {
-		notify('success', 'Иллюстрация удалена');
+		notify('success', strings.admin.contentIllustrationDeleted);
 		if (illustrationDialog?.illustration?.id === illustrationId) illustrationDialog = null;
 	}
 
@@ -783,11 +786,11 @@
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				const failure = result.data as { error?: string } | undefined;
-				notifyError(failure?.error ?? 'Не удалось сохранить порядок книг');
+				notifyError(failure?.error ?? strings.admin.contentBookOrderSaveError);
 			} else if (result.type === 'error') {
-				notifyError('Ошибка сервера при сохранении порядка книг');
+				notifyError(strings.admin.contentBookOrderServerError);
 			} else {
-				notify('success', 'Порядок книг сохранён');
+				notify('success', strings.admin.contentBookOrderSaved);
 			}
 			pendingBookOrder = '';
 			await update({ reset: false });
@@ -842,9 +845,9 @@
 			async ({ result, update }) => {
 				if (result.type === 'failure') {
 					const failure = result.data as { error?: string } | undefined;
-					notifyError(failure?.error ?? 'Не удалось сохранить настройки');
+					notifyError(failure?.error ?? strings.admin.contentSettingsSaveError);
 				} else if (result.type === 'error') {
-					notifyError('Ошибка сервера при сохранении настроек');
+					notifyError(strings.admin.contentSettingsServerError);
 				} else {
 					notify('success', successMessage);
 				}
@@ -858,34 +861,34 @@
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				const failure = result.data as { error?: string } | undefined;
-				notifyError(failure?.error ?? 'Не удалось изменить порядок');
+				notifyError(failure?.error ?? strings.admin.contentReorderError);
 			} else if (result.type === 'error') {
-				notifyError('Ошибка сервера при изменении порядка');
+				notifyError(strings.admin.contentReorderServerError);
 			}
 			await preserveScroll(() => update({ reset: false }));
 		};
 	};
 </script>
 
-<svelte:head><title>{adminTitle('Контент')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.contentTitle)}</title></svelte:head>
 
 <div class="space-y-5">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Контент</h1>
+			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.contentTitle}</h1>
 			<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-				Книги, тома, главы, версии озвучки и иллюстрации — в одном рабочем пространстве.
+				{strings.admin.contentSubtitle}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Badge variant="outline" class="gap-1 font-mono text-[11px]">
 				<BookOpen class="h-3 w-3" />
 				{data.books.length}
-				{plural(data.books.length, ['книга', 'книги', 'книг'])}
+				{plural(data.books.length, strings.admin.contentBookForms)}
 			</Badge>
 			<Button size="sm" class="gap-1.5" onclick={() => (bookDialog = { book: null })}>
 				<Plus class="h-4 w-4" />
-				Новая книга
+				{strings.admin.bookNewTitle}
 			</Button>
 		</div>
 	</header>
@@ -893,33 +896,33 @@
 	<details bind:open={mediaSectionOpen} class="rounded-xl border border-border/60 bg-card">
 		<summary class="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
 			<Upload class="h-4 w-4 text-primary" />
-			Медиа и загрузки
+			{strings.admin.contentMediaAndUploads}
 		</summary>
 		<div class="space-y-6 border-t border-border/50 p-4">
 			<form
 				method="POST"
 				action="?/saveUploadSettings"
-				use:enhance={settingsEnhance('Лимиты загрузки сохранены')}
+				use:enhance={settingsEnhance(strings.admin.contentUploadLimitsSaved)}
 				class="space-y-3"
 			>
 				<p class="text-xs text-muted-foreground">
-					Максимальный размер файлов в мегабайтах для R2 и форм загрузки.
+					{strings.admin.contentUploadLimitsDesc}
 				</p>
 				<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 					<label class="space-y-1 text-xs">
-						Изображения
+						{strings.admin.contentImagesLabel}
 						<Input name="imageMaxMb" type="number" min="1" max="2048" bind:value={imageMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						Аудио
+						{strings.admin.contentAudioLabel}
 						<Input name="audioMaxMb" type="number" min="1" max="2048" bind:value={audioMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						Видео
+						{strings.admin.contentVideoLabel}
 						<Input name="videoMaxMb" type="number" min="1" max="2048" bind:value={videoMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						Документы
+						{strings.admin.contentDocumentsLabel}
 						<Input
 							name="documentMaxMb"
 							type="number"
@@ -929,22 +932,25 @@
 						/>
 					</label>
 				</div>
-				<Button type="submit" size="sm">Сохранить лимиты</Button>
+				<Button type="submit" size="sm">{strings.admin.contentSaveLimitsBtn}</Button>
 			</form>
 
 			<form
 				method="POST"
 				action="?/saveCompletionAudioSettings"
-				use:enhance={settingsEnhance('Аудио завершения тома сохранено')}
+				use:enhance={settingsEnhance(strings.admin.contentCompletionAudioSaved)}
 				class="space-y-3"
 			>
 				<p class="text-xs text-muted-foreground">
-					Звук, который играет при открытии окна после последней главы тома.
+					{strings.admin.contentCompletionAudioDesc}
 				</p>
 				<input type="hidden" name="completionAudioEnabled" value={String(completionAudioEnabled)} />
 				<label class="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-					<span>Проигрывать аудио</span>
-					<Switch bind:checked={completionAudioEnabled} aria-label="Проигрывать аудио" />
+					<span>{strings.admin.contentPlayAudioLabel}</span>
+					<Switch
+						bind:checked={completionAudioEnabled}
+						aria-label={strings.admin.contentPlayAudioLabel}
+					/>
 				</label>
 				<input type="hidden" name="completionAudioUrl" value={completionAudioUrl} />
 				{#if completionAudioUrl}
@@ -953,14 +959,14 @@
 						preload="none"
 						src={resolveMediaUrl(completionAudioUrl)}
 						class="w-full"
-						aria-label="Аудио завершения тома"
+						aria-label={strings.admin.contentCompletionAudioAria}
 					></audio>
 					<p class="truncate font-mono text-[11px] text-muted-foreground">
 						{fileName(completionAudioUrl)}
 					</p>
 				{:else}
 					<p class="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">
-						Аудио не выбрано
+						{strings.admin.contentAudioNotSelected}
 					</p>
 				{/if}
 				<div class="flex flex-wrap items-center gap-2">
@@ -972,7 +978,9 @@
 						onclick={() => (mediaPickerOpen = true)}
 					>
 						<FolderOpen class="h-3.5 w-3.5" />
-						{completionAudioUrl ? 'Заменить аудио в R2' : 'Выбрать аудио в R2'}
+						{completionAudioUrl
+							? strings.admin.chapterReplaceAudioR2
+							: strings.admin.chapterSelectAudioR2}
 					</Button>
 					{#if completionAudioUrl}
 						<Button
@@ -981,21 +989,21 @@
 							size="sm"
 							onclick={() => (completionAudioUrl = '')}
 						>
-							Убрать
+							{strings.admin.chapterRemoveAudioBtn}
 						</Button>
 					{/if}
 				</div>
-				<Button type="submit" size="sm">Сохранить аудио</Button>
+				<Button type="submit" size="sm">{strings.admin.contentSaveAudioBtn}</Button>
 			</form>
 			<form
 				method="POST"
 				action="?/saveMirrors"
-				use:enhance={settingsEnhance('Зеркала и прокси сохранены')}
+				use:enhance={settingsEnhance(strings.admin.contentMirrorsSaved)}
 				class="space-y-4 border-t border-border/50 pt-4"
 			>
 				<div class="flex items-center gap-2">
 					<Server class="h-4 w-4 text-primary" />
-					<p class="text-sm font-semibold">Сеть и зеркала</p>
+					<p class="text-sm font-semibold">{strings.admin.contentNetworkAndMirrors}</p>
 				</div>
 				<input type="hidden" name="mirrors" value={JSON.stringify(mirrors)} />
 				<input type="hidden" name="mediaProxyEnabled" value={String(mediaProxyEnabled)} />
@@ -1003,27 +1011,27 @@
 					class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 				>
 					<span>
-						<span class="block text-sm font-semibold">Через сайт</span>
+						<span class="block text-sm font-semibold">{strings.admin.contentViaSiteLabel}</span>
 						<span class="text-xs text-muted-foreground">
-							Проксировать медиа через сайт. Выключено — отдавать напрямую с основного зеркала.
+							{strings.admin.contentViaSiteDesc}
 						</span>
 					</span>
-					<Switch bind:checked={mediaProxyEnabled} aria-label="Проксировать медиа через сайт" />
+					<Switch bind:checked={mediaProxyEnabled} aria-label={strings.admin.contentViaSiteAria} />
 				</label>
 				{#each mirrors as mirror (mirror.id)}
 					<div class="rounded-xl border bg-card p-4">
 						<div class="flex items-center gap-2">
 							<Input
 								bind:value={mirror.label}
-								placeholder="Название"
+								placeholder={strings.admin.contentMirrorTitlePlaceholder}
 								maxlength={120}
 								class="min-w-0 flex-1"
 							/>
 							<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-								Включено
+								{strings.admin.adScheduleEnabledLabel}
 								<Switch
 									bind:checked={mirror.enabled}
-									aria-label={`Показывать зеркало ${mirror.label}`}
+									aria-label={`${strings.admin.contentShowMirrorAriaPrefix}${mirror.label}`}
 								/>
 							</label>
 							<Button
@@ -1032,7 +1040,7 @@
 								size="icon"
 								class="text-muted-foreground hover:text-destructive"
 								onclick={() => removeMirror(mirror.id)}
-								aria-label={`Удалить зеркало ${mirror.label}`}
+								aria-label={`${strings.admin.contentDeleteMirrorAriaPrefix}${mirror.label}`}
 							>
 								<Trash2 class="h-4 w-4" />
 							</Button>
@@ -1042,16 +1050,16 @@
 							<select
 								bind:value={mirror.autoRole}
 								class="h-9 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-								aria-label={`Автовыбор зеркала ${mirror.label}`}
+								aria-label={`${strings.admin.contentAutoSelectMirrorAriaPrefix}${mirror.label}`}
 							>
-								<option value="default">Основное</option>
-								<option value="ru">Для RU-доменов</option>
-								<option value="none">Не выбирать автоматически</option>
+								<option value="default">{strings.admin.contentMirrorAutoDefault}</option>
+								<option value="ru">{strings.admin.contentMirrorAutoRu}</option>
+								<option value="none">{strings.admin.contentMirrorAutoNone}</option>
 							</select>
 						</div>
 						<Textarea
 							bind:value={mirror.description}
-							placeholder="Описание для страницы настроек"
+							placeholder={strings.admin.contentMirrorDescPlaceholder}
 							rows={2}
 							maxlength={500}
 							class="mt-2"
@@ -1060,9 +1068,10 @@
 				{/each}
 				<div class="flex flex-wrap gap-2">
 					<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>
-						<Plus class="h-4 w-4" /> Добавить зеркало
+						<Plus class="h-4 w-4" />
+						{strings.admin.contentAddMirrorBtn}
 					</Button>
-					<Button type="submit" size="sm">Сохранить зеркала</Button>
+					<Button type="submit" size="sm">{strings.admin.contentSaveMirrorsBtn}</Button>
 				</div>
 			</form>
 			<R2FilePicker bind:open={mediaPickerOpen} type="audio" onSelect={handleMediaSelect} />
@@ -1088,8 +1097,8 @@
 						submitSearch();
 					}
 				}}
-				placeholder="Поиск по книгам, томам, главам, версиям и иллюстрациям"
-				aria-label="Глобальный поиск по контенту"
+				placeholder={strings.admin.contentSearchPlaceholder}
+				aria-label={strings.admin.contentSearchAria}
 				autocomplete="off"
 				class="pr-8 pl-8 text-sm"
 			/>
@@ -1098,7 +1107,7 @@
 					type="button"
 					class="absolute top-1.5 right-1.5 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 					onclick={clearSearch}
-					aria-label="Очистить поиск"
+					aria-label={strings.admin.contentClearSearchAria}
 				>
 					<X class="h-4 w-4" />
 				</button>
@@ -1106,7 +1115,7 @@
 		</div>
 		{#if data.search}
 			<Badge variant="secondary" class="self-start font-mono text-[11px]">
-				Найдено: {data.search.total}
+				{strings.admin.contentFoundPrefix}{data.search.total}
 			</Badge>
 		{/if}
 	</div>
@@ -1117,22 +1126,25 @@
 				<div>
 					<h2 class="flex items-center gap-2 text-sm font-semibold">
 						<Search class="h-4 w-4 text-primary" />
-						Результаты поиска «{data.search.q}»
+						{strings.admin.contentSearchResultsPrefix}{data.search.q}{strings.admin
+							.contentSearchResultsSuffix}
 					</h2>
 					<p class="mt-1 text-xs text-muted-foreground">
-						Совпадения во всех книгах, томах, главах, архивных версиях и иллюстрациях.
+						{strings.admin.contentSearchResultsDesc}
 					</p>
 				</div>
-				<Button variant="outline" size="sm" onclick={clearSearch}>Очистить поиск</Button>
+				<Button variant="outline" size="sm" onclick={clearSearch}
+					>{strings.admin.contentClearSearchBtn}</Button
+				>
 			</div>
 
 			{#if data.search.total === 0}
 				<Card class="border-border/50">
 					<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 						<Search class="h-9 w-9 text-muted-foreground" />
-						<p class="text-sm font-medium">Ничего не найдено</p>
+						<p class="text-sm font-medium">{strings.admin.analyticsNothingFound}</p>
 						<p class="max-w-sm text-xs text-muted-foreground">
-							Попробуйте другое название, ID или часть подписи.
+							{strings.admin.contentSearchEmptyHint}
 						</p>
 					</CardContent>
 				</Card>
@@ -1141,7 +1153,9 @@
 					{#if data.search.books.length > 0}
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
-								<CardTitle class="text-sm">Книги ({data.search.books.length})</CardTitle>
+								<CardTitle class="text-sm"
+									>{strings.admin.contentBooksLabel} ({data.search.books.length})</CardTitle
+								>
 							</CardHeader>
 							<CardContent class="space-y-1">
 								{#each data.search.books as hit (hit.id)}
@@ -1176,7 +1190,9 @@
 					{#if data.search.volumes.length > 0}
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
-								<CardTitle class="text-sm">Тома ({data.search.volumes.length})</CardTitle>
+								<CardTitle class="text-sm"
+									>{strings.admin.contentVolumesLabel} ({data.search.volumes.length})</CardTitle
+								>
 							</CardHeader>
 							<CardContent class="space-y-1">
 								{#each data.search.volumes as hit (hit.id)}
@@ -1188,7 +1204,9 @@
 										<Layers class="h-4 w-4 shrink-0 text-muted-foreground" />
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												{hit.volumeNumber ? `Том ${hit.volumeNumber}` : 'Без номера'}: {hit.title}
+												{hit.volumeNumber
+													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
+													: strings.admin.volumeNumberPlaceholder}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">{hit.bookTitle}</p>
 										</div>
@@ -1201,7 +1219,9 @@
 					{#if data.search.chapters.length > 0}
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
-								<CardTitle class="text-sm">Главы ({data.search.chapters.length})</CardTitle>
+								<CardTitle class="text-sm"
+									>{strings.admin.contentChaptersLabel} ({data.search.chapters.length})</CardTitle
+								>
 							</CardHeader>
 							<CardContent class="space-y-1">
 								{#each data.search.chapters as hit (hit.id)}
@@ -1213,12 +1233,14 @@
 										<Disc3 class="h-4 w-4 shrink-0 text-muted-foreground" />
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												Глава {hit.chapterNumber}: {hit.title}
+												{strings.admin.chapterRangeSinglePrefix}{hit.chapterNumber}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `Том ${hit.volumeNumber}`
-													: 'Без номера'} · {formatDuration(hit.durationSeconds)}
+													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
+													: strings.admin.volumeNumberPlaceholder} · {formatDuration(
+													hit.durationSeconds
+												)}
 											</p>
 										</div>
 									</button>
@@ -1230,7 +1252,9 @@
 					{#if data.search.tracks.length > 0}
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
-								<CardTitle class="text-sm">Архивные версии ({data.search.tracks.length})</CardTitle>
+								<CardTitle class="text-sm"
+									>{strings.admin.chapterArchiveTitle} ({data.search.tracks.length})</CardTitle
+								>
 							</CardHeader>
 							<CardContent class="space-y-1">
 								{#each data.search.tracks as hit (hit.id)}
@@ -1244,8 +1268,9 @@
 											<p class="truncate text-sm font-medium">{hit.title}</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `Том ${hit.volumeNumber}`
-													: 'Без номера'} · Глава {hit.chapterNumber}:
+													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
+													: strings.admin.volumeNumberPlaceholder} · {strings.admin
+													.chapterRangeSinglePrefix}{hit.chapterNumber}:
 												{hit.chapterTitle}
 											</p>
 										</div>
@@ -1260,7 +1285,8 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>Иллюстрации ({data.search.illustrations.length})</CardTitle
+									>{strings.admin.contentIllustrationsLabel} ({data.search.illustrations
+										.length})</CardTitle
 								>
 							</CardHeader>
 							<CardContent class="space-y-1">
@@ -1278,12 +1304,12 @@
 										/>
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												{hit.caption || 'Без подписи'}
+												{hit.caption || strings.admin.contentNoCaption}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `Том ${hit.volumeNumber}`
-													: 'Без номера'}
+													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
+													: strings.admin.volumeNumberPlaceholder}
 											</p>
 										</div>
 									</button>
@@ -1299,13 +1325,13 @@
 			<Card class="border-border/50">
 				<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 					<BookOpen class="h-9 w-9 text-muted-foreground" />
-					<p class="text-sm font-medium">В базе ещё нет книг</p>
+					<p class="text-sm font-medium">{strings.admin.contentNoBooksYet}</p>
 					<p class="max-w-md text-xs text-muted-foreground">
-						Создайте первую книгу, затем добавьте к ней тома, главы и иллюстрации.
+						{strings.admin.contentNoBooksHint}
 					</p>
 					<Button size="sm" class="mt-2 gap-1.5" onclick={() => (bookDialog = { book: null })}>
 						<Plus class="h-4 w-4" />
-						Создать книгу
+						{strings.admin.bookCreateBtn}
 					</Button>
 				</CardContent>
 			</Card>
@@ -1323,7 +1349,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<h2 class="flex items-center gap-2 text-sm font-semibold">
 						<BookOpen class="h-4 w-4 text-primary" />
-						Книги
+						{strings.admin.contentBooksLabel}
 						<span class="font-mono text-xs text-muted-foreground">({data.books.length})</span>
 					</h2>
 				</div>
@@ -1331,16 +1357,18 @@
 					bind:this={bookScroller}
 					class="flex gap-2.5 overflow-x-auto pb-1"
 					role="list"
-					aria-label="Книги"
+					aria-label={strings.admin.contentBooksLabel}
 				>
 					{#each data.books as book (book.id)}
 						{@const selected = selectedBook?.id === book.id}
 						<div
 							role="listitem"
 							data-book-id={book.id}
-							aria-label={'Книга ' + book.title + '. Перетащите, чтобы изменить порядок.'}
+							aria-label={strings.admin.contentBookDragPrefix +
+								book.title +
+								strings.admin.contentBookDragSuffix}
 							draggable="true"
-							title="Перетащите, чтобы изменить порядок"
+							title={strings.admin.contentDragTitle}
 							ondragstart={(event) => startBookDrag(event, book.id)}
 							ondragover={allowBookDrop}
 							ondrop={(event) => dropBook(event, book.id)}
@@ -1365,7 +1393,7 @@
 										<span
 											role="button"
 											tabindex="0"
-											title="Открыть обложку"
+											title={strings.admin.contentOpenCoverTitle}
 											class="block h-full w-full cursor-zoom-in"
 											onclick={(event) => {
 												event.stopPropagation();
@@ -1401,9 +1429,13 @@
 										<Badge variant={statusVariant(book.status)} class="text-[10px]">
 											{statusLabel(book.status)}
 										</Badge>
-										<Badge variant="outline" class="text-[10px]">Томов: {book.volumeCount}</Badge>
+										<Badge variant="outline" class="text-[10px]"
+											>{strings.admin.contentVolumesCountPrefix}{book.volumeCount}</Badge
+										>
 										{#if book.homeVideoUrl || book.homeImageUrl}
-											<Badge variant="secondary" class="text-[10px]">Главная</Badge>
+											<Badge variant="secondary" class="text-[10px]"
+												>{strings.admin.contentHomeBadge}</Badge
+											>
 										{/if}
 									</div>
 								</div>
@@ -1411,7 +1443,7 @@
 							<div class="mt-2 flex items-center justify-between border-t border-border/40 pt-1">
 								<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
 									<GripVertical class="h-3 w-3" />
-									{book.themeColor ? '#' + book.themeColor : 'Без темы'}
+									{book.themeColor ? '#' + book.themeColor : strings.admin.contentNoTheme}
 								</span>
 								<div class="flex items-center gap-0.5">
 									<Button
@@ -1420,16 +1452,18 @@
 										href={resolve(`/books/${book.id}` as '/')}
 										target="_blank"
 										rel="noreferrer"
-										title="Открыть книгу на сайте"
-										aria-label={'Открыть книгу ' + book.title + ' на сайте'}
+										title={strings.admin.contentOpenBookOnSiteTitle}
+										aria-label={strings.admin.contentOpenBookOnSiteAriaPrefix +
+											book.title +
+											strings.admin.contentOpenBookOnSiteAriaSuffix}
 									>
 										<ExternalLink class="h-3 w-3" />
 									</Button>
 									<Button
 										size="icon-xs"
 										variant="ghost"
-										title="Редактировать книгу"
-										aria-label={'Редактировать книгу ' + book.title}
+										title={strings.admin.bookEditTitle}
+										aria-label={strings.admin.contentEditBookAriaPrefix + book.title}
 										onclick={() => (bookDialog = { book })}
 									>
 										<Pencil class="h-3 w-3" />
@@ -1437,10 +1471,10 @@
 									<ConfirmDeleteForm
 										id={book.id}
 										action="?/bookDelete"
-										title={'Удалить книгу «' + book.title + '»?'}
-										description="Все тома, главы, архивные версии и иллюстрации книги будут удалены."
+										title={`${strings.common.delete} «${book.title}»?`}
+										description={strings.admin.contentDeleteBookConfirmDesc}
 										requireConfirmation
-										confirmationDescription="Книга, её тома, главы и версии будут удалены из базы данных."
+										confirmationDescription={strings.admin.contentDeleteBookModalDesc}
 										onDeleted={() => handleBookDeleted(selected)}
 										onError={notifyError}
 									/>
@@ -1454,7 +1488,7 @@
 						onclick={() => (bookDialog = { book: null })}
 					>
 						<Plus class="h-4 w-4" />
-						Новая книга
+						{strings.admin.bookNewTitle}
 					</button>
 				</div>
 			</section>
@@ -1464,14 +1498,14 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h2 class="flex items-center gap-2 text-sm font-semibold">
 							<Layers class="h-4 w-4 text-primary" />
-							Тома
+							{strings.admin.contentVolumesLabel}
 							<span class="font-mono text-xs text-muted-foreground">({data.volumes.length})</span>
 						</h2>
 						<div class="flex flex-wrap items-center justify-end gap-1.5">
 							<select
 								bind:value={volumeSort}
 								onchange={() => updateSortQuery({ vsort: volumeSort })}
-								aria-label="Сортировка томов"
+								aria-label={strings.admin.contentSortVolumesAria}
 								class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 							>
 								{#each volumeSortOptions as option (option.value)}
@@ -1481,10 +1515,12 @@
 							<Button
 								size="icon-sm"
 								variant="outline"
-								title={volumeDirection === 'asc' ? 'Тома: по возрастанию' : 'Тома: по убыванию'}
+								title={volumeDirection === 'asc'
+									? strings.admin.contentVolumesAsc
+									: strings.admin.contentVolumesDesc}
 								aria-label={volumeDirection === 'asc'
-									? 'Тома: по возрастанию'
-									: 'Тома: по убыванию'}
+									? strings.admin.contentVolumesAsc
+									: strings.admin.contentVolumesDesc}
 								onclick={() => {
 									volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc';
 									updateSortQuery({ vdir: volumeDirection });
@@ -1503,20 +1539,23 @@
 								onclick={() => (volumeDialogOpen = true)}
 							>
 								<Plus class="h-3.5 w-3.5" />
-								Новый том
+								{strings.admin.newVolumeTitle}
 							</Button>
 						</div>
 					</div>
 
 					{#if data.volumes.length === 0}
 						<div class="rounded-xl border border-dashed border-border/60 p-6 text-center">
-							<p class="text-sm font-medium">В книге «{selectedBook.title}» ещё нет томов</p>
+							<p class="text-sm font-medium">
+								{strings.admin.contentBookNoVolumesPrefix}{selectedBook.title}{strings.admin
+									.contentBookNoVolumesSuffix}
+							</p>
 							<p class="mt-1 text-xs text-muted-foreground">
-								Создайте первый том, чтобы добавлять главы и иллюстрации.
+								{strings.admin.contentBookNoVolumesHint}
 							</p>
 							<Button size="sm" class="mt-3 gap-1.5" onclick={() => (volumeDialogOpen = true)}>
 								<Plus class="h-4 w-4" />
-								Создать том
+								{strings.admin.volumeCreateBtn}
 							</Button>
 						</div>
 					{:else}
@@ -1541,7 +1580,7 @@
 											<span
 												role="button"
 												tabindex="0"
-												title="Открыть обложку"
+												title={strings.admin.contentOpenCoverTitle}
 												class="block h-full w-full cursor-zoom-in"
 												onclick={(event) => {
 													event.stopPropagation();
@@ -1571,7 +1610,7 @@
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
-												Том {volume.volumeNumber ?? '—'}
+												{strings.admin.contentVolumePrefix}{volume.volumeNumber ?? '—'}
 											</span>
 											<Badge variant={statusVariant(volume.status)} class="text-[9px]">
 												{statusLabel(volume.status)}
@@ -1583,12 +1622,13 @@
 												: undefined}
 											target="_blank"
 											rel="noreferrer"
-											title="Открыть том на сайте"
+											title={strings.admin.contentOpenVolumeOnSiteTitle}
 											class="mt-0.5 block truncate text-xs font-semibold hover:underline"
 											onclick={(event) => event.stopPropagation()}>{volume.title}</a
 										>
 										<p class="mt-1 text-[10px] text-muted-foreground">
-											{volume.chapterCount} гл. · {volume.illustrationCount} илл.
+											{volume.chapterCount}{strings.admin.contentChapterShortSuffix} · {volume.illustrationCount}{strings
+												.admin.contentIllShortSuffix}
 										</p>
 									</div>
 								</button>
@@ -1612,7 +1652,7 @@
 										<button
 											type="button"
 											class="group relative h-full w-full cursor-zoom-in"
-											title="Открыть обложку"
+											title={strings.admin.contentOpenCoverTitle}
 											onclick={() => openMedia(selectedVolume.coverUrl, selectedVolume.title)}
 										>
 											<BlurhashImage
@@ -1638,7 +1678,9 @@
 										<BookOpen class="h-3 w-3" />
 										<span class="truncate">{selectedBook?.title}</span>
 										<ChevronRight class="h-3 w-3 shrink-0" />
-										<span class="truncate">Том {selectedVolume.volumeNumber ?? '—'}</span>
+										<span class="truncate"
+											>{strings.admin.contentVolumePrefix}{selectedVolume.volumeNumber ?? '—'}</span
+										>
 									</div>
 									<h2 class="mt-1 truncate text-xl font-bold tracking-tight">
 										{#if selectedBook}
@@ -1660,20 +1702,19 @@
 										<Badge variant="outline" class="gap-1">
 											<Disc3 class="h-3 w-3" />
 											{selectedVolume.chapterCount}
-											{plural(selectedVolume.chapterCount, ['глава', 'главы', 'глав'])}
+											{plural(selectedVolume.chapterCount, strings.admin.contentChapterForms)}
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<Archive class="h-3 w-3" />
-											{selectedVolume.archiveCount} в архиве
+											{selectedVolume.archiveCount}{strings.admin.contentInArchiveSuffix}
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<ImageIcon class="h-3 w-3" />
 											{selectedVolume.illustrationCount}
-											{plural(selectedVolume.illustrationCount, [
-												'иллюстрация',
-												'иллюстрации',
-												'иллюстраций'
-											])}
+											{plural(
+												selectedVolume.illustrationCount,
+												strings.admin.contentIllustrationForms
+											)}
 										</Badge>
 									</div>
 								</div>
@@ -1688,7 +1729,7 @@
 										class="gap-1.5"
 									>
 										<ExternalLink class="h-3.5 w-3.5" />
-										На сайте
+										{strings.admin.contentOnSiteBtn}
 									</Button>
 								{/if}
 								<Button
@@ -1698,7 +1739,7 @@
 									onclick={() => selectTab('volume')}
 								>
 									<Pencil class="h-3.5 w-3.5" />
-									Редактировать том
+									{strings.admin.contentEditVolumeBtn}
 								</Button>
 							</div>
 						</CardContent>
@@ -1716,7 +1757,7 @@
 							onclick={() => selectTab('chapters')}
 						>
 							<Disc3 class="h-3.5 w-3.5" />
-							Главы
+							{strings.admin.contentChaptersLabel}
 							<span class="font-mono text-[10px] text-muted-foreground"
 								>{selectedVolume.chapterCount}</span
 							>
@@ -1732,7 +1773,7 @@
 							onclick={() => selectTab('illustrations')}
 						>
 							<ImageIcon class="h-3.5 w-3.5" />
-							Иллюстрации
+							{strings.admin.contentIllustrationsLabel}
 							<span class="font-mono text-[10px] text-muted-foreground">
 								{selectedVolume.illustrationCount}
 							</span>
@@ -1748,7 +1789,7 @@
 							onclick={() => selectTab('volume')}
 						>
 							<Layers class="h-3.5 w-3.5" />
-							Том
+							{strings.admin.contentVolumeTab}
 						</button>
 					</div>
 
@@ -1758,20 +1799,20 @@
 								<div>
 									<CardTitle class="flex items-center gap-2 text-base">
 										<Disc3 class="h-4 w-4 text-primary" />
-										Главы
+										{strings.admin.contentChaptersLabel}
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
 										{selectedVolume.chapterCount}
-										{plural(selectedVolume.chapterCount, ['глава', 'главы', 'глав'])} · {formatDuration(
+										{plural(selectedVolume.chapterCount, strings.admin.contentChapterForms)} · {formatDuration(
 											totalDuration
-										)} общей длительности
+										)}{strings.admin.contentTotalDurationSuffix}
 									</CardDescription>
 								</div>
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
 										bind:value={chapterSort}
 										onchange={() => updateSortQuery({ csort: chapterSort, cpage: null })}
-										aria-label="Сортировка глав"
+										aria-label={strings.admin.contentSortChaptersAria}
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
 										{#each chapterSortOptions as option (option.value)}
@@ -1782,11 +1823,11 @@
 										size="icon-sm"
 										variant="outline"
 										title={chapterDirection === 'asc'
-											? 'Главы: по возрастанию'
-											: 'Главы: по убыванию'}
+											? strings.admin.contentChaptersAsc
+											: strings.admin.contentChaptersDesc}
 										aria-label={chapterDirection === 'asc'
-											? 'Главы: по возрастанию'
-											: 'Главы: по убыванию'}
+											? strings.admin.contentChaptersAsc
+											: strings.admin.contentChaptersDesc}
 										onclick={() => {
 											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
 											updateSortQuery({ cdir: chapterDirection, cpage: null });
@@ -1805,7 +1846,7 @@
 										disabled={!selectedVolume}
 									>
 										<Plus class="h-3.5 w-3.5" />
-										Добавить главу
+										{strings.admin.contentAddChapterBtn}
 									</Button>
 								</div>
 							</CardHeader>
@@ -1813,9 +1854,9 @@
 								{#if data.chapters.length === 0}
 									<div class="flex flex-col items-center gap-1 px-4 py-12 text-center">
 										<Disc3 class="h-8 w-8 text-muted-foreground" />
-										<p class="text-sm font-medium">В томе ещё нет глав</p>
+										<p class="text-sm font-medium">{strings.admin.contentNoChaptersYet}</p>
 										<p class="text-xs text-muted-foreground">
-											Загрузите аудиофайл, укажите номер и название главы.
+											{strings.admin.contentNoChaptersHint}
 										</p>
 										<Button
 											size="sm"
@@ -1823,19 +1864,27 @@
 											onclick={() => (chapterDialogId = 'new')}
 										>
 											<Plus class="h-4 w-4" />
-											Добавить первую главу
+											{strings.admin.contentAddFirstChapterBtn}
 										</Button>
 									</div>
 								{:else}
 									<Table>
 										<TableHeader>
 											<TableRow>
-												<TableHead class="w-14">№</TableHead>
-												<TableHead>Глава</TableHead>
-												<TableHead class="hidden w-24 sm:table-cell">Время</TableHead>
-												<TableHead class="hidden w-16 md:table-cell">TG</TableHead>
-												<TableHead class="hidden w-24 sm:table-cell">Версии</TableHead>
-												<TableHead class="w-28 text-right">Действия</TableHead>
+												<TableHead class="w-14">{strings.admin.contentColNumber}</TableHead>
+												<TableHead>{strings.admin.contentColChapter}</TableHead>
+												<TableHead class="hidden w-24 sm:table-cell"
+													>{strings.admin.contentColTime}</TableHead
+												>
+												<TableHead class="hidden w-16 md:table-cell"
+													>{strings.admin.contentColTg}</TableHead
+												>
+												<TableHead class="hidden w-24 sm:table-cell"
+													>{strings.admin.contentColVersions}</TableHead
+												>
+												<TableHead class="w-28 text-right"
+													>{strings.admin.contentColActions}</TableHead
+												>
 											</TableRow>
 										</TableHeader>
 										<TableBody>
@@ -1857,7 +1906,7 @@
 																	: undefined}
 																target="_blank"
 																rel="noreferrer"
-																title="Открыть главу на сайте"
+																title={strings.admin.contentOpenChapterOnSiteTitle}
 																class="block truncate text-sm font-medium hover:underline"
 																onclick={(event) => event.stopPropagation()}>{chapter.title}</a
 															>
@@ -1876,7 +1925,7 @@
 															<button
 																type="button"
 																class="inline-flex text-blue-500 hover:text-blue-600"
-																aria-label="Открыть пост в Telegram"
+																aria-label={strings.admin.contentOpenTgPostAria}
 																onclick={() => openExternal(chapter.telegramPostUrl)}
 															>
 																<MessageSquare class="h-4 w-4" />
@@ -1901,16 +1950,17 @@
 																onclick={() => playChapterAudio(chapter)}
 																size="icon-sm"
 																variant="ghost"
-																title="Слушать аудио"
-																aria-label={'Слушать ' + chapter.title}
+																title={strings.admin.contentListenAudioTitle}
+																aria-label={strings.admin.contentListenAriaPrefix + chapter.title}
 															>
 																<Play class="h-3.5 w-3.5" />
 															</Button>
 															<Button
 																size="icon-sm"
 																variant="ghost"
-																title="Редактировать главу"
-																aria-label={'Редактировать ' + chapter.title}
+																title={strings.admin.contentEditChapterTitle}
+																aria-label={strings.admin.contentEditChapterAriaPrefix +
+																	chapter.title}
 																onclick={() => (chapterDialogId = chapter.id)}
 															>
 																<Pencil class="h-3.5 w-3.5" />
@@ -1918,13 +1968,14 @@
 															<ConfirmDeleteForm
 																id={chapter.id}
 																action="?/chapterDelete"
-																title={'Удалить главу «' + chapter.title + '»?'}
-																description="Запись главы и её архивных версий будет удалена из базы данных."
+																title={`${strings.common.delete} «${chapter.title}»?`}
+																description={strings.admin.contentDeleteChapterDesc}
 																requireConfirmation
-																confirmationDescription="Глава и её архивные версии будут удалены из базы данных."
+																confirmationDescription={strings.admin
+																	.contentDeleteChapterModalDesc}
 																checkboxName="deleteFiles"
-																checkboxLabel="Также удалить аудиофайлы главы из R2"
-																checkboxDescription="Файлы, используемые другими главами, останутся в хранилище."
+																checkboxLabel={strings.admin.contentDeleteChapterFilesLabel}
+																checkboxDescription={strings.admin.contentDeleteChapterFilesDesc}
 																onDeleted={() => handleChapterDeleted(chapter.id)}
 																onError={notifyError}
 															/>
@@ -1954,11 +2005,10 @@
 								<div>
 									<CardTitle class="flex items-center gap-2 text-base">
 										<ImageIcon class="h-4 w-4 text-primary" />
-										Иллюстрации
+										{strings.admin.contentIllustrationsLabel}
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
-										Иллюстрации с таймкодом сортируются автоматически. Остальные можно перетаскивать
-										в любое место сетки; порядок также задаётся вручную в карточке иллюстрации.
+										{strings.admin.contentIllustrationsHelp}
 									</CardDescription>
 								</div>
 								<div class="flex flex-wrap items-center gap-2">
@@ -1970,7 +2020,7 @@
 										onclick={() => (illustrationBulkPickerOpen = true)}
 									>
 										<Upload class="h-3.5 w-3.5" />
-										Импорт из R2
+										{strings.admin.contentImportR2Btn}
 									</Button>
 									<Button
 										size="sm"
@@ -1978,7 +2028,7 @@
 										onclick={() => (illustrationDialog = { illustration: null })}
 									>
 										<Plus class="h-3.5 w-3.5" />
-										Добавить иллюстрацию
+										{strings.admin.illustrationAddBtn}
 									</Button>
 								</div>
 							</CardHeader>
@@ -1996,9 +2046,9 @@
 								{#if data.illustrations.length === 0}
 									<div class="flex flex-col items-center gap-1 py-12 text-center">
 										<ImageIcon class="h-8 w-8 text-muted-foreground" />
-										<p class="text-sm font-medium">Иллюстраций пока нет</p>
+										<p class="text-sm font-medium">{strings.admin.contentNoIllustrationsYet}</p>
 										<p class="text-xs text-muted-foreground">
-											Загрузите арт или укажите ссылку на изображение.
+											{strings.admin.contentNoIllustrationsHint}
 										</p>
 										<Button
 											size="sm"
@@ -2006,7 +2056,7 @@
 											onclick={() => (illustrationDialog = { illustration: null })}
 										>
 											<Plus class="h-4 w-4" />
-											Добавить иллюстрацию
+											{strings.admin.illustrationAddBtn}
 										</Button>
 									</div>
 								{:else}
@@ -2021,7 +2071,8 @@
 											{@const timing = illustrationTimingsById.get(illustration.id)}
 											<div
 												role="listitem"
-												aria-label={illustration.caption || 'Иллюстрация'}
+												aria-label={illustration.caption ||
+													strings.admin.contentIllustrationFallback}
 												data-illustration-id={illustration.id}
 												data-movable={timing ? 'false' : 'true'}
 												class="overflow-hidden rounded-lg border border-border/50 transition {timing
@@ -2045,7 +2096,7 @@
 														<span
 															class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 															draggable="true"
-															title="Перетащить"
+															title={strings.admin.contentDragActionTitle}
 															aria-hidden="true"
 															ondragstart={(event) => startIllustrationDrag(event, illustration)}
 															ondragend={endIllustrationDrag}
@@ -2053,7 +2104,9 @@
 															<GripVertical class="h-3.5 w-3.5" />
 														</span>
 													{:else}
-														<span class="text-[10px] text-muted-foreground">Авто по таймингу</span>
+														<span class="text-[10px] text-muted-foreground"
+															>{strings.admin.contentAutoByTiming}</span
+														>
 													{/if}
 													<span class="font-mono text-[10px] text-muted-foreground"
 														>№ {illustration.sortOrder}</span
@@ -2065,22 +2118,26 @@
 													role="button"
 													tabindex="0"
 													class="block aspect-[4/3] w-full cursor-pointer bg-muted"
-													aria-label={'Открыть иллюстрацию ' + (illustration.caption ?? '')}
+													aria-label={strings.admin.contentOpenIllustrationAriaPrefix +
+														(illustration.caption ?? '')}
 													onclick={() =>
-														openMedia(illustration.imageUrl, illustration.caption || 'Иллюстрация')}
+														openMedia(
+															illustration.imageUrl,
+															illustration.caption || strings.admin.contentIllustrationFallback
+														)}
 													onkeydown={(event) => {
 														if (event.key === 'Enter' || event.key === ' ') {
 															event.preventDefault();
 															openMedia(
 																illustration.imageUrl,
-																illustration.caption || 'Иллюстрация'
+																illustration.caption || strings.admin.contentIllustrationFallback
 															);
 														}
 													}}
 												>
 													<BlurhashImage
 														src={illustration.imageUrl}
-														alt={illustration.caption ?? 'Иллюстрация'}
+														alt={illustration.caption ?? strings.admin.contentIllustrationFallback}
 														class="h-full w-full object-cover"
 														loading="lazy"
 														blurhash={illustration.blurhash}
@@ -2088,28 +2145,32 @@
 												</div>
 												<div class="space-y-1.5 p-2">
 													<p class="truncate text-xs font-medium">
-														{illustration.caption || 'Без подписи'}
+														{illustration.caption || strings.admin.contentNoCaption}
 													</p>
 													{#if timing}
 														<p
 															class="truncate text-[10px] text-primary"
 															title={timing.chapterTitle}
 														>
-															Гл. {timing.chapterNumber} · {formatDuration(timing.showAtSeconds)}
+															{strings.admin.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
+																timing.showAtSeconds
+															)}
 														</p>
-														<p class="text-[9px] text-muted-foreground">Авто по таймингу</p>
+														<p class="text-[9px] text-muted-foreground">
+															{strings.admin.contentAutoByTiming}
+														</p>
 													{:else}
 														<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
 															<GripVertical class="h-3 w-3" />
-															Без таймкода · перетащите
+															{strings.admin.contentNoTimecodeDrag}
 														</p>
 													{/if}
 													<div class="flex items-center justify-end gap-0.5">
 														<Button
 															size="icon-xs"
 															variant="ghost"
-															title="Редактировать"
-															aria-label="Редактировать иллюстрацию"
+															title={strings.common.edit}
+															aria-label={strings.admin.contentEditIllustrationAria}
 															onclick={() => (illustrationDialog = { illustration })}
 														>
 															<Pencil class="h-3 w-3" />
@@ -2117,8 +2178,8 @@
 														<ConfirmDeleteForm
 															id={illustration.id}
 															action="?/illustrationDelete"
-															title="Удалить иллюстрацию?"
-															description="Изображение будет удалено из хранилища."
+															title={strings.admin.contentDeleteIllustrationTitle}
+															description={strings.admin.contentDeleteIllustrationDesc}
 															onDeleted={() => handleIllustrationDeleted(illustration.id)}
 															onError={notifyError}
 														/>
@@ -2146,10 +2207,12 @@
 							<CardHeader class="pb-3">
 								<CardTitle class="flex items-center gap-2 text-base">
 									<Layers class="h-4 w-4 text-primary" />
-									Данные тома
+									{strings.admin.contentVolumeDataTitle}
 								</CardTitle>
 								<CardDescription class="mt-1 text-xs">
-									Метаданные и обложка тома. ID: <span class="font-mono">{selectedVolume.id}</span>
+									{strings.admin.contentVolumeDataDescPrefix}<span class="font-mono"
+										>{selectedVolume.id}</span
+									>
 								</CardDescription>
 							</CardHeader>
 							<CardContent>
@@ -2171,13 +2234,14 @@
 				<Card class="border-border/50">
 					<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 						<Layers class="h-9 w-9 text-muted-foreground" />
-						<p class="text-sm font-medium">Выберите том</p>
+						<p class="text-sm font-medium">{strings.admin.contentSelectVolumeTitle}</p>
 						<p class="max-w-sm text-xs text-muted-foreground">
-							Создайте том в книге «{selectedBook.title}» или выберите существующий выше.
+							{strings.admin.contentSelectVolumeHintPrefix}{selectedBook.title}{strings.admin
+								.contentSelectVolumeHintSuffix}
 						</p>
 						<Button size="sm" class="mt-2 gap-1.5" onclick={() => (volumeDialogOpen = true)}>
 							<Plus class="h-4 w-4" />
-							Создать том
+							{strings.admin.volumeCreateBtn}
 						</Button>
 					</CardContent>
 				</Card>

@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { adminTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -53,14 +54,14 @@
 	}
 </script>
 
-<svelte:head><title>{adminTitle('Ошибки')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.navErrors)}</title></svelte:head>
 
 <div class="space-y-6">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight">Журнал ошибок</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{strings.admin.errorsTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Агрегированные ошибки сервера и браузеров для мониторинга открытого тестирования.
+				{strings.admin.errorsSubtitle}
 			</p>
 		</div>
 		{#if data.isFullAdmin}
@@ -72,7 +73,7 @@
 						size="sm"
 						onclick={() => (confirmAction = 'clearResolved')}
 					>
-						Удалить решённые ({data.counts.resolved})
+						{strings.admin.deleteResolvedBtn(data.counts.resolved)}
 					</Button>
 				{/if}
 				<Button
@@ -83,7 +84,7 @@
 					onclick={() => (confirmAction = 'clearAll')}
 				>
 					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					Очистить всё
+					{strings.admin.clearAllBtn}
 				</Button>
 			</div>
 		{/if}
@@ -92,13 +93,13 @@
 	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>Открытых ошибок</CardDescription>
+				<CardDescription>{strings.admin.openErrorsCard}</CardDescription>
 				<CardTitle class="text-2xl">{data.counts.open}</CardTitle>
 			</CardHeader>
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>Сервер (открытые)</CardDescription>
+				<CardDescription>{strings.admin.serverOpenCard}</CardDescription>
 				<CardTitle class="flex items-center gap-2 text-2xl">
 					<Server class="h-4 w-4 text-primary" />
 					{data.counts.serverOpen}
@@ -107,7 +108,7 @@
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>Клиент / PWA (открытые)</CardDescription>
+				<CardDescription>{strings.admin.clientOpenCard}</CardDescription>
 				<CardTitle class="flex items-center gap-2 text-2xl">
 					<Smartphone class="h-4 w-4 text-amber-500" />
 					{data.counts.clientOpen}
@@ -116,7 +117,7 @@
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>Решённых</CardDescription>
+				<CardDescription>{strings.admin.resolvedErrorsCard}</CardDescription>
 				<CardTitle class="text-2xl text-emerald-600 dark:text-emerald-400">
 					{data.counts.resolved}
 				</CardTitle>
@@ -128,9 +129,9 @@
 		<CardContent class="flex flex-wrap items-center justify-between gap-3 py-3">
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>Статус:</span
+					>{strings.admin.statusFilterLabel}</span
 				>
-				{#each [{ value: 'open', label: 'Открытые' }, { value: 'resolved', label: 'Решённые' }, { value: 'all', label: 'Все' }] as tab (tab.value)}
+				{#each [{ value: 'open', label: strings.admin.statusOpen }, { value: 'resolved', label: strings.admin.statusResolved }, { value: 'all', label: strings.admin.filterAll }] as tab (tab.value)}
 					<button
 						type="button"
 						class="rounded-md px-2.5 py-1 text-xs font-medium transition {data.filters.status ===
@@ -146,9 +147,9 @@
 
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>Источник:</span
+					>{strings.admin.sourceFilterLabel}</span
 				>
-				{#each [{ value: 'all', label: 'Все' }, { value: 'server', label: 'Сервер' }, { value: 'client', label: 'Клиент' }] as tab (tab.value)}
+				{#each [{ value: 'all', label: strings.admin.filterAll }, { value: 'server', label: strings.admin.sourceServer }, { value: 'client', label: strings.admin.sourceClient }] as tab (tab.value)}
 					<button
 						type="button"
 						class="rounded-md px-2.5 py-1 text-xs font-medium transition {data.filters.source ===
@@ -169,13 +170,13 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Bug class="h-4 w-4 text-primary" />
-				Записи ({data.totalItems})
+				{strings.admin.entriesCount(data.totalItems)}
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-3">
 			{#if data.logs.length === 0}
 				<div class="py-10 text-center text-sm text-muted-foreground">
-					По выбранным фильтрам ошибок нет.
+					{strings.admin.noErrorsForFilters}
 				</div>
 			{:else}
 				{#each data.logs as entry (entry.id)}
@@ -200,19 +201,20 @@
 											variant="secondary"
 											class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
 										>
-											Решена
+											{strings.admin.resolvedBadge}
 										</Badge>
 									{/if}
 								</div>
 								<p class="text-sm font-semibold break-words">{entry.message}</p>
 								<p class="text-xs break-all text-muted-foreground">
-									{#if entry.route}Маршрут: <code>{entry.route}</code> ·
+									{#if entry.route}{strings.admin.routePrefix} <code>{entry.route}</code> ·
 									{/if}
 									{#if entry.url}URL: <code>{entry.url}</code> ·
 									{/if}
-									{#if entry.userName}Пользователь: {entry.userName} ·
+									{#if entry.userName}{strings.admin.userPrefix} {entry.userName} ·
 									{/if}
-									Последний раз: {formatDateTime(entry.lastSeenAt)} (впервые:
+									{strings.admin.lastSeenPrefix}
+									{formatDateTime(entry.lastSeenAt)} ({strings.admin.firstSeenPrefix}
 									{formatDateTime(entry.firstSeenAt)})
 								</p>
 							</div>
@@ -222,7 +224,7 @@
 										<input type="hidden" name="id" value={entry.id} />
 										<Button type="submit" size="sm" variant="outline" class="gap-1">
 											<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
-											Решено
+											{strings.admin.resolveBtn}
 										</Button>
 									</form>
 								{:else}
@@ -230,7 +232,7 @@
 										<input type="hidden" name="id" value={entry.id} />
 										<Button type="submit" size="sm" variant="outline" class="gap-1">
 											<RotateCcw class="h-3.5 w-3.5" />
-											Вернуть
+											{strings.admin.reopenBtn}
 										</Button>
 									</form>
 								{/if}
@@ -241,7 +243,7 @@
 										size="icon-sm"
 										variant="ghost"
 										class="text-muted-foreground hover:text-destructive"
-										aria-label="Удалить запись"
+										aria-label={strings.admin.deleteEntryAria}
 									>
 										<Trash2 class="h-3.5 w-3.5" />
 									</Button>
@@ -252,7 +254,7 @@
 						{#if entry.stack || entry.userAgent}
 							<details class="rounded-md border border-border/50 bg-muted/20 px-2.5 py-1.5 text-xs">
 								<summary class="cursor-pointer font-medium text-muted-foreground select-none">
-									Подробности / Stack trace
+									{strings.admin.detailsStackTrace}
 								</summary>
 								{#if entry.userAgent}
 									<p class="mt-1.5 text-[11px] break-all text-muted-foreground">
@@ -312,11 +314,13 @@
 
 <ConfirmModal
 	open={confirmAction !== null}
-	title={confirmAction === 'clearAll' ? 'Очистить весь журнал ошибок?' : 'Удалить решённые ошибки?'}
+	title={confirmAction === 'clearAll'
+		? strings.admin.clearAllErrorsTitle
+		: strings.admin.clearResolvedErrorsTitle}
 	description={confirmAction === 'clearAll'
-		? 'Все накопленные записи о серверных и клиентских ошибках будут удалены.'
-		: 'Все записи, отмеченные как решённые, будут удалены.'}
-	confirmLabel="Удалить"
+		? strings.admin.clearAllErrorsDesc
+		: strings.admin.clearResolvedErrorsDesc}
+	confirmLabel={strings.common.delete}
 	destructive={true}
 	confirming={confirmSubmitting}
 	onConfirm={() => {

@@ -12,6 +12,7 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminVolume } from './types';
+	import strings from '$lib/constants/strings';
 
 	interface Props {
 		bookId: string;
@@ -35,17 +36,17 @@
 				const data = result.data as { volumeId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
 				if (isEditing) {
-					adminToast.success('Том сохранён');
+					adminToast.success(strings.admin.volumeSaved);
 					return;
 				}
 				onSaved?.(data?.volumeId ?? volume?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить том';
+				error = data?.error ?? strings.admin.volumeSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = strings.admin.serverRetryError;
 			}
 		};
 	};
@@ -85,99 +86,100 @@
 
 		<div class="grid gap-3 sm:grid-cols-3">
 			<div class="space-y-1.5">
-				<Label for="volume-form-number" class="text-xs">Номер тома</Label>
+				<Label for="volume-form-number" class="text-xs">{strings.admin.volumeNumberLabel}</Label>
 				<Input
 					id="volume-form-number"
 					name="volumeNumber"
 					type="number"
 					min="1"
 					defaultValue={volume?.volumeNumber ?? ''}
-					placeholder="Без номера"
+					placeholder={strings.admin.volumeNumberPlaceholder}
 					class="font-mono text-xs"
 				/>
-				<p class="text-[11px] text-muted-foreground">Оставь пустым для неофициального тома.</p>
+				<p class="text-[11px] text-muted-foreground">{strings.admin.volumeNumberHint}</p>
 			</div>
 			<div class="space-y-1.5">
-				<Label for="volume-form-sort-order" class="text-xs">Порядок сортировки</Label>
+				<Label for="volume-form-sort-order" class="text-xs"
+					>{strings.admin.volumeSortOrderLabel}</Label
+				>
 				<Input
 					id="volume-form-sort-order"
 					name="sortOrder"
 					type="number"
 					min="0"
 					defaultValue={volume?.sortOrder ?? ''}
-					placeholder="Например: 16"
+					placeholder={strings.admin.volumeSortOrderPlaceholder}
 					class="font-mono text-xs"
 				/>
 			</div>
 			<div class="space-y-1.5">
-				<Label for="volume-form-status" class="text-xs">Статус</Label>
+				<Label for="volume-form-status" class="text-xs">{strings.admin.contentStatusLabel}</Label>
 				<select
 					id="volume-form-status"
 					name="status"
 					defaultValue={volume?.status ?? 'ongoing'}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 				>
-					<option value="ongoing">Выходит</option>
-					<option value="completed">Завершён</option>
-					<option value="hiatus">Пауза</option>
-					<option value="dropped">Заморожен</option>
+					<option value="ongoing">{strings.admin.contentStatusOngoing}</option>
+					<option value="completed">{strings.admin.contentStatusCompleted}</option>
+					<option value="hiatus">{strings.admin.contentStatusHiatus}</option>
+					<option value="dropped">{strings.admin.contentStatusDropped}</option>
 				</select>
 			</div>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-title" class="text-xs">Название тома *</Label>
+			<Label for="volume-form-title" class="text-xs">{strings.admin.volumeTitleLabel}</Label>
 			<Input
 				id="volume-form-title"
 				name="title"
 				required
 				maxlength={255}
 				defaultValue={volume?.title ?? ''}
-				placeholder="Король-нежить"
+				placeholder={strings.admin.volumeTitlePlaceholder}
 			/>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-display-label" class="text-xs">
-				Отображаемое название вместо «Том N» (необязательно)
+				{strings.admin.volumeDisplayLabel}
 			</Label>
 			<Input
 				id="volume-form-display-label"
 				name="displayLabel"
 				maxlength={120}
 				defaultValue={volume?.displayLabel ?? ''}
-				placeholder="Например: Спешл, Побочная история, Бонус"
+				placeholder={strings.admin.volumeDisplayLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				Для ненумерованных томов. Номер тома при этом используется только для сортировки.
+				{strings.admin.volumeDisplayLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-badge-label" class="text-xs">
-				Дополнительная метка (необязательно)
+				{strings.admin.volumeBadgeLabel}
 			</Label>
 			<Input
 				id="volume-form-badge-label"
 				name="badgeLabel"
 				maxlength={80}
 				defaultValue={volume?.badgeLabel ?? ''}
-				placeholder="Например: Фанфик, Спецвыпуск, Бонус"
+				placeholder={strings.admin.volumeBadgeLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				Показывается отдельным бейджем на карточке тома. Для неофициальных томов, фанфиков и
-				специальных выпусков.
+				{strings.admin.volumeBadgeLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-description" class="text-xs">Описание</Label>
+			<Label for="volume-form-description" class="text-xs">{strings.admin.bookDescLabel}</Label>
 			<Textarea
 				id="volume-form-description"
 				name="description"
 				rows={3}
 				defaultValue={volume?.description ?? ''}
-				placeholder="Описание событий тома..."
+				placeholder={strings.admin.volumeDescPlaceholder}
 			/>
 		</div>
 
@@ -185,15 +187,15 @@
 			urlField="coverUrl"
 			value={volume?.coverUrl ?? null}
 			blurhash={volume?.blurhash}
-			label="Обложка тома"
+			label={strings.admin.volumeCoverLabel}
 			aspect="cover"
-			hint="Изображение выбирается из R2 storage."
+			hint={strings.admin.r2ImageHint}
 		/>
 
 		{#if !isEditing}
 			<div class="flex flex-wrap items-center gap-2 pt-1">
 				<Button type="submit" disabled={pending}>
-					{pending ? 'Создаём…' : 'Создать том'}
+					{pending ? strings.admin.bookCreating : strings.admin.volumeCreateBtn}
 				</Button>
 			</div>
 		{/if}
@@ -204,22 +206,24 @@
 			class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
 		>
 			<div>
-				<p class="text-sm font-medium">Удаление тома</p>
+				<p class="text-sm font-medium">{strings.admin.volumeDeleteTitle}</p>
 				<p class="mt-0.5 text-xs text-muted-foreground">
-					Вместе с томом удалятся главы, архивные версии и иллюстрации.
+					{strings.admin.volumeDeleteHint}
 				</p>
 			</div>
 			<ConfirmDeleteForm
 				id={volume?.id ?? ''}
 				action="?/volumeDelete"
-				title={'Удалить том «' + (volume?.title ?? '') + '»?'}
-				description="Все главы, версии озвучки и иллюстрации этого тома будут удалены из базы данных."
-				text="Удалить том"
+				title={strings.admin.volumeDeleteConfirmTitlePrefix +
+					(volume?.title ?? '') +
+					strings.admin.volumeDeleteConfirmTitleSuffix}
+				description={strings.admin.volumeDeleteConfirmDesc}
+				text={strings.admin.volumeDeleteBtn}
 				requireConfirmation
-				confirmationDescription="Том и все его главы, версии озвучки и иллюстрации будут удалены из базы данных."
+				confirmationDescription={strings.admin.volumeDeleteModalDesc}
 				checkboxName="deleteFiles"
-				checkboxLabel="Также удалить файлы из R2 (обложка, иллюстрации, аудио)"
-				checkboxDescription="Файлы, на которые ссылаются другие тома или главы, останутся в хранилище."
+				checkboxLabel={strings.admin.volumeDeleteFilesLabel}
+				checkboxDescription={strings.admin.volumeDeleteFilesDesc}
 				onDeleted={handleDeleted}
 				onError={handleDeleteError}
 			/>

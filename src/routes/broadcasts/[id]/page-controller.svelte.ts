@@ -1,6 +1,9 @@
 /* eslint-disable svelte/prefer-svelte-reactivity */
 import { onMount, tick, untrack } from 'svelte';
+import { browser } from '$app/environment';
 import { page } from '$app/state';
+import { formatLocalDateTime } from '$lib/utils/time';
+import { strings } from '$lib/constants/strings';
 import { audioStore } from '$lib/audio-store.svelte';
 import { htmlAudio } from '$lib/html-audio.js';
 import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
@@ -64,7 +67,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		untrack(() => getData().messages as unknown as ChatMessage[])
 	);
 	let listeners = $state(untrack(() => getData().listeners ?? 0));
-	type BroadcastParticipant = { id: string; name: string; image: string | null };
+	type BroadcastParticipant = { id: string; name: string; image: string | null; role?: string };
 	let participants = $state<BroadcastParticipant[]>(untrack(() => getData().participants ?? []));
 	const support = $derived<SiteSupportSettings>(
 		(data.support as SiteSupportSettings | null) ?? DEFAULT_SUPPORT_SETTINGS
@@ -91,9 +94,9 @@ export function useBroadcastPage(getData: () => PageData) {
 	let supportPayment = $state<SupportPayment>({
 		qrValue: '',
 		copyValue: '',
-		copyLabel: 'Копировать',
-		title: 'QR-код',
-		hint: 'Скопируйте значение или сканируйте QR-код.',
+		copyLabel: strings.broadcasts.qrCopyLabel,
+		title: strings.broadcasts.qrTitle,
+		hint: strings.broadcasts.qrHint,
 		colorFrom: '#0b84ff',
 		colorTo: '#087cf5',
 		accent: '#55b7ff'
@@ -103,9 +106,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		supportPayment = {
 			qrValue: support.telegramWalletAddress,
 			copyValue: support.telegramWalletAddress,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: 'Telegram',
-			hint: 'Скопируйте этот адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrAddressHint,
 			colorFrom: '#0b84ff',
 			colorMid: '#2d9cff',
 			colorEnd: '#087cf5',
@@ -121,9 +124,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		supportPayment = {
 			qrValue: wallet.address,
 			copyValue: wallet.address,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: CRYPTO_NETWORK_LABELS[wallet.network],
-			hint: 'Скопируйте адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrWalletHint,
 			colorFrom: wallet.colorFrom || palette.card,
 			colorMid: wallet.colorMid || palette.card,
 			colorTo: wallet.colorTo || palette.card,
@@ -239,6 +242,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	);
 	let myMute = $state<MyBroadcastMute | null>(untrack(() => getData().myMute ?? null));
 	let mutedUsers = $state<BroadcastChatMuteEntry[]>(untrack(() => getData().mutedUsers ?? []));
+	const mutedUserIds = $derived(new Set(mutedUsers.map((entry) => entry.userId)));
 	let slowModeWaitSeconds = $state(0);
 	let purgeTarget = $state<{ userId: string; name: string } | null>(null);
 	let purging = $state(false);
@@ -287,6 +291,8 @@ export function useBroadcastPage(getData: () => PageData) {
 	let hasMoreMessages = $state(untrack(() => getData().hasMoreMessages ?? false));
 	let loadingOlder = $state(false);
 	let highlightedMessageId = $state<string | null>(null);
+	let chatNotice = $state('');
+	let chatNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	let savedChatForDownload = false;
 	const downloads = useDownloads();
 	const downloadKey = $derived(
@@ -353,24 +359,23 @@ export function useBroadcastPage(getData: () => PageData) {
 				(kind === 'published' && Boolean(data.chatOpen)))
 	);
 	const scheduledAtLabel = $derived(
-		new Intl.DateTimeFormat('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
-		}).format(new Date(broadcast.scheduledStartAt))
+		formatLocalDateTime(broadcast.scheduledStartAt, {
+			style: 'long',
+			timeZone: browser ? undefined : 'Europe/Moscow'
+		})
 	);
 	const countdownLabel = $derived(formatCountdown(timeUntilStart));
+	const isHost = $derived(Boolean(data.isHost));
+	const canManage = $derived(Boolean(data.canManage));
 	const pageTimelineTime = $derived.by(() => {
-		if (kind === 'live') return liveOffset;
+		if (kind === 'live') {
+			return isHost && isCurrentBroadcast && !audioStore.isLoading ? currentTime : liveOffset;
+		}
 		if (isCurrentBroadcast) return currentTime;
 		const requested = Number(page.url.searchParams.get('t') ?? 0);
 		return Number.isFinite(requested) && requested > 0 ? requested : 0;
 	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
-	const isHost = $derived(Boolean(data.isHost));
-	const canManage = $derived(Boolean(data.canManage));
 	const displayedBookmarks = $derived(
 		isHost ? (broadcastBookmarksQuery.data ?? []) : liveHostBookmarks
 	);
@@ -473,8 +478,58 @@ export function useBroadcastPage(getData: () => PageData) {
 	});
 
 	$effect(() => {
-		if (isCurrentBroadcast && audioStore.currentTrack?.broadcastHost !== isHost) {
-			audioStore.updateTrackMetadata({ broadcastHost: isHost });
+		const targetHost = isHost;
+		const liveKind = kind;
+		const pos = broadcast.playbackPositionSeconds;
+		const updatedAt = broadcast.playbackUpdatedAt;
+		const playing = broadcast.playbackPlaying;
+		if (!isCurrentBroadcast) return;
+		const track = untrack(() => audioStore.currentTrack);
+		if (!track) return;
+		const patch: {
+			broadcastHost?: boolean;
+			broadcastPlaybackPosition?: number | null;
+			broadcastPlaybackUpdatedAt?: number | null;
+			broadcastPlaybackPlaying?: boolean;
+		} = {};
+		if (track.broadcastHost !== targetHost) {
+			patch.broadcastHost = targetHost;
+		}
+		if (liveKind === 'live') {
+			const nextPos = pos != null && Number.isFinite(pos) ? pos : null;
+			const parsedUpdatedAt = updatedAt ? new Date(updatedAt).getTime() : null;
+			const nextUpdatedAt =
+				parsedUpdatedAt != null && Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : null;
+			const nextPlaying = Boolean(playing);
+			if ((track.broadcastPlaybackPosition ?? null) !== nextPos) {
+				patch.broadcastPlaybackPosition = nextPos;
+			}
+			if ((track.broadcastPlaybackUpdatedAt ?? null) !== nextUpdatedAt) {
+				patch.broadcastPlaybackUpdatedAt = nextUpdatedAt;
+			}
+			if (Boolean(track.broadcastPlaybackPlaying) !== nextPlaying) {
+				patch.broadcastPlaybackPlaying = nextPlaying;
+			}
+		}
+		if (Object.keys(patch).length > 0) {
+			audioStore.updateTrackMetadata(patch);
+		}
+	});
+
+	let initialLiveSyncedForId: string | null = null;
+	$effect(() => {
+		const broadcastId = broadcast.id;
+		if (kind !== 'live' || !isCurrentBroadcast) return;
+		if (audioStore.isLoading || audioStore.isPlaying) {
+			if (audioStore.isPlaying) initialLiveSyncedForId = broadcastId;
+			return;
+		}
+		if (initialLiveSyncedForId === broadcastId) return;
+		initialLiveSyncedForId = broadcastId;
+		const targetOffset = untrack(() => liveOffset);
+		const current = untrack(() => audioStore.currentTime);
+		if (Math.abs(current - targetOffset) > 2) {
+			audioStore.seek(targetOffset, false);
 		}
 	});
 
@@ -553,7 +608,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function saveSharedClip(clipId: string) {
 		if (clipSaveStatus[clipId]) return;
-		clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Сохраняем…' };
+		clipSaveStatus = { ...clipSaveStatus, [clipId]: strings.common.saving };
 		try {
 			const res = await fetch('/api/clips/' + encodeURIComponent(clipId) + '/save', {
 				method: 'POST'
@@ -562,16 +617,20 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (res.ok) {
 				clipSaveStatus = {
 					...clipSaveStatus,
-					[clipId]: payload?.alreadySaved ? 'Уже в закладках' : 'Добавлено в закладки'
+					[clipId]: payload?.alreadySaved
+						? strings.broadcasts.clipAlreadySaved
+						: strings.broadcasts.clipAdded
 				};
 			} else {
 				clipSaveStatus = {
 					...clipSaveStatus,
-					[clipId]: payload?.needsSubscription ? 'Нужна подписка' : 'Не удалось сохранить'
+					[clipId]: payload?.needsSubscription
+						? strings.broadcasts.clipNeedsSub
+						: strings.broadcasts.clipSaveFailed
 				};
 			}
 		} catch {
-			clipSaveStatus = { ...clipSaveStatus, [clipId]: 'Ошибка сети' };
+			clipSaveStatus = { ...clipSaveStatus, [clipId]: strings.broadcasts.clipNetworkError };
 		}
 	}
 
@@ -614,14 +673,15 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function copyBookmarkLink(clipId: string) {
 		if (typeof navigator === 'undefined' || !navigator.clipboard) {
-			bookmarkStatus = 'Ссылка: ' + location.origin + '/bookmarks/' + clipId;
+			bookmarkStatus =
+				strings.broadcasts.bookmarkLinkPrefix + location.origin + '/bookmarks/' + clipId;
 			return;
 		}
 		try {
 			await navigator.clipboard.writeText(location.origin + '/bookmarks/' + clipId);
-			bookmarkStatus = 'Ссылка на закладку скопирована';
+			bookmarkStatus = strings.broadcasts.bookmarkLinkCopied;
 		} catch {
-			bookmarkStatus = 'Не удалось скопировать ссылку';
+			bookmarkStatus = strings.broadcasts.bookmarkLinkCopyFailed;
 		}
 	}
 
@@ -641,7 +701,7 @@ export function useBroadcastPage(getData: () => PageData) {
 					body: JSON.stringify({ isPublic: true })
 				});
 				if (!res.ok) {
-					bookmarkStatus = 'Не удалось открыть публичный доступ';
+					bookmarkStatus = strings.broadcasts.bookmarkPublicFailed;
 					return;
 				}
 				sharedClips = {
@@ -669,7 +729,9 @@ export function useBroadcastPage(getData: () => PageData) {
 			...sharedClips,
 			[bookmarkClipKey(bookmark)]: { id: result.id, isPublic: true }
 		};
-		bookmarkStatus = result.copied ? 'Ссылка на закладку скопирована' : 'Ссылка: ' + result.url;
+		bookmarkStatus = result.copied
+			? strings.broadcasts.bookmarkLinkCopied
+			: strings.broadcasts.bookmarkLinkPrefix + result.url;
 	}
 
 	async function toggleBookmarkPublic(bookmark: {
@@ -691,8 +753,8 @@ export function useBroadcastPage(getData: () => PageData) {
 				[bookmarkClipKey(bookmark)]: { ...clip, isPublic }
 			};
 			bookmarkStatus = isPublic
-				? 'Публичный доступ включён'
-				: 'Публичный доступ по ссылке выключен';
+				? strings.broadcasts.bookmarkPublicEnabled
+				: strings.broadcasts.bookmarkPublicDisabled;
 		}
 	}
 
@@ -721,16 +783,16 @@ export function useBroadcastPage(getData: () => PageData) {
 		const updated = await bookmarkService.updateBookmark(editingBookmarkId, payload);
 		bookmarkBusy = false;
 		if (!updated) {
-			bookmarkStatus = 'Не удалось изменить закладку';
+			bookmarkStatus = strings.broadcasts.bookmarkUpdateFailed;
 			return;
 		}
 		bookmarkEditOpen = false;
-		bookmarkStatus = 'Закладка обновлена';
+		bookmarkStatus = strings.broadcasts.bookmarkUpdated;
 	}
 
 	async function removeBookmark(bookmark: { id: string }) {
 		await bookmarkService.deleteBookmark(bookmark.id);
-		bookmarkStatus = 'Закладка удалена';
+		bookmarkStatus = strings.broadcasts.bookmarkDeleted;
 	}
 
 	const newestMessages = $derived([...visibleMessages].reverse());
@@ -821,9 +883,19 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 	}
 
+	function showChatNotice(text: string) {
+		chatNotice = text;
+		if (chatNoticeTimer) clearTimeout(chatNoticeTimer);
+		chatNoticeTimer = setTimeout(() => {
+			chatNotice = '';
+			chatNoticeTimer = null;
+		}, 4000);
+	}
+
 	async function scrollToMessage(messageId: string | null) {
-		if (!messageId) return;
-		const find = () => document.getElementById('broadcast-message-' + messageId);
+		if (!messageId || !messagesEl) return;
+		const find = () =>
+			messagesEl?.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`) ?? null;
 		let element = find();
 		let attempts = 0;
 		while (!element && hasMoreMessages && attempts < 5) {
@@ -832,9 +904,15 @@ export function useBroadcastPage(getData: () => PageData) {
 			element = find();
 			attempts++;
 		}
-		if (!element) return;
+		if (!element) {
+			showChatNotice(strings.broadcasts.chatMessageNotFound);
+			return;
+		}
 		highlightedMessageId = messageId;
-		element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		const containerRect = messagesEl.getBoundingClientRect();
+		const elRect = element.getBoundingClientRect();
+		const delta = elRect.top - containerRect.top - (containerRect.height - elRect.height) / 2;
+		messagesEl.scrollTo({ top: messagesEl.scrollTop + delta, behavior: 'smooth' });
 		setTimeout(() => {
 			if (highlightedMessageId === messageId) highlightedMessageId = null;
 		}, 1800);
@@ -1049,6 +1127,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
 		event.preventDefault();
+		if (myMute || (!canManage && slowModeWaitSeconds > 0)) return;
 		(event.currentTarget as HTMLTextAreaElement).closest('form')?.requestSubmit();
 	}
 
@@ -1077,7 +1156,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		const minutes = Math.floor((total % 3_600) / 60);
 		const seconds = total % 60;
 		const time = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-		return days > 0 ? `${days} д ${time}` : time;
+		return days > 0 ? strings.broadcasts.countdownDays(days, time) : time;
 	}
 
 	function finishAutoplayPriming() {
@@ -1120,6 +1199,9 @@ export function useBroadcastPage(getData: () => PageData) {
 				: Number.isFinite(requested) && requested > 0
 					? Math.min(requested, broadcast.durationSeconds)
 					: savedOffset;
+		const parsedPlaybackUpdatedAt = broadcast.playbackUpdatedAt
+			? new Date(broadcast.playbackUpdatedAt).getTime()
+			: null;
 		audioStore.setQueueAndPlay(
 			[
 				{
@@ -1146,6 +1228,16 @@ export function useBroadcastPage(getData: () => PageData) {
 					broadcastStartedAt: broadcast.startedAt
 						? new Date(broadcast.startedAt).getTime()
 						: undefined,
+					broadcastPlaybackPosition:
+						broadcast.playbackPositionSeconds != null &&
+						Number.isFinite(broadcast.playbackPositionSeconds)
+							? broadcast.playbackPositionSeconds
+							: null,
+					broadcastPlaybackUpdatedAt:
+						parsedPlaybackUpdatedAt != null && Number.isFinite(parsedPlaybackUpdatedAt)
+							? parsedPlaybackUpdatedAt
+							: null,
+					broadcastPlaybackPlaying: Boolean(broadcast.playbackPlaying),
 					clockSkewMs: kind === 'live' ? clockSkew : undefined,
 					illustrationTimes: data.images.map((image) => image.showAtSeconds),
 					illustrations: data.images.map((image) => ({
@@ -1160,7 +1252,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		);
 	}
 
+	let hostPlaybackEpoch = 0;
+
 	async function poll(broadcastId: string, signal: AbortSignal) {
+		const playbackEpoch = hostPlaybackEpoch;
 		try {
 			const lastMessage = messages[messages.length - 1];
 			const queryParts: string[] = [];
@@ -1182,7 +1277,16 @@ export function useBroadcastPage(getData: () => PageData) {
 			const payload = await res.json();
 			if (signal.aborted || broadcast.id !== broadcastId) return;
 			updateClock(payload.serverNow);
-			broadcast = payload.broadcast;
+			if (isHost && playbackEpoch !== hostPlaybackEpoch) {
+				broadcast = {
+					...payload.broadcast,
+					playbackPositionSeconds: broadcast.playbackPositionSeconds,
+					playbackUpdatedAt: broadcast.playbackUpdatedAt,
+					playbackPlaying: broadcast.playbackPlaying
+				};
+			} else {
+				broadcast = payload.broadcast;
+			}
 			kind = payload.broadcast.kind;
 			listeners = payload.listeners;
 			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
@@ -1208,7 +1312,11 @@ export function useBroadcastPage(getData: () => PageData) {
 				pinnedMessage = payload.pinnedMessage ?? null;
 			}
 			if ('myMute' in payload) {
+				const prevMute = myMute;
 				myMute = payload.myMute ?? null;
+				if (prevMute && !myMute && chatError.startsWith(strings.broadcasts.chatMutePrefix)) {
+					chatError = '';
+				}
 			}
 			if (Array.isArray(payload.mutedUsers)) {
 				mutedUsers = payload.mutedUsers;
@@ -1232,6 +1340,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				];
 			}
 			if (
+				!isHost &&
 				kind === 'live' &&
 				isCurrentBroadcast &&
 				broadcast.playbackPositionSeconds != null &&
@@ -1240,7 +1349,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			) {
 				audioStore.pause();
 			}
-			if (kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
+			if (!isHost && kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
 				const drift = currentTime - liveOffset;
 				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
 			}
@@ -1367,18 +1476,23 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function sendMessage(event: SubmitEvent) {
 		event.preventDefault();
+		if (myMute) return;
+		if (!canManage && slowModeWaitSeconds > 0) {
+			chatError = strings.broadcasts.chatSlowModeWait(slowModeWaitSeconds);
+			return;
+		}
 		clearChatError();
 		const text = chatText.trim();
 		const body = [text, pendingLink].filter(Boolean).join(' ').trim();
 		if (!body && pendingIllustrations.length === 0) {
-			chatError = 'Введите сообщение';
+			chatError = strings.broadcasts.chatEnterMessage;
 			return;
 		}
 		if ([...body].length > MAX_CHAT) {
-			chatError = 'Сообщение слишком длинное: максимум 500 символов';
+			chatError = strings.broadcasts.chatTooLong;
 			return;
 		}
-		const messageBody = body || 'Иллюстрации';
+		const messageBody = body || strings.broadcasts.chatIllustrationsPlaceholderBody;
 		const link = linkFromText(messageBody);
 		if (link && !isAllowedLink(link)) {
 			chatError = '';
@@ -1405,7 +1519,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				if (payload?.error === 'slow_mode' && typeof payload.retryAfterSeconds === 'number') {
 					slowModeWaitSeconds = Math.max(1, Math.ceil(payload.retryAfterSeconds));
 				}
-				chatError = payload?.message ?? 'Не удалось отправить сообщение';
+				chatError = payload?.message ?? strings.broadcasts.chatSendFailed;
 				showLinkHint = false;
 				return;
 			}
@@ -1423,20 +1537,29 @@ export function useBroadcastPage(getData: () => PageData) {
 			replyToMessage = null;
 			pendingPreview = null;
 		} catch {
-			chatError = 'Не удалось отправить сообщение';
+			chatError = strings.broadcasts.chatSendFailed;
 		} finally {
 			sending = false;
 		}
 	}
 
 	async function react(messageId: string, emoji: string) {
+		if (myMute) return;
 		try {
 			const res = await fetch('/api/broadcasts/' + broadcast.id + '/reactions', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ messageId, emoji })
 			});
-			if (!res.ok) return;
+			if (!res.ok) {
+				if (res.status === 403) {
+					const errPayload = await res.json().catch(() => null);
+					if (errPayload?.error === 'muted' && errPayload.mute) {
+						myMute = errPayload.mute;
+					}
+				}
+				return;
+			}
 			const payload = await res.json();
 			messages = messages.map((message) =>
 				message.id === messageId
@@ -1472,14 +1595,27 @@ export function useBroadcastPage(getData: () => PageData) {
 	onMount(() => {
 		const previousOverflow = document.body.style.overflow;
 		document.addEventListener('pointerdown', handleAttachOutside);
+		window.scrollTo(0, 0);
 		document.body.style.overflow = 'hidden';
 		document.body.classList.add('broadcast-page');
 		const clockTimer = setInterval(() => {
 			nowMs = Date.now();
 			if (slowModeWaitSeconds > 0) slowModeWaitSeconds -= 1;
+			if (
+				myMute &&
+				!myMute.untilEnd &&
+				myMute.expiresAt &&
+				new Date(myMute.expiresAt).getTime() <= nowMs - clockSkew
+			) {
+				myMute = null;
+				if (chatError.startsWith(strings.broadcasts.chatMutePrefix)) {
+					chatError = '';
+				}
+			}
 		}, 1000);
 		return () => {
 			clearInterval(clockTimer);
+			if (chatNoticeTimer) clearTimeout(chatNoticeTimer);
 			if (autoplayTimer) clearTimeout(autoplayTimer);
 			if (autoplayPriming) {
 				audioStore.isMuted = autoplayWasMuted;
@@ -1522,6 +1658,12 @@ export function useBroadcastPage(getData: () => PageData) {
 				purgeTarget = null;
 				customLightboxImage = null;
 				selectedImageId = null;
+				highlightedMessageId = null;
+				chatNotice = '';
+				if (chatNoticeTimer) {
+					clearTimeout(chatNoticeTimer);
+					chatNoticeTimer = null;
+				}
 				savedChatForDownload = false;
 				lastNewestMessageId = null;
 				replyToMessage = null;
@@ -1532,6 +1674,8 @@ export function useBroadcastPage(getData: () => PageData) {
 				chatError = '';
 				showLinkHint = false;
 				mentionTags = [];
+				initialLiveSyncedForId = null;
+				hostPlaybackEpoch = 0;
 				closeChatOverlays();
 			}
 		});
@@ -1541,6 +1685,46 @@ export function useBroadcastPage(getData: () => PageData) {
 		let pollTimeout: ReturnType<typeof setTimeout> | null = null;
 		let heartbeatTimeout: ReturnType<typeof setTimeout> | null = null;
 		let leaveSent = false;
+
+		function onUserSeek() {
+			if (untrack(() => isHost && isCurrentBroadcast)) {
+				hostPlaybackEpoch += 1;
+			}
+		}
+
+		function onHostPlayback(event: Event) {
+			const detail = (
+				event as CustomEvent<{
+					id?: string;
+					playbackPositionSeconds?: number | null;
+					playbackUpdatedAt?: string | Date | null;
+					playbackPlaying?: boolean;
+				}>
+			).detail;
+			if (!detail || detail.id !== currentId || broadcast.id !== currentId) return;
+			hostPlaybackEpoch += 1;
+			let nextUpdatedAt = broadcast.playbackUpdatedAt;
+			if ('playbackUpdatedAt' in detail) {
+				if (detail.playbackUpdatedAt) {
+					const parsed = new Date(detail.playbackUpdatedAt);
+					nextUpdatedAt = Number.isNaN(parsed.getTime()) ? null : parsed;
+				} else {
+					nextUpdatedAt = null;
+				}
+			}
+			broadcast = {
+				...broadcast,
+				playbackPositionSeconds:
+					'playbackPositionSeconds' in detail
+						? (detail.playbackPositionSeconds ?? null)
+						: broadcast.playbackPositionSeconds,
+				playbackUpdatedAt: nextUpdatedAt,
+				playbackPlaying:
+					typeof detail.playbackPlaying === 'boolean'
+						? detail.playbackPlaying
+						: broadcast.playbackPlaying
+			};
+		}
 
 		function sendLeaveBeacon() {
 			if (leaveSent || !canWatch) return;
@@ -1619,6 +1803,8 @@ export function useBroadcastPage(getData: () => PageData) {
 			document.addEventListener('visibilitychange', handleVisibilityChange);
 			window.addEventListener('pagehide', sendLeaveBeacon);
 		}
+		window.addEventListener('audio:user-seek', onUserSeek);
+		window.addEventListener('broadcast:host-playback', onHostPlayback);
 
 		return () => {
 			active = false;
@@ -1627,6 +1813,8 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			window.removeEventListener('pagehide', sendLeaveBeacon);
+			window.removeEventListener('audio:user-seek', onUserSeek);
+			window.removeEventListener('broadcast:host-playback', onHostPlayback);
 			sendLeaveBeacon();
 		};
 	});
@@ -1845,6 +2033,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		get mutedUsers() {
 			return mutedUsers;
 		},
+		get mutedUserIds() {
+			return mutedUserIds;
+		},
 		get slowModeWaitSeconds() {
 			return slowModeWaitSeconds;
 		},
@@ -1897,6 +2088,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		},
 		get highlightedMessageId() {
 			return highlightedMessageId;
+		},
+		get chatNotice() {
+			return chatNotice;
 		},
 		downloads,
 		get downloadKey() {

@@ -106,11 +106,8 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Аудиокниги')}</title>
-	<meta
-		name="description"
-		content="Аудиокниги HEDGEHOG.INC: «Повелитель», «Реинкарнация безработного» и другие книги."
-	/>
+	<title>{pageTitle(strings.home.pageTitle)}</title>
+	<meta name="description" content={strings.home.metaDescription} />
 </svelte:head>
 
 <!-- Showcase container -->
@@ -122,11 +119,11 @@
 	{#if showcaseBooks.length === 0}
 		<div class="relative z-10 flex flex-1 items-center justify-center px-6 text-center">
 			<div class="max-w-md space-y-3">
-				<h1 class="text-3xl font-extrabold tracking-tight">Скоро здесь появятся книги</h1>
+				<h1 class="text-3xl font-extrabold tracking-tight">{strings.home.emptyTitle}</h1>
 				<p class="text-sm text-muted-foreground">
-					Добавьте книги и видеофон в панели управления контентом.
+					{strings.home.emptyDescription}
 				</p>
-				<Button href={resolve('/books')} variant="outline">Перейти в каталог</Button>
+				<Button href={resolve('/books')} variant="outline">{strings.home.goToCatalog}</Button>
 			</div>
 		</div>
 	{/if}
@@ -134,6 +131,7 @@
 	<!-- Showcase scroll viewport -->
 	<div
 		bind:this={scrollContainer}
+		data-page-scroller
 		class="absolute inset-0 no-scrollbar w-full snap-y snap-mandatory overflow-y-scroll"
 	>
 		{#each showcaseBooks as book, index (book.id)}

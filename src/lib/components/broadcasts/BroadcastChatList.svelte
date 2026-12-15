@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { Pin, PinOff } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 	import type { BroadcastChatRowMessage } from '$lib/broadcasts/chat-view';
-	import type { BroadcastPinnedMessage, MuteDurationMinutes } from '$lib/broadcasts/domain';
+	import type {
+		BroadcastPinnedMessage,
+		MuteDurationMinutes,
+		MyBroadcastMute
+	} from '$lib/broadcasts/domain';
 	import BroadcastMessageRow from './BroadcastMessageRow.svelte';
 
 	interface Image {
@@ -19,6 +24,9 @@
 		hostUserId?: string | null;
 		kind: string;
 		chatOpen: boolean;
+		myMute?: MyBroadcastMute | null;
+		mutedUserIds?: ReadonlySet<string>;
+		chatNotice?: string | null;
 		currentUserId: string | null;
 		mentionPattern: RegExp | null;
 		images: Image[];
@@ -42,6 +50,7 @@
 		onPin?: (messageId: string | null) => void;
 		onPurgeUser?: (userId: string, name: string) => void;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
+		onUnmuteUser?: (userId: string) => void;
 		onOpenImage?: (media: { src: string; alt: string; caption: string | null }) => void;
 		onLoadOlder: () => void;
 	}
@@ -54,6 +63,9 @@
 		hostUserId = null,
 		kind,
 		chatOpen,
+		myMute = null,
+		mutedUserIds,
+		chatNotice = null,
 		currentUserId,
 		mentionPattern,
 		images,
@@ -77,6 +89,7 @@
 		onPin,
 		onPurgeUser,
 		onMuteUser,
+		onUnmuteUser,
 		onOpenImage,
 		onLoadOlder
 	}: Props = $props();
@@ -94,7 +107,7 @@
 				onclick={() => onScrollToMessage(pinnedMessage.id)}
 			>
 				<span class="block truncate text-[10px] font-bold text-primary">
-					Закреплено · {pinnedMessage.name}
+					{strings.broadcasts.pinnedBy(pinnedMessage.name)}
 				</span>
 				<span class="block truncate text-[11px] text-foreground">
 					{pinnedMessage.body}
@@ -105,12 +118,20 @@
 					type="button"
 					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
 					onclick={() => onPin(null)}
-					title="Открепить"
-					aria-label="Открепить сообщение"
+					title={strings.broadcasts.unpinTitle}
+					aria-label={strings.broadcasts.unpinAria}
 				>
 					<PinOff class="h-3.5 w-3.5" />
 				</button>
 			{/if}
+		</div>
+	{/if}
+	{#if chatNotice}
+		<div
+			class="shrink-0 border-b border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+			role="status"
+		>
+			{chatNotice}
 		</div>
 	{/if}
 
@@ -119,9 +140,9 @@
 		role="log"
 		aria-live="polite"
 		aria-relevant="additions"
-		aria-label="Сообщения чата"
+		aria-label={strings.broadcasts.chatMessagesAria}
 		onscroll={onScroll}
-		class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-3 overflow-x-hidden overflow-y-auto p-4"
+		class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3"
 	>
 		<div class="contents">
 			<div class="contents">
@@ -129,8 +150,8 @@
 						class="py-10 text-center text-xs text-muted-foreground"
 					>
 						{kind === 'scheduled' && !chatOpen
-							? 'Чат откроется за час до начала трансляции.'
-							: 'Сообщений пока нет. Будьте первым.'}
+							? strings.broadcasts.chatOpensOneHourBefore
+							: strings.broadcasts.chatEmptyFirst}
 					</p>{/if}
 				{#each newestMessages as message (message.id)}
 					<BroadcastMessageRow
@@ -145,6 +166,8 @@
 						pinnedMessageId={pinnedMessage?.id ?? null}
 						{hostUserId}
 						{chatOpen}
+						{myMute}
+						isAuthorMuted={Boolean(message.userId && mutedUserIds?.has(message.userId))}
 						{canManage}
 						{canSaveClips}
 						{clipSaveStatus}
@@ -158,6 +181,7 @@
 						{onPin}
 						{onPurgeUser}
 						{onMuteUser}
+						{onUnmuteUser}
 						{onOpenImage}
 					/>
 				{/each}
@@ -168,7 +192,7 @@
 						onclick={onLoadOlder}
 						disabled={loadingOlder}
 					>
-						{loadingOlder ? 'Загрузка…' : 'Загрузить ранее'}
+						{loadingOlder ? strings.profile.loadingEllipsis : strings.broadcasts.loadOlderBtn}
 					</button>
 				{/if}
 			</div>

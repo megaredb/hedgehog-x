@@ -16,6 +16,7 @@
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import { formatDuration } from '$lib/utils/time';
+	import { strings } from '$lib/constants/strings';
 	import {
 		Bookmark,
 		BookOpen,
@@ -441,10 +442,9 @@
 			>
 				<Bookmark class="h-7 w-7" />
 			</div>
-			<h2 class="text-base font-semibold">В этом томе пока нет закладок</h2>
+			<h2 class="text-base font-semibold">{strings.volume.bookmarksEmptyTitle}</h2>
 			<p class="mt-1.5 max-w-md text-sm text-muted-foreground">
-				Добавляйте закладки во время прослушивания — они появятся здесь и будут привязаны к этому
-				тому.
+				{strings.volume.bookmarksEmptyDesc}
 			</p>
 		</div>
 	{:else}
@@ -458,24 +458,24 @@
 					/>
 					<input
 						bind:value={searchQuery}
-						placeholder="Поиск по заметкам и главам…"
+						placeholder={strings.bookmarks.searchPlaceholder}
 						class="h-8 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 					/>
 				</div>
 				<select
 					bind:value={sortBy}
-					aria-label="Сортировка закладок"
+					aria-label={strings.bookmarks.sortLabel}
 					class="h-8 rounded-md border border-input bg-background px-2.5 text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-48"
 				>
-					<option value="new">Сначала новые</option>
-					<option value="old">Сначала старые</option>
-					<option value="chapter">По главам и таймкоду</option>
+					<option value="new">{strings.bookmarks.sortNew}</option>
+					<option value="old">{strings.bookmarks.sortOld}</option>
+					<option value="chapter">{strings.bookmarks.sortChapter}</option>
 				</select>
 			</div>
 		{/if}
 		{#if sortedBookmarks.length === 0}
 			<div class="p-8 text-center text-sm text-muted-foreground">
-				По запросу «{searchQuery}» ничего не найдено.
+				{strings.common.notFound}
 			</div>
 		{:else}
 			<ul class="divide-y divide-border/40">
@@ -528,24 +528,26 @@
 													? 'border-primary/30 bg-primary/10 text-primary'
 													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
 												>{bookmark.versionId === 'default' || !bookmark.versionId
-													? 'Новая версия'
-													: 'Старая версия'}</span
+													? strings.books.newVersionLabel
+													: strings.books.oldVersionLabel}</span
 											>{/if}
 										{#if shared}
 											<span
 												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
 													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
 													: 'border-border bg-muted text-muted-foreground'}"
-												>{shared.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}</span
+												>{shared.isPublic
+													? strings.bookmarks.linkActiveBadge
+													: strings.bookmarks.linkHiddenBadge}</span
 											>
 										{/if}
 									</div>
 
 									<h3 class="truncate text-sm font-semibold text-foreground sm:text-base">
-										{chapter?.title || 'Глава'}
+										{chapter?.title || strings.bookmarks.chapterBadge}
 									</h3>
 									<p class="truncate text-xs text-muted-foreground">
-										{volume?.title || 'Том'}
+										{volume?.title || strings.broadcasts.volumeLabel}
 									</p>
 
 									{#if bookmark.note}
@@ -566,7 +568,7 @@
 									onclick={() => handlePlayBookmark(bookmark)}
 								>
 									<Play class="h-3.5 w-3.5 fill-current" />
-									<span>Слушать фрагмент</span>
+									<span>{strings.bookmarks.jumpToBookmark}</span>
 								</Button>
 								{#if chapter}
 									<Button
@@ -580,11 +582,11 @@
 										onclick={() => handleShareBookmark(bookmark)}
 										disabled={sharingBookmarkId === bookmark.id}
 										title={copiedBookmarkId === bookmark.id
-											? 'Ссылка скопирована!'
+											? strings.bookmarks.linkCopiedTitle
 											: shared
-												? 'Скопировать ссылку на закладку'
-												: 'Поделиться закладкой'}
-										aria-label="Поделиться закладкой"
+												? strings.bookmarks.copyLinkTitle
+												: strings.bookmarks.shareBookmarkTitle}
+										aria-label={strings.bookmarks.shareBookmarkTitle}
 									>
 										{#if sharingBookmarkId === bookmark.id}
 											<Loader2 class="h-4 w-4 animate-spin" />
@@ -600,8 +602,12 @@
 											size="icon"
 											class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
 											onclick={() => setClipVisibility(bookmark, !shared.isPublic)}
-											title={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
-											aria-label={shared.isPublic ? 'Скрыть ссылку' : 'Сделать ссылку активной'}
+											title={shared.isPublic
+												? strings.bookmarks.hideLinkTitle
+												: strings.bookmarks.activateLinkTitle}
+											aria-label={shared.isPublic
+												? strings.bookmarks.hideLinkTitle
+												: strings.bookmarks.activateLinkTitle}
 										>
 											{#if shared.isPublic}
 												<EyeOff class="h-4 w-4" />
@@ -616,8 +622,8 @@
 									size="icon"
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
 									onclick={() => openEditModal(bookmark)}
-									title="Редактировать закладку"
-									aria-label="Редактировать закладку"
+									title={strings.bookmarks.editBookmarkTitle}
+									aria-label={strings.bookmarks.editBookmarkTitle}
 								>
 									<Pencil class="h-4 w-4" />
 								</Button>
@@ -626,8 +632,8 @@
 									size="icon"
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 									onclick={() => openDeleteModal(bookmark)}
-									title="Удалить закладку"
-									aria-label="Удалить закладку"
+									title={strings.bookmarks.deleteBookmark}
+									aria-label={strings.bookmarks.deleteBookmark}
 								>
 									<Trash2 class="h-4 w-4" />
 								</Button>
@@ -654,9 +660,9 @@
 
 <ConfirmModal
 	bind:open={isDeleteModalOpen}
-	title="Удалить закладку?"
-	description="Закладка будет удалена с этого устройства и синхронизирована с сервером."
-	confirmLabel="Удалить"
+	title={strings.bookmarks.deleteConfirmTitle}
+	description={strings.volume.deleteBookmarkLocalSyncDesc}
+	confirmLabel={strings.common.delete}
 	destructive
 	onCancel={() => {
 		isDeleteModalOpen = false;
@@ -667,16 +673,20 @@
 
 <BaseModal
 	bind:open={shareErrorModalOpen}
-	title={shareNeedsSub ? 'Функция по подписке' : 'Не удалось поделиться'}
+	title={shareNeedsSub
+		? strings.bookmarks.subscriptionFeatureTitle
+		: strings.bookmarks.shareFailedTitle}
 	description={shareErrorText}
 	widthClass="sm:max-w-sm"
 >
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}>Закрыть</Button>
+		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}
+			>{strings.common.close}</Button
+		>
 		{#if shareNeedsSub}
 			<Button href={resolve('/subscription')} class="gap-1.5">
 				<Crown class="h-4 w-4" />
-				<span>Оформить подписку</span>
+				<span>{strings.bookmarks.subscribeBtn}</span>
 			</Button>
 		{/if}
 	{/snippet}

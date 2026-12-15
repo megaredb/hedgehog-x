@@ -2,6 +2,7 @@
 	import { Copy, Monitor, X } from '@lucide/svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import QRCode from 'qrcode';
+	import { strings } from '$lib/constants/strings';
 
 	let { open = $bindable(false), address = '' }: { open?: boolean; address?: string } = $props();
 
@@ -82,7 +83,7 @@
 		class="max-h-[94dvh] w-[calc(100%-1rem)] max-w-[400px] overflow-hidden border-0 bg-transparent p-0 shadow-none ring-0"
 	>
 		<div
-			class="relative max-h-[94dvh] overflow-y-auto rounded-[32px] bg-[radial-gradient(ellipse_at_50%_30%,#55b7ff_0%,transparent_58%),linear-gradient(145deg,#0b84ff,#2d9cff_55%,#087cf5)] px-4 pt-14 pb-5 text-white shadow-2xl"
+			class="relative max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[32px] bg-[radial-gradient(ellipse_at_50%_30%,#55b7ff_0%,transparent_58%),linear-gradient(145deg,#0b84ff,#2d9cff_55%,#087cf5)] px-4 pt-14 pb-5 text-white shadow-2xl"
 		>
 			<Dialog.Close
 				class="absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-[#0876df]/80 text-white shadow-md transition hover:bg-[#0876df]"
@@ -91,7 +92,7 @@
 			</Dialog.Close>
 			<Dialog.Title class="sr-only">Telegram</Dialog.Title>
 			<Dialog.Description class="sr-only"
-				>Адрес кошелька и QR-код для получения GRAM.</Dialog.Description
+				>{strings.support.telegramWalletModalDesc}</Dialog.Description
 			>
 
 			<div class="relative mx-auto w-[320px] max-w-full">
@@ -129,14 +130,14 @@
 									{#if qr}
 										<img
 											src={qr}
-											alt="QR-код Telegram"
+											alt={strings.support.telegramQrAlt}
 											class="h-[225px] w-[225px] rounded-[18px] object-contain"
 										/>
 									{:else}
 										<div
 											class="flex h-[225px] w-[225px] items-center justify-center rounded-[18px] bg-slate-50 text-xs text-slate-400"
 										>
-											QR-код
+											{strings.broadcasts.qrTitle}
 										</div>
 									{/if}
 								</div>
@@ -146,15 +147,17 @@
 										class="rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
 										onclick={copyAddress}
 									>
-										<Copy class="mr-1 inline h-3.5 w-3.5" /> Копировать адрес
+										<Copy class="mr-1 inline h-3.5 w-3.5" />
+										{strings.broadcasts.qrCopyAddressLabel}
 									</button>
 									<button
 										type="button"
 										onclick={openTelegramMoney}
 										class="inline-flex items-center gap-1.5 rounded-full bg-[#0878e2] px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-[#076fce]"
-										title="Открыть Telegram Money с этим адресом"
+										title={strings.support.openTelegramMoneyTitle}
 									>
-										<Monitor class="h-3.5 w-3.5" /> Десктоп
+										<Monitor class="h-3.5 w-3.5" />
+										{strings.support.desktopLabel}
 									</button>
 								</div>
 							</div>
@@ -170,9 +173,9 @@
 									</div>
 									<p class="mt-4 text-center text-[13px] font-semibold text-[#0878dc]">
 										{#if copied}
-											✓ Адрес скопирован
+											{strings.support.addressCopiedCheck}
 										{:else}
-											Адрес кошелька
+											{strings.support.walletAddressLabel}
 										{/if}
 									</p>
 								</div>
@@ -181,7 +184,7 @@
 									class="shrink-0 rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
 									onclick={() => (flipped = false)}
 								>
-									Показать QR-код
+									{strings.support.showQrBtn}
 								</button>
 							</div>
 						</div>
@@ -189,7 +192,7 @@
 				</div>
 
 				<p class="mx-auto mt-2 max-w-[340px] text-center text-sm leading-5 text-white">
-					Скопируйте этот адрес или сканируйте QR-код.
+					{strings.broadcasts.qrAddressHint}
 				</p>
 			</div>
 		</div>

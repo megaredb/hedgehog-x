@@ -94,8 +94,8 @@
 	const mirrorOptions = $derived([
 		{
 			value: 'auto',
-			label: 'Автоматически',
-			description: 'Определение по домену + авто-fallback при сбоях'
+			label: strings.settings.mirrorAutoLabel,
+			description: strings.settings.mirrorAutoDesc
 		},
 		...((page.data.mirrors as SiteMirror[] | undefined) ?? [])
 			.filter((mirror) => mirror.enabled)
@@ -111,13 +111,15 @@
 	let storageInfo = $state<StorageEstimateInfo>({
 		usage: 0,
 		quota: 0,
-		formattedUsage: '0 МБ',
-		formattedQuota: '0 МБ',
+		formattedUsage: strings.layout.bytesZeroMb,
+		formattedQuota: strings.layout.bytesZeroMb,
 		percentage: 0
 	});
 	let isClearModalOpen = $state(false);
 	let isOfflineResumeModalOpen = $state(false);
+	let pendingManualWarm = $state(false);
 	let isPwaStandalone = $state(false);
+	const offlineWarmAllowed = $derived(isPwaStandalone || Boolean(page.data.offlineWarmAll));
 	let isClearing = $state(false);
 
 	// Live Dexie queries
@@ -139,16 +141,16 @@
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function formatOfflineEta(seconds: number): string {
-		if (!seconds || seconds <= 0) return 'меньше минуты';
+		if (!seconds || seconds <= 0) return strings.layout.etaLessThanMinute;
 		const minutes = Math.floor(seconds / 60);
 		const rest = seconds % 60;
-		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+		return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
 	}
 
 	function formatOfflineBytes(bytes: number): string {
-		if (!bytes || bytes <= 0) return '0 МБ';
-		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+		if (!bytes || bytes <= 0) return strings.layout.bytesZeroMb;
+		if (bytes < 1024 * 1024) return strings.layout.bytesKb(Math.max(1, Math.round(bytes / 1024)));
+		return strings.layout.bytesMb((bytes / 1024 / 1024).toFixed(1));
 	}
 
 	function showToast(msg: string) {
@@ -163,39 +165,45 @@
 	function handleSeekStepSelect(step: SeekStep) {
 		currentSeekStep = step;
 		audioStore.setSeekStep(step);
-		showToast(`Шаг перемотки изменён на ${step} сек`);
+		showToast(strings.settings.toastSeekStep(step));
 	}
 
 	function handlePlaybackRateSelect(rate: PlaybackRate) {
 		currentPlaybackRate = rate;
 		audioStore.setDefaultPlaybackRate(rate);
-		showToast(`Скорость по умолчанию: ${rate}x`);
+		showToast(strings.settings.toastPlaybackRate(rate));
 	}
 
 	function handleAutoAdvanceChange(enabled: boolean) {
 		autoAdvance = enabled;
 		audioStore.setAutoAdvance(enabled);
-		showToast(enabled ? 'Автопереход включён' : 'Автопереход выключён');
+		showToast(enabled ? strings.settings.toastAutoAdvanceOn : strings.settings.toastAutoAdvanceOff);
 	}
 
 	function handleReduceMotionChange(enabled: boolean) {
 		reduceMotion = enabled;
 		setStoredReduceMotion(enabled);
 		void enqueuePreferencesUpdate({ reduceMotion: enabled });
-		showToast(enabled ? 'Анимации уменьшены' : 'Анимации включены');
+		showToast(
+			enabled ? strings.settings.toastReduceMotionOn : strings.settings.toastReduceMotionOff
+		);
 	}
 
 	function handleWakeLockChange(enabled: boolean) {
 		wakeLockEnabled = enabled;
 		audioStore.setWakeLockEnabled(enabled);
-		showToast(enabled ? 'Экран будет оставаться включённым' : 'Блокировка сна экрана выключена');
+		showToast(enabled ? strings.settings.toastWakeLockOn : strings.settings.toastWakeLockOff);
 	}
 
 	// ── Handlers: Mirror ─────────────────────────────────────────────────────
 	function handleMirrorSelect(pref: MirrorPreference) {
 		mirrorPref = pref;
 		setMirrorPreference(pref);
-		showToast(`Источник CDN: ${mirrorOptions.find((m) => m.value === pref)?.label ?? pref}`);
+		showToast(
+			strings.settings.toastMirrorSelected(
+				mirrorOptions.find((m) => m.value === pref)?.label ?? pref
+			)
+		);
 	}
 
 	async function handleSwitchWebMirror() {
@@ -221,9 +229,10 @@
 			// Cache cleanup must not silently delete the user's offline library.
 			const res = await clearAppCache({ clearDownloads: false });
 			if (res.success) {
-				showToast('Кэш страниц очищен; скачанные главы сохранены');
+				offlinePages.reset();
+				showToast(strings.settings.toastCacheCleared);
 			} else {
-				showToast('Не удалось полностью очистить кэш');
+				showToast(strings.settings.toastCacheClearError);
 			}
 			storageInfo = await fetchStorageEstimate();
 		} finally {
@@ -277,14 +286,15 @@
 		if (enabled) {
 			offlinePages.pause();
 			isOnline = false;
-			showToast('Офлайн-режим включён: приложение не обращается к сети');
+			showToast(strings.settings.toastForceOfflineOn);
 		} else {
 			isOnline = navigator.onLine;
-			showToast('Офлайн-режим выключен');
+			showToast(strings.settings.toastForceOfflineOff);
 		}
 	}
 
 	function handleResumeOfflineCache() {
+		pendingManualWarm = false;
 		if (forceOffline.enabled) {
 			isOfflineResumeModalOpen = true;
 			return;
@@ -292,12 +302,34 @@
 		offlinePages.resume();
 	}
 
+	function handleManualOfflineWarm() {
+		if (forceOffline.enabled) {
+			pendingManualWarm = true;
+			isOfflineResumeModalOpen = true;
+			return;
+		}
+		offlinePages.forceStart(
+			Boolean(page.data.userId),
+			page.data.userRole === 'admin',
+			(page.data.userId as string | null | undefined) ?? null
+		);
+	}
+
 	async function handleConfirmOfflineResume() {
 		await forceOffline.set(false);
 		isOfflineResumeModalOpen = false;
 		isOnline = navigator.onLine;
-		offlinePages.resume();
-		showToast('Офлайн-режим выключен, сохранение продолжено');
+		if (pendingManualWarm) {
+			pendingManualWarm = false;
+			offlinePages.forceStart(
+				Boolean(page.data.userId),
+				page.data.userRole === 'admin',
+				(page.data.userId as string | null | undefined) ?? null
+			);
+		} else {
+			offlinePages.resume();
+		}
+		showToast(strings.settings.toastOfflineResumed);
 	}
 
 	// ── Handlers: Sync ───────────────────────────────────────────────────────
@@ -309,12 +341,12 @@
 			if (result.success) {
 				const syncedCount = result.syncedLikes + result.syncedBookmarks;
 				if (syncedCount > 0) {
-					showToast(`Синхронизировано ${syncedCount} действий`);
+					showToast(strings.settings.toastSyncedActions(syncedCount));
 				} else {
-					showToast('Все данные уже синхронизированы с сервером');
+					showToast(strings.settings.toastAlreadySynced);
 				}
 			} else {
-				showToast('Ошибка при синхронизации данных');
+				showToast(strings.settings.toastSyncError);
 			}
 		} finally {
 			isSyncing = false;
@@ -323,25 +355,31 @@
 
 	function handleOnline() {
 		isOnline = true;
-		showToast('Подключение восстановлено');
+		showToast(strings.settings.toastOnline);
 	}
 
 	function handleOffline() {
 		isOnline = false;
-		showToast('Нет подключения к сети');
+		showToast(strings.settings.toastOffline);
 	}
 
 	onMount(() => {
 		forceOffline.init();
 		const standalone = window.matchMedia('(display-mode: standalone)');
+		const minimalUi = window.matchMedia('(display-mode: minimal-ui)');
 		const syncStandalone = () => {
 			isPwaStandalone =
 				standalone.matches ||
+				minimalUi.matches ||
 				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 		};
 		syncStandalone();
 		standalone.addEventListener('change', syncStandalone);
-		return () => standalone.removeEventListener('change', syncStandalone);
+		minimalUi.addEventListener('change', syncStandalone);
+		return () => {
+			standalone.removeEventListener('change', syncStandalone);
+			minimalUi.removeEventListener('change', syncStandalone);
+		};
 	});
 
 	onMount(async () => {
@@ -380,7 +418,7 @@
 
 <svelte:head>
 	<title>{pageTitle(strings.settings.title)}</title>
-	<meta name="description" content="Настройки воспроизведения, зеркал и офлайн-кэша." />
+	<meta name="description" content={strings.settings.metaDescription} />
 </svelte:head>
 
 <div class="mx-auto max-w-4xl space-y-8 p-4 sm:p-6 lg:p-8">
@@ -428,7 +466,7 @@
 								class="h-10 text-sm font-medium transition"
 								onclick={() => handleSeekStepSelect(step)}
 							>
-								{step} сек
+								{strings.settings.seekStepSec(step)}
 							</Button>
 						{/each}
 					</div>
@@ -543,7 +581,7 @@
 				<div
 					class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
 					role="radiogroup"
-					aria-label="CDN Зеркало"
+					aria-label={strings.settings.mirrorGroupAria}
 				>
 					{#each mirrorOptions as opt (opt.value)}
 						{@const isSelected = mirrorPref === opt.value}
@@ -587,7 +625,7 @@
 				>
 					<div class="flex items-center gap-2 text-xs text-muted-foreground">
 						<Server class="size-4 text-primary" />
-						<span>Текущий активный хост:</span>
+						<span>{strings.settings.activeHostLabel}</span>
 					</div>
 					<Badge variant="outline" class="font-mono text-xs font-medium">
 						{activeHost}
@@ -600,11 +638,12 @@
 					>
 						<div class="space-y-1">
 							<p class="text-sm font-medium">
-								{currentHostIsRu ? 'Основной домен сайта' : 'Российское зеркало сайта'}
+								{currentHostIsRu
+									? strings.settings.domainMainLabel
+									: strings.settings.domainRuLabel}
 							</p>
 							<p class="text-xs text-muted-foreground">
-								Авторизация, прогресс, закладки, история и настройки перенесутся автоматически.
-								Скачанные главы (OPFS) и кэш PWA привязаны к текущему домену.
+								{strings.settings.domainSwitchDesc}
 							</p>
 						</div>
 						<Button
@@ -617,10 +656,10 @@
 						>
 							<ArrowUpDown class="mr-2 size-4" />
 							{isSwitchingMirror
-								? 'Переключение...'
+								? strings.settings.switchingMirror
 								: currentHostIsRu
-									? 'Перейти на основной домен'
-									: 'Перейти на RU-зеркало'}
+									? strings.settings.switchToMainDomain
+									: strings.settings.switchToRuMirror}
 						</Button>
 					</div>
 				{/if}
@@ -648,12 +687,16 @@
 					<div class="flex items-center justify-between text-sm">
 						<span class="font-medium">{strings.settings.storageUsage}</span>
 						<span class="font-mono text-xs text-muted-foreground">
-							{storageInfo.formattedUsage} из {storageInfo.formattedQuota} ({storageInfo.percentage}%)
+							{strings.settings.storageUsedSummary(
+								storageInfo.formattedUsage,
+								storageInfo.formattedQuota,
+								storageInfo.percentage
+							)}
 						</span>
 					</div>
 					<Progress
 						value={storageInfo.percentage}
-						aria-label="Использовано дискового пространства"
+						aria-label={strings.settings.storageUsage}
 						class="h-2"
 					/>
 				</div>
@@ -664,18 +707,17 @@
 					<div class="flex items-center justify-between gap-4">
 						<div class="space-y-0.5">
 							<label for="force-offline-toggle" class="cursor-pointer text-sm font-medium">
-								Офлайн-режим
+								{strings.settings.forceOfflineTitle}
 							</label>
 							<p class="text-xs text-muted-foreground">
-								Принудительно не обращаться к интернету. Работают только уже сохранённые данные;
-								если чего-то нет в кэше, запрос завершится ошибкой.
+								{strings.settings.forceOfflineDesc}
 							</p>
 						</div>
 						<Switch
 							id="force-offline-toggle"
 							checked={forceOffline.enabled}
 							onCheckedChange={handleForceOfflineChange}
-							aria-label="Офлайн-режим"
+							aria-label={strings.settings.forceOfflineTitle}
 						/>
 					</div>
 
@@ -686,17 +728,17 @@
 				<div class="space-y-3">
 					<div class="flex items-center justify-between gap-3">
 						<div class="space-y-0.5">
-							<span class="text-sm font-medium">Сохранение данных PWA</span>
+							<span class="text-sm font-medium">{strings.settings.pwaWarmTitle}</span>
 							<p class="text-xs text-muted-foreground">
 								{offlinePages.state.status === 'done'
-									? 'Все данные сохранены для офлайна'
+									? strings.settings.pwaWarmDone
 									: offlinePages.state.paused
-										? 'Сохранение приостановлено'
+										? strings.settings.pwaWarmPaused
 										: offlinePages.state.status === 'running'
-											? `Сохраняется: ${offlinePages.label}`
+											? strings.settings.pwaWarmRunning(offlinePages.label)
 											: offlinePages.state.status === 'preparing'
-												? 'Проверяем, что нужно сохранить'
-												: 'Ожидание запуска'}
+												? strings.settings.pwaWarmPreparing
+												: strings.settings.pwaWarmIdle}
 							</p>
 						</div>
 						<Badge variant="secondary" class="shrink-0 font-mono text-xs">
@@ -712,31 +754,58 @@
 									? (offlinePages.state.completed / offlinePages.state.total) * 100
 									: 0
 						)}
-						aria-label="Прогресс сохранения данных PWA"
+						aria-label={strings.settings.pwaWarmProgressAria}
 						class="h-2"
 					/>
 					<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-						<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+						<span
+							>{strings.layout.offlineSavingObjects(
+								offlinePages.state.completed,
+								offlinePages.state.total
+							)}</span
+						>
 						{#if offlinePages.state.bytesTotal > 0}
 							<span
 								>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
 									offlinePages.state.bytesTotal
 								)}</span
 							>
-							<span>Осталось: {formatOfflineEta(offlinePages.state.etaSeconds)}</span>
+							<span
+								>{strings.settings.pwaWarmRemaining(
+									formatOfflineEta(offlinePages.state.etaSeconds)
+								)}</span
+							>
 						{/if}
 					</div>
-					{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onclick={() =>
-								offlinePages.state.paused ? handleResumeOfflineCache() : offlinePages.pause()}
-						>
-							{offlinePages.state.paused ? 'Продолжить' : 'Остановить'}
-						</Button>
-					{/if}
+					<div class="flex flex-wrap items-center gap-2">
+						{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onclick={() =>
+									offlinePages.state.paused ? handleResumeOfflineCache() : offlinePages.pause()}
+							>
+								{offlinePages.state.paused
+									? strings.settings.pwaWarmResumeBtn
+									: strings.settings.pwaWarmPauseBtn}
+							</Button>
+						{/if}
+						{#if isOnline && (!offlineWarmAllowed || offlinePages.state.status === 'idle' || offlinePages.state.status === 'done')}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={offlinePages.state.status === 'preparing' ||
+									offlinePages.state.status === 'running'}
+								onclick={handleManualOfflineWarm}
+							>
+								{offlinePages.state.status === 'done'
+									? strings.settings.pwaWarmRefreshBtn
+									: strings.settings.pwaWarmStartBtn}
+							</Button>
+						{/if}
+					</div>
 				</div>
 
 				<Separator />
@@ -746,16 +815,15 @@
 					<div class="space-y-0.5">
 						<div class="flex items-center gap-2">
 							<Layers class="size-4 text-muted-foreground" />
-							<span class="text-sm font-medium">Офлайн-главы в базе данных</span>
+							<span class="text-sm font-medium">{strings.settings.offlineChaptersTitle}</span>
 						</div>
 						<p class="text-xs text-muted-foreground">
-							Сохранено для прослушивания без подключения к сети на домене {page.url.hostname} (скачанные
-							файлы OPFS и кэш PWA не переносятся между основным доменом и RU-зеркалом)
+							{strings.settings.offlineChaptersDesc(page.url.hostname)}
 						</p>
 					</div>
 					<Badge variant="secondary" class="w-fit font-mono text-xs">
 						{downloadsCountQuery.data}
-						{pluralRu(downloadsCountQuery.data, 'глава', 'главы', 'глав')}
+						{pluralRu(downloadsCountQuery.data, ...strings.books.chapterForms)}
 					</Badge>
 				</div>
 
@@ -768,7 +836,7 @@
 							>{strings.settings.clearCacheBtn}</span
 						>
 						<p class="text-xs text-muted-foreground">
-							Очищает кэш страниц. Скачанные главы и данные локальной БД остаются.
+							{strings.settings.clearCacheDesc}
 						</p>
 					</div>
 					<Button
@@ -803,8 +871,8 @@
 				<!-- Online status -->
 				<div class="flex items-center justify-between">
 					<div class="space-y-0.5">
-						<span class="text-sm font-medium">Статус подключения</span>
-						<p class="text-xs text-muted-foreground">Реальное состояние сети в браузере</p>
+						<span class="text-sm font-medium">{strings.settings.connectionStatusTitle}</span>
+						<p class="text-xs text-muted-foreground">{strings.settings.connectionStatusDesc}</p>
 					</div>
 					{#if isOnline}
 						<div
@@ -817,7 +885,7 @@
 								<span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
 							</span>
 							<Wifi class="size-3.5" />
-							<span>В сети (Онлайн)</span>
+							<span>{strings.settings.statusOnline}</span>
 						</div>
 					{:else}
 						<div
@@ -825,7 +893,7 @@
 						>
 							<span class="size-2 rounded-full bg-amber-500"></span>
 							<WifiOff class="size-3.5" />
-							<span>Нет подключения (Офлайн)</span>
+							<span>{strings.settings.statusOffline}</span>
 						</div>
 					{/if}
 				</div>
@@ -837,7 +905,7 @@
 					<div class="space-y-0.5">
 						<span class="text-sm font-medium">{strings.settings.queueCount}</span>
 						<p class="text-xs text-muted-foreground">
-							Отложенные действия (лайки, закладки, прогресс), ожидающие отправки на сервер
+							{strings.settings.queueCountDesc}
 						</p>
 					</div>
 					<Badge
@@ -845,11 +913,7 @@
 						class="w-fit font-mono text-xs"
 					>
 						{syncQueueCountQuery.data}
-						{syncQueueCountQuery.data === 1
-							? 'операция'
-							: syncQueueCountQuery.data >= 2 && syncQueueCountQuery.data <= 4
-								? 'операции'
-								: 'операций'}
+						{pluralRu(syncQueueCountQuery.data, ...strings.settings.operationForms)}
 					</Badge>
 				</div>
 
@@ -860,7 +924,7 @@
 					<div class="space-y-0.5">
 						<span class="text-sm font-medium">{strings.settings.syncNowBtn}</span>
 						<p class="text-xs text-muted-foreground">
-							Отправить все накопившиеся локальные изменения на сервер прямо сейчас
+							{strings.settings.syncNowDesc}
 						</p>
 					</div>
 					<Button
@@ -871,7 +935,7 @@
 						onclick={handleManualSync}
 					>
 						<RefreshCw class="mr-1.5 size-4 {isSyncing ? 'animate-spin' : ''}" />
-						{isSyncing ? 'Синхронизация...' : strings.settings.syncNowBtn}
+						{isSyncing ? strings.settings.syncingEllipsis : strings.settings.syncNowBtn}
 					</Button>
 				</div>
 			</CardContent>
@@ -882,10 +946,10 @@
 <!-- Resume PWA caching in forced offline mode -->
 <ConfirmModal
 	bind:open={isOfflineResumeModalOpen}
-	title="Выключить офлайн-режим?"
-	description="Чтобы продолжить сохранение данных для PWA, приложению нужен интернет. Офлайн-режим будет выключен."
-	confirmLabel="Выключить и продолжить"
-	cancelLabel="Отмена"
+	title={strings.settings.resumeOfflineModalTitle}
+	description={strings.settings.resumeOfflineModalDesc}
+	confirmLabel={strings.settings.resumeOfflineModalConfirm}
+	cancelLabel={strings.common.cancel}
 	onConfirm={handleConfirmOfflineResume}
 	onCancel={() => (isOfflineResumeModalOpen = false)}
 />
@@ -893,10 +957,10 @@
 <!-- Cache clear confirmation modal -->
 <ConfirmModal
 	bind:open={isClearModalOpen}
-	title="Очистить кэш страниц?"
-	description="Будет удалён кэш страниц и временные файлы. Скачанные офлайн-главы и данные локальной базы сохранятся."
-	confirmLabel="Очистить кэш"
-	cancelLabel="Отмена"
+	title={strings.settings.clearCacheModalTitle}
+	description={strings.settings.clearCacheModalDesc}
+	confirmLabel={strings.settings.clearCacheModalConfirm}
+	cancelLabel={strings.common.cancel}
 	confirming={isClearing}
 	onConfirm={handleConfirmClearCache}
 	onCancel={() => (isClearModalOpen = false)}

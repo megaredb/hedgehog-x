@@ -102,7 +102,19 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			const targetUserId =
 				typeof payload.targetUserId === 'string' ? payload.targetUserId.trim() : '';
 			if (!targetUserId) throw error(400, 'Не указан пользователь');
-			const purged = await purgeUserBroadcastMessages(state.id, targetUserId, currentUser.id);
+			const purged = await purgeUserBroadcastMessages(
+				state.id,
+				targetUserId,
+				currentUser.id,
+				state.hostUserId
+			);
+			if (!purged.ok) {
+				if (purged.error === 'self') {
+					throw error(400, 'Нельзя удалить собственные сообщения этим действием');
+				}
+				if (purged.error === 'not_found') throw error(404, 'Пользователь не найден');
+				throw error(403, 'Нельзя удалить сообщения ведущего или администратора');
+			}
 			deletedIds = purged.deletedIds;
 			break;
 		}

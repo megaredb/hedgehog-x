@@ -327,13 +327,37 @@
 				['nexttrack', () => audioStore.next()],
 				[
 					'seekbackward',
-					() => audioStore.seek(audioStore.currentTime - audioStore.seekStep, false)
+					() => {
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						audioStore.seek(
+							audioStore.currentTime - audioStore.seekStep,
+							Boolean(audioStore.currentTrack?.broadcastHost)
+						);
+					}
 				],
-				['seekforward', () => audioStore.seek(audioStore.currentTime + audioStore.seekStep, false)],
+				[
+					'seekforward',
+					() => {
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						audioStore.seek(
+							audioStore.currentTime + audioStore.seekStep,
+							Boolean(audioStore.currentTrack?.broadcastHost)
+						);
+					}
+				],
 				[
 					'seekto',
 					(details) => {
-						if (details?.seekTime != null) audioStore.seek(details.seekTime, false);
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						if (details?.seekTime != null) {
+							audioStore.seek(details.seekTime, Boolean(audioStore.currentTrack?.broadcastHost));
+						}
 					}
 				]
 			];

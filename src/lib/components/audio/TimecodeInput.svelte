@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDuration } from '$lib/utils/time';
 	import { Minus, Plus } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		value: number;
@@ -55,7 +56,7 @@
 		<button
 			type="button"
 			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-			aria-label={`Уменьшить на ${step} секунд`}
+			aria-label={strings.player.decreaseSecondsAria(step)}
 			onclick={() => nudge(-step)}
 		>
 			<Minus class="h-3.5 w-3.5" />
@@ -75,7 +76,7 @@
 		<button
 			type="button"
 			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-			aria-label={`Увеличить на ${step} секунд`}
+			aria-label={strings.player.increaseSecondsAria(step)}
 			onclick={() => nudge(step)}
 		>
 			<Plus class="h-3.5 w-3.5" />

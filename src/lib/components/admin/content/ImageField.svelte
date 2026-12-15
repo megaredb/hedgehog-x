@@ -8,6 +8,7 @@
 	import MediaLightbox from './MediaLightbox.svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import strings from '$lib/constants/strings';
 
 	interface Props {
 		urlField: string;
@@ -79,7 +80,7 @@
 				<button
 					type="button"
 					class="group relative h-full w-full cursor-zoom-in"
-					title="Открыть изображение"
+					title={strings.admin.imageFieldOpenTitle}
 					onclick={() => (lightboxOpen = true)}
 				>
 					<BlurhashImage
@@ -111,15 +112,15 @@
 					onclick={() => (pickerOpen = true)}
 				>
 					<FolderOpen class="h-3.5 w-3.5" />
-					{preview ? 'Заменить в R2' : 'Выбрать в R2'}
+					{preview ? strings.admin.r2ReplaceBtn : strings.admin.r2SelectBtn}
 				</Button>
 				{#if preview}
 					<Button
 						type="button"
 						size="icon-xs"
 						variant="ghost"
-						title="Убрать изображение"
-						aria-label="Убрать изображение"
+						title={strings.admin.imageFieldRemoveTitle}
+						aria-label={strings.admin.imageFieldRemoveTitle}
 						onclick={clearSelection}
 					>
 						<X class="h-3.5 w-3.5" />
@@ -127,7 +128,7 @@
 				{/if}
 			</div>
 			<p class="truncate text-[11px] text-muted-foreground">
-				{preview ? fileLabel(preview) : hint || 'Изображение выбирается из R2 storage.'}
+				{preview ? fileLabel(preview) : hint || strings.admin.r2ImageHint}
 			</p>
 			<input bind:this={hiddenInput} type="hidden" name={urlField} value={selectedUrl} />
 		</div>

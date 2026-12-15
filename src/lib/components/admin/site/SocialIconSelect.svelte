@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import type { SocialIconType } from '$lib/types/site';
+	import strings from '$lib/constants/strings';
 
 	let {
 		value = $bindable<SocialIconType>('website'),
@@ -13,7 +14,7 @@
 		discord: 'Discord',
 		boosty: 'Boosty',
 		github: 'GitHub',
-		website: 'Сайт'
+		website: strings.admin.socialWebsiteLabel
 	};
 </script>
 

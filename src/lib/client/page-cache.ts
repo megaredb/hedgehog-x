@@ -5,15 +5,24 @@ const APP_ASSET_CACHE = 'app-assets';
 const OFFLINE_META_CACHE = 'offline-meta';
 const APP_READY_KEY = '/__offline-app-ready';
 
-const AUTH_PAGE_PATHS: readonly RegExp[] = [
+const PROTECTED_AUTH_PATHS: readonly RegExp[] = [
 	/^\/bookmarks(?:\/|$)/,
 	/^\/history(?:\/|$)/,
-	/^\/downloads(?:\/|$)/,
 	/^\/profile(?:\/|$)/,
+	/^\/broadcasts\/new(?:\/|$)/
+];
+
+const GUEST_ACCESSIBLE_AUTH_PATHS: readonly RegExp[] = [
+	/^\/downloads(?:\/|$)/,
 	/^\/settings(?:\/|$)/,
 	/^\/subscription(?:\/|$)/,
 	/^\/donors(?:\/|$)/,
 	/^\/broadcasts(?:\/|$)/
+];
+
+const AUTH_PAGE_PATHS: readonly RegExp[] = [
+	...PROTECTED_AUTH_PATHS,
+	...GUEST_ACCESSIBLE_AUTH_PATHS
 ];
 
 const NAVIGATION_DENYLIST: readonly RegExp[] = [
@@ -39,6 +48,10 @@ const AUTH_PREFETCH_PATHS = [
 
 export function isAuthPage(pathname: string): boolean {
 	return AUTH_PAGE_PATHS.some((pattern) => pattern.test(pathname));
+}
+
+export function isProtectedAuthPage(pathname: string): boolean {
+	return PROTECTED_AUTH_PATHS.some((pattern) => pattern.test(pathname));
 }
 
 export function isNavigationCacheable(pathname: string): boolean {
@@ -116,27 +129,32 @@ async function cacheAppAssets(html: string): Promise<void> {
 	}
 }
 
-async function putPage(cacheName: string, pathname: string): Promise<void> {
+async function putPage(cacheName: string, pathname: string): Promise<boolean> {
+	const normalizedPath = pathname.split('?')[0] || '/';
 	const cache = await caches.open(cacheName);
-	const response = await fetch(pathname, {
+	const response = await fetch(normalizedPath, {
 		credentials: 'same-origin',
 		headers: { accept: 'text/html' }
 	});
-	if (response.redirected) return;
+	if (response.redirected) return false;
 	if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
 		const html = await response.clone().text();
-		await cache.put(pathname, response);
+		await cache.put(normalizedPath, response);
 		await cacheAppAssets(html);
+		return true;
 	}
+	return false;
 }
 
-export async function cachePage(pathname: string, authenticated: boolean): Promise<void> {
-	if (typeof caches === 'undefined' || !isNavigationCacheable(pathname)) return;
-	if (isAuthPage(pathname) && !authenticated) return;
+export async function cachePage(pathname: string, authenticated: boolean): Promise<boolean> {
+	const normalizedPath = pathname.split('?')[0] || '/';
+	if (typeof caches === 'undefined' || !isNavigationCacheable(normalizedPath)) return false;
+	if (isProtectedAuthPage(normalizedPath) && !authenticated) return false;
 	try {
-		await putPage(pageCacheName(pathname), pathname);
+		return await putPage(pageCacheName(normalizedPath), normalizedPath);
 	} catch {
 		// Background caching must never break navigation.
+		return false;
 	}
 }
 

@@ -4,6 +4,7 @@
 	import { themeState } from '$lib/theme.svelte';
 	import { WifiOff, MessageSquare, ExternalLink } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		discussion?: string | null;
@@ -76,9 +77,9 @@
 			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center"
 		>
 			<WifiOff class="mb-3 h-8 w-8 text-muted-foreground/60" />
-			<h3 class="font-semibold text-foreground">Вы находитесь в оффлайн-режиме</h3>
+			<h3 class="font-semibold text-foreground">{strings.comments.offlineTitle}</h3>
 			<p class="mt-1 max-w-sm text-xs text-muted-foreground">
-				Комментарии загружаются напрямую из Telegram и станут доступны при подключении к интернету.
+				{strings.comments.offlineDesc}
 			</p>
 		</div>
 	{:else if !parsedDiscussion}
@@ -86,10 +87,9 @@
 			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center"
 		>
 			<MessageSquare class="mb-3 h-8 w-8 text-muted-foreground/60" />
-			<h3 class="font-semibold text-foreground">Обсуждение ещё не привязано</h3>
+			<h3 class="font-semibold text-foreground">{strings.comments.unlinkedTitle}</h3>
 			<p class="mt-1 max-w-sm text-xs text-muted-foreground">
-				Для этой главы или тома ещё нет ветки комментариев в Telegram. Вы можете обсудить аудиокнигу
-				в нашем официальном канале!
+				{strings.comments.unlinkedDesc}
 			</p>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 			<Button
@@ -100,7 +100,7 @@
 				target="_blank"
 				rel="noopener noreferrer"
 			>
-				<span>Перейти в Telegram-канал</span>
+				<span>{strings.comments.goToTelegramChannel}</span>
 				<ExternalLink class="h-3.5 w-3.5" />
 			</Button>
 		</div>

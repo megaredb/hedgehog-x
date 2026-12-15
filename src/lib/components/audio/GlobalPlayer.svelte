@@ -54,16 +54,44 @@
 	async function postHostPlayback(playing: boolean, position?: number) {
 		const id = audioStore.currentTrack?.broadcastId;
 		if (!isBroadcastHost || typeof id !== 'string') return;
+		const targetPosition =
+			typeof position === 'number' && Number.isFinite(position) ? position : audioStore.currentTime;
+		const clockSkewMs =
+			typeof audioStore.currentTrack?.clockSkewMs === 'number' &&
+			Number.isFinite(audioStore.currentTrack.clockSkewMs)
+				? audioStore.currentTrack.clockSkewMs
+				: 0;
+		audioStore.updateTrackMetadata({
+			broadcastPlaybackPosition: targetPosition,
+			broadcastPlaybackUpdatedAt: Date.now() - clockSkewMs,
+			broadcastPlaybackPlaying: playing
+		});
 		try {
-			await fetch('/api/broadcasts/' + id + '/host', {
+			const res = await fetch('/api/broadcasts/' + id + '/host', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
+				keepalive: true,
 				body: JSON.stringify({
 					action: 'seek',
-					positionSeconds: typeof position === 'number' ? position : audioStore.currentTime,
+					positionSeconds: targetPosition,
 					playing
 				})
 			});
+			if (res.ok && typeof window !== 'undefined') {
+				const payload = (await res.json().catch(() => null)) as {
+					broadcast?: {
+						id?: string;
+						playbackPositionSeconds?: number | null;
+						playbackUpdatedAt?: string | null;
+						playbackPlaying?: boolean;
+					};
+				} | null;
+				if (payload?.broadcast) {
+					window.dispatchEvent(
+						new CustomEvent('broadcast:host-playback', { detail: payload.broadcast })
+					);
+				}
+			}
 		} catch {
 			// Best effort: the next poll will reconcile the listener side.
 		}
@@ -90,21 +118,36 @@
 	});
 
 	let hostSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	let pendingHostSeek: number | null = null;
 	$effect(() => {
 		if (typeof window === 'undefined') return;
+		const flushPendingSeek = () => {
+			if (hostSeekTimer) {
+				clearTimeout(hostSeekTimer);
+				hostSeekTimer = null;
+			}
+			if (pendingHostSeek === null || !isBroadcastHost) return;
+			const target = pendingHostSeek;
+			pendingHostSeek = null;
+			void postHostPlayback(audioStore.isPlaying, target);
+		};
 		const onSeek = (event: Event) => {
 			if (!isBroadcastHost) return;
 			const time = (event as CustomEvent<{ time?: number }>).detail?.time;
 			if (typeof time !== 'number' || !Number.isFinite(time)) return;
+			pendingHostSeek = time;
 			if (hostSeekTimer) clearTimeout(hostSeekTimer);
-			hostSeekTimer = setTimeout(() => {
-				void postHostPlayback(audioStore.isPlaying, time);
-			}, 180);
+			hostSeekTimer = setTimeout(flushPendingSeek, 120);
 		};
 		window.addEventListener('audio:user-seek', onSeek);
+		window.addEventListener('pagehide', flushPendingSeek);
 		return () => {
 			window.removeEventListener('audio:user-seek', onSeek);
-			if (hostSeekTimer) clearTimeout(hostSeekTimer);
+			window.removeEventListener('pagehide', flushPendingSeek);
+			if (hostSeekTimer) {
+				clearTimeout(hostSeekTimer);
+				hostSeekTimer = null;
+			}
 		};
 	});
 	const playbackSource = $derived(isLiveBroadcast ? 'live' : isBroadcast ? 'replay' : 'regular');
@@ -321,19 +364,23 @@
 				: playbackSource === 'replay'
 					? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
 					: 'bg-muted text-muted-foreground'}"
-			title={playbackSource === 'regular' ? 'Обычная глава, не трансляция' : undefined}
-			>{playbackSource === 'live' ? 'LIVE' : playbackSource === 'replay' ? 'REPLAY' : 'ГЛАВА'}</span
+			title={playbackSource === 'regular' ? strings.player.regularChapterTitle : undefined}
+			>{playbackSource === 'live'
+				? 'LIVE'
+				: playbackSource === 'replay'
+					? 'REPLAY'
+					: strings.player.badgeChapterUpper}</span
 		>
 	{/if}
 {/snippet}
 
 {#snippet shortBookInfo()}
 	<!-- Book info — tapping navigates to the volume page -->
-	<div class="flex h-fit min-w-0 flex-1 items-center gap-2">
+	<div class="flex h-fit max-w-full min-w-0 items-center gap-2">
 		{#if volumeHref}
 			<a
 				href={resolve(volumeHref as '/')}
-				class="flex min-w-0 flex-1 items-center gap-2 transition-opacity hover:opacity-80"
+				class="flex max-w-full min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
 			>
 				<BlurhashImage
 					class="h-10 w-10 shrink-0 rounded-sm border object-cover"
@@ -344,10 +391,10 @@
 					blurhash={audioStore.currentTrack?.blurhash}
 					loading="eager"
 				/>
-				<div class="flex min-w-0 flex-1 flex-col">
+				<div class="flex min-w-0 flex-col">
 					<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
 						<MarqueeText
-							class="min-w-0 flex-1"
+							class="min-w-0"
 							text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 						/>
 						{@render sourceBadge()}
@@ -367,10 +414,10 @@
 				blurhash={audioStore.currentTrack?.blurhash}
 				loading="eager"
 			/>
-			<div class="flex min-w-0 flex-1 flex-col">
+			<div class="flex min-w-0 flex-col">
 				<p class="flex min-w-0 items-center gap-1.5 text-sm font-medium">
 					<MarqueeText
-						class="min-w-0 flex-1"
+						class="min-w-0"
 						text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 					/>
 					{@render sourceBadge()}
@@ -459,7 +506,7 @@
 						<span
 							class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 							style="left: {left}%"
-							title="Иллюстрация"
+							title={strings.player.illustrationTitle}
 						></span>
 					{/each}
 					{#each bookmarkMarkers as marker (marker.id)}
@@ -482,7 +529,7 @@
 							<span
 								class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 								style="left: {left}%"
-								title="Иллюстрация"
+								title={strings.player.illustrationTitle}
 							></span>
 						{/each}
 					</div>
@@ -567,7 +614,7 @@
 							<div class="flex min-w-0 flex-1 flex-col text-left">
 								<p class="flex min-w-0 items-center gap-1.5 text-base leading-tight font-medium">
 									<MarqueeText
-										class="min-w-0 flex-1"
+										class="min-w-0"
 										text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 									/>
 									{@render sourceBadge()}
@@ -601,7 +648,7 @@
 							class="absolute top-2 right-3 z-20 h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
 							style="top: calc(env(safe-area-inset-top) + 0.25rem);"
 							onclick={() => (isDrawerOpen = false)}
-							aria-label="Свернуть плеер"
+							aria-label={strings.player.collapsePlayerAria}
 						>
 							<X class="h-5 w-5" />
 						</Button>
@@ -662,7 +709,7 @@
 						{/if}
 
 						<div class="w-full max-lg:landscape:pl-40">
-							{#if isLiveBroadcast}
+							{#if isLiveBroadcast && !isBroadcastHost}
 								<div class="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
 									<div
 										class="h-full rounded-full bg-primary transition-[width]"
@@ -672,7 +719,7 @@
 										<span
 											class="pointer-events-none absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 											style="left: {left}%"
-											title="Иллюстрация"
+											title={strings.player.illustrationTitle}
 										></span>
 									{/each}
 								</div>
@@ -686,7 +733,7 @@
 											<span
 												class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
 												style="left: {left}%"
-												title="Иллюстрация"
+												title={strings.player.illustrationTitle}
 											></span>
 										{/each}
 									</div>
@@ -732,7 +779,7 @@
 									size="icon"
 									class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
 									onclick={() => (isSpeedMenuOpen = !isSpeedMenuOpen)}
-									aria-label={`Скорость ${Math.round(audioStore.playbackRate * 100)}%`}
+									aria-label={strings.player.speedAria(Math.round(audioStore.playbackRate * 100))}
 								>
 									<Gauge class="h-5 w-5" />
 									<span
@@ -747,7 +794,8 @@
 								<div
 									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2 max-lg:landscape:ml-40 max-lg:landscape:flex-nowrap max-lg:landscape:justify-end max-lg:landscape:gap-1 max-lg:landscape:overflow-x-auto max-lg:landscape:px-2 max-lg:landscape:py-1.5 max-lg:landscape:[&_button]:h-8 max-lg:landscape:[&_button]:min-w-10 max-lg:landscape:[&_button]:px-1.5 max-lg:landscape:[&_button]:text-[11px]"
 								>
-									<span class="mr-1 text-xs text-muted-foreground">Скорость</span>
+									<span class="mr-1 text-xs text-muted-foreground">{strings.player.speedLabel}</span
+									>
 									{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
 										<button
 											type="button"

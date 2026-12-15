@@ -89,7 +89,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 365 unit                     | Логика                            |
+| `pnpm test:unit`           | 379 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
@@ -224,18 +224,22 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
-- SW: pages denylist, audio/image/video CacheFirst; manual register.
+- SW: pages denylist, audio/image/video CacheFirst (`forceOfflinePlugin`); manual register;
+  при `activate` очищаются `pages-cache` и `pages-auth-cache`.
 - Прогрев страниц/медиа — по умолчанию только в установленном PWA
-  (`display-mode: standalone`); переключатель «Прогревать офлайн-кэш всем
+  (`display-mode: standalone` или `minimal-ui`); переключатель «Прогревать офлайн-кэш всем
   посетителям» в `/admin/site?tab=settings` (site setting `features.offlineWarmAll`)
   включает прогрев для всех посетителей.
 - `/api/offline/manifest` отдаёт страницы/медиа/метаданные; `/settings`
   кэшируется первым, админка исключена.
 - При смене пользователя обновляются auth-страницы; уже сохранённые медиа не
-  перекачиваются и не проверяются HEAD-запросами.
+  перекачиваются и не проверяются HEAD-запросами. Гостевое кэширование разрешено
+  для `/settings`, `/downloads`, `/broadcasts`, `/subscription`, `/donors` (в `pages-auth-cache`);
+  строго защищённые `/bookmarks`, `/history`, `/profile`, `/broadcasts/new` гостям не кэшируются.
 - Auth-redirect из SW пробрасывать в браузер; не возвращать offline-shell на
-  защищённый URL. Auth-страницы — network-first; после входа/смены
-  пользователя очищать `pages-auth-cache`, чтобы гостевая Premium не осталась.
+  защищённый URL. Все кэшируемые HTML-навигации (public и auth) — network-first
+  (таймаут 2,5 с → нормализованный кэш); после входа/смены пользователя очищать
+  `pages-auth-cache`, чтобы гостевая Premium не осталась.
 - Не кэшировать личные/подписочные API и админку.
 - `opfsAudioFileName` для версий.
 
@@ -243,7 +247,9 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - `requireAdmin`/full admin; published; validation.
 - R2 limits из `site_settings.uploads` (image/audio/video/document), magic; rollback; delete old.
-- Media library `/api/admin/r2/files`.
+- Media library `/api/admin/r2/files`; очистка осиротевших `avatars/` и `broadcasts/` старше 24 ч — `/api/admin/r2/orphans` (`requireFullAdmin`).
+- Удаление объектов в R2 управляется `R2_ALLOW_DELETE` (`false` по умолчанию вне production для защиты общих бакетов, `true` в production).
+- Замена/удаление обложек трансляций, пользовательских аватаров и медиа контента в `admin/content` — только с проверкой нормализованного ключа по всем таблицам БД (`deleteUnusedStorageMedia` / `maybeDeleteUnusedBroadcastCover` / `maybeDeleteUnusedAvatar`); прямой `deleteFromStorage` — только для отката свежезагруженного файла при ошибке валидации/БД.
 - Автосохранение (`$lib/actions/autosave`): формы с `use:enhance` не шлют
   `autosave-done`, поэтому in-flight снимается watchdog'ом; структурные правки
   (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`,
@@ -317,7 +323,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (365).
+- [ ] `pnpm test:unit` (379).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.

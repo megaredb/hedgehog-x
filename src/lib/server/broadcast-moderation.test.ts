@@ -48,3 +48,11 @@ test('protects broadcast host, admin, and author from mutes', () => {
 	assert.equal(isProtectedFromMute('u-3', 'author', 'host-1'), true);
 	assert.equal(isProtectedFromMute('u-4', 'user', 'host-1'), false);
 });
+
+test('handles null/undefined roles and hostUserId safely in mute/purge protection', () => {
+	assert.equal(isProtectedFromMute('host-1', undefined, 'host-1'), true);
+	assert.equal(isProtectedFromMute('adm-1', 'admin', null), true);
+	assert.equal(isProtectedFromMute('auth-1', 'author', null), true);
+	assert.equal(isProtectedFromMute('u-4', null, 'host-1'), false);
+	assert.equal(isProtectedFromMute('u-4', undefined, null), false);
+});

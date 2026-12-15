@@ -23,6 +23,7 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import { strings } from '$lib/constants/strings';
 	import {
 		Share2,
 		XCircle,
@@ -125,17 +126,19 @@
 
 	function compactNumber(value: number, full: boolean): string {
 		if (full) return formatStatNumber(value);
-		if (value >= 1_000_000) return `${formatStatNumber(value / 1_000_000)} м`;
-		if (value >= 1000) return `${formatStatNumber(value / 1000)}к`;
+		if (value >= 1_000_000)
+			return `${formatStatNumber(value / 1_000_000)} ${strings.volume.statMillionShort}`;
+		if (value >= 1000)
+			return `${formatStatNumber(value / 1000)}${strings.volume.statThousandShort}`;
 		return formatStatNumber(value);
 	}
 
 	function formatOverallTime(seconds: number, full: boolean): string {
 		const safe = Math.max(0, Math.floor(seconds));
-		if (safe < 60) return `${Math.floor(safe)} с`;
-		if (safe < 3600) return `${formatStatNumber(safe / 60)} мин`;
+		if (safe < 60) return `${Math.floor(safe)} ${strings.volume.statSecShort}`;
+		if (safe < 3600) return `${formatStatNumber(safe / 60)} ${strings.volume.statMinShort}`;
 		const hours = safe / 3600;
-		return `${compactNumber(hours, full)} ч`;
+		return `${compactNumber(hours, full)} ${strings.volume.statHourShort}`;
 	}
 
 	let isLightboxOpen = $state(false);
@@ -175,12 +178,14 @@
 	}
 
 	const availableVersions = $derived.by(() => {
-		const versions = [{ id: 'default', label: 'Новая версия' }];
+		const versions: Array<{ id: string; label: string }> = [
+			{ id: 'default', label: strings.books.newVersionLabel }
+		];
 		for (const version of chapterVersions) {
 			if (!version.versionId || versions.some((item) => item.id === version.versionId)) continue;
 			versions.push({
 				id: version.versionId,
-				label: version.versionId === 'old' ? 'Старая версия' : version.versionId
+				label: version.versionId === 'old' ? strings.books.oldVersionLabel : version.versionId
 			});
 		}
 		return versions;
@@ -410,7 +415,7 @@
 					class="relative cursor-pointer overflow-hidden rounded-2xl shadow-lg transition-transform duration-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary {isPlayingThisVolume
 						? 'scale-105 shadow-xl'
 						: 'group-hover:scale-102'}"
-					title="Нажмите, чтобы приблизить обложку"
+					title={strings.volume.zoomCoverTitle}
 				>
 					<BlurhashImage
 						src={volume.coverUrl}
@@ -430,7 +435,7 @@
 							class="flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md"
 						>
 							<ZoomIn class="h-3.5 w-3.5" />
-							<span>Увеличить</span>
+							<span>{strings.broadcasts.zoomInLabel}</span>
 						</div>
 					</div>
 
@@ -440,7 +445,7 @@
 							class="absolute top-2 left-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm backdrop-blur-md"
 						>
 							<Music class="h-3 w-3 animate-bounce text-primary" />
-							<span>ИГРАЕТ</span>
+							<span>{strings.volume.playingUpper}</span>
 						</div>
 					{/if}
 				</div>
@@ -461,20 +466,20 @@
 							variant="secondary"
 							class="border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
 						>
-							Завершен
+							{strings.volume.statusFinished}
 						</Badge>
 					{:else}
 						<Badge
 							variant="secondary"
 							class="border-amber-500/30 bg-amber-500/15 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
 						>
-							Выходит
+							{strings.volume.statusOngoing}
 						</Badge>
 					{/if}
 				</div>
 
 				<h1 class="text-2xl font-black tracking-tight text-foreground sm:text-3xl md:text-4xl">
-					{volume?.title || 'Загрузка...'}
+					{volume?.title || strings.common.loading}
 				</h1>
 
 				{#if volume?.description}
@@ -493,7 +498,7 @@
 							<BookOpen class="h-3.5 w-3.5 shrink-0 text-primary" />
 							<span class="font-semibold text-foreground">{chapters.length}</span>
 							<span class="text-muted-foreground"
-								>{pluralRu(chapters.length, 'глава', 'главы', 'глав')}</span
+								>{pluralRu(chapters.length, ...strings.books.chapterForms)}</span
 							>
 						</div>
 						<div
@@ -509,42 +514,44 @@
 						>
 							<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-emerald-500" />
 							<span class="font-semibold text-foreground">{listenedStats.percent}%</span>
-							<span class="text-muted-foreground">прослушано</span>
+							<span class="text-muted-foreground">{strings.volume.listenedStatusLabel}</span>
 						</div>
 						<button
 							type="button"
 							class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40 sm:min-h-0"
 							onclick={() => (showFullLikes = !showFullLikes)}
-							title={showFullLikes ? 'Показать сокращённо' : 'Показать полностью'}
+							title={showFullLikes ? strings.volume.showCompactTitle : strings.volume.showFullTitle}
 							aria-pressed={showFullLikes}
 						>
 							<!-- Visible label must stay inside the accessible name (WCAG 2.5.3). -->
-							<span class="sr-only">Всего лайков глав:</span>
+							<span class="sr-only">{strings.volume.totalLikesSr}</span>
 							<Heart class="h-3.5 w-3.5 shrink-0 text-rose-500" />
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? compactNumber(totalLikes, showFullLikes) : '—'}
 							</span>
 							<span class="text-muted-foreground">
 								{statsLoaded && !showFullLikes && totalLikes >= 1000
-									? 'лайков'
-									: pluralRu(Math.floor(totalLikes), 'лайк', 'лайка', 'лайков')}
+									? strings.volume.likeForms[2]
+									: pluralRu(Math.floor(totalLikes), ...strings.volume.likeForms)}
 							</span>
 						</button>
 						<button
 							type="button"
 							class="flex min-h-11 items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs transition hover:border-primary/40 sm:min-h-0"
 							onclick={() => (showFullTime = !showFullTime)}
-							title={'Общее время прослушивания тома (' +
-								(showFullTime ? 'показать сокращённо' : 'показать полностью') +
+							title={strings.volume.totalListeningTimePrefix +
+								(showFullTime
+									? strings.volume.showCompactTitle.toLowerCase()
+									: strings.volume.showFullTitle.toLowerCase()) +
 								')'}
 							aria-pressed={showFullTime}
 						>
-							<span class="sr-only">Всего прослушано:</span>
+							<span class="sr-only">{strings.volume.totalListenedSr}</span>
 							<Headphones class="h-3.5 w-3.5 shrink-0 text-primary" />
 							<span class="font-semibold text-foreground">
 								{statsLoaded ? formatOverallTime(totalListenedSeconds, showFullTime) : '—'}
 							</span>
-							<span class="text-muted-foreground">слушали</span>
+							<span class="text-muted-foreground">{strings.volume.listenedByListenersLabel}</span>
 						</button>
 						{#if defaultVolumeSizeBytes > 0}
 							<div
@@ -577,18 +584,18 @@
 							<Trash2 class="h-4 w-4" />
 							<span>
 								{defaultVolumeSizeBytes > 0
-									? `Удалить том (${formatBytes(defaultVolumeSizeBytes)})`
-									: 'Удалить скачанный том'}
+									? strings.volume.deleteVolumeWithSize(formatBytes(defaultVolumeSizeBytes))
+									: strings.volume.deleteDownloadedVolume}
 							</span>
 						{:else if isFullyDownloaded}
 							<DownloadIcon class="h-4 w-4 text-emerald-600" />
-							<span>Управление загрузками</span>
+							<span>{strings.volume.manageDownloadsBtn}</span>
 						{:else}
 							<DownloadIcon class="h-4 w-4" />
 							<span>
 								{defaultVolumeSizeBytes > 0
-									? `Скачать том (${formatBytes(defaultVolumeSizeBytes)})`
-									: 'Скачать весь том'}
+									? strings.volume.downloadVolumeWithSize(formatBytes(defaultVolumeSizeBytes))
+									: strings.volume.downloadAllVolumeBtn}
 							</span>
 						{/if}
 					</Button>
@@ -600,10 +607,10 @@
 					size="sm"
 					class="min-h-11 gap-1.5 text-muted-foreground hover:text-foreground sm:min-h-9"
 					onclick={handleShare}
-					aria-label="Поделиться томом или таймкодом"
+					aria-label={strings.volume.shareVolumeAria}
 				>
 					<Share2 class="h-4 w-4" />
-					<span>Поделиться</span>
+					<span>{strings.share.title}</span>
 				</Button>
 			</div>
 		</div>
@@ -613,8 +620,8 @@
 <!-- Volume download manager -->
 <BaseModal
 	bind:open={isDownloadModalOpen}
-	title="Загрузки тома"
-	description="Выберите версию для скачивания или удалите уже сохранённые версии с устройства."
+	title={strings.volume.volumeDownloadsTitle}
+	description={strings.volume.volumeDownloadsDesc}
 	widthClass="sm:max-w-lg"
 >
 	<div class="space-y-3 py-2">
@@ -630,7 +637,10 @@
 					<div>
 						<p class="text-sm font-semibold">{version.label}</p>
 						<p class="text-xs text-muted-foreground">
-							Скачано {downloaded.filter((item) => item.status === 'downloaded').length} из {total}
+							{strings.volume.downloadedCountOfTotal(
+								downloaded.filter((item) => item.status === 'downloaded').length,
+								total
+							)}
 							{#if sizeBytes > 0}
 								· {formatBytes(sizeBytes)}
 							{/if}
@@ -639,7 +649,7 @@
 					<div class="flex gap-2">
 						<Button size="sm" variant="outline" onclick={() => downloadVersion(version.id)}>
 							<DownloadIcon class="mr-1.5 h-3.5 w-3.5" />
-							Скачать
+							{strings.volume.downloadBtn}
 						</Button>
 						{#if downloaded.length > 0}
 							<Button
@@ -649,7 +659,7 @@
 								onclick={() => void manager.deleteVolumeVersion(volume?.id ?? '', version.id)}
 							>
 								<XCircle class="mr-1.5 h-3.5 w-3.5" />
-								Удалить
+								{strings.common.delete}
 							</Button>
 						{/if}
 					</div>
@@ -659,11 +669,13 @@
 	</div>
 
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (isDownloadModalOpen = false)}>Закрыть</Button>
-		<Button variant="outline" onclick={downloadAllVersions}>Скачать всё</Button>
+		<Button variant="outline" onclick={() => (isDownloadModalOpen = false)}
+			>{strings.common.close}</Button
+		>
+		<Button variant="outline" onclick={downloadAllVersions}>{strings.volume.downloadAllBtn}</Button>
 		{#if manager.downloads.some((item) => isDownloadInVolume(item) && item.status === 'downloaded')}
 			<Button variant="destructive" onclick={() => (isDeleteVolumeModalOpen = true)}>
-				Удалить всё
+				{strings.downloads.deleteAllBtn}
 			</Button>
 		{/if}
 	{/snippet}
@@ -671,12 +683,12 @@
 
 <ConfirmModal
 	bind:open={isDeleteVolumeModalOpen}
-	title="Удалить скачанный том?"
+	title={strings.volume.deleteDownloadedVolumeTitle}
 	description={volume
-		? `Все скачанные аудиофайлы тома «${volume.title}» будут удалены с этого устройства. Прогресс прослушивания сохранится.`
-		: 'Все скачанные аудиофайлы этого тома будут удалены с устройства.'}
-	confirmLabel="Удалить"
-	cancelLabel="Отмена"
+		? strings.volume.deleteDownloadedVolumeDesc(volume.title)
+		: strings.volume.deleteDownloadedVolumeFallbackDesc}
+	confirmLabel={strings.common.delete}
+	cancelLabel={strings.common.cancel}
 	destructive={true}
 	confirming={isDeletingVolume}
 	onConfirm={confirmDeleteVolumeDownloads}

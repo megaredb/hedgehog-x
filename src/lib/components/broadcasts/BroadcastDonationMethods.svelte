@@ -2,6 +2,7 @@
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
 	import type { SiteCryptoWallet, SiteSupportSettings } from '$lib/types/site';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		support: SiteSupportSettings;
@@ -21,7 +22,7 @@
 			class="block w-full text-left transition hover:brightness-105"
 			onclick={onTelegramDonate}
 		>
-			<span class="sr-only">Открыть Telegram-кошелёк</span>
+			<span class="sr-only">{strings.broadcasts.openTelegramWalletSr}</span>
 			<TelegramWalletCard />
 		</button>
 	{/if}
@@ -31,11 +32,13 @@
 			class="block w-full text-left transition hover:brightness-105"
 			onclick={() => onCryptoDonate(wallet)}
 		>
-			<span class="sr-only">Открыть QR-код кошелька</span>
+			<span class="sr-only">{strings.broadcasts.openWalletQrSr}</span>
 			<CryptoWalletCard {wallet} />
 		</button>
 	{/each}
 	{#if !(support.telegramWalletEnabled && support.telegramWalletAddress) && wallets.length === 0}
-		<p class="py-6 text-center text-xs text-muted-foreground">Реквизиты скоро появятся.</p>
+		<p class="py-6 text-center text-xs text-muted-foreground">
+			{strings.broadcasts.requisitesSoon}
+		</p>
 	{/if}
 </div>

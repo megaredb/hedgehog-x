@@ -1,4 +1,5 @@
 import { db } from '$lib/client/db';
+import strings from '$lib/constants/strings';
 import { likeService } from '$lib/client/services/likeService';
 import {
 	getMirrorPreference,
@@ -90,9 +91,9 @@ export function setStoredAutoAdvance(val: boolean): void {
  */
 export function formatBytes(bytes: number | null | undefined): string {
 	if (bytes === null || bytes === undefined || isNaN(bytes) || bytes <= 0) {
-		return '0 МБ';
+		return strings.helpers.zeroMb;
 	}
-	const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+	const units = strings.helpers.byteUnitsExtended;
 	let value = bytes;
 	let unitIndex = 0;
 
@@ -152,8 +153,8 @@ export async function fetchStorageEstimate(): Promise<StorageEstimateInfo> {
 	return {
 		usage: 0,
 		quota: 0,
-		formattedUsage: '0 МБ',
-		formattedQuota: '0 МБ',
+		formattedUsage: strings.helpers.zeroMb,
+		formattedQuota: strings.helpers.zeroMb,
 		percentage: 0
 	};
 }
@@ -175,8 +176,27 @@ export async function clearAppCache(
 	let clearedDownloadsCount = 0;
 
 	try {
-		// 1. Clear CacheStorage
+		// 1. Clear CacheStorage while preserving an active force-offline marker
+		let keepForceOffline = false;
+		try {
+			keepForceOffline =
+				typeof localStorage !== 'undefined' &&
+				localStorage.getItem('hedgehog:force-offline') === '1';
+		} catch {
+			// Ignore localStorage read errors
+		}
+
 		if (typeof caches !== 'undefined') {
+			if (!keepForceOffline) {
+				try {
+					const metaCache = await caches.open('offline-meta');
+					const marker = await metaCache.match('/__force-offline');
+					keepForceOffline = marker ? (await marker.json()) === true : false;
+				} catch {
+					// Ignore meta cache read errors
+				}
+			}
+
 			const keys = await caches.keys();
 			for (const key of keys) {
 				const deleted = await caches.delete(key);
@@ -184,6 +204,28 @@ export async function clearAppCache(
 					clearedCaches.push(key);
 				}
 			}
+
+			if (keepForceOffline) {
+				try {
+					const metaCache = await caches.open('offline-meta');
+					await metaCache.put(
+						'/__force-offline',
+						new Response(JSON.stringify(true), {
+							headers: { 'Content-Type': 'application/json' }
+						})
+					);
+				} catch {
+					// Ignore meta cache restore errors
+				}
+			}
+		}
+
+		try {
+			if (typeof localStorage !== 'undefined') {
+				localStorage.removeItem('hedgehog:offline-last-warm');
+			}
+		} catch {
+			// Ignore localStorage removal errors
 		}
 
 		// 2. Clear downloads from Dexie & OPFS if requested

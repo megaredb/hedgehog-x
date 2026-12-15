@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Play } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import { strings } from '$lib/constants/strings';
 
 	let {
 		book,
@@ -51,7 +52,7 @@
 				class="rounded-full px-8 text-base font-semibold shadow-lg shadow-primary/20"
 			>
 				<Play class="mr-2 h-5 w-5" />
-				Слушать
+				{strings.showcase.listenBtn}
 			</Button>
 		</div>
 	</div>

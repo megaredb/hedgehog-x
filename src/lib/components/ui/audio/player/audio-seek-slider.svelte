@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { cn } from '$lib/utils.js';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		value?: number; // 0–100
@@ -135,7 +136,7 @@
 			class="pointer-events-none absolute bottom-full left-0 z-[100] mb-1 w-max max-w-[16rem] -translate-x-1/2 rounded-md border border-amber-500/40 bg-popover px-2.5 py-1 text-left text-[11px] font-semibold break-words whitespace-normal text-popover-foreground shadow-lg"
 			style="left: clamp(8rem, {pct(hoverPercent)}, calc(100% - 8rem))"
 		>
-			{hoveredMarker.note || 'Закладка'}
+			{hoveredMarker.note || strings.player.bookmarkFallback}
 		</div>
 	{/if}
 

@@ -12,6 +12,9 @@ import {
 	audioContentTypeForExt,
 	videoContentTypeForExt,
 	resolveLocalUploadPath,
+	extractStorageKey,
+	isUserUploadKey,
+	parseR2DeleteAllowed,
 	StorageValidationError
 } from './r2';
 
@@ -114,5 +117,68 @@ describe('R2 & Image Processing Storage Service', { skip: r2Configured }, () => 
 		assert.strictEqual(audioContentTypeForExt('.html'), 'audio/mpeg');
 		assert.strictEqual(videoContentTypeForExt('.webm'), 'video/webm');
 		assert.strictEqual(videoContentTypeForExt('.svg'), 'video/mp4');
+	});
+});
+
+describe('R2 storage key extraction and user upload classification', () => {
+	it('classifies only avatars/ and broadcasts/ as user upload keys', () => {
+		assert.strictEqual(isUserUploadKey('avatars/u-1/photo.webp'), true);
+		assert.strictEqual(isUserUploadKey('broadcasts/covers/cover.webp'), true);
+		assert.strictEqual(isUserUploadKey('books/cover.webp'), false);
+		assert.strictEqual(isUserUploadKey('volumes/v-1.webp'), false);
+		assert.strictEqual(isUserUploadKey('illustrations/i-1.webp'), false);
+		assert.strictEqual(isUserUploadKey('site/hero.webp'), false);
+		assert.strictEqual(isUserUploadKey(''), false);
+		assert.strictEqual(isUserUploadKey('../avatars/u-1.webp'), false);
+	});
+
+	it('extracts valid keys from relative paths, local URLs, media proxy URLs, and allowed origins', () => {
+		const origins = new Set(['https://cdn.example.com', 'https://ru.cdn.example.com']);
+
+		assert.strictEqual(extractStorageKey('avatars/u-1/a.webp', origins), 'avatars/u-1/a.webp');
+		assert.strictEqual(
+			extractStorageKey('/uploads/broadcasts/c/cover.webp?v=1', origins),
+			'broadcasts/c/cover.webp'
+		);
+		assert.strictEqual(
+			extractStorageKey('/api/media/avatars/u-1/my%20avatar.webp#hash', origins),
+			'avatars/u-1/my avatar.webp'
+		);
+		assert.strictEqual(
+			extractStorageKey('https://cdn.example.com/broadcasts/1/cover%202.webp?proxy=1', origins),
+			'broadcasts/1/cover 2.webp'
+		);
+	});
+
+	it('rejects unknown origins, empty allowedOrigins for HTTP URLs, traversal, and control paths', () => {
+		const origins = new Set(['https://cdn.example.com']);
+
+		assert.strictEqual(extractStorageKey('https://evil.example.com/avatars/a.webp', origins), null);
+		assert.strictEqual(extractStorageKey('https://cdn.example.com/avatars/a.webp'), null);
+		assert.strictEqual(
+			extractStorageKey('https://cdn.example.com/avatars/a.webp', new Set()),
+			null
+		);
+		assert.strictEqual(extractStorageKey('../avatars/a.webp', origins), null);
+		assert.strictEqual(extractStorageKey('/uploads/../etc/passwd', origins), null);
+		assert.strictEqual(extractStorageKey('avatars\\u-1\\a.webp', origins), null);
+		assert.strictEqual(extractStorageKey('avatars/u-1/a\0.webp', origins), null);
+		assert.strictEqual(extractStorageKey('/static/avatars/a.webp', origins), null);
+	});
+
+	it('defaults R2 delete guard to false in dev and true in production, with env overrides', () => {
+		assert.strictEqual(parseR2DeleteAllowed(undefined, false), false);
+		assert.strictEqual(parseR2DeleteAllowed('', false), false);
+		assert.strictEqual(parseR2DeleteAllowed('invalid', false), false);
+		assert.strictEqual(parseR2DeleteAllowed(undefined, true), true);
+		assert.strictEqual(parseR2DeleteAllowed('', true), true);
+		assert.strictEqual(parseR2DeleteAllowed('invalid', true), true);
+
+		assert.strictEqual(parseR2DeleteAllowed('true', false), true);
+		assert.strictEqual(parseR2DeleteAllowed(' 1 ', false), true);
+		assert.strictEqual(parseR2DeleteAllowed('TRUE', false), true);
+		assert.strictEqual(parseR2DeleteAllowed('false', true), false);
+		assert.strictEqual(parseR2DeleteAllowed('0', true), false);
+		assert.strictEqual(parseR2DeleteAllowed('FALSE', true), false);
 	});
 });

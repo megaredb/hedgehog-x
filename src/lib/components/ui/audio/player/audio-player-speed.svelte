@@ -6,6 +6,7 @@
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -17,7 +18,7 @@
 
 	let speedPercent = $derived(Math.round(audioStore.playbackRate * 100));
 
-	const tooltipLabel = $derived(`Скорость ${speedPercent}%`);
+	const tooltipLabel = $derived(strings.player.speedTooltip(speedPercent));
 
 	function handleSliderChange(v: number) {
 		if (v === undefined) return;
@@ -57,8 +58,8 @@
 			<!-- Fast reset to 100% button -->
 			<button
 				type="button"
-				title="Сбросить скорость на 100%"
-				aria-label="Сбросить скорость на 100%"
+				title={strings.player.resetSpeed100}
+				aria-label={strings.player.resetSpeed100}
 				class="cursor-pointer font-mono text-xs tabular-nums transition-colors hover:text-primary"
 				onclick={resetSpeed}
 			>
@@ -70,7 +71,7 @@
 			<Slider
 				type="single"
 				orientation="vertical"
-				aria-label="Скорость воспроизведения"
+				aria-label={strings.player.playbackSpeedAria}
 				aria-valuetext={`${speedPercent}%`}
 				class={className}
 				max={200}

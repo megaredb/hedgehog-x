@@ -12,21 +12,21 @@
 | `.ts`                        |                           304 | `find src -name '*.ts'`                                          |
 | Строк `src/**/*.{ts,svelte}` |                        76 960 | `find src ... \| wc -l`                                          |
 | Страниц (`+page.svelte`)     |                            31 | `find src/routes -name '+page.svelte'`                           |
-| Файлов `+server.ts`          |                            41 | `find src/routes -name '+server.ts'`                             |
+| Файлов `+server.ts`          |                            42 | `find src/routes -name '+server.ts'`                             |
 | HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |     41 (37 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
 | Миграций                     |              55 (`0000–0054`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                       14 (v7) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                            11 | `SyncItem.action`                                                |
-| Unit-файлов                  |                            62 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                           365 | `node --import tsx --test "src/**/*.test.ts"`                    |
+| Unit-файлов                  |                            64 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                           379 | `node --import tsx --test "src/**/*.test.ts"`                    |
 | E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |     46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                            28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
 | UI-`.svelte`                 | 160 (28 каталогов, 27 barrel) | `find src/lib/components/ui -name '*.svelte'`                    |
 | Скриптов `package.json`      |                            27 | `Object.keys(scripts).length`                                    |
-| Переменных в `.env.example`  |                            46 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
+| Переменных в `.env.example`  |                            47 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
 | Файлов в `static/`           |                            27 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
@@ -113,7 +113,7 @@
 `admin/content`, `admin/errors`, `admin/site`, `admin/users`, `admin/users/integrations`,
 `admin/subscriptions`, `admin/[legacy]`; `books/[bookId]/+layout.ts`, `books/[bookId]/[volumeId]/+page.ts`.
 
-## 4. API (41 файл `+server.ts`)
+## 4. API (42 файла `+server.ts`)
 
 ### 4.1. Контент, пользователь, служебное
 
@@ -163,14 +163,16 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ### 4.3. Админ/интеграции
 
-| Метод и путь                           | Auth                                 | Назначение                                                                  |
-| -------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------- |
-| `GET /api/admin/integrations`          | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                           |
-| `GET /api/admin/r2/files`              | `requireAdmin`                       | Библиотека R2: type=image/audio/video/document, cursor, `maxBytes`          |
-| `POST /api/admin/r2/files`             | `requireAdmin`                       | Загрузка в R2; лимиты из `site_settings.uploads` (1–2048 МБ на тип)         |
-| `POST /api/telegram/webhook`           | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                             |
-| `POST /api/link-preview`               | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ |
-| `GET /api/chapters/[id]/illustrations` | нет (admin видит и неопубликованные) | Тайминги иллюстраций главы                                                  |
+| Метод и путь                           | Auth                                 | Назначение                                                                                        |
+| -------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/integrations`          | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                 |
+| `GET /api/admin/r2/files`              | `requireAdmin`                       | Библиотека R2: type=image/audio/video/document, cursor, `maxBytes`                                |
+| `POST /api/admin/r2/files`             | `requireAdmin`                       | Загрузка в R2; лимиты из `site_settings.uploads` (1–2048 МБ на тип)                               |
+| `GET /api/admin/r2/orphans`            | `requireFullAdmin`                   | Превью неиспользуемых файлов (`avatars/` и `broadcasts/`, старше 24 ч) в R2/локальном хранилище   |
+| `POST /api/admin/r2/orphans`           | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`avatars/` и `broadcasts/`, старше 24 ч); CSRF `isTrustedRequest` |
+| `POST /api/telegram/webhook`           | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                   |
+| `POST /api/link-preview`               | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                       |
+| `GET /api/chapters/[id]/illustrations` | нет (admin видит и неопубликованные) | Тайминги иллюстраций главы                                                                        |
 
 ### 4.1. Публичные ссылки на фрагменты (clips)
 
@@ -186,42 +188,43 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ## 5. Серверные модули
 
-| Файл                                | Ответственность                                                                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `src/hooks.server.ts`               | seed; auth → locals; блокировка аккаунта; `X-Robots-Tag`; rate limit admin/API; CSP/security; `recordAppError`; метрики |
-| `src/lib/server/auth.ts`            | better-auth: Telegram OIDC + Discord, `cookiePrefix`/`cookieDomain`, trusted proxy IP, linking, subscription hooks      |
-| `src/lib/server/auth-cookies.ts`    | Очистка и определение сессионных cookie с учётом `BETTER_AUTH_COOKIE_PREFIX` и `BETTER_AUTH_COOKIE_DOMAIN`              |
-| `src/lib/server/bookmark-id.ts`     | Проверка и безопасная перегенерация конфликтующих ID закладок при синхронизации                                         |
-| `src/lib/server/robots.ts`          | Генерация `/robots.txt` с учётом `DISALLOW_INDEXING`                                                                    |
-| `src/lib/server/error-logs.ts`      | Дедуплицированная запись серверных и клиентских ошибок в `app_error_logs` (`error-log-utils.ts` для чистых правил)      |
-| `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                                                        |
-| `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                                                         |
-| `db/schema.ts`                      | 37 доменных таблиц + relations                                                                                          |
-| `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                                                  |
-| `db/seed.ts`                        | 2 книги/4 тома/10 глав/4 иллюстрации; `published:true`                                                                  |
-| `db/errors.ts`                      | `isUniqueViolation` (23505)                                                                                             |
-| `broadcasts.ts`                     | Состояние live/replay, доступ, слушатели, чат, реакции, иллюстрации, прогресс, кэши                                     |
-| `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                                                    |
-| `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                                                      |
-| `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                                                              |
-| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                                                  |
-| `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                                                     |
-| `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                                                      |
-| `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                                                          |
-| `subscriptions/ledger.ts`           | `donorKey`, idempotency                                                                                                 |
-| `subscription-access.ts`            | `canCreateCommunityBroadcast` / `canManageCommunityBroadcast` с учётом срока подписки                                   |
-| `ton-address.ts`                    | Raw/friendly TON-адреса, валидация                                                                                      |
-| `site-content.ts`                   | Страницы about/support/community, переводчики, sanitize, defaults                                                       |
-| `crypto-donations.ts`               | Сканер TON-переводов на адреса поддержки → `donation_ledger`, memo → note                                               |
-| `site-settings.ts`                  | `site_settings` media/mirrors/uploads/features, direct URL                                                              |
-| `integrations/status.ts`            | Статус Telegram/Discord                                                                                                 |
-| `telegram/api.ts`, `discord/api.ts` | Bot API клиенты                                                                                                         |
-| `og-preview.ts`                     | SSRF-safe OG-парсер                                                                                                     |
-| `feedback.ts`                       | safe redirect                                                                                                           |
-| `storage/r2.ts`                     | R2, sharp/WebP/blurhash, media library, document, configurable maxBytes, delete                                         |
-| `metrics.ts`                        | Prometheus-счётчики                                                                                                     |
-| `analytics/stats.ts`                | Даты, ID, валидация                                                                                                     |
-| `logger.ts`                         | `createLogger`                                                                                                          |
+| Файл                                | Ответственность                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/hooks.server.ts`               | seed; auth → locals; блокировка аккаунта; `X-Robots-Tag`; rate limit admin/API; CSP/security; `recordAppError`; метрики                                      |
+| `src/lib/server/auth.ts`            | better-auth: Telegram OIDC + Discord, `cookiePrefix`/`cookieDomain`, trusted proxy IP, linking, subscription hooks                                           |
+| `src/lib/server/auth-cookies.ts`    | Очистка и определение сессионных cookie с учётом `BETTER_AUTH_COOKIE_PREFIX` и `BETTER_AUTH_COOKIE_DOMAIN`                                                   |
+| `src/lib/server/bookmark-id.ts`     | Проверка и безопасная перегенерация конфликтующих ID закладок при синхронизации                                                                              |
+| `src/lib/server/robots.ts`          | Генерация `/robots.txt` с учётом `DISALLOW_INDEXING`                                                                                                         |
+| `src/lib/server/error-logs.ts`      | Дедуплицированная запись серверных и клиентских ошибок в `app_error_logs` (`error-log-utils.ts` для чистых правил)                                           |
+| `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                                                                                             |
+| `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                                                                                              |
+| `db/schema.ts`                      | 37 доменных таблиц + relations                                                                                                                               |
+| `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                                                                                       |
+| `db/seed.ts`                        | 2 книги/4 тома/10 глав/4 иллюстрации; `published:true`                                                                                                       |
+| `db/errors.ts`                      | `isUniqueViolation` (23505)                                                                                                                                  |
+| `broadcasts.ts`                     | Состояние live/replay, доступ, слушатели, чат, реакции, иллюстрации, прогресс, кэши                                                                          |
+| `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                                                                                         |
+| `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                                                                                           |
+| `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                                                                                                   |
+| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                                                                                       |
+| `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                                                                                          |
+| `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                                                                                           |
+| `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                                                                                               |
+| `subscriptions/ledger.ts`           | `donorKey`, idempotency                                                                                                                                      |
+| `subscription-access.ts`            | `canCreateCommunityBroadcast` / `canManageCommunityBroadcast` с учётом срока подписки                                                                        |
+| `ton-address.ts`                    | Raw/friendly TON-адреса, валидация                                                                                                                           |
+| `site-content.ts`                   | Страницы about/support/community, переводчики, sanitize, defaults                                                                                            |
+| `crypto-donations.ts`               | Сканер TON-переводов на адреса поддержки → `donation_ledger`, memo → note                                                                                    |
+| `site-settings.ts`                  | `site_settings` media/mirrors/uploads/features, direct URL                                                                                                   |
+| `integrations/status.ts`            | Статус Telegram/Discord                                                                                                                                      |
+| `telegram/api.ts`, `discord/api.ts` | Bot API клиенты                                                                                                                                              |
+| `og-preview.ts`                     | SSRF-safe OG-парсер                                                                                                                                          |
+| `feedback.ts`                       | safe redirect                                                                                                                                                |
+| `storage/r2.ts`                     | R2, sharp/WebP/blurhash, media library, document, configurable maxBytes, delete                                                                              |
+| `storage/r2-orphans.ts`             | Проверка ссылок по нормализованному ключу (`deleteUnusedStorageMedia`), lifecycle аватаров/обложек трансляций и очистка осиротевших `avatars/`/`broadcasts/` |
+| `metrics.ts`                        | Prometheus-счётчики                                                                                                                                          |
+| `analytics/stats.ts`                | Даты, ID, валидация                                                                                                                                          |
+| `logger.ts`                         | `createLogger`                                                                                                                                               |
 
 ## 6. Клиентские модули
 
@@ -501,7 +504,7 @@ route `/robots.txt`).
 
 ## 15. Тесты и CI
 
-- Unit: 62 файла, 365 тестов; см. TESTING.
+- Unit: 64 файла, 379 тестов; см. TESTING.
 - E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright

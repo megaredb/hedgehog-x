@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { Bell, MessageCircle, Sparkles, ExternalLink } from '@lucide/svelte';
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 
@@ -41,7 +42,7 @@
 	<!-- Social networks grid -->
 	{#if socialLinks.length > 0}
 		<div>
-			<h2 class="mb-4 text-xl font-bold tracking-tight">Наши каналы и площадки</h2>
+			<h2 class="mb-4 text-xl font-bold tracking-tight">{strings.community.channelsHeading}</h2>
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each socialLinks as item, itemIndex (`${item.url}-${item.title}-${itemIndex}`)}
 					<a
@@ -80,7 +81,7 @@
 	{#if benefits.length > 0}
 		<div class="rounded-2xl border border-border/60 bg-muted/20 p-6 sm:p-8">
 			<h2 class="mb-6 text-center text-xl font-bold tracking-tight sm:text-left">
-				Почему стоит подписаться?
+				{strings.community.whyJoinHeading}
 			</h2>
 			<div class="grid grid-cols-1 gap-6 sm:grid-cols-3">
 				{#each benefits as benefit, benefitIndex (`${benefit.title}-${benefitIndex}`)}

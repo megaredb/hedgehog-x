@@ -15,6 +15,7 @@
 		UploadCloud
 	} from '@lucide/svelte';
 	import type { MediaLibraryFile, MediaType } from '$lib/server/storage/r2';
+	import strings from '$lib/constants/strings';
 
 	interface Props {
 		open?: boolean;
@@ -41,21 +42,21 @@
 
 	const typeLabel = $derived(
 		type === 'image'
-			? 'изображение'
+			? strings.admin.r2TypeImage
 			: type === 'audio'
-				? 'аудио'
+				? strings.admin.r2TypeAudio
 				: type === 'video'
-					? 'видео'
-					: 'документ'
+					? strings.admin.r2TypeVideo
+					: strings.admin.r2TypeDocument
 	);
 	const title = $derived(
 		type === 'image'
-			? 'Выбрать изображение'
+			? strings.admin.r2PickImageTitle
 			: type === 'audio'
-				? 'Выбрать аудио'
+				? strings.admin.r2PickAudioTitle
 				: type === 'video'
-					? 'Выбрать видео'
-					: 'Выбрать документ'
+					? strings.admin.r2PickVideoTitle
+					: strings.admin.r2PickDocumentTitle
 	);
 	const accept = $derived(
 		type === 'image'
@@ -96,13 +97,13 @@
 			const query = `type=${encodeURIComponent(type)}${!reset && cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 			const res = await fetch('/api/admin/r2/files?' + query, { cache: 'no-store' });
 			const payload = await res.json().catch(() => null);
-			if (!res.ok) throw new Error(payload?.message ?? 'Не удалось загрузить список файлов');
+			if (!res.ok) throw new Error(payload?.message ?? strings.admin.r2LoadListError);
 			if (id !== requestId) return;
 			files = reset ? payload.files : [...files, ...payload.files];
 			cursor = payload.nextCursor ?? null;
 			if (typeof payload.maxBytes === 'number') maxBytes = payload.maxBytes;
 		} catch (e) {
-			if (id === requestId) error = e instanceof Error ? e.message : 'Не удалось загрузить файлы';
+			if (id === requestId) error = e instanceof Error ? e.message : strings.admin.r2LoadFilesError;
 		} finally {
 			if (id === requestId) loading = false;
 		}
@@ -118,13 +119,13 @@
 			form.set('file', file);
 			const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
 			const payload = await res.json().catch(() => null);
-			if (!res.ok) throw new Error(payload?.message ?? 'Не удалось загрузить файл');
+			if (!res.ok) throw new Error(payload?.message ?? strings.admin.r2UploadFileError);
 			const uploaded = payload.file as MediaLibraryFile;
 			files = [uploaded, ...files.filter((item) => item.key !== uploaded.key)];
 			onSelect(uploaded);
 			open = false;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Не удалось загрузить файл';
+			error = e instanceof Error ? e.message : strings.admin.r2UploadFileError;
 		} finally {
 			uploading = false;
 			if (fileInput) fileInput.value = '';
@@ -139,10 +140,10 @@
 	}
 
 	function formatBytes(bytes: number): string {
-		if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
+		if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${strings.admin.r2BytesUnit}`;
 		const mb = bytes / (1024 * 1024);
-		if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' МБ';
-		return Math.max(1, Math.round(bytes / 1024)) + ' КБ';
+		if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' ' + strings.admin.r2MegabytesUnit;
+		return Math.max(1, Math.round(bytes / 1024)) + ' ' + strings.admin.r2KilobytesUnit;
 	}
 
 	function formatDate(value: string | null): string {
@@ -155,12 +156,7 @@
 	}
 </script>
 
-<BaseModal
-	bind:open
-	{title}
-	description="Все папки R2 storage. Ключи плоские: папка — это часть ключа. Выберите файл, загрузите новый или перетащите его в окно."
-	widthClass="sm:max-w-4xl"
->
+<BaseModal bind:open {title} description={strings.admin.r2ModalDesc} widthClass="sm:max-w-4xl">
 	<div class="space-y-4">
 		<button
 			type="button"
@@ -181,12 +177,14 @@
 		>
 			{#if uploading}
 				<Loader2 class="h-7 w-7 animate-spin text-primary" />
-				<span class="text-sm font-medium">Загружаем в R2 storage…</span>
+				<span class="text-sm font-medium">{strings.admin.r2UploadingProgress}</span>
 			{:else}
 				<UploadCloud class="h-7 w-7 text-primary" />
-				<span class="text-sm font-medium">Загрузить {typeLabel} в R2 storage</span>
+				<span class="text-sm font-medium"
+					>{strings.admin.r2UploadPrefix}{typeLabel}{strings.admin.r2UploadSuffix}</span
+				>
 				<span class="text-[11px] text-muted-foreground">
-					Нажмите, чтобы выбрать на устройстве, или перетащите файл сюда
+					{strings.admin.r2DropzoneHint}
 				</span>
 				<span class="text-[10px] text-muted-foreground">
 					{type === 'image'
@@ -197,7 +195,7 @@
 								? 'WebM, MP4, MOV, M4V'
 								: 'PDF, DOCX, XLSX, PPTX, ZIP'}
 					{#if maxBytes}
-						· до {formatBytes(maxBytes)}{/if}
+						{strings.admin.r2MaxSizePrefix}{formatBytes(maxBytes)}{/if}
 				</span>
 			{/if}
 		</button>
@@ -227,33 +225,35 @@
 				/>
 				<Input
 					class="h-8 pl-8 text-xs"
-					placeholder="Поиск по загруженным файлам"
+					placeholder={strings.admin.r2SearchPlaceholder}
 					bind:value={search}
 				/>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => loadFiles(true)} disabled={loading}>
-				{loading ? 'Обновляем…' : 'Обновить'}
+				{loading ? strings.admin.r2Refreshing : strings.admin.r2RefreshBtn}
 			</Button>
 		</div>
 
-		<div class="max-h-[45vh] min-h-40 overflow-y-auto rounded-xl border border-border/50">
+		<div
+			class="max-h-[45vh] min-h-40 overflow-y-auto overscroll-contain rounded-xl border border-border/50"
+		>
 			{#if loading && files.length === 0}
 				<div
 					class="flex flex-col items-center justify-center gap-2 p-10 text-xs text-muted-foreground"
 				>
 					<Loader2 class="h-5 w-5 animate-spin" />
-					Загружаем файлы…
+					{strings.admin.r2LoadingFiles}
 				</div>
 			{:else if filteredFiles.length === 0}
 				<div class="flex flex-col items-center justify-center gap-2 p-10 text-center">
 					<HardDrive class="h-7 w-7 text-muted-foreground/50" />
-					<p class="text-sm font-medium">Файлы не найдены</p>
+					<p class="text-sm font-medium">{strings.admin.r2FilesNotFound}</p>
 					<p class="text-[11px] text-muted-foreground">
-						{search ? 'Попробуйте другой запрос.' : 'Загрузите первый файл в R2 storage.'}
+						{search ? strings.admin.r2TryOtherQuery : strings.admin.r2UploadFirstFile}
 					</p>
 					{#if cursor && !search}
 						<Button variant="outline" size="sm" onclick={() => loadFiles(false)} disabled={loading}>
-							{loading ? 'Ищем…' : 'Искать дальше'}
+							{loading ? strings.admin.r2Searching : strings.admin.r2SearchFurther}
 						</Button>
 					{/if}
 				</div>
@@ -317,7 +317,7 @@
 							onclick={() => loadFiles(false)}
 							disabled={loading}
 						>
-							{loading ? 'Загружаем…' : 'Показать ещё файлы'}
+							{loading ? strings.admin.r2LoadingMore : strings.admin.r2ShowMoreFiles}
 						</Button>
 					</div>
 				{/if}
@@ -326,7 +326,9 @@
 
 		{#if multiple}
 			<div class="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
-				<p class="text-xs text-muted-foreground">Выбрано: {selectedKeys.length}</p>
+				<p class="text-xs text-muted-foreground">
+					{strings.admin.r2SelectedCountPrefix}{selectedKeys.length}
+				</p>
 				<Button
 					size="sm"
 					disabled={selectedKeys.length === 0}
@@ -335,7 +337,7 @@
 						open = false;
 					}}
 				>
-					Добавить выбранные
+					{strings.admin.r2AddSelectedBtn}
 				</Button>
 			</div>
 		{/if}

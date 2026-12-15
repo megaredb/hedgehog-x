@@ -1,6 +1,7 @@
 /**
  * Pure helpers for volume, chapter, and timestamp sharing.
  */
+import { strings } from '$lib/constants/strings';
 
 export interface BuildShareUrlParams {
 	origin?: string;
@@ -109,7 +110,7 @@ export function buildShareText(params: BuildShareTextParams): string {
 	} else if (book) {
 		lines.push(`🎧 ${book}`);
 	} else {
-		lines.push('🎧 Аудиокнига на Hedgehog X');
+		lines.push(strings.share.msgFallbackTitle);
 	}
 
 	const chapter = params.chapterTitle?.trim();
@@ -117,7 +118,7 @@ export function buildShareText(params: BuildShareTextParams): string {
 	if (chapter) {
 		lines.push(`📖 ${chapter}`);
 	} else if (chapterNum != null) {
-		lines.push(`📖 Глава ${chapterNum}`);
+		lines.push(strings.share.msgChapterPrefix(chapterNum));
 	}
 
 	if (
@@ -126,7 +127,7 @@ export function buildShareText(params: BuildShareTextParams): string {
 		params.timestamp > 0 &&
 		isFinite(params.timestamp)
 	) {
-		lines.push(`⏱ Таймкод: ${formatShareTime(params.timestamp)}`);
+		lines.push(strings.share.msgTimestampPrefix(formatShareTime(params.timestamp)));
 	}
 
 	lines.push(params.url);

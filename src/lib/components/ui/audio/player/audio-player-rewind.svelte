@@ -5,6 +5,7 @@
 	import { cn } from '$lib/utils.js';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -20,7 +21,9 @@
 	const isDisabled = $derived(
 		!audioStore.currentTrack || audioStore.currentTime <= 0 || isLiveStream
 	);
-	const tooltipLabel = $derived(isLiveStream ? 'Недоступно для прямого эфира' : 'Перемотать назад');
+	const tooltipLabel = $derived(
+		isLiveStream ? strings.player.unavailableInLive : strings.player.rewind
+	);
 
 	function handleClick() {
 		if (!isLiveStream) {

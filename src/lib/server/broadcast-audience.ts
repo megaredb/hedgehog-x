@@ -8,6 +8,7 @@ import { setBoundedCache } from './broadcast-cache';
 function mapParticipantRow(row: {
 	id: string;
 	name: string;
+	role: string | null;
 	customName: string | null;
 	image: string | null;
 	customAvatar: string | null;
@@ -17,6 +18,7 @@ function mapParticipantRow(row: {
 	return {
 		id: row.id,
 		name: sanitizeDisplayName(row.customName?.trim() || row.name),
+		role: row.role ?? 'user',
 		image: row.customAvatar?.trim() || row.image || row.telegramAvatar || row.discordAvatar || null
 	};
 }
@@ -50,7 +52,12 @@ export async function activeListenerCount(broadcastId: string, now = new Date())
 	return value;
 }
 
-export type BroadcastParticipant = { id: string; name: string; image: string | null };
+export type BroadcastParticipant = {
+	id: string;
+	name: string;
+	role: string;
+	image: string | null;
+};
 
 export async function activeBroadcastParticipants(
 	broadcastId: string,
@@ -61,6 +68,7 @@ export async function activeBroadcastParticipants(
 		.select({
 			id: user.id,
 			name: user.name,
+			role: user.role,
 			customName: user.customName,
 			image: user.image,
 			customAvatar: user.customAvatar,
@@ -88,6 +96,7 @@ export async function broadcastViewerParticipants(
 		.select({
 			id: user.id,
 			name: user.name,
+			role: user.role,
 			customName: user.customName,
 			image: user.image,
 			customAvatar: user.customAvatar,
@@ -100,6 +109,7 @@ export async function broadcastViewerParticipants(
 		.groupBy(
 			user.id,
 			user.name,
+			user.role,
 			user.customName,
 			user.image,
 			user.customAvatar,

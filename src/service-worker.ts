@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import type { WorkboxPlugin } from 'workbox-core';
 import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
@@ -74,43 +75,49 @@ declare let self: ServiceWorkerGlobalScope;
 // NavigationRoute can silently fall through to the network in standalone iOS.
 const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a href="/settings">Открыть настройки</a></body></html>`;
 
-// PWA-only forced offline mode: every non-navigation request is resolved from
-// Cache Storage (or fails with 503) without touching the network.
-self.addEventListener('fetch', (event) => {
-	if (event.request.mode === 'navigate') return;
-	if (forceOfflineLoaded) {
-		if (!forceOffline) return;
-		event.respondWith(offlineResponse(event.request));
-		return;
+// Forced offline mode plugin for Workbox routes: cached assets stay readable
+// and cache misses abort without touching the network.
+const forceOfflinePlugin: WorkboxPlugin = {
+	requestWillFetch: async ({ request }) => {
+		if (await loadForceOffline()) {
+			throw new Error('force-offline');
+		}
+		return request;
+	},
+	handlerDidError: async ({ request }) => {
+		if (await loadForceOffline()) {
+			return offlineResponse(request);
+		}
+		return undefined;
 	}
-	event.respondWith(
-		(async () => {
-			const forced = await loadForceOffline();
-			if (forced) return offlineResponse(event.request);
-			try {
-				const cached = await caches.match(event.request);
-				if (
-					cached &&
-					event.request.method === 'GET' &&
-					event.request.url.startsWith(`${self.location.origin}/_app/immutable/`)
-				) {
-					return cached;
-				}
-			} catch {
-				// Fall through to network fetch.
-			}
-			return fetch(event.request);
-		})()
-	);
-});
+};
+
+const passThroughOrForceOffline = async ({ request }: { request: Request }) => {
+	if (await loadForceOffline()) {
+		return offlineResponse(request);
+	}
+	return fetch(request);
+};
 
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode !== 'navigate') return;
 	const url = new URL(event.request.url);
-	if (url.origin !== self.location.origin || !isNavigationCacheable(url.pathname)) return;
+	if (url.origin !== self.location.origin) return;
+	if (!isNavigationCacheable(url.pathname)) {
+		if (forceOfflineLoaded && forceOffline) {
+			event.respondWith(
+				new Response(offlineDocument, {
+					headers: { 'Content-Type': 'text/html; charset=utf-8' },
+					status: 503
+				})
+			);
+		}
+		return;
+	}
 
 	const isAuthNavigation = isAuthPage(url.pathname);
 	const cacheName = isAuthNavigation ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
+	const cacheKey = new Request(url.origin + url.pathname);
 	event.respondWith(
 		(async () => {
 			const forced = await loadForceOffline();
@@ -132,7 +139,10 @@ self.addEventListener('fetch', (event) => {
 						});
 					}
 					if (response.ok) {
-						await cache.put(event.request, response.clone());
+						const contentType = response.headers.get('content-type') ?? '';
+						if (contentType.includes('text/html')) {
+							await cache.put(cacheKey, response.clone());
+						}
 						return response;
 					}
 					// Gateway/upstream failures fall back to offline cache or offline shell.
@@ -149,9 +159,9 @@ self.addEventListener('fetch', (event) => {
 				return null;
 			};
 
-			// Auth pages must be network-first: a guest /subscription page can be
-			// cached in the auth cache, and serving it cache-first after login would
-			// leave the user on the guest layout.
+			// Auth and public pages are network-first: stale HTML never masks fresh
+			// releases or auth changes, while cached documents remain available
+			// offline or on 2.5s timeout / gateway failures.
 			// Never serve cached HTML whose SvelteKit chunks are not known to be
 			// cached: hydration would fail and the client would reload in a loop.
 			// In forced offline mode every cached page is considered usable: the
@@ -161,18 +171,11 @@ self.addEventListener('fetch', (event) => {
 			const canUseCachedDocument = (pathname: string) =>
 				forced || pathname === '/settings' || isPageAppReady(pathname);
 
-			if (!isAuthNavigation) {
-				const cached = await cache.match(event.request, { ignoreSearch: true });
-				if (cached?.ok && (await canUseCachedDocument(url.pathname))) {
-					if (!forced) event.waitUntil(fetchFromNetwork().catch(() => {}));
-					return cached;
-				}
-			}
-
 			const fresh = forced ? null : await fetchFromNetwork();
 			if (fresh) return fresh;
 
-			const cached = await cache.match(event.request, { ignoreSearch: true });
+			const cached =
+				(await cache.match(cacheKey)) ?? (await cache.match(event.request, { ignoreSearch: true }));
 			if (cached?.ok && (await canUseCachedDocument(url.pathname))) return cached;
 
 			return new Response(offlineDocument, {
@@ -197,6 +200,7 @@ registerRoute(
 	new CacheFirst({
 		cacheName: 'app-assets',
 		plugins: [
+			forceOfflinePlugin,
 			new CacheableResponsePlugin({ statuses: [200] }),
 			new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 })
 		]
@@ -211,6 +215,7 @@ registerRoute(
 	new CacheFirst({
 		cacheName: VIDEO_CACHE,
 		plugins: [
+			forceOfflinePlugin,
 			new CacheableResponsePlugin({ statuses: [0, 200] }),
 			new ExpirationPlugin({ maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 })
 		]
@@ -224,6 +229,7 @@ registerRoute(
 	new CacheFirst({
 		cacheName: 'image-cache',
 		plugins: [
+			forceOfflinePlugin,
 			new CacheableResponsePlugin({ statuses: [0, 200] }),
 			new ExpirationPlugin({
 				maxEntries: 200,
@@ -251,12 +257,21 @@ registerRoute(
 	new CacheFirst({
 		cacheName: 'audio-cache',
 		plugins: [
+			forceOfflinePlugin,
 			new CacheableResponsePlugin({ statuses: [200] }),
 			new RangeRequestsPlugin(), // Critical for media seeking on iOS/Safari
 			new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 30 * 24 * 60 * 60 })
 		]
 	})
 );
+
+for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
+	registerRoute(
+		({ request }) => request.mode !== 'navigate' && (!forceOfflineLoaded || forceOffline),
+		passThroughOrForceOffline,
+		method
+	);
+}
 
 // 4. Instant activation and root page pre-warming
 // Do not take over an open page silently: the client asks the waiting worker
@@ -275,8 +290,10 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			await self.clients.claim();
-			// A new build changes chunk URLs, so old readiness markers are unsafe.
+			// A new build changes chunk URLs, so old readiness markers and cached HTML
+			// pages are unsafe across deploys.
 			await clearAppReady();
+			await Promise.all([caches.delete(PUBLIC_PAGE_CACHE), caches.delete(AUTH_PAGE_CACHE)]);
 			await loadForceOffline();
 			const keep = new Set([
 				'pages-cache',

@@ -64,9 +64,9 @@
 	let payment = $state<PaymentData>({
 		qrValue: '',
 		copyValue: '',
-		copyLabel: 'Копировать',
-		title: 'QR-код',
-		hint: 'Скопируйте значение или сканируйте QR-код.',
+		copyLabel: strings.broadcasts.qrCopyLabel,
+		title: strings.broadcasts.qrTitle,
+		hint: strings.broadcasts.qrHint,
 		colorFrom: '#0b84ff',
 		colorTo: '#087cf5',
 		accent: '#55b7ff'
@@ -87,9 +87,9 @@
 		payment = {
 			qrValue: support.telegramWalletAddress,
 			copyValue: support.telegramWalletAddress,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: 'Telegram',
-			hint: 'Скопируйте этот адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrAddressHint,
 			colorFrom: telegramColors.from,
 			colorMid: telegramColors.mid,
 			colorEnd: telegramColors.end,
@@ -106,9 +106,9 @@
 		payment = {
 			qrValue: wallet.address,
 			copyValue: wallet.address,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: CRYPTO_NETWORK_LABELS[wallet.network],
-			hint: 'Скопируйте адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrWalletHint,
 			colorFrom: wallet.colorFrom || palette.card,
 			colorMid: wallet.colorMid || palette.card,
 			colorTo: wallet.colorTo || palette.card,
@@ -127,9 +127,9 @@
 		payment = {
 			qrValue: card.payUrl || card.number,
 			copyValue: card.number,
-			copyLabel: 'Копировать номер карты',
-			title: card.label || 'Банковская карта',
-			hint: 'Скопируйте номер карты или сканируйте QR-код.',
+			copyLabel: strings.support.copyCardLabel,
+			title: card.label || strings.support.bankCardFallback,
+			hint: strings.support.copyCardHint,
 			colorFrom: card.colorFrom || '#0f172a',
 			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
@@ -182,7 +182,7 @@
 					</div>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-semibold text-foreground">Telegram</p>
-						<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+						<p class="truncate text-[11px] text-muted-foreground">{strings.support.openQrLabel}</p>
 					</div>
 				</button>
 			{/if}
@@ -205,7 +205,7 @@
 								{card.label}
 							</p>
 							<p class="truncate font-mono text-[11px] text-muted-foreground">
-								{card.number || 'Открыть QR-код'}
+								{card.number || strings.support.openQrLabel}
 							</p>
 						</div>
 					</button>
@@ -228,7 +228,9 @@
 							<p class="truncate text-xs font-semibold text-foreground">
 								{CRYPTO_NETWORK_LABELS[wallet.network]}
 							</p>
-							<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+							<p class="truncate text-[11px] text-muted-foreground">
+								{strings.support.openQrLabel}
+							</p>
 						</div>
 					</button>
 				{/if}
@@ -286,7 +288,7 @@
 						onclick={openTelegramWallet}
 						class="group block w-full text-left transition hover:brightness-105"
 					>
-						<span class="sr-only">Открыть Telegram-кошелёк</span>
+						<span class="sr-only">{strings.broadcasts.openTelegramWalletSr}</span>
 						<TelegramWalletCard />
 					</button>
 				</section>
@@ -306,7 +308,7 @@
 									onclick={() => openWallet(wallet)}
 									class="block w-full text-left transition hover:brightness-105"
 								>
-									<span class="sr-only">Открыть QR-код кошелька</span>
+									<span class="sr-only">{strings.broadcasts.openWalletQrSr}</span>
 									<CryptoWalletCard {wallet} />
 								</button>
 							{/if}
@@ -335,7 +337,9 @@
 										type="button"
 										class="absolute inset-0 z-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 										onclick={() => openBankCard(card)}
-										aria-label={`Открыть QR-код: ${card.label || 'Банковская карта'}`}
+										aria-label={strings.support.openQrCardAria(
+											card.label || strings.support.bankCardFallback
+										)}
 									></button>
 									<div
 										class="pointer-events-none relative z-10 flex items-start justify-between gap-3"
@@ -353,9 +357,9 @@
 												class="pointer-events-auto relative z-20 mt-1 block max-w-full cursor-pointer truncate text-left font-mono text-[13px] tracking-[0.05em] whitespace-nowrap text-white select-all sm:text-[14px] xl:text-[15px]"
 												onclick={() => copyCardNumber(card.number)}
 											>
-												<span class="sr-only">Скопировать номер карты</span>
+												<span class="sr-only">{strings.support.copyCardLabel}</span>
 												{#if copiedCard === card.number}
-													Скопировано
+													{strings.support.copied}
 												{:else}
 													{card.number}
 												{/if}

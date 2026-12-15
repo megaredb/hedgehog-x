@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { BookOpen, Layers, ListMusic } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	export interface PickerVersion {
 		versionId: string;
@@ -44,7 +45,9 @@
 	function volumeLabel(volume: PickerVolume): string {
 		return (
 			volume.displayLabel?.trim() ||
-			(volume.volumeNumber != null ? `Том ${volume.volumeNumber}` : 'Без номера')
+			(volume.volumeNumber != null
+				? strings.broadcasts.volumeNumberLabel(volume.volumeNumber)
+				: strings.broadcasts.noNumberLabel)
 		);
 	}
 
@@ -108,7 +111,9 @@
 	function formatDuration(seconds: number): string {
 		const safe = Math.max(0, Math.floor(seconds));
 		const minutes = Math.floor(safe / 60);
-		return minutes > 0 ? `${minutes} мин` : `${safe} сек`;
+		return minutes > 0
+			? strings.broadcasts.durationMinShort(minutes)
+			: strings.broadcasts.durationSecShort(safe);
 	}
 </script>
 
@@ -116,9 +121,10 @@
 	<div class="grid gap-3 sm:grid-cols-3">
 		<div class="min-w-0">
 			<p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-				<BookOpen class="h-3.5 w-3.5" /> Книга
+				<BookOpen class="h-3.5 w-3.5" />
+				{strings.broadcasts.bookLabel}
 			</p>
-			<div class="max-h-52 space-y-1 overflow-y-auto pr-1">
+			<div class="max-h-52 space-y-1 overflow-y-auto overscroll-contain pr-1">
 				{#each books as book (book.id)}
 					<button
 						type="button"
@@ -136,21 +142,22 @@
 						<span class="min-w-0">
 							<span class="block truncate text-xs font-medium">{book.title}</span>
 							<span class="block text-[10px] text-muted-foreground">
-								{book.volumes.length} томов
+								{strings.broadcasts.volumesCount(book.volumes.length)}
 							</span>
 						</span>
 					</button>
 				{:else}
-					<p class="p-2 text-xs text-muted-foreground">Нет книг</p>
+					<p class="p-2 text-xs text-muted-foreground">{strings.broadcasts.noBooks}</p>
 				{/each}
 			</div>
 		</div>
 
 		<div class="min-w-0">
 			<p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-				<Layers class="h-3.5 w-3.5" /> Том
+				<Layers class="h-3.5 w-3.5" />
+				{strings.broadcasts.volumeLabel}
 			</p>
-			<div class="max-h-52 space-y-1 overflow-y-auto pr-1">
+			<div class="max-h-52 space-y-1 overflow-y-auto overscroll-contain pr-1">
 				{#if activeBook}
 					{#each activeBook.volumes as volume (volume.id)}
 						<button
@@ -165,23 +172,24 @@
 								{volumeLabel(volume)}
 							</span>
 							<span class="block truncate text-[10px] text-muted-foreground">
-								{volume.title} · {volume.chapters.length} глав
+								{volume.title} · {strings.broadcasts.chaptersCount(volume.chapters.length)}
 							</span>
 						</button>
 					{:else}
-						<p class="p-2 text-xs text-muted-foreground">В книге нет томов</p>
+						<p class="p-2 text-xs text-muted-foreground">{strings.broadcasts.noVolumesInBook}</p>
 					{/each}
 				{:else}
-					<p class="p-2 text-xs text-muted-foreground">Сначала выберите книгу</p>
+					<p class="p-2 text-xs text-muted-foreground">{strings.broadcasts.selectBookFirst}</p>
 				{/if}
 			</div>
 		</div>
 
 		<div class="min-w-0">
 			<p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-				<ListMusic class="h-3.5 w-3.5" /> Глава
+				<ListMusic class="h-3.5 w-3.5" />
+				{strings.broadcasts.chapterLabel}
 			</p>
-			<div class="max-h-52 space-y-1 overflow-y-auto pr-1">
+			<div class="max-h-52 space-y-1 overflow-y-auto overscroll-contain pr-1">
 				{#if activeVolume}
 					{#each activeVolume.chapters as chapter (chapter.id)}
 						<button
@@ -200,10 +208,12 @@
 							</span>
 						</button>
 					{:else}
-						<p class="p-2 text-xs text-muted-foreground">Нет опубликованных глав</p>
+						<p class="p-2 text-xs text-muted-foreground">
+							{strings.broadcasts.noPublishedChapters}
+						</p>
 					{/each}
 				{:else}
-					<p class="p-2 text-xs text-muted-foreground">Сначала выберите том</p>
+					<p class="p-2 text-xs text-muted-foreground">{strings.broadcasts.selectVolumeFirst}</p>
 				{/if}
 			</div>
 		</div>
@@ -211,7 +221,9 @@
 
 	{#if selectedChapter && availableVersions.length > 0}
 		<div class="mt-3 border-t border-border/50 pt-2">
-			<p class="text-[11px] font-semibold text-muted-foreground">Версия озвучки</p>
+			<p class="text-[11px] font-semibold text-muted-foreground">
+				{strings.broadcasts.voiceVersionHeading}
+			</p>
 			<div class="mt-1.5 flex flex-wrap gap-1.5">
 				<button
 					type="button"
@@ -220,7 +232,7 @@
 						: 'border-border text-muted-foreground hover:border-primary/50'}"
 					onclick={() => (selectedVersionId = 'default')}
 				>
-					Оригинал · {formatDuration(selectedChapter.durationSeconds)}
+					{strings.broadcasts.originalVersion} · {formatDuration(selectedChapter.durationSeconds)}
 				</button>
 				{#each availableVersions as version (version.versionId)}
 					<button
@@ -247,12 +259,13 @@
 
 	<p class="mt-2 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
 		{#if selectedChapter && activeVolume && activeBook}
-			Выбрано: <span class="text-foreground"
+			{strings.broadcasts.selectedLabel}
+			<span class="text-foreground"
 				>{activeBook.title} · {volumeLabel(activeVolume)} ·
 				{selectedChapter.title}{selectedVersionMeta ? ` · ${selectedVersionMeta.label}` : ''}</span
 			>
 		{:else}
-			Выберите книгу, том и главу — без этого создать трансляцию нельзя.
+			{strings.broadcasts.pickerRequiredHint}
 		{/if}
 	</p>
 </div>

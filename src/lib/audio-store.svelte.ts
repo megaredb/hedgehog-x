@@ -3,6 +3,7 @@ import { resolveMediaUrl } from '$lib/utils/mirror.js';
 import { calculateNextIndex, calculatePreviousIndex, type RepeatMode } from '$lib/audio-queue.js';
 import { db } from '$lib/client/db';
 import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/audio-version';
+import { resolveLiveBroadcastResumeOffset } from '$lib/broadcasts/domain';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
@@ -192,17 +193,9 @@ class AudioStore {
 
 	play(): void {
 		if (this.isLoading) return;
-		if (this.currentTrack?.broadcastLive) {
-			const startedAt = Number(this.currentTrack.broadcastStartedAt);
-			const clockSkewMs =
-				typeof this.currentTrack.clockSkewMs === 'number' &&
-				Number.isFinite(this.currentTrack.clockSkewMs)
-					? this.currentTrack.clockSkewMs
-					: 0;
-			if (Number.isFinite(startedAt) && startedAt > 0) {
-				const offset = Math.max(0, (Date.now() - clockSkewMs - startedAt) / 1000);
-				if (offset < (this.currentTrack.duration ?? Infinity)) this.seek(offset, false);
-			}
+		const liveResumeOffset = resolveLiveBroadcastResumeOffset(this.currentTrack);
+		if (liveResumeOffset !== null) {
+			this.seek(liveResumeOffset, false);
 		}
 		this.isPlaying = true;
 		void htmlAudio.play().catch((error) => {

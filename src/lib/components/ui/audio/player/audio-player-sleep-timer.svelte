@@ -6,6 +6,7 @@
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button/index.js';
 	import { WheelPicker, type WheelPickerOption } from '@uinstinct/svelte-wheel-picker';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -21,17 +22,17 @@
 	let selectedDuration = $state<SleepDuration>(30);
 
 	const PRESETS: WheelPickerOption<SleepDuration>[] = [
-		{ value: 5, label: '5 минут' },
-		{ value: 10, label: '10 минут' },
-		{ value: 15, label: '15 минут' },
-		{ value: 20, label: '20 минут' },
-		{ value: 25, label: '25 минут' },
-		{ value: 30, label: '30 минут' },
-		{ value: 45, label: '45 минут' },
-		{ value: 60, label: '60 минут (1 час)' },
-		{ value: 90, label: '90 минут (1.5 ч)' },
-		{ value: 120, label: '120 минут (2 ч)' },
-		{ value: 'end_of_track', label: 'В конце главы' }
+		{ value: 5, label: strings.player.sleep5Min },
+		{ value: 10, label: strings.player.sleep10Min },
+		{ value: 15, label: strings.player.sleep15Min },
+		{ value: 20, label: strings.player.sleep20Min },
+		{ value: 25, label: strings.player.sleep25Min },
+		{ value: 30, label: strings.player.sleep30Min },
+		{ value: 45, label: strings.player.sleep45Min },
+		{ value: 60, label: strings.player.sleep60Min },
+		{ value: 90, label: strings.player.sleep90Min },
+		{ value: 120, label: strings.player.sleep120Min },
+		{ value: 'end_of_track', label: strings.player.sleepEndOfChapter }
 	];
 
 	const QUICK_PRESETS: SleepDuration[] = [15, 30, 60, 'end_of_track'];
@@ -50,12 +51,14 @@
 	);
 
 	const activeLabel = $derived.by(() => {
-		if (audioStore.sleepTimerEndOnTrack) return 'До конца главы';
+		if (audioStore.sleepTimerEndOnTrack) return strings.player.sleepUntilEndOfChapter;
 		if (audioStore.sleepTimerEndsAt) return formatRemaining(audioStore.sleepTimerRemainingSec);
 		return null;
 	});
 
-	const tooltipLabel = $derived(isTimerActive ? `Таймер сна: ${activeLabel}` : 'Таймер сна');
+	const tooltipLabel = $derived(
+		isTimerActive ? strings.player.sleepTimerTooltip(activeLabel ?? '') : strings.player.sleepTimer
+	);
 
 	function handleStartTimer() {
 		audioStore.startSleepTimer(selectedDuration);
@@ -99,10 +102,10 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-xl">
 				<Timer class="size-5 text-primary" />
-				Таймер сна
+				{strings.player.sleepTimer}
 			</Dialog.Title>
 			<Dialog.Description>
-				Воспроизведение автоматически остановится по истечении выбранного времени.
+				{strings.player.sleepTimerDesc}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -136,7 +139,9 @@
 								: 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
 						)}
 					>
-						{preset === 'end_of_track' ? 'В конце главы' : `${preset} мин`}
+						{preset === 'end_of_track'
+							? strings.player.sleepEndOfChapter
+							: strings.player.sleepMinShort(preset)}
 					</button>
 				{/each}
 			</div>
@@ -150,13 +155,13 @@
 					class="gap-2 text-destructive hover:bg-destructive/10"
 				>
 					<TimerOff class="size-4" />
-					Сбросить таймер
+					{strings.player.sleepResetBtn}
 				</Button>
 			{/if}
 
 			<Button onclick={handleStartTimer} class="gap-2">
 				<Timer class="size-4" />
-				{isTimerActive ? 'Обновить таймер' : 'Запустить'}
+				{isTimerActive ? strings.player.sleepUpdateBtn : strings.player.sleepStartBtn}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

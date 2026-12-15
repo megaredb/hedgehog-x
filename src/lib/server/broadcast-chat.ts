@@ -91,8 +91,22 @@ export async function deleteBroadcastMessage(
 export async function purgeUserBroadcastMessages(
 	broadcastId: string,
 	targetUserId: string,
-	actorUserId: string
-): Promise<{ deletedIds: string[] }> {
+	actorUserId: string,
+	hostUserId: string | null = null
+): Promise<
+	{ ok: true; deletedIds: string[] } | { ok: false; error: 'self' | 'not_found' | 'protected' }
+> {
+	if (targetUserId === actorUserId) return { ok: false, error: 'self' };
+	const [target] = await db
+		.select({ id: user.id, role: user.role })
+		.from(user)
+		.where(eq(user.id, targetUserId))
+		.limit(1);
+	if (!target) return { ok: false, error: 'not_found' };
+	if (isProtectedFromMute(target.id, target.role, hostUserId)) {
+		return { ok: false, error: 'protected' };
+	}
+
 	const deletedIds = await db.transaction(async (tx) => {
 		const updated = await tx
 			.update(broadcastMessages)
@@ -115,7 +129,7 @@ export async function purgeUserBroadcastMessages(
 		return ids;
 	});
 	if (deletedIds.length > 0) invalidateActiveBroadcastCache(broadcastId);
-	return { deletedIds };
+	return { ok: true, deletedIds };
 }
 
 export async function listDeletedMessageIds(broadcastId: string): Promise<string[]> {

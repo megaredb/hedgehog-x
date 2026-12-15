@@ -1,6 +1,8 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import strings from '$lib/constants/strings';
+	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -42,14 +44,22 @@
 		Trash2,
 		Users
 	} from '@lucide/svelte';
-	import { formatMoscowDateTime, formatMoscowLocalDateTimeInput } from '$lib/utils/time';
+	import {
+		formatLocalDateTime,
+		formatLocalDateTimeInput,
+		getLocalTimeZoneLabel,
+		localDateTimeInputToIso
+	} from '$lib/utils/time';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	let editingId = $state<string | null>(null);
+	let editingStarted = $state(false);
 	let title = $state('');
 	let chapterId = $state('');
 	let scheduledStartAt = $state('');
+	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
+	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let coverUrl = $state('');
 	let description = $state('');
 	let saveRecording = $state(true);
@@ -80,7 +90,7 @@
 	}
 
 	function toLocalInput(date: Date): string {
-		return formatMoscowLocalDateTimeInput(date);
+		return formatLocalDateTimeInput(date, browser ? undefined : 'Europe/Moscow');
 	}
 
 	function defaultStart(): string {
@@ -89,6 +99,7 @@
 
 	function resetForm() {
 		editingId = null;
+		editingStarted = false;
 		title = '';
 		chapterId = '';
 		scheduledStartAt = defaultStart();
@@ -112,6 +123,7 @@
 
 	function editBroadcast(row: PageData['broadcasts'][number]) {
 		editingId = row.id;
+		editingStarted = Boolean(row.startedAt);
 		title = row.title;
 		chapterId = row.chapterId;
 		scheduledStartAt = toLocalInput(new Date(row.scheduledStartAt));
@@ -134,7 +146,9 @@
 		const safe = Math.max(0, Math.floor(seconds));
 		const h = Math.floor(safe / 3600);
 		const m = Math.floor((safe % 3600) / 60);
-		return h > 0 ? `${h}:${String(m).padStart(2, '0')}` : `${m} мин`;
+		return h > 0
+			? `${h}:${String(m).padStart(2, '0')}`
+			: `${m} ${strings.admin.analyticsChartMinUnit}`;
 	}
 
 	const liveCount = $derived(data.broadcasts.filter((row) => row.kind === 'live').length);
@@ -156,15 +170,16 @@
 	function viewerNames(row: PageData['broadcasts'][number]): string {
 		const names = row.viewers.map((viewer) => viewer.name);
 		return names.length > 6
-			? names.slice(0, 6).join(', ') + ` и ещё ${names.length - 6}`
+			? names.slice(0, 6).join(', ') +
+					`${strings.admin.broadcastsMoreNamesPrefix}${names.length - 6}`
 			: names.join(', ');
 	}
 
 	function statusLabel(kind: string): string {
-		if (kind === 'live') return 'В эфире';
-		if (kind === 'published') return 'Опубликована';
-		if (kind === 'ended') return 'Завершена';
-		return 'Запланирована';
+		if (kind === 'live') return strings.admin.broadcastsStatusLive;
+		if (kind === 'published') return strings.admin.broadcastsStatusPublished;
+		if (kind === 'ended') return strings.admin.broadcastsStatusEnded;
+		return strings.admin.broadcastsStatusScheduled;
 	}
 
 	function statusClass(kind: string): string {
@@ -175,23 +190,26 @@
 	}
 
 	function formatDate(value: Date | string | null): string {
-		return formatMoscowDateTime(value);
+		return formatLocalDateTime(value, {
+			style: 'numeric',
+			timeZone: browser ? undefined : 'Europe/Moscow'
+		});
 	}
 
 	resetForm();
 </script>
 
-<svelte:head><title>{adminTitle('Трансляции')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.broadcastsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Eye class="h-4 w-4 text-primary" />
-				Доступ к трансляциям
+				{strings.admin.broadcastsAccessTitle}
 			</CardTitle>
 			<CardDescription>
-				Глобальные флаги для community-трансляций. Не отключают проверку подписки у ведущего.
+				{strings.admin.broadcastsAccessDesc}
 			</CardDescription>
 		</CardHeader>
 		<CardContent>
@@ -209,32 +227,43 @@
 				/>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium">Смотреть всем</span>
+						<span class="block text-sm font-medium">{strings.admin.broadcastsViewAllLabel}</span>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>Открывать эфиры и записи без активной подписки.</span
+							>{strings.admin.broadcastsViewAllDesc}</span
 						>
 					</span>
-					<Switch bind:checked={broadcastViewAll} aria-label="Смотреть всем" />
+					<Switch
+						bind:checked={broadcastViewAll}
+						aria-label={strings.admin.broadcastsViewAllLabel}
+					/>
 				</label>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium">Создавать всем</span>
+						<span class="block text-sm font-medium">{strings.admin.broadcastsCreateAllLabel}</span>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>Разрешать создание community-эфиров без подписки (старт всё равно требует подписку).</span
+							>{strings.admin.broadcastsCreateAllDesc}</span
 						>
 					</span>
-					<Switch bind:checked={broadcastCreateAll} aria-label="Создавать всем" />
+					<Switch
+						bind:checked={broadcastCreateAll}
+						aria-label={strings.admin.broadcastsCreateAllLabel}
+					/>
 				</label>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium">Свои обложки</span>
+						<span class="block text-sm font-medium"
+							>{strings.admin.broadcastsCoverUploadsLabel}</span
+						>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>Разрешать загрузку собственной обложки для community-эфира.</span
+							>{strings.admin.broadcastsCoverUploadsDesc}</span
 						>
 					</span>
-					<Switch bind:checked={broadcastCoverUploads} aria-label="Свои обложки" />
+					<Switch
+						bind:checked={broadcastCoverUploads}
+						aria-label={strings.admin.broadcastsCoverUploadsLabel}
+					/>
 				</label>
-				<Button type="submit" size="sm">Сохранить доступ</Button>
+				<Button type="submit" size="sm">{strings.admin.broadcastsSaveAccessBtn}</Button>
 			</form>
 		</CardContent>
 	</Card>
@@ -243,17 +272,17 @@
 		<div>
 			<div class="flex items-center gap-2">
 				<Radio class="h-5 w-5 text-primary" />
-				<h1 class="text-2xl font-bold tracking-tight">Трансляции</h1>
+				<h1 class="text-2xl font-bold tracking-tight">{strings.admin.broadcastsTitle}</h1>
 			</div>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Планирование прямых эфиров, чат, запись и публикация replay.
+				{strings.admin.broadcastsSubtitle}
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
 			<Button size="sm" class="gap-1.5" onclick={startCreate}
-				><Plus class="h-4 w-4" /> Новая трансляция</Button
+				><Plus class="h-4 w-4" /> {strings.admin.broadcastsNewBtn}</Button
 			>
-			<Button variant="outline" href="/admin">Назад</Button>
+			<Button variant="outline" href="/admin">{strings.common.back}</Button>
 		</div>
 	</header>
 
@@ -265,7 +294,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						Сейчас в эфире
+						{strings.admin.broadcastsStatLive}
 					</p>
 					<p class="text-xl font-bold">{liveCount}</p>
 				</div>
@@ -278,7 +307,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						Запланировано
+						{strings.admin.broadcastsStatScheduled}
 					</p>
 					<p class="text-xl font-bold">{scheduledCount}</p>
 				</div>
@@ -292,7 +321,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						Завершено
+						{strings.admin.broadcastsStatEnded}
 					</p>
 					<p class="text-xl font-bold">{endedCount}</p>
 				</div>
@@ -306,16 +335,18 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						Зрители / просмотры
+						{strings.admin.broadcastsStatViewersViews}
 					</p>
 					<p class="text-xl font-bold">{totalViewers} / {totalViews}</p>
-					<p class="text-[10px] text-muted-foreground">{totalMessages} сообщений</p>
+					<p class="text-[10px] text-muted-foreground">
+						{totalMessages}{strings.admin.broadcastsStatMessagesSuffix}
+					</p>
 				</div>
 			</CardContent>
 		</Card>
 	</section>
 	<div class="flex flex-wrap items-center gap-2">
-		{#each [['all', 'Все', data.broadcasts.length], ['live', 'В эфире', liveCount], ['scheduled', 'Запланированные', scheduledCount], ['ended', 'Завершённые', endedCount]] as [key, label, value] (key)}
+		{#each [['all', strings.admin.broadcastsFilterAll, data.broadcasts.length], ['live', strings.admin.broadcastsFilterLive, liveCount], ['scheduled', strings.admin.broadcastsFilterScheduled, scheduledCount], ['ended', strings.admin.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
 			<button
 				type="button"
 				class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition {activeFilter ===
@@ -334,11 +365,11 @@
 		<Card id="broadcast-editor" class="border-border/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					{#if editingId}<Pencil class="h-4 w-4" /> Редактировать трансляцию{:else}<Plus
-							class="h-4 w-4"
-						/> Новая трансляция{/if}
+					{#if editingId}<Pencil class="h-4 w-4" />
+						{strings.admin.broadcastsEditTitle}{:else}<Plus class="h-4 w-4" />
+						{strings.admin.broadcastsNewBtn}{/if}
 				</CardTitle>
-				<CardDescription>Новая глава остаётся скрытой до старта эфира.</CardDescription>
+				<CardDescription>{strings.admin.broadcastsEditorDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<form
@@ -351,7 +382,7 @@
 							await preserveScroll(() => update({ reset: false }));
 							submitting = false;
 							if (result.type === 'success') {
-								if (editingId) adminToast.success('Трансляция сохранена');
+								if (editingId) adminToast.success(strings.admin.broadcastsSavedToast);
 								else resetForm();
 							}
 						};
@@ -360,12 +391,13 @@
 					class="space-y-4"
 				>
 					<input type="hidden" name="id" value={editingId ?? ''} />
+					<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 					<input type="hidden" name="saveRecording" value={String(saveRecording)} />
 					<input type="hidden" name="publishAfterEnd" value={String(publishAfterEnd)} />
 					<input type="hidden" name="chatEnabled" value={String(chatEnabled)} />
 					<div class="grid gap-3 md:grid-cols-2">
 						<div class="space-y-1.5">
-							<Label for="broadcast-title">Название</Label>
+							<Label for="broadcast-title">{strings.admin.broadcastsTitleLabel}</Label>
 							<Input
 								id="broadcast-title"
 								name="title"
@@ -377,13 +409,16 @@
 						<div class="space-y-1.5">
 							<DateTimePicker
 								name="scheduledStartAt"
-								label="Начало"
+								label={timeZoneLabel
+									? `${strings.admin.broadcastsStartLabel} (${timeZoneLabel})`
+									: strings.admin.broadcastsStartLabel}
 								bind:value={scheduledStartAt}
+								disallowPast={!editingStarted}
 								required
 							/>
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="broadcast-chapter">Глава</Label>
+							<Label for="broadcast-chapter">{strings.admin.broadcastsChapterLabel}</Label>
 							<select
 								id="broadcast-chapter"
 								name="chapterId"
@@ -391,12 +426,12 @@
 								class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
 								required
 							>
-								<option value="">Выберите главу</option>
+								<option value="">{strings.admin.broadcastsChapterSelect}</option>
 								{#each data.chapters as chapter (chapter.id)}
 									<option value={chapter.id}
 										>{chapter.bookTitle} · {chapter.volumeTitle} · {chapter.title}{chapter.published
 											? ''
-											: ' (скрыта)'}</option
+											: strings.admin.broadcastsChapterHiddenSuffix}</option
 									>
 								{/each}
 							</select>
@@ -405,13 +440,13 @@
 							<ImageField
 								urlField="coverUrl"
 								bind:value={coverUrl}
-								label="Обложка"
-								hint="Обложка выбирается из R2 storage."
+								label={strings.admin.broadcastsCoverLabel}
+								hint={strings.admin.broadcastsCoverHint}
 								aspect="wide"
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="broadcast-description">Описание</Label>
+							<Label for="broadcast-description">{strings.admin.broadcastsDescLabel}</Label>
 							<Textarea
 								id="broadcast-description"
 								name="description"
@@ -423,28 +458,32 @@
 					</div>
 
 					<div class="grid gap-2 rounded-xl border bg-muted/20 p-4 sm:grid-cols-3">
-						<label class="flex items-center justify-between gap-2 text-xs"
-							><span>Сохранять запись</span><Switch bind:checked={saveRecording} /></label
+						<label class="flex items-center gap-2 text-xs"
+							><span>{strings.admin.broadcastsSaveRecording}</span><Switch
+								bind:checked={saveRecording}
+							/></label
 						>
-						<label class="flex items-center justify-between gap-2 text-xs"
-							><span>Публиковать после эфира</span><Switch
+						<label class="flex items-center gap-2 text-xs"
+							><span>{strings.admin.broadcastsPublishAfterEnd}</span><Switch
 								bind:checked={publishAfterEnd}
 								disabled={!saveRecording}
 							/></label
 						>
-						<label class="flex items-center justify-between gap-2 text-xs"
-							><span>Чат включён</span><Switch bind:checked={chatEnabled} /></label
+						<label class="flex items-center gap-2 text-xs"
+							><span>{strings.admin.broadcastsChatEnabled}</span><Switch
+								bind:checked={chatEnabled}
+							/></label
 						>
 					</div>
 
 					<div class="flex flex-wrap gap-2">
 						{#if !editingId}
 							<Button type="submit" size="sm" disabled={submitting} class="gap-1.5"
-								><Send class="h-4 w-4" /> Создать</Button
+								><Send class="h-4 w-4" /> {strings.admin.broadcastsCreateBtn}</Button
 							>
 						{/if}
 						<Button type="button" variant="outline" size="sm" onclick={resetForm}>
-							{editingId ? 'Закрыть' : 'Отмена'}
+							{editingId ? strings.common.close : strings.common.cancel}
 						</Button>
 					</div>
 				</form>
@@ -455,8 +494,8 @@
 	<Card class="border-border/60">
 		<CardHeader class="flex flex-row items-start justify-between gap-3 pb-3">
 			<div>
-				<CardTitle class="text-base">Трансляции</CardTitle>
-				<CardDescription>Эфир, зрители, чат и записи — в одном списке.</CardDescription>
+				<CardTitle class="text-base">{strings.admin.broadcastsTitle}</CardTitle>
+				<CardDescription>{strings.admin.broadcastsListDesc}</CardDescription>
 			</div>
 			<Badge variant="outline">{filteredBroadcasts.length}</Badge>
 		</CardHeader>
@@ -464,11 +503,11 @@
 			{#if data.broadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center">
 					<Radio class="mx-auto h-8 w-8 text-muted-foreground/50" />
-					<p class="mt-2 text-sm text-muted-foreground">Трансляций пока нет. Создайте первую.</p>
+					<p class="mt-2 text-sm text-muted-foreground">{strings.admin.broadcastsEmptyAll}</p>
 				</div>
 			{:else if filteredBroadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-					В этом разделе пока пусто.
+					{strings.admin.broadcastsEmptyFiltered}
 				</div>
 			{/if}
 			{#each filteredBroadcasts as row (row.id)}
@@ -497,18 +536,22 @@
 										>
 										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
 										{#if row.hostUserId}<Badge variant="secondary"
-												>Сообщество · {row.hostName ?? 'гость'}</Badge
+												>{strings.admin.broadcastsCommunityPrefix}{row.hostName ??
+													strings.admin.broadcastsGuestFallback}</Badge
 											>{/if}
 										{#if row.chatEnabled}<Badge variant="outline" class="gap-1"
-												><MessageCircle class="h-3 w-3" /> Чат</Badge
+												><MessageCircle class="h-3 w-3" />
+												{strings.admin.broadcastsChatBadge}</Badge
 											>{/if}
 									</div>
 									<p class="mt-1 text-xs text-muted-foreground">
 										{row.bookTitle} · {row.volumeTitle} · {row.chapterTitle}
 									</p>
 									<p class="mt-1 text-[10px] text-muted-foreground">
-										Начало: {formatDate(row.scheduledStartAt)}{#if row.endedAt}
-											· Конец: {formatDate(row.endedAt)}{/if} · {formatDurationShort(
+										{strings.admin.broadcastsStartedAtPrefix}{formatDate(
+											row.scheduledStartAt
+										)}{#if row.endedAt}
+											{strings.admin.broadcastsEndedAtPrefix}{formatDate(row.endedAt)}{/if} · {formatDurationShort(
 											row.durationSeconds
 										)}
 									</p>
@@ -519,7 +562,8 @@
 										variant="outline"
 										size="sm"
 										class="h-7 gap-1 px-2 text-[11px]"
-										onclick={() => editBroadcast(row)}><Pencil class="h-3 w-3" /> Изменить</Button
+										onclick={() => editBroadcast(row)}
+										><Pencil class="h-3 w-3" /> {strings.admin.broadcastsEditBtn}</Button
 									>
 								</div>
 							</div>
@@ -527,8 +571,11 @@
 							{#if row.kind === 'live'}
 								<div class="space-y-1.5 rounded-xl bg-red-500/[0.04] p-2.5">
 									<div class="flex justify-between text-[10px] text-muted-foreground">
-										<span>{formatDurationShort(elapsed)} прошло</span><span
-											>{formatDurationShort(Math.max(0, row.durationSeconds - elapsed))} осталось</span
+										<span
+											>{formatDurationShort(elapsed)}{strings.admin.broadcastsElapsedSuffix}</span
+										><span
+											>{formatDurationShort(Math.max(0, row.durationSeconds - elapsed))}{strings
+												.admin.broadcastsRemainingSuffix}</span
 										>
 									</div>
 									<div class="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -543,9 +590,9 @@
 							<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-										{#if row.kind === 'live'}<Activity class="h-3 w-3" /> Сейчас слушают{:else}<Users
-												class="h-3 w-3"
-											/> Уникальные{/if}
+										{#if row.kind === 'live'}<Activity class="h-3 w-3" />
+											{strings.admin.broadcastsListeningNow}{:else}<Users class="h-3 w-3" />
+											{strings.admin.broadcastsUniqueViewers}{/if}
 									</p>
 									<p class="text-sm font-bold">
 										{row.kind === 'live' ? row.listeners : row.uniqueViewers}
@@ -553,25 +600,29 @@
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-										<Eye class="h-3 w-3" /> Просмотры
+										<Eye class="h-3 w-3" />
+										{strings.admin.broadcastsViewsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.views}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-										<MessageCircle class="h-3 w-3" /> Сообщения
+										<MessageCircle class="h-3 w-3" />
+										{strings.admin.broadcastsMessagesLabel}
 									</p>
 									<p class="text-sm font-bold">{row.messageCount}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-										<Heart class="h-3 w-3" /> Реакции
+										<Heart class="h-3 w-3" />
+										{strings.admin.broadcastsReactionsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.reactionCount}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-										<ImageIcon class="h-3 w-3" /> Иллюстрации
+										<ImageIcon class="h-3 w-3" />
+										{strings.admin.broadcastsIllustrationsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.illustrationCount}</p>
 								</div>
@@ -579,7 +630,8 @@
 
 							{#if row.kind === 'live' && row.people.length > 0}
 								<div class="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
-									<span>Сейчас:</span>{#each row.people as person (person.id)}<span
+									<span>{strings.admin.broadcastsPeopleNowPrefix}</span
+									>{#each row.people as person (person.id)}<span
 											class="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-600"
 											>{person.name}</span
 										>{/each}
@@ -588,9 +640,11 @@
 							{#if row.viewers.length > 0}
 								<details class="text-[10px] text-muted-foreground">
 									<summary class="cursor-pointer font-medium" title={viewerNames(row)}
-										>Смотрели: {row.uniqueViewers}</summary
+										>{strings.admin.broadcastsWatchedPrefix}{row.uniqueViewers}</summary
 									>
-									<div class="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+									<div
+										class="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto overscroll-contain"
+									>
 										{#each row.viewers as viewer (viewer.id)}<span
 												class="rounded-full bg-muted px-2 py-0.5">{viewer.name}</span
 											>{/each}
@@ -605,7 +659,8 @@
 											type="submit"
 											size="sm"
 											variant="secondary"
-											class="h-7 gap-1 px-2 text-[11px]"><Play class="h-3 w-3" /> Начать</Button
+											class="h-7 gap-1 px-2 text-[11px]"
+											><Play class="h-3 w-3" /> {strings.admin.broadcastsStartBtn}</Button
 										>
 									</form>
 								{/if}
@@ -616,7 +671,7 @@
 											size="sm"
 											variant="outline"
 											class="h-7 gap-1 px-2 text-[11px]"
-											><Square class="h-3 w-3" /> Завершить</Button
+											><Square class="h-3 w-3" /> {strings.admin.broadcastsEndBtn}</Button
 										>
 									</form>
 								{/if}
@@ -626,7 +681,7 @@
 											type="submit"
 											size="sm"
 											class="h-7 gap-1 px-2 text-[11px]"
-											><Send class="h-3 w-3" /> Опубликовать</Button
+											><Send class="h-3 w-3" /> {strings.admin.broadcastsPublishBtn}</Button
 										>
 									</form>
 								{/if}
@@ -636,7 +691,7 @@
 										variant="ghost"
 										size="sm"
 										class="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
-										><Trash2 class="h-3 w-3" /> Удалить</Button
+										><Trash2 class="h-3 w-3" /> {strings.common.delete}</Button
 									>
 								</form>
 							</div>

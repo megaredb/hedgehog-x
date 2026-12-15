@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 export type AdPlacementId = 'catalog_top' | 'book_below_volumes' | 'volume_below_chapters';
 
 export type AdProviderKind = 'custom' | 'yandex_rtb' | 'external_iframe';
@@ -7,18 +9,18 @@ export const AD_PLACEMENT_META: Record<
 	{ label: string; description: string; defaultHeightPx: number }
 > = {
 	catalog_top: {
-		label: 'Каталог книг (сверху)',
-		description: 'Баннер в верхней части страницы каталога /books.',
+		label: strings.helpers.adCatalogTopLabel,
+		description: strings.helpers.adCatalogTopDesc,
 		defaultHeightPx: 112
 	},
 	book_below_volumes: {
-		label: 'Страница книги (под томами)',
-		description: 'Баннер под списком томов на странице /books/[bookId].',
+		label: strings.helpers.adBookBelowLabel,
+		description: strings.helpers.adBookBelowDesc,
 		defaultHeightPx: 112
 	},
 	volume_below_chapters: {
-		label: 'Страница тома (под главами)',
-		description: 'Баннер под списком глав на странице /books/[bookId]/[volumeId].',
+		label: strings.helpers.adVolumeBelowLabel,
+		description: strings.helpers.adVolumeBelowDesc,
 		defaultHeightPx: 112
 	}
 };

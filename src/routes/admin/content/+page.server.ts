@@ -17,7 +17,6 @@ import {
 import {
 	audioVersions,
 	books,
-	broadcasts,
 	chapters,
 	chapterAudioVersions,
 	chapterIllustrations,
@@ -35,11 +34,12 @@ import {
 	uploadImage,
 	uploadVideo
 } from '$lib/server/storage/r2';
+import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
 import { fail, type Actions } from '@sveltejs/kit';
 import { createLogger } from '$lib/logger';
 import { randomUUID } from 'node:crypto';
 import { slugify } from '$lib/utils/slugify';
-import { collectUniqueMediaUrls, filterUnreferencedUrls } from '$lib/admin/content-helpers';
+import { collectUniqueMediaUrls } from '$lib/admin/content-helpers';
 import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
 import type { PageServerLoad } from './$types';
 
@@ -827,26 +827,10 @@ async function ensureAudioVersion(versionId: string): Promise<void> {
 		.onConflictDoNothing();
 }
 
-async function isAudioReferenced(audioUrl: string): Promise<boolean> {
-	if (!audioUrl) return false;
-	const [chapterRef] = await db
-		.select({ id: chapters.id })
-		.from(chapters)
-		.where(eq(chapters.audioUrl, audioUrl))
-		.limit(1);
-	if (chapterRef) return true;
-	const [versionRef] = await db
-		.select({ id: chapterAudioVersions.id })
-		.from(chapterAudioVersions)
-		.where(eq(chapterAudioVersions.audioUrl, audioUrl))
-		.limit(1);
-	return Boolean(versionRef);
-}
-
 async function removeAudioIfUnreferenced(audioUrl: string): Promise<void> {
+	if (!audioUrl) return;
 	try {
-		if (await isAudioReferenced(audioUrl)) return;
-		await deleteFromStorage(audioUrl);
+		await deleteUnusedStorageMedia([audioUrl]);
 	} catch {
 		// Best-effort cleanup: the database change already succeeded.
 	}
@@ -857,58 +841,7 @@ async function removeUnreferencedMedia(candidateUrls: string[]): Promise<void> {
 	if (unique.length === 0) return;
 
 	try {
-		const [bookRefs, volumeRefs, chapterRefs, versionRefs, illustrationRefs, broadcastRefs] =
-			await Promise.all([
-				db
-					.select({
-						coverUrl: books.coverUrl,
-						homeImageUrl: books.homeImageUrl,
-						homeVideoUrl: books.homeVideoUrl
-					})
-					.from(books)
-					.where(
-						or(
-							inArray(books.coverUrl, unique),
-							inArray(books.homeImageUrl, unique),
-							inArray(books.homeVideoUrl, unique)
-						)
-					),
-				db
-					.select({ coverUrl: volumes.coverUrl })
-					.from(volumes)
-					.where(inArray(volumes.coverUrl, unique)),
-				db
-					.select({ audioUrl: chapters.audioUrl })
-					.from(chapters)
-					.where(inArray(chapters.audioUrl, unique)),
-				db
-					.select({ audioUrl: chapterAudioVersions.audioUrl })
-					.from(chapterAudioVersions)
-					.where(inArray(chapterAudioVersions.audioUrl, unique)),
-				db
-					.select({ imageUrl: illustrations.imageUrl })
-					.from(illustrations)
-					.where(inArray(illustrations.imageUrl, unique)),
-				db
-					.select({ coverUrl: broadcasts.coverUrl })
-					.from(broadcasts)
-					.where(inArray(broadcasts.coverUrl, unique))
-			]);
-
-		const referenced: Array<string | null | undefined> = [];
-		for (const row of bookRefs) {
-			referenced.push(row.coverUrl, row.homeImageUrl, row.homeVideoUrl);
-		}
-		for (const row of volumeRefs) referenced.push(row.coverUrl);
-		for (const row of chapterRefs) referenced.push(row.audioUrl);
-		for (const row of versionRefs) referenced.push(row.audioUrl);
-		for (const row of illustrationRefs) referenced.push(row.imageUrl);
-		for (const row of broadcastRefs) referenced.push(row.coverUrl);
-
-		const orphans = filterUnreferencedUrls(unique, referenced);
-		for (const url of orphans) {
-			await deleteFromStorage(url).catch(() => {});
-		}
+		await deleteUnusedStorageMedia(unique);
 	} catch {
 		// Best-effort cleanup: the database deletion already succeeded.
 	}
@@ -1159,22 +1092,26 @@ export const actions: Actions = {
 				if (uploadedHomeVideo) data.homeVideoUrl = uploadedHomeVideo.url;
 				else if (form.has('homeVideoUrl')) data.homeVideoUrl = suppliedHomeVideoUrl;
 				await db.update(books).set(data).where(eq(books.id, id));
+				const staleUrls: string[] = [];
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
-					await deleteFromStorage(oldCoverUrl).catch(() => {});
+					staleUrls.push(oldCoverUrl);
 				}
 				if (
 					data.homeImageUrl !== undefined &&
 					oldHomeImageUrl &&
 					oldHomeImageUrl !== data.homeImageUrl
 				) {
-					await deleteFromStorage(oldHomeImageUrl).catch(() => {});
+					staleUrls.push(oldHomeImageUrl);
 				}
 				if (
 					data.homeVideoUrl !== undefined &&
 					oldHomeVideoUrl &&
 					oldHomeVideoUrl !== data.homeVideoUrl
 				) {
-					await deleteFromStorage(oldHomeVideoUrl).catch(() => {});
+					staleUrls.push(oldHomeVideoUrl);
+				}
+				if (staleUrls.length > 0) {
+					await deleteUnusedStorageMedia(staleUrls).catch(() => {});
 				}
 				return { success: true, bookId: id };
 			}
@@ -1313,7 +1250,7 @@ export const actions: Actions = {
 				}
 				await db.update(volumes).set(data).where(eq(volumes.id, id));
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
-					await deleteFromStorage(oldCoverUrl).catch(() => {});
+					await deleteUnusedStorageMedia([oldCoverUrl]).catch(() => {});
 				}
 				return { success: true, volumeId: id, bookId };
 			}
@@ -1759,7 +1696,7 @@ export const actions: Actions = {
 				}
 			});
 			if (isUpdate && oldImageUrl && oldImageUrl !== imageUrl) {
-				await deleteFromStorage(oldImageUrl).catch(() => {});
+				await deleteUnusedStorageMedia([oldImageUrl]).catch(() => {});
 			}
 			return { success: true, illustrationId: id };
 		} catch (e) {
@@ -2016,7 +1953,7 @@ export const actions: Actions = {
 				.where(eq(illustrations.id, id))
 				.limit(1);
 			await db.delete(illustrations).where(eq(illustrations.id, id));
-			if (row?.imageUrl) await deleteFromStorage(row.imageUrl).catch(() => {});
+			if (row?.imageUrl) await deleteUnusedStorageMedia([row.imageUrl]).catch(() => {});
 			return { success: true };
 		} catch (e) {
 			return fail(500, {

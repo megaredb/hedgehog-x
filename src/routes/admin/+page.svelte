@@ -25,49 +25,49 @@
 
 	const stats = $derived([
 		{
-			label: 'Книг в каталоге',
+			label: strings.admin.statBooks,
 			count: data.counts.books,
-			subtext: 'Всего в библиотеке',
+			subtext: strings.admin.statBooksSub,
 			icon: BookOpen,
 			href: '/admin/content',
 			color: 'text-blue-500'
 		},
 		{
-			label: 'Томов',
+			label: strings.admin.statVolumes,
 			count: data.counts.volumes,
-			subtext: 'Во всех сериях',
+			subtext: strings.admin.statVolumesSub,
 			icon: Layers,
 			href: '/admin/content?tab=volume',
 			color: 'text-amber-500'
 		},
 		{
-			label: 'Аудио глав',
+			label: strings.admin.statChapters,
 			count: data.counts.chapters,
-			subtext: 'Доступно для прослушивания',
+			subtext: strings.admin.statChaptersSub,
 			icon: Disc3,
 			href: '/admin/content?tab=chapters',
 			color: 'text-purple-500'
 		},
 		{
-			label: 'Иллюстраций',
+			label: strings.admin.statIllustrations,
 			count: data.counts.illustrations,
-			subtext: 'Загружено в хранилище',
+			subtext: strings.admin.statIllustrationsSub,
 			icon: ImageIcon,
 			href: '/admin/content?tab=illustrations',
 			color: 'text-emerald-500'
 		},
 		{
-			label: 'Слушателей',
+			label: strings.admin.statListeners,
 			count: data.counts.users,
-			subtext: 'Зарегистрировано',
+			subtext: strings.admin.statListenersSub,
 			icon: Users,
 			href: '/admin/users',
 			color: 'text-rose-500'
 		},
 		{
-			label: 'Подписчиков',
+			label: strings.admin.statSubscribers,
 			count: data.counts.subscribers,
-			subtext: 'Активный доступ',
+			subtext: strings.admin.statSubscribersSub,
 			icon: Crown,
 			href: '/admin/users',
 			color: 'text-emerald-500'
@@ -75,14 +75,13 @@
 	]);
 </script>
 
-<svelte:head><title>{adminTitle('Обзор')}</title></svelte:head>
+<svelte:head><title>{adminTitle(strings.admin.navOverview)}</title></svelte:head>
 
 <div class="space-y-8">
 	<div>
-		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Панель управления контентом</h1>
+		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.overviewHeading}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			Управление библиотекой аудиокниг, томами, аудиоглавами и иллюстрациями с хранилищем Cloudflare
-			R2.
+			{strings.admin.overviewSubtitle}
 		</p>
 	</div>
 
@@ -117,14 +116,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<BookOpen class="h-4 w-4 text-blue-500" />
-					Добавить книгу
+					{strings.admin.addBookTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">Создание новой серии или тайтла</CardDescription>
+				<CardDescription class="text-xs">{strings.admin.addBookDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=book" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					Создать книгу
+					{strings.admin.createBookBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -133,14 +132,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Layers class="h-4 w-4 text-amber-500" />
-					Добавить том
+					{strings.admin.addVolumeTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">Новый том с обложкой в WebP</CardDescription>
+				<CardDescription class="text-xs">{strings.admin.addVolumeDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=volume" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					Создать том
+					{strings.admin.createVolumeBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -149,14 +148,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Disc3 class="h-4 w-4 text-purple-500" />
-					Загрузить главу
+					{strings.admin.uploadChapterTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">MP3 в R2 и ссылка на Telegram</CardDescription>
+				<CardDescription class="text-xs">{strings.admin.uploadChapterDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=chapter" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					Загрузить главу
+					{strings.admin.uploadChapterTitle}
 				</Button>
 			</CardContent>
 		</Card>
@@ -165,14 +164,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<ImageIcon class="h-4 w-4 text-emerald-500" />
-					Иллюстрация
+					{strings.admin.illustrationTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">Авто-конвертация WebP + Blurhash</CardDescription>
+				<CardDescription class="text-xs">{strings.admin.illustrationDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=illustration" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					Загрузить арт
+					{strings.admin.uploadArtBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -182,9 +181,8 @@
 	<Card class="border-border/50">
 		<CardHeader class="flex flex-row items-center justify-between pb-3">
 			<div>
-				<CardTitle class="text-lg">Недавние книги</CardTitle>
-				<CardDescription class="text-xs">Последние добавленные или измененные книги</CardDescription
-				>
+				<CardTitle class="text-lg">{strings.admin.recentBooksTitle}</CardTitle>
+				<CardDescription class="text-xs">{strings.admin.recentBooksDesc}</CardDescription>
 			</div>
 			<Button href="/admin/content" variant="ghost" size="sm" class="gap-1 text-xs">
 				{strings.common.allBooks}
@@ -194,7 +192,7 @@
 		<CardContent>
 			{#if data.recentBooks.length === 0}
 				<div class="py-8 text-center text-sm text-muted-foreground">
-					В базе пока нет книг. Нажмите «Создать книгу», чтобы добавить первую запись.
+					{strings.admin.recentBooksEmpty}
 				</div>
 			{:else}
 				<div class="divide-y divide-border/40">
@@ -215,15 +213,17 @@
 								<div class="min-w-0">
 									<p class="truncate text-sm font-medium">{book.title}</p>
 									<p class="truncate text-xs text-muted-foreground">
-										{book.description || 'Без описания'}
+										{book.description || strings.admin.noDescription}
 									</p>
 								</div>
 							</div>
 							<div class="flex shrink-0 items-center gap-2">
 								<Button href={'/admin/content?edit=' + book.id} variant="outline" size="sm">
-									Изменить
+									{strings.common.edit}
 								</Button>
-								<Button href="/books/{book.id}" variant="ghost" size="sm">Просмотр</Button>
+								<Button href="/books/{book.id}" variant="ghost" size="sm"
+									>{strings.admin.previewBtn}</Button
+								>
 							</div>
 						</div>
 					{/each}

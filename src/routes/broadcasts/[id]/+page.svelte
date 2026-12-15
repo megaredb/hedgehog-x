@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -140,13 +141,13 @@
 <svelte:window onkeydown={handleExpandedKeydown} />
 
 <svelte:head>
-	<title>{pageTitle(`${broadcast.title} — Трансляция`)}</title>
-	<meta name="description" content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'} />
+	<title>{pageTitle(`${broadcast.title} — ${strings.broadcasts.detailTitleSuffix}`)}</title>
+	<meta name="description" content={broadcast.description ?? strings.broadcasts.liveMetaFallback} />
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content={broadcast.title + ' — Hedgehog X'} />
 	<meta
 		property="og:description"
-		content={broadcast.description ?? 'Прямая трансляция HEDGEHOG.INC'}
+		content={broadcast.description ?? strings.broadcasts.liveMetaFallback}
 	/>
 	<meta
 		property="og:image"
@@ -182,11 +183,14 @@
 		>
 			<img
 				src={forcedImage.imageUrl}
-				alt={forcedImage.caption ?? 'Иллюстрация'}
+				alt={forcedImage.caption ?? strings.broadcasts.illustrationFallback}
 				class="h-28 w-full object-cover"
 			/>
 			<div class="p-2 text-[10px] leading-tight text-white/85">
-				{forcedImage.caption ?? 'Иллюстрация'} · показывает {broadcast.hostName ?? 'ведущий'}
+				{strings.broadcasts.forcedImageCaption(
+					forcedImage.caption ?? strings.broadcasts.illustrationFallback,
+					broadcast.hostName ?? strings.broadcasts.hostFallback
+				)}
 			</div>
 		</div>
 	{/if}
@@ -259,7 +263,7 @@
 
 			{#if mobileTab === 'donate'}
 				<div
-					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
+					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
 				>
 					<BroadcastDonationMethods
 						{support}
@@ -282,6 +286,7 @@
 				<BroadcastDesktopTabs
 					{desktopTab}
 					{isHost}
+					{canManage}
 					{kind}
 					chatEnabled={broadcast.chatEnabled}
 					onSelect={setDesktopTab}
@@ -312,7 +317,9 @@
 						}}
 					/>
 				{:else if landscapeTab === 'donate'}
-					<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-3 max-lg:landscape:flex">
+					<div
+						class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 max-lg:landscape:flex"
+					>
 						<BroadcastDonationMethods
 							{support}
 							onTelegramDonate={openTelegramDonate}
@@ -325,8 +332,9 @@
 					{listeners}
 					viewersCount={data.viewersCount}
 					{participants}
-					{isHost}
 					{canManage}
+					{currentUserId}
+					hostUserId={broadcast.hostUserId}
 					chatEnabled={broadcast.chatEnabled}
 					slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
 					{mutedUsers}
@@ -336,6 +344,7 @@
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
 					onSetChat={hostSetChat}
 					onSetSlowMode={hostSetSlowMode}
+					onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
 				/>
@@ -380,7 +389,8 @@
 					/>
 				{:else if vm.mentionMode === 'donate'}
 					<div
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {mobileTab !== 'chat'
+						class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {mobileTab !==
+						'chat'
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
@@ -408,6 +418,9 @@
 						hostUserId={broadcast.hostUserId}
 						{kind}
 						{chatOpen}
+						{myMute}
+						mutedUserIds={vm.mutedUserIds}
+						chatNotice={vm.chatNotice}
 						{currentUserId}
 						{mentionPattern}
 						images={data.images}
@@ -433,6 +446,7 @@
 						onPin={(messageId) => void hostPinMessage(messageId)}
 						onPurgeUser={(userId, name) => requestPurgeUser(userId, name)}
 						onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
+						onUnmuteUser={hostUnmuteUser}
 						onOpenImage={openChatImageLightbox}
 						onLoadOlder={loadOlderMessages}
 					/>
@@ -481,7 +495,7 @@
 							? 'max-lg:portrait:hidden'
 							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
 					>
-						Это запись эфира. Чат доступен в режиме replay.
+						{strings.broadcasts.replayChatNotice}
 					</div>
 				{/if}
 			</aside>
@@ -495,11 +509,9 @@
 		/>{/if}
 	<ConfirmModal
 		open={Boolean(purgeTarget)}
-		title="Удалить все сообщения пользователя?"
-		description={purgeTarget
-			? `Все сообщения от «${purgeTarget.name}» в этом эфире будут скрыты для всех зрителей.`
-			: ''}
-		confirmLabel="Удалить все"
+		title={strings.broadcasts.purgeUserTitle}
+		description={purgeTarget ? strings.broadcasts.purgeUserDesc(purgeTarget.name) : ''}
+		confirmLabel={strings.broadcasts.purgeUserConfirm}
 		destructive={true}
 		confirming={purging}
 		onConfirm={() => void confirmPurgeUser()}

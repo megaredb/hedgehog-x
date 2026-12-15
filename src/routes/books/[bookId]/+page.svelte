@@ -10,6 +10,7 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
+	import { strings } from '$lib/constants/strings';
 
 	let { data } = $props();
 
@@ -18,9 +19,9 @@
 	let viewMode = $state<'grid' | 'list'>('grid');
 	let sortMode = $state<'order' | 'new' | 'title'>('order');
 	const sortLabels: Record<'order' | 'new' | 'title', string> = {
-		order: 'По порядку',
-		new: 'Сначала новые',
-		title: 'По названию'
+		order: strings.books.sortOrder,
+		new: strings.books.sortNew,
+		title: strings.books.sortTitle
 	};
 
 	onMount(() => {
@@ -95,7 +96,7 @@
 
 <OpenGraphMeta
 	title={ogTitle}
-	description={book?.description || 'Список томов аудиокниги на Hedgehog X'}
+	description={book?.description || strings.books.bookMetaDescriptionFallback}
 	image={book?.coverUrl}
 	type="book"
 />
@@ -112,14 +113,14 @@
 	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 		<div>
 			<h1 class="text-4xl font-extrabold tracking-tight">
-				{book?.title || 'Загрузка...'}
+				{book?.title || strings.common.loading}
 			</h1>
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
 			<Select.Root type="single" bind:value={sortMode}>
 				<Select.Trigger
-					aria-label="Сортировка томов"
+					aria-label={strings.books.sortVolumesAria}
 					class="h-10 min-w-44 rounded-lg border-border/50 bg-muted/50 px-3 text-sm text-foreground"
 				>
 					<span class="flex items-center gap-2">
@@ -128,9 +129,9 @@
 					</span>
 				</Select.Trigger>
 				<Select.Content>
-					<Select.Item value="order" label="По порядку" />
-					<Select.Item value="new" label="Сначала новые" />
-					<Select.Item value="title" label="По названию" />
+					<Select.Item value="order" label={strings.books.sortOrder} />
+					<Select.Item value="new" label={strings.books.sortNew} />
+					<Select.Item value="title" label={strings.books.sortTitle} />
 				</Select.Content>
 			</Select.Root>
 
@@ -142,7 +143,7 @@
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'grid')}
-					aria-label="Сетка"
+					aria-label={strings.books.viewGridAria}
 				>
 					<LayoutGrid class="h-5 w-5" />
 				</button>
@@ -152,7 +153,7 @@
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'list')}
-					aria-label="Список"
+					aria-label={strings.books.viewListAria}
 				>
 					<ListIcon class="h-5 w-5" />
 				</button>
@@ -162,7 +163,7 @@
 
 	{#if volumes.length === 0}
 		<div class="rounded-2xl border-2 border-dashed border-border/50 bg-muted/30 p-8 text-center">
-			<p class="text-lg text-muted-foreground">Тома не найдены или загружаются...</p>
+			<p class="text-lg text-muted-foreground">{strings.books.volumesEmptyOrLoading}</p>
 		</div>
 	{:else}
 		<div
@@ -187,7 +188,7 @@
 							<BlurhashImage
 								src={volume.coverUrl}
 								blurhash={volume.blurhash}
-								alt={`Обложка ${volume.title}`}
+								alt={strings.books.coverAlt(volume.title)}
 								width={300}
 								height={400}
 								class="absolute inset-0"
@@ -199,7 +200,7 @@
 							<div class="absolute inset-0 flex items-center justify-center bg-secondary/50">
 								<span
 									class="px-2 text-center text-xs font-medium text-secondary-foreground/50 sm:text-sm"
-									>Без обложки</span
+									>{strings.books.noCover}</span
 								>
 							</div>
 						{/if}
@@ -229,7 +230,7 @@
 						</h2>
 						{#if viewMode === 'list'}
 							<p class="mt-2 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-3">
-								{volume.description || 'Описание отсутствует'}
+								{volume.description || strings.books.noDescription}
 							</p>
 						{/if}
 					</div>
