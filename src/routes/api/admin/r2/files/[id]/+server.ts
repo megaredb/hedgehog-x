@@ -1,0 +1,77 @@
+import { error, json } from '@sveltejs/kit';
+import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { isTrustedRequest } from '$lib/server/request-origin';
+import {
+	deleteMediaAssetById,
+	normalizeTags,
+	updateMediaAsset
+} from '$lib/server/storage/media-catalog';
+import type { RequestHandler } from './$types';
+
+export const PATCH: RequestHandler = async ({ locals, params, request, url }) => {
+	requireAdmin(locals);
+	if (!isTrustedRequest(request, url)) {
+		throw error(403, 'Некорректный источник запроса');
+	}
+	const id = params.id?.trim();
+	if (!id) throw error(400, 'Не указан ID медиафайла');
+
+	let body: unknown;
+	try {
+		body = await request.json();
+	} catch {
+		throw error(400, 'Некорректный JSON');
+	}
+	if (!body || typeof body !== 'object') {
+		throw error(400, 'Некорректные данные');
+	}
+
+	const input = body as Record<string, unknown>;
+	const updated = await updateMediaAsset(id, {
+		...(typeof input.originalName === 'string' ? { originalName: input.originalName } : {}),
+		...(input.alt === null || typeof input.alt === 'string'
+			? { alt: input.alt as string | null }
+			: {}),
+		...(input.tags !== undefined ? { tags: normalizeTags(input.tags) } : {}),
+		...(input.bookId === null || typeof input.bookId === 'string'
+			? { bookId: input.bookId as string | null }
+			: {}),
+		...(input.volumeId === null || typeof input.volumeId === 'string'
+			? { volumeId: input.volumeId as string | null }
+			: {})
+	});
+
+	if (!updated) throw error(404, 'Файл не найден');
+	return json({ file: updated });
+};
+
+export const DELETE: RequestHandler = async ({ locals, params, request, url }) => {
+	requireFullAdmin(locals);
+	if (!isTrustedRequest(request, url)) {
+		throw error(403, 'Некорректный источник запроса');
+	}
+	const id = params.id?.trim();
+	if (!id) throw error(400, 'Не указан ID медиафайла');
+
+	const result = await deleteMediaAssetById(id);
+	if (result.status === 'not_found') {
+		throw error(404, 'Файл не найден в каталоге');
+	}
+	if (result.status === 'in_use') {
+		return json(
+			{
+				message: 'Файл используется и не может быть удалён',
+				usages: result.usages
+			},
+			{ status: 409 }
+		);
+	}
+	if (result.status === 'delete_disabled') {
+		throw error(403, 'Удаление из R2 отключено в этой среде (R2_ALLOW_DELETE=false)');
+	}
+	if (result.status === 'failed') {
+		throw error(500, 'Не удалось удалить файл из хранилища');
+	}
+
+	return json({ deleted: true, key: result.key });
+};

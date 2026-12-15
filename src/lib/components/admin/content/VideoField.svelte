@@ -12,13 +12,19 @@
 		value?: string | null;
 		label?: string;
 		hint?: string;
+		defaultFolder?: string;
+		bookId?: string | null;
+		volumeId?: string | null;
 	}
 
 	let {
 		urlField,
 		value = $bindable(null),
 		label = strings.admin.videoFieldDefaultLabel,
-		hint = strings.admin.r2VideoHint
+		hint = strings.admin.r2VideoHint,
+		defaultFolder = 'video',
+		bookId = null,
+		volumeId = null
 	}: Props = $props();
 
 	let pickerOpen = $state(false);
@@ -125,4 +131,11 @@
 </div>
 
 <MediaLightbox bind:open={lightboxOpen} src={preview || null} title={label} kind="video" />
-<R2FilePicker bind:open={pickerOpen} type="video" onSelect={selectFile} />
+<R2FilePicker
+	bind:open={pickerOpen}
+	type="video"
+	{defaultFolder}
+	{bookId}
+	{volumeId}
+	onSelect={selectFile}
+/>

@@ -1,4 +1,4 @@
-import { and, isNotNull, like, ne, or } from 'drizzle-orm';
+import { and, inArray, isNotNull, like, ne, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import {
@@ -7,6 +7,7 @@ import {
 	chapterAudioVersions,
 	chapters,
 	illustrations,
+	mediaAssets,
 	sitePages,
 	siteSettings,
 	volumes
@@ -22,11 +23,14 @@ import {
 
 export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
+export type OrphanScanScope = 'user_uploads' | 'all';
+
 export interface OrphanSelectionResult {
 	orphans: ListedStorageObject[];
 	totalCount: number;
 	avatarCount: number;
 	broadcastCount: number;
+	otherCount: number;
 	totalBytes: number;
 }
 
@@ -37,6 +41,7 @@ export interface OrphanSampleItem {
 }
 
 export interface OrphanScanResult extends OrphanSelectionResult {
+	scope: OrphanScanScope;
 	truncated: boolean;
 	source: 'r2' | 'local' | 'none';
 	minAgeHours: number;
@@ -54,7 +59,8 @@ export function selectOrphanUserUploads(
 	objects: readonly ListedStorageObject[],
 	referencedKeys: ReadonlySet<string>,
 	nowMs = Date.now(),
-	minAgeMs = ORPHAN_MIN_AGE_MS
+	minAgeMs = ORPHAN_MIN_AGE_MS,
+	scope: OrphanScanScope = 'user_uploads'
 ): OrphanSelectionResult {
 	const seen = new Set<string>();
 	const orphans: ListedStorageObject[] = [];
@@ -62,7 +68,7 @@ export function selectOrphanUserUploads(
 	for (const obj of objects) {
 		if (!obj.key || seen.has(obj.key)) continue;
 		seen.add(obj.key);
-		if (!isUserUploadKey(obj.key)) continue;
+		if (scope === 'user_uploads' && !isUserUploadKey(obj.key)) continue;
 		if (referencedKeys.has(obj.key)) continue;
 		if (obj.lastModifiedMs === null) continue;
 		if (nowMs - obj.lastModifiedMs < minAgeMs) continue;
@@ -73,10 +79,12 @@ export function selectOrphanUserUploads(
 
 	let avatarCount = 0;
 	let broadcastCount = 0;
+	let otherCount = 0;
 	let totalBytes = 0;
 	for (const item of orphans) {
 		if (item.key.startsWith('avatars/')) avatarCount += 1;
 		else if (item.key.startsWith('broadcasts/')) broadcastCount += 1;
+		else otherCount += 1;
 		totalBytes += Math.max(0, item.size);
 	}
 
@@ -85,6 +93,7 @@ export function selectOrphanUserUploads(
 		totalCount: orphans.length,
 		avatarCount,
 		broadcastCount,
+		otherCount,
 		totalBytes
 	};
 }
@@ -329,20 +338,21 @@ export async function maybeDeleteUnusedAvatar(
 	return deleteKeyIfUnused(key, allowedOrigins, { excludeUserId });
 }
 
-export async function scanOrphanUserUploads(
-	minAgeMs = ORPHAN_MIN_AGE_MS
-): Promise<OrphanScanResult> {
+export async function collectReferencedStorageKeys(): Promise<{
+	allowedOrigins: Set<string>;
+	referencedKeys: Set<string>;
+}> {
 	const [
 		allowedOrigins,
 		avatarRows,
 		broadcastRows,
 		bookRows,
 		volumeRows,
+		chapterRows,
+		versionRows,
 		illustrationRows,
 		sitePageRows,
-		siteSettingRows,
-		avatarsRes,
-		broadcastsRes
+		siteSettingRows
 	] = await Promise.all([
 		getAllowedMediaOrigins(),
 		db.select({ url: user.customAvatar }).from(user).where(isNotNull(user.customAvatar)),
@@ -355,14 +365,17 @@ export async function scanOrphanUserUploads(
 			})
 			.from(books),
 		db.select({ url: volumes.coverUrl }).from(volumes).where(isNotNull(volumes.coverUrl)),
+		db.select({ url: chapters.audioUrl }).from(chapters).where(isNotNull(chapters.audioUrl)),
+		db
+			.select({ url: chapterAudioVersions.audioUrl })
+			.from(chapterAudioVersions)
+			.where(isNotNull(chapterAudioVersions.audioUrl)),
 		db
 			.select({ url: illustrations.imageUrl })
 			.from(illustrations)
 			.where(isNotNull(illustrations.imageUrl)),
-		db.select({ data: sitePages.data }).from(sitePages).limit(20),
-		db.select({ value: siteSettings.value }).from(siteSettings).limit(50),
-		listObjectsByPrefix('avatars/'),
-		listObjectsByPrefix('broadcasts/')
+		db.select({ data: sitePages.data }).from(sitePages).limit(50),
+		db.select({ value: siteSettings.value }).from(siteSettings).limit(100)
 	]);
 
 	const referencedUrls = new Set<string>();
@@ -371,7 +384,14 @@ export async function scanOrphanUserUploads(
 		if (row.homeImageUrl?.trim()) referencedUrls.add(row.homeImageUrl.trim());
 		if (row.homeVideoUrl?.trim()) referencedUrls.add(row.homeVideoUrl.trim());
 	}
-	for (const row of [...avatarRows, ...broadcastRows, ...volumeRows, ...illustrationRows]) {
+	for (const row of [
+		...avatarRows,
+		...broadcastRows,
+		...volumeRows,
+		...chapterRows,
+		...versionRows,
+		...illustrationRows
+	]) {
 		const url = row.url?.trim();
 		if (url) referencedUrls.add(url);
 	}
@@ -383,19 +403,30 @@ export async function scanOrphanUserUploads(
 		const key = extractStorageKey(url, allowedOrigins);
 		if (key) referencedKeys.add(key);
 	}
+	return { allowedOrigins, referencedKeys };
+}
 
-	const selection = selectOrphanUserUploads(
-		[...avatarsRes.objects, ...broadcastsRes.objects],
-		referencedKeys,
-		Date.now(),
-		minAgeMs
-	);
+export async function scanOrphanUserUploads(
+	minAgeMs = ORPHAN_MIN_AGE_MS,
+	scope: OrphanScanScope = 'user_uploads'
+): Promise<OrphanScanResult> {
+	const [{ referencedKeys }, scanResults] = await Promise.all([
+		collectReferencedStorageKeys(),
+		scope === 'all'
+			? Promise.all([listObjectsByPrefix('', 25)])
+			: Promise.all([listObjectsByPrefix('avatars/'), listObjectsByPrefix('broadcasts/')])
+	]);
 
-	const source = avatarsRes.source !== 'none' ? avatarsRes.source : broadcastsRes.source;
+	const objects = scanResults.flatMap((res) => res.objects);
+	const truncated = scanResults.some((res) => res.truncated);
+	const source = scanResults.find((res) => res.source !== 'none')?.source ?? 'none';
+
+	const selection = selectOrphanUserUploads(objects, referencedKeys, Date.now(), minAgeMs, scope);
 
 	return {
 		...selection,
-		truncated: avatarsRes.truncated || broadcastsRes.truncated,
+		scope,
+		truncated,
 		source,
 		minAgeHours: Math.max(1, Math.round(minAgeMs / (60 * 60 * 1000))),
 		sampleKeys: selection.orphans.slice(0, 15).map((item) => ({
@@ -408,14 +439,16 @@ export async function scanOrphanUserUploads(
 
 export async function deleteOrphanUserUploads(
 	minAgeMs = ORPHAN_MIN_AGE_MS,
-	maxDelete = 500
+	maxDelete = 500,
+	scope: OrphanScanScope = 'user_uploads'
 ): Promise<OrphanDeleteResult> {
-	const scan = await scanOrphanUserUploads(minAgeMs);
+	const scan = await scanOrphanUserUploads(minAgeMs, scope);
 	const targets = scan.orphans.slice(0, maxDelete);
 
 	let deletedCount = 0;
 	let failedCount = 0;
 	let freedBytes = 0;
+	const deletedKeys: string[] = [];
 
 	const concurrency = 10;
 	let idx = 0;
@@ -427,12 +460,20 @@ export async function deleteOrphanUserUploads(
 			if (ok) {
 				deletedCount += 1;
 				freedBytes += Math.max(0, item.size);
+				deletedKeys.push(item.key);
 			} else {
 				failedCount += 1;
 			}
 		}
 	});
 	await Promise.all(workers);
+
+	for (let i = 0; i < deletedKeys.length; i += 100) {
+		await db
+			.delete(mediaAssets)
+			.where(inArray(mediaAssets.key, deletedKeys.slice(i, i + 100)))
+			.catch(() => {});
+	}
 
 	return {
 		deletedCount,

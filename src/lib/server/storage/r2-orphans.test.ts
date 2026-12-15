@@ -121,3 +121,26 @@ test('hasMatchingNormalizedKey matches URL variants and rejects prefix collision
 		false
 	);
 });
+
+test('selectOrphanUserUploads with scope=all includes unreferenced content folders older than 24h', () => {
+	const nowMs = Date.UTC(2026, 11, 12, 12, 0, 0);
+	const oldMs = nowMs - ORPHAN_MIN_AGE_MS - 60_000;
+	const result = selectOrphanUserUploads(
+		[
+			{ key: 'books/unused.webp', size: 3000, lastModifiedMs: oldMs },
+			{ key: 'illustrations/used.webp', size: 4000, lastModifiedMs: oldMs },
+			{ key: 'avatars/orphan.webp', size: 1000, lastModifiedMs: oldMs }
+		],
+		new Set(['illustrations/used.webp']),
+		nowMs,
+		ORPHAN_MIN_AGE_MS,
+		'all'
+	);
+	assert.equal(result.totalCount, 2);
+	assert.equal(result.otherCount, 1);
+	assert.equal(result.avatarCount, 1);
+	assert.deepEqual(
+		result.orphans.map((o) => o.key),
+		['books/unused.webp', 'avatars/orphan.webp']
+	);
+});

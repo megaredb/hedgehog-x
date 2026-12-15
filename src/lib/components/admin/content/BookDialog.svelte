@@ -182,6 +182,8 @@
 				label={strings.admin.bookCoverLabel}
 				aspect="cover"
 				hint={strings.admin.bookCoverHint}
+				defaultFolder="books"
+				bookId={book?.id ?? null}
 			/>
 
 			<div class="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-3">
@@ -197,12 +199,16 @@
 					label={strings.admin.bookHomeImageLabel}
 					aspect="wide"
 					hint={strings.admin.bookHomeImageHint}
+					defaultFolder="home"
+					bookId={book?.id ?? null}
 				/>
 				<VideoField
 					urlField="homeVideoUrl"
 					value={book?.homeVideoUrl ?? null}
 					label={strings.admin.bookHomeVideoLabel}
 					hint={strings.admin.bookHomeVideoHint}
+					defaultFolder="home"
+					bookId={book?.id ?? null}
 				/>
 
 				<HomeMediaPositionEditor

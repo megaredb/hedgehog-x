@@ -13,10 +13,9 @@ const MAX_CACHE_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_CACHE_TOTAL_BYTES = Number(process.env.MEDIA_CACHE_MAX_BYTES ?? 100 * 1024 * 1024);
 
 const MAX_MEDIA_KEY_LENGTH = 2048;
-const VARIANT_WIDTHS = new Set([640, 960, 1440, 1920]);
+const VARIANT_WIDTHS = new Set([320, 480, 640, 960, 1440, 1920]);
 const VARIANT_FORMATS = new Set(['avif', 'webp']);
 const VARIANT_QUALITY = { avif: 55, webp: 78 } as const;
-const VARIANT_KEY_PREFIX = 'home/';
 
 const ALLOWED_IMAGE_MIME = new Set([
 	'image/webp',
@@ -302,7 +301,7 @@ async function cacheImage(key: string, bytes: Uint8Array): Promise<void> {
 	}
 }
 
-const VARIANT_EXT = /.(?:webp|png|jpe?g|avif)$/i;
+const VARIANT_EXT = /\.(?:webp|png|jpe?g|avif)$/i;
 
 function variantCachePath(key: string, width: number, format: string): string {
 	return path.join(CACHE_DIR, 'variants', key, String(width) + '.' + format);
@@ -326,8 +325,8 @@ async function serveImageVariant(
 	width: number,
 	format: 'avif' | 'webp'
 ): Promise<Response> {
-	if (!key.startsWith(VARIANT_KEY_PREFIX) || !VARIANT_EXT.test(key)) {
-		throw error(400, 'Variants are only available for home images');
+	if (!VARIANT_EXT.test(key)) {
+		throw error(400, 'Image variants are only supported for raster images');
 	}
 	if (!VARIANT_WIDTHS.has(width) || !VARIANT_FORMATS.has(format)) {
 		throw error(400, 'Unsupported image variant');

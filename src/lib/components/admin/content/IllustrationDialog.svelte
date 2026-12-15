@@ -192,6 +192,8 @@
 				label={strings.admin.illustrationImageLabel}
 				aspect="wide"
 				hint={strings.admin.r2ImageHint}
+				defaultFolder="illustrations"
+				{volumeId}
 			/>
 
 			<IllustrationTimingEditor

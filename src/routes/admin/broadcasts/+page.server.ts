@@ -15,7 +15,8 @@ import {
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
 import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
-import { deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
+import { deleteFromStorage } from '$lib/server/storage/r2';
+import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
 import { parseBroadcastStartDateTime } from '$lib/utils/time';
@@ -246,12 +247,17 @@ export const actions: Actions = {
 		const coverFile = form.get('coverFile');
 		if (coverFile instanceof File && coverFile.size > 0) {
 			try {
-				const uploaded = await uploadImage(Buffer.from(await coverFile.arrayBuffer()), {
-					folder: 'broadcasts'
+				const uploaded = await uploadAndCatalogFile({
+					buffer: Buffer.from(await coverFile.arrayBuffer()),
+					type: 'image',
+					originalName: coverFile.name,
+					contentType: coverFile.type,
+					folder: 'broadcasts',
+					uploadedBy: locals.user?.id ?? null
 				});
 				coverUrl = uploaded.url;
-				coverBlurhash = uploaded.blurhash;
-				uploadedCoverKey = uploaded.key;
+				coverBlurhash = uploaded.blurhash ?? null;
+				uploadedCoverKey = uploaded.deduplicated ? null : uploaded.key;
 			} catch (error) {
 				return fail(400, {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'

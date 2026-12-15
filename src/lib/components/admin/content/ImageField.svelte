@@ -17,6 +17,9 @@
 		label: string;
 		hint?: string;
 		aspect?: 'cover' | 'wide';
+		defaultFolder?: string;
+		bookId?: string | null;
+		volumeId?: string | null;
 	}
 
 	let {
@@ -25,7 +28,10 @@
 		blurhash = null,
 		label,
 		hint = '',
-		aspect = 'cover'
+		aspect = 'cover',
+		defaultFolder = '',
+		bookId = null,
+		volumeId = null
 	}: Props = $props();
 
 	let pickerOpen = $state(false);
@@ -136,4 +142,11 @@
 </div>
 
 <MediaLightbox bind:open={lightboxOpen} src={preview || null} title={label} />
-<R2FilePicker bind:open={pickerOpen} type="image" onSelect={selectFile} />
+<R2FilePicker
+	bind:open={pickerOpen}
+	type="image"
+	{defaultFolder}
+	{bookId}
+	{volumeId}
+	onSelect={selectFile}
+/>

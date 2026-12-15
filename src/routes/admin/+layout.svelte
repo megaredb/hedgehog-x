@@ -20,6 +20,7 @@
 		ShieldAlert,
 		BookOpen,
 		Bug,
+		Image,
 		LayoutDashboard,
 		ArrowLeft,
 		ChartColumn,
@@ -48,6 +49,7 @@
 	const navItems = [
 		{ href: '/admin', label: strings.admin.navOverview, icon: LayoutDashboard },
 		{ href: '/admin/content', label: strings.admin.navContent, icon: BookOpen },
+		{ href: '/admin/media', label: 'Медиатека', icon: Image },
 		{ href: '/admin/broadcasts', label: strings.admin.navBroadcasts, icon: Radio },
 		{ href: '/admin/subscriptions', label: strings.admin.navSubscriptions, icon: Wallet },
 		{ href: '/admin/users', label: strings.admin.navUsers, icon: Users },

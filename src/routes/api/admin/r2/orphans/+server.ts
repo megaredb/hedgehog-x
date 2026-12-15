@@ -3,20 +3,31 @@ import { createLogger } from '$lib/logger';
 import { requireFullAdmin } from '$lib/server/admin';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
-import { deleteOrphanUserUploads, scanOrphanUserUploads } from '$lib/server/storage/r2-orphans';
+import {
+	deleteOrphanUserUploads,
+	scanOrphanUserUploads,
+	type OrphanScanScope
+} from '$lib/server/storage/r2-orphans';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AdminR2Orphans');
 
-export const GET: RequestHandler = async ({ locals }) => {
+function parseScope(raw: string | null): OrphanScanScope {
+	return raw === 'all' ? 'all' : 'user_uploads';
+}
+
+export const GET: RequestHandler = async ({ locals, url }) => {
 	requireFullAdmin(locals);
+	const scope = parseScope(url.searchParams.get('scope'));
 	try {
-		const scan = await scanOrphanUserUploads();
+		const scan = await scanOrphanUserUploads(undefined, scope);
 		return json(
 			{
+				scope: scan.scope,
 				totalCount: scan.totalCount,
 				avatarCount: scan.avatarCount,
 				broadcastCount: scan.broadcastCount,
+				otherCount: scan.otherCount,
 				totalBytes: scan.totalBytes,
 				truncated: scan.truncated,
 				source: scan.source,
@@ -41,8 +52,9 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 	if (getS3Client() && !isR2DeleteAllowed()) {
 		throw error(403, 'Удаление из R2 отключено в этой среде (R2_ALLOW_DELETE=false)');
 	}
+	const scope = parseScope(url.searchParams.get('scope'));
 	try {
-		const result = await deleteOrphanUserUploads();
+		const result = await deleteOrphanUserUploads(undefined, 500, scope);
 		return json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 	} catch (err) {
 		if (err && typeof err === 'object' && 'status' in err) throw err;

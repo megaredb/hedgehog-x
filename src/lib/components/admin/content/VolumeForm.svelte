@@ -230,6 +230,9 @@
 			label={strings.admin.volumeCoverLabel}
 			aspect="cover"
 			hint={strings.admin.r2ImageHint}
+			defaultFolder="volumes"
+			{bookId}
+			volumeId={volume?.id ?? null}
 		/>
 
 		{#if isEditing}

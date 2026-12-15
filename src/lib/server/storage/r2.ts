@@ -8,7 +8,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
 import { encode } from 'blurhash';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '$lib/logger';
@@ -127,16 +127,55 @@ export interface UploadImageResult {
 	themeColor: string;
 	width: number;
 	height: number;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
 }
 
 export interface UploadAudioResult {
 	url: string;
 	key: string;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
 }
 
 export interface UploadVideoResult {
 	url: string;
 	key: string;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
+}
+
+export const MEDIA_FOLDERS = [
+	'books',
+	'volumes',
+	'illustrations',
+	'home',
+	'audio',
+	'video',
+	'ads',
+	'documents',
+	'broadcasts',
+	'avatars',
+	'library'
+] as const;
+
+export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
+
+export function sanitizeMediaFolder(raw: string | null | undefined, fallback: MediaFolder = 'library'): MediaFolder {
+	const cleaned = (raw ?? '').trim().toLowerCase();
+	return (MEDIA_FOLDERS as readonly string[]).includes(cleaned) ? (cleaned as MediaFolder) : fallback;
+}
+
+export function folderFromKey(key: string): string {
+	const first = key.split('/')[0]?.trim().toLowerCase();
+	return first || 'library';
+}
+
+export function computeContentHash(buffer: Buffer): string {
+	return createHash('sha256').update(buffer).digest('hex');
 }
 
 function isSupportedVideo(buffer: Buffer): boolean {
@@ -193,6 +232,9 @@ async function publicMediaUrl(publicUrl: string, key: string): Promise<string> {
 	return `${base}/${encodedKey}`;
 }
 
+let cachedS3ConfigKey = '';
+let cachedS3Client: { client: S3Client; bucket: string; publicUrl: string } | null = null;
+
 export function getS3Client(): { client: S3Client; bucket: string; publicUrl: string } | null {
 	const accountId = env.R2_ACCOUNT_ID;
 	const accessKeyId = env.R2_ACCESS_KEY_ID;
@@ -204,6 +246,12 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 		return null;
 	}
 
+	const normalizedPublicUrl = publicUrl.replace(/\/$/, '');
+	const configKey = `${accountId}|${accessKeyId}|${secretAccessKey}|${bucket}|${normalizedPublicUrl}`;
+	if (cachedS3Client && cachedS3ConfigKey === configKey) {
+		return cachedS3Client;
+	}
+
 	const client = new S3Client({
 		region: 'auto',
 		endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
@@ -213,7 +261,9 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 		}
 	});
 
-	return { client, bucket, publicUrl: publicUrl.replace(/\/$/, '') };
+	cachedS3ConfigKey = configKey;
+	cachedS3Client = { client, bucket, publicUrl: normalizedPublicUrl };
+	return cachedS3Client;
 }
 
 /**
@@ -242,6 +292,7 @@ export async function uploadImage(
 	const height = metadata.height ?? 0;
 
 	const webpBuffer = await sharp(buffer).webp({ quality: 85, effort: 4 }).toBuffer();
+	const contentHash = computeContentHash(buffer);
 
 	// 2. Compute BlurHash and Dominant Theme Color via Sharp
 	let blurhash = '';
@@ -287,7 +338,10 @@ export async function uploadImage(
 			blurhash,
 			themeColor,
 			width,
-			height
+			height,
+			sizeBytes: webpBuffer.byteLength,
+			mimeType: 'image/webp',
+			contentHash
 		};
 	}
 
@@ -311,7 +365,10 @@ export async function uploadImage(
 		blurhash,
 		themeColor,
 		width,
-		height
+		height,
+		sizeBytes: webpBuffer.byteLength,
+		mimeType: 'image/webp',
+		contentHash
 	};
 }
 
@@ -341,6 +398,7 @@ export async function uploadAudio(
 	const safeExt = ALLOWED_AUDIO_EXTENSIONS.has(rawExt) ? rawExt : '.mp3';
 	const key = `${folder}/${randomUUID()}${safeExt}`;
 	const contentType = audioContentTypeForExt(safeExt);
+	const contentHash = computeContentHash(buffer);
 
 	const r2 = getS3Client();
 	if (r2) {
@@ -355,7 +413,10 @@ export async function uploadAudio(
 		);
 		return {
 			url: await publicMediaUrl(r2.publicUrl, key),
-			key
+			key,
+			sizeBytes: buffer.byteLength,
+			mimeType: contentType,
+			contentHash
 		};
 	}
 
@@ -375,7 +436,10 @@ export async function uploadAudio(
 
 	return {
 		url: `/uploads/${key}`,
-		key
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
 	};
 }
 
@@ -405,6 +469,7 @@ export async function uploadVideo(
 	const safeExt = ALLOWED_VIDEO_EXTENSIONS.has(rawExt) ? rawExt : '.mp4';
 	const key = `${folder}/${randomUUID()}${safeExt}`;
 	const contentType = videoContentTypeForExt(safeExt);
+	const contentHash = computeContentHash(buffer);
 
 	const r2 = getS3Client();
 	if (r2) {
@@ -419,7 +484,10 @@ export async function uploadVideo(
 		);
 		return {
 			url: await publicMediaUrl(r2.publicUrl, key),
-			key
+			key,
+			sizeBytes: buffer.byteLength,
+			mimeType: contentType,
+			contentHash
 		};
 	}
 
@@ -438,7 +506,10 @@ export async function uploadVideo(
 
 	return {
 		url: `/uploads/${key}`,
-		key
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
 	};
 }
 
@@ -466,12 +537,19 @@ export async function uploadDocument(
 	// Never trust a browser-supplied MIME for documents; the extension is
 	// validated above, so serve the matching fixed content type.
 	const contentType = DOCUMENT_CONTENT_TYPES[rawExt] ?? 'application/octet-stream';
+	const contentHash = computeContentHash(buffer);
 	const r2 = getS3Client();
 	if (r2) {
 		await r2.client.send(
 			new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: buffer, ContentType: contentType })
 		);
-		return { url: await publicMediaUrl(r2.publicUrl, key), key };
+		return {
+			url: await publicMediaUrl(r2.publicUrl, key),
+			key,
+			sizeBytes: buffer.byteLength,
+			mimeType: contentType,
+			contentHash
+		};
 	}
 	if (isProduction()) throw new Error('R2 is not configured; uploads are disabled in production');
 	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
@@ -479,18 +557,38 @@ export async function uploadDocument(
 	if (!localFilePath) throw new StorageValidationError('Invalid upload path');
 	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
 	await fs.writeFile(localFilePath, buffer);
-	return { url: '/uploads/' + key, key };
+	return {
+		url: '/uploads/' + key,
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
+	};
 }
 
 export type MediaType = 'image' | 'audio' | 'video' | 'document';
 
 export interface MediaLibraryFile {
+	id?: string;
 	key: string;
 	url: string;
 	name: string;
 	size: number;
 	lastModified: string | null;
 	type: MediaType;
+	folder?: string;
+	mimeType?: string | null;
+	width?: number | null;
+	height?: number | null;
+	blurhash?: string | null;
+	themeColor?: string | null;
+	durationSeconds?: number | null;
+	alt?: string | null;
+	tags?: string[];
+	bookId?: string | null;
+	volumeId?: string | null;
+	usedIn?: Array<{ kind: string; id: string; label: string }>;
+	deduplicated?: boolean;
 }
 
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
@@ -739,12 +837,12 @@ export async function resolveManagedStorageKey(keyOrUrl: string): Promise<string
 
 async function listLocalPrefixObjects(
 	rootDir: string,
-	prefix: UserUploadPrefix
+	prefix: string
 ): Promise<ListedStorageObject[]> {
 	const cleanPrefix = prefix.replace(/\/$/, '');
-	const startDir = path.resolve(rootDir, cleanPrefix);
+	const startDir = cleanPrefix ? path.resolve(rootDir, cleanPrefix) : path.resolve(rootDir);
 	const rootResolved = path.resolve(rootDir);
-	if (!startDir.startsWith(rootResolved + path.sep)) return [];
+	if (cleanPrefix && !startDir.startsWith(rootResolved + path.sep)) return [];
 
 	const results: ListedStorageObject[] = [];
 	const walk = async (dir: string, relDir: string): Promise<void> => {
@@ -763,7 +861,7 @@ async function listLocalPrefixObjects(
 				const stat = await fs.stat(fullPath).catch(() => null);
 				if (!stat) continue;
 				results.push({
-					key: `${prefix}${nextRel}`,
+					key: prefix ? `${prefix}${nextRel}` : nextRel,
 					size: stat.size,
 					lastModifiedMs: stat.mtimeMs
 				});
@@ -775,7 +873,7 @@ async function listLocalPrefixObjects(
 }
 
 export async function listObjectsByPrefix(
-	prefix: UserUploadPrefix,
+	prefix: UserUploadPrefix | '' = '',
 	maxPages = 20
 ): Promise<{
 	objects: ListedStorageObject[];
@@ -800,13 +898,14 @@ export async function listObjectsByPrefix(
 		const result = await r2.client.send(
 			new ListObjectsV2Command({
 				Bucket: r2.bucket,
-				Prefix: prefix,
+				...(prefix ? { Prefix: prefix } : {}),
 				MaxKeys: 1000,
 				ContinuationToken: continuationToken
 			})
 		);
 		for (const object of result.Contents ?? []) {
-			if (!object.Key || !object.Key.startsWith(prefix)) continue;
+			if (!object.Key) continue;
+			if (prefix && !object.Key.startsWith(prefix)) continue;
 			objects.push({
 				key: object.Key,
 				size: object.Size ?? 0,

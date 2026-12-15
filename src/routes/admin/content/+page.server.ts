@@ -27,13 +27,11 @@ import { asc, count, desc, eq, ilike, inArray, max, or, sql } from 'drizzle-orm'
 import { clampPage } from '$lib/utils/pagination';
 import { requireAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
+import { deleteFromStorage, StorageValidationError } from '$lib/server/storage/r2';
 import {
-	deleteFromStorage,
-	StorageValidationError,
-	uploadAudio,
-	uploadImage,
-	uploadVideo
-} from '$lib/server/storage/r2';
+	backfillAssetMetadataForUrl,
+	uploadAndCatalogFile
+} from '$lib/server/storage/media-catalog';
 import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
 import { fail, type Actions } from '@sveltejs/kit';
 import { createLogger } from '$lib/logger';
@@ -685,12 +683,14 @@ type ImageUploadResult = {
 	height: number;
 	blurhash: string | null;
 	themeColor?: string;
+	deduplicated?: boolean;
 };
 
 async function uploadImageFile(
 	file: FormDataEntryValue | null,
 	folder: string,
-	filenamePrefix: string
+	filenamePrefix: string,
+	context?: { bookId?: string | null; volumeId?: string | null; uploadedBy?: string | null }
 ): Promise<ImageUploadResult | UploadFailure | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
@@ -704,17 +704,25 @@ async function uploadImageFile(
 		};
 	}
 	try {
-		const uploaded = await uploadImage(Buffer.from(await file.arrayBuffer()), {
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'image',
+			originalName: file.name,
+			contentType: file.type,
 			folder,
 			filenamePrefix,
-			maxBytes: limits.imageMaxBytes
+			maxBytes: limits.imageMaxBytes,
+			bookId: context?.bookId ?? null,
+			volumeId: context?.volumeId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
 		return {
 			url: uploaded.url,
-			width: uploaded.width,
-			height: uploaded.height,
-			blurhash: uploaded.blurhash,
-			themeColor: uploaded.themeColor
+			width: uploaded.width ?? 0,
+			height: uploaded.height ?? 0,
+			blurhash: uploaded.blurhash ?? null,
+			themeColor: uploaded.themeColor ?? undefined,
+			deduplicated: uploaded.deduplicated
 		};
 	} catch (e) {
 		return {
@@ -724,10 +732,13 @@ async function uploadImageFile(
 	}
 }
 
-type AudioUploadResult = { url: string; size: number } | UploadFailure;
-type VideoUploadResult = { url: string } | UploadFailure;
+type AudioUploadResult = { url: string; size: number; deduplicated?: boolean } | UploadFailure;
+type VideoUploadResult = { url: string; deduplicated?: boolean } | UploadFailure;
 
-async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUploadResult | null> {
+async function uploadAudioFile(
+	file: FormDataEntryValue | null,
+	context?: { bookId?: string | null; volumeId?: string | null; uploadedBy?: string | null }
+): Promise<AudioUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
 	if (file.size > limits.audioMaxBytes) {
@@ -740,13 +751,18 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 		};
 	}
 	try {
-		const uploaded = await uploadAudio(Buffer.from(await file.arrayBuffer()), {
-			originalFilename: file.name,
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'audio',
+			originalName: file.name,
 			contentType: file.type,
-			folder: 'chapters',
-			maxBytes: limits.audioMaxBytes
+			folder: 'audio',
+			maxBytes: limits.audioMaxBytes,
+			bookId: context?.bookId ?? null,
+			volumeId: context?.volumeId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
-		return { url: uploaded.url, size: file.size };
+		return { url: uploaded.url, size: uploaded.size || file.size, deduplicated: uploaded.deduplicated };
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки аудиофайла: ' + (e instanceof Error ? e.message : String(e)),
@@ -755,7 +771,10 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 	}
 }
 
-async function uploadVideoFile(file: FormDataEntryValue | null): Promise<VideoUploadResult | null> {
+async function uploadVideoFile(
+	file: FormDataEntryValue | null,
+	context?: { bookId?: string | null; uploadedBy?: string | null }
+): Promise<VideoUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
 	if (file.size > limits.videoMaxBytes) {
@@ -768,13 +787,17 @@ async function uploadVideoFile(file: FormDataEntryValue | null): Promise<VideoUp
 		};
 	}
 	try {
-		const uploaded = await uploadVideo(Buffer.from(await file.arrayBuffer()), {
-			originalFilename: file.name,
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'video',
+			originalName: file.name,
 			contentType: file.type,
 			folder: 'video',
-			maxBytes: limits.videoMaxBytes
+			maxBytes: limits.videoMaxBytes,
+			bookId: context?.bookId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
-		return { url: uploaded.url };
+		return { url: uploaded.url, deduplicated: uploaded.deduplicated };
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки видео: ' + (e instanceof Error ? e.message : String(e)),
@@ -1034,22 +1057,41 @@ export const actions: Actions = {
 			if (existing) return fail(409, { error: 'Книга с таким ID уже существует' });
 		}
 
-		const uploaded = await uploadImageFile(form.get('coverFile'), 'books', id);
+		const uploaded = await uploadImageFile(form.get('coverFile'), 'books', id, {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
-		const uploadedHomeImage = await uploadImageFile(form.get('homeImageFile'), 'home', id);
+		const uploadedHomeImage = await uploadImageFile(form.get('homeImageFile'), 'home', id, {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploadedHomeImage)) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			return fail(uploadedHomeImage.status, { error: uploadedHomeImage.error });
 		}
-		const uploadedHomeVideo = await uploadVideoFile(form.get('homeVideoFile'));
+		const uploadedHomeVideo = await uploadVideoFile(form.get('homeVideoFile'), {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploadedHomeVideo)) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
-			if (uploadedHomeImage) await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploadedHomeImage && !uploadedHomeImage.deduplicated) {
+				await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			}
 			return fail(uploadedHomeVideo.status, { error: uploadedHomeVideo.error });
 		}
-		let themeColor = rawTheme;
-		if (!themeColor && uploaded?.themeColor) themeColor = uploaded.themeColor;
 		const coverUrl = uploaded ? uploaded.url : suppliedCoverUrl;
+		const coverMeta = uploaded
+			? {
+					width: uploaded.width,
+					height: uploaded.height,
+					blurhash: uploaded.blurhash,
+					themeColor: uploaded.themeColor ?? null
+				}
+			: await backfillAssetMetadataForUrl(coverUrl, {});
+		let themeColor = rawTheme;
+		if (!themeColor && coverMeta.themeColor) themeColor = coverMeta.themeColor;
 		const homeImageUrl = uploadedHomeImage ? uploadedHomeImage.url : suppliedHomeImageUrl;
 		const homeVideoUrl = uploadedHomeVideo ? uploadedHomeVideo.url : suppliedHomeVideoUrl;
 		let sortOrder = 0;
@@ -1085,6 +1127,10 @@ export const actions: Actions = {
 						data.coverWidth = null;
 						data.coverHeight = null;
 						data.blurhash = null;
+					} else {
+						data.coverWidth = coverMeta.width ?? null;
+						data.coverHeight = coverMeta.height ?? null;
+						data.blurhash = coverMeta.blurhash ?? null;
 					}
 				}
 				if (uploadedHomeImage) data.homeImageUrl = uploadedHomeImage.url;
@@ -1122,9 +1168,9 @@ export const actions: Actions = {
 				description,
 				status,
 				coverUrl,
-				coverWidth: uploaded?.width ?? null,
-				coverHeight: uploaded?.height ?? null,
-				blurhash: uploaded?.blurhash ?? null,
+				coverWidth: coverMeta.width ?? null,
+				coverHeight: coverMeta.height ?? null,
+				blurhash: coverMeta.blurhash ?? null,
 				homeImageUrl,
 				homeVideoUrl,
 				homeImagePortraitX: homeImagePortraitX!,
@@ -1140,9 +1186,13 @@ export const actions: Actions = {
 			});
 			return { success: true, bookId: id };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
-			if (uploadedHomeImage) await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
-			if (uploadedHomeVideo) await deleteFromStorage(uploadedHomeVideo.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploadedHomeImage && !uploadedHomeImage.deduplicated) {
+				await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			}
+			if (uploadedHomeVideo && !uploadedHomeVideo.deduplicated) {
+				await deleteFromStorage(uploadedHomeVideo.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(409, { error: 'Книга с таким ID уже существует' });
 			}
@@ -1219,9 +1269,16 @@ export const actions: Actions = {
 			oldCoverUrl = existing.coverUrl;
 		}
 
-		const uploaded = await uploadImageFile(form.get('coverFile'), 'volumes', id);
+		const uploaded = await uploadImageFile(form.get('coverFile'), 'volumes', id, {
+			bookId,
+			volumeId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
 		const coverUrl = uploaded ? uploaded.url : suppliedCoverUrl;
+		const volumeCoverMeta = uploaded
+			? { width: uploaded.width, height: uploaded.height, blurhash: uploaded.blurhash }
+			: await backfillAssetMetadataForUrl(coverUrl, {});
 
 		try {
 			if (isUpdate) {
@@ -1246,6 +1303,10 @@ export const actions: Actions = {
 						data.coverWidth = null;
 						data.coverHeight = null;
 						data.blurhash = null;
+					} else {
+						data.coverWidth = volumeCoverMeta.width ?? null;
+						data.coverHeight = volumeCoverMeta.height ?? null;
+						data.blurhash = volumeCoverMeta.blurhash ?? null;
 					}
 				}
 				await db.update(volumes).set(data).where(eq(volumes.id, id));
@@ -1265,14 +1326,14 @@ export const actions: Actions = {
 				title,
 				description,
 				coverUrl,
-				coverWidth: uploaded?.width ?? null,
-				coverHeight: uploaded?.height ?? null,
-				blurhash: uploaded?.blurhash ?? null,
+				coverWidth: volumeCoverMeta.width ?? null,
+				coverHeight: volumeCoverMeta.height ?? null,
+				blurhash: volumeCoverMeta.blurhash ?? null,
 				status
 			});
 			return { success: true, volumeId: id, bookId };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			if (isUniqueViolation(e)) {
 				return fail(400, { error: 'Том с таким ID или номером уже существует в этой книге' });
 			}
@@ -1617,10 +1678,16 @@ export const actions: Actions = {
 			existingSortOrder = existing.sortOrder;
 		}
 
-		const uploaded = await uploadImageFile(form.get('imageFile'), 'illustrations', volumeId);
+		const uploaded = await uploadImageFile(form.get('imageFile'), 'illustrations', volumeId, {
+			volumeId,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
 		const imageUrl = uploaded?.url || suppliedImageUrl || oldImageUrl || '';
 		if (!imageUrl) return fail(400, { error: 'Необходимо прикрепить изображение или указать URL' });
+		const illMeta = uploaded
+			? { blurhash: uploaded.blurhash }
+			: await backfillAssetMetadataForUrl(imageUrl, {});
 
 		const sortOrder = Number.isInteger(sortOrderInput) ? sortOrderInput : (existingSortOrder ?? 0);
 		const id = isUpdate ? idInput : 'ill_' + volumeId + '_' + randomUUID().slice(0, 8);
@@ -1674,7 +1741,7 @@ export const actions: Actions = {
 						sortOrder,
 						imageUrl
 					};
-					if (uploaded?.blurhash) data.blurhash = uploaded.blurhash;
+					if (illMeta.blurhash) data.blurhash = illMeta.blurhash;
 					await tx.update(illustrations).set(data).where(eq(illustrations.id, id));
 					await tx.delete(chapterIllustrations).where(eq(chapterIllustrations.illustrationId, id));
 					if (timingRows.length) {
@@ -1687,7 +1754,7 @@ export const actions: Actions = {
 					id,
 					volumeId,
 					imageUrl,
-					blurhash: uploaded?.blurhash ?? null,
+					blurhash: illMeta.blurhash ?? null,
 					caption,
 					sortOrder
 				});
@@ -1700,7 +1767,7 @@ export const actions: Actions = {
 			}
 			return { success: true, illustrationId: id };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			return fail(500, {
 				error: 'Ошибка сохранения иллюстрации: ' + (e instanceof Error ? e.message : String(e))
 			});
@@ -1724,7 +1791,9 @@ export const actions: Actions = {
 			if (!item || typeof item !== 'object') continue;
 			const row = item as { url?: unknown; caption?: unknown };
 			const url = typeof row.url === 'string' ? row.url.trim() : '';
-			if (!url.startsWith('/api/media/') && !/^https?:\/\//.test(url)) continue;
+			if (!url.startsWith('/api/media/') && !url.startsWith('/uploads/') && !/^https?:\/\//.test(url)) {
+				continue;
+			}
 			const caption = typeof row.caption === 'string' ? row.caption.trim().slice(0, 255) : '';
 			prepared.push({ url: url.slice(0, 1024), caption: caption || null });
 		}
@@ -1740,14 +1809,19 @@ export const actions: Actions = {
 			.from(illustrations)
 			.where(eq(illustrations.volumeId, volumeId));
 		const start = Number(last?.sortOrder ?? -1) + 1;
-		const values = prepared.map((item, index) => ({
-			id: 'ill_' + volumeId + '_' + randomUUID().slice(0, 8),
-			volumeId,
-			imageUrl: item.url,
-			blurhash: null,
-			caption: item.caption,
-			sortOrder: start + index
-		}));
+		const values = await Promise.all(
+			prepared.map(async (item, index) => {
+				const meta = await backfillAssetMetadataForUrl(item.url, {});
+				return {
+					id: 'ill_' + volumeId + '_' + randomUUID().slice(0, 8),
+					volumeId,
+					imageUrl: item.url,
+					blurhash: meta.blurhash ?? null,
+					caption: item.caption,
+					sortOrder: start + index
+				};
+			})
+		);
 		await db.insert(illustrations).values(values);
 		return { success: true, count: values.length };
 	},

@@ -970,4 +970,51 @@ export const appErrorLogs = pgTable(
 	]
 );
 
+export const mediaAssets = pgTable(
+	'media_assets',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		key: text('key').notNull(),
+		url: text('url').notNull(),
+		type: text('type').notNull(),
+		folder: text('folder').notNull(),
+		originalName: text('original_name').notNull(),
+		mimeType: text('mime_type'),
+		sizeBytes: integer('size_bytes').notNull().default(0),
+		width: integer('width'),
+		height: integer('height'),
+		blurhash: text('blurhash'),
+		themeColor: varchar('theme_color', { length: 6 }),
+		durationSeconds: integer('duration_seconds'),
+		contentHash: varchar('content_hash', { length: 64 }),
+		alt: text('alt'),
+		tags: jsonb('tags').$type<string[]>().notNull().default([]),
+		bookId: varchar('book_id', { length: 128 }).references(() => books.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade'
+		}),
+		volumeId: varchar('volume_id', { length: 128 }).references(() => volumes.id, {
+			onDelete: 'set null',
+			onUpdate: 'cascade'
+		}),
+		uploadedBy: text('uploaded_by').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date())
+	},
+	(table) => [
+		uniqueIndex('media_assets_key_unique').on(table.key),
+		index('media_assets_type_folder_created_idx').on(table.type, table.folder, table.createdAt),
+		index('media_assets_content_hash_idx').on(table.contentHash),
+		index('media_assets_book_id_idx').on(table.bookId),
+		index('media_assets_volume_id_idx').on(table.volumeId),
+		check(
+			'media_assets_type_check',
+			sql`${table.type} in ('image','audio','video','document')`
+		)
+	]
+);
+
 export * from './auth.schema';

@@ -1074,11 +1074,21 @@
 					<Button type="submit" size="sm">{strings.admin.contentSaveMirrorsBtn}</Button>
 				</div>
 			</form>
-			<R2FilePicker bind:open={mediaPickerOpen} type="audio" onSelect={handleMediaSelect} />
+			<R2FilePicker
+				bind:open={mediaPickerOpen}
+				type="audio"
+				defaultFolder="audio"
+				bookId={data.selectedBook?.id ?? null}
+				volumeId={data.selectedVolume?.id ?? null}
+				onSelect={handleMediaSelect}
+			/>
 			<R2FilePicker
 				bind:open={illustrationBulkPickerOpen}
 				type="image"
 				multiple
+				defaultFolder="illustrations"
+				bookId={data.selectedBook?.id ?? null}
+				volumeId={data.selectedVolume?.id ?? null}
 				onSelect={() => {}}
 				onSelectMany={handleBulkIllustrationPick}
 			/>
