@@ -219,7 +219,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-	response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+	response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 	if (env.DISALLOW_INDEXING === 'true') {
 		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 	}

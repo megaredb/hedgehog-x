@@ -1256,7 +1256,12 @@ export const strings = {
 		unlinkedTitle: 'Обсуждение ещё не привязано',
 		unlinkedDesc:
 			'Для этой главы или тома ещё нет ветки комментариев в Telegram. Вы можете обсудить аудиокнигу в нашем официальном канале!',
-		goToTelegramChannel: 'Перейти в Telegram-канал'
+		goToTelegramChannel: 'Перейти в Telegram-канал',
+		openInTelegram: 'Открыть обсуждение в Telegram',
+		loadingWidget: 'Загрузка комментариев Telegram…',
+		blockedTitle: 'Не удалось загрузить виджет Telegram',
+		blockedDesc:
+			'Telegram может быть временно недоступен или заблокирован расширениями браузера. Вы можете открыть обсуждение напрямую в приложении.'
 	},
 	filterBar: {
 		searchPlaceholder: 'Поиск',

@@ -33,10 +33,16 @@ export default defineConfig({
 					'media-src': ['self', 'blob:', 'https:'],
 					'connect-src': ['self', 'https:'],
 					'font-src': ['self', 'data:'],
-					'frame-src': ['self', 'https://t.me', 'https://telegram.org'],
+					'frame-src': [
+						'self',
+						'https://t.me',
+						'https://telegram.org',
+						'https://oauth.telegram.org',
+						'https://comments.app'
+					],
 					'object-src': ['none'],
 					'base-uri': ['self'],
-					'form-action': ['self', 'https://t.me'],
+					'form-action': ['self', 'https://t.me', 'https://oauth.telegram.org'],
 					'frame-ancestors': ['none']
 				}
 			},

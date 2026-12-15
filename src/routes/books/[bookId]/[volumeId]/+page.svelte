@@ -32,6 +32,7 @@
 	} from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { strings } from '$lib/constants/strings';
+	import { extractTelegramDiscussion } from '$lib/utils/telegram';
 
 	let { data } = $props();
 
@@ -230,13 +231,13 @@
 		return currentIndex >= 0 ? (allBookVolumes[currentIndex + 1] ?? null) : null;
 	});
 
-	// Latest chapter of the volume that has a Telegram discussion post linked
+	// Latest chapter of the volume that has a valid Telegram discussion post linked
 	const latestChapterWithTelegram = $derived.by(() => {
 		return (
 			chapters
 				.slice()
 				.reverse()
-				.find((c) => !!c.telegramPostUrl) || null
+				.find((c) => Boolean(extractTelegramDiscussion(c.telegramPostUrl))) || null
 		);
 	});
 
@@ -409,7 +410,9 @@
 						{/if}
 					</div>
 				</div>
-				<TelegramComments discussion={latestChapterWithTelegram?.telegramPostUrl} />
+				{#if activeTab === 'comments'}
+					<TelegramComments discussion={latestChapterWithTelegram?.telegramPostUrl} />
+				{/if}
 			</div>
 		</Tabs.Content>
 	</Tabs.Root>

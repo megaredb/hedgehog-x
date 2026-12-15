@@ -651,13 +651,13 @@
 							<button
 								type="button"
 								onclick={toggleTheme}
-								title={themeState.mode === 'dark' ? strings.nav.lightTheme : strings.nav.darkTheme}
-								aria-label={themeState.mode === 'dark'
+								title={themeState.resolved === 'dark' ? strings.nav.lightTheme : strings.nav.darkTheme}
+								aria-label={themeState.resolved === 'dark'
 									? strings.nav.enableLightTheme
 									: strings.nav.enableDarkTheme}
 								class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
 							>
-								{#if themeState.mode === 'dark'}
+								{#if themeState.resolved === 'dark'}
 									<Sun class="h-4.5 w-4.5" />
 								{:else}
 									<Moon class="h-4.5 w-4.5" />
@@ -671,10 +671,10 @@
 									><Moon class="h-4.5 w-4.5" />{strings.nav.darkTheme}</span
 								>
 								<Switch
-									checked={themeState.mode === 'dark'}
+									checked={themeState.resolved === 'dark'}
 									onCheckedChange={(checked) => {
 										const target = checked ? 'dark' : 'light';
-										if (themeState.mode !== target) toggleTheme();
+										if (themeState.resolved !== target) toggleTheme();
 									}}
 									aria-label={strings.nav.darkTheme}
 								/>

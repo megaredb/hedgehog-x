@@ -1,22 +1,28 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
-	import { extractTelegramDiscussion } from '$lib/utils/telegram';
+	import { extractTelegramDiscussion, telegramDiscussionWebUrl } from '$lib/utils/telegram';
 	import { themeState } from '$lib/theme.svelte';
-	import { WifiOff, MessageSquare, ExternalLink } from '@lucide/svelte';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { WifiOff, MessageSquare, ExternalLink, Loader2, RefreshCw } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		discussion?: string | null;
 		class?: string;
+		inDrawer?: boolean;
 	}
 
-	let { discussion, class: className = '' }: Props = $props();
+	let { discussion, class: className = '', inDrawer = false }: Props = $props();
 
 	let isOnline = $state(typeof navigator !== 'undefined' ? navigator.onLine : true);
+	let widgetStatus = $state<'loading' | 'ready' | 'error'>('loading');
+	let reloadNonce = $state(0);
 
 	const parsedDiscussion = $derived(extractTelegramDiscussion(discussion));
-	const isDark = $derived(themeState.mode === 'dark');
+	const directUrl = $derived(telegramDiscussionWebUrl(discussion));
+	const isDark = $derived(themeState.resolved === 'dark');
+	const isUnavailableOffline = $derived(!isOnline || forceOffline.enabled);
 
 	function handleOnline() {
 		isOnline = true;
@@ -38,12 +44,77 @@
 		};
 	});
 
-	type WidgetParams = { discussion: string | null; dark: boolean };
+	type WidgetParams = { discussion: string | null; dark: boolean; nonce: number };
 
 	const telegramWidget: Action<HTMLElement, WidgetParams> = (node, params) => {
+		let current: WidgetParams | null = null;
+		let timeoutId: ReturnType<typeof setTimeout> | null = null;
+		let observer: MutationObserver | null = null;
+
+		function clearWatchers() {
+			if (timeoutId !== null) {
+				clearTimeout(timeoutId);
+				timeoutId = null;
+			}
+			observer?.disconnect();
+			observer = null;
+		}
+
 		function renderWidget(p: WidgetParams) {
+			if (
+				current &&
+				current.discussion === p.discussion &&
+				current.dark === p.dark &&
+				current.nonce === p.nonce
+			) {
+				return;
+			}
+			current = { ...p };
+			clearWatchers();
 			node.replaceChildren();
-			if (!p.discussion) return;
+			if (!p.discussion) {
+				widgetStatus = 'ready';
+				return;
+			}
+
+			widgetStatus = 'loading';
+			let settled = false;
+
+			const markReady = () => {
+				if (settled) return;
+				settled = true;
+				clearWatchers();
+				widgetStatus = 'ready';
+			};
+
+			const markError = () => {
+				if (settled) return;
+				settled = true;
+				clearWatchers();
+				widgetStatus = 'error';
+			};
+
+			observer = new MutationObserver(() => {
+				const iframe = node.querySelector('iframe');
+				if (!iframe) return;
+				iframe.addEventListener('load', markReady, { once: true });
+				// If Telegram already injected and laid out the iframe synchronously
+				if (iframe.contentWindow) {
+					setTimeout(() => {
+						if (!settled) markReady();
+					}, 300);
+				}
+			});
+			observer.observe(node, { childList: true, subtree: true });
+
+			timeoutId = setTimeout(() => {
+				const iframe = node.querySelector('iframe');
+				if (iframe) {
+					markReady();
+				} else {
+					markError();
+				}
+			}, 8000);
 
 			const script = document.createElement('script');
 			script.async = true;
@@ -51,10 +122,12 @@
 			script.setAttribute('data-telegram-discussion', p.discussion);
 			script.setAttribute('data-comments-limit', '10');
 			script.setAttribute('data-color', 'e06437');
+			script.setAttribute('data-dark-color', 'f07b4f');
 			script.setAttribute('data-colorful', '1');
 			if (p.dark) {
 				script.setAttribute('data-dark', '1');
 			}
+			script.onerror = markError;
 			node.appendChild(script);
 		}
 
@@ -65,6 +138,7 @@
 				renderWidget(newParams);
 			},
 			destroy() {
+				clearWatchers();
 				node.replaceChildren();
 			}
 		};
@@ -72,7 +146,7 @@
 </script>
 
 <div class="w-full {className}">
-	{#if !isOnline}
+	{#if isUnavailableOffline}
 		<div
 			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center"
 		>
@@ -105,10 +179,76 @@
 			</Button>
 		</div>
 	{:else}
-		<!-- Telegram comments widget container via Svelte action -->
-		<div
-			use:telegramWidget={{ discussion: parsedDiscussion, dark: isDark }}
-			class="flex min-h-40 w-full justify-center overflow-hidden"
-		></div>
+		<div class="space-y-3">
+			{#if widgetStatus === 'loading'}
+				<div
+					class="flex items-center justify-center gap-2 rounded-xl border border-border/40 bg-muted/20 px-4 py-3 text-xs text-muted-foreground"
+				>
+					<Loader2 class="h-3.5 w-3.5 animate-spin" />
+					<span>{strings.comments.loadingWidget}</span>
+				</div>
+			{:else if widgetStatus === 'error'}
+				<div
+					class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-6 text-center"
+				>
+					<MessageSquare class="mb-2.5 h-7 w-7 text-muted-foreground/60" />
+					<h3 class="text-sm font-semibold text-foreground">{strings.comments.blockedTitle}</h3>
+					<p class="mt-1 max-w-sm text-xs text-muted-foreground">
+						{strings.comments.blockedDesc}
+					</p>
+					<div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+						{#if directUrl}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+							<Button
+								variant="default"
+								size="sm"
+								class="gap-2"
+								href={directUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								<span>{strings.comments.openInTelegram}</span>
+								<ExternalLink class="h-3.5 w-3.5" />
+							</Button>
+						{/if}
+						<Button
+							variant="outline"
+							size="sm"
+							class="gap-1.5"
+							onclick={() => {
+								reloadNonce += 1;
+							}}
+						>
+							<RefreshCw class="h-3.5 w-3.5" />
+							<span>Повторить</span>
+						</Button>
+					</div>
+				</div>
+			{/if}
+
+			<!-- Telegram comments widget container via Svelte action -->
+			<div
+				use:telegramWidget={{ discussion: parsedDiscussion, dark: isDark, nonce: reloadNonce }}
+				class="flex min-h-40 w-full justify-center {inDrawer ? '' : 'overflow-x-hidden'} {widgetStatus ===
+				'error'
+					? 'hidden'
+					: ''}"
+			></div>
+
+			{#if directUrl && widgetStatus !== 'error'}
+				<div class="flex justify-end">
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a
+						href={directUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+					>
+						<span>{strings.comments.openInTelegram}</span>
+						<ExternalLink class="h-3 w-3" />
+					</a>
+				</div>
+			{/if}
+		</div>
 	{/if}
 </div>
