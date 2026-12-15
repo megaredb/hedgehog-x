@@ -56,6 +56,7 @@ class AudioStore {
 	bufferedTime = $state(0);
 	isError = $state(false);
 	errorMessage: string | null = $state(null);
+	noticeMessage: string | null = $state(null);
 	currentQueueIndex = $state(-1);
 	sleepTimerEndsAt: number | null = $state(null);
 	sleepTimerEndOnTrack = $state(false);
@@ -80,6 +81,7 @@ class AudioStore {
 	isSeeking = $state(false);
 	private seekAnchor: number | null = null;
 	private undoTimer: ReturnType<typeof setTimeout> | null = null;
+	private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 	private lastSyncedPlayerKey = '';
 	private lastSyncedPlayerAt = 0;
 
@@ -324,6 +326,7 @@ class AudioStore {
 		this.bufferedTime = 0;
 		this.isError = false;
 		this.errorMessage = null;
+		this.setNotice(null);
 		this.clipStart = null;
 		this.clipEnd = null;
 		this.sleepTimerEndsAt = null;
@@ -349,6 +352,10 @@ class AudioStore {
 		this.isPlaying = true;
 		void htmlAudio.play().catch((error) => {
 			this.isPlaying = false;
+			if (error instanceof DOMException && error.name === 'NotAllowedError') {
+				this.setNotice('Нажмите «Воспроизвести», чтобы продолжить');
+				return;
+			}
 			this.setError(error instanceof Error ? error.message : 'Playback failed');
 		});
 	}
@@ -452,8 +459,9 @@ class AudioStore {
 		this.undoSeekAvailable = false;
 	}
 
-	private async withSavedStart(track: Track): Promise<Track> {
+	async withSavedStart(track: Track, reason: 'explicit' | 'auto' = 'explicit'): Promise<Track> {
 		const hasExplicitStart =
+			reason === 'explicit' &&
 			typeof track.startTime === 'number' &&
 			Number.isFinite(track.startTime) &&
 			track.startTime >= 0;
@@ -461,14 +469,31 @@ class AudioStore {
 			if (track.broadcastLive) return track;
 			if (hasExplicitStart) return track;
 			const replay = await db.progress.get(broadcastProgressKey(String(track.broadcastId)));
-			if (!replay || replay.isCompleted || replay.progressSeconds <= 0) return track;
+			if (!replay || replay.isCompleted || replay.progressSeconds <= 0) {
+				return reason === 'auto' ? { ...track, startTime: 0 } : track;
+			}
 			return { ...track, startTime: replay.progressSeconds };
 		}
 		if (hasExplicitStart) return track;
 		const versionId = normalizeVersionId(track.versionId);
 		const saved = await db.progress.get(audioVersionKey(String(track.id), versionId));
-		if (!saved || saved.isCompleted || saved.progressSeconds <= 0) return track;
+		if (!saved || saved.isCompleted || saved.progressSeconds <= 0) {
+			return reason === 'auto' ? { ...track, startTime: 0 } : track;
+		}
 		return { ...track, startTime: saved.progressSeconds };
+	}
+
+	async resolveNextTrackForAutoAdvance(): Promise<{ index: number; track: Track } | null> {
+		const idx = calculateNextIndex({
+			queue: this.queue,
+			currentQueueIndex: this.currentQueueIndex,
+			shuffleEnabled: this.shuffleEnabled,
+			repeatMode: this.repeatMode
+		});
+		const track = this.queue[idx];
+		if (idx === -1 || !track) return null;
+		const resolved = await this.withSavedStart(track, 'auto');
+		return { index: idx, track: resolved };
 	}
 
 	next(): void {
@@ -543,11 +568,6 @@ class AudioStore {
 	}
 
 	handleTrackEnd(): void {
-		if (this.currentTrack && !this.currentTrack.broadcastId) {
-			this.lastCompletedTrackId =
-				this.currentTrack.id != null ? String(this.currentTrack.id) : null;
-			this.lastCompletedTrackAt = Date.now();
-		}
 		if (this.autoAdvance) {
 			this.next();
 		} else {
@@ -861,6 +881,50 @@ class AudioStore {
 		this.isPlaying = false;
 	}
 
+	setNotice(message: string | null, durationMs = 6000): void {
+		if (this.noticeTimer) {
+			clearTimeout(this.noticeTimer);
+			this.noticeTimer = null;
+		}
+		this.noticeMessage = message;
+		if (message && durationMs > 0 && canUseDOM()) {
+			this.noticeTimer = setTimeout(() => {
+				this.noticeMessage = null;
+				this.noticeTimer = null;
+			}, durationMs);
+		}
+	}
+
+	/** Apply auto-advanced track metadata when AudioProvider has already swapped HTMLAudioElement. */
+	applyAutoAdvanceTrack(track: Track, queueIndex: number): void {
+		const resolvedTrack: Track = { ...track, url: resolveMediaUrl(track.url) };
+		const isLiveStream =
+			resolvedTrack.live === true ||
+			(resolvedTrack.duration !== undefined && htmlAudio.isLive(resolvedTrack.duration));
+
+		this.currentTrack = resolvedTrack;
+		this.currentQueueIndex = queueIndex;
+		if (
+			typeof resolvedTrack.clipStart === 'number' &&
+			typeof resolvedTrack.clipEnd === 'number' &&
+			resolvedTrack.clipEnd > resolvedTrack.clipStart
+		) {
+			this.setClipRange(resolvedTrack.clipStart, resolvedTrack.clipEnd);
+		} else {
+			this.clearClipRange();
+		}
+		this.duration = resolvedTrack.duration ?? 0;
+		this.currentTime = resolvedTrack.startTime ?? 0;
+		this.progress = this.duration > 0 ? (this.currentTime / this.duration) * 100 : 0;
+		this.isError = false;
+		this.errorMessage = null;
+		this.setNotice(null);
+		this.isLoading = false;
+		this.isBuffering = false;
+		this.isPlaying = true;
+		if (isLiveStream && this.playbackRate !== 1) this.playbackRate = 1;
+	}
+
 	/**
 	 * Sets state to signal the provider to load and play a track.
 	 * The actual audio loading is handled by AudioProvider via $effect.
@@ -887,6 +951,7 @@ class AudioStore {
 		this.progress = this.duration > 0 ? (this.currentTime / this.duration) * 100 : 0;
 		this.isError = false;
 		this.errorMessage = null;
+		this.setNotice(null);
 
 		if (isLiveStream && this.playbackRate !== 1) this.playbackRate = 1;
 

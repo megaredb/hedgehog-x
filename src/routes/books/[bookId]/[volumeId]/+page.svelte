@@ -207,7 +207,7 @@
 			album: volume.title,
 			volumeId: volume.id,
 			bookId: data.bookId,
-			startTime: c.id === targetChapter.id ? seekTime : 0
+			...(c.id === targetChapter.id ? { startTime: seekTime } : {})
 		}));
 
 		if (

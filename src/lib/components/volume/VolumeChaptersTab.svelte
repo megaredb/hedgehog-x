@@ -259,14 +259,9 @@
 	let isCommentsDrawerOpen = $state(false);
 	let seekingChapterId = $state<string | null>(null);
 
-	function savedStartTime(chapterId: string): number {
-		const saved = progressMap.get(audioVersionKey(chapterId, activeVersionId));
-		return saved && !saved.isCompleted && saved.progressSeconds > 0 ? saved.progressSeconds : 0;
-	}
-
 	function buildSelectedVersionTracks(): Track[] {
 		if (isDefaultVersion) {
-			return chapters.map((chapter) => ({
+			return displayChapters.map((chapter) => ({
 				id: chapter.id,
 				url: chapter.audioUrl,
 				title: chapter.title,
@@ -276,14 +271,13 @@
 				blurhash: volume?.blurhash,
 				album: volume?.title,
 				volumeId: volume?.id,
-				bookId,
-				startTime: savedStartTime(chapter.id)
+				bookId
 			}));
 		}
 
-		return versionTracks.flatMap((version) => {
-			const chapter = chapters.find((item) => item.id === version.chapterId);
-			if (!chapter) return [];
+		return displayChapters.flatMap((chapter) => {
+			const version = versionTrackFor(chapter.id);
+			if (!version) return [];
 			return [
 				{
 					id: chapter.id,
@@ -295,8 +289,7 @@
 					blurhash: volume?.blurhash,
 					album: volume?.title,
 					volumeId: volume?.id,
-					bookId,
-					startTime: savedStartTime(chapter.id)
+					bookId
 				}
 			];
 		});
@@ -305,13 +298,9 @@
 	async function handlePlayChapter(chapter: OfflineChapter) {
 		if (!isChapterPlayable(chapter)) return;
 
-		const tracks = buildSelectedVersionTracks().filter(
-			(track) =>
-				isOnline ||
-				downloads.isDownloaded(
-					audioVersionKey(String(track.id), String(track.versionId ?? 'default'))
-				)
-		);
+		// Keep full ordered chapter list (including uncached next chapters in offline mode)
+		// so auto-advance stops cleanly on the next missing chapter instead of skipping ahead.
+		const tracks = buildSelectedVersionTracks();
 		if (!tracks.some((track) => track.id === chapter.id)) return;
 
 		const savedProgress = progressMap.get(audioVersionKey(chapter.id, activeVersionId));

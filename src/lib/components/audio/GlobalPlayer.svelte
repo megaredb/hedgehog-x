@@ -491,6 +491,22 @@
 	<AudioPlayer.Root
 		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-0 bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40 md:border"
 	>
+		{#if audioStore.noticeMessage}
+			<div
+				class="flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300"
+				role="status"
+			>
+				<span class="min-w-0 truncate">{audioStore.noticeMessage}</span>
+				<button
+					type="button"
+					class="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+					aria-label="Скрыть уведомление"
+					onclick={() => audioStore.setNotice(null)}
+				>
+					<X class="size-3.5" />
+				</button>
+			</div>
+		{/if}
 		<!-- Read-only progress for listeners; the host gets the normal seek bar. -->
 		{#if isLiveBroadcast && !isBroadcastHost}
 			<div

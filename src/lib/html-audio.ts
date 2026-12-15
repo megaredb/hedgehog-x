@@ -129,6 +129,174 @@ class HtmlAudio {
 	private currentBlobUrl: string | null = null;
 	private loadSeq = 0;
 	private abortPendingLoad: (() => void) | null = null;
+	private isSwitching = false;
+
+	getIsSwitching(): boolean {
+		return this.isSwitching;
+	}
+
+	private shouldUseCors(url: string): boolean {
+		if (!url || url.startsWith('blob:') || url.startsWith('data:')) return false;
+		if (url.startsWith('/')) return true;
+		try {
+			const parsed = new URL(url, window.location.origin);
+			return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+		} catch {
+			return false;
+		}
+	}
+
+	private applyCorsMode(audio: HTMLAudioElement, url: string, useCors: boolean): void {
+		if (useCors && this.shouldUseCors(url)) {
+			audio.crossOrigin = 'anonymous';
+		} else {
+			audio.removeAttribute('crossorigin');
+		}
+	}
+
+	private async resolveLocalBlobUrl(
+		url: string,
+		id?: string | number,
+		versionId?: string | null
+	): Promise<string | null> {
+		if (!this.isClient()) return null;
+		if (id) {
+			const fileName = opfsAudioFileName(String(id), versionId);
+			try {
+				const opfsRoot = await navigator.storage.getDirectory();
+				const fileHandle = await opfsRoot.getFileHandle(fileName);
+				const file = await fileHandle.getFile();
+				return URL.createObjectURL(file);
+			} catch {
+				// Fall through to CacheStorage check.
+			}
+		}
+		if (typeof caches === 'undefined') return null;
+		try {
+			const cache = await caches.open('audio-cache');
+			const candidates = [url, ...getMediaUrlCandidates(url)];
+			for (const candidate of candidates) {
+				if (!candidate) continue;
+				const cachedResponse = await cache.match(candidate, { ignoreSearch: true, ignoreVary: true });
+				if (cachedResponse) {
+					const blob = await cachedResponse.blob();
+					return URL.createObjectURL(blob);
+				}
+			}
+		} catch (err) {
+			log.warn('Не удалось прочитать аудио из кэша/OPFS:', err);
+		}
+		return null;
+	}
+
+	async isAudioAvailableOffline(params: {
+		url: string;
+		id?: string | number;
+		versionId?: string | null;
+	}): Promise<boolean> {
+		if (!this.isClient()) return false;
+		const { url, id, versionId } = params;
+		if (id) {
+			const fileName = opfsAudioFileName(String(id), versionId);
+			try {
+				const opfsRoot = await navigator.storage.getDirectory();
+				await opfsRoot.getFileHandle(fileName);
+				return true;
+			} catch {
+				// Fall through to CacheStorage check.
+			}
+		}
+		if (typeof caches === 'undefined') return false;
+		try {
+			const cache = await caches.open('audio-cache');
+			const candidates = [url, ...getMediaUrlCandidates(url)];
+			for (const candidate of candidates) {
+				if (!candidate) continue;
+				const match = await cache.match(candidate, { ignoreSearch: true, ignoreVary: true });
+				if (match) return true;
+			}
+		} catch {
+			return false;
+		}
+		return false;
+	}
+
+	async prepareTrackSource(params: {
+		url: string;
+		id?: string | number;
+		versionId?: string | null;
+		isLiveStream?: boolean;
+	}): Promise<{ resolvedUrl: string; createdBlobUrl: string | null; isLocal: boolean }> {
+		const { url, id, versionId, isLiveStream = false } = params;
+		if (!this.isClient()) {
+			return { resolvedUrl: url, createdBlobUrl: null, isLocal: false };
+		}
+		if (!isLiveStream) {
+			const createdBlobUrl = await this.resolveLocalBlobUrl(url, id, versionId);
+			if (createdBlobUrl) {
+				return { resolvedUrl: createdBlobUrl, createdBlobUrl, isLocal: true };
+			}
+		}
+		const candidates = getMediaUrlCandidates(url);
+		return {
+			resolvedUrl: candidates[0] || url,
+			createdBlobUrl: null,
+			isLocal: false
+		};
+	}
+
+	/** Synchronous track swap for auto-advance inside `ended` to preserve mobile/PWA audio focus. */
+	swapPreparedTrack(params: {
+		resolvedUrl: string;
+		createdBlobUrl: string | null;
+		startTime?: number;
+		isLiveStream?: boolean;
+	}): void {
+		this.ifClient(() => {
+			const audio = this.ensureAudio();
+			this.loadSeq++;
+			this.abortPendingLoad?.();
+			this.abortPendingLoad = null;
+			this.isSwitching = true;
+			this.retryAttempts = 0;
+
+			if (this.currentBlobUrl && this.currentBlobUrl !== params.createdBlobUrl) {
+				URL.revokeObjectURL(this.currentBlobUrl);
+				this.currentBlobUrl = null;
+			}
+			if (params.createdBlobUrl) {
+				this.currentBlobUrl = params.createdBlobUrl;
+			}
+
+			this.applyCorsMode(audio, params.resolvedUrl, !params.createdBlobUrl);
+			audio.src = params.resolvedUrl;
+			audio.preload = 'auto';
+
+			const targetStart =
+				typeof params.startTime === 'number' &&
+				Number.isFinite(params.startTime) &&
+				params.startTime > 0 &&
+				!params.isLiveStream
+					? params.startTime
+					: 0;
+			if (targetStart > 0) {
+				const applyStart = () => {
+					if (audio.readyState >= 1) {
+						try {
+							audio.currentTime = targetStart;
+						} catch {
+							/* ignore before metadata */
+						}
+					}
+					audio.removeEventListener('loadedmetadata', applyStart);
+				};
+				audio.addEventListener('loadedmetadata', applyStart, { once: true });
+			}
+
+			audio.load();
+			this.isSwitching = false;
+		});
+	}
 
 	cleanup(): void {
 		this.loadSeq++;
@@ -196,28 +364,9 @@ class HtmlAudio {
 
 			let finalUrl = url;
 			let createdBlobUrl: string | null = null;
-			if (!isLiveStream && id) {
-				const fileName = opfsAudioFileName(String(id), versionId);
-				try {
-					const opfsRoot = await navigator.storage.getDirectory();
-					const fileHandle = await opfsRoot.getFileHandle(fileName);
-					const file = await fileHandle.getFile();
-					createdBlobUrl = URL.createObjectURL(file);
-					finalUrl = createdBlobUrl;
-				} catch {
-					// Fallback to checking legacy CacheStorage (for files downloaded before OPFS migration)
-					try {
-						const cache = await caches.open('audio-cache');
-						const cachedResponse = await cache.match(url, { ignoreSearch: true, ignoreVary: true });
-						if (cachedResponse) {
-							const blob = await cachedResponse.blob();
-							createdBlobUrl = URL.createObjectURL(blob);
-							finalUrl = createdBlobUrl;
-						}
-					} catch (err) {
-						log.warn('Не удалось прочитать аудио из кэша/OPFS:', err);
-					}
-				}
+			if (!isLiveStream) {
+				createdBlobUrl = await this.resolveLocalBlobUrl(url, id, versionId);
+				if (createdBlobUrl) finalUrl = createdBlobUrl;
 			}
 
 			if (seq !== this.loadSeq) {
@@ -245,99 +394,119 @@ class HtmlAudio {
 				return;
 			}
 
+			const attempts: Array<{ url: string; useCors: boolean }> = [];
+			for (const candidateUrl of candidates) {
+				if (this.shouldUseCors(candidateUrl)) {
+					attempts.push({ url: candidateUrl, useCors: true });
+					// Keep a non-CORS fallback in case a third-party mirror omits ACAO headers.
+					if (!candidateUrl.startsWith('/')) {
+						attempts.push({ url: candidateUrl, useCors: false });
+					}
+				} else {
+					attempts.push({ url: candidateUrl, useCors: false });
+				}
+			}
+
 			const loadTimeout = isLiveStream ? this.LOAD_TIMEOUT_LIVE : this.LOAD_TIMEOUT_NORMAL;
 			let lastError: unknown = null;
 
-			for (let idx = 0; idx < candidates.length; idx += 1) {
-				const candidateUrl = candidates[idx];
-				if (seq !== this.loadSeq) return;
-
-				audio.pause();
-				audio.src = '';
-				audio.src = candidateUrl;
-				audio.preload = 'auto';
-
-				try {
-					await new Promise<void>((resolve, reject) => {
-						let timeoutId: ReturnType<typeof setTimeout> | null = null;
-						let isResolved = false;
-
-						const cleanup = () => {
-							if (timeoutId) {
-								clearTimeout(timeoutId);
-								timeoutId = null;
-							}
-							audio.removeEventListener('loadedmetadata', handleLoadSuccess);
-							audio.removeEventListener('canplay', handleLoadSuccess);
-							audio.removeEventListener('canplaythrough', handleLoadSuccess);
-							audio.removeEventListener('error', handleErrorLoading);
-							if (this.abortPendingLoad === handleAbort) {
-								this.abortPendingLoad = null;
-							}
-						};
-
-						const handleAbort = () => {
-							if (isResolved) return;
-							isResolved = true;
-							cleanup();
-							resolve();
-						};
-
-						const handleTimeout = () => {
-							if (isResolved) return;
-							isResolved = true;
-							cleanup();
-							if (seq !== this.loadSeq) {
-								resolve();
-								return;
-							}
-							reject(new Error(`Audio load timeout (${loadTimeout / 1000}s)`));
-						};
-
-						const handleLoadSuccess = () => {
-							if (isResolved) return;
-							isResolved = true;
-							cleanup();
-							if (seq !== this.loadSeq) {
-								resolve();
-								return;
-							}
-							if (startTime > 0 && !isLiveStream) audio.currentTime = startTime;
-							resolve();
-						};
-
-						const handleErrorLoading = () => {
-							if (isResolved) return;
-							isResolved = true;
-							cleanup();
-							if (seq !== this.loadSeq) {
-								resolve();
-								return;
-							}
-							const error = audio.error;
-							reject(
-								new Error(
-									`Audio load failed: ${error?.message || `code ${error?.code ?? 'unknown'}`}`
-								)
-							);
-						};
-
-						this.abortPendingLoad = handleAbort;
-						timeoutId = setTimeout(handleTimeout, loadTimeout);
-						audio.addEventListener('loadedmetadata', handleLoadSuccess);
-						audio.addEventListener('canplay', handleLoadSuccess);
-						audio.addEventListener('canplaythrough', handleLoadSuccess);
-						audio.addEventListener('error', handleErrorLoading);
-						audio.load();
-					});
-					lastError = null;
-					break;
-				} catch (err) {
-					lastError = err;
+			this.isSwitching = true;
+			try {
+				for (let idx = 0; idx < attempts.length; idx += 1) {
+					const attempt = attempts[idx];
 					if (seq !== this.loadSeq) return;
-					if (idx + 1 < candidates.length) {
-						log.warn(`Audio candidate failed (${candidateUrl}), trying fallback mirror/proxy`);
+
+					audio.pause();
+					this.applyCorsMode(audio, attempt.url, attempt.useCors);
+					audio.src = attempt.url;
+					audio.preload = 'auto';
+
+					try {
+						await new Promise<void>((resolve, reject) => {
+							let timeoutId: ReturnType<typeof setTimeout> | null = null;
+							let isResolved = false;
+
+							const cleanup = () => {
+								if (timeoutId) {
+									clearTimeout(timeoutId);
+									timeoutId = null;
+								}
+								audio.removeEventListener('loadedmetadata', handleLoadSuccess);
+								audio.removeEventListener('canplay', handleLoadSuccess);
+								audio.removeEventListener('canplaythrough', handleLoadSuccess);
+								audio.removeEventListener('error', handleErrorLoading);
+								if (this.abortPendingLoad === handleAbort) {
+									this.abortPendingLoad = null;
+								}
+							};
+
+							const handleAbort = () => {
+								if (isResolved) return;
+								isResolved = true;
+								cleanup();
+								resolve();
+							};
+
+							const handleTimeout = () => {
+								if (isResolved) return;
+								isResolved = true;
+								cleanup();
+								if (seq !== this.loadSeq) {
+									resolve();
+									return;
+								}
+								reject(new Error(`Audio load timeout (${loadTimeout / 1000}s)`));
+							};
+
+							const handleLoadSuccess = () => {
+								if (isResolved) return;
+								isResolved = true;
+								cleanup();
+								if (seq !== this.loadSeq) {
+									resolve();
+									return;
+								}
+								if (startTime > 0 && !isLiveStream) audio.currentTime = startTime;
+								resolve();
+							};
+
+							const handleErrorLoading = () => {
+								if (isResolved) return;
+								isResolved = true;
+								cleanup();
+								if (seq !== this.loadSeq) {
+									resolve();
+									return;
+								}
+								const error = audio.error;
+								reject(
+									new Error(
+										`Audio load failed: ${error?.message || `code ${error?.code ?? 'unknown'}`}`
+									)
+								);
+							};
+
+							this.abortPendingLoad = handleAbort;
+							timeoutId = setTimeout(handleTimeout, loadTimeout);
+							audio.addEventListener('loadedmetadata', handleLoadSuccess);
+							audio.addEventListener('canplay', handleLoadSuccess);
+							audio.addEventListener('canplaythrough', handleLoadSuccess);
+							audio.addEventListener('error', handleErrorLoading);
+							audio.load();
+						});
+						lastError = null;
+						break;
+					} catch (err) {
+						lastError = err;
+						if (seq !== this.loadSeq) return;
+						if (idx + 1 < attempts.length) {
+							log.warn(`Audio candidate failed (${attempt.url}), trying fallback`);
+						}
 					}
+				}
+			} finally {
+				if (seq === this.loadSeq) {
+					this.isSwitching = false;
 				}
 			}
 
