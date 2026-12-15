@@ -52,8 +52,11 @@ type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inf
 };
 
 export type UserSyncResult =
-	| { status: 'skipped' | 'unauthenticated' | 'offline' | 'error' }
+	| { status: 'skipped' | 'unauthenticated' | 'offline' | 'error' | 'not_modified' }
 	| { status: 'synced'; action: Exclude<SyncAction, 'skip'>; userId: string };
+
+export const LAST_USER_SYNC_STORAGE_KEY = 'hedgehog:last_user_sync_at';
+const USER_SYNC_ETAG_KEY = 'hedgehog:user_sync_etag';
 
 type UserSyncPayload = {
 	authenticated?: boolean;
@@ -204,16 +207,36 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 
 type SnapshotResult =
 	| { kind: 'ok'; payload: UserSyncPayload; userId: string }
+	| { kind: 'not_modified' }
 	| { kind: 'unauthenticated' }
 	| { kind: 'error'; status: number };
 
-async function fetchSyncSnapshot(fetchFn: typeof fetch): Promise<SnapshotResult> {
-	const res = await fetchFn('/api/user/sync', { headers: { Accept: 'application/json' } });
+async function fetchSyncSnapshot(
+	fetchFn: typeof fetch,
+	options: { bypassEtag?: boolean } = {}
+): Promise<SnapshotResult> {
+	const owner = await getSyncOwner();
+	const storedEtag =
+		!options.bypassEtag && owner?.userId && typeof localStorage !== 'undefined'
+			? localStorage.getItem(`${USER_SYNC_ETAG_KEY}:${owner.userId}`)
+			: null;
+	const headers: Record<string, string> = { Accept: 'application/json' };
+	if (storedEtag) headers['If-None-Match'] = storedEtag;
+	const res = await fetchFn('/api/user/sync', { headers });
+	if (res.status === 304) return { kind: 'not_modified' };
 	if (res.status === 401) return { kind: 'unauthenticated' };
 	if (!res.ok) return { kind: 'error', status: res.status };
 	const payload = (await res.json()) as UserSyncPayload;
 	const userId = typeof payload.userId === 'string' ? payload.userId : '';
 	if (!userId) return { kind: 'error', status: res.status };
+	const nextEtag = res.headers?.get?.('etag');
+	if (nextEtag && typeof localStorage !== 'undefined') {
+		try {
+			localStorage.setItem(`${USER_SYNC_ETAG_KEY}:${userId}`, nextEtag);
+		} catch {
+			// Ignore storage errors.
+		}
+	}
 	return { kind: 'ok', payload, userId };
 }
 
@@ -270,15 +293,42 @@ async function hydrateUserSnapshot(
 		}
 	}
 
+	const existingChapterProgress = new Map(
+		existingProgress
+			.filter((p) => !p.broadcastId && !isBroadcastProgressKey(p.chapterId))
+			.map((p) => [p.chapterId, p])
+	);
+
+	const mergedProgressMap = new Map<string, (typeof existingProgress)[number]>();
+	for (const remote of payload.listeningProgress ?? []) {
+		const key = audioVersionKey(remote.chapterId, remote.versionId ?? 'default');
+		const local = existingChapterProgress.get(key);
+		const remoteUpdatedAt = remote.updatedAt ?? 0;
+		const localUpdatedAt = local?.updatedAt ?? 0;
+		if (decision === 'merge' && local && localUpdatedAt > remoteUpdatedAt) {
+			mergedProgressMap.set(key, {
+				...local,
+				isCompleted: Boolean(local.isCompleted || remote.isCompleted)
+			});
+		} else {
+			mergedProgressMap.set(key, {
+				chapterId: key,
+				baseChapterId: remote.chapterId,
+				versionId: remote.versionId ?? 'default',
+				progressSeconds: remote.progressSeconds,
+				isCompleted: Boolean(remote.isCompleted || (decision === 'merge' && local?.isCompleted)),
+				updatedAt: remoteUpdatedAt
+			});
+		}
+	}
+	if (decision === 'merge') {
+		for (const [key, local] of existingChapterProgress) {
+			if (!mergedProgressMap.has(key)) mergedProgressMap.set(key, local);
+		}
+	}
+
 	const hydratedProgress = [
-		...(payload.listeningProgress ?? []).map((progress) => ({
-			chapterId: audioVersionKey(progress.chapterId, progress.versionId ?? 'default'),
-			baseChapterId: progress.chapterId,
-			versionId: progress.versionId ?? 'default',
-			progressSeconds: progress.progressSeconds,
-			isCompleted: !!progress.isCompleted,
-			updatedAt: progress.updatedAt ?? 0
-		})),
+		...mergedProgressMap.values(),
 		...localBroadcastByKey.values()
 	];
 
@@ -386,7 +436,10 @@ type LoadedSyncState = {
 };
 
 type LoadSyncResult =
-	{ kind: 'ok'; state: LoadedSyncState } | { kind: 'unauthenticated' } | { kind: 'error' };
+	| { kind: 'ok'; state: LoadedSyncState }
+	| { kind: 'not_modified' }
+	| { kind: 'unauthenticated' }
+	| { kind: 'error' };
 
 async function readSyncCounts() {
 	return Promise.all([getSyncOwner(), countLocalUserData(), countPendingUserMutations()]);
@@ -396,11 +449,25 @@ async function readSyncCounts() {
  * Fetch an authoritative snapshot and flush queued mutations first when the
  * same account has pending work, so a replace cannot race the local queue.
  */
-async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
+async function loadSyncState(
+	fetchFn: typeof fetch,
+	options: { forcePull?: boolean } = {}
+): Promise<LoadSyncResult> {
+	let flushedBeforePull = false;
 	if (typeof navigator !== 'undefined' && navigator.onLine) {
 		await progressSync.flushImmediately().catch(() => {});
+		const [ownerPre, , pendingPre] = await readSyncCounts();
+		if (ownerPre?.userId && pendingPre > 0) {
+			await flushPendingMutations(fetchFn);
+			flushedBeforePull = true;
+		}
 	}
-	const snapshot = await fetchSyncSnapshot(fetchFn);
+	const snapshot = await fetchSyncSnapshot(fetchFn, {
+		bypassEtag: options.forcePull || flushedBeforePull
+	});
+	if (snapshot.kind === 'not_modified') {
+		return { kind: 'not_modified' };
+	}
 	if (snapshot.kind === 'unauthenticated') {
 		const owner = await getSyncOwner();
 		if (owner?.userId) await clearSessionLocalState();
@@ -415,9 +482,9 @@ async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
 	const userId = snapshot.userId;
 	let [owner, localCounts, pendingMutations] = await readSyncCounts();
 
-	if (owner?.userId === userId && pendingMutations > 0) {
+	if (!flushedBeforePull && owner?.userId === userId && pendingMutations > 0) {
 		await flushPendingMutations(fetchFn);
-		const refreshed = await fetchSyncSnapshot(fetchFn);
+		const refreshed = await fetchSyncSnapshot(fetchFn, { bypassEtag: true });
 		if (refreshed.kind === 'unauthenticated') {
 			await clearSessionLocalState();
 			return { kind: 'unauthenticated' };
@@ -426,7 +493,9 @@ async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
 			log.warn('User data sync refresh failed with status ' + refreshed.status);
 			return { kind: 'error' };
 		}
-		payload = refreshed.payload;
+		if (refreshed.kind === 'ok') {
+			payload = refreshed.payload;
+		}
 		[owner, localCounts, pendingMutations] = await readSyncCounts();
 	}
 
@@ -456,6 +525,11 @@ async function decideAndApply(
 	if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
 		// Guest -> authenticated. Never silently mix guest history into an account.
 		decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
+	} else if ((owner?.userId ?? null) === null && !hasLocal && pendingMutations > 0) {
+		// Guest changed only preferences/history before signing in: adopt them under userId instead of orphaning.
+		await db.syncQueue
+			.filter((item) => (item.ownerUserId ?? null) === null)
+			.modify({ ownerUserId: userId });
 	}
 
 	await hydrateUserSnapshot(payload, decision);
@@ -469,14 +543,34 @@ async function decideAndApply(
 	return decision;
 }
 
-async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
+async function performUserDataSync(
+	fetchFn: typeof fetch,
+	options: { forcePull?: boolean } = {}
+): Promise<UserSyncResult> {
 	try {
-		const loaded = await loadSyncState(fetchFn);
+		const loaded = await loadSyncState(fetchFn, options);
+		if (loaded.kind === 'not_modified') {
+			if (typeof localStorage !== 'undefined') {
+				try {
+					localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
+				} catch {
+					// Ignore storage errors.
+				}
+			}
+			return { status: 'not_modified' };
+		}
 		if (loaded.kind === 'unauthenticated') return { status: 'unauthenticated' };
 		if (loaded.kind === 'error') return { status: 'error' };
 
 		const decision = await decideAndApply(loaded.state, fetchFn);
 		if (!decision) return { status: 'error' };
+		if (typeof localStorage !== 'undefined') {
+			try {
+				localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
+			} catch {
+				// Ignore storage errors.
+			}
+		}
 		log.info(`User data synchronized (${decision}).`);
 		return { status: 'synced', action: decision, userId: loaded.state.userId };
 	} catch (error) {
@@ -579,26 +673,31 @@ export const syncService = {
 	 * Synchronizes user data (likes, progress, bookmarks).
 	 * Serialized: rapid navigations must not race ownership/purge decisions.
 	 */
-	async syncUserData(fetchFn: typeof fetch = fetch): Promise<UserSyncResult> {
+	async syncUserData(
+		fetchFn: typeof fetch = fetch,
+		options: { forcePull?: boolean } = {}
+	): Promise<UserSyncResult> {
 		if (!browser) return { status: 'skipped' };
 		if (activeUserSync) return activeUserSync;
 
 		const now = Date.now();
-		const sharedCooldown = readSharedSyncCooldown(now);
-		if (nextSyncAttemptAt > now || sharedCooldown > now) {
-			return { status: 'skipped' };
-		}
-		if (now - lastSyncFinishedAt < SYNC_DEDUP_MS) {
-			return { status: 'skipped' };
+		if (!options.forcePull) {
+			const sharedCooldown = readSharedSyncCooldown(now);
+			if (nextSyncAttemptAt > now || sharedCooldown > now) {
+				return { status: 'skipped' };
+			}
+			if (now - lastSyncFinishedAt < SYNC_DEDUP_MS) {
+				return { status: 'skipped' };
+			}
 		}
 
-		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn))
+		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn), options)
 			.then((result) => {
 				if (result.status === 'error') {
 					consecutiveSyncFailures += 1;
 					nextSyncAttemptAt = Date.now() + syncCooldownMs(consecutiveSyncFailures);
 					writeSharedSyncCooldown(nextSyncAttemptAt);
-				} else if (result.status === 'synced') {
+				} else if (result.status === 'synced' || result.status === 'not_modified') {
 					consecutiveSyncFailures = 0;
 					nextSyncAttemptAt = 0;
 					writeSharedSyncCooldown(0);

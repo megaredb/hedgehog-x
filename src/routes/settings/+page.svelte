@@ -32,8 +32,12 @@
 		Wifi,
 		WifiOff,
 		Gauge,
-		Layers
+		Layers,
+		ChevronDown,
+		X
 	} from '@lucide/svelte';
+	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
+	import { formatRelativeTime } from '$lib/utils/time';
 	import {
 		SEEK_STEPS,
 		PLAYBACK_RATES,
@@ -121,12 +125,10 @@
 	let isPwaStandalone = $state(false);
 	const offlineWarmAllowed = $derived(isPwaStandalone || Boolean(page.data.offlineWarmAll));
 	let isClearing = $state(false);
+	let queueExpanded = $state(false);
+	let isClearQueueModalOpen = $state(false);
 
 	// Live Dexie queries
-	const syncQueueCountQuery = useDexie(
-		() => db.syncQueue.count(),
-		() => 0
-	);
 	const downloadsCountQuery = useDexie(
 		() => db.downloads.count(),
 		() => 0
@@ -135,6 +137,7 @@
 	// ── State: Sync & Offline ────────────────────────────────────────────────
 	let isOnline = $state(true);
 	let isSyncing = $state(false);
+	const isSignedIn = $derived(Boolean(page.data.userId));
 
 	// ── Feedback toast ───────────────────────────────────────────────────────
 	let toastMessage = $state<string | null>(null);
@@ -339,23 +342,32 @@
 
 	// ── Handlers: Sync ───────────────────────────────────────────────────────
 	async function handleManualSync() {
-		if (!isOnline || isSyncing) return;
+		if (!isOnline || isSyncing || !isSignedIn) return;
 		isSyncing = true;
 		try {
-			const result = await performManualSync();
-			if (result.success) {
-				const syncedCount = result.syncedLikes + result.syncedBookmarks;
-				if (syncedCount > 0) {
-					showToast(strings.settings.toastSyncedActions(syncedCount));
+			const res = await syncStatus.syncNow();
+			if (res.ok) {
+				if (res.pushed > 0 && res.pulled) {
+					showToast(`Синхронизировано: отправлено ${res.pushed}, получены обновления`);
+				} else if (res.pushed > 0) {
+					showToast(strings.settings.toastSyncedActions(res.pushed));
+				} else if (res.pulled) {
+					showToast('Данные обновлены с сервера');
 				} else {
 					showToast(strings.settings.toastAlreadySynced);
 				}
 			} else {
-				showToast(strings.settings.toastSyncError);
+				showToast(res.error || strings.settings.toastSyncError);
 			}
 		} finally {
 			isSyncing = false;
 		}
+	}
+
+	async function handleConfirmClearQueue() {
+		await syncStatus.clearOwnedQueue();
+		isClearQueueModalOpen = false;
+		showToast('Очередь синхронизации очищена');
 	}
 
 	function handleOnline() {
@@ -396,6 +408,7 @@
 	}
 
 	onMount(() => {
+		syncStatus.init();
 		// Initialize state from audioStore / storage
 		syncControlsFromStore();
 		wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -867,18 +880,25 @@
 		</Card>
 
 		<!-- ─── CARD 4: Sync & Offline ─────────────────────────────────────────── -->
-		<Card class="border-border/60 shadow-xs">
+		<Card id="sync" class="border-border/60 shadow-xs">
 			<CardHeader class="pb-4">
-				<div class="flex items-center gap-2.5">
-					<div class="rounded-lg bg-primary/10 p-2 text-primary">
-						<ArrowUpDown class="size-5" />
+				<div class="flex items-center justify-between gap-2">
+					<div class="flex items-center gap-2.5">
+						<div class="rounded-lg bg-primary/10 p-2 text-primary">
+							<ArrowUpDown class="size-5" />
+						</div>
+						<div>
+							<CardTitle class="text-lg">{strings.settings.syncSection}</CardTitle>
+							<CardDescription>
+								{strings.settings.syncStatus}
+							</CardDescription>
+						</div>
 					</div>
-					<div>
-						<CardTitle class="text-lg">{strings.settings.syncSection}</CardTitle>
-						<CardDescription>
-							{strings.settings.syncStatus}
-						</CardDescription>
-					</div>
+					{#if isSignedIn && syncStatus.lastSyncedAt}
+						<span class="text-xs text-muted-foreground">
+							Обновлено: {formatRelativeTime(new Date(syncStatus.lastSyncedAt))}
+						</span>
+					{/if}
 				</div>
 			</CardHeader>
 			<CardContent class="space-y-6 pt-2">
@@ -914,21 +934,87 @@
 
 				<Separator />
 
-				<!-- Sync queue count -->
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div class="space-y-0.5">
-						<span class="text-sm font-medium">{strings.settings.queueCount}</span>
-						<p class="text-xs text-muted-foreground">
-							{strings.settings.queueCountDesc}
-						</p>
+				<!-- Sync queue count & inspector -->
+				<div class="space-y-3">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium">{strings.settings.queueCount}</span>
+							<p class="text-xs text-muted-foreground">
+								{strings.settings.queueCountDesc}
+							</p>
+						</div>
+						<div class="flex items-center gap-2">
+							<Badge
+								variant={syncStatus.pendingCount > 0 ? 'default' : 'secondary'}
+								class="w-fit font-mono text-xs"
+							>
+								{syncStatus.pendingCount}
+								{pluralRu(syncStatus.pendingCount, ...strings.settings.operationForms)}
+							</Badge>
+							{#if syncStatus.pendingCount > 0}
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									class="h-7 gap-1 px-2 text-xs"
+									onclick={() => (queueExpanded = !queueExpanded)}
+								>
+									<span>{queueExpanded ? 'Скрыть' : 'Показать'}</span>
+									<ChevronDown
+										class="size-3.5 transition-transform {queueExpanded ? 'rotate-180' : ''}"
+									/>
+								</Button>
+							{/if}
+						</div>
 					</div>
-					<Badge
-						variant={syncQueueCountQuery.data > 0 ? 'default' : 'secondary'}
-						class="w-fit font-mono text-xs"
-					>
-						{syncQueueCountQuery.data}
-						{pluralRu(syncQueueCountQuery.data, ...strings.settings.operationForms)}
-					</Badge>
+
+					{#if syncStatus.lastError}
+						<p class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+							Последняя ошибка: {syncStatus.lastError}
+						</p>
+					{/if}
+
+					{#if queueExpanded && syncStatus.pendingItems.length > 0}
+						<div class="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3">
+							<ul class="max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+								{#each syncStatus.pendingItems as item (item.id)}
+									<li
+										class="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/80 px-2.5 py-2 text-xs"
+									>
+										<div class="min-w-0">
+											<p class="truncate font-medium text-foreground">{item.label}</p>
+											<p class="truncate text-[11px] text-muted-foreground">
+												{item.detail} · {formatRelativeTime(new Date(item.timestamp))}
+											</p>
+										</div>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											class="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+											title="Удалить из очереди"
+											aria-label="Удалить действие из очереди"
+											onclick={() => void syncStatus.removeQueueItem(item.id)}
+										>
+											<X class="size-3.5" />
+										</Button>
+									</li>
+								{/each}
+							</ul>
+							<div class="flex justify-end">
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									class="h-7 text-xs text-muted-foreground hover:text-destructive"
+									onclick={() => (isClearQueueModalOpen = true)}
+								>
+									<Trash2 class="mr-1 size-3.5" />
+									Очистить очередь
+								</Button>
+							</div>
+						</div>
+					{/if}
 				</div>
 
 				<Separator />
@@ -938,14 +1024,18 @@
 					<div class="space-y-0.5">
 						<span class="text-sm font-medium">{strings.settings.syncNowBtn}</span>
 						<p class="text-xs text-muted-foreground">
-							{strings.settings.syncNowDesc}
+							{#if isSignedIn}
+								Отправить локальные изменения и получить обновления с сервера
+							{:else}
+								Войдите в аккаунт для двухсторонней синхронизации между устройствами
+							{/if}
 						</p>
 					</div>
 					<Button
 						type="button"
 						variant="outline"
 						size="sm"
-						disabled={!isOnline || isSyncing}
+						disabled={!isOnline || isSyncing || !isSignedIn}
 						onclick={handleManualSync}
 					>
 						<RefreshCw class="mr-1.5 size-4 {isSyncing ? 'animate-spin' : ''}" />
@@ -978,6 +1068,17 @@
 	confirming={isClearing}
 	onConfirm={handleConfirmClearCache}
 	onCancel={() => (isClearModalOpen = false)}
+/>
+
+<ConfirmModal
+	bind:open={isClearQueueModalOpen}
+	title="Очистить очередь синхронизации?"
+	description="Неотправленные локальные изменения из очереди будут удалены без отправки на сервер."
+	confirmLabel="Очистить очередь"
+	cancelLabel={strings.common.cancel}
+	destructive={true}
+	onConfirm={handleConfirmClearQueue}
+	onCancel={() => (isClearQueueModalOpen = false)}
 />
 
 <!-- Toast notification feedback -->

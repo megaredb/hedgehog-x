@@ -40,6 +40,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { themeState, toggleTheme } from '$lib/theme.svelte';
 	import { useSession } from '$lib/client/session.svelte';
+	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
 	import { formatLocalDateTime } from '$lib/utils/time';
@@ -644,6 +645,23 @@
 							{#if !compact}
 								<span class="truncate">{strings.nav.settings}</span>
 							{/if}
+							{#if session.user && (syncStatus.isSyncing || syncStatus.pendingCount > 0 || syncStatus.status === 'error')}
+								<span
+									class="ml-auto inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold {syncStatus.status ===
+									'error'
+										? 'bg-destructive/15 text-destructive'
+										: 'bg-primary/15 text-primary'}"
+									title="Состояние синхронизации"
+								>
+									{#if syncStatus.isSyncing}
+										<span class="h-1.5 w-1.5 animate-ping rounded-full bg-primary"></span>
+									{:else if syncStatus.pendingCount > 0}
+										<span>{syncStatus.pendingCount}</span>
+									{:else}
+										<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span>
+									{/if}
+								</span>
+							{/if}
 						</a>
 					</li>
 					<li>
@@ -935,7 +953,26 @@
 		</span>
 	</a>
 
-	<Sheet.Root bind:open={isMobileMenuOpen}>
+	<div class="flex items-center gap-1.5">
+		{#if session.user && (syncStatus.isSyncing || syncStatus.pendingCount > 0 || syncStatus.status === 'error')}
+			<a
+				href={`${resolve('/settings')}#sync`}
+				aria-label="Очередь синхронизации"
+				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold {syncStatus.status ===
+				'error'
+					? 'border-destructive/30 bg-destructive/10 text-destructive'
+					: 'border-primary/30 bg-primary/10 text-primary'}"
+			>
+				{#if syncStatus.isSyncing}
+					<span class="h-1.5 w-1.5 animate-ping rounded-full bg-primary"></span>
+				{:else if syncStatus.pendingCount > 0}
+					<span>{syncStatus.pendingCount}</span>
+				{:else}
+					<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span>
+				{/if}
+			</a>
+		{/if}
+		<Sheet.Root bind:open={isMobileMenuOpen}>
 		<Sheet.Trigger>
 			{#snippet child({ props })}
 				<Button
@@ -958,6 +995,7 @@
 			{@render navContent(() => (isMobileMenuOpen = false), false, false)}
 		</Sheet.Content>
 	</Sheet.Root>
+	</div>
 </header>
 
 <ConfirmModal

@@ -123,7 +123,8 @@ class ProgressSyncService {
 			const res = await fetch('/api/user/sync', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ progressUpdates: updates })
+				body: JSON.stringify({ progressUpdates: updates }),
+				keepalive: true
 			});
 
 			if (!res.ok) {
@@ -150,6 +151,7 @@ class ProgressSyncService {
 	async flushOfflineQueue() {
 		try {
 			const ownerUserId = await getCurrentOwnerId();
+			if (!ownerUserId) return;
 			const queuedItems = (
 				await db.syncQueue.where('action').equals('UPDATE_PROGRESS').toArray()
 			).filter((item) => (item.ownerUserId ?? null) === ownerUserId);

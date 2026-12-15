@@ -295,6 +295,7 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 		if (typeof window !== 'undefined') {
 			try {
 				const { progressSync } = await import('$lib/client/services/progressSync.svelte.js');
+				await progressSync.flushImmediately();
 				await progressSync.flushOfflineQueue();
 			} catch {
 				// Ignore progressSync error

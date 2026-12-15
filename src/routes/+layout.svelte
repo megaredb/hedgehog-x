@@ -33,6 +33,7 @@
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
 	import { runLegacyBrowserCleanup } from '$lib/client/legacy-cleanup';
+	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
 	import {
 		backfillUiCookies,
 		configureUiCookieDomain,
@@ -197,6 +198,7 @@
 
 	onMount(() => {
 		forceOffline.init();
+		syncStatus.init();
 		initReduceMotion();
 		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
 			ValueChangeOverlay = module.default;
@@ -539,7 +541,7 @@
 		// every open page no longer rewrites all Dexie tables each minute.
 		const timer = window.setInterval(() => {
 			if (document.visibilityState === 'visible') void refresh();
-		}, 300_000);
+		}, 120_000);
 		return () => {
 			window.removeEventListener('focus', onFocus);
 			document.removeEventListener('visibilitychange', onVisibility);

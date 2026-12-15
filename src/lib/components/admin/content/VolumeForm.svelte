@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import ImageField from './ImageField.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
@@ -8,6 +8,7 @@
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
@@ -29,18 +30,33 @@
 	let dirty = $state(false);
 	let justSaved = $state(false);
 	let error = $state('');
+	let confirmLeaveOpen = $state(false);
+	let pendingNavUrl = $state<string | null>(null);
+	let bypassLeaveGuard = false;
 	const isEditing = $derived(Boolean(volume));
 
 	beforeNavigate((navigation) => {
+		if (bypassLeaveGuard) {
+			bypassLeaveGuard = false;
+			return;
+		}
 		if (isEditing && dirty && !pending) {
-			if (
-				typeof window !== 'undefined' &&
-				!window.confirm('Есть несохранённые изменения тома. Покинуть страницу?')
-			) {
-				navigation.cancel();
-			}
+			navigation.cancel();
+			pendingNavUrl = navigation.to?.url.href ?? null;
+			confirmLeaveOpen = true;
 		}
 	});
+
+	async function confirmLeave() {
+		confirmLeaveOpen = false;
+		dirty = false;
+		const target = pendingNavUrl;
+		pendingNavUrl = null;
+		if (target) {
+			bypassLeaveGuard = true;
+			await goto(target);
+		}
+	}
 
 	const submit: SubmitFunction = () => {
 		pending = true;
@@ -256,3 +272,17 @@
 		</div>
 	{/if}
 </div>
+
+<ConfirmModal
+	bind:open={confirmLeaveOpen}
+	title="Есть несохранённые изменения"
+	description="Есть несохранённые изменения тома. Покинуть страницу без сохранения?"
+	confirmLabel="Покинуть страницу"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={confirmLeave}
+	onCancel={() => {
+		confirmLeaveOpen = false;
+		pendingNavUrl = null;
+	}}
+/>

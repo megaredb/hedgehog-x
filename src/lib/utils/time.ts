@@ -203,3 +203,22 @@ export function formatDuration(seconds: number): string {
 	}
 	return `${minutes}:${String(secs).padStart(2, '0')}`;
 }
+
+/** Formats a past/recent timestamp in concise Russian relative notation. */
+export function formatRelativeTime(value: Date | string | number, now = new Date()): string {
+	const date = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(date.getTime())) return '—';
+	const diffSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+	if (diffSeconds < 45) return 'только что';
+	const diffMinutes = Math.floor(diffSeconds / 60);
+	if (diffMinutes < 60) return `${diffMinutes} мин назад`;
+	const diffHours = Math.floor(diffMinutes / 60);
+	if (diffHours < 24) return `${diffHours} ч назад`;
+	const diffDays = Math.floor(diffHours / 24);
+	if (diffDays < 7) return `${diffDays} дн назад`;
+	return new Intl.DateTimeFormat('ru-RU', {
+		day: '2-digit',
+		month: '2-digit',
+		year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+	}).format(date);
+}
