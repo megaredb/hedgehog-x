@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '$lib/server/db';
 import {
 	chapterAudioVersions,
@@ -14,7 +15,32 @@ import { isTrustedRequest } from '$lib/server/request-origin';
 import { canUserSubmitTimecodes } from '$lib/moments/access';
 import { normalizeVersionId } from '$lib/audio-version';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const optionalTrimmed = (max: number) =>
+	z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
+		if (typeof v !== 'string') return null;
+		const trimmed = v.trim();
+		return trimmed ? trimmed.slice(0, max) : null;
+	});
+
+const submissionBodySchema = z.object({
+	chapterId: z.string({ error: 'Выберите главу' }).trim().min(1, 'Выберите главу'),
+	versionId: z.unknown().optional(),
+	title: z
+		.string({ error: 'Укажите название момента' })
+		.trim()
+		.min(1, 'Укажите название момента')
+		.transform((v) => v.slice(0, 120)),
+	note: optionalTrimmed(300),
+	illustrationId: optionalTrimmed(128),
+	targetMomentId: optionalTrimmed(128),
+	timestampSeconds: z.coerce
+		.number({ error: 'Укажите корректный таймкод' })
+		.finite('Укажите корректный таймкод')
+		.min(0, 'Укажите корректный таймкод')
+});
 
 const submissionRateLimiter = createRateLimiter(20, 60 * 60 * 1000, {
 	mode: 'sliding',
@@ -65,7 +91,7 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		{
 			id: locals.user.id,
 			role: locals.user.role,
-			timecodeAccess: (locals.user as { timecodeAccess?: string | null }).timecodeAccess
+			timecodeAccess: locals.user.timecodeAccess
 		},
 		featureSettings,
 		{ isSubscriptionBlocked: Boolean(subSummary?.blocked) }
@@ -78,37 +104,14 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		throw error(429, 'Слишком много заявок. Попробуйте позже.');
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		throw error(400, 'Некорректный JSON');
-	}
-	if (!body || typeof body !== 'object') {
-		throw error(400, 'Некорректные данные');
-	}
-
-	const input = body as Record<string, unknown>;
-	const chapterId = typeof input.chapterId === 'string' ? input.chapterId.trim() : '';
+	const input = await requireJsonBody(request, submissionBodySchema, 'Некорректные данные');
+	const chapterId = input.chapterId;
 	const versionId = normalizeVersionId(input.versionId);
-	const title = typeof input.title === 'string' ? input.title.trim().slice(0, 120) : '';
-	const note =
-		typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;
-	const illustrationId =
-		typeof input.illustrationId === 'string' && input.illustrationId.trim()
-			? input.illustrationId.trim()
-			: null;
-	const targetMomentId =
-		typeof input.targetMomentId === 'string' && input.targetMomentId.trim()
-			? input.targetMomentId.trim()
-			: null;
-	const rawTime = Number(input.timestampSeconds);
-
-	if (!chapterId) throw error(400, 'Выберите главу');
-	if (!title) throw error(400, 'Укажите название момента');
-	if (!Number.isFinite(rawTime) || rawTime < 0) {
-		throw error(400, 'Укажите корректный таймкод');
-	}
+	const title = input.title;
+	const note = input.note;
+	const illustrationId = input.illustrationId;
+	const targetMomentId = input.targetMomentId;
+	const rawTime = input.timestampSeconds;
 
 	const [chapter] = await db
 		.select({

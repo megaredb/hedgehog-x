@@ -11,6 +11,7 @@ import {
 	setSyncOwner
 } from '$lib/client/db/syncState';
 import { createLogger } from '$lib/logger';
+import { withCrossTabLock } from '$lib/client/web-locks';
 import { audioVersionKey, broadcastProgressKey, isBroadcastProgressKey } from '$lib/audio-version';
 import { flushBookmarkQueue, reconcileBookmarkIds } from './bookmarkSync';
 import { guestAdoption } from './guestAdoption.svelte';
@@ -346,31 +347,37 @@ async function hydrateUserSnapshot(
 		};
 	});
 
-	await Promise.all([
-		hydrate(
-			'chapterLikes',
-			(payload.chapterLikes ?? []).map((like) => ({
-				chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
-				baseChapterId: like.chapterId,
-				versionId: like.versionId ?? 'default',
-				createdAt: like.createdAt ?? 0
-			})),
-			purgeScope,
-			options
-		),
-		hydrate(
-			'volumeLikes',
-			(payload.volumeLikes ?? []).map((like) => ({
-				volumeId: like.volumeId,
-				createdAt: like.createdAt ?? 0
-			})),
-			purgeScope,
-			options
-		),
-		hydrate('progress', hydratedProgress, purgeScope, options),
-		hydrate('history', hydratedHistory, purgeScope, options),
-		hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
-	]);
+	await db.transaction(
+		'rw',
+		[db.chapterLikes, db.volumeLikes, db.progress, db.history, db.bookmarks],
+		async () => {
+			await Promise.all([
+				hydrate(
+					'chapterLikes',
+					(payload.chapterLikes ?? []).map((like) => ({
+						chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
+						baseChapterId: like.chapterId,
+						versionId: like.versionId ?? 'default',
+						createdAt: like.createdAt ?? 0
+					})),
+					purgeScope,
+					options
+				),
+				hydrate(
+					'volumeLikes',
+					(payload.volumeLikes ?? []).map((like) => ({
+						volumeId: like.volumeId,
+						createdAt: like.createdAt ?? 0
+					})),
+					purgeScope,
+					options
+				),
+				hydrate('progress', hydratedProgress, purgeScope, options),
+				hydrate('history', hydratedHistory, purgeScope, options),
+				hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
+			]);
+		}
+	);
 	if (payload.preferences) {
 		await applyRemotePreferences(payload.preferences).catch(() => {});
 	}
@@ -661,20 +668,36 @@ export const syncService = {
 			);
 			const allChapterIds = offlineChapters.map((chapter) => chapter.id);
 
-			await Promise.all([
-				hydrate('books', offlineBook),
-				hydrate('volumes', offlineVolumes, { index: 'bookId', values: [bookId] }),
-				hydrate('chapters', offlineChapters, { index: 'volumeId', values: allVolumeIds }),
-				hydrate('chapterAudioVersions', offlineChapterVersions, {
-					index: 'chapterId',
-					values: allChapterIds
-				}),
-				hydrate('illustrations', offlineIllustrations, { index: 'volumeId', values: allVolumeIds }),
-				hydrate('chapterMoments', offlineChapterMoments, {
-					index: 'chapterId',
-					values: allChapterIds
-				})
-			]);
+			await db.transaction(
+				'rw',
+				[
+					db.books,
+					db.volumes,
+					db.chapters,
+					db.chapterAudioVersions,
+					db.illustrations,
+					db.chapterMoments
+				],
+				async () => {
+					await Promise.all([
+						hydrate('books', offlineBook),
+						hydrate('volumes', offlineVolumes, { index: 'bookId', values: [bookId] }),
+						hydrate('chapters', offlineChapters, { index: 'volumeId', values: allVolumeIds }),
+						hydrate('chapterAudioVersions', offlineChapterVersions, {
+							index: 'chapterId',
+							values: allChapterIds
+						}),
+						hydrate('illustrations', offlineIllustrations, {
+							index: 'volumeId',
+							values: allVolumeIds
+						}),
+						hydrate('chapterMoments', offlineChapterMoments, {
+							index: 'chapterId',
+							values: allChapterIds
+						})
+					]);
+				}
+			);
 
 			if (nextEtag && typeof localStorage !== 'undefined') {
 				try {
@@ -712,7 +735,9 @@ export const syncService = {
 			}
 		}
 
-		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn), options)
+		activeUserSync = withCrossTabLock('hedgehog:user-sync', () =>
+			performUserDataSync(withRequestTimeout(fetchFn), options)
+		)
 			.then((result) => {
 				if (result.status === 'error') {
 					consecutiveSyncFailures += 1;

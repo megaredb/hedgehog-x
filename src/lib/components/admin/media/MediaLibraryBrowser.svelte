@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { formatBytes } from '$lib/utils/format';
 	import {
 		Check,
 		FileAudio,
@@ -388,13 +389,6 @@
 		} finally {
 			deletePending = false;
 		}
-	}
-
-	function formatBytes(bytes: number): string {
-		if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${adminStrings.r2BytesUnit}`;
-		const mb = bytes / (1024 * 1024);
-		if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' ' + adminStrings.r2MegabytesUnit;
-		return Math.max(1, Math.round(bytes / 1024)) + ' ' + adminStrings.r2KilobytesUnit;
 	}
 
 	function formatDate(value: string | null | undefined): string {

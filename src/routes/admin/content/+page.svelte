@@ -23,6 +23,7 @@
 	import VolumeForm from '$lib/components/admin/content/VolumeForm.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import { pluralRu } from '$lib/utils/plural';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Textarea } from '$lib/components/ui/textarea';
@@ -717,11 +718,7 @@
 	}
 
 	function plural(count: number, forms: readonly [string, string, string]): string {
-		const mod10 = count % 10;
-		const mod100 = count % 100;
-		if (mod10 === 1 && mod100 !== 11) return forms[0];
-		if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
-		return forms[2];
+		return pluralRu(count, forms[0], forms[1], forms[2]);
 	}
 
 	function statusLabel(status: string | null): string {

@@ -12,6 +12,7 @@
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import MediaLibraryBrowser from '$lib/components/admin/media/MediaLibraryBrowser.svelte';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
+	import { formatBytes } from '$lib/utils/format';
 
 	let { data } = $props();
 
@@ -31,13 +32,6 @@
 		deleteAllowed: boolean;
 		sampleKeys: Array<{ key: string; size: number; lastModified: string | null }>;
 	} | null>(null);
-
-	function formatBytes(bytes: number): string {
-		if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
-		const mb = bytes / (1024 * 1024);
-		if (mb >= 1) return mb.toFixed(1) + ' МБ';
-		return Math.max(1, Math.round(bytes / 1024)) + ' КБ';
-	}
 
 	async function runOrphanScan() {
 		scanning = true;

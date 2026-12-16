@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
+	import { pluralRu } from '$lib/utils/plural';
 	import {
 		Clock,
 		Headphones,
@@ -76,12 +77,12 @@
 	}
 
 	function donationWord(value: number): string {
-		const mod10 = value % 10;
-		const mod100 = value % 100;
-		if (mod100 >= 11 && mod100 <= 14) return adminStrings.analyticsDonationWords.many;
-		if (mod10 === 1) return adminStrings.analyticsDonationWords.one;
-		if (mod10 >= 2 && mod10 <= 4) return adminStrings.analyticsDonationWords.few;
-		return adminStrings.analyticsDonationWords.many;
+		return pluralRu(
+			value,
+			adminStrings.analyticsDonationWords.one,
+			adminStrings.analyticsDonationWords.few,
+			adminStrings.analyticsDonationWords.many
+		);
 	}
 
 	function formatDateTime(value: Date | string | null | undefined): string {

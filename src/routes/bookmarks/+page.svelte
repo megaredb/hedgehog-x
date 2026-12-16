@@ -16,9 +16,11 @@
 	} from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
-	import { shareBookmarkClip } from '$lib/client/services/clipShare';
+	import {
+		SharedClipsController,
+		type BookmarkClipTarget
+	} from '$lib/client/services/clipService.svelte';
 	import { useSession } from '$lib/client/session.svelte';
-	import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 	import { playChapter } from '$lib/client/services/playChapter';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -105,139 +107,39 @@
 	let isEditModalOpen = $state(false);
 	let isSavingEdit = $state(false);
 	const session = useSession();
-	let sharingBookmarkId = $state<string | null>(null);
-	let copiedBookmarkId = $state<string | null>(null);
-	let shareErrorModalOpen = $state(false);
-	let shareErrorText = $state('');
-	let shareNeedsSub = $state(false);
-	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
-
+	const clipsCtrl = new SharedClipsController();
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
 
-	function clipKey(
-		chapterId: string,
-		versionId: string | null | undefined,
-		start: number,
-		end: number | null | undefined
-	): string {
-		return `${chapterId}|${versionId ?? 'default'}|${start}|${end ?? ''}`;
-	}
-
-	function itemClipKey(item: EnrichedBookmark): string | null {
-		if (!item.chapter) return null;
-		const range = resolveClipRangeForBookmark({
+	function toClipTarget(item: EnrichedBookmark): BookmarkClipTarget | null {
+		if (item.broadcastId || !item.chapter) return null;
+		return {
+			bookmarkId: item.id,
+			chapterId: item.chapter.id,
+			versionId: item.versionId ?? 'default',
 			timestampSeconds: item.timestampSeconds,
 			endTimestampSeconds: item.endTimestampSeconds ?? null,
-			durationSeconds: item.version?.durationSeconds ?? item.chapter.durationSeconds ?? null
-		});
-		return clipKey(item.chapter.id, item.versionId, range.startSeconds, range.endSeconds);
+			durationSeconds: item.version?.durationSeconds ?? item.chapter.durationSeconds ?? null,
+			note: item.note ?? null
+		};
 	}
 
-	function sharedClipFor(item: EnrichedBookmark): { id: string; isPublic: boolean } | null {
-		const key = itemClipKey(item);
-		return key ? (sharedClips[key] ?? null) : null;
+	function sharedClipFor(item: EnrichedBookmark) {
+		return clipsCtrl.getForTarget(toClipTarget(item));
 	}
 
-	async function loadSharedClips() {
-		if (!session.user || !canShareClip) return;
-		try {
-			const res = await fetch('/api/clips');
-			if (!res.ok) return;
-			const payload = (await res.json()) as {
-				clips?: Array<{
-					id: string;
-					chapterId: string;
-					versionId: string;
-					startSeconds: number;
-					endSeconds: number;
-					isPublic: boolean;
-				}>;
-			};
-			const map: Record<string, { id: string; isPublic: boolean }> = {};
-			for (const clip of payload.clips ?? []) {
-				map[clipKey(clip.chapterId, clip.versionId, clip.startSeconds, clip.endSeconds)] = {
-					id: clip.id,
-					isPublic: clip.isPublic
-				};
-			}
-			sharedClips = map;
-		} catch {
-			// ignore network errors
-		}
+	function setClipVisibility(item: EnrichedBookmark, isPublic: boolean) {
+		const target = toClipTarget(item);
+		if (target) void clipsCtrl.setVisibility(target, isPublic);
 	}
 
-	async function copySharedLink(id: string, item: EnrichedBookmark) {
-		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-		try {
-			await navigator.clipboard.writeText(`${window.location.origin}/bookmarks/${id}`);
-			copiedBookmarkId = item.id;
-			setTimeout(() => {
-				if (copiedBookmarkId === item.id) copiedBookmarkId = null;
-			}, 2500);
-		} catch {
-			// ignore clipboard errors
-		}
-	}
-
-	async function setClipVisibility(item: EnrichedBookmark, isPublic: boolean) {
-		const key = itemClipKey(item);
-		if (!key) return;
-		const clip = sharedClips[key];
-		if (!clip) return;
-		try {
-			const res = await fetch(`/api/clips/${clip.id}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ isPublic })
-			});
-			if (!res.ok) return;
-			sharedClips = { ...sharedClips, [key]: { ...clip, isPublic } };
-		} catch {
-			// ignore network errors
-		}
-	}
-
-	async function handleShareBookmark(item: EnrichedBookmark) {
-		if (item.broadcastId || !item.chapter || sharingBookmarkId) return;
-		if (!canShareClip) {
-			shareNeedsSub = true;
-			shareErrorText = strings.bookmarks.shareSubscriptionRequired;
-			shareErrorModalOpen = true;
-			return;
-		}
-
-		const existing = sharedClipFor(item);
-		sharingBookmarkId = item.id;
-		try {
-			if (existing) {
-				if (!existing.isPublic) await setClipVisibility(item, true);
-				await copySharedLink(existing.id, item);
-				return;
-			}
-			const res = await shareBookmarkClip({
-				chapterId: item.chapter.id,
-				versionId: item.versionId ?? 'default',
-				startSeconds: item.timestampSeconds,
-				endSeconds: item.endTimestampSeconds ?? null,
-				durationSeconds: item.version?.durationSeconds || item.chapter.durationSeconds,
-				note: item.note ?? null
-			});
-			if (!res.ok) {
-				shareNeedsSub = Boolean(res.needsSubscription);
-				shareErrorText = res.error;
-				shareErrorModalOpen = true;
-				return;
-			}
-			const key = itemClipKey(item);
-			if (key) sharedClips = { ...sharedClips, [key]: { id: res.id, isPublic: true } };
-			await copySharedLink(res.id, item);
-		} finally {
-			sharingBookmarkId = null;
-		}
+	function handleShareBookmark(item: EnrichedBookmark) {
+		const target = toClipTarget(item);
+		if (target) void clipsCtrl.share(target, canShareClip);
 	}
 
 	onMount(() => {
-		void loadSharedClips();
+		void clipsCtrl.load(Boolean(session.user && canShareClip));
+		return () => clipsCtrl.destroy();
 	});
 
 	let searchQuery = $state('');
@@ -379,8 +281,7 @@
 		isSavingEdit = true;
 		try {
 			const edited = bookmarkToEdit;
-			const previousClip = sharedClipFor(edited);
-			const previousKey = itemClipKey(edited);
+			const previousTarget = toClipTarget(edited);
 			await bookmarkService.updateBookmark(edited.id, {
 				timestampSeconds: payload.timestampSeconds,
 				endTimestampSeconds: payload.endTimestampSeconds,
@@ -388,52 +289,13 @@
 			});
 
 			// Keep an already shared link in sync with the edited bookmark.
-			if (previousClip && edited.chapter) {
-				const range = resolveClipRangeForBookmark({
+			if (previousTarget) {
+				await clipsCtrl.syncEdited(previousTarget, {
+					...previousTarget,
 					timestampSeconds: payload.timestampSeconds,
 					endTimestampSeconds: payload.endTimestampSeconds,
-					durationSeconds: edited.version?.durationSeconds ?? edited.chapter.durationSeconds ?? null
+					note: payload.note
 				});
-				try {
-					const res = await fetch(`/api/clips/${previousClip.id}`, {
-						method: 'PATCH',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({
-							startSeconds: range.startSeconds,
-							endSeconds: range.endSeconds,
-							note: payload.note
-						})
-					});
-					if (res.ok) {
-						const updated = (await res.json().catch(() => null)) as {
-							startSeconds?: number;
-							endSeconds?: number;
-							isPublic?: boolean;
-						} | null;
-						const nextKey = clipKey(
-							edited.chapter.id,
-							edited.versionId,
-							updated?.startSeconds ?? range.startSeconds,
-							updated?.endSeconds ?? range.endSeconds
-						);
-						const map = { ...sharedClips };
-						if (previousKey) delete map[previousKey];
-						map[nextKey] = {
-							id: previousClip.id,
-							isPublic: updated?.isPublic ?? previousClip.isPublic
-						};
-						sharedClips = map;
-					} else if (res.status === 409) {
-						const errorPayload = (await res.json().catch(() => null)) as {
-							error?: string;
-						} | null;
-						shareNeedsSub = false;
-						shareErrorText = errorPayload?.error ?? strings.bookmarks.shareUpdateFailed;
-						shareErrorModalOpen = true;
-					}
-				} catch {
-					// Sharing update is best-effort; the bookmark itself is already saved.
-				}
 			}
 
 			isEditModalOpen = false;
@@ -452,23 +314,11 @@
 	async function confirmDelete() {
 		if (!bookmarkToDelete) return;
 		const deleted = bookmarkToDelete;
-		const clip = sharedClipFor(deleted);
-		const key = itemClipKey(deleted);
+		const target = toClipTarget(deleted);
 		await bookmarkService.deleteBookmark(deleted.id);
 
 		// Deleting the bookmark also removes its public shared link.
-		if (clip) {
-			try {
-				await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
-				if (key) {
-					const map = { ...sharedClips };
-					delete map[key];
-					sharedClips = map;
-				}
-			} catch {
-				// Best-effort: the bookmark is already deleted locally.
-			}
-		}
+		await clipsCtrl.deleteForTarget(target);
 
 		isDeleteModalOpen = false;
 		bookmarkToDelete = null;
@@ -763,14 +613,15 @@
 									<Button
 										variant="ghost"
 										size="icon"
-										class="h-9 w-9 rounded-xl transition-colors {copiedBookmarkId === item.id
+										class="h-9 w-9 rounded-xl transition-colors {clipsCtrl.copiedBookmarkId ===
+										item.id
 											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
 											: shared?.isPublic
 												? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
 												: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
 										onclick={() => handleShareBookmark(item)}
-										disabled={sharingBookmarkId === item.id}
-										title={copiedBookmarkId === item.id
+										disabled={clipsCtrl.sharingBookmarkId === item.id}
+										title={clipsCtrl.copiedBookmarkId === item.id
 											? strings.bookmarks.linkCopiedTitle
 											: shared?.isPublic
 												? strings.bookmarks.copyLinkTitle
@@ -779,9 +630,9 @@
 													: strings.bookmarks.shareBookmarkTitle}
 										aria-label={strings.bookmarks.shareBookmarkTitle}
 									>
-										{#if sharingBookmarkId === item.id}
+										{#if clipsCtrl.sharingBookmarkId === item.id}
 											<Loader2 class="h-4 w-4 animate-spin" />
-										{:else if copiedBookmarkId === item.id}
+										{:else if clipsCtrl.copiedBookmarkId === item.id}
 											<Check class="h-4 w-4" />
 										{:else}
 											<Share2 class="h-4 w-4" />
@@ -824,6 +675,7 @@
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 									onclick={() => openDeleteModal(item)}
 									title={strings.bookmarks.deleteBookmark}
+									aria-label={strings.bookmarks.deleteBookmark}
 								>
 									<Trash2 class="h-4 w-4" />
 								</Button>
@@ -866,18 +718,18 @@
 />
 
 <BaseModal
-	bind:open={shareErrorModalOpen}
-	title={shareNeedsSub
+	bind:open={clipsCtrl.errorModalOpen}
+	title={clipsCtrl.needsSub
 		? strings.bookmarks.subscriptionFeatureTitle
 		: strings.bookmarks.shareFailedTitle}
-	description={shareErrorText}
+	description={clipsCtrl.errorText}
 	widthClass="sm:max-w-sm"
 >
 	{#snippet footer()}
-		<Button variant="outline" onclick={() => (shareErrorModalOpen = false)}
+		<Button variant="outline" onclick={() => (clipsCtrl.errorModalOpen = false)}
 			>{strings.common.close}</Button
 		>
-		{#if shareNeedsSub}
+		{#if clipsCtrl.needsSub}
 			<Button href={resolve('/subscription')} class="gap-1.5">
 				<Crown class="h-4 w-4" />
 				<span>{strings.bookmarks.subscribeBtn}</span>
