@@ -48,7 +48,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename ? (filename.split(/[/\\]/).includes('node_modules') ? undefined : true) : true
 			},
-			adapter: adapter({ precompress: true }),
+			adapter: adapter(),
 			typescript: {
 				config: (config) => {
 					config.include.push('../drizzle.config.ts');
