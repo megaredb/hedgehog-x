@@ -15,6 +15,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { formatDuration, formatRelativeTime } from '$lib/utils/time';
 	import { Check, Clock, Play, ShieldBan, ShieldCheck, X } from '@lucide/svelte';
 
@@ -22,6 +23,21 @@
 
 	let activeAudioId = $state<string | null>(null);
 	let audioElements = new SvelteMap<string, HTMLAudioElement>();
+	let editedSeconds = new SvelteMap<string, number>();
+
+	function getEditedSeconds(sub: { id: string; timestampSeconds: number }): number {
+		return editedSeconds.get(sub.id) ?? Math.round(sub.timestampSeconds);
+	}
+
+	function setEditedSeconds(subId: string, seconds: number) {
+		editedSeconds.set(subId, Math.max(0, Math.round(seconds)));
+	}
+
+	function capturePreviewTime(subId: string) {
+		const el = audioElements.get(subId);
+		if (!el || !Number.isFinite(el.currentTime)) return;
+		editedSeconds.set(subId, Math.max(0, Math.floor(el.currentTime)));
+	}
 
 	function registerAudio(node: HTMLAudioElement, key: string) {
 		audioElements.set(key, node);
@@ -201,10 +217,10 @@
 										size="sm"
 										variant="secondary"
 										class="h-8 gap-1.5 text-xs"
-										onclick={() => playPreviewAround(sub.id, sub.timestampSeconds)}
+										onclick={() => playPreviewAround(sub.id, getEditedSeconds(sub))}
 									>
 										<Play class="h-3.5 w-3.5" />
-										С {formatDuration(Math.max(0, sub.timestampSeconds - 5))}
+										С {formatDuration(Math.max(0, getEditedSeconds(sub) - 5))}
 									</Button>
 									<audio
 										use:registerAudio={sub.id}
@@ -229,9 +245,10 @@
 										method="POST"
 										action="?/approve"
 										use:enhance
-										class="grid gap-3 rounded-lg border border-border/50 bg-card/50 p-3 sm:grid-cols-[1fr_140px_auto]"
+										class="grid gap-3 rounded-lg border border-border/50 bg-card/50 p-3 sm:grid-cols-[1fr_210px_auto]"
 									>
 										<input type="hidden" name="id" value={sub.id} />
+										<input type="hidden" name="timestampSeconds" value={getEditedSeconds(sub)} />
 										<div class="space-y-1">
 											<Label for={`title-${sub.id}`} class="text-xs"
 												>Название (можно уточнить)</Label
@@ -245,17 +262,22 @@
 											/>
 										</div>
 										<div class="space-y-1">
-											<Label for={`sec-${sub.id}`} class="text-xs">
-												Сек. ({formatDuration(sub.timestampSeconds)})
-											</Label>
-											<Input
-												id={`sec-${sub.id}`}
-												name="timestampSeconds"
-												type="number"
-												min="0"
-												max={Math.ceil(sub.chapterDuration)}
-												value={Math.round(sub.timestampSeconds)}
-												required
+											<div class="flex items-center justify-between gap-2">
+												<Label for={`time-${sub.id}`} class="text-xs">Таймкод</Label>
+												<button
+													type="button"
+													class="text-[11px] font-medium text-primary hover:underline"
+													onclick={() => capturePreviewTime(sub.id)}
+												>
+													Из плеера
+												</button>
+											</div>
+											<TimecodeInput
+												id={`time-${sub.id}`}
+												value={getEditedSeconds(sub)}
+												max={Math.max(1, Math.ceil(sub.chapterDuration || 86_400))}
+												step={1}
+												onchange={(sec) => setEditedSeconds(sub.id, sec)}
 											/>
 										</div>
 										<div class="flex items-end gap-2">

@@ -204,6 +204,18 @@ export function formatDuration(seconds: number): string {
 	return `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
+/** Parses `h:mm:ss`, `m:ss`, or plain seconds into non-negative seconds. */
+export function parseTimecode(raw: string): number | null {
+	const trimmed = raw.trim().replace(',', '.');
+	if (!trimmed || trimmed.endsWith(':') || trimmed.endsWith('.')) return null;
+	const parts = trimmed.split(':').map((part) => (part === '' ? NaN : Number(part)));
+	if (parts.some((part) => !Number.isFinite(part) || part < 0)) return null;
+	if (parts.length === 1) return parts[0];
+	if (parts.length === 2) return parts[0] * 60 + parts[1];
+	if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+	return null;
+}
+
 /** Formats a past/recent timestamp in concise Russian relative notation. */
 export function formatRelativeTime(value: Date | string | number, now = new Date()): string {
 	const date = value instanceof Date ? value : new Date(value);

@@ -13,6 +13,7 @@ import {
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
+import { parseTimecode } from '$lib/utils/time';
 import type { Actions, PageServerLoad } from './$types';
 
 type SubmissionStatus = 'pending' | 'approved' | 'rejected';
@@ -85,7 +86,7 @@ export const actions: Actions = {
 		const rawTitle = String(form.get('title') ?? '')
 			.trim()
 			.slice(0, 255);
-		const rawTime = Number(form.get('timestampSeconds'));
+		const rawTime = parseTimecode(String(form.get('timestampSeconds') ?? ''));
 		if (!id) return fail(400, { error: 'Не указана заявка' });
 
 		const [submission] = await db
@@ -100,7 +101,7 @@ export const actions: Actions = {
 
 		const finalTitle = rawTitle || submission.title;
 		const finalTime =
-			Number.isFinite(rawTime) && rawTime >= 0
+			rawTime !== null && rawTime >= 0
 				? Math.round(rawTime)
 				: Math.round(submission.timestampSeconds);
 
