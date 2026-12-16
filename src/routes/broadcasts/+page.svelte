@@ -150,9 +150,7 @@
 				</span>
 			</div>
 		</div>
-		<Radio
-			class="pointer-events-none absolute -right-8 -bottom-12 h-56 w-56 text-foreground/[0.03]"
-		/>
+		<Radio class="pointer-events-none absolute -right-8 -bottom-12 h-56 w-56 text-foreground/3" />
 	</section>
 
 	{#if data.isAuthenticated}

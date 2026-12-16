@@ -504,12 +504,12 @@
 											width={56}
 											height={96}
 											loading={i < 2 ? 'eager' : 'lazy'}
-											class="aspect-[7/10] w-14 rounded-lg shadow-sm sm:w-16"
+											class="aspect-7/10 w-14 rounded-lg shadow-sm sm:w-16"
 										/>
 									</a>
 								{:else}
 									<div
-										class="flex aspect-[7/10] w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:w-16"
+										class="flex aspect-7/10 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:w-16"
 									>
 										<BookOpen class="h-6 w-6" />
 									</div>
@@ -593,7 +593,7 @@
 											class="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground/90"
 										>
 											<Quote class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-											<span class="break-words whitespace-pre-wrap italic">{item.note}</span>
+											<span class="wrap-break-word whitespace-pre-wrap italic">{item.note}</span>
 										</div>
 									{/if}
 								</div>

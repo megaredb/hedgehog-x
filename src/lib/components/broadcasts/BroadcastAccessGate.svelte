@@ -35,7 +35,7 @@
 				class="h-full w-full object-cover"
 			/>
 			<div
-				class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent md:bg-gradient-to-r"
+				class="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-transparent md:bg-linear-to-r"
 			></div>
 			<div class="absolute bottom-3 left-3 flex items-center gap-1.5">
 				<span

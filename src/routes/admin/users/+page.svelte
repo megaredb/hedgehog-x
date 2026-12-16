@@ -539,7 +539,7 @@
 	</header>
 
 	<Card
-		class="border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 via-background to-amber-500/5"
+		class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
 	>
 		<CardContent class="py-3">
 			<div class="flex w-full flex-wrap items-center justify-between gap-3">
@@ -649,7 +649,7 @@
 					>
 						{#each providerOptions as option (option.value)}
 							<label
-								class="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted-foreground transition has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-xs"
+								class="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted-foreground transition has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs"
 							>
 								<input
 									type="radio"
@@ -1142,7 +1142,7 @@
 			{/if}
 
 			<div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-				<p class="max-w-[280px] text-[11px] text-muted-foreground">
+				<p class="max-w-70 text-[11px] text-muted-foreground">
 					{adminStrings.usersGrantAuditHint}
 				</p>
 				<div class="flex gap-2">

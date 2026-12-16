@@ -315,7 +315,7 @@
 				<div class="flex items-center gap-5">
 					<div
 						class="relative h-20 w-20 shrink-0 rounded-full {profileSubscription?.active
-							? 'p-[3px]'
+							? 'p-0.75'
 							: 'ring-2 ring-border/60'}"
 						style={profileSubscription?.active ? 'background-color: #10b981' : undefined}
 					>

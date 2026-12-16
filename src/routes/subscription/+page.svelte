@@ -273,7 +273,7 @@
 		</header>
 
 		<Card
-			class="overflow-hidden border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-card to-card"
+			class="overflow-hidden border-amber-500/20 bg-linear-to-br from-amber-500/10 via-card to-card"
 		>
 			<CardContent class="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 				<div>
@@ -329,7 +329,7 @@
 				>
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-				<div class="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-4">
+				<div class="rounded-xl border border-sky-500/20 bg-sky-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
 					>
@@ -340,7 +340,7 @@
 						{strings.subscription.perkTelegramDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-4">
+				<div class="rounded-xl border border-violet-500/20 bg-violet-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
 					>
@@ -351,7 +351,7 @@
 						{strings.subscription.perkDiscordDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
+				<div class="rounded-xl border border-amber-500/20 bg-amber-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
 					>
@@ -362,7 +362,7 @@
 						{strings.subscription.perkBadgeDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 					>
@@ -373,7 +373,7 @@
 						{strings.subscription.perkBroadcastsDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-4">
+				<div class="rounded-xl border border-rose-500/20 bg-rose-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
 					>
@@ -490,7 +490,7 @@
 		{/if}
 
 		<Card
-			class="overflow-hidden border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-background to-amber-500/10"
+			class="overflow-hidden border-emerald-500/20 bg-linear-to-br from-emerald-500/10 via-background to-amber-500/10"
 		>
 			<CardContent class="p-5 sm:p-6">
 				<div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -626,7 +626,7 @@
 			<div class="min-w-0 space-y-4">
 				<Card class="overflow-hidden border-border/60 pt-0">
 					<CardHeader
-						class="flex flex-row items-center gap-4 border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
+						class="flex flex-row items-center gap-4 border-b border-border/50 bg-linear-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
 					>
 						<div
 							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
@@ -645,7 +645,7 @@
 					</CardHeader>
 					<CardContent class="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -667,7 +667,7 @@
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -689,7 +689,7 @@
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -705,7 +705,7 @@
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -723,7 +723,7 @@
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div

@@ -686,14 +686,14 @@
 <AudioProvider>
 	{#if browser && isNavigating}
 		<div
-			class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden bg-primary/15"
+			class="pointer-events-none fixed inset-x-0 top-0 z-200 h-0.5 overflow-hidden bg-primary/15"
 		>
 			<div class="h-full w-1/3 animate-[route-progress_1.2s_ease-in-out_infinite] bg-primary"></div>
 		</div>
 	{/if}
 	{#if browser && (offlinePages.state.status === 'running' || (offlineWarmAllowed && offlinePages.state.status === 'paused'))}
 		<div
-			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-110 w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
 			role="status"
 			aria-live="polite"
 		>
@@ -802,7 +802,7 @@
 				{/if}
 				{#if updateReady}
 					<div
-						class="fixed right-3 bottom-20 z-[120] flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
+						class="fixed right-3 bottom-20 z-120 flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
 						role="status"
 					>
 						<div class="min-w-0 flex-1">

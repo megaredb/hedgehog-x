@@ -1387,7 +1387,7 @@
 							ondrop={(event) => dropBook(event, book.id)}
 							ondragend={endBookDrag}
 							class={cn(
-								'w-[230px] shrink-0 cursor-grab rounded-xl border bg-card p-2.5 transition active:cursor-grabbing',
+								'w-57.5 shrink-0 cursor-grab rounded-xl border bg-card p-2.5 transition active:cursor-grabbing',
 								selected
 									? 'border-primary shadow-sm ring-1 ring-primary/25'
 									: 'border-border/50 hover:border-primary/30',
@@ -1497,7 +1497,7 @@
 					{/each}
 					<button
 						type="button"
-						class="flex w-[140px] shrink-0 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+						class="flex w-35 shrink-0 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
 						onclick={() => (bookDialog = { book: null })}
 					>
 						<Plus class="h-4 w-4" />
@@ -1578,7 +1578,7 @@
 									type="button"
 									data-volume-id={volume.id}
 									class={cn(
-										'flex w-[220px] shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
+										'flex w-55 shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
 										selected
 											? 'border-primary bg-primary/5 ring-1 ring-primary/25'
 											: 'border-border/50 bg-card hover:border-primary/30'
@@ -2162,7 +2162,7 @@
 													<div
 														role="button"
 														tabindex="0"
-														class="block aspect-[4/3] w-full cursor-pointer bg-muted"
+														class="block aspect-4/3 w-full cursor-pointer bg-muted"
 														aria-label={adminStrings.contentOpenIllustrationAriaPrefix +
 															(illustration.caption ?? '')}
 														onclick={() =>

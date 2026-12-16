@@ -539,7 +539,7 @@
 
 						<Input
 							name="title"
-							class="h-8 min-w-[180px] flex-1 text-xs"
+							class="h-8 min-w-45 flex-1 text-xs"
 							value={draftTitle(moment)}
 							oninput={(e) => (titleDrafts[moment.id] = e.currentTarget.value)}
 							maxlength={255}
@@ -554,7 +554,7 @@
 						/>
 
 						<select
-							class="h-8 max-w-[160px] rounded-md border border-input bg-background px-2 text-xs"
+							class="h-8 max-w-40 rounded-md border border-input bg-background px-2 text-xs"
 							value={draftIllustrationId(moment)}
 							onchange={(e) => (illDrafts[moment.id] = e.currentTarget.value)}
 						>

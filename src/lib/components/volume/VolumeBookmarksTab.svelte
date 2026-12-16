@@ -361,7 +361,8 @@
 											class="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground/90"
 										>
 											<Quote class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-											<span class="break-words whitespace-pre-wrap italic">{bookmark.note}</span>
+											<span class="wrap-break-word whitespace-pre-wrap italic">{bookmark.note}</span
+											>
 										</div>
 									{/if}
 								</div>

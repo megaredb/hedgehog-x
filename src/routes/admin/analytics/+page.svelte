@@ -385,7 +385,7 @@
 							{@const isSelected = activeDay?.date === day.date}
 							<button
 								type="button"
-								class="group flex h-full min-w-[20px] flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+								class="group flex h-full min-w-5 flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
 								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount}${adminStrings.analyticsChartDayAriaSessionsSuffix}`}
 								onmouseenter={() => (hoveredDayDate = day.date)}
 								onfocus={() => (hoveredDayDate = day.date)}
@@ -401,7 +401,7 @@
 										></div>
 									{:else}
 										<div
-											class="h-[2px] w-full rounded-full transition-colors {isSelected
+											class="h-0.5 w-full rounded-full transition-colors {isSelected
 												? 'bg-primary/60'
 												: 'bg-border/70 group-hover:bg-muted-foreground/50'}"
 										></div>

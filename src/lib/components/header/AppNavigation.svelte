@@ -325,7 +325,7 @@
 	>
 		{#if session.user}
 			<div
-				class="relative shrink-0 rounded-full {subscriptionActive ? 'p-[2px]' : ''}"
+				class="relative shrink-0 rounded-full {subscriptionActive ? 'p-0.5' : ''}"
 				style={subscriptionActive
 					? `background-color: ${subscriptionLifetime ? '#fbbf24' : '#10b981'}`
 					: undefined}

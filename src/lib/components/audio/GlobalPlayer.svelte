@@ -642,14 +642,14 @@
 					></div>
 					{#each broadcastTicks as left, index (index)}
 						<span
-							class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+							class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
 							style="left: {left}%"
 							title={strings.player.illustrationTitle}
 						></span>
 					{/each}
 					{#each bookmarkMarkers as marker (marker.id)}
 						<span
-							class="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-sky-400"
+							class="absolute top-0 h-full w-0.5 -translate-x-1/2 bg-sky-400"
 							style="left: {marker.percent}%"
 							title={marker.note}
 						></span>
@@ -659,13 +659,13 @@
 		{:else}
 			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip">
 				<div class="relative w-full">
-					<AudioPlayer.SeekBar class="relative z-[80]" markers={combinedSeekMarkers} />
+					<AudioPlayer.SeekBar class="relative z-80" markers={combinedSeekMarkers} />
 					<div
-						class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1 -translate-y-1/2 overflow-hidden"
+						class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1 -translate-y-1/2 overflow-hidden"
 					>
 						{#each broadcastTicks as left, index (index)}
 							<span
-								class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+								class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
 								style="left: {left}%"
 								title={strings.player.illustrationTitle}
 							></span>
@@ -698,7 +698,7 @@
 									</Button>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content sideOffset={6} class="z-[110]">
+							<Tooltip.Content sideOffset={6} class="z-110">
 								{strings.player.addBookmark}
 							</Tooltip.Content>
 						</Tooltip.Root>
@@ -720,7 +720,7 @@
 										</Button>
 									{/snippet}
 								</Tooltip.Trigger>
-								<Tooltip.Content sideOffset={6} class="z-[110]">
+								<Tooltip.Content sideOffset={6} class="z-110">
 									Моменты главы ({activeChapterMoments.length})
 								</Tooltip.Content>
 							</Tooltip.Root>
@@ -742,7 +742,7 @@
 										</Button>
 									{/snippet}
 								</Tooltip.Trigger>
-								<Tooltip.Content sideOffset={6} class="z-[110]">Предложить таймкод</Tooltip.Content>
+								<Tooltip.Content sideOffset={6} class="z-110">Предложить таймкод</Tooltip.Content>
 							</Tooltip.Root>
 						{/if}
 					{/if}
@@ -819,7 +819,7 @@
 
 				<Drawer.Content
 					hideHandle
-					class="z-[120] overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
+					class="z-120 overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
 				>
 					{#if activeArtwork}
 						<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -829,13 +829,13 @@
 								class="h-full w-full scale-125 object-cover opacity-[0.14] blur-3xl select-none dark:opacity-[0.22]"
 							/>
 							<div
-								class="absolute inset-0 bg-gradient-to-b from-background/55 via-background/85 to-background"
+								class="absolute inset-0 bg-linear-to-b from-background/55 via-background/85 to-background"
 							></div>
 						</div>
 					{/if}
 
 					<div
-						class="relative z-10 mx-auto flex h-full w-full max-w-[30rem] flex-col px-5 sm:px-8 max-lg:landscape:max-w-4xl max-lg:landscape:px-6"
+						class="relative z-10 mx-auto flex h-full w-full max-w-120 flex-col px-5 sm:px-8 max-lg:landscape:max-w-4xl max-lg:landscape:px-6"
 						style="padding-top: max(env(safe-area-inset-top), 0.5rem); padding-bottom: max(env(safe-area-inset-bottom), 1rem);"
 					>
 						<!-- Top grab indicator -->
@@ -1064,7 +1064,7 @@
 											></div>
 											{#each broadcastTicks as left, index (index)}
 												<span
-													class="pointer-events-none absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+													class="pointer-events-none absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
 													style="left: {left}%"
 													title={strings.player.illustrationTitle}
 												></span>
@@ -1074,11 +1074,11 @@
 										<div class="relative">
 											<AudioPlayer.SeekBar class="w-full" markers={combinedSeekMarkers} />
 											<div
-												class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1.5 -translate-y-1/2 overflow-hidden"
+												class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1.5 -translate-y-1/2 overflow-hidden"
 											>
 												{#each broadcastTicks as left, index (index)}
 													<span
-														class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+														class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
 														style="left: {left}%"
 														title={strings.player.illustrationTitle}
 													></span>
@@ -1288,7 +1288,7 @@
 
 	{#if !isDrawerOpen && isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
 		<div
-			class="fixed right-3 z-[95] hidden w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur transition-[bottom] duration-200 md:block {audioStore.undoSeekAvailable &&
+			class="fixed right-3 z-95 hidden w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur transition-[bottom] duration-200 md:block {audioStore.undoSeekAvailable &&
 			audioStore.lastSeekFrom !== null
 				? 'bottom-[calc(8.5rem+env(safe-area-inset-bottom))]'
 				: 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'}"
@@ -1305,7 +1305,7 @@
 	     content regardless of the sidebar width. -->
 	{#if !isDrawerOpen && !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
 		<div
-			class="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[200] h-0 w-full"
+			class="pointer-events-none sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-200 h-0 w-full"
 		>
 			<div
 				class="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium whitespace-nowrap shadow-lg backdrop-blur-md"
