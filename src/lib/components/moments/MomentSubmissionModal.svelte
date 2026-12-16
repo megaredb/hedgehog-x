@@ -193,7 +193,7 @@
 						bind:value={selectedChapterId}
 					>
 						{#each localChapters as ch (ch.id)}
-							<option value={ch.id}>Глава {ch.chapterNumber}: {ch.title}</option>
+							<option value={ch.id}>{ch.chapterNumber}: {ch.title}</option>
 						{/each}
 					</select>
 				</div>

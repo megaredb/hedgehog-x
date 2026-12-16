@@ -699,7 +699,7 @@ export const strings = {
 		shareLink: 'Скопировать ссылку',
 		clipboardUnavailable: 'Буфер обмена недоступен. Выделите ссылку и скопируйте вручную.',
 		copyFailedManual: 'Не удалось скопировать. Выделите ссылку и скопируйте вручную.',
-		chapterOption: (num: number, title: string) => `Глава ${num}: ${title}`,
+		chapterOption: (num: number, title: string) => `${num}: ${title}`,
 		shareTitleChapter: (chapter: string, volume: string) => `${chapter} | ${volume} | Hedgehog X`,
 		shareTitleVolume: (volume: string) => `${volume} | Hedgehog X`,
 		volumeFallback: 'Том',

@@ -252,7 +252,7 @@
 				>
 					{#each chapters as ch (ch.id)}
 						<option value={ch.id}>
-							Глава {ch.chapterNumber}: {ch.title} ({formatDuration(ch.durationSeconds)})
+							{ch.chapterNumber}: {ch.title} ({formatDuration(ch.durationSeconds)})
 						</option>
 					{/each}
 				</select>
