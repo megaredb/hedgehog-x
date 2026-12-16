@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { notifyAutosave } from '$lib/actions/autosave';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		imageUrl: string | null;
@@ -146,9 +146,9 @@
 <div bind:this={rootEl} class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<p class="text-xs font-medium">{strings.admin.homeMediaMobileFrameTitle}</p>
+			<p class="text-xs font-medium">{adminStrings.homeMediaMobileFrameTitle}</p>
 			<p class="text-[11px] text-muted-foreground">
-				{strings.admin.homeMediaMobileFrameHint}
+				{adminStrings.homeMediaMobileFrameHint}
 			</p>
 		</div>
 		<div class="flex gap-1 rounded-md border border-border/50 bg-muted/40 p-0.5">
@@ -157,24 +157,24 @@
 				class="rounded px-2 py-1 text-[11px] {orientation === 'portrait'
 					? 'bg-background text-foreground shadow-sm'
 					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'portrait')}>{strings.admin.homeMediaPortrait}</button
+				onclick={() => (orientation = 'portrait')}>{adminStrings.homeMediaPortrait}</button
 			>
 			<button
 				type="button"
 				class="rounded px-2 py-1 text-[11px] {orientation === 'landscape'
 					? 'bg-background text-foreground shadow-sm'
 					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'landscape')}>{strings.admin.homeMediaLandscape}</button
+				onclick={() => (orientation = 'landscape')}>{adminStrings.homeMediaLandscape}</button
 			>
 		</div>
 	</div>
 
 	<div class="grid grid-cols-2 gap-3">
 		<div class="space-y-1">
-			<p class="text-[11px] font-medium">{strings.admin.homeMediaImageLabel}</p>
+			<p class="text-[11px] font-medium">{adminStrings.homeMediaImageLabel}</p>
 			<div
 				role="group"
-				aria-label={strings.admin.homeMediaImageDragAria}
+				aria-label={adminStrings.homeMediaImageDragAria}
 				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
 				'portrait'
 					? 'aspect-[9/16] max-w-[150px]'
@@ -193,7 +193,7 @@
 					<div
 						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
 					>
-						{strings.admin.homeMediaUploadImageFirst}
+						{adminStrings.homeMediaUploadImageFirst}
 					</div>
 				{/if}
 			</div>
@@ -202,10 +202,10 @@
 			</p>
 		</div>
 		<div class="space-y-1">
-			<p class="text-[11px] font-medium">{strings.admin.homeMediaVideoLabel}</p>
+			<p class="text-[11px] font-medium">{adminStrings.homeMediaVideoLabel}</p>
 			<div
 				role="group"
-				aria-label={strings.admin.homeMediaVideoDragAria}
+				aria-label={adminStrings.homeMediaVideoDragAria}
 				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
 				'portrait'
 					? 'aspect-[9/16] max-w-[150px]'
@@ -227,7 +227,7 @@
 					<div
 						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
 					>
-						{strings.admin.homeMediaUploadVideoFirst}
+						{adminStrings.homeMediaUploadVideoFirst}
 					</div>
 				{/if}
 			</div>
@@ -239,10 +239,10 @@
 
 	<div class="flex flex-wrap items-center gap-2">
 		<Button type="button" size="sm" variant="outline" onclick={fitVideoToImage}
-			>{strings.admin.homeMediaFitVideoBtn}</Button
+			>{adminStrings.homeMediaFitVideoBtn}</Button
 		>
 		<Button type="button" size="sm" variant="ghost" onclick={resetToCenter}
-			>{strings.admin.homeMediaResetCenterBtn}</Button
+			>{adminStrings.homeMediaResetCenterBtn}</Button
 		>
 	</div>
 

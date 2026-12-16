@@ -16,6 +16,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { AdminChapterOption, AdminIllustration } from './types';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		illustration?: AdminIllustration | null;
@@ -84,19 +85,19 @@
 				dirty = false;
 				if (isEditing) {
 					justSaved = true;
-					onToast('success', strings.admin.illustrationSaved);
+					onToast('success', adminStrings.illustrationSaved);
 					return;
 				}
 				open = false;
-				onToast('success', strings.admin.illustrationAdded);
+				onToast('success', adminStrings.illustrationAdded);
 				onSaved(data?.illustrationId ?? illustration?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? strings.admin.illustrationSaveError;
+				error = data?.error ?? adminStrings.illustrationSaveError;
 				onToast('error', error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = strings.admin.serverRetryError;
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -119,8 +120,8 @@
 
 <BaseModal
 	bind:open
-	title={isEditing ? strings.admin.illustrationEditTitle : strings.admin.illustrationNewTitle}
-	description={strings.admin.illustrationModalDesc}
+	title={isEditing ? adminStrings.illustrationEditTitle : adminStrings.illustrationNewTitle}
+	description={adminStrings.illustrationModalDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -157,19 +158,18 @@
 			<div class="grid gap-3 sm:grid-cols-3">
 				<div class="space-y-1.5 sm:col-span-2">
 					<Label for="illustration-caption" class="text-xs"
-						>{strings.admin.illustrationCaptionLabel}</Label
+						>{adminStrings.illustrationCaptionLabel}</Label
 					>
 					<Input
 						id="illustration-caption"
 						name="caption"
 						defaultValue={illustration?.caption ?? ''}
 						maxlength={255}
-						placeholder={strings.admin.illustrationCaptionPlaceholder}
+						placeholder={adminStrings.illustrationCaptionPlaceholder}
 					/>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="illustration-sort" class="text-xs"
-						>{strings.admin.illustrationSortLabel}</Label
+					<Label for="illustration-sort" class="text-xs">{adminStrings.illustrationSortLabel}</Label
 					>
 					<Input
 						id="illustration-sort"
@@ -180,7 +180,7 @@
 						class="font-mono text-xs"
 					/>
 					<p class="text-[11px] text-muted-foreground">
-						{strings.admin.illustrationSortHint}
+						{adminStrings.illustrationSortHint}
 					</p>
 				</div>
 			</div>
@@ -189,9 +189,9 @@
 				urlField="imageUrl"
 				value={illustration?.imageUrl ?? null}
 				blurhash={illustration?.blurhash}
-				label={strings.admin.illustrationImageLabel}
+				label={adminStrings.illustrationImageLabel}
 				aspect="wide"
-				hint={strings.admin.r2ImageHint}
+				hint={adminStrings.r2ImageHint}
 				defaultFolder="illustrations"
 				{volumeId}
 			/>
@@ -217,7 +217,7 @@
 			{:else}
 				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? strings.admin.illustrationAdding : strings.admin.illustrationAddBtn}
+						{pending ? adminStrings.illustrationAdding : adminStrings.illustrationAddBtn}
 					</Button>
 					<Button type="button" variant="outline" onclick={close}>
 						{strings.common.cancel}

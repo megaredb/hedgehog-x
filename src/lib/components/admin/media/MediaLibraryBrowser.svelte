@@ -30,7 +30,7 @@
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { cn } from '$lib/utils';
 	import type { MediaLibraryFile, MediaType } from '$lib/server/storage/r2';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		mode?: 'pick' | 'manage';
@@ -176,7 +176,7 @@
 
 			const res = await fetch('/api/admin/r2/files?' + params.toString(), { cache: 'no-store' });
 			const payload = await res.json().catch(() => null);
-			if (!res.ok) throw new Error(payload?.message ?? strings.admin.r2LoadListError);
+			if (!res.ok) throw new Error(payload?.message ?? adminStrings.r2LoadListError);
 			if (id !== requestId) return;
 
 			const incoming = (payload.files ?? []) as MediaLibraryFile[];
@@ -194,7 +194,7 @@
 				void syncWithR2(true);
 			}
 		} catch (e) {
-			if (id === requestId) error = e instanceof Error ? e.message : strings.admin.r2LoadFilesError;
+			if (id === requestId) error = e instanceof Error ? e.message : adminStrings.r2LoadFilesError;
 		} finally {
 			if (id === requestId) loading = false;
 		}
@@ -267,7 +267,7 @@
 
 				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
 				const payload = await res.json().catch(() => null);
-				if (!res.ok) throw new Error(payload?.message ?? strings.admin.r2UploadFileError);
+				if (!res.ok) throw new Error(payload?.message ?? adminStrings.r2UploadFileError);
 				const uploaded = payload.file as MediaLibraryFile;
 				files = [uploaded, ...files.filter((item) => item.key !== uploaded.key)];
 				uploadedBatch.push(uploaded);
@@ -298,7 +298,7 @@
 				);
 			}
 		} catch (e) {
-			error = e instanceof Error ? e.message : strings.admin.r2UploadFileError;
+			error = e instanceof Error ? e.message : adminStrings.r2UploadFileError;
 		} finally {
 			uploading = false;
 			uploadProgress = '';
@@ -391,10 +391,10 @@
 	}
 
 	function formatBytes(bytes: number): string {
-		if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${strings.admin.r2BytesUnit}`;
+		if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${adminStrings.r2BytesUnit}`;
 		const mb = bytes / (1024 * 1024);
-		if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' ' + strings.admin.r2MegabytesUnit;
-		return Math.max(1, Math.round(bytes / 1024)) + ' ' + strings.admin.r2KilobytesUnit;
+		if (mb >= 1) return mb.toFixed(mb >= 10 ? 0 : 1) + ' ' + adminStrings.r2MegabytesUnit;
+		return Math.max(1, Math.round(bytes / 1024)) + ' ' + adminStrings.r2KilobytesUnit;
 	}
 
 	function formatDate(value: string | null | undefined): string {
@@ -438,7 +438,7 @@
 	>
 		{#if uploading}
 			<Loader2 class="h-6 w-6 animate-spin text-primary" />
-			<span class="text-sm font-medium">{uploadProgress || strings.admin.r2UploadingProgress}</span>
+			<span class="text-sm font-medium">{uploadProgress || adminStrings.r2UploadingProgress}</span>
 		{:else}
 			<UploadCloud class="h-6 w-6 text-primary" />
 			<span class="text-sm font-medium">
@@ -584,18 +584,18 @@
 				class="flex flex-col items-center justify-center gap-2 p-12 text-xs text-muted-foreground"
 			>
 				<Loader2 class="h-6 w-6 animate-spin" />
-				{strings.admin.r2LoadingFiles}
+				{adminStrings.r2LoadingFiles}
 			</div>
 		{:else if files.length === 0}
 			<div class="flex flex-col items-center justify-center gap-2 p-12 text-center">
 				<HardDrive class="h-8 w-8 text-muted-foreground/50" />
-				<p class="text-sm font-medium">{strings.admin.r2FilesNotFound}</p>
+				<p class="text-sm font-medium">{adminStrings.r2FilesNotFound}</p>
 				<p class="text-xs text-muted-foreground">
 					{needsSync
 						? 'Каталог ещё пуст. Нажмите «Синхронизировать R2», чтобы проиндексировать существующие файлы.'
 						: search
-							? strings.admin.r2TryOtherQuery
-							: strings.admin.r2UploadFirstFile}
+							? adminStrings.r2TryOtherQuery
+							: adminStrings.r2UploadFirstFile}
 				</p>
 			</div>
 		{:else if viewMode === 'masonry'}
@@ -809,7 +809,7 @@
 					onclick={() => void loadFiles(false)}
 					disabled={loading}
 				>
-					{loading ? strings.admin.r2LoadingMore : strings.admin.r2ShowMoreFiles}
+					{loading ? adminStrings.r2LoadingMore : adminStrings.r2ShowMoreFiles}
 				</Button>
 			</div>
 		{/if}
@@ -820,7 +820,7 @@
 			class="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-2 border-t border-border/50 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur"
 		>
 			<p class="text-xs text-muted-foreground">
-				{strings.admin.r2SelectedCountPrefix}{selectedList.length}
+				{adminStrings.r2SelectedCountPrefix}{selectedList.length}
 			</p>
 			<div class="flex items-center gap-2">
 				{#if selectedList.length > 0}
@@ -835,7 +835,7 @@
 						resetSelection();
 					}}
 				>
-					{strings.admin.r2AddSelectedBtn}
+					{adminStrings.r2AddSelectedBtn}
 				</Button>
 			</div>
 		</div>

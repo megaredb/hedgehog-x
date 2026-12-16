@@ -5,7 +5,7 @@
 	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { formatDuration } from '$lib/utils/time';
 	import type { AdminChapterOption } from './types';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface TimingRow {
 		chapterId: string;
@@ -55,10 +55,10 @@
 	<div>
 		<p class="flex items-center gap-1.5 text-sm font-semibold">
 			<Timer class="h-4 w-4 text-primary" />
-			{strings.admin.timingEditorTitle}
+			{adminStrings.timingEditorTitle}
 		</p>
 		<p class="mt-1 text-[11px] text-muted-foreground">
-			{strings.admin.timingEditorHint}
+			{adminStrings.timingEditorHint}
 		</p>
 	</div>
 	{#each timings as row, index (row.chapterId)}
@@ -66,7 +66,7 @@
 			<div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
 				<div class="min-w-0 space-y-1">
 					<Label class="text-[10px] text-muted-foreground"
-						>{strings.admin.timingEditorChapterLabel}</Label
+						>{adminStrings.timingEditorChapterLabel}</Label
 					>
 					<select
 						class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
@@ -78,7 +78,7 @@
 								value={item.id}
 								disabled={timings.some((other) => other.chapterId === item.id && other !== row)}
 							>
-								{strings.admin.timingEditorChapterPrefix}{item.chapterNumber} · {item.title}
+								{adminStrings.timingEditorChapterPrefix}{item.chapterNumber} · {item.title}
 							</option>
 						{/each}
 					</select>
@@ -102,7 +102,7 @@
 						Math.max(0, Math.floor(Number(row.seconds) || 0))
 					)}
 					class="h-2 min-w-0 flex-1 cursor-pointer accent-primary"
-					aria-label={strings.admin.timingEditorSliderAria}
+					aria-label={adminStrings.timingEditorSliderAria}
 					oninput={(event) => setSeconds(index, event.currentTarget.value)}
 				/>
 				<span class="w-12 shrink-0 font-mono text-[10px] text-muted-foreground"
@@ -113,7 +113,7 @@
 			<div class="flex flex-wrap items-end gap-2">
 				<div class="min-w-[150px] flex-1">
 					<TimecodeInput
-						label={strings.admin.timingEditorInputLabel}
+						label={adminStrings.timingEditorInputLabel}
 						value={Math.max(0, Math.floor(Number(row.seconds) || 0))}
 						max={durationFor(row.chapterId)}
 						onchange={(seconds) => setSeconds(index, String(seconds))}
@@ -124,8 +124,8 @@
 					type="button"
 					size="icon-sm"
 					variant="ghost"
-					title={strings.admin.timingEditorRemoveTitle}
-					aria-label={strings.admin.timingEditorRemoveTitle}
+					title={adminStrings.timingEditorRemoveTitle}
+					aria-label={adminStrings.timingEditorRemoveTitle}
 					onclick={() => removeTiming(index)}
 				>
 					<X class="h-3.5 w-3.5" />
@@ -143,6 +143,6 @@
 		disabled={chapters.length === 0 || timings.length >= chapters.length}
 	>
 		<Plus class="h-3.5 w-3.5" />
-		{strings.admin.timingEditorAddBtn}
+		{adminStrings.timingEditorAddBtn}
 	</Button>
 </div>

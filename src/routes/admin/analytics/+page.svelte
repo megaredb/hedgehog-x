@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import {
 		Card,
 		CardHeader,
@@ -34,17 +35,17 @@
 	let donationSource = $state('all');
 
 	const donationSortOptions = [
-		{ value: 'new', label: strings.admin.analyticsSortNew },
-		{ value: 'old', label: strings.admin.analyticsSortOld },
-		{ value: 'amount_desc', label: strings.admin.analyticsSortAmountDesc },
-		{ value: 'amount_asc', label: strings.admin.analyticsSortAmountAsc }
+		{ value: 'new', label: adminStrings.analyticsSortNew },
+		{ value: 'old', label: adminStrings.analyticsSortOld },
+		{ value: 'amount_desc', label: adminStrings.analyticsSortAmountDesc },
+		{ value: 'amount_asc', label: adminStrings.analyticsSortAmountAsc }
 	];
 	const donationSourceOptions = [
-		{ value: 'all', label: strings.admin.analyticsSourceAll },
-		{ value: 'sber', label: strings.admin.analyticsSourceSber },
-		{ value: 'manual', label: strings.admin.analyticsSourceManual },
-		{ value: 'boosty', label: strings.admin.analyticsSourceBoosty },
-		{ value: 'ton', label: strings.admin.analyticsSourceTon }
+		{ value: 'all', label: adminStrings.analyticsSourceAll },
+		{ value: 'sber', label: adminStrings.analyticsSourceSber },
+		{ value: 'manual', label: adminStrings.analyticsSourceManual },
+		{ value: 'boosty', label: adminStrings.analyticsSourceBoosty },
+		{ value: 'ton', label: adminStrings.analyticsSourceTon }
 	];
 
 	const recentDonations = $derived(data.revenue.recent.slice(0, 10));
@@ -77,10 +78,10 @@
 	function donationWord(value: number): string {
 		const mod10 = value % 10;
 		const mod100 = value % 100;
-		if (mod100 >= 11 && mod100 <= 14) return strings.admin.analyticsDonationWords.many;
-		if (mod10 === 1) return strings.admin.analyticsDonationWords.one;
-		if (mod10 >= 2 && mod10 <= 4) return strings.admin.analyticsDonationWords.few;
-		return strings.admin.analyticsDonationWords.many;
+		if (mod100 >= 11 && mod100 <= 14) return adminStrings.analyticsDonationWords.many;
+		if (mod10 === 1) return adminStrings.analyticsDonationWords.one;
+		if (mod10 >= 2 && mod10 <= 4) return adminStrings.analyticsDonationWords.few;
+		return adminStrings.analyticsDonationWords.many;
 	}
 
 	function formatDateTime(value: Date | string | null | undefined): string {
@@ -107,7 +108,7 @@
 	// the whole chart to hours only when there is at least an hour of listening.
 	const useMinutes = $derived(data.summary.totalSeconds < 3600);
 	const chartUnit = $derived(
-		useMinutes ? strings.admin.analyticsChartMinUnit : strings.admin.analyticsChartHourUnit
+		useMinutes ? adminStrings.analyticsChartMinUnit : adminStrings.analyticsChartHourUnit
 	);
 	const chartRows = $derived(
 		data.dailyBreakdown.map(
@@ -136,52 +137,52 @@
 
 	const summaryCards = $derived([
 		{
-			label: strings.admin.analyticsTotalTimeLabel,
-			value: `${data.summary.totalHours}${strings.admin.analyticsHoursSuffix}`,
+			label: adminStrings.analyticsTotalTimeLabel,
+			value: `${data.summary.totalHours}${adminStrings.analyticsHoursSuffix}`,
 			subtext: data.summary.formattedTotalTime,
 			icon: Clock,
 			color: 'text-blue-500'
 		},
 		{
-			label: strings.admin.analyticsTotalSessionsLabel,
+			label: adminStrings.analyticsTotalSessionsLabel,
 			value: data.summary.totalSessions.toLocaleString('ru-RU'),
-			subtext: strings.admin.analyticsSuccessSessionsSub,
+			subtext: adminStrings.analyticsSuccessSessionsSub,
 			icon: Headphones,
 			color: 'text-emerald-500'
 		},
 		{
-			label: strings.admin.analyticsUniqueListenersLabel,
+			label: adminStrings.analyticsUniqueListenersLabel,
 			value: data.summary.uniqueListeners.toLocaleString('ru-RU'),
-			subtext: strings.admin.analyticsRegisteredSub,
+			subtext: adminStrings.analyticsRegisteredSub,
 			icon: Users,
 			color: 'text-purple-500'
 		},
 		{
-			label: strings.admin.analyticsAvgSessionLabel,
-			value: `${avgMinutesPerSession}${strings.admin.analyticsMinSuffix}`,
-			subtext: strings.admin.analyticsPerListenSub,
+			label: adminStrings.analyticsAvgSessionLabel,
+			value: `${avgMinutesPerSession}${adminStrings.analyticsMinSuffix}`,
+			subtext: adminStrings.analyticsPerListenSub,
 			icon: Activity,
 			color: 'text-amber-500'
 		},
 		{
-			label: strings.admin.analyticsRevenueLabel,
+			label: adminStrings.analyticsRevenueLabel,
 			value: `${formatMoney(data.revenue.totalRub)} ₽`,
-			subtext: `${strings.admin.analyticsLast30DaysPrefix}${formatMoney(data.revenue.last30Rub)} ₽`,
+			subtext: `${adminStrings.analyticsLast30DaysPrefix}${formatMoney(data.revenue.last30Rub)} ₽`,
 			icon: Wallet,
 			color: 'text-emerald-500'
 		}
 	]);
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.analyticsTitle)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.analyticsTitle)}</title></svelte:head>
 
 <div class="space-y-8">
 	<!-- Page Header -->
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.analyticsTitle}</h1>
+			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.analyticsTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				{strings.admin.analyticsSubtitle}
+				{adminStrings.analyticsSubtitle}
 			</p>
 		</div>
 
@@ -189,7 +190,7 @@
 			{#if data.isUmamiConfigured}
 				<Badge variant="secondary" class="border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
 					<Radio class="mr-1.5 h-3.5 w-3.5 animate-pulse" />
-					{strings.admin.analyticsUmamiActive}
+					{adminStrings.analyticsUmamiActive}
 				</Badge>
 				{#if data.umamiHost}
 					<a
@@ -198,13 +199,13 @@
 						rel="external noopener noreferrer"
 						class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 					>
-						{strings.admin.analyticsUmamiPanel}
+						{adminStrings.analyticsUmamiPanel}
 						<ExternalLink class="h-3 w-3" />
 					</a>
 				{/if}
 			{:else}
 				<Badge variant="outline" class="border-amber-500/30 bg-amber-500/10 text-amber-500">
-					{strings.admin.analyticsUmamiNotConfigured}
+					{adminStrings.analyticsUmamiNotConfigured}
 				</Badge>
 			{/if}
 		</div>
@@ -235,16 +236,16 @@
 			<div>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Wallet class="h-4 w-4 text-emerald-500" />
-					{strings.admin.analyticsManualRevenueTitle}
+					{adminStrings.analyticsManualRevenueTitle}
 				</CardTitle>
-				<CardDescription>{strings.admin.analyticsManualRevenueDesc}</CardDescription>
+				<CardDescription>{adminStrings.analyticsManualRevenueDesc}</CardDescription>
 			</div>
 			<div class="flex items-center gap-2">
 				<Badge variant="outline"
 					>{data.revenue.donationsCount} {donationWord(data.revenue.donationsCount)}</Badge
 				>
 				<Button variant="outline" size="sm" onclick={() => (donationsOpen = true)}
-					>{strings.admin.analyticsAllDonationsBtn}</Button
+					>{adminStrings.analyticsAllDonationsBtn}</Button
 				>
 			</div>
 		</CardHeader>
@@ -252,13 +253,13 @@
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.analyticsTotalLabel}
+						{adminStrings.analyticsTotalLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{formatMoney(data.revenue.totalRub)} ₽</p>
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.analytics30DaysLabel}
+						{adminStrings.analytics30DaysLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{formatMoney(data.revenue.last30Rub)} ₽</p>
 					<p class="text-[10px] text-muted-foreground">
@@ -268,13 +269,13 @@
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.analyticsDonorsLabel}
+						{adminStrings.analyticsDonorsLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">{data.revenue.donors}</p>
 				</div>
 				<div class="rounded-lg border border-border/60 bg-muted/20 p-3">
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.analyticsAvgDonationLabel}
+						{adminStrings.analyticsAvgDonationLabel}
 					</p>
 					<p class="mt-1 text-xl font-bold">
 						{data.revenue.donationsCount > 0
@@ -285,17 +286,17 @@
 			</div>
 			{#if data.revenue.recent.length === 0}
 				<div class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-					{strings.admin.analyticsNoManualDonations}
+					{adminStrings.analyticsNoManualDonations}
 				</div>
 			{:else}
 				<div class="overflow-hidden rounded-lg border border-border/60">
 					<div
 						class="grid grid-cols-[1fr_auto] gap-2 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase sm:grid-cols-[1.5fr_1fr_1fr_auto]"
 					>
-						<span>{strings.admin.analyticsUserCol}</span><span class="hidden sm:block"
-							>{strings.admin.analyticsAmountCol}</span
-						><span class="hidden sm:block">{strings.admin.analyticsDayPriceCol}</span><span
-							>{strings.admin.analyticsWhenCol}</span
+						<span>{adminStrings.analyticsUserCol}</span><span class="hidden sm:block"
+							>{adminStrings.analyticsAmountCol}</span
+						><span class="hidden sm:block">{adminStrings.analyticsDayPriceCol}</span><span
+							>{adminStrings.analyticsWhenCol}</span
 						>
 					</div>
 					{#each recentDonations as donation (donation.id)}
@@ -304,19 +305,17 @@
 						>
 							<div class="min-w-0">
 								<p class="truncate font-medium">
-									{donation.userName || donation.userId || strings.admin.analyticsDeletedDonor}
+									{donation.userName || donation.userId || adminStrings.analyticsDeletedDonor}
 								</p>
 								<p class="truncate text-[10px] text-muted-foreground">
 									{donation.note ||
-										(donation.days != null
-											? donation.days + strings.admin.analyticsDaysSuffix
-											: '')}
+										(donation.days != null ? donation.days + adminStrings.analyticsDaysSuffix : '')}
 								</p>
 							</div>
 							<span class="hidden font-semibold sm:block">{formatMoney(donation.amountRub)} ₽</span>
 							<span class="hidden text-muted-foreground sm:block"
 								>{donation.pricePerDay != null
-									? donation.pricePerDay + strings.admin.analyticsPerDayUnit
+									? donation.pricePerDay + adminStrings.analyticsPerDayUnit
 									: '—'}</span
 							>
 							<time
@@ -328,7 +327,7 @@
 				</div>
 			{/if}
 			<p class="text-[10px] text-muted-foreground">
-				{strings.admin.analyticsManualDonationNote}
+				{adminStrings.analyticsManualDonationNote}
 			</p>
 		</CardContent>
 	</Card>
@@ -338,12 +337,12 @@
 		<CardHeader>
 			<CardTitle class="flex items-center gap-2 text-base">
 				<BarChart3 class="h-4 w-4 text-primary" />
-				{strings.admin.analyticsDailyActivityTitle}
+				{adminStrings.analyticsDailyActivityTitle}
 			</CardTitle>
 			<CardDescription>
-				{strings.admin.analyticsDailyActivityPrefix}{useMinutes
-					? strings.admin.analyticsDailyActivityMinutes
-					: strings.admin.analyticsDailyActivityHours}{strings.admin.analyticsDailyActivitySuffix}
+				{adminStrings.analyticsDailyActivityPrefix}{useMinutes
+					? adminStrings.analyticsDailyActivityMinutes
+					: adminStrings.analyticsDailyActivityHours}{adminStrings.analyticsDailyActivitySuffix}
 			</CardDescription>
 		</CardHeader>
 		<CardContent>
@@ -352,9 +351,9 @@
 					<div class="rounded-full bg-muted/50 p-4 text-muted-foreground">
 						<BarChart3 class="h-8 w-8" />
 					</div>
-					<p class="mt-3 text-sm font-medium">{strings.admin.analyticsNoStatsYet}</p>
+					<p class="mt-3 text-sm font-medium">{adminStrings.analyticsNoStatsYet}</p>
 					<p class="mt-1 text-xs text-muted-foreground">
-						{strings.admin.analyticsNoStatsHint}
+						{adminStrings.analyticsNoStatsHint}
 					</p>
 				</div>
 			{:else}
@@ -366,12 +365,12 @@
 							<span class="font-mono font-semibold text-foreground">{activeDay.date}</span>
 							<div class="flex items-center gap-3 text-muted-foreground">
 								<span>
-									{strings.admin.analyticsListenedPrefix}<strong class="text-foreground"
+									{adminStrings.analyticsListenedPrefix}<strong class="text-foreground"
 										>{activeDay.value} {chartUnit}</strong
 									>
 								</span>
 								<span>
-									{strings.admin.analyticsSessionsPrefix}<strong class="text-foreground"
+									{adminStrings.analyticsSessionsPrefix}<strong class="text-foreground"
 										>{activeDay.sessionsCount}</strong
 									>
 								</span>
@@ -386,7 +385,7 @@
 							<button
 								type="button"
 								class="group flex h-full min-w-[20px] flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount}${strings.admin.analyticsChartDayAriaSessionsSuffix}`}
+								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount}${adminStrings.analyticsChartDayAriaSessionsSuffix}`}
 								onmouseenter={() => (hoveredDayDate = day.date)}
 								onfocus={() => (hoveredDayDate = day.date)}
 								onclick={() => (hoveredDayDate = day.date)}
@@ -424,8 +423,8 @@
 					>
 						<span>0 {chartUnit}</span>
 						<span
-							>{strings.admin.analyticsChart30DaysPeakPrefix}{maxDailyValue}
-							{chartUnit}{strings.admin.analyticsChartPerDaySuffix}</span
+							>{adminStrings.analyticsChart30DaysPeakPrefix}{maxDailyValue}
+							{chartUnit}{adminStrings.analyticsChartPerDaySuffix}</span
 						>
 					</div>
 				</div>
@@ -440,14 +439,14 @@
 			<CardHeader>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<BookOpen class="h-4 w-4 text-blue-500" />
-					{strings.admin.analyticsTopBooksTitle}
+					{adminStrings.analyticsTopBooksTitle}
 				</CardTitle>
-				<CardDescription>{strings.admin.analyticsTopBooksDesc}</CardDescription>
+				<CardDescription>{adminStrings.analyticsTopBooksDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{#if data.topBooks.length === 0}
 					<p class="py-6 text-center text-xs text-muted-foreground">
-						{strings.admin.analyticsNoBookData}
+						{adminStrings.analyticsNoBookData}
 					</p>
 				{:else}
 					<div class="space-y-3">
@@ -464,7 +463,7 @@
 									<div>
 										<p class="text-sm leading-none font-medium">{book.title}</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{book.sessionsCount}{strings.admin.analyticsListensSuffix}
+											{book.sessionsCount}{adminStrings.analyticsListensSuffix}
 										</p>
 									</div>
 								</div>
@@ -483,14 +482,14 @@
 			<CardHeader>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Disc3 class="h-4 w-4 text-purple-500" />
-					{strings.admin.analyticsTopChaptersTitle}
+					{adminStrings.analyticsTopChaptersTitle}
 				</CardTitle>
-				<CardDescription>{strings.admin.analyticsTopChaptersDesc}</CardDescription>
+				<CardDescription>{adminStrings.analyticsTopChaptersDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{#if data.topChapters.length === 0}
 					<p class="py-6 text-center text-xs text-muted-foreground">
-						{strings.admin.analyticsNoChapterData}
+						{adminStrings.analyticsNoChapterData}
 					</p>
 				{:else}
 					<div class="space-y-3">
@@ -509,10 +508,10 @@
 											{ch.chapterTitle}
 										</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{ch.bookTitle ?? ''} • {ch.sessionsCount}{strings.admin
-												.analyticsListensSuffix} • {ch.versionId === 'default'
-												? strings.admin.analyticsVersionNew
-												: strings.admin.analyticsVersionOld}
+											{ch.bookTitle ?? ''} • {ch.sessionsCount}{adminStrings.analyticsListensSuffix} •
+											{ch.versionId === 'default'
+												? adminStrings.analyticsVersionNew
+												: adminStrings.analyticsVersionOld}
 										</p>
 									</div>
 								</div>
@@ -532,24 +531,24 @@
 		<CardHeader>
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Activity class="h-4 w-4 text-emerald-500" />
-				{strings.admin.analyticsRecentSessionsTitle}
+				{adminStrings.analyticsRecentSessionsTitle}
 			</CardTitle>
-			<CardDescription>{strings.admin.analyticsRecentSessionsDesc}</CardDescription>
+			<CardDescription>{adminStrings.analyticsRecentSessionsDesc}</CardDescription>
 		</CardHeader>
 		<CardContent>
 			{#if data.recentSessions.length === 0}
 				<p class="py-6 text-center text-xs text-muted-foreground">
-					{strings.admin.analyticsNoSessionsYet}
+					{adminStrings.analyticsNoSessionsYet}
 				</p>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
 						<thead class="border-b border-border/40 text-muted-foreground">
 							<tr>
-								<th class="pb-2 font-medium">{strings.admin.analyticsChapterBookCol}</th>
-								<th class="pb-2 font-medium">{strings.admin.analyticsListenerCol}</th>
-								<th class="pb-2 font-medium">{strings.admin.analyticsListeningTimeCol}</th>
-								<th class="pb-2 font-medium">{strings.admin.analyticsDateTimeCol}</th>
+								<th class="pb-2 font-medium">{adminStrings.analyticsChapterBookCol}</th>
+								<th class="pb-2 font-medium">{adminStrings.analyticsListenerCol}</th>
+								<th class="pb-2 font-medium">{adminStrings.analyticsListeningTimeCol}</th>
+								<th class="pb-2 font-medium">{adminStrings.analyticsDateTimeCol}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border/20">
@@ -560,8 +559,8 @@
 										<div class="text-[11px] text-muted-foreground">
 											{session.bookTitle} •
 											{session.versionId === 'default'
-												? strings.admin.analyticsVersionNew
-												: strings.admin.analyticsVersionOld}
+												? adminStrings.analyticsVersionNew
+												: adminStrings.analyticsVersionOld}
 										</div>
 									</td>
 									<td class="py-2.5 text-muted-foreground">{session.user}</td>
@@ -586,13 +585,13 @@
 	<Card class="border-border/40 bg-card/40">
 		<CardContent class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
 			<div class="space-y-1">
-				<p class="text-sm font-semibold">{strings.admin.analyticsUmamiExternalTitle}</p>
+				<p class="text-sm font-semibold">{adminStrings.analyticsUmamiExternalTitle}</p>
 				<p class="text-xs text-muted-foreground">
 					{#if data.isUmamiConfigured}
-						{strings.admin.analyticsUmamiConnectedDesc}
+						{adminStrings.analyticsUmamiConnectedDesc}
 					{:else}
-						{strings.admin.analyticsUmamiDocsDescPrefix}<code>PUBLIC_UMAMI_WEBSITE_ID</code>{strings
-							.admin.analyticsUmamiDocsDescMiddle}<code>.env</code>.
+						{adminStrings.analyticsUmamiDocsDescPrefix}<code>PUBLIC_UMAMI_WEBSITE_ID</code
+						>{adminStrings.analyticsUmamiDocsDescMiddle}<code>.env</code>.
 					{/if}
 				</p>
 			</div>
@@ -603,8 +602,8 @@
 				class="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
 			>
 				{data.isUmamiConfigured
-					? strings.admin.analyticsUmamiControlPanel
-					: strings.admin.analyticsUmamiDocs}
+					? adminStrings.analyticsUmamiControlPanel
+					: adminStrings.analyticsUmamiDocs}
 				<ExternalLink class="h-3.5 w-3.5" />
 			</a>
 		</CardContent>
@@ -613,8 +612,8 @@
 
 <BaseModal
 	bind:open={donationsOpen}
-	title={strings.admin.analyticsAllDonationsBtn}
-	description={strings.admin.analyticsAllDonationsDesc}
+	title={adminStrings.analyticsAllDonationsBtn}
+	description={adminStrings.analyticsAllDonationsDesc}
 	widthClass="sm:max-w-4xl"
 >
 	<div class="space-y-4">
@@ -623,7 +622,7 @@
 			bind:period={donationPeriod}
 			bind:source={donationSource}
 			bind:sort={donationSort}
-			searchPlaceholder={strings.admin.analyticsSearchDonationsPlaceholder}
+			searchPlaceholder={adminStrings.analyticsSearchDonationsPlaceholder}
 			sourceOptions={donationSourceOptions}
 			sortOptions={donationSortOptions}
 			resultCount={filteredDonations.length}
@@ -634,9 +633,8 @@
 			<div
 				class="grid grid-cols-[1.5fr_1fr_1fr_auto] gap-2 border-b bg-muted/40 px-3 py-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 			>
-				<span>{strings.admin.analyticsUserCol}</span><span>{strings.admin.analyticsAmountCol}</span
-				><span>{strings.admin.analyticsDayPriceCol}</span><span
-					>{strings.admin.analyticsWhenCol}</span
+				<span>{adminStrings.analyticsUserCol}</span><span>{adminStrings.analyticsAmountCol}</span
+				><span>{adminStrings.analyticsDayPriceCol}</span><span>{adminStrings.analyticsWhenCol}</span
 				>
 			</div>
 			{#each filteredDonations as donation (donation.id)}
@@ -645,16 +643,16 @@
 				>
 					<div class="min-w-0">
 						<p class="truncate font-medium">
-							{donation.userName || donation.userId || strings.admin.analyticsDeletedDonor}
+							{donation.userName || donation.userId || adminStrings.analyticsDeletedDonor}
 						</p>
 						<p class="truncate text-[10px] text-muted-foreground">
-							{donation.note || strings.admin.analyticsDonationDefaultNote}
+							{donation.note || adminStrings.analyticsDonationDefaultNote}
 						</p>
 					</div>
 					<span class="font-semibold">{formatMoney(donation.amountRub)} ₽</span>
 					<span class="text-muted-foreground"
 						>{donation.pricePerDay != null
-							? donation.pricePerDay + strings.admin.analyticsPerDayUnit
+							? donation.pricePerDay + adminStrings.analyticsPerDayUnit
 							: '—'}</span
 					>
 					<time
@@ -664,7 +662,7 @@
 				</div>
 			{:else}
 				<p class="p-6 text-center text-sm text-muted-foreground">
-					{strings.admin.analyticsNothingFound}
+					{adminStrings.analyticsNothingFound}
 				</p>
 			{/each}
 		</div>

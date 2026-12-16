@@ -2,7 +2,7 @@
 	import { CircleCheck, TriangleAlert, X } from '@lucide/svelte';
 	import { cn } from '$lib/utils';
 	import { adminToast } from './toast.svelte';
-	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	const toast = $derived(adminToast.current);
 </script>
@@ -26,7 +26,7 @@
 		<button
 			type="button"
 			class="shrink-0 rounded-md p-0.5 text-muted-foreground transition hover:bg-foreground/10 hover:text-foreground"
-			aria-label={strings.admin.hideNotificationAria}
+			aria-label={adminStrings.hideNotificationAria}
 			onclick={() => adminToast.dismiss()}
 		>
 			<X class="h-3.5 w-3.5" />

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -102,11 +103,11 @@
 	};
 
 	const pageTabs: Array<{ key: PageKey; label: string; icon: typeof Info }> = [
-		{ key: 'about', label: strings.admin.siteTabAbout, icon: Info },
-		{ key: 'support', label: strings.admin.siteTabSupport, icon: Heart },
-		{ key: 'community', label: strings.admin.siteTabCommunity, icon: Users },
-		{ key: 'ads', label: strings.admin.siteTabAds, icon: Megaphone },
-		{ key: 'settings', label: strings.admin.siteTabSettings, icon: Settings }
+		{ key: 'about', label: adminStrings.siteTabAbout, icon: Info },
+		{ key: 'support', label: adminStrings.siteTabSupport, icon: Heart },
+		{ key: 'community', label: adminStrings.siteTabCommunity, icon: Users },
+		{ key: 'ads', label: adminStrings.siteTabAds, icon: Megaphone },
+		{ key: 'settings', label: adminStrings.siteTabSettings, icon: Settings }
 	];
 	const initialTab = page.url.searchParams.get('tab');
 	let activePage = $state<PageKey>(
@@ -214,9 +215,9 @@
 	let preview = $state<PreviewData>({
 		qrValue: '',
 		copyValue: '',
-		copyLabel: strings.admin.siteQrCopy,
-		title: strings.admin.siteQrTitle,
-		hint: strings.admin.siteQrHint,
+		copyLabel: adminStrings.siteQrCopy,
+		title: adminStrings.siteQrTitle,
+		hint: adminStrings.siteQrHint,
 		colorFrom: '#0b84ff',
 		colorTo: '#2d9cff',
 		colorMid: '#2d9cff',
@@ -351,12 +352,12 @@
 			const res = await fetch('/api/admin/r2/orphans', { cache: 'no-store' });
 			const payload = await res.json().catch(() => null);
 			if (!res.ok) {
-				adminToast.error(payload?.message ?? strings.admin.siteR2CheckError);
+				adminToast.error(payload?.message ?? adminStrings.siteR2CheckError);
 				return;
 			}
 			orphanReport = payload as OrphanScanReport;
 		} catch {
-			adminToast.error(strings.admin.siteR2CheckNetworkError);
+			adminToast.error(adminStrings.siteR2CheckNetworkError);
 		} finally {
 			orphanScanning = false;
 		}
@@ -369,7 +370,7 @@
 			const res = await fetch('/api/admin/r2/orphans', { method: 'POST' });
 			const payload = await res.json().catch(() => null);
 			if (!res.ok) {
-				adminToast.error(payload?.message ?? strings.admin.siteR2DeleteError);
+				adminToast.error(payload?.message ?? adminStrings.siteR2DeleteError);
 				return;
 			}
 			const deleted = Number(payload?.deletedCount ?? 0);
@@ -379,20 +380,20 @@
 			orphanConfirmOpen = false;
 			if (failed > 0) {
 				adminToast.error(
-					`${strings.admin.siteR2DeletedPrefix}${deleted} (${formatBytes(freed)})${strings.admin.siteR2DeleteFailedSuffix}${failed}`
+					`${adminStrings.siteR2DeletedPrefix}${deleted} (${formatBytes(freed)})${adminStrings.siteR2DeleteFailedSuffix}${failed}`
 				);
 			} else if (remaining > 0) {
 				adminToast.success(
-					`${strings.admin.siteR2DeletedPrefix}${deleted}${strings.admin.siteR2FilesWord}${formatBytes(freed)}${strings.admin.siteR2RemainingPrefix}${remaining}${strings.admin.siteR2RemainingSuffix}`
+					`${adminStrings.siteR2DeletedPrefix}${deleted}${adminStrings.siteR2FilesWord}${formatBytes(freed)}${adminStrings.siteR2RemainingPrefix}${remaining}${adminStrings.siteR2RemainingSuffix}`
 				);
 			} else {
 				adminToast.success(
-					`${strings.admin.siteR2DeletedPrefix}${deleted}${strings.admin.siteR2FilesWord}${formatBytes(freed)})`
+					`${adminStrings.siteR2DeletedPrefix}${deleted}${adminStrings.siteR2FilesWord}${formatBytes(freed)})`
 				);
 			}
 			await scanR2Orphans();
 		} catch {
-			adminToast.error(strings.admin.siteR2DeleteNetworkError);
+			adminToast.error(adminStrings.siteR2DeleteNetworkError);
 		} finally {
 			orphanDeleting = false;
 		}
@@ -402,9 +403,9 @@
 		preview = {
 			qrValue: support.telegramWalletAddress,
 			copyValue: support.telegramWalletAddress,
-			copyLabel: strings.admin.siteCopyAddressLabel,
+			copyLabel: adminStrings.siteCopyAddressLabel,
 			title: 'Telegram',
-			hint: strings.admin.siteCopyAddressHint,
+			hint: adminStrings.siteCopyAddressHint,
 			colorFrom: '#0b84ff',
 			colorTo: '#2d9cff',
 			colorMid: '#2d9cff',
@@ -421,9 +422,9 @@
 		preview = {
 			qrValue: wallet.address,
 			copyValue: wallet.address,
-			copyLabel: strings.admin.siteCopyAddressLabel,
+			copyLabel: adminStrings.siteCopyAddressLabel,
 			title: wallet.network,
-			hint: strings.admin.siteCopyAddressShortHint,
+			hint: adminStrings.siteCopyAddressShortHint,
 			colorFrom: wallet.colorFrom || palette.card,
 			colorMid: wallet.colorMid || palette.card,
 			colorTo: wallet.colorTo || palette.card,
@@ -442,9 +443,9 @@
 		preview = {
 			qrValue: card.payUrl || card.number,
 			copyValue: card.number,
-			copyLabel: strings.admin.siteCopyCardLabel,
-			title: card.label || strings.admin.siteBankCardFallbackTitle,
-			hint: strings.admin.siteCopyCardHint,
+			copyLabel: adminStrings.siteCopyCardLabel,
+			title: card.label || adminStrings.siteBankCardFallbackTitle,
+			hint: adminStrings.siteCopyCardHint,
 			colorFrom: card.colorFrom || '#0f172a',
 			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
@@ -464,7 +465,7 @@
 				placement: 'all',
 				title: '',
 				description: '',
-				ctaLabel: strings.admin.siteBannerDefaultCta,
+				ctaLabel: adminStrings.siteBannerDefaultCta,
 				targetUrl: '',
 				imageUrl: '',
 				videoUrl: '',
@@ -661,17 +662,17 @@
 </script>
 
 <svelte:head>
-	<title>{adminTitle(strings.admin.siteTitle)}</title>
+	<title>{adminTitle(adminStrings.siteTitle)}</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<header>
 		<div class="flex items-center gap-2">
 			<Globe class="h-5 w-5 text-primary" />
-			<h1 class="text-2xl font-bold tracking-tight">{strings.admin.siteTitle}</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.siteTitle}</h1>
 		</div>
 		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			{strings.admin.siteSubtitle}
+			{adminStrings.siteSubtitle}
 		</p>
 	</header>
 
@@ -699,7 +700,7 @@
 				rel="noopener noreferrer"
 				class="ml-auto inline-flex shrink-0 items-center gap-1 px-3 text-xs text-muted-foreground hover:text-foreground"
 			>
-				{strings.admin.siteOpenPageLink}
+				{adminStrings.siteOpenPageLink}
 				<ExternalLink class="h-3 w-3" />
 			</a>
 		{/if}
@@ -738,10 +739,10 @@
 						<CardHeader class="pb-3">
 							<CardTitle class="flex items-center gap-2 text-base">
 								<Megaphone class="h-4 w-4 text-primary" />
-								{strings.admin.siteAdsModuleTitle}
+								{adminStrings.siteAdsModuleTitle}
 							</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								{strings.admin.siteAdsModuleDesc}
+								{adminStrings.siteAdsModuleDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -749,28 +750,28 @@
 								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div>
-									<p class="text-sm font-semibold">{strings.admin.siteAdsEnableLabel}</p>
+									<p class="text-sm font-semibold">{adminStrings.siteAdsEnableLabel}</p>
 									<p class="text-xs text-muted-foreground">
-										{strings.admin.siteAdsEnableDesc}
+										{adminStrings.siteAdsEnableDesc}
 									</p>
 								</div>
 								<Switch
 									bind:checked={adSettings.adsEnabled}
-									aria-label={strings.admin.siteAdsEnableLabel}
+									aria-label={adminStrings.siteAdsEnableLabel}
 								/>
 							</div>
 							<div
 								class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div>
-									<p class="text-sm font-semibold">{strings.admin.siteAdsHideForSubsLabel}</p>
+									<p class="text-sm font-semibold">{adminStrings.siteAdsHideForSubsLabel}</p>
 									<p class="text-xs text-muted-foreground">
-										{strings.admin.siteAdsHideForSubsDesc}
+										{adminStrings.siteAdsHideForSubsDesc}
 									</p>
 								</div>
 								<Switch
 									bind:checked={adSettings.hideForSubscribers}
-									aria-label={strings.admin.siteAdsHideForSubsLabel}
+									aria-label={adminStrings.siteAdsHideForSubsLabel}
 								/>
 							</div>
 						</CardContent>
@@ -778,9 +779,9 @@
 
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">{strings.admin.siteAdsBlocksTitle}</CardTitle>
+							<CardTitle class="text-base">{adminStrings.siteAdsBlocksTitle}</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								{strings.admin.siteAdsBlocksDesc}
+								{adminStrings.siteAdsBlocksDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -794,30 +795,29 @@
 											<p class="text-xs text-muted-foreground">{meta.description}</p>
 										</div>
 										<label class="flex items-center gap-2 text-xs text-muted-foreground">
-											{strings.admin.siteAdsSlotActive}
+											{adminStrings.siteAdsSlotActive}
 											<Switch
 												bind:checked={slot.enabled}
-												aria-label={`${strings.admin.siteAdsSlotAriaPrefix}${meta.label}`}
+												aria-label={`${adminStrings.siteAdsSlotAriaPrefix}${meta.label}`}
 											/>
 										</label>
 									</div>
 
 									<div class="grid gap-3 sm:grid-cols-3">
 										<div class="space-y-1">
-											<Label class="text-xs">{strings.admin.siteAdsProviderLabel}</Label>
+											<Label class="text-xs">{adminStrings.siteAdsProviderLabel}</Label>
 											<select
 												bind:value={slot.provider}
 												class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 											>
-												<option value="custom">{strings.admin.siteAdsProviderCustom}</option>
-												<option value="yandex_rtb">{strings.admin.siteAdsProviderYandex}</option>
-												<option value="external_iframe"
-													>{strings.admin.siteAdsProviderIframe}</option
+												<option value="custom">{adminStrings.siteAdsProviderCustom}</option>
+												<option value="yandex_rtb">{adminStrings.siteAdsProviderYandex}</option>
+												<option value="external_iframe">{adminStrings.siteAdsProviderIframe}</option
 												>
 											</select>
 										</div>
 										<div class="space-y-1">
-											<Label class="text-xs">{strings.admin.siteAdsBlockHeightLabel}</Label>
+											<Label class="text-xs">{adminStrings.siteAdsBlockHeightLabel}</Label>
 											<Input
 												type="number"
 												min={60}
@@ -828,7 +828,7 @@
 										</div>
 										{#if slot.provider === 'yandex_rtb'}
 											<div class="space-y-1">
-												<Label class="text-xs">{strings.admin.siteAdsRtbBlockIdLabel}</Label>
+												<Label class="text-xs">{adminStrings.siteAdsRtbBlockIdLabel}</Label>
 												<Input
 													bind:value={slot.yandexBlockId}
 													placeholder="R-A-123456-1"
@@ -838,7 +838,7 @@
 											</div>
 										{:else if slot.provider === 'external_iframe'}
 											<div class="space-y-1">
-												<Label class="text-xs">{strings.admin.siteAdsIframeUrlLabel}</Label>
+												<Label class="text-xs">{adminStrings.siteAdsIframeUrlLabel}</Label>
 												<Input
 													bind:value={slot.iframeUrl}
 													placeholder="https://partner.example.com/banner"
@@ -848,14 +848,14 @@
 											</div>
 										{:else}
 											<div class="flex items-end pb-2 text-xs text-muted-foreground">
-												{strings.admin.siteAdsCustomBannersHint}
+												{adminStrings.siteAdsCustomBannersHint}
 											</div>
 										{/if}
 									</div>
 
 									<AdScheduleEditor
 										bind:schedule={slot.schedule}
-										label={strings.admin.siteAdsBlockScheduleLabel}
+										label={adminStrings.siteAdsBlockScheduleLabel}
 									/>
 								</div>
 							{/each}
@@ -866,11 +866,10 @@
 						<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 							<div>
 								<CardTitle class="text-base"
-									>{strings.admin.siteAdsCustomBannersTitle} ({adSettings.banners
-										.length})</CardTitle
+									>{adminStrings.siteAdsCustomBannersTitle} ({adSettings.banners.length})</CardTitle
 								>
 								<CardDescription class="mt-1 text-xs">
-									{strings.admin.siteAdsCustomBannersDesc}
+									{adminStrings.siteAdsCustomBannersDesc}
 								</CardDescription>
 							</div>
 							<Button
@@ -881,7 +880,7 @@
 								onclick={addAdBanner}
 							>
 								<Plus class="h-4 w-4" />
-								{strings.admin.siteAdsAddBannerBtn}
+								{adminStrings.siteAdsAddBannerBtn}
 							</Button>
 						</CardHeader>
 						<CardContent class="space-y-3">
@@ -889,7 +888,7 @@
 								<p
 									class="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground"
 								>
-									{strings.admin.siteAdsNoBanners}
+									{adminStrings.siteAdsNoBanners}
 								</p>
 							{:else}
 								{#each adSettings.banners as banner (banner.id)}
@@ -924,21 +923,21 @@
 										</div>
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-semibold">
-												{banner.title || strings.admin.siteAdsUntitledBanner}
+												{banner.title || adminStrings.siteAdsUntitledBanner}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{banner.placement === 'all'
-													? strings.admin.siteAdsAllBlocks
+													? adminStrings.siteAdsAllBlocks
 													: AD_PLACEMENT_META[banner.placement].label}
-												{strings.admin.siteAdsWeightPrefix}{banner.weight}
+												{adminStrings.siteAdsWeightPrefix}{banner.weight}
 											</p>
 										</div>
 										<div class="flex items-center gap-2">
 											<label class="flex items-center gap-2 text-xs text-muted-foreground">
-												{strings.admin.siteAdsBannerEnabled}
+												{adminStrings.siteAdsBannerEnabled}
 												<Switch
 													bind:checked={banner.enabled}
-													aria-label={strings.admin.siteAdsEnableBannerAria}
+													aria-label={adminStrings.siteAdsEnableBannerAria}
 												/>
 											</label>
 											<Button
@@ -955,7 +954,7 @@
 												size="icon"
 												class="h-8 w-8 text-muted-foreground hover:text-destructive"
 												onclick={() => removeAdBanner(banner.id)}
-												aria-label={strings.admin.siteAdsDeleteBannerAria}
+												aria-label={adminStrings.siteAdsDeleteBannerAria}
 											>
 												<Trash2 class="h-4 w-4" />
 											</Button>
@@ -970,16 +969,16 @@
 				<aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">{strings.admin.siteAdsBannerEditorTitle}</CardTitle>
+							<CardTitle class="text-base">{adminStrings.siteAdsBannerEditorTitle}</CardTitle>
 							<CardDescription class="mt-1 text-xs">
-								{strings.admin.siteAdsBannerEditorDesc}
+								{adminStrings.siteAdsBannerEditorDesc}
 							</CardDescription>
 						</CardHeader>
 						<CardContent>
 							{#if selectedBanner}
 								<div class="space-y-4">
 									<div>
-										<p class="mb-1.5 text-xs font-medium">{strings.admin.siteAdsWhereShowLabel}</p>
+										<p class="mb-1.5 text-xs font-medium">{adminStrings.siteAdsWhereShowLabel}</p>
 										<div class="flex flex-wrap gap-1">
 											<button
 												type="button"
@@ -992,7 +991,7 @@
 													touchAutosave(event);
 												}}
 											>
-												{strings.admin.siteAdsPlacementAll}
+												{adminStrings.siteAdsPlacementAll}
 											</button>
 											{#each AD_PLACEMENT_IDS as pid (pid)}
 												<button
@@ -1007,10 +1006,10 @@
 													}}
 												>
 													{pid === 'catalog_top'
-														? strings.admin.siteAdsPlacementCatalog
+														? adminStrings.siteAdsPlacementCatalog
 														: pid === 'book_below_volumes'
-															? strings.admin.siteAdsPlacementBook
-															: strings.admin.siteAdsPlacementVolume}
+															? adminStrings.siteAdsPlacementBook
+															: adminStrings.siteAdsPlacementVolume}
 												</button>
 											{/each}
 										</div>
@@ -1026,7 +1025,7 @@
 
 									<label class="block space-y-1">
 										<span class="flex items-center justify-between text-xs text-muted-foreground">
-											{strings.admin.siteAdsRotationWeightLabel}
+											{adminStrings.siteAdsRotationWeightLabel}
 											<span class="font-mono text-foreground">{selectedBanner.weight}</span>
 										</span>
 										<input
@@ -1035,7 +1034,7 @@
 											max="100"
 											bind:value={selectedBanner.weight}
 											class="w-full accent-primary"
-											aria-label={strings.admin.siteAdsRotationWeightAria}
+											aria-label={adminStrings.siteAdsRotationWeightAria}
 										/>
 									</label>
 
@@ -1043,11 +1042,11 @@
 										class="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2"
 									>
 										<span class="text-xs text-muted-foreground"
-											>{strings.admin.siteAdsSelectedBannerEnabled}</span
+											>{adminStrings.siteAdsSelectedBannerEnabled}</span
 										>
 										<Switch
 											bind:checked={selectedBanner.enabled}
-											aria-label={strings.admin.siteAdsSelectedBannerAria}
+											aria-label={adminStrings.siteAdsSelectedBannerAria}
 										/>
 									</div>
 								</div>
@@ -1055,13 +1054,13 @@
 								<p
 									class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 								>
-									{strings.admin.siteAdsSelectBannerHint}
+									{adminStrings.siteAdsSelectBannerHint}
 								</p>
 							{/if}
 						</CardContent>
 					</Card>
 					<p class="text-[11px] text-muted-foreground">
-						{strings.admin.siteAdsSidebarNote}
+						{adminStrings.siteAdsSidebarNote}
 					</p>
 				</aside>
 			</div>
@@ -1076,10 +1075,10 @@
 				<div>
 					<CardTitle class="flex items-center gap-2 text-base">
 						<CloudDownload class="h-4 w-4 text-primary" />
-						{strings.admin.siteOfflineTitle}
+						{adminStrings.siteOfflineTitle}
 					</CardTitle>
 					<CardDescription class="mt-1 text-xs">
-						{strings.admin.siteOfflineDesc}
+						{adminStrings.siteOfflineDesc}
 					</CardDescription>
 				</div>
 				<AutosaveStatusPill status={offlineWarmStatus} />
@@ -1102,14 +1101,14 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">{strings.admin.siteOfflineWarmAllLabel}</p>
+							<p class="text-sm font-semibold">{adminStrings.siteOfflineWarmAllLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								{strings.admin.siteOfflineWarmAllDesc}
+								{adminStrings.siteOfflineWarmAllDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={offlineWarmAll}
-							aria-label={strings.admin.siteOfflineWarmAllLabel}
+							aria-label={adminStrings.siteOfflineWarmAllLabel}
 						/>
 					</div>
 				</form>
@@ -1191,10 +1190,10 @@
 				<div>
 					<CardTitle class="flex items-center gap-2 text-base">
 						<Trophy class="h-4 w-4 text-primary" />
-						{strings.admin.siteDonorsTitle}
+						{adminStrings.siteDonorsTitle}
 					</CardTitle>
 					<CardDescription class="mt-1 text-xs">
-						{strings.admin.siteDonorsDesc}
+						{adminStrings.siteDonorsDesc}
 					</CardDescription>
 				</div>
 				<div class="flex items-center gap-2">
@@ -1205,7 +1204,7 @@
 						rel="noopener noreferrer"
 						class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 					>
-						{strings.admin.siteDonorsOpenLink}
+						{adminStrings.siteDonorsOpenLink}
 						<ExternalLink class="h-3 w-3" />
 					</a>
 				</div>
@@ -1233,37 +1232,37 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">{strings.admin.siteDonorsShowPageLabel}</p>
+							<p class="text-sm font-semibold">{adminStrings.siteDonorsShowPageLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								{strings.admin.siteDonorsShowPageDesc}
+								{adminStrings.siteDonorsShowPageDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={donorsPageEnabled}
-							aria-label={strings.admin.siteDonorsShowPageLabel}
+							aria-label={adminStrings.siteDonorsShowPageLabel}
 						/>
 					</div>
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">{strings.admin.siteDonorsUnlimitedLabel}</p>
+							<p class="text-sm font-semibold">{adminStrings.siteDonorsUnlimitedLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								{strings.admin.siteDonorsUnlimitedDesc}
+								{adminStrings.siteDonorsUnlimitedDesc}
 							</p>
 						</div>
 						<Switch
 							bind:checked={donorsLeaderboardUnlimited}
-							aria-label={strings.admin.siteDonorsUnlimitedLabel}
+							aria-label={adminStrings.siteDonorsUnlimitedLabel}
 						/>
 					</div>
 					<div
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">{strings.admin.siteDonorsLimitLabel}</p>
+							<p class="text-sm font-semibold">{adminStrings.siteDonorsLimitLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								{strings.admin.siteDonorsLimitDesc}
+								{adminStrings.siteDonorsLimitDesc}
 							</p>
 						</div>
 						<Input
@@ -1285,10 +1284,10 @@
 				<div>
 					<CardTitle class="flex items-center gap-2 text-base">
 						<Radio class="h-4 w-4 text-primary" />
-						{strings.admin.siteFeedbackTitle}
+						{adminStrings.siteFeedbackTitle}
 					</CardTitle>
 					<CardDescription class="mt-1 text-xs">
-						{strings.admin.siteFeedbackDesc}
+						{adminStrings.siteFeedbackDesc}
 					</CardDescription>
 				</div>
 				<AutosaveStatusPill status={feedbackStatus} />
@@ -1307,7 +1306,7 @@
 					class="space-y-4"
 				>
 					<div class="space-y-1.5">
-						<Label for="feedback-url">{strings.admin.siteFeedbackUrlLabel}</Label>
+						<Label for="feedback-url">{adminStrings.siteFeedbackUrlLabel}</Label>
 						<Input
 							id="feedback-url"
 							name="feedbackUrl"
@@ -1325,11 +1324,12 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="flex items-center gap-2 text-base">
 						<HardDrive class="h-4 w-4 text-primary" />
-						{strings.admin.siteOrphansTitle}
+						{adminStrings.siteOrphansTitle}
 					</CardTitle>
 					<CardDescription class="mt-1 text-xs">
-						{strings.admin.siteOrphansDescPrefix}<code>avatars/</code>{strings.admin
-							.siteOrphansDescMiddle}<code>broadcasts/</code>{strings.admin.siteOrphansDescSuffix}
+						{adminStrings.siteOrphansDescPrefix}<code>avatars/</code
+						>{adminStrings.siteOrphansDescMiddle}<code>broadcasts/</code
+						>{adminStrings.siteOrphansDescSuffix}
 					</CardDescription>
 				</CardHeader>
 				<CardContent class="space-y-4">
@@ -1342,9 +1342,7 @@
 							onclick={() => void scanR2Orphans()}
 						>
 							<RefreshCw class="mr-1.5 h-3.5 w-3.5 {orphanScanning ? 'animate-spin' : ''}" />
-							{orphanScanning
-								? strings.admin.siteOrphansChecking
-								: strings.admin.siteOrphansCheckBtn}
+							{orphanScanning ? adminStrings.siteOrphansChecking : adminStrings.siteOrphansCheckBtn}
 						</Button>
 						{#if orphanReport && orphanReport.totalCount > 0 && orphanReport.deleteAllowed !== false}
 							<Button
@@ -1355,7 +1353,7 @@
 								onclick={() => (orphanConfirmOpen = true)}
 							>
 								<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-								{strings.admin.siteOrphansDeleteFoundPrefix}{orphanReport.totalCount})
+								{adminStrings.siteOrphansDeleteFoundPrefix}{orphanReport.totalCount})
 							</Button>
 						{/if}
 					</div>
@@ -1364,24 +1362,20 @@
 						<div class="space-y-2 rounded-xl border bg-muted/20 p-4 text-xs">
 							{#if orphanReport.source === 'r2' && orphanReport.deleteAllowed === false}
 								<p class="text-amber-600 dark:text-amber-400">
-									{strings.admin.siteOrphansDeleteDisabledNotePrefix}<code
-										>R2_ALLOW_DELETE=true</code
+									{adminStrings.siteOrphansDeleteDisabledNotePrefix}<code>R2_ALLOW_DELETE=true</code
 									>).
 								</p>
 							{/if}
 							{#if orphanReport.source === 'none'}
-								<p class="text-muted-foreground">{strings.admin.siteOrphansNotConfigured}</p>
+								<p class="text-muted-foreground">{adminStrings.siteOrphansNotConfigured}</p>
 							{:else if orphanReport.totalCount === 0}
 								<p class="font-medium text-emerald-600 dark:text-emerald-400">
-									{strings.admin.siteOrphansNoneFoundPrefix}{orphanReport.minAgeHours}{strings.admin
-										.siteOrphansNoneFoundSuffix}
+									{adminStrings.siteOrphansNoneFoundPrefix}{orphanReport.minAgeHours}{adminStrings.siteOrphansNoneFoundSuffix}
 								</p>
 							{:else}
 								<div class="flex flex-wrap items-center justify-between gap-2">
 									<p class="font-semibold">
-										{strings.admin.siteOrphansFoundPrefix}{orphanReport.totalCount}{strings.admin
-											.siteOrphansFoundAvatars}{orphanReport.avatarCount}{strings.admin
-											.siteOrphansFoundCovers}{orphanReport.broadcastCount})
+										{adminStrings.siteOrphansFoundPrefix}{orphanReport.totalCount}{adminStrings.siteOrphansFoundAvatars}{orphanReport.avatarCount}{adminStrings.siteOrphansFoundCovers}{orphanReport.broadcastCount})
 									</p>
 									<span class="font-mono text-muted-foreground">
 										{formatBytes(orphanReport.totalBytes)}
@@ -1389,7 +1383,7 @@
 								</div>
 								{#if orphanReport.truncated}
 									<p class="text-amber-600 dark:text-amber-400">
-										{strings.admin.siteOrphansTruncatedNote}
+										{adminStrings.siteOrphansTruncatedNote}
 									</p>
 								{/if}
 								{#if orphanReport.sampleKeys.length > 0}
@@ -1397,8 +1391,8 @@
 										<summary
 											class="cursor-pointer font-medium text-muted-foreground hover:text-foreground"
 										>
-											{strings.admin.siteOrphansSamplePrefix}{orphanReport.sampleKeys
-												.length}{strings.admin.siteOrphansSampleMiddle}{orphanReport.totalCount})
+											{adminStrings.siteOrphansSamplePrefix}{orphanReport.sampleKeys
+												.length}{adminStrings.siteOrphansSampleMiddle}{orphanReport.totalCount})
 										</summary>
 										<ul
 											class="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border bg-background/60 p-2 font-mono text-[11px]"
@@ -1427,7 +1421,7 @@
 					>{pageTabs.find((tab) => tab.key === activePage)?.label}</CardTitle
 				>
 				<CardDescription class="mt-1 text-xs">
-					{strings.admin.sitePageDesc}
+					{adminStrings.sitePageDesc}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -1466,11 +1460,11 @@
 						<div class="rounded-xl border bg-muted/20 p-4">
 							<div class="mb-3 flex items-center gap-2">
 								<Info class="h-4 w-4 text-primary" />
-								<p class="text-sm font-semibold">{strings.admin.siteMainSectionTitle}</p>
+								<p class="text-sm font-semibold">{adminStrings.siteMainSectionTitle}</p>
 							</div>
 							<div class="grid gap-4 md:grid-cols-2">
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-title">{strings.admin.siteTitleFieldLabel}</Label>
+									<Label for="site-title">{adminStrings.siteTitleFieldLabel}</Label>
 									<Input
 										id="site-title"
 										name="title"
@@ -1480,7 +1474,7 @@
 									/>
 								</div>
 								<div class="space-y-1.5 md:col-span-2">
-									<Label for="site-intro">{strings.admin.siteIntroFieldLabel}</Label>
+									<Label for="site-intro">{adminStrings.siteIntroFieldLabel}</Label>
 									<Textarea
 										id="site-intro"
 										name="intro"
@@ -1491,7 +1485,7 @@
 								</div>
 								{#if activePage !== 'about'}
 									<div class="space-y-1.5 md:col-span-2">
-										<Label for="site-content">{strings.admin.siteExtraTextFieldLabel}</Label>
+										<Label for="site-content">{adminStrings.siteExtraTextFieldLabel}</Label>
 										<Textarea
 											id="site-content"
 											name="content"
@@ -1523,31 +1517,31 @@
 									<div class="min-w-0 flex-1">
 										<p class="flex items-center gap-1.5 text-sm font-semibold">
 											<UserRound class="h-4 w-4 text-primary" />
-											{strings.admin.siteAuthorTitle}
+											{adminStrings.siteAuthorTitle}
 										</p>
 										<p class="text-xs text-muted-foreground">
-											{strings.admin.siteAuthorCardDesc}
+											{adminStrings.siteAuthorCardDesc}
 										</p>
 									</div>
 									<label class="flex items-center gap-2 text-xs text-muted-foreground">
-										{strings.admin.siteShowLabel}
+										{adminStrings.siteShowLabel}
 										<Switch
 											bind:checked={about.authorEnabled}
-											aria-label={strings.admin.siteShowAuthorAria}
+											aria-label={adminStrings.siteShowAuthorAria}
 										/>
 									</label>
 								</div>
 								<div class="grid gap-4 md:grid-cols-2">
 									<div class="space-y-1.5">
-										<Label for="author-name">{strings.admin.siteAuthorNameLabel}</Label>
+										<Label for="author-name">{adminStrings.siteAuthorNameLabel}</Label>
 										<Input id="author-name" bind:value={about.authorName} maxlength={255} />
 									</div>
 									<div class="space-y-1.5">
-										<Label for="author-logo">{strings.admin.siteAuthorLogoLabel}</Label>
+										<Label for="author-logo">{adminStrings.siteAuthorLogoLabel}</Label>
 										<Input id="author-logo" bind:value={about.authorLogoUrl} maxlength={1024} />
 									</div>
 									<div class="space-y-1.5 md:col-span-2">
-										<Label for="site-content">{strings.admin.siteAuthorDescLabel}</Label>
+										<Label for="site-content">{adminStrings.siteAuthorDescLabel}</Label>
 										<Textarea
 											id="site-content"
 											name="content"
@@ -1564,9 +1558,9 @@
 									<div>
 										<p class="flex items-center gap-1.5 text-sm font-semibold">
 											<Code class="h-4 w-4 text-primary" />
-											{strings.admin.siteDevelopersTitle}
+											{adminStrings.siteDevelopersTitle}
 										</p>
-										<p class="text-xs text-muted-foreground">{strings.admin.siteDevelopersDesc}</p>
+										<p class="text-xs text-muted-foreground">{adminStrings.siteDevelopersDesc}</p>
 									</div>
 									<Button
 										type="button"
@@ -1579,7 +1573,7 @@
 										}}
 									>
 										<Plus class="h-4 w-4" />
-										{strings.admin.siteAddBtn}
+										{adminStrings.siteAddBtn}
 									</Button>
 								</div>
 								{#each about.developers as developer, index (index)}
@@ -1593,24 +1587,24 @@
 											<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
 												<Input
 													bind:value={developer.name}
-													placeholder={strings.admin.siteNamePlaceholder}
+													placeholder={adminStrings.siteNamePlaceholder}
 													maxlength={255}
 												/>
 												<Input
 													bind:value={developer.role}
-													placeholder={strings.admin.siteRolePlaceholder}
+													placeholder={adminStrings.siteRolePlaceholder}
 													maxlength={120}
 												/>
 												<Input
 													bind:value={developer.userId}
-													placeholder={strings.admin.siteUserIdOptionalPlaceholder}
+													placeholder={adminStrings.siteUserIdOptionalPlaceholder}
 													maxlength={255}
 													class="sm:col-span-2"
 												/>
 											</div>
 											<Switch
 												bind:checked={developer.enabled}
-												aria-label={strings.admin.siteShowDeveloperAria}
+												aria-label={adminStrings.siteShowDeveloperAria}
 											/>
 											<Button
 												type="button"
@@ -1621,19 +1615,19 @@
 													about.developers = about.developers.filter((_, i) => i !== index);
 													touchAutosave(event);
 												}}
-												aria-label={strings.admin.siteDeleteDeveloperAria}
+												aria-label={adminStrings.siteDeleteDeveloperAria}
 											>
 												<Trash2 class="h-4 w-4" />
 											</Button>
 										</div>
 										<div class="mt-3 space-y-3">
 											<div class="space-y-1.5">
-												<Label>{strings.admin.siteSocialLinksLabel}</Label>
+												<Label>{adminStrings.siteSocialLinksLabel}</Label>
 												<SocialLinksEditor bind:links={developer.links} includeGithub />
 											</div>
 											<Textarea
 												bind:value={developer.description}
-												placeholder={strings.admin.siteDescPlaceholder}
+												placeholder={adminStrings.siteDescPlaceholder}
 												rows={2}
 												maxlength={2000}
 											/>
@@ -1650,16 +1644,16 @@
 											<p class="text-sm font-semibold">Boosty</p>
 										</div>
 										<label class="flex items-center gap-2 text-xs text-muted-foreground">
-											{strings.admin.siteShowLabel}
+											{adminStrings.siteShowLabel}
 											<Switch
 												bind:checked={support.boostyEnabled}
-												aria-label={strings.admin.siteShowBoostyAria}
+												aria-label={adminStrings.siteShowBoostyAria}
 											/>
 										</label>
 									</div>
 									<div class="grid gap-4 md:grid-cols-2">
 										<div class="space-y-1.5 md:col-span-2">
-											<Label for="boosty-url">{strings.admin.siteLinkFieldLabel}</Label>
+											<Label for="boosty-url">{adminStrings.siteLinkFieldLabel}</Label>
 											<Input
 												id="boosty-url"
 												type="url"
@@ -1668,11 +1662,11 @@
 											/>
 										</div>
 										<div class="space-y-1.5">
-											<Label for="boosty-title">{strings.admin.siteTitleFieldLabel}</Label>
+											<Label for="boosty-title">{adminStrings.siteTitleFieldLabel}</Label>
 											<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
 										</div>
 										<div class="space-y-1.5">
-											<Label for="boosty-desc">{strings.admin.siteDescPlaceholder}</Label>
+											<Label for="boosty-desc">{adminStrings.siteDescPlaceholder}</Label>
 											<Input
 												id="boosty-desc"
 												bind:value={support.boostyDescription}
@@ -1692,15 +1686,15 @@
 											<div>
 												<p class="text-sm font-semibold">Telegram</p>
 												<p class="text-xs text-muted-foreground">
-													{strings.admin.siteTgWalletDesc}
+													{adminStrings.siteTgWalletDesc}
 												</p>
 											</div>
 										</div>
 										<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-											{strings.admin.siteShowLabel}
+											{adminStrings.siteShowLabel}
 											<Switch
 												bind:checked={support.telegramWalletEnabled}
-												aria-label={strings.admin.siteShowTgWalletAria}
+												aria-label={adminStrings.siteShowTgWalletAria}
 											/>
 										</label>
 									</div>
@@ -1710,18 +1704,18 @@
 												type="button"
 												class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 												onclick={openTelegramPreview}
-												aria-label={strings.admin.siteOpenTgPreviewAria}
+												aria-label={adminStrings.siteOpenTgPreviewAria}
 											>
 												<TelegramWalletCard />
 											</button>
 											<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
-												{strings.admin.siteClickCardPreviewHint}
+												{adminStrings.siteClickCardPreviewHint}
 											</p>
 										</div>
 										<div class="space-y-3">
 											<div class="space-y-1.5">
 												<Label for="telegram-wallet-address"
-													>{strings.admin.siteWalletAddressLabel}</Label
+													>{adminStrings.siteWalletAddressLabel}</Label
 												>
 												<Input
 													id="telegram-wallet-address"
@@ -1739,9 +1733,9 @@
 										<div class="flex items-center gap-2">
 											<Wallet class="h-4 w-4 text-sky-500" />
 											<div>
-												<p class="text-sm font-semibold">{strings.admin.siteCryptoTitle}</p>
+												<p class="text-sm font-semibold">{adminStrings.siteCryptoTitle}</p>
 												<p class="text-xs text-muted-foreground">
-													{strings.admin.siteCryptoDesc}
+													{adminStrings.siteCryptoDesc}
 												</p>
 											</div>
 										</div>
@@ -1756,13 +1750,13 @@
 											}}
 										>
 											<Plus class="h-4 w-4" />
-											{strings.admin.siteAddWalletBtn}
+											{adminStrings.siteAddWalletBtn}
 										</Button>
 									</div>
 
 									{#if support.wallets.length === 0}
 										<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-											{strings.admin.siteNoWallets}
+											{adminStrings.siteNoWallets}
 										</p>
 									{/if}
 
@@ -1776,19 +1770,19 @@
 													>
 													<div>
 														<p class="text-sm font-semibold">
-															{strings.admin.siteCryptoWalletTitle}
+															{adminStrings.siteCryptoWalletTitle}
 														</p>
 														<p class="text-xs text-muted-foreground">
-															{strings.admin.siteCryptoWalletDesc}
+															{adminStrings.siteCryptoWalletDesc}
 														</p>
 													</div>
 												</div>
 												<div class="flex shrink-0 items-center gap-2">
 													<label class="flex items-center gap-2 text-xs text-muted-foreground">
-														{strings.admin.siteShowLabel}
+														{adminStrings.siteShowLabel}
 														<Switch
 															bind:checked={wallet.enabled}
-															aria-label={strings.admin.siteShowWalletAria}
+															aria-label={adminStrings.siteShowWalletAria}
 														/>
 													</label>
 													<Button
@@ -1800,7 +1794,7 @@
 															support.wallets = support.wallets.filter((_, i) => i !== index);
 															touchAutosave(event);
 														}}
-														aria-label={strings.admin.siteDeleteWalletAria}
+														aria-label={adminStrings.siteDeleteWalletAria}
 													>
 														<Trash2 class="h-4 w-4" />
 													</Button>
@@ -1812,21 +1806,21 @@
 														type="button"
 														class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 														onclick={() => openCryptoPreview(wallet)}
-														aria-label={strings.admin.siteOpenWalletPreviewAria}
+														aria-label={adminStrings.siteOpenWalletPreviewAria}
 													>
 														<CryptoWalletCard {wallet} />
 													</button>
 												</div>
 												<div class="space-y-3">
 													<div class="space-y-1.5">
-														<Label>{strings.admin.siteNetworkLabel}</Label>
+														<Label>{adminStrings.siteNetworkLabel}</Label>
 														<CryptoNetworkSelect
 															bind:value={wallet.network}
 															onchange={(network) => updateWalletNetwork(wallet, network)}
 														/>
 													</div>
 													<div class="space-y-1.5">
-														<Label>{strings.admin.siteCoinsLabel}</Label>
+														<Label>{adminStrings.siteCoinsLabel}</Label>
 														<CryptoCoinSelect
 															bind:coins={wallet.coins}
 															allowed={CRYPTO_NETWORK_COINS[wallet.network]}
@@ -1834,7 +1828,7 @@
 													</div>
 													<div class="space-y-1.5">
 														<Label for="wallet-address-{index}"
-															>{strings.admin.siteAddressLabel}</Label
+															>{adminStrings.siteAddressLabel}</Label
 														>
 														<Input
 															id="wallet-address-{index}"
@@ -1844,13 +1838,13 @@
 													</div>
 													<div class="grid grid-cols-3 gap-2">
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor1}</span>
+															<span>{adminStrings.siteColor1}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={wallet.colorFrom}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor1Aria}
+																	aria-label={adminStrings.siteColor1Aria}
 																/>
 																<input
 																	bind:value={wallet.colorFrom}
@@ -1860,13 +1854,13 @@
 															</span>
 														</label>
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor2}</span>
+															<span>{adminStrings.siteColor2}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={wallet.colorMid}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor2Aria}
+																	aria-label={adminStrings.siteColor2Aria}
 																/>
 																<input
 																	bind:value={wallet.colorMid}
@@ -1876,13 +1870,13 @@
 															</span>
 														</label>
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor3}</span>
+															<span>{adminStrings.siteColor3}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={wallet.colorTo}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor3Aria}
+																	aria-label={adminStrings.siteColor3Aria}
 																/>
 																<input
 																	bind:value={wallet.colorTo}
@@ -1902,9 +1896,9 @@
 										<div class="flex items-center gap-2">
 											<CreditCard class="h-4 w-4 text-primary" />
 											<div>
-												<p class="text-sm font-semibold">{strings.admin.siteCardTransferTitle}</p>
+												<p class="text-sm font-semibold">{adminStrings.siteCardTransferTitle}</p>
 												<p class="text-xs text-muted-foreground">
-													{strings.admin.siteCardTransferDesc}
+													{adminStrings.siteCardTransferDesc}
 												</p>
 											</div>
 										</div>
@@ -1919,13 +1913,13 @@
 											}}
 										>
 											<Plus class="h-4 w-4" />
-											{strings.admin.siteAddCardBtn}
+											{adminStrings.siteAddCardBtn}
 										</Button>
 									</div>
 
 									{#if support.cards.length === 0}
 										<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-											{strings.admin.siteNoCards}
+											{adminStrings.siteNoCards}
 										</p>
 									{/if}
 
@@ -1938,18 +1932,18 @@
 														><CreditCard size={16} /></span
 													>
 													<div>
-														<p class="text-sm font-semibold">{strings.admin.siteBankCardTitle}</p>
+														<p class="text-sm font-semibold">{adminStrings.siteBankCardTitle}</p>
 														<p class="text-xs text-muted-foreground">
-															{strings.admin.siteBankCardDesc}
+															{adminStrings.siteBankCardDesc}
 														</p>
 													</div>
 												</div>
 												<div class="flex shrink-0 items-center gap-2">
 													<label class="flex items-center gap-2 text-xs text-muted-foreground">
-														{strings.admin.siteShowLabel}
+														{adminStrings.siteShowLabel}
 														<Switch
 															bind:checked={card.enabled}
-															aria-label={strings.admin.siteShowCardAria}
+															aria-label={adminStrings.siteShowCardAria}
 														/>
 													</label>
 													<Button
@@ -1961,7 +1955,7 @@
 															support.cards = support.cards.filter((_, i) => i !== index);
 															touchAutosave(event);
 														}}
-														aria-label={strings.admin.siteDeleteCardAria}
+														aria-label={adminStrings.siteDeleteCardAria}
 													>
 														<Trash2 class="h-4 w-4" />
 													</Button>
@@ -1988,8 +1982,8 @@
 														<div class="relative flex items-start justify-between gap-3">
 															<input
 																bind:value={card.brand}
-																placeholder={strings.admin.siteCardBrandPlaceholder}
-																aria-label={strings.admin.siteCardBrandAria}
+																placeholder={adminStrings.siteCardBrandPlaceholder}
+																aria-label={adminStrings.siteCardBrandAria}
 																maxlength={120}
 																class="min-w-0 bg-transparent text-sm font-extrabold tracking-[0.12em] text-white outline-none placeholder:text-white/40"
 															/>
@@ -1998,8 +1992,8 @@
 														<div class="absolute inset-x-5 bottom-5">
 															<input
 																bind:value={card.label}
-																placeholder={strings.admin.siteCardBankPlaceholder}
-																aria-label={strings.admin.siteCardBankAria}
+																placeholder={adminStrings.siteCardBankPlaceholder}
+																aria-label={adminStrings.siteCardBankAria}
 																maxlength={120}
 																class="w-full bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/65 uppercase outline-none placeholder:text-white/40"
 															/>
@@ -2011,7 +2005,7 @@
 																	card.number = formatted;
 																}}
 																placeholder="0000 0000 0000 0000"
-																aria-label={strings.admin.siteCardNumberAria}
+																aria-label={adminStrings.siteCardNumberAria}
 																maxlength={64}
 																class="mt-1 w-full bg-transparent font-mono text-lg tracking-[0.12em] text-white outline-none placeholder:text-white/35 sm:text-xl"
 															/>
@@ -2022,7 +2016,7 @@
 													<div class="space-y-1.5">
 														<Label for="card-pay-{index}" class="flex items-center gap-1.5">
 															<Link2 class="h-3.5 w-3.5" />
-															{strings.admin.siteCardPayUrlLabel}
+															{adminStrings.siteCardPayUrlLabel}
 														</Label>
 														<Input
 															id="card-pay-{index}"
@@ -2034,13 +2028,13 @@
 													</div>
 													<div class="grid grid-cols-3 gap-2">
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor1}</span>
+															<span>{adminStrings.siteColor1}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={card.colorFrom}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor1Aria}
+																	aria-label={adminStrings.siteColor1Aria}
 																/>
 																<input
 																	bind:value={card.colorFrom}
@@ -2050,13 +2044,13 @@
 															</span>
 														</label>
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor2}</span>
+															<span>{adminStrings.siteColor2}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={card.colorMid}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor2Aria}
+																	aria-label={adminStrings.siteColor2Aria}
 																/>
 																<input
 																	bind:value={card.colorMid}
@@ -2066,13 +2060,13 @@
 															</span>
 														</label>
 														<label class="space-y-1 text-[11px] text-muted-foreground">
-															<span>{strings.admin.siteColor3}</span>
+															<span>{adminStrings.siteColor3}</span>
 															<span class="flex items-center gap-1.5">
 																<input
 																	type="color"
 																	bind:value={card.colorTo}
 																	class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5"
-																	aria-label={strings.admin.siteColor3Aria}
+																	aria-label={adminStrings.siteColor3Aria}
 																/>
 																<input
 																	bind:value={card.colorTo}
@@ -2094,10 +2088,10 @@
 								<div class="flex flex-wrap items-end justify-between gap-3">
 									<div>
 										<h3 class="text-xl font-bold tracking-tight">
-											{strings.admin.siteChannelsTitle}
+											{adminStrings.siteChannelsTitle}
 										</h3>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{strings.admin.siteChannelsDesc}
+											{adminStrings.siteChannelsDesc}
 										</p>
 									</div>
 									<Button
@@ -2111,7 +2105,7 @@
 										}}
 									>
 										<Plus class="h-4 w-4" />
-										{strings.admin.siteAddChannelBtn}
+										{adminStrings.siteAddChannelBtn}
 									</Button>
 								</div>
 
@@ -2138,7 +2132,7 @@
 													<span
 														class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 														draggable="true"
-														title={strings.admin.contentDragActionTitle}
+														title={adminStrings.contentDragActionTitle}
 														aria-hidden="true"
 														ondragstart={(event) => startCardDrag(event, index, 'link')}
 														ondragend={() => endCardDrag('link')}
@@ -2147,7 +2141,7 @@
 													</span>
 													<Switch
 														bind:checked={link.enabled}
-														aria-label={strings.admin.siteShowLinkAria}
+														aria-label={adminStrings.siteShowLinkAria}
 													/>
 													<Button
 														type="button"
@@ -2158,7 +2152,7 @@
 															community.links = community.links.filter((_, i) => i !== index);
 															touchAutosave(event);
 														}}
-														aria-label={strings.admin.siteDeleteLinkAria}
+														aria-label={adminStrings.siteDeleteLinkAria}
 													>
 														<Trash2 class="h-4 w-4" />
 													</Button>
@@ -2166,7 +2160,7 @@
 											</div>
 											<Input
 												bind:value={link.title}
-												placeholder={strings.admin.siteTitlePlaceholder}
+												placeholder={adminStrings.siteTitlePlaceholder}
 												maxlength={255}
 												class="font-semibold"
 											/>
@@ -2178,7 +2172,7 @@
 											/>
 											<Textarea
 												bind:value={link.description}
-												placeholder={strings.admin.siteDescPlaceholder}
+												placeholder={adminStrings.siteDescPlaceholder}
 												rows={2}
 												maxlength={1000}
 												class="mt-2"
@@ -2198,10 +2192,10 @@
 								<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
 									<div>
 										<h3 class="text-xl font-bold tracking-tight">
-											{strings.admin.siteWhySubscribeTitle}
+											{adminStrings.siteWhySubscribeTitle}
 										</h3>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{strings.admin.siteWhySubscribeDesc}
+											{adminStrings.siteWhySubscribeDesc}
 										</p>
 									</div>
 									<Button
@@ -2215,7 +2209,7 @@
 										}}
 									>
 										<Plus class="h-4 w-4" />
-										{strings.admin.siteAddBenefitBtn}
+										{adminStrings.siteAddBenefitBtn}
 									</Button>
 								</div>
 
@@ -2244,7 +2238,7 @@
 													<span
 														class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 														draggable="true"
-														title={strings.admin.contentDragActionTitle}
+														title={adminStrings.contentDragActionTitle}
 														aria-hidden="true"
 														ondragstart={(event) => startCardDrag(event, index, 'benefit')}
 														ondragend={() => endCardDrag('benefit')}
@@ -2253,7 +2247,7 @@
 													</span>
 													<Switch
 														bind:checked={benefit.enabled}
-														aria-label={strings.admin.siteShowBenefitAria}
+														aria-label={adminStrings.siteShowBenefitAria}
 													/>
 													<Button
 														type="button"
@@ -2264,7 +2258,7 @@
 															community.benefits = community.benefits.filter((_, i) => i !== index);
 															touchAutosave(event);
 														}}
-														aria-label={strings.admin.siteDeleteBenefitAria}
+														aria-label={adminStrings.siteDeleteBenefitAria}
 													>
 														<Trash2 class="h-4 w-4" />
 													</Button>
@@ -2272,13 +2266,13 @@
 											</div>
 											<Input
 												bind:value={benefit.title}
-												placeholder={strings.admin.siteTitleFieldLabel}
+												placeholder={adminStrings.siteTitleFieldLabel}
 												maxlength={255}
 												class="font-semibold"
 											/>
 											<Textarea
 												bind:value={benefit.description}
-												placeholder={strings.admin.siteDescPlaceholder}
+												placeholder={adminStrings.siteDescPlaceholder}
 												rows={2}
 												maxlength={1000}
 											/>
@@ -2306,9 +2300,9 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base"
 					><Languages class="h-4 w-4 text-primary" />
-					{strings.admin.siteTranslatorsTitle}</CardTitle
+					{adminStrings.siteTranslatorsTitle}</CardTitle
 				>
-				<CardDescription class="mt-1 text-xs">{strings.admin.siteTranslatorsDesc}</CardDescription>
+				<CardDescription class="mt-1 text-xs">{adminStrings.siteTranslatorsDesc}</CardDescription>
 				<Button
 					size="sm"
 					variant="outline"
@@ -2316,7 +2310,7 @@
 					onclick={() => (newTranslatorOpen = !newTranslatorOpen)}
 				>
 					<Plus class="h-4 w-4" />
-					{newTranslatorOpen ? strings.admin.siteCollapseBtn : strings.admin.siteAddTranslatorBtn}
+					{newTranslatorOpen ? adminStrings.siteCollapseBtn : adminStrings.siteAddTranslatorBtn}
 				</Button>
 			</CardHeader>
 			<CardContent class="space-y-5">
@@ -2328,48 +2322,48 @@
 						class="grid gap-3 rounded-xl border bg-muted/20 p-4 md:grid-cols-2"
 					>
 						<div class="space-y-1.5">
-							<Label for="translator-name">{strings.admin.siteNamePlaceholder}</Label>
+							<Label for="translator-name">{adminStrings.siteNamePlaceholder}</Label>
 							<Input
 								id="translator-name"
 								name="name"
-								placeholder={strings.admin.siteTranslatorNamePlaceholder}
+								placeholder={adminStrings.siteTranslatorNamePlaceholder}
 								maxlength={255}
 								required
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="translator-role">{strings.admin.siteRolePlaceholder}</Label>
+							<Label for="translator-role">{adminStrings.siteRolePlaceholder}</Label>
 							<Input
 								id="translator-role"
 								name="role"
-								placeholder={strings.admin.siteTranslatorRolePlaceholder}
+								placeholder={adminStrings.siteTranslatorRolePlaceholder}
 								maxlength={120}
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="translator-user-id">{strings.admin.siteUserIdLabel}</Label>
+							<Label for="translator-user-id">{adminStrings.siteUserIdLabel}</Label>
 							<Input
 								id="translator-user-id"
 								name="userId"
-								placeholder={strings.admin.siteOptionalPlaceholder}
+								placeholder={adminStrings.siteOptionalPlaceholder}
 								maxlength={255}
 							/>
 						</div>
 						<input type="hidden" name="links" value={JSON.stringify(newTranslatorLinks)} />
 						<input type="hidden" name="enabled" value={String(newTranslatorEnabled)} />
 						<label class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">
-							{strings.admin.siteShowTranslatorAria}
+							{adminStrings.siteShowTranslatorAria}
 							<Switch
 								bind:checked={newTranslatorEnabled}
-								aria-label={strings.admin.siteShowTranslatorAria}
+								aria-label={adminStrings.siteShowTranslatorAria}
 							/>
 						</label>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label>{strings.admin.siteSocialLinksLabel}</Label>
+							<Label>{adminStrings.siteSocialLinksLabel}</Label>
 							<SocialLinksEditor bind:links={newTranslatorLinks} />
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="translator-description">{strings.admin.siteDescPlaceholder}</Label>
+							<Label for="translator-description">{adminStrings.siteDescPlaceholder}</Label>
 							<Textarea id="translator-description" name="description" rows={2} maxlength={2000} />
 						</div>
 						<div class="md:col-span-2">
@@ -2380,7 +2374,7 @@
 
 				{#if data.translators.length === 0}
 					<p class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-						{strings.admin.siteNoTranslators}
+						{adminStrings.siteNoTranslators}
 					</p>
 				{:else}
 					<div class="space-y-3">
@@ -2405,8 +2399,8 @@
 											variant="ghost"
 											size="icon"
 											class="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-											title={strings.admin.siteDeleteTranslatorTitle}
-											aria-label={strings.admin.siteDeleteTranslatorTitle}
+											title={adminStrings.siteDeleteTranslatorTitle}
+											aria-label={adminStrings.siteDeleteTranslatorTitle}
 										>
 											<Trash2 class="h-4 w-4" />
 										</Button>
@@ -2436,8 +2430,7 @@
 								>
 									<input type="hidden" name="id" value={translator.id} />
 									<div class="space-y-1.5">
-										<Label for="edit-name-{translator.id}"
-											>{strings.admin.siteNamePlaceholder}</Label
+										<Label for="edit-name-{translator.id}">{adminStrings.siteNamePlaceholder}</Label
 										>
 										<Input
 											id="edit-name-{translator.id}"
@@ -2448,8 +2441,7 @@
 										/>
 									</div>
 									<div class="space-y-1.5">
-										<Label for="edit-role-{translator.id}"
-											>{strings.admin.siteRolePlaceholder}</Label
+										<Label for="edit-role-{translator.id}">{adminStrings.siteRolePlaceholder}</Label
 										>
 										<Input
 											id="edit-role-{translator.id}"
@@ -2459,12 +2451,12 @@
 										/>
 									</div>
 									<div class="space-y-1.5">
-										<Label for="edit-user-{translator.id}">{strings.admin.siteUserIdLabel}</Label>
+										<Label for="edit-user-{translator.id}">{adminStrings.siteUserIdLabel}</Label>
 										<Input
 											id="edit-user-{translator.id}"
 											name="userId"
 											bind:value={translatorDrafts[translator.id].userId}
-											placeholder={strings.admin.siteOptionalPlaceholder}
+											placeholder={adminStrings.siteOptionalPlaceholder}
 											maxlength={255}
 										/>
 									</div>
@@ -2481,19 +2473,19 @@
 									<label
 										class="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2"
 									>
-										{strings.admin.siteShowTranslatorAria}
+										{adminStrings.siteShowTranslatorAria}
 										<Switch
 											bind:checked={translatorEnabledMap[translator.id]}
-											aria-label={strings.admin.siteShowTranslatorAria}
+											aria-label={adminStrings.siteShowTranslatorAria}
 										/>
 									</label>
 									<div class="space-y-1.5 md:col-span-2">
-										<Label>{strings.admin.siteSocialLinksLabel}</Label>
+										<Label>{adminStrings.siteSocialLinksLabel}</Label>
 										<SocialLinksEditor bind:links={translatorLinkMap[translator.id]} />
 									</div>
 									<div class="space-y-1.5 md:col-span-2">
 										<Label for="edit-description-{translator.id}"
-											>{strings.admin.siteDescPlaceholder}</Label
+											>{adminStrings.siteDescPlaceholder}</Label
 										>
 										<Textarea
 											id="edit-description-{translator.id}"
@@ -2522,11 +2514,11 @@
 
 <ConfirmModal
 	bind:open={orphanConfirmOpen}
-	title={strings.admin.siteOrphansConfirmTitle}
+	title={adminStrings.siteOrphansConfirmTitle}
 	description={orphanReport
-		? `${strings.admin.siteOrphansConfirmDescPrefix}${Math.min(orphanReport.totalCount, 500)}${strings.admin.siteOrphansConfirmDescMiddle}${orphanReport.totalCount}${strings.admin.siteOrphansConfirmDescSuffix}${formatBytes(orphanReport.totalBytes)}${strings.admin.siteOrphansConfirmDescEnd}`
+		? `${adminStrings.siteOrphansConfirmDescPrefix}${Math.min(orphanReport.totalCount, 500)}${adminStrings.siteOrphansConfirmDescMiddle}${orphanReport.totalCount}${adminStrings.siteOrphansConfirmDescSuffix}${formatBytes(orphanReport.totalBytes)}${adminStrings.siteOrphansConfirmDescEnd}`
 		: ''}
-	confirmLabel={strings.admin.siteOrphansConfirmBtn}
+	confirmLabel={adminStrings.siteOrphansConfirmBtn}
 	cancelLabel={strings.common.cancel}
 	destructive={true}
 	confirming={orphanDeleting}

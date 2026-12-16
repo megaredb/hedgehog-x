@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -27,13 +28,13 @@
 	let grantSubmitting = $state(false);
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.navSubscriptions)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.navSubscriptions)}</title></svelte:head>
 
 <div class="space-y-6">
 	<header>
-		<h1 class="text-2xl font-bold tracking-tight">{strings.admin.navSubscriptions}</h1>
+		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.navSubscriptions}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			{strings.admin.subsSubtitle}
+			{adminStrings.subsSubtitle}
 		</p>
 	</header>
 
@@ -41,10 +42,10 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Wallet class="h-4 w-4 text-primary" />
-				{strings.admin.dayPriceTitle}
+				{adminStrings.dayPriceTitle}
 			</CardTitle>
 			<CardDescription>
-				{strings.admin.dayPriceDesc(data.price)}
+				{adminStrings.dayPriceDesc(data.price)}
 			</CardDescription>
 		</CardHeader>
 		<CardContent>
@@ -62,32 +63,32 @@
 			>
 				<div class="grid gap-3 sm:grid-cols-[180px_1fr] sm:items-end">
 					<label class="space-y-1.5 text-xs font-medium">
-						{strings.admin.newDayPriceLabel}
+						{adminStrings.newDayPriceLabel}
 						<Input name="newPrice" type="number" min="1" max="100000" bind:value={priceValue} />
 					</label>
 					<div class="space-y-2">
-						<p class="text-xs font-medium">{strings.admin.applyLabel}</p>
+						<p class="text-xs font-medium">{adminStrings.applyLabel}</p>
 						<div class="flex flex-wrap gap-2">
 							<label
 								class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5"
 							>
 								<input type="radio" name="scope" value="new" bind:group={priceScope} />
-								{strings.admin.scopeNewOnly}
+								{adminStrings.scopeNewOnly}
 							</label>
 							<label
 								class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5"
 							>
 								<input type="radio" name="scope" value="all" bind:group={priceScope} />
-								{strings.admin.scopeAllActiveManual}
+								{adminStrings.scopeAllActiveManual}
 							</label>
 						</div>
 					</div>
 				</div>
 				<p class="text-[11px] text-muted-foreground">
-					{strings.admin.scopeAllHint}
+					{adminStrings.scopeAllHint}
 				</p>
 				<Button type="submit" size="sm" disabled={priceSubmitting || priceValue < 1}>
-					{priceSubmitting ? strings.common.saving : strings.admin.changePriceBtn}
+					{priceSubmitting ? strings.common.saving : adminStrings.changePriceBtn}
 				</Button>
 			</form>
 		</CardContent>
@@ -97,9 +98,9 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Gift class="h-4 w-4 text-emerald-500" />
-				{strings.admin.newUsersSubTitle}
+				{adminStrings.newUsersSubTitle}
 			</CardTitle>
-			<CardDescription>{strings.admin.newUsersSubDesc}</CardDescription>
+			<CardDescription>{adminStrings.newUsersSubDesc}</CardDescription>
 		</CardHeader>
 		<CardContent>
 			<form
@@ -117,11 +118,11 @@
 				<input type="hidden" name="enabled" value={grantEnabled ? 'true' : 'false'} />
 				<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 					<label class="flex min-w-0 cursor-pointer items-start gap-3">
-						<Switch bind:checked={grantEnabled} aria-label={strings.admin.grantNewUsersLabel} />
-						<span class="text-sm font-medium">{strings.admin.grantNewUsersLabel}</span>
+						<Switch bind:checked={grantEnabled} aria-label={adminStrings.grantNewUsersLabel} />
+						<span class="text-sm font-medium">{adminStrings.grantNewUsersLabel}</span>
 					</label>
 					<label class="space-y-1 text-[11px] text-muted-foreground">
-						<span>{strings.admin.howManyDaysLabel}</span>
+						<span>{adminStrings.howManyDaysLabel}</span>
 						<Input
 							name="days"
 							type="number"
@@ -142,10 +143,10 @@
 
 	<Card class="border-border/60">
 		<CardContent class="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
-			<span class="text-muted-foreground">{strings.admin.tgDiscordSourcesDesc}</span>
+			<span class="text-muted-foreground">{adminStrings.tgDiscordSourcesDesc}</span>
 			<Button href={resolve('/admin/users/integrations')} variant="outline" size="sm" class="gap-1">
 				<Settings2 class="h-3.5 w-3.5" />
-				{strings.admin.configureSourcesBtn}
+				{adminStrings.configureSourcesBtn}
 			</Button>
 		</CardContent>
 	</Card>

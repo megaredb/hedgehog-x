@@ -18,28 +18,16 @@ import { normalizeVersionId } from '$lib/audio-version';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
 import { normalizePreferencesPatch } from '$lib/settings/preferences';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('UserSyncAPI');
 const MAX_ITEMS = 100;
 const MAX_BODY_BYTES = 1024 * 1024;
-const RATE_LIMIT = 120;
-const RATE_WINDOW_MS = 60_000;
-const buckets = new Map<string, { count: number; resetAt: number }>();
+const syncRateLimiter = createRateLimiter(120, 60_000);
 
 function allowRequest(key: string): boolean {
-	const now = Date.now();
-	const bucket = buckets.get(key);
-	if (!bucket || bucket.resetAt <= now) {
-		buckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-		if (buckets.size > 5000) {
-			for (const [k, value] of buckets) if (value.resetAt <= now) buckets.delete(k);
-		}
-		return true;
-	}
-	if (bucket.count >= RATE_LIMIT) return false;
-	bucket.count++;
-	return true;
+	return syncRateLimiter.allow(key);
 }
 
 export const GET: RequestHandler = async ({ locals, request }) => {

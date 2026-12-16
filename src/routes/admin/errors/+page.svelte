@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { adminTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -54,14 +55,14 @@
 	}
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.navErrors)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.navErrors)}</title></svelte:head>
 
 <div class="space-y-6">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight">{strings.admin.errorsTitle}</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.errorsTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				{strings.admin.errorsSubtitle}
+				{adminStrings.errorsSubtitle}
 			</p>
 		</div>
 		{#if data.isFullAdmin}
@@ -73,7 +74,7 @@
 						size="sm"
 						onclick={() => (confirmAction = 'clearResolved')}
 					>
-						{strings.admin.deleteResolvedBtn(data.counts.resolved)}
+						{adminStrings.deleteResolvedBtn(data.counts.resolved)}
 					</Button>
 				{/if}
 				<Button
@@ -84,7 +85,7 @@
 					onclick={() => (confirmAction = 'clearAll')}
 				>
 					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					{strings.admin.clearAllBtn}
+					{adminStrings.clearAllBtn}
 				</Button>
 			</div>
 		{/if}
@@ -93,13 +94,13 @@
 	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>{strings.admin.openErrorsCard}</CardDescription>
+				<CardDescription>{adminStrings.openErrorsCard}</CardDescription>
 				<CardTitle class="text-2xl">{data.counts.open}</CardTitle>
 			</CardHeader>
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>{strings.admin.serverOpenCard}</CardDescription>
+				<CardDescription>{adminStrings.serverOpenCard}</CardDescription>
 				<CardTitle class="flex items-center gap-2 text-2xl">
 					<Server class="h-4 w-4 text-primary" />
 					{data.counts.serverOpen}
@@ -108,7 +109,7 @@
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>{strings.admin.clientOpenCard}</CardDescription>
+				<CardDescription>{adminStrings.clientOpenCard}</CardDescription>
 				<CardTitle class="flex items-center gap-2 text-2xl">
 					<Smartphone class="h-4 w-4 text-amber-500" />
 					{data.counts.clientOpen}
@@ -117,7 +118,7 @@
 		</Card>
 		<Card>
 			<CardHeader class="pb-1">
-				<CardDescription>{strings.admin.resolvedErrorsCard}</CardDescription>
+				<CardDescription>{adminStrings.resolvedErrorsCard}</CardDescription>
 				<CardTitle class="text-2xl text-emerald-600 dark:text-emerald-400">
 					{data.counts.resolved}
 				</CardTitle>
@@ -129,9 +130,9 @@
 		<CardContent class="flex flex-wrap items-center justify-between gap-3 py-3">
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>{strings.admin.statusFilterLabel}</span
+					>{adminStrings.statusFilterLabel}</span
 				>
-				{#each [{ value: 'open', label: strings.admin.statusOpen }, { value: 'resolved', label: strings.admin.statusResolved }, { value: 'all', label: strings.admin.filterAll }] as tab (tab.value)}
+				{#each [{ value: 'open', label: adminStrings.statusOpen }, { value: 'resolved', label: adminStrings.statusResolved }, { value: 'all', label: adminStrings.filterAll }] as tab (tab.value)}
 					<button
 						type="button"
 						class="rounded-md px-2.5 py-1 text-xs font-medium transition {data.filters.status ===
@@ -147,9 +148,9 @@
 
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>{strings.admin.sourceFilterLabel}</span
+					>{adminStrings.sourceFilterLabel}</span
 				>
-				{#each [{ value: 'all', label: strings.admin.filterAll }, { value: 'server', label: strings.admin.sourceServer }, { value: 'client', label: strings.admin.sourceClient }] as tab (tab.value)}
+				{#each [{ value: 'all', label: adminStrings.filterAll }, { value: 'server', label: adminStrings.sourceServer }, { value: 'client', label: adminStrings.sourceClient }] as tab (tab.value)}
 					<button
 						type="button"
 						class="rounded-md px-2.5 py-1 text-xs font-medium transition {data.filters.source ===
@@ -170,13 +171,13 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Bug class="h-4 w-4 text-primary" />
-				{strings.admin.entriesCount(data.totalItems)}
+				{adminStrings.entriesCount(data.totalItems)}
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-3">
 			{#if data.logs.length === 0}
 				<div class="py-10 text-center text-sm text-muted-foreground">
-					{strings.admin.noErrorsForFilters}
+					{adminStrings.noErrorsForFilters}
 				</div>
 			{:else}
 				{#each data.logs as entry (entry.id)}
@@ -201,20 +202,20 @@
 											variant="secondary"
 											class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
 										>
-											{strings.admin.resolvedBadge}
+											{adminStrings.resolvedBadge}
 										</Badge>
 									{/if}
 								</div>
 								<p class="text-sm font-semibold break-words">{entry.message}</p>
 								<p class="text-xs break-all text-muted-foreground">
-									{#if entry.route}{strings.admin.routePrefix} <code>{entry.route}</code> ·
+									{#if entry.route}{adminStrings.routePrefix} <code>{entry.route}</code> ·
 									{/if}
 									{#if entry.url}URL: <code>{entry.url}</code> ·
 									{/if}
-									{#if entry.userName}{strings.admin.userPrefix} {entry.userName} ·
+									{#if entry.userName}{adminStrings.userPrefix} {entry.userName} ·
 									{/if}
-									{strings.admin.lastSeenPrefix}
-									{formatDateTime(entry.lastSeenAt)} ({strings.admin.firstSeenPrefix}
+									{adminStrings.lastSeenPrefix}
+									{formatDateTime(entry.lastSeenAt)} ({adminStrings.firstSeenPrefix}
 									{formatDateTime(entry.firstSeenAt)})
 								</p>
 							</div>
@@ -224,7 +225,7 @@
 										<input type="hidden" name="id" value={entry.id} />
 										<Button type="submit" size="sm" variant="outline" class="gap-1">
 											<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
-											{strings.admin.resolveBtn}
+											{adminStrings.resolveBtn}
 										</Button>
 									</form>
 								{:else}
@@ -232,7 +233,7 @@
 										<input type="hidden" name="id" value={entry.id} />
 										<Button type="submit" size="sm" variant="outline" class="gap-1">
 											<RotateCcw class="h-3.5 w-3.5" />
-											{strings.admin.reopenBtn}
+											{adminStrings.reopenBtn}
 										</Button>
 									</form>
 								{/if}
@@ -243,7 +244,7 @@
 										size="icon-sm"
 										variant="ghost"
 										class="text-muted-foreground hover:text-destructive"
-										aria-label={strings.admin.deleteEntryAria}
+										aria-label={adminStrings.deleteEntryAria}
 									>
 										<Trash2 class="h-3.5 w-3.5" />
 									</Button>
@@ -254,7 +255,7 @@
 						{#if entry.stack || entry.userAgent}
 							<details class="rounded-md border border-border/50 bg-muted/20 px-2.5 py-1.5 text-xs">
 								<summary class="cursor-pointer font-medium text-muted-foreground select-none">
-									{strings.admin.detailsStackTrace}
+									{adminStrings.detailsStackTrace}
 								</summary>
 								{#if entry.userAgent}
 									<p class="mt-1.5 text-[11px] break-all text-muted-foreground">
@@ -315,11 +316,11 @@
 <ConfirmModal
 	open={confirmAction !== null}
 	title={confirmAction === 'clearAll'
-		? strings.admin.clearAllErrorsTitle
-		: strings.admin.clearResolvedErrorsTitle}
+		? adminStrings.clearAllErrorsTitle
+		: adminStrings.clearResolvedErrorsTitle}
 	description={confirmAction === 'clearAll'
-		? strings.admin.clearAllErrorsDesc
-		: strings.admin.clearResolvedErrorsDesc}
+		? adminStrings.clearAllErrorsDesc
+		: adminStrings.clearResolvedErrorsDesc}
 	confirmLabel={strings.common.delete}
 	destructive={true}
 	confirming={confirmSubmitting}

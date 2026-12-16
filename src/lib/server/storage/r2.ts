@@ -271,6 +271,41 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 	return cachedS3Client;
 }
 
+async function putBuffer(
+	key: string,
+	body: Buffer,
+	contentType: string,
+	label: string
+): Promise<string> {
+	const r2 = getS3Client();
+	if (r2) {
+		log.info(`Uploading ${label} to R2 bucket ${r2.bucket}: ${key}`);
+		await r2.client.send(
+			new PutObjectCommand({
+				Bucket: r2.bucket,
+				Key: key,
+				Body: body,
+				ContentType: contentType
+			})
+		);
+		return await publicMediaUrl(r2.publicUrl, key);
+	}
+
+	if (isProduction()) {
+		throw new Error('R2 is not configured; uploads are disabled in production');
+	}
+
+	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
+	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
+	if (!localFilePath) {
+		throw new StorageValidationError('Invalid upload path');
+	}
+	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
+	await fs.writeFile(localFilePath, body);
+	log.info(`Saved ${label} locally (fallback): ${localFilePath}`);
+	return `/uploads/${key}`;
+}
+
 /**
  * Converts image buffer to WebP format, generates a BlurHash string,
  * and uploads the image to Cloudflare R2 (or fallback local directory if R2 is not configured).
@@ -326,46 +361,9 @@ export async function uploadImage(
 	}
 
 	// 3. Upload to R2 or fallback local static folder
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading image to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: webpBuffer,
-				ContentType: 'image/webp'
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key,
-			blurhash,
-			themeColor,
-			width,
-			height,
-			sizeBytes: webpBuffer.byteLength,
-			mimeType: 'image/webp',
-			contentHash
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	// Fallback for local development if R2 credentials are not set
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, webpBuffer);
-	log.info(`Saved image locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, webpBuffer, 'image/webp', 'image');
 	return {
-		url: `/uploads/${key}`,
+		url,
 		key,
 		blurhash,
 		themeColor,
@@ -405,42 +403,9 @@ export async function uploadAudio(
 	const contentType = audioContentTypeForExt(safeExt);
 	const contentHash = computeContentHash(buffer);
 
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading audio to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: buffer,
-				ContentType: contentType
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key,
-			sizeBytes: buffer.byteLength,
-			mimeType: contentType,
-			contentHash
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	// Fallback for local development
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
-	log.info(`Saved audio locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, buffer, contentType, 'audio');
 	return {
-		url: `/uploads/${key}`,
+		url,
 		key,
 		sizeBytes: buffer.byteLength,
 		mimeType: contentType,
@@ -476,41 +441,9 @@ export async function uploadVideo(
 	const contentType = videoContentTypeForExt(safeExt);
 	const contentHash = computeContentHash(buffer);
 
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading video to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: buffer,
-				ContentType: contentType
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key,
-			sizeBytes: buffer.byteLength,
-			mimeType: contentType,
-			contentHash
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
-	log.info(`Saved video locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, buffer, contentType, 'video');
 	return {
-		url: `/uploads/${key}`,
+		url,
 		key,
 		sizeBytes: buffer.byteLength,
 		mimeType: contentType,
@@ -543,27 +476,9 @@ export async function uploadDocument(
 	// validated above, so serve the matching fixed content type.
 	const contentType = DOCUMENT_CONTENT_TYPES[rawExt] ?? 'application/octet-stream';
 	const contentHash = computeContentHash(buffer);
-	const r2 = getS3Client();
-	if (r2) {
-		await r2.client.send(
-			new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: buffer, ContentType: contentType })
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key,
-			sizeBytes: buffer.byteLength,
-			mimeType: contentType,
-			contentHash
-		};
-	}
-	if (isProduction()) throw new Error('R2 is not configured; uploads are disabled in production');
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) throw new StorageValidationError('Invalid upload path');
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
+	const url = await putBuffer(key, buffer, contentType, 'document');
 	return {
-		url: '/uploads/' + key,
+		url,
 		key,
 		sizeBytes: buffer.byteLength,
 		mimeType: contentType,

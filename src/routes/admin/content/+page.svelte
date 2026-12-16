@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { deserialize, enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -165,7 +166,7 @@
 	);
 	let mediaOpen = $state(false);
 	let mediaSrc = $state<string | null>(null);
-	let mediaTitle = $state<string>(strings.admin.mediaLightboxTitle);
+	let mediaTitle = $state<string>(adminStrings.mediaLightboxTitle);
 	let mediaKind = $state<'image' | 'video'>('image');
 	let bookScroller = $state<HTMLDivElement | null>(null);
 	let volumeScroller = $state<HTMLDivElement | null>(null);
@@ -183,16 +184,16 @@
 	}
 
 	const volumeSortOptions = [
-		{ value: 'number', label: strings.admin.contentSortByNumber },
-		{ value: 'title', label: strings.admin.contentSortByTitle },
-		{ value: 'updated', label: strings.admin.contentSortByUpdated },
-		{ value: 'chapters', label: strings.admin.contentSortByChapters }
+		{ value: 'number', label: adminStrings.contentSortByNumber },
+		{ value: 'title', label: adminStrings.contentSortByTitle },
+		{ value: 'updated', label: adminStrings.contentSortByUpdated },
+		{ value: 'chapters', label: adminStrings.contentSortByChapters }
 	] as const;
 	const chapterSortOptions = [
-		{ value: 'number', label: strings.admin.contentSortByNumber },
-		{ value: 'title', label: strings.admin.contentSortByTitle },
-		{ value: 'duration', label: strings.admin.contentSortByDuration },
-		{ value: 'updated', label: strings.admin.contentSortByUpdated }
+		{ value: 'number', label: adminStrings.contentSortByNumber },
+		{ value: 'title', label: adminStrings.contentSortByTitle },
+		{ value: 'duration', label: adminStrings.contentSortByDuration },
+		{ value: 'updated', label: adminStrings.contentSortByUpdated }
 	] as const;
 	function updateSortQuery(values: Record<string, string | null>): void {
 		const url = new URL(page.url);
@@ -448,10 +449,10 @@
 	});
 
 	const statusLabels: Record<string, string> = {
-		ongoing: strings.admin.contentStatusOngoing,
-		completed: strings.admin.contentStatusCompleted,
-		hiatus: strings.admin.contentStatusHiatus,
-		dropped: strings.admin.contentStatusDropped
+		ongoing: adminStrings.contentStatusOngoing,
+		completed: adminStrings.contentStatusCompleted,
+		hiatus: adminStrings.contentStatusHiatus,
+		dropped: adminStrings.contentStatusDropped
 	};
 
 	$effect(() => {
@@ -526,18 +527,18 @@
 					result.type === 'failure'
 						? (result.data as { error?: string } | undefined)?.error
 						: undefined;
-				notifyError(errMsg ?? strings.admin.contentBulkAddIllError);
+				notifyError(errMsg ?? adminStrings.contentBulkAddIllError);
 				return false;
 			}
 			const count =
 				result.type === 'success'
 					? ((result.data as { count?: number } | undefined)?.count ?? items.length)
 					: items.length;
-			adminToast.success(strings.admin.contentBulkAddedIllPrefix + count);
+			adminToast.success(adminStrings.contentBulkAddedIllPrefix + count);
 			await invalidateAll();
 			return true;
 		} catch {
-			notifyError(strings.admin.contentBulkAddIllError);
+			notifyError(adminStrings.contentBulkAddIllError);
 			return false;
 		} finally {
 			illustrationBulkSaving = false;
@@ -570,7 +571,7 @@
 				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
 				const payload = await res.json().catch(() => null);
 				if (!res.ok || !payload?.file?.url) {
-					notifyError(payload?.message ?? strings.admin.contentUploadImageError);
+					notifyError(payload?.message ?? adminStrings.contentUploadImageError);
 					return;
 				}
 				uploaded.push({ url: payload.file.url });
@@ -734,39 +735,39 @@
 	function handleBookSaved(bookId: string) {
 		const wasCreating = !bookDialog?.book;
 		bookDialog = null;
-		notify('success', wasCreating ? strings.admin.contentBookCreated : strings.admin.bookSaved);
+		notify('success', wasCreating ? adminStrings.contentBookCreated : adminStrings.bookSaved);
 		if (wasCreating && bookId) selectBook(bookId);
 	}
 
 	function handleBookDeleted(wasSelected: boolean) {
-		notify('success', strings.admin.contentBookDeleted);
+		notify('success', adminStrings.contentBookDeleted);
 		if (wasSelected) void goto(resolve('/admin/content'));
 	}
 
 	function handleVolumeCreated(volumeId: string) {
 		volumeDialogOpen = false;
-		notify('success', strings.admin.contentVolumeCreated);
+		notify('success', adminStrings.contentVolumeCreated);
 		if (selectedBook) {
 			navigate({ book: selectedBook.id, volume: volumeId, tab: 'chapters' });
 		}
 	}
 
 	function handleVolumeInlineSaved() {
-		notify('success', strings.admin.volumeSaved);
+		notify('success', adminStrings.volumeSaved);
 	}
 
 	function handleVolumeDeleted() {
-		notify('success', strings.admin.contentVolumeDeleted);
+		notify('success', adminStrings.contentVolumeDeleted);
 		if (selectedBook) navigate({ book: selectedBook.id, tab: 'volume' });
 	}
 
 	function handleChapterDeleted(chapterId: string) {
-		notify('success', strings.admin.contentChapterDeleted);
+		notify('success', adminStrings.contentChapterDeleted);
 		if (chapterDialogId === chapterId) chapterDialogId = null;
 	}
 
 	function handleIllustrationDeleted(illustrationId: string) {
-		notify('success', strings.admin.contentIllustrationDeleted);
+		notify('success', adminStrings.contentIllustrationDeleted);
 		if (illustrationDialog?.illustration?.id === illustrationId) illustrationDialog = null;
 	}
 
@@ -792,11 +793,11 @@
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				const failure = result.data as { error?: string } | undefined;
-				notifyError(failure?.error ?? strings.admin.contentBookOrderSaveError);
+				notifyError(failure?.error ?? adminStrings.contentBookOrderSaveError);
 			} else if (result.type === 'error') {
-				notifyError(strings.admin.contentBookOrderServerError);
+				notifyError(adminStrings.contentBookOrderServerError);
 			} else {
-				notify('success', strings.admin.contentBookOrderSaved);
+				notify('success', adminStrings.contentBookOrderSaved);
 			}
 			pendingBookOrder = '';
 			await update({ reset: false });
@@ -851,9 +852,9 @@
 			async ({ result, update }) => {
 				if (result.type === 'failure') {
 					const failure = result.data as { error?: string } | undefined;
-					notifyError(failure?.error ?? strings.admin.contentSettingsSaveError);
+					notifyError(failure?.error ?? adminStrings.contentSettingsSaveError);
 				} else if (result.type === 'error') {
-					notifyError(strings.admin.contentSettingsServerError);
+					notifyError(adminStrings.contentSettingsServerError);
 				} else {
 					notify('success', successMessage);
 				}
@@ -867,34 +868,34 @@
 		return async ({ result, update }) => {
 			if (result.type === 'failure') {
 				const failure = result.data as { error?: string } | undefined;
-				notifyError(failure?.error ?? strings.admin.contentReorderError);
+				notifyError(failure?.error ?? adminStrings.contentReorderError);
 			} else if (result.type === 'error') {
-				notifyError(strings.admin.contentReorderServerError);
+				notifyError(adminStrings.contentReorderServerError);
 			}
 			await preserveScroll(() => update({ reset: false }));
 		};
 	};
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.contentTitle)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.contentTitle)}</title></svelte:head>
 
 <div class="space-y-5">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.contentTitle}</h1>
+			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.contentTitle}</h1>
 			<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-				{strings.admin.contentSubtitle}
+				{adminStrings.contentSubtitle}
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Badge variant="outline" class="gap-1 font-mono text-[11px]">
 				<BookOpen class="h-3 w-3" />
 				{data.books.length}
-				{plural(data.books.length, strings.admin.contentBookForms)}
+				{plural(data.books.length, adminStrings.contentBookForms)}
 			</Badge>
 			<Button size="sm" class="gap-1.5" onclick={() => (bookDialog = { book: null })}>
 				<Plus class="h-4 w-4" />
-				{strings.admin.bookNewTitle}
+				{adminStrings.bookNewTitle}
 			</Button>
 		</div>
 	</header>
@@ -902,33 +903,33 @@
 	<details bind:open={mediaSectionOpen} class="rounded-xl border border-border/60 bg-card">
 		<summary class="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
 			<Upload class="h-4 w-4 text-primary" />
-			{strings.admin.contentMediaAndUploads}
+			{adminStrings.contentMediaAndUploads}
 		</summary>
 		<div class="space-y-6 border-t border-border/50 p-4">
 			<form
 				method="POST"
 				action="?/saveUploadSettings"
-				use:enhance={settingsEnhance(strings.admin.contentUploadLimitsSaved)}
+				use:enhance={settingsEnhance(adminStrings.contentUploadLimitsSaved)}
 				class="space-y-3"
 			>
 				<p class="text-xs text-muted-foreground">
-					{strings.admin.contentUploadLimitsDesc}
+					{adminStrings.contentUploadLimitsDesc}
 				</p>
 				<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 					<label class="space-y-1 text-xs">
-						{strings.admin.contentImagesLabel}
+						{adminStrings.contentImagesLabel}
 						<Input name="imageMaxMb" type="number" min="1" max="2048" bind:value={imageMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						{strings.admin.contentAudioLabel}
+						{adminStrings.contentAudioLabel}
 						<Input name="audioMaxMb" type="number" min="1" max="2048" bind:value={audioMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						{strings.admin.contentVideoLabel}
+						{adminStrings.contentVideoLabel}
 						<Input name="videoMaxMb" type="number" min="1" max="2048" bind:value={videoMaxMb} />
 					</label>
 					<label class="space-y-1 text-xs">
-						{strings.admin.contentDocumentsLabel}
+						{adminStrings.contentDocumentsLabel}
 						<Input
 							name="documentMaxMb"
 							type="number"
@@ -938,24 +939,24 @@
 						/>
 					</label>
 				</div>
-				<Button type="submit" size="sm">{strings.admin.contentSaveLimitsBtn}</Button>
+				<Button type="submit" size="sm">{adminStrings.contentSaveLimitsBtn}</Button>
 			</form>
 
 			<form
 				method="POST"
 				action="?/saveCompletionAudioSettings"
-				use:enhance={settingsEnhance(strings.admin.contentCompletionAudioSaved)}
+				use:enhance={settingsEnhance(adminStrings.contentCompletionAudioSaved)}
 				class="space-y-3"
 			>
 				<p class="text-xs text-muted-foreground">
-					{strings.admin.contentCompletionAudioDesc}
+					{adminStrings.contentCompletionAudioDesc}
 				</p>
 				<input type="hidden" name="completionAudioEnabled" value={String(completionAudioEnabled)} />
 				<label class="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-					<span>{strings.admin.contentPlayAudioLabel}</span>
+					<span>{adminStrings.contentPlayAudioLabel}</span>
 					<Switch
 						bind:checked={completionAudioEnabled}
-						aria-label={strings.admin.contentPlayAudioLabel}
+						aria-label={adminStrings.contentPlayAudioLabel}
 					/>
 				</label>
 				<input type="hidden" name="completionAudioUrl" value={completionAudioUrl} />
@@ -965,14 +966,14 @@
 						preload="none"
 						src={resolveMediaUrl(completionAudioUrl)}
 						class="w-full"
-						aria-label={strings.admin.contentCompletionAudioAria}
+						aria-label={adminStrings.contentCompletionAudioAria}
 					></audio>
 					<p class="truncate font-mono text-[11px] text-muted-foreground">
 						{fileName(completionAudioUrl)}
 					</p>
 				{:else}
 					<p class="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">
-						{strings.admin.contentAudioNotSelected}
+						{adminStrings.contentAudioNotSelected}
 					</p>
 				{/if}
 				<div class="flex flex-wrap items-center gap-2">
@@ -985,8 +986,8 @@
 					>
 						<FolderOpen class="h-3.5 w-3.5" />
 						{completionAudioUrl
-							? strings.admin.chapterReplaceAudioR2
-							: strings.admin.chapterSelectAudioR2}
+							? adminStrings.chapterReplaceAudioR2
+							: adminStrings.chapterSelectAudioR2}
 					</Button>
 					{#if completionAudioUrl}
 						<Button
@@ -995,21 +996,21 @@
 							size="sm"
 							onclick={() => (completionAudioUrl = '')}
 						>
-							{strings.admin.chapterRemoveAudioBtn}
+							{adminStrings.chapterRemoveAudioBtn}
 						</Button>
 					{/if}
 				</div>
-				<Button type="submit" size="sm">{strings.admin.contentSaveAudioBtn}</Button>
+				<Button type="submit" size="sm">{adminStrings.contentSaveAudioBtn}</Button>
 			</form>
 			<form
 				method="POST"
 				action="?/saveMirrors"
-				use:enhance={settingsEnhance(strings.admin.contentMirrorsSaved)}
+				use:enhance={settingsEnhance(adminStrings.contentMirrorsSaved)}
 				class="space-y-4 border-t border-border/50 pt-4"
 			>
 				<div class="flex items-center gap-2">
 					<Server class="h-4 w-4 text-primary" />
-					<p class="text-sm font-semibold">{strings.admin.contentNetworkAndMirrors}</p>
+					<p class="text-sm font-semibold">{adminStrings.contentNetworkAndMirrors}</p>
 				</div>
 				<input type="hidden" name="mirrors" value={JSON.stringify(mirrors)} />
 				<input type="hidden" name="mediaProxyEnabled" value={String(mediaProxyEnabled)} />
@@ -1017,27 +1018,27 @@
 					class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 				>
 					<span>
-						<span class="block text-sm font-semibold">{strings.admin.contentViaSiteLabel}</span>
+						<span class="block text-sm font-semibold">{adminStrings.contentViaSiteLabel}</span>
 						<span class="text-xs text-muted-foreground">
-							{strings.admin.contentViaSiteDesc}
+							{adminStrings.contentViaSiteDesc}
 						</span>
 					</span>
-					<Switch bind:checked={mediaProxyEnabled} aria-label={strings.admin.contentViaSiteAria} />
+					<Switch bind:checked={mediaProxyEnabled} aria-label={adminStrings.contentViaSiteAria} />
 				</label>
 				{#each mirrors as mirror (mirror.id)}
 					<div class="rounded-xl border bg-card p-4">
 						<div class="flex items-center gap-2">
 							<Input
 								bind:value={mirror.label}
-								placeholder={strings.admin.contentMirrorTitlePlaceholder}
+								placeholder={adminStrings.contentMirrorTitlePlaceholder}
 								maxlength={120}
 								class="min-w-0 flex-1"
 							/>
 							<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-								{strings.admin.adScheduleEnabledLabel}
+								{adminStrings.adScheduleEnabledLabel}
 								<Switch
 									bind:checked={mirror.enabled}
-									aria-label={`${strings.admin.contentShowMirrorAriaPrefix}${mirror.label}`}
+									aria-label={`${adminStrings.contentShowMirrorAriaPrefix}${mirror.label}`}
 								/>
 							</label>
 							<Button
@@ -1046,7 +1047,7 @@
 								size="icon"
 								class="text-muted-foreground hover:text-destructive"
 								onclick={() => removeMirror(mirror.id)}
-								aria-label={`${strings.admin.contentDeleteMirrorAriaPrefix}${mirror.label}`}
+								aria-label={`${adminStrings.contentDeleteMirrorAriaPrefix}${mirror.label}`}
 							>
 								<Trash2 class="h-4 w-4" />
 							</Button>
@@ -1056,16 +1057,16 @@
 							<select
 								bind:value={mirror.autoRole}
 								class="h-9 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-								aria-label={`${strings.admin.contentAutoSelectMirrorAriaPrefix}${mirror.label}`}
+								aria-label={`${adminStrings.contentAutoSelectMirrorAriaPrefix}${mirror.label}`}
 							>
-								<option value="default">{strings.admin.contentMirrorAutoDefault}</option>
-								<option value="ru">{strings.admin.contentMirrorAutoRu}</option>
-								<option value="none">{strings.admin.contentMirrorAutoNone}</option>
+								<option value="default">{adminStrings.contentMirrorAutoDefault}</option>
+								<option value="ru">{adminStrings.contentMirrorAutoRu}</option>
+								<option value="none">{adminStrings.contentMirrorAutoNone}</option>
 							</select>
 						</div>
 						<Textarea
 							bind:value={mirror.description}
-							placeholder={strings.admin.contentMirrorDescPlaceholder}
+							placeholder={adminStrings.contentMirrorDescPlaceholder}
 							rows={2}
 							maxlength={500}
 							class="mt-2"
@@ -1075,9 +1076,9 @@
 				<div class="flex flex-wrap gap-2">
 					<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>
 						<Plus class="h-4 w-4" />
-						{strings.admin.contentAddMirrorBtn}
+						{adminStrings.contentAddMirrorBtn}
 					</Button>
-					<Button type="submit" size="sm">{strings.admin.contentSaveMirrorsBtn}</Button>
+					<Button type="submit" size="sm">{adminStrings.contentSaveMirrorsBtn}</Button>
 				</div>
 			</form>
 			<R2FilePicker
@@ -1113,8 +1114,8 @@
 						submitSearch();
 					}
 				}}
-				placeholder={strings.admin.contentSearchPlaceholder}
-				aria-label={strings.admin.contentSearchAria}
+				placeholder={adminStrings.contentSearchPlaceholder}
+				aria-label={adminStrings.contentSearchAria}
 				autocomplete="off"
 				class="pr-8 pl-8 text-sm"
 			/>
@@ -1123,7 +1124,7 @@
 					type="button"
 					class="absolute top-1.5 right-1.5 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 					onclick={clearSearch}
-					aria-label={strings.admin.contentClearSearchAria}
+					aria-label={adminStrings.contentClearSearchAria}
 				>
 					<X class="h-4 w-4" />
 				</button>
@@ -1131,7 +1132,7 @@
 		</div>
 		{#if data.search}
 			<Badge variant="secondary" class="self-start font-mono text-[11px]">
-				{strings.admin.contentFoundPrefix}{data.search.total}
+				{adminStrings.contentFoundPrefix}{data.search.total}
 			</Badge>
 		{/if}
 	</div>
@@ -1142,15 +1143,15 @@
 				<div>
 					<h2 class="flex items-center gap-2 text-sm font-semibold">
 						<Search class="h-4 w-4 text-primary" />
-						{strings.admin.contentSearchResultsPrefix}{data.search.q}{strings.admin
-							.contentSearchResultsSuffix}
+						{adminStrings.contentSearchResultsPrefix}{data.search
+							.q}{adminStrings.contentSearchResultsSuffix}
 					</h2>
 					<p class="mt-1 text-xs text-muted-foreground">
-						{strings.admin.contentSearchResultsDesc}
+						{adminStrings.contentSearchResultsDesc}
 					</p>
 				</div>
 				<Button variant="outline" size="sm" onclick={clearSearch}
-					>{strings.admin.contentClearSearchBtn}</Button
+					>{adminStrings.contentClearSearchBtn}</Button
 				>
 			</div>
 
@@ -1158,9 +1159,9 @@
 				<Card class="border-border/50">
 					<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 						<Search class="h-9 w-9 text-muted-foreground" />
-						<p class="text-sm font-medium">{strings.admin.analyticsNothingFound}</p>
+						<p class="text-sm font-medium">{adminStrings.analyticsNothingFound}</p>
 						<p class="max-w-sm text-xs text-muted-foreground">
-							{strings.admin.contentSearchEmptyHint}
+							{adminStrings.contentSearchEmptyHint}
 						</p>
 					</CardContent>
 				</Card>
@@ -1170,7 +1171,7 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>{strings.admin.contentBooksLabel} ({data.search.books.length})</CardTitle
+									>{adminStrings.contentBooksLabel} ({data.search.books.length})</CardTitle
 								>
 							</CardHeader>
 							<CardContent class="space-y-1">
@@ -1207,7 +1208,7 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>{strings.admin.contentVolumesLabel} ({data.search.volumes.length})</CardTitle
+									>{adminStrings.contentVolumesLabel} ({data.search.volumes.length})</CardTitle
 								>
 							</CardHeader>
 							<CardContent class="space-y-1">
@@ -1221,8 +1222,8 @@
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
 												{hit.volumeNumber
-													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
-													: strings.admin.volumeNumberPlaceholder}: {hit.title}
+													? `${adminStrings.contentVolumePrefix}${hit.volumeNumber}`
+													: adminStrings.volumeNumberPlaceholder}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">{hit.bookTitle}</p>
 										</div>
@@ -1236,7 +1237,7 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>{strings.admin.contentChaptersLabel} ({data.search.chapters.length})</CardTitle
+									>{adminStrings.contentChaptersLabel} ({data.search.chapters.length})</CardTitle
 								>
 							</CardHeader>
 							<CardContent class="space-y-1">
@@ -1249,12 +1250,12 @@
 										<Disc3 class="h-4 w-4 shrink-0 text-muted-foreground" />
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												{strings.admin.chapterRangeSinglePrefix}{hit.chapterNumber}: {hit.title}
+												{adminStrings.chapterRangeSinglePrefix}{hit.chapterNumber}: {hit.title}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
-													: strings.admin.volumeNumberPlaceholder} · {formatDuration(
+													? `${adminStrings.contentVolumePrefix}${hit.volumeNumber}`
+													: adminStrings.volumeNumberPlaceholder} · {formatDuration(
 													hit.durationSeconds
 												)}
 											</p>
@@ -1269,7 +1270,7 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>{strings.admin.chapterArchiveTitle} ({data.search.tracks.length})</CardTitle
+									>{adminStrings.chapterArchiveTitle} ({data.search.tracks.length})</CardTitle
 								>
 							</CardHeader>
 							<CardContent class="space-y-1">
@@ -1284,9 +1285,8 @@
 											<p class="truncate text-sm font-medium">{hit.title}</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
-													: strings.admin.volumeNumberPlaceholder} · {strings.admin
-													.chapterRangeSinglePrefix}{hit.chapterNumber}:
+													? `${adminStrings.contentVolumePrefix}${hit.volumeNumber}`
+													: adminStrings.volumeNumberPlaceholder} · {adminStrings.chapterRangeSinglePrefix}{hit.chapterNumber}:
 												{hit.chapterTitle}
 											</p>
 										</div>
@@ -1301,7 +1301,7 @@
 						<Card class="border-border/50">
 							<CardHeader class="pb-2">
 								<CardTitle class="text-sm"
-									>{strings.admin.contentIllustrationsLabel} ({data.search.illustrations
+									>{adminStrings.contentIllustrationsLabel} ({data.search.illustrations
 										.length})</CardTitle
 								>
 							</CardHeader>
@@ -1320,12 +1320,12 @@
 										/>
 										<div class="min-w-0 flex-1">
 											<p class="truncate text-sm font-medium">
-												{hit.caption || strings.admin.contentNoCaption}
+												{hit.caption || adminStrings.contentNoCaption}
 											</p>
 											<p class="truncate text-xs text-muted-foreground">
 												{hit.bookTitle} · {hit.volumeNumber
-													? `${strings.admin.contentVolumePrefix}${hit.volumeNumber}`
-													: strings.admin.volumeNumberPlaceholder}
+													? `${adminStrings.contentVolumePrefix}${hit.volumeNumber}`
+													: adminStrings.volumeNumberPlaceholder}
 											</p>
 										</div>
 									</button>
@@ -1341,13 +1341,13 @@
 			<Card class="border-border/50">
 				<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 					<BookOpen class="h-9 w-9 text-muted-foreground" />
-					<p class="text-sm font-medium">{strings.admin.contentNoBooksYet}</p>
+					<p class="text-sm font-medium">{adminStrings.contentNoBooksYet}</p>
 					<p class="max-w-md text-xs text-muted-foreground">
-						{strings.admin.contentNoBooksHint}
+						{adminStrings.contentNoBooksHint}
 					</p>
 					<Button size="sm" class="mt-2 gap-1.5" onclick={() => (bookDialog = { book: null })}>
 						<Plus class="h-4 w-4" />
-						{strings.admin.bookCreateBtn}
+						{adminStrings.bookCreateBtn}
 					</Button>
 				</CardContent>
 			</Card>
@@ -1365,7 +1365,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<h2 class="flex items-center gap-2 text-sm font-semibold">
 						<BookOpen class="h-4 w-4 text-primary" />
-						{strings.admin.contentBooksLabel}
+						{adminStrings.contentBooksLabel}
 						<span class="font-mono text-xs text-muted-foreground">({data.books.length})</span>
 					</h2>
 				</div>
@@ -1373,18 +1373,18 @@
 					bind:this={bookScroller}
 					class="flex gap-2.5 overflow-x-auto pb-1"
 					role="list"
-					aria-label={strings.admin.contentBooksLabel}
+					aria-label={adminStrings.contentBooksLabel}
 				>
 					{#each data.books as book (book.id)}
 						{@const selected = selectedBook?.id === book.id}
 						<div
 							role="listitem"
 							data-book-id={book.id}
-							aria-label={strings.admin.contentBookDragPrefix +
+							aria-label={adminStrings.contentBookDragPrefix +
 								book.title +
-								strings.admin.contentBookDragSuffix}
+								adminStrings.contentBookDragSuffix}
 							draggable="true"
-							title={strings.admin.contentDragTitle}
+							title={adminStrings.contentDragTitle}
 							ondragstart={(event) => startBookDrag(event, book.id)}
 							ondragover={allowBookDrop}
 							ondrop={(event) => dropBook(event, book.id)}
@@ -1409,7 +1409,7 @@
 										<span
 											role="button"
 											tabindex="0"
-											title={strings.admin.contentOpenCoverTitle}
+											title={adminStrings.contentOpenCoverTitle}
 											class="block h-full w-full cursor-zoom-in"
 											onclick={(event) => {
 												event.stopPropagation();
@@ -1446,11 +1446,11 @@
 											{statusLabel(book.status)}
 										</Badge>
 										<Badge variant="outline" class="text-[10px]"
-											>{strings.admin.contentVolumesCountPrefix}{book.volumeCount}</Badge
+											>{adminStrings.contentVolumesCountPrefix}{book.volumeCount}</Badge
 										>
 										{#if book.homeVideoUrl || book.homeImageUrl}
 											<Badge variant="secondary" class="text-[10px]"
-												>{strings.admin.contentHomeBadge}</Badge
+												>{adminStrings.contentHomeBadge}</Badge
 											>
 										{/if}
 									</div>
@@ -1459,7 +1459,7 @@
 							<div class="mt-2 flex items-center justify-between border-t border-border/40 pt-1">
 								<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
 									<GripVertical class="h-3 w-3" />
-									{book.themeColor ? '#' + book.themeColor : strings.admin.contentNoTheme}
+									{book.themeColor ? '#' + book.themeColor : adminStrings.contentNoTheme}
 								</span>
 								<div class="flex items-center gap-0.5">
 									<Button
@@ -1468,18 +1468,18 @@
 										href={resolve(`/books/${book.id}` as '/')}
 										target="_blank"
 										rel="noreferrer"
-										title={strings.admin.contentOpenBookOnSiteTitle}
-										aria-label={strings.admin.contentOpenBookOnSiteAriaPrefix +
+										title={adminStrings.contentOpenBookOnSiteTitle}
+										aria-label={adminStrings.contentOpenBookOnSiteAriaPrefix +
 											book.title +
-											strings.admin.contentOpenBookOnSiteAriaSuffix}
+											adminStrings.contentOpenBookOnSiteAriaSuffix}
 									>
 										<ExternalLink class="h-3 w-3" />
 									</Button>
 									<Button
 										size="icon-xs"
 										variant="ghost"
-										title={strings.admin.bookEditTitle}
-										aria-label={strings.admin.contentEditBookAriaPrefix + book.title}
+										title={adminStrings.bookEditTitle}
+										aria-label={adminStrings.contentEditBookAriaPrefix + book.title}
 										onclick={() => (bookDialog = { book })}
 									>
 										<Pencil class="h-3 w-3" />
@@ -1488,9 +1488,9 @@
 										id={book.id}
 										action="?/bookDelete"
 										title={`${strings.common.delete} «${book.title}»?`}
-										description={strings.admin.contentDeleteBookConfirmDesc}
+										description={adminStrings.contentDeleteBookConfirmDesc}
 										requireConfirmation
-										confirmationDescription={strings.admin.contentDeleteBookModalDesc}
+										confirmationDescription={adminStrings.contentDeleteBookModalDesc}
 										onDeleted={() => handleBookDeleted(selected)}
 										onError={notifyError}
 									/>
@@ -1504,7 +1504,7 @@
 						onclick={() => (bookDialog = { book: null })}
 					>
 						<Plus class="h-4 w-4" />
-						{strings.admin.bookNewTitle}
+						{adminStrings.bookNewTitle}
 					</button>
 				</div>
 			</section>
@@ -1514,14 +1514,14 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h2 class="flex items-center gap-2 text-sm font-semibold">
 							<Layers class="h-4 w-4 text-primary" />
-							{strings.admin.contentVolumesLabel}
+							{adminStrings.contentVolumesLabel}
 							<span class="font-mono text-xs text-muted-foreground">({data.volumes.length})</span>
 						</h2>
 						<div class="flex flex-wrap items-center justify-end gap-1.5">
 							<select
 								bind:value={volumeSort}
 								onchange={() => updateSortQuery({ vsort: volumeSort })}
-								aria-label={strings.admin.contentSortVolumesAria}
+								aria-label={adminStrings.contentSortVolumesAria}
 								class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 							>
 								{#each volumeSortOptions as option (option.value)}
@@ -1532,11 +1532,11 @@
 								size="icon-sm"
 								variant="outline"
 								title={volumeDirection === 'asc'
-									? strings.admin.contentVolumesAsc
-									: strings.admin.contentVolumesDesc}
+									? adminStrings.contentVolumesAsc
+									: adminStrings.contentVolumesDesc}
 								aria-label={volumeDirection === 'asc'
-									? strings.admin.contentVolumesAsc
-									: strings.admin.contentVolumesDesc}
+									? adminStrings.contentVolumesAsc
+									: adminStrings.contentVolumesDesc}
 								onclick={() => {
 									volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc';
 									updateSortQuery({ vdir: volumeDirection });
@@ -1555,7 +1555,7 @@
 								onclick={() => (volumeDialogOpen = true)}
 							>
 								<Plus class="h-3.5 w-3.5" />
-								{strings.admin.newVolumeTitle}
+								{adminStrings.newVolumeTitle}
 							</Button>
 						</div>
 					</div>
@@ -1563,15 +1563,14 @@
 					{#if data.volumes.length === 0}
 						<div class="rounded-xl border border-dashed border-border/60 p-6 text-center">
 							<p class="text-sm font-medium">
-								{strings.admin.contentBookNoVolumesPrefix}{selectedBook.title}{strings.admin
-									.contentBookNoVolumesSuffix}
+								{adminStrings.contentBookNoVolumesPrefix}{selectedBook.title}{adminStrings.contentBookNoVolumesSuffix}
 							</p>
 							<p class="mt-1 text-xs text-muted-foreground">
-								{strings.admin.contentBookNoVolumesHint}
+								{adminStrings.contentBookNoVolumesHint}
 							</p>
 							<Button size="sm" class="mt-3 gap-1.5" onclick={() => (volumeDialogOpen = true)}>
 								<Plus class="h-4 w-4" />
-								{strings.admin.volumeCreateBtn}
+								{adminStrings.volumeCreateBtn}
 							</Button>
 						</div>
 					{:else}
@@ -1596,7 +1595,7 @@
 											<span
 												role="button"
 												tabindex="0"
-												title={strings.admin.contentOpenCoverTitle}
+												title={adminStrings.contentOpenCoverTitle}
 												class="block h-full w-full cursor-zoom-in"
 												onclick={(event) => {
 													event.stopPropagation();
@@ -1626,7 +1625,7 @@
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
-												{strings.admin.contentVolumePrefix}{volume.volumeNumber ?? '—'}
+												{adminStrings.contentVolumePrefix}{volume.volumeNumber ?? '—'}
 											</span>
 											<Badge variant={statusVariant(volume.status)} class="text-[9px]">
 												{statusLabel(volume.status)}
@@ -1638,13 +1637,12 @@
 												: undefined}
 											target="_blank"
 											rel="noreferrer"
-											title={strings.admin.contentOpenVolumeOnSiteTitle}
+											title={adminStrings.contentOpenVolumeOnSiteTitle}
 											class="mt-0.5 block truncate text-xs font-semibold hover:underline"
 											onclick={(event) => event.stopPropagation()}>{volume.title}</a
 										>
 										<p class="mt-1 text-[10px] text-muted-foreground">
-											{volume.chapterCount}{strings.admin.contentChapterShortSuffix} · {volume.illustrationCount}{strings
-												.admin.contentIllShortSuffix}
+											{volume.chapterCount}{adminStrings.contentChapterShortSuffix} · {volume.illustrationCount}{adminStrings.contentIllShortSuffix}
 										</p>
 									</div>
 								</button>
@@ -1668,7 +1666,7 @@
 										<button
 											type="button"
 											class="group relative h-full w-full cursor-zoom-in"
-											title={strings.admin.contentOpenCoverTitle}
+											title={adminStrings.contentOpenCoverTitle}
 											onclick={() => openMedia(selectedVolume.coverUrl, selectedVolume.title)}
 										>
 											<BlurhashImage
@@ -1695,7 +1693,7 @@
 										<span class="truncate">{selectedBook?.title}</span>
 										<ChevronRight class="h-3 w-3 shrink-0" />
 										<span class="truncate"
-											>{strings.admin.contentVolumePrefix}{selectedVolume.volumeNumber ?? '—'}</span
+											>{adminStrings.contentVolumePrefix}{selectedVolume.volumeNumber ?? '—'}</span
 										>
 									</div>
 									<h2 class="mt-1 truncate text-xl font-bold tracking-tight">
@@ -1718,18 +1716,18 @@
 										<Badge variant="outline" class="gap-1">
 											<Disc3 class="h-3 w-3" />
 											{selectedVolume.chapterCount}
-											{plural(selectedVolume.chapterCount, strings.admin.contentChapterForms)}
+											{plural(selectedVolume.chapterCount, adminStrings.contentChapterForms)}
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<Archive class="h-3 w-3" />
-											{selectedVolume.archiveCount}{strings.admin.contentInArchiveSuffix}
+											{selectedVolume.archiveCount}{adminStrings.contentInArchiveSuffix}
 										</Badge>
 										<Badge variant="outline" class="gap-1">
 											<ImageIcon class="h-3 w-3" />
 											{selectedVolume.illustrationCount}
 											{plural(
 												selectedVolume.illustrationCount,
-												strings.admin.contentIllustrationForms
+												adminStrings.contentIllustrationForms
 											)}
 										</Badge>
 									</div>
@@ -1745,7 +1743,7 @@
 										class="gap-1.5"
 									>
 										<ExternalLink class="h-3.5 w-3.5" />
-										{strings.admin.contentOnSiteBtn}
+										{adminStrings.contentOnSiteBtn}
 									</Button>
 								{/if}
 								<Button
@@ -1755,7 +1753,7 @@
 									onclick={() => selectTab('volume')}
 								>
 									<Pencil class="h-3.5 w-3.5" />
-									{strings.admin.contentEditVolumeBtn}
+									{adminStrings.contentEditVolumeBtn}
 								</Button>
 							</div>
 						</CardContent>
@@ -1773,7 +1771,7 @@
 							onclick={() => selectTab('chapters')}
 						>
 							<Disc3 class="h-3.5 w-3.5" />
-							{strings.admin.contentChaptersLabel}
+							{adminStrings.contentChaptersLabel}
 							<span class="font-mono text-[10px] text-muted-foreground"
 								>{selectedVolume.chapterCount}</span
 							>
@@ -1789,7 +1787,7 @@
 							onclick={() => selectTab('illustrations')}
 						>
 							<ImageIcon class="h-3.5 w-3.5" />
-							{strings.admin.contentIllustrationsLabel}
+							{adminStrings.contentIllustrationsLabel}
 							<span class="font-mono text-[10px] text-muted-foreground">
 								{selectedVolume.illustrationCount}
 							</span>
@@ -1805,7 +1803,7 @@
 							onclick={() => selectTab('volume')}
 						>
 							<Layers class="h-3.5 w-3.5" />
-							{strings.admin.contentVolumeTab}
+							{adminStrings.contentVolumeTab}
 						</button>
 					</div>
 
@@ -1815,20 +1813,20 @@
 								<div>
 									<CardTitle class="flex items-center gap-2 text-base">
 										<Disc3 class="h-4 w-4 text-primary" />
-										{strings.admin.contentChaptersLabel}
+										{adminStrings.contentChaptersLabel}
 									</CardTitle>
 									<CardDescription class="mt-1 text-xs">
 										{selectedVolume.chapterCount}
-										{plural(selectedVolume.chapterCount, strings.admin.contentChapterForms)} · {formatDuration(
+										{plural(selectedVolume.chapterCount, adminStrings.contentChapterForms)} · {formatDuration(
 											totalDuration
-										)}{strings.admin.contentTotalDurationSuffix}
+										)}{adminStrings.contentTotalDurationSuffix}
 									</CardDescription>
 								</div>
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
 										bind:value={chapterSort}
 										onchange={() => updateSortQuery({ csort: chapterSort, cpage: null })}
-										aria-label={strings.admin.contentSortChaptersAria}
+										aria-label={adminStrings.contentSortChaptersAria}
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
 										{#each chapterSortOptions as option (option.value)}
@@ -1839,11 +1837,11 @@
 										size="icon-sm"
 										variant="outline"
 										title={chapterDirection === 'asc'
-											? strings.admin.contentChaptersAsc
-											: strings.admin.contentChaptersDesc}
+											? adminStrings.contentChaptersAsc
+											: adminStrings.contentChaptersDesc}
 										aria-label={chapterDirection === 'asc'
-											? strings.admin.contentChaptersAsc
-											: strings.admin.contentChaptersDesc}
+											? adminStrings.contentChaptersAsc
+											: adminStrings.contentChaptersDesc}
 										onclick={() => {
 											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
 											updateSortQuery({ cdir: chapterDirection, cpage: null });
@@ -1862,7 +1860,7 @@
 										disabled={!selectedVolume}
 									>
 										<Plus class="h-3.5 w-3.5" />
-										{strings.admin.contentAddChapterBtn}
+										{adminStrings.contentAddChapterBtn}
 									</Button>
 								</div>
 							</CardHeader>
@@ -1870,9 +1868,9 @@
 								{#if data.chapters.length === 0}
 									<div class="flex flex-col items-center gap-1 px-4 py-12 text-center">
 										<Disc3 class="h-8 w-8 text-muted-foreground" />
-										<p class="text-sm font-medium">{strings.admin.contentNoChaptersYet}</p>
+										<p class="text-sm font-medium">{adminStrings.contentNoChaptersYet}</p>
 										<p class="text-xs text-muted-foreground">
-											{strings.admin.contentNoChaptersHint}
+											{adminStrings.contentNoChaptersHint}
 										</p>
 										<Button
 											size="sm"
@@ -1880,26 +1878,26 @@
 											onclick={() => (chapterDialogId = 'new')}
 										>
 											<Plus class="h-4 w-4" />
-											{strings.admin.contentAddFirstChapterBtn}
+											{adminStrings.contentAddFirstChapterBtn}
 										</Button>
 									</div>
 								{:else}
 									<Table>
 										<TableHeader>
 											<TableRow>
-												<TableHead class="w-14">{strings.admin.contentColNumber}</TableHead>
-												<TableHead>{strings.admin.contentColChapter}</TableHead>
+												<TableHead class="w-14">{adminStrings.contentColNumber}</TableHead>
+												<TableHead>{adminStrings.contentColChapter}</TableHead>
 												<TableHead class="hidden w-24 sm:table-cell"
-													>{strings.admin.contentColTime}</TableHead
+													>{adminStrings.contentColTime}</TableHead
 												>
 												<TableHead class="hidden w-16 md:table-cell"
-													>{strings.admin.contentColTg}</TableHead
+													>{adminStrings.contentColTg}</TableHead
 												>
 												<TableHead class="hidden w-24 sm:table-cell"
-													>{strings.admin.contentColVersions}</TableHead
+													>{adminStrings.contentColVersions}</TableHead
 												>
 												<TableHead class="w-28 text-right"
-													>{strings.admin.contentColActions}</TableHead
+													>{adminStrings.contentColActions}</TableHead
 												>
 											</TableRow>
 										</TableHeader>
@@ -1922,7 +1920,7 @@
 																	: undefined}
 																target="_blank"
 																rel="noreferrer"
-																title={strings.admin.contentOpenChapterOnSiteTitle}
+																title={adminStrings.contentOpenChapterOnSiteTitle}
 																class="block truncate text-sm font-medium hover:underline"
 																onclick={(event) => event.stopPropagation()}>{chapter.title}</a
 															>
@@ -1941,7 +1939,7 @@
 															<button
 																type="button"
 																class="inline-flex text-blue-500 hover:text-blue-600"
-																aria-label={strings.admin.contentOpenTgPostAria}
+																aria-label={adminStrings.contentOpenTgPostAria}
 																onclick={() => openExternal(chapter.telegramPostUrl)}
 															>
 																<MessageSquare class="h-4 w-4" />
@@ -1966,16 +1964,16 @@
 																onclick={() => playChapterAudio(chapter)}
 																size="icon-sm"
 																variant="ghost"
-																title={strings.admin.contentListenAudioTitle}
-																aria-label={strings.admin.contentListenAriaPrefix + chapter.title}
+																title={adminStrings.contentListenAudioTitle}
+																aria-label={adminStrings.contentListenAriaPrefix + chapter.title}
 															>
 																<Play class="h-3.5 w-3.5" />
 															</Button>
 															<Button
 																size="icon-sm"
 																variant="ghost"
-																title={strings.admin.contentEditChapterTitle}
-																aria-label={strings.admin.contentEditChapterAriaPrefix +
+																title={adminStrings.contentEditChapterTitle}
+																aria-label={adminStrings.contentEditChapterAriaPrefix +
 																	chapter.title}
 																onclick={() => (chapterDialogId = chapter.id)}
 															>
@@ -1985,13 +1983,12 @@
 																id={chapter.id}
 																action="?/chapterDelete"
 																title={`${strings.common.delete} «${chapter.title}»?`}
-																description={strings.admin.contentDeleteChapterDesc}
+																description={adminStrings.contentDeleteChapterDesc}
 																requireConfirmation
-																confirmationDescription={strings.admin
-																	.contentDeleteChapterModalDesc}
+																confirmationDescription={adminStrings.contentDeleteChapterModalDesc}
 																checkboxName="deleteFiles"
-																checkboxLabel={strings.admin.contentDeleteChapterFilesLabel}
-																checkboxDescription={strings.admin.contentDeleteChapterFilesDesc}
+																checkboxLabel={adminStrings.contentDeleteChapterFilesLabel}
+																checkboxDescription={adminStrings.contentDeleteChapterFilesDesc}
 																onDeleted={() => handleChapterDeleted(chapter.id)}
 																onError={notifyError}
 															/>
@@ -2022,10 +2019,10 @@
 									<div>
 										<CardTitle class="flex items-center gap-2 text-base">
 											<ImageIcon class="h-4 w-4 text-primary" />
-											{strings.admin.contentIllustrationsLabel}
+											{adminStrings.contentIllustrationsLabel}
 										</CardTitle>
 										<CardDescription class="mt-1 text-xs">
-											{strings.admin.contentIllustrationsHelp}
+											{adminStrings.contentIllustrationsHelp}
 										</CardDescription>
 									</div>
 									<div class="inline-flex rounded-lg bg-muted p-0.5">
@@ -2059,7 +2056,7 @@
 											onclick={() => (illustrationBulkPickerOpen = true)}
 										>
 											<Upload class="h-3.5 w-3.5" />
-											{strings.admin.contentImportR2Btn}
+											{adminStrings.contentImportR2Btn}
 										</Button>
 										<Button
 											size="sm"
@@ -2067,7 +2064,7 @@
 											onclick={() => (illustrationDialog = { illustration: null })}
 										>
 											<Plus class="h-3.5 w-3.5" />
-											{strings.admin.illustrationAddBtn}
+											{adminStrings.illustrationAddBtn}
 										</Button>
 									</div>
 								{/if}
@@ -2097,9 +2094,9 @@
 									{#if data.illustrations.length === 0}
 										<div class="flex flex-col items-center gap-1 py-12 text-center">
 											<ImageIcon class="h-8 w-8 text-muted-foreground" />
-											<p class="text-sm font-medium">{strings.admin.contentNoIllustrationsYet}</p>
+											<p class="text-sm font-medium">{adminStrings.contentNoIllustrationsYet}</p>
 											<p class="text-xs text-muted-foreground">
-												{strings.admin.contentNoIllustrationsHint}
+												{adminStrings.contentNoIllustrationsHint}
 											</p>
 											<Button
 												size="sm"
@@ -2107,7 +2104,7 @@
 												onclick={() => (illustrationDialog = { illustration: null })}
 											>
 												<Plus class="h-4 w-4" />
-												{strings.admin.illustrationAddBtn}
+												{adminStrings.illustrationAddBtn}
 											</Button>
 										</div>
 									{:else}
@@ -2123,7 +2120,7 @@
 												<div
 													role="listitem"
 													aria-label={illustration.caption ||
-														strings.admin.contentIllustrationFallback}
+														adminStrings.contentIllustrationFallback}
 													data-illustration-id={illustration.id}
 													data-movable={timing ? 'false' : 'true'}
 													class="overflow-hidden rounded-lg border border-border/50 transition {timing
@@ -2147,7 +2144,7 @@
 															<span
 																class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
 																draggable="true"
-																title={strings.admin.contentDragActionTitle}
+																title={adminStrings.contentDragActionTitle}
 																aria-hidden="true"
 																ondragstart={(event) => startIllustrationDrag(event, illustration)}
 																ondragend={endIllustrationDrag}
@@ -2156,7 +2153,7 @@
 															</span>
 														{:else}
 															<span class="text-[10px] text-muted-foreground"
-																>{strings.admin.contentAutoByTiming}</span
+																>{adminStrings.contentAutoByTiming}</span
 															>
 														{/if}
 														<span class="font-mono text-[10px] text-muted-foreground"
@@ -2169,27 +2166,26 @@
 														role="button"
 														tabindex="0"
 														class="block aspect-[4/3] w-full cursor-pointer bg-muted"
-														aria-label={strings.admin.contentOpenIllustrationAriaPrefix +
+														aria-label={adminStrings.contentOpenIllustrationAriaPrefix +
 															(illustration.caption ?? '')}
 														onclick={() =>
 															openMedia(
 																illustration.imageUrl,
-																illustration.caption || strings.admin.contentIllustrationFallback
+																illustration.caption || adminStrings.contentIllustrationFallback
 															)}
 														onkeydown={(event) => {
 															if (event.key === 'Enter' || event.key === ' ') {
 																event.preventDefault();
 																openMedia(
 																	illustration.imageUrl,
-																	illustration.caption || strings.admin.contentIllustrationFallback
+																	illustration.caption || adminStrings.contentIllustrationFallback
 																);
 															}
 														}}
 													>
 														<BlurhashImage
 															src={illustration.imageUrl}
-															alt={illustration.caption ??
-																strings.admin.contentIllustrationFallback}
+															alt={illustration.caption ?? adminStrings.contentIllustrationFallback}
 															class="h-full w-full object-cover"
 															loading="lazy"
 															blurhash={illustration.blurhash}
@@ -2197,24 +2193,24 @@
 													</div>
 													<div class="space-y-1.5 p-2">
 														<p class="truncate text-xs font-medium">
-															{illustration.caption || strings.admin.contentNoCaption}
+															{illustration.caption || adminStrings.contentNoCaption}
 														</p>
 														{#if timing}
 															<p
 																class="truncate text-[10px] text-primary"
 																title={timing.chapterTitle}
 															>
-																{strings.admin.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
+																{adminStrings.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
 																	timing.showAtSeconds
 																)}
 															</p>
 															<p class="text-[9px] text-muted-foreground">
-																{strings.admin.contentAutoByTiming}
+																{adminStrings.contentAutoByTiming}
 															</p>
 														{:else}
 															<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
 																<GripVertical class="h-3 w-3" />
-																{strings.admin.contentNoTimecodeDrag}
+																{adminStrings.contentNoTimecodeDrag}
 															</p>
 														{/if}
 														<div class="flex items-center justify-end gap-0.5">
@@ -2222,7 +2218,7 @@
 																size="icon-xs"
 																variant="ghost"
 																title={strings.common.edit}
-																aria-label={strings.admin.contentEditIllustrationAria}
+																aria-label={adminStrings.contentEditIllustrationAria}
 																onclick={() => (illustrationDialog = { illustration })}
 															>
 																<Pencil class="h-3 w-3" />
@@ -2230,8 +2226,8 @@
 															<ConfirmDeleteForm
 																id={illustration.id}
 																action="?/illustrationDelete"
-																title={strings.admin.contentDeleteIllustrationTitle}
-																description={strings.admin.contentDeleteIllustrationDesc}
+																title={adminStrings.contentDeleteIllustrationTitle}
+																description={adminStrings.contentDeleteIllustrationDesc}
 																onDeleted={() => handleIllustrationDeleted(illustration.id)}
 																onError={notifyError}
 															/>
@@ -2260,10 +2256,10 @@
 							<CardHeader class="pb-3">
 								<CardTitle class="flex items-center gap-2 text-base">
 									<Layers class="h-4 w-4 text-primary" />
-									{strings.admin.contentVolumeDataTitle}
+									{adminStrings.contentVolumeDataTitle}
 								</CardTitle>
 								<CardDescription class="mt-1 text-xs">
-									{strings.admin.contentVolumeDataDescPrefix}<span class="font-mono"
+									{adminStrings.contentVolumeDataDescPrefix}<span class="font-mono"
 										>{selectedVolume.id}</span
 									>
 								</CardDescription>
@@ -2287,14 +2283,13 @@
 				<Card class="border-border/50">
 					<CardContent class="flex flex-col items-center gap-2 py-16 text-center">
 						<Layers class="h-9 w-9 text-muted-foreground" />
-						<p class="text-sm font-medium">{strings.admin.contentSelectVolumeTitle}</p>
+						<p class="text-sm font-medium">{adminStrings.contentSelectVolumeTitle}</p>
 						<p class="max-w-sm text-xs text-muted-foreground">
-							{strings.admin.contentSelectVolumeHintPrefix}{selectedBook.title}{strings.admin
-								.contentSelectVolumeHintSuffix}
+							{adminStrings.contentSelectVolumeHintPrefix}{selectedBook.title}{adminStrings.contentSelectVolumeHintSuffix}
 						</p>
 						<Button size="sm" class="mt-2 gap-1.5" onclick={() => (volumeDialogOpen = true)}>
 							<Plus class="h-4 w-4" />
-							{strings.admin.volumeCreateBtn}
+							{adminStrings.volumeCreateBtn}
 						</Button>
 					</CardContent>
 				</Card>

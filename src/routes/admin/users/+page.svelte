@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { deserialize, enhance } from '$app/forms';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -75,10 +76,10 @@
 	let roleSubmitting = $state(false);
 
 	const roleLabels: Record<string, string> = {
-		all: strings.admin.usersRoleAll,
-		user: strings.admin.usersRoleUsers,
-		admin: strings.admin.usersRoleAdmins,
-		author: strings.admin.usersRoleAuthor
+		all: adminStrings.usersRoleAll,
+		user: adminStrings.usersRoleUsers,
+		admin: adminStrings.usersRoleAdmins,
+		author: adminStrings.usersRoleAuthor
 	};
 
 	const providerLabels: Record<string, string> = {
@@ -87,14 +88,14 @@
 	};
 
 	const sortLabels: Record<string, string> = {
-		newest: strings.admin.usersSortNewest,
-		oldest: strings.admin.usersSortOldest,
-		name: strings.admin.usersSortName,
-		role: strings.admin.usersSortRole
+		newest: adminStrings.usersSortNewest,
+		oldest: adminStrings.usersSortOldest,
+		name: adminStrings.usersSortName,
+		role: adminStrings.usersSortRole
 	};
 
 	const providerOptions = $derived([
-		{ value: 'all', label: strings.admin.analyticsSourceAll },
+		{ value: 'all', label: adminStrings.analyticsSourceAll },
 		...data.providers.map((provider) => ({
 			value: provider,
 			label: providerLabels[provider] ?? provider
@@ -105,30 +106,30 @@
 	const filteredUsers = $derived(data.users);
 
 	const filterTabs = $derived<Array<{ value: SubscriptionFilter; label: string; count: number }>>([
-		{ value: 'all', label: strings.admin.usersFilterAll, count: data.baseCount },
+		{ value: 'all', label: adminStrings.usersFilterAll, count: data.baseCount },
 		{
 			value: 'active',
-			label: strings.admin.usersFilterActive,
+			label: adminStrings.usersFilterActive,
 			count: data.subscriptionCounts.active
 		},
 		{
 			value: 'expiring',
-			label: strings.admin.usersFilterExpiring,
+			label: adminStrings.usersFilterExpiring,
 			count: data.subscriptionCounts.expiring
 		},
 		{
 			value: 'lifetime',
-			label: strings.admin.usersFilterLifetime,
+			label: adminStrings.usersFilterLifetime,
 			count: data.subscriptionCounts.lifetime
 		},
 		{
 			value: 'none',
-			label: strings.admin.usersFilterNone,
+			label: adminStrings.usersFilterNone,
 			count: Math.max(0, data.baseCount - data.subscriptionCounts.active)
 		},
 		{
 			value: 'blocked',
-			label: strings.admin.usersFilterBlocked,
+			label: adminStrings.usersFilterBlocked,
 			count: data.subscriptionCounts.blocked
 		}
 	]);
@@ -361,16 +362,16 @@
 
 	function statusLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return strings.admin.usersStatusNone;
-		if (summary.blocked) return strings.admin.usersStatusBlocked;
-		if (summary.revoked) return strings.admin.usersStatusRevoked;
-		if (summary.isLifetime) return strings.admin.usersStatusLifetime;
+		if (!summary) return adminStrings.usersStatusNone;
+		if (summary.blocked) return adminStrings.usersStatusBlocked;
+		if (summary.revoked) return adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersStatusLifetime;
 		if (summary.active) {
 			if (summary.daysLeft != null && summary.daysLeft > 0 && summary.daysLeft <= 7)
-				return strings.admin.usersStatusExpiring;
-			return strings.admin.usersStatusActive;
+				return adminStrings.usersStatusExpiring;
+			return adminStrings.usersStatusActive;
 		}
-		return strings.admin.usersStatusNone;
+		return adminStrings.usersStatusNone;
 	}
 
 	function statusClass(item: UserRow): string {
@@ -389,100 +390,100 @@
 
 	function currentSubscriptionLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return strings.admin.usersNoData;
-		if (summary.blocked) return strings.admin.usersStatusBlocked;
+		if (!summary) return adminStrings.usersNoData;
+		if (summary.blocked) return adminStrings.usersStatusBlocked;
 		if (summary.revoked)
 			return summary.revokedDaysLeft != null
-				? strings.admin.usersRevokedRemainingPrefix +
+				? adminStrings.usersRevokedRemainingPrefix +
 						summary.revokedDaysLeft +
 						' ' +
 						pluralDays(summary.revokedDaysLeft)
-				: strings.admin.usersStatusRevoked;
-		if (summary.isLifetime) return strings.admin.usersStatusLifetime;
+				: adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersStatusLifetime;
 		const sources = [
 			summary.telegramActive ? 'Telegram' : null,
 			summary.discordActive ? 'Discord' : null
 		].filter((source): source is string => Boolean(source));
 		if (summary.expiresAt) {
 			return (
-				strings.admin.usersUntilPrefix +
+				adminStrings.usersUntilPrefix +
 				formatDate(summary.expiresAt) +
 				(sources.length ? ' + ' + sources.join(' + ') : '')
 			);
 		}
-		if (sources.length) return strings.admin.usersActiveViaPrefix + sources.join(' + ');
-		return strings.admin.usersNoActiveSub;
+		if (sources.length) return adminStrings.usersActiveViaPrefix + sources.join(' + ');
+		return adminStrings.usersNoActiveSub;
 	}
 
 	function expiryLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return strings.admin.usersNotGranted;
-		if (summary.blocked) return strings.admin.usersBlockedByAdmin;
+		if (!summary) return adminStrings.usersNotGranted;
+		if (summary.blocked) return adminStrings.usersBlockedByAdmin;
 		if (summary.revoked)
 			return summary.revokedDaysLeft != null
-				? strings.admin.usersRevokedRemainingPrefix +
+				? adminStrings.usersRevokedRemainingPrefix +
 						summary.revokedDaysLeft +
 						' ' +
 						pluralDays(summary.revokedDaysLeft)
-				: strings.admin.usersStatusRevoked;
-		if (summary.isLifetime) return strings.admin.usersUnlimited;
+				: adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersUnlimited;
 		if (summary.expiresAt) {
 			const days = summary.daysLeft;
 			return days != null
-				? strings.admin.usersUntilPrefix +
+				? adminStrings.usersUntilPrefix +
 						formatDate(summary.expiresAt) +
 						' · ' +
 						days +
 						' ' +
 						pluralDays(days)
-				: strings.admin.usersUntilPrefix + formatDate(summary.expiresAt);
+				: adminStrings.usersUntilPrefix + formatDate(summary.expiresAt);
 		}
-		if (summary.boostyActive) return strings.admin.usersBoostyActive;
-		return strings.admin.usersNotGranted;
+		if (summary.boostyActive) return adminStrings.usersBoostyActive;
+		return adminStrings.usersNotGranted;
 	}
 
 	function eventLabel(event: (typeof data.selectedEvents)[number]): string {
 		switch (event.type) {
 			case 'grant':
 				return event.afterLifetime
-					? strings.admin.usersEventLifetimeGranted
-					: strings.admin.usersEventDaysGrantedPrefix +
+					? adminStrings.usersEventLifetimeGranted
+					: adminStrings.usersEventDaysGrantedPrefix +
 							(event.days ?? 0) +
 							' ' +
 							pluralDays(event.days ?? 0);
 			case 'donation':
 				return (
-					strings.admin.usersEventDonation +
+					adminStrings.usersEventDonation +
 					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
 			case 'revoke':
-				return strings.admin.usersEventRevoke;
+				return adminStrings.usersEventRevoke;
 			case 'restore':
-				return strings.admin.usersEventRestore;
+				return adminStrings.usersEventRestore;
 			case 'set_expiry':
-				return strings.admin.usersEventSetExpiry;
+				return adminStrings.usersEventSetExpiry;
 			case 'adjust': {
 				const d = event.days ?? 0;
-				return `${strings.admin.usersEventAdjustSubPrefix}${d > 0 ? '+' : ''}${d} ${pluralDays(Math.abs(d))})`;
+				return `${adminStrings.usersEventAdjustSubPrefix}${d > 0 ? '+' : ''}${d} ${pluralDays(Math.abs(d))})`;
 			}
 			case 'donation_adjust': {
 				const amt = event.amountRub ?? 0;
-				return `${strings.admin.usersEventAdjustDonationPrefix}${amt > 0 ? '+' : ''}${amt.toLocaleString('ru-RU')} ₽)`;
+				return `${adminStrings.usersEventAdjustDonationPrefix}${amt > 0 ? '+' : ''}${amt.toLocaleString('ru-RU')} ₽)`;
 			}
 			case 'block':
-				return strings.admin.usersEventBlock;
+				return adminStrings.usersEventBlock;
 			case 'unblock':
-				return strings.admin.usersEventUnblock;
+				return adminStrings.usersEventUnblock;
 			case 'source_activate':
 				return event.source === 'telegram'
-					? strings.admin.usersEventTgVerified
-					: strings.admin.usersEventDiscordVerified;
+					? adminStrings.usersEventTgVerified
+					: adminStrings.usersEventDiscordVerified;
 			case 'source_deactivate':
 				return event.source === 'telegram'
-					? strings.admin.usersEventTgRemoved
-					: strings.admin.usersEventDiscordRemoved;
+					? adminStrings.usersEventTgRemoved
+					: adminStrings.usersEventDiscordRemoved;
 			case 'price_recalc':
-				return strings.admin.usersEventPriceRecalc;
+				return adminStrings.usersEventPriceRecalc;
 			default:
 				return event.type;
 		}
@@ -492,35 +493,34 @@
 		if (event.amountRub) {
 			const parts = [formatMoney(event.amountRub) + ' ₽'];
 			if (event.pricePerDay != null)
-				parts.push(event.pricePerDay + strings.admin.analyticsPerDayUnit);
+				parts.push(event.pricePerDay + adminStrings.analyticsPerDayUnit);
 			if (event.days != null) parts.push(event.days + ' ' + pluralDays(event.days));
 			return parts.join(' · ');
 		}
 		if (event.note) return event.note;
-		if (event.source === 'manual') return strings.admin.usersEventManual;
+		if (event.source === 'manual') return adminStrings.usersEventManual;
 		return event.source;
 	}
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.usersTitle)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.usersTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight">{strings.admin.usersTitle}</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.usersTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				{strings.admin.usersSubtitlePrefix}{data.filteredTotalCount}{strings.admin
-					.usersSubtitleMiddle}{data.totalUsers}.
+				{adminStrings.usersSubtitlePrefix}{data.filteredTotalCount}{adminStrings.usersSubtitleMiddle}{data.totalUsers}.
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2 self-start">
 			<Button href={resolve('/admin/subscriptions')} variant="outline" size="sm" class="gap-1">
 				<Wallet class="h-3.5 w-3.5" />
-				{strings.admin.usersTariffsBtn}
+				{adminStrings.usersTariffsBtn}
 			</Button>
 			<Button href={resolve('/admin/users/integrations')} variant="outline" size="sm" class="gap-1">
 				<Settings2 class="h-3.5 w-3.5" />
-				{strings.admin.configureSourcesBtn}
+				{adminStrings.configureSourcesBtn}
 			</Button>
 			<Button
 				variant="default"
@@ -529,7 +529,7 @@
 				onclick={() => document.getElementById('user-search')?.focus()}
 			>
 				<Search class="h-3.5 w-3.5" />
-				{strings.admin.usersFindAndGrantBtn}
+				{adminStrings.usersFindAndGrantBtn}
 			</Button>
 			<Badge variant="outline" class="gap-1 self-center font-mono text-[11px]">
 				<Users class="h-3 w-3" />
@@ -546,31 +546,31 @@
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 					<div class="flex items-center gap-2 text-sm font-semibold">
 						<Gift class="h-4 w-4 text-emerald-500" />
-						{strings.admin.usersSubscriptionsTitle}
+						{adminStrings.usersSubscriptionsTitle}
 					</div>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.active}</strong>{strings.admin
-							.usersActiveCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.active}</strong
+						>{adminStrings.usersActiveCountSuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong>{strings.admin
-							.usersViaBoostySuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong
+						>{adminStrings.usersViaBoostySuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong>{strings
-							.admin.usersExpiringCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong
+						>{adminStrings.usersExpiringCountSuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong>{strings
-							.admin.usersLifetimeCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong
+						>{adminStrings.usersLifetimeCountSuffix}
 					</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-2 text-xs">
-					<span class="text-muted-foreground">{strings.admin.usersSourcesLabel}</span>
+					<span class="text-muted-foreground">{adminStrings.usersSourcesLabel}</span>
 					<span
 						class={data.subscriptionConfig.telegramConfigured
 							? 'text-emerald-600 dark:text-emerald-400'
@@ -591,7 +591,7 @@
 						size="sm"
 						class="h-auto px-1 text-xs"
 					>
-						{strings.admin.usersConfigureLink}
+						{adminStrings.usersConfigureLink}
 					</Button>
 				</div>
 			</div>
@@ -602,7 +602,7 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Search class="h-4 w-4 text-primary" />
-				{strings.admin.usersSearchFiltersTitle}
+				{adminStrings.usersSearchFiltersTitle}
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-3">
@@ -623,8 +623,8 @@
 						id="user-search"
 						name="q"
 						value={data.filters.q}
-						placeholder={strings.admin.usersSearchPlaceholder}
-						aria-label={strings.admin.usersSearchAria}
+						placeholder={adminStrings.usersSearchPlaceholder}
+						aria-label={adminStrings.usersSearchAria}
 						class="pl-8 text-sm"
 					/>
 				</div>
@@ -632,7 +632,7 @@
 				<select
 					name="role"
 					value={data.filters.role}
-					aria-label={strings.admin.usersRoleFilterAria}
+					aria-label={adminStrings.usersRoleFilterAria}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					onchange={submitFilters}
 				>
@@ -645,7 +645,7 @@
 					<div
 						class="flex items-center gap-1 rounded-md border border-input bg-muted/40 p-0.5"
 						role="radiogroup"
-						aria-label={strings.admin.usersProviderFilterAria}
+						aria-label={adminStrings.usersProviderFilterAria}
 					>
 						{#each providerOptions as option (option.value)}
 							<label
@@ -667,7 +667,7 @@
 					<select
 						name="provider"
 						value={data.filters.provider}
-						aria-label={strings.admin.usersProviderFilterSelectAria}
+						aria-label={adminStrings.usersProviderFilterSelectAria}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 						onchange={submitFilters}
 					>
@@ -680,7 +680,7 @@
 				<select
 					name="sort"
 					value={data.filters.sort}
-					aria-label={strings.admin.usersSortAria}
+					aria-label={adminStrings.usersSortAria}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					onchange={submitFilters}
 				>
@@ -689,15 +689,15 @@
 					{/each}
 				</select>
 
-				<Button type="submit" size="sm">{strings.admin.usersFindBtn}</Button>
+				<Button type="submit" size="sm">{adminStrings.usersFindBtn}</Button>
 				<Button href={resolve('/admin/users')} variant="ghost" size="sm"
-					>{strings.admin.usersResetBtn}</Button
+					>{adminStrings.usersResetBtn}</Button
 				>
 			</form>
 
 			<div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>{strings.admin.usersSubFilterLabel}</span
+					>{adminStrings.usersSubFilterLabel}</span
 				>
 				{#each filterTabs as tab (tab.value)}
 					<button
@@ -717,13 +717,12 @@
 
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
-			<CardTitle class="text-base">{strings.admin.usersTitle} ({data.filteredTotalCount})</CardTitle
-			>
+			<CardTitle class="text-base">{adminStrings.usersTitle} ({data.filteredTotalCount})</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-2">
 			{#if filteredUsers.length === 0}
 				<div class="py-10 text-center text-sm text-muted-foreground">
-					{strings.admin.usersEmptyFiltered}
+					{adminStrings.usersEmptyFiltered}
 				</div>
 			{:else}
 				{#each filteredUsers as item (item.id)}
@@ -750,17 +749,17 @@
 										{item.name}
 										{#if item.id === data.currentUserId}<span
 												class="text-xs font-normal text-muted-foreground"
-												>{strings.admin.usersSelfBadge}</span
+												>{adminStrings.usersSelfBadge}</span
 											>{/if}
 										{#if item.role === 'admin'}
 											<span
 												class="rounded-full border border-violet-500/20 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
-												>{strings.admin.usersAdminBadge}</span
+												>{adminStrings.usersAdminBadge}</span
 											>
 										{:else if item.role === 'author'}
 											<span
 												class="rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-												>{strings.admin.usersRoleAuthor}</span
+												>{adminStrings.usersRoleAuthor}</span
 											>
 										{/if}
 										<span
@@ -772,7 +771,7 @@
 									<p class="truncate text-xs text-muted-foreground">
 										{identityFor(item)}
 										{#if item.providers.length}
-											{strings.admin.usersLoginPrefix}{item.providers
+											{adminStrings.usersLoginPrefix}{item.providers
 												.map((provider) => providerLabels[provider] ?? provider)
 												.join(', ')}
 										{/if}
@@ -783,15 +782,14 @@
 										>
 											<Wallet class="h-3 w-3" />
 											{#if item.donations.totalRub > 0}
-												{strings.admin.usersRevenuePrefix}<strong class="text-foreground"
+												{adminStrings.usersRevenuePrefix}<strong class="text-foreground"
 													>{formatMoney(item.donations.totalRub)} ₽</strong
 												>
-												{#if item.donations.lastDonationAt}{strings.admin
-														.usersLastDonationPrefix}{formatDateTime(
+												{#if item.donations.lastDonationAt}{adminStrings.usersLastDonationPrefix}{formatDateTime(
 														item.donations.lastDonationAt
 													)}{/if}
 											{:else}
-												{strings.admin.usersNoDonations}
+												{adminStrings.usersNoDonations}
 											{/if}
 										</p>
 									{/if}
@@ -800,13 +798,13 @@
 
 							{#if item.role === 'author'}
 								<div class="flex flex-wrap items-center gap-2">
-									<Badge variant="secondary">{strings.admin.usersRoleAuthor}</Badge>
+									<Badge variant="secondary">{adminStrings.usersRoleAuthor}</Badge>
 									<form method="POST" action="?/authorStats" use:enhance>
 										<input type="hidden" name="userId" value={item.id} />
 										<Button type="submit" variant="outline" size="sm">
 											{item.includeInStats
-												? strings.admin.usersExcludeFromStats
-												: strings.admin.usersIncludeInStats}
+												? adminStrings.usersExcludeFromStats
+												: adminStrings.usersIncludeInStats}
 										</Button>
 									</form>
 								</div>
@@ -833,17 +831,17 @@
 									{#if item.subscription?.isLifetime}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
-											><InfinityIcon class="h-3 w-3" />{strings.admin.usersStatusLifetime}</span
+											><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</span
 										>
 									{:else if item.subscription?.expiresAt}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
-											><Gift class="h-3 w-3" />{strings.admin.usersManualBadge}</span
+											><Gift class="h-3 w-3" />{adminStrings.usersManualBadge}</span
 										>
 									{/if}
 									{#if !item.subscription?.telegramActive && !item.subscription?.discordActive && !item.subscription?.active}
 										<span class="text-[11px] text-muted-foreground"
-											>{strings.admin.usersNoSources}</span
+											>{adminStrings.usersNoSources}</span
 										>
 									{/if}
 									<span class="text-[11px] text-muted-foreground">{expiryLabel(item)}</span>
@@ -869,8 +867,8 @@
 									>
 										<Gift class="h-3.5 w-3.5" />
 										{item.subscription?.active
-											? strings.admin.usersExtendBtn
-											: strings.admin.usersGrantBtn}
+											? adminStrings.usersExtendBtn
+											: adminStrings.usersGrantBtn}
 									</Button>
 									<Button
 										type="button"
@@ -880,19 +878,19 @@
 										onclick={() => openDetails(item.id)}
 									>
 										<ExternalLink class="h-3.5 w-3.5" />
-										{strings.admin.usersOpenBtn}
+										{adminStrings.usersOpenBtn}
 									</Button>
 									<DropdownMenu.Root>
 										<DropdownMenu.Trigger
 											class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
-											aria-label={strings.admin.usersMoreActionsAria}
+											aria-label={adminStrings.usersMoreActionsAria}
 										>
 											<MoreHorizontal class="h-4 w-4" />
 										</DropdownMenu.Trigger>
 										<DropdownMenu.Content align="end" class="w-56">
 											<DropdownMenu.Item onSelect={() => openAdjust(item)}>
 												<SlidersHorizontal class="h-4 w-4" />
-												{strings.admin.usersAdjustBalanceExpiry}
+												{adminStrings.usersAdjustBalanceExpiry}
 											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item
@@ -901,13 +899,13 @@
 											>
 												<Users class="h-4 w-4" />
 												{item.role === 'admin'
-													? strings.admin.usersMakeUser
-													: strings.admin.usersMakeAdmin}
+													? adminStrings.usersMakeUser
+													: adminStrings.usersMakeAdmin}
 											</DropdownMenu.Item>
 											{#if data.currentUserRole === 'admin'}
 												<DropdownMenu.Item onSelect={() => openAuthorConfirm(item)}>
 													<Crown class="h-4 w-4" />
-													{strings.admin.usersMakeAuthor}
+													{adminStrings.usersMakeAuthor}
 												</DropdownMenu.Item>
 											{/if}
 											<DropdownMenu.Separator />
@@ -916,8 +914,8 @@
 											>
 												<Code class="h-4 w-4" />
 												{item.developerLink
-													? strings.admin.usersRemoveDeveloper
-													: strings.admin.usersMarkDeveloper}
+													? adminStrings.usersRemoveDeveloper
+													: adminStrings.usersMarkDeveloper}
 											</DropdownMenu.Item>
 											<DropdownMenu.Item
 												onSelect={() =>
@@ -925,8 +923,8 @@
 											>
 												<Languages class="h-4 w-4" />
 												{item.translatorLink
-													? strings.admin.usersRemoveTranslator
-													: strings.admin.usersMarkTranslator}
+													? adminStrings.usersRemoveTranslator
+													: adminStrings.usersMarkTranslator}
 											</DropdownMenu.Item>
 											{#if data.currentUserRole === 'admin'}
 												<DropdownMenu.Separator />
@@ -978,8 +976,8 @@
 
 <BaseModal
 	bind:open={grantOpen}
-	title={strings.admin.usersGrantModalTitle}
-	description={`${strings.admin.usersGrantModalDescPrefix}${price}${strings.admin.usersGrantModalDescSuffix}`}
+	title={adminStrings.usersGrantModalTitle}
+	description={`${adminStrings.usersGrantModalDescPrefix}${price}${adminStrings.usersGrantModalDescSuffix}`}
 	widthClass="sm:max-w-xl"
 	onClose={() => (grantOpen = false)}
 >
@@ -1019,7 +1017,7 @@
 					<p class="truncate text-xs text-muted-foreground">{identityFor(grantUser)}</p>
 				</div>
 				<div class="text-right text-xs">
-					<p class="text-muted-foreground">{strings.admin.usersNowLabel}</p>
+					<p class="text-muted-foreground">{adminStrings.usersNowLabel}</p>
 					<p class="font-medium">{statusLabel(grantUser)}</p>
 				</div>
 			</div>
@@ -1029,7 +1027,7 @@
 					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 				>
 					<Ban class="mt-0.5 h-4 w-4 shrink-0" />
-					{strings.admin.usersGrantBlockedWarn}
+					{adminStrings.usersGrantBlockedWarn}
 				</div>
 			{/if}
 
@@ -1039,36 +1037,36 @@
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'days'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'days')}>{strings.admin.usersGrantModeDays}</button
+					onclick={() => (grantMode = 'days')}>{adminStrings.usersGrantModeDays}</button
 				>
 				<button
 					type="button"
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'amount'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'amount')}>{strings.admin.usersGrantModeAmount}</button
+					onclick={() => (grantMode = 'amount')}>{adminStrings.usersGrantModeAmount}</button
 				>
 				<button
 					type="button"
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'lifetime'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'lifetime')}>{strings.admin.usersGrantModeLifetime}</button
+					onclick={() => (grantMode = 'lifetime')}>{adminStrings.usersGrantModeLifetime}</button
 				>
 			</div>
 
 			{#if grantMode === 'days'}
 				<label class="block space-y-1.5 text-xs font-medium">
-					{strings.admin.usersGrantDaysCountLabel}
+					{adminStrings.usersGrantDaysCountLabel}
 					<Input name="days" type="number" min="1" max="36500" bind:value={grantDays} />
 					<span class="block text-[11px] font-normal text-muted-foreground"
-						>{strings.admin.usersGrantDaysExamplePrefix}{30 * price}{strings.admin
-							.usersGrantDaysExampleSuffix}</span
+						>{adminStrings.usersGrantDaysExamplePrefix}{30 *
+							price}{adminStrings.usersGrantDaysExampleSuffix}</span
 					>
 				</label>
 			{:else if grantMode === 'amount'}
 				<label class="block space-y-1.5 text-xs font-medium">
-					{strings.admin.usersGrantAmountLabel}
+					{adminStrings.usersGrantAmountLabel}
 					<Input
 						name="amountRub"
 						type="number"
@@ -1078,10 +1076,10 @@
 					/>
 					<span class="block text-[11px] font-normal text-muted-foreground">
 						{grantDaysValue}
-						{pluralDays(grantDaysValue)}{strings.admin.usersGrantRemainderMiddle}{Math.max(
+						{pluralDays(grantDaysValue)}{adminStrings.usersGrantRemainderMiddle}{Math.max(
 							0,
 							grantAmount - grantDaysValue * price
-						)}{strings.admin.usersGrantRemainderSuffix}
+						)}{adminStrings.usersGrantRemainderSuffix}
 					</span>
 				</label>
 			{:else}
@@ -1089,7 +1087,7 @@
 					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 				>
 					<InfinityIcon class="mt-0.5 h-4 w-4 shrink-0" />
-					{strings.admin.usersGrantLifetimeWarn}
+					{adminStrings.usersGrantLifetimeWarn}
 				</div>
 			{/if}
 
@@ -1098,39 +1096,39 @@
 			>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.usersNowLabel}
+						{adminStrings.usersNowLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">{currentSubscriptionLabel(grantUser)}</p>
 				</div>
 				<span class="text-emerald-600">→</span>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.usersWillBecomeLabel}
+						{adminStrings.usersWillBecomeLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">
 						{grantMode === 'lifetime'
-							? strings.admin.usersUnlimited
+							? adminStrings.usersUnlimited
 							: grantNewDate
 								? formatDate(grantNewDate) +
 									' · ' +
 									grantDaysValue +
 									' ' +
 									pluralDays(grantDaysValue)
-								: strings.admin.usersSpecifyAmount}
+								: adminStrings.usersSpecifyAmount}
 					</p>
 				</div>
 			</div>
 
 			<label class="block space-y-1.5 text-xs font-medium">
-				{strings.admin.usersCommentLabel}
-				<span class="font-normal text-muted-foreground">{strings.admin.usersOptionalSuffix}</span>
+				{adminStrings.usersCommentLabel}
+				<span class="font-normal text-muted-foreground">{adminStrings.usersOptionalSuffix}</span>
 				<textarea
 					name="note"
 					bind:value={grantNote}
 					class="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-					placeholder={strings.admin.usersGrantNotePlaceholder}></textarea>
+					placeholder={adminStrings.usersGrantNotePlaceholder}></textarea>
 				<span class="block text-[11px] font-normal text-muted-foreground"
-					>{strings.admin.usersGrantNoteHint}</span
+					>{adminStrings.usersGrantNoteHint}</span
 				>
 			</label>
 
@@ -1145,7 +1143,7 @@
 
 			<div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
 				<p class="max-w-[280px] text-[11px] text-muted-foreground">
-					{strings.admin.usersGrantAuditHint}
+					{adminStrings.usersGrantAuditHint}
 				</p>
 				<div class="flex gap-2">
 					<Button type="button" variant="outline" onclick={() => (grantOpen = false)}
@@ -1156,13 +1154,13 @@
 						disabled={grantSubmitting || (grantMode !== 'lifetime' && grantDaysValue < 1)}
 					>
 						{grantMode === 'lifetime'
-							? strings.admin.usersGrantLifetimeBtn
+							? adminStrings.usersGrantLifetimeBtn
 							: grantMode === 'amount'
-								? strings.admin.usersGrantAmountBtnPrefix +
+								? adminStrings.usersGrantAmountBtnPrefix +
 									grantDaysValue +
 									' ' +
 									pluralDays(grantDaysValue)
-								: strings.admin.usersGrantDaysBtnPrefix +
+								: adminStrings.usersGrantDaysBtnPrefix +
 									grantDaysValue +
 									' ' +
 									pluralDays(grantDaysValue)}
@@ -1175,8 +1173,8 @@
 
 <BaseModal
 	bind:open={detailsOpen}
-	title={strings.admin.usersCardTitle}
-	description={strings.admin.usersCardDesc}
+	title={adminStrings.usersCardTitle}
+	description={adminStrings.usersCardDesc}
 	widthClass="sm:max-w-xl"
 	onClose={closeDetails}
 >
@@ -1215,7 +1213,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<div>
 						<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-							{strings.admin.usersSubLabel}
+							{adminStrings.usersSubLabel}
 						</p>
 						<p class="mt-0.5 text-sm font-semibold">{expiryLabel(selected)}</p>
 					</div>
@@ -1231,37 +1229,36 @@
 							class="gap-1 text-[10px]"><DiscordIcon class="h-3 w-3" />Discord</Badge
 						>{/if}
 					{#if selected.subscription?.isLifetime}<Badge variant="outline" class="gap-1 text-[10px]"
-							><InfinityIcon class="h-3 w-3" />{strings.admin.usersStatusLifetime}</Badge
+							><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</Badge
 						>{/if}
 					{#if selected.subscription?.expiresAt}<Badge variant="outline" class="gap-1 text-[10px]"
-							><Gift class="h-3 w-3" />{strings.admin.usersManualBadge}</Badge
+							><Gift class="h-3 w-3" />{adminStrings.usersManualBadge}</Badge
 						>{/if}
 				</div>
 				<div class="mt-3 flex flex-wrap gap-2">
 					<Button size="sm" onclick={openGrantForSelected} class="gap-1"
-						><Gift class="h-3.5 w-3.5" />{strings.admin.usersGrantBtn}</Button
+						><Gift class="h-3.5 w-3.5" />{adminStrings.usersGrantBtn}</Button
 					>
 					<Button size="sm" variant="outline" onclick={openAdjustForSelected} class="gap-1"
-						><SlidersHorizontal class="h-3.5 w-3.5" />{strings.admin.usersAdjustBtn}</Button
+						><SlidersHorizontal class="h-3.5 w-3.5" />{adminStrings.usersAdjustBtn}</Button
 					>
 					<form method="POST" action="?/check" use:enhance>
 						<input type="hidden" name="userId" value={selected.id} />
 						<Button type="submit" size="sm" variant="outline" class="gap-1"
-							><RefreshCw class="h-3.5 w-3.5" />{strings.admin.usersCheckSourcesBtn}</Button
+							><RefreshCw class="h-3.5 w-3.5" />{adminStrings.usersCheckSourcesBtn}</Button
 						>
 					</form>
 					{#if selected.subscription?.revoked}
 						<form method="POST" action="?/restore" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
 							<Button type="submit" size="sm" variant="default"
-								>{strings.admin.usersRestoreBtn}</Button
+								>{adminStrings.usersRestoreBtn}</Button
 							>
 						</form>
 					{:else}
 						<form method="POST" action="?/revoke" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
-							<Button type="submit" size="sm" variant="ghost">{strings.admin.usersRevokeBtn}</Button
-							>
+							<Button type="submit" size="sm" variant="ghost">{adminStrings.usersRevokeBtn}</Button>
 						</form>
 					{/if}
 					{#if selected.subscription?.blocked}
@@ -1269,7 +1266,7 @@
 							<input type="hidden" name="userId" value={selected.id} />
 							<input type="hidden" name="blocked" value="0" />
 							<Button type="submit" size="sm" variant="outline"
-								>{strings.admin.usersUnblockBtn}</Button
+								>{adminStrings.usersUnblockBtn}</Button
 							>
 						</form>
 					{:else}
@@ -1277,7 +1274,7 @@
 							<input type="hidden" name="userId" value={selected.id} />
 							<input type="hidden" name="blocked" value="1" />
 							<Button type="submit" size="sm" variant="destructive"
-								>{strings.admin.usersBlockBtn}</Button
+								>{adminStrings.usersBlockBtn}</Button
 							>
 						</form>
 					{/if}
@@ -1287,19 +1284,19 @@
 			<div class="grid grid-cols-3 gap-2 rounded-lg border border-border/60 p-3 text-xs">
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.usersRevenueLabel}
+						{adminStrings.usersRevenueLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">{formatMoney(selected.donations.totalRub)} ₽</p>
 				</div>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.usersDonationsCountLabel}
+						{adminStrings.usersDonationsCountLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">{selected.donations.donationsCount}</p>
 				</div>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.usersLastLabel}
+						{adminStrings.usersLastLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">
 						{selected.donations.lastDonationAt
@@ -1312,7 +1309,7 @@
 			{#if data.selectedDonations && data.selectedDonations.length > 0}
 				<div>
 					<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-						<Wallet class="h-4 w-4" />{strings.admin.usersCountedDonationsTitle} ({data
+						<Wallet class="h-4 w-4" />{adminStrings.usersCountedDonationsTitle} ({data
 							.selectedDonations.length})
 					</h3>
 					<div class="max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border p-2">
@@ -1341,8 +1338,8 @@
 											size="icon"
 											variant="ghost"
 											class="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-											title={strings.admin.usersDeleteDonationTitle}
-											aria-label={strings.admin.usersDeleteDonationAria}
+											title={adminStrings.usersDeleteDonationTitle}
+											aria-label={adminStrings.usersDeleteDonationAria}
 										>
 											<Trash2 class="h-3.5 w-3.5" />
 										</Button>
@@ -1356,13 +1353,13 @@
 
 			<div>
 				<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-					<History class="h-4 w-4" />{strings.admin.usersHistoryTitle}
+					<History class="h-4 w-4" />{adminStrings.usersHistoryTitle}
 				</h3>
 				{#if data.selectedEvents.length === 0}
 					<div
 						class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 					>
-						{strings.admin.usersNoEvents}
+						{adminStrings.usersNoEvents}
 					</div>
 				{:else}
 					<div class="max-h-64 space-y-1 overflow-y-auto overscroll-contain rounded-lg border p-2">
@@ -1393,7 +1390,7 @@
 
 <BaseModal
 	bind:open={adjustOpen}
-	title={strings.admin.usersAdjustModalTitle}
+	title={adminStrings.usersAdjustModalTitle}
 	description={adjustUser ? `${adjustUser.name} · ${identityFor(adjustUser)}` : undefined}
 	widthClass="sm:max-w-lg"
 >
@@ -1416,7 +1413,7 @@
 				<input type="hidden" name="userId" value={adjustUser.id} />
 				<input type="hidden" name="mode" value={adjustSubMode} />
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">{strings.admin.usersSubLabel}</h3>
+					<h3 class="text-sm font-semibold">{adminStrings.usersSubLabel}</h3>
 					<span class="text-xs text-muted-foreground">{currentSubscriptionLabel(adjustUser)}</span>
 				</div>
 
@@ -1429,7 +1426,7 @@
 						disabled={Boolean(adjustUser.subscription?.isLifetime)}
 						onclick={() => (adjustSubMode = 'delta_days')}
 					>
-						{strings.admin.usersAdjustDeltaDaysBtn}
+						{adminStrings.usersAdjustDeltaDaysBtn}
 					</Button>
 					<Button
 						type="button"
@@ -1438,7 +1435,7 @@
 						class="h-8 text-xs"
 						onclick={() => (adjustSubMode = 'exact_date')}
 					>
-						{strings.admin.usersAdjustExactDateBtn}
+						{adminStrings.usersAdjustExactDateBtn}
 					</Button>
 					<Button
 						type="button"
@@ -1447,13 +1444,13 @@
 						class="h-8 text-xs"
 						onclick={() => (adjustSubMode = 'clear')}
 					>
-						{strings.admin.usersAdjustClearBtn}
+						{adminStrings.usersAdjustClearBtn}
 					</Button>
 				</div>
 
 				{#if adjustSubMode === 'delta_days'}
 					<label class="block space-y-1 text-xs">
-						<span class="text-muted-foreground">{strings.admin.usersAdjustDeltaDaysHint}</span>
+						<span class="text-muted-foreground">{adminStrings.usersAdjustDeltaDaysHint}</span>
 						<Input
 							name="deltaDays"
 							type="number"
@@ -1464,28 +1461,28 @@
 					</label>
 				{:else if adjustSubMode === 'exact_date'}
 					<label class="block space-y-1 text-xs">
-						<span class="text-muted-foreground">{strings.admin.usersAdjustExactDateHint}</span>
+						<span class="text-muted-foreground">{adminStrings.usersAdjustExactDateHint}</span>
 						<DateTimePicker name="exactDate" mode="date" bind:value={adjustExactDate} required />
 					</label>
 				{:else}
 					<p class="text-xs text-destructive">
-						{strings.admin.usersAdjustClearWarn}
+						{adminStrings.usersAdjustClearWarn}
 					</p>
 				{/if}
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground">{strings.admin.usersAdjustReasonLabel}</span>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustReasonLabel}</span>
 					<Input
 						name="note"
 						bind:value={adjustSubNote}
-						placeholder={strings.admin.usersAdjustSubPlaceholder}
+						placeholder={adminStrings.usersAdjustSubPlaceholder}
 						maxlength={500}
 					/>
 				</label>
 
 				<div class="flex justify-end">
 					<Button type="submit" size="sm" disabled={adjustSubSubmitting}>
-						{adjustSubSubmitting ? strings.common.saving : strings.admin.usersAdjustApplySubBtn}
+						{adjustSubSubmitting ? strings.common.saving : adminStrings.usersAdjustApplySubBtn}
 					</Button>
 				</div>
 			</form>
@@ -1506,16 +1503,16 @@
 			>
 				<input type="hidden" name="userId" value={adjustUser.id} />
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">{strings.admin.usersAdjustDonationsTitle}</h3>
+					<h3 class="text-sm font-semibold">{adminStrings.usersAdjustDonationsTitle}</h3>
 					<span class="font-mono text-xs font-semibold">
-						{strings.admin.usersAdjustCurrentBalancePrefix}{formatMoney(
+						{adminStrings.usersAdjustCurrentBalancePrefix}{formatMoney(
 							adjustUser.donations.totalRub
 						)} ₽
 					</span>
 				</div>
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground">{strings.admin.usersAdjustDeltaRubHint}</span>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustDeltaRubHint}</span>
 					<Input
 						name="deltaRub"
 						type="number"
@@ -1526,11 +1523,11 @@
 				</label>
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground">{strings.admin.usersAdjustReasonLabel}</span>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustReasonLabel}</span>
 					<Input
 						name="note"
 						bind:value={adjustDonationNote}
-						placeholder={strings.admin.usersAdjustDonationPlaceholder}
+						placeholder={adminStrings.usersAdjustDonationPlaceholder}
 						maxlength={500}
 					/>
 				</label>
@@ -1539,7 +1536,7 @@
 					<Button type="submit" size="sm" variant="secondary" disabled={adjustDonationSubmitting}>
 						{adjustDonationSubmitting
 							? strings.common.saving
-							: strings.admin.usersAdjustDonationsBtn}
+							: adminStrings.usersAdjustDonationsBtn}
 					</Button>
 				</div>
 			</form>
@@ -1549,8 +1546,8 @@
 
 <BaseModal
 	bind:open={roleModalOpen}
-	title={strings.admin.usersRoleModalTitle}
-	description={strings.admin.usersRoleModalDesc}
+	title={adminStrings.usersRoleModalTitle}
+	description={adminStrings.usersRoleModalDesc}
 	widthClass="sm:max-w-md"
 	onClose={cancelRoleChange}
 >
@@ -1578,11 +1575,11 @@
 				<p class="font-semibold">{roleTarget.name}</p>
 				<p class="truncate text-xs text-muted-foreground">{identityFor(roleTarget)}</p>
 				<p class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-					<span class="text-muted-foreground">{strings.admin.usersRoleCurrentPrefix}</span>
+					<span class="text-muted-foreground">{adminStrings.usersRoleCurrentPrefix}</span>
 					<strong
 						>{roleTarget.role === 'admin'
-							? strings.admin.usersRoleAdmin
-							: strings.admin.usersRoleUser}</strong
+							? adminStrings.usersRoleAdmin
+							: adminStrings.usersRoleUser}</strong
 					>
 					<span class="text-muted-foreground">→</span>
 					<strong
@@ -1590,7 +1587,7 @@
 							? 'text-emerald-600 dark:text-emerald-400'
 							: 'text-amber-600 dark:text-amber-400'}
 					>
-						{roleValue === 'admin' ? strings.admin.usersRoleAdmin : strings.admin.usersRoleUser}
+						{roleValue === 'admin' ? adminStrings.usersRoleAdmin : adminStrings.usersRoleUser}
 					</strong>
 				</p>
 			</div>
@@ -1598,9 +1595,9 @@
 				class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 			>
 				{#if roleValue === 'admin'}
-					{strings.admin.usersRoleGrantAdminWarn}
+					{adminStrings.usersRoleGrantAdminWarn}
 				{:else}
-					{strings.admin.usersRoleRevokeAdminWarn}
+					{adminStrings.usersRoleRevokeAdminWarn}
 				{/if}
 			</div>
 			{#if form?.error}
@@ -1616,7 +1613,7 @@
 					>{strings.common.cancel}</Button
 				>
 				<Button type="submit" disabled={roleSubmitting}>
-					{roleSubmitting ? strings.common.saving : strings.admin.usersConfirmBtn}
+					{roleSubmitting ? strings.common.saving : adminStrings.usersConfirmBtn}
 				</Button>
 			</div>
 		</form>
@@ -1625,8 +1622,8 @@
 
 <BaseModal
 	bind:open={authorModalOpen}
-	title={strings.admin.usersAuthorModalTitle}
-	description={strings.admin.usersAuthorModalDesc}
+	title={adminStrings.usersAuthorModalTitle}
+	description={adminStrings.usersAuthorModalDesc}
 	widthClass="sm:max-w-lg"
 	onClose={() => (authorModalOpen = false)}
 >
@@ -1647,25 +1644,25 @@
 			<input type="hidden" name="userId" value={authorTarget.id} />
 			<div class="rounded-lg border bg-muted/30 p-3 text-sm">
 				<p class="font-semibold">{authorTarget.name}</p>
-				<p class="mt-1 text-xs text-muted-foreground">{strings.admin.usersAuthorWillBecome}</p>
+				<p class="mt-1 text-xs text-muted-foreground">{adminStrings.usersAuthorWillBecome}</p>
 			</div>
 			{#if data.authorUser && data.authorUser.id !== authorTarget.id}
 				<div
 					class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
 				>
-					{strings.admin.usersAuthorCurrentPrefix}<strong>{data.authorUser.name}</strong>{strings
-						.admin.usersAuthorCurrentSuffix}
+					{adminStrings.usersAuthorCurrentPrefix}<strong>{data.authorUser.name}</strong
+					>{adminStrings.usersAuthorCurrentSuffix}
 				</div>
 			{/if}
 			<p class="text-xs text-muted-foreground">
-				{strings.admin.usersAuthorStatsNote}
+				{adminStrings.usersAuthorStatsNote}
 			</p>
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" onclick={() => (authorModalOpen = false)}
 					>{strings.common.cancel}</Button
 				>
 				<Button type="submit" disabled={authorSubmitting}>
-					{authorSubmitting ? strings.admin.usersAssigning : strings.admin.usersConfirmBtn}
+					{authorSubmitting ? adminStrings.usersAssigning : adminStrings.usersConfirmBtn}
 				</Button>
 			</div>
 		</form>

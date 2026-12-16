@@ -2,7 +2,7 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import MediaLibraryBrowser from '$lib/components/admin/media/MediaLibraryBrowser.svelte';
 	import type { MediaLibraryFile, MediaType } from '$lib/server/storage/r2';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		open?: boolean;
@@ -28,12 +28,12 @@
 
 	const title = $derived(
 		type === 'image'
-			? strings.admin.r2PickImageTitle
+			? adminStrings.r2PickImageTitle
 			: type === 'audio'
-				? strings.admin.r2PickAudioTitle
+				? adminStrings.r2PickAudioTitle
 				: type === 'video'
-					? strings.admin.r2PickVideoTitle
-					: strings.admin.r2PickDocumentTitle
+					? adminStrings.r2PickVideoTitle
+					: adminStrings.r2PickDocumentTitle
 	);
 
 	function handleSelect(file: MediaLibraryFile) {
@@ -51,7 +51,7 @@
 	}
 </script>
 
-<BaseModal bind:open {title} description={strings.admin.r2ModalDesc} widthClass="sm:max-w-5xl">
+<BaseModal bind:open {title} description={adminStrings.r2ModalDesc} widthClass="sm:max-w-5xl">
 	{#if open}
 		<MediaLibraryBrowser
 			mode="pick"

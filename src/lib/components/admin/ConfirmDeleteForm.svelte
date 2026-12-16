@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		id: string;
@@ -27,8 +28,8 @@
 
 	let {
 		id,
-		title = strings.admin.deleteRecordTitle,
-		description = strings.admin.deleteRecordDesc,
+		title = adminStrings.deleteRecordTitle,
+		description = adminStrings.deleteRecordDesc,
 		action = '?/delete',
 		buttonLabel = strings.common.delete,
 		text = '',
@@ -37,7 +38,7 @@
 		checkboxDescription = '',
 		checkboxDefaultChecked = false,
 		requireConfirmation = false,
-		confirmationLabel = strings.admin.understandIrreversible,
+		confirmationLabel = adminStrings.understandIrreversible,
 		confirmationDescription = '',
 		onDeleted,
 		onError
@@ -65,10 +66,10 @@
 				onDeleted?.();
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				onError?.(data?.error ?? strings.admin.deleteRecordFailed);
+				onError?.(data?.error ?? adminStrings.deleteRecordFailed);
 				await update({ reset: false });
 			} else {
-				onError?.(strings.admin.deleteServerError);
+				onError?.(adminStrings.deleteServerError);
 			}
 		};
 	};

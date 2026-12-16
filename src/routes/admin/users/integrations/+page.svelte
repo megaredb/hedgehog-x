@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
@@ -38,7 +39,7 @@
 				headers: { accept: 'application/json' },
 				signal: controller.signal
 			});
-			if (!response.ok) throw new Error(strings.admin.integrationsCheckError);
+			if (!response.ok) throw new Error(adminStrings.integrationsCheckError);
 			const payload = (await response.json()) as {
 				telegram: TelegramStatus;
 				discord: DiscordStatus;
@@ -48,10 +49,10 @@
 		} catch (error) {
 			statusError =
 				error instanceof DOMException && error.name === 'AbortError'
-					? strings.admin.integrationsTimeoutError
+					? adminStrings.integrationsTimeoutError
 					: error instanceof Error
 						? error.message
-						: strings.admin.integrationsGenericError;
+						: adminStrings.integrationsGenericError;
 		} finally {
 			clearTimeout(timeout);
 			statusLoading = false;
@@ -61,7 +62,7 @@
 	onMount(refreshStatus);
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.integrationsTitle)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.integrationsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<a
@@ -69,13 +70,13 @@
 		href={resolve('/admin/users')}
 	>
 		<ArrowLeft class="h-3.5 w-3.5" />
-		{strings.admin.integrationsBackToUsers}
+		{adminStrings.integrationsBackToUsers}
 	</a>
 
 	<header>
-		<h1 class="text-2xl font-bold tracking-tight">{strings.admin.integrationsTitle}</h1>
+		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.integrationsTitle}</h1>
 		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			{strings.admin.integrationsSubtitle}
+			{adminStrings.integrationsSubtitle}
 		</p>
 	</header>
 
@@ -85,7 +86,7 @@
 			role="status"
 		>
 			<RefreshCw class="h-4 w-4 animate-spin" />
-			{strings.admin.integrationsCheckingAll}
+			{adminStrings.integrationsCheckingAll}
 		</div>
 	{:else if statusError}
 		<div
@@ -126,23 +127,23 @@
 						class="ml-auto text-[10px]"
 					>
 						{statusLoading
-							? strings.admin.integrationsCheckingBadge
+							? adminStrings.integrationsCheckingBadge
 							: data.config.telegramConfigured
 								? telegram.error
-									? strings.admin.integrationsConfiguredError
-									: strings.admin.integrationsConfigured
-								: strings.admin.integrationsNotConfigured}
+									? adminStrings.integrationsConfiguredError
+									: adminStrings.integrationsConfigured
+								: adminStrings.integrationsNotConfigured}
 					</Badge>
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-3 text-sm">
 				<dl class="space-y-2">
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsBotLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsBotLabel}</dt>
 						<dd class="text-right">{telegram.bot ? '@' + telegram.bot.username : '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsGroupLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsGroupLabel}</dt>
 						<dd class="text-right">{telegram.chat?.title ?? '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
@@ -150,15 +151,15 @@
 						<dd class="text-right font-mono text-xs">{telegram.chat?.id ?? '—'}</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsWebhookLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsWebhookLabel}</dt>
 						<dd class="text-right">
 							{telegram.webhook?.url
-								? strings.admin.integrationsWebhookConfigured
-								: strings.admin.integrationsWebhookNotConfigured}
+								? adminStrings.integrationsWebhookConfigured
+								: adminStrings.integrationsWebhookNotConfigured}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsPendingUpdates}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsPendingUpdates}</dt>
 						<dd class="text-right">{telegram.webhook?.pending ?? 0}</dd>
 					</div>
 				</dl>
@@ -184,12 +185,13 @@
 						class="gap-1"
 						disabled={statusLoading}
 						onclick={refreshStatus}
-						><RefreshCw class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}" />{strings.admin
-							.integrationsCheckBtn}</Button
+						><RefreshCw
+							class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}"
+						/>{adminStrings.integrationsCheckBtn}</Button
 					>
 					<form method="POST" action="?/setWebhook" use:enhance>
 						<Button type="submit" size="sm" variant="outline" class="gap-1"
-							><Settings2 class="h-3.5 w-3.5" />{strings.admin.integrationsSetWebhookBtn}</Button
+							><Settings2 class="h-3.5 w-3.5" />{adminStrings.integrationsSetWebhookBtn}</Button
 						>
 					</form>
 				</div>
@@ -206,48 +208,48 @@
 					Discord
 					<Badge variant={discord.configured ? 'default' : 'outline'} class="ml-auto text-[10px]">
 						{statusLoading
-							? strings.admin.integrationsCheckingBadge
+							? adminStrings.integrationsCheckingBadge
 							: discord.configured
 								? discord.mode === 'bot'
-									? strings.admin.integrationsDiscordModeBot
+									? adminStrings.integrationsDiscordModeBot
 									: 'OAuth'
-								: strings.admin.integrationsNotConfigured}
+								: adminStrings.integrationsNotConfigured}
 					</Badge>
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-3 text-sm">
 				<dl class="space-y-2">
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsModeLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsModeLabel}</dt>
 						<dd class="text-right">
 							{discord.mode === 'bot'
-								? strings.admin.integrationsDiscordModeBot
+								? adminStrings.integrationsDiscordModeBot
 								: discord.mode === 'oauth'
-									? strings.admin.integrationsDiscordModeOAuth
+									? adminStrings.integrationsDiscordModeOAuth
 									: '—'}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsServerLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsServerLabel}</dt>
 						<dd class="text-right">
 							{discord.guild?.name ??
 								(data.config.discordGuildConfigured
-									? strings.admin.integrationsServerConfiguredLower
+									? adminStrings.integrationsServerConfiguredLower
 									: '—')}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsRolesLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsRolesLabel}</dt>
 						<dd class="text-right">
 							{discord.roles.length
 								? discord.roles.map((role) => role.name).join(', ')
 								: data.config.discordGuildConfigured
-									? strings.admin.integrationsRolesConfiguredOAuth
+									? adminStrings.integrationsRolesConfiguredOAuth
 									: '—'}
 						</dd>
 					</div>
 					<div class="flex items-start justify-between gap-4">
-						<dt class="text-muted-foreground">{strings.admin.integrationsBotLabel}</dt>
+						<dt class="text-muted-foreground">{adminStrings.integrationsBotLabel}</dt>
 						<dd class="text-right">{discord.bot?.username ?? '—'}</dd>
 					</div>
 				</dl>
@@ -271,8 +273,9 @@
 						class="gap-1"
 						disabled={statusLoading}
 						onclick={refreshStatus}
-						><RefreshCw class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}" />{strings.admin
-							.integrationsCheckBtn}</Button
+						><RefreshCw
+							class="h-3.5 w-3.5 {statusLoading ? 'animate-spin' : ''}"
+						/>{adminStrings.integrationsCheckBtn}</Button
 					>
 				</div>
 			</CardContent>
@@ -290,7 +293,7 @@
 			>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						{strings.admin.integrationsAuthorAccountLabel}
+						{adminStrings.integrationsAuthorAccountLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">{data.config.boostyBlogName}</p>
 					<button
@@ -302,31 +305,33 @@
 				</div>
 				<Badge variant={data.config.boostyConfigured ? 'default' : 'outline'} class="text-[10px]">
 					{data.config.boostyConfigured
-						? strings.admin.integrationsBoostyConfigured
-						: strings.admin.integrationsBoostyNotConfigured}
+						? adminStrings.integrationsBoostyConfigured
+						: adminStrings.integrationsBoostyNotConfigured}
 				</Badge>
 			</div>
 			<p class="max-w-3xl text-muted-foreground">
-				{strings.admin.integrationsBoostyDescription}
+				{adminStrings.integrationsBoostyDescription}
 			</p>
 			<ul class="space-y-1.5">
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
-						.integrationsBoostyAccountPrefix}{data.config.boostyBlogName}
+					<CheckCircle2
+						class="h-3.5 w-3.5 text-emerald-500"
+					/>{adminStrings.integrationsBoostyAccountPrefix}{data.config.boostyBlogName}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
-						.integrationsBoostyTgPrefix}{telegram.chat?.title ??
-						strings.admin.integrationsBoostyTgFallback}
+					<CheckCircle2
+						class="h-3.5 w-3.5 text-emerald-500"
+					/>{adminStrings.integrationsBoostyTgPrefix}{telegram.chat?.title ??
+						adminStrings.integrationsBoostyTgFallback}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
-						.integrationsBoostyDiscordPrefix}{discord.guild?.name ??
-						strings.admin.integrationsServerConfiguredLower}
+					<CheckCircle2
+						class="h-3.5 w-3.5 text-emerald-500"
+					/>{adminStrings.integrationsBoostyDiscordPrefix}{discord.guild?.name ??
+						adminStrings.integrationsServerConfiguredLower}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{strings.admin
-						.integrationsBoostyFlow}
+					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{adminStrings.integrationsBoostyFlow}
 				</li>
 			</ul>
 			<div class="flex flex-wrap gap-2">
@@ -337,7 +342,7 @@
 					variant="outline"
 					size="sm"
 					class="gap-1"
-					>{strings.admin.integrationsOpenBoosty}<ExternalLink class="h-3.5 w-3.5" /></Button
+					>{adminStrings.integrationsOpenBoosty}<ExternalLink class="h-3.5 w-3.5" /></Button
 				>
 				<Button
 					href="https://boosty.to/boosty/posts/9b7e8eab-2a04-4fd9-a261-7e33f995f0ab"
@@ -345,7 +350,7 @@
 					rel="noreferrer"
 					size="sm"
 					class="gap-1"
-					>{strings.admin.integrationsBoostyGuide}<ExternalLink class="h-3.5 w-3.5" /></Button
+					>{adminStrings.integrationsBoostyGuide}<ExternalLink class="h-3.5 w-3.5" /></Button
 				>
 			</div>
 		</CardContent>

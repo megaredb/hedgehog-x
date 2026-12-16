@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 </script>
 
-<p class="p-8 text-sm text-muted-foreground">{strings.admin.redirecting}</p>
+<p class="p-8 text-sm text-muted-foreground">{adminStrings.redirecting}</p>

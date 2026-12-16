@@ -2,26 +2,26 @@
 	import { Bell, MessageCircle, Sparkles } from '@lucide/svelte';
 	import type { SiteBenefitIcon } from '$lib/types/site';
 	import { notifyAutosave } from '$lib/actions/autosave';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	let { value = $bindable<SiteBenefitIcon>('sparkles') }: { value?: SiteBenefitIcon } = $props();
 
 	const options = [
 		{
 			type: 'bell' as const,
-			label: strings.admin.benefitNotifications,
+			label: adminStrings.benefitNotifications,
 			icon: Bell,
 			color: 'text-amber-500'
 		},
 		{
 			type: 'message' as const,
-			label: strings.admin.benefitCommunity,
+			label: adminStrings.benefitCommunity,
 			icon: MessageCircle,
 			color: 'text-emerald-500'
 		},
 		{
 			type: 'sparkles' as const,
-			label: strings.admin.benefitExclusives,
+			label: adminStrings.benefitExclusives,
 			icon: Sparkles,
 			color: 'text-violet-500'
 		}

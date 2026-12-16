@@ -5,16 +5,16 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import type { AdSchedule } from '$lib/ads/types';
 	import { notifyAutosave } from '$lib/actions/autosave';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		schedule: AdSchedule;
 		label?: string;
 	}
 
-	let { schedule = $bindable(), label = strings.admin.adScheduleDefaultLabel }: Props = $props();
+	let { schedule = $bindable(), label = adminStrings.adScheduleDefaultLabel }: Props = $props();
 
-	const weekdays = strings.admin.adWeekdays;
+	const weekdays = adminStrings.adWeekdays;
 
 	function toggleDay(day: number, target?: EventTarget | null) {
 		schedule.days = schedule.days.includes(day)
@@ -29,14 +29,14 @@
 		<div>
 			<p class="text-xs font-semibold">{label}</p>
 			<p class="text-[11px] text-muted-foreground">
-				{strings.admin.adScheduleTimezoneHint}
+				{adminStrings.adScheduleTimezoneHint}
 			</p>
 		</div>
 		<label class="flex items-center gap-2 text-xs text-muted-foreground">
-			{strings.admin.adScheduleEnabledLabel}
+			{adminStrings.adScheduleEnabledLabel}
 			<Switch
 				bind:checked={schedule.enabled}
-				aria-label={`${label}${strings.admin.adScheduleEnableAriaSuffix}`}
+				aria-label={`${label}${adminStrings.adScheduleEnableAriaSuffix}`}
 			/>
 		</label>
 	</div>
@@ -44,25 +44,25 @@
 	{#if schedule.enabled}
 		<div class="grid gap-2 sm:grid-cols-2">
 			<div class="space-y-1">
-				<Label class="text-xs">{strings.admin.adScheduleStartDate}</Label>
+				<Label class="text-xs">{adminStrings.adScheduleStartDate}</Label>
 				<DateTimePicker mode="date" bind:value={schedule.startsAt} />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs">{strings.admin.adScheduleEndDate}</Label>
+				<Label class="text-xs">{adminStrings.adScheduleEndDate}</Label>
 				<DateTimePicker mode="date" bind:value={schedule.endsAt} />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs">{strings.admin.adScheduleStartTime}</Label>
+				<Label class="text-xs">{adminStrings.adScheduleStartTime}</Label>
 				<Input type="time" bind:value={schedule.startTime} class="text-xs" />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs">{strings.admin.adScheduleEndTime}</Label>
+				<Label class="text-xs">{adminStrings.adScheduleEndTime}</Label>
 				<Input type="time" bind:value={schedule.endTime} class="text-xs" />
 			</div>
 		</div>
 
 		<div class="space-y-1">
-			<span class="text-xs text-muted-foreground">{strings.admin.adScheduleDaysLabel}</span>
+			<span class="text-xs text-muted-foreground">{adminStrings.adScheduleDaysLabel}</span>
 			<div class="flex flex-wrap gap-1">
 				{#each weekdays as day (day.value)}
 					<button
@@ -82,7 +82,7 @@
 		</div>
 
 		<p class="text-[11px] text-muted-foreground">
-			{strings.admin.adScheduleEmptyHint}
+			{adminStrings.adScheduleEmptyHint}
 		</p>
 	{/if}
 </div>

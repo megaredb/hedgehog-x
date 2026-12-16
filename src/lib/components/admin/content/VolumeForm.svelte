@@ -15,7 +15,7 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminVolume } from './types';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		bookId: string;
@@ -70,17 +70,17 @@
 				dirty = false;
 				if (isEditing) {
 					justSaved = true;
-					adminToast.success(strings.admin.volumeSaved);
+					adminToast.success(adminStrings.volumeSaved);
 					return;
 				}
 				onSaved?.(data?.volumeId ?? volume?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? strings.admin.volumeSaveError;
+				error = data?.error ?? adminStrings.volumeSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = strings.admin.serverRetryError;
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -127,21 +127,21 @@
 
 		<div class="grid gap-3 sm:grid-cols-3">
 			<div class="space-y-1.5">
-				<Label for="volume-form-number" class="text-xs">{strings.admin.volumeNumberLabel}</Label>
+				<Label for="volume-form-number" class="text-xs">{adminStrings.volumeNumberLabel}</Label>
 				<Input
 					id="volume-form-number"
 					name="volumeNumber"
 					type="number"
 					min="1"
 					defaultValue={volume?.volumeNumber ?? ''}
-					placeholder={strings.admin.volumeNumberPlaceholder}
+					placeholder={adminStrings.volumeNumberPlaceholder}
 					class="font-mono text-xs"
 				/>
-				<p class="text-[11px] text-muted-foreground">{strings.admin.volumeNumberHint}</p>
+				<p class="text-[11px] text-muted-foreground">{adminStrings.volumeNumberHint}</p>
 			</div>
 			<div class="space-y-1.5">
 				<Label for="volume-form-sort-order" class="text-xs"
-					>{strings.admin.volumeSortOrderLabel}</Label
+					>{adminStrings.volumeSortOrderLabel}</Label
 				>
 				<Input
 					id="volume-form-sort-order"
@@ -149,78 +149,78 @@
 					type="number"
 					min="0"
 					defaultValue={volume?.sortOrder ?? ''}
-					placeholder={strings.admin.volumeSortOrderPlaceholder}
+					placeholder={adminStrings.volumeSortOrderPlaceholder}
 					class="font-mono text-xs"
 				/>
 			</div>
 			<div class="space-y-1.5">
-				<Label for="volume-form-status" class="text-xs">{strings.admin.contentStatusLabel}</Label>
+				<Label for="volume-form-status" class="text-xs">{adminStrings.contentStatusLabel}</Label>
 				<select
 					id="volume-form-status"
 					name="status"
 					defaultValue={volume?.status ?? 'ongoing'}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 				>
-					<option value="ongoing">{strings.admin.contentStatusOngoing}</option>
-					<option value="completed">{strings.admin.contentStatusCompleted}</option>
-					<option value="hiatus">{strings.admin.contentStatusHiatus}</option>
-					<option value="dropped">{strings.admin.contentStatusDropped}</option>
+					<option value="ongoing">{adminStrings.contentStatusOngoing}</option>
+					<option value="completed">{adminStrings.contentStatusCompleted}</option>
+					<option value="hiatus">{adminStrings.contentStatusHiatus}</option>
+					<option value="dropped">{adminStrings.contentStatusDropped}</option>
 				</select>
 			</div>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-title" class="text-xs">{strings.admin.volumeTitleLabel}</Label>
+			<Label for="volume-form-title" class="text-xs">{adminStrings.volumeTitleLabel}</Label>
 			<Input
 				id="volume-form-title"
 				name="title"
 				required
 				maxlength={255}
 				defaultValue={volume?.title ?? ''}
-				placeholder={strings.admin.volumeTitlePlaceholder}
+				placeholder={adminStrings.volumeTitlePlaceholder}
 			/>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-display-label" class="text-xs">
-				{strings.admin.volumeDisplayLabel}
+				{adminStrings.volumeDisplayLabel}
 			</Label>
 			<Input
 				id="volume-form-display-label"
 				name="displayLabel"
 				maxlength={120}
 				defaultValue={volume?.displayLabel ?? ''}
-				placeholder={strings.admin.volumeDisplayLabelPlaceholder}
+				placeholder={adminStrings.volumeDisplayLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				{strings.admin.volumeDisplayLabelHint}
+				{adminStrings.volumeDisplayLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-badge-label" class="text-xs">
-				{strings.admin.volumeBadgeLabel}
+				{adminStrings.volumeBadgeLabel}
 			</Label>
 			<Input
 				id="volume-form-badge-label"
 				name="badgeLabel"
 				maxlength={80}
 				defaultValue={volume?.badgeLabel ?? ''}
-				placeholder={strings.admin.volumeBadgeLabelPlaceholder}
+				placeholder={adminStrings.volumeBadgeLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				{strings.admin.volumeBadgeLabelHint}
+				{adminStrings.volumeBadgeLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-description" class="text-xs">{strings.admin.bookDescLabel}</Label>
+			<Label for="volume-form-description" class="text-xs">{adminStrings.bookDescLabel}</Label>
 			<Textarea
 				id="volume-form-description"
 				name="description"
 				rows={3}
 				defaultValue={volume?.description ?? ''}
-				placeholder={strings.admin.volumeDescPlaceholder}
+				placeholder={adminStrings.volumeDescPlaceholder}
 			/>
 		</div>
 
@@ -228,9 +228,9 @@
 			urlField="coverUrl"
 			value={volume?.coverUrl ?? null}
 			blurhash={volume?.blurhash}
-			label={strings.admin.volumeCoverLabel}
+			label={adminStrings.volumeCoverLabel}
 			aspect="cover"
-			hint={strings.admin.r2ImageHint}
+			hint={adminStrings.r2ImageHint}
 			defaultFolder="volumes"
 			{bookId}
 			volumeId={volume?.id ?? null}
@@ -241,7 +241,7 @@
 		{:else}
 			<div class="flex flex-wrap items-center gap-2 pt-1">
 				<Button type="submit" disabled={pending}>
-					{pending ? strings.admin.bookCreating : strings.admin.volumeCreateBtn}
+					{pending ? adminStrings.bookCreating : adminStrings.volumeCreateBtn}
 				</Button>
 			</div>
 		{/if}
@@ -252,24 +252,24 @@
 			class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
 		>
 			<div>
-				<p class="text-sm font-medium">{strings.admin.volumeDeleteTitle}</p>
+				<p class="text-sm font-medium">{adminStrings.volumeDeleteTitle}</p>
 				<p class="mt-0.5 text-xs text-muted-foreground">
-					{strings.admin.volumeDeleteHint}
+					{adminStrings.volumeDeleteHint}
 				</p>
 			</div>
 			<ConfirmDeleteForm
 				id={volume?.id ?? ''}
 				action="?/volumeDelete"
-				title={strings.admin.volumeDeleteConfirmTitlePrefix +
+				title={adminStrings.volumeDeleteConfirmTitlePrefix +
 					(volume?.title ?? '') +
-					strings.admin.volumeDeleteConfirmTitleSuffix}
-				description={strings.admin.volumeDeleteConfirmDesc}
-				text={strings.admin.volumeDeleteBtn}
+					adminStrings.volumeDeleteConfirmTitleSuffix}
+				description={adminStrings.volumeDeleteConfirmDesc}
+				text={adminStrings.volumeDeleteBtn}
 				requireConfirmation
-				confirmationDescription={strings.admin.volumeDeleteModalDesc}
+				confirmationDescription={adminStrings.volumeDeleteModalDesc}
 				checkboxName="deleteFiles"
-				checkboxLabel={strings.admin.volumeDeleteFilesLabel}
-				checkboxDescription={strings.admin.volumeDeleteFilesDesc}
+				checkboxLabel={adminStrings.volumeDeleteFilesLabel}
+				checkboxDescription={adminStrings.volumeDeleteFilesDesc}
 				onDeleted={handleDeleted}
 				onError={handleDeleteError}
 			/>

@@ -17,6 +17,7 @@
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminBook } from './types';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		book?: AdminBook | null;
@@ -45,18 +46,18 @@
 				dirty = false;
 				if (isEditing) {
 					justSaved = true;
-					adminToast.success(strings.admin.bookSaved);
+					adminToast.success(adminStrings.bookSaved);
 					return;
 				}
 				open = false;
 				onSaved(data?.bookId ?? book?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? strings.admin.bookSaveError;
+				error = data?.error ?? adminStrings.bookSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = strings.admin.serverRetryError;
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -79,8 +80,8 @@
 
 <BaseModal
 	bind:open
-	title={isEditing ? strings.admin.bookEditTitle : strings.admin.bookNewTitle}
-	description={isEditing ? (book?.id ?? '') : strings.admin.bookNewDesc}
+	title={isEditing ? adminStrings.bookEditTitle : adminStrings.bookNewTitle}
+	description={isEditing ? (book?.id ?? '') : adminStrings.bookNewDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -114,50 +115,50 @@
 				<input type="hidden" name="id" value={book?.id ?? ''} />
 			{:else}
 				<div class="space-y-1.5">
-					<Label for="book-dialog-id" class="text-xs">{strings.admin.bookIdLabel}</Label>
+					<Label for="book-dialog-id" class="text-xs">{adminStrings.bookIdLabel}</Label>
 					<Input
 						id="book-dialog-id"
 						name="id"
-						placeholder={strings.admin.bookIdPlaceholder}
+						placeholder={adminStrings.bookIdPlaceholder}
 						class="font-mono text-xs"
 					/>
 				</div>
 			{/if}
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-title" class="text-xs">{strings.admin.bookTitleLabel}</Label>
+				<Label for="book-dialog-title" class="text-xs">{adminStrings.bookTitleLabel}</Label>
 				<Input
 					id="book-dialog-title"
 					name="title"
 					defaultValue={book?.title ?? ''}
 					required
 					maxlength={255}
-					placeholder={strings.admin.bookTitlePlaceholder}
+					placeholder={adminStrings.bookTitlePlaceholder}
 				/>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="book-dialog-status" class="text-xs">{strings.admin.contentStatusLabel}</Label>
+					<Label for="book-dialog-status" class="text-xs">{adminStrings.contentStatusLabel}</Label>
 					<select
 						id="book-dialog-status"
 						name="status"
 						defaultValue={book?.status ?? 'ongoing'}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
-						<option value="ongoing">{strings.admin.contentStatusOngoing}</option>
-						<option value="completed">{strings.admin.contentStatusCompleted}</option>
-						<option value="hiatus">{strings.admin.contentStatusHiatus}</option>
-						<option value="dropped">{strings.admin.contentStatusDropped}</option>
+						<option value="ongoing">{adminStrings.contentStatusOngoing}</option>
+						<option value="completed">{adminStrings.contentStatusCompleted}</option>
+						<option value="hiatus">{adminStrings.contentStatusHiatus}</option>
+						<option value="dropped">{adminStrings.contentStatusDropped}</option>
 					</select>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="book-dialog-color" class="text-xs">{strings.admin.bookThemeColorLabel}</Label>
+					<Label for="book-dialog-color" class="text-xs">{adminStrings.bookThemeColorLabel}</Label>
 					<Input
 						id="book-dialog-color"
 						name="themeColor"
 						defaultValue={book?.themeColor ?? ''}
-						placeholder={strings.admin.bookThemeColorPlaceholder}
+						placeholder={adminStrings.bookThemeColorPlaceholder}
 						class="font-mono text-xs uppercase"
 						maxlength={6}
 					/>
@@ -165,13 +166,13 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-description" class="text-xs">{strings.admin.bookDescLabel}</Label>
+				<Label for="book-dialog-description" class="text-xs">{adminStrings.bookDescLabel}</Label>
 				<Textarea
 					id="book-dialog-description"
 					name="description"
 					defaultValue={book?.description ?? ''}
 					rows={3}
-					placeholder={strings.admin.bookDescPlaceholder}
+					placeholder={adminStrings.bookDescPlaceholder}
 				/>
 			</div>
 
@@ -179,34 +180,34 @@
 				urlField="coverUrl"
 				value={book?.coverUrl ?? null}
 				blurhash={book?.blurhash}
-				label={strings.admin.bookCoverLabel}
+				label={adminStrings.bookCoverLabel}
 				aspect="cover"
-				hint={strings.admin.bookCoverHint}
+				hint={adminStrings.bookCoverHint}
 				defaultFolder="books"
 				bookId={book?.id ?? null}
 			/>
 
 			<div class="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-3">
 				<div>
-					<p class="text-xs font-semibold">{strings.admin.bookHomeSectionTitle}</p>
+					<p class="text-xs font-semibold">{adminStrings.bookHomeSectionTitle}</p>
 					<p class="mt-0.5 text-[11px] text-muted-foreground">
-						{strings.admin.bookHomeSectionDesc}
+						{adminStrings.bookHomeSectionDesc}
 					</p>
 				</div>
 				<ImageField
 					urlField="homeImageUrl"
 					value={book?.homeImageUrl ?? null}
-					label={strings.admin.bookHomeImageLabel}
+					label={adminStrings.bookHomeImageLabel}
 					aspect="wide"
-					hint={strings.admin.bookHomeImageHint}
+					hint={adminStrings.bookHomeImageHint}
 					defaultFolder="home"
 					bookId={book?.id ?? null}
 				/>
 				<VideoField
 					urlField="homeVideoUrl"
 					value={book?.homeVideoUrl ?? null}
-					label={strings.admin.bookHomeVideoLabel}
-					hint={strings.admin.bookHomeVideoHint}
+					label={adminStrings.bookHomeVideoLabel}
+					hint={adminStrings.bookHomeVideoHint}
 					defaultFolder="home"
 					bookId={book?.id ?? null}
 				/>
@@ -236,7 +237,7 @@
 			{:else}
 				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? strings.admin.bookCreating : strings.admin.bookCreateBtn}
+						{pending ? adminStrings.bookCreating : adminStrings.bookCreateBtn}
 					</Button>
 					<Button type="button" variant="outline" onclick={close}>
 						{strings.common.cancel}

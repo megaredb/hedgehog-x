@@ -153,6 +153,7 @@ function createSettingsCache<T>(options: SettingsCacheOptions<T>) {
 					target: siteSettings.key,
 					set: { value: stored as Record<string, unknown>, updatedAt: new Date() }
 				});
+			options.afterLoad?.(value);
 			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
 			return options.clone(value);
 		},

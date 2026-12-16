@@ -84,79 +84,80 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 		throw error(404, 'Закладка не найдена');
 	}
 
-	let audioUrl = row.chapterAudioUrl;
-	let trackTitle = row.chapterTitle;
-	if (row.versionId !== 'default') {
-		const [versionRow] = await db
-			.select({
-				audioUrl: chapterAudioVersions.audioUrl,
-				title: chapterAudioVersions.title
-			})
-			.from(chapterAudioVersions)
-			.where(
-				and(
-					eq(chapterAudioVersions.chapterId, row.chapterId),
-					eq(chapterAudioVersions.versionId, row.versionId)
-				)
-			)
-			.limit(1);
-		if (versionRow) {
-			audioUrl = versionRow.audioUrl;
-			trackTitle = versionRow.title || trackTitle;
-		}
+	let clientAddress = 'unknown';
+	try {
+		clientAddress = getClientAddress();
+	} catch {
+		// Ignore when unavailable in test contexts.
 	}
 
-	// Count at most one view per viewer per day (author's own views are ignored).
+	const [versionRows, viewInserted, authorIsPublicDonor, subscription, savedRows] =
+		await Promise.all([
+			row.versionId !== 'default'
+				? db
+						.select({
+							audioUrl: chapterAudioVersions.audioUrl,
+							title: chapterAudioVersions.title
+						})
+						.from(chapterAudioVersions)
+						.where(
+							and(
+								eq(chapterAudioVersions.chapterId, row.chapterId),
+								eq(chapterAudioVersions.versionId, row.versionId)
+							)
+						)
+						.limit(1)
+				: Promise.resolve([]),
+			row.isPublic && !isOwner
+				? db
+						.insert(sharedClipViews)
+						.values({
+							clipId: row.id,
+							viewerKey: buildViewerKey(
+								locals.user?.id,
+								clientAddress,
+								request.headers.get('user-agent') ?? ''
+							),
+							viewedOn: dayKey()
+						})
+						.onConflictDoNothing()
+						.returning({ clipId: sharedClipViews.clipId })
+				: Promise.resolve([]),
+			isPublicDonor(row.userId),
+			locals.user && !isAdmin ? getSubscriptionSummary(locals.user.id) : Promise.resolve(null),
+			locals.user && !isOwner
+				? db
+						.select({ id: bookmarks.id })
+						.from(bookmarks)
+						.where(
+							and(
+								eq(bookmarks.userId, locals.user.id),
+								eq(bookmarks.chapterId, row.chapterId),
+								eq(bookmarks.versionId, row.versionId),
+								eq(bookmarks.timestampSeconds, row.startSeconds),
+								eq(bookmarks.endTimestampSeconds, row.endSeconds)
+							)
+						)
+						.limit(1)
+				: Promise.resolve([])
+		]);
+
+	const versionRow = versionRows[0];
+	const audioUrl = versionRow ? versionRow.audioUrl : row.chapterAudioUrl;
+	const trackTitle = versionRow?.title || row.chapterTitle;
+
 	let viewsCount = row.viewsCount;
-	if (row.isPublic && !isOwner) {
-		const viewerKey = buildViewerKey(
-			locals.user?.id,
-			getClientAddress(),
-			request.headers.get('user-agent') ?? ''
-		);
-		const inserted = await db
-			.insert(sharedClipViews)
-			.values({ clipId: row.id, viewerKey, viewedOn: dayKey() })
-			.onConflictDoNothing()
-			.returning({ clipId: sharedClipViews.clipId });
-		if (inserted.length > 0) {
-			viewsCount += 1;
-			void db
-				.update(sharedClips)
-				.set({ viewsCount: sql`${sharedClips.viewsCount} + 1` })
-				.where(eq(sharedClips.id, row.id))
-				.catch(() => {});
-		}
+	if (viewInserted.length > 0) {
+		viewsCount += 1;
+		void db
+			.update(sharedClips)
+			.set({ viewsCount: sql`${sharedClips.viewsCount} + 1` })
+			.where(eq(sharedClips.id, row.id))
+			.catch(() => {});
 	}
 
-	const authorIsPublicDonor = await isPublicDonor(row.userId);
-
-	let canSave = false;
-	let alreadySaved = false;
-	if (locals.user) {
-		if (isAdmin) {
-			canSave = true;
-		} else {
-			const subscription = await getSubscriptionSummary(locals.user.id);
-			canSave = subscription.active;
-		}
-		if (!isOwner) {
-			const [saved] = await db
-				.select({ id: bookmarks.id })
-				.from(bookmarks)
-				.where(
-					and(
-						eq(bookmarks.userId, locals.user.id),
-						eq(bookmarks.chapterId, row.chapterId),
-						eq(bookmarks.versionId, row.versionId),
-						eq(bookmarks.timestampSeconds, row.startSeconds),
-						eq(bookmarks.endTimestampSeconds, row.endSeconds)
-					)
-				)
-				.limit(1);
-			alreadySaved = Boolean(saved);
-		}
-	}
+	const canSave = locals.user ? (isAdmin ? true : Boolean(subscription?.active)) : false;
+	const alreadySaved = Boolean(savedRows[0]);
 
 	return {
 		viewer: {

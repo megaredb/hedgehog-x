@@ -13,25 +13,16 @@ import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import { canUserSubmitTimecodes } from '$lib/moments/access';
 import { normalizeVersionId } from '$lib/audio-version';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
-const RATE_LIMIT_MAX = 20;
-const submissionRateBuckets = new Map<string, number[]>();
+const submissionRateLimiter = createRateLimiter(20, 60 * 60 * 1000, {
+	mode: 'sliding',
+	maxEntries: 2_048
+});
 
 function checkSubmissionRateLimit(userId: string): boolean {
-	const now = Date.now();
-	const recent = (submissionRateBuckets.get(userId) ?? []).filter(
-		(ts) => now - ts < RATE_LIMIT_WINDOW_MS
-	);
-	if (recent.length >= RATE_LIMIT_MAX) {
-		submissionRateBuckets.set(userId, recent);
-		return false;
-	}
-	recent.push(now);
-	submissionRateBuckets.set(userId, recent);
-	if (submissionRateBuckets.size > 2048) submissionRateBuckets.clear();
-	return true;
+	return submissionRateLimiter.allow(userId);
 }
 
 export const GET: RequestHandler = async ({ locals }) => {

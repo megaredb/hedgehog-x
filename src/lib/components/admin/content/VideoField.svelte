@@ -5,7 +5,7 @@
 	import MediaLightbox from './MediaLightbox.svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		urlField: string;
@@ -20,8 +20,8 @@
 	let {
 		urlField,
 		value = $bindable(null),
-		label = strings.admin.videoFieldDefaultLabel,
-		hint = strings.admin.r2VideoHint,
+		label = adminStrings.videoFieldDefaultLabel,
+		hint = adminStrings.r2VideoHint,
 		defaultFolder = 'video',
 		bookId = null,
 		volumeId = null
@@ -76,7 +76,7 @@
 				<button
 					type="button"
 					class="group relative h-full w-full cursor-zoom-in"
-					title={strings.admin.videoFieldOpenTitle}
+					title={adminStrings.videoFieldOpenTitle}
 					onclick={() => (lightboxOpen = true)}
 				>
 					<video
@@ -107,15 +107,15 @@
 					onclick={() => (pickerOpen = true)}
 				>
 					<FolderOpen class="h-3.5 w-3.5" />
-					{preview ? strings.admin.r2ReplaceBtn : strings.admin.r2SelectBtn}
+					{preview ? adminStrings.r2ReplaceBtn : adminStrings.r2SelectBtn}
 				</Button>
 				{#if preview}
 					<Button
 						type="button"
 						size="icon-xs"
 						variant="ghost"
-						title={strings.admin.videoFieldRemoveTitle}
-						aria-label={strings.admin.videoFieldRemoveTitle}
+						title={adminStrings.videoFieldRemoveTitle}
+						aria-label={adminStrings.videoFieldRemoveTitle}
 						onclick={clearSelection}
 					>
 						<X class="h-3.5 w-3.5" />
@@ -123,7 +123,7 @@
 				{/if}
 			</div>
 			<p class="truncate text-[11px] text-muted-foreground">
-				{preview ? fileLabel(preview) : hint || strings.admin.r2VideoHint}
+				{preview ? fileLabel(preview) : hint || adminStrings.r2VideoHint}
 			</p>
 			<input bind:this={hiddenInput} type="hidden" name={urlField} value={selectedUrl} />
 		</div>

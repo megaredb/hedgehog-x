@@ -40,6 +40,7 @@
 		AdminChapterOption
 	} from './types';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		chapter?: AdminChapter | null;
@@ -120,7 +121,7 @@
 			.filter((version) => version.id !== 'default')
 			.map((version) => ({ id: version.id, label: version.label }));
 		if (!options.some((option) => option.id === 'old')) {
-			options.unshift({ id: 'old', label: strings.admin.chapterOldVersionLabel });
+			options.unshift({ id: 'old', label: adminStrings.chapterOldVersionLabel });
 		}
 		return options;
 	});
@@ -171,13 +172,13 @@
 	function versionLabel(versionId: string): string {
 		const version = versionsById.get(versionId);
 		if (version) return version.label;
-		return versionId === 'old' ? strings.admin.chapterOldVersionLabel : versionId;
+		return versionId === 'old' ? adminStrings.chapterOldVersionLabel : versionId;
 	}
 
 	function rangeLabel(track: AdminArchiveTrack): string {
 		return track.chapterStart === track.chapterEnd
-			? strings.admin.chapterRangeSinglePrefix + track.chapterStart
-			: strings.admin.chapterRangeMultiPrefix + track.chapterStart + '–' + track.chapterEnd;
+			? adminStrings.chapterRangeSinglePrefix + track.chapterStart
+			: adminStrings.chapterRangeMultiPrefix + track.chapterStart + '–' + track.chapterEnd;
 	}
 
 	function formatDate(value: Date | string | null): string {
@@ -263,12 +264,12 @@
 		try {
 			await navigator.clipboard.writeText(telegramPostText);
 			copiedTelegram = true;
-			onToast('success', strings.admin.chapterTelegramCopied);
+			onToast('success', adminStrings.chapterTelegramCopied);
 			setTimeout(() => {
 				copiedTelegram = false;
 			}, 2000);
 		} catch {
-			onToast('error', strings.admin.chapterTelegramCopyError);
+			onToast('error', adminStrings.chapterTelegramCopyError);
 		}
 	}
 
@@ -288,22 +289,22 @@
 				dirtySave = false;
 				if (isEditing) {
 					justSaved = true;
-					onToast('success', strings.admin.chapterSaved);
+					onToast('success', adminStrings.chapterSaved);
 					return;
 				}
 				open = false;
-				onToast('success', strings.admin.chapterCreated);
+				onToast('success', adminStrings.chapterCreated);
 				onSaved(data?.chapterId ?? chapter?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				saveError = data?.error ?? strings.admin.chapterSaveError;
+				saveError = data?.error ?? adminStrings.chapterSaveError;
 				onToast('error', saveError);
 				await preserveScroll(() => update({ reset: false }));
 				if (!audioUrlValue && /аудио/i.test(saveError)) {
 					requestAnimationFrame(() => document.getElementById('chapter-audio-picker')?.focus());
 				}
 			} else {
-				saveError = strings.admin.serverRetryError;
+				saveError = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -318,13 +319,13 @@
 				archiveAudioSizeBytes = null;
 				await preserveScroll(() => update({ reset: false }));
 				showArchiveForm = false;
-				onToast('success', strings.admin.chapterArchiveAdded);
+				onToast('success', adminStrings.chapterArchiveAdded);
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				archiveError = data?.error ?? strings.admin.chapterArchiveAddError;
+				archiveError = data?.error ?? adminStrings.chapterArchiveAddError;
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				archiveError = strings.admin.serverRetryError;
+				archiveError = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -343,28 +344,27 @@
 					onToast('success', successText);
 				} else if (result.type === 'failure') {
 					const data = result.data as { error?: string } | undefined;
-					archiveError = data?.error ?? strings.admin.chapterArchiveUpdateError;
+					archiveError = data?.error ?? adminStrings.chapterArchiveUpdateError;
 					await preserveScroll(() => update({ reset: false }));
 				} else {
-					archiveError = strings.admin.serverRetryError;
+					archiveError = adminStrings.serverRetryError;
 				}
 			};
 		};
 	}
 
-	const promoteEnhance = makeArchiveAction(strings.admin.chapterArchivePromoted);
-	const deleteEnhance = makeArchiveAction(strings.admin.chapterArchiveDeleted);
+	const promoteEnhance = makeArchiveAction(adminStrings.chapterArchivePromoted);
+	const deleteEnhance = makeArchiveAction(adminStrings.chapterArchiveDeleted);
 
 	function promoteDisabled(track: AdminArchiveTrack): boolean {
 		return track.chapterStart !== track.chapterEnd || track.audioUrl === (chapter?.audioUrl ?? '');
 	}
 
 	function promoteTitle(track: AdminArchiveTrack): string {
-		if (track.chapterStart !== track.chapterEnd)
-			return strings.admin.chapterPromoteDisabledCombined;
+		if (track.chapterStart !== track.chapterEnd) return adminStrings.chapterPromoteDisabledCombined;
 		if (track.audioUrl === (chapter?.audioUrl ?? ''))
-			return strings.admin.chapterPromoteDisabledSame;
-		return strings.admin.chapterPromoteTitle;
+			return adminStrings.chapterPromoteDisabledSame;
+		return adminStrings.chapterPromoteTitle;
 	}
 
 	function forceClose() {
@@ -386,8 +386,8 @@
 <BaseModal
 	bind:open
 	title={isEditing
-		? strings.admin.chapterRangeSinglePrefix + chapter?.chapterNumber + ' · ' + chapter?.title
-		: strings.admin.chapterNewTitle}
+		? adminStrings.chapterRangeSinglePrefix + chapter?.chapterNumber + ' · ' + chapter?.title
+		: adminStrings.chapterNewTitle}
 	description={volumeTitle}
 	widthClass="sm:max-w-3xl"
 	onClose={close}
@@ -429,7 +429,7 @@
 
 			<div class="grid gap-3 sm:grid-cols-4">
 				<div class="space-y-1.5">
-					<Label for="chapter-number" class="text-xs">{strings.admin.chapterNumberLabel}</Label>
+					<Label for="chapter-number" class="text-xs">{adminStrings.chapterNumberLabel}</Label>
 					<Input
 						id="chapter-number"
 						name="chapterNumber"
@@ -441,18 +441,18 @@
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-3">
-					<Label for="chapter-title" class="text-xs">{strings.admin.chapterTitleLabel}</Label>
+					<Label for="chapter-title" class="text-xs">{adminStrings.chapterTitleLabel}</Label>
 					<Input
 						id="chapter-title"
 						name="title"
 						required
 						maxlength={255}
 						bind:value={chapterTitleValue}
-						placeholder={strings.admin.chapterTitlePlaceholder}
+						placeholder={adminStrings.chapterTitlePlaceholder}
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-4">
-					<Label for="chapter-telegram" class="text-xs">{strings.admin.chapterTelegramLabel}</Label>
+					<Label for="chapter-telegram" class="text-xs">{adminStrings.chapterTelegramLabel}</Label>
 					<Input
 						id="chapter-telegram"
 						name="telegramPostUrl"
@@ -462,7 +462,7 @@
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-4">
-					<Label for="chapter-parent" class="text-xs">{strings.admin.chapterParentLabel}</Label>
+					<Label for="chapter-parent" class="text-xs">{adminStrings.chapterParentLabel}</Label>
 					<select
 						id="chapter-parent"
 						name="parentChapterId"
@@ -476,19 +476,19 @@
 						}}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
-						<option value="">{strings.admin.chapterStandaloneOption}</option>
+						<option value="">{adminStrings.chapterStandaloneOption}</option>
 						{#each parentOptions as option (option.id)}
 							<option value={option.id}>
-								{strings.admin.chapterParentOptionPrefix}{option.chapterNumber}. {option.title}
+								{adminStrings.chapterParentOptionPrefix}{option.chapterNumber}. {option.title}
 							</option>
 						{/each}
 					</select>
 					<p class="text-[11px] text-muted-foreground">
-						{strings.admin.chapterParentHint}
+						{adminStrings.chapterParentHint}
 					</p>
 					<div class="space-y-1.5">
 						<Label for="chapter-part-order" class="text-xs"
-							>{strings.admin.chapterPartOrderLabel}</Label
+							>{adminStrings.chapterPartOrderLabel}</Label
 						>
 						<Input
 							id="chapter-part-order"
@@ -499,7 +499,7 @@
 							class="font-mono text-xs"
 						/>
 						<p class="text-[11px] text-muted-foreground">
-							{strings.admin.chapterPartOrderHint}
+							{adminStrings.chapterPartOrderHint}
 						</p>
 					</div>
 				</div>
@@ -508,23 +508,23 @@
 			<label
 				class="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/20 p-3 text-xs"
 			>
-				<span class="font-medium">{strings.admin.chapterPublishedLabel}</span>
-				<Switch bind:checked={published} aria-label={strings.admin.chapterPublishedAria} />
+				<span class="font-medium">{adminStrings.chapterPublishedLabel}</span>
+				<Switch bind:checked={published} aria-label={adminStrings.chapterPublishedAria} />
 			</label>
 
 			<div class="space-y-3 rounded-lg border border-border/50 bg-muted/20 p-3">
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<p class="text-xs font-semibold">{strings.admin.chapterCurrentAudioTitle}</p>
+					<p class="text-xs font-semibold">{adminStrings.chapterCurrentAudioTitle}</p>
 					<div
 						class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground"
 					>
 						<span>
 							{#if detectingDuration}
-								{strings.admin.chapterDetectingDuration}
+								{adminStrings.chapterDetectingDuration}
 							{:else if durationValue > 0}
 								{formatDuration(durationValue)}
 							{:else}
-								{strings.admin.chapterDurationUnknown}
+								{adminStrings.chapterDurationUnknown}
 							{/if}
 						</span>
 						{#if audioSizeBytesValue && audioSizeBytesValue > 0}
@@ -542,10 +542,10 @@
 										durationValue = seconds;
 										notifyAutosave(chapterFormEl);
 									})}
-								title={strings.admin.chapterRecalculateTitle}
+								title={adminStrings.chapterRecalculateTitle}
 							>
 								<RefreshCw class="h-3 w-3 {detectingDuration ? 'animate-spin' : ''}" />
-								{strings.admin.chapterRecalculateBtn}
+								{adminStrings.chapterRecalculateBtn}
 							</Button>
 						{/if}
 					</div>
@@ -557,7 +557,7 @@
 						controls
 						preload="none"
 						src={audioPreview}
-						aria-label={strings.admin.chapterCurrentAudioAria}
+						aria-label={adminStrings.chapterCurrentAudioAria}
 					></audio>
 					<p class="truncate font-mono text-[11px] text-muted-foreground">
 						{fileName(audioUrlValue)}
@@ -576,9 +576,7 @@
 						onclick={() => (chapterAudioPickerOpen = true)}
 					>
 						<FolderOpen class="h-3.5 w-3.5" />
-						{audioUrlValue
-							? strings.admin.chapterReplaceAudioR2
-							: strings.admin.chapterSelectAudioR2}
+						{audioUrlValue ? adminStrings.chapterReplaceAudioR2 : adminStrings.chapterSelectAudioR2}
 					</Button>
 					{#if audioUrlValue}
 						<Button
@@ -589,12 +587,12 @@
 								audioUrlValue = '';
 								audioSizeBytesValue = null;
 								notifyAutosave(chapterFormEl);
-							}}>{strings.admin.chapterRemoveAudioBtn}</Button
+							}}>{adminStrings.chapterRemoveAudioBtn}</Button
 						>
 					{/if}
 				</div>
 				<p class="text-[11px] text-muted-foreground">
-					{strings.admin.chapterAudioRequiredHint}
+					{adminStrings.chapterAudioRequiredHint}
 				</p>
 			</div>
 
@@ -609,7 +607,7 @@
 			{:else}
 				<div class="flex flex-wrap items-center gap-2">
 					<Button type="submit" disabled={pendingSave}>
-						{pendingSave ? strings.admin.bookCreating : strings.admin.chapterCreateBtn}
+						{pendingSave ? adminStrings.bookCreating : adminStrings.chapterCreateBtn}
 					</Button>
 					<Button type="button" variant="outline" onclick={close}>
 						{strings.common.cancel}
@@ -622,7 +620,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-1.5 text-xs font-semibold">
 					<Send class="h-3.5 w-3.5 text-sky-500" />
-					<span>{strings.admin.chapterTelegramAnnouncementTitle}</span>
+					<span>{adminStrings.chapterTelegramAnnouncementTitle}</span>
 				</div>
 				<Button
 					type="button"
@@ -631,8 +629,8 @@
 					onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
 				>
 					{showTelegramBuilder
-						? strings.admin.chapterTelegramHideBtn
-						: strings.admin.chapterTelegramBuildBtn}
+						? adminStrings.chapterTelegramHideBtn
+						: adminStrings.chapterTelegramBuildBtn}
 				</Button>
 			</div>
 			{#if showTelegramBuilder}
@@ -654,10 +652,10 @@
 					>
 						{#if copiedTelegram}
 							<Check class="h-3.5 w-3.5 text-emerald-500" />
-							{strings.admin.chapterTelegramCopiedBtn}
+							{adminStrings.chapterTelegramCopiedBtn}
 						{:else}
 							<Copy class="h-3.5 w-3.5" />
-							{strings.admin.chapterTelegramCopyBtn}
+							{adminStrings.chapterTelegramCopyBtn}
 						{/if}
 					</Button>
 					{#if customTelegramText !== null}
@@ -667,7 +665,7 @@
 							variant="ghost"
 							onclick={() => (customTelegramText = null)}
 						>
-							{strings.admin.chapterTelegramResetBtn}
+							{adminStrings.chapterTelegramResetBtn}
 						</Button>
 					{/if}
 				</div>
@@ -680,11 +678,11 @@
 					<div>
 						<p class="flex items-center gap-1.5 text-sm font-semibold">
 							<Archive class="h-4 w-4 text-amber-500" />
-							{strings.admin.chapterArchiveTitle}
+							{adminStrings.chapterArchiveTitle}
 							<span class="font-mono text-xs text-muted-foreground">({tracks.length})</span>
 						</p>
 						<p class="mt-0.5 text-[11px] text-muted-foreground">
-							{strings.admin.chapterArchiveHint}
+							{adminStrings.chapterArchiveHint}
 						</p>
 					</div>
 					<Button
@@ -695,10 +693,10 @@
 					>
 						{#if showArchiveForm}
 							<X class="h-3.5 w-3.5" />
-							{strings.admin.chapterArchiveHideForm}
+							{adminStrings.chapterArchiveHideForm}
 						{:else}
 							<Plus class="h-3.5 w-3.5" />
-							{strings.admin.chapterArchiveAddVersionBtn}
+							{adminStrings.chapterArchiveAddVersionBtn}
 						{/if}
 					</Button>
 				</div>
@@ -717,7 +715,7 @@
 					<p
 						class="rounded-lg border border-dashed border-border/60 px-3 py-5 text-center text-xs text-muted-foreground"
 					>
-						{strings.admin.chapterArchiveEmpty}
+						{adminStrings.chapterArchiveEmpty}
 					</p>
 				{:else}
 					<ul class="space-y-3">
@@ -740,12 +738,12 @@
 													variant="outline"
 													class="text-[10px] text-amber-600 dark:text-amber-400"
 												>
-													{strings.admin.chapterArchiveCombinedBadge}
+													{adminStrings.chapterArchiveCombinedBadge}
 												</Badge>
 											{/if}
 											{#if isSameFile}
 												<Badge variant="outline" class="text-[10px]"
-													>{strings.admin.chapterArchiveSameFileBadge}</Badge
+													>{adminStrings.chapterArchiveSameFileBadge}</Badge
 												>
 											{/if}
 										</div>
@@ -756,7 +754,7 @@
 												· {formatBytes(track.audioSizeBytes)}
 											{/if}
 											{#if track.createdAt}
-												{strings.admin.chapterArchiveAddedAtPrefix}{formatDate(track.createdAt)}
+												{adminStrings.chapterArchiveAddedAtPrefix}{formatDate(track.createdAt)}
 											{/if}
 										</p>
 									</div>
@@ -770,7 +768,7 @@
 											>
 												<input type="hidden" name="id" value={track.id} />
 												<Button type="submit" size="xs" disabled={archivePending}
-													>{strings.admin.chapterArchivePromoteConfirmYes}</Button
+													>{adminStrings.chapterArchivePromoteConfirmYes}</Button
 												>
 												<Button
 													type="button"
@@ -778,7 +776,7 @@
 													variant="ghost"
 													onclick={() => (promoteConfirmId = null)}
 												>
-													{strings.admin.chapterArchivePromoteConfirmNo}
+													{adminStrings.chapterArchivePromoteConfirmNo}
 												</Button>
 											</form>
 										{:else}
@@ -791,7 +789,7 @@
 												onclick={() => (promoteConfirmId = track.id)}
 											>
 												<ArrowUpToLine class="h-3.5 w-3.5" />
-												{strings.admin.chapterArchivePromoteBtn}
+												{adminStrings.chapterArchivePromoteBtn}
 											</Button>
 										{/if}
 
@@ -811,7 +809,7 @@
 														bind:checked={deleteConfirmChecked}
 														class="h-3.5 w-3.5 rounded border-input accent-destructive"
 													/>
-													{strings.admin.chapterArchiveDeleteConfirmCheck}
+													{adminStrings.chapterArchiveDeleteConfirmCheck}
 												</label>
 												<div class="flex items-center gap-1">
 													<Button
@@ -840,8 +838,8 @@
 												size="icon-sm"
 												variant="ghost"
 												class="text-muted-foreground hover:text-destructive"
-												title={strings.admin.chapterArchiveDeleteTitle}
-												aria-label={strings.admin.chapterArchiveDeleteAriaPrefix + track.title}
+												title={adminStrings.chapterArchiveDeleteTitle}
+												aria-label={adminStrings.chapterArchiveDeleteAriaPrefix + track.title}
 												disabled={archivePending}
 												onclick={() => {
 													deleteConfirmId = track.id;
@@ -859,7 +857,7 @@
 										controls
 										preload="none"
 										src={resolveMediaUrl(track.audioUrl)}
-										aria-label={strings.admin.chapterArchiveAudioAriaPrefix + track.title}
+										aria-label={adminStrings.chapterArchiveAudioAriaPrefix + track.title}
 									></audio>
 								</div>
 							</li>
@@ -869,7 +867,7 @@
 
 				{#if showArchiveForm}
 					<div class="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
-						<p class="text-sm font-semibold">{strings.admin.chapterArchiveAddFormTitle}</p>
+						<p class="text-sm font-semibold">{adminStrings.chapterArchiveAddFormTitle}</p>
 						<form
 							method="POST"
 							action="?/audioAdd"
@@ -883,7 +881,7 @@
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div class="space-y-1.5 sm:col-span-2">
 									<Label for="archive-title" class="text-xs"
-										>{strings.admin.chapterArchiveTitleLabel}</Label
+										>{adminStrings.chapterArchiveTitleLabel}</Label
 									>
 									<Input
 										id="archive-title"
@@ -895,13 +893,13 @@
 								</div>
 								<div class="space-y-1.5 sm:col-span-2">
 									<Label for="archive-version" class="text-xs"
-										>{strings.admin.chapterArchiveKindLabel}</Label
+										>{adminStrings.chapterArchiveKindLabel}</Label
 									>
 									{#if versionOptions.length < 3}
 										<div
 											class="flex flex-wrap gap-1 rounded-md border border-input bg-muted/40 p-0.5"
 											role="group"
-											aria-label={strings.admin.chapterArchiveKindLabel}
+											aria-label={adminStrings.chapterArchiveKindLabel}
 										>
 											{#each versionOptions as option (option.id)}
 												<button
@@ -933,7 +931,7 @@
 								</div>
 								<div class="space-y-1.5">
 									<Label for="archive-start" class="text-xs"
-										>{strings.admin.chapterArchiveStartLabel}</Label
+										>{adminStrings.chapterArchiveStartLabel}</Label
 									>
 									<Input
 										id="archive-start"
@@ -947,7 +945,7 @@
 								</div>
 								<div class="space-y-1.5">
 									<Label for="archive-end" class="text-xs"
-										>{strings.admin.chapterArchiveEndLabel}</Label
+										>{adminStrings.chapterArchiveEndLabel}</Label
 									>
 									<Input
 										id="archive-end"
@@ -971,8 +969,8 @@
 										>
 											<FolderOpen class="h-3.5 w-3.5" />
 											{archiveAudioUrl
-												? strings.admin.chapterReplaceAudioR2
-												: strings.admin.chapterSelectAudioR2}
+												? adminStrings.chapterReplaceAudioR2
+												: adminStrings.chapterSelectAudioR2}
 										</Button>
 										{#if archiveAudioUrl}
 											<Button
@@ -983,21 +981,21 @@
 													archiveAudioUrl = '';
 													archiveAudioSizeBytes = chapter.audioSizeBytes ?? null;
 													archiveDurationValue = chapter.durationSeconds;
-												}}>{strings.admin.chapterRemoveAudioBtn}</Button
+												}}>{adminStrings.chapterRemoveAudioBtn}</Button
 											>
 										{/if}
 									</div>
 									<p class="text-[11px] text-muted-foreground">
 										{archiveAudioUrl
 											? `${fileName(archiveAudioUrl)} · ${formatDuration(archiveDurationValue)}${archiveAudioSizeBytes ? ' · ' + formatBytes(archiveAudioSizeBytes) : ''}`
-											: `${strings.admin.chapterArchiveUseCurrentHintPrefix}${formatDuration(chapter.durationSeconds)})`}
+											: `${adminStrings.chapterArchiveUseCurrentHintPrefix}${formatDuration(chapter.durationSeconds)})`}
 									</p>
 								</div>
 							</div>
 							<div class="flex items-center gap-2">
 								<Button type="submit" size="sm" class="gap-1.5" disabled={archivePending}>
 									<Upload class="h-3.5 w-3.5" />
-									{archivePending ? strings.common.saving : strings.admin.chapterArchiveSaveBtn}
+									{archivePending ? strings.common.saving : adminStrings.chapterArchiveSaveBtn}
 								</Button>
 								<Button
 									type="button"

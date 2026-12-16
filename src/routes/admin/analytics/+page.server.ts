@@ -70,40 +70,104 @@ export const load: PageServerLoad = async ({ locals }) => {
 				)
 			: undefined;
 
-	// 1. Overall Aggregates
-	const [totals] = await db
-		.select({
-			totalSeconds: sum(dailyListeningStats.totalSeconds),
-			totalSessions: sum(dailyListeningStats.sessionsCount)
-		})
-		.from(dailyListeningStats)
-		.where(visibleDaily);
-
-	const [uniqueListenersCount] = await db
-		.select({
-			count: count(sql`DISTINCT ${listeningSessions.userId}`)
-		})
-		.from(listeningSessions)
-		.where(and(isNotNull(listeningSessions.userId), visibleSessions));
+	const [
+		[totals],
+		[uniqueListenersCount],
+		dailyRows,
+		topBooksRows,
+		topChaptersRows,
+		recentSessionRows,
+		revenue
+	] = await Promise.all([
+		db
+			.select({
+				totalSeconds: sum(dailyListeningStats.totalSeconds),
+				totalSessions: sum(dailyListeningStats.sessionsCount)
+			})
+			.from(dailyListeningStats)
+			.where(visibleDaily),
+		db
+			.select({
+				count: count(sql`DISTINCT ${listeningSessions.userId}`)
+			})
+			.from(listeningSessions)
+			.where(and(isNotNull(listeningSessions.userId), visibleSessions)),
+		db
+			.select({
+				date: dailyListeningStats.date,
+				totalSeconds: sum(dailyListeningStats.totalSeconds),
+				sessionsCount: sum(dailyListeningStats.sessionsCount)
+			})
+			.from(dailyListeningStats)
+			.where(visibleDaily)
+			.groupBy(dailyListeningStats.date)
+			.orderBy(desc(dailyListeningStats.date))
+			.limit(30),
+		db
+			.select({
+				bookId: books.id,
+				title: books.title,
+				coverUrl: books.coverUrl,
+				totalSeconds: sum(dailyListeningStats.totalSeconds),
+				sessionsCount: sum(dailyListeningStats.sessionsCount)
+			})
+			.from(dailyListeningStats)
+			.where(visibleDaily)
+			.innerJoin(books, eq(dailyListeningStats.bookId, books.id))
+			.groupBy(books.id, books.title, books.coverUrl)
+			.orderBy(desc(sum(dailyListeningStats.totalSeconds)))
+			.limit(5),
+		db
+			.select({
+				chapterId: chapters.id,
+				chapterTitle: chapters.title,
+				chapterNumber: chapters.chapterNumber,
+				versionId: dailyListeningStats.versionId,
+				volumeTitle: volumes.title,
+				bookTitle: books.title,
+				totalSeconds: sum(dailyListeningStats.totalSeconds),
+				sessionsCount: sum(dailyListeningStats.sessionsCount)
+			})
+			.from(dailyListeningStats)
+			.where(visibleDaily)
+			.innerJoin(chapters, eq(dailyListeningStats.chapterId, chapters.id))
+			.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
+			.leftJoin(books, eq(volumes.bookId, books.id))
+			.groupBy(
+				chapters.id,
+				chapters.title,
+				chapters.chapterNumber,
+				dailyListeningStats.versionId,
+				volumes.title,
+				books.title
+			)
+			.orderBy(desc(sum(dailyListeningStats.totalSeconds)))
+			.limit(5),
+		db
+			.select({
+				id: listeningSessions.id,
+				listenedSeconds: listeningSessions.listenedSeconds,
+				startedAt: listeningSessions.startedAt,
+				chapterTitle: chapters.title,
+				versionId: listeningSessions.versionId,
+				bookTitle: books.title,
+				userName: userTable.name
+			})
+			.from(listeningSessions)
+			.leftJoin(chapters, eq(listeningSessions.chapterId, chapters.id))
+			.leftJoin(books, eq(listeningSessions.bookId, books.id))
+			.leftJoin(userTable, eq(listeningSessions.userId, userTable.id))
+			.where(visibleSessions)
+			.orderBy(desc(listeningSessions.startedAt))
+			.limit(10),
+		getRevenueSummary()
+	]);
 
 	const totalSeconds = Number(totals?.totalSeconds) || 0;
 	const totalSessions = Number(totals?.totalSessions) || 0;
 	const totalHours = Number((totalSeconds / 3600).toFixed(1));
 	const uniqueListeners = Number(uniqueListenersCount?.count) || 0;
 	const formattedTotalTime = formatListeningDuration(totalSeconds).formatted;
-
-	// 2. Daily breakdown for past 14-30 days
-	const dailyRows = await db
-		.select({
-			date: dailyListeningStats.date,
-			totalSeconds: sum(dailyListeningStats.totalSeconds),
-			sessionsCount: sum(dailyListeningStats.sessionsCount)
-		})
-		.from(dailyListeningStats)
-		.where(visibleDaily)
-		.groupBy(dailyListeningStats.date)
-		.orderBy(desc(dailyListeningStats.date))
-		.limit(30);
 
 	const dailyBreakdown = padDailyBreakdown(
 		dailyRows.map((row) => ({
@@ -113,22 +177,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		})),
 		30
 	);
-
-	// 3. Top Books
-	const topBooksRows = await db
-		.select({
-			bookId: books.id,
-			title: books.title,
-			coverUrl: books.coverUrl,
-			totalSeconds: sum(dailyListeningStats.totalSeconds),
-			sessionsCount: sum(dailyListeningStats.sessionsCount)
-		})
-		.from(dailyListeningStats)
-		.where(visibleDaily)
-		.innerJoin(books, eq(dailyListeningStats.bookId, books.id))
-		.groupBy(books.id, books.title, books.coverUrl)
-		.orderBy(desc(sum(dailyListeningStats.totalSeconds)))
-		.limit(5);
 
 	const topBooks = topBooksRows.map((b) => {
 		const secs = Number(b.totalSeconds) || 0;
@@ -142,34 +190,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 			formattedDuration: formatListeningDuration(secs).formatted
 		};
 	});
-
-	// 4. Top Chapters
-	const topChaptersRows = await db
-		.select({
-			chapterId: chapters.id,
-			chapterTitle: chapters.title,
-			chapterNumber: chapters.chapterNumber,
-			versionId: dailyListeningStats.versionId,
-			volumeTitle: volumes.title,
-			bookTitle: books.title,
-			totalSeconds: sum(dailyListeningStats.totalSeconds),
-			sessionsCount: sum(dailyListeningStats.sessionsCount)
-		})
-		.from(dailyListeningStats)
-		.where(visibleDaily)
-		.innerJoin(chapters, eq(dailyListeningStats.chapterId, chapters.id))
-		.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
-		.leftJoin(books, eq(volumes.bookId, books.id))
-		.groupBy(
-			chapters.id,
-			chapters.title,
-			chapters.chapterNumber,
-			dailyListeningStats.versionId,
-			volumes.title,
-			books.title
-		)
-		.orderBy(desc(sum(dailyListeningStats.totalSeconds)))
-		.limit(5);
 
 	const topChapters = topChaptersRows.map((ch) => {
 		const secs = Number(ch.totalSeconds) || 0;
@@ -186,25 +206,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	});
 
-	// 5. Recent Sessions
-	const recentSessionRows = await db
-		.select({
-			id: listeningSessions.id,
-			listenedSeconds: listeningSessions.listenedSeconds,
-			startedAt: listeningSessions.startedAt,
-			chapterTitle: chapters.title,
-			versionId: listeningSessions.versionId,
-			bookTitle: books.title,
-			userName: userTable.name
-		})
-		.from(listeningSessions)
-		.leftJoin(chapters, eq(listeningSessions.chapterId, chapters.id))
-		.leftJoin(books, eq(listeningSessions.bookId, books.id))
-		.leftJoin(userTable, eq(listeningSessions.userId, userTable.id))
-		.where(visibleSessions)
-		.orderBy(desc(listeningSessions.startedAt))
-		.limit(10);
-
 	const recentSessions = recentSessionRows.map((s) => ({
 		id: s.id,
 		listenedSeconds: s.listenedSeconds,
@@ -215,8 +216,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		bookTitle: s.bookTitle ?? 'Неизвестная книга',
 		user: s.userName || 'Гость'
 	}));
-
-	const revenue = await getRevenueSummary();
 
 	const isUmamiConfigured = Boolean(
 		publicEnv.PUBLIC_UMAMI_WEBSITE_ID ||

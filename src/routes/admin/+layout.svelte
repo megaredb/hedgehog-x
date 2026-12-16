@@ -15,7 +15,7 @@
 		CardContent
 	} from '$lib/components/ui/card';
 	import { Badge } from '$lib/components/ui/badge';
-	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import {
 		ShieldAlert,
 		BookOpen,
@@ -44,20 +44,20 @@
 		if (page.url.pathname.startsWith('/admin/content')) return;
 		const payload = form as { success?: boolean; error?: string; message?: string };
 		if (payload.error) adminToast.error(payload.error);
-		else if (payload.success) adminToast.success(payload.message ?? strings.admin.savedToast);
+		else if (payload.success) adminToast.success(payload.message ?? adminStrings.savedToast);
 	});
 
 	const navItems = [
-		{ href: '/admin', label: strings.admin.navOverview, icon: LayoutDashboard },
-		{ href: '/admin/content', label: strings.admin.navContent, icon: BookOpen },
+		{ href: '/admin', label: adminStrings.navOverview, icon: LayoutDashboard },
+		{ href: '/admin/content', label: adminStrings.navContent, icon: BookOpen },
 		{ href: '/admin/media', label: 'Медиатека', icon: Image },
 		{ href: '/admin/moments', label: 'Моменты', icon: Clock },
-		{ href: '/admin/broadcasts', label: strings.admin.navBroadcasts, icon: Radio },
-		{ href: '/admin/subscriptions', label: strings.admin.navSubscriptions, icon: Wallet },
-		{ href: '/admin/users', label: strings.admin.navUsers, icon: Users },
-		{ href: '/admin/analytics', label: strings.admin.navAnalytics, icon: ChartColumn },
-		{ href: '/admin/errors', label: strings.admin.navErrors, icon: Bug },
-		{ href: '/admin/site', label: strings.admin.navSite, icon: Globe }
+		{ href: '/admin/broadcasts', label: adminStrings.navBroadcasts, icon: Radio },
+		{ href: '/admin/subscriptions', label: adminStrings.navSubscriptions, icon: Wallet },
+		{ href: '/admin/users', label: adminStrings.navUsers, icon: Users },
+		{ href: '/admin/analytics', label: adminStrings.navAnalytics, icon: ChartColumn },
+		{ href: '/admin/errors', label: adminStrings.navErrors, icon: Bug },
+		{ href: '/admin/site', label: adminStrings.navSite, icon: Globe }
 	] as const;
 
 	let navEl = $state<HTMLElement | null>(null);
@@ -124,17 +124,17 @@
 					>
 						<ShieldAlert class="h-7 w-7" />
 					</div>
-					<CardTitle class="text-xl">{strings.admin.accessRestrictedTitle}</CardTitle>
-					<CardDescription>{strings.admin.accessRestrictedDesc}</CardDescription>
+					<CardTitle class="text-xl">{adminStrings.accessRestrictedTitle}</CardTitle>
+					<CardDescription>{adminStrings.accessRestrictedDesc}</CardDescription>
 				</CardHeader>
 				<CardContent class="space-y-4">
 					<p class="text-center text-xs text-muted-foreground">
-						{strings.admin.accessRestrictedHint}
+						{adminStrings.accessRestrictedHint}
 					</p>
 
 					<Button variant="outline" href="/" class="w-full gap-2">
 						<ArrowLeft class="h-4 w-4" />
-						{strings.admin.returnHomeBtn}
+						{adminStrings.returnHomeBtn}
 					</Button>
 				</CardContent>
 			</Card>
@@ -154,14 +154,14 @@
 						</Badge>
 					{:else}
 						<Badge variant="destructive" class="shrink-0 px-2 py-0.5 text-[11px]">
-							{strings.admin.r2NotConfigured}
+							{adminStrings.r2NotConfigured}
 						</Badge>
 					{/if}
 				</div>
 
 				<Button href="/" variant="outline" size="sm" class="h-7 shrink-0 gap-1.5 px-2.5 text-xs">
 					<ArrowLeft class="h-3.5 w-3.5" />
-					<span>{strings.admin.toSiteBtn}</span>
+					<span>{adminStrings.toSiteBtn}</span>
 				</Button>
 			</div>
 		</header>
@@ -174,7 +174,7 @@
 				<div class="relative min-w-0 flex-1">
 					<nav
 						bind:this={navEl}
-						aria-label={strings.admin.sectionsAria}
+						aria-label={adminStrings.sectionsAria}
 						onscroll={updateNavOverflow}
 						class="flex items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5"
 					>
@@ -217,9 +217,9 @@
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger
 							class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-							aria-label={strings.admin.allSectionsAria}
+							aria-label={adminStrings.allSectionsAria}
 						>
-							<span>{strings.admin.moreBtn}</span>
+							<span>{adminStrings.moreBtn}</span>
 							<ChevronDown class="h-3.5 w-3.5" />
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content align="end" class="w-48">

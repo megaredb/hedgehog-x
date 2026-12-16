@@ -10,6 +10,7 @@
 	} from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import {
 		BookOpen,
 		Layers,
@@ -25,49 +26,49 @@
 
 	const stats = $derived([
 		{
-			label: strings.admin.statBooks,
+			label: adminStrings.statBooks,
 			count: data.counts.books,
-			subtext: strings.admin.statBooksSub,
+			subtext: adminStrings.statBooksSub,
 			icon: BookOpen,
 			href: '/admin/content',
 			color: 'text-blue-500'
 		},
 		{
-			label: strings.admin.statVolumes,
+			label: adminStrings.statVolumes,
 			count: data.counts.volumes,
-			subtext: strings.admin.statVolumesSub,
+			subtext: adminStrings.statVolumesSub,
 			icon: Layers,
 			href: '/admin/content?tab=volume',
 			color: 'text-amber-500'
 		},
 		{
-			label: strings.admin.statChapters,
+			label: adminStrings.statChapters,
 			count: data.counts.chapters,
-			subtext: strings.admin.statChaptersSub,
+			subtext: adminStrings.statChaptersSub,
 			icon: Disc3,
 			href: '/admin/content?tab=chapters',
 			color: 'text-purple-500'
 		},
 		{
-			label: strings.admin.statIllustrations,
+			label: adminStrings.statIllustrations,
 			count: data.counts.illustrations,
-			subtext: strings.admin.statIllustrationsSub,
+			subtext: adminStrings.statIllustrationsSub,
 			icon: ImageIcon,
 			href: '/admin/content?tab=illustrations',
 			color: 'text-emerald-500'
 		},
 		{
-			label: strings.admin.statListeners,
+			label: adminStrings.statListeners,
 			count: data.counts.users,
-			subtext: strings.admin.statListenersSub,
+			subtext: adminStrings.statListenersSub,
 			icon: Users,
 			href: '/admin/users',
 			color: 'text-rose-500'
 		},
 		{
-			label: strings.admin.statSubscribers,
+			label: adminStrings.statSubscribers,
 			count: data.counts.subscribers,
-			subtext: strings.admin.statSubscribersSub,
+			subtext: adminStrings.statSubscribersSub,
 			icon: Crown,
 			href: '/admin/users',
 			color: 'text-emerald-500'
@@ -75,13 +76,13 @@
 	]);
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.navOverview)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.navOverview)}</title></svelte:head>
 
 <div class="space-y-8">
 	<div>
-		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{strings.admin.overviewHeading}</h1>
+		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.overviewHeading}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			{strings.admin.overviewSubtitle}
+			{adminStrings.overviewSubtitle}
 		</p>
 	</div>
 
@@ -116,14 +117,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<BookOpen class="h-4 w-4 text-blue-500" />
-					{strings.admin.addBookTitle}
+					{adminStrings.addBookTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">{strings.admin.addBookDesc}</CardDescription>
+				<CardDescription class="text-xs">{adminStrings.addBookDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=book" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					{strings.admin.createBookBtn}
+					{adminStrings.createBookBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -132,14 +133,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Layers class="h-4 w-4 text-amber-500" />
-					{strings.admin.addVolumeTitle}
+					{adminStrings.addVolumeTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">{strings.admin.addVolumeDesc}</CardDescription>
+				<CardDescription class="text-xs">{adminStrings.addVolumeDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=volume" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					{strings.admin.createVolumeBtn}
+					{adminStrings.createVolumeBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -148,14 +149,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Disc3 class="h-4 w-4 text-purple-500" />
-					{strings.admin.uploadChapterTitle}
+					{adminStrings.uploadChapterTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">{strings.admin.uploadChapterDesc}</CardDescription>
+				<CardDescription class="text-xs">{adminStrings.uploadChapterDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=chapter" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					{strings.admin.uploadChapterTitle}
+					{adminStrings.uploadChapterTitle}
 				</Button>
 			</CardContent>
 		</Card>
@@ -164,14 +165,14 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<ImageIcon class="h-4 w-4 text-emerald-500" />
-					{strings.admin.illustrationTitle}
+					{adminStrings.illustrationTitle}
 				</CardTitle>
-				<CardDescription class="text-xs">{strings.admin.illustrationDesc}</CardDescription>
+				<CardDescription class="text-xs">{adminStrings.illustrationDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<Button href="/admin/content?new=illustration" size="sm" class="w-full gap-1.5">
 					<Plus class="h-4 w-4" />
-					{strings.admin.uploadArtBtn}
+					{adminStrings.uploadArtBtn}
 				</Button>
 			</CardContent>
 		</Card>
@@ -181,8 +182,8 @@
 	<Card class="border-border/50">
 		<CardHeader class="flex flex-row items-center justify-between pb-3">
 			<div>
-				<CardTitle class="text-lg">{strings.admin.recentBooksTitle}</CardTitle>
-				<CardDescription class="text-xs">{strings.admin.recentBooksDesc}</CardDescription>
+				<CardTitle class="text-lg">{adminStrings.recentBooksTitle}</CardTitle>
+				<CardDescription class="text-xs">{adminStrings.recentBooksDesc}</CardDescription>
 			</div>
 			<Button href="/admin/content" variant="ghost" size="sm" class="gap-1 text-xs">
 				{strings.common.allBooks}
@@ -192,7 +193,7 @@
 		<CardContent>
 			{#if data.recentBooks.length === 0}
 				<div class="py-8 text-center text-sm text-muted-foreground">
-					{strings.admin.recentBooksEmpty}
+					{adminStrings.recentBooksEmpty}
 				</div>
 			{:else}
 				<div class="divide-y divide-border/40">
@@ -213,7 +214,7 @@
 								<div class="min-w-0">
 									<p class="truncate text-sm font-medium">{book.title}</p>
 									<p class="truncate text-xs text-muted-foreground">
-										{book.description || strings.admin.noDescription}
+										{book.description || adminStrings.noDescription}
 									</p>
 								</div>
 							</div>
@@ -222,7 +223,7 @@
 									{strings.common.edit}
 								</Button>
 								<Button href="/books/{book.id}" variant="ghost" size="sm"
-									>{strings.admin.previewBtn}</Button
+									>{adminStrings.previewBtn}</Button
 								>
 							</div>
 						</div>

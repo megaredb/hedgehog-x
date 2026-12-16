@@ -3,32 +3,13 @@ import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import { hasBroadcastAccess } from '$lib/server/broadcasts';
 import { fetchLinkPreview, isAllowedPreviewUrl } from '$lib/server/og-preview';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 20;
-const RATE_MAX_BUCKETS = 2_000;
-const userRateBuckets = new Map<string, { count: number; resetAt: number }>();
+const previewRateLimiter = createRateLimiter(20, 60_000, { maxEntries: 2_000 });
 
 function allowUserPreview(userId: string): boolean {
-	const now = Date.now();
-	const current = userRateBuckets.get(userId);
-	if (!current || current.resetAt <= now) {
-		if (userRateBuckets.size >= RATE_MAX_BUCKETS) {
-			for (const [key, bucket] of userRateBuckets) {
-				if (bucket.resetAt <= now) userRateBuckets.delete(key);
-			}
-			while (userRateBuckets.size >= RATE_MAX_BUCKETS) {
-				const oldest = userRateBuckets.keys().next().value;
-				if (oldest === undefined) break;
-				userRateBuckets.delete(oldest);
-			}
-		}
-		userRateBuckets.set(userId, { count: 1, resetAt: now + RATE_WINDOW_MS });
-		return true;
-	}
-	current.count += 1;
-	return current.count <= RATE_MAX_REQUESTS;
+	return previewRateLimiter.allow(userId);
 }
 
 function parseHostname(raw: string | undefined): string | null {

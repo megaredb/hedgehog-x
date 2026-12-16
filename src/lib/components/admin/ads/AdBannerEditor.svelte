@@ -3,7 +3,7 @@
 	import type { CustomAdBanner } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { notifyAutosave } from '$lib/actions/autosave';
-	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		banner: CustomAdBanner;
@@ -72,7 +72,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title={strings.admin.adBannerReplaceVideo}
+								title={adminStrings.adBannerReplaceVideo}
 								onclick={() => onPickMedia('video')}
 							>
 								<Upload class="h-3.5 w-3.5" />
@@ -80,7 +80,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title={strings.admin.adBannerDeleteVideo}
+								title={adminStrings.adBannerDeleteVideo}
 								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
@@ -102,7 +102,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title={strings.admin.adBannerReplaceImage}
+								title={adminStrings.adBannerReplaceImage}
 								onclick={() => onPickMedia('image')}
 							>
 								<Upload class="h-3.5 w-3.5" />
@@ -110,7 +110,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title={strings.admin.adBannerDeleteImage}
+								title={adminStrings.adBannerDeleteImage}
 								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
@@ -125,7 +125,7 @@
 							onclick={() => onPickMedia('image')}
 						>
 							<ImageIcon class="h-4 w-4" />
-							{strings.admin.adBannerPickImageGif}
+							{adminStrings.adBannerPickImageGif}
 						</button>
 						<button
 							type="button"
@@ -133,7 +133,7 @@
 							onclick={() => onPickMedia('video')}
 						>
 							<Video class="h-3.5 w-3.5" />
-							{strings.admin.adBannerPickVideo}
+							{adminStrings.adBannerPickVideo}
 						</button>
 					</div>
 				{/if}
@@ -143,25 +143,24 @@
 						<span
 							class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 						>
-							{strings.admin.adBannerBadge}
+							{adminStrings.adBannerBadge}
 						</span>
-						<span class="text-[11px] text-muted-foreground"
-							>{strings.admin.adBannerHideWithSub}</span
+						<span class="text-[11px] text-muted-foreground">{adminStrings.adBannerHideWithSub}</span
 						>
 					</div>
 					<h3
 						contenteditable="true"
-						data-placeholder={strings.admin.adBannerTitlePlaceholder}
+						data-placeholder={adminStrings.adBannerTitlePlaceholder}
 						use:editableText={banner.title}
 						oninput={(event) => commit('title', event)}
 						onblur={(event) => commit('title', event)}
 						class="text-base leading-snug font-bold text-foreground"
 					>
-						<span class="sr-only">{strings.admin.adBannerTitlePlaceholder}</span>
+						<span class="sr-only">{adminStrings.adBannerTitlePlaceholder}</span>
 					</h3>
 					<p
 						contenteditable="true"
-						data-placeholder={strings.admin.adBannerDescPlaceholder}
+						data-placeholder={adminStrings.adBannerDescPlaceholder}
 						use:editableText={banner.description}
 						oninput={(event) => commit('description', event)}
 						onblur={(event) => commit('description', event)}
@@ -173,7 +172,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<span
 					contenteditable="true"
-					data-placeholder={strings.admin.adBannerCtaPlaceholder}
+					data-placeholder={adminStrings.adBannerCtaPlaceholder}
 					use:editableText={banner.ctaLabel}
 					oninput={(event) => commit('ctaLabel', event)}
 					onblur={(event) => commit('ctaLabel', event)}
@@ -183,7 +182,7 @@
 					<Link2 class="h-3 w-3 shrink-0" />
 					<span
 						contenteditable="true"
-						data-placeholder={strings.admin.adBannerUrlPlaceholder}
+						data-placeholder={adminStrings.adBannerUrlPlaceholder}
 						use:editableText={banner.targetUrl}
 						oninput={(event) => commit('targetUrl', event)}
 						onblur={(event) => commit('targetUrl', event)}
@@ -193,8 +192,7 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
-				<span class="text-[11px] text-muted-foreground"
-					>{strings.admin.adBannerBackgroundLabel}</span
+				<span class="text-[11px] text-muted-foreground">{adminStrings.adBannerBackgroundLabel}</span
 				>
 				{#each COLORS as color (color)}
 					<button
@@ -206,8 +204,8 @@
 							? `background: ${color}; border-color: ${color};`
 							: 'background: transparent;'}
 						aria-label={color
-							? strings.admin.adBannerAccentColorPrefix + color
-							: strings.admin.adBannerNoAccent}
+							? adminStrings.adBannerAccentColorPrefix + color
+							: adminStrings.adBannerNoAccent}
 						onclick={(event) => {
 							banner.accentColor = color;
 							notifyAutosave(event.currentTarget);
@@ -218,7 +216,7 @@
 		</div>
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		{strings.admin.adBannerEditHint}
+		{adminStrings.adBannerEditHint}
 	</p>
 </div>
 

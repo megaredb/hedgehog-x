@@ -9,6 +9,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
 import { recordAppError } from '$lib/server/error-logs';
 import { createLogger } from '$lib/logger';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import {
@@ -77,28 +78,18 @@ const MAX_PROFILE_REQUEST_BYTES = 16 * 1024 * 1024;
 const MAX_STATE_CHANGE_BYTES = 1024 * 1024;
 const UPLOAD_RATE_WINDOW_MS = 60_000;
 const UPLOAD_RATE_MAX = 30;
-const uploadRate = new Map<string, { count: number; resetAt: number }>();
+const uploadLimiter = createRateLimiter(UPLOAD_RATE_MAX, UPLOAD_RATE_WINDOW_MS, {
+	maxEntries: 1_000
+});
 
 function allowUpload(event: RequestEvent): boolean {
-	const now = Date.now();
 	let key = 'unknown';
 	try {
 		key = event.getClientAddress();
 	} catch {
 		// Keep the shared fallback bucket for non-HTTP test contexts.
 	}
-	const current = uploadRate.get(key);
-	if (!current || current.resetAt <= now) {
-		uploadRate.set(key, { count: 1, resetAt: now + UPLOAD_RATE_WINDOW_MS });
-		if (uploadRate.size > 1000) {
-			for (const [ip, bucket] of uploadRate) {
-				if (bucket.resetAt <= now) uploadRate.delete(ip);
-			}
-		}
-		return true;
-	}
-	current.count += 1;
-	return current.count <= UPLOAD_RATE_MAX;
+	return uploadLimiter.allow(key);
 }
 
 const PROTECTED_PAGES = new Set(['/history']);
@@ -165,7 +156,24 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 
 	if (!building) startCryptoDonationScanner();
 
-	const session = await auth.api.getSession({ headers: event.request.headers });
+	const cookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
+	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
+	const activeCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, event.url.hostname)
+		? rawCookieDomain
+		: undefined;
+
+	const skipSessionLookup =
+		pathname.startsWith('/api/media/') ||
+		pathname === '/api/books' ||
+		pathname.startsWith('/api/books/') ||
+		pathname === '/health' ||
+		pathname === '/robots.txt' ||
+		pathname === '/sitemap.xml' ||
+		pathname === '/tonconnect-manifest.json';
+
+	const session = skipSessionLookup
+		? null
+		: await auth.api.getSession({ headers: event.request.headers });
 
 	if (session) {
 		event.locals.session = session.session;
@@ -186,11 +194,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 					.delete(sessionTable)
 					.where(eq(sessionTable.userId, session.user.id))
 					.catch(() => {});
-				clearSessionCookies(
-					event.cookies,
-					normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX),
-					normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN)
-				);
+				clearSessionCookies(event.cookies, cookiePrefix, activeCookieDomain);
 				if (event.url.pathname.startsWith('/api/')) {
 					return json({ error: 'Аккаунт заблокирован' }, { status: 403 });
 				}
@@ -211,12 +215,6 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			throw redirect(303, `/auth?from=${encodeURIComponent(from)}`);
 		}
 	}
-
-	const cookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
-	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
-	const activeCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, event.url.hostname)
-		? rawCookieDomain
-		: undefined;
 
 	const wrappedResolve: Parameters<Handle>[0]['resolve'] = (ev, opts) =>
 		resolve(ev, {

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -174,7 +175,7 @@
 		const m = Math.floor((safe % 3600) / 60);
 		return h > 0
 			? `${h}:${String(m).padStart(2, '0')}`
-			: `${m} ${strings.admin.analyticsChartMinUnit}`;
+			: `${m} ${adminStrings.analyticsChartMinUnit}`;
 	}
 
 	const liveCount = $derived(data.broadcasts.filter((row) => row.kind === 'live').length);
@@ -197,15 +198,15 @@
 		const names = row.viewers.map((viewer) => viewer.name);
 		return names.length > 6
 			? names.slice(0, 6).join(', ') +
-					`${strings.admin.broadcastsMoreNamesPrefix}${names.length - 6}`
+					`${adminStrings.broadcastsMoreNamesPrefix}${names.length - 6}`
 			: names.join(', ');
 	}
 
 	function statusLabel(kind: string): string {
-		if (kind === 'live') return strings.admin.broadcastsStatusLive;
-		if (kind === 'published') return strings.admin.broadcastsStatusPublished;
-		if (kind === 'ended') return strings.admin.broadcastsStatusEnded;
-		return strings.admin.broadcastsStatusScheduled;
+		if (kind === 'live') return adminStrings.broadcastsStatusLive;
+		if (kind === 'published') return adminStrings.broadcastsStatusPublished;
+		if (kind === 'ended') return adminStrings.broadcastsStatusEnded;
+		return adminStrings.broadcastsStatusScheduled;
 	}
 
 	function statusClass(kind: string): string {
@@ -225,7 +226,7 @@
 	resetForm();
 </script>
 
-<svelte:head><title>{adminTitle(strings.admin.broadcastsTitle)}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.broadcastsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<Card class="border-border/60">
@@ -233,10 +234,10 @@
 			<div>
 				<CardTitle class="flex items-center gap-2 text-base">
 					<Eye class="h-4 w-4 text-primary" />
-					{strings.admin.broadcastsAccessTitle}
+					{adminStrings.broadcastsAccessTitle}
 				</CardTitle>
 				<CardDescription>
-					{strings.admin.broadcastsAccessDesc}
+					{adminStrings.broadcastsAccessDesc}
 				</CardDescription>
 			</div>
 			<AutosaveStatusPill status={accessStatus} />
@@ -267,40 +268,39 @@
 				/>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium">{strings.admin.broadcastsViewAllLabel}</span>
+						<span class="block text-sm font-medium">{adminStrings.broadcastsViewAllLabel}</span>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{strings.admin.broadcastsViewAllDesc}</span
+							>{adminStrings.broadcastsViewAllDesc}</span
 						>
 					</span>
 					<Switch
 						bind:checked={broadcastViewAll}
-						aria-label={strings.admin.broadcastsViewAllLabel}
+						aria-label={adminStrings.broadcastsViewAllLabel}
 					/>
 				</label>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium">{strings.admin.broadcastsCreateAllLabel}</span>
+						<span class="block text-sm font-medium">{adminStrings.broadcastsCreateAllLabel}</span>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{strings.admin.broadcastsCreateAllDesc}</span
+							>{adminStrings.broadcastsCreateAllDesc}</span
 						>
 					</span>
 					<Switch
 						bind:checked={broadcastCreateAll}
-						aria-label={strings.admin.broadcastsCreateAllLabel}
+						aria-label={adminStrings.broadcastsCreateAllLabel}
 					/>
 				</label>
 				<label class="flex items-start justify-between gap-4">
 					<span>
-						<span class="block text-sm font-medium"
-							>{strings.admin.broadcastsCoverUploadsLabel}</span
+						<span class="block text-sm font-medium">{adminStrings.broadcastsCoverUploadsLabel}</span
 						>
 						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{strings.admin.broadcastsCoverUploadsDesc}</span
+							>{adminStrings.broadcastsCoverUploadsDesc}</span
 						>
 					</span>
 					<Switch
 						bind:checked={broadcastCoverUploads}
-						aria-label={strings.admin.broadcastsCoverUploadsLabel}
+						aria-label={adminStrings.broadcastsCoverUploadsLabel}
 					/>
 				</label>
 			</form>
@@ -311,15 +311,15 @@
 		<div>
 			<div class="flex items-center gap-2">
 				<Radio class="h-5 w-5 text-primary" />
-				<h1 class="text-2xl font-bold tracking-tight">{strings.admin.broadcastsTitle}</h1>
+				<h1 class="text-2xl font-bold tracking-tight">{adminStrings.broadcastsTitle}</h1>
 			</div>
 			<p class="mt-1 text-sm text-muted-foreground">
-				{strings.admin.broadcastsSubtitle}
+				{adminStrings.broadcastsSubtitle}
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
 			<Button size="sm" class="gap-1.5" onclick={startCreate}
-				><Plus class="h-4 w-4" /> {strings.admin.broadcastsNewBtn}</Button
+				><Plus class="h-4 w-4" /> {adminStrings.broadcastsNewBtn}</Button
 			>
 			<Button variant="outline" href="/admin">{strings.common.back}</Button>
 		</div>
@@ -333,7 +333,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						{strings.admin.broadcastsStatLive}
+						{adminStrings.broadcastsStatLive}
 					</p>
 					<p class="text-xl font-bold">{liveCount}</p>
 				</div>
@@ -346,7 +346,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						{strings.admin.broadcastsStatScheduled}
+						{adminStrings.broadcastsStatScheduled}
 					</p>
 					<p class="text-xl font-bold">{scheduledCount}</p>
 				</div>
@@ -360,7 +360,7 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						{strings.admin.broadcastsStatEnded}
+						{adminStrings.broadcastsStatEnded}
 					</p>
 					<p class="text-xl font-bold">{endedCount}</p>
 				</div>
@@ -374,18 +374,18 @@
 				>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-						{strings.admin.broadcastsStatViewersViews}
+						{adminStrings.broadcastsStatViewersViews}
 					</p>
 					<p class="text-xl font-bold">{totalViewers} / {totalViews}</p>
 					<p class="text-[10px] text-muted-foreground">
-						{totalMessages}{strings.admin.broadcastsStatMessagesSuffix}
+						{totalMessages}{adminStrings.broadcastsStatMessagesSuffix}
 					</p>
 				</div>
 			</CardContent>
 		</Card>
 	</section>
 	<div class="flex flex-wrap items-center gap-2">
-		{#each [['all', strings.admin.broadcastsFilterAll, data.broadcasts.length], ['live', strings.admin.broadcastsFilterLive, liveCount], ['scheduled', strings.admin.broadcastsFilterScheduled, scheduledCount], ['ended', strings.admin.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
+		{#each [['all', adminStrings.broadcastsFilterAll, data.broadcasts.length], ['live', adminStrings.broadcastsFilterLive, liveCount], ['scheduled', adminStrings.broadcastsFilterScheduled, scheduledCount], ['ended', adminStrings.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
 			<button
 				type="button"
 				class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition {activeFilter ===
@@ -405,10 +405,10 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					{#if editingId}<Pencil class="h-4 w-4" />
-						{strings.admin.broadcastsEditTitle}{:else}<Plus class="h-4 w-4" />
-						{strings.admin.broadcastsNewBtn}{/if}
+						{adminStrings.broadcastsEditTitle}{:else}<Plus class="h-4 w-4" />
+						{adminStrings.broadcastsNewBtn}{/if}
 				</CardTitle>
-				<CardDescription>{strings.admin.broadcastsEditorDesc}</CardDescription>
+				<CardDescription>{adminStrings.broadcastsEditorDesc}</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<form
@@ -446,7 +446,7 @@
 					<input type="hidden" name="chatEnabled" value={String(chatEnabled)} />
 					<div class="grid gap-3 md:grid-cols-2">
 						<div class="space-y-1.5">
-							<Label for="broadcast-title">{strings.admin.broadcastsTitleLabel}</Label>
+							<Label for="broadcast-title">{adminStrings.broadcastsTitleLabel}</Label>
 							<Input
 								id="broadcast-title"
 								name="title"
@@ -459,15 +459,15 @@
 							<DateTimePicker
 								name="scheduledStartAt"
 								label={timeZoneLabel
-									? `${strings.admin.broadcastsStartLabel} (${timeZoneLabel})`
-									: strings.admin.broadcastsStartLabel}
+									? `${adminStrings.broadcastsStartLabel} (${timeZoneLabel})`
+									: adminStrings.broadcastsStartLabel}
 								bind:value={scheduledStartAt}
 								disallowPast={!editingStarted}
 								required
 							/>
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="broadcast-chapter">{strings.admin.broadcastsChapterLabel}</Label>
+							<Label for="broadcast-chapter">{adminStrings.broadcastsChapterLabel}</Label>
 							<select
 								id="broadcast-chapter"
 								name="chapterId"
@@ -475,12 +475,12 @@
 								class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
 								required
 							>
-								<option value="">{strings.admin.broadcastsChapterSelect}</option>
+								<option value="">{adminStrings.broadcastsChapterSelect}</option>
 								{#each data.chapters as chapter (chapter.id)}
 									<option value={chapter.id}
 										>{chapter.bookTitle} · {chapter.volumeTitle} · {chapter.title}{chapter.published
 											? ''
-											: strings.admin.broadcastsChapterHiddenSuffix}</option
+											: adminStrings.broadcastsChapterHiddenSuffix}</option
 									>
 								{/each}
 							</select>
@@ -489,13 +489,13 @@
 							<ImageField
 								urlField="coverUrl"
 								bind:value={coverUrl}
-								label={strings.admin.broadcastsCoverLabel}
-								hint={strings.admin.broadcastsCoverHint}
+								label={adminStrings.broadcastsCoverLabel}
+								hint={adminStrings.broadcastsCoverHint}
 								aspect="wide"
 							/>
 						</div>
 						<div class="space-y-1.5">
-							<Label for="broadcast-description">{strings.admin.broadcastsDescLabel}</Label>
+							<Label for="broadcast-description">{adminStrings.broadcastsDescLabel}</Label>
 							<Textarea
 								id="broadcast-description"
 								name="description"
@@ -508,18 +508,18 @@
 
 					<div class="grid gap-2 rounded-xl border bg-muted/20 p-4 sm:grid-cols-3">
 						<label class="flex items-center gap-2 text-xs"
-							><span>{strings.admin.broadcastsSaveRecording}</span><Switch
+							><span>{adminStrings.broadcastsSaveRecording}</span><Switch
 								bind:checked={saveRecording}
 							/></label
 						>
 						<label class="flex items-center gap-2 text-xs"
-							><span>{strings.admin.broadcastsPublishAfterEnd}</span><Switch
+							><span>{adminStrings.broadcastsPublishAfterEnd}</span><Switch
 								bind:checked={publishAfterEnd}
 								disabled={!saveRecording}
 							/></label
 						>
 						<label class="flex items-center gap-2 text-xs"
-							><span>{strings.admin.broadcastsChatEnabled}</span><Switch
+							><span>{adminStrings.broadcastsChatEnabled}</span><Switch
 								bind:checked={chatEnabled}
 							/></label
 						>
@@ -541,7 +541,7 @@
 					{:else}
 						<div class="flex flex-wrap gap-2">
 							<Button type="submit" size="sm" disabled={submitting} class="gap-1.5"
-								><Send class="h-4 w-4" /> {strings.admin.broadcastsCreateBtn}</Button
+								><Send class="h-4 w-4" /> {adminStrings.broadcastsCreateBtn}</Button
 							>
 							<Button type="button" variant="outline" size="sm" onclick={resetForm}>
 								{strings.common.cancel}
@@ -556,8 +556,8 @@
 	<Card class="border-border/60">
 		<CardHeader class="flex flex-row items-start justify-between gap-3 pb-3">
 			<div>
-				<CardTitle class="text-base">{strings.admin.broadcastsTitle}</CardTitle>
-				<CardDescription>{strings.admin.broadcastsListDesc}</CardDescription>
+				<CardTitle class="text-base">{adminStrings.broadcastsTitle}</CardTitle>
+				<CardDescription>{adminStrings.broadcastsListDesc}</CardDescription>
 			</div>
 			<Badge variant="outline">{filteredBroadcasts.length}</Badge>
 		</CardHeader>
@@ -565,11 +565,11 @@
 			{#if data.broadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center">
 					<Radio class="mx-auto h-8 w-8 text-muted-foreground/50" />
-					<p class="mt-2 text-sm text-muted-foreground">{strings.admin.broadcastsEmptyAll}</p>
+					<p class="mt-2 text-sm text-muted-foreground">{adminStrings.broadcastsEmptyAll}</p>
 				</div>
 			{:else if filteredBroadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-					{strings.admin.broadcastsEmptyFiltered}
+					{adminStrings.broadcastsEmptyFiltered}
 				</div>
 			{/if}
 			{#each filteredBroadcasts as row (row.id)}
@@ -598,22 +598,22 @@
 										>
 										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
 										{#if row.hostUserId}<Badge variant="secondary"
-												>{strings.admin.broadcastsCommunityPrefix}{row.hostName ??
-													strings.admin.broadcastsGuestFallback}</Badge
+												>{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
+													adminStrings.broadcastsGuestFallback}</Badge
 											>{/if}
 										{#if row.chatEnabled}<Badge variant="outline" class="gap-1"
 												><MessageCircle class="h-3 w-3" />
-												{strings.admin.broadcastsChatBadge}</Badge
+												{adminStrings.broadcastsChatBadge}</Badge
 											>{/if}
 									</div>
 									<p class="mt-1 text-xs text-muted-foreground">
 										{row.bookTitle} · {row.volumeTitle} · {row.chapterTitle}
 									</p>
 									<p class="mt-1 text-[10px] text-muted-foreground">
-										{strings.admin.broadcastsStartedAtPrefix}{formatDate(
+										{adminStrings.broadcastsStartedAtPrefix}{formatDate(
 											row.scheduledStartAt
 										)}{#if row.endedAt}
-											{strings.admin.broadcastsEndedAtPrefix}{formatDate(row.endedAt)}{/if} · {formatDurationShort(
+											{adminStrings.broadcastsEndedAtPrefix}{formatDate(row.endedAt)}{/if} · {formatDurationShort(
 											row.durationSeconds
 										)}
 									</p>
@@ -625,7 +625,7 @@
 										size="sm"
 										class="h-7 gap-1 px-2 text-[11px]"
 										onclick={() => editBroadcast(row)}
-										><Pencil class="h-3 w-3" /> {strings.admin.broadcastsEditBtn}</Button
+										><Pencil class="h-3 w-3" /> {adminStrings.broadcastsEditBtn}</Button
 									>
 								</div>
 							</div>
@@ -633,11 +633,11 @@
 							{#if row.kind === 'live'}
 								<div class="space-y-1.5 rounded-xl bg-red-500/[0.04] p-2.5">
 									<div class="flex justify-between text-[10px] text-muted-foreground">
-										<span
-											>{formatDurationShort(elapsed)}{strings.admin.broadcastsElapsedSuffix}</span
+										<span>{formatDurationShort(elapsed)}{adminStrings.broadcastsElapsedSuffix}</span
 										><span
-											>{formatDurationShort(Math.max(0, row.durationSeconds - elapsed))}{strings
-												.admin.broadcastsRemainingSuffix}</span
+											>{formatDurationShort(
+												Math.max(0, row.durationSeconds - elapsed)
+											)}{adminStrings.broadcastsRemainingSuffix}</span
 										>
 									</div>
 									<div class="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -653,8 +653,8 @@
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
 										{#if row.kind === 'live'}<Activity class="h-3 w-3" />
-											{strings.admin.broadcastsListeningNow}{:else}<Users class="h-3 w-3" />
-											{strings.admin.broadcastsUniqueViewers}{/if}
+											{adminStrings.broadcastsListeningNow}{:else}<Users class="h-3 w-3" />
+											{adminStrings.broadcastsUniqueViewers}{/if}
 									</p>
 									<p class="text-sm font-bold">
 										{row.kind === 'live' ? row.listeners : row.uniqueViewers}
@@ -663,28 +663,28 @@
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
 										<Eye class="h-3 w-3" />
-										{strings.admin.broadcastsViewsLabel}
+										{adminStrings.broadcastsViewsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.views}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
 										<MessageCircle class="h-3 w-3" />
-										{strings.admin.broadcastsMessagesLabel}
+										{adminStrings.broadcastsMessagesLabel}
 									</p>
 									<p class="text-sm font-bold">{row.messageCount}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
 										<Heart class="h-3 w-3" />
-										{strings.admin.broadcastsReactionsLabel}
+										{adminStrings.broadcastsReactionsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.reactionCount}</p>
 								</div>
 								<div class="rounded-lg bg-muted/40 p-2">
 									<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
 										<ImageIcon class="h-3 w-3" />
-										{strings.admin.broadcastsIllustrationsLabel}
+										{adminStrings.broadcastsIllustrationsLabel}
 									</p>
 									<p class="text-sm font-bold">{row.illustrationCount}</p>
 								</div>
@@ -692,7 +692,7 @@
 
 							{#if row.kind === 'live' && row.people.length > 0}
 								<div class="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
-									<span>{strings.admin.broadcastsPeopleNowPrefix}</span
+									<span>{adminStrings.broadcastsPeopleNowPrefix}</span
 									>{#each row.people as person (person.id)}<span
 											class="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-600"
 											>{person.name}</span
@@ -702,7 +702,7 @@
 							{#if row.viewers.length > 0}
 								<details class="text-[10px] text-muted-foreground">
 									<summary class="cursor-pointer font-medium" title={viewerNames(row)}
-										>{strings.admin.broadcastsWatchedPrefix}{row.uniqueViewers}</summary
+										>{adminStrings.broadcastsWatchedPrefix}{row.uniqueViewers}</summary
 									>
 									<div
 										class="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto overscroll-contain"
@@ -722,7 +722,7 @@
 											size="sm"
 											variant="secondary"
 											class="h-7 gap-1 px-2 text-[11px]"
-											><Play class="h-3 w-3" /> {strings.admin.broadcastsStartBtn}</Button
+											><Play class="h-3 w-3" /> {adminStrings.broadcastsStartBtn}</Button
 										>
 									</form>
 								{/if}
@@ -733,7 +733,7 @@
 											size="sm"
 											variant="outline"
 											class="h-7 gap-1 px-2 text-[11px]"
-											><Square class="h-3 w-3" /> {strings.admin.broadcastsEndBtn}</Button
+											><Square class="h-3 w-3" /> {adminStrings.broadcastsEndBtn}</Button
 										>
 									</form>
 								{/if}
@@ -743,7 +743,7 @@
 											type="submit"
 											size="sm"
 											class="h-7 gap-1 px-2 text-[11px]"
-											><Send class="h-3 w-3" /> {strings.admin.broadcastsPublishBtn}</Button
+											><Send class="h-3 w-3" /> {adminStrings.broadcastsPublishBtn}</Button
 										>
 									</form>
 								{/if}

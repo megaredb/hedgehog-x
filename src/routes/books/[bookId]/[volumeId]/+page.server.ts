@@ -84,9 +84,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			illustrationId: moment.illustrationId,
 			showAtSeconds: moment.timestampSeconds
 		}));
-	const serverProgress =
-		locals.user && chapterRows.length
-			? await db
+	const chapterIds = chapterRows.map((chapter) => chapter.id);
+	const [serverProgress, chapterVersionLikes] = await Promise.all([
+		locals.user && chapterIds.length
+			? db
 					.select({
 						chapterId: listeningProgress.chapterId,
 						versionId: listeningProgress.versionId,
@@ -98,30 +99,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					.where(
 						and(
 							eq(listeningProgress.userId, locals.user.id),
-							inArray(
-								listeningProgress.chapterId,
-								chapterRows.map((chapter) => chapter.id)
-							)
+							inArray(listeningProgress.chapterId, chapterIds)
 						)
 					)
-			: [];
-
-	const chapterVersionLikes = chapterRows.length
-		? await db
-				.select({
-					chapterId: chapterLikes.chapterId,
-					versionId: chapterLikes.versionId,
-					count: count()
-				})
-				.from(chapterLikes)
-				.where(
-					inArray(
-						chapterLikes.chapterId,
-						chapterRows.map((chapter) => chapter.id)
-					)
-				)
-				.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
-		: [];
+			: Promise.resolve([]),
+		chapterIds.length
+			? db
+					.select({
+						chapterId: chapterLikes.chapterId,
+						versionId: chapterLikes.versionId,
+						count: count()
+					})
+					.from(chapterLikes)
+					.where(inArray(chapterLikes.chapterId, chapterIds))
+					.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
+			: Promise.resolve([])
+	]);
 	return {
 		bookId: params.bookId,
 		volumeId: params.volumeId,
