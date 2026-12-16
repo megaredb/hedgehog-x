@@ -72,9 +72,7 @@
 	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
-	import { formatBytes } from '$lib/utils/format';
-	import { HardDrive, RefreshCw } from '@lucide/svelte';
+	import R2OrphanCleanupCard from '$lib/components/admin/media/R2OrphanCleanupCard.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
 	import {
 		CRYPTO_NETWORK_COINS,
@@ -178,21 +176,6 @@
 	);
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
 
-	interface OrphanScanReport {
-		totalCount: number;
-		avatarCount: number;
-		broadcastCount: number;
-		totalBytes: number;
-		truncated: boolean;
-		source: 'r2' | 'local' | 'none';
-		deleteAllowed?: boolean;
-		minAgeHours: number;
-		sampleKeys: Array<{ key: string; size: number; lastModified: string | null }>;
-	}
-	let orphanReport = $state<OrphanScanReport | null>(null);
-	let orphanScanning = $state(false);
-	let orphanDeleting = $state(false);
-	let orphanConfirmOpen = $state(false);
 	type PreviewData = {
 		qrValue: string;
 		copyValue: string;
@@ -343,60 +326,6 @@
 			return;
 		}
 		applySelectPage(tab);
-	}
-
-	async function scanR2Orphans() {
-		if (orphanScanning || orphanDeleting) return;
-		orphanScanning = true;
-		try {
-			const res = await fetch('/api/admin/r2/orphans', { cache: 'no-store' });
-			const payload = await res.json().catch(() => null);
-			if (!res.ok) {
-				adminToast.error(payload?.message ?? adminStrings.siteR2CheckError);
-				return;
-			}
-			orphanReport = payload as OrphanScanReport;
-		} catch {
-			adminToast.error(adminStrings.siteR2CheckNetworkError);
-		} finally {
-			orphanScanning = false;
-		}
-	}
-
-	async function confirmDeleteR2Orphans() {
-		if (orphanDeleting) return;
-		orphanDeleting = true;
-		try {
-			const res = await fetch('/api/admin/r2/orphans', { method: 'POST' });
-			const payload = await res.json().catch(() => null);
-			if (!res.ok) {
-				adminToast.error(payload?.message ?? adminStrings.siteR2DeleteError);
-				return;
-			}
-			const deleted = Number(payload?.deletedCount ?? 0);
-			const freed = Number(payload?.freedBytes ?? 0);
-			const failed = Number(payload?.failedCount ?? 0);
-			const remaining = Number(payload?.remainingCount ?? 0);
-			orphanConfirmOpen = false;
-			if (failed > 0) {
-				adminToast.error(
-					`${adminStrings.siteR2DeletedPrefix}${deleted} (${formatBytes(freed)})${adminStrings.siteR2DeleteFailedSuffix}${failed}`
-				);
-			} else if (remaining > 0) {
-				adminToast.success(
-					`${adminStrings.siteR2DeletedPrefix}${deleted}${adminStrings.siteR2FilesWord}${formatBytes(freed)}${adminStrings.siteR2RemainingPrefix}${remaining}${adminStrings.siteR2RemainingSuffix}`
-				);
-			} else {
-				adminToast.success(
-					`${adminStrings.siteR2DeletedPrefix}${deleted}${adminStrings.siteR2FilesWord}${formatBytes(freed)})`
-				);
-			}
-			await scanR2Orphans();
-		} catch {
-			adminToast.error(adminStrings.siteR2DeleteNetworkError);
-		} finally {
-			orphanDeleting = false;
-		}
 	}
 
 	function openTelegramPreview() {
@@ -1320,99 +1249,7 @@
 		</Card>
 
 		{#if data.isFullAdmin}
-			<Card class="border-border/60">
-				<CardHeader class="pb-3">
-					<CardTitle class="flex items-center gap-2 text-base">
-						<HardDrive class="h-4 w-4 text-primary" />
-						{adminStrings.siteOrphansTitle}
-					</CardTitle>
-					<CardDescription class="mt-1 text-xs">
-						{adminStrings.siteOrphansDescPrefix}<code>avatars/</code
-						>{adminStrings.siteOrphansDescMiddle}<code>broadcasts/</code
-						>{adminStrings.siteOrphansDescSuffix}
-					</CardDescription>
-				</CardHeader>
-				<CardContent class="space-y-4">
-					<div class="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={orphanScanning || orphanDeleting}
-							onclick={() => void scanR2Orphans()}
-						>
-							<RefreshCw class="mr-1.5 h-3.5 w-3.5 {orphanScanning ? 'animate-spin' : ''}" />
-							{orphanScanning ? adminStrings.siteOrphansChecking : adminStrings.siteOrphansCheckBtn}
-						</Button>
-						{#if orphanReport && orphanReport.totalCount > 0 && orphanReport.deleteAllowed !== false}
-							<Button
-								type="button"
-								variant="destructive"
-								size="sm"
-								disabled={orphanScanning || orphanDeleting}
-								onclick={() => (orphanConfirmOpen = true)}
-							>
-								<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-								{adminStrings.siteOrphansDeleteFoundPrefix}{orphanReport.totalCount})
-							</Button>
-						{/if}
-					</div>
-
-					{#if orphanReport}
-						<div class="space-y-2 rounded-xl border bg-muted/20 p-4 text-xs">
-							{#if orphanReport.source === 'r2' && orphanReport.deleteAllowed === false}
-								<p class="text-amber-600 dark:text-amber-400">
-									{adminStrings.siteOrphansDeleteDisabledNotePrefix}<code>R2_ALLOW_DELETE=true</code
-									>).
-								</p>
-							{/if}
-							{#if orphanReport.source === 'none'}
-								<p class="text-muted-foreground">{adminStrings.siteOrphansNotConfigured}</p>
-							{:else if orphanReport.totalCount === 0}
-								<p class="font-medium text-emerald-600 dark:text-emerald-400">
-									{adminStrings.siteOrphansNoneFoundPrefix}{orphanReport.minAgeHours}{adminStrings.siteOrphansNoneFoundSuffix}
-								</p>
-							{:else}
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<p class="font-semibold">
-										{adminStrings.siteOrphansFoundPrefix}{orphanReport.totalCount}{adminStrings.siteOrphansFoundAvatars}{orphanReport.avatarCount}{adminStrings.siteOrphansFoundCovers}{orphanReport.broadcastCount})
-									</p>
-									<span class="font-mono text-muted-foreground">
-										{formatBytes(orphanReport.totalBytes)}
-									</span>
-								</div>
-								{#if orphanReport.truncated}
-									<p class="text-amber-600 dark:text-amber-400">
-										{adminStrings.siteOrphansTruncatedNote}
-									</p>
-								{/if}
-								{#if orphanReport.sampleKeys.length > 0}
-									<details class="pt-1">
-										<summary
-											class="cursor-pointer font-medium text-muted-foreground hover:text-foreground"
-										>
-											{adminStrings.siteOrphansSamplePrefix}{orphanReport.sampleKeys
-												.length}{adminStrings.siteOrphansSampleMiddle}{orphanReport.totalCount})
-										</summary>
-										<ul
-											class="mt-2 max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border bg-background/60 p-2 font-mono text-[11px]"
-										>
-											{#each orphanReport.sampleKeys as item (item.key)}
-												<li class="flex items-center justify-between gap-2">
-													<span class="truncate">{item.key}</span>
-													<span class="shrink-0 text-muted-foreground"
-														>{formatBytes(item.size)}</span
-													>
-												</li>
-											{/each}
-										</ul>
-									</details>
-								{/if}
-							{/if}
-						</div>
-					{/if}
-				</CardContent>
-			</Card>
+			<R2OrphanCleanupCard defaultScope="user_uploads" allowScopeSwitch={true} />
 		{/if}
 	{:else if activePage === 'about' || activePage === 'support' || activePage === 'community'}
 		<Card class="border-border/60">
@@ -2511,22 +2348,6 @@
 		</Card>
 	{/if}
 </div>
-
-<ConfirmModal
-	bind:open={orphanConfirmOpen}
-	title={adminStrings.siteOrphansConfirmTitle}
-	description={orphanReport
-		? `${adminStrings.siteOrphansConfirmDescPrefix}${Math.min(orphanReport.totalCount, 500)}${adminStrings.siteOrphansConfirmDescMiddle}${orphanReport.totalCount}${adminStrings.siteOrphansConfirmDescSuffix}${formatBytes(orphanReport.totalBytes)}${adminStrings.siteOrphansConfirmDescEnd}`
-		: ''}
-	confirmLabel={adminStrings.siteOrphansConfirmBtn}
-	cancelLabel={strings.common.cancel}
-	destructive={true}
-	confirming={orphanDeleting}
-	onConfirm={() => void confirmDeleteR2Orphans()}
-	onCancel={() => {
-		if (!orphanDeleting) orphanConfirmOpen = false;
-	}}
-/>
 
 <ConfirmModal
 	bind:open={confirmTabSwitchOpen}

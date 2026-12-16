@@ -234,13 +234,14 @@
 			class="absolute inset-0"
 			class:opacity-100={currentIndex === i}
 			class:opacity-0={currentIndex !== i}
+			inert={currentIndex !== i}
 		>
 			<!-- Background image -->
 			{#if book.bgImage || book.bgBlurhash}
 				<BlurhashImage
 					src={book.bgImage}
 					blurhash={book.bgBlurhash}
-					alt={book.title}
+					alt=""
 					loading={i === 0 ? 'eager' : 'lazy'}
 					fetchpriority={i === 0 ? 'high' : 'auto'}
 					decoding="async"

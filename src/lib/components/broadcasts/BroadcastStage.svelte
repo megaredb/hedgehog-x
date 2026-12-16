@@ -117,7 +117,6 @@
 			{#if kind === 'scheduled'}
 				<div
 					class="absolute top-1/2 left-1/2 z-20 w-[min(88vw,32rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-white/20 bg-black/55 px-5 py-6 text-center text-white shadow-2xl backdrop-blur-md sm:px-8 sm:py-8"
-					aria-live="polite"
 				>
 					<p class="text-[10px] font-bold tracking-[0.18em] text-white/75 uppercase">
 						{strings.broadcasts.beforeBroadcastStart}

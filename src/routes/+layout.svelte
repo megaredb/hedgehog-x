@@ -767,7 +767,7 @@
 	{/if}
 	<Tooltip.Provider delayDuration={200}>
 		<a class="skip-link" href="#main-content">{strings.layout.skipToContent}</a>
-		<div class="flex min-h-screen w-full flex-col lg:flex-row">
+		<div class="flex min-h-dvh w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
 				<AppNavigation />
@@ -785,7 +785,21 @@
 				<main id="main-content" tabindex="-1" class="page-content-transition min-w-0 flex-1">
 					{@render children()}
 				</main>
-				{#if GlobalPlayer}<GlobalPlayer />{/if}
+				{#if GlobalPlayer}
+					<svelte:boundary>
+						<GlobalPlayer />
+						{#snippet failed(err, reset)}
+							<div
+								class="fixed inset-x-3 bottom-3 z-50 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-background/95 px-4 py-2.5 text-xs shadow-lg backdrop-blur"
+								role="alert"
+								title={err instanceof Error ? err.message : undefined}
+							>
+								<span>Произошла ошибка аудиоплеера.</span>
+								<Button size="sm" variant="outline" onclick={reset}>Перезапустить</Button>
+							</div>
+						{/snippet}
+					</svelte:boundary>
+				{/if}
 				{#if updateReady}
 					<div
 						class="fixed right-3 bottom-20 z-[120] flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"

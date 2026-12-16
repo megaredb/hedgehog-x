@@ -21,7 +21,7 @@ function readStoredLastSyncAt(): number | null {
 
 class SyncStatusStore {
 	status = $state<SyncStateStatus>('idle');
-	pendingItems = $state<SyncQueueItemView[]>([]);
+	pendingItems = $state.raw<SyncQueueItemView[]>([]);
 	lastSyncedAt = $state<number | null>(readStoredLastSyncAt());
 	lastError = $state<string | null>(null);
 	isSyncing = $state(false);

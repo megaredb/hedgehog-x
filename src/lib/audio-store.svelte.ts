@@ -41,8 +41,8 @@ const STORAGE_KEY = 'audio:ui:store';
 
 class AudioStore {
 	// ── Reactive state ──────────────────────────────────────────────────────
-	currentTrack: Track | null = $state(null);
-	queue: Track[] = $state([]);
+	currentTrack: Track | null = $state.raw(null);
+	queue: Track[] = $state.raw([]);
 	isPlaying = $state(false);
 	isLoading = $state(false);
 	isBuffering = $state(false);
@@ -782,8 +782,11 @@ class AudioStore {
 
 	shuffle(): void {
 		if (!this.queue.length || this.queue.length < 2 || !this.currentTrack) return;
-		const rest = this.queue.filter((_, i) => i !== this.currentQueueIndex);
-		const shuffled = rest.sort(() => Math.random() - 0.5);
+		const shuffled = this.queue.filter((_, i) => i !== this.currentQueueIndex);
+		for (let i = shuffled.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+		}
 		this.queue = [this.currentTrack, ...shuffled];
 		this.currentQueueIndex = 0;
 		this.shuffleEnabled = true;
@@ -852,7 +855,7 @@ class AudioStore {
 		}
 
 		this.isPlaying = false;
-		this.pause();
+		htmlAudio.pause();
 		htmlAudio.stop();
 		this.currentTrack = null;
 		this.queue = [];

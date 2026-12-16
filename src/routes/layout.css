@@ -236,11 +236,16 @@ html:has(body.broadcast-page) {
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply min-h-screen bg-background text-foreground;
+		@apply min-h-dvh bg-background text-foreground;
 	}
 
 	html {
 		@apply font-sans;
+	}
+
+	h1,
+	h2 {
+		text-wrap: balance;
 	}
 }
 
@@ -248,12 +253,18 @@ html:has(body.broadcast-page) {
 	@apply mx-auto w-full max-w-5xl px-4 md:px-8;
 }
 
-@media (prefers-reduced-motion) {
+@media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {
 		animation: none !important;
 	}
+}
+
+html[data-reduce-motion='true']::view-transition-group(*),
+html[data-reduce-motion='true']::view-transition-old(*),
+html[data-reduce-motion='true']::view-transition-new(*) {
+	animation: none !important;
 }
 
 /* --- VIEW TRANSITIONS --- */

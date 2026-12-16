@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { formatBytes } from '$lib/utils/format';
 	import {
@@ -82,15 +82,15 @@
 		{ value: 'document', label: 'Документы' }
 	];
 
-	let activeType = $state<MediaType | 'all'>(untrack(() => lockedType ?? 'all'));
+	let activeType = $derived<MediaType | 'all'>(lockedType ?? 'all');
 	let activeFolder = $state<string>('');
 	let search = $state('');
 	let unusedOnly = $state(false);
-	let viewMode = $state<'masonry' | 'list'>(
-		untrack(() => (lockedType && lockedType !== 'image' ? 'list' : 'masonry'))
+	let viewMode = $derived<'masonry' | 'list'>(
+		lockedType && lockedType !== 'image' ? 'list' : 'masonry'
 	);
 
-	let files = $state<MediaLibraryFile[]>([]);
+	let files = $state.raw<MediaLibraryFile[]>([]);
 	let folders = $state<string[]>([]);
 	let total = $state(0);
 	let page = $state(1);
@@ -124,12 +124,6 @@
 
 	let requestId = 0;
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
-
-	$effect(() => {
-		if (lockedType && activeType !== lockedType) {
-			activeType = lockedType;
-		}
-	});
 
 	const effectiveUploadType = $derived<MediaType>(
 		lockedType ?? (activeType === 'all' ? 'image' : activeType)

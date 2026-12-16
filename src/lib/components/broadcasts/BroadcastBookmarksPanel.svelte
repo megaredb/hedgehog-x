@@ -104,7 +104,7 @@
 								? strings.broadcasts.hidePublicAccess
 								: strings.broadcasts.openPublicAccess}
 						>
-							{#if clip.isPublic}<Eye class="h-3.5 w-3.5" />{:else}<EyeOff
+							{#if clip.isPublic}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye
 									class="h-3.5 w-3.5"
 								/>{/if}
 						</button>

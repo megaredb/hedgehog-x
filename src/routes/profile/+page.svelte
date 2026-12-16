@@ -3,7 +3,6 @@
 	import { strings } from '$lib/constants/strings';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
 	import {
 		Camera,
 		Link2Off,
@@ -45,8 +44,8 @@
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
 
-	let showInDonorsList = $state(untrack(() => data.donorPrivacy?.showInDonorsList ?? true));
-	let showDonationAmount = $state(untrack(() => data.donorPrivacy?.showDonationAmount ?? false));
+	let showInDonorsList = $derived(data.donorPrivacy?.showInDonorsList ?? true);
+	let showDonationAmount = $derived(data.donorPrivacy?.showDonationAmount ?? false);
 	let savingPrivacy = $state(false);
 	let privacyStatus = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
 
@@ -282,10 +281,12 @@
 			<h1 class="text-3xl font-bold tracking-tight">{strings.profile.heading}</h1>
 			<p class="mt-2 text-muted-foreground">{strings.profile.subtitle}</p>
 		</div>
-		<Button variant="outline" size="sm" class="gap-1.5" onclick={signOut}>
-			<LogOut class="h-4 w-4" />
-			{strings.common.signOut}
-		</Button>
+		{#if session.user}
+			<Button variant="outline" size="sm" class="gap-1.5" onclick={signOut}>
+				<LogOut class="h-4 w-4" />
+				{strings.common.signOut}
+			</Button>
+		{/if}
 	</div>
 
 	{#if !isOnline}

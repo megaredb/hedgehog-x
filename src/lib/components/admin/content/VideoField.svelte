@@ -30,12 +30,7 @@
 	let pickerOpen = $state(false);
 	let lightboxOpen = $state(false);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
-	let selectedUrl = $state(value ?? '');
-
-	$effect(() => {
-		const next = value ?? '';
-		if (next !== selectedUrl) selectedUrl = next;
-	});
+	let selectedUrl = $derived(value ?? '');
 
 	const preview = $derived(selectedUrl);
 

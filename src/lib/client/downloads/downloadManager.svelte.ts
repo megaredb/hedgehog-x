@@ -37,8 +37,8 @@ export interface DownloadStats {
 const activeDownloads = new SvelteMap<string, AbortController>();
 let processingQueue = false;
 
-let downloads = $state<OfflineDownload[]>([]);
-let chapters = $state<OfflineChapter[]>([]);
+let downloads = $state.raw<OfflineDownload[]>([]);
+let chapters = $state.raw<OfflineChapter[]>([]);
 const progressMap = $state<Record<string, DownloadStats>>({});
 
 if (typeof window !== 'undefined') {
