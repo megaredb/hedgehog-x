@@ -392,6 +392,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			: null
 	);
 
+	let listenerWasPlaying = false;
 	$effect(() => {
 		const playing = audioStore.isPlaying;
 		if (playing && !listenerWasPlaying && !isHost && kind === 'live' && isCurrentBroadcast) {
@@ -399,7 +400,6 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		listenerWasPlaying = playing;
 	});
-	let listenerWasPlaying = $state(false);
 	const currentImage = $derived(
 		timingIllustrations
 			? [...data.images].reverse().find((image) => image.showAtSeconds <= pageTimelineTime)
@@ -1599,6 +1599,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		document.body.style.overflow = 'hidden';
 		document.body.classList.add('broadcast-page');
 		const clockTimer = setInterval(() => {
+			const needsClock =
+				kind === 'scheduled' || kind === 'live' || slowModeWaitSeconds > 0 || Boolean(myMute);
+			if (!needsClock) return;
 			nowMs = Date.now();
 			if (slowModeWaitSeconds > 0) slowModeWaitSeconds -= 1;
 			if (

@@ -6,7 +6,10 @@ import { StorageValidationError, deleteFromStorage, uploadImage } from '$lib/ser
 import { maybeDeleteUnusedAvatar } from '$lib/server/storage/r2-orphans';
 import { loadUploadSettings } from '$lib/server/site-settings';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
+
+const profileRateLimiter = createRateLimiter(15, 10 * 60_000, { maxEntries: 2_000 });
 
 const MAX_NAME_LENGTH = 80;
 const RESERVED_NAMES = new Set([
@@ -26,6 +29,9 @@ const RESERVED_NAMES = new Set([
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const current = locals.user;
 	if (!current) return json({ error: 'Unauthorized' }, { status: 401 });
+	if (!profileRateLimiter.allow(current.id)) {
+		return json({ error: 'Слишком много обновлений профиля. Попробуйте позже.' }, { status: 429 });
+	}
 
 	let form: FormData;
 	try {
@@ -65,9 +71,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			customAvatar = uploaded.url;
 			uploadedAvatarKey = uploaded.key;
 		} catch (error) {
-			const message =
-				error instanceof StorageValidationError ? error.message : 'Не удалось загрузить аватар';
-			return json({ error: message }, { status: 400 });
+			if (error instanceof StorageValidationError) {
+				return json({ error: error.message }, { status: 400 });
+			}
+			return json({ error: 'Не удалось загрузить аватар' }, { status: 500 });
 		}
 	} else if (removeAvatar) {
 		customAvatar = null;

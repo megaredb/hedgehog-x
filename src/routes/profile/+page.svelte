@@ -75,6 +75,13 @@
 		editPreview = file ? URL.createObjectURL(file) : null;
 	}
 
+	$effect(() => {
+		const url = editPreview;
+		return () => {
+			if (url) URL.revokeObjectURL(url);
+		};
+	});
+
 	async function saveProfile() {
 		if (editSaving || !isOnline) return;
 		editSaving = true;

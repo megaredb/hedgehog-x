@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
@@ -75,8 +75,12 @@ test(
 		} finally {
 			await db.delete(user).where(eq(user.id, id));
 			await db.delete(user).where(eq(user.id, adminId));
-			const { closeDatabase } = await import('$lib/server/db');
-			await closeDatabase();
 		}
 	}
 );
+
+after(async () => {
+	if (!hasDatabase) return;
+	const { closeDatabase } = await import('$lib/server/db');
+	await closeDatabase();
+});

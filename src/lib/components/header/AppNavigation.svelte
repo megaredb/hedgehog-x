@@ -319,7 +319,7 @@
 			}
 		}}
 		title={session.user ? session.user.name : `${strings.common.guest} — ${strings.common.signIn}`}
-		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none {compact
+		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring {compact
 			? 'justify-center p-1'
 			: 'gap-3 p-1.5'}"
 	>
@@ -983,7 +983,7 @@
 						{...props}
 						variant="ghost"
 						size="icon"
-						class="h-9 w-9 text-muted-foreground hover:text-foreground focus-visible:ring-0 focus-visible:ring-offset-0"
+						class="h-9 w-9 text-muted-foreground hover:text-foreground"
 					>
 						<Menu class="h-5 w-5" />
 						<span class="sr-only">{strings.nav.openMenuSr}</span>

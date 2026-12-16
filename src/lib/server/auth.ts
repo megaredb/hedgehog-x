@@ -29,7 +29,14 @@ if (!(globalThis as GlobalWithTelegramRetry).__hedgehogTelegramFetchRetry) {
 	const patchedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const url =
 			typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-		if (!url.includes('telegram.org')) return nativeFetch(input, init);
+		let isTelegramHost = false;
+		try {
+			const hostname = new URL(url).hostname.toLowerCase();
+			isTelegramHost = hostname === 'telegram.org' || hostname.endsWith('.telegram.org');
+		} catch {
+			// Invalid URL; leave isTelegramHost false.
+		}
+		if (!isTelegramHost) return nativeFetch(input, init);
 
 		let lastError: unknown;
 		for (let attempt = 0; attempt < 3; attempt += 1) {

@@ -89,23 +89,29 @@ export const actions: Actions = {
 		const rawTime = parseTimecode(String(form.get('timestampSeconds') ?? ''));
 		if (!id) return fail(400, { error: 'Не указана заявка' });
 
-		const [submission] = await db
-			.select()
-			.from(momentSubmissions)
-			.where(eq(momentSubmissions.id, id))
-			.limit(1);
-		if (!submission) return fail(404, { error: 'Заявка не найдена' });
-		if (submission.status !== 'pending') {
-			return fail(400, { error: 'Заявка уже рассмотрена' });
-		}
+		const reviewComment =
+			String(form.get('reviewComment') ?? '')
+				.trim()
+				.slice(0, 300) || null;
 
-		const finalTitle = rawTitle || submission.title;
-		const finalTime =
-			rawTime !== null && rawTime >= 0
-				? Math.round(rawTime)
-				: Math.round(submission.timestampSeconds);
+		const outcome = await db.transaction(async (tx) => {
+			const [submission] = await tx
+				.select()
+				.from(momentSubmissions)
+				.where(eq(momentSubmissions.id, id))
+				.for('update')
+				.limit(1);
+			if (!submission) return { status: 404 as const, error: 'Заявка не найдена' };
+			if (submission.status !== 'pending') {
+				return { status: 400 as const, error: 'Заявка уже рассмотрена' };
+			}
 
-		await db.transaction(async (tx) => {
+			const finalTitle = rawTitle || submission.title;
+			const finalTime =
+				rawTime !== null && rawTime >= 0
+					? Math.round(rawTime)
+					: Math.round(submission.timestampSeconds);
+
 			if (submission.action === 'update' && submission.targetMomentId) {
 				await tx
 					.update(chapterMoments)
@@ -141,13 +147,12 @@ export const actions: Actions = {
 					timestampSeconds: finalTime,
 					reviewedBy: admin.id,
 					reviewedAt: new Date(),
-					reviewComment:
-						String(form.get('reviewComment') ?? '')
-							.trim()
-							.slice(0, 300) || null
+					reviewComment
 				})
 				.where(eq(momentSubmissions.id, id));
+			return { status: 200 as const };
 		});
+		if (outcome.status !== 200) return fail(outcome.status, { error: outcome.error });
 
 		return { success: true, message: 'Таймкод одобрен и опубликован' };
 	},

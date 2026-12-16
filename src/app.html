@@ -8,7 +8,6 @@
 		/>
 		<meta name="text-scale" content="scale" />
 		<meta name="mobile-web-app-capable" content="yes" />
-		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 		<meta name="apple-mobile-web-app-title" content="HEDGEHOG.INC" />
 		<link rel="icon" href="/favicon.ico" sizes="any" />
@@ -40,8 +39,8 @@
 		<meta name="ui-cookie-prefix" content="%hedgehog.uiCookiePrefix%" />
 		<script nonce="%sveltekit.nonce%">
 			(function () {
-				// The sidebar state comes from a cookie: the server renders the right markup and this
-				// pre-paint script applies the width, so a reload never replays the collapse animation.
+				// Pre-paint script: applies sidebar collapse and theme from cookie/localStorage
+				// before first paint so reloads never flash wrong theme or replay sidebar animation.
 				try {
 					var meta = document.querySelector('meta[name="ui-cookie-prefix"]');
 					var rawPrefix = meta ? meta.getAttribute('content') || '' : '';
@@ -63,32 +62,7 @@
 					if (cookieSidebar === '1' || (!cookieSidebar && storedSidebar === '1')) {
 						document.documentElement.classList.add('sidebar-collapsed');
 					}
-				} catch (e) {
-					// Storage/cookies may be unavailable (private mode, disabled storage).
-				}
-			})();
-		</script>
-		<script nonce="%sveltekit.nonce%">
-			(function () {
-				try {
-					var meta = document.querySelector('meta[name="ui-cookie-prefix"]');
-					var rawPrefix = meta ? meta.getAttribute('content') || '' : '';
-					var prefix =
-						rawPrefix && rawPrefix.indexOf('%') === -1 && rawPrefix !== 'better-auth'
-							? rawPrefix
-							: '';
-					function readThemeCookie() {
-						var names = prefix
-							? [prefix + '_hedgehog_theme', 'hedgehog_theme']
-							: ['hedgehog_theme'];
-						for (var i = 0; i < names.length; i++) {
-							var escaped = names[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-							var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + escaped + '=([^;]+)'));
-							if (m) return decodeURIComponent(m[1]);
-						}
-						return null;
-					}
-					var cookieMode = readThemeCookie();
+					var cookieMode = readCookieValue('hedgehog_theme');
 					var validCookie =
 						cookieMode === 'light' || cookieMode === 'dark' || cookieMode === 'system'
 							? cookieMode
@@ -107,7 +81,7 @@
 					document.documentElement.classList.toggle('dark', dark);
 					document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 				} catch (e) {
-					// Storage can be unavailable in private mode.
+					// Storage/cookies may be unavailable (private mode, disabled storage).
 				}
 			})();
 		</script>

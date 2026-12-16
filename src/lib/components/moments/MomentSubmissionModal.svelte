@@ -46,6 +46,7 @@
 
 	$effect(() => {
 		if (!open) return;
+		let cancelled = false;
 		untrack(() => {
 			submitted = false;
 			error = '';
@@ -62,6 +63,7 @@
 					.equals(volumeId)
 					.sortBy('chapterNumber')
 					.then((rows) => {
+						if (cancelled) return;
 						localChapters = rows;
 						if (!selectedChapterId && rows[0]) selectedChapterId = rows[0].id;
 					});
@@ -75,6 +77,7 @@
 					.equals(volumeId)
 					.sortBy('sortOrder')
 					.then((rows) => {
+						if (cancelled) return;
 						localIllustrations = rows;
 						if (initialIllustrationId && !title) {
 							const ill = rows.find((i) => i.id === initialIllustrationId);
@@ -90,6 +93,9 @@
 				if (ill?.caption) title = ill.caption;
 			}
 		});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const selectedChapter = $derived(localChapters.find((c) => c.id === selectedChapterId) ?? null);
@@ -241,6 +247,8 @@
 									? 'border-primary ring-2 ring-primary'
 									: 'border-border/60 opacity-75 hover:opacity-100'}"
 								title={ill.caption || 'Иллюстрация'}
+								aria-label={ill.caption || 'Выбрать иллюстрацию'}
+								aria-pressed={active}
 								onclick={() => handleSelectIllustration(ill.id)}
 							>
 								<BlurhashImage

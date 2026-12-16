@@ -553,7 +553,6 @@ export async function addMessage(
 		replyToBody = target.body;
 	}
 	const link = body.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? null;
-	const preview = link ? await fetchLinkPreview(link, currentHost) : null;
 
 	const slowMode = !options.bypassLimits ? (options.slowModeSeconds ?? 0) : 0;
 	const txResult = await db.transaction(async (tx) => {
@@ -599,9 +598,9 @@ export async function addMessage(
 				replyToName,
 				replyToBody,
 				linkUrl: link,
-				linkTitle: preview?.title ?? null,
-				linkDescription: preview?.description ?? null,
-				linkImage: preview?.image ?? null,
+				linkTitle: null,
+				linkDescription: null,
+				linkImage: null,
 				taggedIllustrationIds,
 				offsetSeconds: Math.max(0, Math.round(offsetSeconds))
 			})
@@ -617,20 +616,34 @@ export async function addMessage(
 		return { message: null, error: 'rate_limited' };
 	}
 	const inserted = txResult.row;
-	const [profile] = await db
-		.select({
-			name: user.name,
-			customName: user.customName,
-			role: user.role,
-			image: user.image,
-			customAvatar: user.customAvatar,
-			telegramAvatar: user.telegramAvatar,
-			discordAvatar: user.discordAvatar
-		})
-		.from(user)
-		.where(eq(user.id, userId))
-		.limit(1);
-	const summary = await getSubscriptionSummary(userId);
+	const [[profile], summary, preview] = await Promise.all([
+		db
+			.select({
+				name: user.name,
+				customName: user.customName,
+				role: user.role,
+				image: user.image,
+				customAvatar: user.customAvatar,
+				telegramAvatar: user.telegramAvatar,
+				discordAvatar: user.discordAvatar
+			})
+			.from(user)
+			.where(eq(user.id, userId))
+			.limit(1),
+		getSubscriptionSummary(userId),
+		link ? fetchLinkPreview(link, currentHost) : Promise.resolve(null)
+	]);
+	if (preview && (preview.title || preview.description || preview.image)) {
+		await db
+			.update(broadcastMessages)
+			.set({
+				linkTitle: preview.title ?? null,
+				linkDescription: preview.description ?? null,
+				linkImage: preview.image ?? null
+			})
+			.where(eq(broadcastMessages.id, inserted.id))
+			.catch(() => {});
+	}
 	return {
 		error: null,
 		message: {

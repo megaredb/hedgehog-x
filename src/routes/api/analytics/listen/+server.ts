@@ -10,6 +10,7 @@ import {
 } from '$lib/analytics/stats';
 import { createLogger } from '$lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { isTrustedRequest } from '$lib/server/request-origin';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AnalyticsAPI');
@@ -27,7 +28,10 @@ const ANON_SESSION_WINDOW_MS = 60 * 60_000;
 const requestLimiter = createRateLimiter(RATE_LIMIT, RATE_WINDOW_MS);
 const anonSessionLimiter = createRateLimiter(ANON_SESSION_LIMIT, ANON_SESSION_WINDOW_MS);
 
-export const POST: RequestHandler = async ({ request, locals, getClientAddress }) => {
+export const POST: RequestHandler = async ({ request, locals, getClientAddress, url }) => {
+	if (!isTrustedRequest(request, url)) {
+		return json({ error: 'Invalid request origin' }, { status: 403 });
+	}
 	let body: Record<string, unknown>;
 	try {
 		body = await request.json();

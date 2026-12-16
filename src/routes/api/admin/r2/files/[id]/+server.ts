@@ -8,13 +8,15 @@ import {
 } from '$lib/server/storage/media-catalog';
 import type { RequestHandler } from './$types';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const PATCH: RequestHandler = async ({ locals, params, request, url }) => {
 	requireAdmin(locals);
 	if (!isTrustedRequest(request, url)) {
 		throw error(403, 'Некорректный источник запроса');
 	}
 	const id = params.id?.trim();
-	if (!id) throw error(400, 'Не указан ID медиафайла');
+	if (!id || !UUID_RE.test(id)) throw error(400, 'Некорректный ID медиафайла');
 
 	let body: unknown;
 	try {
@@ -51,7 +53,7 @@ export const DELETE: RequestHandler = async ({ locals, params, request, url }) =
 		throw error(403, 'Некорректный источник запроса');
 	}
 	const id = params.id?.trim();
-	if (!id) throw error(400, 'Не указан ID медиафайла');
+	if (!id || !UUID_RE.test(id)) throw error(400, 'Некорректный ID медиафайла');
 
 	const result = await deleteMediaAssetById(id);
 	if (result.status === 'not_found') {

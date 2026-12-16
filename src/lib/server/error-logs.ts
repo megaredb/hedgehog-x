@@ -65,6 +65,17 @@ export async function recordAppError(raw: {
 				.orderBy(asc(appErrorLogs.lastSeenAt))
 				.limit(excess);
 			const ids = oldResolved.map((r) => r.id);
+			const remaining = excess - ids.length;
+			if (remaining > 0) {
+				const oldestAny = await db
+					.select({ id: appErrorLogs.id })
+					.from(appErrorLogs)
+					.orderBy(asc(appErrorLogs.lastSeenAt))
+					.limit(remaining);
+				for (const row of oldestAny) {
+					if (!ids.includes(row.id)) ids.push(row.id);
+				}
+			}
 			if (ids.length > 0) {
 				await db.delete(appErrorLogs).where(inArray(appErrorLogs.id, ids));
 			}

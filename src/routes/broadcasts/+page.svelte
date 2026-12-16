@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { pageTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
-	import { untrack } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
@@ -18,15 +18,15 @@
 	function normalizeScope(value: string | null): Scope {
 		return value === 'official' || value === 'community' ? value : 'all';
 	}
-	const initialScope = untrack(() => page.url.searchParams.get('scope'));
-	let scope = $state<Scope>(normalizeScope(initialScope));
+	let scope = $derived<Scope>(normalizeScope(page.url.searchParams.get('scope')));
 
 	function setScope(next: Scope) {
 		scope = next;
 		if (typeof window === 'undefined') return;
 		const url = new URL(window.location.href);
 		url.searchParams.set('scope', next);
-		window.history.replaceState(window.history.state, '', url);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(url, page.state);
 	}
 	const scopedBroadcasts = $derived(
 		data.broadcasts.filter((broadcast) =>
