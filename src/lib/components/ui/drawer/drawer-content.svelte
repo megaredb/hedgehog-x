@@ -10,10 +10,12 @@
 		ref = $bindable(null),
 		class: className,
 		portalProps,
+		hideHandle = false,
 		children,
 		...restProps
 	}: DrawerPrimitive.ContentProps & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
+		hideHandle?: boolean;
 	} = $props();
 </script>
 
@@ -28,9 +30,11 @@
 		)}
 		{...restProps}
 	>
-		<div
-			class="mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
-		></div>
+		{#if !hideHandle}
+			<div
+				class="mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
+			></div>
+		{/if}
 		{@render children?.()}
 	</DrawerPrimitive.Content>
 </DrawerPortal>

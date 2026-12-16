@@ -3,6 +3,15 @@
 	import { db } from '$lib/client/db';
 	import Download from '$lib/components/audio/Download.svelte';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
+	import type { ButtonSize, ButtonVariant } from '$lib/components/ui/button/index.js';
+
+	interface Props {
+		class?: string;
+		size?: ButtonSize;
+		variant?: ButtonVariant;
+	}
+
+	let { class: className = '', size = 'icon', variant = 'outline' }: Props = $props();
 
 	const chapterQuery = useDexie(
 		async () => {
@@ -42,5 +51,5 @@
 </script>
 
 {#if currentChapter}
-	<Download chapter={currentChapter} version={currentVersion} size="icon" variant="outline" />
+	<Download chapter={currentChapter} version={currentVersion} class={className} {size} {variant} />
 {/if}

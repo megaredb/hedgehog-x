@@ -24,9 +24,9 @@
 	import { formatDuration } from '$lib/utils/time';
 	import {
 		Bookmark as BookmarkIcon,
+		ChevronDown,
 		Clock,
 		Eye,
-		Gauge,
 		ListMusic,
 		Lock,
 		RotateCcw,
@@ -43,6 +43,8 @@
 			drawerScrollY = window.scrollY;
 			return;
 		}
+		isSpeedMenuOpen = false;
+		isMomentsPanelOpen = false;
 		requestAnimationFrame(() => window.scrollTo({ top: drawerScrollY, behavior: 'auto' }));
 	}
 
@@ -291,6 +293,24 @@
 	const reachedMomentSeconds = $derived(
 		Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
 	);
+
+	const currentChapterMoment = $derived.by<ChapterMomentItem | null>(() => {
+		if (!activeChapterMoments.length) return null;
+		const time = audioStore.currentTime;
+		let current: ChapterMomentItem | null = null;
+		for (const moment of activeChapterMoments) {
+			if (moment.timestampSeconds <= time) {
+				current = moment;
+			} else {
+				break;
+			}
+		}
+		return current;
+	});
+
+	function formatRateLabel(rate: number): string {
+		return `${Number(rate.toFixed(2))}×`;
+	}
 
 	function isMomentLocked(moment: ChapterMomentItem): boolean {
 		if (showSpoilerMoments || isBroadcast || isChapterCompletedForMoments) return false;
@@ -558,43 +578,35 @@
 	</div>
 {/snippet}
 
-{#snippet landscapeControls()}
-	<div class="flex w-full items-center justify-center gap-1.5">
-		<AudioPlayer.TimeDisplay class="w-14 shrink-0 text-right text-xs tabular-nums" />
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-1.5">
-			{#if !isLiveBroadcast || isBroadcastHost}
-				{#if !isBroadcast}<AudioPlayer.SkipBack class="h-9 w-9" />{/if}
-				<AudioPlayer.Rewind class="h-9 w-9" />
-			{/if}
-			<AudioPlayer.Play class="h-10 w-10" />
-			{#if !isLiveBroadcast || isBroadcastHost}
-				<AudioPlayer.FastForward class="h-9 w-9" />
-				{#if !isBroadcast}<AudioPlayer.SkipForward class="h-9 w-9" />{/if}
-			{/if}
-		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-14 shrink-0 text-left text-xs tabular-nums" remaining />
-	</div>
-{/snippet}
-
 {#snippet drawerControls()}
-	<!-- Touch-first controls: times above, 44-48px targets below -->
-	<div class="flex w-full flex-col gap-1.5">
-		<div class="flex items-center justify-between px-1 text-xs text-muted-foreground tabular-nums">
-			<AudioPlayer.TimeDisplay class="text-xs tabular-nums" />
-			<AudioPlayer.TimeDisplay class="text-xs tabular-nums" remaining />
-		</div>
-		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 sm:gap-3">
-			{#if !isLiveBroadcast || isBroadcastHost}
-				{#if !isBroadcast}<AudioPlayer.SkipBack class="h-11 w-11" />{/if}
-				<AudioPlayer.Rewind class="h-11 w-11" />
+	<AudioPlayer.ControlGroup
+		class="flex items-center justify-center gap-3 py-1.5 sm:gap-5 max-lg:landscape:gap-2 max-lg:landscape:py-1"
+	>
+		{#if !isLiveBroadcast || isBroadcastHost}
+			{#if !isBroadcast}
+				<AudioPlayer.SkipBack
+					class="h-11 w-11 rounded-full max-lg:landscape:h-9 max-lg:landscape:w-9 [&_svg]:size-5"
+				/>
 			{/if}
-			<AudioPlayer.Play class="h-12 w-12" />
-			{#if !isLiveBroadcast || isBroadcastHost}
-				<AudioPlayer.FastForward class="h-11 w-11" />
-				{#if !isBroadcast}<AudioPlayer.SkipForward class="h-11 w-11" />{/if}
+			<AudioPlayer.Rewind
+				class="h-12 w-12 rounded-full max-lg:landscape:h-10 max-lg:landscape:w-10 [&_svg]:size-6 max-lg:landscape:[&_svg]:size-5"
+			/>
+		{/if}
+		<AudioPlayer.Play
+			variant="default"
+			class="h-14 w-14 rounded-full shadow-md max-lg:landscape:h-12 max-lg:landscape:w-12 [&_svg]:size-6 max-lg:landscape:[&_svg]:size-5"
+		/>
+		{#if !isLiveBroadcast || isBroadcastHost}
+			<AudioPlayer.FastForward
+				class="h-12 w-12 rounded-full max-lg:landscape:h-10 max-lg:landscape:w-10 [&_svg]:size-6 max-lg:landscape:[&_svg]:size-5"
+			/>
+			{#if !isBroadcast}
+				<AudioPlayer.SkipForward
+					class="h-11 w-11 rounded-full max-lg:landscape:h-9 max-lg:landscape:w-9 [&_svg]:size-5"
+				/>
 			{/if}
-		</AudioPlayer.ControlGroup>
-	</div>
+		{/if}
+	</AudioPlayer.ControlGroup>
 {/snippet}
 
 {#if audioStore.queue.length > 0}
@@ -790,300 +802,456 @@
 					{/snippet}
 				</Drawer.Trigger>
 
-				<Drawer.Content class="z-[120]">
-					<div
-						class="relative mx-auto flex max-h-full w-full max-w-[36rem] flex-col gap-2 overflow-y-auto overscroll-contain px-5 pt-2 pb-6 sm:gap-4 sm:px-6 max-lg:landscape:max-w-5xl max-lg:landscape:gap-1 max-lg:landscape:px-6 max-lg:landscape:py-3"
-						style="padding-top: calc(env(safe-area-inset-top) + 0.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);"
-					>
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							class="absolute top-2 right-3 z-20 h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
-							style="top: calc(env(safe-area-inset-top) + 0.25rem);"
-							onclick={() => (isDrawerOpen = false)}
-							aria-label={strings.player.collapsePlayerAria}
-						>
-							<X class="h-5 w-5" />
-						</Button>
-						<!-- Header: real track data from store -->
-						<Drawer.Header
-							class="p-0 px-11 text-center max-lg:landscape:px-0 max-lg:landscape:pr-12 max-lg:landscape:pl-40 max-lg:landscape:text-left"
-						>
+				<Drawer.Content
+					hideHandle
+					class="z-[120] overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
+				>
+					{#if activeArtwork}
+						<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+							<img
+								src={activeArtwork}
+								alt=""
+								class="h-full w-full scale-125 object-cover opacity-[0.14] blur-3xl select-none dark:opacity-[0.22]"
+							/>
 							<div
-								class="mx-auto flex max-w-full items-start justify-center gap-2 max-lg:landscape:mx-0 max-lg:landscape:justify-start"
+								class="absolute inset-0 bg-gradient-to-b from-background/55 via-background/85 to-background"
+							></div>
+						</div>
+					{/if}
+
+					<div
+						class="relative z-10 mx-auto flex h-full w-full max-w-[30rem] flex-col px-5 sm:px-8 max-lg:landscape:max-w-4xl max-lg:landscape:px-6"
+						style="padding-top: max(env(safe-area-inset-top), 0.5rem); padding-bottom: max(env(safe-area-inset-bottom), 1rem);"
+					>
+						<!-- Top grab indicator -->
+						<div
+							class="mx-auto mb-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/25 max-lg:landscape:hidden"
+							aria-hidden="true"
+						></div>
+
+						<!-- Top navigation bar -->
+						<Drawer.Header
+							class="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 p-0 pb-2 text-center max-lg:landscape:pb-1"
+						>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								class="h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
+								onclick={() => (isDrawerOpen = false)}
+								aria-label={strings.player.collapsePlayerAria}
 							>
-								<div class="max-w-full min-w-0">
-									{#if volumeHref}
-										<a href={resolve(volumeHref as '/')} class="block min-w-0 hover:underline">
-											<Drawer.Title class="block max-w-full text-base font-semibold">
+								<ChevronDown class="h-6 w-6" />
+							</Button>
+
+							<div class="min-w-0 text-center">
+								{#if isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
+									<Drawer.Title class="truncate text-sm font-semibold">
+										{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+									</Drawer.Title>
+									<Drawer.Description class="flex items-center justify-center gap-1.5 text-xs">
+										{#if volumeHref}
+											<a
+												href={resolve(volumeHref as '/')}
+												onclick={() => (isDrawerOpen = false)}
+												class="truncate text-muted-foreground hover:underline"
+											>
+												{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+											</a>
+										{:else}
+											<span class="truncate text-muted-foreground">
+												{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+											</span>
+										{/if}
+										{@render sourceBadge()}
+									</Drawer.Description>
+								{:else}
+									<div class="flex items-center justify-center gap-1.5">
+										{#if volumeHref}
+											<a
+												href={resolve(volumeHref as '/')}
+												onclick={() => (isDrawerOpen = false)}
+												class="min-w-0 truncate hover:underline"
+											>
+												<Drawer.Title
+													class="truncate text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+												>
+													{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+												</Drawer.Title>
+											</a>
+										{:else}
+											<Drawer.Title
+												class="truncate text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+											>
 												{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 											</Drawer.Title>
-										</a>
-									{:else}
-										<Drawer.Title class="block max-w-full text-base font-semibold">
-											{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
-										</Drawer.Title>
-									{/if}
-								</div>
-								<span class="mt-1 shrink-0">{@render sourceBadge()}</span>
-							</div>
-							<Drawer.Description
-								class="flex items-center justify-center gap-1.5 text-sm max-lg:landscape:hidden"
-							>
-								<span>{audioStore.currentTrack?.title ?? strings.player.chapterFallback}</span>
-							</Drawer.Description>
-						</Drawer.Header>
-
-						<!-- Large cover art — links to volume page -->
-						{#if activeArtwork}
-							{@const coverSrc = activeArtwork}
-							{#if volumeHref}
-								<a
-									href={resolve(volumeHref as '/')}
-									class="mx-auto block max-lg:landscape:absolute max-lg:landscape:top-1/2 max-lg:landscape:left-6 max-lg:landscape:h-32 max-lg:landscape:w-32 max-lg:landscape:-translate-y-1/2"
-								>
-									<BlurhashImage
-										class={cn(
-											'rounded-xl border border-border/40 object-cover shadow-lg transition-[width,height] duration-200 max-lg:landscape:h-32 max-lg:landscape:w-32',
-											isMomentsPanelOpen
-												? 'h-20 w-20 sm:h-28 sm:w-28'
-												: 'h-44 w-44 sm:h-64 sm:w-64 [@media(max-height:700px)]:h-36 [@media(max-height:700px)]:w-36'
-										)}
-										src={coverSrc}
-										alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
-										blurhash={audioStore.currentTrack?.blurhash}
-										loading="eager"
-									/>
-								</a>
-							{:else}
-								<BlurhashImage
-									class={cn(
-										'mx-auto rounded-xl border border-border/40 object-cover shadow-lg transition-[width,height] duration-200 max-lg:landscape:absolute max-lg:landscape:top-1/2 max-lg:landscape:left-6 max-lg:landscape:h-32 max-lg:landscape:w-32 max-lg:landscape:-translate-y-1/2',
-										isMomentsPanelOpen
-											? 'h-20 w-20 sm:h-28 sm:w-28'
-											: 'h-44 w-44 sm:h-64 sm:w-64 [@media(max-height:700px)]:h-36 [@media(max-height:700px)]:w-36'
-									)}
-									src={coverSrc}
-									alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
-									blurhash={audioStore.currentTrack?.blurhash}
-									loading="eager"
-								/>
-							{/if}
-						{/if}
-
-						<div class="w-full max-lg:landscape:pl-40">
-							{#if isLiveBroadcast && !isBroadcastHost}
-								<div class="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
-									<div
-										class="h-full rounded-full bg-primary transition-[width]"
-										style="width: {Math.min(100, audioStore.progress)}%"
-									></div>
-									{#each broadcastTicks as left, index (index)}
-										<span
-											class="pointer-events-none absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
-											style="left: {left}%"
-											title={strings.player.illustrationTitle}
-										></span>
-									{/each}
-								</div>
-							{:else}
-								<div class="relative">
-									<AudioPlayer.SeekBar class="w-full" markers={combinedSeekMarkers} />
-									<div
-										class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1.5 -translate-y-1/2 overflow-hidden"
-									>
-										{#each broadcastTicks as left, index (index)}
-											<span
-												class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
-												style="left: {left}%"
-												title={strings.player.illustrationTitle}
-											></span>
-										{/each}
+										{/if}
+										<span class="shrink-0">{@render sourceBadge()}</span>
 									</div>
-								</div>
-							{/if}
-						</div>
-
-						<!-- Main playback controls — mobile-optimized sizing -->
-						<div class="max-lg:landscape:pl-40">
-							<div class="max-lg:landscape:hidden">{@render drawerControls()}</div>
-							<div class="hidden max-lg:landscape:block">{@render landscapeControls()}</div>
-						</div>
-
-						<!-- Secondary controls -->
-						{#if !isLiveBroadcast || isBroadcastHost}
-							<div
-								class="flex items-center justify-evenly gap-2 pt-2 max-lg:landscape:flex max-lg:landscape:items-center max-lg:landscape:justify-end max-lg:landscape:gap-1 max-lg:landscape:pt-0 max-lg:landscape:[&_button]:h-8 max-lg:landscape:[&_button]:w-8"
-							>
-								<Tooltip.Root>
-									<Tooltip.Trigger>
-										{#snippet child({ props })}
-											<Button
-												{...props}
-												variant="ghost"
-												size="icon"
-												class="h-11 w-11 text-muted-foreground hover:text-foreground"
-												onclick={openBookmarkModal}
-												aria-label={strings.player.addBookmark}
-											>
-												<BookmarkIcon class="h-5 w-5" />
-											</Button>
-										{/snippet}
-									</Tooltip.Trigger>
-									<Tooltip.Content sideOffset={6} class="z-[110]">
-										{strings.player.addBookmark}
-									</Tooltip.Content>
-								</Tooltip.Root>
-								{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
-									<Button
-										type="button"
-										variant={isMomentsPanelOpen ? 'secondary' : 'ghost'}
-										size="icon"
-										class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
-										onclick={() => {
-											isMomentsPanelOpen = !isMomentsPanelOpen;
-											if (isMomentsPanelOpen) isSpeedMenuOpen = false;
-										}}
-										aria-label="Моменты главы"
-										aria-expanded={isMomentsPanelOpen}
-									>
-										<ListMusic class="h-5 w-5" />
-										<span
-											class="absolute -right-0.5 -bottom-0.5 rounded bg-background px-1 text-[9px] font-semibold tabular-nums"
-										>
-											{activeChapterMoments.length}
-										</span>
-									</Button>
+									<Drawer.Description class="sr-only">
+										{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+									</Drawer.Description>
 								{/if}
+							</div>
+
+							<div class="flex items-center justify-end">
 								{#if canSubmitTimecodes && !isBroadcast}
 									<Button
 										type="button"
 										variant="ghost"
 										size="icon"
-										class="h-11 w-11 text-muted-foreground hover:text-foreground"
+										class="h-11 w-11 rounded-full text-muted-foreground hover:text-foreground"
 										onclick={() => (isSubmitMomentModalOpen = true)}
 										aria-label="Предложить таймкод"
 									>
 										<Clock class="h-5 w-5" />
 									</Button>
 								{/if}
-								{#if !isLiveBroadcast}<AudioPlayer.Download />{/if}
-								<AudioPlayer.SleepTimer class="flex" />
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									class="relative h-11 w-11 text-muted-foreground hover:text-foreground"
-									onclick={() => {
-										isSpeedMenuOpen = !isSpeedMenuOpen;
-										if (isSpeedMenuOpen) isMomentsPanelOpen = false;
-									}}
-									aria-label={strings.player.speedAria(Math.round(audioStore.playbackRate * 100))}
-								>
-									<Gauge class="h-5 w-5" />
-									<span
-										class="absolute -right-0.5 -bottom-0.5 rounded bg-background px-0.5 text-[8px] font-semibold tabular-nums"
-									>
-										{Math.round(audioStore.playbackRate * 100)}%
-									</span>
-								</Button>
 							</div>
+						</Drawer.Header>
 
-							{#if isSpeedMenuOpen}
-								<div
-									class="mt-1 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-muted/30 p-2 max-lg:landscape:ml-40 max-lg:landscape:flex-nowrap max-lg:landscape:justify-end max-lg:landscape:gap-1 max-lg:landscape:overflow-x-auto max-lg:landscape:px-2 max-lg:landscape:py-1.5 max-lg:landscape:[&_button]:h-8 max-lg:landscape:[&_button]:min-w-10 max-lg:landscape:[&_button]:px-1.5 max-lg:landscape:[&_button]:text-[11px]"
-								>
-									<span class="mr-1 text-xs text-muted-foreground">{strings.player.speedLabel}</span
-									>
-									{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
-										<button
-											type="button"
-											class="min-w-12 cursor-pointer rounded-lg px-2 py-1.5 font-mono text-xs tabular-nums transition {Math.abs(
-												audioStore.playbackRate - rate
-											) < 0.01
-												? 'bg-primary text-primary-foreground'
-												: 'bg-background text-foreground hover:bg-muted'}"
-											onclick={() => {
-												audioStore.setPlaybackRate(rate);
-												isSpeedMenuOpen = false;
-											}}
-										>
-											{Math.round(rate * 100)}%
-										</button>
-									{/each}
-								</div>
-							{/if}
-
-							{#if isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
-								<div
-									class="mt-1 rounded-xl border border-border/50 bg-muted/30 p-2.5 max-lg:landscape:ml-40"
-									role="region"
-									aria-label="Моменты главы"
-								>
-									{@render momentsPanelContent('max-h-48 max-lg:landscape:max-h-28')}
-								</div>
-							{/if}
-						{/if}
-
-						{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+						<!-- Main body: vertical flex in portrait, 2-column grid in landscape -->
+						<div
+							class="flex min-h-0 flex-1 flex-col max-lg:landscape:grid max-lg:landscape:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] max-lg:landscape:items-center max-lg:landscape:gap-6"
+						>
+							<!-- Flexible center stage: Cover + Info OR Full-height Moments -->
 							<div
-								class="flex items-center justify-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-2 text-sm font-medium shadow-sm max-lg:landscape:ml-40"
+								class="flex min-h-0 flex-1 flex-col justify-center py-2 max-lg:landscape:h-full max-lg:landscape:py-1"
 							>
-								<RotateCcw class="h-4 w-4 text-primary" />
-								<span class="text-muted-foreground"
-									>{strings.player.undoSeekTo} {formatDuration(audioStore.lastSeekFrom)}</span
-								>
-								<button
-									type="button"
-									class="cursor-pointer font-bold text-primary hover:underline"
-									onclick={() => audioStore.undoSeek()}
-								>
-									{strings.player.undoSeek}
-								</button>
+								{#if isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
+									<div
+										class="flex min-h-0 flex-1 flex-col rounded-2xl border border-border/60 bg-muted/30 p-3 backdrop-blur-sm"
+										role="region"
+										aria-label="Моменты главы"
+									>
+										{@render momentsPanelContent('min-h-0 flex-1')}
+									</div>
+								{:else}
+									<div
+										class="flex flex-col items-center justify-center gap-4 max-lg:landscape:gap-2"
+									>
+										{#if activeArtwork}
+											{@const coverSrc = activeArtwork}
+											{#if volumeHref}
+												<a
+													href={resolve(volumeHref as '/')}
+													onclick={() => (isDrawerOpen = false)}
+													class="block aspect-square w-full max-w-[min(78vw,20rem,38dvh)] max-lg:landscape:max-w-[min(100%,11rem,48dvh)]"
+												>
+													<BlurhashImage
+														class="h-full w-full rounded-2xl border border-border/40 object-cover shadow-2xl"
+														src={coverSrc}
+														alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
+														blurhash={audioStore.currentTrack?.blurhash}
+														loading="eager"
+													/>
+												</a>
+											{:else}
+												<BlurhashImage
+													class="aspect-square w-full max-w-[min(78vw,20rem,38dvh)] rounded-2xl border border-border/40 object-cover shadow-2xl max-lg:landscape:max-w-[min(100%,11rem,48dvh)]"
+													src={coverSrc}
+													alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
+													blurhash={audioStore.currentTrack?.blurhash}
+													loading="eager"
+												/>
+											{/if}
+										{/if}
+
+										<div class="w-full space-y-1 text-left max-lg:landscape:text-center">
+											<p
+												class="line-clamp-2 text-lg leading-snug font-bold tracking-tight sm:text-xl max-lg:landscape:line-clamp-1 max-lg:landscape:text-base"
+											>
+												{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+											</p>
+											<p class="truncate text-sm text-muted-foreground max-lg:landscape:text-xs">
+												{#if volumeHref}
+													<a
+														href={resolve(volumeHref as '/')}
+														onclick={() => (isDrawerOpen = false)}
+														class="hover:underline"
+													>
+														{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+													</a>
+												{:else}
+													{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+												{/if}
+											</p>
+											{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
+												{@const activeMomentUnlocked =
+													currentChapterMoment && !isMomentLocked(currentChapterMoment)
+														? currentChapterMoment
+														: null}
+												<div class="pt-1.5 max-lg:landscape:flex max-lg:landscape:justify-center">
+													<button
+														type="button"
+														class="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-muted/50 px-3 text-xs font-medium text-foreground transition hover:bg-muted"
+														onclick={() => {
+															isMomentsPanelOpen = true;
+															isSpeedMenuOpen = false;
+														}}
+													>
+														<ListMusic class="h-3.5 w-3.5 shrink-0 text-primary" />
+														<span class="truncate">
+															{activeMomentUnlocked
+																? activeMomentUnlocked.title
+																: `Моменты главы (${activeChapterMoments.length})`}
+														</span>
+													</button>
+												</div>
+											{/if}
+										</div>
+									</div>
+								{/if}
 							</div>
-						{/if}
+
+							<!-- Fixed bottom control deck: zero layout shift -->
+							<div class="flex shrink-0 flex-col max-lg:landscape:justify-center">
+								<!-- Reserved fixed-height slot for undo-seek pill (never shifts surrounding UI) -->
+								<div
+									class="relative flex h-10 shrink-0 items-center justify-center max-lg:landscape:h-9"
+								>
+									{#if !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+										<div
+											class="inline-flex max-w-full items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium shadow-md backdrop-blur-md"
+											transition:fly={{ y: 6, duration: 160 }}
+										>
+											<RotateCcw class="h-3.5 w-3.5 shrink-0 text-primary" />
+											<span class="truncate text-muted-foreground">
+												{strings.player.undoSeekTo}
+												{formatDuration(audioStore.lastSeekFrom)}
+											</span>
+											<button
+												type="button"
+												class="shrink-0 cursor-pointer font-semibold text-primary hover:underline"
+												onclick={() => audioStore.undoSeek()}
+											>
+												{strings.player.undoSeek}
+											</button>
+											<button
+												type="button"
+												class="shrink-0 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+												onclick={() => audioStore.dismissUndoSeek()}
+												aria-label={strings.common.close}
+											>
+												<X class="h-3.5 w-3.5" />
+											</button>
+										</div>
+									{/if}
+								</div>
+
+								<!-- Seek bar + time display -->
+								<div class="w-full" data-vaul-no-drag="">
+									{#if isLiveBroadcast && !isBroadcastHost}
+										<div class="relative my-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+											<div
+												class="h-full rounded-full bg-primary transition-[width]"
+												style="width: {Math.min(100, audioStore.progress)}%"
+											></div>
+											{#each broadcastTicks as left, index (index)}
+												<span
+													class="pointer-events-none absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+													style="left: {left}%"
+													title={strings.player.illustrationTitle}
+												></span>
+											{/each}
+										</div>
+									{:else}
+										<div class="relative">
+											<AudioPlayer.SeekBar class="w-full" markers={combinedSeekMarkers} />
+											<div
+												class="pointer-events-none absolute inset-x-0 top-1/2 z-[90] h-1.5 -translate-y-1/2 overflow-hidden"
+											>
+												{#each broadcastTicks as left, index (index)}
+													<span
+														class="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-amber-300"
+														style="left: {left}%"
+														title={strings.player.illustrationTitle}
+													></span>
+												{/each}
+											</div>
+										</div>
+									{/if}
+									<div
+										class="-mt-2 flex items-center justify-between px-0.5 font-mono text-xs text-muted-foreground tabular-nums"
+									>
+										<AudioPlayer.TimeDisplay class="text-xs tabular-nums" />
+										<AudioPlayer.TimeDisplay class="text-xs tabular-nums" remaining />
+									</div>
+								</div>
+
+								<!-- Main playback controls -->
+								<div class="mt-1">
+									{@render drawerControls()}
+								</div>
+
+								<!-- Secondary action dock + non-shifting floating speed popover -->
+								{#if !isLiveBroadcast || isBroadcastHost}
+									<div class="relative mt-2 max-lg:landscape:mt-1.5">
+										{#if isSpeedMenuOpen}
+											<div
+												class="absolute inset-x-0 bottom-full z-30 mb-2 rounded-2xl border border-border/70 bg-popover/95 p-3 shadow-xl backdrop-blur-md"
+												transition:fly={{ y: 8, duration: 150 }}
+											>
+												<div class="mb-2 flex items-center justify-between gap-2">
+													<span class="text-xs font-semibold text-foreground">
+														{strings.player.speedLabel}
+													</span>
+													<button
+														type="button"
+														class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+														aria-label={strings.common.close}
+														onclick={() => (isSpeedMenuOpen = false)}
+													>
+														<X class="h-3.5 w-3.5" />
+													</button>
+												</div>
+												<div class="grid grid-cols-6 gap-1.5">
+													{#each [0.75, 1, 1.25, 1.5, 1.75, 2] as rate (rate)}
+														<button
+															type="button"
+															class="flex min-h-10 cursor-pointer items-center justify-center rounded-xl font-mono text-xs font-medium tabular-nums transition {Math.abs(
+																audioStore.playbackRate - rate
+															) < 0.01
+																? 'bg-primary text-primary-foreground shadow-sm'
+																: 'bg-muted/70 text-foreground hover:bg-muted'}"
+															onclick={() => {
+																audioStore.setPlaybackRate(rate);
+																isSpeedMenuOpen = false;
+															}}
+														>
+															{formatRateLabel(rate)}
+														</button>
+													{/each}
+												</div>
+											</div>
+										{/if}
+
+										<div
+											class="flex items-center justify-around gap-1 rounded-2xl border border-border/50 bg-muted/40 px-2 py-1.5 backdrop-blur-sm max-lg:landscape:py-1"
+										>
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												class={cn(
+													'h-11 min-w-11 rounded-xl px-2.5 font-mono text-xs font-semibold tabular-nums max-lg:landscape:h-9',
+													isSpeedMenuOpen || Math.abs(audioStore.playbackRate - 1) > 0.01
+														? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
+														: 'text-muted-foreground hover:text-foreground'
+												)}
+												onclick={() => {
+													isSpeedMenuOpen = !isSpeedMenuOpen;
+												}}
+												aria-label={strings.player.speedAria(
+													Math.round(audioStore.playbackRate * 100)
+												)}
+												aria-expanded={isSpeedMenuOpen}
+											>
+												{formatRateLabel(audioStore.playbackRate)}
+											</Button>
+
+											<AudioPlayer.SleepTimer
+												variant="ghost"
+												class="flex min-h-11 min-w-11 rounded-xl text-muted-foreground hover:text-foreground max-lg:landscape:min-h-9 max-lg:landscape:min-w-9"
+											/>
+
+											{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
+												<Button
+													type="button"
+													variant="ghost"
+													size="sm"
+													class={cn(
+														'h-11 gap-1.5 rounded-xl px-3 max-lg:landscape:h-9',
+														isMomentsPanelOpen
+															? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
+															: 'text-muted-foreground hover:text-foreground'
+													)}
+													onclick={() => {
+														isMomentsPanelOpen = !isMomentsPanelOpen;
+														isSpeedMenuOpen = false;
+													}}
+													aria-label="Моменты главы"
+													aria-expanded={isMomentsPanelOpen}
+												>
+													<ListMusic class="h-4 w-4 shrink-0" />
+													<span class="font-mono text-xs font-semibold tabular-nums">
+														{activeChapterMoments.length}
+													</span>
+												</Button>
+											{/if}
+
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground max-lg:landscape:h-9 max-lg:landscape:w-9"
+												onclick={openBookmarkModal}
+												aria-label={strings.player.addBookmark}
+											>
+												<BookmarkIcon class="h-5 w-5" />
+											</Button>
+
+											{#if !isLiveBroadcast}
+												<AudioPlayer.Download
+													variant="ghost"
+													class="min-h-11 min-w-11 rounded-xl text-muted-foreground hover:text-foreground max-lg:landscape:min-h-9 max-lg:landscape:min-w-9"
+												/>
+											{/if}
+										</div>
+									</div>
+								{/if}
+							</div>
+						</div>
 					</div>
 				</Drawer.Content>
 			</Drawer.Root>
 		</div>
 	</AudioPlayer.Root>
 
-	{#snippet momentsPanelContent(maxHeightClass: string)}
-		<div class="mb-2 flex items-center justify-between gap-2">
+	{#snippet momentsPanelContent(listClass: string)}
+		<div class="mb-2 flex shrink-0 items-center justify-between gap-2">
 			<p class="text-xs font-semibold">Моменты главы ({activeChapterMoments.length})</p>
 			<div class="flex items-center gap-1.5">
 				<button
 					type="button"
-					class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+					class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
 					onclick={() => (showSpoilerMoments = !showSpoilerMoments)}
 				>
-					<Eye class="h-3 w-3" />
+					<Eye class="h-3.5 w-3.5" />
 					{showSpoilerMoments ? 'Скрыть спойлеры' : 'Показать все'}
 				</button>
 				<button
 					type="button"
-					class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+					class="cursor-pointer rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
 					aria-label={strings.common.close}
 					onclick={() => (isMomentsPanelOpen = false)}
 				>
-					<X class="h-3.5 w-3.5" />
+					<X class="h-4 w-4" />
 				</button>
 			</div>
 		</div>
-		<ul class="{maxHeightClass} space-y-1 overflow-y-auto overscroll-contain pr-1">
+		<ul
+			class="{listClass} space-y-1.5 overflow-y-auto overscroll-contain pr-1"
+			data-vaul-no-drag=""
+		>
 			{#each activeChapterMoments as moment (moment.id)}
 				{@const locked = isMomentLocked(moment)}
+				{@const isCurrent = currentChapterMoment?.id === moment.id}
 				<li>
 					<button
 						type="button"
-						class="flex w-full items-center gap-2 rounded-lg border border-border/40 bg-background/80 px-2.5 py-1.5 text-left text-xs transition hover:bg-muted/50"
+						class={cn(
+							'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition',
+							isCurrent
+								? 'border-primary/40 bg-primary/10 text-foreground'
+								: 'border-border/40 bg-background/80 hover:bg-muted/60'
+						)}
 						onclick={() => {
 							audioStore.seek(moment.timestampSeconds);
 							if (!audioStore.isPlaying) audioStore.play();
 						}}
 					>
-						<span class="shrink-0 font-mono text-[11px] text-primary tabular-nums">
+						<span class="shrink-0 font-mono text-[11px] font-medium text-primary tabular-nums">
 							{formatDuration(moment.timestampSeconds)}
 						</span>
 						{#if locked}
@@ -1105,7 +1273,7 @@
 
 	{#if !isDrawerOpen && isMomentsPanelOpen && activeChapterMoments.length > 0 && !isLiveBroadcast}
 		<div
-			class="fixed right-3 z-[95] w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur transition-[bottom] duration-200 {audioStore.undoSeekAvailable &&
+			class="fixed right-3 z-[95] hidden w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur transition-[bottom] duration-200 md:block {audioStore.undoSeekAvailable &&
 			audioStore.lastSeekFrom !== null
 				? 'bottom-[calc(8.5rem+env(safe-area-inset-bottom))]'
 				: 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'}"
