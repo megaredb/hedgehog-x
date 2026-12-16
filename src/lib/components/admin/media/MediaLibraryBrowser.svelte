@@ -421,7 +421,8 @@
 	<button
 		type="button"
 		class={cn(
-			'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-5 text-center transition',
+			'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 text-center transition',
+			mode === 'pick' ? 'py-3' : 'py-5',
 			dragActive
 				? 'border-primary bg-primary/10'
 				: 'border-border/70 bg-muted/20 hover:border-primary/50 hover:bg-muted/40'
@@ -576,10 +577,7 @@
 
 	<!-- Browser container -->
 	<div
-		class={cn(
-			'overflow-y-auto overscroll-contain rounded-xl border border-border/50 p-3',
-			mode === 'pick' ? 'max-h-[48vh] min-h-48' : 'min-h-64'
-		)}
+		class={cn('rounded-xl border border-border/50 p-3', mode === 'pick' ? 'min-h-48' : 'min-h-64')}
 	>
 		{#if loading && files.length === 0}
 			<div
@@ -818,7 +816,9 @@
 	</div>
 
 	{#if mode === 'pick' && multiple}
-		<div class="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+		<div
+			class="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-2 border-t border-border/50 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur"
+		>
 			<p class="text-xs text-muted-foreground">
 				{strings.admin.r2SelectedCountPrefix}{selectedList.length}
 			</p>
