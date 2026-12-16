@@ -10,10 +10,11 @@
 	interface Props {
 		discussion?: string | null;
 		class?: string;
-		inDrawer?: boolean;
+		edgeToEdge?: boolean;
+		onContentResize?: () => void;
 	}
 
-	let { discussion, class: className = '', inDrawer = false }: Props = $props();
+	let { discussion, class: className = '', edgeToEdge = false, onContentResize }: Props = $props();
 
 	let isOnline = $state(typeof navigator !== 'undefined' ? navigator.onLine : true);
 	let widgetStatus = $state<'loading' | 'ready' | 'error'>('loading');
@@ -50,6 +51,7 @@
 		let current: WidgetParams | null = null;
 		let timeoutId: ReturnType<typeof setTimeout> | null = null;
 		let observer: MutationObserver | null = null;
+		let resizeObserver: ResizeObserver | null = null;
 
 		function clearWatchers() {
 			if (timeoutId !== null) {
@@ -58,6 +60,17 @@
 			}
 			observer?.disconnect();
 			observer = null;
+		}
+
+		function notifyResize() {
+			onContentResize?.();
+		}
+
+		if (typeof ResizeObserver !== 'undefined') {
+			resizeObserver = new ResizeObserver(() => {
+				notifyResize();
+			});
+			resizeObserver.observe(node);
 		}
 
 		function renderWidget(p: WidgetParams) {
@@ -85,6 +98,7 @@
 				settled = true;
 				clearWatchers();
 				widgetStatus = 'ready';
+				requestAnimationFrame(notifyResize);
 			};
 
 			const markError = () => {
@@ -97,6 +111,7 @@
 			observer = new MutationObserver(() => {
 				const iframe = node.querySelector('iframe');
 				if (!iframe) return;
+				resizeObserver?.observe(iframe);
 				iframe.addEventListener('load', markReady, { once: true });
 				// If Telegram already injected and laid out the iframe synchronously
 				if (iframe.contentWindow) {
@@ -139,6 +154,8 @@
 			},
 			destroy() {
 				clearWatchers();
+				resizeObserver?.disconnect();
+				resizeObserver = null;
 				node.replaceChildren();
 			}
 		};
@@ -148,7 +165,9 @@
 <div class="w-full {className}">
 	{#if isUnavailableOffline}
 		<div
-			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center"
+			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center {edgeToEdge
+				? 'mx-4 sm:mx-0'
+				: ''}"
 		>
 			<WifiOff class="mb-3 h-8 w-8 text-muted-foreground/60" />
 			<h3 class="font-semibold text-foreground">{strings.comments.offlineTitle}</h3>
@@ -158,7 +177,9 @@
 		</div>
 	{:else if !parsedDiscussion}
 		<div
-			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center"
+			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-8 text-center {edgeToEdge
+				? 'mx-4 sm:mx-0'
+				: ''}"
 		>
 			<MessageSquare class="mb-3 h-8 w-8 text-muted-foreground/60" />
 			<h3 class="font-semibold text-foreground">{strings.comments.unlinkedTitle}</h3>
@@ -179,17 +200,21 @@
 			</Button>
 		</div>
 	{:else}
-		<div class="space-y-3">
+		<div class="space-y-2.5">
 			{#if widgetStatus === 'loading'}
 				<div
-					class="flex items-center justify-center gap-2 rounded-xl border border-border/40 bg-muted/20 px-4 py-3 text-xs text-muted-foreground"
+					class="flex items-center justify-center gap-2 rounded-xl border border-border/40 bg-muted/20 px-4 py-3 text-xs text-muted-foreground {edgeToEdge
+						? 'mx-4 sm:mx-0'
+						: ''}"
 				>
 					<Loader2 class="h-3.5 w-3.5 animate-spin" />
 					<span>{strings.comments.loadingWidget}</span>
 				</div>
 			{:else if widgetStatus === 'error'}
 				<div
-					class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-6 text-center"
+					class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 p-6 text-center {edgeToEdge
+						? 'mx-4 sm:mx-0'
+						: ''}"
 				>
 					<MessageSquare class="mb-2.5 h-7 w-7 text-muted-foreground/60" />
 					<h3 class="text-sm font-semibold text-foreground">{strings.comments.blockedTitle}</h3>
@@ -229,13 +254,14 @@
 			<!-- Telegram comments widget container via Svelte action -->
 			<div
 				use:telegramWidget={{ discussion: parsedDiscussion, dark: isDark, nonce: reloadNonce }}
-				class="flex min-h-40 w-full justify-center {inDrawer
-					? ''
-					: 'overflow-x-hidden'} {widgetStatus === 'error' ? 'hidden' : ''}"
+				class="block min-h-40 w-full overflow-x-hidden [&_iframe]:block [&_iframe]:w-full! [&_iframe]:max-w-full [&_iframe]:min-w-full! {widgetStatus ===
+				'error'
+					? 'hidden'
+					: ''}"
 			></div>
 
 			{#if directUrl && widgetStatus !== 'error'}
-				<div class="flex justify-end">
+				<div class="flex justify-end {edgeToEdge ? 'px-4 sm:px-0' : ''}">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={directUrl}

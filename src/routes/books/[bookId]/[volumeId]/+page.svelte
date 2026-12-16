@@ -277,6 +277,34 @@
 		}
 		return chapters[0]?.audioUrl || null;
 	});
+	let discussionScrollEl = $state<HTMLDivElement | null>(null);
+	let stickDiscussionToBottom = true;
+	let isDiscussionAutoScrolling = false;
+
+	$effect(() => {
+		if (activeTab === 'comments') {
+			stickDiscussionToBottom = true;
+			requestAnimationFrame(scrollDiscussionToBottom);
+		}
+	});
+
+	function scrollDiscussionToBottom() {
+		if (!discussionScrollEl || !stickDiscussionToBottom) return;
+		isDiscussionAutoScrolling = true;
+		discussionScrollEl.scrollTop = discussionScrollEl.scrollHeight;
+		requestAnimationFrame(() => {
+			isDiscussionAutoScrolling = false;
+		});
+	}
+
+	function handleDiscussionScroll() {
+		if (!discussionScrollEl || isDiscussionAutoScrolling) return;
+		const distanceFromBottom =
+			discussionScrollEl.scrollHeight -
+			discussionScrollEl.scrollTop -
+			discussionScrollEl.clientHeight;
+		stickDiscussionToBottom = distanceFromBottom <= 60;
+	}
 </script>
 
 <OpenGraphMeta
@@ -400,8 +428,10 @@
 
 		<!-- Tab 4: Volume Discussion -->
 		<Tabs.Content value="comments" class="outline-none">
-			<div class="rounded-2xl border border-border/60 bg-card p-3.5 shadow-sm sm:p-6">
-				<div class="mb-4 flex items-center justify-between">
+			<div
+				class="-mx-4 rounded-none border-y border-border/60 bg-card py-4 shadow-sm sm:mx-0 sm:rounded-2xl sm:border sm:p-6"
+			>
+				<div class="mb-3 flex items-center justify-between px-4 sm:mb-4 sm:px-0">
 					<div>
 						<h2 class="text-lg font-bold text-foreground">{strings.volume.discussionTitle}</h2>
 						{#if latestChapterWithTelegram}
@@ -415,7 +445,17 @@
 					</div>
 				</div>
 				{#if activeTab === 'comments'}
-					<TelegramComments discussion={latestChapterWithTelegram?.telegramPostUrl} />
+					<div
+						bind:this={discussionScrollEl}
+						onscroll={handleDiscussionScroll}
+						class="max-h-[75dvh] overflow-y-auto overscroll-contain"
+					>
+						<TelegramComments
+							discussion={latestChapterWithTelegram?.telegramPostUrl}
+							edgeToEdge={true}
+							onContentResize={scrollDiscussionToBottom}
+						/>
+					</div>
 				{/if}
 			</div>
 		</Tabs.Content>
