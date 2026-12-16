@@ -19,11 +19,16 @@ import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
 
 const optionalTrimmed = (max: number) =>
-	z.union([z.string(), z.null(), z.undefined()]).transform((v) => {
-		if (typeof v !== 'string') return null;
-		const trimmed = v.trim();
-		return trimmed ? trimmed.slice(0, max) : null;
-	});
+	z
+		.string()
+		.nullish()
+		.transform((v) => {
+			if (typeof v !== 'string') return null;
+			const trimmed = v.trim();
+			return trimmed ? trimmed.slice(0, max) : null;
+		})
+		.optional()
+		.transform((v) => v ?? null);
 
 const submissionBodySchema = z.object({
 	chapterId: z.string({ error: 'Выберите главу' }).trim().min(1, 'Выберите главу'),

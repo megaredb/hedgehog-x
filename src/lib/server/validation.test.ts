@@ -45,3 +45,33 @@ test('parseJsonBody returns first Zod issue message on validation error', async 
 		assert.equal(res.message, 'Укажите имя');
 	}
 });
+
+test('parseJsonBody accepts omitted nullish-transformed fields', async () => {
+	const optionalTrimmed = (max: number) =>
+		z
+			.string()
+			.nullish()
+			.transform((v) => {
+				if (typeof v !== 'string') return null;
+				const trimmed = v.trim();
+				return trimmed ? trimmed.slice(0, max) : null;
+			})
+			.optional()
+			.transform((v) => v ?? null);
+
+	const schema = z.object({
+		title: z.string().trim().min(1),
+		note: optionalTrimmed(300),
+		targetMomentId: optionalTrimmed(128)
+	});
+
+	const req = new Request('http://localhost/test', {
+		method: 'POST',
+		body: JSON.stringify({ title: 'Moment', note: null })
+	});
+	const res = await parseJsonBody(req, schema);
+	assert.equal(res.ok, true);
+	if (res.ok) {
+		assert.deepEqual(res.data, { title: 'Moment', note: null, targetMomentId: null });
+	}
+});
