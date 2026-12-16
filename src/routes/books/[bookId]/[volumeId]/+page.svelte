@@ -303,34 +303,34 @@
 	<Tabs.Root bind:value={activeTab} class="w-full">
 		<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
 			<Tabs.List
-				class="order-1 grid w-full grid-cols-4 gap-0.5 rounded-xl bg-muted/60 p-0.5 sm:gap-1 sm:p-1 lg:order-1 lg:flex-1"
+				class="order-1 grid w-full grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4 sm:group-data-horizontal/tabs:h-10 lg:order-1 lg:flex-1"
 			>
 				<Tabs.Trigger
 					value="chapters"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<Headphones class="hidden h-4 w-4 shrink-0 sm:block" />
+					<Headphones class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.chaptersTab} ({chapters.length})</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="bookmarks"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<BookmarkIcon class="hidden h-4 w-4 shrink-0 sm:block" />
+					<BookmarkIcon class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.bookmarksTab} ({volumeBookmarks.length})</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="illustrations"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<ImageIcon class="hidden h-4 w-4 shrink-0 sm:block" />
+					<ImageIcon class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.illustrationsTab}</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="comments"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<MessageSquare class="hidden h-4 w-4 shrink-0 sm:block" />
+					<MessageSquare class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.commentsTab}</span>
 				</Tabs.Trigger>
 			</Tabs.List>
@@ -346,7 +346,7 @@
 							type="button"
 							role="radio"
 							aria-checked={selectedVersionId === version.id}
-							class="h-8 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden lg:flex-none {selectedVersionId ===
+							class="min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden sm:min-h-8 lg:flex-none {selectedVersionId ===
 							version.id
 								? 'bg-primary text-primary-foreground'
 								: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
@@ -398,9 +398,9 @@
 			/>
 		</Tabs.Content>
 
-		<!-- Tab 3: Volume Discussion -->
+		<!-- Tab 4: Volume Discussion -->
 		<Tabs.Content value="comments" class="outline-none">
-			<div class="rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
+			<div class="rounded-2xl border border-border/60 bg-card p-3.5 shadow-sm sm:p-6">
 				<div class="mb-4 flex items-center justify-between">
 					<div>
 						<h2 class="text-lg font-bold text-foreground">{strings.volume.discussionTitle}</h2>
