@@ -14,9 +14,18 @@ export function showcaseMediaKey(url: string | null | undefined): string | null 
 		if (!pathname.startsWith('/api/media/')) return null;
 		pathname = pathname.slice('/api/media/'.length);
 		if (pathname.startsWith('/')) pathname = pathname.slice(1);
-		if (!pathname || pathname.includes('..') || pathname.includes('\\')) return null;
-		if (!IMAGE_KEY_EXT.test(pathname)) return null;
-		return pathname;
+		if (!pathname) return null;
+		const decodedSegments: string[] = [];
+		for (const rawSeg of pathname.split('/')) {
+			const seg = decodeURIComponent(rawSeg);
+			if (!seg || seg === '.' || seg === '..' || seg.includes('\\') || seg.includes('/')) {
+				return null;
+			}
+			decodedSegments.push(seg);
+		}
+		const key = decodedSegments.join('/');
+		if (!IMAGE_KEY_EXT.test(key)) return null;
+		return key;
 	} catch {
 		return null;
 	}

@@ -76,6 +76,18 @@ describe('mirror resolver utility', () => {
 			const tg = 'https://t.me/hedgehog_inc/42';
 			assert.equal(resolveMediaUrl(tg), tg);
 		});
+
+		it('keeps dynamic /api/media/ query URLs (e.g. image resize variants) on app proxy', () => {
+			configureMediaProxy(false);
+			assert.equal(
+				resolveMediaUrl('/api/media/library/a.webp?w=480&f=webp', 'primary'),
+				'/api/media/library/a.webp?w=480&f=webp'
+			);
+			assert.equal(
+				resolveMediaUrl('/api/media/library/a.webp?proxy=1', 'ru'),
+				'/api/media/library/a.webp?proxy=1'
+			);
+		});
 	});
 
 	describe('preference handling (explicit primary & ru)', () => {

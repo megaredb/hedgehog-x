@@ -184,7 +184,7 @@ export function resolveMediaUrl(
 	if (!url) return '';
 
 	if (url.startsWith(MEDIA_PROXY_PREFIX) && url.length > MEDIA_PROXY_PREFIX.length) {
-		if (mediaProxyEnabled) return url;
+		if (mediaProxyEnabled || url.includes('?')) return url;
 		const active = activeMirror(preference);
 		if (!active?.host) return url;
 		const key = url.slice(MEDIA_PROXY_PREFIX.length).replace(/^\/+/, '');

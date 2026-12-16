@@ -622,13 +622,13 @@
 							{#if file.type === 'image'}
 								<div
 									class="relative w-full overflow-hidden bg-muted/40"
-									style={ratio ? `aspect-ratio: ${ratio};` : 'min-height: 110px;'}
+									style={ratio ? `aspect-ratio: ${ratio};` : 'aspect-ratio: 4 / 3;'}
 								>
 									<BlurhashImage
 										src={mediaThumbUrl(file.url, 480, 'webp') ?? file.url}
 										blurhash={file.blurhash}
 										alt={file.alt || file.name}
-										class="h-full w-full"
+										class="absolute inset-0 h-full w-full"
 										loading="lazy"
 									/>
 								</div>

@@ -356,9 +356,32 @@ async function serveImageVariant(
 		}
 	}
 	if (!source) {
-		const object = await getMediaObject(key);
-		if (!object?.Body) throw error(404, 'Not found');
-		source = await object.Body.transformToByteArray();
+		let fetchedFromR2 = false;
+		try {
+			const object = await getMediaObject(key);
+			if (object?.Body) {
+				source = await object.Body.transformToByteArray();
+				fetchedFromR2 = true;
+			}
+		} catch {
+			// Fall back to direct CDN if R2 read misses or errors
+		}
+		if (!fetchedFromR2) {
+			const mediaSettings = await loadMediaSettings();
+			const fallbackUrl = directMediaUrl(mediaSettings, key);
+			if (fallbackUrl) {
+				try {
+					const res = await fetch(fallbackUrl, { signal: AbortSignal.timeout(8000) });
+					if (res.ok) {
+						const buf = new Uint8Array(await res.arrayBuffer());
+						if (buf.byteLength > 0) source = buf;
+					}
+				} catch {
+					// Ignore CDN fallback error
+				}
+			}
+		}
+		if (!source) throw error(404, 'Not found');
 	}
 	if (source.byteLength > MAX_CACHE_FILE_BYTES) throw error(413, 'Image too large');
 
