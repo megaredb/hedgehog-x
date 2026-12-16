@@ -46,44 +46,50 @@
 
 	$effect(() => {
 		if (!open) return;
-		submitted = false;
-		error = '';
-		timestampSeconds = Math.max(0, Math.floor(initialSeconds));
-		selectedIllustrationId = initialIllustrationId ?? '';
-		selectedChapterId = chapterId || localChapters[0]?.id || '';
+		untrack(() => {
+			submitted = false;
+			error = '';
+			timestampSeconds = Math.max(0, Math.floor(initialSeconds));
+			selectedIllustrationId = initialIllustrationId ?? '';
+			selectedChapterId = chapterId || localChapters[0]?.id || '';
 
-		if (chapters.length > 0) {
-			localChapters = chapters;
-			if (!selectedChapterId && chapters[0]) selectedChapterId = chapters[0].id;
-		} else if (volumeId) {
-			void db.chapters
-				.where('volumeId')
-				.equals(volumeId)
-				.sortBy('chapterNumber')
-				.then((rows) => {
-					localChapters = rows;
-					if (!selectedChapterId && rows[0]) selectedChapterId = rows[0].id;
-				});
-		}
+			if (chapters.length > 0) {
+				localChapters = chapters;
+				if (!selectedChapterId && chapters[0]) selectedChapterId = chapters[0].id;
+			} else if (volumeId) {
+				void db.chapters
+					.where('volumeId')
+					.equals(volumeId)
+					.sortBy('chapterNumber')
+					.then((rows) => {
+						localChapters = rows;
+						if (!selectedChapterId && rows[0]) selectedChapterId = rows[0].id;
+					});
+			}
 
-		if (illustrations.length > 0) {
-			localIllustrations = illustrations;
-		} else if (volumeId) {
-			void db.illustrations
-				.where('volumeId')
-				.equals(volumeId)
-				.sortBy('sortOrder')
-				.then((rows) => {
-					localIllustrations = rows;
-				});
-		}
+			if (illustrations.length > 0) {
+				localIllustrations = illustrations;
+			} else if (volumeId) {
+				void db.illustrations
+					.where('volumeId')
+					.equals(volumeId)
+					.sortBy('sortOrder')
+					.then((rows) => {
+						localIllustrations = rows;
+						if (initialIllustrationId && !title) {
+							const ill = rows.find((i) => i.id === initialIllustrationId);
+							if (ill?.caption) title = ill.caption;
+						}
+					});
+			}
 
-		if (initialIllustrationId && !title) {
-			const ill = (illustrations.length ? illustrations : localIllustrations).find(
-				(i) => i.id === initialIllustrationId
-			);
-			if (ill?.caption) title = ill.caption;
-		}
+			if (initialIllustrationId && !title) {
+				const ill = (illustrations.length ? illustrations : localIllustrations).find(
+					(i) => i.id === initialIllustrationId
+				);
+				if (ill?.caption) title = ill.caption;
+			}
+		});
 	});
 
 	const selectedChapter = $derived(localChapters.find((c) => c.id === selectedChapterId) ?? null);

@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { htmlAudio, type Track } from '$lib/html-audio.js';
 import { resolveMediaUrl } from '$lib/utils/mirror.js';
 import { calculateNextIndex, calculatePreviousIndex, type RepeatMode } from '$lib/audio-queue.js';
@@ -148,12 +149,28 @@ class AudioStore {
 	}
 
 	reapplyMirrorUrls(): void {
-		if (this.currentTrack) {
-			this.currentTrack = { ...this.currentTrack, url: resolveMediaUrl(this.currentTrack.url) };
-		}
-		if (this.queue.length > 0) {
-			this.queue = this.queue.map((t) => ({ ...t, url: resolveMediaUrl(t.url) }));
-		}
+		untrack(() => {
+			if (this.currentTrack) {
+				const nextUrl = resolveMediaUrl(this.currentTrack.url);
+				if (nextUrl !== this.currentTrack.url) {
+					this.currentTrack = { ...this.currentTrack, url: nextUrl };
+				}
+			}
+			if (this.queue.length > 0) {
+				let changed = false;
+				const nextQueue = this.queue.map((t) => {
+					const nextUrl = resolveMediaUrl(t.url);
+					if (nextUrl !== t.url) {
+						changed = true;
+						return { ...t, url: nextUrl };
+					}
+					return t;
+				});
+				if (changed) {
+					this.queue = nextQueue;
+				}
+			}
+		});
 	}
 
 	private maybeSyncPlayerState(force = false): void {

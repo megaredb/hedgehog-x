@@ -89,7 +89,7 @@
 		configureMediaProxy(Boolean(data.mediaProxyEnabled));
 		configureUiCookiePrefix(data.uiCookiePrefix ?? null);
 		configureUiCookieDomain(data.uiCookieDomain ?? null);
-		audioStore.reapplyMirrorUrls();
+		untrack(() => audioStore.reapplyMirrorUrls());
 	});
 
 	// Mouse wheels scroll horizontal rails without Shift. Vertical page scroll is
