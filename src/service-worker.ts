@@ -104,14 +104,18 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(event.request.url);
 	if (url.origin !== self.location.origin) return;
 	if (!isNavigationCacheable(url.pathname)) {
-		if (forceOfflineLoaded && forceOffline) {
-			event.respondWith(
-				new Response(offlineDocument, {
-					headers: { 'Content-Type': 'text/html; charset=utf-8' },
-					status: 503
-				})
-			);
-		}
+		if (forceOfflineLoaded && !forceOffline) return;
+		event.respondWith(
+			(async () => {
+				if (await loadForceOffline()) {
+					return new Response(offlineDocument, {
+						headers: { 'Content-Type': 'text/html; charset=utf-8' },
+						status: 503
+					});
+				}
+				return fetch(event.request);
+			})()
+		);
 		return;
 	}
 
@@ -140,7 +144,7 @@ self.addEventListener('fetch', (event) => {
 					}
 					if (response.ok) {
 						const contentType = response.headers.get('content-type') ?? '';
-						if (contentType.includes('text/html')) {
+						if (contentType.includes('text/html') && !url.search) {
 							await cache.put(cacheKey, response.clone());
 						}
 						return response;

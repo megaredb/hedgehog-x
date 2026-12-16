@@ -45,19 +45,18 @@ export const themeState = $state<{ mode: ThemeMode; resolved: 'light' | 'dark' }
 });
 
 export function setTheme(mode: ThemeMode, options: { sync?: boolean } = {}): void {
+	if (!browser) return;
 	themeState.mode = mode;
 	try {
 		localStorage.setItem(STORAGE_KEY, mode);
 	} catch {
 		// Private mode or disabled storage.
 	}
-	if (browser) {
-		writeUiCookie(UI_THEME_COOKIE, mode);
-		if (options.sync !== false) {
-			void import('$lib/client/services/preferencesSync').then((mod) =>
-				mod.enqueuePreferencesUpdate({ theme: mode })
-			);
-		}
+	writeUiCookie(UI_THEME_COOKIE, mode);
+	if (options.sync !== false) {
+		void import('$lib/client/services/preferencesSync').then((mod) =>
+			mod.enqueuePreferencesUpdate({ theme: mode })
+		);
 	}
 	apply(mode);
 }

@@ -1544,7 +1544,9 @@ export const actions: Actions = {
 			});
 			return { success: true, chapterId: id, bookId: volumeRow.bookId, volumeId };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) {
+				await deleteFromStorage(uploaded.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(400, { error: 'Глава с таким номером уже существует в этом томе' });
 			}
@@ -1610,7 +1612,9 @@ export const actions: Actions = {
 			});
 			return { success: true };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) {
+				await deleteFromStorage(uploaded.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(400, {
 					error: 'У этой главы уже есть версия такого вида. Выберите другой вид версии.'

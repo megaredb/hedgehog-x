@@ -307,7 +307,7 @@ class HtmlAudio {
 		this.abortPendingLoad = null;
 		if (this.audio) {
 			this.audio.pause();
-			this.audio.src = '';
+			this.audio.removeAttribute('src');
 			this.audio.load();
 		}
 		if (this.fadeTimeout) {

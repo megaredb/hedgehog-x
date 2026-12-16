@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/inter';
 
 /*
  * WCAG 2.2.2: the "reduce motion" preference from /settings stops the
@@ -25,9 +28,6 @@ html[data-reduce-motion='true'] .live-bars span {
 		scroll-behavior: auto !important;
 	}
 }
-@import 'tw-animate-css';
-@import 'shadcn-svelte/tailwind.css';
-@import '@fontsource-variable/inter';
 
 @custom-variant dark (&:is(.dark *));
 

@@ -67,15 +67,16 @@
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
-			!page.url.pathname.startsWith('/broadcasts/')
+			!page.url.pathname.startsWith('/broadcasts/') &&
+			!page.url.pathname.startsWith('/bookmarks/')
 	);
 	const defaultOgImage = $derived(new URL('/logo.webp', page.url.origin).href);
 
-	configureMirrors(untrack(() => data.mirrors ?? []));
-	configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
-	configureUiCookiePrefix(untrack(() => data.uiCookiePrefix ?? null));
-	configureUiCookieDomain(untrack(() => data.uiCookieDomain ?? null));
 	if (browser) {
+		configureMirrors(untrack(() => data.mirrors ?? []));
+		configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
+		configureUiCookiePrefix(untrack(() => data.uiCookiePrefix ?? null));
+		configureUiCookieDomain(untrack(() => data.uiCookieDomain ?? null));
 		const initialTheme = untrack(() => data.initialTheme);
 		if (initialTheme && initialTheme !== themeState.mode) {
 			setTheme(initialTheme, { sync: false });
@@ -578,16 +579,17 @@
 		const fromPath = navigation.from?.url.pathname;
 		const toPath = navigation.to?.url.pathname;
 		const pathChanged = fromPath !== toPath;
-		if (pathChanged) document.documentElement.dataset.pageTransition = '1';
+		const reduceMotion = document.documentElement.dataset.reduceMotion === 'true';
 		const cleanup = () => {
 			delete document.documentElement.dataset.pageTransition;
 		};
 
-		if (!document.startViewTransition) {
+		if (!pathChanged || reduceMotion || !document.startViewTransition) {
 			cleanup();
 			void navigation.complete.finally(() => (isNavigating = false));
 			return;
 		}
+		document.documentElement.dataset.pageTransition = '1';
 
 		return new Promise<void>((resolve) => {
 			const transition = document.startViewTransition(async () => {
@@ -669,8 +671,9 @@
 		<meta name="twitter:description" content={strings.layout.ogDescription} />
 		<meta name="twitter:image" content={defaultOgImage} />
 	{/if}
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html pwaInfo ? pwaInfo.webManifest.linkTag : ''}
+	{#if pwaInfo?.webManifest?.href}
+		<link rel="manifest" href={pwaInfo.webManifest.href} />
+	{/if}
 	{#if umamiWebsiteId}
 		<script
 			defer

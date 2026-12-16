@@ -6,8 +6,6 @@ import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 
 export default defineConfig({
 	define: {
-		'process.env.NODE_ENV':
-			process.env.NODE_ENV === 'production' ? '"production"' : '"development"',
 		// Bump the service-worker URL on every build. This bypasses stale CDN/
 		// browser copies of service-worker.js after a deployment.
 		__APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? Date.now().toString(36))
@@ -50,7 +48,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename ? (filename.split(/[/\\]/).includes('node_modules') ? undefined : true) : true
 			},
-			adapter: adapter(),
+			adapter: adapter({ precompress: true }),
 			typescript: {
 				config: (config) => {
 					config.include.push('../drizzle.config.ts');
@@ -140,8 +138,11 @@ export default defineConfig({
 		allowedHosts: [
 			'.hedgehog-inc.localhost',
 			'.hedgehog-inc.one',
-			'6b4veh-138-124-9-161.a.2na.am',
-			'.serveousercontent.com'
+			...(process.env.DEV_ALLOWED_HOSTS
+				? process.env.DEV_ALLOWED_HOSTS.split(',')
+						.map((host) => host.trim())
+						.filter(Boolean)
+				: [])
 		]
 	},
 	ssr: {

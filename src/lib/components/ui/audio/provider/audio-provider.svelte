@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import { htmlAudio } from '$lib/html-audio.js';
 	import type { Track } from '$lib/html-audio.js';
@@ -95,7 +95,9 @@
 				album: track.album || '',
 				artwork
 			});
-			updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive);
+			untrack(() =>
+				updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive)
+			);
 		}
 		navigator.mediaSession.playbackState = audioStore.isPlaying ? 'playing' : 'paused';
 	});

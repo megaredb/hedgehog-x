@@ -496,27 +496,33 @@ export const actions: Actions = {
 		const id = parseUserId(form.get('id'));
 		const role = String(form.get('role') ?? '').trim();
 		if (!id || !['admin', 'user'].includes(role)) return fail(400, { error: 'Некорректная роль' });
-		const [target] = await db
-			.select({ role: user.role })
-			.from(user)
-			.where(eq(user.id, id))
-			.limit(1);
-		if (!target) return fail(404, { error: 'Пользователь не найден' });
-		if (target.role === 'author') {
-			return fail(400, { error: 'Роль автора назначается отдельно' });
-		}
-
-		if (target.role === 'admin' && role !== 'admin') {
-			const [{ count: adminCount }] = await db
-				.select({ count: sql<number>`count(*)` })
+		const result = await db.transaction(async (tx) => {
+			const [target] = await tx
+				.select({ role: user.role })
 				.from(user)
-				.where(eq(user.role, 'admin'));
-			if (Number(adminCount) <= 1) {
-				return fail(400, { error: 'Нельзя снять последнего администратора' });
+				.where(eq(user.id, id))
+				.for('update')
+				.limit(1);
+			if (!target) return { status: 404 as const, error: 'Пользователь не найден' };
+			if (target.role === 'author') {
+				return { status: 400 as const, error: 'Роль автора назначается отдельно' };
 			}
-		}
 
-		await db.update(user).set({ role }).where(eq(user.id, id));
+			if (target.role === 'admin' && role !== 'admin') {
+				const admins = await tx
+					.select({ id: user.id })
+					.from(user)
+					.where(eq(user.role, 'admin'))
+					.for('update');
+				if (admins.length <= 1) {
+					return { status: 400 as const, error: 'Нельзя снять последнего администратора' };
+				}
+			}
+
+			await tx.update(user).set({ role }).where(eq(user.id, id));
+			return { status: 200 as const };
+		});
+		if (result.status !== 200) return fail(result.status, { error: result.error });
 		return { success: true, message: 'Роль обновлена' };
 	},
 
@@ -543,17 +549,31 @@ export const actions: Actions = {
 		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
-		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
-		const [target] = await db
-			.select({ role: user.role })
-			.from(user)
-			.where(eq(user.id, userId))
-			.limit(1);
-		if (target?.role === 'author') {
-			return { success: true, message: 'Этот пользователь уже автор' };
-		}
+		const result = await db.transaction(async (tx) => {
+			const [target] = await tx
+				.select({ role: user.role })
+				.from(user)
+				.where(eq(user.id, userId))
+				.for('update')
+				.limit(1);
+			if (!target) return { status: 404 as const, error: 'Пользователь не найден' };
+			if (target.role === 'author') {
+				return { status: 200 as const, alreadyAuthor: true };
+			}
+			if (target.role === 'admin') {
+				const admins = await tx
+					.select({ id: user.id })
+					.from(user)
+					.where(eq(user.role, 'admin'))
+					.for('update');
+				if (admins.length <= 1) {
+					return {
+						status: 400 as const,
+						error: 'Нельзя перевести последнего администратора в авторы'
+					};
+				}
+			}
 
-		await db.transaction(async (tx) => {
 			await tx
 				.update(user)
 				.set({ role: 'user', includeInStats: true })
@@ -562,7 +582,12 @@ export const actions: Actions = {
 				.update(user)
 				.set({ role: 'author', includeInStats: false })
 				.where(eq(user.id, userId));
+			return { status: 200 as const, alreadyAuthor: false };
 		});
+		if (result.status !== 200) return fail(result.status, { error: result.error });
+		if (result.alreadyAuthor) {
+			return { success: true, message: 'Этот пользователь уже автор' };
+		}
 		return {
 			success: true,
 			message: 'Автор назначен',

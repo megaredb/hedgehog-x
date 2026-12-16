@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
@@ -62,8 +63,7 @@
 	let adjustDeltaRub = $state(-500);
 	let adjustDonationNote = $state('');
 	let adjustDonationSubmitting = $state(false);
-	// eslint-disable-next-line svelte/prefer-writable-derived -- modal needs a writable binding
-	let detailsOpen = $state(false);
+	let detailsOpen = $derived(Boolean(data.selectedUser));
 	const subscriptionFilter = $derived((data.filters.subscription as SubscriptionFilter) ?? 'all');
 	let roleDrafts = $state<Record<string, string>>({});
 	let roleModalOpen = $state(false);
@@ -73,12 +73,6 @@
 	let authorModalOpen = $state(false);
 	let authorSubmitting = $state(false);
 	let roleSubmitting = $state(false);
-
-	$effect(() => {
-		detailsOpen = Boolean(data.selectedUser);
-	});
-
-	$effect(() => {});
 
 	const roleLabels: Record<string, string> = {
 		all: strings.admin.usersRoleAll,
@@ -299,22 +293,48 @@
 	}
 
 	async function setProfile(item: UserRow, type: 'developer' | 'translator', remove: boolean) {
-		const body = new FormData();
-		body.set('userId', item.id);
-		body.set('remove', String(remove));
-		const response = await fetch(type === 'developer' ? '?/markDeveloper' : '?/markTranslator', {
-			method: 'POST',
-			body
-		});
-		if (response.ok) await invalidateAll();
+		try {
+			const body = new FormData();
+			body.set('userId', item.id);
+			body.set('remove', String(remove));
+			const response = await fetch(type === 'developer' ? '?/markDeveloper' : '?/markTranslator', {
+				method: 'POST',
+				body
+			});
+			const result = deserialize(await response.text());
+			if (!response.ok || result.type !== 'success') {
+				const err =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				adminToast.error(err ?? 'Не удалось обновить профиль пользователя');
+				return;
+			}
+			await invalidateAll();
+		} catch {
+			adminToast.error('Не удалось обновить профиль пользователя');
+		}
 	}
 
 	async function setTimecodeAccess(item: UserRow, access: 'default' | 'whitelist' | 'blacklist') {
-		const body = new FormData();
-		body.set('userId', item.id);
-		body.set('timecodeAccess', access);
-		const response = await fetch('?/setTimecodeAccess', { method: 'POST', body });
-		if (response.ok) await invalidateAll();
+		try {
+			const body = new FormData();
+			body.set('userId', item.id);
+			body.set('timecodeAccess', access);
+			const response = await fetch('?/setTimecodeAccess', { method: 'POST', body });
+			const result = deserialize(await response.text());
+			if (!response.ok || result.type !== 'success') {
+				const err =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				adminToast.error(err ?? 'Не удалось обновить доступ к таймкодам');
+				return;
+			}
+			await invalidateAll();
+		} catch {
+			adminToast.error('Не удалось обновить доступ к таймкодам');
+		}
 	}
 
 	function openAuthorConfirm(item: UserRow) {

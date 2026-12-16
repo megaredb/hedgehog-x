@@ -296,6 +296,7 @@
 		bookId={data.bookId}
 		isLoading={volumeQuery.isLoading}
 		{chapterVersions}
+		serverProgress={data.serverProgress}
 	/>
 
 	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->

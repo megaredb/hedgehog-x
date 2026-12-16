@@ -118,7 +118,7 @@ export function formatSyncQueueItem(
 			};
 		}
 		case 'LISTEN_SESSION': {
-			const sec = Number(payload.durationSeconds ?? 0);
+			const sec = Number(payload.listenedSeconds ?? payload.durationSeconds ?? 0);
 			return {
 				id: item.id,
 				action: item.action,

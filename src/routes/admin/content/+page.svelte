@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
 	import strings from '$lib/constants/strings';
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -520,17 +520,20 @@
 				headers: { 'content-type': 'application/x-www-form-urlencoded' },
 				body
 			});
-			const payload = (await res.json().catch(() => null)) as {
-				type?: string;
-				data?: { count?: number; error?: string };
-			} | null;
-			if (!res.ok || payload?.type === 'failure') {
-				notifyError(payload?.data?.error ?? strings.admin.contentBulkAddIllError);
+			const result = deserialize(await res.text());
+			if (!res.ok || result.type === 'failure' || result.type === 'error') {
+				const errMsg =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				notifyError(errMsg ?? strings.admin.contentBulkAddIllError);
 				return false;
 			}
-			adminToast.success(
-				strings.admin.contentBulkAddedIllPrefix + (payload?.data?.count ?? items.length)
-			);
+			const count =
+				result.type === 'success'
+					? ((result.data as { count?: number } | undefined)?.count ?? items.length)
+					: items.length;
+			adminToast.success(strings.admin.contentBulkAddedIllPrefix + count);
 			await invalidateAll();
 			return true;
 		} catch {

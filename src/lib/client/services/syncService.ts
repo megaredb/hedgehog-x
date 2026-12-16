@@ -208,7 +208,7 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 }
 
 type SnapshotResult =
-	| { kind: 'ok'; payload: UserSyncPayload; userId: string }
+	| { kind: 'ok'; payload: UserSyncPayload; userId: string; etag: string | null }
 	| { kind: 'not_modified' }
 	| { kind: 'unauthenticated' }
 	| { kind: 'error'; status: number };
@@ -231,15 +231,8 @@ async function fetchSyncSnapshot(
 	const payload = (await res.json()) as UserSyncPayload;
 	const userId = typeof payload.userId === 'string' ? payload.userId : '';
 	if (!userId) return { kind: 'error', status: res.status };
-	const nextEtag = res.headers?.get?.('etag');
-	if (nextEtag && typeof localStorage !== 'undefined') {
-		try {
-			localStorage.setItem(`${USER_SYNC_ETAG_KEY}:${userId}`, nextEtag);
-		} catch {
-			// Ignore storage errors.
-		}
-	}
-	return { kind: 'ok', payload, userId };
+	const nextEtag = res.headers?.get?.('etag') ?? null;
+	return { kind: 'ok', payload, userId, etag: nextEtag };
 }
 
 async function hydrateUserSnapshot(
@@ -427,6 +420,7 @@ type LocalSyncCounts = Awaited<ReturnType<typeof countLocalUserData>>;
 type LoadedSyncState = {
 	payload: UserSyncPayload;
 	userId: string;
+	etag: string | null;
 	owner: SyncOwnerState;
 	localCounts: LocalSyncCounts;
 	pendingMutations: number;
@@ -476,6 +470,7 @@ async function loadSyncState(
 	}
 
 	let payload = snapshot.payload;
+	let etag = snapshot.etag;
 	const userId = snapshot.userId;
 	let [owner, localCounts, pendingMutations] = await readSyncCounts();
 
@@ -492,11 +487,12 @@ async function loadSyncState(
 		}
 		if (refreshed.kind === 'ok') {
 			payload = refreshed.payload;
+			etag = refreshed.etag;
 		}
 		[owner, localCounts, pendingMutations] = await readSyncCounts();
 	}
 
-	return { kind: 'ok', state: { payload, userId, owner, localCounts, pendingMutations } };
+	return { kind: 'ok', state: { payload, userId, etag, owner, localCounts, pendingMutations } };
 }
 
 async function decideAndApply(
@@ -531,6 +527,13 @@ async function decideAndApply(
 
 	await hydrateUserSnapshot(payload, decision);
 	await setSyncOwner(userId);
+	if (state.etag && typeof localStorage !== 'undefined') {
+		try {
+			localStorage.setItem(`${USER_SYNC_ETAG_KEY}:${userId}`, state.etag);
+		} catch {
+			// Ignore storage errors.
+		}
+	}
 	// The queue may contain bookmark/history/preferences mutations created before login/offline.
 	await Promise.allSettled([
 		flushBookmarkQueue(fetchFn),
@@ -621,7 +624,6 @@ export const syncService = {
 			if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
 			const nextEtag = res.headers.get('etag');
-			if (nextEtag && typeof localStorage !== 'undefined') localStorage.setItem(etagKey, nextEtag);
 			const bookData: ServerBookWithRelations = await res.json();
 
 			const offlineBook = mapServerBookToOfflineBook(bookData);
@@ -673,6 +675,14 @@ export const syncService = {
 					values: allChapterIds
 				})
 			]);
+
+			if (nextEtag && typeof localStorage !== 'undefined') {
+				try {
+					localStorage.setItem(etagKey, nextEtag);
+				} catch {
+					// Ignore storage errors.
+				}
+			}
 
 			log.info(`Book ${bookId} synchronized successfully.`);
 		} catch (e) {

@@ -169,12 +169,12 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 
 	if (session) {
 		event.locals.session = session.session;
-		const rawUser = session.user as typeof session.user & {
-			customName?: string | null;
-			customAvatar?: string | null;
-		};
+		const rawUser = session.user;
+		const normalizedRole: 'user' | 'admin' | 'author' =
+			rawUser.role === 'admin' || rawUser.role === 'author' ? rawUser.role : 'user';
 		event.locals.user = {
 			...rawUser,
+			role: normalizedRole,
 			name: rawUser.customName?.trim() || rawUser.name,
 			image: rawUser.customAvatar?.trim() || rawUser.image
 		};

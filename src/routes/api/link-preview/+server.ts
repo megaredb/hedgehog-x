@@ -1,8 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { env as privateEnv } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
-import { isAdminRole } from '$lib/server/admin';
-import { hasBroadcastSubscription } from '$lib/server/broadcasts';
+import { hasBroadcastAccess } from '$lib/server/broadcasts';
 import { fetchLinkPreview, isAllowedPreviewUrl } from '$lib/server/og-preview';
 import type { RequestHandler } from './$types';
 
@@ -63,7 +62,7 @@ function resolveTrustedHost(fallbackHostname: string): string {
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {
 	if (!locals.user) throw error(401, 'Требуется вход');
-	if (!isAdminRole(locals.user.role) && !(await hasBroadcastSubscription(locals.user.id))) {
+	if (!(await hasBroadcastAccess(locals.user))) {
 		throw error(403, 'Нужна подписка');
 	}
 	if (!allowUserPreview(locals.user.id)) {

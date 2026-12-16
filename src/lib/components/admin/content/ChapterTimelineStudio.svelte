@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -176,13 +177,17 @@
 			form.set('timestampSeconds', String(Math.floor(currentTime)));
 			form.set('illustrationId', ill.id);
 			const res = await fetch('?/momentSave', { method: 'POST', body: form });
-			if (!res.ok) {
-				onToast('error', 'Не удалось привязать иллюстрацию');
+			const result = deserialize(await res.text());
+			if (!res.ok || result.type !== 'success') {
+				const err =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				onToast('error', err ?? 'Не удалось привязать иллюстрацию');
 				return;
 			}
 			quickIllustrationPickerOpen = false;
 			onToast('success', 'Иллюстрация закреплена в таймлайне');
-			const { invalidateAll } = await import('$app/navigation');
 			await preserveScroll(() => invalidateAll());
 		} finally {
 			quickSaving = false;

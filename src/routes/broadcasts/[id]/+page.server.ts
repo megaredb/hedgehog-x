@@ -108,21 +108,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			: Promise.resolve(null),
 		canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([])
 	]);
-	const hostBookmarks = state.hostUserId
-		? await db
-				.select({
-					id: bookmarks.id,
-					versionId: bookmarks.versionId,
-					timestampSeconds: bookmarks.timestampSeconds,
-					endTimestampSeconds: bookmarks.endTimestampSeconds,
-					note: bookmarks.note
-				})
-				.from(bookmarks)
-				.where(
-					and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
-				)
-				.orderBy(asc(bookmarks.timestampSeconds))
-		: [];
+	const hostBookmarks =
+		canWatch && state.hostUserId
+			? await db
+					.select({
+						id: bookmarks.id,
+						versionId: bookmarks.versionId,
+						timestampSeconds: bookmarks.timestampSeconds,
+						endTimestampSeconds: bookmarks.endTimestampSeconds,
+						note: bookmarks.note
+					})
+					.from(bookmarks)
+					.where(
+						and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
+					)
+					.orderBy(asc(bookmarks.timestampSeconds))
+			: [];
 	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
 	return {
 		broadcast: publicBroadcast,
