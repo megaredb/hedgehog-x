@@ -84,16 +84,18 @@
 	const buttonClass = $derived(
 		cn(
 			'transition-all duration-200',
-			className,
-			isDownloading && 'gap-1.5 text-primary hover:text-destructive w-[72px] px-2',
-			isQueued && 'gap-1.5 text-muted-foreground hover:text-destructive w-[72px] px-2',
-			isDownloaded && 'text-green-600 hover:text-destructive hover:bg-destructive/10 group/btn',
-			!isDownloaded && !isDownloading && !isQueued && 'hover:text-primary group/dl',
-			canExpandSize && 'w-auto px-2 gap-0 hover:gap-1.5 focus-visible:gap-1.5'
+			isDownloading && 'w-[76px] gap-1.5 px-2 text-primary hover:text-destructive',
+			isQueued && 'w-[76px] gap-1.5 px-2 text-muted-foreground hover:text-destructive',
+			isDownloaded && 'group/btn text-green-600 hover:bg-destructive/10 hover:text-destructive',
+			!isDownloaded && !isDownloading && !isQueued && 'group/dl hover:text-primary',
+			canExpandSize && 'w-auto min-w-9 gap-0 px-2.5 hover:gap-1.5 focus-visible:gap-1.5',
+			className
 		)
 	);
 
-	const buttonSize = $derived<ButtonSize>(isDownloading || isQueued || canExpandSize ? 'sm' : size);
+	const buttonSize = $derived<ButtonSize>(
+		(isDownloading || isQueued || canExpandSize) && size === 'icon' ? 'default' : size
+	);
 </script>
 
 <Tooltip.Root>

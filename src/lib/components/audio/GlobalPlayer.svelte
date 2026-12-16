@@ -703,32 +703,47 @@
 							</Tooltip.Content>
 						</Tooltip.Root>
 						{#if activeChapterMoments.length > 0 && !isLiveBroadcast}
-							<Button
-								type="button"
-								variant={isMomentsPanelOpen ? 'secondary' : 'ghost'}
-								size="sm"
-								class="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-								onclick={() => (isMomentsPanelOpen = !isMomentsPanelOpen)}
-								title="Таймкоды и моменты главы"
-								aria-label="Моменты главы"
-								aria-expanded={isMomentsPanelOpen}
-							>
-								<ListMusic class="h-3.5 w-3.5" />
-								<span class="hidden xl:inline">Моменты ({activeChapterMoments.length})</span>
-							</Button>
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											type="button"
+											variant={isMomentsPanelOpen ? 'secondary' : 'ghost'}
+											size="icon"
+											class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+											onclick={() => (isMomentsPanelOpen = !isMomentsPanelOpen)}
+											aria-label={`Моменты главы (${activeChapterMoments.length})`}
+											aria-expanded={isMomentsPanelOpen}
+										>
+											<ListMusic class="h-4 w-4" />
+										</Button>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content sideOffset={6} class="z-[110]">
+									Моменты главы ({activeChapterMoments.length})
+								</Tooltip.Content>
+							</Tooltip.Root>
 						{/if}
 						{#if canSubmitTimecodes && !isBroadcast}
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-								onclick={() => (isSubmitMomentModalOpen = true)}
-								title="Предложить таймкод"
-								aria-label="Предложить таймкод"
-							>
-								<Clock class="h-4 w-4" />
-							</Button>
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											type="button"
+											variant="ghost"
+											size="icon"
+											class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+											onclick={() => (isSubmitMomentModalOpen = true)}
+											aria-label="Предложить таймкод"
+										>
+											<Clock class="h-4 w-4" />
+										</Button>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content sideOffset={6} class="z-[110]">Предложить таймкод</Tooltip.Content>
+							</Tooltip.Root>
 						{/if}
 					{/if}
 				</div>
