@@ -132,6 +132,8 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 	let data = $state<SessionData | null>(initialData);
 	let error = $state<SessionError | null>(serverState?.error ?? null);
 	let isPending = $state(initialData ? false : (serverState?.isPending ?? true));
+	let ssrHadUser = Boolean(ssrInitial?.user?.id);
+	let liveSessionConfirmed = Boolean(serverState?.data?.user?.id);
 
 	function syncState(state: SessionState) {
 		// Do not read `data` reactively inside this function: it is called from an
@@ -144,6 +146,7 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 			error = null;
 			isPending = false;
 			nextUserId = state.data.user?.id ?? null;
+			liveSessionConfirmed = Boolean(nextUserId);
 			saveCachedSession(state.data);
 		} else if (state.error) {
 			error = state.error;
@@ -153,6 +156,7 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 			if (status === 401 || status === 403) {
 				data = null;
 				nextUserId = null;
+				liveSessionConfirmed = false;
 				clearCachedSession();
 			} else {
 				// Network or offline issue: preserve cache or SSR user
@@ -168,6 +172,7 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 			if (typeof navigator !== 'undefined' && navigator.onLine) {
 				data = null;
 				nextUserId = null;
+				liveSessionConfirmed = false;
 				clearCachedSession();
 			} else {
 				const validCached = loadCachedSession() ?? ssrFallback;
@@ -195,19 +200,34 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 		const ssrUser = getSsrUser();
 		if (ssrUser === undefined) return;
 		if (ssrUser === null) {
-			if (typeof navigator !== 'undefined' && navigator.onLine && knownSessionUserId) {
+			const hadSsrUser = ssrHadUser;
+			ssrHadUser = false;
+			// Do not treat an already-null SSR payload (e.g. after invalidateAll() on a
+			// client-authenticated session) as a cross-subdomain logout once better-auth
+			// has confirmed a live session.
+			if (
+				typeof navigator !== 'undefined' &&
+				navigator.onLine &&
+				knownSessionUserId &&
+				(hadSsrUser || !liveSessionConfirmed)
+			) {
+				liveSessionConfirmed = false;
 				data = null;
 				isPending = false;
 				clearCachedSession();
 				clearCachedAccounts();
 				void reconcileSessionIdentity(null);
 			}
-		} else if (!serverState?.data && (!knownSessionUserId || knownSessionUserId === ssrUser.id)) {
-			const seeded = ssrUserToSessionData(ssrUser);
-			if (seeded) {
-				data = seeded;
-				isPending = false;
-				void reconcileSessionIdentity(ssrUser.id);
+		} else {
+			ssrHadUser = true;
+			const liveData = (atom.get() as unknown as SessionState)?.data;
+			if (!liveData && (!knownSessionUserId || knownSessionUserId === ssrUser.id)) {
+				const seeded = ssrUserToSessionData(ssrUser);
+				if (seeded) {
+					data = seeded;
+					isPending = false;
+					void reconcileSessionIdentity(ssrUser.id);
+				}
 			}
 		}
 	});
