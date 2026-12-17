@@ -653,8 +653,7 @@ export const strings = {
 		openBoostyAria: 'Открыть Boosty',
 		boostySubscribe: 'Подписаться',
 		boostyDonate: 'Донат',
-		boostyModalHint:
-			'Подпишитесь на Boosty или отправьте разовый донат. Ссылки откроются в новой вкладке.',
+		boostyModalHint: 'Подпишитесь на Boosty или отправьте разовый донат.',
 		networkLabel: 'Сеть',
 		walletLabel: 'Кошелёк',
 		telegramWalletModalDesc: 'Адрес кошелька и QR-код для получения GRAM.',

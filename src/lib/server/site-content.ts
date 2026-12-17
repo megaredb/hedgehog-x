@@ -376,7 +376,10 @@ function normalizeSupport(value: unknown) {
 		boostyUrl: sanitizeHttpUrl(row.boostyUrl),
 		boostyTitle: string(row.boostyTitle, 255),
 		boostyDescription: string(row.boostyDescription, 1000),
-		boostyCardLabel: string(row.boostyCardLabel, 120) || DEFAULT_SUPPORT_SETTINGS.boostyCardLabel,
+		boostyCardLabel:
+			typeof row.boostyCardLabel === 'string'
+				? string(row.boostyCardLabel, 120)
+				: DEFAULT_SUPPORT_SETTINGS.boostyCardLabel,
 		cards,
 		wallets: normalizeWallets(row.wallets, row.tonAddress, row.tonQrUrl),
 		telegramWalletEnabled: row.telegramWalletEnabled === true,

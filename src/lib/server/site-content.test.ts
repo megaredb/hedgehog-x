@@ -59,6 +59,15 @@ describe('site content normalization', () => {
 		assert.equal(fallback.support?.boostyCardLabel, DEFAULT_SUPPORT_SETTINGS.boostyCardLabel);
 	});
 
+	it('keeps cleared Boosty card texts empty', () => {
+		const data = normalizeSitePageData('support', {
+			support: { boostyTitle: '', boostyDescription: '', boostyCardLabel: '' }
+		});
+		assert.equal(data.support?.boostyTitle, '');
+		assert.equal(data.support?.boostyDescription, '');
+		assert.equal(data.support?.boostyCardLabel, '');
+	});
+
 	it('uses legacy URL fallback for old author/translator records', () => {
 		const links = normalizeSocialLinks([], 'https://github.com/legacy');
 		assert.deepEqual(links, [{ enabled: true, type: 'github', url: 'https://github.com/legacy' }]);

@@ -10,8 +10,8 @@
 		class: className = ''
 	}: { title?: string; description?: string; caption?: string; class?: string } = $props();
 
-	const displayTitle = $derived(title.trim() || 'Boosty');
-	const displayCaption = $derived(caption.trim() || strings.support.boostyCardLabel);
+	const displayTitle = $derived(title.trim());
+	const displayCaption = $derived(caption.trim());
 </script>
 
 <div
@@ -30,9 +30,11 @@
 	<div class="relative flex items-start justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2.5">
 			<BoostyIcon size={30} />
-			<p class="line-clamp-1 text-xl font-extrabold tracking-tight sm:text-2xl">
-				{displayTitle}
-			</p>
+			{#if displayTitle}
+				<p class="line-clamp-1 text-xl font-extrabold tracking-tight sm:text-2xl">
+					{displayTitle}
+				</p>
+			{/if}
 		</div>
 		<span
 			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/20 text-white shadow-sm backdrop-blur-sm"
@@ -42,9 +44,11 @@
 	</div>
 
 	<div class="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
-		<p class="text-[10px] font-semibold tracking-[0.16em] text-white/70 uppercase">
-			{displayCaption}
-		</p>
+		{#if displayCaption}
+			<p class="text-[10px] font-semibold tracking-[0.16em] text-white/70 uppercase">
+				{displayCaption}
+			</p>
+		{/if}
 		{#if description.trim()}
 			<p class="mt-1 line-clamp-2 text-sm leading-snug font-semibold text-white/95">
 				{description.trim()}

@@ -158,12 +158,18 @@
 						<BoostyIcon size={18} class="text-orange-600" />
 					</div>
 					<div>
-						<p
-							class="text-sm font-semibold text-foreground transition-colors group-hover:text-orange-600"
-						>
-							{support.boostyTitle}
-						</p>
-						<p class="line-clamp-1 text-xs text-muted-foreground">{support.boostyDescription}</p>
+						{#if support.boostyTitle.trim()}
+							<p
+								class="text-sm font-semibold text-foreground transition-colors group-hover:text-orange-600"
+							>
+								{support.boostyTitle}
+							</p>
+						{/if}
+						{#if support.boostyDescription.trim()}
+							<p class="line-clamp-1 text-xs text-muted-foreground">
+								{support.boostyDescription}
+							</p>
+						{/if}
 					</div>
 				</div>
 				<ExternalLink class="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -252,7 +258,9 @@
 				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
 						<BoostyIcon class="h-5 w-5 text-orange-500" size={20} />
-						<h2 class="truncate text-base font-semibold">{support.boostyTitle}</h2>
+						{#if support.boostyTitle.trim()}
+							<h2 class="truncate text-base font-semibold">{support.boostyTitle}</h2>
+						{/if}
 					</div>
 					<button
 						type="button"

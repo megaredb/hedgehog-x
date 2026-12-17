@@ -45,6 +45,7 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 
 		const dialog = page.getByRole('dialog');
 		await expect(dialog).toBeVisible();
+		await expect(dialog.getByText('Ссылки откроются в новой вкладке.')).toHaveCount(0);
 		const subscribe = dialog.getByRole('link', { name: 'Подписаться' });
 		await expect(subscribe).toHaveAttribute('href', 'https://boosty.to/hedgehoginc');
 		await expect(subscribe).toHaveAttribute('target', '_blank');
