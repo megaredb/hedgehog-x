@@ -10,6 +10,8 @@ import {
 	bookmarks,
 	chapters,
 	volumes,
+	books,
+	broadcasts,
 	userPreferences,
 	broadcastProgress
 } from '$lib/server/db/schema';
@@ -65,7 +67,30 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 			.orderBy(desc(listeningHistory.endedAt))
 			.limit(500),
 		db.select().from(userPreferences).where(eq(userPreferences.userId, user.id)).limit(1),
-		db.select().from(broadcastProgress).where(eq(broadcastProgress.userId, user.id)).limit(500)
+		db
+			.select({
+				broadcastId: broadcastProgress.broadcastId,
+				kind: broadcastProgress.kind,
+				positionSeconds: broadcastProgress.positionSeconds,
+				isCompleted: broadcastProgress.isCompleted,
+				updatedAt: broadcastProgress.updatedAt,
+				chapterId: broadcasts.chapterId,
+				versionId: broadcasts.versionId,
+				title: broadcasts.title,
+				coverUrl: broadcasts.coverUrl,
+				volumeCoverUrl: volumes.coverUrl,
+				volumeTitle: volumes.title,
+				bookTitle: books.title,
+				durationSeconds: chapters.durationSeconds
+			})
+			.from(broadcastProgress)
+			.leftJoin(broadcasts, eq(broadcastProgress.broadcastId, broadcasts.id))
+			.leftJoin(chapters, eq(broadcasts.chapterId, chapters.id))
+			.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
+			.leftJoin(books, eq(volumes.bookId, books.id))
+			.where(eq(broadcastProgress.userId, user.id))
+			.orderBy(desc(broadcastProgress.updatedAt))
+			.limit(500)
 	]);
 	const pref = userPrefsRows[0] ?? null;
 
@@ -116,7 +141,14 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 			kind: bp.kind,
 			positionSeconds: bp.positionSeconds,
 			isCompleted: bp.isCompleted,
-			updatedAt: bp.updatedAt?.getTime() || 0
+			updatedAt: bp.updatedAt?.getTime() || 0,
+			chapterId: bp.chapterId ?? null,
+			versionId: bp.versionId ?? 'default',
+			title: bp.title ?? null,
+			coverUrl: bp.coverUrl ?? bp.volumeCoverUrl ?? null,
+			bookTitle: bp.bookTitle ?? null,
+			volumeTitle: bp.volumeTitle ?? null,
+			durationSeconds: bp.durationSeconds ?? 0
 		})),
 		preferences: pref
 			? {

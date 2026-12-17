@@ -102,6 +102,13 @@ type UserSyncPayload = {
 		positionSeconds: number;
 		isCompleted?: boolean;
 		updatedAt?: number;
+		chapterId?: string | null;
+		versionId?: string;
+		title?: string | null;
+		coverUrl?: string | null;
+		bookTitle?: string | null;
+		volumeTitle?: string | null;
+		durationSeconds?: number;
 	}>;
 	preferences?: Partial<UserPreferencesRecord> | null;
 };
@@ -253,6 +260,61 @@ async function hydrateUserSnapshot(
 	const preservedBroadcastHistory = existingHistory.filter((h) => Boolean(h.broadcastId));
 	const existingBookmarkMap = new Map(existingBookmarks.map((b) => [b.id, b]));
 
+	const localBroadcastHistoryById = new Map<string, (typeof preservedBroadcastHistory)[number]>();
+	for (const entry of preservedBroadcastHistory) {
+		if (!entry.broadcastId) continue;
+		const existing = localBroadcastHistoryById.get(entry.broadcastId);
+		if (!existing || entry.endedAt > existing.endedAt) {
+			localBroadcastHistoryById.set(entry.broadcastId, entry);
+		}
+	}
+	const syncedBroadcastHistory: typeof preservedBroadcastHistory = [...preservedBroadcastHistory];
+	for (const remoteBp of payload.broadcastProgress ?? []) {
+		const remoteUpdatedAt = remoteBp.updatedAt ?? 0;
+		if (remoteUpdatedAt <= 0 || (remoteBp.positionSeconds <= 0 && !remoteBp.isCompleted)) continue;
+		const existingLocal = localBroadcastHistoryById.get(remoteBp.broadcastId);
+		if (existingLocal) {
+			if (remoteUpdatedAt > existingLocal.endedAt) {
+				const idx = syncedBroadcastHistory.indexOf(existingLocal);
+				if (idx !== -1) {
+					syncedBroadcastHistory[idx] = {
+						...existingLocal,
+						endedAt: remoteUpdatedAt,
+						endPositionSeconds: remoteBp.positionSeconds,
+						isCompleted: Boolean(remoteBp.isCompleted || existingLocal.isCompleted),
+						broadcastTitle: remoteBp.title ?? existingLocal.broadcastTitle,
+						broadcastBookTitle: remoteBp.bookTitle ?? existingLocal.broadcastBookTitle,
+						broadcastVolumeTitle: remoteBp.volumeTitle ?? existingLocal.broadcastVolumeTitle,
+						broadcastCoverUrl: remoteBp.coverUrl ?? existingLocal.broadcastCoverUrl,
+						broadcastDurationSeconds:
+							remoteBp.durationSeconds ?? existingLocal.broadcastDurationSeconds,
+						broadcastLive: remoteBp.kind === 'live'
+					};
+				}
+			}
+		} else {
+			syncedBroadcastHistory.push({
+				id: `broadcast:${remoteBp.broadcastId}`,
+				chapterId: remoteBp.chapterId ?? broadcastProgressKey(remoteBp.broadcastId),
+				versionId: remoteBp.versionId ?? 'default',
+				startedAt: remoteUpdatedAt,
+				endedAt: remoteUpdatedAt,
+				startPositionSeconds: 0,
+				endPositionSeconds: remoteBp.positionSeconds,
+				listenedSeconds: remoteBp.positionSeconds,
+				isCompleted: Boolean(remoteBp.isCompleted),
+				broadcastId: remoteBp.broadcastId,
+				broadcastLive: remoteBp.kind === 'live',
+				broadcastTitle: remoteBp.title ?? undefined,
+				broadcastBookTitle: remoteBp.bookTitle ?? undefined,
+				broadcastVolumeTitle: remoteBp.volumeTitle ?? undefined,
+				broadcastCoverUrl: remoteBp.coverUrl ?? undefined,
+				broadcastHref: `/broadcasts/${remoteBp.broadcastId}`,
+				broadcastDurationSeconds: remoteBp.durationSeconds ?? undefined
+			});
+		}
+	}
+
 	const hydratedHistory = [
 		...(payload.listeningHistory ?? []).map((entry) => ({
 			id: entry.id,
@@ -265,7 +327,7 @@ async function hydrateUserSnapshot(
 			listenedSeconds: entry.listenedSeconds,
 			isCompleted: Boolean(entry.isCompleted)
 		})),
-		...preservedBroadcastHistory
+		...syncedBroadcastHistory
 	];
 
 	const localBroadcastByKey = new Map(preservedBroadcastProgress.map((p) => [p.chapterId, p]));
@@ -277,9 +339,16 @@ async function hydrateUserSnapshot(
 		if (!localBp || remoteUpdatedAt >= localUpdatedAt) {
 			localBroadcastByKey.set(key, {
 				chapterId: key,
-				baseChapterId: key,
-				versionId: 'default',
+				baseChapterId: remoteBp.chapterId ?? key,
+				versionId: remoteBp.versionId ?? 'default',
 				broadcastId: remoteBp.broadcastId,
+				broadcastLive: remoteBp.kind === 'live',
+				broadcastTitle: remoteBp.title ?? localBp?.broadcastTitle,
+				broadcastBookTitle: remoteBp.bookTitle ?? localBp?.broadcastBookTitle,
+				broadcastVolumeTitle: remoteBp.volumeTitle ?? localBp?.broadcastVolumeTitle,
+				broadcastCoverUrl: remoteBp.coverUrl ?? localBp?.broadcastCoverUrl,
+				broadcastHref: `/broadcasts/${remoteBp.broadcastId}`,
+				broadcastDurationSeconds: remoteBp.durationSeconds ?? localBp?.broadcastDurationSeconds,
 				progressSeconds: remoteBp.positionSeconds,
 				isCompleted: Boolean(remoteBp.isCompleted || localBp?.isCompleted),
 				updatedAt: Math.max(remoteUpdatedAt, localUpdatedAt)

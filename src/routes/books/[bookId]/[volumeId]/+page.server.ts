@@ -82,7 +82,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			chapterId: moment.chapterId,
 			versionId: moment.versionId,
 			illustrationId: moment.illustrationId,
-			showAtSeconds: moment.timestampSeconds
+			showAtSeconds: moment.timestampSeconds,
+			title: moment.title
 		}));
 	const chapterIds = chapterRows.map((chapter) => chapter.id);
 	const [serverProgress, chapterVersionLikes] = await Promise.all([

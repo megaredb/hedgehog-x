@@ -476,7 +476,7 @@
 		else if (data.intent === 'volume' && data.selectedBook) volumeDialogOpen = true;
 		else if (data.intent === 'chapter' && data.selectedVolume) chapterDialogId = 'new';
 		else if (data.intent === 'illustration' && data.selectedVolume) {
-			illustrationDialog = { illustration: null };
+			illustrationBulkPickerOpen = true;
 		}
 	});
 
@@ -2047,21 +2047,12 @@
 									<div class="flex flex-wrap items-center gap-2">
 										<Button
 											size="sm"
-											variant="outline"
 											class="gap-1.5"
 											disabled={illustrationBulkSaving}
 											onclick={() => (illustrationBulkPickerOpen = true)}
 										>
 											<Upload class="h-3.5 w-3.5" />
 											{adminStrings.contentImportR2Btn}
-										</Button>
-										<Button
-											size="sm"
-											class="gap-1.5"
-											onclick={() => (illustrationDialog = { illustration: null })}
-										>
-											<Plus class="h-3.5 w-3.5" />
-											{adminStrings.illustrationAddBtn}
 										</Button>
 									</div>
 								{/if}
@@ -2098,10 +2089,11 @@
 											<Button
 												size="sm"
 												class="mt-2 gap-1.5"
-												onclick={() => (illustrationDialog = { illustration: null })}
+												disabled={illustrationBulkSaving}
+												onclick={() => (illustrationBulkPickerOpen = true)}
 											>
-												<Plus class="h-4 w-4" />
-												{adminStrings.illustrationAddBtn}
+												<Upload class="h-4 w-4" />
+												{adminStrings.contentImportR2Btn}
 											</Button>
 										</div>
 									{:else}
