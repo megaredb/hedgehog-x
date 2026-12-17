@@ -263,6 +263,7 @@
 						<BoostySupportCard
 							title={support.boostyTitle}
 							description={support.boostyDescription}
+							caption={support.boostyCardLabel}
 						/>
 					</button>
 				</section>

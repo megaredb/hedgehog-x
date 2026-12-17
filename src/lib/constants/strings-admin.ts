@@ -1009,6 +1009,11 @@ export const adminStrings = {
 	siteShowBoostyAria: 'Показывать Boosty',
 	siteBoostyDesc: 'Ссылка на Boosty и текст карточки.',
 	siteOpenBoostyPreviewAria: 'Открыть предпросмотр Boosty',
+	siteBoostyCardTitleAria: 'Заголовок карточки Boosty',
+	siteBoostyCardLabelAria: 'Надпись на карточке Boosty',
+	siteBoostyCardDescriptionAria: 'Описание карточки Boosty',
+	siteBoostyCardEditHint:
+		'Тексты на карточке редактируются прямо здесь. Нажмите вне полей, чтобы открыть предпросмотр.',
 	siteLinkFieldLabel: 'Ссылка',
 	siteTgWalletDesc: 'Отдельный способ поддержки через Telegram Wallet.',
 	siteShowTgWalletAria: 'Показывать Telegram Wallet',

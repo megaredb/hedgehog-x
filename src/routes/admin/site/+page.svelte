@@ -39,10 +39,10 @@
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
-	import BoostySupportCard from '$lib/components/support/BoostySupportCard.svelte';
 	import BoostySupportModal from '$lib/components/support/BoostySupportModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
+		ArrowUpRight,
 		Bell,
 		CloudDownload,
 		Code,
@@ -249,6 +249,7 @@
 		boostyUrl: '',
 		boostyTitle: '',
 		boostyDescription: '',
+		boostyCardLabel: '',
 		cards: [],
 		wallets: [],
 		telegramWalletEnabled: false,
@@ -586,6 +587,7 @@
 					boostyUrl: support.boostyUrl,
 					boostyTitle: support.boostyTitle,
 					boostyDescription: support.boostyDescription,
+					boostyCardLabel: support.boostyCardLabel,
 					cards: support.cards,
 					wallets: support.wallets,
 					telegramWalletEnabled: support.telegramWalletEnabled,
@@ -1504,19 +1506,71 @@
 									</div>
 									<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
 										<div>
-											<button
-												type="button"
-												class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
-												onclick={openBoostyPreview}
+											<div
+												class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_55%_75%,#ffd18c_0%,transparent_46%),radial-gradient(ellipse_at_15%_10%,#ff9d4c,transparent_55%),linear-gradient(135deg,#f15f2c,#ff8240_62%,#e94a20)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+												role="button"
+												tabindex="0"
+												onclick={(event) => {
+													if (!(event.target as HTMLElement).closest('input, textarea'))
+														openBoostyPreview();
+												}}
+												onkeydown={(event) => {
+													if (event.target !== event.currentTarget) return;
+													if (event.key === 'Enter' || event.key === ' ') {
+														event.preventDefault();
+														openBoostyPreview();
+													}
+												}}
 											>
 												<span class="sr-only">{adminStrings.siteOpenBoostyPreviewAria}</span>
-												<BoostySupportCard
-													title={support.boostyTitle}
-													description={support.boostyDescription}
-												/>
-											</button>
+												<div
+													class="pointer-events-none absolute inset-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:48px_48px] opacity-20"
+												></div>
+												<div
+													class="pointer-events-none absolute top-[28%] left-[42%] h-1 w-1 rounded-full bg-white/50"
+												></div>
+												<div
+													class="pointer-events-none absolute top-[62%] right-[27%] h-1.5 w-1.5 rounded-full bg-white/30"
+												></div>
+
+												<div class="relative flex items-start justify-between gap-3">
+													<div class="flex min-w-0 items-center gap-2.5">
+														<BoostyIcon size={30} />
+														<input
+															bind:value={support.boostyTitle}
+															aria-label={adminStrings.siteBoostyCardTitleAria}
+															maxlength={255}
+															placeholder="Boosty"
+															class="w-full min-w-0 rounded-md bg-transparent text-xl font-extrabold tracking-tight text-white outline-none placeholder:text-white/40 focus-visible:bg-white/10 sm:text-2xl"
+														/>
+													</div>
+													<span
+														class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/20 text-white shadow-sm backdrop-blur-sm"
+													>
+														<ArrowUpRight class="h-5 w-5" />
+													</span>
+												</div>
+
+												<div class="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
+													<input
+														bind:value={support.boostyCardLabel}
+														aria-label={adminStrings.siteBoostyCardLabelAria}
+														maxlength={120}
+														placeholder={strings.support.boostyCardLabel}
+														class="w-full rounded-md bg-transparent text-[10px] font-semibold tracking-[0.16em] text-white/70 uppercase outline-none placeholder:text-white/40 focus-visible:bg-white/10"
+													/>
+													<textarea
+														bind:value={support.boostyDescription}
+														aria-label={adminStrings.siteBoostyCardDescriptionAria}
+														maxlength={1000}
+														rows="2"
+														placeholder={adminStrings.siteDescPlaceholder}
+														class="mt-1 w-full resize-none rounded-md bg-transparent text-sm leading-snug font-semibold text-white/95 outline-none placeholder:text-white/40 focus-visible:bg-white/10"
+													></textarea>
+												</div>
+											</div>
 											<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
-												{adminStrings.siteClickCardPreviewHint}
+												{adminStrings.siteBoostyCardEditHint}
 											</p>
 										</div>
 										<div class="space-y-3">
@@ -1529,22 +1583,9 @@
 													maxlength={1024}
 												/>
 											</div>
-											<div class="space-y-1.5">
-												<Label for="boosty-title">{adminStrings.siteTitleFieldLabel}</Label>
-												<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
-											</div>
-											<div class="space-y-1.5">
-												<Label for="boosty-desc">{adminStrings.siteDescPlaceholder}</Label>
-												<Input
-													id="boosty-desc"
-													bind:value={support.boostyDescription}
-													maxlength={1000}
-												/>
-											</div>
 										</div>
 									</div>
 								</div>
-
 								<div class="rounded-2xl border bg-card p-4">
 									<div class="mb-4 flex items-start justify-between gap-3">
 										<div class="flex min-w-0 items-start gap-2">

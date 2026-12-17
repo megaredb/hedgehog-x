@@ -94,6 +94,7 @@ export interface SiteSupportSettings {
 	boostyUrl: string;
 	boostyTitle: string;
 	boostyDescription: string;
+	boostyCardLabel: string;
 	cards: SiteBankCard[];
 	wallets: SiteCryptoWallet[];
 	telegramWalletEnabled: boolean;
@@ -119,6 +120,7 @@ export const DEFAULT_SUPPORT_SETTINGS: SiteSupportSettings = {
 	boostyUrl: DEFAULT_BOOSTY_URL,
 	boostyTitle: 'Boosty',
 	boostyDescription: 'Ежемесячная подписка и донаты',
+	boostyCardLabel: 'Поддержка Boosty',
 	cards: [
 		{
 			enabled: true,

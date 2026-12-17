@@ -6,7 +6,7 @@ import {
 	normalizeSocialLinks,
 	setDeveloperAccount
 } from './site-content';
-import { DEFAULT_FEEDBACK_URL } from '$lib/types/site';
+import { DEFAULT_FEEDBACK_URL, DEFAULT_SUPPORT_SETTINGS } from '$lib/types/site';
 
 describe('site content normalization', () => {
 	it('keeps feedback URL and developer account links for the about page', () => {
@@ -47,6 +47,16 @@ describe('site content normalization', () => {
 			{ type: 'vk', url: 'https://vk.com/test', enabled: false },
 			{ type: 'telegram', url: 'https://t.me/test', enabled: true }
 		]);
+	});
+
+	it('normalizes the editable Boosty card caption and keeps the default', () => {
+		const custom = normalizeSitePageData('support', {
+			support: { boostyCardLabel: '  Поддержите проект  ' }
+		});
+		assert.equal(custom.support?.boostyCardLabel, 'Поддержите проект');
+
+		const fallback = normalizeSitePageData('support', { support: {} });
+		assert.equal(fallback.support?.boostyCardLabel, DEFAULT_SUPPORT_SETTINGS.boostyCardLabel);
 	});
 
 	it('uses legacy URL fallback for old author/translator records', () => {

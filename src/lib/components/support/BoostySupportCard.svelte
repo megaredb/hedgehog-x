@@ -6,10 +6,12 @@
 	let {
 		title = 'Boosty',
 		description = '',
+		caption = strings.support.boostyCardLabel,
 		class: className = ''
-	}: { title?: string; description?: string; class?: string } = $props();
+	}: { title?: string; description?: string; caption?: string; class?: string } = $props();
 
 	const displayTitle = $derived(title.trim() || 'Boosty');
+	const displayCaption = $derived(caption.trim() || strings.support.boostyCardLabel);
 </script>
 
 <div
@@ -41,7 +43,7 @@
 
 	<div class="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
 		<p class="text-[10px] font-semibold tracking-[0.16em] text-white/70 uppercase">
-			{strings.support.boostyCardLabel}
+			{displayCaption}
 		</p>
 		{#if description.trim()}
 			<p class="mt-1 line-clamp-2 text-sm leading-snug font-semibold text-white/95">

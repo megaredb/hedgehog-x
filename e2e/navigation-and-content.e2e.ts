@@ -40,6 +40,7 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 
 	test('карточка Boosty открывает модалку с подпиской и донатом', async ({ page }) => {
 		await page.goto('/support');
+		await expect(page.getByText('Поддержка Boosty')).toBeVisible();
 		await page.getByRole('button', { name: 'Открыть Boosty' }).click();
 
 		const dialog = page.getByRole('dialog');
