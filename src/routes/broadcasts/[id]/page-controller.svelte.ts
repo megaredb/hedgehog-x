@@ -146,6 +146,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	let nowMs = $state(Date.now());
 	let previousKind = untrack(() => kind);
 	let autoStartRequested = false;
+	let autoplayConsumed = false;
 	let autoplayPriming = false;
 	let autoplayWasMuted = false;
 	let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1648,6 +1649,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				nowMs = Date.now();
 				previousKind = data.kind;
 				autoStartRequested = false;
+				autoplayConsumed = false;
 				autoplayPriming = false;
 				if (autoplayTimer) {
 					clearTimeout(autoplayTimer);
@@ -1846,6 +1848,14 @@ export function useBroadcastPage(getData: () => PageData) {
 			startListeningWithAutoplay();
 		}
 		previousKind = current;
+	});
+
+	$effect(() => {
+		if (autoplayConsumed) return;
+		if (page.url.searchParams.get('autoplay') !== '1') return;
+		if ((kind !== 'published' && kind !== 'live') || !broadcast.audioUrl) return;
+		autoplayConsumed = true;
+		startListening();
 	});
 
 	$effect(() => {

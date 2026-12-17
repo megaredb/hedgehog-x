@@ -190,14 +190,7 @@
 		let lastTime = 0;
 		let frameId = 0;
 
-		function frame(time: number) {
-			if (!lastTime) lastTime = time;
-			let delta = (time - lastTime) / 1000;
-			lastTime = time;
-			if (delta > 0.05) delta = 0.05;
-			offset = (offset + 20 * delta) % pathLength;
-			if (offset < 0) offset += pathLength;
-
+		function renderFrame(currentOffset: number) {
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, W, H);
 			ctx.font = `600 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
@@ -207,7 +200,7 @@
 			const textColor = light ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.68)';
 			const separatorColor = light ? 'rgba(15,23,42,0.3)' : 'rgba(255,255,255,0.42)';
 			for (let r = 0; r < repetitions; r++) {
-				const base = offset - r * unit;
+				const base = currentOffset - r * unit;
 				for (let j = 0; j < characters.length; j++) {
 					drawCharacter(characters[j], base + j * charSpacing, textColor);
 				}
@@ -217,6 +210,28 @@
 					separatorColor
 				);
 			}
+		}
+
+		const isReducedMotion = () =>
+			document.documentElement.dataset.reduceMotion === 'true' ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+		if (isReducedMotion()) {
+			renderFrame(0);
+			return () => {
+				svg.remove();
+			};
+		}
+
+		function frame(time: number) {
+			if (!lastTime) lastTime = time;
+			let delta = (time - lastTime) / 1000;
+			lastTime = time;
+			if (delta > 0.05) delta = 0.05;
+			offset = (offset + 20 * delta) % pathLength;
+			if (offset < 0) offset += pathLength;
+
+			renderFrame(offset);
 
 			frameId = requestAnimationFrame(frame);
 		}
@@ -406,6 +421,14 @@
 		transform-style: preserve-3d;
 		-webkit-transform-style: preserve-3d;
 		transition: transform 0.8s cubic-bezier(0.22, 0.68, 0, 1);
+	}
+	:global(html[data-reduce-motion='true']) .support-card-flip-inner {
+		transition: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.support-card-flip-inner {
+			transition: none;
+		}
 	}
 	.support-card-face {
 		position: absolute;

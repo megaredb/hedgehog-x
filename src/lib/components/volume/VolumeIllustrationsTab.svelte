@@ -36,6 +36,7 @@
 			versionId?: string;
 			illustrationId: string;
 			showAtSeconds: number;
+			title?: string;
 		}>;
 		serverProgress?: Array<{
 			chapterId: string;
@@ -180,6 +181,12 @@
 		return strings.volume.spoilerChapter;
 	}
 
+	function linkedMomentsFor(item: OfflineIllustration) {
+		return versionTimings.filter(
+			(timing) => timing.illustrationId === item.id && Boolean(timing.title?.trim())
+		);
+	}
+
 	function openProposeTiming(event: MouseEvent, item: OfflineIllustration) {
 		event.stopPropagation();
 		proposeIllustrationId = item.id;
@@ -252,6 +259,7 @@
 					<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 						{#each group.items as ill (ill.id)}
 							{@const locked = isLocked(ill)}
+							{@const linkedMoments = linkedMomentsFor(ill)}
 							<div
 								role="button"
 								tabindex="0"
@@ -305,7 +313,7 @@
 										</div>
 									{/if}
 								</div>
-								{#if ill.caption || canSubmitTimecodes}
+								{#if ill.caption || linkedMoments.length > 0 || canSubmitTimecodes}
 									<div class="space-y-1.5 p-3">
 										{#if ill.caption}
 											<p
@@ -315,6 +323,26 @@
 											>
 												{ill.caption}
 											</p>
+										{/if}
+										{#if linkedMoments.length > 0}
+											<ul class="space-y-1">
+												{#each linkedMoments as moment (`${moment.chapterId}:${moment.showAtSeconds}:${moment.title}`)}
+													<li
+														class="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground"
+													>
+														<span class="shrink-0 font-mono text-[10px] text-primary tabular-nums">
+															{formatDuration(moment.showAtSeconds)}
+														</span>
+														<span
+															class="line-clamp-2 min-w-0 flex-1 {locked
+																? 'blur-[5px] select-none'
+																: ''}"
+														>
+															{moment.title}
+														</span>
+													</li>
+												{/each}
+											</ul>
 										{/if}
 										{#if canSubmitTimecodes && chapters.length > 0}
 											<Button

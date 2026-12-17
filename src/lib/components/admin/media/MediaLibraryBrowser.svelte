@@ -4,6 +4,7 @@
 	import { formatBytes } from '$lib/utils/format';
 	import {
 		Check,
+		ExternalLink,
 		FileAudio,
 		FileText,
 		FileVideo,
@@ -309,9 +310,25 @@
 		}
 	}
 
+	let previewFile = $state<MediaLibraryFile | null>(null);
+	let previewOpen = $state(false);
+
+	function openPreview(file: MediaLibraryFile) {
+		previewFile = file;
+		previewOpen = true;
+	}
+
+	function isPdfFile(file: MediaLibraryFile): boolean {
+		return (
+			file.mimeType === 'application/pdf' ||
+			file.name.toLowerCase().endsWith('.pdf') ||
+			file.key.toLowerCase().endsWith('.pdf')
+		);
+	}
+
 	function handleCardClick(file: MediaLibraryFile) {
 		if (mode === 'manage') {
-			openEdit(file);
+			openPreview(file);
 			return;
 		}
 		if (multiple) {
@@ -829,6 +846,107 @@
 		</div>
 	{/if}
 </div>
+
+<BaseModal
+	bind:open={previewOpen}
+	title={previewFile?.name ?? 'Предпросмотр файла'}
+	description={previewFile?.key ?? ''}
+	widthClass="sm:max-w-3xl"
+>
+	{#if previewFile}
+		<div class="space-y-4">
+			{#if previewFile.type === 'image'}
+				<div
+					class="flex items-center justify-center rounded-xl border border-border/50 bg-muted/30 p-2"
+				>
+					<img
+						src={previewFile.url}
+						alt={previewFile.alt || previewFile.name}
+						class="max-h-[65dvh] w-auto max-w-full rounded-lg object-contain"
+					/>
+				</div>
+			{:else if previewFile.type === 'audio'}
+				<div
+					class="flex flex-col items-center gap-3 rounded-xl border border-border/50 bg-muted/30 p-6"
+				>
+					<FileAudio class="h-10 w-10 text-primary" />
+					<p class="max-w-full truncate text-sm font-medium">{previewFile.name}</p>
+					<audio controls src={previewFile.url} preload="metadata" class="w-full"></audio>
+				</div>
+			{:else if previewFile.type === 'video'}
+				<div class="overflow-hidden rounded-xl border border-border/50 bg-black">
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video
+						controls
+						src={previewFile.url}
+						preload="metadata"
+						class="mx-auto max-h-[65dvh] w-full"
+					></video>
+				</div>
+			{:else if isPdfFile(previewFile)}
+				<iframe
+					src={previewFile.url}
+					title={previewFile.name}
+					class="h-[60dvh] w-full rounded-xl border border-border/60 bg-background"
+				></iframe>
+			{:else}
+				<div
+					class="flex flex-col items-center gap-2 rounded-xl border border-border/50 bg-muted/30 p-8 text-center"
+				>
+					<FileText class="h-10 w-10 text-muted-foreground" />
+					<p class="max-w-full truncate text-sm font-medium">{previewFile.name}</p>
+					<p class="text-xs text-muted-foreground">
+						{previewFile.mimeType || 'Файл'} · {formatBytes(previewFile.size)}
+					</p>
+				</div>
+			{/if}
+
+			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+				<div class="flex flex-wrap items-center gap-2">
+					<span>{formatBytes(previewFile.size)}</span>
+					{#if previewFile.width && previewFile.height}
+						<span>· {previewFile.width}×{previewFile.height}</span>
+					{/if}
+					{#if previewFile.folder}
+						<span>· {folderLabel(previewFile.folder)}</span>
+					{/if}
+					{#if previewFile.lastModified}
+						<span>· {formatDate(previewFile.lastModified)}</span>
+					{/if}
+				</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<Button
+						variant="outline"
+						size="sm"
+						class="gap-1.5"
+						href={previewFile.url}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						<ExternalLink class="h-3.5 w-3.5" />
+						Открыть
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="gap-1.5"
+						onclick={() => {
+							const file = previewFile;
+							previewOpen = false;
+							if (file) openEdit(file);
+						}}
+					>
+						<Pencil class="h-3.5 w-3.5" />
+						Метаданные
+					</Button>
+					<Button type="button" size="sm" onclick={() => (previewOpen = false)}>Закрыть</Button>
+				</div>
+			</div>
+		</div>
+	{/if}
+</BaseModal>
 
 <BaseModal
 	bind:open={editOpen}

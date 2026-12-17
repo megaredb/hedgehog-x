@@ -172,11 +172,7 @@
 			>{/if}
 	</div>
 	<div class="flex min-w-0 flex-1 flex-col items-start">
-		<div
-			class="flex min-h-6 w-full min-w-0 items-center {actionsOpen || modMenuOpen
-				? 'flex-wrap gap-y-1'
-				: 'flex-nowrap'}"
-		>
+		<div class="flex min-h-6 w-full min-w-0 flex-nowrap items-center">
 			<div class="flex min-w-0 items-center gap-1.5">
 				<span class="truncate text-[11px] font-semibold">{message.name}</span>
 				{#if message.role === 'admin'}
@@ -593,27 +589,22 @@
 		min-height: 0;
 	}
 	.chat-action-bar {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 20;
 		display: inline-flex;
-		flex-shrink: 0;
 		align-items: center;
 		gap: 0.125rem;
-		max-width: 0;
-		margin-left: 0;
-		padding: 0;
+		padding: 0.125rem 0.25rem;
 		border-style: solid;
-		border-width: 0;
-		overflow: hidden;
+		border-width: 1px;
 		opacity: 0;
 		pointer-events: none;
 	}
 	.chat-message-row:hover .chat-action-bar,
 	.chat-message-row:has(:focus-visible) .chat-action-bar,
 	.chat-action-bar.is-open {
-		max-width: 24rem;
-		margin-left: 0.375rem;
-		padding: 0.125rem 0.25rem;
-		border-width: 1px;
-		overflow: visible;
 		opacity: 1;
 		pointer-events: auto;
 	}

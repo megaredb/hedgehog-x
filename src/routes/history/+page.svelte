@@ -175,7 +175,8 @@
 
 	async function handleResume(item: EnrichedHistoryItem) {
 		if (item.broadcastHref) {
-			await goto(item.broadcastHref + '?t=' + encodeURIComponent(String(item.endPositionSeconds)));
+			const targetSeek = item.isCompleted ? 0 : item.endPositionSeconds;
+			await goto(`${item.broadcastHref}?t=${encodeURIComponent(String(targetSeek))}&autoplay=1`);
 			return;
 		}
 		if (!item.chapter) return;
