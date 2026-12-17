@@ -649,6 +649,12 @@ export const strings = {
 		copyCardHint: 'Скопируйте номер карты или сканируйте QR-код.',
 		openQrLabel: 'Открыть QR-код',
 		openQrCardAria: (label: string) => `Открыть QR-код: ${label}`,
+		boostyCardLabel: 'Поддержка Boosty',
+		openBoostyAria: 'Открыть Boosty',
+		boostySubscribe: 'Подписаться',
+		boostyDonate: 'Донат',
+		boostyModalHint:
+			'Подпишитесь на Boosty или отправьте разовый донат. Ссылки откроются в новой вкладке.',
 		networkLabel: 'Сеть',
 		walletLabel: 'Кошелёк',
 		telegramWalletModalDesc: 'Адрес кошелька и QR-код для получения GRAM.',

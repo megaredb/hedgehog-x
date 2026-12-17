@@ -1,10 +1,11 @@
 <script lang="ts">
-	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { CreditCard, ExternalLink, Wallet } from '@lucide/svelte';
 	import BoostyIcon from '$lib/components/ui/brand-icons/BoostyIcon.svelte';
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
+	import BoostySupportCard from '$lib/components/support/BoostySupportCard.svelte';
+	import BoostySupportModal from '$lib/components/support/BoostySupportModal.svelte';
 	import TonWalletConnect from '$lib/components/support/TonWalletConnect.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import { strings } from '$lib/constants/strings';
@@ -61,6 +62,7 @@
 
 	let copiedCard = $state<string | null>(null);
 	let paymentOpen = $state(false);
+	let boostyOpen = $state(false);
 	let payment = $state<PaymentData>({
 		qrValue: '',
 		copyValue: '',
@@ -143,12 +145,12 @@
 {#if compact}
 	<div class="space-y-3">
 		{#if support.boostyEnabled && support.boostyUrl}
-			<a
-				href={support.boostyUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-3 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5"
+			<button
+				type="button"
+				onclick={() => (boostyOpen = true)}
+				class="group flex w-full items-center justify-between rounded-xl border border-border/60 bg-card p-3 text-left transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5"
 			>
+				<span class="sr-only">{strings.support.openBoostyAria}</span>
 				<div class="flex items-center gap-3">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
@@ -165,7 +167,7 @@
 					</div>
 				</div>
 				<ExternalLink class="h-4 w-4 shrink-0 text-muted-foreground" />
-			</a>
+			</button>
 		{/if}
 
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -239,46 +241,35 @@
 	</div>
 {:else}
 	<div class="space-y-10">
-		<!-- Subscription platform (Boosty) -->
-		{#if support.boostyEnabled && support.boostyUrl}
-			<div class="grid grid-cols-1 gap-4">
-				<a
-					href={support.boostyUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5 hover:shadow-md"
-				>
-					<div class="flex items-center gap-3">
-						<div
-							class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
-						>
-							<BoostyIcon size={22} class="text-orange-600" />
-						</div>
-						<div>
-							<p
-								class="font-semibold text-foreground transition-colors group-hover:text-orange-600"
-							>
-								{support.boostyTitle}
-							</p>
-							<p class="text-xs text-muted-foreground">{support.boostyDescription}</p>
-						</div>
-					</div>
-					<ExternalLink
-						class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-					/>
-				</a>
-			</div>
-		{/if}
-
 		<!-- TON Connect wallet login -->
 		{#if showTonConnect && hasSupportWallet}
 			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
 		{/if}
 
-		<!-- Telegram and crypto -->
-		<div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-20">
+		<!-- Boosty, Telegram and crypto -->
+		<div class="grid grid-cols-1 gap-8 sm:grid-cols-2 xl:grid-cols-3">
+			{#if support.boostyEnabled && support.boostyUrl}
+				<section class="min-w-0">
+					<div class="mb-3 flex items-center gap-2">
+						<BoostyIcon class="h-5 w-5 text-orange-500" size={20} />
+						<h2 class="truncate text-base font-semibold">{support.boostyTitle}</h2>
+					</div>
+					<button
+						type="button"
+						onclick={() => (boostyOpen = true)}
+						class="group block w-full text-left transition hover:brightness-105"
+					>
+						<span class="sr-only">{strings.support.openBoostyAria}</span>
+						<BoostySupportCard
+							title={support.boostyTitle}
+							description={support.boostyDescription}
+						/>
+					</button>
+				</section>
+			{/if}
+
 			{#if support.telegramWalletEnabled && support.telegramWalletAddress}
-				<section class="w-full sm:w-80">
+				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
 						<TelegramIcon class="h-5 w-5 text-sky-500" size={20} />
 						<h2 class="text-base font-semibold">Telegram</h2>
@@ -295,7 +286,7 @@
 			{/if}
 
 			{#if support.wallets.filter((wallet) => wallet.enabled && wallet.address).length > 0}
-				<section class="w-full sm:w-80">
+				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
 						<Wallet class="h-5 w-5 text-sky-500" />
 						<h2 class="text-base font-semibold">{strings.support.cryptoTitle}</h2>
@@ -379,3 +370,9 @@
 {/if}
 
 <SupportCardModal bind:open={paymentOpen} {...payment} />
+<BoostySupportModal
+	bind:open={boostyOpen}
+	title={support.boostyTitle}
+	description={support.boostyDescription}
+	boostyUrl={support.boostyUrl}
+/>

@@ -1007,6 +1007,8 @@ export const adminStrings = {
 	siteSocialLinksLabel: 'Соцсети',
 	siteDescPlaceholder: 'Описание',
 	siteShowBoostyAria: 'Показывать Boosty',
+	siteBoostyDesc: 'Ссылка на Boosty и текст карточки.',
+	siteOpenBoostyPreviewAria: 'Открыть предпросмотр Boosty',
 	siteLinkFieldLabel: 'Ссылка',
 	siteTgWalletDesc: 'Отдельный способ поддержки через Telegram Wallet.',
 	siteShowTgWalletAria: 'Показывать Telegram Wallet',

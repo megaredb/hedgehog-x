@@ -39,6 +39,8 @@
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
+	import BoostySupportCard from '$lib/components/support/BoostySupportCard.svelte';
+	import BoostySupportModal from '$lib/components/support/BoostySupportModal.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import {
 		Bell,
@@ -195,6 +197,7 @@
 		network?: import('$lib/types/site').CryptoNetwork;
 	};
 	let previewOpen = $state(false);
+	let boostyPreviewOpen = $state(false);
 	let preview = $state<PreviewData>({
 		qrValue: '',
 		copyValue: '',
@@ -344,6 +347,10 @@
 			centerLogo: 'gram'
 		};
 		previewOpen = true;
+	}
+
+	function openBoostyPreview() {
+		boostyPreviewOpen = true;
 	}
 
 	function openCryptoPreview(wallet: (typeof support.wallets)[number]) {
@@ -1474,13 +1481,20 @@
 							</div>
 						{:else if activePage === 'support'}
 							<div class="space-y-4">
-								<div class="rounded-xl border bg-muted/20 p-4">
-									<div class="mb-3 flex items-center justify-between gap-3">
-										<div class="flex items-center gap-2">
-											<BoostyIcon size={18} class="text-orange-600" />
-											<p class="text-sm font-semibold">Boosty</p>
+								<div class="rounded-2xl border bg-card p-4">
+									<div class="mb-4 flex items-start justify-between gap-3">
+										<div class="flex min-w-0 items-start gap-2">
+											<span
+												class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-500"
+											>
+												<BoostyIcon size={16} />
+											</span>
+											<div>
+												<p class="text-sm font-semibold">Boosty</p>
+												<p class="text-xs text-muted-foreground">{adminStrings.siteBoostyDesc}</p>
+											</div>
 										</div>
-										<label class="flex items-center gap-2 text-xs text-muted-foreground">
+										<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
 											{adminStrings.siteShowLabel}
 											<Switch
 												bind:checked={support.boostyEnabled}
@@ -1488,27 +1502,45 @@
 											/>
 										</label>
 									</div>
-									<div class="grid gap-4 md:grid-cols-2">
-										<div class="space-y-1.5 md:col-span-2">
-											<Label for="boosty-url">{adminStrings.siteLinkFieldLabel}</Label>
-											<Input
-												id="boosty-url"
-												type="url"
-												bind:value={support.boostyUrl}
-												maxlength={1024}
-											/>
+									<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
+										<div>
+											<button
+												type="button"
+												class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
+												onclick={openBoostyPreview}
+											>
+												<span class="sr-only">{adminStrings.siteOpenBoostyPreviewAria}</span>
+												<BoostySupportCard
+													title={support.boostyTitle}
+													description={support.boostyDescription}
+												/>
+											</button>
+											<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
+												{adminStrings.siteClickCardPreviewHint}
+											</p>
 										</div>
-										<div class="space-y-1.5">
-											<Label for="boosty-title">{adminStrings.siteTitleFieldLabel}</Label>
-											<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
-										</div>
-										<div class="space-y-1.5">
-											<Label for="boosty-desc">{adminStrings.siteDescPlaceholder}</Label>
-											<Input
-												id="boosty-desc"
-												bind:value={support.boostyDescription}
-												maxlength={1000}
-											/>
+										<div class="space-y-3">
+											<div class="space-y-1.5">
+												<Label for="boosty-url">{adminStrings.siteLinkFieldLabel}</Label>
+												<Input
+													id="boosty-url"
+													type="url"
+													bind:value={support.boostyUrl}
+													maxlength={1024}
+												/>
+											</div>
+											<div class="space-y-1.5">
+												<Label for="boosty-title">{adminStrings.siteTitleFieldLabel}</Label>
+												<Input id="boosty-title" bind:value={support.boostyTitle} maxlength={255} />
+											</div>
+											<div class="space-y-1.5">
+												<Label for="boosty-desc">{adminStrings.siteDescPlaceholder}</Label>
+												<Input
+													id="boosty-desc"
+													bind:value={support.boostyDescription}
+													maxlength={1000}
+												/>
+											</div>
 										</div>
 									</div>
 								</div>
@@ -1920,6 +1952,12 @@
 								</div>
 							</div>
 							<SupportCardModal bind:open={previewOpen} {...preview} />
+							<BoostySupportModal
+								bind:open={boostyPreviewOpen}
+								title={support.boostyTitle}
+								description={support.boostyDescription}
+								boostyUrl={support.boostyUrl}
+							/>
 						{:else}
 							<div class="space-y-3">
 								<div class="flex flex-wrap items-end justify-between gap-3">
