@@ -1,27 +1,19 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
+import { isUniqueViolation } from '$lib/server/db/errors';
 import { userCryptoWallets } from '$lib/server/db/schema';
 import { normalizeTonAddress } from '$lib/server/ton-address';
 import { scanTonDonations } from '$lib/server/crypto-donations';
 import { consumeTonProofNonce, TON_PROOF_COOKIE } from '$lib/server/ton-proof-nonce';
 import { verifyTonProof, type TonProof } from '$lib/server/ton-proof';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
-const WALLET_RATE_WINDOW_MS = 60 * 60 * 1000;
-const WALLET_RATE_MAX = 10;
-const walletRate = new Map<string, { count: number; resetAt: number }>();
+const walletRateLimiter = createRateLimiter(10, 60 * 60 * 1000, { maxEntries: 2_000 });
 
 function allowWalletChange(userId: string): boolean {
-	const now = Date.now();
-	const bucket = walletRate.get(userId);
-	if (!bucket || bucket.resetAt <= now) {
-		walletRate.set(userId, { count: 1, resetAt: now + WALLET_RATE_WINDOW_MS });
-		return true;
-	}
-	if (bucket.count >= WALLET_RATE_MAX) return false;
-	bucket.count += 1;
-	return true;
+	return walletRateLimiter.allow(userId);
 }
 
 function isTonProof(value: unknown): value is TonProof {
@@ -128,9 +120,15 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url }) =>
 			appName,
 			verifiedAt
 		});
-	} catch {
-		return json({ error: 'Этот кошелёк уже привязан к другому аккаунту' }, { status: 409 });
+	} catch (err) {
+		if (isUniqueViolation(err)) {
+			return json({ error: 'Этот кошелёк уже привязан к другому аккаунту' }, { status: 409 });
+		}
+		throw err;
 	}
 	void scanTonDonations().catch(() => {});
-	return json({ ok: true, linked: true, verified: true });
+	return json(
+		{ ok: true, linked: true, verified: true },
+		{ headers: { 'Cache-Control': 'private, no-store' } }
+	);
 };

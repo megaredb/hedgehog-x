@@ -1,8 +1,31 @@
 import { db } from '$lib/server/db';
-import { sitePages, translators, user } from '$lib/server/db/schema';
+import {
+	sitePages,
+	subscriptions,
+	subscriptionSources,
+	translators,
+	user
+} from '$lib/server/db/schema';
 import { account } from '$lib/server/db/auth.schema';
-import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	exists,
+	gt,
+	ilike,
+	inArray,
+	isNotNull,
+	isNull,
+	lte,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { clampPage } from '$lib/utils/pagination';
 import { fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import {
@@ -36,9 +59,13 @@ import {
 } from '$lib/server/subscriptions/new-user';
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
+import { normalizeTimecodeAccess } from '$lib/moments/access';
 
 const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
+const SUBSCRIPTION_FILTERS = ['all', 'active', 'expiring', 'lifetime', 'none', 'blocked'] as const;
+const ALLOWED_PAGE_SIZES = [25, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 50;
 
 function parseUserId(value: FormDataEntryValue | null): string {
 	return String(value ?? '').trim();
@@ -82,30 +109,148 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const requestedRole = url.searchParams.get('role') ?? 'all';
 	const requestedProvider = url.searchParams.get('provider') ?? 'all';
 	const requestedSort = url.searchParams.get('sort') ?? 'newest';
+	const requestedSubscription = url.searchParams.get('subscription') ?? 'all';
+	const requestedPageSize = Number(url.searchParams.get('pageSize') ?? DEFAULT_PAGE_SIZE);
+	const pageSize = ALLOWED_PAGE_SIZES.includes(
+		requestedPageSize as (typeof ALLOWED_PAGE_SIZES)[number]
+	)
+		? requestedPageSize
+		: DEFAULT_PAGE_SIZE;
 	const role = ROLES.includes(requestedRole as (typeof ROLES)[number]) ? requestedRole : 'all';
 	const sort = SORTS.includes(requestedSort as (typeof SORTS)[number]) ? requestedSort : 'newest';
+	const subscriptionFilter = SUBSCRIPTION_FILTERS.includes(
+		requestedSubscription as (typeof SUBSCRIPTION_FILTERS)[number]
+	)
+		? requestedSubscription
+		: 'all';
 
-	const conditions = [];
+	const providerRows = await db
+		.select({ providerId: account.providerId })
+		.from(account)
+		.groupBy(account.providerId);
+	const providers = Array.from(new Set(providerRows.map((row) => row.providerId))).sort();
+	const provider = providers.includes(requestedProvider) ? requestedProvider : 'all';
+
+	const baseConditions: SQL[] = [];
 	if (q) {
 		const pattern = '%' + q + '%';
-		conditions.push(
+		baseConditions.push(
 			or(
 				ilike(user.name, pattern),
 				ilike(user.id, pattern),
 				ilike(user.telegramOidcUsername, pattern),
 				ilike(user.discordUsername, pattern),
-				inArray(
-					user.id,
+				exists(
 					db
-						.select({ userId: account.userId })
+						.select({ one: sql`1` })
 						.from(account)
-						.where(ilike(account.accountId, pattern))
+						.where(and(eq(account.userId, user.id), ilike(account.accountId, pattern)))
 				)
+			)!
+		);
+	}
+	if (role !== 'all') baseConditions.push(eq(user.role, role));
+	if (provider !== 'all') {
+		baseConditions.push(
+			exists(
+				db
+					.select({ one: sql`1` })
+					.from(account)
+					.where(and(eq(account.userId, user.id), eq(account.providerId, provider)))
 			)
 		);
 	}
-	if (role !== 'all') conditions.push(eq(user.role, role));
+	const baseWhere = baseConditions.length ? and(...baseConditions) : undefined;
+
+	const now = new Date();
+	const expiringBoundary = new Date(now.getTime() + 7 * 86_400_000);
+	const boostyExists = exists(
+		db
+			.select({ one: sql`1` })
+			.from(subscriptionSources)
+			.where(
+				and(
+					eq(subscriptionSources.userId, user.id),
+					eq(subscriptionSources.active, true),
+					inArray(subscriptionSources.provider, ['telegram', 'discord'])
+				)
+			)
+	);
+	const blockedCond = isNotNull(subscriptions.blockedAt);
+	const lifetimeCond = eq(subscriptions.isLifetime, true);
+	const manualActiveCond = and(
+		eq(subscriptions.isLifetime, false),
+		gt(subscriptions.manualExpiresAt, now)
+	)!;
+	const activeCond = and(
+		isNull(subscriptions.blockedAt),
+		isNull(subscriptions.revokedAt),
+		or(lifetimeCond, manualActiveCond, boostyExists)
+	)!;
+	const boostySummaryCond = and(
+		isNull(subscriptions.blockedAt),
+		isNull(subscriptions.revokedAt),
+		boostyExists
+	)!;
+	const expiringCond = and(
+		isNull(subscriptions.blockedAt),
+		isNull(subscriptions.revokedAt),
+		eq(subscriptions.isLifetime, false),
+		gt(subscriptions.manualExpiresAt, now),
+		lte(subscriptions.manualExpiresAt, expiringBoundary)
+	)!;
+
+	const [totalRowResult, kpiRowResult] = await Promise.all([
+		db.select({ count: count() }).from(user),
+		db
+			.select({
+				allCount: sql<number>`count(*)`,
+				active: sql<number>`count(*) FILTER (WHERE ${activeCond})`,
+				boosty: sql<number>`count(*) FILTER (WHERE ${boostySummaryCond})`,
+				expiring: sql<number>`count(*) FILTER (WHERE ${expiringCond})`,
+				lifetime: sql<number>`count(*) FILTER (WHERE ${lifetimeCond})`,
+				blocked: sql<number>`count(*) FILTER (WHERE ${blockedCond})`
+			})
+			.from(user)
+			.leftJoin(subscriptions, eq(subscriptions.userId, user.id))
+			.where(baseWhere)
+	]);
+	const totalRow = totalRowResult[0];
+	const kpiRow = kpiRowResult[0];
+	const baseCount = Number(kpiRow?.allCount ?? 0);
+	const active = Number(kpiRow?.active ?? 0);
+	const boosty = Number(kpiRow?.boosty ?? 0);
+	const expiring = Number(kpiRow?.expiring ?? 0);
+	const lifetime = Number(kpiRow?.lifetime ?? 0);
+	const blocked = Number(kpiRow?.blocked ?? 0);
+
+	const conditions: SQL[] = [...baseConditions];
+	if (subscriptionFilter === 'active') conditions.push(activeCond);
+	else if (subscriptionFilter === 'expiring') conditions.push(expiringCond);
+	else if (subscriptionFilter === 'lifetime') conditions.push(lifetimeCond);
+	else if (subscriptionFilter === 'blocked') conditions.push(blockedCond);
+	else if (subscriptionFilter === 'none') conditions.push(sql`NOT (${activeCond})`);
+
 	const where = conditions.length ? and(...conditions) : undefined;
+	const filteredTotalCount =
+		subscriptionFilter === 'active'
+			? active
+			: subscriptionFilter === 'expiring'
+				? expiring
+				: subscriptionFilter === 'lifetime'
+					? lifetime
+					: subscriptionFilter === 'blocked'
+						? blocked
+						: subscriptionFilter === 'none'
+							? Math.max(0, baseCount - active)
+							: baseCount;
+
+	const currentPage = clampPage(
+		Number(url.searchParams.get('page') ?? 1),
+		filteredTotalCount,
+		pageSize
+	);
+	const offset = (currentPage - 1) * pageSize;
 
 	const orderBy =
 		sort === 'oldest'
@@ -116,43 +261,66 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					? asc(user.role)
 					: desc(user.createdAt);
 
-	const [userRows, [totalRow], providerRows] = await Promise.all([
-		db
-			.select({
-				id: user.id,
-				name: user.name,
-				role: user.role,
-				createdAt: user.createdAt,
-				image: user.image,
-				telegramAvatar: user.telegramAvatar,
-				discordAvatar: user.discordAvatar,
-				telegramOidcUsername: user.telegramOidcUsername,
-				discordUsername: user.discordUsername,
-				includeInStats: user.includeInStats
-			})
-			.from(user)
-			.where(where)
-			.orderBy(orderBy),
-		db.select({ count: count() }).from(user),
-		db.select({ providerId: account.providerId }).from(account).groupBy(account.providerId)
-	]);
+	const userRows = await db
+		.select({
+			id: user.id,
+			name: user.name,
+			role: user.role,
+			createdAt: user.createdAt,
+			image: user.image,
+			telegramAvatar: user.telegramAvatar,
+			discordAvatar: user.discordAvatar,
+			telegramOidcUsername: user.telegramOidcUsername,
+			discordUsername: user.discordUsername,
+			includeInStats: user.includeInStats,
+			timecodeAccess: user.timecodeAccess
+		})
+		.from(user)
+		.leftJoin(subscriptions, eq(subscriptions.userId, user.id))
+		.where(where)
+		.orderBy(orderBy)
+		.limit(pageSize)
+		.offset(offset);
 
-	const userIds = userRows.map((row) => row.id);
-	const [accounts, summaries, donationSummaries, subscriptionPrice] = await Promise.all([
-		userIds.length
-			? db
-					.select({
-						userId: account.userId,
-						providerId: account.providerId,
-						accountId: account.accountId
-					})
-					.from(account)
-					.where(inArray(account.userId, userIds))
-			: Promise.resolve([]),
-		getSubscriptionSummaries(userIds),
-		getDonationSummaries(userIds),
-		getSubscriptionPricePerDay()
-	]);
+	const selectedUserId = (url.searchParams.get('user') ?? '').trim();
+	const lookupIds = [
+		...new Set([...userRows.map((row) => row.id), ...(selectedUserId ? [selectedUserId] : [])])
+	];
+	const [accounts, summaries, donationSummaries, subscriptionPrice, selectedDirectRows] =
+		await Promise.all([
+			lookupIds.length
+				? db
+						.select({
+							userId: account.userId,
+							providerId: account.providerId,
+							accountId: account.accountId
+						})
+						.from(account)
+						.where(inArray(account.userId, lookupIds))
+				: Promise.resolve([]),
+			getSubscriptionSummaries(lookupIds),
+			getDonationSummaries(lookupIds),
+			getSubscriptionPricePerDay(),
+			selectedUserId && !userRows.some((row) => row.id === selectedUserId)
+				? db
+						.select({
+							id: user.id,
+							name: user.name,
+							role: user.role,
+							createdAt: user.createdAt,
+							image: user.image,
+							telegramAvatar: user.telegramAvatar,
+							discordAvatar: user.discordAvatar,
+							telegramOidcUsername: user.telegramOidcUsername,
+							discordUsername: user.discordUsername,
+							includeInStats: user.includeInStats,
+							timecodeAccess: user.timecodeAccess
+						})
+						.from(user)
+						.where(eq(user.id, selectedUserId))
+						.limit(1)
+				: Promise.resolve([])
+		]);
 
 	const accountsByUser = new Map<string, AccountIdentity[]>();
 	for (const accountRow of accounts) {
@@ -165,50 +333,23 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		identityByUser.set(userId, buildIdentity(userId, userAccounts));
 	}
 
-	const providers = Array.from(new Set(providerRows.map((row) => row.providerId))).sort();
-	const provider = providers.includes(requestedProvider) ? requestedProvider : 'all';
-	const users = userRows
-		.map((row) => ({
-			...row,
-			...(identityByUser.get(row.id) ?? buildIdentity(row.id, [])),
-			subscription: summaries.get(row.id),
-			donations: donationSummaries.get(row.id) ?? {
-				totalRub: 0,
-				donationsCount: 0,
-				lastDonationAt: null
-			}
-		}))
-		.filter((row) => provider === 'all' || row.providers.includes(provider));
-
-	let active = 0;
-	let boosty = 0;
-	let expiring = 0;
-	let lifetime = 0;
-	let blocked = 0;
-	for (const item of users) {
-		const summary = item.subscription;
-		if (!summary) continue;
-		if (summary.active) active += 1;
-		if (!summary.blocked && !summary.revoked && summary.boostyActive) boosty += 1;
-		if (
-			!summary.blocked &&
-			!summary.revoked &&
-			summary.daysLeft != null &&
-			summary.daysLeft > 0 &&
-			summary.daysLeft <= 7
-		) {
-			expiring += 1;
+	const users = userRows.map((row) => ({
+		...row,
+		...(identityByUser.get(row.id) ?? buildIdentity(row.id, [])),
+		subscription: summaries.get(row.id),
+		donations: donationSummaries.get(row.id) ?? {
+			totalRub: 0,
+			donationsCount: 0,
+			lastDonationAt: null
 		}
-		if (summary.isLifetime) lifetime += 1;
-		if (summary.blocked) blocked += 1;
-	}
+	}));
 
-	const selectedUserId = (url.searchParams.get('user') ?? '').trim();
 	let selectedUser = null;
 	let selectedEvents: Awaited<ReturnType<typeof listSubscriptionEvents>> = [];
 	let selectedDonations: Awaited<ReturnType<typeof listUserDonations>> = [];
 	if (selectedUserId) {
-		const selectedRow = userRows.find((row) => row.id === selectedUserId);
+		const selectedRow =
+			userRows.find((row) => row.id === selectedUserId) ?? selectedDirectRows[0] ?? null;
 		if (selectedRow && selectedRow.role !== 'author') {
 			const selectedSummary =
 				summaries.get(selectedRow.id) ?? (await getSubscriptionSummary(selectedRow.id));
@@ -256,8 +397,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		selectedEvents,
 		selectedDonations,
 		totalUsers: Number(totalRow?.count ?? 0),
+		baseCount,
+		filteredTotalCount,
+		pagination: {
+			currentPage,
+			pageSize,
+			totalItems: filteredTotalCount
+		},
 		providers,
-		filters: { q, role, provider, sort },
+		filters: { q, role, provider, sort, subscription: subscriptionFilter },
 		currentUserId: locals.user?.id ?? '',
 		currentUserRole: locals.user?.role ?? 'user',
 		subscriptionCounts: { active, boosty, expiring, lifetime, blocked },
@@ -348,45 +496,84 @@ export const actions: Actions = {
 		const id = parseUserId(form.get('id'));
 		const role = String(form.get('role') ?? '').trim();
 		if (!id || !['admin', 'user'].includes(role)) return fail(400, { error: 'Некорректная роль' });
-		const [target] = await db
-			.select({ role: user.role })
-			.from(user)
-			.where(eq(user.id, id))
-			.limit(1);
-		if (!target) return fail(404, { error: 'Пользователь не найден' });
-		if (target.role === 'author') {
-			return fail(400, { error: 'Роль автора назначается отдельно' });
-		}
-
-		if (target.role === 'admin' && role !== 'admin') {
-			const [{ count: adminCount }] = await db
-				.select({ count: sql<number>`count(*)` })
+		const result = await db.transaction(async (tx) => {
+			const [target] = await tx
+				.select({ role: user.role })
 				.from(user)
-				.where(eq(user.role, 'admin'));
-			if (Number(adminCount) <= 1) {
-				return fail(400, { error: 'Нельзя снять последнего администратора' });
+				.where(eq(user.id, id))
+				.for('update')
+				.limit(1);
+			if (!target) return { status: 404 as const, error: 'Пользователь не найден' };
+			if (target.role === 'author') {
+				return { status: 400 as const, error: 'Роль автора назначается отдельно' };
 			}
-		}
 
-		await db.update(user).set({ role }).where(eq(user.id, id));
+			if (target.role === 'admin' && role !== 'admin') {
+				const admins = await tx
+					.select({ id: user.id })
+					.from(user)
+					.where(eq(user.role, 'admin'))
+					.for('update');
+				if (admins.length <= 1) {
+					return { status: 400 as const, error: 'Нельзя снять последнего администратора' };
+				}
+			}
+
+			await tx.update(user).set({ role }).where(eq(user.id, id));
+			return { status: 200 as const };
+		});
+		if (result.status !== 200) return fail(result.status, { error: result.error });
 		return { success: true, message: 'Роль обновлена' };
+	},
+
+	setTimecodeAccess: async ({ request, locals }) => {
+		requireFullAdmin(locals);
+		const form = await request.formData();
+		const id = parseUserId(form.get('userId'));
+		const access = normalizeTimecodeAccess(form.get('timecodeAccess'));
+		if (!id) return fail(400, { error: 'Не указан пользователь' });
+		if (!(await assertUserExists(id))) return fail(404, { error: 'Пользователь не найден' });
+		await db.update(user).set({ timecodeAccess: access }).where(eq(user.id, id));
+		return {
+			success: true,
+			message:
+				access === 'whitelist'
+					? 'Пользователь добавлен в белый список таймкодов'
+					: access === 'blacklist'
+						? 'Пользователь добавлен в чёрный список таймкодов'
+						: 'Доступ к таймкодам сброшен на обычный'
+		};
 	},
 
 	setAuthor: async ({ request, locals }) => {
 		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
-		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
-		const [target] = await db
-			.select({ role: user.role })
-			.from(user)
-			.where(eq(user.id, userId))
-			.limit(1);
-		if (target?.role === 'author') {
-			return { success: true, message: 'Этот пользователь уже автор' };
-		}
+		const result = await db.transaction(async (tx) => {
+			const [target] = await tx
+				.select({ role: user.role })
+				.from(user)
+				.where(eq(user.id, userId))
+				.for('update')
+				.limit(1);
+			if (!target) return { status: 404 as const, error: 'Пользователь не найден' };
+			if (target.role === 'author') {
+				return { status: 200 as const, alreadyAuthor: true };
+			}
+			if (target.role === 'admin') {
+				const admins = await tx
+					.select({ id: user.id })
+					.from(user)
+					.where(eq(user.role, 'admin'))
+					.for('update');
+				if (admins.length <= 1) {
+					return {
+						status: 400 as const,
+						error: 'Нельзя перевести последнего администратора в авторы'
+					};
+				}
+			}
 
-		await db.transaction(async (tx) => {
 			await tx
 				.update(user)
 				.set({ role: 'user', includeInStats: true })
@@ -395,7 +582,12 @@ export const actions: Actions = {
 				.update(user)
 				.set({ role: 'author', includeInStats: false })
 				.where(eq(user.id, userId));
+			return { status: 200 as const, alreadyAuthor: false };
 		});
+		if (result.status !== 200) return fail(result.status, { error: result.error });
+		if (result.alreadyAuthor) {
+			return { success: true, message: 'Этот пользователь уже автор' };
+		}
 		return {
 			success: true,
 			message: 'Автор назначен',

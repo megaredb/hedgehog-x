@@ -3,7 +3,9 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import { dirtyForm, notifyAutosave } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -31,7 +33,14 @@
 	import { formatBytes } from '$lib/utils/format';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { buildTelegramAnnouncement } from '$lib/admin/content-helpers';
-	import type { AdminArchiveTrack, AdminAudioVersion, AdminChapter } from './types';
+	import type {
+		AdminArchiveTrack,
+		AdminAudioVersion,
+		AdminChapter,
+		AdminChapterOption
+	} from './types';
+	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		chapter?: AdminChapter | null;
@@ -43,7 +52,7 @@
 		volumeTitle: string;
 		tracks: AdminArchiveTrack[];
 		audioVersions: AdminAudioVersion[];
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		onClose: () => void;
 		onSaved: (chapterId: string) => void;
 		onToast: (kind: 'success' | 'error', text: string) => void;
@@ -112,7 +121,7 @@
 			.filter((version) => version.id !== 'default')
 			.map((version) => ({ id: version.id, label: version.label }));
 		if (!options.some((option) => option.id === 'old')) {
-			options.unshift({ id: 'old', label: 'Старая версия' });
+			options.unshift({ id: 'old', label: adminStrings.chapterOldVersionLabel });
 		}
 		return options;
 	});
@@ -163,13 +172,13 @@
 	function versionLabel(versionId: string): string {
 		const version = versionsById.get(versionId);
 		if (version) return version.label;
-		return versionId === 'old' ? 'Старая версия' : versionId;
+		return versionId === 'old' ? adminStrings.chapterOldVersionLabel : versionId;
 	}
 
 	function rangeLabel(track: AdminArchiveTrack): string {
 		return track.chapterStart === track.chapterEnd
-			? 'Глава ' + track.chapterStart
-			: 'Главы ' + track.chapterStart + '–' + track.chapterEnd;
+			? adminStrings.chapterRangeSinglePrefix + track.chapterStart
+			: adminStrings.chapterRangeMultiPrefix + track.chapterStart + '–' + track.chapterEnd;
 	}
 
 	function formatDate(value: Date | string | null): string {
@@ -235,8 +244,10 @@
 	function selectChapterAudio(file: MediaLibraryFile) {
 		audioUrlValue = file.url;
 		audioSizeBytesValue = file.size > 0 ? file.size : null;
+		notifyAutosave(chapterFormEl);
 		probeAudioDuration(file.url, (seconds) => {
 			durationValue = seconds;
+			notifyAutosave(chapterFormEl);
 		});
 	}
 
@@ -253,14 +264,19 @@
 		try {
 			await navigator.clipboard.writeText(telegramPostText);
 			copiedTelegram = true;
-			onToast('success', 'Текст поста скопирован');
+			onToast('success', adminStrings.chapterTelegramCopied);
 			setTimeout(() => {
 				copiedTelegram = false;
 			}, 2000);
 		} catch {
-			onToast('error', 'Не удалось скопировать текст');
+			onToast('error', adminStrings.chapterTelegramCopyError);
 		}
 	}
+
+	let chapterFormEl = $state<HTMLFormElement | null>(null);
+	let dirtySave = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
 
 	const submitSave: SubmitFunction = () => {
 		pendingSave = true;
@@ -270,23 +286,25 @@
 			if (result.type === 'success') {
 				const data = result.data as { chapterId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirtySave = false;
 				if (isEditing) {
-					onToast('success', 'Глава сохранена');
+					justSaved = true;
+					onToast('success', adminStrings.chapterSaved);
 					return;
 				}
 				open = false;
-				onToast('success', 'Глава создана');
+				onToast('success', adminStrings.chapterCreated);
 				onSaved(data?.chapterId ?? chapter?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				saveError = data?.error ?? 'Не удалось сохранить главу';
+				saveError = data?.error ?? adminStrings.chapterSaveError;
 				onToast('error', saveError);
 				await preserveScroll(() => update({ reset: false }));
 				if (!audioUrlValue && /аудио/i.test(saveError)) {
 					requestAnimationFrame(() => document.getElementById('chapter-audio-picker')?.focus());
 				}
 			} else {
-				saveError = 'Ошибка сервера. Попробуйте ещё раз.';
+				saveError = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -301,13 +319,13 @@
 				archiveAudioSizeBytes = null;
 				await preserveScroll(() => update({ reset: false }));
 				showArchiveForm = false;
-				onToast('success', 'Архивная версия добавлена');
+				onToast('success', adminStrings.chapterArchiveAdded);
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				archiveError = data?.error ?? 'Не удалось добавить версию';
+				archiveError = data?.error ?? adminStrings.chapterArchiveAddError;
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				archiveError = 'Ошибка сервера. Попробуйте ещё раз.';
+				archiveError = adminStrings.serverRetryError;
 			}
 		};
 	};
@@ -326,37 +344,50 @@
 					onToast('success', successText);
 				} else if (result.type === 'failure') {
 					const data = result.data as { error?: string } | undefined;
-					archiveError = data?.error ?? 'Не удалось изменить версию';
+					archiveError = data?.error ?? adminStrings.chapterArchiveUpdateError;
 					await preserveScroll(() => update({ reset: false }));
 				} else {
-					archiveError = 'Ошибка сервера. Попробуйте ещё раз.';
+					archiveError = adminStrings.serverRetryError;
 				}
 			};
 		};
 	}
 
-	const promoteEnhance = makeArchiveAction('Версия стала основной');
-	const deleteEnhance = makeArchiveAction('Архивная версия удалена');
+	const promoteEnhance = makeArchiveAction(adminStrings.chapterArchivePromoted);
+	const deleteEnhance = makeArchiveAction(adminStrings.chapterArchiveDeleted);
 
 	function promoteDisabled(track: AdminArchiveTrack): boolean {
 		return track.chapterStart !== track.chapterEnd || track.audioUrl === (chapter?.audioUrl ?? '');
 	}
 
 	function promoteTitle(track: AdminArchiveTrack): string {
-		if (track.chapterStart !== track.chapterEnd) return 'Объединённый файл нельзя сделать основной';
-		if (track.audioUrl === (chapter?.audioUrl ?? '')) return 'Версия ссылается на текущий файл';
-		return 'Сделать эту версию основной';
+		if (track.chapterStart !== track.chapterEnd) return adminStrings.chapterPromoteDisabledCombined;
+		if (track.audioUrl === (chapter?.audioUrl ?? ''))
+			return adminStrings.chapterPromoteDisabledSame;
+		return adminStrings.chapterPromoteTitle;
+	}
+
+	function forceClose() {
+		dirtySave = false;
+		confirmDiscardOpen = false;
+		open = false;
+		onClose();
 	}
 
 	function close() {
-		open = false;
-		onClose();
+		if (isEditing && dirtySave && !pendingSave) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
 <BaseModal
 	bind:open
-	title={isEditing ? 'Глава ' + chapter?.chapterNumber + ' · ' + chapter?.title : 'Новая глава'}
+	title={isEditing
+		? adminStrings.chapterRangeSinglePrefix + chapter?.chapterNumber + ' · ' + chapter?.title
+		: adminStrings.chapterNewTitle}
 	description={volumeTitle}
 	widthClass="sm:max-w-3xl"
 	onClose={close}
@@ -374,11 +405,18 @@
 		{/if}
 
 		<form
+			bind:this={chapterFormEl}
 			method="POST"
 			action="?/chapterSave"
 			enctype="multipart/form-data"
 			use:enhance={submitSave}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirtySave = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -391,7 +429,7 @@
 
 			<div class="grid gap-3 sm:grid-cols-4">
 				<div class="space-y-1.5">
-					<Label for="chapter-number" class="text-xs">Номер *</Label>
+					<Label for="chapter-number" class="text-xs">{adminStrings.chapterNumberLabel}</Label>
 					<Input
 						id="chapter-number"
 						name="chapterNumber"
@@ -403,18 +441,18 @@
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-3">
-					<Label for="chapter-title" class="text-xs">Название главы *</Label>
+					<Label for="chapter-title" class="text-xs">{adminStrings.chapterTitleLabel}</Label>
 					<Input
 						id="chapter-title"
 						name="title"
 						required
 						maxlength={255}
 						bind:value={chapterTitleValue}
-						placeholder="Пролог / Глава 1"
+						placeholder={adminStrings.chapterTitlePlaceholder}
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-4">
-					<Label for="chapter-telegram" class="text-xs">Ссылка на пост Telegram</Label>
+					<Label for="chapter-telegram" class="text-xs">{adminStrings.chapterTelegramLabel}</Label>
 					<Input
 						id="chapter-telegram"
 						name="telegramPostUrl"
@@ -424,7 +462,7 @@
 					/>
 				</div>
 				<div class="space-y-1.5 sm:col-span-4">
-					<Label for="chapter-parent" class="text-xs">Часть большой главы</Label>
+					<Label for="chapter-parent" class="text-xs">{adminStrings.chapterParentLabel}</Label>
 					<select
 						id="chapter-parent"
 						name="parentChapterId"
@@ -438,18 +476,20 @@
 						}}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
-						<option value="">Самостоятельная глава</option>
+						<option value="">{adminStrings.chapterStandaloneOption}</option>
 						{#each parentOptions as option (option.id)}
 							<option value={option.id}>
-								Глава {option.chapterNumber}. {option.title}
+								{adminStrings.chapterParentOptionPrefix}{option.chapterNumber}. {option.title}
 							</option>
 						{/each}
 					</select>
 					<p class="text-[11px] text-muted-foreground">
-						Выберите первую часть, если глава разделена на несколько аудиофайлов.
+						{adminStrings.chapterParentHint}
 					</p>
 					<div class="space-y-1.5">
-						<Label for="chapter-part-order" class="text-xs">Порядок части</Label>
+						<Label for="chapter-part-order" class="text-xs"
+							>{adminStrings.chapterPartOrderLabel}</Label
+						>
 						<Input
 							id="chapter-part-order"
 							name="partOrder"
@@ -459,7 +499,7 @@
 							class="font-mono text-xs"
 						/>
 						<p class="text-[11px] text-muted-foreground">
-							1 — основная часть. Для следующих частей укажите 2, 3, 4 и т.д.
+							{adminStrings.chapterPartOrderHint}
 						</p>
 					</div>
 				</div>
@@ -468,23 +508,23 @@
 			<label
 				class="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/20 p-3 text-xs"
 			>
-				<span class="font-medium">Опубликована</span>
-				<Switch bind:checked={published} aria-label="Опубликовать главу" />
+				<span class="font-medium">{adminStrings.chapterPublishedLabel}</span>
+				<Switch bind:checked={published} aria-label={adminStrings.chapterPublishedAria} />
 			</label>
 
 			<div class="space-y-3 rounded-lg border border-border/50 bg-muted/20 p-3">
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<p class="text-xs font-semibold">Текущая озвучка</p>
+					<p class="text-xs font-semibold">{adminStrings.chapterCurrentAudioTitle}</p>
 					<div
 						class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground"
 					>
 						<span>
 							{#if detectingDuration}
-								Определяем длительность…
+								{adminStrings.chapterDetectingDuration}
 							{:else if durationValue > 0}
 								{formatDuration(durationValue)}
 							{:else}
-								Длительность не определена
+								{adminStrings.chapterDurationUnknown}
 							{/if}
 						</span>
 						{#if audioSizeBytesValue && audioSizeBytesValue > 0}
@@ -500,11 +540,12 @@
 								onclick={() =>
 									probeAudioDuration(audioUrlValue, (seconds) => {
 										durationValue = seconds;
+										notifyAutosave(chapterFormEl);
 									})}
-								title="Перечитать длительность из метаданных аудиофайла"
+								title={adminStrings.chapterRecalculateTitle}
 							>
 								<RefreshCw class="h-3 w-3 {detectingDuration ? 'animate-spin' : ''}" />
-								Пересчитать
+								{adminStrings.chapterRecalculateBtn}
 							</Button>
 						{/if}
 					</div>
@@ -516,7 +557,7 @@
 						controls
 						preload="none"
 						src={audioPreview}
-						aria-label="Текущая озвучка главы"
+						aria-label={adminStrings.chapterCurrentAudioAria}
 					></audio>
 					<p class="truncate font-mono text-[11px] text-muted-foreground">
 						{fileName(audioUrlValue)}
@@ -535,7 +576,7 @@
 						onclick={() => (chapterAudioPickerOpen = true)}
 					>
 						<FolderOpen class="h-3.5 w-3.5" />
-						{audioUrlValue ? 'Заменить аудио в R2' : 'Выбрать аудио в R2'}
+						{audioUrlValue ? adminStrings.chapterReplaceAudioR2 : adminStrings.chapterSelectAudioR2}
 					</Button>
 					{#if audioUrlValue}
 						<Button
@@ -545,81 +586,91 @@
 							onclick={() => {
 								audioUrlValue = '';
 								audioSizeBytesValue = null;
-							}}>Убрать</Button
+								notifyAutosave(chapterFormEl);
+							}}>{adminStrings.chapterRemoveAudioBtn}</Button
 						>
 					{/if}
 				</div>
 				<p class="text-[11px] text-muted-foreground">
-					Для новой главы аудио обязательно. Длительность и размер определяются автоматически из
-					файла в R2.
+					{adminStrings.chapterAudioRequiredHint}
 				</p>
 			</div>
 
-			<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div class="flex items-center gap-1.5 text-xs font-semibold">
-						<Send class="h-3.5 w-3.5 text-sky-500" />
-						<span>Анонс для Telegram</span>
-					</div>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
-					>
-						{showTelegramBuilder ? 'Скрыть' : 'Сформировать пост'}
+			{#if isEditing}
+				<AdminFormSaveBar dirty={dirtySave} pending={pendingSave} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
+						</Button>
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex flex-wrap items-center gap-2">
+					<Button type="submit" disabled={pendingSave}>
+						{pendingSave ? adminStrings.bookCreating : adminStrings.chapterCreateBtn}
+					</Button>
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
 					</Button>
 				</div>
-				{#if showTelegramBuilder}
-					<Textarea
-						rows={5}
-						value={telegramPostText}
-						oninput={(event) => {
-							customTelegramText = (event.currentTarget as HTMLTextAreaElement).value;
-						}}
-						class="font-mono text-xs"
-					/>
-					<div class="flex flex-wrap items-center gap-2">
+			{/if}
+		</form>
+
+		<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-1.5 text-xs font-semibold">
+					<Send class="h-3.5 w-3.5 text-sky-500" />
+					<span>{adminStrings.chapterTelegramAnnouncementTitle}</span>
+				</div>
+				<Button
+					type="button"
+					size="xs"
+					variant="ghost"
+					onclick={() => (showTelegramBuilder = !showTelegramBuilder)}
+				>
+					{showTelegramBuilder
+						? adminStrings.chapterTelegramHideBtn
+						: adminStrings.chapterTelegramBuildBtn}
+				</Button>
+			</div>
+			{#if showTelegramBuilder}
+				<Textarea
+					rows={5}
+					value={telegramPostText}
+					oninput={(event) => {
+						customTelegramText = (event.currentTarget as HTMLTextAreaElement).value;
+					}}
+					class="font-mono text-xs"
+				/>
+				<div class="flex flex-wrap items-center gap-2">
+					<Button
+						type="button"
+						size="sm"
+						variant="secondary"
+						class="gap-1.5"
+						onclick={copyTelegramAnnouncement}
+					>
+						{#if copiedTelegram}
+							<Check class="h-3.5 w-3.5 text-emerald-500" />
+							{adminStrings.chapterTelegramCopiedBtn}
+						{:else}
+							<Copy class="h-3.5 w-3.5" />
+							{adminStrings.chapterTelegramCopyBtn}
+						{/if}
+					</Button>
+					{#if customTelegramText !== null}
 						<Button
 							type="button"
 							size="sm"
-							variant="secondary"
-							class="gap-1.5"
-							onclick={copyTelegramAnnouncement}
+							variant="ghost"
+							onclick={() => (customTelegramText = null)}
 						>
-							{#if copiedTelegram}
-								<Check class="h-3.5 w-3.5 text-emerald-500" />
-								Скопировано
-							{:else}
-								<Copy class="h-3.5 w-3.5" />
-								Скопировать пост
-							{/if}
+							{adminStrings.chapterTelegramResetBtn}
 						</Button>
-						{#if customTelegramText !== null}
-							<Button
-								type="button"
-								size="sm"
-								variant="ghost"
-								onclick={() => (customTelegramText = null)}
-							>
-								Сбросить к шаблону
-							</Button>
-						{/if}
-					</div>
-				{/if}
-			</div>
-
-			<div class="flex flex-wrap items-center gap-2">
-				{#if !isEditing}
-					<Button type="submit" disabled={pendingSave}>
-						{pendingSave ? 'Создаём…' : 'Создать главу'}
-					</Button>
-				{/if}
-				<Button type="button" variant="outline" onclick={close}>
-					{isEditing ? 'Закрыть' : 'Отмена'}
-				</Button>
-			</div>
-		</form>
+					{/if}
+				</div>
+			{/if}
+		</div>
 
 		{#if isEditing && chapter}
 			<div class="space-y-3 border-t border-border/50 pt-4">
@@ -627,11 +678,11 @@
 					<div>
 						<p class="flex items-center gap-1.5 text-sm font-semibold">
 							<Archive class="h-4 w-4 text-amber-500" />
-							Архивные версии
+							{adminStrings.chapterArchiveTitle}
 							<span class="font-mono text-xs text-muted-foreground">({tracks.length})</span>
 						</p>
 						<p class="mt-0.5 text-[11px] text-muted-foreground">
-							«Сделать основной» меняет текущую и архивную версии местами.
+							{adminStrings.chapterArchiveHint}
 						</p>
 					</div>
 					<Button
@@ -642,10 +693,10 @@
 					>
 						{#if showArchiveForm}
 							<X class="h-3.5 w-3.5" />
-							Скрыть форму
+							{adminStrings.chapterArchiveHideForm}
 						{:else}
 							<Plus class="h-3.5 w-3.5" />
-							Добавить версию
+							{adminStrings.chapterArchiveAddVersionBtn}
 						{/if}
 					</Button>
 				</div>
@@ -664,7 +715,7 @@
 					<p
 						class="rounded-lg border border-dashed border-border/60 px-3 py-5 text-center text-xs text-muted-foreground"
 					>
-						Архивных версий нет. Сохраните текущую озвучку или загрузите старую.
+						{adminStrings.chapterArchiveEmpty}
 					</p>
 				{:else}
 					<ul class="space-y-3">
@@ -687,11 +738,13 @@
 													variant="outline"
 													class="text-[10px] text-amber-600 dark:text-amber-400"
 												>
-													объединённый
+													{adminStrings.chapterArchiveCombinedBadge}
 												</Badge>
 											{/if}
 											{#if isSameFile}
-												<Badge variant="outline" class="text-[10px]">ссылка на текущий</Badge>
+												<Badge variant="outline" class="text-[10px]"
+													>{adminStrings.chapterArchiveSameFileBadge}</Badge
+												>
 											{/if}
 										</div>
 										<p class="mt-1 truncate text-sm font-medium">{track.title}</p>
@@ -701,7 +754,7 @@
 												· {formatBytes(track.audioSizeBytes)}
 											{/if}
 											{#if track.createdAt}
-												· добавлено {formatDate(track.createdAt)}
+												{adminStrings.chapterArchiveAddedAtPrefix}{formatDate(track.createdAt)}
 											{/if}
 										</p>
 									</div>
@@ -715,7 +768,7 @@
 											>
 												<input type="hidden" name="id" value={track.id} />
 												<Button type="submit" size="xs" disabled={archivePending}
-													>Да, сделать</Button
+													>{adminStrings.chapterArchivePromoteConfirmYes}</Button
 												>
 												<Button
 													type="button"
@@ -723,7 +776,7 @@
 													variant="ghost"
 													onclick={() => (promoteConfirmId = null)}
 												>
-													Нет
+													{adminStrings.chapterArchivePromoteConfirmNo}
 												</Button>
 											</form>
 										{:else}
@@ -736,7 +789,7 @@
 												onclick={() => (promoteConfirmId = track.id)}
 											>
 												<ArrowUpToLine class="h-3.5 w-3.5" />
-												Сделать основной
+												{adminStrings.chapterArchivePromoteBtn}
 											</Button>
 										{/if}
 
@@ -756,7 +809,7 @@
 														bind:checked={deleteConfirmChecked}
 														class="h-3.5 w-3.5 rounded border-input accent-destructive"
 													/>
-													Подтверждаю удаление
+													{adminStrings.chapterArchiveDeleteConfirmCheck}
 												</label>
 												<div class="flex items-center gap-1">
 													<Button
@@ -765,7 +818,7 @@
 														variant="destructive"
 														disabled={archivePending || !deleteConfirmChecked}
 													>
-														Удалить
+														{strings.common.delete}
 													</Button>
 													<Button
 														type="button"
@@ -776,7 +829,7 @@
 															deleteConfirmChecked = false;
 														}}
 													>
-														Отмена
+														{strings.common.cancel}
 													</Button>
 												</div>
 											</form>
@@ -785,8 +838,8 @@
 												size="icon-sm"
 												variant="ghost"
 												class="text-muted-foreground hover:text-destructive"
-												title="Удалить архивную версию"
-												aria-label={'Удалить архивную версию ' + track.title}
+												title={adminStrings.chapterArchiveDeleteTitle}
+												aria-label={adminStrings.chapterArchiveDeleteAriaPrefix + track.title}
 												disabled={archivePending}
 												onclick={() => {
 													deleteConfirmId = track.id;
@@ -804,7 +857,7 @@
 										controls
 										preload="none"
 										src={resolveMediaUrl(track.audioUrl)}
-										aria-label={'Архивная версия ' + track.title}
+										aria-label={adminStrings.chapterArchiveAudioAriaPrefix + track.title}
 									></audio>
 								</div>
 							</li>
@@ -814,7 +867,7 @@
 
 				{#if showArchiveForm}
 					<div class="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
-						<p class="text-sm font-semibold">Добавить архивную версию</p>
+						<p class="text-sm font-semibold">{adminStrings.chapterArchiveAddFormTitle}</p>
 						<form
 							method="POST"
 							action="?/audioAdd"
@@ -827,7 +880,9 @@
 							<input type="hidden" name="audioSizeBytes" value={archiveAudioSizeBytes ?? ''} />
 							<div class="grid gap-3 sm:grid-cols-2">
 								<div class="space-y-1.5 sm:col-span-2">
-									<Label for="archive-title" class="text-xs">Название версии *</Label>
+									<Label for="archive-title" class="text-xs"
+										>{adminStrings.chapterArchiveTitleLabel}</Label
+									>
 									<Input
 										id="archive-title"
 										name="title"
@@ -837,12 +892,14 @@
 									/>
 								</div>
 								<div class="space-y-1.5 sm:col-span-2">
-									<Label for="archive-version" class="text-xs">Вид версии</Label>
+									<Label for="archive-version" class="text-xs"
+										>{adminStrings.chapterArchiveKindLabel}</Label
+									>
 									{#if versionOptions.length < 3}
 										<div
 											class="flex flex-wrap gap-1 rounded-md border border-input bg-muted/40 p-0.5"
 											role="group"
-											aria-label="Вид версии"
+											aria-label={adminStrings.chapterArchiveKindLabel}
 										>
 											{#each versionOptions as option (option.id)}
 												<button
@@ -873,7 +930,9 @@
 									{/if}
 								</div>
 								<div class="space-y-1.5">
-									<Label for="archive-start" class="text-xs">Первая глава</Label>
+									<Label for="archive-start" class="text-xs"
+										>{adminStrings.chapterArchiveStartLabel}</Label
+									>
 									<Input
 										id="archive-start"
 										name="chapterStart"
@@ -885,7 +944,9 @@
 									/>
 								</div>
 								<div class="space-y-1.5">
-									<Label for="archive-end" class="text-xs">Последняя глава</Label>
+									<Label for="archive-end" class="text-xs"
+										>{adminStrings.chapterArchiveEndLabel}</Label
+									>
 									<Input
 										id="archive-end"
 										name="chapterEnd"
@@ -907,7 +968,9 @@
 											onclick={() => (archiveAudioPickerOpen = true)}
 										>
 											<FolderOpen class="h-3.5 w-3.5" />
-											{archiveAudioUrl ? 'Заменить аудио в R2' : 'Выбрать аудио в R2'}
+											{archiveAudioUrl
+												? adminStrings.chapterReplaceAudioR2
+												: adminStrings.chapterSelectAudioR2}
 										</Button>
 										{#if archiveAudioUrl}
 											<Button
@@ -918,21 +981,21 @@
 													archiveAudioUrl = '';
 													archiveAudioSizeBytes = chapter.audioSizeBytes ?? null;
 													archiveDurationValue = chapter.durationSeconds;
-												}}>Убрать</Button
+												}}>{adminStrings.chapterRemoveAudioBtn}</Button
 											>
 										{/if}
 									</div>
 									<p class="text-[11px] text-muted-foreground">
 										{archiveAudioUrl
 											? `${fileName(archiveAudioUrl)} · ${formatDuration(archiveDurationValue)}${archiveAudioSizeBytes ? ' · ' + formatBytes(archiveAudioSizeBytes) : ''}`
-											: `Оставьте пустым, чтобы сослаться на текущую озвучку (${formatDuration(chapter.durationSeconds)})`}
+											: `${adminStrings.chapterArchiveUseCurrentHintPrefix}${formatDuration(chapter.durationSeconds)})`}
 									</p>
 								</div>
 							</div>
 							<div class="flex items-center gap-2">
 								<Button type="submit" size="sm" class="gap-1.5" disabled={archivePending}>
 									<Upload class="h-3.5 w-3.5" />
-									{archivePending ? 'Сохраняем…' : 'Сохранить в архив'}
+									{archivePending ? strings.common.saving : adminStrings.chapterArchiveSaveBtn}
 								</Button>
 								<Button
 									type="button"
@@ -940,7 +1003,7 @@
 									variant="ghost"
 									onclick={() => (showArchiveForm = false)}
 								>
-									Отмена
+									{strings.common.cancel}
 								</Button>
 							</div>
 						</form>
@@ -953,3 +1016,14 @@
 	<R2FilePicker bind:open={chapterAudioPickerOpen} type="audio" onSelect={selectChapterAudio} />
 	<R2FilePicker bind:open={archiveAudioPickerOpen} type="audio" onSelect={selectArchiveAudio} />
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>

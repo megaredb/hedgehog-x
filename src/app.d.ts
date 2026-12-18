@@ -12,11 +12,14 @@ declare global {
 	namespace App {
 		interface Locals {
 			user?: User & {
-				role?: string;
+				role?: 'user' | 'admin' | 'author';
+				customName?: string | null;
+				customAvatar?: string | null;
 				telegramAvatar?: string | null;
 				telegramOidcUsername?: string | null;
 				discordAvatar?: string | null;
 				discordUsername?: string | null;
+				timecodeAccess?: string | null;
 			};
 			session?: Session;
 		}

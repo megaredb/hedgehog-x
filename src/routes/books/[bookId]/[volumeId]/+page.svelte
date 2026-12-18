@@ -32,6 +32,7 @@
 	} from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { strings } from '$lib/constants/strings';
+	import { extractTelegramDiscussion } from '$lib/utils/telegram';
 
 	let { data } = $props();
 
@@ -111,13 +112,17 @@
 		chapterVersions.some((version) => version.versionId !== 'default')
 	);
 	const versionOptions = $derived([
-		{ id: 'default', label: 'Новая версия', description: 'Текущая озвучка' },
+		{
+			id: 'default',
+			label: strings.books.newVersionLabel,
+			description: strings.books.newVersionDescription
+		},
 		...(hasAlternativeVersions
 			? audioVersions
 					.filter((version) => version.id !== 'default')
 					.map((version) => ({
 						id: version.id,
-						label: version.id === 'old' ? 'Старая версия' : version.label,
+						label: version.id === 'old' ? strings.books.oldVersionLabel : version.label,
 						description: version.description ?? ''
 					}))
 			: [])
@@ -202,7 +207,7 @@
 			album: volume.title,
 			volumeId: volume.id,
 			bookId: data.bookId,
-			startTime: c.id === targetChapter.id ? seekTime : 0
+			...(c.id === targetChapter.id ? { startTime: seekTime } : {})
 		}));
 
 		if (
@@ -226,13 +231,13 @@
 		return currentIndex >= 0 ? (allBookVolumes[currentIndex + 1] ?? null) : null;
 	});
 
-	// Latest chapter of the volume that has a Telegram discussion post linked
+	// Latest chapter of the volume that has a valid Telegram discussion post linked
 	const latestChapterWithTelegram = $derived.by(() => {
 		return (
 			chapters
 				.slice()
 				.reverse()
-				.find((c) => !!c.telegramPostUrl) || null
+				.find((c) => Boolean(extractTelegramDiscussion(c.telegramPostUrl))) || null
 		);
 	});
 
@@ -272,11 +277,39 @@
 		}
 		return chapters[0]?.audioUrl || null;
 	});
+	let discussionScrollEl = $state<HTMLDivElement | null>(null);
+	let stickDiscussionToBottom = true;
+	let isDiscussionAutoScrolling = false;
+
+	$effect(() => {
+		if (activeTab === 'comments') {
+			stickDiscussionToBottom = true;
+			requestAnimationFrame(scrollDiscussionToBottom);
+		}
+	});
+
+	function scrollDiscussionToBottom() {
+		if (!discussionScrollEl || !stickDiscussionToBottom) return;
+		isDiscussionAutoScrolling = true;
+		discussionScrollEl.scrollTop = discussionScrollEl.scrollHeight;
+		requestAnimationFrame(() => {
+			isDiscussionAutoScrolling = false;
+		});
+	}
+
+	function handleDiscussionScroll() {
+		if (!discussionScrollEl || isDiscussionAutoScrolling) return;
+		const distanceFromBottom =
+			discussionScrollEl.scrollHeight -
+			discussionScrollEl.scrollTop -
+			discussionScrollEl.clientHeight;
+		stickDiscussionToBottom = distanceFromBottom <= 60;
+	}
 </script>
 
 <OpenGraphMeta
 	title={ogTitle}
-	description={volume?.description || 'Слушайте аудиокнигу онлайн на Hedgehog X'}
+	description={volume?.description || strings.books.volumeFallbackDescription}
 	image={volume?.coverUrl}
 	type="music.album"
 	audio={audioOgUrl}
@@ -291,40 +324,41 @@
 		bookId={data.bookId}
 		isLoading={volumeQuery.isLoading}
 		{chapterVersions}
+		serverProgress={data.serverProgress}
 	/>
 
 	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->
 	<Tabs.Root bind:value={activeTab} class="w-full">
 		<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
 			<Tabs.List
-				class="order-1 grid w-full grid-cols-4 gap-0.5 rounded-xl bg-muted/60 p-0.5 sm:gap-1 sm:p-1 lg:order-1 lg:flex-1"
+				class="order-1 grid w-full grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4 sm:group-data-horizontal/tabs:h-10 lg:order-1 lg:flex-1"
 			>
 				<Tabs.Trigger
 					value="chapters"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<Headphones class="hidden h-4 w-4 shrink-0 sm:block" />
+					<Headphones class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.chaptersTab} ({chapters.length})</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="bookmarks"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<BookmarkIcon class="hidden h-4 w-4 shrink-0 sm:block" />
+					<BookmarkIcon class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.bookmarksTab} ({volumeBookmarks.length})</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="illustrations"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<ImageIcon class="hidden h-4 w-4 shrink-0 sm:block" />
+					<ImageIcon class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.illustrationsTab}</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger
 					value="comments"
-					class="w-full min-w-0 justify-center gap-1 px-1 text-[10px] leading-tight sm:gap-1.5 sm:px-2 sm:text-sm"
+					class="min-h-11 w-full min-w-0 justify-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight sm:min-h-0 sm:px-2 sm:py-1 sm:text-sm"
 				>
-					<MessageSquare class="hidden h-4 w-4 shrink-0 sm:block" />
+					<MessageSquare class="h-4 w-4 shrink-0" />
 					<span class="truncate">{strings.volume.commentsTab}</span>
 				</Tabs.Trigger>
 			</Tabs.List>
@@ -333,14 +367,14 @@
 				<div
 					class="order-2 flex w-full items-center gap-1 rounded-xl border border-border/60 bg-card/60 p-1 lg:order-2 lg:w-auto lg:shrink-0"
 					role="radiogroup"
-					aria-label="Версия озвучки"
+					aria-label={strings.books.voiceVersionAria}
 				>
 					{#each versionOptions as version (version.id)}
 						<button
 							type="button"
 							role="radio"
 							aria-checked={selectedVersionId === version.id}
-							class="h-8 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden lg:flex-none {selectedVersionId ===
+							class="min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden sm:min-h-8 lg:flex-none {selectedVersionId ===
 							version.id
 								? 'bg-primary text-primary-foreground'
 								: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
@@ -384,15 +418,20 @@
 			<VolumeIllustrationsTab
 				volumeId={data.volumeId}
 				{chapters}
+				illustrations={data.illustrations}
+				{selectedVersionId}
+				canSubmitTimecodes={Boolean(data.canSubmitTimecodes)}
 				timings={data.chapterIllustrationTimings}
 				serverProgress={data.serverProgress}
 			/>
 		</Tabs.Content>
 
-		<!-- Tab 3: Volume Discussion -->
+		<!-- Tab 4: Volume Discussion -->
 		<Tabs.Content value="comments" class="outline-none">
-			<div class="rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
-				<div class="mb-4 flex items-center justify-between">
+			<div
+				class="-mx-4 rounded-none border-y border-border/60 bg-card py-4 shadow-sm sm:mx-0 sm:rounded-2xl sm:border sm:p-6"
+			>
+				<div class="mb-3 flex items-center justify-between px-4 sm:mb-4 sm:px-0">
 					<div>
 						<h2 class="text-lg font-bold text-foreground">{strings.volume.discussionTitle}</h2>
 						{#if latestChapterWithTelegram}
@@ -405,7 +444,19 @@
 						{/if}
 					</div>
 				</div>
-				<TelegramComments discussion={latestChapterWithTelegram?.telegramPostUrl} />
+				{#if activeTab === 'comments'}
+					<div
+						bind:this={discussionScrollEl}
+						onscroll={handleDiscussionScroll}
+						class="max-h-[75dvh] overflow-y-auto overscroll-contain"
+					>
+						<TelegramComments
+							discussion={latestChapterWithTelegram?.telegramPostUrl}
+							edgeToEdge={true}
+							onContentResize={scrollDiscussionToBottom}
+						/>
+					</div>
+				{/if}
 			</div>
 		</Tabs.Content>
 	</Tabs.Root>

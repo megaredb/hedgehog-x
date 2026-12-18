@@ -9,6 +9,7 @@
 	import { formatDuration } from '$lib/utils/time';
 	import { getMediaUrlCandidates } from '$lib/utils/mirror';
 	import { Bookmark as BookmarkIcon, Pause, Play } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	export interface BookmarkEditorTarget {
 		title: string;
@@ -280,7 +281,7 @@
 
 <BaseModal
 	bind:open
-	title={mode === 'create' ? 'Новая закладка' : 'Редактировать закладку'}
+	title={mode === 'create' ? strings.bookmarks.addModalTitle : strings.bookmarks.editorEditTitle}
 	description={target
 		? target.subtitle
 			? `${target.title} · ${target.subtitle}`
@@ -296,7 +297,11 @@
 				<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
 					<span class="inline-flex items-center gap-1.5 font-semibold text-foreground">
 						<BookmarkIcon class="h-3.5 w-3.5 text-primary" />
-						<span>{hasEnd ? 'Фрагмент закладки' : 'Метка на таймлайне'}</span>
+						<span
+							>{hasEnd
+								? strings.bookmarks.editorClipSegment
+								: strings.bookmarks.editorTimelineMark}</span
+						>
 					</span>
 					<Badge variant="secondary" class="font-mono text-[11px]">
 						{#if hasEnd}
@@ -335,7 +340,7 @@
 						<button
 							type="button"
 							role="slider"
-							aria-label="Начало фрагмента"
+							aria-label={strings.bookmarks.editorStartAria}
 							aria-valuemin={0}
 							aria-valuemax={maxDuration}
 							aria-valuenow={startSeconds}
@@ -352,7 +357,7 @@
 							<button
 								type="button"
 								role="slider"
-								aria-label="Конец фрагмента"
+								aria-label={strings.bookmarks.editorEndAria}
 								aria-valuemin={startSeconds + 1}
 								aria-valuemax={maxDuration}
 								aria-valuenow={endSeconds}
@@ -369,11 +374,11 @@
 					</div>
 
 					<div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
-						<span class="text-muted-foreground">Указать конец фрагмента</span>
+						<span class="text-muted-foreground">{strings.bookmarks.editorSpecifyEnd}</span>
 						<Switch
 							checked={hasEnd}
 							onCheckedChange={toggleHasEnd}
-							aria-label="Указать конец фрагмента"
+							aria-label={strings.bookmarks.editorSpecifyEnd}
 						/>
 					</div>
 				</div>
@@ -381,12 +386,16 @@
 				<!-- Single-line timecode controls + preview play -->
 				<div class="flex flex-wrap items-end gap-2 pt-1">
 					<div class="min-w-[110px] flex-1">
-						<TimecodeInput label="Начало" value={startSeconds} onchange={(v) => setStart(v)} />
+						<TimecodeInput
+							label={strings.bookmarks.editorStartLabel}
+							value={startSeconds}
+							onchange={(v) => setStart(v)}
+						/>
 					</div>
 					{#if hasEnd}
 						<div class="min-w-[110px] flex-1">
 							<TimecodeInput
-								label="Конец"
+								label={strings.bookmarks.editorEndLabel}
 								value={endSeconds}
 								min={startSeconds + 1}
 								onchange={(v) => setEnd(v)}
@@ -403,10 +412,10 @@
 						>
 							{#if isPreviewPlaying}
 								<Pause class="h-3.5 w-3.5 fill-current" />
-								<span>Стоп</span>
+								<span>{strings.bookmarks.editorStopPreview}</span>
 							{:else}
 								<Play class="h-3.5 w-3.5 fill-current" />
-								<span>Превью</span>
+								<span>{strings.bookmarks.editorPreview}</span>
 							{/if}
 						</Button>
 					{/if}
@@ -415,12 +424,12 @@
 
 			<div class="space-y-1.5">
 				<label for="bookmark-note" class="text-xs font-medium text-muted-foreground">
-					Заметка (необязательно)
+					{strings.bookmarks.editorNoteLabel}
 				</label>
 				<Input
 					id="bookmark-note"
 					bind:value={note}
-					placeholder="Например: любимая цитата или важный момент"
+					placeholder={strings.bookmarks.editorNotePlaceholder}
 					maxlength={500}
 				/>
 			</div>
@@ -428,14 +437,14 @@
 	{/if}
 
 	{#snippet footer()}
-		<Button variant="outline" onclick={handleClose}>Отмена</Button>
+		<Button variant="outline" onclick={handleClose}>{strings.common.cancel}</Button>
 		<Button onclick={submit} disabled={saving || (hasEnd && endSeconds <= startSeconds)}>
 			{#if saved}
-				Сохранено!
+				{strings.bookmarks.editorSaved}
 			{:else if saving}
-				Сохранение…
+				{strings.bookmarks.editorSaving}
 			{:else}
-				Сохранить закладку
+				{strings.bookmarks.saveBookmark}
 			{/if}
 		</Button>
 	{/snippet}

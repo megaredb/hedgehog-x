@@ -17,6 +17,7 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
+	import { strings } from '$lib/constants/strings';
 	import type { OfflineDownload } from '$lib/client/db';
 
 	let { data } = $props();
@@ -192,8 +193,8 @@
 		if (items.length === 0) return;
 		openDeleteDialog(
 			items,
-			'Удалить все загрузки?',
-			`Все скачанные главы (${items.length}) будут удалены с этого устройства.`
+			strings.downloads.deleteAllTitle,
+			strings.downloads.deleteAllDesc(items.length)
 		);
 	}
 </script>
@@ -203,9 +204,7 @@
 	{#if replayChapterIds.has(chapterId)}
 		<span
 			class="ml-2 inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-500"
-			title={hasChat
-				? 'Replay: доступно офлайн-прослушивание и чат записи'
-				: 'Replay: доступно офлайн-прослушивание'}
+			title={hasChat ? strings.downloads.replayWithChatTitle : strings.downloads.replayOfflineTitle}
 		>
 			<Radio class="h-3 w-3" />
 			replay
@@ -215,34 +214,38 @@
 {/snippet}
 
 <svelte:head>
-	<title>{pageTitle('Менеджер загрузок')}</title>
-	<meta name="description" content="Скачанные главы аудиокниг для офлайн-прослушивания." />
+	<title>{pageTitle(strings.downloads.pageTitle)}</title>
+	<meta name="description" content={strings.downloads.metaDescription} />
 </svelte:head>
 
 <div class="layout-content py-6 md:py-10">
 	<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
 		<div class="flex items-center gap-3">
 			<HardDriveDownload class="h-8 w-8 text-primary" />
-			<h1 class="text-3xl font-bold tracking-tight">Загрузки</h1>
+			<h1 class="text-3xl font-bold tracking-tight">{strings.downloads.heading}</h1>
 		</div>
 		{#if totalSavedBytes > 0}
 			<span
 				class="inline-flex items-center rounded-xl border border-border/60 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
 			>
-				Занято на устройстве: {formatBytes(totalSavedBytes)}
+				{strings.downloads.usedOnDevice(formatBytes(totalSavedBytes))}
 			</span>
 		{/if}
 	</div>
-	<p class="mb-8 text-muted-foreground">
-		Менеджер загрузок. Здесь вы можете управлять сохраненными аудиокнигами для
-		оффлайн-прослушивания.
+	<p class="mb-3 text-muted-foreground">
+		{strings.downloads.subtitle}
+	</p>
+	<p
+		class="mb-8 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground"
+	>
+		{strings.downloads.domainNotice}
 	</p>
 
 	<!-- Active download queue -->
 	{#if activeGroups.length > 0}
 		<section class="mb-10">
 			<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-				<h2 class="text-xl font-semibold">Активные загрузки и очередь</h2>
+				<h2 class="text-xl font-semibold">{strings.downloads.activeQueueHeading}</h2>
 				{#if activeGroups.length > 0}
 					<Button
 						variant="ghost"
@@ -251,16 +254,16 @@
 						onclick={() => manager.cancelAllQueued()}
 					>
 						<XCircle class="mr-2 h-4 w-4" />
-						Очистить очередь
+						{strings.downloads.clearQueueBtn}
 					</Button>
 				{/if}
 			</div>
 
 			{#if activeGroups.length === 0}
 				<Empty class="border">
-					<h3 class="text-lg font-semibold">Очередь пуста</h3>
+					<h3 class="text-lg font-semibold">{strings.downloads.queueEmptyTitle}</h3>
 					<p class="mt-2 text-sm text-muted-foreground">
-						Нет активных или запланированных загрузок.
+						{strings.downloads.queueEmptyDesc}
 					</p>
 				</Empty>
 			{:else}
@@ -272,12 +275,12 @@
 									{#if group.volume?.coverUrl}
 										<a
 											href={`/books/${group.volume.bookId}/${group.volume.id}`}
-											aria-label="Перейти к тому"
+											aria-label={strings.downloads.goToVolumeAria}
 										>
 											<BlurhashImage
 												src={group.volume.coverUrl}
 												blurhash={group.volume.blurhash}
-												alt="Обложка"
+												alt={strings.downloads.coverAlt}
 												class="aspect-[7/10] w-10 rounded-md shadow-sm"
 											/>
 										</a>
@@ -290,7 +293,7 @@
 											class="block w-fit max-w-full truncate text-base font-semibold text-foreground hover:underline"
 											onclick={(e) => e.stopPropagation()}
 										>
-											{group.volume?.title || 'Том ' + group.volumeId}
+											{group.volume?.title || strings.downloads.volumeFallback(group.volumeId)}
 										</a>
 										{#if group.book}
 											<a
@@ -302,8 +305,7 @@
 											</a>
 										{/if}
 										<p class="mt-0.5 text-xs text-muted-foreground">
-											{group.items.length}
-											{group.items.length === 1 ? 'глава' : 'глав'} в очереди
+											{strings.downloads.inQueueCount(group.items.length)}
 											{#if groupTotalBytes(group.items) > 0}
 												· ~{formatBytes(groupTotalBytes(group.items))}
 											{/if}
@@ -315,17 +317,19 @@
 													? 'border-primary/30 bg-primary/10 text-primary'
 													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
 											>
-												{group.versionId === 'default' ? 'Новая версия' : 'Старая версия'}
+												{group.versionId === 'default'
+													? strings.books.newVersionLabel
+													: strings.books.oldVersionLabel}
 											</span>
 										{/if}
 									</div>
 								</div>
 								<Accordion.Trigger
 									class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-									title="Показать главы"
-									aria-label="Показать главы"
+									title={strings.downloads.showChaptersTitle}
+									aria-label={strings.downloads.showChaptersTitle}
 								>
-									<span class="hidden sm:inline">Главы</span>
+									<span class="hidden sm:inline">{strings.downloads.chaptersShort}</span>
 								</Accordion.Trigger>
 							</div>
 							<Accordion.Content class="border-t bg-muted/5 p-3 pt-2">
@@ -357,7 +361,8 @@
 													</div>
 												{:else}
 													<p class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-														<Clock class="h-3.5 w-3.5" /> В очереди
+														<Clock class="h-3.5 w-3.5" />
+														{strings.downloads.inQueueStatus}
 													</p>
 												{/if}
 											</div>
@@ -365,7 +370,7 @@
 												variant="ghost"
 												size="icon"
 												class="shrink-0 text-muted-foreground hover:text-destructive"
-												title="Отменить главу"
+												title={strings.downloads.cancelChapterTitle}
 												onclick={() => manager.cancelDownload(download.chapterId)}
 											>
 												<XCircle class="h-4.5 w-4.5" />
@@ -381,7 +386,7 @@
 										onclick={() => manager.cancelVolumeVersion(group.volumeId, group.versionId)}
 									>
 										<XCircle class="h-4 w-4" />
-										Отменить загрузку тома
+										{strings.downloads.cancelVolumeBtn}
 									</Button>
 								</div>
 							</Accordion.Content>
@@ -395,7 +400,7 @@
 	<!-- Saved offline volumes -->
 	<section>
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-			<h2 class="text-xl font-semibold">Сохраненные тома</h2>
+			<h2 class="text-xl font-semibold">{strings.downloads.savedVolumesHeading}</h2>
 			{#if downloadedGroups.length > 0}
 				<Button
 					variant="outline"
@@ -404,15 +409,15 @@
 					onclick={openDeleteAllDialog}
 				>
 					<Trash2 class="h-4 w-4" />
-					Удалить все
+					{strings.downloads.deleteAllBtn}
 				</Button>
 			{/if}
 		</div>
 
 		{#if downloadedGroups.length === 0}
 			<Empty class="border">
-				<h3 class="text-lg font-semibold">Нет загрузок</h3>
-				<p class="mt-2 text-sm text-muted-foreground">У вас пока нет полностью скачанных глав.</p>
+				<h3 class="text-lg font-semibold">{strings.downloads.noDownloadsTitle}</h3>
+				<p class="mt-2 text-sm text-muted-foreground">{strings.downloads.noDownloadsDesc}</p>
 			</Empty>
 		{:else}
 			<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
@@ -423,12 +428,12 @@
 								{#if group.volume?.coverUrl}
 									<a
 										href={`/books/${group.volume.bookId}/${group.volume.id}`}
-										aria-label="Перейти к тому"
+										aria-label={strings.downloads.goToVolumeAria}
 									>
 										<BlurhashImage
 											src={group.volume.coverUrl}
 											blurhash={group.volume.blurhash}
-											alt="Обложка"
+											alt={strings.downloads.coverAlt}
 											class="aspect-[7/10] w-10 rounded-md shadow-sm"
 										/>
 									</a>
@@ -441,7 +446,7 @@
 										class="block w-fit max-w-full truncate text-base font-semibold text-foreground hover:underline"
 										onclick={(e) => e.stopPropagation()}
 									>
-										{group.volume?.title || 'Том ' + group.volumeId}
+										{group.volume?.title || strings.downloads.volumeFallback(group.volumeId)}
 									</a>
 									{#if group.book}
 										<a
@@ -453,8 +458,7 @@
 										</a>
 									{/if}
 									<p class="mt-0.5 text-xs font-medium text-green-600">
-										Доступно оффлайн: {group.items.length}
-										{group.items.length === 1 ? 'глава' : 'глав'}
+										{strings.downloads.availableOffline(group.items.length)}
 										{#if groupTotalBytes(group.items) > 0}
 											<span class="font-normal text-muted-foreground">
 												· {formatBytes(groupTotalBytes(group.items))}
@@ -468,17 +472,19 @@
 												? 'border-primary/30 bg-primary/10 text-primary'
 												: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
 										>
-											{group.versionId === 'default' ? 'Новая версия' : 'Старая версия'}
+											{group.versionId === 'default'
+												? strings.books.newVersionLabel
+												: strings.books.oldVersionLabel}
 										</span>
 									{/if}
 								</div>
 							</div>
 							<Accordion.Trigger
 								class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-								title="Показать главы"
-								aria-label="Показать главы"
+								title={strings.downloads.showChaptersTitle}
+								aria-label={strings.downloads.showChaptersTitle}
 							>
-								<span class="hidden sm:inline">Главы</span>
+								<span class="hidden sm:inline">{strings.downloads.chaptersShort}</span>
 							</Accordion.Trigger>
 						</div>
 						<Accordion.Content class="border-t bg-muted/5 p-3 pt-2">
@@ -502,21 +508,23 @@
 													replayChatChapterIds.has(download.baseChapterId ?? download.chapterId)
 											)}
 											<p class="mt-1 text-xs text-muted-foreground">
-												Размер: {stats.totalBytes > 0
-													? formatBytes(stats.totalBytes)
-													: 'Неизвестно'}
+												{strings.downloads.sizeLabel(
+													stats.totalBytes > 0
+														? formatBytes(stats.totalBytes)
+														: strings.downloads.sizeUnknown
+												)}
 											</p>
 										</div>
 										<Button
 											variant="ghost"
 											size="icon"
 											class="shrink-0 text-muted-foreground hover:text-destructive"
-											title="Удалить главу"
+											title={strings.downloads.deleteChapterTitle}
 											onclick={() =>
 												openDeleteDialog(
 													[{ chapterId: download.chapterId, audioUrl: download.audioUrl }],
-													'Удалить загрузку?',
-													`Глава «${download.title || chapter.title}» будет удалена с этого устройства.`
+													strings.downloads.deleteSingleTitle,
+													strings.downloads.deleteSingleDesc(download.title || chapter.title)
 												)}
 										>
 											<Trash2 class="h-4.5 w-4.5" />
@@ -535,14 +543,16 @@
 												chapterId: download.chapterId,
 												audioUrl: download.audioUrl
 											})),
-											'Удалить загрузки?',
-											`Скачанные главы тома «${group.volume?.title ?? formatVolumeLabel(group.volume)}» будут удалены с этого устройства.`
+											strings.downloads.deleteVolumeTitle,
+											strings.downloads.deleteVolumeDesc(
+												group.volume?.title ?? formatVolumeLabel(group.volume)
+											)
 										)}
 								>
 									<Trash2 class="h-4 w-4" />
 									{downloadedVersionsForVolume(group.volumeId) > 1
-										? 'Удалить эту версию'
-										: 'Удалить том с устройства'}
+										? strings.downloads.deleteThisVersionBtn
+										: strings.downloads.deleteVolumeBtn}
 								</Button>
 							</div>
 						</Accordion.Content>
@@ -562,10 +572,10 @@
 </div>
 <ConfirmModal
 	bind:open={isDeleteModalOpen}
-	title={deleteTarget?.title ?? 'Удалить загрузку?'}
-	description={deleteTarget?.description ?? 'Файлы будут удалены с этого устройства.'}
-	confirmLabel="Удалить"
-	cancelLabel="Отмена"
+	title={deleteTarget?.title ?? strings.downloads.deleteSingleTitle}
+	description={deleteTarget?.description ?? strings.downloads.deleteDefaultDesc}
+	confirmLabel={strings.common.delete}
+	cancelLabel={strings.common.cancel}
 	confirming={isDeleting}
 	destructive
 	onConfirm={confirmDelete}

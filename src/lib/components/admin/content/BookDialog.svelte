@@ -2,8 +2,10 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import ImageField from './ImageField.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import HomeMediaPositionEditor from './HomeMediaPositionEditor.svelte';
@@ -14,6 +16,8 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminBook } from './types';
+	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		book?: AdminBook | null;
@@ -25,6 +29,9 @@
 
 	let open = $state(true);
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
 	let error = $state('');
 	const isEditing = $derived(Boolean(book));
 
@@ -36,33 +43,45 @@
 			if (result.type === 'success') {
 				const data = result.data as { bookId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirty = false;
 				if (isEditing) {
-					adminToast.success('Книга сохранена');
+					justSaved = true;
+					adminToast.success(adminStrings.bookSaved);
 					return;
 				}
 				open = false;
 				onSaved(data?.bookId ?? book?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить книгу';
+				error = data?.error ?? adminStrings.bookSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
 
-	function close() {
+	function forceClose() {
+		dirty = false;
+		confirmDiscardOpen = false;
 		open = false;
 		onClose();
+	}
+
+	function close() {
+		if (isEditing && dirty && !pending) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
 <BaseModal
 	bind:open
-	title={isEditing ? 'Редактировать книгу' : 'Новая книга'}
-	description={isEditing ? (book?.id ?? '') : 'Создайте серию, к которой будут привязаны тома'}
+	title={isEditing ? adminStrings.bookEditTitle : adminStrings.bookNewTitle}
+	description={isEditing ? (book?.id ?? '') : adminStrings.bookNewDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -82,7 +101,13 @@
 			action="?/bookSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirty = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="mode" value={isEditing ? 'update' : 'create'} />
@@ -90,50 +115,50 @@
 				<input type="hidden" name="id" value={book?.id ?? ''} />
 			{:else}
 				<div class="space-y-1.5">
-					<Label for="book-dialog-id" class="text-xs">ID книги (slug, опционально)</Label>
+					<Label for="book-dialog-id" class="text-xs">{adminStrings.bookIdLabel}</Label>
 					<Input
 						id="book-dialog-id"
 						name="id"
-						placeholder="overlord — по умолчанию из названия"
+						placeholder={adminStrings.bookIdPlaceholder}
 						class="font-mono text-xs"
 					/>
 				</div>
 			{/if}
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-title" class="text-xs">Название книги *</Label>
+				<Label for="book-dialog-title" class="text-xs">{adminStrings.bookTitleLabel}</Label>
 				<Input
 					id="book-dialog-title"
 					name="title"
 					defaultValue={book?.title ?? ''}
 					required
 					maxlength={255}
-					placeholder="Владыка (Overlord)"
+					placeholder={adminStrings.bookTitlePlaceholder}
 				/>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="book-dialog-status" class="text-xs">Статус</Label>
+					<Label for="book-dialog-status" class="text-xs">{adminStrings.contentStatusLabel}</Label>
 					<select
 						id="book-dialog-status"
 						name="status"
 						defaultValue={book?.status ?? 'ongoing'}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					>
-						<option value="ongoing">Выходит</option>
-						<option value="completed">Завершён</option>
-						<option value="hiatus">Пауза</option>
-						<option value="dropped">Заморожен</option>
+						<option value="ongoing">{adminStrings.contentStatusOngoing}</option>
+						<option value="completed">{adminStrings.contentStatusCompleted}</option>
+						<option value="hiatus">{adminStrings.contentStatusHiatus}</option>
+						<option value="dropped">{adminStrings.contentStatusDropped}</option>
 					</select>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="book-dialog-color" class="text-xs">Цвет темы (HEX)</Label>
+					<Label for="book-dialog-color" class="text-xs">{adminStrings.bookThemeColorLabel}</Label>
 					<Input
 						id="book-dialog-color"
 						name="themeColor"
 						defaultValue={book?.themeColor ?? ''}
-						placeholder="auto из обложки"
+						placeholder={adminStrings.bookThemeColorPlaceholder}
 						class="font-mono text-xs uppercase"
 						maxlength={6}
 					/>
@@ -141,13 +166,13 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="book-dialog-description" class="text-xs">Описание</Label>
+				<Label for="book-dialog-description" class="text-xs">{adminStrings.bookDescLabel}</Label>
 				<Textarea
 					id="book-dialog-description"
 					name="description"
 					defaultValue={book?.description ?? ''}
 					rows={3}
-					placeholder="Краткое описание произведения..."
+					placeholder={adminStrings.bookDescPlaceholder}
 				/>
 			</div>
 
@@ -155,30 +180,36 @@
 				urlField="coverUrl"
 				value={book?.coverUrl ?? null}
 				blurhash={book?.blurhash}
-				label="Обложка книги"
+				label={adminStrings.bookCoverLabel}
 				aspect="cover"
-				hint="Обложка выбирается из R2 storage."
+				hint={adminStrings.bookCoverHint}
+				defaultFolder="books"
+				bookId={book?.id ?? null}
 			/>
 
 			<div class="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-3">
 				<div>
-					<p class="text-xs font-semibold">Главная страница</p>
+					<p class="text-xs font-semibold">{adminStrings.bookHomeSectionTitle}</p>
 					<p class="mt-0.5 text-[11px] text-muted-foreground">
-						Отдельные изображение и видео для витрины. Не привязаны к обложке книги.
+						{adminStrings.bookHomeSectionDesc}
 					</p>
 				</div>
 				<ImageField
 					urlField="homeImageUrl"
 					value={book?.homeImageUrl ?? null}
-					label="Изображение на главной"
+					label={adminStrings.bookHomeImageLabel}
 					aspect="wide"
-					hint="Фон витрины выбирается из R2 storage."
+					hint={adminStrings.bookHomeImageHint}
+					defaultFolder="home"
+					bookId={book?.id ?? null}
 				/>
 				<VideoField
 					urlField="homeVideoUrl"
 					value={book?.homeVideoUrl ?? null}
-					label="Видео на главной"
-					hint="Видео выбирается из R2 storage. Проигрывается поверх изображения."
+					label={adminStrings.bookHomeVideoLabel}
+					hint={adminStrings.bookHomeVideoHint}
+					defaultFolder="home"
+					bookId={book?.id ?? null}
 				/>
 
 				<HomeMediaPositionEditor
@@ -195,16 +226,35 @@
 				/>
 			</div>
 
-			<div class="flex items-center gap-2 pt-1">
-				{#if !isEditing}
+			{#if isEditing}
+				<AdminFormSaveBar {dirty} {pending} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
+						</Button>
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? 'Создаём…' : 'Создать книгу'}
+						{pending ? adminStrings.bookCreating : adminStrings.bookCreateBtn}
 					</Button>
-				{/if}
-				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? 'Закрыть' : 'Отмена'}
-				</Button>
-			</div>
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	</div>
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>

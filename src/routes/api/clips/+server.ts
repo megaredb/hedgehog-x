@@ -7,28 +7,15 @@ import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { normalizeVersionId } from '$lib/audio-version';
 import { normalizeClipNote, validateClipRange } from '$lib/clips/domain';
+import { createRateLimiter } from '$lib/server/rate-limit';
 
-const CLIP_RATE_LIMIT = 20;
-const CLIP_RATE_WINDOW_MS = 10 * 60 * 1000;
-const MAX_RATE_BUCKETS = 2000;
-const rateBuckets = new Map<string, number[]>();
+const clipRateLimiter = createRateLimiter(20, 10 * 60 * 1000, {
+	mode: 'sliding',
+	maxEntries: 2_000
+});
 
 function checkClipRateLimit(userId: string, now = Date.now()): boolean {
-	if (rateBuckets.size >= MAX_RATE_BUCKETS) {
-		for (const [key, list] of rateBuckets) {
-			const fresh = list.filter((ts) => now - ts < CLIP_RATE_WINDOW_MS);
-			if (fresh.length === 0) rateBuckets.delete(key);
-			else rateBuckets.set(key, fresh);
-		}
-	}
-	const existing = (rateBuckets.get(userId) ?? []).filter((ts) => now - ts < CLIP_RATE_WINDOW_MS);
-	if (existing.length >= CLIP_RATE_LIMIT) {
-		rateBuckets.set(userId, existing);
-		return false;
-	}
-	existing.push(now);
-	rateBuckets.set(userId, existing);
-	return true;
+	return clipRateLimiter.allow(userId, now);
 }
 
 function generateClipId(): string {

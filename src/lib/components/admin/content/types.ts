@@ -66,6 +66,25 @@ export interface AdminChapter {
 	updatedAt: Date | string | null;
 }
 
+export interface AdminChapterOption {
+	id: string;
+	chapterNumber: number;
+	title: string;
+	durationSeconds: number;
+	parentChapterId: string | null;
+	audioUrl?: string;
+}
+
+export interface AdminChapterMoment {
+	id: string;
+	chapterId: string;
+	versionId: string;
+	title: string;
+	timestampSeconds: number;
+	illustrationId: string | null;
+	sortOrder: number;
+}
+
 export interface AdminArchiveTrack {
 	id: string;
 	chapterId: string;

@@ -70,6 +70,8 @@ export function calculateItemRange(
 	};
 }
 
+import { strings } from '$lib/constants/strings';
+
 /**
  * Formats standard Russian pagination summary string:
  * "Показано X–Y из Z" or "Показано 0 из 0".
@@ -85,9 +87,9 @@ export function formatPaginationSummary(
 		totalItems: total
 	} = calculateItemRange(totalItems, currentPage, pageSize);
 	if (total === 0) {
-		return 'Показано 0 из 0';
+		return strings.ui.paginationEmpty;
 	}
-	return `Показано ${startItem}–${endItem} из ${total}`;
+	return strings.ui.paginationRange(startItem, endItem, total);
 }
 
 /**

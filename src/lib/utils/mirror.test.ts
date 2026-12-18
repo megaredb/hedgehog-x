@@ -12,7 +12,9 @@ import {
 	RU_CDN_HOST,
 	configureMirrors,
 	configureMediaProxy,
-	getMediaUrlCandidates
+	getMediaUrlCandidates,
+	getPairedMirrorHostname,
+	getPairedMirrorUrl
 } from './mirror';
 import { DEFAULT_SITE_MIRRORS } from '$lib/types/site';
 
@@ -73,6 +75,18 @@ describe('mirror resolver utility', () => {
 
 			const tg = 'https://t.me/hedgehog_inc/42';
 			assert.equal(resolveMediaUrl(tg), tg);
+		});
+
+		it('keeps dynamic /api/media/ query URLs (e.g. image resize variants) on app proxy', () => {
+			configureMediaProxy(false);
+			assert.equal(
+				resolveMediaUrl('/api/media/library/a.webp?w=480&f=webp', 'primary'),
+				'/api/media/library/a.webp?w=480&f=webp'
+			);
+			assert.equal(
+				resolveMediaUrl('/api/media/library/a.webp?proxy=1', 'ru'),
+				'/api/media/library/a.webp?proxy=1'
+			);
 		});
 	});
 
@@ -321,5 +335,44 @@ describe('/api/media direct CDN resolution and fallback chain', () => {
 			`https://${RU_CDN_HOST}/covers/vol1.webp`,
 			'/api/media/covers/vol1.webp'
 		]);
+	});
+});
+
+describe('RU hostnames and paired web mirror switching', () => {
+	it('recognizes ru-dev, ru-test, and ru.localhost as RU hosts', () => {
+		assert.equal(isRuHost('ru-dev.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru-test.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru.hedgehog-inc.localhost'), true);
+		assert.equal(isRuHost('ru-dev.hedgehog-inc.localhost'), true);
+		assert.equal(isRuHost('ru-test.hedgehog-inc.localhost'), true);
+		assert.equal(isRuHost('dev.hedgehog-inc.one'), false);
+		assert.equal(isRuHost('hedgehog-inc.one'), false);
+	});
+
+	it('maps Main <-> RU mirror hostnames symmetrically across all environments', () => {
+		const pairs: Array<[string, string]> = [
+			['hedgehog-inc.one', 'ru.hedgehog-inc.one'],
+			['dev.hedgehog-inc.one', 'ru-dev.hedgehog-inc.one'],
+			['test.hedgehog-inc.one', 'ru-test.hedgehog-inc.one'],
+			['hedgehog-inc.localhost', 'ru.hedgehog-inc.localhost'],
+			['dev.hedgehog-inc.localhost', 'ru-dev.hedgehog-inc.localhost'],
+			['test.hedgehog-inc.localhost', 'ru-test.hedgehog-inc.localhost']
+		];
+		for (const [main, ru] of pairs) {
+			assert.equal(getPairedMirrorHostname(main), ru);
+			assert.equal(getPairedMirrorHostname(ru), main);
+		}
+		assert.equal(getPairedMirrorHostname('localhost'), null);
+	});
+
+	it('preserves path, query, and hash when building paired mirror URL', () => {
+		assert.equal(
+			getPairedMirrorUrl('https://dev.hedgehog-inc.one/books/123?tab=notes#top'),
+			'https://ru-dev.hedgehog-inc.one/books/123?tab=notes#top'
+		);
+		assert.equal(
+			getPairedMirrorUrl('https://ru-test.hedgehog-inc.one/settings'),
+			'https://test.hedgehog-inc.one/settings'
+		);
 	});
 });

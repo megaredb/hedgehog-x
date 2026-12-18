@@ -1,5 +1,6 @@
 import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 import { trackEvent } from '$lib/client/analytics';
+import strings from '$lib/constants/strings';
 
 export interface ShareBookmarkClipInput {
 	chapterId: string;
@@ -39,12 +40,12 @@ export async function shareBookmarkClip(
 		if (res.status === 401 || res.status === 403) {
 			return {
 				ok: false,
-				error: payload?.error ?? 'Поделиться фрагментом доступно с активной подпиской',
+				error: payload?.error ?? strings.helpers.clipNeedsSubError,
 				needsSubscription: true
 			};
 		}
 		if (!res.ok || !payload?.url) {
-			return { ok: false, error: payload?.error ?? 'Не удалось создать ссылку на фрагмент' };
+			return { ok: false, error: payload?.error ?? strings.helpers.clipCreateError };
 		}
 
 		const fullUrl =
@@ -70,6 +71,6 @@ export async function shareBookmarkClip(
 
 		return { ok: true, id: payload.id, url: fullUrl, copied };
 	} catch {
-		return { ok: false, error: 'Ошибка сети. Попробуйте ещё раз.' };
+		return { ok: false, error: strings.helpers.clipNetworkError };
 	}
 }

@@ -3,11 +3,12 @@
  * and is considered "in view" (e.g. >= 50% visible).
  */
 export function inview(node: HTMLElement, callback: (isVisible: boolean) => void) {
+	let currentCallback = callback;
 	const observer = new IntersectionObserver(
 		(entries) => {
 			entries.forEach((entry) => {
 				if (entry.isIntersecting) {
-					callback(true);
+					currentCallback(true);
 				}
 			});
 		},
@@ -21,6 +22,9 @@ export function inview(node: HTMLElement, callback: (isVisible: boolean) => void
 	observer.observe(node);
 
 	return {
+		update(nextCallback: (isVisible: boolean) => void) {
+			currentCallback = nextCallback;
+		},
 		destroy() {
 			observer.unobserve(node);
 			observer.disconnect();

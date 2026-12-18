@@ -4,7 +4,8 @@
 	import { Label } from '$lib/components/ui/label';
 	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
 	import { formatDuration } from '$lib/utils/time';
-	import type { AdminChapter } from './types';
+	import type { AdminChapterOption } from './types';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface TimingRow {
 		chapterId: string;
@@ -12,7 +13,7 @@
 	}
 
 	interface Props {
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		timings?: TimingRow[];
 		onchange?: (rows: TimingRow[]) => void;
 	}
@@ -54,18 +55,19 @@
 	<div>
 		<p class="flex items-center gap-1.5 text-sm font-semibold">
 			<Timer class="h-4 w-4 text-primary" />
-			Тайминги иллюстрации
+			{adminStrings.timingEditorTitle}
 		</p>
 		<p class="mt-1 text-[11px] text-muted-foreground">
-			Потяните ползунок или введите таймкод. Порядок иллюстраций с таймкодами сортируется
-			автоматически.
+			{adminStrings.timingEditorHint}
 		</p>
 	</div>
 	{#each timings as row, index (row.chapterId)}
 		<div class="space-y-2 rounded-xl border border-border/50 bg-muted/20 p-3">
 			<div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
 				<div class="min-w-0 space-y-1">
-					<Label class="text-[10px] text-muted-foreground">Глава</Label>
+					<Label class="text-[10px] text-muted-foreground"
+						>{adminStrings.timingEditorChapterLabel}</Label
+					>
 					<select
 						class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 						value={row.chapterId}
@@ -76,7 +78,7 @@
 								value={item.id}
 								disabled={timings.some((other) => other.chapterId === item.id && other !== row)}
 							>
-								Гл. {item.chapterNumber} · {item.title}
+								{adminStrings.timingEditorChapterPrefix}{item.chapterNumber} · {item.title}
 							</option>
 						{/each}
 					</select>
@@ -100,7 +102,7 @@
 						Math.max(0, Math.floor(Number(row.seconds) || 0))
 					)}
 					class="h-2 min-w-0 flex-1 cursor-pointer accent-primary"
-					aria-label="Таймкод иллюстрации"
+					aria-label={adminStrings.timingEditorSliderAria}
 					oninput={(event) => setSeconds(index, event.currentTarget.value)}
 				/>
 				<span class="w-12 shrink-0 font-mono text-[10px] text-muted-foreground"
@@ -111,7 +113,7 @@
 			<div class="flex flex-wrap items-end gap-2">
 				<div class="min-w-[150px] flex-1">
 					<TimecodeInput
-						label="Таймкод"
+						label={adminStrings.timingEditorInputLabel}
 						value={Math.max(0, Math.floor(Number(row.seconds) || 0))}
 						max={durationFor(row.chapterId)}
 						onchange={(seconds) => setSeconds(index, String(seconds))}
@@ -122,8 +124,8 @@
 					type="button"
 					size="icon-sm"
 					variant="ghost"
-					title="Удалить таймкод"
-					aria-label="Удалить таймкод"
+					title={adminStrings.timingEditorRemoveTitle}
+					aria-label={adminStrings.timingEditorRemoveTitle}
 					onclick={() => removeTiming(index)}
 				>
 					<X class="h-3.5 w-3.5" />
@@ -141,6 +143,6 @@
 		disabled={chapters.length === 0 || timings.length >= chapters.length}
 	>
 		<Plus class="h-3.5 w-3.5" />
-		Добавить таймкод
+		{adminStrings.timingEditorAddBtn}
 	</Button>
 </div>

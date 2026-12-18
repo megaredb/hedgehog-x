@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Check, X } from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
+	import { strings } from '$lib/constants/strings';
 
 	interface Image {
 		id: string;
@@ -32,19 +33,20 @@
 	}: Props = $props();
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 {className}">
+<div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
 	<div class="mb-2 flex items-center justify-between gap-2">
 		<button
 			type="button"
 			class="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
 			onclick={onCancel}
-			aria-label="Отменить выбор иллюстраций"><X class="h-4 w-4" /></button
+			aria-label={strings.broadcasts.cancelIllustrationPickAria}><X class="h-4 w-4" /></button
 		>
 		<button
 			type="button"
 			class="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-semibold text-primary-foreground disabled:opacity-40"
 			disabled={selectedIds.length === 0}
-			onclick={onConfirm}><Check class="h-3 w-3" /> Готово ({selectedIds.length})</button
+			onclick={onConfirm}
+			><Check class="h-3 w-3" /> {strings.broadcasts.doneWithCount(selectedIds.length)}</button
 		>
 	</div>
 	<div class="grid grid-cols-3 gap-2">

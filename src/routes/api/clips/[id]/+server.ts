@@ -1,6 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
+import { isUniqueViolation } from '$lib/server/db/errors';
 import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db/schema';
 import { normalizeClipNote, validateClipRange } from '$lib/clips/domain';
 
@@ -117,8 +118,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	try {
 		await db.update(sharedClips).set(changes).where(eq(sharedClips.id, id));
 	} catch (error) {
-		const code = (error as { code?: string } | null)?.code;
-		if (code === '23505') {
+		if (isUniqueViolation(error)) {
 			return json({ error: 'Такая ссылка уже существует — измените таймкод' }, { status: 409 });
 		}
 		throw error;

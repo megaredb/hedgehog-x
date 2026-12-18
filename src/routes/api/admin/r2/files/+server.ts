@@ -2,15 +2,12 @@ import { error, json } from '@sveltejs/kit';
 import { createLogger } from '$lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
+import { StorageValidationError, type MediaType } from '$lib/server/storage/r2';
 import {
-	listMediaFiles,
-	uploadAudio,
-	uploadDocument,
-	uploadImage,
-	uploadVideo,
-	StorageValidationError,
-	type MediaType
-} from '$lib/server/storage/r2';
+	normalizeTags,
+	queryMediaAssets,
+	uploadAndCatalogFile
+} from '$lib/server/storage/media-catalog';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AdminR2Files');
@@ -36,11 +33,30 @@ function parseType(value: string | null): MediaType {
 
 export const GET: RequestHandler = async ({ locals, url }) => {
 	requireAdmin(locals);
-	const type = parseType(url.searchParams.get('type'));
-	const cursor = url.searchParams.get('cursor');
-	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
-	const result = await listMediaFiles({ type, cursor });
-	return json({ ...result, maxBytes: limitsFor(limits)[type] });
+	const rawType = url.searchParams.get('type');
+	const type: MediaType | 'all' = !rawType || rawType === 'all' ? 'all' : parseType(rawType);
+	const folder = url.searchParams.get('folder');
+	const q = url.searchParams.get('q');
+	const bookId = url.searchParams.get('bookId');
+	const volumeId = url.searchParams.get('volumeId');
+	const unusedOnly = url.searchParams.get('unusedOnly') === '1';
+	const pageParam = Number(url.searchParams.get('page') ?? url.searchParams.get('cursor') ?? 1);
+	const limitParam = Number(url.searchParams.get('limit') ?? 36);
+	const page = Number.isFinite(pageParam) && pageParam >= 1 ? Math.trunc(pageParam) : 1;
+	const limit =
+		Number.isFinite(limitParam) && limitParam >= 1 ? Math.min(80, Math.trunc(limitParam)) : 36;
+
+	const [limits, result] = await Promise.all([
+		loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS })),
+		queryMediaAssets({ type, folder, q, bookId, volumeId, unusedOnly, page, limit })
+	]);
+
+	const mapLimits = limitsFor(limits);
+	return json({
+		...result,
+		nextCursor: result.hasMore ? String(result.page + 1) : null,
+		maxBytes: type === 'all' ? mapLimits.image : mapLimits[type]
+	});
 };
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -57,41 +73,29 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		throw error(413, 'Файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ');
 	}
 
+	const folder = String(form.get('folder') ?? '').trim() || null;
+	const bookId = String(form.get('bookId') ?? '').trim() || null;
+	const volumeId = String(form.get('volumeId') ?? '').trim() || null;
+	const alt = String(form.get('alt') ?? '').trim() || null;
+	const tags = normalizeTags(form.get('tags'));
+
 	try {
 		const buffer = Buffer.from(await file.arrayBuffer());
-		const uploaded =
-			type === 'image'
-				? await uploadImage(buffer, { folder: 'library', maxBytes })
-				: type === 'audio'
-					? await uploadAudio(buffer, {
-							folder: 'audio',
-							originalFilename: file.name,
-							maxBytes
-						})
-					: type === 'video'
-						? await uploadVideo(buffer, {
-								folder: 'video',
-								originalFilename: file.name,
-								maxBytes
-							})
-						: await uploadDocument(buffer, {
-								folder: 'documents',
-								originalFilename: file.name,
-								contentType: file.type,
-								maxBytes
-							});
-
-		return json({
-			file: {
-				key: uploaded.key,
-				url: uploaded.url,
-				name: file.name,
-				size: file.size,
-				lastModified: new Date().toISOString(),
-				type,
-				...('blurhash' in uploaded ? { blurhash: uploaded.blurhash } : {})
-			}
+		const uploaded = await uploadAndCatalogFile({
+			buffer,
+			type,
+			originalName: file.name,
+			contentType: file.type,
+			folder,
+			maxBytes,
+			bookId,
+			volumeId,
+			alt,
+			tags,
+			uploadedBy: locals.user?.id ?? null
 		});
+
+		return json({ file: uploaded });
 	} catch (e) {
 		if (e instanceof StorageValidationError) throw error(400, e.message);
 		if (e && typeof e === 'object' && 'status' in e) throw e;

@@ -3,22 +3,26 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import ImageField from './ImageField.svelte';
 	import IllustrationTimingEditor from './IllustrationTimingEditor.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { TriangleAlert } from '@lucide/svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import type { AdminChapter, AdminIllustration } from './types';
+	import type { AdminChapterOption, AdminIllustration } from './types';
+	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		illustration?: AdminIllustration | null;
 		volumeId: string;
 		nextSortOrder: number;
-		chapters?: AdminChapter[];
+		chapters?: AdminChapterOption[];
 		timings?: Array<{ chapterId: string; showAtSeconds: number }>;
 		onClose: () => void;
 		onSaved: (illustrationId: string) => void;
@@ -38,6 +42,9 @@
 
 	let open = $state(true);
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
+	let confirmDiscardOpen = $state(false);
 	let timingsInput = $state<HTMLInputElement | null>(null);
 	let error = $state('');
 	const isEditing = $derived(Boolean(illustration));
@@ -74,37 +81,47 @@
 			pending = false;
 			if (result.type === 'success') {
 				const data = result.data as { illustrationId?: string } | undefined;
-				// Autosave must not refetch the whole admin page: that repaint moved
-				// the scroll position and disturbed the open dialog on every keystroke.
 				await preserveScroll(() => update({ reset: false, invalidateAll: !isEditing }));
+				dirty = false;
 				if (isEditing) {
-					onToast('success', 'Иллюстрация сохранена');
+					justSaved = true;
+					onToast('success', adminStrings.illustrationSaved);
 					return;
 				}
 				open = false;
-				onToast('success', 'Иллюстрация добавлена');
+				onToast('success', adminStrings.illustrationAdded);
 				onSaved(data?.illustrationId ?? illustration?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить иллюстрацию';
+				error = data?.error ?? adminStrings.illustrationSaveError;
 				onToast('error', error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
 
-	function close() {
+	function forceClose() {
+		dirty = false;
+		confirmDiscardOpen = false;
 		open = false;
 		onClose();
+	}
+
+	function close() {
+		if (isEditing && dirty && !pending) {
+			confirmDiscardOpen = true;
+			return;
+		}
+		forceClose();
 	}
 </script>
 
 <BaseModal
 	bind:open
-	title={isEditing ? 'Редактировать иллюстрацию' : 'Новая иллюстрация'}
-	description="Изображение в R2 · WebP + BlurHash"
+	title={isEditing ? adminStrings.illustrationEditTitle : adminStrings.illustrationNewTitle}
+	description={adminStrings.illustrationModalDesc}
 	widthClass="sm:max-w-xl"
 	onClose={close}
 >
@@ -124,7 +141,13 @@
 			action="?/illustrationSave"
 			enctype="multipart/form-data"
 			use:enhance={submit}
-			use:autosave={{ enabled: isEditing, delay: 1000 }}
+			use:dirtyForm={{
+				enabled: isEditing,
+				onDirtyChange: (v) => {
+					dirty = v;
+					if (v) justSaved = false;
+				}
+			}}
 			class="space-y-4"
 		>
 			<input type="hidden" name="volumeId" value={volumeId} />
@@ -134,17 +157,20 @@
 
 			<div class="grid gap-3 sm:grid-cols-3">
 				<div class="space-y-1.5 sm:col-span-2">
-					<Label for="illustration-caption" class="text-xs">Подпись</Label>
+					<Label for="illustration-caption" class="text-xs"
+						>{adminStrings.illustrationCaptionLabel}</Label
+					>
 					<Input
 						id="illustration-caption"
 						name="caption"
 						defaultValue={illustration?.caption ?? ''}
 						maxlength={255}
-						placeholder="Цветная вклейка / Персонажи"
+						placeholder={adminStrings.illustrationCaptionPlaceholder}
 					/>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="illustration-sort" class="text-xs">Порядок</Label>
+					<Label for="illustration-sort" class="text-xs">{adminStrings.illustrationSortLabel}</Label
+					>
 					<Input
 						id="illustration-sort"
 						name="sortOrder"
@@ -154,7 +180,7 @@
 						class="font-mono text-xs"
 					/>
 					<p class="text-[11px] text-muted-foreground">
-						Подставляется автоматически, можно изменить.
+						{adminStrings.illustrationSortHint}
 					</p>
 				</div>
 			</div>
@@ -163,9 +189,11 @@
 				urlField="imageUrl"
 				value={illustration?.imageUrl ?? null}
 				blurhash={illustration?.blurhash}
-				label="Изображение иллюстрации"
+				label={adminStrings.illustrationImageLabel}
 				aspect="wide"
-				hint="Изображение выбирается из R2 storage."
+				hint={adminStrings.r2ImageHint}
+				defaultFolder="illustrations"
+				{volumeId}
 			/>
 
 			<IllustrationTimingEditor
@@ -178,16 +206,35 @@
 					}, 0)}
 			/>
 			<input bind:this={timingsInput} type="hidden" name="timings" value={timingJson} />
-			<div class="flex items-center gap-2 pt-1">
-				{#if !isEditing}
+			{#if isEditing}
+				<AdminFormSaveBar {dirty} {pending} {justSaved}>
+					{#snippet extraActions()}
+						<Button type="button" variant="outline" size="sm" onclick={close}>
+							{strings.common.close}
+						</Button>
+					{/snippet}
+				</AdminFormSaveBar>
+			{:else}
+				<div class="flex items-center gap-2 pt-1">
 					<Button type="submit" class="flex-1" disabled={pending}>
-						{pending ? 'Добавляем…' : 'Добавить иллюстрацию'}
+						{pending ? adminStrings.illustrationAdding : adminStrings.illustrationAddBtn}
 					</Button>
-				{/if}
-				<Button type="button" variant="outline" class={isEditing ? 'ml-auto' : ''} onclick={close}>
-					{isEditing ? 'Закрыть' : 'Отмена'}
-				</Button>
-			</div>
+					<Button type="button" variant="outline" onclick={close}>
+						{strings.common.cancel}
+					</Button>
+				</div>
+			{/if}
 		</form>
 	</div>
 </BaseModal>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть окно без сохранения внесённых изменений?"
+	confirmLabel="Закрыть без сохранения"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={forceClose}
+	onCancel={() => (confirmDiscardOpen = false)}
+/>

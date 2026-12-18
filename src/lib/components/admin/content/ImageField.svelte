@@ -8,6 +8,7 @@
 	import MediaLightbox from './MediaLightbox.svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		urlField: string;
@@ -16,6 +17,9 @@
 		label: string;
 		hint?: string;
 		aspect?: 'cover' | 'wide';
+		defaultFolder?: string;
+		bookId?: string | null;
+		volumeId?: string | null;
 	}
 
 	let {
@@ -24,18 +28,16 @@
 		blurhash = null,
 		label,
 		hint = '',
-		aspect = 'cover'
+		aspect = 'cover',
+		defaultFolder = '',
+		bookId = null,
+		volumeId = null
 	}: Props = $props();
 
 	let pickerOpen = $state(false);
 	let lightboxOpen = $state(false);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
-	let selectedUrl = $state(value ?? '');
-
-	$effect(() => {
-		const next = value ?? '';
-		if (next !== selectedUrl) selectedUrl = next;
-	});
+	let selectedUrl = $derived(value ?? '');
 
 	const preview = $derived(selectedUrl);
 
@@ -79,7 +81,7 @@
 				<button
 					type="button"
 					class="group relative h-full w-full cursor-zoom-in"
-					title="Открыть изображение"
+					title={adminStrings.imageFieldOpenTitle}
 					onclick={() => (lightboxOpen = true)}
 				>
 					<BlurhashImage
@@ -111,15 +113,15 @@
 					onclick={() => (pickerOpen = true)}
 				>
 					<FolderOpen class="h-3.5 w-3.5" />
-					{preview ? 'Заменить в R2' : 'Выбрать в R2'}
+					{preview ? adminStrings.r2ReplaceBtn : adminStrings.r2SelectBtn}
 				</Button>
 				{#if preview}
 					<Button
 						type="button"
 						size="icon-xs"
 						variant="ghost"
-						title="Убрать изображение"
-						aria-label="Убрать изображение"
+						title={adminStrings.imageFieldRemoveTitle}
+						aria-label={adminStrings.imageFieldRemoveTitle}
 						onclick={clearSelection}
 					>
 						<X class="h-3.5 w-3.5" />
@@ -127,7 +129,7 @@
 				{/if}
 			</div>
 			<p class="truncate text-[11px] text-muted-foreground">
-				{preview ? fileLabel(preview) : hint || 'Изображение выбирается из R2 storage.'}
+				{preview ? fileLabel(preview) : hint || adminStrings.r2ImageHint}
 			</p>
 			<input bind:this={hiddenInput} type="hidden" name={urlField} value={selectedUrl} />
 		</div>
@@ -135,4 +137,11 @@
 </div>
 
 <MediaLightbox bind:open={lightboxOpen} src={preview || null} title={label} />
-<R2FilePicker bind:open={pickerOpen} type="image" onSelect={selectFile} />
+<R2FilePicker
+	bind:open={pickerOpen}
+	type="image"
+	{defaultFolder}
+	{bookId}
+	{volumeId}
+	onSelect={selectFile}
+/>

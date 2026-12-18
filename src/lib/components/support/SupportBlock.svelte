@@ -1,10 +1,11 @@
 <script lang="ts">
-	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { CreditCard, ExternalLink, Wallet } from '@lucide/svelte';
 	import BoostyIcon from '$lib/components/ui/brand-icons/BoostyIcon.svelte';
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
 	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
+	import BoostySupportCard from '$lib/components/support/BoostySupportCard.svelte';
+	import BoostySupportModal from '$lib/components/support/BoostySupportModal.svelte';
 	import TonWalletConnect from '$lib/components/support/TonWalletConnect.svelte';
 	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import { strings } from '$lib/constants/strings';
@@ -61,12 +62,13 @@
 
 	let copiedCard = $state<string | null>(null);
 	let paymentOpen = $state(false);
+	let boostyOpen = $state(false);
 	let payment = $state<PaymentData>({
 		qrValue: '',
 		copyValue: '',
-		copyLabel: 'Копировать',
-		title: 'QR-код',
-		hint: 'Скопируйте значение или сканируйте QR-код.',
+		copyLabel: strings.broadcasts.qrCopyLabel,
+		title: strings.broadcasts.qrTitle,
+		hint: strings.broadcasts.qrHint,
 		colorFrom: '#0b84ff',
 		colorTo: '#087cf5',
 		accent: '#55b7ff'
@@ -87,9 +89,9 @@
 		payment = {
 			qrValue: support.telegramWalletAddress,
 			copyValue: support.telegramWalletAddress,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: 'Telegram',
-			hint: 'Скопируйте этот адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrAddressHint,
 			colorFrom: telegramColors.from,
 			colorMid: telegramColors.mid,
 			colorEnd: telegramColors.end,
@@ -106,9 +108,9 @@
 		payment = {
 			qrValue: wallet.address,
 			copyValue: wallet.address,
-			copyLabel: 'Копировать адрес',
+			copyLabel: strings.broadcasts.qrCopyAddressLabel,
 			title: CRYPTO_NETWORK_LABELS[wallet.network],
-			hint: 'Скопируйте адрес или сканируйте QR-код.',
+			hint: strings.broadcasts.qrWalletHint,
 			colorFrom: wallet.colorFrom || palette.card,
 			colorMid: wallet.colorMid || palette.card,
 			colorTo: wallet.colorTo || palette.card,
@@ -127,9 +129,9 @@
 		payment = {
 			qrValue: card.payUrl || card.number,
 			copyValue: card.number,
-			copyLabel: 'Копировать номер карты',
-			title: card.label || 'Банковская карта',
-			hint: 'Скопируйте номер карты или сканируйте QR-код.',
+			copyLabel: strings.support.copyCardLabel,
+			title: card.label || strings.support.bankCardFallback,
+			hint: strings.support.copyCardHint,
 			colorFrom: card.colorFrom || '#0f172a',
 			colorMid: card.colorMid || card.colorTo || '#1e3a8a',
 			colorTo: card.colorTo || '#312e81',
@@ -143,12 +145,12 @@
 {#if compact}
 	<div class="space-y-3">
 		{#if support.boostyEnabled && support.boostyUrl}
-			<a
-				href={support.boostyUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-3 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5"
+			<button
+				type="button"
+				onclick={() => (boostyOpen = true)}
+				class="group flex w-full items-center justify-between rounded-xl border border-border/60 bg-card p-3 text-left transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5"
 			>
+				<span class="sr-only">{strings.support.openBoostyAria}</span>
 				<div class="flex items-center gap-3">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
@@ -156,16 +158,22 @@
 						<BoostyIcon size={18} class="text-orange-600" />
 					</div>
 					<div>
-						<p
-							class="text-sm font-semibold text-foreground transition-colors group-hover:text-orange-600"
-						>
-							{support.boostyTitle}
-						</p>
-						<p class="line-clamp-1 text-xs text-muted-foreground">{support.boostyDescription}</p>
+						{#if support.boostyTitle.trim()}
+							<p
+								class="text-sm font-semibold text-foreground transition-colors group-hover:text-orange-600"
+							>
+								{support.boostyTitle}
+							</p>
+						{/if}
+						{#if support.boostyDescription.trim()}
+							<p class="line-clamp-1 text-xs text-muted-foreground">
+								{support.boostyDescription}
+							</p>
+						{/if}
 					</div>
 				</div>
 				<ExternalLink class="h-4 w-4 shrink-0 text-muted-foreground" />
-			</a>
+			</button>
 		{/if}
 
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -182,7 +190,7 @@
 					</div>
 					<div class="min-w-0">
 						<p class="truncate text-xs font-semibold text-foreground">Telegram</p>
-						<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+						<p class="truncate text-[11px] text-muted-foreground">{strings.support.openQrLabel}</p>
 					</div>
 				</button>
 			{/if}
@@ -205,7 +213,7 @@
 								{card.label}
 							</p>
 							<p class="truncate font-mono text-[11px] text-muted-foreground">
-								{card.number || 'Открыть QR-код'}
+								{card.number || strings.support.openQrLabel}
 							</p>
 						</div>
 					</button>
@@ -228,7 +236,9 @@
 							<p class="truncate text-xs font-semibold text-foreground">
 								{CRYPTO_NETWORK_LABELS[wallet.network]}
 							</p>
-							<p class="truncate text-[11px] text-muted-foreground">Открыть QR-код</p>
+							<p class="truncate text-[11px] text-muted-foreground">
+								{strings.support.openQrLabel}
+							</p>
 						</div>
 					</button>
 				{/if}
@@ -237,46 +247,38 @@
 	</div>
 {:else}
 	<div class="space-y-10">
-		<!-- Subscription platform (Boosty) -->
-		{#if support.boostyEnabled && support.boostyUrl}
-			<div class="grid grid-cols-1 gap-4">
-				<a
-					href={support.boostyUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="group flex items-center justify-between rounded-xl border border-border/60 bg-card p-4 transition-all duration-200 hover:border-orange-500/50 hover:bg-orange-500/5 hover:shadow-md"
-				>
-					<div class="flex items-center gap-3">
-						<div
-							class="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10 text-orange-600"
-						>
-							<BoostyIcon size={22} class="text-orange-600" />
-						</div>
-						<div>
-							<p
-								class="font-semibold text-foreground transition-colors group-hover:text-orange-600"
-							>
-								{support.boostyTitle}
-							</p>
-							<p class="text-xs text-muted-foreground">{support.boostyDescription}</p>
-						</div>
-					</div>
-					<ExternalLink
-						class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-					/>
-				</a>
-			</div>
-		{/if}
-
 		<!-- TON Connect wallet login -->
 		{#if showTonConnect && hasSupportWallet}
 			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
 		{/if}
 
-		<!-- Telegram and crypto -->
-		<div class="flex flex-col gap-10 lg:flex-row lg:items-start lg:gap-20">
+		<!-- Boosty, Telegram and crypto -->
+		<div class="grid grid-cols-1 gap-8 sm:grid-cols-2 xl:grid-cols-3">
+			{#if support.boostyEnabled && support.boostyUrl}
+				<section class="min-w-0">
+					<div class="mb-3 flex items-center gap-2">
+						<BoostyIcon class="h-5 w-5 text-orange-500" size={20} />
+						{#if support.boostyTitle.trim()}
+							<h2 class="truncate text-base font-semibold">{support.boostyTitle}</h2>
+						{/if}
+					</div>
+					<button
+						type="button"
+						onclick={() => (boostyOpen = true)}
+						class="group block w-full text-left transition hover:brightness-105"
+					>
+						<span class="sr-only">{strings.support.openBoostyAria}</span>
+						<BoostySupportCard
+							title={support.boostyTitle}
+							description={support.boostyDescription}
+							caption={support.boostyCardLabel}
+						/>
+					</button>
+				</section>
+			{/if}
+
 			{#if support.telegramWalletEnabled && support.telegramWalletAddress}
-				<section class="w-full sm:w-80">
+				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
 						<TelegramIcon class="h-5 w-5 text-sky-500" size={20} />
 						<h2 class="text-base font-semibold">Telegram</h2>
@@ -286,14 +288,14 @@
 						onclick={openTelegramWallet}
 						class="group block w-full text-left transition hover:brightness-105"
 					>
-						<span class="sr-only">Открыть Telegram-кошелёк</span>
+						<span class="sr-only">{strings.broadcasts.openTelegramWalletSr}</span>
 						<TelegramWalletCard />
 					</button>
 				</section>
 			{/if}
 
 			{#if support.wallets.filter((wallet) => wallet.enabled && wallet.address).length > 0}
-				<section class="w-full sm:w-80">
+				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
 						<Wallet class="h-5 w-5 text-sky-500" />
 						<h2 class="text-base font-semibold">{strings.support.cryptoTitle}</h2>
@@ -306,7 +308,7 @@
 									onclick={() => openWallet(wallet)}
 									class="block w-full text-left transition hover:brightness-105"
 								>
-									<span class="sr-only">Открыть QR-код кошелька</span>
+									<span class="sr-only">{strings.broadcasts.openWalletQrSr}</span>
 									<CryptoWalletCard {wallet} />
 								</button>
 							{/if}
@@ -335,7 +337,9 @@
 										type="button"
 										class="absolute inset-0 z-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 										onclick={() => openBankCard(card)}
-										aria-label={`Открыть QR-код: ${card.label || 'Банковская карта'}`}
+										aria-label={strings.support.openQrCardAria(
+											card.label || strings.support.bankCardFallback
+										)}
 									></button>
 									<div
 										class="pointer-events-none relative z-10 flex items-start justify-between gap-3"
@@ -353,9 +357,9 @@
 												class="pointer-events-auto relative z-20 mt-1 block max-w-full cursor-pointer truncate text-left font-mono text-[13px] tracking-[0.05em] whitespace-nowrap text-white select-all sm:text-[14px] xl:text-[15px]"
 												onclick={() => copyCardNumber(card.number)}
 											>
-												<span class="sr-only">Скопировать номер карты</span>
+												<span class="sr-only">{strings.support.copyCardLabel}</span>
 												{#if copiedCard === card.number}
-													Скопировано
+													{strings.support.copied}
 												{:else}
 													{card.number}
 												{/if}
@@ -375,3 +379,9 @@
 {/if}
 
 <SupportCardModal bind:open={paymentOpen} {...payment} />
+<BoostySupportModal
+	bind:open={boostyOpen}
+	title={support.boostyTitle}
+	description={support.boostyDescription}
+	boostyUrl={support.boostyUrl}
+/>

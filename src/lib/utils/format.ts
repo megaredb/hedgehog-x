@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 /** Number for statistics: up to one decimal, Russian comma. */
 export function formatStatNumber(value: number, maximumFractionDigits = 1): string {
 	if (!Number.isFinite(value)) return '0';
@@ -9,8 +11,8 @@ export function formatStatNumber(value: number, maximumFractionDigits = 1): stri
 
 /** Human-readable byte size for UI. */
 export function formatBytes(bytes: number): string {
-	if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
-	const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+	if (!Number.isFinite(bytes) || bytes <= 0) return strings.helpers.zeroBytes;
+	const units = strings.helpers.byteUnits;
 	const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
 	const value = bytes / Math.pow(1024, index);
 	return (index === 0 ? Math.round(value) : value.toFixed(1)) + ' ' + units[index];
@@ -23,10 +25,10 @@ export function formatBytes(bytes: number): string {
 export function formatVolumeLabel(
 	volume: { displayLabel?: string | null; volumeNumber?: number | null } | null | undefined
 ): string {
-	if (!volume) return 'Том 1';
+	if (!volume) return strings.helpers.volumeOneFallback;
 	const custom = volume.displayLabel?.trim();
 	if (custom) return custom;
 	// Unofficial volumes have no public number; callers hide the empty label.
 	if (volume.volumeNumber == null) return '';
-	return `Том ${volume.volumeNumber}`;
+	return `${strings.helpers.volumePrefix}${volume.volumeNumber}`;
 }

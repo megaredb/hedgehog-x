@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import { htmlAudio } from '$lib/html-audio.js';
 	import type { Track } from '$lib/html-audio.js';
@@ -10,6 +10,7 @@
 	import { audioVersionKey, broadcastProgressKey } from '$lib/audio-version';
 	import { listeningTracker } from '$lib/client/services/listeningTracker.svelte.js';
 	import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
 
 	interface Props {
 		tracks?: Track[];
@@ -35,10 +36,55 @@
 	let lastBroadcastProgressTime = 0;
 	const PROGRESS_SAVE_INTERVAL = 5000; // save progress every 5 seconds
 	let wakeLock: WakeLockSentinel | null = null;
+	let lastMediaSessionUpdate = 0;
+
+	type PreparedNextTrack = {
+		forTrackKey: string;
+		queueIndex: number;
+		track: Track;
+		resolvedUrl: string;
+		createdBlobUrl: string | null;
+		isLocal: boolean;
+	};
+	let preparedNext: PreparedNextTrack | null = null;
+	let preparingForKey: string | null = null;
+
+	function buildTrackKey(track: Track | null | undefined): string | null {
+		if (!track) return null;
+		const version = typeof track.versionId === 'string' ? track.versionId : 'default';
+		const broadcast = typeof track.broadcastId === 'string' ? track.broadcastId : '';
+		return `${track.id ?? ''}::${version}::${broadcast}`;
+	}
+
+	function clearPreparedNext(revokeBlob = true) {
+		if (preparedNext?.createdBlobUrl && revokeBlob) {
+			URL.revokeObjectURL(preparedNext.createdBlobUrl);
+		}
+		preparedNext = null;
+		preparingForKey = null;
+	}
+
+	function updateMediaSessionPosition(currentTime: number, duration: number, isLive: boolean) {
+		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+		if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+		if (isLive || !Number.isFinite(duration) || duration <= 0) return;
+		const pos = Math.max(0, Math.min(currentTime, duration));
+		if (!Number.isFinite(pos)) return;
+		try {
+			navigator.mediaSession.setPositionState({
+				duration,
+				playbackRate: audioStore.playbackRate || 1,
+				position: pos
+			});
+		} catch {
+			/* ignore unsupported platform state */
+		}
+	}
 
 	$effect(() => {
 		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
 		const track = audioStore.currentTrack;
+		const isLive = Boolean(track?.broadcastLive) || htmlAudio.isLive(audioStore.duration);
 		if (track) {
 			const artwork = track.artwork
 				? [{ src: track.artwork, sizes: '512x512', type: 'image/webp' }]
@@ -49,6 +95,9 @@
 				album: track.album || '',
 				artwork
 			});
+			untrack(() =>
+				updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive)
+			);
 		}
 		navigator.mediaSession.playbackState = audioStore.isPlaying ? 'playing' : 'paused';
 	});
@@ -249,6 +298,27 @@
 				typeof track.volumeId === 'string' ? track.volumeId : undefined,
 				typeof track.versionId === 'string' ? track.versionId : 'default'
 			);
+			if (now - lastMediaSessionUpdate >= 2000) {
+				lastMediaSessionUpdate = now;
+				const dur = audio.duration > 0 ? audio.duration : audioStore.duration;
+				updateMediaSessionPosition(
+					audio.currentTime,
+					dur,
+					Boolean(track.broadcastLive) || htmlAudio.isLive(dur)
+				);
+			}
+			const remaining =
+				Number.isFinite(audio.duration) && audio.duration > 0
+					? audio.duration - audio.currentTime
+					: Infinity;
+			if (
+				audioStore.autoAdvance &&
+				!track.broadcastLive &&
+				(remaining <= 25 ||
+					(Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 30))
+			) {
+				void prepareNextTrackForAutoAdvance();
+			}
 		}
 	}
 
@@ -264,14 +334,59 @@
 		return () => window.removeEventListener('audio:seek-end', onSeekEnd);
 	});
 
-	function preloadTrack(song: Track) {
-		if (!preloadAudio || preloadAudio.src === song.url) return;
+	function preloadTrackUrl(url: string, isLocal: boolean) {
+		if (!preloadAudio || !url || preloadAudio.src === url) return;
 		try {
-			preloadAudio.src = song.url;
+			if (!isLocal && !url.startsWith('blob:')) {
+				preloadAudio.crossOrigin = 'anonymous';
+			} else {
+				preloadAudio.removeAttribute('crossorigin');
+			}
+			preloadAudio.src = url;
 			preloadAudio.preload = 'auto';
 			preloadAudio.load();
 		} catch {
 			if (preloadAudio) preloadAudio.src = '';
+		}
+	}
+
+	async function prepareNextTrackForAutoAdvance() {
+		const currentKey = buildTrackKey(audioStore.currentTrack);
+		if (!currentKey) return;
+		if (preparedNext?.forTrackKey === currentKey || preparingForKey === currentKey) return;
+		preparingForKey = currentKey;
+		try {
+			const nextCandidate = await audioStore.resolveNextTrackForAutoAdvance();
+			if (preparingForKey !== currentKey || buildTrackKey(audioStore.currentTrack) !== currentKey) {
+				return;
+			}
+			if (!nextCandidate || nextCandidate.index === audioStore.currentQueueIndex) {
+				return;
+			}
+			const preparedSource = await htmlAudio.prepareTrackSource({
+				url: nextCandidate.track.url,
+				id: nextCandidate.track.id,
+				versionId: nextCandidate.track.versionId,
+				isLiveStream: Boolean(nextCandidate.track.broadcastLive)
+			});
+			if (preparingForKey !== currentKey || buildTrackKey(audioStore.currentTrack) !== currentKey) {
+				if (preparedSource.createdBlobUrl) URL.revokeObjectURL(preparedSource.createdBlobUrl);
+				return;
+			}
+			clearPreparedNext(true);
+			preparedNext = {
+				forTrackKey: currentKey,
+				queueIndex: nextCandidate.index,
+				track: nextCandidate.track,
+				resolvedUrl: preparedSource.resolvedUrl,
+				createdBlobUrl: preparedSource.createdBlobUrl,
+				isLocal: preparedSource.isLocal
+			};
+			preloadTrackUrl(preparedSource.resolvedUrl, preparedSource.isLocal);
+		} catch {
+			/* pre-resolve is best-effort; handleEnded still resolves safely */
+		} finally {
+			if (preparingForKey === currentKey) preparingForKey = null;
 		}
 	}
 
@@ -286,7 +401,7 @@
 		if (nextIdx === -1 || nextIdx >= audioStore.queue.length) return;
 		const next = audioStore.queue[nextIdx];
 		if (!next || next.id === audioStore.currentTrack?.id) return;
-		preloadTrack(next);
+		preloadTrackUrl(next.url, next.url.startsWith('blob:'));
 	}
 
 	async function retryPlayback(audio: HTMLAudioElement): Promise<boolean> {
@@ -327,13 +442,37 @@
 				['nexttrack', () => audioStore.next()],
 				[
 					'seekbackward',
-					() => audioStore.seek(audioStore.currentTime - audioStore.seekStep, false)
+					() => {
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						audioStore.seek(
+							audioStore.currentTime - audioStore.seekStep,
+							Boolean(audioStore.currentTrack?.broadcastHost)
+						);
+					}
 				],
-				['seekforward', () => audioStore.seek(audioStore.currentTime + audioStore.seekStep, false)],
+				[
+					'seekforward',
+					() => {
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						audioStore.seek(
+							audioStore.currentTime + audioStore.seekStep,
+							Boolean(audioStore.currentTrack?.broadcastHost)
+						);
+					}
+				],
 				[
 					'seekto',
 					(details) => {
-						if (details?.seekTime != null) audioStore.seek(details.seekTime, false);
+						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
+							return;
+						}
+						if (details?.seekTime != null) {
+							audioStore.seek(details.seekTime, Boolean(audioStore.currentTrack?.broadcastHost));
+						}
 					}
 				]
 			];
@@ -373,6 +512,7 @@
 		};
 
 		const handlePause = () => {
+			if (htmlAudio.getIsSwitching()) return;
 			forceTimeUpdate();
 			audioStore.isPlaying = false;
 			audioStore.isBuffering = false;
@@ -382,6 +522,7 @@
 		};
 
 		const handleError = async (e: Event) => {
+			if (htmlAudio.getIsSwitching()) return;
 			let message = 'Unknown audio error';
 			let recoverable = false;
 			if (audio.error) {
@@ -504,33 +645,116 @@
 			}
 
 			if (audioStore.sleepTimerEndOnTrack) {
+				clearPreparedNext(true);
 				audioStore.pause();
 				audioStore.cancelSleepTimer();
 				return;
 			}
 
-			if (audioStore.repeatMode === 'one' && audioStore.currentTrack) {
-				const seq = ++loadSeq;
-				const track = audioStore.currentTrack;
+			const restartCurrentTrack = () => {
 				try {
-					await htmlAudio.load({
-						url: track.url,
-						id: track.id,
-						versionId: track.versionId,
-						startTime: 0,
-						isLiveStream
-					});
-					if (seq !== loadSeq) return;
-					await htmlAudio.play();
-					audioStore.currentTime = 0;
-					audioStore.progress = 0;
-					return;
+					audio.currentTime = 0;
 				} catch {
-					if (seq !== loadSeq) return;
-					/* fall through to next */
+					/* ignore */
+				}
+				audioStore.currentTime = 0;
+				audioStore.progress = 0;
+				audioStore.isLoading = false;
+				audioStore.isBuffering = false;
+				audioStore.isPlaying = true;
+				void htmlAudio.play().catch((err) => {
+					audioStore.isPlaying = false;
+					if (err instanceof DOMException && err.name === 'NotAllowedError') {
+						audioStore.setNotice('Нажмите «Воспроизвести», чтобы продолжить');
+					}
+				});
+			};
+
+			const nextIdx = calculateNextIndex({
+				queue: audioStore.queue,
+				currentQueueIndex: audioStore.currentQueueIndex,
+				shuffleEnabled: audioStore.shuffleEnabled,
+				repeatMode: audioStore.repeatMode
+			});
+
+			if (
+				audioStore.repeatMode === 'one' ||
+				(audioStore.autoAdvance && nextIdx === audioStore.currentQueueIndex && nextIdx !== -1)
+			) {
+				if (audioStore.currentTrack) {
+					clearPreparedNext(true);
+					restartCurrentTrack();
+					return;
 				}
 			}
 
+			if (!audioStore.autoAdvance || nextIdx === -1) {
+				clearPreparedNext(true);
+				audioStore.handleTrackEnd();
+				return;
+			}
+
+			const currentKey = buildTrackKey(audioStore.currentTrack);
+			const nextTrack = audioStore.queue[nextIdx];
+			if (!nextTrack) {
+				clearPreparedNext(true);
+				audioStore.handleTrackEnd();
+				return;
+			}
+
+			const isOffline =
+				forceOffline.enabled || (typeof navigator !== 'undefined' && !navigator.onLine);
+			const readyPrepared =
+				preparedNext &&
+				preparedNext.forTrackKey === currentKey &&
+				preparedNext.queueIndex === nextIdx
+					? preparedNext
+					: null;
+
+			if (isOffline) {
+				const available =
+					readyPrepared?.isLocal ||
+					(await htmlAudio.isAudioAvailableOffline({
+						url: nextTrack.url,
+						id: nextTrack.id,
+						versionId: nextTrack.versionId
+					}));
+				if (!available) {
+					clearPreparedNext(true);
+					audioStore.isLoading = false;
+					audioStore.isPlaying = false;
+					audioStore.isBuffering = false;
+					audioStore.setNotice('Следующая глава не скачана для офлайн-прослушивания');
+					return;
+				}
+			}
+
+			if (readyPrepared) {
+				const adopted = readyPrepared;
+				preparedNext = null;
+				preparingForKey = null;
+				prevTrackKey = buildTrackKey(adopted.track);
+				lastProgressSaveTime = 0;
+				lastBroadcastProgressTime = 0;
+				htmlAudio.swapPreparedTrack({
+					resolvedUrl: adopted.resolvedUrl,
+					createdBlobUrl: adopted.createdBlobUrl,
+					startTime: adopted.track.startTime ?? 0,
+					isLiveStream: Boolean(adopted.track.broadcastLive)
+				});
+				audioStore.applyAutoAdvanceTrack(adopted.track, adopted.queueIndex);
+				void htmlAudio.play().catch((err) => {
+					audioStore.isPlaying = false;
+					if (err instanceof DOMException && err.name === 'NotAllowedError') {
+						audioStore.setNotice('Нажмите «Воспроизвести», чтобы продолжить следующую главу');
+					} else {
+						audioStore.setError(err instanceof Error ? err.message : 'Playback failed');
+					}
+				});
+				return;
+			}
+
+			clearPreparedNext(true);
 			audioStore.handleTrackEnd();
 		};
 
@@ -595,7 +819,7 @@
 			const audioDur = audio.duration || audioStore.duration || 0;
 			const isLive = htmlAudio.isLive(audioDur);
 			const startTime = isLive ? 0 : audioStore.currentTime;
-			prevTrackKey = `${track.id}::${typeof track.versionId === 'string' ? track.versionId : 'default'}`; // suppress the track-change effect on restore
+			prevTrackKey = buildTrackKey(track); // suppress the track-change effect on restore
 			try {
 				audioStore.isLoading = true;
 				await htmlAudio.load({
@@ -624,6 +848,7 @@
 		return () => {
 			loadSeq++;
 			ctrl.abort();
+			clearPreparedNext(true);
 			htmlAudio.removeEventListener('bufferUpdate', handleBufferUpdate);
 			listeningTracker.flush();
 			void historyService.flushHistoryQueue();
@@ -644,10 +869,9 @@
 	/** Load new track and play when currentTrack changes */
 	$effect(() => {
 		const track = audioStore.currentTrack;
-		const trackKey = track
-			? `${track.id}::${typeof track.versionId === 'string' ? track.versionId : 'default'}`
-			: null;
+		const trackKey = buildTrackKey(track);
 		if (!track || trackKey === prevTrackKey) return;
+		clearPreparedNext(true);
 		listeningTracker.flush();
 		void historyService.flushHistoryQueue();
 		void broadcastProgressSync.flush();
@@ -669,12 +893,22 @@
 				id: track.id,
 				versionId: track.versionId,
 				startTime,
-				isLiveStream: false
+				isLiveStream: Boolean(track.broadcastLive)
 			})
 			.then(() => {
 				if (seq !== loadSeq) return;
 				audioStore.isLoading = false;
-				if (audioStore.isPlaying) return htmlAudio.play();
+				if (audioStore.isPlaying) {
+					return htmlAudio.play().catch((err) => {
+						if (seq !== loadSeq) return;
+						audioStore.isPlaying = false;
+						if (err instanceof DOMException && err.name === 'NotAllowedError') {
+							audioStore.setNotice('Нажмите «Воспроизвести», чтобы продолжить');
+							return;
+						}
+						throw err;
+					});
+				}
 			})
 			.catch(() => {
 				if (seq !== loadSeq) return;

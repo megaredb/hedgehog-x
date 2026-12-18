@@ -11,6 +11,7 @@ import {
 	setStoredPlaybackRate,
 	getStoredAutoAdvance,
 	setStoredAutoAdvance,
+	clearAppCache,
 	SEEK_STEPS,
 	PLAYBACK_RATES,
 	SEEK_STEP_STORAGE_KEY,
@@ -33,6 +34,7 @@ import {
 describe('Settings Center Utilities & Formatters', () => {
 	const originalWindow = globalThis.window;
 	const originalLocalStorage = globalThis.localStorage;
+	const originalCaches = globalThis.caches;
 
 	// In-memory mock for localStorage in Node environment
 	class MockLocalStorage {
@@ -64,6 +66,7 @@ describe('Settings Center Utilities & Formatters', () => {
 	afterEach(() => {
 		globalThis.window = originalWindow;
 		globalThis.localStorage = originalLocalStorage;
+		globalThis.caches = originalCaches;
 	});
 
 	describe('formatBytes', () => {
@@ -288,6 +291,97 @@ describe('Settings Center Utilities & Formatters', () => {
 			assert.equal(getStoredPlaybackRate(), 1.75);
 			assert.equal(getStoredAutoAdvance(), false);
 			assert.equal(getMirrorPreference(), 'ru');
+		});
+	});
+
+	describe('clearAppCache', () => {
+		function createMockCacheStorage(initial: Record<string, Record<string, Response>>) {
+			const buckets = new Map<string, Map<string, Response>>();
+			for (const [cacheName, entries] of Object.entries(initial)) {
+				buckets.set(cacheName, new Map(Object.entries(entries)));
+			}
+
+			const cacheStorage = {
+				async open(cacheName: string) {
+					let bucket = buckets.get(cacheName);
+					if (!bucket) {
+						bucket = new Map();
+						buckets.set(cacheName, bucket);
+					}
+					return {
+						async match(request: RequestInfo | URL) {
+							const key = typeof request === 'string' ? request : String(request);
+							return bucket.get(key)?.clone();
+						},
+						async put(request: RequestInfo | URL, response: Response) {
+							const key = typeof request === 'string' ? request : String(request);
+							bucket.set(key, response);
+						},
+						async delete(request: RequestInfo | URL) {
+							const key = typeof request === 'string' ? request : String(request);
+							return bucket.delete(key);
+						}
+					};
+				},
+				async keys() {
+					return [...buckets.keys()];
+				},
+				async delete(cacheName: string) {
+					return buckets.delete(cacheName);
+				}
+			};
+
+			return { buckets, cacheStorage: cacheStorage as unknown as CacheStorage };
+		}
+
+		it('clears all caches and removes offline-last-warm without recreating offline-meta when force-offline is off', async () => {
+			const { buckets, cacheStorage } = createMockCacheStorage({
+				'pages-cache': { '/': new Response('home') },
+				'offline-meta': { '/__force-offline': new Response(JSON.stringify(false)) }
+			});
+			globalThis.caches = cacheStorage;
+			globalThis.localStorage.setItem('hedgehog:offline-last-warm', JSON.stringify({ guest: 123 }));
+
+			const res = await clearAppCache({ clearDownloads: false });
+			assert.equal(res.success, true);
+			assert.deepEqual(res.clearedCaches.sort(), ['offline-meta', 'pages-cache']);
+			assert.equal(buckets.has('pages-cache'), false);
+			assert.equal(buckets.has('offline-meta'), false);
+			assert.equal(globalThis.localStorage.getItem('hedgehog:offline-last-warm'), null);
+		});
+
+		it('preserves /__force-offline marker in offline-meta when force-offline is enabled in localStorage', async () => {
+			const { buckets, cacheStorage } = createMockCacheStorage({
+				'pages-cache': { '/': new Response('home') },
+				'offline-meta': { '/__offline-app-ready': new Response('["/"]') }
+			});
+			globalThis.caches = cacheStorage;
+			globalThis.localStorage.setItem('hedgehog:force-offline', '1');
+			globalThis.localStorage.setItem('hedgehog:offline-last-warm', JSON.stringify({ auth: 456 }));
+
+			const res = await clearAppCache({ clearDownloads: false });
+			assert.equal(res.success, true);
+			assert.equal(buckets.has('pages-cache'), false);
+			const metaBucket = buckets.get('offline-meta');
+			assert.ok(metaBucket, 'offline-meta cache should be recreated for /__force-offline');
+			const marker = metaBucket.get('/__force-offline');
+			assert.ok(marker, '/__force-offline marker should be preserved');
+			assert.equal(await marker.json(), true);
+			assert.equal(metaBucket.has('/__offline-app-ready'), false);
+			assert.equal(globalThis.localStorage.getItem('hedgehog:offline-last-warm'), null);
+		});
+
+		it('preserves /__force-offline when marker is true in offline-meta even without localStorage flag', async () => {
+			const { buckets, cacheStorage } = createMockCacheStorage({
+				'pages-auth-cache': { '/settings': new Response('settings') },
+				'offline-meta': { '/__force-offline': new Response(JSON.stringify(true)) }
+			});
+			globalThis.caches = cacheStorage;
+
+			const res = await clearAppCache({ clearDownloads: false });
+			assert.equal(res.success, true);
+			assert.equal(buckets.get('offline-meta')?.has('/__force-offline'), true);
+			assert.equal(await buckets.get('offline-meta')?.get('/__force-offline')?.json(), true);
 		});
 	});
 });

@@ -7,6 +7,7 @@
 	import { tonWalletBrand, updateTonWallet } from '$lib/client/ton-wallet-state.svelte';
 	import { linkTonWallet, type TonProofPayload } from '$lib/client/wallet-link';
 	import { toFriendlyTonAddress } from '$lib/utils/ton-address';
+	import { strings } from '$lib/constants/strings';
 
 	let { manifestUrl = '' }: { manifestUrl?: string } = $props();
 
@@ -24,11 +25,11 @@
 		const brand = tonWalletBrand(wallet.device.appName);
 		if (brand === 'walt') return 'Walt';
 		if (brand === 'telegram') return 'Telegram';
-		return wallet.device.appName || 'TON-кошелёк';
+		return wallet.device.appName || strings.support.tonWalletFallback;
 	});
 	let tonConnect = $state<TonConnectUI | null>(null);
 	let unsubscribe: (() => void) | null = null;
-	const OFFLINE_WALLET_MESSAGE = 'Для подключения кошелька нужно подключение к интернету.';
+	const OFFLINE_WALLET_MESSAGE = strings.support.tonOfflineMessage;
 
 	function manifestCandidates(): string[] {
 		const configured = manifestUrl.trim();
@@ -73,14 +74,14 @@
 				? value.message
 				: typeof value === 'string'
 					? value
-					: 'Не удалось подключить кошелёк.';
+					: strings.support.tonConnectFailed;
 		if (/manifest/i.test(message)) {
-			return 'Не удалось загрузить TON Connect manifest. Проверьте, что сайт открыт через HTTPS-прокси Tuna Desktop.';
+			return strings.support.tonManifestError;
 		}
 		if (/importing a module script|failed to fetch|networkerror|network request/i.test(message)) {
 			return OFFLINE_WALLET_MESSAGE;
 		}
-		return message || 'Не удалось подключить кошелёк.';
+		return message || strings.support.tonConnectFailed;
 	}
 
 	onMount(() => {
@@ -168,7 +169,7 @@
 			});
 			const data = (await response.json().catch(() => null)) as { nonce?: string } | null;
 			if (!response.ok || !data?.nonce) {
-				throw new Error('Не удалось получить подтверждение. Войдите и попробуйте снова.');
+				throw new Error(strings.support.tonProofSignInError);
 			}
 			tonConnect.setConnectRequestParameters({
 				state: 'ready',
@@ -243,7 +244,7 @@
 			return;
 		}
 		verified = false;
-		error = result.error ?? 'Не удалось подтвердить кошелёк';
+		error = result.error ?? strings.support.tonVerifyFailed;
 	}
 
 	async function checkVerified(next: ConnectedWallet) {
@@ -283,7 +284,7 @@
 
 <div
 	class="relative overflow-hidden rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-slate-50 p-4 shadow-[0_18px_50px_rgba(14,116,144,0.10)] dark:border-sky-400/20 dark:from-sky-950/95 dark:via-slate-950 dark:to-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
-	title="Для подключения с телефона сайт должен быть открыт по HTTPS через Tuna Desktop. При первом переходе нажмите «Посетить»."
+	title={strings.support.tonHttpsTooltip}
 >
 	<div
 		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-sky-400/15 blur-3xl dark:bg-sky-500/20"
@@ -299,7 +300,7 @@
 		{#if wallet}
 			<div class="min-w-0 flex-1">
 				<div class="flex min-w-0 items-center gap-2">
-					<h2 class="truncate text-sm font-semibold">Кошелёк подключён</h2>
+					<h2 class="truncate text-sm font-semibold">{strings.support.tonConnectedHeading}</h2>
 					<span
 						class={verified
 							? 'hidden shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:inline-flex dark:border-emerald-400/20 dark:text-emerald-400'
@@ -310,7 +311,7 @@
 								? 'h-1 w-1 rounded-full bg-emerald-500 dark:bg-emerald-400'
 								: 'h-1 w-1 rounded-full bg-amber-500 dark:bg-amber-400'}
 						></span>
-						{verified ? 'Подтверждён' : 'Не подтверждён'}
+						{verified ? strings.support.tonVerified : strings.support.tonNotVerified}
 					</span>
 				</div>
 				<p class="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
@@ -332,7 +333,7 @@
 						onclick={verifyWallet}
 					>
 						{#if verifying}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}
-						Подтвердить
+						{strings.support.tonVerifyBtn}
 					</Button>
 				{/if}
 				<Button
@@ -341,8 +342,8 @@
 					size="icon"
 					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
 					onclick={copyAddress}
-					aria-label="Копировать адрес"
-					title={copied ? 'Скопировано' : 'Копировать адрес'}
+					aria-label={strings.broadcasts.qrCopyAddressLabel}
+					title={copied ? strings.share.copied : strings.broadcasts.qrCopyAddressLabel}
 				>
 					{#if copied}<Check class="h-4 w-4" />{:else}<Copy class="h-4 w-4" />{/if}
 				</Button>
@@ -353,8 +354,8 @@
 					size="icon"
 					class="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
 					onclick={disconnect}
-					aria-label="Отключить кошелёк"
-					title="Отключить кошелёк"
+					aria-label={strings.support.tonDisconnectAria}
+					title={strings.support.tonDisconnectAria}
 				>
 					<LogOut class="h-4 w-4" />
 				</Button>
@@ -362,9 +363,11 @@
 		{:else}
 			<div class="min-w-0 flex-1">
 				<div class="flex min-w-0 items-center gap-2">
-					<h2 class="truncate text-sm font-semibold">Крипто-кошелёк</h2>
+					<h2 class="truncate text-sm font-semibold">{strings.support.tonCryptoHeading}</h2>
 				</div>
-				<p class="mt-0.5 truncate text-xs text-muted-foreground">Подключите TON-кошелёк</p>
+				<p class="mt-0.5 truncate text-xs text-muted-foreground">
+					{strings.support.tonConnectHint}
+				</p>
 			</div>
 
 			<Button
@@ -376,7 +379,7 @@
 				{#if status === 'loading' || status === 'opening'}<Loader2
 						class="h-4 w-4 animate-spin"
 					/>{/if}
-				Подключить
+				{strings.support.tonConnectBtn}
 			</Button>
 		{/if}
 	</div>

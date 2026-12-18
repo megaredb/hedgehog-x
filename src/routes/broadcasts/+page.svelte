@@ -1,11 +1,15 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { pageTitle } from '$lib/constants/brand';
-	import { untrack } from 'svelte';
+	import { strings } from '$lib/constants/strings';
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
 	import { ArrowRight, CalendarDays, Play, Radio, Users } from '@lucide/svelte';
 	import BroadcastHostPanel from '$lib/components/broadcasts/BroadcastHostPanel.svelte';
+	import { pluralRu } from '$lib/utils/plural';
+	import { formatLocalDateTime } from '$lib/utils/time';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -14,15 +18,15 @@
 	function normalizeScope(value: string | null): Scope {
 		return value === 'official' || value === 'community' ? value : 'all';
 	}
-	const initialScope = untrack(() => page.url.searchParams.get('scope'));
-	let scope = $state<Scope>(normalizeScope(initialScope));
+	let scope = $derived<Scope>(normalizeScope(page.url.searchParams.get('scope')));
 
 	function setScope(next: Scope) {
 		scope = next;
 		if (typeof window === 'undefined') return;
 		const url = new URL(window.location.href);
 		url.searchParams.set('scope', next);
-		window.history.replaceState(window.history.state, '', url);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(url, page.state);
 	}
 	const scopedBroadcasts = $derived(
 		data.broadcasts.filter((broadcast) =>
@@ -53,9 +57,9 @@
 
 	const notice = $derived(
 		page.url.searchParams.get('created')
-			? 'Трансляция создана. Она появилась в «Моих трансляциях».'
+			? strings.broadcasts.createdNotice
 			: page.url.searchParams.get('updated')
-				? 'Изменения трансляции сохранены.'
+				? strings.broadcasts.updatedNotice
 				: null
 	);
 
@@ -63,17 +67,15 @@
 		return new Date(value).toLocaleDateString('ru-RU', {
 			day: 'numeric',
 			month: 'long',
-			year: 'numeric'
+			year: 'numeric',
+			...(browser ? {} : { timeZone: 'Europe/Moscow' })
 		});
 	}
 
 	function formatDateTime(value: Date | string): string {
-		return new Date(value).toLocaleString('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
+		return formatLocalDateTime(value, {
+			style: 'long',
+			timeZone: browser ? undefined : 'Europe/Moscow'
 		});
 	}
 
@@ -81,31 +83,35 @@
 		const safe = Math.max(0, Math.floor(seconds));
 		const hours = Math.floor(safe / 3600);
 		const minutes = Math.floor((safe % 3600) / 60);
-		return hours > 0 ? hours + ' ч ' + minutes + ' мин' : minutes + ' мин';
+		return hours > 0
+			? strings.broadcasts.durationHoursMinutes(hours, minutes)
+			: strings.broadcasts.durationMinutes(minutes);
 	}
 </script>
 
-<svelte:head><title>{pageTitle('Трансляции')}</title></svelte:head>
+<svelte:head><title>{pageTitle(strings.broadcasts.pageTitle)}</title></svelte:head>
 
 {#snippet hostBadge(broadcast: (typeof data.broadcasts)[number])}
 	{#if broadcast.hostUserId}
 		<span
 			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
 		>
-			Сообщество · ведёт {broadcast.hostName ?? 'гость'}
+			{strings.broadcasts.communityHostBadge(
+				broadcast.hostName ?? strings.broadcasts.guestHostFallback
+			)}
 		</span>
 	{:else}
 		<span
 			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
 		>
-			Официальный эфир HEDGEHOG.INC
+			{strings.broadcasts.officialBadge}
 		</span>
 	{/if}
 	{#if broadcast.versionId !== 'default' && broadcast.versionTitle}
 		<span
 			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
 		>
-			Озвучка: {broadcast.versionTitle}
+			{strings.broadcasts.voiceVersionLabel(broadcast.versionTitle)}
 		</span>
 	{/if}
 {/snippet}
@@ -119,31 +125,32 @@
 				class="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-bold tracking-wide text-red-500 uppercase"
 			>
 				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span>
-				Эфиры HEDGEHOG.INC
+				{strings.broadcasts.heroBadge}
 			</div>
-			<h1 class="mt-4 text-3xl font-extrabold tracking-tight md:text-5xl">Трансляции</h1>
+			<h1 class="mt-4 text-3xl font-extrabold tracking-tight md:text-5xl">
+				{strings.broadcasts.pageTitle}
+			</h1>
 			<p class="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground md:text-base">
-				Прямые эфиры и записи с иллюстрациями по таймингу, чатом и возможностью продолжить
-				прослушивание в плеере.
+				{strings.broadcasts.heroDescription}
 			</p>
 			<div class="mt-6 flex flex-wrap gap-2">
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
 					<span class="font-bold text-foreground">{liveBroadcasts.length}</span>
-					<span class="text-muted-foreground">сейчас в эфире</span>
+					<span class="text-muted-foreground">{strings.broadcasts.statLiveNow}</span>
 				</span>
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
 					<span class="font-bold text-foreground">{scheduledBroadcasts.length}</span>
-					<span class="text-muted-foreground">запланировано</span>
+					<span class="text-muted-foreground">{strings.broadcasts.statScheduled}</span>
 				</span>
 				<span class="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
 					<span class="font-bold text-foreground">{replays.length}</span>
-					<span class="text-muted-foreground">записей</span>
+					<span class="text-muted-foreground"
+						>{pluralRu(replays.length, ...strings.broadcasts.replayForms)}</span
+					>
 				</span>
 			</div>
 		</div>
-		<Radio
-			class="pointer-events-none absolute -right-8 -bottom-12 h-56 w-56 text-foreground/[0.03]"
-		/>
+		<Radio class="pointer-events-none absolute -right-8 -bottom-12 h-56 w-56 text-foreground/3" />
 	</section>
 
 	{#if data.isAuthenticated}
@@ -159,7 +166,7 @@
 	{/if}
 
 	<div class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">
-		{#each [{ key: 'all', label: 'Все', count: data.broadcasts.length }, { key: 'official', label: 'Официальные', count: officialCount }, { key: 'community', label: 'Сообщество', count: communityCount }] as option (option.key)}
+		{#each [{ key: 'all', label: strings.broadcasts.scopeAll, count: data.broadcasts.length }, { key: 'official', label: strings.broadcasts.scopeOfficial, count: officialCount }, { key: 'community', label: strings.broadcasts.scopeCommunity, count: communityCount }] as option (option.key)}
 			<button
 				type="button"
 				class="rounded-lg px-3 py-1.5 text-xs font-medium transition {scope === option.key
@@ -177,7 +184,9 @@
 		<section class="space-y-4">
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="h-2 w-2 animate-pulse rounded-full bg-red-500"></span>
-				<h2 class="text-sm font-bold tracking-wide uppercase">Сейчас в эфире</h2>
+				<h2 class="text-sm font-bold tracking-wide uppercase">
+					{strings.broadcasts.liveSectionTitle}
+				</h2>
 				<Badge variant="outline">{liveBroadcasts.length}</Badge>
 			</div>
 
@@ -235,7 +244,7 @@
 								<span>{formatDuration(broadcast.durationSeconds)}</span>
 								<span
 									class="inline-flex items-center gap-1 font-semibold text-red-500 opacity-0 transition group-hover:opacity-100"
-									>Открыть <ArrowRight class="h-3 w-3" /></span
+									>{strings.broadcasts.openAction} <ArrowRight class="h-3 w-3" /></span
 								>
 							</div>
 						</div>
@@ -249,9 +258,11 @@
 		<section class="space-y-4">
 			<div class="flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-xl font-bold tracking-tight">Запланированные</h2>
+					<h2 class="text-xl font-bold tracking-tight">
+						{strings.broadcasts.scheduledSectionTitle}
+					</h2>
 					<p class="mt-1 text-xs text-muted-foreground">
-						Скоро в эфире. Можно открыть страницу заранее и ждать начала.
+						{strings.broadcasts.scheduledSectionDesc}
 					</p>
 				</div>
 				<Badge variant="outline">{scheduledBroadcasts.length}</Badge>
@@ -284,7 +295,8 @@
 							<span
 								class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[9px] font-bold tracking-wide text-amber-950 uppercase shadow-lg"
 							>
-								<CalendarDays class="h-3 w-3" /> Скоро
+								<CalendarDays class="h-3 w-3" />
+								{strings.broadcasts.soonBadge}
 							</span>
 							<span
 								class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-md"
@@ -301,11 +313,12 @@
 								class="mt-auto flex items-center justify-between gap-2 pt-4 text-[10px] text-muted-foreground"
 							>
 								<span class="inline-flex items-center gap-1"
-									><Users class="h-3 w-3" /> {broadcast.listeners} на странице</span
+									><Users class="h-3 w-3" />
+									{strings.broadcasts.listenersOnPage(broadcast.listeners)}</span
 								>
 								<span
 									class="inline-flex items-center gap-1 font-semibold text-amber-600 opacity-0 transition group-hover:opacity-100 dark:text-amber-400"
-									>Открыть <ArrowRight class="h-3 w-3" /></span
+									>{strings.broadcasts.openAction} <ArrowRight class="h-3 w-3" /></span
 								>
 							</div>
 						</div>
@@ -315,26 +328,20 @@
 		</section>
 	{/if}
 
-	<section class="space-y-4">
-		<div class="flex flex-wrap items-end justify-between gap-2">
-			<div>
-				<h2 class="text-xl font-bold tracking-tight">Записи эфиров</h2>
-				<p class="mt-1 text-xs text-muted-foreground">
-					Слушайте в любое время, продолжайте с любого места.
-				</p>
+	{#if replays.length > 0}
+		<section class="space-y-4">
+			<div class="flex flex-wrap items-end justify-between gap-2">
+				<div>
+					<h2 class="text-xl font-bold tracking-tight">
+						{strings.broadcasts.replaysSectionTitle}
+					</h2>
+					<p class="mt-1 text-xs text-muted-foreground">
+						{strings.broadcasts.replaysSectionDesc}
+					</p>
+				</div>
+				<Badge variant="outline">{replays.length}</Badge>
 			</div>
-			{#if replays.length > 0}<Badge variant="outline">{replays.length}</Badge>{/if}
-		</div>
 
-		{#if replays.length === 0}
-			<div class="rounded-2xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
-				<Radio class="mx-auto h-9 w-9 text-muted-foreground/50" />
-				<p class="mt-3 text-sm font-medium">Записей пока нет</p>
-				<p class="mt-1 text-xs text-muted-foreground">
-					Первая запись появится здесь после завершения эфира.
-				</p>
-			</div>
-		{:else}
 			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each replays as broadcast (broadcast.id)}
 					<a
@@ -400,13 +407,23 @@
 								>
 								<span
 									class="inline-flex items-center gap-1 font-semibold text-primary opacity-0 transition group-hover:opacity-100"
-									>Смотреть <ArrowRight class="h-3 w-3" /></span
+									>{strings.broadcasts.watchAction} <ArrowRight class="h-3 w-3" /></span
 								>
 							</div>
 						</div>
 					</a>
 				{/each}
 			</div>
-		{/if}
-	</section>
+		</section>
+	{:else if scopedBroadcasts.length === 0}
+		<div class="rounded-2xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
+			<Radio class="mx-auto h-9 w-9 text-muted-foreground/50" />
+			<p class="mt-3 text-sm font-medium">
+				{scope === 'all' ? strings.broadcasts.emptyAllTitle : strings.broadcasts.emptyScopeTitle}
+			</p>
+			<p class="mt-1 text-xs text-muted-foreground">
+				{strings.broadcasts.emptyDescription}
+			</p>
+		</div>
+	{/if}
 </div>

@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import ImageField from './ImageField.svelte';
-	import { autosave } from '$lib/actions/autosave';
+	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
+	import { dirtyForm } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminVolume } from './types';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		bookId: string;
@@ -23,8 +27,37 @@
 	let { bookId, volume = null, onSaved, onDeleted }: Props = $props();
 
 	let pending = $state(false);
+	let dirty = $state(false);
+	let justSaved = $state(false);
 	let error = $state('');
+	let confirmLeaveOpen = $state(false);
+	let pendingNavUrl = $state<string | null>(null);
+	let bypassLeaveGuard = false;
 	const isEditing = $derived(Boolean(volume));
+
+	beforeNavigate((navigation) => {
+		if (bypassLeaveGuard) {
+			bypassLeaveGuard = false;
+			return;
+		}
+		if (isEditing && dirty && !pending) {
+			navigation.cancel();
+			pendingNavUrl = navigation.to?.url.href ?? null;
+			confirmLeaveOpen = true;
+		}
+	});
+
+	async function confirmLeave() {
+		confirmLeaveOpen = false;
+		dirty = false;
+		const target = pendingNavUrl;
+		pendingNavUrl = null;
+		if (target) {
+			bypassLeaveGuard = true;
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(target);
+		}
+	}
 
 	const submit: SubmitFunction = () => {
 		pending = true;
@@ -34,23 +67,26 @@
 			if (result.type === 'success') {
 				const data = result.data as { volumeId?: string } | undefined;
 				await preserveScroll(() => update({ reset: false }));
+				dirty = false;
 				if (isEditing) {
-					adminToast.success('Том сохранён');
+					justSaved = true;
+					adminToast.success(adminStrings.volumeSaved);
 					return;
 				}
 				onSaved?.(data?.volumeId ?? volume?.id ?? '');
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				error = data?.error ?? 'Не удалось сохранить том';
+				error = data?.error ?? adminStrings.volumeSaveError;
 				adminToast.error(error);
 				await preserveScroll(() => update({ reset: false }));
 			} else {
-				error = 'Ошибка сервера. Попробуйте ещё раз.';
+				error = adminStrings.serverRetryError;
 			}
 		};
 	};
 
 	function handleDeleted() {
+		dirty = false;
 		onDeleted?.();
 	}
 
@@ -75,7 +111,13 @@
 		action="?/volumeSave"
 		enctype="multipart/form-data"
 		use:enhance={submit}
-		use:autosave={{ enabled: isEditing, delay: 1000 }}
+		use:dirtyForm={{
+			enabled: isEditing,
+			onDirtyChange: (v) => {
+				dirty = v;
+				if (v) justSaved = false;
+			}
+		}}
 		class="space-y-4"
 	>
 		<input type="hidden" name="bookId" value={bookId} />
@@ -85,99 +127,100 @@
 
 		<div class="grid gap-3 sm:grid-cols-3">
 			<div class="space-y-1.5">
-				<Label for="volume-form-number" class="text-xs">Номер тома</Label>
+				<Label for="volume-form-number" class="text-xs">{adminStrings.volumeNumberLabel}</Label>
 				<Input
 					id="volume-form-number"
 					name="volumeNumber"
 					type="number"
 					min="1"
 					defaultValue={volume?.volumeNumber ?? ''}
-					placeholder="Без номера"
+					placeholder={adminStrings.volumeNumberPlaceholder}
 					class="font-mono text-xs"
 				/>
-				<p class="text-[11px] text-muted-foreground">Оставь пустым для неофициального тома.</p>
+				<p class="text-[11px] text-muted-foreground">{adminStrings.volumeNumberHint}</p>
 			</div>
 			<div class="space-y-1.5">
-				<Label for="volume-form-sort-order" class="text-xs">Порядок сортировки</Label>
+				<Label for="volume-form-sort-order" class="text-xs"
+					>{adminStrings.volumeSortOrderLabel}</Label
+				>
 				<Input
 					id="volume-form-sort-order"
 					name="sortOrder"
 					type="number"
 					min="0"
 					defaultValue={volume?.sortOrder ?? ''}
-					placeholder="Например: 16"
+					placeholder={adminStrings.volumeSortOrderPlaceholder}
 					class="font-mono text-xs"
 				/>
 			</div>
 			<div class="space-y-1.5">
-				<Label for="volume-form-status" class="text-xs">Статус</Label>
+				<Label for="volume-form-status" class="text-xs">{adminStrings.contentStatusLabel}</Label>
 				<select
 					id="volume-form-status"
 					name="status"
 					defaultValue={volume?.status ?? 'ongoing'}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 				>
-					<option value="ongoing">Выходит</option>
-					<option value="completed">Завершён</option>
-					<option value="hiatus">Пауза</option>
-					<option value="dropped">Заморожен</option>
+					<option value="ongoing">{adminStrings.contentStatusOngoing}</option>
+					<option value="completed">{adminStrings.contentStatusCompleted}</option>
+					<option value="hiatus">{adminStrings.contentStatusHiatus}</option>
+					<option value="dropped">{adminStrings.contentStatusDropped}</option>
 				</select>
 			</div>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-title" class="text-xs">Название тома *</Label>
+			<Label for="volume-form-title" class="text-xs">{adminStrings.volumeTitleLabel}</Label>
 			<Input
 				id="volume-form-title"
 				name="title"
 				required
 				maxlength={255}
 				defaultValue={volume?.title ?? ''}
-				placeholder="Король-нежить"
+				placeholder={adminStrings.volumeTitlePlaceholder}
 			/>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-display-label" class="text-xs">
-				Отображаемое название вместо «Том N» (необязательно)
+				{adminStrings.volumeDisplayLabel}
 			</Label>
 			<Input
 				id="volume-form-display-label"
 				name="displayLabel"
 				maxlength={120}
 				defaultValue={volume?.displayLabel ?? ''}
-				placeholder="Например: Спешл, Побочная история, Бонус"
+				placeholder={adminStrings.volumeDisplayLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				Для ненумерованных томов. Номер тома при этом используется только для сортировки.
+				{adminStrings.volumeDisplayLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-badge-label" class="text-xs">
-				Дополнительная метка (необязательно)
+				{adminStrings.volumeBadgeLabel}
 			</Label>
 			<Input
 				id="volume-form-badge-label"
 				name="badgeLabel"
 				maxlength={80}
 				defaultValue={volume?.badgeLabel ?? ''}
-				placeholder="Например: Фанфик, Спецвыпуск, Бонус"
+				placeholder={adminStrings.volumeBadgeLabelPlaceholder}
 			/>
 			<p class="text-[11px] text-muted-foreground">
-				Показывается отдельным бейджем на карточке тома. Для неофициальных томов, фанфиков и
-				специальных выпусков.
+				{adminStrings.volumeBadgeLabelHint}
 			</p>
 		</div>
 
 		<div class="space-y-1.5">
-			<Label for="volume-form-description" class="text-xs">Описание</Label>
+			<Label for="volume-form-description" class="text-xs">{adminStrings.bookDescLabel}</Label>
 			<Textarea
 				id="volume-form-description"
 				name="description"
 				rows={3}
 				defaultValue={volume?.description ?? ''}
-				placeholder="Описание событий тома..."
+				placeholder={adminStrings.volumeDescPlaceholder}
 			/>
 		</div>
 
@@ -185,15 +228,20 @@
 			urlField="coverUrl"
 			value={volume?.coverUrl ?? null}
 			blurhash={volume?.blurhash}
-			label="Обложка тома"
+			label={adminStrings.volumeCoverLabel}
 			aspect="cover"
-			hint="Изображение выбирается из R2 storage."
+			hint={adminStrings.r2ImageHint}
+			defaultFolder="volumes"
+			{bookId}
+			volumeId={volume?.id ?? null}
 		/>
 
-		{#if !isEditing}
+		{#if isEditing}
+			<AdminFormSaveBar {dirty} {pending} {justSaved} />
+		{:else}
 			<div class="flex flex-wrap items-center gap-2 pt-1">
 				<Button type="submit" disabled={pending}>
-					{pending ? 'Создаём…' : 'Создать том'}
+					{pending ? adminStrings.bookCreating : adminStrings.volumeCreateBtn}
 				</Button>
 			</div>
 		{/if}
@@ -204,25 +252,41 @@
 			class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
 		>
 			<div>
-				<p class="text-sm font-medium">Удаление тома</p>
+				<p class="text-sm font-medium">{adminStrings.volumeDeleteTitle}</p>
 				<p class="mt-0.5 text-xs text-muted-foreground">
-					Вместе с томом удалятся главы, архивные версии и иллюстрации.
+					{adminStrings.volumeDeleteHint}
 				</p>
 			</div>
 			<ConfirmDeleteForm
 				id={volume?.id ?? ''}
 				action="?/volumeDelete"
-				title={'Удалить том «' + (volume?.title ?? '') + '»?'}
-				description="Все главы, версии озвучки и иллюстрации этого тома будут удалены из базы данных."
-				text="Удалить том"
+				title={adminStrings.volumeDeleteConfirmTitlePrefix +
+					(volume?.title ?? '') +
+					adminStrings.volumeDeleteConfirmTitleSuffix}
+				description={adminStrings.volumeDeleteConfirmDesc}
+				text={adminStrings.volumeDeleteBtn}
 				requireConfirmation
-				confirmationDescription="Том и все его главы, версии озвучки и иллюстрации будут удалены из базы данных."
+				confirmationDescription={adminStrings.volumeDeleteModalDesc}
 				checkboxName="deleteFiles"
-				checkboxLabel="Также удалить файлы из R2 (обложка, иллюстрации, аудио)"
-				checkboxDescription="Файлы, на которые ссылаются другие тома или главы, останутся в хранилище."
+				checkboxLabel={adminStrings.volumeDeleteFilesLabel}
+				checkboxDescription={adminStrings.volumeDeleteFilesDesc}
 				onDeleted={handleDeleted}
 				onError={handleDeleteError}
 			/>
 		</div>
 	{/if}
 </div>
+
+<ConfirmModal
+	bind:open={confirmLeaveOpen}
+	title="Есть несохранённые изменения"
+	description="Есть несохранённые изменения тома. Покинуть страницу без сохранения?"
+	confirmLabel="Покинуть страницу"
+	cancelLabel="Продолжить редактирование"
+	destructive={true}
+	onConfirm={confirmLeave}
+	onCancel={() => {
+		confirmLeaveOpen = false;
+		pendingNavUrl = null;
+	}}
+/>

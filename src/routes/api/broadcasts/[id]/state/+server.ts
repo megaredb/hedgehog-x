@@ -4,15 +4,21 @@ import {
 	activeListenerCount,
 	broadcastKind,
 	broadcastViewerParticipants,
+	canManageBroadcast,
 	canReplay,
 	getBroadcastIllustrations,
+	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
+	listActiveBroadcastMutes,
+	listDeletedMessageIds,
 	listMessages,
+	loadPinnedBroadcastMessage,
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -32,48 +38,76 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const canRevealImages = canWatch;
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || admin);
 	const chatOpen = isBroadcastChatOpen(state, now);
-	const listeners =
-		kind === 'live' || kind === 'scheduled' ? await activeListenerCount(state.id, now) : 0;
-	const participants =
-		kind === 'live' || kind === 'scheduled'
-			? await activeBroadcastParticipants(state.id, now)
-			: kind === 'published'
-				? await broadcastViewerParticipants(state.id)
-				: [];
 	const after = url.searchParams.get('after');
 	const afterId = url.searchParams.get('afterId') ?? undefined;
 	const afterDate = after ? new Date(after) : undefined;
 	const canReadChat = chatOpen;
-	const messages = canReadChat
-		? await listMessages(
-				state.id,
-				state.startedAt,
-				afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
-				currentUser.id,
-				undefined,
-				undefined,
-				afterId
-			)
-		: [];
-	const images = canRevealImages ? await getBroadcastIllustrations(state.id) : [];
+	const mayManage = canManageBroadcast(currentUser, state);
 
-	return json({
-		broadcast: {
-			...state,
-			audioUrl: canRevealAudio ? state.audioUrl : '',
-			scheduledStartAt: state.scheduledStartAt.toISOString(),
-			startedAt: state.startedAt?.toISOString() ?? null,
-			endedAt: state.endedAt?.toISOString() ?? null,
-			publishedAt: state.publishedAt?.toISOString() ?? null,
-			kind,
-			canReplay: canReplay(state)
-		},
-		messages,
-		images,
-		chatOpen,
+	const [
 		listeners,
 		participants,
-		serverNow: now.toISOString(),
-		user: { id: currentUser.id, name: currentUser.name, role: currentUser.role }
-	});
+		canManageCommunity,
+		messages,
+		images,
+		pinnedMessage,
+		myMute,
+		deletedMessageIds
+	] = await Promise.all([
+		kind === 'live' || kind === 'scheduled'
+			? activeListenerCount(state.id, now)
+			: Promise.resolve(0),
+		kind === 'live' || kind === 'scheduled'
+			? activeBroadcastParticipants(state.id, now)
+			: kind === 'published'
+				? broadcastViewerParticipants(state.id)
+				: Promise.resolve([]),
+		mayManage
+			? canManageCommunityBroadcast(currentUser.id, currentUser.role)
+			: Promise.resolve(false),
+		canReadChat
+			? listMessages(
+					state.id,
+					state.startedAt,
+					afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
+					currentUser.id,
+					undefined,
+					undefined,
+					afterId
+				)
+			: Promise.resolve([]),
+		canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
+		loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
+		getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
+		listDeletedMessageIds(state.id)
+	]);
+	const canManage = mayManage && canManageCommunity;
+	const mutedUsers = canManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
+
+	return json(
+		{
+			broadcast: {
+				...state,
+				audioUrl: canRevealAudio ? state.audioUrl : '',
+				scheduledStartAt: state.scheduledStartAt.toISOString(),
+				startedAt: state.startedAt?.toISOString() ?? null,
+				endedAt: state.endedAt?.toISOString() ?? null,
+				publishedAt: state.publishedAt?.toISOString() ?? null,
+				kind,
+				canReplay: canReplay(state)
+			},
+			messages,
+			deletedMessageIds,
+			pinnedMessage,
+			myMute,
+			mutedUsers,
+			images,
+			chatOpen,
+			listeners,
+			participants,
+			serverNow: now.toISOString(),
+			user: { id: currentUser.id, name: currentUser.name, role: currentUser.role }
+		},
+		{ headers: { 'Cache-Control': 'private, no-store' } }
+	);
 };

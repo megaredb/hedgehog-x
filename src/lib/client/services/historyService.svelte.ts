@@ -8,6 +8,7 @@ export { HISTORY_SESSION_MERGE_WINDOW_MS, shouldContinueHistorySession };
 
 const log = createLogger('HistoryService');
 const MAX_BATCH = 100;
+const ONLINE_FLUSH_DEBOUNCE_MS = 30_000;
 
 export interface RecordHistoryParams {
 	chapterId: string;
@@ -31,6 +32,7 @@ export interface RecordHistoryParams {
 class HistoryService {
 	private activeSession: OfflineHistoryEntry | null = null;
 	private flushPromise: Promise<void> | null = null;
+	private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor() {
 		if (browser && typeof window !== 'undefined') {
@@ -38,6 +40,15 @@ class HistoryService {
 				void this.flushHistoryQueue();
 			});
 		}
+	}
+
+	private scheduleFlush(): void {
+		if (!browser || typeof navigator === 'undefined' || !navigator.onLine) return;
+		if (this.flushTimer) return;
+		this.flushTimer = setTimeout(() => {
+			this.flushTimer = null;
+			void this.flushHistoryQueue();
+		}, ONLINE_FLUSH_DEBOUNCE_MS);
 	}
 
 	async recordPlayback(params: RecordHistoryParams): Promise<OfflineHistoryEntry | null> {
@@ -121,12 +132,17 @@ class HistoryService {
 					ownerUserId
 				});
 			}
+			if (ownerUserId) this.scheduleFlush();
 		}
 
 		return entry;
 	}
 
 	async flushHistoryQueue(fetchFn: typeof fetch = fetch): Promise<void> {
+		if (this.flushTimer) {
+			clearTimeout(this.flushTimer);
+			this.flushTimer = null;
+		}
 		if (!browser || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
 		if (this.flushPromise) return this.flushPromise;
 
@@ -190,6 +206,10 @@ class HistoryService {
 	}
 
 	resetActiveSession(): void {
+		if (this.flushTimer) {
+			clearTimeout(this.flushTimer);
+			this.flushTimer = null;
+		}
 		this.activeSession = null;
 	}
 }

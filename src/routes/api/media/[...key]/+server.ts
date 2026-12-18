@@ -13,10 +13,9 @@ const MAX_CACHE_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_CACHE_TOTAL_BYTES = Number(process.env.MEDIA_CACHE_MAX_BYTES ?? 100 * 1024 * 1024);
 
 const MAX_MEDIA_KEY_LENGTH = 2048;
-const VARIANT_WIDTHS = new Set([640, 960, 1440, 1920]);
+const VARIANT_WIDTHS = new Set([320, 480, 640, 960, 1440, 1920]);
 const VARIANT_FORMATS = new Set(['avif', 'webp']);
 const VARIANT_QUALITY = { avif: 55, webp: 78 } as const;
-const VARIANT_KEY_PREFIX = 'home/';
 
 const ALLOWED_IMAGE_MIME = new Set([
 	'image/webp',
@@ -302,7 +301,7 @@ async function cacheImage(key: string, bytes: Uint8Array): Promise<void> {
 	}
 }
 
-const VARIANT_EXT = /.(?:webp|png|jpe?g|avif)$/i;
+const VARIANT_EXT = /\.(?:webp|png|jpe?g|avif)$/i;
 
 function variantCachePath(key: string, width: number, format: string): string {
 	return path.join(CACHE_DIR, 'variants', key, String(width) + '.' + format);
@@ -326,8 +325,8 @@ async function serveImageVariant(
 	width: number,
 	format: 'avif' | 'webp'
 ): Promise<Response> {
-	if (!key.startsWith(VARIANT_KEY_PREFIX) || !VARIANT_EXT.test(key)) {
-		throw error(400, 'Variants are only available for home images');
+	if (!VARIANT_EXT.test(key)) {
+		throw error(400, 'Image variants are only supported for raster images');
 	}
 	if (!VARIANT_WIDTHS.has(width) || !VARIANT_FORMATS.has(format)) {
 		throw error(400, 'Unsupported image variant');
@@ -357,9 +356,32 @@ async function serveImageVariant(
 		}
 	}
 	if (!source) {
-		const object = await getMediaObject(key);
-		if (!object?.Body) throw error(404, 'Not found');
-		source = await object.Body.transformToByteArray();
+		let fetchedFromR2 = false;
+		try {
+			const object = await getMediaObject(key);
+			if (object?.Body) {
+				source = await object.Body.transformToByteArray();
+				fetchedFromR2 = true;
+			}
+		} catch {
+			// Fall back to direct CDN if R2 read misses or errors
+		}
+		if (!fetchedFromR2) {
+			const mediaSettings = await loadMediaSettings();
+			const fallbackUrl = directMediaUrl(mediaSettings, key);
+			if (fallbackUrl) {
+				try {
+					const res = await fetch(fallbackUrl, { signal: AbortSignal.timeout(8000) });
+					if (res.ok) {
+						const buf = new Uint8Array(await res.arrayBuffer());
+						if (buf.byteLength > 0) source = buf;
+					}
+				} catch {
+					// Ignore CDN fallback error
+				}
+			}
+		}
+		if (!source) throw error(404, 'Not found');
 	}
 	if (source.byteLength > MAX_CACHE_FILE_BYTES) throw error(413, 'Image too large');
 

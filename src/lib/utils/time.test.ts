@@ -1,35 +1,41 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-	formatDuration,
-	formatMoscowDateTime,
-	formatMoscowLocalDateTimeInput,
-	parseMoscowLocalDateTime
-} from './time';
+import { describe, it } from 'node:test';
+import { formatDuration, formatRelativeTime, parseTimecode } from './time';
 
-test('parses datetime-local values as Moscow time', () => {
-	assert.equal(
-		parseMoscowLocalDateTime('2026-11-27T22:10')?.toISOString(),
-		'2026-11-27T19:10:00.000Z'
-	);
-	assert.equal(
-		parseMoscowLocalDateTime('2026-01-01T00:30')?.toISOString(),
-		'2025-12-31T21:30:00.000Z'
-	);
-	assert.equal(parseMoscowLocalDateTime('2026-02-30T12:00'), null);
-	assert.equal(parseMoscowLocalDateTime('not-a-date'), null);
+describe('formatRelativeTime', () => {
+	const now = new Date('2026-12-16T12:00:00Z');
+
+	it('formats recent seconds, minutes, hours and days in Russian', () => {
+		assert.equal(formatRelativeTime(new Date('2026-12-16T11:59:30Z'), now), 'только что');
+		assert.equal(formatRelativeTime(new Date('2026-12-16T11:55:00Z'), now), '5 мин назад');
+		assert.equal(formatRelativeTime(new Date('2026-12-16T09:00:00Z'), now), '3 ч назад');
+		assert.equal(formatRelativeTime(new Date('2026-12-14T12:00:00Z'), now), '2 дн назад');
+	});
+
+	it('formats dates older than a week and handles invalid inputs', () => {
+		assert.equal(formatRelativeTime(new Date('2026-12-01T12:00:00Z'), now), '01.12');
+		assert.equal(formatRelativeTime(new Date('2025-12-01T12:00:00Z'), now), '01.12.2025');
+		assert.equal(formatRelativeTime('invalid', now), '—');
+	});
 });
 
-test('formats Moscow datetime-local input and admin display', () => {
-	assert.equal(formatMoscowLocalDateTimeInput('2026-11-27T19:10:00.000Z'), '2026-11-27T22:10');
-	assert.match(formatMoscowDateTime('2026-11-27T19:10:00.000Z'), /22:10/);
-});
+describe('formatDuration and parseTimecode', () => {
+	it('formats and parses hours, minutes and seconds cleanly', () => {
+		assert.equal(formatDuration(3930), '1:05:30');
+		assert.equal(formatDuration(5400), '1:30:00');
+		assert.equal(formatDuration(330), '5:30');
+		assert.equal(parseTimecode('1:05:30'), 3930);
+		assert.equal(parseTimecode('2:00:05'), 7205);
+		assert.equal(parseTimecode('5:30'), 330);
+		assert.equal(parseTimecode('90:00'), 5400);
+		assert.equal(parseTimecode('45'), 45);
+	});
 
-test('formatDuration uses hours when needed', () => {
-	assert.equal(formatDuration(38), '0:38');
-	assert.equal(formatDuration(128), '2:08');
-	assert.equal(formatDuration(7680), '2:08:00');
-	assert.equal(formatDuration(7718), '2:08:38');
-	assert.equal(formatDuration(0), '0:00');
-	assert.equal(formatDuration(-1), '0:00');
+	it('rejects incomplete or invalid timecodes', () => {
+		assert.equal(parseTimecode(''), null);
+		assert.equal(parseTimecode('1:05:'), null);
+		assert.equal(parseTimecode('-5'), null);
+		assert.equal(parseTimecode('1:2:3:4'), null);
+		assert.equal(parseTimecode('abc'), null);
+	});
 });

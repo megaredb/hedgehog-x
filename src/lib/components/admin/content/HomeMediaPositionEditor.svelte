@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { notifyAutosave } from '$lib/actions/autosave';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		imageUrl: string | null;
@@ -28,6 +30,7 @@
 		videoLandscapeY = 50
 	}: Props = $props();
 
+	let rootEl = $state<HTMLElement | null>(null);
 	let orientation = $state<'portrait' | 'landscape'>('portrait');
 	let imagePX = $state(untrack(() => imagePortraitX));
 	let imagePY = $state(untrack(() => imagePortraitY));
@@ -110,6 +113,7 @@
 			} catch {
 				/* noop */
 			}
+			notifyAutosave(frame);
 		};
 		frame.setPointerCapture(event.pointerId);
 		frame.addEventListener('pointermove', onMove);
@@ -123,6 +127,7 @@
 		videoPY = imagePY;
 		videoLX = imageLX;
 		videoLY = imageLY;
+		notifyAutosave(rootEl);
 	}
 
 	function resetToCenter(): void {
@@ -134,15 +139,16 @@
 		videoPY = 50;
 		videoLX = 50;
 		videoLY = 50;
+		notifyAutosave(rootEl);
 	}
 </script>
 
-<div class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
+<div bind:this={rootEl} class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<p class="text-xs font-medium">Рамка фона на мобильном</p>
+			<p class="text-xs font-medium">{adminStrings.homeMediaMobileFrameTitle}</p>
 			<p class="text-[11px] text-muted-foreground">
-				Перетаскивай кадр внутри рамки. Desktop не затрагивается.
+				{adminStrings.homeMediaMobileFrameHint}
 			</p>
 		</div>
 		<div class="flex gap-1 rounded-md border border-border/50 bg-muted/40 p-0.5">
@@ -151,24 +157,24 @@
 				class="rounded px-2 py-1 text-[11px] {orientation === 'portrait'
 					? 'bg-background text-foreground shadow-sm'
 					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'portrait')}>Портрет</button
+				onclick={() => (orientation = 'portrait')}>{adminStrings.homeMediaPortrait}</button
 			>
 			<button
 				type="button"
 				class="rounded px-2 py-1 text-[11px] {orientation === 'landscape'
 					? 'bg-background text-foreground shadow-sm'
 					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'landscape')}>Ландшафт</button
+				onclick={() => (orientation = 'landscape')}>{adminStrings.homeMediaLandscape}</button
 			>
 		</div>
 	</div>
 
 	<div class="grid grid-cols-2 gap-3">
 		<div class="space-y-1">
-			<p class="text-[11px] font-medium">Изображение</p>
+			<p class="text-[11px] font-medium">{adminStrings.homeMediaImageLabel}</p>
 			<div
 				role="group"
-				aria-label="Перетаскивание кадра изображения"
+				aria-label={adminStrings.homeMediaImageDragAria}
 				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
 				'portrait'
 					? 'aspect-[9/16] max-w-[150px]'
@@ -187,7 +193,7 @@
 					<div
 						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
 					>
-						Сначала загрузи изображение
+						{adminStrings.homeMediaUploadImageFirst}
 					</div>
 				{/if}
 			</div>
@@ -196,10 +202,10 @@
 			</p>
 		</div>
 		<div class="space-y-1">
-			<p class="text-[11px] font-medium">Видео</p>
+			<p class="text-[11px] font-medium">{adminStrings.homeMediaVideoLabel}</p>
 			<div
 				role="group"
-				aria-label="Перетаскивание кадра видео"
+				aria-label={adminStrings.homeMediaVideoDragAria}
 				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
 				'portrait'
 					? 'aspect-[9/16] max-w-[150px]'
@@ -221,7 +227,7 @@
 					<div
 						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
 					>
-						Сначала загрузи видео
+						{adminStrings.homeMediaUploadVideoFirst}
 					</div>
 				{/if}
 			</div>
@@ -233,9 +239,10 @@
 
 	<div class="flex flex-wrap items-center gap-2">
 		<Button type="button" size="sm" variant="outline" onclick={fitVideoToImage}
-			>Подогнать видео под изображение</Button
+			>{adminStrings.homeMediaFitVideoBtn}</Button
 		>
-		<Button type="button" size="sm" variant="ghost" onclick={resetToCenter}>Сбросить в центр</Button
+		<Button type="button" size="sm" variant="ghost" onclick={resetToCenter}
+			>{adminStrings.homeMediaResetCenterBtn}</Button
 		>
 	</div>
 

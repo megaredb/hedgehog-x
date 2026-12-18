@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
@@ -64,38 +65,43 @@
 		switch (event.type) {
 			case 'grant':
 				return event.afterLifetime
-					? 'Выдана вечная подписка'
-					: 'Начислено ' + (event.days ?? 0) + ' ' + pluralDays(event.days ?? 0);
+					? strings.subscription.eventGrantLifetime
+					: strings.subscription.eventGrantDays(event.days ?? 0, pluralDays(event.days ?? 0));
 			case 'donation':
 				return (
-					'Донат' + (event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
+					strings.subscription.eventDonation +
+					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
 			case 'balance_charge':
 				return (
-					'Списание за день' +
+					strings.subscription.eventBalanceCharge +
 					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
 			case 'balance_credit':
 				return (
-					'Пополнение баланса' +
+					strings.subscription.eventBalanceCredit +
 					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
 			case 'revoke':
-				return 'Подписка приостановлена администратором';
+				return strings.subscription.eventRevoke;
 			case 'restore':
-				return 'Подписка восстановлена администратором';
+				return strings.subscription.eventRestore;
 			case 'set_expiry':
-				return 'Изменена дата окончания';
+				return strings.subscription.eventSetExpiry;
 			case 'block':
-				return 'Подписка заблокирована';
+				return strings.subscription.eventBlock;
 			case 'unblock':
-				return 'Подписка разблокирована';
+				return strings.subscription.eventUnblock;
 			case 'source_activate':
-				return event.source === 'telegram' ? 'Подтверждён Telegram' : 'Подтверждён Discord';
+				return event.source === 'telegram'
+					? strings.subscription.eventSourceActivateTg
+					: strings.subscription.eventSourceActivateDc;
 			case 'source_deactivate':
-				return event.source === 'telegram' ? 'Снят Telegram' : 'Снят Discord';
+				return event.source === 'telegram'
+					? strings.subscription.eventSourceDeactivateTg
+					: strings.subscription.eventSourceDeactivateDc;
 			case 'price_recalc':
-				return 'Пересчитана цена подписки';
+				return strings.subscription.eventPriceRecalc;
 			default:
 				return event.type;
 		}
@@ -109,14 +115,14 @@
 	);
 	const statusTitle = $derived(
 		data.summary.blocked
-			? 'Подписка заблокирована'
+			? strings.subscription.statusBlocked
 			: data.summary.revoked
-				? 'Подписка приостановлена'
+				? strings.subscription.statusRevoked
 				: data.summary.isLifetime
-					? 'Вечная подписка'
+					? strings.subscription.statusLifetime
 					: data.summary.active
-						? 'Подписка активна'
-						: 'Подписка не активна'
+						? strings.subscription.statusActive
+						: strings.subscription.statusInactive
 	);
 	const donationEvents = $derived(data.events.filter((event) => event.type === 'donation'));
 	const recentDonations = $derived(donationEvents.slice(0, 10));
@@ -134,33 +140,33 @@
 	let historySource = $state('all');
 
 	const donationSortOptions = [
-		{ value: 'new', label: 'Сначала новые' },
-		{ value: 'old', label: 'Сначала старые' },
-		{ value: 'amount_desc', label: 'Сумма: по убыванию' },
-		{ value: 'amount_asc', label: 'Сумма: по возрастанию' }
+		{ value: 'new', label: strings.subscription.sortNew },
+		{ value: 'old', label: strings.subscription.sortOld },
+		{ value: 'amount_desc', label: strings.subscription.sortAmountDesc },
+		{ value: 'amount_asc', label: strings.subscription.sortAmountAsc }
 	];
 	const donationSourceOptions = [
-		{ value: 'all', label: 'Все источники' },
-		{ value: 'sber', label: 'Сбербанк' },
-		{ value: 'manual', label: 'Администратор' },
-		{ value: 'ton', label: 'Криптовалюта (TON)' },
+		{ value: 'all', label: strings.subscription.sourceAll },
+		{ value: 'sber', label: strings.subscription.sourceSber },
+		{ value: 'manual', label: strings.subscription.sourceManual },
+		{ value: 'ton', label: strings.subscription.sourceTon },
 		{ value: 'stars', label: 'Telegram Stars' },
 		{ value: 'boosty', label: 'Boosty' }
 	];
 	const historySortOptions = [
-		{ value: 'new', label: 'Сначала новые' },
-		{ value: 'old', label: 'Сначала старые' }
+		{ value: 'new', label: strings.subscription.sortNew },
+		{ value: 'old', label: strings.subscription.sortOld }
 	];
 	const historySourceOptions = [
-		{ value: 'all', label: 'Все источники' },
-		{ value: 'sber', label: 'Сбербанк' },
-		{ value: 'manual', label: 'Администратор' },
-		{ value: 'ton', label: 'Криптовалюта (TON)' },
+		{ value: 'all', label: strings.subscription.sourceAll },
+		{ value: 'sber', label: strings.subscription.sourceSber },
+		{ value: 'manual', label: strings.subscription.sourceManual },
+		{ value: 'ton', label: strings.subscription.sourceTon },
 		{ value: 'stars', label: 'Telegram Stars' },
 		{ value: 'boosty', label: 'Boosty' },
 		{ value: 'telegram', label: 'Telegram' },
 		{ value: 'discord', label: 'Discord' },
-		{ value: 'balance', label: 'Баланс' }
+		{ value: 'balance', label: strings.subscription.sourceBalance }
 	];
 
 	function sourceKey(event: (typeof data.events)[number]): string {
@@ -216,51 +222,58 @@
 	const lastExpiredAt = $derived(data.summary.expiredAt ?? data.lastExpiresAt);
 	const statusText = $derived(
 		data.summary.blocked
-			? data.summary.blockedReason || 'Доступ приостановлен администратором.'
+			? data.summary.blockedReason || strings.subscription.statusBlockedTextFallback
 			: data.summary.revoked
 				? data.summary.revokedDaysLeft != null
-					? 'Подписка приостановлена администратором. Осталось ' +
-						data.summary.revokedDaysLeft +
-						' ' +
-						pluralDays(data.summary.revokedDaysLeft) +
-						' — они сохранятся до восстановления.'
-					: 'Подписка приостановлена администратором. Остаток дней сохранится до восстановления.'
+					? strings.subscription.statusRevokedWithDays(
+							data.summary.revokedDaysLeft,
+							pluralDays(data.summary.revokedDaysLeft)
+						)
+					: strings.subscription.statusRevokedNoDays
 				: data.summary.isLifetime
-					? 'Выдана навсегда. Спасибо, что поддерживаете проект.'
+					? strings.subscription.statusLifetimeText
 					: data.summary.expiresAt
-						? 'Подписка от администратора действует до ' +
-							formatDate(data.summary.expiresAt) +
+						? strings.subscription.statusAdminUntil(formatDate(data.summary.expiresAt)) +
 							(data.summary.daysLeft != null
-								? ' · осталось ' + data.summary.daysLeft + ' ' + pluralDays(data.summary.daysLeft)
+								? strings.subscription.statusDaysLeftSuffix(
+										data.summary.daysLeft,
+										pluralDays(data.summary.daysLeft)
+									)
 								: '')
 						: lastExpiredAt
-							? 'Подписка истекла ' + formatDateTime(lastExpiredAt) + '.'
+							? strings.subscription.statusExpiredAt(formatDateTime(lastExpiredAt))
 							: data.summary.boostyActive
-								? 'Доступ действует, пока активна подписка Boosty.'
-								: 'Оформите Boosty или попросите администратора начислить дни.'
+								? strings.subscription.statusBoostyActive
+								: strings.subscription.statusInactiveHint
 	);
 </script>
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
-	<title>{pageTitle(data.isGuest ? 'Подписка' : 'Моя подписка')}</title>
+	<title
+		>{pageTitle(
+			data.isGuest ? strings.subscription.guestTitle : strings.subscription.myTitle
+		)}</title
+	>
 </svelte:head>
 
 <div class="layout-content space-y-6 py-6">
 	{#if data.isGuest}
 		<header class="max-w-3xl">
 			<Badge variant="outline" class="mb-3 gap-1.5">
-				<Crown class="h-3.5 w-3.5" /> HEDGEHOG.INC · Premium
+				<Crown class="h-3.5 w-3.5" />
+				{strings.subscription.premiumBadge}
 			</Badge>
-			<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">Подписка</h1>
+			<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+				{strings.subscription.guestTitle}
+			</h1>
 			<p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-				Закрытое сообщество, собственные трансляции и закладки — в одном аккаунте. Подписка также
-				помогает оплачивать озвучку и новые главы.
+				{strings.subscription.guestIntro}
 			</p>
 		</header>
 
 		<Card
-			class="overflow-hidden border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-card to-card"
+			class="overflow-hidden border-amber-500/20 bg-linear-to-br from-amber-500/10 via-card to-card"
 		>
 			<CardContent class="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 				<div>
@@ -270,14 +283,15 @@
 						>
 							<Crown class="h-4 w-4" /> Premium
 						</span>
-						<Badge variant="outline" class="text-[10px]">{data.price} ₽ / день</Badge>
+						<Badge variant="outline" class="text-[10px]"
+							>{strings.subscription.pricePerDay(data.price)}</Badge
+						>
 					</div>
 					<h2 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
-						Больше возможностей — без привязки к способу входа
+						{strings.subscription.guestHeroTitle}
 					</h2>
 					<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-						Оформите Boosty или разовый донат. Доступ привязан к аккаунту: Telegram и Discord можно
-						подключить в профиле.
+						{strings.subscription.guestHeroDesc}
 					</p>
 				</div>
 				<div class="flex flex-col gap-2 sm:flex-row md:flex-col">
@@ -286,7 +300,7 @@
 						class="gap-2"
 						href={`${resolve('/auth')}?from=${encodeURIComponent('/subscription')}`}
 					>
-						Войти и оформить
+						{strings.subscription.signInAndSubscribe}
 						<ArrowUpRight class="h-4 w-4" />
 					</Button>
 					<Button
@@ -296,7 +310,7 @@
 						target="_blank"
 						rel="noreferrer"
 					>
-						Открыть Boosty
+						{strings.subscription.openBoosty}
 					</Button>
 				</div>
 			</CardContent>
@@ -305,65 +319,69 @@
 		<section>
 			<div class="mb-3 flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-lg font-bold tracking-tight">Что входит</h2>
-					<p class="text-xs text-muted-foreground">Возможности для активной подписки.</p>
+					<h2 class="text-lg font-bold tracking-tight">
+						{strings.subscription.whatsIncludedTitle}
+					</h2>
+					<p class="text-xs text-muted-foreground">{strings.subscription.whatsIncludedDesc}</p>
 				</div>
-				<span class="text-[10px] text-muted-foreground">5 возможностей</span>
+				<span class="text-[10px] text-muted-foreground"
+					>{strings.subscription.whatsIncludedCount}</span
+				>
 			</div>
 			<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-				<div class="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-4">
+				<div class="rounded-xl border border-sky-500/20 bg-sky-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
 					>
 						<MessageCircle class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Закрытая Telegram-группа</p>
+					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkTelegramTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Инвайт приходит от @boosty_to_bot после привязки Telegram к Boosty.
+						{strings.subscription.perkTelegramDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-4">
+				<div class="rounded-xl border border-violet-500/20 bg-violet-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
 					>
 						<DiscordIcon class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Роль в Discord</p>
+					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkDiscordTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Роль «Boosty · Подписчик» на сервере HEDGEHOG.INC выдаётся автоматически.
+						{strings.subscription.perkDiscordDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4">
+				<div class="rounded-xl border border-amber-500/20 bg-amber-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
 					>
 						<Crown class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Бейдж подписчика</p>
+					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBadgeTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Отображается в профиле и рядом с именем, виден другим пользователям.
+						{strings.subscription.perkBadgeDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 					>
 						<Radio class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Создание трансляций</p>
+					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBroadcastsTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Собственные эфиры и записи с чатом и иллюстрациями по таймкоду.
+						{strings.subscription.perkBroadcastsDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-rose-500/20 bg-rose-500/[0.04] p-4">
+				<div class="rounded-xl border border-rose-500/20 bg-rose-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
 					>
 						<Bookmark class="h-4 w-4" />
 					</div>
-					<p class="mt-3 text-sm font-semibold">Закладки</p>
+					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBookmarksTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						Можно делиться закладками и сохранять их в профиле.
+						{strings.subscription.perkBookmarksDesc}
 					</p>
 				</div>
 			</div>
@@ -372,27 +390,29 @@
 		<Card class="border-border/60">
 			<CardContent class="grid gap-5 p-5 sm:p-6 md:grid-cols-2">
 				<div>
-					<h2 class="text-sm font-bold">Как получить доступ</h2>
+					<h2 class="text-sm font-bold">{strings.subscription.howToGetAccessTitle}</h2>
 					<ol class="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
-						<li class="flex gap-2"><span class="text-foreground">1.</span> Войдите в аккаунт.</li>
 						<li class="flex gap-2">
-							<span class="text-foreground">2.</span> Оформите Boosty или разовый донат от {data.price}
-							₽.
+							<span class="text-foreground">1.</span>
+							{strings.subscription.howToStep1}
 						</li>
 						<li class="flex gap-2">
-							<span class="text-foreground">3.</span> Привяжите Telegram/Discord в профиле, если хотите
-							получать роли и инвайты.
+							<span class="text-foreground">2.</span>
+							{strings.subscription.howToStep2(data.price)}
+						</li>
+						<li class="flex gap-2">
+							<span class="text-foreground">3.</span>
+							{strings.subscription.howToStep3}
 						</li>
 					</ol>
 				</div>
 				<div class="rounded-xl border border-border/50 bg-muted/20 p-4">
-					<p class="text-xs font-semibold">Разовый донат</p>
+					<p class="text-xs font-semibold">{strings.subscription.oneTimeDonationTitle}</p>
 					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-						{data.price} ₽ = 1 день подписки. После перевода администратор начислит дни; цена дня фиксируется
-						на момент доната.
+						{strings.subscription.oneTimeDonationGuestDesc(data.price)}
 					</p>
 					<Button href={resolve('/support')} variant="outline" size="sm" class="mt-3 gap-1">
-						Поддержать проект
+						{strings.subscription.supportProjectBtn}
 						<Heart class="h-3.5 w-3.5" />
 					</Button>
 				</div>
@@ -400,14 +420,13 @@
 		</Card>
 
 		<p class="text-xs text-muted-foreground">
-			Подписка привязана к аккаунту, а не к способу входа. После входа Telegram и Discord можно
-			привязать в профиле.
+			{strings.subscription.accountBindingFootnote}
 		</p>
 	{:else}
 		<header>
-			<h1 class="text-2xl font-bold tracking-tight">Моя подписка</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{strings.subscription.myTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Статус, источники и история. Проверка занимает пару секунд.
+				{strings.subscription.mySubtitle}
 			</p>
 		</header>
 
@@ -423,7 +442,7 @@
 				class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
 				role="status"
 			>
-				{form.message ?? 'Готово'}
+				{form.message ?? strings.subscription.doneFallback}
 			</div>
 		{/if}
 
@@ -437,12 +456,12 @@
 							<Bell class="mt-0.5 h-4 w-4 shrink-0" />
 							<div>
 								<p class="font-semibold">
-									Цена дня изменилась: {notice.oldPrice} → {notice.newPrice} ₽
+									{strings.subscription.priceChangedTitle(notice.oldPrice, notice.newPrice)}
 								</p>
 								<p class="mt-1 text-xs opacity-90">
 									{notice.scope === 'all'
-										? 'Оставшийся срок подписки от администратора пересчитан по новой цене. Lifetime не меняется.'
-										: 'Ранее выданные дни и донаты сохранены по прежней цене. Новые донаты считаются по новой.'}
+										? strings.subscription.priceChangedAllScope
+										: strings.subscription.priceChangedNewScope}
 								</p>
 							</div>
 						</div>
@@ -453,7 +472,7 @@
 								variant="ghost"
 								size="sm"
 								class="shrink-0 text-amber-900 hover:bg-amber-500/10 dark:text-amber-100"
-								>Закрыть</Button
+								>{strings.common.close}</Button
 							>
 						</form>
 					</div>
@@ -466,12 +485,12 @@
 				class="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
 			>
 				<Lock class="mt-0.5 h-4 w-4 shrink-0" />
-				{data.summary.blockedReason || 'Доступ к подписке приостановлен администратором.'}
+				{data.summary.blockedReason || strings.subscription.blockedFallback}
 			</div>
 		{/if}
 
 		<Card
-			class="overflow-hidden border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-background to-amber-500/10"
+			class="overflow-hidden border-emerald-500/20 bg-linear-to-br from-emerald-500/10 via-background to-amber-500/10"
 		>
 			<CardContent class="p-5 sm:p-6">
 				<div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -484,7 +503,7 @@
 									? 'bg-emerald-500'
 									: 'bg-muted-foreground'}"
 							></span>
-							Статус подписки
+							{strings.subscription.statusLabel}
 						</div>
 						<h2
 							class="mt-2 flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl"
@@ -499,27 +518,30 @@
 							<div
 								class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
 							>
-								Для следующего дня нужно <strong>{data.price} ₽</strong>, не хватает
+								{strings.subscription.needForNextDayPrefix} <strong>{data.price} ₽</strong>{strings
+									.subscription.needForNextDayMissing}
 								<strong>{(data.price - data.balanceRub).toLocaleString('ru-RU')} ₽</strong>.
 							</div>
 						{/if}
 						<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
 							<span
-								>Баланс: <strong class="text-foreground"
-									>{data.balanceRub.toLocaleString('ru-RU')} ₽</strong
+								>{strings.subscription.balanceLabel}
+								<strong class="text-foreground">{data.balanceRub.toLocaleString('ru-RU')} ₽</strong
 								></span
 							>
 							<span
-								>Пожертвовано: <strong class="text-foreground"
+								>{strings.subscription.donatedLabel}
+								<strong class="text-foreground"
 									>{data.donations.totalRub.toLocaleString('ru-RU')} ₽</strong
 								></span
 							>
 							<span
-								>Донатов: <strong class="text-foreground">{data.donations.donationsCount}</strong
-								></span
+								>{strings.subscription.donationsCountLabel}
+								<strong class="text-foreground">{data.donations.donationsCount}</strong></span
 							>
 							{#if data.donations.lastDonationAt}<span
-									>Последний: <strong class="text-foreground"
+									>{strings.subscription.lastDonationLabel}
+									<strong class="text-foreground"
 										>{formatDateTime(data.donations.lastDonationAt)}</strong
 									></span
 								>{/if}
@@ -532,14 +554,14 @@
 									><DiscordIcon class="h-3 w-3" />Boosty · Discord</Badge
 								>{/if}
 							{#if data.summary.expiresAt}<Badge variant="outline" class="gap-1 text-[10px]"
-									><Gift class="h-3 w-3" />Администратором</Badge
+									><Gift class="h-3 w-3" />{strings.subscription.sourceAdminBadge}</Badge
 								>{/if}
 							{#if data.summary.isLifetime}<Badge variant="outline" class="gap-1 text-[10px]"
-									><InfinityIcon class="h-3 w-3" />Вечная</Badge
+									><InfinityIcon class="h-3 w-3" />{strings.subscription.sourceLifetimeBadge}</Badge
 								>{/if}
 							{#if !data.summary.boostyActive && !data.summary.expiresAt && !data.summary.isLifetime}<Badge
 									variant="outline"
-									class="gap-1 text-[10px]">Нет активных источников</Badge
+									class="gap-1 text-[10px]">{strings.subscription.noActiveSourcesBadge}</Badge
 								>{/if}
 						</div>
 					</div>
@@ -574,7 +596,9 @@
 					>
 						<Button type="submit" variant="outline" size="sm" disabled={checking} class="gap-1">
 							<RefreshCw class="h-3.5 w-3.5 {checking ? 'animate-spin' : ''}" />
-							{checking ? 'Проверяем…' : 'Проверить статус'}
+							{checking
+								? strings.subscription.checkingEllipsis
+								: strings.subscription.checkStatusBtn}
 						</Button>
 					</form>
 					<Button
@@ -584,13 +608,15 @@
 						size="sm"
 						class="gap-1"
 					>
-						Оформить на Boosty<ArrowUpRight class="h-3.5 w-3.5" />
+						{strings.subscription.subscribeBoostyBtn}<ArrowUpRight class="h-3.5 w-3.5" />
 					</Button>
 					<Button href={resolve('/support')} variant="ghost" size="sm" class="gap-1"
-						>Поддержать проект<Heart class="h-3.5 w-3.5" /></Button
+						>{strings.subscription.supportProjectBtn}<Heart class="h-3.5 w-3.5" /></Button
 					>
 					<span class="ml-auto text-[10px] text-muted-foreground">
-						{checkedAt ? 'Проверено ' + formatDateTime(checkedAt) : 'Проверка ещё не выполнялась'}
+						{checkedAt
+							? strings.subscription.checkedAtLabel(formatDateTime(checkedAt))
+							: strings.subscription.neverCheckedLabel}
 					</span>
 				</div>
 			</CardContent>
@@ -600,7 +626,7 @@
 			<div class="min-w-0 space-y-4">
 				<Card class="overflow-hidden border-border/60 pt-0">
 					<CardHeader
-						class="flex flex-row items-center gap-4 border-b border-border/50 bg-gradient-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
+						class="flex flex-row items-center gap-4 border-b border-border/50 bg-linear-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
 					>
 						<div
 							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
@@ -609,17 +635,17 @@
 						</div>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
-								<CardTitle class="text-base">Что даёт подписка</CardTitle>
+								<CardTitle class="text-base">{strings.subscription.whatSubGivesTitle}</CardTitle>
 								<Badge variant="outline" class="text-[9px]">Premium</Badge>
 							</div>
 							<p class="mt-1 text-xs text-muted-foreground">
-								Возможности, которые открываются вместе с активной подпиской.
+								{strings.subscription.whatSubGivesDesc}
 							</p>
 						</div>
 					</CardHeader>
 					<CardContent class="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -629,19 +655,19 @@
 								</div>
 								<Badge variant="outline" class="text-[9px]"
 									>{data.summary.telegramActive
-										? 'Подключено'
+										? strings.subscription.statusConnected
 										: data.telegram
-											? 'Проверяется'
-											: 'Не привязано'}</Badge
+											? strings.subscription.statusChecking
+											: strings.subscription.statusNotLinked}</Badge
 								>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Закрытая Telegram-группа</p>
+							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkTelegramTitle}</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Инвайт приходит от @boosty_to_bot после привязки Telegram к Boosty.
+								{strings.subscription.perkTelegramDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -651,19 +677,19 @@
 								</div>
 								<Badge variant="outline" class="text-[9px]"
 									>{data.summary.discordActive
-										? 'Подключено'
+										? strings.subscription.statusConnected
 										: data.discord
-											? 'Проверяется'
-											: 'Не привязано'}</Badge
+											? strings.subscription.statusChecking
+											: strings.subscription.statusNotLinked}</Badge
 								>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Роль в Discord</p>
+							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkDiscordTitle}</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Роль «Boosty · Подписчик» на сервере HEDGEHOG.INC выдаётся автоматически.
+								{strings.subscription.perkDiscordDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -671,15 +697,15 @@
 								>
 									<Crown class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]">Бейдж</Badge>
+								<Badge variant="outline" class="text-[9px]">{strings.subscription.badgeTag}</Badge>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Бейдж подписчика</p>
+							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBadgeTitle}</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Отображается в профиле и рядом с именем, виден другим пользователям.
+								{strings.subscription.perkBadgeDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -687,15 +713,17 @@
 								>
 									<Radio class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]">Трансляции</Badge>
+								<Badge variant="outline" class="text-[9px]"
+									>{strings.subscription.broadcastsTag}</Badge
+								>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Создание трансляций</p>
+							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBroadcastsTitle}</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Собственные эфиры и записи с чатом и иллюстрациями по таймкоду.
+								{strings.subscription.perkBroadcastsDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/[0.03]"
+							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -703,11 +731,13 @@
 								>
 									<Bookmark class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]">Закладки</Badge>
+								<Badge variant="outline" class="text-[9px]"
+									>{strings.subscription.bookmarksTag}</Badge
+								>
 							</div>
-							<p class="mt-3 text-sm font-semibold">Закладки</p>
+							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBookmarksTitle}</p>
 							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-								Можно делиться закладками и сохранять их в профиле.
+								{strings.subscription.perkBookmarksDesc}
 							</p>
 						</div>
 					</CardContent>
@@ -716,26 +746,28 @@
 				<Card class="border-border/60">
 					<CardHeader class="pb-3"
 						><CardTitle class="text-base"
-							>Как {data.summary.active ? 'продлить' : 'получить'}</CardTitle
+							>{data.summary.active
+								? strings.subscription.howToExtend
+								: strings.subscription.howToGet}</CardTitle
 						></CardHeader
 					>
 					<CardContent class="grid gap-3 sm:grid-cols-2">
 						<div class="rounded-lg border bg-background p-3">
 							<p class="text-xs font-semibold">Boosty</p>
 							<p class="mt-1 text-[11px] text-muted-foreground">
-								От 100 ₽/мес. Доступ действует, пока активна подписка.
+								{strings.subscription.boostyCardDesc}
 							</p>
 							<p class="mt-2 text-[11px] text-muted-foreground">
-								Кнопка «Оформить на Boosty» — в шапке подписки.
+								{strings.subscription.boostyCardHint}
 							</p>
 						</div>
 						<div class="rounded-lg border bg-background p-3">
-							<p class="text-xs font-semibold">Разовый донат</p>
+							<p class="text-xs font-semibold">{strings.subscription.oneTimeDonationTitle}</p>
 							<p class="mt-1 text-[11px] text-muted-foreground">
-								{data.price} ₽ = 1 день. После перевода администратор начислит дни.
+								{strings.subscription.oneTimeDonationUserDesc(data.price)}
 							</p>
 							<p class="mt-2 text-[11px] text-muted-foreground">
-								Кнопка «Поддержать проект» — в шапке подписки.
+								{strings.subscription.oneTimeCardHint}
 							</p>
 						</div>
 					</CardContent>
@@ -743,10 +775,12 @@
 
 				<Card class="border-border/60">
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
-						<CardTitle class="text-base">Донаты</CardTitle>
+						<CardTitle class="text-base">{strings.subscription.donationsCardTitle}</CardTitle>
 						<div class="flex items-center gap-2">
 							<Badge variant="outline">{data.donations.totalRub.toLocaleString('ru-RU')} ₽</Badge>
-							<Button variant="ghost" size="sm" onclick={() => (donationsOpen = true)}>Все</Button>
+							<Button variant="ghost" size="sm" onclick={() => (donationsOpen = true)}
+								>{strings.subscription.allBtn}</Button
+							>
 						</div>
 					</CardHeader>
 					<CardContent>
@@ -754,8 +788,7 @@
 							<div
 								class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 							>
-								Пока нет донатов. После перевода администратор начислит дни — здесь появится сумма и
-								цена дня.
+								{strings.subscription.donationsEmpty}
 							</div>
 						{:else}
 							<div class="space-y-1">
@@ -770,19 +803,20 @@
 												{/if}
 												{event.amountRub?.toLocaleString('ru-RU')} ₽
 												{#if event.type === 'donation'}
-													<span class="font-normal text-muted-foreground">· исторический донат</span
+													<span class="font-normal text-muted-foreground"
+														>{strings.subscription.historicalDonationSuffix}</span
 													>
 												{:else}
 													<span class="font-normal text-muted-foreground"
 														>· {event.days ?? 0}
 														{pluralDays(event.days ?? 0)} · {event.pricePerDay != null
-															? event.pricePerDay + ' ₽/день'
-															: 'цена не указана'}</span
+															? `${event.pricePerDay} ${strings.subscription.perDaySuffix}`
+															: strings.subscription.priceNotSpecified}</span
 													>
 												{/if}
 											</p>
 											<p class="truncate text-[10px] text-muted-foreground">
-												{event.note || 'Донат от администратора'}
+												{event.note || strings.subscription.donationFromAdminFallback}
 											</p>
 										</div>
 										<time
@@ -793,7 +827,7 @@
 								{/each}
 							</div>
 							<p class="mt-2 text-[10px] text-muted-foreground">
-								Цена дня указана на момент доната. История хранится для старых и новых цен.
+								{strings.subscription.donationPriceFootnote}
 							</p>
 						{/if}
 					</CardContent>
@@ -801,15 +835,17 @@
 
 				<Card class="border-border/60">
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
-						<CardTitle class="text-base">История</CardTitle>
-						<Button variant="ghost" size="sm" onclick={() => (historyOpen = true)}>Все</Button>
+						<CardTitle class="text-base">{strings.subscription.historyCardTitle}</CardTitle>
+						<Button variant="ghost" size="sm" onclick={() => (historyOpen = true)}
+							>{strings.subscription.allBtn}</Button
+						>
 					</CardHeader>
 					<CardContent>
 						{#if data.events.length === 0}
 							<div
 								class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
 							>
-								Пока нет событий. Как только появится подписка, здесь будет история.
+								{strings.subscription.historyEmpty}
 							</div>
 						{:else}
 							<div class="space-y-1">
@@ -826,7 +862,9 @@
 											</p>
 											<p class="truncate text-[10px] text-muted-foreground">
 												{event.note ||
-													(event.source === 'manual' ? 'Администратором' : event.source)}
+													(event.source === 'manual'
+														? strings.subscription.sourceAdminBadge
+														: event.source)}
 											</p>
 										</div>
 										<time
@@ -845,7 +883,8 @@
 				<Card class="border-border/60">
 					<CardHeader class="pb-3"
 						><CardTitle class="flex items-center gap-2 text-sm"
-							><ShieldCheck class="h-4 w-4 text-emerald-500" />Ваши аккаунты</CardTitle
+							><ShieldCheck class="h-4 w-4 text-emerald-500" />{strings.subscription
+								.yourAccountsTitle}</CardTitle
 						></CardHeader
 					>
 					<CardContent class="space-y-2 text-xs">
@@ -856,7 +895,7 @@
 							<span class="text-muted-foreground"
 								>{data.telegram
 									? '@' + (data.telegram.username ?? data.telegram.accountId)
-									: 'не привязан'}</span
+									: strings.subscription.notLinkedLower}</span
 							>
 						</div>
 						<div class="flex items-center justify-between gap-2">
@@ -866,17 +905,20 @@
 							<span class="text-muted-foreground"
 								>{data.discord
 									? (data.discord.username ?? data.discord.accountId)
-									: 'не привязан'}</span
+									: strings.subscription.notLinkedLower}</span
 							>
 						</div>
 						<Button href={resolve('/profile')} variant="outline" size="sm" class="mt-1 w-full"
-							>Профиль и привязка</Button
+							>{strings.subscription.profileAndLinkingBtn}</Button
 						>
 					</CardContent>
 				</Card>
 
 				<Card class="border-border/60">
-					<CardHeader class="pb-3"><CardTitle class="text-sm">Наши каналы</CardTitle></CardHeader>
+					<CardHeader class="pb-3"
+						><CardTitle class="text-sm">{strings.subscription.ourChannelsTitle}</CardTitle
+						></CardHeader
+					>
 					<CardContent class="space-y-2 text-xs">
 						<a
 							class="flex items-center justify-between gap-2 rounded-md px-1 py-1 hover:bg-muted"
@@ -896,47 +938,49 @@
 								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" />Mushoku Tensei</span
 							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
-						<button
-							type="button"
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
 							class="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 hover:bg-muted"
-							onclick={() =>
-								window.open(data.config.boostyBlogUrl, '_blank', 'noopener,noreferrer')}
+							href={data.config.boostyBlogUrl}
+							target="_blank"
+							rel="noopener noreferrer"
 							><span class="flex items-center gap-1.5"
 								><Gift class="h-3.5 w-3.5 text-orange-500" />Boosty</span
-							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></button
+							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</CardContent>
 				</Card>
 
-				<Card class="border-border/60 bg-gradient-to-br from-emerald-500/5 to-background">
+				<Card class="border-border/60 bg-linear-to-br from-emerald-500/5 to-background">
 					<CardContent class="space-y-2 p-4 text-xs">
 						<p class="flex items-center gap-1.5 font-semibold">
-							<MessageCircle class="h-4 w-4 text-emerald-500" />Нужна помощь?
+							<MessageCircle class="h-4 w-4 text-emerald-500" />{strings.subscription.needHelpTitle}
 						</p>
 						<p class="text-muted-foreground">
-							Если подписка не появилась после оплаты или вступления — напишите нам, проверим.
+							{strings.subscription.needHelpDesc}
 						</p>
 						<Button
 							href="https://t.me/hedgehogincoverlord"
 							target="_blank"
 							rel="noreferrer"
 							size="sm"
-							class="w-full gap-1">Написать в Telegram<ArrowUpRight class="h-3.5 w-3.5" /></Button
+							class="w-full gap-1"
+							>{strings.subscription.writeTelegramBtn}<ArrowUpRight class="h-3.5 w-3.5" /></Button
 						>
 					</CardContent>
 				</Card>
 
 				<p class="text-[10px] leading-relaxed text-muted-foreground">
-					Подписка привязана к аккаунту, а не к способу входа. Telegram и Discord можно привязать в
-					профиле.
+					{strings.subscription.accountBindingUserFootnote}
 				</p>
 			</aside>
 		</div>
 
 		<BaseModal
 			bind:open={donationsOpen}
-			title="Все донаты"
-			description="Полная история донатов с фильтрами и сортировкой."
+			title={strings.subscription.allDonationsModalTitle}
+			description={strings.subscription.allDonationsModalDesc}
 			widthClass="sm:max-w-2xl"
 		>
 			<div class="space-y-4">
@@ -945,13 +989,13 @@
 					bind:period={donationPeriod}
 					bind:source={donationSource}
 					bind:sort={donationSort}
-					searchPlaceholder="Примечание или сумма"
+					searchPlaceholder={strings.subscription.donationsSearchPlaceholder}
 					sourceOptions={donationSourceOptions}
 					sortOptions={donationSortOptions}
 					resultCount={filteredDonations.length}
 					totalCount={donationEvents.length}
 				/>
-				<div class="max-h-[55vh] space-y-1 overflow-y-auto">
+				<div class="max-h-[55vh] space-y-1 overflow-y-auto overscroll-contain">
 					{#each filteredDonations as event (event.id)}
 						<div
 							class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
@@ -963,7 +1007,9 @@
 									{/if}
 									{event.amountRub?.toLocaleString('ru-RU')} ₽
 								</p>
-								<p class="truncate text-[10px] text-muted-foreground">{event.note || 'Донат'}</p>
+								<p class="truncate text-[10px] text-muted-foreground">
+									{event.note || strings.subscription.donationFallback}
+								</p>
 							</div>
 							<time
 								class="shrink-0 text-[10px] text-muted-foreground"
@@ -971,19 +1017,21 @@
 							>
 						</div>
 					{:else}
-						<p class="p-6 text-center text-sm text-muted-foreground">Ничего не найдено</p>
+						<p class="p-6 text-center text-sm text-muted-foreground">{strings.common.notFound}</p>
 					{/each}
 				</div>
 			</div>
 			{#snippet footer()}
-				<Button variant="outline" onclick={() => (donationsOpen = false)}>Закрыть</Button>
+				<Button variant="outline" onclick={() => (donationsOpen = false)}
+					>{strings.common.close}</Button
+				>
 			{/snippet}
 		</BaseModal>
 
 		<BaseModal
 			bind:open={historyOpen}
-			title="Вся история"
-			description="Все события подписки с фильтрами и сортировкой."
+			title={strings.subscription.allHistoryModalTitle}
+			description={strings.subscription.allHistoryModalDesc}
 			widthClass="sm:max-w-2xl"
 		>
 			<div class="space-y-4">
@@ -992,13 +1040,13 @@
 					bind:period={historyPeriod}
 					bind:source={historySource}
 					bind:sort={historySort}
-					searchPlaceholder="Событие или источник"
+					searchPlaceholder={strings.subscription.historySearchPlaceholder}
 					sourceOptions={historySourceOptions}
 					sortOptions={historySortOptions}
 					resultCount={filteredHistory.length}
 					totalCount={data.events.length}
 				/>
-				<div class="max-h-[55vh] space-y-1 overflow-y-auto">
+				<div class="max-h-[55vh] space-y-1 overflow-y-auto overscroll-contain">
 					{#each filteredHistory as event (event.id)}
 						<div
 							class="flex items-start justify-between gap-3 border-b border-border/40 py-2 text-xs last:border-0"
@@ -1011,7 +1059,10 @@
 									{eventLabel(event)}
 								</p>
 								<p class="truncate text-[10px] text-muted-foreground">
-									{event.note || (event.source === 'manual' ? 'Администратором' : event.source)}
+									{event.note ||
+										(event.source === 'manual'
+											? strings.subscription.sourceAdminBadge
+											: event.source)}
 								</p>
 							</div>
 							<time
@@ -1020,12 +1071,14 @@
 							>
 						</div>
 					{:else}
-						<p class="p-6 text-center text-sm text-muted-foreground">Ничего не найдено</p>
+						<p class="p-6 text-center text-sm text-muted-foreground">{strings.common.notFound}</p>
 					{/each}
 				</div>
 			</div>
 			{#snippet footer()}
-				<Button variant="outline" onclick={() => (historyOpen = false)}>Закрыть</Button>
+				<Button variant="outline" onclick={() => (historyOpen = false)}
+					>{strings.common.close}</Button
+				>
 			{/snippet}
 		</BaseModal>
 	{/if}

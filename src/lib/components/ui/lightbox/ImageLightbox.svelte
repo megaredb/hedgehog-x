@@ -3,6 +3,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { Button } from '$lib/components/ui/button';
 	import { Portal } from 'bits-ui';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		open: boolean;
@@ -11,7 +12,12 @@
 		caption?: string | null;
 	}
 
-	let { open = $bindable(false), src, alt = 'Изображение', caption = null }: Props = $props();
+	let {
+		open = $bindable(false),
+		src,
+		alt = strings.ui.imageFallbackAlt,
+		caption = null
+	}: Props = $props();
 
 	const MIN_ZOOM = 1;
 	const MAX_ZOOM = 5;
@@ -223,7 +229,7 @@
 			role="dialog"
 			aria-modal="true"
 			tabindex="-1"
-			class="fixed inset-0 z-[100] touch-none bg-black/92 backdrop-blur-md select-none"
+			class="fixed inset-0 z-[100] touch-none overscroll-contain bg-black/92 backdrop-blur-md select-none"
 			transition:fade={{ duration: 200 }}
 			onkeydown={(e) => {
 				if (e.key === 'Escape') close();
@@ -234,8 +240,8 @@
 			<div
 				bind:this={stageEl}
 				role="application"
-				aria-label="Просмотр изображения"
-				class="fixed inset-0 flex h-[100dvh] w-screen items-center justify-center overflow-hidden"
+				aria-label={strings.ui.imageViewerAria}
+				class="fixed inset-0 flex h-[100dvh] w-full items-center justify-center overflow-hidden overscroll-contain"
 				onclick={(e) => {
 					if (e.target === e.currentTarget && !movedDuringDrag) close();
 					movedDuringDrag = false;
@@ -280,8 +286,8 @@
 						size="icon"
 						class="h-9 w-9 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
 						onclick={handleZoomIn}
-						title="Увеличить (+)"
-						aria-label="Увеличить"
+						title={strings.ui.zoomInTitle}
+						aria-label={strings.broadcasts.zoomInLabel}
 					>
 						<ZoomIn class="h-4.5 w-4.5" />
 					</Button>
@@ -290,8 +296,8 @@
 						size="icon"
 						class="h-9 w-9 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
 						onclick={handleZoomOut}
-						title="Уменьшить (-)"
-						aria-label="Уменьшить"
+						title={strings.ui.zoomOutTitle}
+						aria-label={strings.ui.zoomOutAria}
 					>
 						<ZoomOut class="h-4.5 w-4.5" />
 					</Button>
@@ -301,7 +307,7 @@
 							size="sm"
 							class="h-9 gap-1.5 rounded-full bg-black/50 px-3 text-xs text-white backdrop-blur-sm hover:bg-black/70"
 							onclick={resetZoom}
-							title="Сбросить масштаб"
+							title={strings.ui.resetZoomTitle}
 						>
 							<RotateCcw class="h-3.5 w-3.5" />
 							<span>{Math.round(zoom * 100)}%</span>
@@ -314,8 +320,8 @@
 					size="icon"
 					class="pointer-events-auto h-9 w-9 rounded-full bg-black/50 text-white backdrop-blur-sm hover:bg-black/70"
 					onclick={close}
-					title="Закрыть (Esc)"
-					aria-label="Закрыть"
+					title={strings.ui.closeEscTitle}
+					aria-label={strings.common.close}
 				>
 					<X class="h-5 w-5" />
 				</Button>

@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { onDestroy } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -42,11 +43,21 @@
 		`${resolve(`/books/${data.book.id}/${data.volume.id}`)}?chapter=${encodeURIComponent(data.chapter.id)}&t=${data.clip.startSeconds}${data.clip.versionId !== 'default' ? `&version=${encodeURIComponent(data.clip.versionId)}` : ''}`
 	);
 
-	const ogTitle = $derived(pageTitle(`${data.chapter.title} · ${data.book.title} — Фрагмент`));
+	const ogTitle = $derived(
+		pageTitle(`${data.chapter.title} · ${data.book.title} — ${strings.clipPage.ogTitleSuffix}`)
+	);
 	const ogDescription = $derived(
 		data.clip.note
-			? `«${data.clip.note}» — фрагмент ${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)} (${volumeLabel})`
-			: `Аудиофрагмент ${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)} из ${data.book.title} (${volumeLabel})`
+			? strings.clipPage.ogNoteDescription(
+					data.clip.note,
+					`${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)}`,
+					volumeLabel
+				)
+			: strings.clipPage.ogDefaultDescription(
+					`${formatDuration(data.clip.startSeconds)}–${formatDuration(data.clip.endSeconds)}`,
+					data.book.title,
+					volumeLabel
+				)
 	);
 	const ogImage = $derived.by(() => {
 		const resolved = resolveMediaUrl(coverUrl);
@@ -85,14 +96,14 @@
 			const payload = await res.json().catch(() => null);
 			if (!res.ok) {
 				saveState = 'error';
-				saveError = payload?.error ?? 'Не удалось сохранить закладку';
+				saveError = payload?.error ?? strings.clipPage.saveErrorFallback;
 				return;
 			}
 			saveState = 'saved';
 			void syncService.syncUserData().catch(() => {});
 		} catch {
 			saveState = 'error';
-			saveError = 'Ошибка сети. Попробуйте ещё раз.';
+			saveError = strings.clipPage.networkError;
 		}
 	}
 
@@ -141,7 +152,7 @@
 			} else {
 				isLoading = false;
 				isPlaying = false;
-				loadError = 'Не удалось загрузить аудиофрагмент. Попробуйте ещё раз.';
+				loadError = strings.clipPage.loadAudioError;
 			}
 		});
 
@@ -336,12 +347,12 @@
 					>
 				</span>
 				<div class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="inline-flex items-center gap-1" title="Прослушивания фрагмента">
+					<span class="inline-flex items-center gap-1" title={strings.clipPage.viewsTitle}>
 						<Eye class="h-3.5 w-3.5" />
 						{data.clip.viewsCount}
 					</span>
 					{#if !data.isPublic}
-						<Badge variant="outline" class="rounded-full">Ссылка скрыта</Badge>
+						<Badge variant="outline" class="rounded-full">{strings.clipPage.linkHiddenBadge}</Badge>
 					{/if}
 				</div>
 			</div>
@@ -377,7 +388,7 @@
 							<a
 								href={resolve('/donors')}
 								class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-								title="Открыть в топе донаторов"
+								title={strings.clipPage.openInDonorsTitle}
 							>
 								{#if data.clip.authorImage}
 									<img
@@ -389,8 +400,8 @@
 									<UserRound class="h-3.5 w-3.5" />
 								{/if}
 								<span
-									>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
-									></span
+									>{strings.clipPage.sharedByPrefix}
+									<strong class="text-foreground">{data.clip.authorName}</strong></span
 								>
 							</a>
 						{:else}
@@ -407,8 +418,8 @@
 									<UserRound class="h-3.5 w-3.5" />
 								{/if}
 								<span
-									>Поделился(ась): <strong class="text-foreground">{data.clip.authorName}</strong
-									></span
+									>{strings.clipPage.sharedByPrefix}
+									<strong class="text-foreground">{data.clip.authorName}</strong></span
 								>
 							</div>
 						{/if}
@@ -433,7 +444,7 @@
 						size="icon"
 						class="h-12 w-12 shrink-0 rounded-full shadow-md"
 						onclick={togglePlay}
-						aria-label={isPlaying ? 'Пауза' : 'Воспроизвести фрагмент'}
+						aria-label={isPlaying ? strings.clipPage.pauseAria : strings.clipPage.playClipAria}
 					>
 						{#if isLoading}
 							<Loader2 class="h-5 w-5 animate-spin" />
@@ -449,7 +460,7 @@
 						<div
 							role="slider"
 							tabindex="0"
-							aria-label="Позиция внутри фрагмента"
+							aria-label={strings.clipPage.positionAria}
 							aria-valuemin={0}
 							aria-valuemax={clipDuration}
 							aria-valuenow={Math.round(segment.elapsed)}
@@ -513,8 +524,8 @@
 						size="icon"
 						class="h-9 w-9 shrink-0 rounded-full text-muted-foreground"
 						onclick={replayFromStart}
-						title="Сначала"
-						aria-label="Прослушать фрагмент сначала"
+						title={strings.clipPage.fromStartTitle}
+						aria-label={strings.clipPage.fromStartAria}
 					>
 						<RotateCcw class="h-4 w-4" />
 					</Button>
@@ -529,15 +540,15 @@
 			<div class="flex flex-wrap items-center gap-2.5">
 				<Button href={fullChapterHref} class="gap-2 rounded-xl font-semibold">
 					<BookOpen class="h-4 w-4" />
-					<span>Слушать всю главу полностью</span>
+					<span>{strings.clipPage.listenFullChapter}</span>
 				</Button>
 				<Button variant="outline" class="gap-2 rounded-xl" onclick={copyLink}>
 					{#if copied}
 						<Check class="h-4 w-4 text-emerald-500" />
-						<span>Ссылка скопирована</span>
+						<span>{strings.clipPage.linkCopied}</span>
 					{:else}
 						<Copy class="h-4 w-4" />
-						<span>Скопировать ссылку</span>
+						<span>{strings.clipPage.copyLink}</span>
 					{/if}
 				</Button>
 				{#if data.viewer.isOwner}
@@ -545,22 +556,22 @@
 				{:else if data.viewer.alreadySaved}
 					<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
 						<Check class="h-4 w-4 text-emerald-500" />
-						<span>Уже в ваших закладках</span>
+						<span>{strings.clipPage.alreadySaved}</span>
 					</Button>
 				{:else if !data.viewer.isAuthenticated}
 					<Button variant="outline" class="gap-2 rounded-xl" href={authHref}>
 						<BookmarkIcon class="h-4 w-4" />
-						<span>Войти, чтобы сохранить</span>
+						<span>{strings.clipPage.signInToSave}</span>
 					</Button>
 				{:else if !data.viewer.canSave}
 					<Button variant="outline" class="gap-2 rounded-xl" href={subscriptionHref}>
 						<Crown class="h-4 w-4 text-amber-500" />
-						<span>Сохранить (нужна подписка)</span>
+						<span>{strings.clipPage.saveNeedsSub}</span>
 					</Button>
 				{:else if saveState === 'saved'}
 					<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
 						<Check class="h-4 w-4 text-emerald-500" />
-						<span>Сохранено — мои закладки</span>
+						<span>{strings.clipPage.savedToMyBookmarks}</span>
 					</Button>
 				{:else}
 					<Button
@@ -571,10 +582,10 @@
 					>
 						{#if saveState === 'saving'}
 							<Loader2 class="h-4 w-4 animate-spin" />
-							<span>Сохраняем…</span>
+							<span>{strings.common.saving}</span>
 						{:else}
 							<BookmarkIcon class="h-4 w-4" />
-							<span>Сохранить в закладки</span>
+							<span>{strings.clipPage.saveToBookmarks}</span>
 						{/if}
 					</Button>
 				{/if}
@@ -583,7 +594,8 @@
 				<p class="text-xs text-destructive" role="alert">
 					{saveError}
 					{#if data.viewer.isAuthenticated && !data.viewer.canSave}
-						<a href={resolve('/subscription')} class="underline">Оформить подписку</a>
+						<a href={resolve('/subscription')} class="underline">{strings.clipPage.subscribeLink}</a
+						>
 					{/if}
 				</p>
 			{/if}

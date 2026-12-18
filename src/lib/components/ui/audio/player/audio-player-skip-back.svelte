@@ -4,6 +4,7 @@
 	import { cn } from '$lib/utils.js';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -22,7 +23,7 @@
 	<Tooltip.Trigger>
 		{#snippet child({ props })}
 			<Button
-				aria-label="Предыдущий"
+				aria-label={strings.player.prevTrack}
 				class={cn(className)}
 				data-slot="audio-skip-back-button"
 				disabled={isDisabled}
@@ -39,5 +40,5 @@
 			</Button>
 		{/snippet}
 	</Tooltip.Trigger>
-	<Tooltip.Content sideOffset={4}>Предыдущий</Tooltip.Content>
+	<Tooltip.Content sideOffset={4}>{strings.player.prevTrack}</Tooltip.Content>
 </Tooltip.Root>

@@ -4,6 +4,7 @@
 	import { cn } from '$lib/utils.js';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -18,7 +19,11 @@
 	const showSpinner = $derived(audioStore.isLoading || audioStore.isBuffering);
 	const isDisabled = $derived(!audioStore.currentTrack);
 	const tooltipLabel = $derived(
-		showSpinner ? 'Загрузка…' : audioStore.isPlaying ? 'Пауза' : 'Играть'
+		showSpinner
+			? strings.profile.loadingEllipsis
+			: audioStore.isPlaying
+				? strings.player.pause
+				: strings.player.play
 	);
 
 	function handleClick(e: MouseEvent) {

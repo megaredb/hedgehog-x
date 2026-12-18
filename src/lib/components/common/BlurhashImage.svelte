@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/utils';
 	import { getMediaUrlCandidates } from '$lib/utils/mirror';
@@ -43,19 +43,16 @@
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	const candidates = $derived(getMediaUrlCandidates(src));
-	let candidateIndex = $state(0);
-	let imageFailed = $state(false);
-	let hasLoadedBefore = $state(
-		untrack(() => (typeof window !== 'undefined' && src ? isImageReady(src) : false))
-	);
-	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
-
-	$effect(() => {
+	let candidateIndex = $derived.by(() => {
 		void src;
-		candidateIndex = 0;
-		imageFailed = false;
-		hasLoadedBefore = typeof window !== 'undefined' && src ? isImageReady(src) : false;
+		return 0;
 	});
+	let imageFailed = $derived.by(() => {
+		void src;
+		return false;
+	});
+	let hasLoadedBefore = $derived(typeof window !== 'undefined' && src ? isImageReady(src) : false);
+	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
 
 	onMount(() => {
 		if (!hasLoadedBefore && src && typeof caches !== 'undefined') {

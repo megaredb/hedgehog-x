@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/inter';
 
 /*
  * WCAG 2.2.2: the "reduce motion" preference from /settings stops the
@@ -25,9 +28,6 @@ html[data-reduce-motion='true'] .live-bars span {
 		scroll-behavior: auto !important;
 	}
 }
-@import 'tw-animate-css';
-@import 'shadcn-svelte/tailwind.css';
-@import '@fontsource-variable/inter';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -92,6 +92,23 @@ html[data-reduce-motion='true'] .live-bars span {
 	[aria-disabled='true'] {
 		cursor: not-allowed;
 	}
+}
+
+/* Isolate internal scrollable containers from chaining scroll to the page. */
+.overflow-y-auto,
+.overflow-y-scroll,
+.overflow-auto {
+	overscroll-behavior-y: contain;
+}
+
+/* Prevent overscroll bounce when modals/sheets/broadcast lock body scrolling.
+   Keep html at overflow: visible so body's overflow: hidden propagates to the
+   viewport instead of turning body into a separate scroll container (which
+   detaches position: sticky elements like the sidebar on scrolled pages). */
+html:has(body[style*='overflow: hidden']),
+html:has(body[style*='overflow:hidden']),
+html:has(body.broadcast-page) {
+	overscroll-behavior: none;
 }
 
 :root {
@@ -219,11 +236,16 @@ html[data-reduce-motion='true'] .live-bars span {
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply min-h-screen bg-background text-foreground;
+		@apply min-h-dvh bg-background text-foreground;
 	}
 
 	html {
 		@apply font-sans;
+	}
+
+	h1,
+	h2 {
+		text-wrap: balance;
 	}
 }
 
@@ -231,12 +253,18 @@ html[data-reduce-motion='true'] .live-bars span {
 	@apply mx-auto w-full max-w-5xl px-4 md:px-8;
 }
 
-@media (prefers-reduced-motion) {
+@media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {
 		animation: none !important;
 	}
+}
+
+html[data-reduce-motion='true']::view-transition-group(*),
+html[data-reduce-motion='true']::view-transition-old(*),
+html[data-reduce-motion='true']::view-transition-new(*) {
+	animation: none !important;
 }
 
 /* --- VIEW TRANSITIONS --- */

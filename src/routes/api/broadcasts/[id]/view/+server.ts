@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import {
 	broadcastKind,
 	canReplay,
@@ -13,6 +14,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!(await hasBroadcastAccess(locals.user))) throw error(403, 'Нужна подписка');
 	const state = await syncBroadcast(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastVisible(locals.user, state);
 	const body = await request.json().catch(() => ({}));
 	const kind = body?.kind === 'replay' ? 'replay' : 'live';
 	if (kind === 'live' && broadcastKind(state) !== 'live') throw error(409, 'Трансляция не идёт');

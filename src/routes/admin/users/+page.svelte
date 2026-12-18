@@ -1,15 +1,17 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
-	import { enhance } from '$app/forms';
+	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
+	import { deserialize, enhance } from '$app/forms';
+	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
-	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
+	import { PaginationBar } from '$lib/components/ui/pagination';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -28,6 +30,8 @@
 		RefreshCw,
 		Search,
 		Settings2,
+		ShieldBan,
+		ShieldCheck,
 		SlidersHorizontal,
 		Trash2,
 		Users,
@@ -60,16 +64,8 @@
 	let adjustDeltaRub = $state(-500);
 	let adjustDonationNote = $state('');
 	let adjustDonationSubmitting = $state(false);
-	// eslint-disable-next-line svelte/prefer-writable-derived -- modal needs a writable binding
-	let detailsOpen = $state(false);
-	let subscriptionFilter = $state<SubscriptionFilter>(
-		untrack(() => {
-			const value = page.url.searchParams.get('subscription');
-			return ['all', 'active', 'expiring', 'lifetime', 'none', 'blocked'].includes(value ?? '')
-				? (value as SubscriptionFilter)
-				: 'all';
-		})
-	);
+	let detailsOpen = $derived(Boolean(data.selectedUser));
+	const subscriptionFilter = $derived((data.filters.subscription as SubscriptionFilter) ?? 'all');
 	let roleDrafts = $state<Record<string, string>>({});
 	let roleModalOpen = $state(false);
 	let roleTarget = $state<UserRow | null>(null);
@@ -79,17 +75,11 @@
 	let authorSubmitting = $state(false);
 	let roleSubmitting = $state(false);
 
-	$effect(() => {
-		detailsOpen = Boolean(data.selectedUser);
-	});
-
-	$effect(() => {});
-
 	const roleLabels: Record<string, string> = {
-		all: 'Все роли',
-		user: 'Пользователи',
-		admin: 'Администраторы',
-		author: 'Автор'
+		all: adminStrings.usersRoleAll,
+		user: adminStrings.usersRoleUsers,
+		admin: adminStrings.usersRoleAdmins,
+		author: adminStrings.usersRoleAuthor
 	};
 
 	const providerLabels: Record<string, string> = {
@@ -98,14 +88,14 @@
 	};
 
 	const sortLabels: Record<string, string> = {
-		newest: 'Сначала новые',
-		oldest: 'Сначала старые',
-		name: 'По имени',
-		role: 'По роли'
+		newest: adminStrings.usersSortNewest,
+		oldest: adminStrings.usersSortOldest,
+		name: adminStrings.usersSortName,
+		role: adminStrings.usersSortRole
 	};
 
 	const providerOptions = $derived([
-		{ value: 'all', label: 'Все источники' },
+		{ value: 'all', label: adminStrings.analyticsSourceAll },
 		...data.providers.map((provider) => ({
 			value: provider,
 			label: providerLabels[provider] ?? provider
@@ -113,43 +103,35 @@
 	]);
 	const useProviderTabs = $derived(providerOptions.length < 3);
 
-	const filteredUsers = $derived(
-		data.users.filter((item) => {
-			const summary = item.subscription;
-			switch (subscriptionFilter) {
-				case 'active':
-					return Boolean(summary?.active);
-				case 'expiring':
-					return Boolean(
-						summary &&
-						!summary.blocked &&
-						summary.daysLeft != null &&
-						summary.daysLeft > 0 &&
-						summary.daysLeft <= 7
-					);
-				case 'lifetime':
-					return Boolean(summary?.isLifetime);
-				case 'none':
-					return !summary?.active;
-				case 'blocked':
-					return Boolean(summary?.blocked);
-				default:
-					return true;
-			}
-		})
-	);
+	const filteredUsers = $derived(data.users);
 
 	const filterTabs = $derived<Array<{ value: SubscriptionFilter; label: string; count: number }>>([
-		{ value: 'all', label: 'Все', count: data.users.length },
-		{ value: 'active', label: 'Активные', count: data.subscriptionCounts.active },
-		{ value: 'expiring', label: 'Истекают', count: data.subscriptionCounts.expiring },
-		{ value: 'lifetime', label: 'Вечные', count: data.subscriptionCounts.lifetime },
+		{ value: 'all', label: adminStrings.usersFilterAll, count: data.baseCount },
+		{
+			value: 'active',
+			label: adminStrings.usersFilterActive,
+			count: data.subscriptionCounts.active
+		},
+		{
+			value: 'expiring',
+			label: adminStrings.usersFilterExpiring,
+			count: data.subscriptionCounts.expiring
+		},
+		{
+			value: 'lifetime',
+			label: adminStrings.usersFilterLifetime,
+			count: data.subscriptionCounts.lifetime
+		},
 		{
 			value: 'none',
-			label: 'Без подписки',
-			count: data.users.length - data.subscriptionCounts.active
+			label: adminStrings.usersFilterNone,
+			count: Math.max(0, data.baseCount - data.subscriptionCounts.active)
 		},
-		{ value: 'blocked', label: 'Заблокированы', count: data.subscriptionCounts.blocked }
+		{
+			value: 'blocked',
+			label: adminStrings.usersFilterBlocked,
+			count: data.subscriptionCounts.blocked
+		}
 	]);
 
 	const price = $derived(data.subscriptionPrice || 7);
@@ -206,13 +188,16 @@
 	function handleFiltersSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		const formEl = event.currentTarget as HTMLFormElement;
-		const parts: string[] = [];
+		const params = new SvelteURLSearchParams();
 		for (const [key, value] of new FormData(formEl).entries()) {
-			if (typeof value === 'string' && value) {
-				parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+			if (typeof value === 'string' && value && key !== 'page') {
+				params.set(key, value);
 			}
 		}
-		const query = parts.join('&');
+		if (data.pagination.pageSize !== 50) {
+			params.set('pageSize', String(data.pagination.pageSize));
+		}
+		const query = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
@@ -221,10 +206,22 @@
 	}
 
 	function setSubscriptionFilter(value: SubscriptionFilter) {
-		subscriptionFilter = value;
 		const params = new SvelteURLSearchParams(window.location.search);
 		if (value === 'all') params.delete('subscription');
 		else params.set('subscription', value);
+		params.delete('page');
+		const query = params.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
+		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function goToUsersPage(nextPage: number) {
+		const params = new SvelteURLSearchParams(window.location.search);
+		if (nextPage <= 1) params.delete('page');
+		else params.set('page', String(nextPage));
 		const query = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
@@ -297,14 +294,48 @@
 	}
 
 	async function setProfile(item: UserRow, type: 'developer' | 'translator', remove: boolean) {
-		const body = new FormData();
-		body.set('userId', item.id);
-		body.set('remove', String(remove));
-		const response = await fetch(type === 'developer' ? '?/markDeveloper' : '?/markTranslator', {
-			method: 'POST',
-			body
-		});
-		if (response.ok) await invalidateAll();
+		try {
+			const body = new FormData();
+			body.set('userId', item.id);
+			body.set('remove', String(remove));
+			const response = await fetch(type === 'developer' ? '?/markDeveloper' : '?/markTranslator', {
+				method: 'POST',
+				body
+			});
+			const result = deserialize(await response.text());
+			if (!response.ok || result.type !== 'success') {
+				const err =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				adminToast.error(err ?? 'Не удалось обновить профиль пользователя');
+				return;
+			}
+			await invalidateAll();
+		} catch {
+			adminToast.error('Не удалось обновить профиль пользователя');
+		}
+	}
+
+	async function setTimecodeAccess(item: UserRow, access: 'default' | 'whitelist' | 'blacklist') {
+		try {
+			const body = new FormData();
+			body.set('userId', item.id);
+			body.set('timecodeAccess', access);
+			const response = await fetch('?/setTimecodeAccess', { method: 'POST', body });
+			const result = deserialize(await response.text());
+			if (!response.ok || result.type !== 'success') {
+				const err =
+					result.type === 'failure'
+						? (result.data as { error?: string } | undefined)?.error
+						: undefined;
+				adminToast.error(err ?? 'Не удалось обновить доступ к таймкодам');
+				return;
+			}
+			await invalidateAll();
+		} catch {
+			adminToast.error('Не удалось обновить доступ к таймкодам');
+		}
 	}
 
 	function openAuthorConfirm(item: UserRow) {
@@ -331,16 +362,16 @@
 
 	function statusLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return 'Нет подписки';
-		if (summary.blocked) return 'Заблокирована';
-		if (summary.revoked) return 'Отозвана';
-		if (summary.isLifetime) return 'Вечная';
+		if (!summary) return adminStrings.usersStatusNone;
+		if (summary.blocked) return adminStrings.usersStatusBlocked;
+		if (summary.revoked) return adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersStatusLifetime;
 		if (summary.active) {
 			if (summary.daysLeft != null && summary.daysLeft > 0 && summary.daysLeft <= 7)
-				return 'Истекает';
-			return 'Активна';
+				return adminStrings.usersStatusExpiring;
+			return adminStrings.usersStatusActive;
 		}
-		return 'Нет подписки';
+		return adminStrings.usersStatusNone;
 	}
 
 	function statusClass(item: UserRow): string {
@@ -359,85 +390,100 @@
 
 	function currentSubscriptionLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return 'Нет данных';
-		if (summary.blocked) return 'Заблокирована';
+		if (!summary) return adminStrings.usersNoData;
+		if (summary.blocked) return adminStrings.usersStatusBlocked;
 		if (summary.revoked)
 			return summary.revokedDaysLeft != null
-				? 'Отозвана · осталось ' +
+				? adminStrings.usersRevokedRemainingPrefix +
 						summary.revokedDaysLeft +
 						' ' +
 						pluralDays(summary.revokedDaysLeft)
-				: 'Отозвана';
-		if (summary.isLifetime) return 'Вечная';
+				: adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersStatusLifetime;
 		const sources = [
 			summary.telegramActive ? 'Telegram' : null,
 			summary.discordActive ? 'Discord' : null
 		].filter((source): source is string => Boolean(source));
 		if (summary.expiresAt) {
 			return (
-				'до ' + formatDate(summary.expiresAt) + (sources.length ? ' + ' + sources.join(' + ') : '')
+				adminStrings.usersUntilPrefix +
+				formatDate(summary.expiresAt) +
+				(sources.length ? ' + ' + sources.join(' + ') : '')
 			);
 		}
-		if (sources.length) return 'Активна через ' + sources.join(' + ');
-		return 'Нет активной подписки';
+		if (sources.length) return adminStrings.usersActiveViaPrefix + sources.join(' + ');
+		return adminStrings.usersNoActiveSub;
 	}
 
 	function expiryLabel(item: UserRow): string {
 		const summary = item.subscription;
-		if (!summary) return 'Подписка не выдана';
-		if (summary.blocked) return 'Доступ закрыт администратором';
+		if (!summary) return adminStrings.usersNotGranted;
+		if (summary.blocked) return adminStrings.usersBlockedByAdmin;
 		if (summary.revoked)
 			return summary.revokedDaysLeft != null
-				? 'Отозвана · осталось ' +
+				? adminStrings.usersRevokedRemainingPrefix +
 						summary.revokedDaysLeft +
 						' ' +
 						pluralDays(summary.revokedDaysLeft)
-				: 'Отозвана';
-		if (summary.isLifetime) return 'Бессрочно';
+				: adminStrings.usersStatusRevoked;
+		if (summary.isLifetime) return adminStrings.usersUnlimited;
 		if (summary.expiresAt) {
 			const days = summary.daysLeft;
 			return days != null
-				? 'до ' + formatDate(summary.expiresAt) + ' · ' + days + ' ' + pluralDays(days)
-				: 'до ' + formatDate(summary.expiresAt);
+				? adminStrings.usersUntilPrefix +
+						formatDate(summary.expiresAt) +
+						' · ' +
+						days +
+						' ' +
+						pluralDays(days)
+				: adminStrings.usersUntilPrefix + formatDate(summary.expiresAt);
 		}
-		if (summary.boostyActive) return 'Пока активна подписка Boosty';
-		return 'Подписка не выдана';
+		if (summary.boostyActive) return adminStrings.usersBoostyActive;
+		return adminStrings.usersNotGranted;
 	}
 
 	function eventLabel(event: (typeof data.selectedEvents)[number]): string {
 		switch (event.type) {
 			case 'grant':
 				return event.afterLifetime
-					? 'Выдана вечная подписка'
-					: 'Начислено ' + (event.days ?? 0) + ' ' + pluralDays(event.days ?? 0);
+					? adminStrings.usersEventLifetimeGranted
+					: adminStrings.usersEventDaysGrantedPrefix +
+							(event.days ?? 0) +
+							' ' +
+							pluralDays(event.days ?? 0);
 			case 'donation':
 				return (
-					'Донат' + (event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
+					adminStrings.usersEventDonation +
+					(event.amountRub ? ' · ' + event.amountRub.toLocaleString('ru-RU') + ' ₽' : '')
 				);
 			case 'revoke':
-				return 'Подписка приостановлена';
+				return adminStrings.usersEventRevoke;
 			case 'restore':
-				return 'Подписка восстановлена';
+				return adminStrings.usersEventRestore;
 			case 'set_expiry':
-				return 'Изменена дата окончания';
+				return adminStrings.usersEventSetExpiry;
 			case 'adjust': {
 				const d = event.days ?? 0;
-				return `Корректировка подписки (${d > 0 ? '+' : ''}${d} ${pluralDays(Math.abs(d))})`;
+				return `${adminStrings.usersEventAdjustSubPrefix}${d > 0 ? '+' : ''}${d} ${pluralDays(Math.abs(d))})`;
 			}
 			case 'donation_adjust': {
 				const amt = event.amountRub ?? 0;
-				return `Корректировка донатов (${amt > 0 ? '+' : ''}${amt.toLocaleString('ru-RU')} ₽)`;
+				return `${adminStrings.usersEventAdjustDonationPrefix}${amt > 0 ? '+' : ''}${amt.toLocaleString('ru-RU')} ₽)`;
 			}
 			case 'block':
-				return 'Подписка заблокирована';
+				return adminStrings.usersEventBlock;
 			case 'unblock':
-				return 'Подписка разблокирована';
+				return adminStrings.usersEventUnblock;
 			case 'source_activate':
-				return event.source === 'telegram' ? 'Подтверждён Telegram' : 'Подтверждён Discord';
+				return event.source === 'telegram'
+					? adminStrings.usersEventTgVerified
+					: adminStrings.usersEventDiscordVerified;
 			case 'source_deactivate':
-				return event.source === 'telegram' ? 'Снят Telegram' : 'Снят Discord';
+				return event.source === 'telegram'
+					? adminStrings.usersEventTgRemoved
+					: adminStrings.usersEventDiscordRemoved;
 			case 'price_recalc':
-				return 'Пересчитана цена подписки';
+				return adminStrings.usersEventPriceRecalc;
 			default:
 				return event.type;
 		}
@@ -446,34 +492,35 @@
 	function eventMeta(event: (typeof data.selectedEvents)[number]): string {
 		if (event.amountRub) {
 			const parts = [formatMoney(event.amountRub) + ' ₽'];
-			if (event.pricePerDay != null) parts.push(event.pricePerDay + ' ₽/день');
+			if (event.pricePerDay != null)
+				parts.push(event.pricePerDay + adminStrings.analyticsPerDayUnit);
 			if (event.days != null) parts.push(event.days + ' ' + pluralDays(event.days));
 			return parts.join(' · ');
 		}
 		if (event.note) return event.note;
-		if (event.source === 'manual') return 'вручную';
+		if (event.source === 'manual') return adminStrings.usersEventManual;
 		return event.source;
 	}
 </script>
 
-<svelte:head><title>{adminTitle('Пользователи')}</title></svelte:head>
+<svelte:head><title>{adminTitle(adminStrings.usersTitle)}</title></svelte:head>
 
 <div class="space-y-6">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight">Пользователи</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.usersTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
-				Поиск, роли, вход и подписки. Найдено {data.users.length} из {data.totalUsers}.
+				{adminStrings.usersSubtitlePrefix}{data.filteredTotalCount}{adminStrings.usersSubtitleMiddle}{data.totalUsers}.
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2 self-start">
 			<Button href={resolve('/admin/subscriptions')} variant="outline" size="sm" class="gap-1">
 				<Wallet class="h-3.5 w-3.5" />
-				Тарифы и автоподписка
+				{adminStrings.usersTariffsBtn}
 			</Button>
 			<Button href={resolve('/admin/users/integrations')} variant="outline" size="sm" class="gap-1">
 				<Settings2 class="h-3.5 w-3.5" />
-				Настроить источники
+				{adminStrings.configureSourcesBtn}
 			</Button>
 			<Button
 				variant="default"
@@ -482,44 +529,48 @@
 				onclick={() => document.getElementById('user-search')?.focus()}
 			>
 				<Search class="h-3.5 w-3.5" />
-				Найти и выдать
+				{adminStrings.usersFindAndGrantBtn}
 			</Button>
 			<Badge variant="outline" class="gap-1 self-center font-mono text-[11px]">
 				<Users class="h-3 w-3" />
-				{data.users.length} / {data.totalUsers}
+				{data.filteredTotalCount} / {data.totalUsers}
 			</Badge>
 		</div>
 	</header>
 
 	<Card
-		class="border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 via-background to-amber-500/5"
+		class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
 	>
 		<CardContent class="py-3">
 			<div class="flex w-full flex-wrap items-center justify-between gap-3">
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 					<div class="flex items-center gap-2 text-sm font-semibold">
 						<Gift class="h-4 w-4 text-emerald-500" />
-						Подписки
+						{adminStrings.usersSubscriptionsTitle}
 					</div>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.active}</strong> активных
+						<strong class="text-foreground">{data.subscriptionCounts.active}</strong
+						>{adminStrings.usersActiveCountSuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong> через Boosty
+						<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong
+						>{adminStrings.usersViaBoostySuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong> истекают
+						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong
+						>{adminStrings.usersExpiringCountSuffix}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong> вечных
+						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong
+						>{adminStrings.usersLifetimeCountSuffix}
 					</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-2 text-xs">
-					<span class="text-muted-foreground">Источники:</span>
+					<span class="text-muted-foreground">{adminStrings.usersSourcesLabel}</span>
 					<span
 						class={data.subscriptionConfig.telegramConfigured
 							? 'text-emerald-600 dark:text-emerald-400'
@@ -540,7 +591,7 @@
 						size="sm"
 						class="h-auto px-1 text-xs"
 					>
-						Настроить
+						{adminStrings.usersConfigureLink}
 					</Button>
 				</div>
 			</div>
@@ -551,7 +602,7 @@
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
 				<Search class="h-4 w-4 text-primary" />
-				Поиск и фильтры
+				{adminStrings.usersSearchFiltersTitle}
 			</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-3">
@@ -572,8 +623,8 @@
 						id="user-search"
 						name="q"
 						value={data.filters.q}
-						placeholder="Имя, @username или Telegram ID"
-						aria-label="Поиск пользователей"
+						placeholder={adminStrings.usersSearchPlaceholder}
+						aria-label={adminStrings.usersSearchAria}
 						class="pl-8 text-sm"
 					/>
 				</div>
@@ -581,7 +632,7 @@
 				<select
 					name="role"
 					value={data.filters.role}
-					aria-label="Фильтр по роли"
+					aria-label={adminStrings.usersRoleFilterAria}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					onchange={submitFilters}
 				>
@@ -594,11 +645,11 @@
 					<div
 						class="flex items-center gap-1 rounded-md border border-input bg-muted/40 p-0.5"
 						role="radiogroup"
-						aria-label="Источник входа"
+						aria-label={adminStrings.usersProviderFilterAria}
 					>
 						{#each providerOptions as option (option.value)}
 							<label
-								class="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted-foreground transition has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-xs"
+								class="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted-foreground transition has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs"
 							>
 								<input
 									type="radio"
@@ -616,7 +667,7 @@
 					<select
 						name="provider"
 						value={data.filters.provider}
-						aria-label="Фильтр по источнику входа"
+						aria-label={adminStrings.usersProviderFilterSelectAria}
 						class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 						onchange={submitFilters}
 					>
@@ -629,7 +680,7 @@
 				<select
 					name="sort"
 					value={data.filters.sort}
-					aria-label="Сортировка"
+					aria-label={adminStrings.usersSortAria}
 					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 					onchange={submitFilters}
 				>
@@ -638,13 +689,15 @@
 					{/each}
 				</select>
 
-				<Button type="submit" size="sm">Найти</Button>
-				<Button href={resolve('/admin/users')} variant="ghost" size="sm">Сбросить</Button>
+				<Button type="submit" size="sm">{adminStrings.usersFindBtn}</Button>
+				<Button href={resolve('/admin/users')} variant="ghost" size="sm"
+					>{adminStrings.usersResetBtn}</Button
+				>
 			</form>
 
 			<div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2">
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-					>Подписка:</span
+					>{adminStrings.usersSubFilterLabel}</span
 				>
 				{#each filterTabs as tab (tab.value)}
 					<button
@@ -664,12 +717,12 @@
 
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
-			<CardTitle class="text-base">Пользователи ({filteredUsers.length})</CardTitle>
+			<CardTitle class="text-base">{adminStrings.usersTitle} ({data.filteredTotalCount})</CardTitle>
 		</CardHeader>
 		<CardContent class="space-y-2">
 			{#if filteredUsers.length === 0}
 				<div class="py-10 text-center text-sm text-muted-foreground">
-					По выбранным фильтрам пользователи не найдены.
+					{adminStrings.usersEmptyFiltered}
 				</div>
 			{:else}
 				{#each filteredUsers as item (item.id)}
@@ -695,17 +748,18 @@
 									<p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
 										{item.name}
 										{#if item.id === data.currentUserId}<span
-												class="text-xs font-normal text-muted-foreground">(вы)</span
+												class="text-xs font-normal text-muted-foreground"
+												>{adminStrings.usersSelfBadge}</span
 											>{/if}
 										{#if item.role === 'admin'}
 											<span
 												class="rounded-full border border-violet-500/20 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
-												>Админ</span
+												>{adminStrings.usersAdminBadge}</span
 											>
 										{:else if item.role === 'author'}
 											<span
 												class="rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-												>Автор</span
+												>{adminStrings.usersRoleAuthor}</span
 											>
 										{/if}
 										<span
@@ -717,7 +771,7 @@
 									<p class="truncate text-xs text-muted-foreground">
 										{identityFor(item)}
 										{#if item.providers.length}
-											· вход: {item.providers
+											{adminStrings.usersLoginPrefix}{item.providers
 												.map((provider) => providerLabels[provider] ?? provider)
 												.join(', ')}
 										{/if}
@@ -728,14 +782,14 @@
 										>
 											<Wallet class="h-3 w-3" />
 											{#if item.donations.totalRub > 0}
-												Доход: <strong class="text-foreground"
+												{adminStrings.usersRevenuePrefix}<strong class="text-foreground"
 													>{formatMoney(item.donations.totalRub)} ₽</strong
 												>
-												{#if item.donations.lastDonationAt}· последний {formatDateTime(
+												{#if item.donations.lastDonationAt}{adminStrings.usersLastDonationPrefix}{formatDateTime(
 														item.donations.lastDonationAt
 													)}{/if}
 											{:else}
-												Донатов нет
+												{adminStrings.usersNoDonations}
 											{/if}
 										</p>
 									{/if}
@@ -744,11 +798,13 @@
 
 							{#if item.role === 'author'}
 								<div class="flex flex-wrap items-center gap-2">
-									<Badge variant="secondary">Автор</Badge>
+									<Badge variant="secondary">{adminStrings.usersRoleAuthor}</Badge>
 									<form method="POST" action="?/authorStats" use:enhance>
 										<input type="hidden" name="userId" value={item.id} />
 										<Button type="submit" variant="outline" size="sm">
-											{item.includeInStats ? 'Исключить из статистики' : 'Включить в статистику'}
+											{item.includeInStats
+												? adminStrings.usersExcludeFromStats
+												: adminStrings.usersIncludeInStats}
 										</Button>
 									</form>
 								</div>
@@ -775,18 +831,31 @@
 									{#if item.subscription?.isLifetime}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
-											><InfinityIcon class="h-3 w-3" />Вечная</span
+											><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</span
 										>
 									{:else if item.subscription?.expiresAt}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
-											><Gift class="h-3 w-3" />Вручную</span
+											><Gift class="h-3 w-3" />{adminStrings.usersManualBadge}</span
 										>
 									{/if}
 									{#if !item.subscription?.telegramActive && !item.subscription?.discordActive && !item.subscription?.active}
-										<span class="text-[11px] text-muted-foreground">Нет источников</span>
+										<span class="text-[11px] text-muted-foreground"
+											>{adminStrings.usersNoSources}</span
+										>
 									{/if}
 									<span class="text-[11px] text-muted-foreground">{expiryLabel(item)}</span>
+									{#if item.timecodeAccess === 'whitelist'}
+										<span
+											class="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+											>Таймкоды: WL</span
+										>
+									{:else if item.timecodeAccess === 'blacklist'}
+										<span
+											class="inline-flex items-center gap-1 rounded border border-destructive/25 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+											>Таймкоды: ЧС</span
+										>
+									{/if}
 								</div>
 								<div class="flex flex-wrap gap-1.5">
 									<Button
@@ -797,7 +866,9 @@
 										onclick={() => openGrant(item)}
 									>
 										<Gift class="h-3.5 w-3.5" />
-										{item.subscription?.active ? 'Продлить' : 'Выдать'}
+										{item.subscription?.active
+											? adminStrings.usersExtendBtn
+											: adminStrings.usersGrantBtn}
 									</Button>
 									<Button
 										type="button"
@@ -807,19 +878,19 @@
 										onclick={() => openDetails(item.id)}
 									>
 										<ExternalLink class="h-3.5 w-3.5" />
-										Открыть
+										{adminStrings.usersOpenBtn}
 									</Button>
 									<DropdownMenu.Root>
 										<DropdownMenu.Trigger
 											class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
-											aria-label="Дополнительные действия"
+											aria-label={adminStrings.usersMoreActionsAria}
 										>
 											<MoreHorizontal class="h-4 w-4" />
 										</DropdownMenu.Trigger>
 										<DropdownMenu.Content align="end" class="w-56">
 											<DropdownMenu.Item onSelect={() => openAdjust(item)}>
 												<SlidersHorizontal class="h-4 w-4" />
-												Скорректировать баланс / срок
+												{adminStrings.usersAdjustBalanceExpiry}
 											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item
@@ -827,12 +898,14 @@
 													requestRoleChange(item, item.role === 'admin' ? 'user' : 'admin')}
 											>
 												<Users class="h-4 w-4" />
-												{item.role === 'admin' ? 'Сделать пользователем' : 'Сделать админом'}
+												{item.role === 'admin'
+													? adminStrings.usersMakeUser
+													: adminStrings.usersMakeAdmin}
 											</DropdownMenu.Item>
 											{#if data.currentUserRole === 'admin'}
 												<DropdownMenu.Item onSelect={() => openAuthorConfirm(item)}>
 													<Crown class="h-4 w-4" />
-													Сделать автором
+													{adminStrings.usersMakeAuthor}
 												</DropdownMenu.Item>
 											{/if}
 											<DropdownMenu.Separator />
@@ -840,15 +913,46 @@
 												onSelect={() => setProfile(item, 'developer', Boolean(item.developerLink))}
 											>
 												<Code class="h-4 w-4" />
-												{item.developerLink ? 'Убрать разработчика' : 'Указать разработчиком'}
+												{item.developerLink
+													? adminStrings.usersRemoveDeveloper
+													: adminStrings.usersMarkDeveloper}
 											</DropdownMenu.Item>
 											<DropdownMenu.Item
 												onSelect={() =>
 													setProfile(item, 'translator', Boolean(item.translatorLink))}
 											>
 												<Languages class="h-4 w-4" />
-												{item.translatorLink ? 'Убрать переводчика' : 'Указать переводчиком'}
+												{item.translatorLink
+													? adminStrings.usersRemoveTranslator
+													: adminStrings.usersMarkTranslator}
 											</DropdownMenu.Item>
+											{#if data.currentUserRole === 'admin'}
+												<DropdownMenu.Separator />
+												<DropdownMenu.Item
+													onSelect={() =>
+														setTimecodeAccess(
+															item,
+															item.timecodeAccess === 'whitelist' ? 'default' : 'whitelist'
+														)}
+												>
+													<ShieldCheck class="h-4 w-4" />
+													{item.timecodeAccess === 'whitelist'
+														? 'Таймкоды: убрать из WL'
+														: 'Таймкоды: в белый список'}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item
+													onSelect={() =>
+														setTimecodeAccess(
+															item,
+															item.timecodeAccess === 'blacklist' ? 'default' : 'blacklist'
+														)}
+												>
+													<ShieldBan class="h-4 w-4" />
+													{item.timecodeAccess === 'blacklist'
+														? 'Таймкоды: снять ЧС'
+														: 'Таймкоды: в чёрный список'}
+												</DropdownMenu.Item>
+											{/if}
 										</DropdownMenu.Content>
 									</DropdownMenu.Root>
 								</div>
@@ -857,14 +961,23 @@
 					</div>
 				{/each}
 			{/if}
+
+			{#if data.pagination.totalItems > data.pagination.pageSize}
+				<PaginationBar
+					totalItems={data.pagination.totalItems}
+					currentPage={data.pagination.currentPage}
+					pageSize={data.pagination.pageSize}
+					onPageChange={goToUsersPage}
+				/>
+			{/if}
 		</CardContent>
 	</Card>
 </div>
 
 <BaseModal
 	bind:open={grantOpen}
-	title="Выдать подписку"
-	description="Цена дня: {price} ₽. Продление считается от текущей даты окончания."
+	title={adminStrings.usersGrantModalTitle}
+	description={`${adminStrings.usersGrantModalDescPrefix}${price}${adminStrings.usersGrantModalDescSuffix}`}
 	widthClass="sm:max-w-xl"
 	onClose={() => (grantOpen = false)}
 >
@@ -904,7 +1017,7 @@
 					<p class="truncate text-xs text-muted-foreground">{identityFor(grantUser)}</p>
 				</div>
 				<div class="text-right text-xs">
-					<p class="text-muted-foreground">Сейчас</p>
+					<p class="text-muted-foreground">{adminStrings.usersNowLabel}</p>
 					<p class="font-medium">{statusLabel(grantUser)}</p>
 				</div>
 			</div>
@@ -914,7 +1027,7 @@
 					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 				>
 					<Ban class="mt-0.5 h-4 w-4 shrink-0" />
-					Пользователь заблокирован. Подписка будет записана, но доступ останется закрытым до разблокировки.
+					{adminStrings.usersGrantBlockedWarn}
 				</div>
 			{/if}
 
@@ -924,35 +1037,36 @@
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'days'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'days')}>Дни</button
+					onclick={() => (grantMode = 'days')}>{adminStrings.usersGrantModeDays}</button
 				>
 				<button
 					type="button"
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'amount'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'amount')}>Сумма</button
+					onclick={() => (grantMode = 'amount')}>{adminStrings.usersGrantModeAmount}</button
 				>
 				<button
 					type="button"
 					class="rounded-md px-3 py-1.5 text-xs font-medium {grantMode === 'lifetime'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
-					onclick={() => (grantMode = 'lifetime')}>Навсегда</button
+					onclick={() => (grantMode = 'lifetime')}>{adminStrings.usersGrantModeLifetime}</button
 				>
 			</div>
 
 			{#if grantMode === 'days'}
 				<label class="block space-y-1.5 text-xs font-medium">
-					Количество дней
+					{adminStrings.usersGrantDaysCountLabel}
 					<Input name="days" type="number" min="1" max="36500" bind:value={grantDays} />
 					<span class="block text-[11px] font-normal text-muted-foreground"
-						>Например, 30 дней = {30 * price} ₽. Раннее продление не сгорает.</span
+						>{adminStrings.usersGrantDaysExamplePrefix}{30 *
+							price}{adminStrings.usersGrantDaysExampleSuffix}</span
 					>
 				</label>
 			{:else if grantMode === 'amount'}
 				<label class="block space-y-1.5 text-xs font-medium">
-					Сумма доната, ₽
+					{adminStrings.usersGrantAmountLabel}
 					<Input
 						name="amountRub"
 						type="number"
@@ -962,10 +1076,10 @@
 					/>
 					<span class="block text-[11px] font-normal text-muted-foreground">
 						{grantDaysValue}
-						{pluralDays(grantDaysValue)} · остаток {Math.max(
+						{pluralDays(grantDaysValue)}{adminStrings.usersGrantRemainderMiddle}{Math.max(
 							0,
 							grantAmount - grantDaysValue * price
-						)} ₽ не даёт дней
+						)}{adminStrings.usersGrantRemainderSuffix}
 					</span>
 				</label>
 			{:else}
@@ -973,7 +1087,7 @@
 					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 				>
 					<InfinityIcon class="mt-0.5 h-4 w-4 shrink-0" />
-					Подписка без срока. Отозвать или восстановить можно в карточке пользователя.
+					{adminStrings.usersGrantLifetimeWarn}
 				</div>
 			{/if}
 
@@ -982,38 +1096,39 @@
 			>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Сейчас
+						{adminStrings.usersNowLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">{currentSubscriptionLabel(grantUser)}</p>
 				</div>
 				<span class="text-emerald-600">→</span>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Станет
+						{adminStrings.usersWillBecomeLabel}
 					</p>
 					<p class="mt-0.5 font-semibold">
 						{grantMode === 'lifetime'
-							? 'Бессрочно'
+							? adminStrings.usersUnlimited
 							: grantNewDate
 								? formatDate(grantNewDate) +
 									' · ' +
 									grantDaysValue +
 									' ' +
 									pluralDays(grantDaysValue)
-								: 'Укажите количество'}
+								: adminStrings.usersSpecifyAmount}
 					</p>
 				</div>
 			</div>
 
 			<label class="block space-y-1.5 text-xs font-medium">
-				Комментарий <span class="font-normal text-muted-foreground">(необязательно)</span>
+				{adminStrings.usersCommentLabel}
+				<span class="font-normal text-muted-foreground">{adminStrings.usersOptionalSuffix}</span>
 				<textarea
 					name="note"
 					bind:value={grantNote}
 					class="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-					placeholder="Например: донат 1000 ₽, Сбер, 23.11.2026"></textarea>
+					placeholder={adminStrings.usersGrantNotePlaceholder}></textarea>
 				<span class="block text-[11px] font-normal text-muted-foreground"
-					>Виден только администраторам. Попадёт в аудит.</span
+					>{adminStrings.usersGrantNoteHint}</span
 				>
 			</label>
 
@@ -1027,21 +1142,28 @@
 			{/if}
 
 			<div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-				<p class="max-w-[280px] text-[11px] text-muted-foreground">
-					Действие попадёт в аудит. Отменить можно через отзыв или изменение даты.
+				<p class="max-w-70 text-[11px] text-muted-foreground">
+					{adminStrings.usersGrantAuditHint}
 				</p>
 				<div class="flex gap-2">
-					<Button type="button" variant="outline" onclick={() => (grantOpen = false)}>Отмена</Button
+					<Button type="button" variant="outline" onclick={() => (grantOpen = false)}
+						>{strings.common.cancel}</Button
 					>
 					<Button
 						type="submit"
 						disabled={grantSubmitting || (grantMode !== 'lifetime' && grantDaysValue < 1)}
 					>
 						{grantMode === 'lifetime'
-							? 'Выдать навсегда'
+							? adminStrings.usersGrantLifetimeBtn
 							: grantMode === 'amount'
-								? 'Начислить ' + grantDaysValue + ' ' + pluralDays(grantDaysValue)
-								: 'Выдать ' + grantDaysValue + ' ' + pluralDays(grantDaysValue)}
+								? adminStrings.usersGrantAmountBtnPrefix +
+									grantDaysValue +
+									' ' +
+									pluralDays(grantDaysValue)
+								: adminStrings.usersGrantDaysBtnPrefix +
+									grantDaysValue +
+									' ' +
+									pluralDays(grantDaysValue)}
 					</Button>
 				</div>
 			</div>
@@ -1051,8 +1173,8 @@
 
 <BaseModal
 	bind:open={detailsOpen}
-	title="Карточка пользователя"
-	description="Подписка, роль и история"
+	title={adminStrings.usersCardTitle}
+	description={adminStrings.usersCardDesc}
 	widthClass="sm:max-w-xl"
 	onClose={closeDetails}
 >
@@ -1091,7 +1213,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<div>
 						<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-							Подписка
+							{adminStrings.usersSubLabel}
 						</p>
 						<p class="mt-0.5 text-sm font-semibold">{expiryLabel(selected)}</p>
 					</div>
@@ -1107,47 +1229,53 @@
 							class="gap-1 text-[10px]"><DiscordIcon class="h-3 w-3" />Discord</Badge
 						>{/if}
 					{#if selected.subscription?.isLifetime}<Badge variant="outline" class="gap-1 text-[10px]"
-							><InfinityIcon class="h-3 w-3" />Вечная</Badge
+							><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</Badge
 						>{/if}
 					{#if selected.subscription?.expiresAt}<Badge variant="outline" class="gap-1 text-[10px]"
-							><Gift class="h-3 w-3" />Вручную</Badge
+							><Gift class="h-3 w-3" />{adminStrings.usersManualBadge}</Badge
 						>{/if}
 				</div>
 				<div class="mt-3 flex flex-wrap gap-2">
 					<Button size="sm" onclick={openGrantForSelected} class="gap-1"
-						><Gift class="h-3.5 w-3.5" />Выдать</Button
+						><Gift class="h-3.5 w-3.5" />{adminStrings.usersGrantBtn}</Button
 					>
 					<Button size="sm" variant="outline" onclick={openAdjustForSelected} class="gap-1"
-						><SlidersHorizontal class="h-3.5 w-3.5" />Корректировка</Button
+						><SlidersHorizontal class="h-3.5 w-3.5" />{adminStrings.usersAdjustBtn}</Button
 					>
 					<form method="POST" action="?/check" use:enhance>
 						<input type="hidden" name="userId" value={selected.id} />
 						<Button type="submit" size="sm" variant="outline" class="gap-1"
-							><RefreshCw class="h-3.5 w-3.5" />Проверить источники</Button
+							><RefreshCw class="h-3.5 w-3.5" />{adminStrings.usersCheckSourcesBtn}</Button
 						>
 					</form>
 					{#if selected.subscription?.revoked}
 						<form method="POST" action="?/restore" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
-							<Button type="submit" size="sm" variant="default">Восстановить</Button>
+							<Button type="submit" size="sm" variant="default"
+								>{adminStrings.usersRestoreBtn}</Button
+							>
 						</form>
 					{:else}
 						<form method="POST" action="?/revoke" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
-							<Button type="submit" size="sm" variant="ghost">Отозвать</Button>
+							<Button type="submit" size="sm" variant="ghost">{adminStrings.usersRevokeBtn}</Button>
 						</form>
 					{/if}
 					{#if selected.subscription?.blocked}
 						<form method="POST" action="?/block" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
 							<input type="hidden" name="blocked" value="0" />
-							<Button type="submit" size="sm" variant="outline">Разблокировать</Button>
+							<Button type="submit" size="sm" variant="outline"
+								>{adminStrings.usersUnblockBtn}</Button
+							>
 						</form>
 					{:else}
 						<form method="POST" action="?/block" use:enhance>
 							<input type="hidden" name="userId" value={selected.id} />
 							<input type="hidden" name="blocked" value="1" />
-							<Button type="submit" size="sm" variant="destructive">Заблокировать</Button>
+							<Button type="submit" size="sm" variant="destructive"
+								>{adminStrings.usersBlockBtn}</Button
+							>
 						</form>
 					{/if}
 				</div>
@@ -1156,19 +1284,19 @@
 			<div class="grid grid-cols-3 gap-2 rounded-lg border border-border/60 p-3 text-xs">
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Доход
+						{adminStrings.usersRevenueLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">{formatMoney(selected.donations.totalRub)} ₽</p>
 				</div>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Донатов
+						{adminStrings.usersDonationsCountLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">{selected.donations.donationsCount}</p>
 				</div>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-						Последний
+						{adminStrings.usersLastLabel}
 					</p>
 					<p class="mt-0.5 text-sm font-semibold">
 						{selected.donations.lastDonationAt
@@ -1181,9 +1309,10 @@
 			{#if data.selectedDonations && data.selectedDonations.length > 0}
 				<div>
 					<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-						<Wallet class="h-4 w-4" />Учтённые донаты ({data.selectedDonations.length})
+						<Wallet class="h-4 w-4" />{adminStrings.usersCountedDonationsTitle} ({data
+							.selectedDonations.length})
 					</h3>
-					<div class="max-h-44 space-y-1 overflow-y-auto rounded-lg border p-2">
+					<div class="max-h-44 space-y-1 overflow-y-auto overscroll-contain rounded-lg border p-2">
 						{#each data.selectedDonations as donation (donation.id)}
 							<div
 								class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
@@ -1209,8 +1338,8 @@
 											size="icon"
 											variant="ghost"
 											class="h-6 w-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-											title="Удалить ошибочную запись доната"
-											aria-label="Удалить запись доната"
+											title={adminStrings.usersDeleteDonationTitle}
+											aria-label={adminStrings.usersDeleteDonationAria}
 										>
 											<Trash2 class="h-3.5 w-3.5" />
 										</Button>
@@ -1224,16 +1353,16 @@
 
 			<div>
 				<h3 class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-					<History class="h-4 w-4" />История
+					<History class="h-4 w-4" />{adminStrings.usersHistoryTitle}
 				</h3>
 				{#if data.selectedEvents.length === 0}
 					<div
 						class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground"
 					>
-						Пока нет событий
+						{adminStrings.usersNoEvents}
 					</div>
 				{:else}
-					<div class="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
+					<div class="max-h-64 space-y-1 overflow-y-auto overscroll-contain rounded-lg border p-2">
 						{#each data.selectedEvents as event (event.id)}
 							<div
 								class="flex items-start justify-between gap-3 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50"
@@ -1253,7 +1382,7 @@
 			</div>
 
 			<div class="flex justify-end">
-				<Button variant="outline" onclick={closeDetails}>Закрыть</Button>
+				<Button variant="outline" onclick={closeDetails}>{strings.common.close}</Button>
 			</div>
 		</div>
 	{/if}
@@ -1261,7 +1390,7 @@
 
 <BaseModal
 	bind:open={adjustOpen}
-	title="Корректировка подписки и донатов"
+	title={adminStrings.usersAdjustModalTitle}
 	description={adjustUser ? `${adjustUser.name} · ${identityFor(adjustUser)}` : undefined}
 	widthClass="sm:max-w-lg"
 >
@@ -1284,7 +1413,7 @@
 				<input type="hidden" name="userId" value={adjustUser.id} />
 				<input type="hidden" name="mode" value={adjustSubMode} />
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">Подписка</h3>
+					<h3 class="text-sm font-semibold">{adminStrings.usersSubLabel}</h3>
 					<span class="text-xs text-muted-foreground">{currentSubscriptionLabel(adjustUser)}</span>
 				</div>
 
@@ -1297,7 +1426,7 @@
 						disabled={Boolean(adjustUser.subscription?.isLifetime)}
 						onclick={() => (adjustSubMode = 'delta_days')}
 					>
-						+/- дни
+						{adminStrings.usersAdjustDeltaDaysBtn}
 					</Button>
 					<Button
 						type="button"
@@ -1306,7 +1435,7 @@
 						class="h-8 text-xs"
 						onclick={() => (adjustSubMode = 'exact_date')}
 					>
-						Точная дата
+						{adminStrings.usersAdjustExactDateBtn}
 					</Button>
 					<Button
 						type="button"
@@ -1315,15 +1444,13 @@
 						class="h-8 text-xs"
 						onclick={() => (adjustSubMode = 'clear')}
 					>
-						Сбросить
+						{adminStrings.usersAdjustClearBtn}
 					</Button>
 				</div>
 
 				{#if adjustSubMode === 'delta_days'}
 					<label class="block space-y-1 text-xs">
-						<span class="text-muted-foreground"
-							>Сдвиг срока в днях (отрицательное число списывает дни)</span
-						>
+						<span class="text-muted-foreground">{adminStrings.usersAdjustDeltaDaysHint}</span>
 						<Input
 							name="deltaDays"
 							type="number"
@@ -1334,31 +1461,28 @@
 					</label>
 				{:else if adjustSubMode === 'exact_date'}
 					<label class="block space-y-1 text-xs">
-						<span class="text-muted-foreground"
-							>Новая дата окончания (снимет вечную подписку, если была)</span
-						>
+						<span class="text-muted-foreground">{adminStrings.usersAdjustExactDateHint}</span>
 						<DateTimePicker name="exactDate" mode="date" bind:value={adjustExactDate} required />
 					</label>
 				{:else}
 					<p class="text-xs text-destructive">
-						Полностью очистит ручной срок и снимет флаг вечной подписки (Boosty-источники не
-						затрагиваются).
+						{adminStrings.usersAdjustClearWarn}
 					</p>
 				{/if}
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground">Причина корректировки</span>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustReasonLabel}</span>
 					<Input
 						name="note"
 						bind:value={adjustSubNote}
-						placeholder="Например: ошибка при ручной выдаче"
+						placeholder={adminStrings.usersAdjustSubPlaceholder}
 						maxlength={500}
 					/>
 				</label>
 
 				<div class="flex justify-end">
 					<Button type="submit" size="sm" disabled={adjustSubSubmitting}>
-						{adjustSubSubmitting ? 'Сохранение…' : 'Применить к подписке'}
+						{adjustSubSubmitting ? strings.common.saving : adminStrings.usersAdjustApplySubBtn}
 					</Button>
 				</div>
 			</form>
@@ -1379,16 +1503,16 @@
 			>
 				<input type="hidden" name="userId" value={adjustUser.id} />
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-sm font-semibold">Баланс донатов</h3>
+					<h3 class="text-sm font-semibold">{adminStrings.usersAdjustDonationsTitle}</h3>
 					<span class="font-mono text-xs font-semibold">
-						Сейчас: {formatMoney(adjustUser.donations.totalRub)} ₽
+						{adminStrings.usersAdjustCurrentBalancePrefix}{formatMoney(
+							adjustUser.donations.totalRub
+						)} ₽
 					</span>
 				</div>
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground"
-						>Корректировка суммы в ₽ (например, -500 для списания ошибки или 500 для доначисления)</span
-					>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustDeltaRubHint}</span>
 					<Input
 						name="deltaRub"
 						type="number"
@@ -1399,18 +1523,20 @@
 				</label>
 
 				<label class="block space-y-1 text-xs">
-					<span class="text-muted-foreground">Причина корректировки</span>
+					<span class="text-muted-foreground">{adminStrings.usersAdjustReasonLabel}</span>
 					<Input
 						name="note"
 						bind:value={adjustDonationNote}
-						placeholder="Например: ошибочная сумма доната"
+						placeholder={adminStrings.usersAdjustDonationPlaceholder}
 						maxlength={500}
 					/>
 				</label>
 
 				<div class="flex justify-end">
 					<Button type="submit" size="sm" variant="secondary" disabled={adjustDonationSubmitting}>
-						{adjustDonationSubmitting ? 'Сохранение…' : 'Скорректировать донаты'}
+						{adjustDonationSubmitting
+							? strings.common.saving
+							: adminStrings.usersAdjustDonationsBtn}
 					</Button>
 				</div>
 			</form>
@@ -1420,8 +1546,8 @@
 
 <BaseModal
 	bind:open={roleModalOpen}
-	title="Изменить роль?"
-	description="Подтвердите изменение прав доступа."
+	title={adminStrings.usersRoleModalTitle}
+	description={adminStrings.usersRoleModalDesc}
 	widthClass="sm:max-w-md"
 	onClose={cancelRoleChange}
 >
@@ -1449,15 +1575,19 @@
 				<p class="font-semibold">{roleTarget.name}</p>
 				<p class="truncate text-xs text-muted-foreground">{identityFor(roleTarget)}</p>
 				<p class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-					<span class="text-muted-foreground">Сейчас:</span>
-					<strong>{roleTarget.role === 'admin' ? 'Администратор' : 'Пользователь'}</strong>
+					<span class="text-muted-foreground">{adminStrings.usersRoleCurrentPrefix}</span>
+					<strong
+						>{roleTarget.role === 'admin'
+							? adminStrings.usersRoleAdmin
+							: adminStrings.usersRoleUser}</strong
+					>
 					<span class="text-muted-foreground">→</span>
 					<strong
 						class={roleValue === 'admin'
 							? 'text-emerald-600 dark:text-emerald-400'
 							: 'text-amber-600 dark:text-amber-400'}
 					>
-						{roleValue === 'admin' ? 'Администратор' : 'Пользователь'}
+						{roleValue === 'admin' ? adminStrings.usersRoleAdmin : adminStrings.usersRoleUser}
 					</strong>
 				</p>
 			</div>
@@ -1465,9 +1595,9 @@
 				class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
 			>
 				{#if roleValue === 'admin'}
-					Пользователь получит доступ к админке, пользователям, подпискам и контенту.
+					{adminStrings.usersRoleGrantAdminWarn}
 				{:else}
-					Пользователь потеряет доступ к админке и управлению подписками.
+					{adminStrings.usersRoleRevokeAdminWarn}
 				{/if}
 			</div>
 			{#if form?.error}
@@ -1479,9 +1609,11 @@
 				</div>
 			{/if}
 			<div class="flex justify-end gap-2">
-				<Button type="button" variant="outline" onclick={cancelRoleChange}>Отмена</Button>
+				<Button type="button" variant="outline" onclick={cancelRoleChange}
+					>{strings.common.cancel}</Button
+				>
 				<Button type="submit" disabled={roleSubmitting}>
-					{roleSubmitting ? 'Сохраняем…' : 'Подтвердить'}
+					{roleSubmitting ? strings.common.saving : adminStrings.usersConfirmBtn}
 				</Button>
 			</div>
 		</form>
@@ -1490,8 +1622,8 @@
 
 <BaseModal
 	bind:open={authorModalOpen}
-	title="Назначить автора"
-	description="Автор получает права администратора; в проекте может быть только один автор."
+	title={adminStrings.usersAuthorModalTitle}
+	description={adminStrings.usersAuthorModalDesc}
 	widthClass="sm:max-w-lg"
 	onClose={() => (authorModalOpen = false)}
 >
@@ -1512,24 +1644,25 @@
 			<input type="hidden" name="userId" value={authorTarget.id} />
 			<div class="rounded-lg border bg-muted/30 p-3 text-sm">
 				<p class="font-semibold">{authorTarget.name}</p>
-				<p class="mt-1 text-xs text-muted-foreground">станет автором и администратором</p>
+				<p class="mt-1 text-xs text-muted-foreground">{adminStrings.usersAuthorWillBecome}</p>
 			</div>
 			{#if data.authorUser && data.authorUser.id !== authorTarget.id}
 				<div
 					class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
 				>
-					Текущий автор <strong>{data.authorUser.name}</strong> будет переведён в пользователи.
+					{adminStrings.usersAuthorCurrentPrefix}<strong>{data.authorUser.name}</strong
+					>{adminStrings.usersAuthorCurrentSuffix}
 				</div>
 			{/if}
 			<p class="text-xs text-muted-foreground">
-				Автор по умолчанию исключён из статистики. Включить или выключить учёт можно в его карточке.
+				{adminStrings.usersAuthorStatsNote}
 			</p>
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" onclick={() => (authorModalOpen = false)}
-					>Отмена</Button
+					>{strings.common.cancel}</Button
 				>
 				<Button type="submit" disabled={authorSubmitting}>
-					{authorSubmitting ? 'Назначаем…' : 'Подтвердить'}
+					{authorSubmitting ? adminStrings.usersAssigning : adminStrings.usersConfirmBtn}
 				</Button>
 			</div>
 		</form>

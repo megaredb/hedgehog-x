@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 export interface TonProofPayload {
 	timestamp: number;
 	domain: { lengthBytes: number; value: string };
@@ -30,12 +32,12 @@ export async function linkTonWallet(
 	proof: TonProofPayload
 ): Promise<LinkTonWalletResult> {
 	if (!address || !proof) {
-		return { ok: false, status: 0, error: 'Нет подтверждения кошелька' };
+		return { ok: false, status: 0, error: strings.helpers.walletNoProofError };
 	}
 	try {
 		const response = await postWallet(address, appName, proof);
 		if (response.ok) return { ok: true, status: response.status };
-		let error = 'Не удалось подтвердить кошелёк';
+		let error: string = strings.helpers.walletVerifyFailedError;
 		try {
 			const data = (await response.json()) as { error?: string };
 			if (data?.error) error = data.error;
@@ -47,7 +49,7 @@ export async function linkTonWallet(
 		return {
 			ok: false,
 			status: 0,
-			error: 'Нет соединения. Попробуйте подтвердить кошелёк позже.'
+			error: strings.helpers.walletNetworkError
 		};
 	}
 }

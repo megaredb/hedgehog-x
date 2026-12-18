@@ -7,18 +7,20 @@
 
 ### Контент
 
-| Термин                             | Смысл                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Book / книга**                   | Серия; верхний уровень каталога.                                                                                   |
-| **Volume / том**                   | Часть книги; содержит главы и иллюстрации.                                                                         |
-| **Chapter / глава**                | Единица аудио: URL, длительность, Telegram-пост, флаг `published`. Неопубликованная глава не видна публично.       |
-| **Illustration / иллюстрация**     | Картинка тома; может быть привязана к главам с таймингом.                                                          |
-| **Chapter illustration timing**    | `chapter_illustrations`: глава + иллюстрация + `show_at_seconds`; иллюстрация показывается во время прослушивания. |
-| **Audio version / версия озвучки** | Альтернативная озвучка главы; `versionId`, URL, длительность, диапазон глав.                                       |
-| **Broadcast / трансляция**         | Эфир на основе главы: расписание, live, запись/replay, чат, иллюстрации, просмотры.                                |
-| **Track / трек**                   | Элемент очереди плеера; для трансляции содержит `broadcastId/broadcastLive`.                                       |
-| **Catalog / каталог**              | `/books`: SSR-список книг с клиентским фильтром.                                                                   |
-| **Showcase / витрина**             | Главная: карусель книг с изображением/видео.                                                                       |
+| Термин                             | Смысл                                                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Book / книга**                   | Серия; верхний уровень каталога.                                                                                                                                                    |
+| **Volume / том**                   | Часть книги; содержит главы и иллюстрации.                                                                                                                                          |
+| **Chapter / глава**                | Единица аудио: URL, длительность, Telegram-пост, флаг `published`. Неопубликованная глава не видна публично.                                                                        |
+| **Illustration / иллюстрация**     | Картинка тома; может быть привязана к главам с таймингом.                                                                                                                           |
+| **Chapter moment / момент**        | `chapter_moments`: глава + `version_id` + название + `timestamp_seconds` (+ опциональная `illustration_id`). Используется на полосе прогресса плеера, в списке моментов и в эфирах. |
+| **Moment submission / заявка**     | `moment_submissions`: предложенный пользователем таймкод/иллюстрация на модерацию (`pending`/`approved`/`rejected`); регулируется флагами и whitelist/blacklist.                    |
+| **Media asset / медиафайл**        | `media_assets`: проиндексированный объект в R2/локальном хранилище с SHA-256 дедупликацией, размерами, blurhash, папкой и тегами.                                                   |
+| **Audio version / версия озвучки** | Альтернативная озвучка главы; `versionId`, URL, длительность, диапазон глав.                                                                                                        |
+| **Broadcast / трансляция**         | Эфир на основе главы: расписание, live, запись/replay, чат, иллюстрации, просмотры.                                                                                                 |
+| **Track / трек**                   | Элемент очереди плеера; для трансляции содержит `broadcastId/broadcastLive`.                                                                                                        |
+| **Catalog / каталог**              | `/books`: SSR-список книг с клиентским фильтром.                                                                                                                                    |
+| **Showcase / витрина**             | Главная: карусель книг с изображением/видео.                                                                                                                                        |
 
 ### Пользователь, подписка, активность
 
@@ -64,7 +66,8 @@
 
 ```text
 Book 1─N Volume 1─N Chapter 1─N ChapterAudioVersion
-                         └─N ChapterIllustration (timing)
+                         └─N ChapterMoment (──? Illustration)
+User 1─N MomentSubmission ──> Chapter / ChapterMoment / Illustration
 Chapter 1─N Broadcast 1─N BroadcastMessage 1─N BroadcastReaction
 User 1─1 Subscription, 1─N SubscriptionSource/Event/PriceNotice
 User 1─N BroadcastProgress/Listener/View
@@ -166,8 +169,8 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   500 символов, 5 сообщений/10 с,
   ссылки только Telegram/Boosty/Discord/сайт; reply, теги иллюстраций, 4
   реакции (👍/❤️/🔥/😂), нельзя реагировать на своё; страница 30.
-- **Иллюстрации:** по `show_at_seconds` из `chapter_illustrations`;
-  `broadcast_illustrations` — legacy, не читается.
+- **Иллюстрации:** по `timestamp_seconds` из `chapter_moments` (с учётом `version_id`);
+  `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - **Presence:** heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление — status 404 → плеер очищается.
 - **Прогресс:** `broadcast_progress` PK(user,broadcast), GREATEST + OR completed;
@@ -280,8 +283,8 @@ Blocked удаляет сессии; revoked сохраняет остаток.
 
 ## 9. Пограничные случаи
 
-- `broadcast_illustrations` — legacy; данные перенесены в
-  `chapter_illustrations` миграцией 0033.
+- `broadcast_illustrations` и `chapter_illustrations` — legacy; данные перенесены в
+  `chapter_moments` (с сохранением UUID).
 - `chapters.published=false` скрывает главу из API/SSR, но она доступна
   админке и broadcast-админке.
 - `broadcastKind` вычисляется лениво; `startedAt + duration` определяет live.

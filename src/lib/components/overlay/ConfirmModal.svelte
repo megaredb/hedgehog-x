@@ -1,6 +1,7 @@
 <script lang="ts">
 	import BaseModal from './BaseModal.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		open: boolean;
@@ -29,8 +30,8 @@
 		open: isOpen = $bindable(),
 		title,
 		description,
-		confirmLabel = 'Подтвердить',
-		cancelLabel = 'Отмена',
+		confirmLabel = strings.overlay.confirmDefault,
+		cancelLabel = strings.common.cancel,
 		accentCancel = true,
 		destructive = false,
 		confirming = false,
@@ -63,7 +64,7 @@
 			onclick={onConfirm}
 		>
 			{#if confirming}
-				Подождите…
+				{strings.overlay.pleaseWait}
 			{:else}
 				{confirmLabel}
 			{/if}

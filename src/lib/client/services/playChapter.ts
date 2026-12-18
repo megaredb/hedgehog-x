@@ -4,6 +4,7 @@ import { db, type OfflineBook, type OfflineChapter, type OfflineVolume } from '$
 import { normalizeVersionId } from '$lib/audio-version';
 import { formatVolumeLabel } from '$lib/utils/format';
 import { syncService } from './syncService';
+import strings from '$lib/constants/strings';
 
 export interface ChapterPlaybackInput {
 	chapterId: string;
@@ -29,7 +30,7 @@ function safePosition(value: number | undefined): number {
 function metadata(input: ChapterPlaybackInput) {
 	const album = input.volume?.title || formatVolumeLabel(input.volume ?? null);
 	return {
-		album: album || 'Без названия',
+		album: album || strings.helpers.untitledAlbum,
 		artist: input.book?.title || 'Hedgehog X',
 		artwork: input.volume?.coverUrl || input.book?.coverUrl || undefined,
 		blurhash: input.volume?.blurhash || input.book?.blurhash || undefined,
@@ -87,28 +88,67 @@ export async function playChapter(input: ChapterPlaybackInput): Promise<boolean>
 	const meta = metadata(input);
 	let tracks = input.tracks;
 	if (!tracks) {
+		const volumeId = input.chapter?.volumeId ?? input.volume?.id ?? '';
+		const chapters =
+			input.chapters ??
+			(volumeId
+				? await db.chapters.where('volumeId').equals(volumeId).sortBy('chapterNumber')
+				: []);
+
 		if (versionId !== 'default') {
-			const version = await resolveVersion(input, versionId);
-			if (!version) return false;
-			const chapter = input.chapter ?? input.chapters?.find((item) => item.id === input.chapterId);
-			tracks = [
-				{
-					id: input.chapterId,
-					title: version.title || chapter?.title || 'Глава',
-					url: version.audioUrl,
-					duration: version.durationSeconds,
-					versionId,
-					...meta,
-					startTime: position
-				}
-			];
+			const chapterIds = chapters.map((c) => c.id);
+			let versionRows = chapterIds.length
+				? await db.chapterAudioVersions
+						.where('versionId')
+						.equals(versionId)
+						.filter((row) => chapterIds.includes(row.chapterId))
+						.toArray()
+				: [];
+			if (versionRows.length === 0 && input.book?.id) {
+				await syncService.syncBookDetails(input.book.id);
+				versionRows = chapterIds.length
+					? await db.chapterAudioVersions
+							.where('versionId')
+							.equals(versionId)
+							.filter((row) => chapterIds.includes(row.chapterId))
+							.toArray()
+					: [];
+			}
+			const versionByChapter = new Map(versionRows.map((row) => [row.chapterId, row]));
+			tracks = chapters.flatMap((chapter) => {
+				const ver =
+					versionByChapter.get(chapter.id) ??
+					(chapter.id === input.chapterId ? input.version : undefined);
+				if (!ver) return [];
+				return [
+					{
+						id: chapter.id,
+						title: ver.title || chapter.title || strings.helpers.chapterFallback,
+						url: ver.audioUrl,
+						duration: ver.durationSeconds,
+						versionId,
+						...meta,
+						...(chapter.id === input.chapterId ? { startTime: position } : {})
+					}
+				];
+			});
+			if (tracks.length === 0) {
+				const version = await resolveVersion(input, versionId);
+				if (!version) return false;
+				const chapter = input.chapter ?? chapters.find((item) => item.id === input.chapterId);
+				tracks = [
+					{
+						id: input.chapterId,
+						title: version.title || chapter?.title || strings.helpers.chapterFallback,
+						url: version.audioUrl,
+						duration: version.durationSeconds,
+						versionId,
+						...meta,
+						startTime: position
+					}
+				];
+			}
 		} else {
-			const chapters =
-				input.chapters ??
-				(await db.chapters
-					.where('volumeId')
-					.equals(input.chapter?.volumeId ?? input.volume?.id ?? '')
-					.sortBy('chapterNumber'));
 			tracks = chapters.map((chapter) => ({
 				id: chapter.id,
 				title: chapter.title,
@@ -116,7 +156,7 @@ export async function playChapter(input: ChapterPlaybackInput): Promise<boolean>
 				duration: chapter.durationSeconds,
 				versionId: 'default',
 				...meta,
-				startTime: chapter.id === input.chapterId ? position : 0
+				...(chapter.id === input.chapterId ? { startTime: position } : {})
 			}));
 		}
 	}

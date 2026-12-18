@@ -1,13 +1,25 @@
 import { error, json } from '@sveltejs/kit';
+import {
+	CHAT_SLOW_MODE_OPTIONS,
+	MUTE_DURATIONS_MINUTES,
+	type MuteDurationMinutes
+} from '$lib/broadcasts/domain';
 import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import {
 	canManageBroadcast,
+	listActiveBroadcastMutes,
 	loadBroadcastState,
+	loadPinnedBroadcastMessage,
 	markBroadcastEnded,
 	markBroadcastStarted,
+	muteBroadcastUser,
+	purgeUserBroadcastMessages,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
-	setBroadcastPlayback
+	setBroadcastPinnedMessage,
+	setBroadcastPlayback,
+	setBroadcastSlowMode,
+	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
 import type { RequestHandler } from './$types';
 
@@ -20,7 +32,6 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const state = await loadBroadcastState(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(currentUser, state)) throw error(403, 'Недостаточно прав');
-	if (state.endedAt) throw error(400, 'Трансляция уже завершена');
 
 	const payload = (await request.json().catch(() => null)) as {
 		action?: string;
@@ -28,25 +39,36 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		playing?: boolean;
 		illustrationId?: string | null;
 		enabled?: boolean;
+		seconds?: number;
+		messageId?: string | null;
+		targetUserId?: string;
+		durationMinutes?: number | null;
+		reason?: string | null;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
 
+	let deletedIds: string[] | undefined;
+
 	switch (payload.action) {
 		case 'start': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
 			await markBroadcastStarted(state.id);
 			break;
 		}
 		case 'end': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
 			await markBroadcastEnded(state.id);
 			break;
 		}
 		case 'seek': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
 			const position = Number(payload.positionSeconds);
 			if (!Number.isFinite(position)) throw error(400, 'Некорректная позиция');
 			await setBroadcastPlayback(state.id, position, Boolean(payload.playing));
 			break;
 		}
 		case 'illustration': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
 			const illustrationId =
 				typeof payload.illustrationId === 'string' && payload.illustrationId.length <= 128
 					? payload.illustrationId
@@ -59,13 +81,97 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			await setBroadcastChatEnabled(state.id, payload.enabled !== false);
 			break;
 		}
+		case 'slowMode': {
+			const seconds = Number(payload.seconds);
+			if (!(CHAT_SLOW_MODE_OPTIONS as readonly number[]).includes(seconds)) {
+				throw error(400, 'Некорректная задержка медленного режима');
+			}
+			await setBroadcastSlowMode(state.id, seconds);
+			break;
+		}
+		case 'pin': {
+			const messageId =
+				typeof payload.messageId === 'string' && payload.messageId.length <= 36
+					? payload.messageId
+					: null;
+			const ok = await setBroadcastPinnedMessage(state.id, messageId);
+			if (!ok) throw error(404, 'Сообщение для закрепления не найдено');
+			break;
+		}
+		case 'purgeUser': {
+			const targetUserId =
+				typeof payload.targetUserId === 'string' ? payload.targetUserId.trim() : '';
+			if (!targetUserId) throw error(400, 'Не указан пользователь');
+			const purged = await purgeUserBroadcastMessages(
+				state.id,
+				targetUserId,
+				currentUser.id,
+				state.hostUserId
+			);
+			if (!purged.ok) {
+				if (purged.error === 'self') {
+					throw error(400, 'Нельзя удалить собственные сообщения этим действием');
+				}
+				if (purged.error === 'not_found') throw error(404, 'Пользователь не найден');
+				throw error(403, 'Нельзя удалить сообщения ведущего или администратора');
+			}
+			deletedIds = purged.deletedIds;
+			break;
+		}
+		case 'mute': {
+			const targetUserId =
+				typeof payload.targetUserId === 'string' ? payload.targetUserId.trim() : '';
+			if (!targetUserId) throw error(400, 'Не указан пользователь');
+			const rawDuration = payload.durationMinutes;
+			let duration: MuteDurationMinutes = null;
+			if (rawDuration !== null && rawDuration !== undefined) {
+				const parsed = Number(rawDuration);
+				if (!(MUTE_DURATIONS_MINUTES as readonly number[]).includes(parsed)) {
+					throw error(400, 'Недопустимая длительность ограничения');
+				}
+				duration = parsed as 5 | 15;
+			}
+			const res = await muteBroadcastUser(
+				state.id,
+				targetUserId,
+				currentUser.id,
+				duration,
+				state.hostUserId,
+				typeof payload.reason === 'string' ? payload.reason : null
+			);
+			if (!res.ok) {
+				if (res.error === 'self') throw error(400, 'Нельзя ограничить самого себя');
+				if (res.error === 'not_found') throw error(404, 'Пользователь не найден');
+				throw error(403, 'Нельзя ограничить ведущего или администратора');
+			}
+			break;
+		}
+		case 'unmute': {
+			const targetUserId =
+				typeof payload.targetUserId === 'string' ? payload.targetUserId.trim() : '';
+			if (!targetUserId) throw error(400, 'Не указан пользователь');
+			await unmuteBroadcastUser(state.id, targetUserId);
+			break;
+		}
 		default:
 			throw error(400, 'Неизвестное действие');
 	}
 
 	const updated = await loadBroadcastState(state.id);
+	const [pinnedMessage, mutedUsers] = await Promise.all([
+		updated
+			? loadPinnedBroadcastMessage(updated.id, updated.pinnedMessageId)
+			: Promise.resolve(null),
+		updated ? listActiveBroadcastMutes(updated.id, updated.endedAt) : Promise.resolve([])
+	]);
 	return json(
-		{ ok: true, broadcast: updated },
+		{
+			ok: true,
+			broadcast: updated,
+			pinnedMessage,
+			mutedUsers,
+			...(deletedIds ? { deletedIds } : {})
+		},
 		{ headers: { 'Cache-Control': 'private, no-store' } }
 	);
 };

@@ -10,12 +10,16 @@ import {
 	books
 } from '$lib/server/db/schema';
 import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
-import { uploadImage } from '$lib/server/storage/r2';
+import { deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
+import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import { loadFeatureSettings, loadUploadSettings } from '$lib/server/site-settings';
-import { parseMoscowLocalDateTime } from '$lib/utils/time';
+import {
+	MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS,
+	validateBroadcastScheduledStart
+} from '$lib/broadcasts/domain';
+import { parseBroadcastStartDateTime } from '$lib/utils/time';
 import type { Actions, PageServerLoad } from './$types';
 
-const MAX_SCHEDULE_DAYS = 30;
 const MAX_CREATE_PER_DAY = 3;
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -175,15 +179,16 @@ export const actions: Actions = {
 		const description = text(form, 'description', 4000);
 		const chatEnabled = form.get('chatEnabled') !== 'false';
 		const keepRecording = form.get('keepRecording') === 'true';
-		const scheduled = parseMoscowLocalDateTime(text(form, 'scheduledStartAt', 64));
+		const scheduled = parseBroadcastStartDateTime(
+			text(form, 'scheduledStartAt', 64),
+			text(form, 'scheduledStartAtIso', 64)
+		);
 		if (!chapterId || !title) return fail(400, { error: 'Выберите главу и укажите название' });
-		if (!scheduled) return fail(400, { error: 'Укажите корректное время начала' });
-		const now = Date.now();
-		if (scheduled.getTime() < now - 5 * 60 * 1000) {
-			return fail(400, { error: 'Время начала уже прошло' });
-		}
-		if (scheduled.getTime() > now + MAX_SCHEDULE_DAYS * 24 * 60 * 60 * 1000) {
-			return fail(400, { error: 'Начать можно не позже чем через 30 дней' });
+		const scheduleError = validateBroadcastScheduledStart(scheduled, {
+			maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
+		});
+		if (scheduleError || !scheduled) {
+			return fail(400, { error: scheduleError ?? 'Укажите корректное время начала' });
 		}
 
 		const [chapter] = await db
@@ -229,6 +234,7 @@ export const actions: Actions = {
 
 		let coverUrl: string | null = null;
 		let coverBlurhash: string | null = null;
+		let uploadedCoverKey: string | null = null;
 		const settings = await loadFeatureSettings();
 		const coverFile = form.get('coverFile');
 		const selectedCover = text(form, 'coverUrl', 1024);
@@ -249,6 +255,7 @@ export const actions: Actions = {
 				});
 				coverUrl = uploaded.url;
 				coverBlurhash = uploaded.blurhash;
+				uploadedCoverKey = uploaded.key;
 			} catch (error) {
 				return fail(400, {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
@@ -262,20 +269,27 @@ export const actions: Actions = {
 			coverUrl = selectedCover;
 		}
 
-		await db.insert(broadcasts).values({
-			chapterId,
-			title,
-			description: description || null,
-			coverUrl,
-			coverBlurhash,
-			scheduledStartAt: scheduled,
-			versionId,
-			saveRecording: keepRecording,
-			publishAfterEnd: keepRecording,
-			chatEnabled,
-			hostUserId: currentUser.id,
-			createdBy: currentUser.id
-		});
+		try {
+			await db.insert(broadcasts).values({
+				chapterId,
+				title,
+				description: description || null,
+				coverUrl,
+				coverBlurhash,
+				scheduledStartAt: scheduled,
+				versionId,
+				saveRecording: keepRecording,
+				publishAfterEnd: keepRecording,
+				chatEnabled,
+				hostUserId: currentUser.id,
+				createdBy: currentUser.id
+			});
+		} catch (err) {
+			if (uploadedCoverKey) {
+				await deleteFromStorage(uploadedCoverKey).catch(() => {});
+			}
+			throw err;
+		}
 		throw redirect(303, '/broadcasts?created=1');
 	},
 
@@ -301,9 +315,18 @@ export const actions: Actions = {
 		const description = text(form, 'description', 4000);
 		const chatEnabled = form.get('chatEnabled') !== 'false';
 		const keepRecording = form.get('keepRecording') === 'true';
-		const scheduled = parseMoscowLocalDateTime(text(form, 'scheduledStartAt', 64));
+		const scheduled = parseBroadcastStartDateTime(
+			text(form, 'scheduledStartAt', 64),
+			text(form, 'scheduledStartAtIso', 64)
+		);
 		if (!chapterId || !title || !scheduled) {
 			return fail(400, { error: 'Заполните главу, название и время' });
+		}
+		const scheduleError = validateBroadcastScheduledStart(scheduled, {
+			maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
+		});
+		if (scheduleError) {
+			return fail(400, { error: scheduleError });
 		}
 		const [chapter] = await db
 			.select({ id: chapters.id, published: chapters.published })
@@ -330,6 +353,7 @@ export const actions: Actions = {
 
 		let coverUrl = existing.coverUrl;
 		let coverBlurhash = existing.coverBlurhash;
+		let uploadedCoverKey: string | null = null;
 		const settings = await loadFeatureSettings();
 		const coverFile = form.get('coverFile');
 		const selectedCover = text(form, 'coverUrl', 1024);
@@ -350,6 +374,7 @@ export const actions: Actions = {
 				});
 				coverUrl = uploaded.url;
 				coverBlurhash = uploaded.blurhash;
+				uploadedCoverKey = uploaded.key;
 			} catch (error) {
 				return fail(400, {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
@@ -363,22 +388,32 @@ export const actions: Actions = {
 			coverUrl = selectedCover;
 			coverBlurhash = null;
 		}
-		await db
-			.update(broadcasts)
-			.set({
-				chapterId,
-				title,
-				description: description || null,
-				coverUrl,
-				coverBlurhash,
-				scheduledStartAt: scheduled,
-				versionId,
-				saveRecording: keepRecording,
-				publishAfterEnd: keepRecording,
-				chatEnabled,
-				updatedAt: new Date()
-			})
-			.where(eq(broadcasts.id, id));
+		try {
+			await db
+				.update(broadcasts)
+				.set({
+					chapterId,
+					title,
+					description: description || null,
+					coverUrl,
+					coverBlurhash,
+					scheduledStartAt: scheduled,
+					versionId,
+					saveRecording: keepRecording,
+					publishAfterEnd: keepRecording,
+					chatEnabled,
+					updatedAt: new Date()
+				})
+				.where(eq(broadcasts.id, id));
+		} catch (err) {
+			if (uploadedCoverKey) {
+				await deleteFromStorage(uploadedCoverKey).catch(() => {});
+			}
+			throw err;
+		}
+		if (existing.coverUrl && existing.coverUrl !== coverUrl) {
+			await maybeDeleteUnusedBroadcastCover(existing.coverUrl, id);
+		}
 		throw redirect(303, '/broadcasts?updated=1');
 	}
 };

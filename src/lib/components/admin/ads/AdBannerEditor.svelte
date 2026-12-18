@@ -2,6 +2,8 @@
 	import { Image as ImageIcon, Link2, Trash2, Upload, Video } from '@lucide/svelte';
 	import type { CustomAdBanner } from '$lib/ads/types';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { notifyAutosave } from '$lib/actions/autosave';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		banner: CustomAdBanner;
@@ -28,12 +30,17 @@
 		const node = event.currentTarget as HTMLElement;
 		const raw = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
 		const limits = { title: 120, description: 260, ctaLabel: 40, targetUrl: 1024 } as const;
-		banner[field] = raw.slice(0, limits[field]);
+		const next = raw.slice(0, limits[field]);
+		if (banner[field] !== next) {
+			banner[field] = next;
+			notifyAutosave(node);
+		}
 	}
 
-	function clearMedia() {
+	function clearMedia(event?: Event) {
 		banner.imageUrl = '';
 		banner.videoUrl = '';
+		notifyAutosave(event?.currentTarget ?? null);
 	}
 </script>
 
@@ -65,7 +72,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title="Заменить видео"
+								title={adminStrings.adBannerReplaceVideo}
 								onclick={() => onPickMedia('video')}
 							>
 								<Upload class="h-3.5 w-3.5" />
@@ -73,8 +80,8 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title="Удалить видео"
-								onclick={clearMedia}
+								title={adminStrings.adBannerDeleteVideo}
+								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>
@@ -95,7 +102,7 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title="Заменить изображение"
+								title={adminStrings.adBannerReplaceImage}
 								onclick={() => onPickMedia('image')}
 							>
 								<Upload class="h-3.5 w-3.5" />
@@ -103,8 +110,8 @@
 							<button
 								type="button"
 								class="rounded-lg bg-white/90 p-1.5 text-black"
-								title="Удалить изображение"
-								onclick={clearMedia}
+								title={adminStrings.adBannerDeleteImage}
+								onclick={(event) => clearMedia(event)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />
 							</button>
@@ -118,7 +125,7 @@
 							onclick={() => onPickMedia('image')}
 						>
 							<ImageIcon class="h-4 w-4" />
-							Картинка / GIF
+							{adminStrings.adBannerPickImageGif}
 						</button>
 						<button
 							type="button"
@@ -126,7 +133,7 @@
 							onclick={() => onPickMedia('video')}
 						>
 							<Video class="h-3.5 w-3.5" />
-							Видео
+							{adminStrings.adBannerPickVideo}
 						</button>
 					</div>
 				{/if}
@@ -136,23 +143,24 @@
 						<span
 							class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 						>
-							Реклама
+							{adminStrings.adBannerBadge}
 						</span>
-						<span class="text-[11px] text-muted-foreground">Убрать с подпиской</span>
+						<span class="text-[11px] text-muted-foreground">{adminStrings.adBannerHideWithSub}</span
+						>
 					</div>
 					<h3
 						contenteditable="true"
-						data-placeholder="Заголовок баннера"
+						data-placeholder={adminStrings.adBannerTitlePlaceholder}
 						use:editableText={banner.title}
 						oninput={(event) => commit('title', event)}
 						onblur={(event) => commit('title', event)}
 						class="text-base leading-snug font-bold text-foreground"
 					>
-						<span class="sr-only">Заголовок баннера</span>
+						<span class="sr-only">{adminStrings.adBannerTitlePlaceholder}</span>
 					</h3>
 					<p
 						contenteditable="true"
-						data-placeholder="Описание (необязательно)"
+						data-placeholder={adminStrings.adBannerDescPlaceholder}
 						use:editableText={banner.description}
 						oninput={(event) => commit('description', event)}
 						onblur={(event) => commit('description', event)}
@@ -164,7 +172,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<span
 					contenteditable="true"
-					data-placeholder="Текст кнопки"
+					data-placeholder={adminStrings.adBannerCtaPlaceholder}
 					use:editableText={banner.ctaLabel}
 					oninput={(event) => commit('ctaLabel', event)}
 					onblur={(event) => commit('ctaLabel', event)}
@@ -174,7 +182,7 @@
 					<Link2 class="h-3 w-3 shrink-0" />
 					<span
 						contenteditable="true"
-						data-placeholder="/support или https://..."
+						data-placeholder={adminStrings.adBannerUrlPlaceholder}
 						use:editableText={banner.targetUrl}
 						oninput={(event) => commit('targetUrl', event)}
 						onblur={(event) => commit('targetUrl', event)}
@@ -184,7 +192,8 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-2">
-				<span class="text-[11px] text-muted-foreground">Фон:</span>
+				<span class="text-[11px] text-muted-foreground">{adminStrings.adBannerBackgroundLabel}</span
+				>
 				{#each COLORS as color (color)}
 					<button
 						type="button"
@@ -194,16 +203,20 @@
 						style={color
 							? `background: ${color}; border-color: ${color};`
 							: 'background: transparent;'}
-						aria-label={color ? 'Акцентный цвет ' + color : 'Без акцента'}
-						onclick={() => (banner.accentColor = color)}
+						aria-label={color
+							? adminStrings.adBannerAccentColorPrefix + color
+							: adminStrings.adBannerNoAccent}
+						onclick={(event) => {
+							banner.accentColor = color;
+							notifyAutosave(event.currentTarget);
+						}}
 					></button>
 				{/each}
 			</div>
 		</div>
 	</div>
 	<p class="text-[11px] text-muted-foreground">
-		Кликните по заголовку, описанию, кнопке или ссылке, чтобы изменить текст. Медиа выбирается
-		кликом по области.
+		{adminStrings.adBannerEditHint}
 	</p>
 </div>
 

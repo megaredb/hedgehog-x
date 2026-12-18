@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { ImagePlus, Trash2, Upload } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		name?: string;
@@ -25,11 +26,11 @@
 	function applyFile(file: File) {
 		error = null;
 		if (!ACCEPTED.includes(file.type)) {
-			error = 'Поддерживаются PNG, JPEG, WebP или GIF.';
+			error = strings.broadcasts.coverSupportedFormats;
 			return;
 		}
 		if (file.size > maxBytes) {
-			error = 'Файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ.';
+			error = strings.broadcasts.coverTooLarge(Math.round(maxBytes / 1024 / 1024));
 			return;
 		}
 		if (!inputEl) return;
@@ -96,13 +97,11 @@
 		{#if previewUrl || existingUrl}
 			<img
 				src={previewUrl ?? existingUrl ?? ''}
-				alt="Обложка трансляции"
+				alt={strings.broadcasts.coverAlt}
 				class="max-h-40 rounded-lg object-cover"
 			/>
 			<p class="mt-2 text-[11px] text-muted-foreground">
-				{fileName
-					? `Новый файл: ${fileName}`
-					: 'Текущая обложка. Перетащите новую или нажмите, чтобы заменить.'}
+				{fileName ? strings.broadcasts.coverNewFile(fileName) : strings.broadcasts.coverCurrentHint}
 			</p>
 			{#if fileName}
 				<button
@@ -113,7 +112,8 @@
 						clearNewFile();
 					}}
 				>
-					<Trash2 class="h-3 w-3" /> Убрать
+					<Trash2 class="h-3 w-3" />
+					{strings.broadcasts.removeBtn}
 				</button>
 			{/if}
 		{:else}
@@ -122,25 +122,24 @@
 			>
 				<ImagePlus class="h-5 w-5" />
 			</span>
-			<p class="mt-2 text-sm font-medium">Перетащите обложку сюда</p>
+			<p class="mt-2 text-sm font-medium">{strings.broadcasts.dropCoverHere}</p>
 			<p class="mt-0.5 text-[11px] text-muted-foreground">
-				или нажмите, чтобы выбрать файл. PNG, JPEG, WebP, GIF · до {Math.round(
-					maxBytes / 1024 / 1024
-				)} МБ
+				{strings.broadcasts.dropCoverHint(Math.round(maxBytes / 1024 / 1024))}
 			</p>
 		{/if}
 	</div>
 
 	{#if previewUrl && !dragging}
 		<p class="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-			<Upload class="h-3 w-3" /> Файл готов к загрузке
+			<Upload class="h-3 w-3" />
+			{strings.broadcasts.fileReadyToUpload}
 		</p>
 	{/if}
 	{#if error}
 		<p class="text-[11px] text-destructive" role="alert">{error}</p>
 	{:else if existingUrl && !fileName}
 		<p class="text-[11px] text-muted-foreground">
-			Если не менять обложку, для новых эфиров останется обложка тома.
+			{strings.broadcasts.coverDefaultVolumeHint}
 		</p>
 	{/if}
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -42,7 +43,7 @@
 		if (session.user) return;
 		const params = page.url.searchParams;
 		if (params.get('blocked')) {
-			errorMessage = 'Аккаунт заблокирован администратором. Вход временно недоступен.';
+			errorMessage = strings.auth.blockedError;
 			errorModalOpen = true;
 			const url = new URL(window.location.href);
 			url.searchParams.delete('blocked');
@@ -53,7 +54,7 @@
 		if (err) {
 			errorMessage =
 				err === 'access_denied'
-					? 'Вы отменили авторизацию. Вход не выполнен.'
+					? strings.auth.accessDeniedError
 					: decodeURIComponent(err).replace(/^[A-Za-z_]+:\s*/, '');
 			errorModalOpen = true;
 			// Clean error query parameters from URL
@@ -84,7 +85,7 @@
 				error?: { message?: string } | null;
 			};
 			if (result.error) {
-				showError(result.error.message || 'Не удалось войти');
+				showError(result.error.message || strings.auth.signInFailed);
 				isSubmitting = null;
 				return;
 			}
@@ -95,7 +96,7 @@
 			}
 			isSubmitting = null;
 		} catch {
-			showError('Не удалось войти');
+			showError(strings.auth.signInFailed);
 			isSubmitting = null;
 		}
 	}
@@ -109,17 +110,16 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Вход')}</title>
-	<meta name="description" content="Вход в аккаунт HEDGEHOG.INC" />
+	<title>{pageTitle(strings.auth.pageTitle)}</title>
+	<meta name="description" content={strings.auth.metaDescription} />
 </svelte:head>
 
 <div class="flex min-h-full items-center justify-center p-6">
 	<div class="w-full max-w-sm space-y-6">
 		<div class="space-y-2 text-center">
-			<h1 class="text-2xl font-bold tracking-tight">Вход в аккаунт</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{strings.auth.heading}</h1>
 			<p class="text-sm text-muted-foreground">
-				Войдите через Telegram или Discord, чтобы синхронизировать прогресс прослушивания, закладки
-				и загрузки между устройствами.
+				{strings.auth.subtitle}
 			</p>
 		</div>
 
@@ -143,13 +143,13 @@
 				</div>
 				<Button variant="outline" class="w-full" onclick={signOut}>
 					<LogOut class="h-4 w-4" />
-					Выйти
+					{strings.common.signOut}
 				</Button>
 			</div>
 			<p class="text-center text-xs text-muted-foreground">
-				Управлять способами входа можно на
+				{strings.auth.manageProvidersPrefix}
 				<a href={resolve('/profile')} class="underline underline-offset-2 hover:text-foreground"
-					>странице профиля</a
+					>{strings.auth.manageProvidersLink}</a
 				>.
 			</p>
 		{:else}
@@ -165,21 +165,20 @@
 					>
 						<Icon class="h-5 w-5 shrink-0" />
 						{#if isSubmitting === provider.id}
-							Подключение…
+							{strings.auth.connecting}
 						{:else}
-							Войти через {provider.label}
+							{strings.auth.signInWith(provider.label)}
 						{/if}
 					</Button>
 				{/each}
 
 				<p class="text-center text-xs text-muted-foreground">
-					Входя через Telegram, вы соглашаетесь на передачу имени, username и фото профиля. Входя
-					через Discord — на передачу имени и аватара.
+					{strings.auth.consentNotice}
 				</p>
 				<p class="text-center text-xs text-muted-foreground">
-					<a class="underline" href={resolve('/privacy')}>Политика конфиденциальности</a>
+					<a class="underline" href={resolve('/privacy')}>{strings.auth.privacyPolicy}</a>
 					<span aria-hidden="true"> · </span>
-					<a class="underline" href={resolve('/terms')}>Условия использования</a>
+					<a class="underline" href={resolve('/terms')}>{strings.auth.termsOfUse}</a>
 				</p>
 			</div>
 		{/if}
@@ -188,14 +187,14 @@
 	<!-- Auth error modal -->
 	<BaseModal
 		bind:open={errorModalOpen}
-		title="Не удалось войти"
+		title={strings.auth.signInFailed}
 		description={errorMessage ?? ''}
 		showCloseButton={true}
 		onClose={() => (errorModalOpen = false)}
 	>
 		{#snippet footer()}
 			<Button variant="outline" class="w-full" onclick={() => (errorModalOpen = false)}>
-				Понятно
+				{strings.common.understood}
 			</Button>
 		{/snippet}
 	</BaseModal>

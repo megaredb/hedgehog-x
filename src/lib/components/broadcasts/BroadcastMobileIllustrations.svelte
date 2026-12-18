@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Image as ImageIcon } from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
+	import { strings } from '$lib/constants/strings';
 
 	interface Image {
 		id: string;
@@ -29,16 +30,18 @@
 </script>
 
 <div
-	class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-border/50 bg-card/90 p-3 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
+	class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border border-border/50 bg-card/90 p-3 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
 >
 	<label
 		class="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 	>
-		<span class="flex items-center gap-1"><ImageIcon class="h-3 w-3" /> Спойлеры</span>
+		<span class="flex items-center gap-1"
+			><ImageIcon class="h-3 w-3" /> {strings.broadcasts.spoilersLabel}</span
+		>
 		<Switch
 			checked={timingIllustrations}
 			onCheckedChange={onToggleTiming}
-			aria-label="Спойлеры: иллюстрации по таймингу"
+			aria-label={strings.broadcasts.spoilersAria}
 		/>
 	</label>
 	<div class="grid grid-cols-2 gap-2">

@@ -4,7 +4,7 @@ import { createLogger } from '$lib/logger';
 const log = createLogger('DB');
 
 export function useDexie<T>(querier: () => Promise<T>, fallback: () => T, deps?: () => unknown) {
-	let data = $state<T>(fallback());
+	let data = $state.raw<T>(fallback());
 	let isLoading = $state(true);
 
 	$effect(() => {

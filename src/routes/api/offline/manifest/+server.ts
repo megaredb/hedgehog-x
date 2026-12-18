@@ -34,7 +34,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 		'/support',
 		'/about',
 		'/broadcasts',
-		'/settings'
+		'/settings',
+		'/downloads'
 	]);
 	for (const book of bookRows) {
 		pages.add(`/books/${book.id}`);

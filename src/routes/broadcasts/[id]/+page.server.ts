@@ -10,11 +10,15 @@ import {
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
 	getBroadcastIllustrations,
+	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
+	listActiveBroadcastMutes,
 	listMessages,
+	loadPinnedBroadcastMessage,
 	syncBroadcast
 } from '$lib/server/broadcasts';
+import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
@@ -30,9 +34,19 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	if (kind === 'scheduled' && !isAdmin && state.startedAt) {
 		throw error(404, 'Трансляция недоступна');
 	}
-	const savedProgress = currentUser
-		? ((
-				await db
+	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
+	const [
+		savedProgressRows,
+		subscription,
+		canWatch,
+		canManageCommunity,
+		viewersCount,
+		supportPage,
+		participants,
+		listeners
+	] = await Promise.all([
+		currentUser
+			? db
 					.select({
 						positionSeconds: broadcastProgress.positionSeconds,
 						kind: broadcastProgress.kind,
@@ -47,33 +61,61 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 						)
 					)
 					.limit(1)
-			)[0] ?? null)
-		: null;
+			: Promise.resolve([]),
+		currentUser ? getSubscriptionSummary(currentUser.id) : Promise.resolve(null),
+		currentUser ? hasBroadcastAccess(currentUser) : Promise.resolve(false),
+		!isAdmin && isHost && currentUser != null
+			? canManageCommunityBroadcast(currentUser.id, currentUser.role)
+			: Promise.resolve(false),
+		kind === 'published' ? broadcastViewerCount(state.id) : Promise.resolve(0),
+		loadSitePage('support'),
+		kind === 'live' || kind === 'scheduled'
+			? activeBroadcastParticipants(state.id)
+			: kind === 'published'
+				? broadcastViewerParticipants(state.id)
+				: Promise.resolve([]),
+		kind === 'live' || kind === 'scheduled' ? activeListenerCount(state.id) : Promise.resolve(0)
+	]);
 
-	const subscription = currentUser ? await getSubscriptionSummary(currentUser.id) : null;
+	const savedProgress = savedProgressRows[0] ?? null;
 	const subscribed = Boolean(subscription?.active);
-	const canWatch = Boolean(currentUser && (await hasBroadcastAccess(currentUser)));
 	const canRevealImages = canWatch;
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);
-	const [latestMessages, illustrations] = await Promise.all([
-		canReadChat
-			? listMessages(state.id, state.startedAt, undefined, currentUser?.id, CHAT_PAGE_SIZE + 1)
-			: Promise.resolve([]),
-		canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([])
-	]);
-	const hasMoreMessages = latestMessages.length > CHAT_PAGE_SIZE;
-	const viewersCount = kind === 'published' ? await broadcastViewerCount(state.id) : 0;
-	const supportPage = await loadSitePage('support');
+	const canManage = isAdmin || (isHost && canManageCommunity);
 	const support = (supportPage.data as { support?: Record<string, unknown> }).support ?? null;
-	const participants =
-		kind === 'live' || kind === 'scheduled'
-			? await activeBroadcastParticipants(state.id)
-			: kind === 'published'
-				? await broadcastViewerParticipants(state.id)
-				: [];
-	const listeners =
-		kind === 'live' || kind === 'scheduled' ? await activeListenerCount(state.id) : 0;
+
+	const [latestMessages, illustrations, pinnedMessage, myMute, mutedUsers, hostBookmarks] =
+		await Promise.all([
+			canReadChat
+				? listMessages(state.id, state.startedAt, undefined, currentUser?.id, CHAT_PAGE_SIZE + 1)
+				: Promise.resolve([]),
+			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
+			canWatch
+				? loadPinnedBroadcastMessage(state.id, state.pinnedMessageId)
+				: Promise.resolve(null),
+			currentUser
+				? getMyBroadcastMute(state.id, currentUser.id, state.endedAt)
+				: Promise.resolve(null),
+			canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([]),
+			canWatch && state.hostUserId
+				? db
+						.select({
+							id: bookmarks.id,
+							versionId: bookmarks.versionId,
+							timestampSeconds: bookmarks.timestampSeconds,
+							endTimestampSeconds: bookmarks.endTimestampSeconds,
+							note: bookmarks.note
+						})
+						.from(bookmarks)
+						.where(
+							and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
+						)
+						.orderBy(asc(bookmarks.timestampSeconds))
+				: Promise.resolve([])
+		]);
+
+	const hasMoreMessages = latestMessages.length > CHAT_PAGE_SIZE;
 	const messages = hasMoreMessages ? latestMessages.slice(1) : latestMessages;
 	const images = canRevealImages
 		? [
@@ -91,23 +133,6 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				...illustrations
 			]
 		: [];
-	const isHost = Boolean(currentUser && state.hostUserId === currentUser.id);
-	const canManage = isAdmin || (isHost && subscribed);
-	const hostBookmarks = state.hostUserId
-		? await db
-				.select({
-					id: bookmarks.id,
-					versionId: bookmarks.versionId,
-					timestampSeconds: bookmarks.timestampSeconds,
-					endTimestampSeconds: bookmarks.endTimestampSeconds,
-					note: bookmarks.note
-				})
-				.from(bookmarks)
-				.where(
-					and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
-				)
-				.orderBy(asc(bookmarks.timestampSeconds))
-		: [];
 	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
 	return {
 		broadcast: publicBroadcast,
@@ -122,6 +147,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chatEnabled: state.chatEnabled,
 		chatOpen: canReadChat,
 		messages,
+		pinnedMessage,
+		myMute,
+		mutedUsers,
 		hasMoreMessages,
 		viewersCount,
 		participants,

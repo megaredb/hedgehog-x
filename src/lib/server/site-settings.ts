@@ -29,6 +29,10 @@ export interface FeatureSettings {
 	 * offline manifest unless the admin opts in.
 	 */
 	offlineWarmAll: boolean;
+	/** Test-mode switch: allows community members to propose chapter timecodes & illustration timings. */
+	timecodeSubmissionsEnabled: boolean;
+	/** Who can propose timecodes when enabled: 'all' (except blacklist) or 'whitelist' only. */
+	timecodeSubmissionsAccessMode: 'all' | 'whitelist';
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -43,7 +47,9 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastViewAll: false,
 	broadcastCreateAll: false,
 	broadcastCoverUploads: true,
-	offlineWarmAll: false
+	offlineWarmAll: false,
+	timecodeSubmissionsEnabled: false,
+	timecodeSubmissionsAccessMode: 'all'
 };
 
 export interface CompletionAudioSettings {
@@ -147,6 +153,7 @@ function createSettingsCache<T>(options: SettingsCacheOptions<T>) {
 					target: siteSettings.key,
 					set: { value: stored as Record<string, unknown>, updatedAt: new Date() }
 				});
+			options.afterLoad?.(value);
 			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
 			return options.clone(value);
 		},
@@ -269,7 +276,21 @@ const mirrorsCache = createSettingsCache<SiteMirror[]>({
 		value && typeof value === 'object' && 'mirrors' in value
 			? (value as { mirrors?: unknown }).mirrors
 			: value,
-	toStored: (value) => ({ mirrors: value })
+	toStored: (value) => ({ mirrors: value }),
+	afterLoad: (mirrors) => {
+		const primaryHost = cleanHost(process.env.PRIMARY_FILES_HOST);
+		const ruHost = cleanHost(process.env.RU_FILES_HOST);
+		for (const mirror of mirrors) {
+			if (primaryHost && mirror.autoRole === 'default') {
+				mirror.host = primaryHost;
+				mirror.description = `${primaryHost} (основной CDN)`;
+			}
+			if (ruHost && mirror.autoRole === 'ru') {
+				mirror.host = ruHost;
+				mirror.description = `${ruHost} (RU-прокси)`;
+			}
+		}
+	}
 });
 
 export function loadMirrors(force = false): Promise<SiteMirror[]> {
@@ -354,7 +375,10 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		broadcastViewAll: row.broadcastViewAll === true,
 		broadcastCreateAll: row.broadcastCreateAll === true,
 		broadcastCoverUploads: row.broadcastCoverUploads !== false,
-		offlineWarmAll: row.offlineWarmAll === true
+		offlineWarmAll: row.offlineWarmAll === true,
+		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
+		timecodeSubmissionsAccessMode:
+			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all'
 	};
 }
 

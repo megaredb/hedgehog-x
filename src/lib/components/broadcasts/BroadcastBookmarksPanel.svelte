@@ -2,6 +2,7 @@
 	import { Bookmark as BookmarkIcon, Eye, EyeOff, Pencil, Share2, Trash2 } from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { formatDuration } from '$lib/utils/time';
+	import { strings } from '$lib/constants/strings';
 
 	interface Bookmark {
 		id: string;
@@ -40,16 +41,19 @@
 	}: Props = $props();
 </script>
 
-<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto p-4 {className}">
+<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 {className}">
 	<div class="flex items-center justify-between gap-2">
-		<h2 class="text-sm font-bold">Закладки</h2>
+		<h2 class="text-sm font-bold">{strings.broadcasts.tabBookmarks}</h2>
 		<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-			На полосе
-			<Switch bind:checked={showOnTimeline} aria-label="Показывать закладки на полосе прогресса" />
+			{strings.broadcasts.showOnProgressBar}
+			<Switch
+				bind:checked={showOnTimeline}
+				aria-label={strings.broadcasts.showBookmarksOnTimelineAria}
+			/>
 		</label>
 	</div>
 	<p class="mt-1 text-[10px] text-muted-foreground">
-		Ваши закладки к этой главе. Слушатели видят их на полосе прогресса.
+		{strings.broadcasts.bookmarksPanelDesc}
 	</p>
 	<div class="mt-3 space-y-1">
 		{#each bookmarks as bookmark (bookmark.id)}
@@ -59,20 +63,22 @@
 					type="button"
 					class="flex min-w-0 flex-1 items-center gap-2 text-left"
 					onclick={() => onSeek(bookmark)}
-					title="Перейти к закладке"
+					title={strings.broadcasts.jumpToBookmarkTitle}
 				>
 					<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
 					<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
 						>{formatDuration(bookmark.timestampSeconds)}</span
 					>
-					<span class="truncate text-xs">{bookmark.note || 'Без заметки'}</span>
+					<span class="truncate text-xs">{bookmark.note || strings.broadcasts.noNoteFallback}</span>
 					{#if clip}
 						<span
 							class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium {clip.isPublic
 								? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
 								: 'bg-muted text-muted-foreground'}"
 						>
-							{clip.isPublic ? 'Ссылка активна' : 'Ссылка скрыта'}
+							{clip.isPublic
+								? strings.bookmarks.linkActiveBadge
+								: strings.bookmarks.linkHiddenBadge}
 						</span>
 					{/if}
 				</button>
@@ -81,8 +87,8 @@
 						type="button"
 						class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 						onclick={() => onShare(bookmark)}
-						title="Поделиться"
-						aria-label="Поделиться закладкой"
+						title={strings.broadcasts.shareTitle}
+						aria-label={strings.bookmarks.shareBookmarkTitle}
 					>
 						<Share2 class="h-3.5 w-3.5" />
 					</button>
@@ -91,10 +97,14 @@
 							type="button"
 							class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 							onclick={() => onTogglePublic(bookmark)}
-							title={clip.isPublic ? 'Скрыть публичный доступ' : 'Открыть публичный доступ'}
-							aria-label={clip.isPublic ? 'Скрыть публичный доступ' : 'Открыть публичный доступ'}
+							title={clip.isPublic
+								? strings.broadcasts.hidePublicAccess
+								: strings.broadcasts.openPublicAccess}
+							aria-label={clip.isPublic
+								? strings.broadcasts.hidePublicAccess
+								: strings.broadcasts.openPublicAccess}
 						>
-							{#if clip.isPublic}<Eye class="h-3.5 w-3.5" />{:else}<EyeOff
+							{#if clip.isPublic}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye
 									class="h-3.5 w-3.5"
 								/>{/if}
 						</button>
@@ -103,8 +113,8 @@
 						type="button"
 						class="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
 						onclick={() => onEdit(bookmark)}
-						title="Изменить"
-						aria-label="Изменить закладку"
+						title={strings.broadcasts.editTitle}
+						aria-label={strings.broadcasts.editBookmarkAria}
 					>
 						<Pencil class="h-3.5 w-3.5" />
 					</button>
@@ -112,8 +122,8 @@
 						type="button"
 						class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 						onclick={() => onRemove(bookmark)}
-						title="Удалить"
-						aria-label="Удалить закладку"
+						title={strings.broadcasts.deleteTitle}
+						aria-label={strings.bookmarks.deleteBookmark}
 					>
 						<Trash2 class="h-3.5 w-3.5" />
 					</button>
@@ -121,7 +131,7 @@
 			</div>
 		{:else}
 			<p class="py-8 text-center text-xs text-muted-foreground">
-				Закладок пока нет. Добавьте их из плеера.
+				{strings.broadcasts.bookmarksEmptyHint}
 			</p>
 		{/each}
 	</div>

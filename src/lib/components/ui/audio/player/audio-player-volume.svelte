@@ -4,6 +4,7 @@
 	import { cn } from '$lib/utils.js';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		class?: string;
@@ -25,7 +26,9 @@
 		return Volume2;
 	});
 
-	const tooltipLabel = $derived(audioStore.isMuted ? 'Беззвуч.' : `Громк. ${volumePercent}%`);
+	const tooltipLabel = $derived(
+		audioStore.isMuted ? strings.player.mutedTooltip : strings.player.volumeTooltip(volumePercent)
+	);
 
 	function handleSliderChange(v: number) {
 		if (v === undefined) return;
@@ -72,7 +75,7 @@
 <div
 	class={cn('relative hidden md:flex', className)}
 	role="group"
-	aria-label="Громкость"
+	aria-label={strings.player.volume}
 	onmouseenter={show}
 	onmouseleave={hide}
 	onfocusin={show}
@@ -87,7 +90,7 @@
 		onclick={() => (open = !open)}
 		aria-expanded={open}
 		aria-controls="audio-volume-panel"
-		aria-label={audioStore.isMuted ? 'Включить звук' : 'Выключить звук'}
+		aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
 		title={tooltipLabel}
 	>
 		<VolumeIcon class={cn(audioStore.isMuted && 'opacity-40', 'text-primary')} />
@@ -98,13 +101,13 @@
 			id="audio-volume-panel"
 			class="absolute right-0 bottom-full z-50 mb-2 flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-popover p-2 text-popover-foreground shadow-lg"
 			role="group"
-			aria-label="Регулятор громкости"
+			aria-label={strings.player.volumeSliderAria}
 			onmouseenter={show}
 			onmouseleave={hide}
 		>
 			<button
 				type="button"
-				aria-label={audioStore.isMuted ? 'Включить звук' : 'Выключить звук'}
+				aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
 				class={cn(
 					'size-4 shrink-0 cursor-pointer',
 					audioStore.isMuted ? 'opacity-40' : 'opacity-60'
@@ -117,7 +120,7 @@
 			<Slider
 				type="single"
 				orientation="vertical"
-				aria-label="Громкость"
+				aria-label={strings.player.volume}
 				aria-valuetext={`${volumePercent}%`}
 				class="h-24"
 				max={100}

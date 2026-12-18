@@ -8,11 +8,11 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
 import { encode } from 'blurhash';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '$lib/logger';
-import { loadMediaSettings } from '$lib/server/site-settings';
+import { loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
 
 const dynamicPrivate = await import('$env/dynamic/private').catch(() => ({ env: process.env }));
 const env = dynamicPrivate.env;
@@ -88,6 +88,17 @@ function isProduction(): boolean {
 	return process.env.NODE_ENV === 'production';
 }
 
+export function parseR2DeleteAllowed(rawValue: string | undefined, production: boolean): boolean {
+	const normalized = rawValue?.trim().toLowerCase();
+	if (normalized === 'true' || normalized === '1') return true;
+	if (normalized === 'false' || normalized === '0') return false;
+	return production;
+}
+
+export function isR2DeleteAllowed(): boolean {
+	return parseR2DeleteAllowed(env.R2_ALLOW_DELETE ?? process.env.R2_ALLOW_DELETE, isProduction());
+}
+
 function isSupportedImage(buffer: Buffer): boolean {
 	return (
 		(buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) ||
@@ -116,16 +127,60 @@ export interface UploadImageResult {
 	themeColor: string;
 	width: number;
 	height: number;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
 }
 
 export interface UploadAudioResult {
 	url: string;
 	key: string;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
 }
 
 export interface UploadVideoResult {
 	url: string;
 	key: string;
+	sizeBytes: number;
+	mimeType: string;
+	contentHash: string;
+}
+
+export const MEDIA_FOLDERS = [
+	'books',
+	'volumes',
+	'illustrations',
+	'home',
+	'audio',
+	'video',
+	'ads',
+	'documents',
+	'broadcasts',
+	'avatars',
+	'library'
+] as const;
+
+export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
+
+export function sanitizeMediaFolder(
+	raw: string | null | undefined,
+	fallback: MediaFolder = 'library'
+): MediaFolder {
+	const cleaned = (raw ?? '').trim().toLowerCase();
+	return (MEDIA_FOLDERS as readonly string[]).includes(cleaned)
+		? (cleaned as MediaFolder)
+		: fallback;
+}
+
+export function folderFromKey(key: string): string {
+	const first = key.split('/')[0]?.trim().toLowerCase();
+	return first || 'library';
+}
+
+export function computeContentHash(buffer: Buffer): string {
+	return createHash('sha256').update(buffer).digest('hex');
 }
 
 function isSupportedVideo(buffer: Buffer): boolean {
@@ -182,6 +237,9 @@ async function publicMediaUrl(publicUrl: string, key: string): Promise<string> {
 	return `${base}/${encodedKey}`;
 }
 
+let cachedS3ConfigKey = '';
+let cachedS3Client: { client: S3Client; bucket: string; publicUrl: string } | null = null;
+
 export function getS3Client(): { client: S3Client; bucket: string; publicUrl: string } | null {
 	const accountId = env.R2_ACCOUNT_ID;
 	const accessKeyId = env.R2_ACCESS_KEY_ID;
@@ -193,6 +251,12 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 		return null;
 	}
 
+	const normalizedPublicUrl = publicUrl.replace(/\/$/, '');
+	const configKey = `${accountId}|${accessKeyId}|${secretAccessKey}|${bucket}|${normalizedPublicUrl}`;
+	if (cachedS3Client && cachedS3ConfigKey === configKey) {
+		return cachedS3Client;
+	}
+
 	const client = new S3Client({
 		region: 'auto',
 		endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
@@ -202,7 +266,44 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 		}
 	});
 
-	return { client, bucket, publicUrl: publicUrl.replace(/\/$/, '') };
+	cachedS3ConfigKey = configKey;
+	cachedS3Client = { client, bucket, publicUrl: normalizedPublicUrl };
+	return cachedS3Client;
+}
+
+async function putBuffer(
+	key: string,
+	body: Buffer,
+	contentType: string,
+	label: string
+): Promise<string> {
+	const r2 = getS3Client();
+	if (r2) {
+		log.info(`Uploading ${label} to R2 bucket ${r2.bucket}: ${key}`);
+		await r2.client.send(
+			new PutObjectCommand({
+				Bucket: r2.bucket,
+				Key: key,
+				Body: body,
+				ContentType: contentType
+			})
+		);
+		return await publicMediaUrl(r2.publicUrl, key);
+	}
+
+	if (isProduction()) {
+		throw new Error('R2 is not configured; uploads are disabled in production');
+	}
+
+	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
+	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
+	if (!localFilePath) {
+		throw new StorageValidationError('Invalid upload path');
+	}
+	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
+	await fs.writeFile(localFilePath, body);
+	log.info(`Saved ${label} locally (fallback): ${localFilePath}`);
+	return `/uploads/${key}`;
 }
 
 /**
@@ -231,6 +332,7 @@ export async function uploadImage(
 	const height = metadata.height ?? 0;
 
 	const webpBuffer = await sharp(buffer).webp({ quality: 85, effort: 4 }).toBuffer();
+	const contentHash = computeContentHash(buffer);
 
 	// 2. Compute BlurHash and Dominant Theme Color via Sharp
 	let blurhash = '';
@@ -259,48 +361,17 @@ export async function uploadImage(
 	}
 
 	// 3. Upload to R2 or fallback local static folder
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading image to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: webpBuffer,
-				ContentType: 'image/webp'
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key,
-			blurhash,
-			themeColor,
-			width,
-			height
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	// Fallback for local development if R2 credentials are not set
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, webpBuffer);
-	log.info(`Saved image locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, webpBuffer, 'image/webp', 'image');
 	return {
-		url: `/uploads/${key}`,
+		url,
 		key,
 		blurhash,
 		themeColor,
 		width,
-		height
+		height,
+		sizeBytes: webpBuffer.byteLength,
+		mimeType: 'image/webp',
+		contentHash
 	};
 }
 
@@ -330,41 +401,15 @@ export async function uploadAudio(
 	const safeExt = ALLOWED_AUDIO_EXTENSIONS.has(rawExt) ? rawExt : '.mp3';
 	const key = `${folder}/${randomUUID()}${safeExt}`;
 	const contentType = audioContentTypeForExt(safeExt);
+	const contentHash = computeContentHash(buffer);
 
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading audio to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: buffer,
-				ContentType: contentType
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	// Fallback for local development
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
-	log.info(`Saved audio locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, buffer, contentType, 'audio');
 	return {
-		url: `/uploads/${key}`,
-		key
+		url,
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
 	};
 }
 
@@ -394,40 +439,15 @@ export async function uploadVideo(
 	const safeExt = ALLOWED_VIDEO_EXTENSIONS.has(rawExt) ? rawExt : '.mp4';
 	const key = `${folder}/${randomUUID()}${safeExt}`;
 	const contentType = videoContentTypeForExt(safeExt);
+	const contentHash = computeContentHash(buffer);
 
-	const r2 = getS3Client();
-	if (r2) {
-		log.info(`Uploading video to R2 bucket ${r2.bucket}: ${key}`);
-		await r2.client.send(
-			new PutObjectCommand({
-				Bucket: r2.bucket,
-				Key: key,
-				Body: buffer,
-				ContentType: contentType
-			})
-		);
-		return {
-			url: await publicMediaUrl(r2.publicUrl, key),
-			key
-		};
-	}
-
-	if (isProduction()) {
-		throw new Error('R2 is not configured; uploads are disabled in production');
-	}
-
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) {
-		throw new StorageValidationError('Invalid upload path');
-	}
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
-	log.info(`Saved video locally (fallback): ${localFilePath}`);
-
+	const url = await putBuffer(key, buffer, contentType, 'video');
 	return {
-		url: `/uploads/${key}`,
-		key
+		url,
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
 	};
 }
 
@@ -455,31 +475,40 @@ export async function uploadDocument(
 	// Never trust a browser-supplied MIME for documents; the extension is
 	// validated above, so serve the matching fixed content type.
 	const contentType = DOCUMENT_CONTENT_TYPES[rawExt] ?? 'application/octet-stream';
-	const r2 = getS3Client();
-	if (r2) {
-		await r2.client.send(
-			new PutObjectCommand({ Bucket: r2.bucket, Key: key, Body: buffer, ContentType: contentType })
-		);
-		return { url: await publicMediaUrl(r2.publicUrl, key), key };
-	}
-	if (isProduction()) throw new Error('R2 is not configured; uploads are disabled in production');
-	const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
-	const localFilePath = resolveLocalUploadPath(uploadRoot, key);
-	if (!localFilePath) throw new StorageValidationError('Invalid upload path');
-	await fs.mkdir(path.dirname(localFilePath), { recursive: true });
-	await fs.writeFile(localFilePath, buffer);
-	return { url: '/uploads/' + key, key };
+	const contentHash = computeContentHash(buffer);
+	const url = await putBuffer(key, buffer, contentType, 'document');
+	return {
+		url,
+		key,
+		sizeBytes: buffer.byteLength,
+		mimeType: contentType,
+		contentHash
+	};
 }
 
 export type MediaType = 'image' | 'audio' | 'video' | 'document';
 
 export interface MediaLibraryFile {
+	id?: string;
 	key: string;
 	url: string;
 	name: string;
 	size: number;
 	lastModified: string | null;
 	type: MediaType;
+	folder?: string;
+	mimeType?: string | null;
+	width?: number | null;
+	height?: number | null;
+	blurhash?: string | null;
+	themeColor?: string | null;
+	durationSeconds?: number | null;
+	alt?: string | null;
+	tags?: string[];
+	bookId?: string | null;
+	volumeId?: string | null;
+	usedIn?: Array<{ kind: string; id: string; label: string }>;
+	deduplicated?: boolean;
 }
 
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
@@ -605,60 +634,236 @@ export async function listMediaFiles(options: {
 	};
 }
 
+export type UserUploadPrefix = 'avatars/' | 'broadcasts/';
+
+export interface ListedStorageObject {
+	key: string;
+	size: number;
+	lastModifiedMs: number | null;
+}
+
+export function isUserUploadKey(key: string): boolean {
+	return key.startsWith('avatars/') || key.startsWith('broadcasts/');
+}
+
+function parseSafeSegments(rawPath: string, decode: boolean): string | null {
+	const cleaned = rawPath.split(/[?#]/)[0] ?? '';
+	if (!cleaned || cleaned.includes('\\') || cleaned.includes('\0')) return null;
+	const parts = cleaned.split('/');
+	const segments: string[] = [];
+	for (const part of parts) {
+		let segment = part;
+		if (decode) {
+			try {
+				segment = decodeURIComponent(part);
+			} catch {
+				return null;
+			}
+		}
+		if (
+			segment === '' ||
+			segment === '.' ||
+			segment === '..' ||
+			segment.includes('\0') ||
+			segment.includes('\\')
+		) {
+			return null;
+		}
+		segments.push(segment);
+	}
+	return segments.length > 0 ? segments.join('/') : null;
+}
+
+/**
+ * Extracts a safe relative storage key from a stored `/api/media/...`, `/uploads/...`,
+ * allowed CDN URL, or bare relative key. Rejects unknown origins and path traversal.
+ */
+export function extractStorageKey(
+	keyOrUrl: string,
+	allowedOrigins?: ReadonlySet<string>
+): string | null {
+	const trimmed = keyOrUrl.trim();
+	if (!trimmed || trimmed.includes('\0')) return null;
+
+	if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+		if (!allowedOrigins || allowedOrigins.size === 0) return null;
+		let parsed: URL;
+		try {
+			parsed = new URL(trimmed);
+		} catch {
+			return null;
+		}
+		if (!allowedOrigins.has(parsed.origin)) return null;
+		return parseSafeSegments(parsed.pathname.replace(/^\/+/, ''), true);
+	}
+
+	if (trimmed.startsWith('/uploads/')) {
+		return parseSafeSegments(trimmed.slice('/uploads/'.length), true);
+	}
+
+	if (trimmed.startsWith('/api/media/')) {
+		return parseSafeSegments(trimmed.slice('/api/media/'.length), true);
+	}
+
+	if (trimmed.startsWith('/') || trimmed.includes('\\') || trimmed.includes('://')) {
+		return null;
+	}
+
+	return parseSafeSegments(trimmed, false);
+}
+
+async function loadAllowedMediaOrigins(r2PublicUrl?: string | null): Promise<Set<string>> {
+	const allowedOrigins = new Set<string>();
+	if (r2PublicUrl) {
+		try {
+			allowedOrigins.add(new URL(r2PublicUrl).origin);
+		} catch {
+			// ignore invalid publicUrl
+		}
+	}
+	const [media, mirrors] = await Promise.all([
+		loadMediaSettings().catch(() => null),
+		loadMirrors().catch(() => [])
+	]);
+	if (media?.mediaDirectBaseUrl) {
+		try {
+			allowedOrigins.add(new URL(media.mediaDirectBaseUrl).origin);
+		} catch {
+			// ignore invalid mediaDirectBaseUrl
+		}
+	}
+	for (const mirror of mirrors) {
+		const host = mirror.host?.trim();
+		if (!host) continue;
+		try {
+			allowedOrigins.add(new URL(`https://${host}`).origin);
+		} catch {
+			// ignore invalid mirror host
+		}
+	}
+	return allowedOrigins;
+}
+
+export async function getAllowedMediaOrigins(): Promise<Set<string>> {
+	const r2 = getS3Client();
+	return loadAllowedMediaOrigins(r2?.publicUrl ?? null);
+}
+
+export async function resolveManagedStorageKey(keyOrUrl: string): Promise<string | null> {
+	const r2 = getS3Client();
+	const allowedOrigins = await loadAllowedMediaOrigins(r2?.publicUrl ?? null);
+	return extractStorageKey(keyOrUrl, allowedOrigins);
+}
+
+async function listLocalPrefixObjects(
+	rootDir: string,
+	prefix: string
+): Promise<ListedStorageObject[]> {
+	const cleanPrefix = prefix.replace(/\/$/, '');
+	const startDir = cleanPrefix ? path.resolve(rootDir, cleanPrefix) : path.resolve(rootDir);
+	const rootResolved = path.resolve(rootDir);
+	if (cleanPrefix && !startDir.startsWith(rootResolved + path.sep)) return [];
+
+	const results: ListedStorageObject[] = [];
+	const walk = async (dir: string, relDir: string): Promise<void> => {
+		let entries: import('node:fs').Dirent[];
+		try {
+			entries = await fs.readdir(dir, { withFileTypes: true });
+		} catch {
+			return;
+		}
+		for (const entry of entries) {
+			const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+			const fullPath = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				await walk(fullPath, nextRel);
+			} else if (entry.isFile()) {
+				const stat = await fs.stat(fullPath).catch(() => null);
+				if (!stat) continue;
+				results.push({
+					key: prefix ? `${prefix}${nextRel}` : nextRel,
+					size: stat.size,
+					lastModifiedMs: stat.mtimeMs
+				});
+			}
+		}
+	};
+	await walk(startDir, '');
+	return results;
+}
+
+export async function listObjectsByPrefix(
+	prefix: UserUploadPrefix | '' = '',
+	maxPages = 20
+): Promise<{
+	objects: ListedStorageObject[];
+	truncated: boolean;
+	source: 'r2' | 'local' | 'none';
+}> {
+	const r2 = getS3Client();
+	if (!r2) {
+		if (isProduction()) {
+			return { objects: [], truncated: false, source: 'none' };
+		}
+		const uploadRoot = process.env.LOCAL_UPLOAD_DIR ?? 'static/uploads';
+		const objects = await listLocalPrefixObjects(uploadRoot, prefix);
+		return { objects, truncated: false, source: 'local' };
+	}
+
+	const objects: ListedStorageObject[] = [];
+	let continuationToken: string | undefined;
+	let truncated = false;
+
+	for (let page = 0; page < maxPages; page += 1) {
+		const result = await r2.client.send(
+			new ListObjectsV2Command({
+				Bucket: r2.bucket,
+				...(prefix ? { Prefix: prefix } : {}),
+				MaxKeys: 1000,
+				ContinuationToken: continuationToken
+			})
+		);
+		for (const object of result.Contents ?? []) {
+			if (!object.Key) continue;
+			if (prefix && !object.Key.startsWith(prefix)) continue;
+			objects.push({
+				key: object.Key,
+				size: object.Size ?? 0,
+				lastModifiedMs: object.LastModified ? object.LastModified.getTime() : null
+			});
+		}
+		if (result.IsTruncated && result.NextContinuationToken) {
+			continuationToken = result.NextContinuationToken;
+			if (page + 1 >= maxPages) truncated = true;
+		} else {
+			truncated = Boolean(result.IsTruncated);
+			break;
+		}
+	}
+
+	return { objects, truncated, source: 'r2' };
+}
+
 /**
  * Deletes an object by key or public URL from R2 or fallback local static files.
  */
 export async function deleteFromStorage(keyOrUrl: string): Promise<boolean> {
 	const r2 = getS3Client();
-	let key = keyOrUrl.trim();
-	if (!key) return false;
-
-	if (key.startsWith('http://') || key.startsWith('https://')) {
-		if (!r2) return false;
-		let parsed: URL;
-		try {
-			parsed = new URL(key);
-		} catch {
-			return false;
-		}
-		const allowedOrigins = new Set<string>();
-		try {
-			allowedOrigins.add(new URL(r2.publicUrl).origin);
-		} catch {
-			// ignore invalid publicUrl
-		}
-		const media = await loadMediaSettings().catch(() => null);
-		if (media?.mediaDirectBaseUrl) {
-			try {
-				allowedOrigins.add(new URL(media.mediaDirectBaseUrl).origin);
-			} catch {
-				// ignore invalid mediaDirectBaseUrl
-			}
-		}
-		if (!allowedOrigins.has(parsed.origin)) {
-			return false;
-		}
-		try {
-			const segments = parsed.pathname
-				.replace(/^\/+/, '')
-				.split('/')
-				.map((segment) => decodeURIComponent(segment));
-			if (segments.some((seg) => seg === '' || seg === '.' || seg === '..' || seg.includes('\0'))) {
-				return false;
-			}
-			key = segments.join('/');
-		} catch {
-			return false;
-		}
-	} else if (key.startsWith('/uploads/')) {
-		key = key.replace(/^\/uploads\//, '');
-	} else if (key.startsWith('/api/media/')) {
-		key = key.replace(/^\/api\/media\//, '');
+	const trimmed = keyOrUrl.trim();
+	if (!trimmed) return false;
+	if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) && !r2) {
+		return false;
 	}
 
-	if (!key || key.includes('\0')) return false;
+	const allowedOrigins = r2 ? await loadAllowedMediaOrigins(r2.publicUrl) : undefined;
+	const key = extractStorageKey(trimmed, allowedOrigins);
+	if (!key) return false;
 
 	if (r2) {
+		if (!isR2DeleteAllowed()) {
+			log.info(`Skipping R2 delete for ${key}: R2_ALLOW_DELETE is disabled`);
+			return false;
+		}
 		try {
 			await r2.client.send(
 				new DeleteObjectCommand({

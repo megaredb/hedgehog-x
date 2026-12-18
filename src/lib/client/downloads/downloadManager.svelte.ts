@@ -2,9 +2,11 @@ import { db, type OfflineChapter, type OfflineDownload } from '$lib/client/db';
 import { liveQuery } from 'dexie';
 import { SvelteMap } from 'svelte/reactivity';
 import { createLogger } from '$lib/logger';
+import { withCrossTabLock } from '$lib/client/web-locks';
 import { getMediaUrlCandidates } from '$lib/utils/mirror';
 import { parseContentLength, hasEnoughDownloadSpace, buildCorsUrl } from './downloadUtils';
 import { audioVersionKey, opfsAudioFileName, splitAudioVersionKey } from '$lib/audio-version';
+import strings from '$lib/constants/strings';
 
 const log = createLogger('Downloads');
 
@@ -35,8 +37,8 @@ export interface DownloadStats {
 const activeDownloads = new SvelteMap<string, AbortController>();
 let processingQueue = false;
 
-let downloads = $state<OfflineDownload[]>([]);
-let chapters = $state<OfflineChapter[]>([]);
+let downloads = $state.raw<OfflineDownload[]>([]);
+let chapters = $state.raw<OfflineChapter[]>([]);
 const progressMap = $state<Record<string, DownloadStats>>({});
 
 if (typeof window !== 'undefined') {
@@ -61,31 +63,42 @@ if (typeof window !== 'undefined') {
 
 async function processQueue() {
 	if (processingQueue) return;
+	let didWork = false;
+	await withCrossTabLock(
+		'hedgehog:download-queue',
+		async () => {
+			if (processingQueue) return;
 
-	if (activeDownloads.size > 0 || downloads.some((d) => d.status === 'downloading')) {
-		return;
-	}
+			if (activeDownloads.size > 0 || downloads.some((d) => d.status === 'downloading')) {
+				return;
+			}
 
-	const queuedItems = downloads.filter((d) => d.status === 'queued');
-	if (queuedItems.length === 0) return;
+			const queuedItems = downloads.filter((d) => d.status === 'queued');
+			if (queuedItems.length === 0) return;
 
-	queuedItems.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
-	const nextDownload = queuedItems[0];
-	const baseChapterId = nextDownload.baseChapterId ?? nextDownload.chapterId;
-	const chapterToDownload = chapters.find((c) => c.id === baseChapterId);
+			queuedItems.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+			const nextDownload = queuedItems[0];
+			const baseChapterId = nextDownload.baseChapterId ?? nextDownload.chapterId;
+			const chapterToDownload = chapters.find((c) => c.id === baseChapterId);
 
-	if (!nextDownload.audioUrl && !chapterToDownload) {
-		await db.downloads.delete(nextDownload.chapterId);
-		processQueue();
-		return;
-	}
+			if (!nextDownload.audioUrl && !chapterToDownload) {
+				await db.downloads.delete(nextDownload.chapterId);
+				didWork = true;
+				return;
+			}
 
-	processingQueue = true;
-	try {
-		await performDownload(nextDownload, chapterToDownload);
-	} finally {
-		processingQueue = false;
-		processQueue();
+			processingQueue = true;
+			try {
+				await performDownload(nextDownload, chapterToDownload);
+				didWork = true;
+			} finally {
+				processingQueue = false;
+			}
+		},
+		{ ifAvailable: true }
+	);
+	if (didWork && downloads.some((d) => d.status === 'queued')) {
+		void processQueue();
 	}
 }
 
@@ -108,7 +121,7 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 			...download,
 			chapterId: key,
 			status: 'error',
-			error: 'Не указан адрес аудиофайла',
+			error: strings.helpers.downloadNoAudioUrl,
 			createdAt: download.createdAt ?? Date.now()
 		});
 		activeDownloads.delete(key);
@@ -233,7 +246,7 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 				...download,
 				chapterId: key,
 				status: 'error',
-				error: 'Загрузка отменена',
+				error: strings.helpers.downloadCancelled,
 				createdAt: download.createdAt ?? Date.now()
 			});
 		} else {

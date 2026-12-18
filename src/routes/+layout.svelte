@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
-	import { themeState } from '$lib/theme.svelte';
+	import { themeState, setTheme } from '$lib/theme.svelte';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, untrack, type Component } from 'svelte';
@@ -28,9 +28,17 @@
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import { AUTH_PAGE_CACHE, cachePage, markPageAppReady } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
+	import { strings } from '$lib/constants/strings';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { APP_NAME, pageTitle } from '$lib/constants/brand';
 	import { initReduceMotion } from '$lib/settings/motion';
+	import { runLegacyBrowserCleanup } from '$lib/client/legacy-cleanup';
+	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
+	import {
+		backfillUiCookies,
+		configureUiCookieDomain,
+		configureUiCookiePrefix
+	} from '$lib/client/ui-cookies';
 
 	const log = createLogger('SW');
 
@@ -59,16 +67,30 @@
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
-			!page.url.pathname.startsWith('/broadcasts/')
+			!page.url.pathname.startsWith('/broadcasts/') &&
+			!page.url.pathname.startsWith('/bookmarks/')
 	);
 	const defaultOgImage = $derived(new URL('/logo.webp', page.url.origin).href);
 
-	configureMirrors(untrack(() => data.mirrors ?? []));
-	configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
+	if (browser) {
+		configureMirrors(untrack(() => data.mirrors ?? []));
+		configureMediaProxy(untrack(() => Boolean(data.mediaProxyEnabled)));
+		configureUiCookiePrefix(untrack(() => data.uiCookiePrefix ?? null));
+		configureUiCookieDomain(untrack(() => data.uiCookieDomain ?? null));
+		const initialTheme = untrack(() => data.initialTheme);
+		if (initialTheme && initialTheme !== themeState.mode) {
+			setTheme(initialTheme, { sync: false });
+		}
+		backfillUiCookies();
+		audioStore.reapplyMirrorUrls();
+	}
 
 	$effect(() => {
 		configureMirrors(data.mirrors ?? []);
 		configureMediaProxy(Boolean(data.mediaProxyEnabled));
+		configureUiCookiePrefix(data.uiCookiePrefix ?? null);
+		configureUiCookieDomain(data.uiCookieDomain ?? null);
+		untrack(() => audioStore.reapplyMirrorUrls());
 	});
 
 	// Mouse wheels scroll horizontal rails without Shift. Vertical page scroll is
@@ -83,6 +105,11 @@
 				'.overflow-x-auto, .overflow-x-scroll, .overflow-auto, [data-horizontal-wheel]'
 			);
 			if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+			const isExplicitHorizontal =
+				scroller.classList.contains('overflow-x-auto') ||
+				scroller.classList.contains('overflow-x-scroll') ||
+				scroller.hasAttribute('data-horizontal-wheel');
+			if (!isExplicitHorizontal && scroller.scrollHeight > scroller.clientHeight + 1) return;
 			const max = scroller.scrollWidth - scroller.clientWidth;
 			if (
 				(event.deltaY < 0 && scroller.scrollLeft <= 0) ||
@@ -100,7 +127,12 @@
 	const umamiHost =
 		env.PUBLIC_UMAMI_HOST || import.meta.env.PUBLIC_UMAMI_HOST || 'https://cloud.umami.is';
 
-	const themeColor = $derived(themeState.mode === 'dark' ? '#09090b' : '#ffffff');
+	let systemPrefersDark = $state(true);
+	const themeColor = $derived(
+		themeState.mode === 'dark' || (themeState.mode === 'system' && systemPrefersDark)
+			? '#09090b'
+			: '#f4f1ea'
+	);
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
 	let isOnline = $state(true);
@@ -116,16 +148,16 @@
 		browser && 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
 
 	function formatCacheBytes(bytes: number): string {
-		if (!bytes || bytes <= 0) return '0 МБ';
-		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-		return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+		if (!bytes || bytes <= 0) return strings.layout.bytesZeroMb;
+		if (bytes < 1024 * 1024) return strings.layout.bytesKb(Math.max(1, Math.round(bytes / 1024)));
+		return strings.layout.bytesMb((bytes / 1024 / 1024).toFixed(1));
 	}
 
 	function formatEta(seconds: number): string {
-		if (!seconds || seconds <= 0) return 'меньше минуты';
+		if (!seconds || seconds <= 0) return strings.layout.etaLessThanMinute;
 		const minutes = Math.floor(seconds / 60);
 		const rest = seconds % 60;
-		return minutes > 0 ? `~${minutes} мин ${rest} с` : `~${rest} с`;
+		return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
 	}
 
 	// SvelteKit's client router waits for server data. Offline, that looks like
@@ -167,6 +199,7 @@
 
 	onMount(() => {
 		forceOffline.init();
+		syncStatus.init();
 		initReduceMotion();
 		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
 			ValueChangeOverlay = module.default;
@@ -178,14 +211,27 @@
 
 	onMount(() => {
 		const standalone = window.matchMedia('(display-mode: standalone)');
+		const minimalUi = window.matchMedia('(display-mode: minimal-ui)');
+		const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
 		const syncStandalone = () => {
 			isPwaStandalone =
 				standalone.matches ||
+				minimalUi.matches ||
 				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 		};
+		const syncDarkScheme = () => {
+			systemPrefersDark = darkScheme.matches;
+		};
 		syncStandalone();
+		syncDarkScheme();
 		standalone.addEventListener('change', syncStandalone);
-		return () => standalone.removeEventListener('change', syncStandalone);
+		minimalUi.addEventListener('change', syncStandalone);
+		darkScheme.addEventListener('change', syncDarkScheme);
+		return () => {
+			standalone.removeEventListener('change', syncStandalone);
+			minimalUi.removeEventListener('change', syncStandalone);
+			darkScheme.removeEventListener('change', syncDarkScheme);
+		};
 	});
 
 	onMount(() => {
@@ -306,7 +352,7 @@
 		return () => document.removeEventListener('pointerdown', onPointerDown, { capture: true });
 	});
 
-	const session = useSession();
+	const session = useSession(() => data.ssrUser);
 	let authCacheUserId: string | null = null;
 
 	$effect(() => {
@@ -331,7 +377,6 @@
 		return (
 			pathname === '/profile' ||
 			pathname === '/history' ||
-			pathname === '/downloads' ||
 			pathname === '/admin' ||
 			pathname.startsWith('/admin/') ||
 			pathname === '/broadcasts/new' ||
@@ -429,7 +474,11 @@
 		if (lastSyncedUserId === userId) return;
 
 		lastSyncedUserId = userId;
-		void syncService.syncUserData();
+		void syncService.syncUserData().then((result) => {
+			if (result.status === 'synced') {
+				window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+			}
+		});
 	});
 
 	// Warm the offline page cache for public pages immediately and for
@@ -473,13 +522,6 @@
 		};
 	});
 
-	// A wallet can be connected before the user signs in. Attach it to the
-	// account as soon as the session appears. Multiple wallets are allowed.
-	$effect(() => {
-		const userId = session.user?.id;
-		if (!browser || !userId) return;
-	});
-
 	// Pull remote changes while the app is foreground. This keeps likes and
 	// progress in sync across devices without a server-driven stats stream.
 	$effect(() => {
@@ -500,7 +542,7 @@
 		// every open page no longer rewrites all Dexie tables each minute.
 		const timer = window.setInterval(() => {
 			if (document.visibilityState === 'visible') void refresh();
-		}, 300_000);
+		}, 120_000);
 		return () => {
 			window.removeEventListener('focus', onFocus);
 			document.removeEventListener('visibilitychange', onVisibility);
@@ -537,16 +579,17 @@
 		const fromPath = navigation.from?.url.pathname;
 		const toPath = navigation.to?.url.pathname;
 		const pathChanged = fromPath !== toPath;
-		if (pathChanged) document.documentElement.dataset.pageTransition = '1';
+		const reduceMotion = document.documentElement.dataset.reduceMotion === 'true';
 		const cleanup = () => {
 			delete document.documentElement.dataset.pageTransition;
 		};
 
-		if (!document.startViewTransition) {
+		if (!pathChanged || reduceMotion || !document.startViewTransition) {
 			cleanup();
 			void navigation.complete.finally(() => (isNavigating = false));
 			return;
 		}
+		document.documentElement.dataset.pageTransition = '1';
 
 		return new Promise<void>((resolve) => {
 			const transition = document.startViewTransition(async () => {
@@ -584,6 +627,7 @@
 	});
 
 	onMount(async () => {
+		await runLegacyBrowserCleanup().catch(() => {});
 		if (pwaInfo && 'serviceWorker' in navigator) {
 			try {
 				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
@@ -614,22 +658,22 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="/pwa-64x64.png" type="image/png" />
 	<meta name="theme-color" content={themeColor} />
 	{#if defaultOg}
 		<meta property="og:site_name" content={APP_NAME} />
 		<meta property="og:type" content="website" />
-		<meta property="og:title" content={pageTitle('Аудиокниги')} />
-		<meta property="og:description" content="Слушайте аудиокниги HEDGEHOG.INC онлайн и офлайн." />
+		<meta property="og:title" content={pageTitle(strings.layout.ogTitle)} />
+		<meta property="og:description" content={strings.layout.ogDescription} />
 		<meta property="og:image" content={defaultOgImage} />
 		<meta property="og:url" content={page.url.href} />
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" content={pageTitle('Аудиокниги')} />
-		<meta name="twitter:description" content="Слушайте аудиокниги HEDGEHOG.INC онлайн и офлайн." />
+		<meta name="twitter:title" content={pageTitle(strings.layout.ogTitle)} />
+		<meta name="twitter:description" content={strings.layout.ogDescription} />
 		<meta name="twitter:image" content={defaultOgImage} />
 	{/if}
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html pwaInfo ? pwaInfo.webManifest.linkTag : ''}
+	{#if pwaInfo?.webManifest?.href}
+		<link rel="manifest" href={pwaInfo.webManifest.href} />
+	{/if}
 	{#if umamiWebsiteId}
 		<script
 			defer
@@ -642,22 +686,22 @@
 <AudioProvider>
 	{#if browser && isNavigating}
 		<div
-			class="pointer-events-none fixed inset-x-0 top-0 z-[200] h-0.5 overflow-hidden bg-primary/15"
+			class="pointer-events-none fixed inset-x-0 top-0 z-200 h-0.5 overflow-hidden bg-primary/15"
 		>
 			<div class="h-full w-1/3 animate-[route-progress_1.2s_ease-in-out_infinite] bg-primary"></div>
 		</div>
 	{/if}
-	{#if browser && isPwaStandalone && (offlinePages.state.status === 'running' || offlinePages.state.status === 'paused')}
+	{#if browser && (offlinePages.state.status === 'running' || (offlineWarmAllowed && offlinePages.state.status === 'paused'))}
 		<div
-			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-[110] w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
+			class="pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-110 w-[min(92vw,26rem)] -translate-x-1/2 rounded-xl border border-border/70 bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md"
 			role="status"
 			aria-live="polite"
 		>
 			<div class="mb-2 flex items-start justify-between gap-3 text-xs">
 				<div class="min-w-0">
-					<p class="truncate font-semibold">Сохранение для офлайна</p>
+					<p class="truncate font-semibold">{strings.layout.offlineSavingTitle}</p>
 					<p class="truncate text-[11px] text-muted-foreground">
-						{offlinePages.state.paused ? 'Приостановлено' : offlinePages.label}
+						{offlinePages.state.paused ? strings.layout.offlineSavingPaused : offlinePages.label}
 					</p>
 				</div>
 				<div class="pointer-events-auto -mt-1 -mr-1 flex shrink-0 items-center gap-1">
@@ -673,14 +717,14 @@
 								offlinePages.resume();
 							}}
 						>
-							Продолжить
+							{strings.layout.offlineSavingResume}
 						</button>
 					{/if}
 					<button
 						type="button"
 						class="flex h-8 w-8 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
 						onclick={() => offlinePages.pause()}
-						aria-label="Остановить сохранение">×</button
+						aria-label={strings.layout.offlineSavingPauseAria}>×</button
 					>
 				</div>
 			</div>
@@ -700,7 +744,12 @@
 			<div
 				class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
 			>
-				<span>{offlinePages.state.completed}/{offlinePages.state.total} объектов</span>
+				<span
+					>{strings.layout.offlineSavingObjects(
+						offlinePages.state.completed,
+						offlinePages.state.total
+					)}</span
+				>
 				<span
 					>{formatCacheBytes(offlinePages.state.bytesDone)} / {formatCacheBytes(
 						offlinePages.state.bytesTotal
@@ -709,16 +758,16 @@
 				<span>{formatEta(offlinePages.state.etaSeconds)}</span>
 			</div>
 			<p class="mt-1 text-[10px] text-muted-foreground">
-				Продолжить сохранение можно в
+				{strings.layout.offlineSavingContinuePrefix}
 				<a class="pointer-events-auto underline underline-offset-2" href={resolve('/settings')}
-					>настройках</a
+					>{strings.layout.offlineSavingContinueLink}</a
 				>.
 			</p>
 		</div>
 	{/if}
 	<Tooltip.Provider delayDuration={200}>
-		<a class="skip-link" href="#main-content">Перейти к содержимому</a>
-		<div class="flex min-h-screen w-full flex-col lg:flex-row">
+		<a class="skip-link" href="#main-content">{strings.layout.skipToContent}</a>
+		<div class="flex min-h-dvh w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
 				<AppNavigation />
@@ -733,26 +782,40 @@
 					{#if !page.url.pathname.startsWith('/broadcasts/')}<AppBreadcrumbs />{/if}
 				</div>
 				<!-- Page Content -->
-				<main id="main-content" tabindex="-1" class="page-content-transition flex-1">
+				<main id="main-content" tabindex="-1" class="page-content-transition min-w-0 flex-1">
 					{@render children()}
 				</main>
-				{#if GlobalPlayer}<GlobalPlayer />{/if}
+				{#if GlobalPlayer}
+					<svelte:boundary>
+						<GlobalPlayer />
+						{#snippet failed(err, reset)}
+							<div
+								class="fixed inset-x-3 bottom-3 z-50 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-background/95 px-4 py-2.5 text-xs shadow-lg backdrop-blur"
+								role="alert"
+								title={err instanceof Error ? err.message : undefined}
+							>
+								<span>Произошла ошибка аудиоплеера.</span>
+								<Button size="sm" variant="outline" onclick={reset}>Перезапустить</Button>
+							</div>
+						{/snippet}
+					</svelte:boundary>
+				{/if}
 				{#if updateReady}
 					<div
-						class="fixed right-3 bottom-20 z-[120] flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
+						class="fixed right-3 bottom-20 z-120 flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
 						role="status"
 					>
 						<div class="min-w-0 flex-1">
-							<p class="text-sm font-medium">Доступна новая версия</p>
+							<p class="text-sm font-medium">{strings.layout.updateAvailableTitle}</p>
 							<p class="mt-0.5 text-xs text-muted-foreground">
-								Обновите приложение, чтобы получить исправления.
+								{strings.layout.updateAvailableDesc}
 							</p>
 						</div>
-						<Button size="sm" onclick={applyUpdate}>Обновить</Button>
+						<Button size="sm" onclick={applyUpdate}>{strings.layout.updateAvailableBtn}</Button>
 						<button
 							type="button"
 							class="text-muted-foreground hover:text-foreground"
-							aria-label="Напомнить позже"
+							aria-label={strings.layout.remindLaterAria}
 							onclick={() => (updateReady = false)}>×</button
 						>
 					</div>

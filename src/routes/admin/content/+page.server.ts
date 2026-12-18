@@ -17,29 +17,29 @@ import {
 import {
 	audioVersions,
 	books,
-	broadcasts,
 	chapters,
 	chapterAudioVersions,
-	chapterIllustrations,
+	chapterMoments,
 	illustrations,
 	volumes
 } from '$lib/server/db/schema';
-import { asc, count, eq, ilike, inArray, max, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, max, or, sql } from 'drizzle-orm';
+import { clampPage } from '$lib/utils/pagination';
 import { requireAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
+import { deleteFromStorage, StorageValidationError } from '$lib/server/storage/r2';
 import {
-	deleteFromStorage,
-	StorageValidationError,
-	uploadAudio,
-	uploadImage,
-	uploadVideo
-} from '$lib/server/storage/r2';
+	backfillAssetMetadataForUrl,
+	uploadAndCatalogFile
+} from '$lib/server/storage/media-catalog';
+import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
 import { fail, type Actions } from '@sveltejs/kit';
 import { createLogger } from '$lib/logger';
 import { randomUUID } from 'node:crypto';
 import { slugify } from '$lib/utils/slugify';
-import { collectUniqueMediaUrls, filterUnreferencedUrls } from '$lib/admin/content-helpers';
+import { collectUniqueMediaUrls } from '$lib/admin/content-helpers';
 import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
+import { normalizeVersionId } from '$lib/audio-version';
 import type { PageServerLoad } from './$types';
 
 const log = createLogger('AdminContent');
@@ -48,6 +48,8 @@ import type {
 	AdminAudioVersion,
 	AdminBook,
 	AdminChapter,
+	AdminChapterMoment,
+	AdminChapterOption,
 	AdminIllustration,
 	AdminVolume,
 	ContentIntent,
@@ -195,65 +197,247 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const selectedVolume =
 		volumeList.find((volume) => volume.id === requestedVolumeId) ?? volumeList[0] ?? null;
 
+	const CONTENT_PAGE_SIZE = 50;
+	const CONTENT_PAGINATION_THRESHOLD = 100;
+
+	const chapterSortParam = url.searchParams.get('csort');
+	const chapterSort =
+		chapterSortParam === 'title' ||
+		chapterSortParam === 'duration' ||
+		chapterSortParam === 'updated'
+			? chapterSortParam
+			: 'number';
+	const chapterDir = url.searchParams.get('cdir') === 'desc' ? 'desc' : 'asc';
+	const chapterOrderBy =
+		chapterSort === 'title'
+			? chapterDir === 'desc'
+				? [desc(chapters.title), asc(chapters.chapterNumber), asc(chapters.id)]
+				: [asc(chapters.title), asc(chapters.chapterNumber), asc(chapters.id)]
+			: chapterSort === 'duration'
+				? chapterDir === 'desc'
+					? [desc(chapters.durationSeconds), asc(chapters.chapterNumber), asc(chapters.id)]
+					: [asc(chapters.durationSeconds), asc(chapters.chapterNumber), asc(chapters.id)]
+				: chapterSort === 'updated'
+					? chapterDir === 'desc'
+						? [desc(chapters.updatedAt), asc(chapters.chapterNumber), asc(chapters.id)]
+						: [asc(chapters.updatedAt), asc(chapters.chapterNumber), asc(chapters.id)]
+					: chapterDir === 'desc'
+						? [desc(chapters.chapterNumber), asc(chapters.id)]
+						: [asc(chapters.chapterNumber), asc(chapters.id)];
+
 	let chapterList: AdminChapter[] = [];
+	let chapterOptions: AdminChapterOption[] = [];
+	let totalDuration = 0;
+	let nextIllustrationSort = 1;
 	let trackList: AdminArchiveTrack[] = [];
+	let allVolumeTracks: Array<{
+		id: string;
+		chapterId: string;
+		versionId: string;
+		title: string;
+		audioUrl: string;
+		durationSeconds: number;
+	}> = [];
 	let illustrationList: AdminIllustration[] = [];
+	let chapterMomentList: AdminChapterMoment[] = [];
 	let chapterIllustrationTimings: Array<{
 		chapterId: string;
 		illustrationId: string;
 		showAtSeconds: number;
 	}> = [];
+	let chapterPagination = {
+		page: 1,
+		pageSize: CONTENT_PAGE_SIZE,
+		total: 0
+	};
+	let illustrationPagination = {
+		page: 1,
+		pageSize: CONTENT_PAGE_SIZE,
+		total: 0
+	};
+
 	if (selectedVolume) {
-		[chapterList, illustrationList] = await Promise.all([
-			db
-				.select()
+		const totalChaptersCount = selectedVolume.chapterCount;
+		const totalIllustrationsCount = selectedVolume.illustrationCount;
+		const paginateChapters = totalChaptersCount > CONTENT_PAGINATION_THRESHOLD;
+		const paginateIllustrations = totalIllustrationsCount > CONTENT_PAGINATION_THRESHOLD;
+		const effectiveChapterPageSize = paginateChapters
+			? CONTENT_PAGE_SIZE
+			: Math.max(1, totalChaptersCount);
+		const effectiveIllustrationPageSize = paginateIllustrations
+			? CONTENT_PAGE_SIZE
+			: Math.max(1, totalIllustrationsCount);
+
+		const requestedChapterPage = Number.parseInt(url.searchParams.get('cpage') ?? '1', 10);
+		let chapterPage = paginateChapters
+			? clampPage(requestedChapterPage, totalChaptersCount, CONTENT_PAGE_SIZE)
+			: 1;
+		const requestedIllustrationPage = Number.parseInt(url.searchParams.get('ipage') ?? '1', 10);
+		let illustrationPage = paginateIllustrations
+			? clampPage(requestedIllustrationPage, totalIllustrationsCount, CONTENT_PAGE_SIZE)
+			: 1;
+
+		if (paginateChapters && openChapterId) {
+			const orderedIds = await db
+				.select({ id: chapters.id })
 				.from(chapters)
 				.where(eq(chapters.volumeId, selectedVolume.id))
-				.orderBy(asc(chapters.chapterNumber)),
-			db
-				.select()
+				.orderBy(...chapterOrderBy);
+			const matchIndex = orderedIds.findIndex((row) => row.id === openChapterId);
+			if (matchIndex !== -1) {
+				chapterPage = Math.floor(matchIndex / CONTENT_PAGE_SIZE) + 1;
+			}
+		}
+
+		if (paginateIllustrations && editIllustrationId) {
+			const orderedIds = await db
+				.select({ id: illustrations.id })
 				.from(illustrations)
 				.where(eq(illustrations.volumeId, selectedVolume.id))
-				.orderBy(asc(illustrations.sortOrder), asc(illustrations.createdAt), asc(illustrations.id))
-		]);
+				.orderBy(asc(illustrations.sortOrder), asc(illustrations.createdAt), asc(illustrations.id));
+			const matchIndex = orderedIds.findIndex((row) => row.id === editIllustrationId);
+			if (matchIndex !== -1) {
+				illustrationPage = Math.floor(matchIndex / CONTENT_PAGE_SIZE) + 1;
+			}
+		}
+
+		chapterPagination = {
+			page: chapterPage,
+			pageSize: effectiveChapterPageSize,
+			total: totalChaptersCount
+		};
+		illustrationPagination = {
+			page: illustrationPage,
+			pageSize: effectiveIllustrationPageSize,
+			total: totalIllustrationsCount
+		};
+
+		const chaptersQuery = db
+			.select()
+			.from(chapters)
+			.where(eq(chapters.volumeId, selectedVolume.id))
+			.orderBy(...chapterOrderBy);
+		const illustrationsQuery = db
+			.select()
+			.from(illustrations)
+			.where(eq(illustrations.volumeId, selectedVolume.id))
+			.orderBy(asc(illustrations.sortOrder), asc(illustrations.createdAt), asc(illustrations.id));
+
+		const [durationRows, optionRows, maxSortRows, pagedChapters, pagedIllustrations] =
+			await Promise.all([
+				db
+					.select({
+						totalDuration: sql<number>`coalesce(sum(${chapters.durationSeconds}), 0)::int`
+					})
+					.from(chapters)
+					.where(eq(chapters.volumeId, selectedVolume.id)),
+				db
+					.select({
+						id: chapters.id,
+						chapterNumber: chapters.chapterNumber,
+						title: chapters.title,
+						durationSeconds: chapters.durationSeconds,
+						parentChapterId: chapters.parentChapterId,
+						audioUrl: chapters.audioUrl
+					})
+					.from(chapters)
+					.where(eq(chapters.volumeId, selectedVolume.id))
+					.orderBy(asc(chapters.chapterNumber), asc(chapters.id)),
+				db
+					.select({
+						maxSort: sql<number>`coalesce(max(${illustrations.sortOrder}), 0)::int`
+					})
+					.from(illustrations)
+					.where(eq(illustrations.volumeId, selectedVolume.id)),
+				paginateChapters
+					? chaptersQuery.limit(CONTENT_PAGE_SIZE).offset((chapterPage - 1) * CONTENT_PAGE_SIZE)
+					: chaptersQuery,
+				paginateIllustrations
+					? illustrationsQuery
+							.limit(CONTENT_PAGE_SIZE)
+							.offset((illustrationPage - 1) * CONTENT_PAGE_SIZE)
+					: illustrationsQuery
+			]);
+
+		totalDuration = Number(durationRows[0]?.totalDuration ?? 0);
+		chapterOptions = optionRows;
+		nextIllustrationSort = Number(maxSortRows[0]?.maxSort ?? 0) + 1;
+		chapterList = pagedChapters;
+		illustrationList = pagedIllustrations;
 
 		const chapterIds = chapterList.map((chapter) => chapter.id);
-		if (chapterIds.length) {
-			[trackList, chapterIllustrationTimings] = await Promise.all([
-				db
-					.select({
-						id: chapterAudioVersions.id,
-						chapterId: chapterAudioVersions.chapterId,
-						versionId: chapterAudioVersions.versionId,
-						title: chapterAudioVersions.title,
-						audioUrl: chapterAudioVersions.audioUrl,
-						audioSizeBytes: chapterAudioVersions.audioSizeBytes,
-						durationSeconds: chapterAudioVersions.durationSeconds,
-						chapterStart: chapterAudioVersions.chapterStart,
-						chapterEnd: chapterAudioVersions.chapterEnd,
-						createdAt: chapterAudioVersions.createdAt,
-						chapterNumber: chapters.chapterNumber,
-						chapterTitle: chapters.title,
-						chapterAudioUrl: chapters.audioUrl
-					})
-					.from(chapterAudioVersions)
-					.innerJoin(chapters, eq(chapterAudioVersions.chapterId, chapters.id))
-					.where(inArray(chapterAudioVersions.chapterId, chapterIds))
-					.orderBy(asc(chapters.chapterNumber), asc(chapterAudioVersions.createdAt)),
-				db
-					.select({
-						chapterId: chapterIllustrations.chapterId,
-						illustrationId: chapterIllustrations.illustrationId,
-						showAtSeconds: chapterIllustrations.showAtSeconds
-					})
-					.from(chapterIllustrations)
-					.where(inArray(chapterIllustrations.chapterId, chapterIds))
-			]);
-		}
+		const allChapterIds = chapterOptions.map((chapter) => chapter.id);
+		[trackList, chapterMomentList, allVolumeTracks] = await Promise.all([
+			chapterIds.length
+				? db
+						.select({
+							id: chapterAudioVersions.id,
+							chapterId: chapterAudioVersions.chapterId,
+							versionId: chapterAudioVersions.versionId,
+							title: chapterAudioVersions.title,
+							audioUrl: chapterAudioVersions.audioUrl,
+							audioSizeBytes: chapterAudioVersions.audioSizeBytes,
+							durationSeconds: chapterAudioVersions.durationSeconds,
+							chapterStart: chapterAudioVersions.chapterStart,
+							chapterEnd: chapterAudioVersions.chapterEnd,
+							createdAt: chapterAudioVersions.createdAt,
+							chapterNumber: chapters.chapterNumber,
+							chapterTitle: chapters.title,
+							chapterAudioUrl: chapters.audioUrl
+						})
+						.from(chapterAudioVersions)
+						.innerJoin(chapters, eq(chapterAudioVersions.chapterId, chapters.id))
+						.where(inArray(chapterAudioVersions.chapterId, chapterIds))
+						.orderBy(asc(chapters.chapterNumber), asc(chapterAudioVersions.createdAt))
+				: Promise.resolve([]),
+			allChapterIds.length
+				? db
+						.select({
+							id: chapterMoments.id,
+							chapterId: chapterMoments.chapterId,
+							versionId: chapterMoments.versionId,
+							title: chapterMoments.title,
+							timestampSeconds: chapterMoments.timestampSeconds,
+							illustrationId: chapterMoments.illustrationId,
+							sortOrder: chapterMoments.sortOrder
+						})
+						.from(chapterMoments)
+						.where(inArray(chapterMoments.chapterId, allChapterIds))
+						.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder))
+				: Promise.resolve([]),
+			allChapterIds.length
+				? db
+						.select({
+							id: chapterAudioVersions.id,
+							chapterId: chapterAudioVersions.chapterId,
+							versionId: chapterAudioVersions.versionId,
+							title: chapterAudioVersions.title,
+							audioUrl: chapterAudioVersions.audioUrl,
+							durationSeconds: chapterAudioVersions.durationSeconds
+						})
+						.from(chapterAudioVersions)
+						.where(inArray(chapterAudioVersions.chapterId, allChapterIds))
+				: Promise.resolve([])
+		]);
+		chapterIllustrationTimings = chapterMomentList
+			.filter((m): m is AdminChapterMoment & { illustrationId: string } =>
+				Boolean(m.illustrationId)
+			)
+			.map((m) => ({
+				chapterId: m.chapterId,
+				illustrationId: m.illustrationId,
+				showAtSeconds: m.timestampSeconds
+			}));
 	}
 
 	if (openChapterId && !chapterList.some((chapter) => chapter.id === openChapterId)) {
 		openChapterId = null;
+	}
+	if (
+		editIllustrationId &&
+		!illustrationList.some((illustration) => illustration.id === editIllustrationId)
+	) {
+		editIllustrationId = null;
 	}
 
 	const versionRows: AdminAudioVersion[] = await db
@@ -468,8 +652,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		selectedBook,
 		selectedVolume,
 		chapters: chapterList,
+		chapterOptions,
+		totalDuration,
+		nextIllustrationSort,
+		chapterPagination,
+		illustrationPagination,
 		tracks: trackList,
+		allVolumeTracks,
 		illustrations: illustrationList,
+		chapterMoments: chapterMomentList,
 		chapterIllustrationTimings,
 		audioVersions: versionRows,
 		tab,
@@ -533,12 +724,14 @@ type ImageUploadResult = {
 	height: number;
 	blurhash: string | null;
 	themeColor?: string;
+	deduplicated?: boolean;
 };
 
 async function uploadImageFile(
 	file: FormDataEntryValue | null,
 	folder: string,
-	filenamePrefix: string
+	filenamePrefix: string,
+	context?: { bookId?: string | null; volumeId?: string | null; uploadedBy?: string | null }
 ): Promise<ImageUploadResult | UploadFailure | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
@@ -552,17 +745,25 @@ async function uploadImageFile(
 		};
 	}
 	try {
-		const uploaded = await uploadImage(Buffer.from(await file.arrayBuffer()), {
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'image',
+			originalName: file.name,
+			contentType: file.type,
 			folder,
 			filenamePrefix,
-			maxBytes: limits.imageMaxBytes
+			maxBytes: limits.imageMaxBytes,
+			bookId: context?.bookId ?? null,
+			volumeId: context?.volumeId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
 		return {
 			url: uploaded.url,
-			width: uploaded.width,
-			height: uploaded.height,
-			blurhash: uploaded.blurhash,
-			themeColor: uploaded.themeColor
+			width: uploaded.width ?? 0,
+			height: uploaded.height ?? 0,
+			blurhash: uploaded.blurhash ?? null,
+			themeColor: uploaded.themeColor ?? undefined,
+			deduplicated: uploaded.deduplicated
 		};
 	} catch (e) {
 		return {
@@ -572,10 +773,13 @@ async function uploadImageFile(
 	}
 }
 
-type AudioUploadResult = { url: string; size: number } | UploadFailure;
-type VideoUploadResult = { url: string } | UploadFailure;
+type AudioUploadResult = { url: string; size: number; deduplicated?: boolean } | UploadFailure;
+type VideoUploadResult = { url: string; deduplicated?: boolean } | UploadFailure;
 
-async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUploadResult | null> {
+async function uploadAudioFile(
+	file: FormDataEntryValue | null,
+	context?: { bookId?: string | null; volumeId?: string | null; uploadedBy?: string | null }
+): Promise<AudioUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
 	if (file.size > limits.audioMaxBytes) {
@@ -588,13 +792,22 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 		};
 	}
 	try {
-		const uploaded = await uploadAudio(Buffer.from(await file.arrayBuffer()), {
-			originalFilename: file.name,
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'audio',
+			originalName: file.name,
 			contentType: file.type,
-			folder: 'chapters',
-			maxBytes: limits.audioMaxBytes
+			folder: 'audio',
+			maxBytes: limits.audioMaxBytes,
+			bookId: context?.bookId ?? null,
+			volumeId: context?.volumeId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
-		return { url: uploaded.url, size: file.size };
+		return {
+			url: uploaded.url,
+			size: uploaded.size || file.size,
+			deduplicated: uploaded.deduplicated
+		};
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки аудиофайла: ' + (e instanceof Error ? e.message : String(e)),
@@ -603,7 +816,10 @@ async function uploadAudioFile(file: FormDataEntryValue | null): Promise<AudioUp
 	}
 }
 
-async function uploadVideoFile(file: FormDataEntryValue | null): Promise<VideoUploadResult | null> {
+async function uploadVideoFile(
+	file: FormDataEntryValue | null,
+	context?: { bookId?: string | null; uploadedBy?: string | null }
+): Promise<VideoUploadResult | null> {
 	if (!file || !(file instanceof File) || file.size === 0) return null;
 	const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
 	if (file.size > limits.videoMaxBytes) {
@@ -616,13 +832,17 @@ async function uploadVideoFile(file: FormDataEntryValue | null): Promise<VideoUp
 		};
 	}
 	try {
-		const uploaded = await uploadVideo(Buffer.from(await file.arrayBuffer()), {
-			originalFilename: file.name,
+		const uploaded = await uploadAndCatalogFile({
+			buffer: Buffer.from(await file.arrayBuffer()),
+			type: 'video',
+			originalName: file.name,
 			contentType: file.type,
 			folder: 'video',
-			maxBytes: limits.videoMaxBytes
+			maxBytes: limits.videoMaxBytes,
+			bookId: context?.bookId ?? null,
+			uploadedBy: context?.uploadedBy ?? null
 		});
-		return { url: uploaded.url };
+		return { url: uploaded.url, deduplicated: uploaded.deduplicated };
 	} catch (e) {
 		return {
 			error: 'Ошибка загрузки видео: ' + (e instanceof Error ? e.message : String(e)),
@@ -675,26 +895,10 @@ async function ensureAudioVersion(versionId: string): Promise<void> {
 		.onConflictDoNothing();
 }
 
-async function isAudioReferenced(audioUrl: string): Promise<boolean> {
-	if (!audioUrl) return false;
-	const [chapterRef] = await db
-		.select({ id: chapters.id })
-		.from(chapters)
-		.where(eq(chapters.audioUrl, audioUrl))
-		.limit(1);
-	if (chapterRef) return true;
-	const [versionRef] = await db
-		.select({ id: chapterAudioVersions.id })
-		.from(chapterAudioVersions)
-		.where(eq(chapterAudioVersions.audioUrl, audioUrl))
-		.limit(1);
-	return Boolean(versionRef);
-}
-
 async function removeAudioIfUnreferenced(audioUrl: string): Promise<void> {
+	if (!audioUrl) return;
 	try {
-		if (await isAudioReferenced(audioUrl)) return;
-		await deleteFromStorage(audioUrl);
+		await deleteUnusedStorageMedia([audioUrl]);
 	} catch {
 		// Best-effort cleanup: the database change already succeeded.
 	}
@@ -705,58 +909,7 @@ async function removeUnreferencedMedia(candidateUrls: string[]): Promise<void> {
 	if (unique.length === 0) return;
 
 	try {
-		const [bookRefs, volumeRefs, chapterRefs, versionRefs, illustrationRefs, broadcastRefs] =
-			await Promise.all([
-				db
-					.select({
-						coverUrl: books.coverUrl,
-						homeImageUrl: books.homeImageUrl,
-						homeVideoUrl: books.homeVideoUrl
-					})
-					.from(books)
-					.where(
-						or(
-							inArray(books.coverUrl, unique),
-							inArray(books.homeImageUrl, unique),
-							inArray(books.homeVideoUrl, unique)
-						)
-					),
-				db
-					.select({ coverUrl: volumes.coverUrl })
-					.from(volumes)
-					.where(inArray(volumes.coverUrl, unique)),
-				db
-					.select({ audioUrl: chapters.audioUrl })
-					.from(chapters)
-					.where(inArray(chapters.audioUrl, unique)),
-				db
-					.select({ audioUrl: chapterAudioVersions.audioUrl })
-					.from(chapterAudioVersions)
-					.where(inArray(chapterAudioVersions.audioUrl, unique)),
-				db
-					.select({ imageUrl: illustrations.imageUrl })
-					.from(illustrations)
-					.where(inArray(illustrations.imageUrl, unique)),
-				db
-					.select({ coverUrl: broadcasts.coverUrl })
-					.from(broadcasts)
-					.where(inArray(broadcasts.coverUrl, unique))
-			]);
-
-		const referenced: Array<string | null | undefined> = [];
-		for (const row of bookRefs) {
-			referenced.push(row.coverUrl, row.homeImageUrl, row.homeVideoUrl);
-		}
-		for (const row of volumeRefs) referenced.push(row.coverUrl);
-		for (const row of chapterRefs) referenced.push(row.audioUrl);
-		for (const row of versionRefs) referenced.push(row.audioUrl);
-		for (const row of illustrationRefs) referenced.push(row.imageUrl);
-		for (const row of broadcastRefs) referenced.push(row.coverUrl);
-
-		const orphans = filterUnreferencedUrls(unique, referenced);
-		for (const url of orphans) {
-			await deleteFromStorage(url).catch(() => {});
-		}
+		await deleteUnusedStorageMedia(unique);
 	} catch {
 		// Best-effort cleanup: the database deletion already succeeded.
 	}
@@ -949,22 +1102,41 @@ export const actions: Actions = {
 			if (existing) return fail(409, { error: 'Книга с таким ID уже существует' });
 		}
 
-		const uploaded = await uploadImageFile(form.get('coverFile'), 'books', id);
+		const uploaded = await uploadImageFile(form.get('coverFile'), 'books', id, {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
-		const uploadedHomeImage = await uploadImageFile(form.get('homeImageFile'), 'home', id);
+		const uploadedHomeImage = await uploadImageFile(form.get('homeImageFile'), 'home', id, {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploadedHomeImage)) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			return fail(uploadedHomeImage.status, { error: uploadedHomeImage.error });
 		}
-		const uploadedHomeVideo = await uploadVideoFile(form.get('homeVideoFile'));
+		const uploadedHomeVideo = await uploadVideoFile(form.get('homeVideoFile'), {
+			bookId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploadedHomeVideo)) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
-			if (uploadedHomeImage) await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploadedHomeImage && !uploadedHomeImage.deduplicated) {
+				await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			}
 			return fail(uploadedHomeVideo.status, { error: uploadedHomeVideo.error });
 		}
-		let themeColor = rawTheme;
-		if (!themeColor && uploaded?.themeColor) themeColor = uploaded.themeColor;
 		const coverUrl = uploaded ? uploaded.url : suppliedCoverUrl;
+		const coverMeta = uploaded
+			? {
+					width: uploaded.width,
+					height: uploaded.height,
+					blurhash: uploaded.blurhash,
+					themeColor: uploaded.themeColor ?? null
+				}
+			: await backfillAssetMetadataForUrl(coverUrl, {});
+		let themeColor = rawTheme;
+		if (!themeColor && coverMeta.themeColor) themeColor = coverMeta.themeColor;
 		const homeImageUrl = uploadedHomeImage ? uploadedHomeImage.url : suppliedHomeImageUrl;
 		const homeVideoUrl = uploadedHomeVideo ? uploadedHomeVideo.url : suppliedHomeVideoUrl;
 		let sortOrder = 0;
@@ -1000,6 +1172,10 @@ export const actions: Actions = {
 						data.coverWidth = null;
 						data.coverHeight = null;
 						data.blurhash = null;
+					} else {
+						data.coverWidth = coverMeta.width ?? null;
+						data.coverHeight = coverMeta.height ?? null;
+						data.blurhash = coverMeta.blurhash ?? null;
 					}
 				}
 				if (uploadedHomeImage) data.homeImageUrl = uploadedHomeImage.url;
@@ -1007,22 +1183,26 @@ export const actions: Actions = {
 				if (uploadedHomeVideo) data.homeVideoUrl = uploadedHomeVideo.url;
 				else if (form.has('homeVideoUrl')) data.homeVideoUrl = suppliedHomeVideoUrl;
 				await db.update(books).set(data).where(eq(books.id, id));
+				const staleUrls: string[] = [];
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
-					await deleteFromStorage(oldCoverUrl).catch(() => {});
+					staleUrls.push(oldCoverUrl);
 				}
 				if (
 					data.homeImageUrl !== undefined &&
 					oldHomeImageUrl &&
 					oldHomeImageUrl !== data.homeImageUrl
 				) {
-					await deleteFromStorage(oldHomeImageUrl).catch(() => {});
+					staleUrls.push(oldHomeImageUrl);
 				}
 				if (
 					data.homeVideoUrl !== undefined &&
 					oldHomeVideoUrl &&
 					oldHomeVideoUrl !== data.homeVideoUrl
 				) {
-					await deleteFromStorage(oldHomeVideoUrl).catch(() => {});
+					staleUrls.push(oldHomeVideoUrl);
+				}
+				if (staleUrls.length > 0) {
+					await deleteUnusedStorageMedia(staleUrls).catch(() => {});
 				}
 				return { success: true, bookId: id };
 			}
@@ -1033,9 +1213,9 @@ export const actions: Actions = {
 				description,
 				status,
 				coverUrl,
-				coverWidth: uploaded?.width ?? null,
-				coverHeight: uploaded?.height ?? null,
-				blurhash: uploaded?.blurhash ?? null,
+				coverWidth: coverMeta.width ?? null,
+				coverHeight: coverMeta.height ?? null,
+				blurhash: coverMeta.blurhash ?? null,
 				homeImageUrl,
 				homeVideoUrl,
 				homeImagePortraitX: homeImagePortraitX!,
@@ -1051,9 +1231,13 @@ export const actions: Actions = {
 			});
 			return { success: true, bookId: id };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
-			if (uploadedHomeImage) await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
-			if (uploadedHomeVideo) await deleteFromStorage(uploadedHomeVideo.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploadedHomeImage && !uploadedHomeImage.deduplicated) {
+				await deleteFromStorage(uploadedHomeImage.url).catch(() => {});
+			}
+			if (uploadedHomeVideo && !uploadedHomeVideo.deduplicated) {
+				await deleteFromStorage(uploadedHomeVideo.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(409, { error: 'Книга с таким ID уже существует' });
 			}
@@ -1130,9 +1314,16 @@ export const actions: Actions = {
 			oldCoverUrl = existing.coverUrl;
 		}
 
-		const uploaded = await uploadImageFile(form.get('coverFile'), 'volumes', id);
+		const uploaded = await uploadImageFile(form.get('coverFile'), 'volumes', id, {
+			bookId,
+			volumeId: isUpdate ? id : null,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
 		const coverUrl = uploaded ? uploaded.url : suppliedCoverUrl;
+		const volumeCoverMeta = uploaded
+			? { width: uploaded.width, height: uploaded.height, blurhash: uploaded.blurhash }
+			: await backfillAssetMetadataForUrl(coverUrl, {});
 
 		try {
 			if (isUpdate) {
@@ -1157,11 +1348,15 @@ export const actions: Actions = {
 						data.coverWidth = null;
 						data.coverHeight = null;
 						data.blurhash = null;
+					} else {
+						data.coverWidth = volumeCoverMeta.width ?? null;
+						data.coverHeight = volumeCoverMeta.height ?? null;
+						data.blurhash = volumeCoverMeta.blurhash ?? null;
 					}
 				}
 				await db.update(volumes).set(data).where(eq(volumes.id, id));
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
-					await deleteFromStorage(oldCoverUrl).catch(() => {});
+					await deleteUnusedStorageMedia([oldCoverUrl]).catch(() => {});
 				}
 				return { success: true, volumeId: id, bookId };
 			}
@@ -1176,14 +1371,14 @@ export const actions: Actions = {
 				title,
 				description,
 				coverUrl,
-				coverWidth: uploaded?.width ?? null,
-				coverHeight: uploaded?.height ?? null,
-				blurhash: uploaded?.blurhash ?? null,
+				coverWidth: volumeCoverMeta.width ?? null,
+				coverHeight: volumeCoverMeta.height ?? null,
+				blurhash: volumeCoverMeta.blurhash ?? null,
 				status
 			});
 			return { success: true, volumeId: id, bookId };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			if (isUniqueViolation(e)) {
 				return fail(400, { error: 'Том с таким ID или номером уже существует в этой книге' });
 			}
@@ -1349,7 +1544,9 @@ export const actions: Actions = {
 			});
 			return { success: true, chapterId: id, bookId: volumeRow.bookId, volumeId };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) {
+				await deleteFromStorage(uploaded.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(400, { error: 'Глава с таким номером уже существует в этом томе' });
 			}
@@ -1415,7 +1612,9 @@ export const actions: Actions = {
 			});
 			return { success: true };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) {
+				await deleteFromStorage(uploaded.url).catch(() => {});
+			}
 			if (isUniqueViolation(e)) {
 				return fail(400, {
 					error: 'У этой главы уже есть версия такого вида. Выберите другой вид версии.'
@@ -1528,33 +1727,41 @@ export const actions: Actions = {
 			existingSortOrder = existing.sortOrder;
 		}
 
-		const uploaded = await uploadImageFile(form.get('imageFile'), 'illustrations', volumeId);
+		const uploaded = await uploadImageFile(form.get('imageFile'), 'illustrations', volumeId, {
+			volumeId,
+			uploadedBy: locals.user?.id ?? null
+		});
 		if (isUploadFailure(uploaded)) return fail(uploaded.status, { error: uploaded.error });
 		const imageUrl = uploaded?.url || suppliedImageUrl || oldImageUrl || '';
 		if (!imageUrl) return fail(400, { error: 'Необходимо прикрепить изображение или указать URL' });
+		const illMeta = uploaded
+			? { blurhash: uploaded.blurhash }
+			: await backfillAssetMetadataForUrl(imageUrl, {});
 
 		const sortOrder = Number.isInteger(sortOrderInput) ? sortOrderInput : (existingSortOrder ?? 0);
 		const id = isUpdate ? idInput : 'ill_' + volumeId + '_' + randomUUID().slice(0, 8);
 
+		const hasTimingsPayload = form.has('timings');
 		const rawTimings: unknown = (() => {
+			if (!hasTimingsPayload) return [];
 			try {
 				return JSON.parse(String(form.get('timings') ?? '[]'));
 			} catch {
 				return [];
 			}
 		})();
-		const chapterRows = await db
-			.select({ id: chapters.id, durationSeconds: chapters.durationSeconds })
-			.from(chapters)
-			.where(eq(chapters.volumeId, volumeId));
-		const chapterById = new Map(chapterRows.map((chapter) => [chapter.id, chapter]));
 		const timingRows: Array<{
 			illustrationId: string;
 			chapterId: string;
 			showAtSeconds: number;
 			sortOrder: number;
 		}> = [];
-		if (Array.isArray(rawTimings)) {
+		if (hasTimingsPayload && Array.isArray(rawTimings)) {
+			const chapterRows = await db
+				.select({ id: chapters.id, durationSeconds: chapters.durationSeconds })
+				.from(chapters)
+				.where(eq(chapters.volumeId, volumeId));
+			const chapterById = new Map(chapterRows.map((chapter) => [chapter.id, chapter]));
 			const seen = new Set<string>();
 			for (const item of rawTimings.slice(0, 50)) {
 				if (!item || typeof item !== 'object') continue;
@@ -1585,11 +1792,47 @@ export const actions: Actions = {
 						sortOrder,
 						imageUrl
 					};
-					if (uploaded?.blurhash) data.blurhash = uploaded.blurhash;
+					if (illMeta.blurhash) data.blurhash = illMeta.blurhash;
 					await tx.update(illustrations).set(data).where(eq(illustrations.id, id));
-					await tx.delete(chapterIllustrations).where(eq(chapterIllustrations.illustrationId, id));
-					if (timingRows.length) {
-						await tx.insert(chapterIllustrations).values(timingRows);
+
+					// Preserve existing chapter_moments UUIDs: only sync default timings if explicitly provided.
+					if (hasTimingsPayload) {
+						const existingMoments = await tx
+							.select()
+							.from(chapterMoments)
+							.where(
+								and(eq(chapterMoments.illustrationId, id), eq(chapterMoments.versionId, 'default'))
+							);
+						const existingByChapter = new Map(existingMoments.map((m) => [m.chapterId, m]));
+						const nextChapterIds = new Set(timingRows.map((r) => r.chapterId));
+						for (const prev of existingMoments) {
+							if (!nextChapterIds.has(prev.chapterId)) {
+								await tx.delete(chapterMoments).where(eq(chapterMoments.id, prev.id));
+							}
+						}
+						for (const row of timingRows) {
+							const match = existingByChapter.get(row.chapterId);
+							if (match) {
+								await tx
+									.update(chapterMoments)
+									.set({
+										timestampSeconds: row.showAtSeconds,
+										sortOrder: row.sortOrder,
+										updatedAt: new Date()
+									})
+									.where(eq(chapterMoments.id, match.id));
+							} else {
+								await tx.insert(chapterMoments).values({
+									chapterId: row.chapterId,
+									versionId: 'default',
+									title: caption || 'Иллюстрация',
+									timestampSeconds: row.showAtSeconds,
+									illustrationId: id,
+									sortOrder: row.sortOrder,
+									createdBy: locals.user?.id ?? null
+								});
+							}
+						}
 					}
 					return;
 				}
@@ -1598,20 +1841,30 @@ export const actions: Actions = {
 					id,
 					volumeId,
 					imageUrl,
-					blurhash: uploaded?.blurhash ?? null,
+					blurhash: illMeta.blurhash ?? null,
 					caption,
 					sortOrder
 				});
 				if (timingRows.length) {
-					await tx.insert(chapterIllustrations).values(timingRows);
+					await tx.insert(chapterMoments).values(
+						timingRows.map((row) => ({
+							chapterId: row.chapterId,
+							versionId: 'default',
+							title: caption || 'Иллюстрация',
+							timestampSeconds: row.showAtSeconds,
+							illustrationId: id,
+							sortOrder: row.sortOrder,
+							createdBy: locals.user?.id ?? null
+						}))
+					);
 				}
 			});
 			if (isUpdate && oldImageUrl && oldImageUrl !== imageUrl) {
-				await deleteFromStorage(oldImageUrl).catch(() => {});
+				await deleteUnusedStorageMedia([oldImageUrl]).catch(() => {});
 			}
 			return { success: true, illustrationId: id };
 		} catch (e) {
-			if (uploaded) await deleteFromStorage(uploaded.url).catch(() => {});
+			if (uploaded && !uploaded.deduplicated) await deleteFromStorage(uploaded.url).catch(() => {});
 			return fail(500, {
 				error: 'Ошибка сохранения иллюстрации: ' + (e instanceof Error ? e.message : String(e))
 			});
@@ -1635,7 +1888,13 @@ export const actions: Actions = {
 			if (!item || typeof item !== 'object') continue;
 			const row = item as { url?: unknown; caption?: unknown };
 			const url = typeof row.url === 'string' ? row.url.trim() : '';
-			if (!url.startsWith('/api/media/') && !/^https?:\/\//.test(url)) continue;
+			if (
+				!url.startsWith('/api/media/') &&
+				!url.startsWith('/uploads/') &&
+				!/^https?:\/\//.test(url)
+			) {
+				continue;
+			}
 			const caption = typeof row.caption === 'string' ? row.caption.trim().slice(0, 255) : '';
 			prepared.push({ url: url.slice(0, 1024), caption: caption || null });
 		}
@@ -1651,14 +1910,19 @@ export const actions: Actions = {
 			.from(illustrations)
 			.where(eq(illustrations.volumeId, volumeId));
 		const start = Number(last?.sortOrder ?? -1) + 1;
-		const values = prepared.map((item, index) => ({
-			id: 'ill_' + volumeId + '_' + randomUUID().slice(0, 8),
-			volumeId,
-			imageUrl: item.url,
-			blurhash: null,
-			caption: item.caption,
-			sortOrder: start + index
-		}));
+		const values = await Promise.all(
+			prepared.map(async (item, index) => {
+				const meta = await backfillAssetMetadataForUrl(item.url, {});
+				return {
+					id: 'ill_' + volumeId + '_' + randomUUID().slice(0, 8),
+					volumeId,
+					imageUrl: item.url,
+					blurhash: meta.blurhash ?? null,
+					caption: item.caption,
+					sortOrder: start + index
+				};
+			})
+		);
 		await db.insert(illustrations).values(values);
 		return { success: true, count: values.length };
 	},
@@ -1724,22 +1988,27 @@ export const actions: Actions = {
 			.where(eq(illustrations.volumeId, volumeId))
 			.orderBy(asc(illustrations.sortOrder), asc(illustrations.createdAt), asc(illustrations.id));
 		const timedRows = await db
-			.select({ illustrationId: chapterIllustrations.illustrationId })
-			.from(chapterIllustrations)
-			.innerJoin(chapters, eq(chapterIllustrations.chapterId, chapters.id))
-			.where(eq(chapters.volumeId, volumeId));
-		const timedIds = new Set(timedRows.map((row) => row.illustrationId));
+			.select({ illustrationId: chapterMoments.illustrationId })
+			.from(chapterMoments)
+			.innerJoin(chapters, eq(chapterMoments.chapterId, chapters.id))
+			.where(and(eq(chapters.volumeId, volumeId), isNotNull(chapterMoments.illustrationId)));
+		const timedIds = new Set(timedRows.map((row) => row.illustrationId).filter(Boolean));
 		const editableIds = rows.map((row) => row.id).filter((id) => !timedIds.has(id));
 		const editableSet = new Set(editableIds);
 		const ordered = submitted
 			.map((value) => String(value))
 			.filter((id, index, list) => editableSet.has(id) && list.indexOf(id) === index);
-		for (const id of editableIds) {
-			if (!ordered.includes(id)) ordered.push(id);
-		}
+		const orderedSet = new Set(ordered);
+		const firstIndex = editableIds.findIndex((id) => orderedSet.has(id));
+		const insertAt = firstIndex === -1 ? editableIds.length : firstIndex;
+		const finalOrder = [
+			...editableIds.slice(0, insertAt).filter((id) => !orderedSet.has(id)),
+			...ordered,
+			...editableIds.slice(insertAt).filter((id) => !orderedSet.has(id))
+		];
 
 		await db.transaction(async (tx) => {
-			for (const [order, id] of ordered.entries()) {
+			for (const [order, id] of finalOrder.entries()) {
 				await tx.update(illustrations).set({ sortOrder: order }).where(eq(illustrations.id, id));
 			}
 		});
@@ -1859,11 +2128,120 @@ export const actions: Actions = {
 				.where(eq(illustrations.id, id))
 				.limit(1);
 			await db.delete(illustrations).where(eq(illustrations.id, id));
-			if (row?.imageUrl) await deleteFromStorage(row.imageUrl).catch(() => {});
+			if (row?.imageUrl) await deleteUnusedStorageMedia([row.imageUrl]).catch(() => {});
 			return { success: true };
 		} catch (e) {
 			return fail(500, {
 				error: 'Ошибка удаления иллюстрации: ' + (e instanceof Error ? e.message : String(e))
+			});
+		}
+	},
+
+	momentSave: async ({ request, locals }) => {
+		const admin = requireAdmin(locals);
+		const form = await request.formData();
+		const id = text(form, 'id');
+		const chapterId = text(form, 'chapterId');
+		const versionId = normalizeVersionId(text(form, 'versionId') || 'default');
+		const title = text(form, 'title').slice(0, 255);
+		const illustrationId = text(form, 'illustrationId') || null;
+		const rawTime = Number(form.get('timestampSeconds'));
+
+		if (!chapterId) return fail(400, { error: 'Выберите главу' });
+		if (!title) return fail(400, { error: 'Укажите название момента' });
+		if (!Number.isFinite(rawTime) || rawTime < 0) {
+			return fail(400, { error: 'Укажите корректный таймкод' });
+		}
+
+		const [chapter] = await db
+			.select({
+				id: chapters.id,
+				volumeId: chapters.volumeId,
+				durationSeconds: chapters.durationSeconds
+			})
+			.from(chapters)
+			.where(eq(chapters.id, chapterId))
+			.limit(1);
+		if (!chapter) return fail(404, { error: 'Глава не найдена' });
+
+		let maxDuration = chapter.durationSeconds;
+		if (versionId !== 'default') {
+			const [ver] = await db
+				.select({ durationSeconds: chapterAudioVersions.durationSeconds })
+				.from(chapterAudioVersions)
+				.where(
+					and(
+						eq(chapterAudioVersions.chapterId, chapterId),
+						eq(chapterAudioVersions.versionId, versionId)
+					)
+				)
+				.limit(1);
+			if (ver && ver.durationSeconds > 0) maxDuration = ver.durationSeconds;
+		}
+		const timestampSeconds = Math.max(
+			0,
+			maxDuration > 0 ? Math.min(Math.round(rawTime), Math.ceil(maxDuration)) : Math.round(rawTime)
+		);
+
+		if (illustrationId) {
+			const [ill] = await db
+				.select({ id: illustrations.id, volumeId: illustrations.volumeId })
+				.from(illustrations)
+				.where(eq(illustrations.id, illustrationId))
+				.limit(1);
+			if (!ill || ill.volumeId !== chapter.volumeId) {
+				return fail(400, { error: 'Иллюстрация не принадлежит этому тому' });
+			}
+		}
+
+		try {
+			if (id) {
+				const [updated] = await db
+					.update(chapterMoments)
+					.set({
+						title,
+						timestampSeconds,
+						illustrationId,
+						versionId,
+						updatedAt: new Date()
+					})
+					.where(and(eq(chapterMoments.id, id), eq(chapterMoments.chapterId, chapterId)))
+					.returning({ id: chapterMoments.id });
+				if (!updated) return fail(404, { error: 'Момент не найден' });
+				return { success: true, momentId: updated.id };
+			}
+
+			const [inserted] = await db
+				.insert(chapterMoments)
+				.values({
+					chapterId,
+					versionId,
+					title,
+					timestampSeconds,
+					illustrationId,
+					sortOrder: 0,
+					createdBy: admin.id
+				})
+				.returning({ id: chapterMoments.id });
+			return { success: true, momentId: inserted.id };
+		} catch (e) {
+			return fail(500, {
+				error: 'Ошибка сохранения момента: ' + (e instanceof Error ? e.message : String(e))
+			});
+		}
+	},
+
+	momentDelete: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const id = text(form, 'id');
+		if (!id) return fail(400, { error: 'ID момента обязателен' });
+		try {
+			await db.delete(chapterMoments).where(eq(chapterMoments.id, id));
+			return { success: true };
+		} catch (e) {
+			return fail(500, {
+				error: 'Ошибка удаления момента: ' + (e instanceof Error ? e.message : String(e))
 			});
 		}
 	}

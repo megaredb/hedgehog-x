@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -6,9 +7,20 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Play } from '@lucide/svelte';
+	import { strings } from '$lib/constants/strings';
 	import ChapterPicker, { type PickerBook } from './ChapterPicker.svelte';
 	import CoverDropzone from './CoverDropzone.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
+	import {
+		formatLocalDateTimeInput,
+		getLocalTimeZoneLabel,
+		localDateTimeInputToIso,
+		parseBroadcastStartDateTime
+	} from '$lib/utils/time';
+	import {
+		MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS,
+		validateBroadcastScheduledStart
+	} from '$lib/broadcasts/domain';
 
 	interface Editing {
 		id: string;
@@ -38,33 +50,40 @@
 		coverMaxBytes = 15 * 1024 * 1024
 	}: Props = $props();
 
-	function moscowInput(value: Date | string): string {
-		const date = value instanceof Date ? value : new Date(value);
-		const parts = new Intl.DateTimeFormat('en-GB', {
-			timeZone: 'Europe/Moscow',
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).formatToParts(date);
-		const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-		return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+	function localInput(value: Date | string): string {
+		return formatLocalDateTimeInput(value, browser ? undefined : 'Europe/Moscow');
 	}
 
-	const defaultStart = moscowInput(new Date(Date.now() + 15 * 60 * 1000));
+	const defaultStart = localInput(new Date(Date.now() + 15 * 60 * 1000));
 	let scheduledStartAt = $state(
-		untrack(() => (editing ? moscowInput(editing.scheduledStartAt) : defaultStart))
+		untrack(() => (editing ? localInput(editing.scheduledStartAt) : defaultStart))
 	);
+	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
+	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
+	let clientError = $state('');
+
+	function handleSubmit(event: SubmitEvent) {
+		const parsed = scheduledStartAtIso
+			? new Date(scheduledStartAtIso)
+			: parseBroadcastStartDateTime(scheduledStartAt, scheduledStartAtIso);
+		const scheduleError = validateBroadcastScheduledStart(parsed, {
+			maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
+		});
+		if (scheduleError) {
+			event.preventDefault();
+			clientError = scheduleError;
+			return;
+		}
+		clientError = '';
+	}
 </script>
 
-{#if page.form?.error}
+{#if clientError || page.form?.error}
 	<p
 		class="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
 		role="alert"
 	>
-		{page.form.error}
+		{clientError || page.form?.error}
 	</p>
 {/if}
 
@@ -72,15 +91,17 @@
 	method="POST"
 	enctype="multipart/form-data"
 	action={editing ? '?/updateBroadcast' : '?/createBroadcast'}
+	onsubmit={handleSubmit}
 	class="space-y-5"
 >
 	{#if editing}
 		<input type="hidden" name="id" value={editing.id} />
 	{/if}
+	<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 
 	<div class="grid gap-4 sm:grid-cols-2">
 		<div class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">Книга, том и глава</Label>
+			<Label class="text-xs">{strings.broadcasts.formChapterGroupLabel}</Label>
 			<ChapterPicker
 				books={library}
 				selected={editing?.chapterId ?? null}
@@ -89,61 +110,66 @@
 		</div>
 
 		<label class="space-y-1">
-			<Label class="text-xs">Название</Label>
+			<Label class="text-xs">{strings.broadcasts.formTitleLabel}</Label>
 			<Input
 				name="title"
 				maxlength={255}
 				required
 				value={editing?.title ?? ''}
-				placeholder="Вечернее чтение"
+				placeholder={strings.broadcasts.formTitlePlaceholder}
 			/>
 		</label>
 
 		<div class="space-y-1">
 			<DateTimePicker
 				name="scheduledStartAt"
-				label="Начало (Москва)"
+				label={timeZoneLabel
+					? strings.broadcasts.formStartWithTz(timeZoneLabel)
+					: strings.broadcasts.formStartLocal}
 				bind:value={scheduledStartAt}
+				disallowPast
+				onchange={() => (clientError = '')}
 				required
 			/>
 		</div>
 
 		<label class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">Описание</Label>
+			<Label class="text-xs">{strings.broadcasts.formDescLabel}</Label>
 			<Textarea
 				name="description"
 				rows={4}
 				maxlength={4000}
 				value={editing?.description ?? ''}
-				placeholder="О чём трансляция (необязательно)"
+				placeholder={strings.broadcasts.formDescPlaceholder}
 			/>
 		</label>
 
 		<div class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">Обложка</Label>
+			<Label class="text-xs">{strings.broadcasts.formCoverLabel}</Label>
 			{#if coverUploadsEnabled}
 				<CoverDropzone existingUrl={editing?.coverUrl ?? null} maxBytes={coverMaxBytes} />
 				<p class="text-[11px] text-muted-foreground">
-					PNG, JPEG, WebP, GIF. Свою обложку можно заменить в любое время до старта.
+					{strings.broadcasts.formCoverCustomHint}
 				</p>
 			{:else}
 				<select
 					name="coverUrl"
 					class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
 				>
-					<option value="">Без обложки</option>
+					<option value="">{strings.broadcasts.formNoCoverOption}</option>
 					{#each coverOptions as option (option.url)}
 						<option value={option.url} selected={editing?.coverUrl === option.url}
 							>{option.label}</option
 						>
 					{/each}
 					{#if editing?.coverUrl && !coverOptions.some((option) => option.url === editing?.coverUrl)}
-						<option value={editing.coverUrl} selected>Текущая обложка</option>
+						<option value={editing.coverUrl} selected
+							>{strings.broadcasts.formCurrentCoverOption}</option
+						>
 					{/if}
 				</select>
 				<p class="text-[11px] text-muted-foreground">
-					Загрузка своих обложек отключена администратором. Доступны изображения из R2 (обложки книг
-					и томов).
+					{strings.broadcasts.formCoverDisabledHint}
 				</p>
 			{/if}
 		</div>
@@ -158,7 +184,7 @@
 				checked={editing ? editing.chatEnabled : true}
 				class="h-4 w-4 accent-primary"
 			/>
-			Чат включён
+			{strings.broadcasts.formChatEnabled}
 		</label>
 		<label class="flex items-center gap-2">
 			<input
@@ -168,17 +194,17 @@
 				checked={editing ? editing.saveRecording : true}
 				class="h-4 w-4 accent-primary"
 			/>
-			Оставить в записях после эфира
+			{strings.broadcasts.formSaveRecording}
 		</label>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-3">
 		<Button type="submit" class="gap-1.5">
 			<Play class="h-4 w-4" />
-			{editing ? 'Сохранить изменения' : 'Создать трансляцию'}
+			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.createTitle}
 		</Button>
 		<p class="text-[11px] text-muted-foreground">
-			Одна активная/запланированная трансляция, старт не позже +30 дней, до 3 в день.
+			{strings.broadcasts.formLimitsHint}
 		</p>
 	</div>
 </form>

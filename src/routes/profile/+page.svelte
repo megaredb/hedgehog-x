@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { strings } from '$lib/constants/strings';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
 	import {
 		Camera,
 		Link2Off,
@@ -44,8 +44,8 @@
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
 
-	let showInDonorsList = $state(untrack(() => data.donorPrivacy?.showInDonorsList ?? true));
-	let showDonationAmount = $state(untrack(() => data.donorPrivacy?.showDonationAmount ?? false));
+	let showInDonorsList = $derived(data.donorPrivacy?.showInDonorsList ?? true);
+	let showDonationAmount = $derived(data.donorPrivacy?.showDonationAmount ?? false);
 	let savingPrivacy = $state(false);
 	let privacyStatus = $state<{ kind: 'success' | 'error'; text: string } | null>(null);
 
@@ -75,6 +75,13 @@
 		editPreview = file ? URL.createObjectURL(file) : null;
 	}
 
+	$effect(() => {
+		const url = editPreview;
+		return () => {
+			if (url) URL.revokeObjectURL(url);
+		};
+	});
+
 	async function saveProfile() {
 		if (editSaving || !isOnline) return;
 		editSaving = true;
@@ -87,13 +94,13 @@
 			const response = await fetch('/api/user/profile', { method: 'POST', body });
 			const result = (await response.json().catch(() => ({}))) as { error?: string };
 			if (!response.ok) {
-				editError = result.error ?? 'Не удалось сохранить профиль';
+				editError = result.error ?? strings.profile.saveErrorFallback;
 				return;
 			}
 			await session.refetch();
 			editProfileOpen = false;
 		} catch {
-			editError = 'Ошибка сети при сохранении профиля';
+			editError = strings.profile.saveNetworkError;
 		} finally {
 			editSaving = false;
 		}
@@ -119,14 +126,14 @@
 			if (!res.ok) {
 				showInDonorsList = prevList;
 				showDonationAmount = prevAmount;
-				privacyStatus = { kind: 'error', text: 'Не удалось сохранить настройки приватности.' };
+				privacyStatus = { kind: 'error', text: strings.profile.privacySaveError };
 				return;
 			}
-			privacyStatus = { kind: 'success', text: 'Настройки приватности сохранены.' };
+			privacyStatus = { kind: 'success', text: strings.profile.privacySaved };
 		} catch {
 			showInDonorsList = prevList;
 			showDonationAmount = prevAmount;
-			privacyStatus = { kind: 'error', text: 'Ошибка сети при сохранении настроек.' };
+			privacyStatus = { kind: 'error', text: strings.profile.privacyNetworkError };
 		} finally {
 			savingPrivacy = false;
 		}
@@ -216,7 +223,7 @@
 		if (ok) {
 			closeUnlinkModal();
 		} else {
-			unlinkError = accounts.error ?? 'Не удалось отвязать аккаунт';
+			unlinkError = accounts.error ?? strings.profile.unlinkErrorFallback;
 		}
 	}
 
@@ -256,7 +263,7 @@
 		const ok = await accounts.deleteAccount();
 		if (!ok) {
 			deleting = false;
-			deleteError = accounts.error ?? 'Не удалось удалить аккаунт';
+			deleteError = accounts.error ?? strings.profile.deleteErrorFallback;
 			return;
 		}
 		deleteModalOpen = false;
@@ -271,20 +278,22 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle('Профиль')}</title>
-	<meta name="description" content="Управление аккаунтом, способами входа и данными профиля." />
+	<title>{pageTitle(strings.profile.pageTitle)}</title>
+	<meta name="description" content={strings.profile.metaDescription} />
 </svelte:head>
 
 <div class="layout-content py-6 md:py-10">
 	<div class="flex items-start justify-between gap-4">
 		<div>
-			<h1 class="text-3xl font-bold tracking-tight">Мой аккаунт</h1>
-			<p class="mt-2 text-muted-foreground">Профиль, идентификатор и способы входа.</p>
+			<h1 class="text-3xl font-bold tracking-tight">{strings.profile.heading}</h1>
+			<p class="mt-2 text-muted-foreground">{strings.profile.subtitle}</p>
 		</div>
-		<Button variant="outline" size="sm" class="gap-1.5" onclick={signOut}>
-			<LogOut class="h-4 w-4" />
-			Выйти
-		</Button>
+		{#if session.user}
+			<Button variant="outline" size="sm" class="gap-1.5" onclick={signOut}>
+				<LogOut class="h-4 w-4" />
+				{strings.common.signOut}
+			</Button>
+		{/if}
 	</div>
 
 	{#if !isOnline}
@@ -292,15 +301,12 @@
 			class="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400"
 		>
 			<WifiOff class="size-4 shrink-0" />
-			<span
-				>Вы находитесь в оффлайн-режиме. Привязка, отвязка и удаление аккаунта требуют подключения к
-				сети.</span
-			>
+			<span>{strings.profile.offlineNotice}</span>
 		</div>
 	{/if}
 
 	{#if session.isPending}
-		<div class="mt-8 text-sm text-muted-foreground">Загрузка…</div>
+		<div class="mt-8 text-sm text-muted-foreground">{strings.profile.loadingEllipsis}</div>
 	{:else}
 		{#if session.user}
 			{@const profileSubscription = data.subscription}
@@ -309,7 +315,7 @@
 				<div class="flex items-center gap-5">
 					<div
 						class="relative h-20 w-20 shrink-0 rounded-full {profileSubscription?.active
-							? 'p-[3px]'
+							? 'p-0.75'
 							: 'ring-2 ring-border/60'}"
 						style={profileSubscription?.active ? 'background-color: #10b981' : undefined}
 					>
@@ -347,13 +353,13 @@
 								disabled={!isOnline}
 							>
 								<Pencil class="h-3.5 w-3.5" />
-								Изменить
+								{strings.common.edit}
 							</Button>
 						</div>
 						{#if lastProvider}
 							<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
 								<span class="inline-block size-2 rounded-full bg-emerald-500"></span>
-								Последний вход: {providerLabel(lastProvider)}
+								{strings.profile.lastSignIn(providerLabel(lastProvider))}
 							</p>
 						{/if}
 					</div>
@@ -361,7 +367,9 @@
 
 				<dl class="mt-6 grid gap-3 text-sm sm:grid-cols-2">
 					<div class="rounded-lg bg-muted/40 p-3">
-						<dt class="text-xs tracking-wide text-muted-foreground uppercase">ID пользователя</dt>
+						<dt class="text-xs tracking-wide text-muted-foreground uppercase">
+							{strings.profile.userIdLabel}
+						</dt>
 						<dd class="mt-1 font-mono text-xs break-all text-foreground">{session.user.id}</dd>
 					</div>
 				</dl>
@@ -369,10 +377,9 @@
 
 			<!-- Authentication methods -->
 			<section class="mt-8">
-				<h2 class="text-xl font-bold tracking-tight">Способы входа</h2>
+				<h2 class="text-xl font-bold tracking-tight">{strings.profile.authMethodsHeading}</h2>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Привяжите несколько аккаунтов (Telegram, Discord), чтобы входить с любого из них.
-					Последний способ входа отвязать нельзя.
+					{strings.profile.authMethodsSubtitle}
 				</p>
 
 				{#if accounts.error}
@@ -380,7 +387,7 @@
 				{/if}
 
 				{#if accounts.isLoading}
-					<p class="mt-4 text-sm text-muted-foreground">Загрузка способов входа…</p>
+					<p class="mt-4 text-sm text-muted-foreground">{strings.profile.loadingProviders}</p>
 				{:else}
 					<div class="mt-4 space-y-3">
 						{#each AUTH_PROVIDERS as provider (provider.id)}
@@ -447,23 +454,23 @@
 										variant="outline"
 										disabled={accounts.isPending !== null || lastOne || !isOnline}
 										title={!isOnline
-											? 'Недоступно в оффлайн-режиме'
+											? strings.profile.unavailableOffline
 											: lastOne
-												? 'Нельзя отвязать последний способ входа'
-												: 'Отвязать'}
+												? strings.profile.cannotUnlinkLast
+												: strings.profile.unlinkBtn}
 										onclick={() => openUnlinkModal(provider.id)}
 									>
 										<Link2Off class="size-4" />
-										Отвязать
+										{strings.profile.unlinkBtn}
 									</Button>
 								{:else}
 									<Button
 										disabled={accounts.isPending !== null || !isOnline}
-										title={!isOnline ? 'Недоступно в оффлайн-режиме' : 'Привязать'}
+										title={!isOnline ? strings.profile.unavailableOffline : strings.profile.linkBtn}
 										onclick={() => linkProvider(provider.id)}
 									>
 										<Plus class="size-4" />
-										Привязать
+										{strings.profile.linkBtn}
 									</Button>
 								{/if}
 							</div>
@@ -480,14 +487,14 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="flex items-center gap-2">
 						<Trophy class="size-5 text-amber-500" />
-						<h2 class="text-lg font-bold tracking-tight">Приватность в топе донатеров</h2>
+						<h2 class="text-lg font-bold tracking-tight">{strings.profile.donorPrivacyHeading}</h2>
 					</div>
 					<a href={resolve('/donors')} class="text-xs font-medium text-primary hover:underline">
-						Открыть топ донатеров
+						{strings.profile.openDonorsLink}
 					</a>
 				</div>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Управляйте тем, как ваши пожертвования отображаются в публичном списке поддержавших.
+					{strings.profile.donorPrivacySubtitle}
 				</p>
 
 				<div class="mt-4 space-y-3">
@@ -495,9 +502,9 @@
 						class="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5"
 					>
 						<div class="min-w-0">
-							<p class="text-sm font-medium text-foreground">Показывать меня в топе донатеров</p>
+							<p class="text-sm font-medium text-foreground">{strings.profile.showInDonorsLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								Если выключено, ваше имя и аватар полностью скрываются из публичного рейтинга.
+								{strings.profile.showInDonorsDesc}
 							</p>
 						</div>
 						<Switch
@@ -505,7 +512,7 @@
 							disabled={savingPrivacy || !isOnline}
 							onCheckedChange={(checked) =>
 								void saveDonorPrivacy(checked, checked ? showDonationAmount : false)}
-							aria-label="Показывать меня в топе донатеров"
+							aria-label={strings.profile.showInDonorsLabel}
 						/>
 					</div>
 
@@ -515,16 +522,16 @@
 							: 'opacity-50'}"
 					>
 						<div class="min-w-0">
-							<p class="text-sm font-medium text-foreground">Показывать сумму донатов</p>
+							<p class="text-sm font-medium text-foreground">{strings.profile.showAmountLabel}</p>
 							<p class="text-xs text-muted-foreground">
-								По умолчанию сумма скрыта — отображается только факт поддержки и место в списке.
+								{strings.profile.showAmountDesc}
 							</p>
 						</div>
 						<Switch
 							checked={showDonationAmount}
 							disabled={savingPrivacy || !isOnline || !showInDonorsList}
 							onCheckedChange={(checked) => void saveDonorPrivacy(showInDonorsList, checked)}
-							aria-label="Показывать сумму донатов"
+							aria-label={strings.profile.showAmountLabel}
 						/>
 					</div>
 				</div>
@@ -545,24 +552,23 @@
 			<section class="mt-10 rounded-2xl border border-destructive/30 bg-destructive/5 p-6">
 				<div class="flex items-center gap-2 text-destructive">
 					<ShieldAlert class="size-5" />
-					<h2 class="text-lg font-bold tracking-tight">Опасная зона</h2>
+					<h2 class="text-lg font-bold tracking-tight">{strings.profile.dangerZoneHeading}</h2>
 				</div>
 				<p class="mt-1 text-sm text-muted-foreground">
-					Удаление аккаунта навсегда стирает профиль, способы входа, закладки, прогресс
-					прослушивания и лайки. Подписки и история подписок также обнуляются. Если у вас есть
-					активная подписка Boosty, после повторного входа через Boosty она снова откроет доступ.
-					Действие необратимо.
+					{strings.profile.dangerZoneDesc}
 				</p>
 				<div class="mt-4">
 					<Button
 						variant="outline"
 						class="text-destructive hover:text-destructive"
 						disabled={accounts.isPending !== null || !isOnline}
-						title={!isOnline ? 'Недоступно в оффлайн-режиме' : 'Удалить аккаунт'}
+						title={!isOnline
+							? strings.profile.unavailableOffline
+							: strings.profile.deleteAccountBtn}
 						onclick={openDeleteModal}
 					>
 						<Trash2 class="size-4" />
-						Удалить аккаунт
+						{strings.profile.deleteAccountBtn}
 					</Button>
 				</div>
 			</section>
@@ -571,7 +577,7 @@
 			<BaseModal
 				bind:open={deleteModalOpen}
 				title={DELETE_CONFIRM_TEXTS[deleteConfirmStep]}
-				description="Это действие нельзя отменить. Удаление сотрёт профиль, подписки и все данные. Активная подписка Boosty не удаляется: после повторного входа через Boosty доступ восстановится."
+				description={strings.profile.deleteModalDesc}
 				showCloseButton={false}
 			>
 				{#if deleteError}
@@ -589,7 +595,7 @@
 									onclick={advanceDeleteStep}
 								>
 									{#if deleting}
-										Удаление…
+										{strings.profile.deletingEllipsis}
 									{:else}
 										{btn.label}
 									{/if}
@@ -608,11 +614,11 @@
 			<ConfirmModal
 				bind:open={unlinkModalOpen}
 				title={unlinkProviderId
-					? `Отвязать ${providerLabel(unlinkProviderId)}?`
-					: 'Отвязать провайдера?'}
-				description="Вы сможете снова привязать этот способ входа позже. Последний способ входа отвязать нельзя."
-				confirmLabel="Отвязать"
-				cancelLabel="Отмена"
+					? strings.profile.unlinkProviderTitle(providerLabel(unlinkProviderId))
+					: strings.profile.unlinkGenericTitle}
+				description={strings.profile.unlinkModalDesc}
+				confirmLabel={strings.profile.unlinkBtn}
+				cancelLabel={strings.common.cancel}
 				confirming={unlinking}
 				onCancel={closeUnlinkModal}
 				onConfirm={confirmUnlink}
@@ -624,8 +630,8 @@
 
 			<BaseModal
 				bind:open={editProfileOpen}
-				title="Изменить профиль"
-				description="Имя и аватар будут показываться при любом способе входа. Данные Telegram и Discord сохраняются отдельно."
+				title={strings.profile.editProfileTitle}
+				description={strings.profile.editProfileDesc}
 				widthClass="sm:max-w-md"
 			>
 				<div class="space-y-4">
@@ -651,7 +657,7 @@
 								class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium transition hover:bg-muted"
 							>
 								<Camera class="h-3.5 w-3.5" />
-								Сменить аватар
+								{strings.profile.changeAvatarBtn}
 							</label>
 							<input
 								id="profile-avatar-input"
@@ -671,22 +677,22 @@
 										editPreview = null;
 									}}
 								>
-									Вернуть аватар платформы
+									{strings.profile.restorePlatformAvatarBtn}
 								</button>
 							{/if}
 						</div>
 					</div>
 
 					<div class="space-y-1.5">
-						<Label for="profile-name-input">Имя</Label>
+						<Label for="profile-name-input">{strings.profile.nameLabel}</Label>
 						<Input
 							id="profile-name-input"
 							bind:value={editName}
 							maxlength={80}
-							placeholder="Как вас показывать"
+							placeholder={strings.profile.namePlaceholder}
 						/>
 						<p class="text-[11px] text-muted-foreground">
-							Оставьте пустым, чтобы вернуть имя платформы.
+							{strings.profile.nameHint}
 						</p>
 					</div>
 
@@ -695,9 +701,11 @@
 					{/if}
 
 					<div class="flex justify-end gap-2">
-						<Button variant="outline" onclick={() => (editProfileOpen = false)}>Отмена</Button>
+						<Button variant="outline" onclick={() => (editProfileOpen = false)}
+							>{strings.common.cancel}</Button
+						>
 						<Button onclick={saveProfile} disabled={editSaving || !isOnline}>
-							{editSaving ? 'Сохраняем…' : 'Сохранить'}
+							{editSaving ? strings.common.saving : strings.common.save}
 						</Button>
 					</div>
 				</div>
@@ -706,8 +714,7 @@
 			<section
 				class="mt-8 rounded-2xl border border-border/60 bg-card p-6 text-sm text-muted-foreground"
 			>
-				Данные профиля недоступны без подключения к сети. Подключитесь к интернету, чтобы войти в
-				аккаунт.
+				{strings.profile.offlineGuestNotice}
 			</section>
 		{/if}
 	{/if}

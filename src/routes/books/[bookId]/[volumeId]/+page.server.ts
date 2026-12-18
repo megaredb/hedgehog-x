@@ -6,7 +6,7 @@ import {
 	books,
 	chapters,
 	chapterAudioVersions,
-	chapterIllustrations,
+	chapterMoments,
 	chapterLikes,
 	illustrations,
 	listeningProgress,
@@ -54,24 +54,41 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		loadSitePage('support'),
 		loadCompletionAudioSettings()
 	]);
-	const chapterIllustrationTimings = chapterRows.length
+	const chapterMomentsList = chapterRows.length
 		? await db
 				.select({
-					chapterId: chapterIllustrations.chapterId,
-					illustrationId: chapterIllustrations.illustrationId,
-					showAtSeconds: chapterIllustrations.showAtSeconds
+					id: chapterMoments.id,
+					chapterId: chapterMoments.chapterId,
+					versionId: chapterMoments.versionId,
+					title: chapterMoments.title,
+					timestampSeconds: chapterMoments.timestampSeconds,
+					illustrationId: chapterMoments.illustrationId,
+					sortOrder: chapterMoments.sortOrder
 				})
-				.from(chapterIllustrations)
+				.from(chapterMoments)
 				.where(
 					inArray(
-						chapterIllustrations.chapterId,
+						chapterMoments.chapterId,
 						chapterRows.map((chapter) => chapter.id)
 					)
 				)
+				.orderBy(asc(chapterMoments.timestampSeconds), asc(chapterMoments.sortOrder))
 		: [];
-	const serverProgress =
-		locals.user && chapterRows.length
-			? await db
+	const chapterIllustrationTimings = chapterMomentsList
+		.filter((moment): moment is typeof moment & { illustrationId: string } =>
+			Boolean(moment.illustrationId)
+		)
+		.map((moment) => ({
+			chapterId: moment.chapterId,
+			versionId: moment.versionId,
+			illustrationId: moment.illustrationId,
+			showAtSeconds: moment.timestampSeconds,
+			title: moment.title
+		}));
+	const chapterIds = chapterRows.map((chapter) => chapter.id);
+	const [serverProgress, chapterVersionLikes] = await Promise.all([
+		locals.user && chapterIds.length
+			? db
 					.select({
 						chapterId: listeningProgress.chapterId,
 						versionId: listeningProgress.versionId,
@@ -83,30 +100,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					.where(
 						and(
 							eq(listeningProgress.userId, locals.user.id),
-							inArray(
-								listeningProgress.chapterId,
-								chapterRows.map((chapter) => chapter.id)
-							)
+							inArray(listeningProgress.chapterId, chapterIds)
 						)
 					)
-			: [];
-
-	const chapterVersionLikes = chapterRows.length
-		? await db
-				.select({
-					chapterId: chapterLikes.chapterId,
-					versionId: chapterLikes.versionId,
-					count: count()
-				})
-				.from(chapterLikes)
-				.where(
-					inArray(
-						chapterLikes.chapterId,
-						chapterRows.map((chapter) => chapter.id)
-					)
-				)
-				.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
-		: [];
+			: Promise.resolve([]),
+		chapterIds.length
+			? db
+					.select({
+						chapterId: chapterLikes.chapterId,
+						versionId: chapterLikes.versionId,
+						count: count()
+					})
+					.from(chapterLikes)
+					.where(inArray(chapterLikes.chapterId, chapterIds))
+					.groupBy(chapterLikes.chapterId, chapterLikes.versionId)
+			: Promise.resolve([])
+	]);
 	return {
 		bookId: params.bookId,
 		volumeId: params.volumeId,
@@ -116,6 +125,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chapters: chapterRows,
 		illustrations: illustrationRows,
 		chapterIllustrationTimings,
+		chapterMoments: chapterMomentsList,
 		audioVersions: versionRows,
 		chapterVersions: chapterVersionRows.map(({ chapter_audio_versions }) => chapter_audio_versions),
 		chapterVersionLikes,

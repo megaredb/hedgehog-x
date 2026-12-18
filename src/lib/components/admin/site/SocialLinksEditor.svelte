@@ -3,6 +3,8 @@
 	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
 	import type { SiteSocialLink, SocialIconType } from '$lib/types/site';
 	import { toggleSocialLink } from '$lib/utils/social-links';
+	import { notifyAutosave } from '$lib/actions/autosave';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	let {
 		links = $bindable<SiteSocialLink[]>([]),
@@ -21,14 +23,16 @@
 		discord: 'Discord',
 		boosty: 'Boosty',
 		github: 'GitHub',
-		website: 'Сайт'
+		website: adminStrings.socialWebsiteLabel
 	};
 
-	function toggle(type: SocialIconType) {
+	function toggle(type: SocialIconType, target?: EventTarget | null) {
 		links = toggleSocialLink(links, type);
+		notifyAutosave(target);
 	}
-	function remove(index: number) {
+	function remove(index: number, target?: EventTarget | null) {
 		links = links.filter((_, i) => i !== index);
+		notifyAutosave(target);
 	}
 </script>
 
@@ -48,19 +52,19 @@
 				title={selected
 					? link?.url.trim()
 						? active
-							? 'Отключить ' + labels[type]
-							: 'Включить ' + labels[type]
-						: 'Убрать ' + labels[type]
-					: 'Добавить ' + labels[type]}
+							? adminStrings.socialDisablePrefix + labels[type]
+							: adminStrings.socialEnablePrefix + labels[type]
+						: adminStrings.socialRemovePrefix + labels[type]
+					: adminStrings.socialAddPrefix + labels[type]}
 				aria-label={selected
 					? link?.url.trim()
 						? active
-							? 'Отключить ' + labels[type]
-							: 'Включить ' + labels[type]
-						: 'Убрать ' + labels[type]
-					: 'Добавить ' + labels[type]}
+							? adminStrings.socialDisablePrefix + labels[type]
+							: adminStrings.socialEnablePrefix + labels[type]
+						: adminStrings.socialRemovePrefix + labels[type]
+					: adminStrings.socialAddPrefix + labels[type]}
 				aria-pressed={selected}
-				onclick={() => toggle(type)}
+				onclick={(event) => toggle(type, event.currentTarget)}
 			>
 				<SocialIcon {type} size={16} class={active ? '' : 'opacity-45'} />
 			</button>
@@ -72,16 +76,16 @@
 			<SocialIcon type={link.type} size={16} class="h-8 w-8 rounded-lg bg-muted/40" />
 			<input
 				bind:value={link.url}
-				placeholder={'Ссылка ' + labels[link.type]}
+				placeholder={adminStrings.socialLinkPlaceholderPrefix + labels[link.type]}
 				maxlength="1024"
 				class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 			/>
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-				aria-label={'Удалить ' + labels[link.type]}
-				title={'Удалить ' + labels[link.type]}
-				onclick={() => remove(index)}
+				aria-label={adminStrings.socialDeletePrefix + labels[link.type]}
+				title={adminStrings.socialDeletePrefix + labels[link.type]}
+				onclick={(event) => remove(index, event.currentTarget)}
 			>
 				<X class="h-3.5 w-3.5" />
 			</button>

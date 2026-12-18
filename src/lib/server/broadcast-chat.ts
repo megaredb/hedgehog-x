@@ -1,6 +1,11 @@
-import { and, asc, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastMessages, broadcastReactions } from '$lib/server/db/schema';
+import {
+	broadcastChatMutes,
+	broadcastMessages,
+	broadcastReactions,
+	broadcasts
+} from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
 import {
@@ -11,10 +16,34 @@ import { fetchLinkPreview } from '$lib/server/og-preview';
 import {
 	CHAT_RATE_LIMIT,
 	CHAT_RATE_WINDOW_MS,
-	type BroadcastChatMessage
+	isMuteActive,
+	isProtectedFromMute,
+	slowModeRemainingSeconds,
+	type BroadcastChatMessage,
+	type BroadcastChatMuteEntry,
+	type BroadcastPinnedMessage,
+	type MuteDurationMinutes,
+	type MyBroadcastMute
 } from '$lib/broadcasts/domain';
+import { invalidateActiveBroadcastCache } from './broadcast-state';
 
 export const CHAT_PAGE_SIZE = 30;
+
+function resolveDisplayName(
+	customName: string | null | undefined,
+	name: string | null | undefined
+): string {
+	return sanitizeDisplayName(customName?.trim() || name);
+}
+
+function resolveAvatar(
+	customAvatar: string | null | undefined,
+	image: string | null | undefined,
+	telegramAvatar: string | null | undefined,
+	discordAvatar: string | null | undefined
+): string | null {
+	return customAvatar?.trim() || image || telegramAvatar || discordAvatar || null;
+}
 
 export interface ChatMessage extends BroadcastChatMessage<Date> {
 	role: string;
@@ -32,13 +61,264 @@ export interface ChatMessage extends BroadcastChatMessage<Date> {
 
 export async function deleteBroadcastMessage(
 	broadcastId: string,
-	messageId: string
+	messageId: string,
+	actorUserId: string | null = null
+): Promise<boolean> {
+	const deleted = await db.transaction(async (tx) => {
+		const updated = await tx
+			.update(broadcastMessages)
+			.set({ deletedAt: new Date(), deletedBy: actorUserId })
+			.where(
+				and(
+					eq(broadcastMessages.broadcastId, broadcastId),
+					eq(broadcastMessages.id, messageId),
+					isNull(broadcastMessages.deletedAt)
+				)
+			)
+			.returning({ id: broadcastMessages.id });
+		if (updated.length > 0) {
+			await tx
+				.update(broadcasts)
+				.set({ pinnedMessageId: null, updatedAt: new Date() })
+				.where(and(eq(broadcasts.id, broadcastId), eq(broadcasts.pinnedMessageId, messageId)));
+		}
+		return updated;
+	});
+	if (deleted.length > 0) invalidateActiveBroadcastCache(broadcastId);
+	return deleted.length > 0;
+}
+
+export async function purgeUserBroadcastMessages(
+	broadcastId: string,
+	targetUserId: string,
+	actorUserId: string,
+	hostUserId: string | null = null
+): Promise<
+	{ ok: true; deletedIds: string[] } | { ok: false; error: 'self' | 'not_found' | 'protected' }
+> {
+	if (targetUserId === actorUserId) return { ok: false, error: 'self' };
+	const [target] = await db
+		.select({ id: user.id, role: user.role })
+		.from(user)
+		.where(eq(user.id, targetUserId))
+		.limit(1);
+	if (!target) return { ok: false, error: 'not_found' };
+	if (isProtectedFromMute(target.id, target.role, hostUserId)) {
+		return { ok: false, error: 'protected' };
+	}
+
+	const deletedIds = await db.transaction(async (tx) => {
+		const updated = await tx
+			.update(broadcastMessages)
+			.set({ deletedAt: new Date(), deletedBy: actorUserId })
+			.where(
+				and(
+					eq(broadcastMessages.broadcastId, broadcastId),
+					eq(broadcastMessages.userId, targetUserId),
+					isNull(broadcastMessages.deletedAt)
+				)
+			)
+			.returning({ id: broadcastMessages.id });
+		const ids = updated.map((row) => row.id);
+		if (ids.length > 0) {
+			await tx
+				.update(broadcasts)
+				.set({ pinnedMessageId: null, updatedAt: new Date() })
+				.where(and(eq(broadcasts.id, broadcastId), inArray(broadcasts.pinnedMessageId, ids)));
+		}
+		return ids;
+	});
+	if (deletedIds.length > 0) invalidateActiveBroadcastCache(broadcastId);
+	return { ok: true, deletedIds };
+}
+
+export async function listDeletedMessageIds(broadcastId: string): Promise<string[]> {
+	const rows = await db
+		.select({ id: broadcastMessages.id })
+		.from(broadcastMessages)
+		.where(
+			and(eq(broadcastMessages.broadcastId, broadcastId), isNotNull(broadcastMessages.deletedAt))
+		)
+		.orderBy(desc(broadcastMessages.deletedAt))
+		.limit(500);
+	return rows.map((row) => row.id);
+}
+
+export async function getMyBroadcastMute(
+	broadcastId: string,
+	userId: string,
+	endedAt: Date | null,
+	now = new Date()
+): Promise<MyBroadcastMute | null> {
+	const [row] = await db
+		.select({
+			expiresAt: broadcastChatMutes.expiresAt,
+			createdAt: broadcastChatMutes.createdAt
+		})
+		.from(broadcastChatMutes)
+		.where(
+			and(eq(broadcastChatMutes.broadcastId, broadcastId), eq(broadcastChatMutes.userId, userId))
+		)
+		.limit(1);
+	if (!row || !isMuteActive(row, endedAt, now)) return null;
+	return {
+		expiresAt: row.expiresAt?.toISOString() ?? null,
+		untilEnd: row.expiresAt === null
+	};
+}
+
+export async function listActiveBroadcastMutes(
+	broadcastId: string,
+	endedAt: Date | null,
+	now = new Date()
+): Promise<BroadcastChatMuteEntry[]> {
+	const rows = await db
+		.select({
+			userId: broadcastChatMutes.userId,
+			expiresAt: broadcastChatMutes.expiresAt,
+			createdAt: broadcastChatMutes.createdAt,
+			name: user.name,
+			customName: user.customName,
+			image: user.image,
+			customAvatar: user.customAvatar,
+			telegramAvatar: user.telegramAvatar,
+			discordAvatar: user.discordAvatar
+		})
+		.from(broadcastChatMutes)
+		.innerJoin(user, eq(user.id, broadcastChatMutes.userId))
+		.where(eq(broadcastChatMutes.broadcastId, broadcastId))
+		.orderBy(desc(broadcastChatMutes.createdAt))
+		.limit(200);
+	return rows
+		.filter((row) =>
+			isMuteActive({ expiresAt: row.expiresAt, createdAt: row.createdAt }, endedAt, now)
+		)
+		.map((row) => ({
+			userId: row.userId,
+			name: resolveDisplayName(row.customName, row.name),
+			image: resolveAvatar(row.customAvatar, row.image, row.telegramAvatar, row.discordAvatar),
+			expiresAt: row.expiresAt?.toISOString() ?? null,
+			createdAt: row.createdAt.toISOString()
+		}));
+}
+
+export async function muteBroadcastUser(
+	broadcastId: string,
+	targetUserId: string,
+	actorUserId: string,
+	durationMinutes: MuteDurationMinutes,
+	hostUserId: string | null,
+	reason?: string | null
+): Promise<{ ok: true } | { ok: false; error: 'self' | 'not_found' | 'protected' }> {
+	if (targetUserId === actorUserId) return { ok: false, error: 'self' };
+	const [target] = await db
+		.select({ id: user.id, role: user.role })
+		.from(user)
+		.where(eq(user.id, targetUserId))
+		.limit(1);
+	if (!target) return { ok: false, error: 'not_found' };
+	if (isProtectedFromMute(target.id, target.role, hostUserId)) {
+		return { ok: false, error: 'protected' };
+	}
+	const now = new Date();
+	const expiresAt =
+		durationMinutes !== null ? new Date(now.getTime() + durationMinutes * 60_000) : null;
+	await db
+		.insert(broadcastChatMutes)
+		.values({
+			broadcastId,
+			userId: targetUserId,
+			mutedBy: actorUserId,
+			expiresAt,
+			reason: reason?.trim().slice(0, 240) || null,
+			createdAt: now
+		})
+		.onConflictDoUpdate({
+			target: [broadcastChatMutes.broadcastId, broadcastChatMutes.userId],
+			set: {
+				mutedBy: actorUserId,
+				expiresAt,
+				reason: reason?.trim().slice(0, 240) || null,
+				createdAt: now
+			}
+		});
+	return { ok: true };
+}
+
+export async function unmuteBroadcastUser(
+	broadcastId: string,
+	targetUserId: string
 ): Promise<boolean> {
 	const deleted = await db
-		.delete(broadcastMessages)
-		.where(and(eq(broadcastMessages.broadcastId, broadcastId), eq(broadcastMessages.id, messageId)))
-		.returning({ id: broadcastMessages.id });
+		.delete(broadcastChatMutes)
+		.where(
+			and(
+				eq(broadcastChatMutes.broadcastId, broadcastId),
+				eq(broadcastChatMutes.userId, targetUserId)
+			)
+		)
+		.returning({ userId: broadcastChatMutes.userId });
 	return deleted.length > 0;
+}
+
+export async function loadPinnedBroadcastMessage(
+	broadcastId: string,
+	pinnedMessageId: string | null | undefined
+): Promise<BroadcastPinnedMessage | null> {
+	if (!pinnedMessageId) return null;
+	const [row] = await db
+		.select({
+			id: broadcastMessages.id,
+			userId: broadcastMessages.userId,
+			body: broadcastMessages.body,
+			createdAt: broadcastMessages.createdAt,
+			name: user.name,
+			customName: user.customName
+		})
+		.from(broadcastMessages)
+		.leftJoin(user, eq(user.id, broadcastMessages.userId))
+		.where(
+			and(
+				eq(broadcastMessages.broadcastId, broadcastId),
+				eq(broadcastMessages.id, pinnedMessageId),
+				isNull(broadcastMessages.deletedAt)
+			)
+		)
+		.limit(1);
+	if (!row) return null;
+	return {
+		id: row.id,
+		userId: row.userId,
+		name: row.userId ? resolveDisplayName(row.customName, row.name) : 'Гость',
+		body: row.body,
+		createdAt: row.createdAt.toISOString()
+	};
+}
+
+export async function setBroadcastPinnedMessage(
+	broadcastId: string,
+	messageId: string | null
+): Promise<boolean> {
+	if (messageId !== null) {
+		const [target] = await db
+			.select({ id: broadcastMessages.id })
+			.from(broadcastMessages)
+			.where(
+				and(
+					eq(broadcastMessages.broadcastId, broadcastId),
+					eq(broadcastMessages.id, messageId),
+					isNull(broadcastMessages.deletedAt)
+				)
+			)
+			.limit(1);
+		if (!target) return false;
+	}
+	await db
+		.update(broadcasts)
+		.set({ pinnedMessageId: messageId, updatedAt: new Date() })
+		.where(eq(broadcasts.id, broadcastId));
+	invalidateActiveBroadcastCache(broadcastId);
+	return true;
 }
 
 export async function listMessages(
@@ -85,14 +365,23 @@ export async function listMessages(
 			offsetSeconds: broadcastMessages.offsetSeconds,
 			createdAt: broadcastMessages.createdAt,
 			name: user.name,
+			customName: user.customName,
 			role: user.role,
 			image: user.image,
+			customAvatar: user.customAvatar,
 			telegramAvatar: user.telegramAvatar,
 			discordAvatar: user.discordAvatar
 		})
 		.from(broadcastMessages)
 		.leftJoin(user, eq(user.id, broadcastMessages.userId))
-		.where(and(eq(broadcastMessages.broadcastId, broadcastId), afterCond, beforeCond))
+		.where(
+			and(
+				eq(broadcastMessages.broadcastId, broadcastId),
+				isNull(broadcastMessages.deletedAt),
+				afterCond,
+				beforeCond
+			)
+		)
 		.orderBy(
 			...(isForward
 				? [asc(broadcastMessages.createdAt), asc(broadcastMessages.id)]
@@ -131,7 +420,8 @@ export async function listMessages(
 					.select({
 						id: broadcastMessages.id,
 						userId: broadcastMessages.userId,
-						name: user.name
+						name: user.name,
+						customName: user.customName
 					})
 					.from(broadcastMessages)
 					.leftJoin(user, eq(user.id, broadcastMessages.userId))
@@ -161,15 +451,15 @@ export async function listMessages(
 		const replyTarget = row.replyToId ? replyTargetById.get(row.replyToId) : undefined;
 		const resolvedReplyToName = row.replyToId
 			? replyTarget?.userId
-				? sanitizeDisplayName(replyTarget.name)
+				? resolveDisplayName(replyTarget.customName, replyTarget.name)
 				: 'Гость'
 			: null;
 		return {
 			id: row.id,
 			userId: row.userId,
-			name: sanitizeDisplayName(row.name),
+			name: resolveDisplayName(row.customName, row.name),
 			role: row.role ?? 'user',
-			avatar: row.image || row.telegramAvatar || row.discordAvatar || null,
+			avatar: resolveAvatar(row.customAvatar, row.image, row.telegramAvatar, row.discordAvatar),
 			body: row.body,
 			createdAt: row.createdAt,
 			replyToId: row.replyToId,
@@ -217,7 +507,9 @@ export async function chatRateLimitMessage(
 
 export type AddMessageResult =
 	| { message: ChatMessage; error: null }
-	| { message: null; error: 'rate_limited' | 'reply_not_found' };
+	| { message: null; error: 'rate_limited' | 'reply_not_found' }
+	| { message: null; error: 'muted'; mute: MyBroadcastMute }
+	| { message: null; error: 'slow_mode'; retryAfterSeconds: number };
 
 export async function addMessage(
 	broadcastId: string,
@@ -226,31 +518,63 @@ export async function addMessage(
 	currentHost?: string,
 	replyToId?: string,
 	taggedIllustrationIds: string[] = [],
-	offsetSeconds = 0
+	offsetSeconds = 0,
+	options: { slowModeSeconds?: number; bypassLimits?: boolean; endedAt?: Date | null } = {}
 ): Promise<AddMessageResult> {
+	if (!options.bypassLimits) {
+		const activeMute = await getMyBroadcastMute(broadcastId, userId, options.endedAt ?? null);
+		if (activeMute) {
+			return { message: null, error: 'muted', mute: activeMute };
+		}
+	}
+
 	let replyToName: string | null = null;
 	let replyToBody: string | null = null;
 	if (replyToId) {
 		const [target] = await db
-			.select({ body: broadcastMessages.body, userId: broadcastMessages.userId, name: user.name })
+			.select({
+				body: broadcastMessages.body,
+				userId: broadcastMessages.userId,
+				name: user.name,
+				customName: user.customName
+			})
 			.from(broadcastMessages)
 			.leftJoin(user, eq(user.id, broadcastMessages.userId))
 			.where(
-				and(eq(broadcastMessages.id, replyToId), eq(broadcastMessages.broadcastId, broadcastId))
+				and(
+					eq(broadcastMessages.id, replyToId),
+					eq(broadcastMessages.broadcastId, broadcastId),
+					isNull(broadcastMessages.deletedAt)
+				)
 			)
 			.limit(1);
 		if (!target) return { message: null, error: 'reply_not_found' };
-		replyToName = target.userId ? sanitizeDisplayName(target.name) : 'Гость';
+		replyToName = target.userId ? resolveDisplayName(target.customName, target.name) : 'Гость';
 		replyToBody = target.body;
 	}
 	const link = body.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? null;
-	const preview = link ? await fetchLinkPreview(link, currentHost) : null;
 
-	const inserted = await db.transaction(async (tx) => {
+	const slowMode = !options.bypassLimits ? (options.slowModeSeconds ?? 0) : 0;
+	const txResult = await db.transaction(async (tx) => {
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${broadcastId}), hashtext(${userId}))`
 		);
-		const since = new Date(Date.now() - CHAT_RATE_WINDOW_MS);
+		const now = new Date();
+		if (slowMode > 0) {
+			const [latestRow] = await tx
+				.select({ createdAt: broadcastMessages.createdAt })
+				.from(broadcastMessages)
+				.where(
+					and(eq(broadcastMessages.broadcastId, broadcastId), eq(broadcastMessages.userId, userId))
+				)
+				.orderBy(desc(broadcastMessages.createdAt))
+				.limit(1);
+			const remaining = slowModeRemainingSeconds(latestRow?.createdAt ?? null, slowMode, now);
+			if (remaining > 0) {
+				return { kind: 'slow_mode' as const, retryAfterSeconds: remaining };
+			}
+		}
+		const since = new Date(now.getTime() - CHAT_RATE_WINDOW_MS);
 		const [countRow] = await tx
 			.select({ value: sql<number>`count(*)` })
 			.from(broadcastMessages)
@@ -262,7 +586,7 @@ export async function addMessage(
 				)
 			);
 		if (Number(countRow?.value ?? 0) >= CHAT_RATE_LIMIT) {
-			return null;
+			return { kind: 'rate_limited' as const };
 		}
 		const [row] = await tx
 			.insert(broadcastMessages)
@@ -274,37 +598,65 @@ export async function addMessage(
 				replyToName,
 				replyToBody,
 				linkUrl: link,
-				linkTitle: preview?.title ?? null,
-				linkDescription: preview?.description ?? null,
-				linkImage: preview?.image ?? null,
+				linkTitle: null,
+				linkDescription: null,
+				linkImage: null,
 				taggedIllustrationIds,
 				offsetSeconds: Math.max(0, Math.round(offsetSeconds))
 			})
 			.returning({ id: broadcastMessages.id, createdAt: broadcastMessages.createdAt });
-		return row ?? null;
+		if (!row) return { kind: 'rate_limited' as const };
+		return { kind: 'ok' as const, row };
 	});
 
-	if (!inserted) return { message: null, error: 'rate_limited' };
-	const [profile] = await db
-		.select({
-			name: user.name,
-			role: user.role,
-			image: user.image,
-			telegramAvatar: user.telegramAvatar,
-			discordAvatar: user.discordAvatar
-		})
-		.from(user)
-		.where(eq(user.id, userId))
-		.limit(1);
-	const summary = await getSubscriptionSummary(userId);
+	if (txResult.kind === 'slow_mode') {
+		return { message: null, error: 'slow_mode', retryAfterSeconds: txResult.retryAfterSeconds };
+	}
+	if (txResult.kind === 'rate_limited') {
+		return { message: null, error: 'rate_limited' };
+	}
+	const inserted = txResult.row;
+	const [[profile], summary, preview] = await Promise.all([
+		db
+			.select({
+				name: user.name,
+				customName: user.customName,
+				role: user.role,
+				image: user.image,
+				customAvatar: user.customAvatar,
+				telegramAvatar: user.telegramAvatar,
+				discordAvatar: user.discordAvatar
+			})
+			.from(user)
+			.where(eq(user.id, userId))
+			.limit(1),
+		getSubscriptionSummary(userId),
+		link ? fetchLinkPreview(link, currentHost) : Promise.resolve(null)
+	]);
+	if (preview && (preview.title || preview.description || preview.image)) {
+		await db
+			.update(broadcastMessages)
+			.set({
+				linkTitle: preview.title ?? null,
+				linkDescription: preview.description ?? null,
+				linkImage: preview.image ?? null
+			})
+			.where(eq(broadcastMessages.id, inserted.id))
+			.catch(() => {});
+	}
 	return {
 		error: null,
 		message: {
 			id: inserted.id,
 			userId,
-			name: sanitizeDisplayName(profile?.name),
+			name: resolveDisplayName(profile?.customName, profile?.name),
 			role: profile?.role ?? 'user',
-			avatar: profile?.image || profile?.telegramAvatar || profile?.discordAvatar || null,
+			avatar: resolveAvatar(
+				profile?.customAvatar,
+				profile?.image,
+				profile?.telegramAvatar,
+				profile?.discordAvatar
+			),
 			body,
 			createdAt: inserted.createdAt,
 			offsetSeconds: Math.max(0, Math.round(offsetSeconds)),

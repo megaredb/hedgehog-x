@@ -38,6 +38,25 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 		await expect(page.getByText('TON Connect')).toHaveCount(0);
 	});
 
+	test('карточка Boosty открывает модалку с подпиской и донатом', async ({ page }) => {
+		await page.goto('/support');
+		await expect(page.getByText('Поддержка Boosty')).toBeVisible();
+		await page.getByRole('button', { name: 'Открыть Boosty' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByText('Ссылки откроются в новой вкладке.')).toHaveCount(0);
+		const subscribe = dialog.getByRole('link', { name: 'Подписаться' });
+		await expect(subscribe).toHaveAttribute('href', 'https://boosty.to/hedgehoginc');
+		await expect(subscribe).toHaveAttribute('target', '_blank');
+		await expect(subscribe).toHaveAttribute('rel', 'noopener noreferrer');
+		const donate = dialog.getByRole('link', { name: 'Донат' });
+		await expect(donate).toHaveAttribute('href', 'https://boosty.to/hedgehoginc/donate');
+		await expect(donate).toHaveAttribute('target', '_blank');
+		await expect(donate).toHaveAttribute('rel', 'noopener noreferrer');
+		await expect(dialog.getByRole('link')).toHaveCount(2);
+	});
+
 	test('главная в мобильном альбомном режиме не имеет горизонтального скролла', async ({
 		page
 	}) => {
@@ -50,6 +69,11 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);
 		expect(overflow).toBeLessThanOrEqual(0);
+	});
+
+	test('гость видит /downloads без редиректа на /auth', async ({ page }) => {
+		await page.goto('/downloads');
+		await expect(page).toHaveURL(/\/downloads$/);
 	});
 
 	test('неавторизованный пользователь при переходе в /admin перенаправляется на /auth', async ({

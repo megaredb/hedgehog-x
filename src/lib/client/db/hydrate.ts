@@ -1,16 +1,14 @@
 import { db } from './index';
-import type { EntityTable } from 'dexie';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { IndexableType, Table } from 'dexie';
 
 // Extract all table names from Dexie instance
 type TableNames = {
-	[K in keyof typeof db]: (typeof db)[K] extends EntityTable<any, any> ? K : never;
+	[K in keyof typeof db]: (typeof db)[K] extends Table ? K : never;
 }[keyof typeof db];
 
 // Infer entity type for a given table
 type TableEntity<TName extends TableNames> =
-	(typeof db)[TName] extends EntityTable<infer TEntity, any> ? TEntity : never;
+	(typeof db)[TName] extends Table<infer TEntity> ? TEntity : never;
 
 /**
  * Hydrates server data into local Dexie database.
@@ -31,14 +29,16 @@ export interface HydrateOptions {
 export async function hydrate<TName extends TableNames>(
 	tableName: TName,
 	data: TableEntity<TName> | TableEntity<TName>[],
-	purgeScope?: 'all' | { index: string; values: any[] },
+	purgeScope?: 'all' | { index: string; values: IndexableType[] },
 	options: HydrateOptions = {}
 ) {
 	if (!data) return;
 
 	const items = Array.isArray(data) ? data : [data];
-	const table = db[tableName] as any;
+	const table = db[tableName] as unknown as Table<Record<string, unknown>, IndexableType>;
 	const pk = table.schema.primKey.keyPath;
+	const readKey = (item: Record<string, unknown>): IndexableType =>
+		(typeof pk === 'string' ? item[pk] : undefined) as IndexableType;
 
 	// Defense in depth. Empty server payloads are normal for a guest or a partial
 	// response; only an explicitly authorized replacement may purge everything.
@@ -49,10 +49,12 @@ export async function hydrate<TName extends TableNames>(
 	await db.transaction('rw', table, async () => {
 		if (purgeScope === 'all') {
 			const existingItems = await table.toArray();
-			const newIds = new Set(items.map((item: any) => item[pk]));
+			const newIds = new Set(
+				items.map((item) => readKey(item as unknown as Record<string, unknown>))
+			);
 			const idsToDelete = existingItems
-				.filter((item: any) => !newIds.has(item[pk]))
-				.map((item: any) => item[pk]);
+				.filter((item) => !newIds.has(readKey(item)))
+				.map((item) => readKey(item));
 
 			if (idsToDelete.length > 0) {
 				await table.bulkDelete(idsToDelete);
@@ -61,10 +63,12 @@ export async function hydrate<TName extends TableNames>(
 			const { index, values } = purgeScope;
 			if (values.length > 0) {
 				const existingItems = await table.where(index).anyOf(values).toArray();
-				const newIds = new Set(items.map((item: any) => item[pk]));
+				const newIds = new Set(
+					items.map((item) => readKey(item as unknown as Record<string, unknown>))
+				);
 				const idsToDelete = existingItems
-					.filter((item: any) => !newIds.has(item[pk]))
-					.map((item: any) => item[pk]);
+					.filter((item) => !newIds.has(readKey(item)))
+					.map((item) => readKey(item));
 
 				if (idsToDelete.length > 0) {
 					await table.bulkDelete(idsToDelete);
@@ -73,7 +77,7 @@ export async function hydrate<TName extends TableNames>(
 		}
 
 		if (items.length > 0) {
-			await table.bulkPut(items);
+			await table.bulkPut(items as unknown as Record<string, unknown>[]);
 		}
 	});
 }

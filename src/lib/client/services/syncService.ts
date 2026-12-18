@@ -11,13 +11,20 @@ import {
 	setSyncOwner
 } from '$lib/client/db/syncState';
 import { createLogger } from '$lib/logger';
-import { audioVersionKey, isBroadcastProgressKey } from '$lib/audio-version';
-import { flushBookmarkQueue } from './bookmarkSync';
+import { withCrossTabLock } from '$lib/client/web-locks';
+import { audioVersionKey, broadcastProgressKey, isBroadcastProgressKey } from '$lib/audio-version';
+import { flushBookmarkQueue, reconcileBookmarkIds } from './bookmarkSync';
 import { guestAdoption } from './guestAdoption.svelte';
 import { historyService } from './historyService.svelte';
 import { likeService } from './likeService';
+import {
+	applyRemotePreferences,
+	collectLocalPreferencesSnapshot,
+	flushPreferencesQueue
+} from './preferencesSync';
 import { progressSync } from './progressSync.svelte';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
+import type { UserPreferencesRecord } from '$lib/settings/preferences';
 import { readSharedSyncCooldown, syncCooldownMs, writeSharedSyncCooldown } from './syncBackoff';
 import {
 	mapServerBookToOfflineBook,
@@ -35,6 +42,7 @@ type ServerIllustration = typeof import('$lib/server/db/schema').illustrations.$
 type ServerChapterAudioVersion =
 	typeof import('$lib/server/db/schema').chapterAudioVersions.$inferSelect;
 type ServerAudioVersion = typeof import('$lib/server/db/schema').audioVersions.$inferSelect;
+type ServerChapterMoment = typeof import('$lib/server/db/schema').chapterMoments.$inferSelect;
 
 type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inferSelect & {
 	volumes: (ServerVolume & {
@@ -43,11 +51,15 @@ type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inf
 	})[];
 	audioVersions?: ServerAudioVersion[];
 	chapterAudioVersions?: ServerChapterAudioVersion[];
+	chapterMoments?: ServerChapterMoment[];
 };
 
 export type UserSyncResult =
-	| { status: 'skipped' | 'unauthenticated' | 'offline' | 'error' }
+	| { status: 'skipped' | 'unauthenticated' | 'offline' | 'error' | 'not_modified' }
 	| { status: 'synced'; action: Exclude<SyncAction, 'skip'>; userId: string };
+
+export const LAST_USER_SYNC_STORAGE_KEY = 'hedgehog:last_user_sync_at';
+const USER_SYNC_ETAG_KEY = 'hedgehog:user_sync_etag';
 
 type UserSyncPayload = {
 	authenticated?: boolean;
@@ -84,6 +96,21 @@ type UserSyncPayload = {
 		note?: string;
 		createdAt?: number;
 	}>;
+	broadcastProgress?: Array<{
+		broadcastId: string;
+		kind?: string;
+		positionSeconds: number;
+		isCompleted?: boolean;
+		updatedAt?: number;
+		chapterId?: string | null;
+		versionId?: string;
+		title?: string | null;
+		coverUrl?: string | null;
+		bookTitle?: string | null;
+		volumeTitle?: string | null;
+		durationSeconds?: number;
+	}>;
+	preferences?: Partial<UserPreferencesRecord> | null;
 };
 
 /**
@@ -103,18 +130,21 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 		(p) => !p.broadcastId && !isBroadcastProgressKey(p.chapterId)
 	);
 	const history = rawHistory.filter((h) => !h.broadcastId);
+	const localPreferences = collectLocalPreferencesSnapshot();
 
 	if (
 		progress.length === 0 &&
 		history.length === 0 &&
 		bookmarks.length === 0 &&
 		volumeLikes.length === 0 &&
-		chapterLikes.length === 0
+		chapterLikes.length === 0 &&
+		!localPreferences
 	) {
 		return;
 	}
 
 	const totalBatches = Math.max(
+		1,
 		Math.ceil(progress.length / MAX_SYNC_BATCH),
 		Math.ceil(history.length / MAX_SYNC_BATCH),
 		Math.ceil(bookmarks.length / MAX_SYNC_BATCH),
@@ -166,29 +196,51 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 					chapterId: l.baseChapterId ?? l.chapterId,
 					versionId: l.versionId ?? 'default',
 					action: 'like'
-				}))
+				})),
+				...(i === 0 ? { preferencesUpdate: localPreferences ?? undefined } : {})
 			})
 		});
 
 		if (!res.ok) {
 			throw new Error(`Failed to adopt local user data: HTTP ${res.status}`);
 		}
+		if (typeof res.json === 'function') {
+			try {
+				const payload = (await res.json()) as { bookmarkIdMap?: Record<string, string> };
+				await reconcileBookmarkIds(payload?.bookmarkIdMap);
+			} catch {
+				// Ignore non-JSON mock responses.
+			}
+		}
 	}
 }
 
 type SnapshotResult =
-	| { kind: 'ok'; payload: UserSyncPayload; userId: string }
+	| { kind: 'ok'; payload: UserSyncPayload; userId: string; etag: string | null }
+	| { kind: 'not_modified' }
 	| { kind: 'unauthenticated' }
 	| { kind: 'error'; status: number };
 
-async function fetchSyncSnapshot(fetchFn: typeof fetch): Promise<SnapshotResult> {
-	const res = await fetchFn('/api/user/sync', { headers: { Accept: 'application/json' } });
+async function fetchSyncSnapshot(
+	fetchFn: typeof fetch,
+	options: { bypassEtag?: boolean } = {}
+): Promise<SnapshotResult> {
+	const owner = await getSyncOwner();
+	const storedEtag =
+		!options.bypassEtag && owner?.userId && typeof localStorage !== 'undefined'
+			? localStorage.getItem(`${USER_SYNC_ETAG_KEY}:${owner.userId}`)
+			: null;
+	const headers: Record<string, string> = { Accept: 'application/json' };
+	if (storedEtag) headers['If-None-Match'] = storedEtag;
+	const res = await fetchFn('/api/user/sync', { headers });
+	if (res.status === 304) return { kind: 'not_modified' };
 	if (res.status === 401) return { kind: 'unauthenticated' };
 	if (!res.ok) return { kind: 'error', status: res.status };
 	const payload = (await res.json()) as UserSyncPayload;
 	const userId = typeof payload.userId === 'string' ? payload.userId : '';
 	if (!userId) return { kind: 'error', status: res.status };
-	return { kind: 'ok', payload, userId };
+	const nextEtag = res.headers?.get?.('etag') ?? null;
+	return { kind: 'ok', payload, userId, etag: nextEtag };
 }
 
 async function hydrateUserSnapshot(
@@ -208,6 +260,61 @@ async function hydrateUserSnapshot(
 	const preservedBroadcastHistory = existingHistory.filter((h) => Boolean(h.broadcastId));
 	const existingBookmarkMap = new Map(existingBookmarks.map((b) => [b.id, b]));
 
+	const localBroadcastHistoryById = new Map<string, (typeof preservedBroadcastHistory)[number]>();
+	for (const entry of preservedBroadcastHistory) {
+		if (!entry.broadcastId) continue;
+		const existing = localBroadcastHistoryById.get(entry.broadcastId);
+		if (!existing || entry.endedAt > existing.endedAt) {
+			localBroadcastHistoryById.set(entry.broadcastId, entry);
+		}
+	}
+	const syncedBroadcastHistory: typeof preservedBroadcastHistory = [...preservedBroadcastHistory];
+	for (const remoteBp of payload.broadcastProgress ?? []) {
+		const remoteUpdatedAt = remoteBp.updatedAt ?? 0;
+		if (remoteUpdatedAt <= 0 || (remoteBp.positionSeconds <= 0 && !remoteBp.isCompleted)) continue;
+		const existingLocal = localBroadcastHistoryById.get(remoteBp.broadcastId);
+		if (existingLocal) {
+			if (remoteUpdatedAt > existingLocal.endedAt) {
+				const idx = syncedBroadcastHistory.indexOf(existingLocal);
+				if (idx !== -1) {
+					syncedBroadcastHistory[idx] = {
+						...existingLocal,
+						endedAt: remoteUpdatedAt,
+						endPositionSeconds: remoteBp.positionSeconds,
+						isCompleted: Boolean(remoteBp.isCompleted || existingLocal.isCompleted),
+						broadcastTitle: remoteBp.title ?? existingLocal.broadcastTitle,
+						broadcastBookTitle: remoteBp.bookTitle ?? existingLocal.broadcastBookTitle,
+						broadcastVolumeTitle: remoteBp.volumeTitle ?? existingLocal.broadcastVolumeTitle,
+						broadcastCoverUrl: remoteBp.coverUrl ?? existingLocal.broadcastCoverUrl,
+						broadcastDurationSeconds:
+							remoteBp.durationSeconds ?? existingLocal.broadcastDurationSeconds,
+						broadcastLive: remoteBp.kind === 'live'
+					};
+				}
+			}
+		} else {
+			syncedBroadcastHistory.push({
+				id: `broadcast:${remoteBp.broadcastId}`,
+				chapterId: remoteBp.chapterId ?? broadcastProgressKey(remoteBp.broadcastId),
+				versionId: remoteBp.versionId ?? 'default',
+				startedAt: remoteUpdatedAt,
+				endedAt: remoteUpdatedAt,
+				startPositionSeconds: 0,
+				endPositionSeconds: remoteBp.positionSeconds,
+				listenedSeconds: remoteBp.positionSeconds,
+				isCompleted: Boolean(remoteBp.isCompleted),
+				broadcastId: remoteBp.broadcastId,
+				broadcastLive: remoteBp.kind === 'live',
+				broadcastTitle: remoteBp.title ?? undefined,
+				broadcastBookTitle: remoteBp.bookTitle ?? undefined,
+				broadcastVolumeTitle: remoteBp.volumeTitle ?? undefined,
+				broadcastCoverUrl: remoteBp.coverUrl ?? undefined,
+				broadcastHref: `/broadcasts/${remoteBp.broadcastId}`,
+				broadcastDurationSeconds: remoteBp.durationSeconds ?? undefined
+			});
+		}
+	}
+
 	const hydratedHistory = [
 		...(payload.listeningHistory ?? []).map((entry) => ({
 			id: entry.id,
@@ -220,20 +327,70 @@ async function hydrateUserSnapshot(
 			listenedSeconds: entry.listenedSeconds,
 			isCompleted: Boolean(entry.isCompleted)
 		})),
-		...preservedBroadcastHistory
+		...syncedBroadcastHistory
 	];
 
-	const hydratedProgress = [
-		...(payload.listeningProgress ?? []).map((progress) => ({
-			chapterId: audioVersionKey(progress.chapterId, progress.versionId ?? 'default'),
-			baseChapterId: progress.chapterId,
-			versionId: progress.versionId ?? 'default',
-			progressSeconds: progress.progressSeconds,
-			isCompleted: !!progress.isCompleted,
-			updatedAt: progress.updatedAt ?? 0
-		})),
-		...preservedBroadcastProgress
-	];
+	const localBroadcastByKey = new Map(preservedBroadcastProgress.map((p) => [p.chapterId, p]));
+	for (const remoteBp of payload.broadcastProgress ?? []) {
+		const key = broadcastProgressKey(remoteBp.broadcastId);
+		const localBp = localBroadcastByKey.get(key);
+		const remoteUpdatedAt = remoteBp.updatedAt ?? 0;
+		const localUpdatedAt = localBp?.updatedAt ?? 0;
+		if (!localBp || remoteUpdatedAt >= localUpdatedAt) {
+			localBroadcastByKey.set(key, {
+				chapterId: key,
+				baseChapterId: remoteBp.chapterId ?? key,
+				versionId: remoteBp.versionId ?? 'default',
+				broadcastId: remoteBp.broadcastId,
+				broadcastLive: remoteBp.kind === 'live',
+				broadcastTitle: remoteBp.title ?? localBp?.broadcastTitle,
+				broadcastBookTitle: remoteBp.bookTitle ?? localBp?.broadcastBookTitle,
+				broadcastVolumeTitle: remoteBp.volumeTitle ?? localBp?.broadcastVolumeTitle,
+				broadcastCoverUrl: remoteBp.coverUrl ?? localBp?.broadcastCoverUrl,
+				broadcastHref: `/broadcasts/${remoteBp.broadcastId}`,
+				broadcastDurationSeconds: remoteBp.durationSeconds ?? localBp?.broadcastDurationSeconds,
+				progressSeconds: remoteBp.positionSeconds,
+				isCompleted: Boolean(remoteBp.isCompleted || localBp?.isCompleted),
+				updatedAt: Math.max(remoteUpdatedAt, localUpdatedAt)
+			});
+		}
+	}
+
+	const existingChapterProgress = new Map(
+		existingProgress
+			.filter((p) => !p.broadcastId && !isBroadcastProgressKey(p.chapterId))
+			.map((p) => [p.chapterId, p])
+	);
+
+	const mergedProgressMap = new Map<string, (typeof existingProgress)[number]>();
+	for (const remote of payload.listeningProgress ?? []) {
+		const key = audioVersionKey(remote.chapterId, remote.versionId ?? 'default');
+		const local = existingChapterProgress.get(key);
+		const remoteUpdatedAt = remote.updatedAt ?? 0;
+		const localUpdatedAt = local?.updatedAt ?? 0;
+		if (decision === 'merge' && local && localUpdatedAt > remoteUpdatedAt) {
+			mergedProgressMap.set(key, {
+				...local,
+				isCompleted: Boolean(local.isCompleted || remote.isCompleted)
+			});
+		} else {
+			mergedProgressMap.set(key, {
+				chapterId: key,
+				baseChapterId: remote.chapterId,
+				versionId: remote.versionId ?? 'default',
+				progressSeconds: remote.progressSeconds,
+				isCompleted: Boolean(remote.isCompleted || (decision === 'merge' && local?.isCompleted)),
+				updatedAt: remoteUpdatedAt
+			});
+		}
+	}
+	if (decision === 'merge') {
+		for (const [key, local] of existingChapterProgress) {
+			if (!mergedProgressMap.has(key)) mergedProgressMap.set(key, local);
+		}
+	}
+
+	const hydratedProgress = [...mergedProgressMap.values(), ...localBroadcastByKey.values()];
 
 	const hydratedBookmarks = (payload.bookmarks ?? []).map((bookmark) => {
 		const existing = existingBookmarkMap.get(bookmark.id);
@@ -259,31 +416,40 @@ async function hydrateUserSnapshot(
 		};
 	});
 
-	await Promise.all([
-		hydrate(
-			'chapterLikes',
-			(payload.chapterLikes ?? []).map((like) => ({
-				chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
-				baseChapterId: like.chapterId,
-				versionId: like.versionId ?? 'default',
-				createdAt: like.createdAt ?? 0
-			})),
-			purgeScope,
-			options
-		),
-		hydrate(
-			'volumeLikes',
-			(payload.volumeLikes ?? []).map((like) => ({
-				volumeId: like.volumeId,
-				createdAt: like.createdAt ?? 0
-			})),
-			purgeScope,
-			options
-		),
-		hydrate('progress', hydratedProgress, purgeScope, options),
-		hydrate('history', hydratedHistory, purgeScope, options),
-		hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
-	]);
+	await db.transaction(
+		'rw',
+		[db.chapterLikes, db.volumeLikes, db.progress, db.history, db.bookmarks],
+		async () => {
+			await Promise.all([
+				hydrate(
+					'chapterLikes',
+					(payload.chapterLikes ?? []).map((like) => ({
+						chapterId: audioVersionKey(like.chapterId, like.versionId ?? 'default'),
+						baseChapterId: like.chapterId,
+						versionId: like.versionId ?? 'default',
+						createdAt: like.createdAt ?? 0
+					})),
+					purgeScope,
+					options
+				),
+				hydrate(
+					'volumeLikes',
+					(payload.volumeLikes ?? []).map((like) => ({
+						volumeId: like.volumeId,
+						createdAt: like.createdAt ?? 0
+					})),
+					purgeScope,
+					options
+				),
+				hydrate('progress', hydratedProgress, purgeScope, options),
+				hydrate('history', hydratedHistory, purgeScope, options),
+				hydrate('bookmarks', hydratedBookmarks, purgeScope, options)
+			]);
+		}
+	);
+	if (payload.preferences) {
+		await applyRemotePreferences(payload.preferences).catch(() => {});
+	}
 }
 
 async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
@@ -292,7 +458,8 @@ async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
 		progressSync.flushOfflineQueue(),
 		historyService.flushHistoryQueue(fetchFn),
 		likeService.syncLikesQueue(fetchFn),
-		flushBookmarkQueue(fetchFn)
+		flushBookmarkQueue(fetchFn),
+		flushPreferencesQueue(fetchFn)
 	]);
 }
 
@@ -329,13 +496,17 @@ type LocalSyncCounts = Awaited<ReturnType<typeof countLocalUserData>>;
 type LoadedSyncState = {
 	payload: UserSyncPayload;
 	userId: string;
+	etag: string | null;
 	owner: SyncOwnerState;
 	localCounts: LocalSyncCounts;
 	pendingMutations: number;
 };
 
 type LoadSyncResult =
-	{ kind: 'ok'; state: LoadedSyncState } | { kind: 'unauthenticated' } | { kind: 'error' };
+	| { kind: 'ok'; state: LoadedSyncState }
+	| { kind: 'not_modified' }
+	| { kind: 'unauthenticated' }
+	| { kind: 'error' };
 
 async function readSyncCounts() {
 	return Promise.all([getSyncOwner(), countLocalUserData(), countPendingUserMutations()]);
@@ -345,11 +516,25 @@ async function readSyncCounts() {
  * Fetch an authoritative snapshot and flush queued mutations first when the
  * same account has pending work, so a replace cannot race the local queue.
  */
-async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
+async function loadSyncState(
+	fetchFn: typeof fetch,
+	options: { forcePull?: boolean } = {}
+): Promise<LoadSyncResult> {
+	let flushedBeforePull = false;
 	if (typeof navigator !== 'undefined' && navigator.onLine) {
 		await progressSync.flushImmediately().catch(() => {});
+		const [ownerPre, , pendingPre] = await readSyncCounts();
+		if (ownerPre?.userId && pendingPre > 0) {
+			await flushPendingMutations(fetchFn);
+			flushedBeforePull = true;
+		}
 	}
-	const snapshot = await fetchSyncSnapshot(fetchFn);
+	const snapshot = await fetchSyncSnapshot(fetchFn, {
+		bypassEtag: options.forcePull || flushedBeforePull
+	});
+	if (snapshot.kind === 'not_modified') {
+		return { kind: 'not_modified' };
+	}
 	if (snapshot.kind === 'unauthenticated') {
 		const owner = await getSyncOwner();
 		if (owner?.userId) await clearSessionLocalState();
@@ -361,12 +546,13 @@ async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
 	}
 
 	let payload = snapshot.payload;
+	let etag = snapshot.etag;
 	const userId = snapshot.userId;
 	let [owner, localCounts, pendingMutations] = await readSyncCounts();
 
-	if (owner?.userId === userId && pendingMutations > 0) {
+	if (!flushedBeforePull && owner?.userId === userId && pendingMutations > 0) {
 		await flushPendingMutations(fetchFn);
-		const refreshed = await fetchSyncSnapshot(fetchFn);
+		const refreshed = await fetchSyncSnapshot(fetchFn, { bypassEtag: true });
 		if (refreshed.kind === 'unauthenticated') {
 			await clearSessionLocalState();
 			return { kind: 'unauthenticated' };
@@ -375,11 +561,14 @@ async function loadSyncState(fetchFn: typeof fetch): Promise<LoadSyncResult> {
 			log.warn('User data sync refresh failed with status ' + refreshed.status);
 			return { kind: 'error' };
 		}
-		payload = refreshed.payload;
+		if (refreshed.kind === 'ok') {
+			payload = refreshed.payload;
+			etag = refreshed.etag;
+		}
 		[owner, localCounts, pendingMutations] = await readSyncCounts();
 	}
 
-	return { kind: 'ok', state: { payload, userId, owner, localCounts, pendingMutations } };
+	return { kind: 'ok', state: { payload, userId, etag, owner, localCounts, pendingMutations } };
 }
 
 async function decideAndApply(
@@ -405,26 +594,59 @@ async function decideAndApply(
 	if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
 		// Guest -> authenticated. Never silently mix guest history into an account.
 		decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
+	} else if ((owner?.userId ?? null) === null && !hasLocal && pendingMutations > 0) {
+		// Guest changed only preferences/history before signing in: adopt them under userId instead of orphaning.
+		await db.syncQueue
+			.filter((item) => (item.ownerUserId ?? null) === null)
+			.modify({ ownerUserId: userId });
 	}
 
 	await hydrateUserSnapshot(payload, decision);
 	await setSyncOwner(userId);
-	// The queue may contain bookmark/history mutations created before login/offline.
+	if (state.etag && typeof localStorage !== 'undefined') {
+		try {
+			localStorage.setItem(`${USER_SYNC_ETAG_KEY}:${userId}`, state.etag);
+		} catch {
+			// Ignore storage errors.
+		}
+	}
+	// The queue may contain bookmark/history/preferences mutations created before login/offline.
 	await Promise.allSettled([
 		flushBookmarkQueue(fetchFn),
-		historyService.flushHistoryQueue(fetchFn)
+		historyService.flushHistoryQueue(fetchFn),
+		flushPreferencesQueue(fetchFn)
 	]);
 	return decision;
 }
 
-async function performUserDataSync(fetchFn: typeof fetch): Promise<UserSyncResult> {
+async function performUserDataSync(
+	fetchFn: typeof fetch,
+	options: { forcePull?: boolean } = {}
+): Promise<UserSyncResult> {
 	try {
-		const loaded = await loadSyncState(fetchFn);
+		const loaded = await loadSyncState(fetchFn, options);
+		if (loaded.kind === 'not_modified') {
+			if (typeof localStorage !== 'undefined') {
+				try {
+					localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
+				} catch {
+					// Ignore storage errors.
+				}
+			}
+			return { status: 'not_modified' };
+		}
 		if (loaded.kind === 'unauthenticated') return { status: 'unauthenticated' };
 		if (loaded.kind === 'error') return { status: 'error' };
 
 		const decision = await decideAndApply(loaded.state, fetchFn);
 		if (!decision) return { status: 'error' };
+		if (typeof localStorage !== 'undefined') {
+			try {
+				localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
+			} catch {
+				// Ignore storage errors.
+			}
+		}
 		log.info(`User data synchronized (${decision}).`);
 		return { status: 'synced', action: decision, userId: loaded.state.userId };
 	} catch (error) {
@@ -478,7 +700,6 @@ export const syncService = {
 			if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
 			const nextEtag = res.headers.get('etag');
-			if (nextEtag && typeof localStorage !== 'undefined') localStorage.setItem(etagKey, nextEtag);
 			const bookData: ServerBookWithRelations = await res.json();
 
 			const offlineBook = mapServerBookToOfflineBook(bookData);
@@ -500,22 +721,60 @@ export const syncService = {
 				chapterStart: version.chapterStart,
 				chapterEnd: version.chapterEnd
 			}));
+			const offlineChapterMoments = (bookData.chapterMoments ?? []).map((moment) => ({
+				id: moment.id,
+				chapterId: moment.chapterId,
+				versionId: moment.versionId ?? 'default',
+				title: moment.title,
+				timestampSeconds: moment.timestampSeconds,
+				illustrationId: moment.illustrationId ?? null,
+				sortOrder: moment.sortOrder ?? 0
+			}));
 
 			const existingVolumes = await db.volumes.where('bookId').equals(bookId).toArray();
 			const allVolumeIds = Array.from(
 				new Set([...existingVolumes.map((v) => v.id), ...offlineVolumes.map((v) => v.id)])
 			);
+			const allChapterIds = offlineChapters.map((chapter) => chapter.id);
 
-			await Promise.all([
-				hydrate('books', offlineBook),
-				hydrate('volumes', offlineVolumes, { index: 'bookId', values: [bookId] }),
-				hydrate('chapters', offlineChapters, { index: 'volumeId', values: allVolumeIds }),
-				hydrate('chapterAudioVersions', offlineChapterVersions, {
-					index: 'chapterId',
-					values: offlineChapters.map((chapter) => chapter.id)
-				}),
-				hydrate('illustrations', offlineIllustrations, { index: 'volumeId', values: allVolumeIds })
-			]);
+			await db.transaction(
+				'rw',
+				[
+					db.books,
+					db.volumes,
+					db.chapters,
+					db.chapterAudioVersions,
+					db.illustrations,
+					db.chapterMoments
+				],
+				async () => {
+					await Promise.all([
+						hydrate('books', offlineBook),
+						hydrate('volumes', offlineVolumes, { index: 'bookId', values: [bookId] }),
+						hydrate('chapters', offlineChapters, { index: 'volumeId', values: allVolumeIds }),
+						hydrate('chapterAudioVersions', offlineChapterVersions, {
+							index: 'chapterId',
+							values: allChapterIds
+						}),
+						hydrate('illustrations', offlineIllustrations, {
+							index: 'volumeId',
+							values: allVolumeIds
+						}),
+						hydrate('chapterMoments', offlineChapterMoments, {
+							index: 'chapterId',
+							values: allChapterIds
+						})
+					]);
+				}
+			);
+
+			if (nextEtag && typeof localStorage !== 'undefined') {
+				try {
+					localStorage.setItem(etagKey, nextEtag);
+				} catch {
+					// Ignore storage errors.
+				}
+			}
 
 			log.info(`Book ${bookId} synchronized successfully.`);
 		} catch (e) {
@@ -527,26 +786,33 @@ export const syncService = {
 	 * Synchronizes user data (likes, progress, bookmarks).
 	 * Serialized: rapid navigations must not race ownership/purge decisions.
 	 */
-	async syncUserData(fetchFn: typeof fetch = fetch): Promise<UserSyncResult> {
+	async syncUserData(
+		fetchFn: typeof fetch = fetch,
+		options: { forcePull?: boolean } = {}
+	): Promise<UserSyncResult> {
 		if (!browser) return { status: 'skipped' };
 		if (activeUserSync) return activeUserSync;
 
 		const now = Date.now();
-		const sharedCooldown = readSharedSyncCooldown(now);
-		if (nextSyncAttemptAt > now || sharedCooldown > now) {
-			return { status: 'skipped' };
-		}
-		if (now - lastSyncFinishedAt < SYNC_DEDUP_MS) {
-			return { status: 'skipped' };
+		if (!options.forcePull) {
+			const sharedCooldown = readSharedSyncCooldown(now);
+			if (nextSyncAttemptAt > now || sharedCooldown > now) {
+				return { status: 'skipped' };
+			}
+			if (now - lastSyncFinishedAt < SYNC_DEDUP_MS) {
+				return { status: 'skipped' };
+			}
 		}
 
-		activeUserSync = performUserDataSync(withRequestTimeout(fetchFn))
+		activeUserSync = withCrossTabLock('hedgehog:user-sync', () =>
+			performUserDataSync(withRequestTimeout(fetchFn), options)
+		)
 			.then((result) => {
 				if (result.status === 'error') {
 					consecutiveSyncFailures += 1;
 					nextSyncAttemptAt = Date.now() + syncCooldownMs(consecutiveSyncFailures);
 					writeSharedSyncCooldown(nextSyncAttemptAt);
-				} else if (result.status === 'synced') {
+				} else if (result.status === 'synced' || result.status === 'not_modified') {
 					consecutiveSyncFailures = 0;
 					nextSyncAttemptAt = 0;
 					writeSharedSyncCooldown(0);

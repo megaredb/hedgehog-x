@@ -234,13 +234,14 @@
 			class="absolute inset-0"
 			class:opacity-100={currentIndex === i}
 			class:opacity-0={currentIndex !== i}
+			inert={currentIndex !== i}
 		>
 			<!-- Background image -->
 			{#if book.bgImage || book.bgBlurhash}
 				<BlurhashImage
 					src={book.bgImage}
 					blurhash={book.bgBlurhash}
-					alt={book.title}
+					alt=""
 					loading={i === 0 ? 'eager' : 'lazy'}
 					fetchpriority={i === 0 ? 'high' : 'auto'}
 					decoding="async"
@@ -287,8 +288,8 @@
 		</div>
 	{/each}
 
-	<!-- Dark gradient overlay for text readability -->
+	<!-- Gradient overlay tuned for both light and dark modes -->
 	<div
-		class="pointer-events-none absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/10"
+		class="pointer-events-none absolute inset-0 bg-linear-to-t from-background/95 via-background/35 to-transparent dark:from-background dark:via-background/60 dark:to-background/10"
 	></div>
 </div>

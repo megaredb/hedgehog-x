@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import { strings } from '$lib/constants/strings';
 
 	type DesktopTab = 'chat' | 'info' | 'bookmarks';
 
 	interface Props {
 		desktopTab: DesktopTab;
 		isHost: boolean;
+		canManage?: boolean;
 		kind: string;
 		chatEnabled: boolean;
 		onSelect: (tab: DesktopTab) => void;
@@ -14,12 +16,20 @@
 		onEndBroadcast: () => void;
 	}
 
-	let { desktopTab, isHost, kind, chatEnabled, onSelect, onSetChat, onEndBroadcast }: Props =
-		$props();
+	let {
+		desktopTab,
+		isHost,
+		canManage = false,
+		kind,
+		chatEnabled,
+		onSelect,
+		onSetChat,
+		onEndBroadcast
+	}: Props = $props();
 
 	const tabs = [
-		['chat', 'Чат'],
-		['info', 'Инфо']
+		['chat', strings.broadcasts.tabChat],
+		['info', strings.broadcasts.tabInfo]
 	] as const;
 </script>
 
@@ -46,19 +56,25 @@
 					: 'text-muted-foreground hover:bg-muted/60'}"
 				onclick={() => onSelect('bookmarks')}
 			>
-				Закладки
+				{strings.broadcasts.tabBookmarks}
 			</button>
 		{/if}
 	</div>
 	<div class="flex items-center gap-2">
-		{#if isHost && kind !== 'published' && desktopTab === 'chat'}
+		{#if canManage && kind !== 'published' && desktopTab === 'chat'}
 			<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-				Чат
-				<Switch checked={chatEnabled} onCheckedChange={onSetChat} aria-label="Чат трансляции" />
+				{strings.broadcasts.tabChat}
+				<Switch
+					checked={chatEnabled}
+					onCheckedChange={onSetChat}
+					aria-label={strings.broadcasts.broadcastChatAria}
+				/>
 			</label>
 		{/if}
-		{#if isHost && kind === 'live'}
-			<Button size="sm" variant="destructive" onclick={onEndBroadcast}>Завершить</Button>
+		{#if canManage && kind === 'live'}
+			<Button size="sm" variant="destructive" onclick={onEndBroadcast}
+				>{strings.broadcasts.endBroadcastShort}</Button
+			>
 		{/if}
 	</div>
 </header>

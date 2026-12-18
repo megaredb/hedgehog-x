@@ -70,7 +70,7 @@ export function createLikeService(database = db) {
 				} as SyncItem);
 			}
 
-			if (typeof navigator !== 'undefined' && navigator.onLine) {
+			if (ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
 				this.syncLikesQueue(fetchFn).catch((err) => {
 					log.warn('Background volume like sync failed:', err);
 				});
@@ -128,7 +128,7 @@ export function createLikeService(database = db) {
 				} as SyncItem);
 			}
 
-			if (typeof navigator !== 'undefined' && navigator.onLine) {
+			if (ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
 				this.syncLikesQueue(fetchFn).catch((err) => {
 					log.warn('Background chapter like sync failed:', err);
 				});

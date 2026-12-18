@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -8,37 +9,30 @@ import {
 	listeningHistory,
 	bookmarks,
 	chapters,
-	volumes
+	volumes,
+	books,
+	broadcasts,
+	userPreferences,
+	broadcastProgress
 } from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
 import { normalizeVersionId } from '$lib/audio-version';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
+import { normalizePreferencesPatch } from '$lib/settings/preferences';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('UserSyncAPI');
 const MAX_ITEMS = 100;
 const MAX_BODY_BYTES = 1024 * 1024;
-const RATE_LIMIT = 120;
-const RATE_WINDOW_MS = 60_000;
-const buckets = new Map<string, { count: number; resetAt: number }>();
+const syncRateLimiter = createRateLimiter(120, 60_000);
 
 function allowRequest(key: string): boolean {
-	const now = Date.now();
-	const bucket = buckets.get(key);
-	if (!bucket || bucket.resetAt <= now) {
-		buckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-		if (buckets.size > 5000) {
-			for (const [k, value] of buckets) if (value.resetAt <= now) buckets.delete(k);
-		}
-		return true;
-	}
-	if (bucket.count >= RATE_LIMIT) return false;
-	bucket.count++;
-	return true;
+	return syncRateLimiter.allow(key);
 }
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, request }) => {
 	const user = locals.user;
 	if (!user) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
@@ -53,66 +47,143 @@ export const GET: RequestHandler = async ({ locals }) => {
 		userCreatedAt > 0 &&
 		Math.abs(sessionCreatedAt - userCreatedAt) < 60_000;
 
-	const [userChapterLikes, userVolumeLikes, userProgress, userBookmarks, userHistory] =
-		await Promise.all([
-			db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
-			db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
-			db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)).limit(5000),
-			db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)).limit(2000),
-			db
-				.select()
-				.from(listeningHistory)
-				.where(eq(listeningHistory.userId, user.id))
-				.orderBy(desc(listeningHistory.endedAt))
-				.limit(500)
-		]);
+	const [
+		userChapterLikes,
+		userVolumeLikes,
+		userProgress,
+		userBookmarks,
+		userHistory,
+		userPrefsRows,
+		userBroadcastProgress
+	] = await Promise.all([
+		db.select().from(chapterLikes).where(eq(chapterLikes.userId, user.id)).limit(5000),
+		db.select().from(volumeLikes).where(eq(volumeLikes.userId, user.id)).limit(2000),
+		db.select().from(listeningProgress).where(eq(listeningProgress.userId, user.id)).limit(5000),
+		db.select().from(bookmarks).where(eq(bookmarks.userId, user.id)).limit(2000),
+		db
+			.select()
+			.from(listeningHistory)
+			.where(eq(listeningHistory.userId, user.id))
+			.orderBy(desc(listeningHistory.endedAt))
+			.limit(500),
+		db.select().from(userPreferences).where(eq(userPreferences.userId, user.id)).limit(1),
+		db
+			.select({
+				broadcastId: broadcastProgress.broadcastId,
+				kind: broadcastProgress.kind,
+				positionSeconds: broadcastProgress.positionSeconds,
+				isCompleted: broadcastProgress.isCompleted,
+				updatedAt: broadcastProgress.updatedAt,
+				chapterId: broadcasts.chapterId,
+				versionId: broadcasts.versionId,
+				title: broadcasts.title,
+				coverUrl: broadcasts.coverUrl,
+				volumeCoverUrl: volumes.coverUrl,
+				volumeTitle: volumes.title,
+				bookTitle: books.title,
+				durationSeconds: chapters.durationSeconds
+			})
+			.from(broadcastProgress)
+			.leftJoin(broadcasts, eq(broadcastProgress.broadcastId, broadcasts.id))
+			.leftJoin(chapters, eq(broadcasts.chapterId, chapters.id))
+			.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
+			.leftJoin(books, eq(volumes.bookId, books.id))
+			.where(eq(broadcastProgress.userId, user.id))
+			.orderBy(desc(broadcastProgress.updatedAt))
+			.limit(500)
+	]);
+	const pref = userPrefsRows[0] ?? null;
 
-	return json(
-		{
-			authenticated: true,
-			userId: user.id,
-			userName: user.name,
-			isNewUser,
-			chapterLikes: userChapterLikes.map((like) => ({
-				chapterId: like.chapterId,
-				versionId: like.versionId,
-				createdAt: like.createdAt?.getTime() || 0
-			})),
-			volumeLikes: userVolumeLikes.map((like) => ({
-				volumeId: like.volumeId,
-				createdAt: like.createdAt?.getTime() || 0
-			})),
-			listeningProgress: userProgress.map((progress) => ({
-				chapterId: progress.chapterId,
-				versionId: progress.versionId,
-				progressSeconds: progress.progressSeconds,
-				isCompleted: progress.isCompleted || false,
-				updatedAt: progress.updatedAt?.getTime() || 0
-			})),
-			listeningHistory: userHistory.map((entry) => ({
-				id: entry.id,
-				chapterId: entry.chapterId,
-				versionId: entry.versionId,
-				startedAt: entry.startedAt.getTime(),
-				endedAt: entry.endedAt.getTime(),
-				startPositionSeconds: entry.startPositionSeconds,
-				endPositionSeconds: entry.endPositionSeconds,
-				listenedSeconds: entry.listenedSeconds,
-				isCompleted: entry.isCompleted
-			})),
-			bookmarks: userBookmarks.map((bookmark) => ({
-				id: bookmark.id,
-				chapterId: bookmark.chapterId,
-				broadcastId: bookmark.broadcastId ?? null,
-				versionId: bookmark.versionId,
-				timestampSeconds: bookmark.timestampSeconds,
-				endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
-				note: bookmark.note || '',
-				createdAt: bookmark.createdAt?.getTime() || 0
-			}))
-		},
-		{ headers: { 'Cache-Control': 'private, no-store' } }
-	);
+	const payload = {
+		authenticated: true,
+		userId: user.id,
+		userName: user.name,
+		isNewUser,
+		chapterLikes: userChapterLikes.map((like) => ({
+			chapterId: like.chapterId,
+			versionId: like.versionId,
+			createdAt: like.createdAt?.getTime() || 0
+		})),
+		volumeLikes: userVolumeLikes.map((like) => ({
+			volumeId: like.volumeId,
+			createdAt: like.createdAt?.getTime() || 0
+		})),
+		listeningProgress: userProgress.map((progress) => ({
+			chapterId: progress.chapterId,
+			versionId: progress.versionId,
+			progressSeconds: progress.progressSeconds,
+			isCompleted: progress.isCompleted || false,
+			updatedAt: progress.updatedAt?.getTime() || 0
+		})),
+		listeningHistory: userHistory.map((entry) => ({
+			id: entry.id,
+			chapterId: entry.chapterId,
+			versionId: entry.versionId,
+			startedAt: entry.startedAt.getTime(),
+			endedAt: entry.endedAt.getTime(),
+			startPositionSeconds: entry.startPositionSeconds,
+			endPositionSeconds: entry.endPositionSeconds,
+			listenedSeconds: entry.listenedSeconds,
+			isCompleted: entry.isCompleted
+		})),
+		bookmarks: userBookmarks.map((bookmark) => ({
+			id: bookmark.id,
+			chapterId: bookmark.chapterId,
+			broadcastId: bookmark.broadcastId ?? null,
+			versionId: bookmark.versionId,
+			timestampSeconds: bookmark.timestampSeconds,
+			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
+			note: bookmark.note || '',
+			createdAt: bookmark.createdAt?.getTime() || 0
+		})),
+		broadcastProgress: userBroadcastProgress.map((bp) => ({
+			broadcastId: bp.broadcastId,
+			kind: bp.kind,
+			positionSeconds: bp.positionSeconds,
+			isCompleted: bp.isCompleted,
+			updatedAt: bp.updatedAt?.getTime() || 0,
+			chapterId: bp.chapterId ?? null,
+			versionId: bp.versionId ?? 'default',
+			title: bp.title ?? null,
+			coverUrl: bp.coverUrl ?? bp.volumeCoverUrl ?? null,
+			bookTitle: bp.bookTitle ?? null,
+			volumeTitle: bp.volumeTitle ?? null,
+			durationSeconds: bp.durationSeconds ?? 0
+		})),
+		preferences: pref
+			? {
+					theme: pref.theme,
+					sidebarCollapsed: pref.sidebarCollapsed,
+					seekStep: pref.seekStep,
+					playbackRate: pref.playbackRate,
+					autoAdvance: pref.autoAdvance,
+					wakeLock: pref.wakeLock,
+					reduceMotion: pref.reduceMotion,
+					volume: pref.volume,
+					lastPlayerState: pref.lastPlayerState ?? null,
+					updatedAt: pref.updatedAt?.getTime() || 0
+				}
+			: null
+	};
+
+	const etag = `W/"${createHash('sha1').update(JSON.stringify(payload)).digest('hex')}"`;
+	const ifNoneMatch = request.headers.get('if-none-match');
+	if (ifNoneMatch && ifNoneMatch.split(',').some((tag) => tag.trim() === etag)) {
+		return new Response(null, {
+			status: 304,
+			headers: {
+				ETag: etag,
+				'Cache-Control': 'private, no-store'
+			}
+		});
+	}
+
+	return json(payload, {
+		headers: {
+			ETag: etag,
+			'Cache-Control': 'private, no-store'
+		}
+	});
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -158,6 +229,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		if (Array.isArray(value) && value.length > MAX_ITEMS)
 			return json({ error: 'Too many items in one batch', max: MAX_ITEMS }, { status: 413 });
 	}
+
+	const rawPrefs = body.preferencesUpdate;
+	if (
+		rawPrefs !== undefined &&
+		rawPrefs !== null &&
+		(typeof rawPrefs !== 'object' || Array.isArray(rawPrefs))
+	) {
+		return json({ error: 'preferencesUpdate must be a JSON object' }, { status: 400 });
+	}
+	const preferencesUpdate = normalizePreferencesPatch(rawPrefs);
 
 	const errors: string[] = [];
 	const progress: Array<{
@@ -395,18 +476,28 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					});
 			}
 
-			const ownBookmarks = await tx
-				.select({ id: bookmarks.id })
-				.from(bookmarks)
-				.where(eq(bookmarks.userId, user.id));
-			const ownBookmarkIds = new Set(ownBookmarks.map((item) => item.id));
+			const bookmarkCandidateIds = [...new Set(validBookmarks.map((item) => item.id))];
+			const existingBookmarks = bookmarkCandidateIds.length
+				? await tx
+						.select({ id: bookmarks.id, userId: bookmarks.userId })
+						.from(bookmarks)
+						.where(inArray(bookmarks.id, bookmarkCandidateIds))
+				: [];
+			const ownBookmarkIds = new Set(
+				existingBookmarks.filter((item) => item.userId === user.id).map((item) => item.id)
+			);
+			const foreignBookmarkIds = new Set(
+				existingBookmarks.filter((item) => item.userId !== user.id).map((item) => item.id)
+			);
+			const bookmarkIdMap: Record<string, string> = {};
 			for (const item of validBookmarks) {
+				const targetId = bookmarkIdMap[item.id] ?? item.id;
 				if (item.action === 'delete') {
 					await tx
 						.delete(bookmarks)
-						.where(and(eq(bookmarks.id, item.id), eq(bookmarks.userId, user.id)));
-					ownBookmarkIds.delete(item.id);
-				} else if (ownBookmarkIds.has(item.id)) {
+						.where(and(eq(bookmarks.id, targetId), eq(bookmarks.userId, user.id)));
+					ownBookmarkIds.delete(targetId);
+				} else if (ownBookmarkIds.has(targetId)) {
 					await tx
 						.update(bookmarks)
 						.set({
@@ -416,11 +507,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 							endTimestampSeconds: item.endTimestampSeconds,
 							note: item.note
 						})
-						.where(and(eq(bookmarks.id, item.id), eq(bookmarks.userId, user.id)));
+						.where(and(eq(bookmarks.id, targetId), eq(bookmarks.userId, user.id)));
 				} else {
-					// A guest bookmark may carry an id owned by another account. Reassign
-					// instead of failing the whole sync transaction with a PK conflict.
-					const bookmarkId = resolveBookmarkId(item.id, ownBookmarkIds);
+					// Preserve client-generated UUIDs so subsequent edits/deletes match;
+					// only reassign if another user already owns the id.
+					const bookmarkId = resolveBookmarkId(item.id, foreignBookmarkIds);
+					if (bookmarkId !== item.id) {
+						bookmarkIdMap[item.id] = bookmarkId;
+					}
 					await tx.insert(bookmarks).values({
 						id: bookmarkId,
 						userId: user.id,
@@ -491,7 +585,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						.update(listeningHistory)
 						.set({
 							endedAt: sql`GREATEST(${listeningHistory.endedAt}, ${item.endedAt.toISOString()}::timestamptz)`,
-							endPositionSeconds: item.endPositionSeconds,
+							endPositionSeconds: sql`CASE WHEN ${listeningHistory.endedAt} <= ${item.endedAt.toISOString()}::timestamptz THEN ${item.endPositionSeconds} ELSE ${listeningHistory.endPositionSeconds} END`,
 							listenedSeconds: sql`GREATEST(${listeningHistory.listenedSeconds}, ${item.listenedSeconds})`,
 							isCompleted: sql`${listeningHistory.isCompleted} OR ${item.isCompleted}`
 						})
@@ -516,12 +610,75 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				}
 			}
 
+			let preferencesUpdated = false;
+			if (preferencesUpdate) {
+				const patchTs = preferencesUpdate.updatedAt ?? Date.now();
+				const [existingPref] = await tx
+					.select()
+					.from(userPreferences)
+					.where(eq(userPreferences.userId, user.id))
+					.limit(1);
+
+				const existingTimestamps: Record<string, number> = {
+					...(existingPref?.fieldTimestamps ?? {})
+				};
+				const fallbackTs = existingPref?.updatedAt?.getTime() ?? 0;
+
+				const prefFieldKeys = [
+					'theme',
+					'sidebarCollapsed',
+					'seekStep',
+					'playbackRate',
+					'autoAdvance',
+					'wakeLock',
+					'reduceMotion',
+					'volume',
+					'lastPlayerState'
+				] as const;
+
+				const nextFields: Record<string, unknown> = {};
+				for (const key of prefFieldKeys) {
+					const incoming = preferencesUpdate[key];
+					if (incoming === undefined) continue;
+					const currentTs = existingTimestamps[key] ?? fallbackTs;
+					if (patchTs >= currentTs) {
+						nextFields[key] = incoming;
+						existingTimestamps[key] = patchTs;
+					}
+				}
+
+				const nextUpdatedAt = new Date(Math.max(fallbackTs, patchTs));
+				if (existingPref) {
+					if (Object.keys(nextFields).length > 0) {
+						await tx
+							.update(userPreferences)
+							.set({
+								...nextFields,
+								fieldTimestamps: existingTimestamps,
+								updatedAt: nextUpdatedAt
+							})
+							.where(eq(userPreferences.userId, user.id));
+						preferencesUpdated = true;
+					}
+				} else {
+					await tx.insert(userPreferences).values({
+						userId: user.id,
+						...nextFields,
+						fieldTimestamps: existingTimestamps,
+						updatedAt: nextUpdatedAt
+					});
+					preferencesUpdated = true;
+				}
+			}
+
 			return {
 				progressCount: validProgress.length,
 				bookmarksCount: validBookmarks.length,
+				bookmarkIdMap,
 				volumeLikesCount: validVolumeLikes.length,
 				chapterLikesCount: validChapterLikes.length,
 				historyCount: validHistory.length,
+				preferencesUpdated,
 				skipped
 			};
 		});

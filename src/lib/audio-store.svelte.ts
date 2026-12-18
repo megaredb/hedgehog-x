@@ -1,8 +1,11 @@
+import { untrack } from 'svelte';
 import { htmlAudio, type Track } from '$lib/html-audio.js';
 import { resolveMediaUrl } from '$lib/utils/mirror.js';
 import { calculateNextIndex, calculatePreviousIndex, type RepeatMode } from '$lib/audio-queue.js';
 import { db } from '$lib/client/db';
 import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/audio-version';
+import { resolveLiveBroadcastResumeOffset } from '$lib/broadcasts/domain';
+import type { LastPlayerState } from '$lib/settings/preferences';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
@@ -38,8 +41,8 @@ const STORAGE_KEY = 'audio:ui:store';
 
 class AudioStore {
 	// ── Reactive state ──────────────────────────────────────────────────────
-	currentTrack: Track | null = $state(null);
-	queue: Track[] = $state([]);
+	currentTrack: Track | null = $state.raw(null);
+	queue: Track[] = $state.raw([]);
 	isPlaying = $state(false);
 	isLoading = $state(false);
 	isBuffering = $state(false);
@@ -54,6 +57,7 @@ class AudioStore {
 	bufferedTime = $state(0);
 	isError = $state(false);
 	errorMessage: string | null = $state(null);
+	noticeMessage: string | null = $state(null);
 	currentQueueIndex = $state(-1);
 	sleepTimerEndsAt: number | null = $state(null);
 	sleepTimerEndOnTrack = $state(false);
@@ -78,6 +82,9 @@ class AudioStore {
 	isSeeking = $state(false);
 	private seekAnchor: number | null = null;
 	private undoTimer: ReturnType<typeof setTimeout> | null = null;
+	private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+	private lastSyncedPlayerKey = '';
+	private lastSyncedPlayerAt = 0;
 
 	constructor() {
 		if (canUseDOM()) this.loadFromStorage();
@@ -88,38 +95,40 @@ class AudioStore {
 	loadFromStorage(): void {
 		try {
 			const raw = localStorage.getItem(STORAGE_KEY);
-			if (!raw) return;
-			const d = JSON.parse(raw);
-			if (!d || typeof d !== 'object') return;
-			const isTrack = (value: unknown): value is Track =>
-				!!value && typeof value === 'object' && typeof (value as Track).url === 'string';
-			if (isTrack(d.currentTrack)) {
-				this.currentTrack = {
-					...d.currentTrack,
-					broadcastHost: false,
-					url: resolveMediaUrl(d.currentTrack.url)
-				};
-			}
-			if (Array.isArray(d.queue)) {
-				this.queue = d.queue.filter(isTrack).map((t: Track) => ({
-					...t,
-					broadcastHost: false,
-					url: resolveMediaUrl(t.url)
-				}));
-			}
-			if (d.volume !== undefined) this.volume = d.volume;
-			if (d.isMuted !== undefined) this.isMuted = d.isMuted;
-			if (isValidPlaybackRate(d.playbackRate)) this.playbackRate = d.playbackRate;
-			if (d.currentTime !== undefined) this.currentTime = d.currentTime;
-			if (d.currentQueueIndex !== undefined) this.currentQueueIndex = d.currentQueueIndex;
+			if (raw) {
+				const d = JSON.parse(raw);
+				if (d && typeof d === 'object') {
+					const isTrack = (value: unknown): value is Track =>
+						!!value && typeof value === 'object' && typeof (value as Track).url === 'string';
+					if (isTrack(d.currentTrack)) {
+						this.currentTrack = {
+							...d.currentTrack,
+							broadcastHost: false,
+							url: resolveMediaUrl(d.currentTrack.url)
+						};
+					}
+					if (Array.isArray(d.queue)) {
+						this.queue = d.queue.filter(isTrack).map((t: Track) => ({
+							...t,
+							broadcastHost: false,
+							url: resolveMediaUrl(t.url)
+						}));
+					}
+					if (d.volume !== undefined) this.volume = d.volume;
+					if (d.isMuted !== undefined) this.isMuted = d.isMuted;
+					if (isValidPlaybackRate(d.playbackRate)) this.playbackRate = d.playbackRate;
+					if (d.currentTime !== undefined) this.currentTime = d.currentTime;
+					if (d.currentQueueIndex !== undefined) this.currentQueueIndex = d.currentQueueIndex;
 
-			// Restore the known duration too, otherwise the player shows 0:00 until
-			// the audio element loads its metadata on a fresh page load.
-			const restoredTrack = this.currentTrack ?? this.queue[this.currentQueueIndex] ?? null;
-			const restoredDuration = Number(restoredTrack?.duration);
-			if (Number.isFinite(restoredDuration) && restoredDuration > 0) {
-				this.duration = restoredDuration;
-				this.progress = Math.min(100, (this.currentTime / restoredDuration) * 100);
+					// Restore the known duration too, otherwise the player shows 0:00 until
+					// the audio element loads its metadata on a fresh page load.
+					const restoredTrack = this.currentTrack ?? this.queue[this.currentQueueIndex] ?? null;
+					const restoredDuration = Number(restoredTrack?.duration);
+					if (Number.isFinite(restoredDuration) && restoredDuration > 0) {
+						this.duration = restoredDuration;
+						this.progress = Math.min(100, (this.currentTime / restoredDuration) * 100);
+					}
+				}
 			}
 		} catch {
 			/* ignore */
@@ -139,7 +148,60 @@ class AudioStore {
 		}
 	}
 
-	saveToStorage(): void {
+	reapplyMirrorUrls(): void {
+		untrack(() => {
+			if (this.currentTrack) {
+				const nextUrl = resolveMediaUrl(this.currentTrack.url);
+				if (nextUrl !== this.currentTrack.url) {
+					this.currentTrack = { ...this.currentTrack, url: nextUrl };
+				}
+			}
+			if (this.queue.length > 0) {
+				let changed = false;
+				const nextQueue = this.queue.map((t) => {
+					const nextUrl = resolveMediaUrl(t.url);
+					if (nextUrl !== t.url) {
+						changed = true;
+						return { ...t, url: nextUrl };
+					}
+					return t;
+				});
+				if (changed) {
+					this.queue = nextQueue;
+				}
+			}
+		});
+	}
+
+	private maybeSyncPlayerState(force = false): void {
+		if (!canUseDOM()) return;
+		const track = this.currentTrack;
+		if (!track || track.broadcastId || !track.id) return;
+		const chapterId = String(track.id);
+		const versionId = normalizeVersionId(track.versionId);
+		const key = `${chapterId}::${versionId}`;
+		const now = Date.now();
+		if (!force && key === this.lastSyncedPlayerKey && now - this.lastSyncedPlayerAt < 10_000) {
+			return;
+		}
+		this.lastSyncedPlayerKey = key;
+		this.lastSyncedPlayerAt = now;
+		const lastPlayerState: LastPlayerState = {
+			chapterId,
+			versionId,
+			currentTime: Math.max(0, Math.floor(this.currentTime)),
+			...(this.duration > 0 ? { duration: Math.floor(this.duration) } : {}),
+			...(track.title ? { trackTitle: track.title.slice(0, 255) } : {}),
+			...(track.bookId ? { bookId: track.bookId } : {}),
+			...(track.volumeId ? { volumeId: track.volumeId } : {}),
+			updatedAt: now
+		};
+		void import('$lib/client/services/preferencesSync').then((mod) =>
+			mod.enqueuePreferencesUpdate({ lastPlayerState })
+		);
+	}
+
+	saveToStorage(syncRemote = false): void {
 		if (!canUseDOM()) return;
 		try {
 			localStorage.setItem(
@@ -157,6 +219,113 @@ class AudioStore {
 		} catch {
 			/* ignore */
 		}
+		this.maybeSyncPlayerState(syncRemote);
+	}
+
+	async restoreLastPlayerState(state: LastPlayerState): Promise<void> {
+		if (!canUseDOM() || this.currentTrack) return;
+		const versionId = normalizeVersionId(state.versionId);
+		let chapter = await db.chapters.get(state.chapterId);
+		if (!chapter && state.bookId) {
+			const { syncService } = await import('$lib/client/services/syncService');
+			await syncService.syncBookDetails(state.bookId).catch(() => {});
+			chapter = await db.chapters.get(state.chapterId);
+		}
+		if (this.currentTrack || !chapter) return;
+
+		const volumeId = state.volumeId ?? chapter.volumeId;
+		const [volume, versionRow] = await Promise.all([
+			db.volumes.get(volumeId),
+			versionId !== 'default'
+				? db.chapterAudioVersions.where({ chapterId: chapter.id, versionId }).first()
+				: Promise.resolve(undefined)
+		]);
+		if (this.currentTrack) return;
+
+		const book = volume ? await db.books.get(volume.bookId) : undefined;
+		const volumeChapters = await db.chapters
+			.where('volumeId')
+			.equals(volumeId)
+			.sortBy('chapterNumber');
+		const album = volume?.title || (volume?.volumeNumber ? `Том ${volume.volumeNumber}` : '');
+		const artwork = volume?.coverUrl || book?.coverUrl || undefined;
+		const blurhash = volume?.blurhash || book?.blurhash || undefined;
+		const artist = book?.title || 'Hedgehog X';
+
+		let queue: Track[];
+		if (versionId !== 'default') {
+			const versionTracks = await db.chapterAudioVersions
+				.where('chapterId')
+				.anyOf(volumeChapters.map((c) => c.id))
+				.toArray();
+			const byChapter = new Map(
+				versionTracks.filter((v) => v.versionId === versionId).map((v) => [v.chapterId, v])
+			);
+			queue = volumeChapters
+				.filter((c) => byChapter.has(c.id))
+				.map((c) => {
+					const v = byChapter.get(c.id)!;
+					return {
+						id: c.id,
+						title: v.title || c.title,
+						url: resolveMediaUrl(v.audioUrl),
+						duration: v.durationSeconds,
+						versionId,
+						album,
+						artist,
+						artwork,
+						blurhash,
+						volumeId,
+						bookId: book?.id ?? state.bookId
+					};
+				});
+		} else {
+			queue = volumeChapters.map((c) => ({
+				id: c.id,
+				title: c.title,
+				url: resolveMediaUrl(c.audioUrl),
+				duration: c.durationSeconds,
+				versionId: 'default',
+				album,
+				artist,
+				artwork,
+				blurhash,
+				volumeId,
+				bookId: book?.id ?? state.bookId
+			}));
+		}
+
+		const idx = queue.findIndex((t) => String(t.id) === chapter!.id);
+		const targetTrack: Track =
+			idx >= 0
+				? { ...queue[idx], startTime: state.currentTime }
+				: {
+						id: chapter.id,
+						title: versionRow?.title || state.trackTitle || chapter.title,
+						url: resolveMediaUrl(versionRow?.audioUrl || chapter.audioUrl),
+						duration: versionRow?.durationSeconds ?? state.duration ?? chapter.durationSeconds,
+						versionId,
+						album,
+						artist,
+						artwork,
+						blurhash,
+						volumeId,
+						bookId: book?.id ?? state.bookId,
+						startTime: state.currentTime
+					};
+
+		this.queue = queue.length > 0 ? queue : [targetTrack];
+		this.currentQueueIndex = idx >= 0 ? idx : 0;
+		this.currentTrack = targetTrack;
+		this.duration = Number(targetTrack.duration) || state.duration || 0;
+		this.currentTime =
+			this.duration > 0 ? Math.min(state.currentTime, this.duration) : state.currentTime;
+		this.progress = this.duration > 0 ? (this.currentTime / this.duration) * 100 : 0;
+		this.isPlaying = false;
+		this.isLoading = false;
+		this.lastSyncedPlayerKey = `${chapter.id}::${versionId}`;
+		this.lastSyncedPlayerAt = Date.now();
+		this.saveToStorage(false);
 	}
 
 	/** Drop the previous user's player state on logout/account switch. */
@@ -174,6 +343,7 @@ class AudioStore {
 		this.bufferedTime = 0;
 		this.isError = false;
 		this.errorMessage = null;
+		this.setNotice(null);
 		this.clipStart = null;
 		this.clipEnd = null;
 		this.sleepTimerEndsAt = null;
@@ -192,21 +362,17 @@ class AudioStore {
 
 	play(): void {
 		if (this.isLoading) return;
-		if (this.currentTrack?.broadcastLive) {
-			const startedAt = Number(this.currentTrack.broadcastStartedAt);
-			const clockSkewMs =
-				typeof this.currentTrack.clockSkewMs === 'number' &&
-				Number.isFinite(this.currentTrack.clockSkewMs)
-					? this.currentTrack.clockSkewMs
-					: 0;
-			if (Number.isFinite(startedAt) && startedAt > 0) {
-				const offset = Math.max(0, (Date.now() - clockSkewMs - startedAt) / 1000);
-				if (offset < (this.currentTrack.duration ?? Infinity)) this.seek(offset, false);
-			}
+		const liveResumeOffset = resolveLiveBroadcastResumeOffset(this.currentTrack);
+		if (liveResumeOffset !== null) {
+			this.seek(liveResumeOffset, false);
 		}
 		this.isPlaying = true;
 		void htmlAudio.play().catch((error) => {
 			this.isPlaying = false;
+			if (error instanceof DOMException && error.name === 'NotAllowedError') {
+				this.setNotice('Нажмите «Воспроизвести», чтобы продолжить');
+				return;
+			}
 			this.setError(error instanceof Error ? error.message : 'Playback failed');
 		});
 	}
@@ -214,6 +380,7 @@ class AudioStore {
 	pause(): void {
 		this.isPlaying = false;
 		htmlAudio.pause();
+		this.saveToStorage(true);
 	}
 
 	togglePlay(): void {
@@ -309,8 +476,9 @@ class AudioStore {
 		this.undoSeekAvailable = false;
 	}
 
-	private async withSavedStart(track: Track): Promise<Track> {
+	async withSavedStart(track: Track, reason: 'explicit' | 'auto' = 'explicit'): Promise<Track> {
 		const hasExplicitStart =
+			reason === 'explicit' &&
 			typeof track.startTime === 'number' &&
 			Number.isFinite(track.startTime) &&
 			track.startTime >= 0;
@@ -318,14 +486,31 @@ class AudioStore {
 			if (track.broadcastLive) return track;
 			if (hasExplicitStart) return track;
 			const replay = await db.progress.get(broadcastProgressKey(String(track.broadcastId)));
-			if (!replay || replay.isCompleted || replay.progressSeconds <= 0) return track;
+			if (!replay || replay.isCompleted || replay.progressSeconds <= 0) {
+				return reason === 'auto' ? { ...track, startTime: 0 } : track;
+			}
 			return { ...track, startTime: replay.progressSeconds };
 		}
 		if (hasExplicitStart) return track;
 		const versionId = normalizeVersionId(track.versionId);
 		const saved = await db.progress.get(audioVersionKey(String(track.id), versionId));
-		if (!saved || saved.isCompleted || saved.progressSeconds <= 0) return track;
+		if (!saved || saved.isCompleted || saved.progressSeconds <= 0) {
+			return reason === 'auto' ? { ...track, startTime: 0 } : track;
+		}
 		return { ...track, startTime: saved.progressSeconds };
+	}
+
+	async resolveNextTrackForAutoAdvance(): Promise<{ index: number; track: Track } | null> {
+		const idx = calculateNextIndex({
+			queue: this.queue,
+			currentQueueIndex: this.currentQueueIndex,
+			shuffleEnabled: this.shuffleEnabled,
+			repeatMode: this.repeatMode
+		});
+		const track = this.queue[idx];
+		if (idx === -1 || !track) return null;
+		const resolved = await this.withSavedStart(track, 'auto');
+		return { index: idx, track: resolved };
 	}
 
 	next(): void {
@@ -400,11 +585,6 @@ class AudioStore {
 	}
 
 	handleTrackEnd(): void {
-		if (this.currentTrack && !this.currentTrack.broadcastId) {
-			this.lastCompletedTrackId =
-				this.currentTrack.id != null ? String(this.currentTrack.id) : null;
-			this.lastCompletedTrackAt = Date.now();
-		}
 		if (this.autoAdvance) {
 			this.next();
 		} else {
@@ -441,6 +621,11 @@ class AudioStore {
 	setVolume(params: { volume: number }): void {
 		this.volume = params.volume;
 		this.isMuted = params.volume === 0;
+		if (canUseDOM() && Number.isFinite(params.volume)) {
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ volume: params.volume })
+			);
+		}
 	}
 
 	toggleMute(): void {
@@ -460,6 +645,11 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			if (isValidPlaybackRate(rate)) {
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ playbackRate: rate })
+				);
+			}
 		}
 	}
 
@@ -472,6 +662,9 @@ class AudioStore {
 				} catch {
 					/* ignore */
 				}
+				void import('$lib/client/services/preferencesSync').then((mod) =>
+					mod.enqueuePreferencesUpdate({ seekStep: step as 5 | 10 | 15 | 30 })
+				);
 			}
 		}
 	}
@@ -484,6 +677,9 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ autoAdvance: val })
+			);
 		}
 	}
 
@@ -495,7 +691,65 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
+			void import('$lib/client/services/preferencesSync').then((mod) =>
+				mod.enqueuePreferencesUpdate({ wakeLock: val })
+			);
 		}
+	}
+
+	applySyncedPreferences(prefs: {
+		seekStep?: number | null;
+		playbackRate?: number | null;
+		autoAdvance?: boolean | null;
+		wakeLock?: boolean | null;
+		volume?: number | null;
+	}): void {
+		if (typeof prefs.seekStep === 'number' && [5, 10, 15, 30].includes(prefs.seekStep)) {
+			this.seekStep = prefs.seekStep;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(SEEK_STEP_STORAGE_KEY, String(prefs.seekStep));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (isValidPlaybackRate(prefs.playbackRate)) {
+			this.setPlaybackRate(prefs.playbackRate);
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(PLAYBACK_RATE_STORAGE_KEY, String(prefs.playbackRate));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.autoAdvance === 'boolean') {
+			this.autoAdvance = prefs.autoAdvance;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(AUTO_ADVANCE_STORAGE_KEY, String(prefs.autoAdvance));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.wakeLock === 'boolean') {
+			this.wakeLockEnabled = prefs.wakeLock;
+			if (canUseDOM()) {
+				try {
+					localStorage.setItem(WAKE_LOCK_STORAGE_KEY, String(prefs.wakeLock));
+				} catch {
+					/* ignore */
+				}
+			}
+		}
+		if (typeof prefs.volume === 'number' && Number.isFinite(prefs.volume)) {
+			const clamped = Math.max(0, Math.min(1, prefs.volume));
+			this.volume = clamped;
+			this.isMuted = clamped === 0;
+		}
+		this.saveToStorage();
 	}
 
 	changeRepeatMode(): void {
@@ -528,8 +782,11 @@ class AudioStore {
 
 	shuffle(): void {
 		if (!this.queue.length || this.queue.length < 2 || !this.currentTrack) return;
-		const rest = this.queue.filter((_, i) => i !== this.currentQueueIndex);
-		const shuffled = rest.sort(() => Math.random() - 0.5);
+		const shuffled = this.queue.filter((_, i) => i !== this.currentQueueIndex);
+		for (let i = shuffled.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+		}
 		this.queue = [this.currentTrack, ...shuffled];
 		this.currentQueueIndex = 0;
 		this.shuffleEnabled = true;
@@ -598,7 +855,7 @@ class AudioStore {
 		}
 
 		this.isPlaying = false;
-		this.pause();
+		htmlAudio.pause();
 		htmlAudio.stop();
 		this.currentTrack = null;
 		this.queue = [];
@@ -644,6 +901,50 @@ class AudioStore {
 		this.isPlaying = false;
 	}
 
+	setNotice(message: string | null, durationMs = 6000): void {
+		if (this.noticeTimer) {
+			clearTimeout(this.noticeTimer);
+			this.noticeTimer = null;
+		}
+		this.noticeMessage = message;
+		if (message && durationMs > 0 && canUseDOM()) {
+			this.noticeTimer = setTimeout(() => {
+				this.noticeMessage = null;
+				this.noticeTimer = null;
+			}, durationMs);
+		}
+	}
+
+	/** Apply auto-advanced track metadata when AudioProvider has already swapped HTMLAudioElement. */
+	applyAutoAdvanceTrack(track: Track, queueIndex: number): void {
+		const resolvedTrack: Track = { ...track, url: resolveMediaUrl(track.url) };
+		const isLiveStream =
+			resolvedTrack.live === true ||
+			(resolvedTrack.duration !== undefined && htmlAudio.isLive(resolvedTrack.duration));
+
+		this.currentTrack = resolvedTrack;
+		this.currentQueueIndex = queueIndex;
+		if (
+			typeof resolvedTrack.clipStart === 'number' &&
+			typeof resolvedTrack.clipEnd === 'number' &&
+			resolvedTrack.clipEnd > resolvedTrack.clipStart
+		) {
+			this.setClipRange(resolvedTrack.clipStart, resolvedTrack.clipEnd);
+		} else {
+			this.clearClipRange();
+		}
+		this.duration = resolvedTrack.duration ?? 0;
+		this.currentTime = resolvedTrack.startTime ?? 0;
+		this.progress = this.duration > 0 ? (this.currentTime / this.duration) * 100 : 0;
+		this.isError = false;
+		this.errorMessage = null;
+		this.setNotice(null);
+		this.isLoading = false;
+		this.isBuffering = false;
+		this.isPlaying = true;
+		if (isLiveStream && this.playbackRate !== 1) this.playbackRate = 1;
+	}
+
 	/**
 	 * Sets state to signal the provider to load and play a track.
 	 * The actual audio loading is handled by AudioProvider via $effect.
@@ -670,6 +971,7 @@ class AudioStore {
 		this.progress = this.duration > 0 ? (this.currentTime / this.duration) * 100 : 0;
 		this.isError = false;
 		this.errorMessage = null;
+		this.setNotice(null);
 
 		if (isLiveStream && this.playbackRate !== 1) this.playbackRate = 1;
 

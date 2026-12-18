@@ -1,3 +1,5 @@
+import strings from '$lib/constants/strings';
+
 /** Gap threshold (ms) after which listening to the same chapter starts a new history session. */
 export const HISTORY_SESSION_MERGE_WINDOW_MS = 30 * 60 * 1000;
 
@@ -33,8 +35,8 @@ export function formatHistoryDayHeading(timestamp: number, nowMs = Date.now()): 
 	const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 	const startOfEntry = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 	const diffDays = Math.round((startOfToday - startOfEntry) / 86_400_000);
-	if (diffDays === 0) return 'Сегодня';
-	if (diffDays === 1) return 'Вчера';
+	if (diffDays === 0) return strings.helpers.historyToday;
+	if (diffDays === 1) return strings.helpers.historyYesterday;
 	return date.toLocaleDateString('ru-RU', {
 		day: 'numeric',
 		month: 'long',

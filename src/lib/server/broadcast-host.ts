@@ -2,7 +2,18 @@ import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcasts } from '$lib/server/db/schema';
 import { getBroadcastIllustrations } from './broadcast-illustrations';
+import { normalizeSlowModeSeconds, type ChatSlowModeSeconds } from '$lib/broadcasts/domain';
 import { invalidateActiveBroadcastCache, loadBroadcastState } from './broadcast-state';
+
+export async function setBroadcastSlowMode(id: string, seconds: ChatSlowModeSeconds | number) {
+	const normalized = normalizeSlowModeSeconds(seconds);
+	await db
+		.update(broadcasts)
+		.set({ chatSlowModeSeconds: normalized, updatedAt: new Date() })
+		.where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
 
 /** Host-only playback control for subscriber broadcasts. */
 export async function setBroadcastPlayback(id: string, positionSeconds: number, playing: boolean) {

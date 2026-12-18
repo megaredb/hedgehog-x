@@ -2,6 +2,8 @@
 	import { ExternalLink } from '@lucide/svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import strings from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		open?: boolean;
@@ -14,7 +16,7 @@
 	let {
 		open = $bindable(false),
 		src,
-		title = 'Просмотр',
+		title = adminStrings.mediaLightboxTitle,
 		kind = 'image',
 		onClose
 	}: Props = $props();
@@ -42,15 +44,17 @@
 			{/if}
 		</div>
 	{:else}
-		<p class="py-10 text-center text-sm text-muted-foreground">Нет файла для просмотра.</p>
+		<p class="py-10 text-center text-sm text-muted-foreground">
+			{adminStrings.mediaLightboxEmpty}
+		</p>
 	{/if}
 	{#snippet footer()}
 		{#if src}
 			<Button href={src} target="_blank" rel="noreferrer" variant="outline" class="gap-1.5">
 				<ExternalLink class="h-3.5 w-3.5" />
-				Открыть оригинал
+				{adminStrings.mediaLightboxOriginal}
 			</Button>
 		{/if}
-		<Button variant="ghost" onclick={() => (open = false)}>Закрыть</Button>
+		<Button variant="ghost" onclick={() => (open = false)}>{strings.common.close}</Button>
 	{/snippet}
 </BaseModal>

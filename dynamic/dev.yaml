@@ -6,13 +6,13 @@ tls:
 http:
   routers:
     frontend-router:
-      rule: 'Host(`hedgehog-inc.localhost`)'
+      rule: 'Host(`hedgehog-inc.localhost`) || Host(`ru.hedgehog-inc.localhost`) || Host(`dev.hedgehog-inc.localhost`) || Host(`ru-dev.hedgehog-inc.localhost`) || Host(`test.hedgehog-inc.localhost`) || Host(`ru-test.hedgehog-inc.localhost`)'
       entrypoints:
         - 'websecure'
       tls: true
       service: 'frontend-service'
     preview-frontend-router:
-      rule: 'Host(`preview.hedgehog-inc.localhost`)'
+      rule: 'Host(`preview.hedgehog-inc.localhost`) || Host(`ru-preview.hedgehog-inc.localhost`)'
       entrypoints:
         - 'websecure'
       tls: true

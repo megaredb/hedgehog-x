@@ -6,8 +6,6 @@ import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 
 export default defineConfig({
 	define: {
-		'process.env.NODE_ENV':
-			process.env.NODE_ENV === 'production' ? '"production"' : '"development"',
 		// Bump the service-worker URL on every build. This bypasses stale CDN/
 		// browser copies of service-worker.js after a deployment.
 		__APP_BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA ?? Date.now().toString(36))
@@ -33,10 +31,16 @@ export default defineConfig({
 					'media-src': ['self', 'blob:', 'https:'],
 					'connect-src': ['self', 'https:'],
 					'font-src': ['self', 'data:'],
-					'frame-src': ['self', 'https://t.me', 'https://telegram.org'],
+					'frame-src': [
+						'self',
+						'https://t.me',
+						'https://telegram.org',
+						'https://oauth.telegram.org',
+						'https://comments.app'
+					],
 					'object-src': ['none'],
 					'base-uri': ['self'],
-					'form-action': ['self', 'https://t.me'],
+					'form-action': ['self', 'https://t.me', 'https://oauth.telegram.org'],
 					'frame-ancestors': ['none']
 				}
 			},
@@ -60,6 +64,7 @@ export default defineConfig({
 
 		SvelteKitPWA({
 			strategies: 'injectManifest',
+			injectRegister: null,
 			srcDir: 'src',
 			filename: 'service-worker.ts',
 
@@ -131,10 +136,13 @@ export default defineConfig({
 	],
 	server: {
 		allowedHosts: [
-			'hedgehog-inc.localhost',
-			'preview.hedgehog-inc.localhost',
-			'6b4veh-138-124-9-161.a.2na.am',
-			'.serveousercontent.com'
+			'.hedgehog-inc.localhost',
+			'.hedgehog-inc.one',
+			...(process.env.DEV_ALLOWED_HOSTS
+				? process.env.DEV_ALLOWED_HOSTS.split(',')
+						.map((host) => host.trim())
+						.filter(Boolean)
+				: [])
 		]
 	},
 	ssr: {

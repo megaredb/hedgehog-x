@@ -1,9 +1,9 @@
 import { fail } from '@sveltejs/kit';
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	books,
-	chapterIllustrations,
+	chapterMoments,
 	broadcastListeners,
 	broadcastMessages,
 	broadcastReactions,
@@ -15,8 +15,11 @@ import {
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
 import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
-import { deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
-import { parseMoscowLocalDateTime } from '$lib/utils/time';
+import { deleteFromStorage } from '$lib/server/storage/r2';
+import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
+import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
+import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
+import { parseBroadcastStartDateTime } from '$lib/utils/time';
 import {
 	ACTIVE_LISTENER_WINDOW_MS,
 	broadcastKind,
@@ -27,26 +30,6 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import type { Actions, PageServerLoad } from './$types';
-
-async function maybeDeleteUnusedCover(
-	oldCoverUrl: string | null | undefined,
-	excludeBroadcastId?: string
-): Promise<void> {
-	if (!oldCoverUrl) return;
-	const [stillUsed] = await db
-		.select({ id: broadcasts.id })
-		.from(broadcasts)
-		.where(
-			and(
-				eq(broadcasts.coverUrl, oldCoverUrl),
-				excludeBroadcastId ? ne(broadcasts.id, excludeBroadcastId) : undefined
-			)
-		)
-		.limit(1);
-	if (!stillUsed) {
-		await deleteFromStorage(oldCoverUrl);
-	}
-}
 
 function text(form: FormData, key: string, max = 2000): string {
 	return String(form.get(key) ?? '')
@@ -141,12 +124,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 					chapterIds.length > 0
 						? db
 								.select({
-									chapterId: chapterIllustrations.chapterId,
+									chapterId: chapterMoments.chapterId,
 									value: count()
 								})
-								.from(chapterIllustrations)
-								.where(inArray(chapterIllustrations.chapterId, chapterIds))
-								.groupBy(chapterIllustrations.chapterId)
+								.from(chapterMoments)
+								.where(
+									and(
+										inArray(chapterMoments.chapterId, chapterIds),
+										isNotNull(chapterMoments.illustrationId)
+									)
+								)
+								.groupBy(chapterMoments.chapterId)
 						: Promise.resolve([]),
 					db
 						.select({
@@ -260,26 +248,41 @@ export const actions: Actions = {
 		const description = text(form, 'description', 4000);
 		let coverUrl = text(form, 'coverUrl', 1024) || null;
 		let coverBlurhash = text(form, 'coverBlurhash', 100) || null;
+		let uploadedCoverKey: string | null = null;
 		const coverFile = form.get('coverFile');
 		if (coverFile instanceof File && coverFile.size > 0) {
 			try {
-				const uploaded = await uploadImage(Buffer.from(await coverFile.arrayBuffer()), {
-					folder: 'broadcasts'
+				const uploaded = await uploadAndCatalogFile({
+					buffer: Buffer.from(await coverFile.arrayBuffer()),
+					type: 'image',
+					originalName: coverFile.name,
+					contentType: coverFile.type,
+					folder: 'broadcasts',
+					uploadedBy: locals.user?.id ?? null
 				});
 				coverUrl = uploaded.url;
-				coverBlurhash = uploaded.blurhash;
+				coverBlurhash = uploaded.blurhash ?? null;
+				uploadedCoverKey = uploaded.deduplicated ? null : uploaded.key;
 			} catch (error) {
 				return fail(400, {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
 				});
 			}
 		}
+		const rollbackUpload = async () => {
+			if (uploadedCoverKey) {
+				await deleteFromStorage(uploadedCoverKey).catch(() => {});
+			}
+		};
 		const scheduledRaw = text(form, 'scheduledStartAt', 64);
-		const scheduledStartAt = scheduledRaw
-			? (parseMoscowLocalDateTime(scheduledRaw) ?? new Date(Number.NaN))
-			: new Date(Number.NaN);
-		if (!chapterId || !title) return fail(400, { error: 'Выберите главу и укажите название' });
-		if (Number.isNaN(scheduledStartAt.getTime())) {
+		const scheduledIsoRaw = text(form, 'scheduledStartAtIso', 64);
+		const scheduledStartAt = parseBroadcastStartDateTime(scheduledRaw, scheduledIsoRaw);
+		if (!chapterId || !title) {
+			await rollbackUpload();
+			return fail(400, { error: 'Выберите главу и укажите название' });
+		}
+		if (!scheduledStartAt || Number.isNaN(scheduledStartAt.getTime())) {
+			await rollbackUpload();
 			return fail(400, { error: 'Укажите корректное время начала' });
 		}
 		const [chapter] = await db
@@ -287,22 +290,60 @@ export const actions: Actions = {
 			.from(chapters)
 			.where(eq(chapters.id, chapterId))
 			.limit(1);
-		if (!chapter) return fail(404, { error: 'Глава не найдена' });
+		if (!chapter) {
+			await rollbackUpload();
+			return fail(404, { error: 'Глава не найдена' });
+		}
 		let existingCoverUrl: string | null = null;
+		let existingStartedAt: Date | null = null;
 		if (id) {
 			const [existing] = await db
-				.select({ coverUrl: broadcasts.coverUrl, coverBlurhash: broadcasts.coverBlurhash })
+				.select({
+					coverUrl: broadcasts.coverUrl,
+					coverBlurhash: broadcasts.coverBlurhash,
+					startedAt: broadcasts.startedAt
+				})
 				.from(broadcasts)
 				.where(eq(broadcasts.id, id))
 				.limit(1);
-			existingCoverUrl = existing?.coverUrl ?? null;
-			if (!coverBlurhash) coverBlurhash = existing?.coverBlurhash ?? null;
+			if (!existing) {
+				await rollbackUpload();
+				return fail(404, { error: 'Трансляция не найдена' });
+			}
+			existingCoverUrl = existing.coverUrl ?? null;
+			existingStartedAt = existing.startedAt ?? null;
+			if (!coverBlurhash) coverBlurhash = existing.coverBlurhash ?? null;
+		}
+		const scheduleError = validateBroadcastScheduledStart(scheduledStartAt, {
+			allowPast: Boolean(existingStartedAt)
+		});
+		if (scheduleError) {
+			await rollbackUpload();
+			return fail(400, { error: scheduleError });
 		}
 
-		if (id) {
-			await db
-				.update(broadcasts)
-				.set({
+		try {
+			if (id) {
+				await db
+					.update(broadcasts)
+					.set({
+						chapterId,
+						title,
+						description,
+						coverUrl,
+						coverBlurhash,
+						scheduledStartAt,
+						saveRecording: bool(form, 'saveRecording', true),
+						publishAfterEnd: bool(form, 'publishAfterEnd', true),
+						chatEnabled: bool(form, 'chatEnabled', true),
+						updatedAt: new Date()
+					})
+					.where(eq(broadcasts.id, id));
+				if (existingCoverUrl && existingCoverUrl !== coverUrl) {
+					await maybeDeleteUnusedBroadcastCover(existingCoverUrl, id);
+				}
+			} else {
+				await db.insert(broadcasts).values({
 					chapterId,
 					title,
 					description,
@@ -312,25 +353,12 @@ export const actions: Actions = {
 					saveRecording: bool(form, 'saveRecording', true),
 					publishAfterEnd: bool(form, 'publishAfterEnd', true),
 					chatEnabled: bool(form, 'chatEnabled', true),
-					updatedAt: new Date()
-				})
-				.where(eq(broadcasts.id, id));
-			if (existingCoverUrl && existingCoverUrl !== coverUrl) {
-				await maybeDeleteUnusedCover(existingCoverUrl, id);
+					createdBy: locals.user?.id ?? null
+				});
 			}
-		} else {
-			await db.insert(broadcasts).values({
-				chapterId,
-				title,
-				description,
-				coverUrl,
-				coverBlurhash,
-				scheduledStartAt,
-				saveRecording: bool(form, 'saveRecording', true),
-				publishAfterEnd: bool(form, 'publishAfterEnd', true),
-				chatEnabled: bool(form, 'chatEnabled', true),
-				createdBy: locals.user?.id ?? null
-			});
+		} catch (err) {
+			await rollbackUpload();
+			throw err;
 		}
 		invalidateActiveBroadcastCache(id || undefined);
 		return { success: true, message: 'Трансляция сохранена' };
@@ -367,7 +395,7 @@ export const actions: Actions = {
 			.limit(1);
 		await db.delete(broadcasts).where(eq(broadcasts.id, id));
 		if (existing?.coverUrl) {
-			await maybeDeleteUnusedCover(existing.coverUrl);
+			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
 		}
 		invalidateActiveBroadcastCache(id);
 		return { success: true, message: 'Трансляция удалена' };

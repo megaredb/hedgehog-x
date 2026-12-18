@@ -1,13 +1,30 @@
 <script lang="ts">
 	import { Bell, MessageCircle, Sparkles } from '@lucide/svelte';
 	import type { SiteBenefitIcon } from '$lib/types/site';
+	import { notifyAutosave } from '$lib/actions/autosave';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	let { value = $bindable<SiteBenefitIcon>('sparkles') }: { value?: SiteBenefitIcon } = $props();
 
 	const options = [
-		{ type: 'bell' as const, label: 'Уведомления', icon: Bell, color: 'text-amber-500' },
-		{ type: 'message' as const, label: 'Общение', icon: MessageCircle, color: 'text-emerald-500' },
-		{ type: 'sparkles' as const, label: 'Эксклюзивы', icon: Sparkles, color: 'text-violet-500' }
+		{
+			type: 'bell' as const,
+			label: adminStrings.benefitNotifications,
+			icon: Bell,
+			color: 'text-amber-500'
+		},
+		{
+			type: 'message' as const,
+			label: adminStrings.benefitCommunity,
+			icon: MessageCircle,
+			color: 'text-emerald-500'
+		},
+		{
+			type: 'sparkles' as const,
+			label: adminStrings.benefitExclusives,
+			icon: Sparkles,
+			color: 'text-violet-500'
+		}
 	];
 </script>
 
@@ -22,7 +39,10 @@
 				: 'border-border/60 bg-background hover:bg-muted'}"
 			title={option.label}
 			aria-label={option.label}
-			onclick={() => (value = option.type)}
+			onclick={(event) => {
+				value = option.type;
+				notifyAutosave(event.currentTarget);
+			}}
 		>
 			<Icon class="h-4 w-4 {option.color}" />
 		</button>

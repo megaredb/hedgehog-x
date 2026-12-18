@@ -23,6 +23,8 @@ export const user = pgTable('user', {
 	discordUsername: text('discord_username'),
 	// User role: 'user' | 'admin' | 'author'
 	role: text('role').default('user').notNull(),
+	// Community timecode submission permission: 'default' | 'whitelist' | 'blacklist'
+	timecodeAccess: text('timecode_access').default('default').notNull(),
 	includeInStats: boolean('include_in_stats').default(true).notNull(),
 	showInDonorsList: boolean('show_in_donors_list').default(true).notNull(),
 	showDonationAmount: boolean('show_donation_amount').default(false).notNull()

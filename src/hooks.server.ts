@@ -7,9 +7,19 @@ import { building } from '$app/environment';
 import { auth } from '$lib/server/auth';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
+import { recordAppError } from '$lib/server/error-logs';
 import { createLogger } from '$lib/logger';
+import { createRateLimiter } from '$lib/server/rate-limit';
 import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
 import { isTrustedRequest } from '$lib/server/request-origin';
+import {
+	clearSessionCookies,
+	cookieDomainAppliesToHost,
+	hasSessionCookieHeader,
+	normalizeCookieDomain,
+	normalizeCookiePrefix
+} from '$lib/server/auth-cookies';
+import { env } from '$env/dynamic/private';
 
 const log = createLogger('App');
 
@@ -33,9 +43,33 @@ async function isBlockedUser(userId: string): Promise<boolean> {
 	return blocked;
 }
 
-export const handleError = ({ error, event }: { error: unknown; event: RequestEvent }) => {
+export const handleError = ({
+	error,
+	event,
+	status
+}: {
+	error: unknown;
+	event: RequestEvent;
+	status?: number;
+}) => {
+	if (status === 404) {
+		return { message: 'Страница не найдена' };
+	}
 	recordServerError();
 	log.error(`Unhandled error on ${event.url.pathname}`, error);
+	const err = error instanceof Error ? error : null;
+	void recordAppError({
+		source: 'server',
+		level: 'error',
+		message: err?.message ?? String(error ?? 'Unhandled server error'),
+		stack: err?.stack ?? null,
+		route: event.route?.id ?? event.url.pathname,
+		url: `${event.url.pathname}${event.url.search}`,
+		method: event.request.method,
+		status: status ?? 500,
+		userId: event.locals?.user?.id ?? null,
+		userAgent: event.request.headers.get('user-agent')
+	});
 	return { message: 'Внутренняя ошибка сервера' };
 };
 
@@ -44,31 +78,21 @@ const MAX_PROFILE_REQUEST_BYTES = 16 * 1024 * 1024;
 const MAX_STATE_CHANGE_BYTES = 1024 * 1024;
 const UPLOAD_RATE_WINDOW_MS = 60_000;
 const UPLOAD_RATE_MAX = 30;
-const uploadRate = new Map<string, { count: number; resetAt: number }>();
+const uploadLimiter = createRateLimiter(UPLOAD_RATE_MAX, UPLOAD_RATE_WINDOW_MS, {
+	maxEntries: 1_000
+});
 
 function allowUpload(event: RequestEvent): boolean {
-	const now = Date.now();
 	let key = 'unknown';
 	try {
 		key = event.getClientAddress();
 	} catch {
 		// Keep the shared fallback bucket for non-HTTP test contexts.
 	}
-	const current = uploadRate.get(key);
-	if (!current || current.resetAt <= now) {
-		uploadRate.set(key, { count: 1, resetAt: now + UPLOAD_RATE_WINDOW_MS });
-		if (uploadRate.size > 1000) {
-			for (const [ip, bucket] of uploadRate) {
-				if (bucket.resetAt <= now) uploadRate.delete(ip);
-			}
-		}
-		return true;
-	}
-	current.count += 1;
-	return current.count <= UPLOAD_RATE_MAX;
+	return uploadLimiter.allow(key);
 }
 
-const PROTECTED_PAGES = new Set(['/history', '/downloads']);
+const PROTECTED_PAGES = new Set(['/history']);
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const pathname = event.url.pathname;
@@ -88,7 +112,8 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			// A request without credentials cannot cause a CSRF effect; let it
 			// reach the route so it gets the normal 401 instead of a blanket 403.
 			const cookie = event.request.headers.get('cookie') ?? '';
-			const hasSessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(cookie);
+			const cookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
+			const hasSessionCookie = hasSessionCookieHeader(cookie, cookiePrefix);
 			if (hasSessionCookie) {
 				return json({ error: 'Недопустимый источник запроса' }, { status: 403 });
 			}
@@ -131,16 +156,33 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 
 	if (!building) startCryptoDonationScanner();
 
-	const session = await auth.api.getSession({ headers: event.request.headers });
+	const cookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
+	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
+	const activeCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, event.url.hostname)
+		? rawCookieDomain
+		: undefined;
+
+	const skipSessionLookup =
+		pathname.startsWith('/api/media/') ||
+		pathname === '/api/books' ||
+		pathname.startsWith('/api/books/') ||
+		pathname === '/health' ||
+		pathname === '/robots.txt' ||
+		pathname === '/sitemap.xml' ||
+		pathname === '/tonconnect-manifest.json';
+
+	const session = skipSessionLookup
+		? null
+		: await auth.api.getSession({ headers: event.request.headers });
 
 	if (session) {
 		event.locals.session = session.session;
-		const rawUser = session.user as typeof session.user & {
-			customName?: string | null;
-			customAvatar?: string | null;
-		};
+		const rawUser = session.user;
+		const normalizedRole: 'user' | 'admin' | 'author' =
+			rawUser.role === 'admin' || rawUser.role === 'author' ? rawUser.role : 'user';
 		event.locals.user = {
 			...rawUser,
+			role: normalizedRole,
 			name: rawUser.customName?.trim() || rawUser.name,
 			image: rawUser.customAvatar?.trim() || rawUser.image
 		};
@@ -152,9 +194,7 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 					.delete(sessionTable)
 					.where(eq(sessionTable.userId, session.user.id))
 					.catch(() => {});
-				for (const name of ['better-auth.session_token', '__Secure-better-auth.session_token']) {
-					event.cookies.delete(name, { path: '/' });
-				}
+				clearSessionCookies(event.cookies, cookiePrefix, activeCookieDomain);
 				if (event.url.pathname.startsWith('/api/')) {
 					return json({ error: 'Аккаунт заблокирован' }, { status: 403 });
 				}
@@ -176,7 +216,30 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	const response = await svelteKitHandler({ event, resolve, auth, building });
+	const wrappedResolve: Parameters<Handle>[0]['resolve'] = (ev, opts) =>
+		resolve(ev, {
+			...opts,
+			transformPageChunk: ({ html, done }) => {
+				const replaced = html.replace('%hedgehog.uiCookiePrefix%', cookiePrefix);
+				return opts?.transformPageChunk
+					? opts.transformPageChunk({ html: replaced, done })
+					: replaced;
+			}
+		});
+
+	const response = await svelteKitHandler({
+		event,
+		resolve: wrappedResolve,
+		auth,
+		building
+	});
+
+	// On sign-out, expire both parent-domain cookies and any legacy host-only
+	// session cookies so stale host-only cookies cannot keep a user signed in
+	// on a paired subdomain.
+	if (!building && event.request.method === 'POST' && pathname === '/api/auth/sign-out') {
+		clearSessionCookies(event.cookies, cookiePrefix, activeCookieDomain);
+	}
 	// Baseline security headers; inline Umami/bootstrap scripts still require
 	// 'unsafe-inline' until moved behind a per-request nonce.
 	response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -184,7 +247,10 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-	response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+	response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+	if (env.DISALLOW_INDEXING === 'true') {
+		response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+	}
 	// Content-Security-Policy is generated by SvelteKit (kit.csp) so inline
 	// scripts receive a per-request nonce. Setting it here as well would
 	// duplicate the header and defeat the nonce.

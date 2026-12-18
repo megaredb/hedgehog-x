@@ -58,6 +58,16 @@ export interface OfflineIllustration {
 	sortOrder: number;
 }
 
+export interface OfflineChapterMoment {
+	id: string;
+	chapterId: string;
+	versionId: string;
+	title: string;
+	timestampSeconds: number;
+	illustrationId: string | null;
+	sortOrder: number;
+}
+
 export interface OfflineProgress {
 	chapterId: string;
 	broadcastId?: string;
@@ -153,7 +163,8 @@ export interface SyncItem {
 		| 'ADD_BOOKMARK'
 		| 'REMOVE_BOOKMARK'
 		| 'LISTEN_SESSION'
-		| 'UPSERT_HISTORY';
+		| 'UPSERT_HISTORY'
+		| 'UPDATE_PREFERENCES';
 	payload: unknown;
 	timestamp: number;
 	/** Owner of the mutation. null/undefined = guest; never send under another account. */
@@ -181,6 +192,7 @@ const db = new Dexie('HedgehogDB') as Dexie & {
 	chapters: EntityTable<OfflineChapter, 'id'>;
 	chapterAudioVersions: EntityTable<OfflineChapterAudioVersion, 'id'>;
 	illustrations: EntityTable<OfflineIllustration, 'id'>;
+	chapterMoments: EntityTable<OfflineChapterMoment, 'id'>;
 
 	progress: EntityTable<OfflineProgress, 'chapterId'>;
 	history: EntityTable<OfflineHistoryEntry, 'id'>;
@@ -265,6 +277,11 @@ db.version(7).stores({
 // v8: history lookups by chapter+version need a compound index.
 db.version(8).stores({
 	history: 'id, chapterId, versionId, endedAt, [chapterId+versionId]'
+});
+
+// v9: unified chapter moments (timecodes + illustration timings).
+db.version(9).stores({
+	chapterMoments: 'id, chapterId, versionId, [chapterId+versionId], illustrationId'
 });
 
 export { db };

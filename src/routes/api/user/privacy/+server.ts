@@ -1,36 +1,34 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
+import { parseJsonBody } from '$lib/server/validation';
+
+const privacySchema = z
+	.object({
+		showInDonorsList: z.boolean().optional(),
+		showDonationAmount: z.boolean().optional()
+	})
+	.refine(
+		(data) => data.showInDonorsList !== undefined || data.showDonationAmount !== undefined,
+		'Нет полей для обновления'
+	);
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!locals.user) {
 		return json({ error: 'Требуется авторизация' }, { status: 401 });
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'Некорректный JSON' }, { status: 400 });
-	}
+	const parsed = await parseJsonBody(request, privacySchema, 'Некорректный формат данных');
+	if (!parsed.ok) return parsed.response;
 
-	if (!body || typeof body !== 'object') {
-		return json({ error: 'Некорректный формат данных' }, { status: 400 });
-	}
-
-	const input = body as { showInDonorsList?: unknown; showDonationAmount?: unknown };
 	const updates: Partial<typeof user.$inferInsert> = {};
-
-	if (typeof input.showInDonorsList === 'boolean') {
-		updates.showInDonorsList = input.showInDonorsList;
+	if (parsed.data.showInDonorsList !== undefined) {
+		updates.showInDonorsList = parsed.data.showInDonorsList;
 	}
-	if (typeof input.showDonationAmount === 'boolean') {
-		updates.showDonationAmount = input.showDonationAmount;
-	}
-
-	if (Object.keys(updates).length === 0) {
-		return json({ error: 'Нет полей для обновления' }, { status: 400 });
+	if (parsed.data.showDonationAmount !== undefined) {
+		updates.showDonationAmount = parsed.data.showDonationAmount;
 	}
 
 	const [updated] = await db

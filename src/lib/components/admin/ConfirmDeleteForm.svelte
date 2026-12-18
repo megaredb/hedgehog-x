@@ -4,6 +4,8 @@
 	import { Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import { strings } from '$lib/constants/strings';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		id: string;
@@ -26,17 +28,17 @@
 
 	let {
 		id,
-		title = 'Удалить запись?',
-		description = 'Это действие нельзя отменить.',
+		title = adminStrings.deleteRecordTitle,
+		description = adminStrings.deleteRecordDesc,
 		action = '?/delete',
-		buttonLabel = 'Удалить',
+		buttonLabel = strings.common.delete,
 		text = '',
 		checkboxName = '',
 		checkboxLabel = '',
 		checkboxDescription = '',
 		checkboxDefaultChecked = false,
 		requireConfirmation = false,
-		confirmationLabel = 'Я понимаю, что действие необратимо',
+		confirmationLabel = adminStrings.understandIrreversible,
 		confirmationDescription = '',
 		onDeleted,
 		onError
@@ -64,10 +66,10 @@
 				onDeleted?.();
 			} else if (result.type === 'failure') {
 				const data = result.data as { error?: string } | undefined;
-				onError?.(data?.error ?? 'Не удалось удалить запись');
+				onError?.(data?.error ?? adminStrings.deleteRecordFailed);
 				await update({ reset: false });
 			} else {
-				onError?.('Ошибка сервера при удалении');
+				onError?.(adminStrings.deleteServerError);
 			}
 		};
 	};

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import VolumeForm from './VolumeForm.svelte';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		bookId: string;
@@ -20,7 +21,7 @@
 
 <BaseModal
 	bind:open
-	title="Новый том"
+	title={adminStrings.newVolumeTitle}
 	description={bookTitle}
 	widthClass="sm:max-w-2xl"
 	onClose={close}

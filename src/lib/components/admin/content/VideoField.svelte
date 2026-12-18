@@ -5,30 +5,32 @@
 	import MediaLightbox from './MediaLightbox.svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
 		urlField: string;
 		value?: string | null;
 		label?: string;
 		hint?: string;
+		defaultFolder?: string;
+		bookId?: string | null;
+		volumeId?: string | null;
 	}
 
 	let {
 		urlField,
 		value = $bindable(null),
-		label = 'Видеофон',
-		hint = 'Видео выбирается из R2 storage.'
+		label = adminStrings.videoFieldDefaultLabel,
+		hint = adminStrings.r2VideoHint,
+		defaultFolder = 'video',
+		bookId = null,
+		volumeId = null
 	}: Props = $props();
 
 	let pickerOpen = $state(false);
 	let lightboxOpen = $state(false);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
-	let selectedUrl = $state(value ?? '');
-
-	$effect(() => {
-		const next = value ?? '';
-		if (next !== selectedUrl) selectedUrl = next;
-	});
+	let selectedUrl = $derived(value ?? '');
 
 	const preview = $derived(selectedUrl);
 
@@ -69,7 +71,7 @@
 				<button
 					type="button"
 					class="group relative h-full w-full cursor-zoom-in"
-					title="Открыть видео"
+					title={adminStrings.videoFieldOpenTitle}
 					onclick={() => (lightboxOpen = true)}
 				>
 					<video
@@ -100,15 +102,15 @@
 					onclick={() => (pickerOpen = true)}
 				>
 					<FolderOpen class="h-3.5 w-3.5" />
-					{preview ? 'Заменить в R2' : 'Выбрать в R2'}
+					{preview ? adminStrings.r2ReplaceBtn : adminStrings.r2SelectBtn}
 				</Button>
 				{#if preview}
 					<Button
 						type="button"
 						size="icon-xs"
 						variant="ghost"
-						title="Убрать видео"
-						aria-label="Убрать видео"
+						title={adminStrings.videoFieldRemoveTitle}
+						aria-label={adminStrings.videoFieldRemoveTitle}
 						onclick={clearSelection}
 					>
 						<X class="h-3.5 w-3.5" />
@@ -116,7 +118,7 @@
 				{/if}
 			</div>
 			<p class="truncate text-[11px] text-muted-foreground">
-				{preview ? fileLabel(preview) : hint || 'Видео выбирается из R2 storage.'}
+				{preview ? fileLabel(preview) : hint || adminStrings.r2VideoHint}
 			</p>
 			<input bind:this={hiddenInput} type="hidden" name={urlField} value={selectedUrl} />
 		</div>
@@ -124,4 +126,11 @@
 </div>
 
 <MediaLightbox bind:open={lightboxOpen} src={preview || null} title={label} kind="video" />
-<R2FilePicker bind:open={pickerOpen} type="video" onSelect={selectFile} />
+<R2FilePicker
+	bind:open={pickerOpen}
+	type="video"
+	{defaultFolder}
+	{bookId}
+	{volumeId}
+	onSelect={selectFile}
+/>
