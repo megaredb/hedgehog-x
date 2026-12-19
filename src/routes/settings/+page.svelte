@@ -289,7 +289,7 @@
 					await cache.put('/settings', response.clone());
 
 					const assetCache = await caches.open('app-assets');
-					const assetUrls = new Set<string>();
+					const assetUrls: string[] = [];
 					const addAssetUrl = (value: string) => {
 						try {
 							const parsed = new URL(value, location.origin);
@@ -297,7 +297,7 @@
 								parsed.origin === location.origin &&
 								parsed.pathname.startsWith('/_app/immutable/')
 							) {
-								assetUrls.add(parsed.href);
+								if (!assetUrls.includes(parsed.href)) assetUrls.push(parsed.href);
 							}
 						} catch {
 							// Ignore malformed resource URLs.
