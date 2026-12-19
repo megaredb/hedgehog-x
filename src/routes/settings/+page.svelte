@@ -336,7 +336,7 @@
 			// WebKit needs a moment for Cache Storage writes to become durable for
 			// the next document. Do it before switching the worker to forced mode,
 			// so a reload during this window aborts cleanly instead of looping.
-			await new Promise((resolve) => setTimeout(resolve, 200));
+			await new Promise((resolve) => setTimeout(resolve, 500));
 			if (controller.signal.aborted) return;
 
 			await forceOffline.set(true, controller.signal);
