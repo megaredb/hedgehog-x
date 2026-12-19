@@ -58,4 +58,7 @@ jobs:
             echo "DOKPLOY_WEBHOOK_PROD is not set; skipping webhook trigger."
             exit 0
           fi
-          curl -fsS -X POST "$DOKPLOY_WEBHOOK_URL"
+          curl -fsS -X POST "$DOKPLOY_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: push" \
+            -d '{"ref": "refs/heads/main"}'
