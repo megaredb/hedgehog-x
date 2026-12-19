@@ -11,6 +11,7 @@
 	import { listeningTracker } from '$lib/client/services/listeningTracker.svelte.js';
 	import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 
 	interface Props {
 		tracks?: Track[];
@@ -87,7 +88,7 @@
 		const isLive = Boolean(track?.broadcastLive) || htmlAudio.isLive(audioStore.duration);
 		if (track) {
 			const artwork = track.artwork
-				? [{ src: track.artwork, sizes: '512x512', type: 'image/webp' }]
+				? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
 				: [];
 			navigator.mediaSession.metadata = new MediaMetadata({
 				title: track.title || 'Hedgehog X',
