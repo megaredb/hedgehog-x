@@ -344,7 +344,7 @@
 				preloadAudio.removeAttribute('crossorigin');
 			}
 			preloadAudio.src = url;
-			preloadAudio.preload = 'auto';
+			preloadAudio.preload = 'metadata';
 			preloadAudio.load();
 		} catch {
 			if (preloadAudio) preloadAudio.src = '';
@@ -389,20 +389,6 @@
 		} finally {
 			if (preparingForKey === currentKey) preparingForKey = null;
 		}
-	}
-
-	function preloadNextTrack() {
-		if (!preloadAudio) return;
-		const nextIdx = calculateNextIndex({
-			queue: audioStore.queue,
-			currentQueueIndex: audioStore.currentQueueIndex,
-			shuffleEnabled: audioStore.shuffleEnabled,
-			repeatMode: audioStore.repeatMode
-		});
-		if (nextIdx === -1 || nextIdx >= audioStore.queue.length) return;
-		const next = audioStore.queue[nextIdx];
-		if (!next || next.id === audioStore.currentTrack?.id) return;
-		preloadTrackUrl(next.url, next.url.startsWith('blob:'));
 	}
 
 	async function retryPlayback(audio: HTMLAudioElement): Promise<boolean> {
@@ -509,7 +495,6 @@
 			forceTimeUpdate();
 			requestAnimationFrame(forceTimeUpdate);
 			setTimeout(forceTimeUpdate, 50);
-			preloadNextTrack();
 		};
 
 		const handlePause = () => {

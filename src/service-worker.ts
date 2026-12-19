@@ -4,7 +4,6 @@ import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { RangeRequestsPlugin } from 'workbox-range-requests';
 import { createLogger } from './lib/logger';
 import {
 	AUTH_PAGE_CACHE,
@@ -272,32 +271,11 @@ registerRoute(
 	})
 );
 
-// 4. Audio caching configuration with seekable Range requests
-// Cross-origin no-cors audio streams yield opaque responses that RangeRequestsPlugin cannot slice;
-// offline downloaded chapters are served from OPFS directly by htmlAudio.
-const AUDIO_EXT_RE = /\.(?:mp3|m4a|ogg|opus|aac|wav)$/i;
-registerRoute(
-	({ request, url }) => {
-		if (request.method !== 'GET') return false;
-		// Downloaded chapters are stored once in OPFS. The download pipeline adds
-		// ?_cors=1 to bypass HTTP caches; caching that request here would keep a
-		// second full copy in Cache Storage and double the storage quota.
-		if (url.searchParams.get('_cors') === '1' || url.searchParams.get('proxy') === '1')
-			return false;
-		const isAudio = request.destination === 'audio' || AUDIO_EXT_RE.test(url.pathname);
-		if (!isAudio) return false;
-		return url.origin === self.location.origin || request.mode === 'cors';
-	},
-	new CacheFirst({
-		cacheName: 'audio-cache',
-		plugins: [
-			forceOfflinePlugin,
-			new CacheableResponsePlugin({ statuses: [200] }),
-			new RangeRequestsPlugin(), // Critical for media seeking on iOS/Safari
-			new ExpirationPlugin({ maxEntries: 40, maxAgeSeconds: 30 * 24 * 60 * 60 })
-		]
-	})
-);
+// Online audio streaming deliberately bypasses the Service Worker so Chromium
+// and Safari use native HTTP Range requests with instant seek/abort. Offline
+// chapters are stored in OPFS (and legacy audio-cache) and opened as blob: URLs
+// directly by htmlAudio; when forceOffline is enabled, passThroughOrForceOffline
+// below handles any cached fallback.
 
 for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
 	registerRoute(

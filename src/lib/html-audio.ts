@@ -276,7 +276,7 @@ class HtmlAudio {
 
 			this.applyCorsMode(audio, params.resolvedUrl, !params.createdBlobUrl);
 			audio.src = params.resolvedUrl;
-			audio.preload = 'auto';
+			audio.preload = 'metadata';
 
 			const targetStart =
 				typeof params.startTime === 'number' &&
@@ -425,7 +425,7 @@ class HtmlAudio {
 					audio.pause();
 					this.applyCorsMode(audio, attempt.url, attempt.useCors);
 					audio.src = attempt.url;
-					audio.preload = 'auto';
+					audio.preload = 'metadata';
 
 					try {
 						await new Promise<void>((resolve, reject) => {
