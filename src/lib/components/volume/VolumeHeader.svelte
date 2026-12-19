@@ -248,7 +248,7 @@
 
 	$effect(() => {
 		if (volume?.coverUrl) {
-			extractAverageColor(volume.coverUrl).then((c) => {
+			extractAverageColor(resolveMediaUrl(volume.coverUrl)).then((c) => {
 				accentColor = c.rgbString;
 			});
 		}
