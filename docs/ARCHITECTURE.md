@@ -230,7 +230,7 @@ sharp ресайзит и кодирует вариант, результат к
   Исключения для `/settings` больше нет: он тоже требует app-ready. При
   включении офлайн-режима settings-обработчик кэширует HTML и **все** его
   `/_app/immutable/`-чанки (performance entries + Link + HTML, больше не
-  обрезая список на 120), ждёт ack service worker, делает паузу 200 мс для
+  обрезая список на 120), ждёт ack service worker, делает паузу 500 мс для
   durability CacheStorage в WebKit и только потом фиксирует localStorage;
   `pagehide`/`onDestroy`/AbortSignal отменяют включение, если страницу успели
   перезагрузить. Раньше switch показывался включённым до окончания укладки
