@@ -102,6 +102,11 @@ export async function isPageAppReady(pathname: string): Promise<boolean> {
 	return (await readReadyPages()).has(pathname);
 }
 
+/** A cached document is only safe to serve when its lazy route chunks are cached. */
+export function canServePageFromCache(pathname: string, appReady: boolean): boolean {
+	return pathname === '/settings' || appReady;
+}
+
 export async function clearAppReady(): Promise<void> {
 	if (typeof caches === 'undefined') return;
 	try {

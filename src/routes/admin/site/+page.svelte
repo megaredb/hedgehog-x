@@ -119,6 +119,7 @@
 			: 'about'
 	);
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
+	let adBaseline = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let adFormEl = $state<HTMLFormElement | null>(null);
 	let adDirty = $state(false);
 	let adPending = $state(false);
@@ -285,6 +286,38 @@
 	const currentPage = $derived(
 		activePage === 'about' ? about : activePage === 'support' ? support : community
 	);
+
+	type ContentPageKey = 'about' | 'support' | 'community';
+	const isContentPage = (key: PageKey): key is ContentPageKey =>
+		key === 'about' || key === 'support' || key === 'community';
+	const pageStateSnapshot = (key: ContentPageKey): string =>
+		JSON.stringify(key === 'about' ? about : key === 'support' ? support : community);
+	let pageBaselines = $state<Record<ContentPageKey, string>>({
+		about: pageStateSnapshot('about'),
+		support: pageStateSnapshot('support'),
+		community: pageStateSnapshot('community')
+	});
+
+	function resetCurrentPageEdits() {
+		const key = activePage;
+		if (!isContentPage(key)) return;
+		const draft = JSON.parse(pageBaselines[key]) as Record<string, unknown>;
+		if (key === 'about') Object.assign(about, draft);
+		else if (key === 'support') Object.assign(support, draft);
+		else Object.assign(community, draft);
+		pageDirty[key] = false;
+		pageSaved = false;
+	}
+
+	function rememberPageBaseline(key: ContentPageKey) {
+		pageBaselines[key] = pageStateSnapshot(key);
+	}
+
+	function cancelAdEdits() {
+		adSettings = structuredClone(adBaseline);
+		adDirty = false;
+		adSaved = false;
+	}
 
 	$effect(() => {
 		const tab = page.url.searchParams.get('tab');
@@ -657,6 +690,7 @@
 					if (result.type === 'success') {
 						adDirty = false;
 						adSaved = true;
+						adBaseline = structuredClone(adSettings);
 					}
 				};
 			}}
@@ -669,8 +703,6 @@
 			class="space-y-6"
 		>
 			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
-			<AdminFormSaveBar dirty={adDirty} pending={adPending} justSaved={adSaved} />
-
 			<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
 				<div class="space-y-6">
 					<Card class="border-border/60">
@@ -1004,6 +1036,14 @@
 			</div>
 
 			<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
+			<AdminFormSaveBar
+				dirty={adDirty}
+				pending={adPending}
+				justSaved={adSaved}
+				sticky
+				hideWhenClean
+				onCancel={cancelAdEdits}
+			/>
 		</form>
 	{/if}
 
@@ -1285,6 +1325,7 @@
 								if (result.type === 'success') {
 									pageDirty[currentTabKey] = false;
 									pageSaved = true;
+									if (isContentPage(currentTabKey)) rememberPageBaseline(currentTabKey);
 								}
 							};
 						}}
@@ -1296,11 +1337,6 @@
 						}}
 						class="space-y-4"
 					>
-						<AdminFormSaveBar
-							dirty={pageDirty[currentTabKey]}
-							pending={pagePending}
-							justSaved={pageSaved}
-						/>
 						<input type="hidden" name="key" value={activePage} />
 						<input type="hidden" name="data" value={pageDataJson()} />
 						<div class="rounded-xl border bg-muted/20 p-4">
@@ -2204,6 +2240,9 @@
 							dirty={pageDirty[currentTabKey]}
 							pending={pagePending}
 							justSaved={pageSaved}
+							sticky
+							hideWhenClean
+							onCancel={resetCurrentPageEdits}
 						/>
 					</form>
 				{/key}
@@ -2439,10 +2478,8 @@
 		const target = pendingTabTarget;
 		confirmTabSwitchOpen = false;
 		pendingTabTarget = null;
-		if (activePage === 'ads') adDirty = false;
-		else if (activePage === 'about' || activePage === 'support' || activePage === 'community') {
-			pageDirty[activePage] = false;
-		}
+		if (activePage === 'ads') cancelAdEdits();
+		else resetCurrentPageEdits();
 		if (target) applySelectPage(target);
 	}}
 	onCancel={() => {

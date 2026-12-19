@@ -13,7 +13,8 @@ import {
 	isAuthPage,
 	isNavigationCacheable,
 	isPageAppReady,
-	clearAppReady
+	clearAppReady,
+	canServePageFromCache
 } from './lib/client/page-cache';
 
 const log = createLogger('SW');
@@ -74,6 +75,22 @@ declare let self: ServiceWorkerGlobalScope;
 // 1. Navigation must be handled by a plain fetch listener on WebKit. Workbox
 // NavigationRoute can silently fall through to the network in standalone iOS.
 const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a href="/settings">Открыть настройки</a></body></html>`;
+
+async function purgeOpaqueMediaResponses(): Promise<void> {
+	for (const cacheName of ['image-cache', 'video-cache-v2', 'audio-cache']) {
+		try {
+			const cache = await caches.open(cacheName);
+			for (const request of await cache.keys()) {
+				const response = await cache.match(request);
+				// Opaque CDN responses hide Content-Length and Chrome charges ~7 MB
+				// of quota per entry. Media warm-up now goes through the media proxy.
+				if (response?.type === 'opaque') await cache.delete(request);
+			}
+		} catch {
+			// Cache Storage can be unavailable in private mode.
+		}
+	}
+}
 
 // Forced offline mode plugin for Workbox routes: cached assets stay readable
 // and cache misses abort without touching the network.
@@ -168,12 +185,14 @@ self.addEventListener('fetch', (event) => {
 			// offline or on 2.5s timeout / gateway failures.
 			// Never serve cached HTML whose SvelteKit chunks are not known to be
 			// cached: hydration would fail and the client would reload in a loop.
-			// In forced offline mode every cached page is considered usable: the
-			// user explicitly saved them and blocked the network themselves. The
-			// app-ready marker is only a stale-UI guard for implicit offline loads.
-			// /settings is always served as the escape hatch from the mode.
-			const canUseCachedDocument = (pathname: string) =>
-				forced || pathname === '/settings' || isPageAppReady(pathname);
+			// The service worker writes every HTML navigation to pages-cache, so
+			// a cached document may still reference missing lazy chunks. In forced
+			// offline mode this used to be treated as safe — hydration failed and
+			// SvelteKit reloaded the same document in a loop. Keep the app-ready
+			// guard in every mode. /settings is the escape hatch and is marked
+			// ready synchronously before forced mode is enabled.
+			const canUseCachedDocument = async (pathname: string) =>
+				canServePageFromCache(pathname, await isPageAppReady(pathname));
 
 			const fresh = forced ? null : await fetchFromNetwork();
 			if (fresh) return fresh;
@@ -215,12 +234,16 @@ registerRoute(
 registerRoute(
 	({ request, url }) =>
 		request.method === 'GET' &&
-		(request.destination === 'video' || /\.(?:mp4|webm)$/i.test(url.pathname)),
+		(request.destination === 'video' || /\.(?:mp4|webm)$/i.test(url.pathname)) &&
+		// Warm-up requests use ?proxy=1 and are cached explicitly under the
+		// page-facing URL; Workbox must not create a second cache entry for them.
+		url.searchParams.get('proxy') !== '1',
 	new CacheFirst({
 		cacheName: VIDEO_CACHE,
+		matchOptions: { ignoreVary: true },
 		plugins: [
 			forceOfflinePlugin,
-			new CacheableResponsePlugin({ statuses: [0, 200] }),
+			new CacheableResponsePlugin({ statuses: [200] }),
 			new ExpirationPlugin({ maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 })
 		]
 	})
@@ -232,9 +255,10 @@ registerRoute(
 	({ request }) => request.method === 'GET' && request.destination === 'image',
 	new CacheFirst({
 		cacheName: 'image-cache',
+		matchOptions: { ignoreVary: true },
 		plugins: [
 			forceOfflinePlugin,
-			new CacheableResponsePlugin({ statuses: [0, 200] }),
+			new CacheableResponsePlugin({ statuses: [200] }),
 			new ExpirationPlugin({
 				maxEntries: 200,
 				maxAgeSeconds: 7 * 24 * 60 * 60
@@ -253,7 +277,8 @@ registerRoute(
 		// Downloaded chapters are stored once in OPFS. The download pipeline adds
 		// ?_cors=1 to bypass HTTP caches; caching that request here would keep a
 		// second full copy in Cache Storage and double the storage quota.
-		if (url.searchParams.get('_cors') === '1') return false;
+		if (url.searchParams.get('_cors') === '1' || url.searchParams.get('proxy') === '1')
+			return false;
 		const isAudio = request.destination === 'audio' || AUDIO_EXT_RE.test(url.pathname);
 		if (!isAudio) return false;
 		return url.origin === self.location.origin || request.mode === 'cors';
@@ -298,6 +323,7 @@ self.addEventListener('activate', (event) => {
 			// pages are unsafe across deploys.
 			await clearAppReady();
 			await Promise.all([caches.delete(PUBLIC_PAGE_CACHE), caches.delete(AUTH_PAGE_CACHE)]);
+			await purgeOpaqueMediaResponses();
 			await loadForceOffline();
 			const keep = new Set([
 				'pages-cache',

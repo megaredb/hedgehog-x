@@ -1635,7 +1635,7 @@
 											target="_blank"
 											rel="noreferrer"
 											title={adminStrings.contentOpenVolumeOnSiteTitle}
-											class="mt-0.5 block truncate text-xs font-semibold hover:underline"
+											class="mt-0.5 block w-fit max-w-full truncate text-xs font-semibold hover:underline"
 											onclick={(event) => event.stopPropagation()}>{volume.title}</a
 										>
 										<p class="mt-1 text-[10px] text-muted-foreground">
