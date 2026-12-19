@@ -380,7 +380,9 @@ function normalizeSupport(value: unknown) {
 			typeof row.boostyCardLabel === 'string'
 				? string(row.boostyCardLabel, 120)
 				: DEFAULT_SUPPORT_SETTINGS.boostyCardLabel,
+		broadcastBoostyEnabled: row.broadcastBoostyEnabled !== false,
 		cards,
+		broadcastCardsEnabled: row.broadcastCardsEnabled !== false,
 		wallets: normalizeWallets(row.wallets, row.tonAddress, row.tonQrUrl),
 		telegramWalletEnabled: row.telegramWalletEnabled === true,
 		telegramWalletAddress: string(row.telegramWalletAddress, 255)

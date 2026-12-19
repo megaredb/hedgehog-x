@@ -10,6 +10,12 @@ export const MEDIA_PROXY_PREFIX = '/api/media/';
 
 let configuredMirrors: SiteMirror[] = structuredClone(DEFAULT_SITE_MIRRORS);
 let mediaProxyEnabled = false;
+let serverHostnameResolver: (() => string | undefined) | null = null;
+
+/** Server-only: resolve the current request hostname without shared mutable state. */
+export function setServerMirrorHostnameResolver(resolver: (() => string | undefined) | null): void {
+	serverHostnameResolver = resolver;
+}
 
 /** Applies mirrors loaded from site settings for the current app session. */
 export function configureMirrors(mirrors: SiteMirror[] | null | undefined): void {
@@ -26,6 +32,56 @@ export function configureMediaProxy(enabled: boolean): void {
 
 export function isMediaProxyEnabled(): boolean {
 	return mediaProxyEnabled;
+}
+
+function hostnameOf(url: string): string | null {
+	try {
+		return new URL(url).hostname.toLowerCase();
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Older builds used a substring host replace. On ru-dev that could turn
+ * `ru-dev-files.hedgehog-inc.one` into the invalid `ru-dev-ru-files...`.
+ * Repair those already-persisted URLs so a browser reload heals them.
+ */
+function repairKnownMirrorHostname(hostname: string): string {
+	const devRu = hostname.match(/^(ru-(?:dev|test)-)ru-files\.(.+)$/i);
+	if (devRu) return `${devRu[1]}files.${devRu[2]}`;
+	if (/^ru-ru-files\./i.test(hostname)) return hostname.replace(/^ru-ru-files\./i, 'ru-files.');
+	return hostname;
+}
+
+function repairedUrl(url: string): string {
+	const hostname = hostnameOf(url);
+	if (!hostname) return url;
+	const fixed = repairKnownMirrorHostname(hostname);
+	if (fixed === hostname) return url;
+	try {
+		const parsed = new URL(url);
+		parsed.hostname = fixed;
+		return parsed.toString();
+	} catch {
+		return url;
+	}
+}
+
+function mirrorForHostname(hostname: string): SiteMirror | undefined {
+	return configuredMirrors.find(
+		(mirror) => mirror.host && mirror.host.toLowerCase() === hostname.toLowerCase()
+	);
+}
+
+function replaceHostname(url: string, hostname: string): string {
+	try {
+		const parsed = new URL(url);
+		parsed.hostname = hostname;
+		return parsed.toString();
+	} catch {
+		return url;
+	}
 }
 
 export function getMirrorOptions(): Array<{
@@ -53,9 +109,16 @@ export function getMirrorOptions(): Array<{
  * Checks if a hostname belongs to a Russian domain or file mirror.
  */
 export function isRuHost(hostnameArg?: string): boolean {
-	const hostname = (
-		hostnameArg ?? (typeof window !== 'undefined' ? window.location.hostname : '')
-	).toLowerCase();
+	let hostname = hostnameArg;
+	if (!hostname) {
+		try {
+			hostname =
+				typeof window !== 'undefined' ? window.location.hostname : serverHostnameResolver?.();
+		} catch {
+			hostname = undefined;
+		}
+	}
+	hostname = (hostname ?? '').toLowerCase();
 	if (!hostname) return false;
 	return (
 		hostname.startsWith('ru.') ||
@@ -182,6 +245,7 @@ export function resolveMediaUrl(
 	preference?: MirrorPreference
 ): string {
 	if (!url) return '';
+	url = repairedUrl(url);
 
 	if (url.startsWith(MEDIA_PROXY_PREFIX) && url.length > MEDIA_PROXY_PREFIX.length) {
 		if (mediaProxyEnabled || url.includes('?')) return url;
@@ -199,11 +263,10 @@ export function resolveMediaUrl(
 	const active = activeMirror(preference);
 	if (!active) return url;
 
-	const source = configuredMirrors
-		.filter((mirror) => mirror.host && url.includes(mirror.host))
-		.sort((a, b) => b.host.length - a.host.length)[0];
+	const sourceHost = hostnameOf(url);
+	const source = sourceHost ? mirrorForHostname(sourceHost) : undefined;
 	if (source && source.host !== active.host) {
-		return url.replace(source.host, active.host);
+		return replaceHostname(url, active.host);
 	}
 	return url;
 }
@@ -216,15 +279,17 @@ export function getFallbackMediaUrl(url: string | null | undefined): string | nu
 	if (!url.startsWith('http://') && !url.startsWith('https://')) {
 		return null;
 	}
+	url = repairedUrl(url);
 
 	const enabled = configuredMirrors.filter((mirror) => mirror.enabled);
-	const source = enabled
-		.filter((mirror) => mirror.host && url.includes(mirror.host))
-		.sort((a, b) => b.host.length - a.host.length)[0];
+	const hostname = hostnameOf(url);
+	const source = hostname
+		? enabled.find((mirror) => mirror.host.toLowerCase() === hostname)
+		: undefined;
 	if (!source) return null;
 	const fallback = enabled.find((mirror) => mirror.host !== source.host);
 	if (!fallback) return null;
-	return url.replace(source.host, fallback.host);
+	return replaceHostname(url, fallback.host);
 }
 
 function toMediaProxyFallbackUrl(url: string): string | null {
@@ -263,10 +328,12 @@ export function getMediaUrlCandidates(
 	const secondary = getFallbackMediaUrl(primary);
 	pushUnique(secondary);
 
-	if (url.startsWith(MEDIA_PROXY_PREFIX)) {
-		pushUnique(url);
-	} else {
-		pushUnique(toMediaProxyFallbackUrl(primary));
+	// /api/media is the site-proxy path. When the admin disabled «Через сайт»,
+	// only CDN mirrors belong in the chain: a 302 from /api/media to a CDN
+	// without CORS would make a fetch candidate fail with a console error.
+	if (mediaProxyEnabled) {
+		if (url.startsWith(MEDIA_PROXY_PREFIX)) pushUnique(url);
+		else pushUnique(toMediaProxyFallbackUrl(primary));
 	}
 
 	return candidates;

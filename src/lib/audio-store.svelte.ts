@@ -103,15 +103,13 @@ class AudioStore {
 					if (isTrack(d.currentTrack)) {
 						this.currentTrack = {
 							...d.currentTrack,
-							broadcastHost: false,
-							url: resolveMediaUrl(d.currentTrack.url)
+							broadcastHost: false
 						};
 					}
 					if (Array.isArray(d.queue)) {
 						this.queue = d.queue.filter(isTrack).map((t: Track) => ({
 							...t,
-							broadcastHost: false,
-							url: resolveMediaUrl(t.url)
+							broadcastHost: false
 						}));
 					}
 					if (d.volume !== undefined) this.volume = d.volume;

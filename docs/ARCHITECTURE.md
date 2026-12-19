@@ -184,17 +184,25 @@ UUID закладки сохраняется при синхронизации, 
 
 ### 5.4. Аудио
 
-Одна загрузка одновременно; при отключённом прокси (`mediaProxyEnabled=false`
-Для hero-картинок `/api/media/home/*` поддерживает `?w=640|960|1440|1920&f=avif|webp`:
+Одна загрузка одновременно. При включённом «Через сайт» (`mediaProxyEnabled=true`)
+URL медиа остаются `/api/media/*` и отдаются same-origin прокси. При выключенном
+(`false`) они резолвятся напрямую в активный CDN-домен, fallback — только по
+включённым зеркалам (активный CDN → резервное зеркало, без `/api/media` — иначе
+302 на CDN без CORS даёт ошибки fetch). Сравнение хоста точное (hostname, не
+substring), а ранее сохранённые `ru-dev-ru-files...`/`ru-ru-files...` чинятся в
+`resolveMediaUrl`. Для SSR hostname берётся из request event (`getRequestEvent`),
+поэтому ru-dev сразу выбирает `ru-dev-files`. При выключенном прокси hero-картинки
+не получают `/api/media?w=` srcset/preload — используются оригиналы напрямую с CDN.
+При включённом прокси `/api/media/home/*` поддерживает `?w=640|960|1440|1920&f=avif|webp`:
 sharp ресайзит и кодирует вариант, результат кэшируется на диске; главная
 отдаёт `<picture>`/`srcset` и preload только первого кадра.
 
-по умолчанию) `/api/media/*` резолвится напрямую в активный CDN-домен с
-цепочкой fallback: активный CDN → резервное зеркало → `/api/media/*`;
-резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
-queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
+Загрузка: резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке,
+статусы queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
-`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты.
+`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
+и включения зеркал в `/admin/content` автосохраняются (requestSubmit после change),
+а успешная запись сразу применяет `configureMirrors/configureMediaProxy` на клиенте.
 
 ### 5.5. Service worker, offline-manifest и page cache
 
@@ -411,7 +419,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 ## 9. Админка
 
-- `/admin` — counts + активные подписчики + recent books.
+- `/admin` — counts + активные подписчики + recent books; «Аудио глав» =
+  `chapters` + `chapter_audio_versions` (текущие и архивные озвучки), лайки =
+  `chapter_likes` + `volume_likes`.
 - `/admin/content` — книги/тома/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
@@ -432,8 +442,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
 - `/admin/site` — about/support/community, переводчики, соцсети, поддержка,
-  feedback URL, media/mirrors, флаги доступа к трансляциям (`broadcastViewAll`,
-  `broadcastCreateAll`).
+  feedback URL, флаги доступа к трансляциям (`broadcastViewAll`,
+  `broadcastCreateAll`). В support-настройках есть свичеры
+  `broadcastBoostyEnabled`/`broadcastCardsEnabled` («Показывать на трансляции»).
 - R2 pipeline: лимиты из `site_settings.uploads` (дефолт 15/500/100/25 МиБ), magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
   При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
@@ -471,6 +482,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   сообщений); page 30.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
+- Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские
+  карты показываются только при включённых общих и broadcast-свичерах; Telegram
+  Wallet и крипто-кошельки — как раньше.
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление ловится status-поллингом 5 с.
 - Offline: чат сохраняется в Dexie `broadcastChats`; downloads

@@ -7,7 +7,6 @@
 	import ImageLightbox from '$lib/components/ui/lightbox/ImageLightbox.svelte';
 	import BookmarkEditorModal from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
 	import { X } from '@lucide/svelte';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
@@ -38,7 +37,6 @@
 	const listeners = $derived(vm.listeners);
 	const participants = $derived(vm.participants);
 	const support = $derived(vm.support);
-	const supportPayment = $derived(vm.supportPayment);
 	const chatError = $derived(vm.chatError);
 	const showLinkHint = $derived(vm.showLinkHint);
 	const pendingLink = $derived(vm.pendingLink);
@@ -81,8 +79,6 @@
 	const newestMessages = $derived(vm.newestMessages);
 	const currentUserId = $derived(vm.currentUserId);
 	const MAX_CHAT = $derived(vm.MAX_CHAT);
-	const openTelegramDonate = vm.openTelegramDonate;
-	const openCryptoDonate = vm.openCryptoDonate;
 	const setMobileTab = vm.setMobileTab;
 	const setDesktopTab = vm.setDesktopTab;
 	const collapseChat = vm.collapseChat;
@@ -265,11 +261,7 @@
 				<div
 					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
 				>
-					<BroadcastDonationMethods
-						{support}
-						onTelegramDonate={openTelegramDonate}
-						onCryptoDonate={openCryptoDonate}
-					/>
+					<BroadcastDonationMethods {support} />
 				</div>
 			{/if}
 
@@ -320,11 +312,7 @@
 					<div
 						class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 max-lg:landscape:flex"
 					>
-						<BroadcastDonationMethods
-							{support}
-							onTelegramDonate={openTelegramDonate}
-							onCryptoDonate={openCryptoDonate}
-						/>
+						<BroadcastDonationMethods {support} />
 					</div>
 				{/if}
 				<BroadcastInfoPanel
@@ -403,11 +391,7 @@
 							>
 							<span class="text-xs font-semibold">Поддержать</span>
 						</div>
-						<BroadcastDonationMethods
-							{support}
-							onTelegramDonate={openTelegramDonate}
-							onCryptoDonate={openCryptoDonate}
-						/>
+						<BroadcastDonationMethods {support} />
 					</div>
 				{:else}
 					<BroadcastChatList
@@ -517,7 +501,6 @@
 		onConfirm={() => void confirmPurgeUser()}
 		onCancel={cancelPurgeUser}
 	/>
-	<SupportCardModal bind:open={vm.supportModalOpen} {...supportPayment} />
 	<BookmarkEditorModal
 		bind:open={vm.bookmarkEditOpen}
 		mode="edit"

@@ -435,7 +435,11 @@ export const GET: RequestHandler = async ({ params, request }) => {
 
 	const forceProxy = url.searchParams.get('proxy') === '1';
 	const mediaSettings = await loadMediaSettings();
-	const directUrl = forceProxy ? null : directMediaUrl(mediaSettings, key);
+	// A cross-origin fetch that follows a 302 needs CORS on the CDN target;
+	// the main CDN doesn't always send it. Serve an explicit fetch here instead
+	// of redirecting (normal <img>/<video> requests remain direct when proxy is off).
+	const corsFetch = request.headers.get('sec-fetch-mode') === 'cors';
+	const directUrl = forceProxy || corsFetch ? null : directMediaUrl(mediaSettings, key);
 	if (directUrl) {
 		if (await isDirectMediaAvailable(directUrl)) throw redirect(302, directUrl);
 		const signedUrl = await getPresignedMediaUrl(key);

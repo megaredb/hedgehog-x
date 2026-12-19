@@ -251,7 +251,9 @@
 		boostyTitle: '',
 		boostyDescription: '',
 		boostyCardLabel: '',
+		broadcastBoostyEnabled: true,
 		cards: [],
+		broadcastCardsEnabled: true,
 		wallets: [],
 		telegramWalletEnabled: false,
 		telegramWalletAddress: ''
@@ -621,7 +623,9 @@
 					boostyTitle: support.boostyTitle,
 					boostyDescription: support.boostyDescription,
 					boostyCardLabel: support.boostyCardLabel,
+					broadcastBoostyEnabled: support.broadcastBoostyEnabled,
 					cards: support.cards,
+					broadcastCardsEnabled: support.broadcastCardsEnabled,
 					wallets: support.wallets,
 					telegramWalletEnabled: support.telegramWalletEnabled,
 					telegramWalletAddress: support.telegramWalletAddress
@@ -1532,13 +1536,22 @@
 												<p class="text-xs text-muted-foreground">{adminStrings.siteBoostyDesc}</p>
 											</div>
 										</div>
-										<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-											{adminStrings.siteShowLabel}
-											<Switch
-												bind:checked={support.boostyEnabled}
-												aria-label={adminStrings.siteShowBoostyAria}
-											/>
-										</label>
+										<div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteShowLabel}
+												<Switch
+													bind:checked={support.boostyEnabled}
+													aria-label={adminStrings.siteShowBoostyAria}
+												/>
+											</label>
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteBroadcastVisibilityLabel}
+												<Switch
+													bind:checked={support.broadcastBoostyEnabled}
+													aria-label={adminStrings.siteBroadcastBoostyAria}
+												/>
+											</label>
+										</div>
 									</div>
 									<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
 										<div>
@@ -1675,7 +1688,7 @@
 								</div>
 
 								<div class="space-y-3">
-									<div class="flex items-center justify-between gap-3">
+									<div class="flex flex-wrap items-center justify-between gap-3">
 										<div class="flex items-center gap-2">
 											<Wallet class="h-4 w-4 text-sky-500" />
 											<div>
@@ -1848,19 +1861,28 @@
 												</p>
 											</div>
 										</div>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											class="gap-1.5"
-											onclick={(event) => {
-												addCard();
-												touchAutosave(event);
-											}}
-										>
-											<Plus class="h-4 w-4" />
-											{adminStrings.siteAddCardBtn}
-										</Button>
+										<div class="flex flex-wrap items-center gap-3">
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteBroadcastVisibilityLabel}
+												<Switch
+													bind:checked={support.broadcastCardsEnabled}
+													aria-label={adminStrings.siteBroadcastCardsAria}
+												/>
+											</label>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												class="gap-1.5"
+												onclick={(event) => {
+													addCard();
+													touchAutosave(event);
+												}}
+											>
+												<Plus class="h-4 w-4" />
+												{adminStrings.siteAddCardBtn}
+											</Button>
+										</div>
 									</div>
 
 									{#if support.cards.length === 0}

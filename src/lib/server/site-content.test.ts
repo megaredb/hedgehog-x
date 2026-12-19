@@ -68,6 +68,18 @@ describe('site content normalization', () => {
 		assert.equal(data.support?.boostyCardLabel, '');
 	});
 
+	it('keeps the broadcast donation visibility switches', () => {
+		const defaults = normalizeSitePageData('support', { support: {} });
+		assert.equal(defaults.support?.broadcastBoostyEnabled, true);
+		assert.equal(defaults.support?.broadcastCardsEnabled, true);
+
+		const hidden = normalizeSitePageData('support', {
+			support: { broadcastBoostyEnabled: false, broadcastCardsEnabled: false }
+		});
+		assert.equal(hidden.support?.broadcastBoostyEnabled, false);
+		assert.equal(hidden.support?.broadcastCardsEnabled, false);
+	});
+
 	it('uses legacy URL fallback for old author/translator records', () => {
 		const links = normalizeSocialLinks([], 'https://github.com/legacy');
 		assert.deepEqual(links, [{ enabled: true, type: 'github', url: 'https://github.com/legacy' }]);
