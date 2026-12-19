@@ -12,6 +12,7 @@
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
 	import { Button } from '$lib/components/ui/button';
+	import { Loader2 } from '@lucide/svelte';
 	// Overlays are not part of the first screen: load them after hydration so
 	// their chunks stay off the critical path (same pattern as GlobalPlayer).
 	let ValueChangeOverlay = $state<Component<{ supervisedValues: (string | number)[] }> | null>(
@@ -25,6 +26,8 @@
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
+	import { resolveUmamiHosts } from '$lib/utils/umami';
+	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import { AUTH_PAGE_CACHE, cachePage, markPageAppReady } from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
@@ -44,6 +47,8 @@
 
 	let { data, children } = $props();
 	let updateReady = $state(false);
+	let isUpdating = $state(false);
+	let updateFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 	let GlobalPlayer = $state<Component | null>(null);
 	let playerImportStarted = false;
 
@@ -57,12 +62,28 @@
 	});
 
 	async function applyUpdate() {
-		const registration = await navigator.serviceWorker?.getRegistration();
-		if (!registration?.waiting) {
+		if (isUpdating) return;
+		isUpdating = true;
+		const reloadNow = () => {
+			if (updateFallbackTimer) {
+				clearTimeout(updateFallbackTimer);
+				updateFallbackTimer = null;
+			}
 			window.location.reload();
-			return;
+		};
+		// Ensure the UI never stays stuck if controllerchange does not fire
+		// (e.g. another tab already activated the waiting worker).
+		updateFallbackTimer = setTimeout(reloadNow, 5000);
+		try {
+			const registration = await navigator.serviceWorker?.getRegistration();
+			if (!registration?.waiting) {
+				reloadNow();
+				return;
+			}
+			registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+		} catch {
+			reloadNow();
 		}
-		registration.waiting.postMessage({ type: 'SKIP_WAITING' });
 	}
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
@@ -124,8 +145,50 @@
 	});
 
 	const umamiWebsiteId = env.PUBLIC_UMAMI_WEBSITE_ID || import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
-	const umamiHost =
-		env.PUBLIC_UMAMI_HOST || import.meta.env.PUBLIC_UMAMI_HOST || 'https://cloud.umami.is';
+	const umamiPrimaryHost = env.PUBLIC_UMAMI_HOST || import.meta.env.PUBLIC_UMAMI_HOST;
+	const umamiRuHost = env.PUBLIC_UMAMI_HOST_RU || import.meta.env.PUBLIC_UMAMI_HOST_RU;
+	let umamiInjected = false;
+
+	function loadUmamiScript(): void {
+		if (!browser || umamiInjected || !umamiWebsiteId) return;
+		if (!navigator.onLine || forceOffline.enabled) return;
+		if (document.querySelector('script[data-hedgehog-umami]')) {
+			umamiInjected = true;
+			return;
+		}
+		const { primary, fallback } = resolveUmamiHosts({
+			primaryHost: umamiPrimaryHost,
+			ruHost: umamiRuHost,
+			hostname: window.location.hostname
+		});
+		umamiInjected = true;
+
+		const inject = (host: string, allowFallback: boolean) => {
+			const script = document.createElement('script');
+			script.defer = true;
+			script.async = true;
+			script.src = `${host}/script.js`;
+			script.dataset.websiteId = umamiWebsiteId;
+			script.dataset.hedgehogUmami = host;
+			if (allowFallback && fallback) {
+				script.addEventListener(
+					'error',
+					() => {
+						if (!navigator.onLine || forceOffline.enabled) {
+							umamiInjected = false;
+							return;
+						}
+						script.remove();
+						inject(fallback, false);
+					},
+					{ once: true }
+				);
+			}
+			document.head.appendChild(script);
+		};
+
+		inject(primary, true);
+	}
 
 	let systemPrefersDark = $state(true);
 	const themeColor = $derived(
@@ -135,8 +198,8 @@
 	);
 	let displayVolume = $derived(`${Math.round(audioStore.volume * 100)}%`);
 	let displayRate = $derived(`${Math.round(audioStore.playbackRate * 100)}%`);
-	let isOnline = $state(true);
-	let serverReachable = $state(true);
+	let isOnline = $state(browser ? navigator.onLine : true);
+	let serverReachable = $state(browser ? navigator.onLine && !forceOffline.enabled : true);
 	let isPwaStandalone = $state(false);
 	// Warm the whole offline cache only in the installed app, unless an admin
 	// opted every visitor in from /admin/site?tab=settings.
@@ -261,6 +324,19 @@
 		};
 	});
 
+	// Prevent SvelteKit hover preloading (__data.json) while offline so hovering
+	// links on cached pages does not trigger failing network requests.
+	$effect(() => {
+		if (!browser) return;
+		document.body.dataset.sveltekitPreloadData =
+			isOnline && serverReachable && !forceOffline.enabled ? 'hover' : 'off';
+	});
+
+	$effect(() => {
+		if (!browser) return;
+		if (isOnline && !forceOffline.enabled) loadUmamiScript();
+	});
+
 	// SvelteKit still routes clicks through its client router even when the
 	// network is gone. Force a document navigation so the service worker can
 	// serve the cached page instead of leaving the current screen frozen.
@@ -301,9 +377,17 @@
 		const onImageError = (event: Event) => {
 			const image = event.target;
 			if (!(image instanceof HTMLImageElement)) return;
-			if (!image.dataset.failedSrc) image.dataset.failedSrc = image.currentSrc || image.src;
+			if (image.hasAttribute('data-managed-fallback')) return;
+			const failedUrl = image.currentSrc || image.getAttribute('src') || image.src;
+			if (!image.dataset.failedSrc) image.dataset.failedSrc = failedUrl;
 			image.style.visibility = 'hidden';
 			image.setAttribute('aria-hidden', 'true');
+			reportUnavailableMedia({
+				kind: 'image',
+				originalUrl: image.getAttribute('src') || failedUrl,
+				attemptedUrls: failedUrl ? [failedUrl] : undefined,
+				reason: 'Ошибка загрузки изображения на странице'
+			});
 		};
 		const onImageLoad = (event: Event) => {
 			const image = event.target;
@@ -353,7 +437,7 @@
 	});
 
 	const session = useSession(() => data.ssrUser);
-	let authCacheUserId: string | null = null;
+	let authCacheUserId: string | null = untrack(() => data.ssrUser?.id ?? null);
 
 	$effect(() => {
 		const userId = session.user?.id ?? null;
@@ -363,14 +447,20 @@
 		}
 		if (authCacheUserId === userId) return;
 		authCacheUserId = userId;
+		// Never wipe offline auth-page cache or force a network invalidateAll()
+		// while offline: a failed __data.json request causes SvelteKit to fall back
+		// to a full document reload, looping endlessly on cached offline pages.
+		if (!navigator.onLine || forceOffline.enabled) return;
 		// A guest Premium page may have been cached before OAuth. Drop auth-page
 		// HTML on login so the next navigation renders the authenticated version.
 		if (typeof caches !== 'undefined') {
 			void caches.delete(AUTH_PAGE_CACHE).catch(() => {});
 		}
 		// If an old service worker served a cached guest page, refresh the load
-		// data so the current route renders its authenticated branch.
-		void invalidateAll();
+		// data only when SSR did not already render this user's authenticated state.
+		if (untrack(() => data.ssrUser?.id ?? null) !== userId) {
+			void invalidateAll();
+		}
 	});
 
 	function isProtectedPath(pathname: string): boolean {
@@ -402,7 +492,7 @@
 
 		let cancelled = false;
 		const checkStillExists = async () => {
-			if (cancelled) return;
+			if (cancelled || !navigator.onLine || forceOffline.enabled) return;
 			const deleted = await broadcastWasDeleted(String(broadcastId));
 			if (!cancelled && deleted) await audioStore.removeBroadcast(String(broadcastId));
 		};
@@ -429,7 +519,7 @@
 			}
 		};
 		const sendHeartbeat = async () => {
-			if (stopped) return;
+			if (stopped || !navigator.onLine || forceOffline.enabled) return;
 			try {
 				const res = await fetch(`/api/broadcasts/${broadcastId}/heartbeat`, { method: 'POST' });
 				if (stopped) return;
@@ -471,6 +561,7 @@
 			lastSyncedUserId = null;
 			return;
 		}
+		if (!isOnline || forceOffline.enabled) return;
 		if (lastSyncedUserId === userId) return;
 
 		lastSyncedUserId = userId;
@@ -626,34 +717,63 @@
 		return () => window.clearTimeout(timer);
 	});
 
-	onMount(async () => {
-		await runLegacyBrowserCleanup().catch(() => {});
-		if (pwaInfo && 'serviceWorker' in navigator) {
-			try {
-				const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
-				const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
-				log.debug('Service Worker registered successfully:', registration);
-				void registration.update();
+	let swRegistered = false;
+	let swControllerListenerAttached = false;
 
-				// A new worker waits instead of taking over a live page. Offer the
-				// update only when this is an update (a controller already exists).
-				const offerIfWaiting = () => {
-					if (registration.waiting && navigator.serviceWorker.controller) updateReady = true;
-				};
-				offerIfWaiting();
-				registration.addEventListener('updatefound', () => {
-					const worker = registration.installing;
-					worker?.addEventListener('statechange', () => {
-						if (worker.state === 'installed') offerIfWaiting();
-					});
+	async function registerServiceWorker(): Promise<void> {
+		if (!browser || !pwaInfo || !('serviceWorker' in navigator)) return;
+		if (!swControllerListenerAttached) {
+			swControllerListenerAttached = true;
+			navigator.serviceWorker.addEventListener('controllerchange', () => {
+				if (updateReady || isUpdating) {
+					if (updateFallbackTimer) {
+						clearTimeout(updateFallbackTimer);
+						updateFallbackTimer = null;
+					}
+					window.location.reload();
+				}
+			});
+		}
+		if (swRegistered || !navigator.onLine || forceOffline.enabled) return;
+		swRegistered = true;
+		try {
+			const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
+			const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+			log.debug('Service Worker registered successfully:', registration);
+			void registration.update();
+
+			// A new worker waits instead of taking over a live page. Offer the
+			// update only when this is an update (a controller already exists).
+			const offerIfWaiting = () => {
+				if (registration.waiting && navigator.serviceWorker.controller) updateReady = true;
+			};
+			offerIfWaiting();
+			registration.addEventListener('updatefound', () => {
+				const worker = registration.installing;
+				worker?.addEventListener('statechange', () => {
+					if (worker.state === 'installed') offerIfWaiting();
 				});
-				navigator.serviceWorker.addEventListener('controllerchange', () => {
-					if (updateReady) window.location.reload();
-				});
-			} catch (error) {
+			});
+		} catch (error) {
+			swRegistered = false;
+			if (!navigator.onLine || forceOffline.enabled) {
+				log.debug('Service Worker registration deferred while offline');
+			} else {
 				log.error('Service Worker registration error:', error);
 			}
 		}
+	}
+
+	$effect(() => {
+		if (!browser) return;
+		if (isOnline && !forceOffline.enabled && !swRegistered) {
+			void registerServiceWorker();
+		}
+	});
+
+	onMount(async () => {
+		await runLegacyBrowserCleanup().catch(() => {});
+		await registerServiceWorker();
 	});
 </script>
 
@@ -673,13 +793,6 @@
 	{/if}
 	{#if pwaInfo?.webManifest?.href}
 		<link rel="manifest" href={pwaInfo.webManifest.href} />
-	{/if}
-	{#if umamiWebsiteId}
-		<script
-			defer
-			src="{umamiHost.replace(/\/+$/, '')}/script.js"
-			data-website-id={umamiWebsiteId}
-		></script>
 	{/if}
 </svelte:head>
 
@@ -804,20 +917,32 @@
 					<div
 						class="fixed right-3 bottom-20 z-120 flex max-w-[min(92vw,360px)] items-start gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-lg backdrop-blur"
 						role="status"
+						aria-busy={isUpdating}
 					>
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-medium">{strings.layout.updateAvailableTitle}</p>
 							<p class="mt-0.5 text-xs text-muted-foreground">
-								{strings.layout.updateAvailableDesc}
+								{isUpdating
+									? strings.layout.updateApplyingDesc
+									: strings.layout.updateAvailableDesc}
 							</p>
 						</div>
-						<Button size="sm" onclick={applyUpdate}>{strings.layout.updateAvailableBtn}</Button>
-						<button
-							type="button"
-							class="text-muted-foreground hover:text-foreground"
-							aria-label={strings.layout.remindLaterAria}
-							onclick={() => (updateReady = false)}>×</button
-						>
+						<Button size="sm" disabled={isUpdating} onclick={applyUpdate}>
+							{#if isUpdating}
+								<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+								{strings.layout.updateApplyingBtn}
+							{:else}
+								{strings.layout.updateAvailableBtn}
+							{/if}
+						</Button>
+						{#if !isUpdating}
+							<button
+								type="button"
+								class="text-muted-foreground hover:text-foreground"
+								aria-label={strings.layout.remindLaterAria}
+								onclick={() => (updateReady = false)}>×</button
+							>
+						{/if}
 					</div>
 				{/if}
 				{#if GuestDataAdoptionModal}<GuestDataAdoptionModal />{/if}

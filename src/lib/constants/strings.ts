@@ -38,6 +38,8 @@ export const strings = {
 		updateAvailableTitle: 'Доступна новая версия',
 		updateAvailableDesc: 'Обновите приложение, чтобы получить исправления.',
 		updateAvailableBtn: 'Обновить',
+		updateApplyingDesc: 'Применяем обновление и перезагружаем страницу…',
+		updateApplyingBtn: 'Обновление…',
 		remindLaterAria: 'Напомнить позже',
 		etaLessThanMinute: 'меньше минуты',
 		etaMinutes: (minutes: number, seconds: number) => `~${minutes} мин ${seconds} с`,

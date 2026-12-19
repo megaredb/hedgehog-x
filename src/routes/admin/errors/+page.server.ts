@@ -9,7 +9,7 @@ import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { PageServerLoad } from './$types';
 
 const PAGE_SIZE = 25;
-const VALID_SOURCES = new Set(['all', 'server', 'client']);
+const VALID_SOURCES = new Set(['all', 'server', 'client', 'media']);
 const VALID_STATUSES = new Set(['open', 'resolved', 'all']);
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const status = VALID_STATUSES.has(rawStatus) ? rawStatus : 'open';
 
 	const conditions: SQL[] = [];
-	if (source === 'server' || source === 'client') {
+	if (source === 'server' || source === 'client' || source === 'media') {
 		conditions.push(eq(appErrorLogs.source, source));
 	}
 	if (status === 'open') {
@@ -31,20 +31,30 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 	const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-	const [[filteredCountRow], [openRow], [serverOpenRow], [clientOpenRow], [resolvedRow]] =
-		await Promise.all([
-			db.select({ count: count() }).from(appErrorLogs).where(where),
-			db.select({ count: count() }).from(appErrorLogs).where(isNull(appErrorLogs.resolvedAt)),
-			db
-				.select({ count: count() })
-				.from(appErrorLogs)
-				.where(and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'server'))),
-			db
-				.select({ count: count() })
-				.from(appErrorLogs)
-				.where(and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'client'))),
-			db.select({ count: count() }).from(appErrorLogs).where(isNotNull(appErrorLogs.resolvedAt))
-		]);
+	const [
+		[filteredCountRow],
+		[openRow],
+		[serverOpenRow],
+		[clientOpenRow],
+		[mediaOpenRow],
+		[resolvedRow]
+	] = await Promise.all([
+		db.select({ count: count() }).from(appErrorLogs).where(where),
+		db.select({ count: count() }).from(appErrorLogs).where(isNull(appErrorLogs.resolvedAt)),
+		db
+			.select({ count: count() })
+			.from(appErrorLogs)
+			.where(and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'server'))),
+		db
+			.select({ count: count() })
+			.from(appErrorLogs)
+			.where(and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'client'))),
+		db
+			.select({ count: count() })
+			.from(appErrorLogs)
+			.where(and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'media'))),
+		db.select({ count: count() }).from(appErrorLogs).where(isNotNull(appErrorLogs.resolvedAt))
+	]);
 
 	const totalItems = Number(filteredCountRow?.count ?? 0);
 	const currentPage = clampPage(Number(url.searchParams.get('page') ?? 1), totalItems, PAGE_SIZE);
@@ -90,6 +100,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			open: Number(openRow?.count ?? 0),
 			serverOpen: Number(serverOpenRow?.count ?? 0),
 			clientOpen: Number(clientOpenRow?.count ?? 0),
+			mediaOpen: Number(mediaOpenRow?.count ?? 0),
 			resolved: Number(resolvedRow?.count ?? 0)
 		},
 		isFullAdmin: locals.user?.role === 'admin'

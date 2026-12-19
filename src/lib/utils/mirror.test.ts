@@ -14,6 +14,7 @@ import {
 	setServerMirrorHostnameResolver,
 	configureMediaProxy,
 	getMediaUrlCandidates,
+	getImageUrlCandidates,
 	getPairedMirrorHostname,
 	getPairedMirrorUrl
 } from './mirror';
@@ -337,6 +338,16 @@ describe('/api/media direct CDN resolution and fallback chain', () => {
 		]);
 	});
 
+	it('includes /api/media proxy fallback for <img> elements even when mediaProxyEnabled is false', () => {
+		// @ts-expect-error test mock
+		globalThis.window = { location: { hostname: 'hedgehog-inc.one' } };
+		assert.deepEqual(getImageUrlCandidates('/api/media/library/ill1.webp', 'auto'), [
+			`https://${PRIMARY_CDN_HOST}/library/ill1.webp`,
+			`https://${RU_CDN_HOST}/library/ill1.webp`,
+			'/api/media/library/ill1.webp'
+		]);
+	});
+
 	it('does not corrupt the dev RU mirror host through a substring match', () => {
 		// @ts-expect-error test mock
 		globalThis.window = { location: { hostname: 'ru-dev.hedgehog-inc.one' } };
@@ -376,14 +387,21 @@ describe('/api/media direct CDN resolution and fallback chain', () => {
 });
 
 describe('RU hostnames and paired web mirror switching', () => {
-	it('recognizes ru-dev, ru-test, and ru.localhost as RU hosts', () => {
+	it('recognizes both hyphenated and dotted RU hosts', () => {
 		assert.equal(isRuHost('ru-dev.hedgehog-inc.one'), true);
 		assert.equal(isRuHost('ru-test.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru.dev.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru.test.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru.files.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru.umami.hedgehog-inc.one'), true);
+		assert.equal(isRuHost('ru-umami.hedgehog-inc.one'), true);
 		assert.equal(isRuHost('ru.hedgehog-inc.localhost'), true);
 		assert.equal(isRuHost('ru-dev.hedgehog-inc.localhost'), true);
 		assert.equal(isRuHost('ru-test.hedgehog-inc.localhost'), true);
 		assert.equal(isRuHost('dev.hedgehog-inc.one'), false);
 		assert.equal(isRuHost('hedgehog-inc.one'), false);
+		assert.equal(getPairedMirrorHostname('ru.dev.hedgehog-inc.one'), 'dev.hedgehog-inc.one');
+		assert.equal(getPairedMirrorHostname('ru.test.hedgehog-inc.one'), 'test.hedgehog-inc.one');
 	});
 
 	it('uses the request-scoped hostname on SSR when window is unavailable', () => {

@@ -3,6 +3,7 @@
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
+	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { cacheVideoForOffline } from '$lib/client/page-cache';
 	import { showcasePreloadHref, showcaseSrcset } from '$lib/client/showcase-image';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -102,6 +103,14 @@
 		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
 		if (next < candidates.length) {
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
+		} else {
+			reportUnavailableMedia({
+				kind: 'video',
+				originalUrl: book.bgVideo,
+				attemptedUrls: candidates,
+				reason: 'Фоновое видео недоступно по всем зеркалам'
+			});
+			return;
 		}
 		readyVideoIds = { ...readyVideoIds, [book.id]: false };
 		playingVideoIds = { ...playingVideoIds, [book.id]: false };

@@ -74,6 +74,11 @@ function mirrorForHostname(hostname: string): SiteMirror | undefined {
 	);
 }
 
+/** Returns true when `hostname` matches any configured media mirror host. */
+export function isKnownMirrorHost(hostname: string): boolean {
+	return Boolean(hostname && mirrorForHostname(hostname));
+}
+
 function replaceHostname(url: string, hostname: string): string {
 	try {
 		const parsed = new URL(url);
@@ -123,6 +128,7 @@ export function isRuHost(hostnameArg?: string): boolean {
 	return (
 		hostname.startsWith('ru.') ||
 		hostname.startsWith('ru-') ||
+		hostname.includes('.ru.') ||
 		hostname.includes('ru-files') ||
 		hostname.endsWith('.ru')
 	);
@@ -314,7 +320,8 @@ function toMediaProxyFallbackUrl(url: string): string | null {
  */
 export function getMediaUrlCandidates(
 	url: string | null | undefined,
-	preference?: MirrorPreference
+	preference?: MirrorPreference,
+	options?: { allowProxyFallback?: boolean }
 ): string[] {
 	if (!url) return [];
 	const candidates: string[] = [];
@@ -329,12 +336,24 @@ export function getMediaUrlCandidates(
 	pushUnique(secondary);
 
 	// /api/media is the site-proxy path. When the admin disabled «Через сайт»,
-	// only CDN mirrors belong in the chain: a 302 from /api/media to a CDN
-	// without CORS would make a fetch candidate fail with a console error.
-	if (mediaProxyEnabled) {
+	// CORS fetch() callers keep only CDN mirrors (a 302 to a CDN without CORS
+	// fails fetch). HTML <img> elements follow 302 redirects without CORS, so
+	// allowProxyFallback lets images fall back to /api/media (local/signed R2).
+	if (mediaProxyEnabled || options?.allowProxyFallback) {
 		if (url.startsWith(MEDIA_PROXY_PREFIX)) pushUnique(url);
 		else pushUnique(toMediaProxyFallbackUrl(primary));
 	}
 
 	return candidates;
+}
+
+/**
+ * Builds an ordered fallback chain for HTML `<img>` elements:
+ * active CDN mirror -> secondary CDN mirror -> `/api/media/...` server fallback.
+ */
+export function getImageUrlCandidates(
+	url: string | null | undefined,
+	preference?: MirrorPreference
+): string[] {
+	return getMediaUrlCandidates(url, preference, { allowProxyFallback: true });
 }

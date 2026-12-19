@@ -4,9 +4,6 @@ const STORAGE_KEY = 'hedgehog:force-offline';
 const CACHE_NAME = 'offline-meta';
 const CACHE_KEY = '/__force-offline';
 
-let enabled = $state(false);
-let initialized = false;
-
 function readStored(): boolean {
 	if (!browser) return false;
 	try {
@@ -15,6 +12,9 @@ function readStored(): boolean {
 		return false;
 	}
 }
+
+let enabled = $state(readStored());
+let initialized = false;
 
 async function writeCache(value: boolean): Promise<void> {
 	if (typeof caches === 'undefined') return;

@@ -11,7 +11,7 @@
 | prod  | `hedgehog-inc.one`      | `ru.hedgehog-inc.one`      | `files.hedgehog-inc.one`      | `ru-files.hedgehog-inc.one`      | `hedgehog`                  | `false`             |
 
 - Во всех средах `BETTER_AUTH_COOKIE_DOMAIN=.hedgehog-inc.one` — общий токен работает между парой Main ↔ RU, а уникальный `BETTER_AUTH_COOKIE_PREFIX` гарантирует, что вход в dev/test не перезаписывает prod-сессию (и наоборот).
-- На одноуровневых доменах (`ru-dev`, `ru-test`, `ru-dev-files`, `ru-test-files`) достаточно одного wildcard-сертификата `*.hedgehog-inc.one`.
+- На одноуровневых доменах (`ru-dev`, `ru-test`, `ru-dev-files`, `ru-test-files`, `ru-umami`) достаточно одного wildcard-сертификата `*.hedgehog-inc.one`. Для зеркала Umami задайте `PUBLIC_UMAMI_HOST_RU` (поддерживается и `ru-umami.*`, и `ru.umami.*`).
 
 ## Настройка в Dokploy / Coolify
 

@@ -43,3 +43,30 @@ test('deduplicates similar errors into identical fingerprints across variable ID
 
 	assert.equal(normalizeErrorLogInput({ source: 'client', message: '   ' }), null);
 });
+
+test('media error fingerprints aggregate by file URL across routes and preserve filename digits', () => {
+	const sameFileRouteA = buildErrorFingerprint({
+		source: 'media',
+		route: '/books/overlord/overlord_vol_1',
+		url: '/api/media/library/1765432109876-a.webp',
+		status: null,
+		message: 'Недоступен файл (изображение): /api/media/library/1765432109876-a.webp'
+	});
+	const sameFileRouteB = buildErrorFingerprint({
+		source: 'media',
+		route: '/',
+		url: '/api/media/library/1765432109876-a.webp',
+		status: 404,
+		message: 'Файл не найден на сервере: /api/media/library/1765432109876-a.webp'
+	});
+	const differentTimestampFile = buildErrorFingerprint({
+		source: 'media',
+		route: '/',
+		url: '/api/media/library/1765432999999-a.webp',
+		status: 404,
+		message: 'Файл не найден на сервере: /api/media/library/1765432999999-a.webp'
+	});
+
+	assert.equal(sameFileRouteA, sameFileRouteB);
+	assert.notEqual(sameFileRouteA, differentTimestampFile);
+});

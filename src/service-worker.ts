@@ -77,19 +77,24 @@ declare let self: ServiceWorkerGlobalScope;
 const offlineDocument = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Страница не сохранена | Hedgehog X</title><style>body{font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#09090b;color:#fafafa;text-align:center;padding:1.5rem}a{color:#09090b;background:#fafafa;text-decoration:none;margin-top:1.5rem;padding:.75rem 1.25rem;border-radius:.75rem;font-weight:600}p{color:#a1a1aa;max-width:420px;line-height:1.6}</style></head><body><h2>Страница не сохранена</h2><p>Эта страница ещё не загружена для офлайна. Откройте настройки и сохраните данные PWA — после этого она будет доступна без сети.</p><a id="offline-settings-link" href="/settings">Открыть настройки</a><script>(function(){var link=document.getElementById('offline-settings-link');link.addEventListener('click',function(event){event.preventDefault();(async function(){try{localStorage.setItem('hedgehog:force-offline','0');}catch(e){}try{var cache=await caches.open('offline-meta');await cache.put('/__force-offline',new Response('false'));}catch(e){}try{if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'SET_FORCE_OFFLINE',value:false});}catch(e){}await new Promise(function(resolve){setTimeout(resolve,100);});location.href='/settings';})();});})();</script></body></html>`;
 
 async function purgeOpaqueMediaResponses(): Promise<void> {
-	for (const cacheName of ['image-cache', 'video-cache-v2', 'audio-cache']) {
-		try {
-			const cache = await caches.open(cacheName);
-			for (const request of await cache.keys()) {
-				const response = await cache.match(request);
-				// Opaque CDN responses hide Content-Length and Chrome charges ~7 MB
-				// of quota per entry. Media warm-up now goes through the media proxy.
-				if (response?.type === 'opaque') await cache.delete(request);
+	await Promise.all(
+		['image-cache', 'video-cache-v2', 'audio-cache'].map(async (cacheName) => {
+			try {
+				const cache = await caches.open(cacheName);
+				const requests = await cache.keys();
+				await Promise.all(
+					requests.map(async (request) => {
+						const response = await cache.match(request);
+						// Opaque CDN responses hide Content-Length and Chrome charges ~7 MB
+						// of quota per entry. Media warm-up now goes through the media proxy.
+						if (response?.type === 'opaque') await cache.delete(request);
+					})
+				);
+			} catch {
+				// Cache Storage can be unavailable in private mode.
 			}
-		} catch {
-			// Cache Storage can be unavailable in private mode.
-		}
-	}
+		})
+	);
 }
 
 // Forced offline mode plugin for Workbox routes: cached assets stay readable
@@ -320,13 +325,14 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
-			await self.clients.claim();
 			// A new build changes chunk URLs, so old readiness markers and cached HTML
 			// pages are unsafe across deploys.
-			await clearAppReady();
-			await Promise.all([caches.delete(PUBLIC_PAGE_CACHE), caches.delete(AUTH_PAGE_CACHE)]);
-			await purgeOpaqueMediaResponses();
-			await loadForceOffline();
+			await Promise.all([
+				clearAppReady(),
+				caches.delete(PUBLIC_PAGE_CACHE),
+				caches.delete(AUTH_PAGE_CACHE),
+				loadForceOffline()
+			]);
 			const keep = new Set([
 				'pages-cache',
 				'pages-auth-cache',
@@ -336,9 +342,12 @@ self.addEventListener('activate', (event) => {
 				'audio-cache',
 				'offline-meta'
 			]);
-			for (const key of await caches.keys()) {
-				if (!keep.has(key)) await caches.delete(key);
-			}
+			const keys = await caches.keys();
+			await Promise.all(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)));
+			await self.clients.claim();
+			// Opaque media sweep can inspect hundreds of entries; run asynchronously
+			// so SW activation and controllerchange do not stall the update button.
+			void purgeOpaqueMediaResponses();
 		})()
 	);
 });

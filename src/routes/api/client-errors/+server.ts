@@ -44,13 +44,21 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 		return json({ error: 'Invalid JSON' }, { status: 400 });
 	}
 
+	const source = payload.source === 'media' ? 'media' : 'client';
+	const allowedMediaMethods = new Set(['IMAGE', 'AUDIO', 'VIDEO', 'FILE']);
+	const rawMethod =
+		typeof payload.method === 'string' ? payload.method.trim().toUpperCase() : undefined;
+	const method =
+		source === 'media' && rawMethod && allowedMediaMethods.has(rawMethod) ? rawMethod : undefined;
+
 	await recordAppError({
-		source: 'client',
+		source,
 		level: payload.level === 'warn' ? 'warn' : 'error',
 		message: payload.message,
 		stack: payload.stack,
 		route: payload.route,
 		url: payload.url,
+		method,
 		status: payload.status,
 		userId: locals.user?.id ?? null,
 		userAgent: request.headers.get('user-agent')

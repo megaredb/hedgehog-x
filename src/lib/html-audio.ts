@@ -30,12 +30,15 @@ export type Track = {
 	broadcastPlaybackUpdatedAt?: number | null;
 	/** Whether the host playback is currently playing. */
 	broadcastPlaybackPlaying?: boolean;
+	/** Whether broadcast spoilers (illustrations & future moments) are hidden. */
+	broadcastSpoilersHidden?: boolean;
 	[key: string]: unknown;
 };
 
 import { createLogger } from './logger';
 import { opfsAudioFileName } from './audio-version';
 import { getMediaUrlCandidates } from './utils/mirror';
+import { reportUnavailableMedia } from './client/media-error-reporter';
 const log = createLogger('Audio');
 
 type LoadParams = {
@@ -513,7 +516,15 @@ class HtmlAudio {
 				}
 			}
 
-			if (lastError) throw lastError;
+			if (lastError) {
+				reportUnavailableMedia({
+					kind: 'audio',
+					originalUrl: url,
+					attemptedUrls: attempts.map((a) => a.url),
+					reason: lastError instanceof Error ? lastError.message : String(lastError)
+				});
+				throw lastError;
+			}
 		} catch (error) {
 			if (seq !== this.loadSeq) return;
 			log.error('Ошибка в процессе загрузки аудио:', error);

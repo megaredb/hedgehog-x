@@ -43,6 +43,7 @@
 	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { formatLocalDateTime } from '$lib/utils/time';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
@@ -80,6 +81,7 @@
 	);
 
 	async function refreshActiveBroadcast() {
+		if (!browser || !navigator.onLine || forceOffline.enabled) return;
 		try {
 			const res = await fetch('/api/broadcasts/active', { cache: 'no-store' });
 			if (!res.ok) return;
@@ -146,6 +148,7 @@
 	onMount(() => {
 		const syncOnline = () => {
 			isOnline = navigator.onLine;
+			if (navigator.onLine && !forceOffline.enabled) void refreshActiveBroadcast();
 		};
 		syncOnline();
 		window.addEventListener('online', syncOnline);

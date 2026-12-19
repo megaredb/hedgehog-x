@@ -3,6 +3,17 @@ import type { HandleClientError } from '@sveltejs/kit';
 const reportedFingerprints = new Set<string>();
 const MAX_REPORTED_PER_SESSION = 25;
 
+function isClientOffline(): boolean {
+	if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+	try {
+		return (
+			typeof localStorage !== 'undefined' && localStorage.getItem('hedgehog:force-offline') === '1'
+		);
+	} catch {
+		return false;
+	}
+}
+
 function reportClientError(payload: {
 	message: string;
 	stack?: string | null;
@@ -10,7 +21,7 @@ function reportClientError(payload: {
 	url?: string | null;
 	status?: number | null;
 }): void {
-	if (typeof window === 'undefined' || !payload.message.trim()) return;
+	if (typeof window === 'undefined' || !payload.message.trim() || isClientOffline()) return;
 	const key = `${payload.route ?? ''}|${payload.status ?? ''}|${payload.message.slice(0, 120)}`;
 	if (reportedFingerprints.has(key) || reportedFingerprints.size >= MAX_REPORTED_PER_SESSION) {
 		return;
