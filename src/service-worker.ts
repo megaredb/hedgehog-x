@@ -312,7 +312,9 @@ self.addEventListener('install', () => {
 self.addEventListener('message', (event) => {
 	if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 	if (event.data && event.data.type === 'SET_FORCE_OFFLINE') {
-		event.waitUntil(setForceOffline(event.data.value === true));
+		event.waitUntil(
+			setForceOffline(event.data.value === true).then(() => event.ports?.[0]?.postMessage(true))
+		);
 	}
 });
 self.addEventListener('activate', (event) => {

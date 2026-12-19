@@ -249,55 +249,105 @@
 		}
 	}
 
+	let isForceOfflinePending = $state(false);
+	let forceOfflineSetupAbort: AbortController | null = null;
+
 	async function handleForceOfflineChange(enabled: boolean) {
-		if (enabled) {
-			// Keep /settings available offline: it is the only place where the
-			// forced mode can be switched off after a reload.
+		if (isForceOfflinePending) return;
+
+		if (!enabled) {
+			await forceOffline.set(false);
+			isOnline = navigator.onLine;
+			showToast(strings.settings.toastForceOfflineOff);
+			return;
+		}
+
+		// Keep /settings available offline: its cached HTML must only become
+		// app-ready after every chunk it references is in Cache Storage. Otherwise
+		// SvelteKit fails to load a chunk in forced mode and reloads in a loop.
+		const controller = new AbortController();
+		forceOfflineSetupAbort = controller;
+		isForceOfflinePending = true;
+		const onPageHide = () => controller.abort();
+		window.addEventListener('pagehide', onPageHide, { once: true });
+
+		try {
 			try {
 				const response = await fetch('/settings', {
 					headers: { accept: 'text/html' },
 					credentials: 'same-origin',
-					cache: 'no-store'
+					cache: 'no-store',
+					signal: controller.signal
 				});
 				if (
 					response.ok &&
 					(response.headers.get('content-type') ?? '').includes('text/html') &&
 					typeof caches !== 'undefined'
 				) {
+					const html = await response.clone().text();
 					const cache = await caches.open('pages-auth-cache');
 					await cache.put('/settings', response.clone());
-					await markPageAppReady('/settings');
-					// Cache every app asset this page already executed. A forced
-					// reload cannot hydrate without start/app/route chunks.
+
 					const assetCache = await caches.open('app-assets');
-					const assetUrls = new Set(
-						performance
-							.getEntriesByType('resource')
-							.map((entry) => entry.name)
-							.filter((url) => url.includes('/_app/immutable/'))
-					);
-					for (const url of [...assetUrls].slice(0, 120)) {
+					const assetUrls = new Set<string>();
+					const addAssetUrl = (value: string) => {
+						try {
+							const parsed = new URL(value, location.origin);
+							if (
+								parsed.origin === location.origin &&
+								parsed.pathname.startsWith('/_app/immutable/')
+							) {
+								assetUrls.add(parsed.href);
+							}
+						} catch {
+							// Ignore malformed resource URLs.
+						}
+					};
+					for (const entry of performance.getEntriesByType('resource')) addAssetUrl(entry.name);
+					const linkHeader = response.headers.get('link') ?? '';
+					for (const match of linkHeader.matchAll(/_app\/immutable\/[^"',<>\s;]+/g)) {
+						addAssetUrl(match[0]);
+					}
+					for (const match of html.matchAll(/_app\/immutable\/[^"'<>\s]+/g)) {
+						addAssetUrl(match[0]);
+					}
+
+					// No old 120-entry cap: the settings route loads >120 immutable
+					// resources; stopping early left chunks missing after reload.
+					for (const url of assetUrls) {
+						if (controller.signal.aborted) break;
 						try {
 							if (await assetCache.match(url)) continue;
-							const asset = await fetch(url);
+							const asset = await fetch(url, { signal: controller.signal });
 							if (asset.ok) await assetCache.put(url, asset);
 						} catch {
-							// Best effort: the page may still load from HTTP cache.
+							// Best effort: an aborted navigation retries on the next toggle.
 						}
 					}
+					if (!controller.signal.aborted) await markPageAppReady('/settings');
 				}
 			} catch {
 				// The currently open page is still usable; the warm-up retries later.
 			}
-		}
-		await forceOffline.set(enabled);
-		if (enabled) {
+
+			// A reload/navigation while caching must not persist a half-prepared
+			// forced mode: the next page would have missing chunks and reload forever.
+			if (controller.signal.aborted) return;
+			// WebKit needs a moment for Cache Storage writes to become durable for
+			// the next document. Do it before switching the worker to forced mode,
+			// so a reload during this window aborts cleanly instead of looping.
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			if (controller.signal.aborted) return;
+
+			await forceOffline.set(true, controller.signal);
+			if (controller.signal.aborted) return;
 			offlinePages.pause();
 			isOnline = false;
 			showToast(strings.settings.toastForceOfflineOn);
-		} else {
-			isOnline = navigator.onLine;
-			showToast(strings.settings.toastForceOfflineOff);
+		} finally {
+			window.removeEventListener('pagehide', onPageHide);
+			if (forceOfflineSetupAbort === controller) forceOfflineSetupAbort = null;
+			isForceOfflinePending = false;
 		}
 	}
 
@@ -440,6 +490,7 @@
 
 	onDestroy(() => {
 		if (toastTimer) clearTimeout(toastTimer);
+		forceOfflineSetupAbort?.abort();
 	});
 </script>
 
@@ -743,6 +794,7 @@
 						<Switch
 							id="force-offline-toggle"
 							checked={forceOffline.enabled}
+							disabled={isForceOfflinePending}
 							onCheckedChange={handleForceOfflineChange}
 							aria-label={strings.settings.forceOfflineTitle}
 						/>
