@@ -18,6 +18,7 @@
 		Image as ImageIcon,
 		Users,
 		Crown,
+		Heart,
 		Plus,
 		ArrowRight
 	} from '@lucide/svelte';
@@ -54,8 +55,16 @@
 			count: data.counts.illustrations,
 			subtext: adminStrings.statIllustrationsSub,
 			icon: ImageIcon,
-			href: '/admin/content?tab=illustrations',
+			href: '/admin/media',
 			color: 'text-emerald-500'
+		},
+		{
+			label: adminStrings.statLikes,
+			count: data.counts.likes,
+			subtext: adminStrings.statLikesSub,
+			icon: Heart,
+			href: '/admin/analytics',
+			color: 'text-rose-500'
 		},
 		{
 			label: adminStrings.statListeners,
@@ -87,7 +96,7 @@
 	</div>
 
 	<!-- Stats Grid -->
-	<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 		{#each stats as stat (stat.label)}
 			{@const Icon = stat.icon}
 			<Button
@@ -96,15 +105,15 @@
 				class="block h-auto w-full min-w-0 p-0 text-left hover:bg-transparent"
 			>
 				<Card class="h-full border-border/50 transition hover:border-primary/40">
-					<CardContent class="p-4 sm:p-5">
+					<CardContent class="p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="truncate text-xs font-medium text-muted-foreground">{stat.label}</p>
-							<div class="shrink-0 rounded-xl bg-muted/60 p-2 {stat.color}">
-								<Icon class="h-4 w-4" />
+							<p class="truncate text-[11px] font-medium text-muted-foreground">{stat.label}</p>
+							<div class="shrink-0 rounded-lg bg-muted/60 p-1.5 {stat.color}">
+								<Icon class="h-3.5 w-3.5" />
 							</div>
 						</div>
-						<p class="mt-2 text-2xl font-bold tracking-tight">{stat.count}</p>
-						<p class="mt-1 truncate text-xs text-muted-foreground">{stat.subtext}</p>
+						<p class="mt-1.5 text-xl font-bold tracking-tight">{stat.count}</p>
+						<p class="mt-0.5 truncate text-[11px] text-muted-foreground">{stat.subtext}</p>
 					</CardContent>
 				</Card>
 			</Button>

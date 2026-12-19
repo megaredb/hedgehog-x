@@ -7,7 +7,8 @@
 	import { strings } from '$lib/constants/strings';
 	import { formatVolumeLabel } from '$lib/utils/format';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { Share2, Copy, Check, Clock, BookOpen, Radio } from '@lucide/svelte';
+	import { Copy, Check, Clock, BookOpen, Radio } from '@lucide/svelte';
+	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
 
 	interface Props {
 		open?: boolean;
@@ -470,7 +471,7 @@
 						<Check class="h-3.5 w-3.5 text-emerald-300" />
 						<span>{strings.share.copied}</span>
 					{:else}
-						<Share2 class="h-3.5 w-3.5" />
+						<ShareIcon class="h-3.5 w-3.5" />
 						<span>{canNativeShare ? strings.share.shareAction : strings.share.shareLink}</span>
 					{/if}
 				</Button>

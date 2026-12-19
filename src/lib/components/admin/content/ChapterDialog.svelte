@@ -100,6 +100,7 @@
 	let archiveTitle = $state(untrack(() => chapter?.title ?? ''));
 	let archiveVersionId = $state('old');
 	let archiveAudioUrl = $state('');
+	let archiveTelegramPostUrl = $state('');
 	let archiveDurationValue = $state<number>(untrack(() => chapter?.durationSeconds ?? 0));
 	let archiveAudioSizeBytes = $state<number | null>(untrack(() => chapter?.audioSizeBytes ?? null));
 	let archiveAudioPickerOpen = $state(false);
@@ -163,6 +164,7 @@
 		archiveAudioSizeBytes = chapter?.audioSizeBytes ?? null;
 		audioUrlValue = chapter?.audioUrl ?? '';
 		archiveAudioUrl = '';
+		archiveTelegramPostUrl = '';
 		customTelegramText = null;
 		copiedTelegram = false;
 		chapterAudioPickerOpen = false;
@@ -316,6 +318,7 @@
 			archivePending = false;
 			if (result.type === 'success') {
 				archiveAudioUrl = '';
+				archiveTelegramPostUrl = '';
 				archiveAudioSizeBytes = null;
 				await preserveScroll(() => update({ reset: false }));
 				showArchiveForm = false;
@@ -355,6 +358,7 @@
 
 	const promoteEnhance = makeArchiveAction(adminStrings.chapterArchivePromoted);
 	const deleteEnhance = makeArchiveAction(adminStrings.chapterArchiveDeleted);
+	const updateTelegramEnhance = makeArchiveAction(adminStrings.chapterArchiveTelegramSaved);
 
 	function promoteDisabled(track: AdminArchiveTrack): boolean {
 		return track.chapterStart !== track.chapterEnd || track.audioUrl === (chapter?.audioUrl ?? '');
@@ -860,6 +864,28 @@
 										aria-label={adminStrings.chapterArchiveAudioAriaPrefix + track.title}
 									></audio>
 								</div>
+								<form
+									method="POST"
+									action="?/audioUpdate"
+									use:enhance={updateTelegramEnhance}
+									class="mt-2 flex flex-wrap items-end gap-2"
+								>
+									<input type="hidden" name="id" value={track.id} />
+									<div class="min-w-0 flex-1 space-y-1">
+										<Label class="text-[11px]">{adminStrings.chapterTelegramLabel}</Label>
+										<Input
+											name="telegramPostUrl"
+											type="url"
+											value={track.telegramPostUrl ?? ''}
+											maxlength={1024}
+											placeholder="https://t.me/..."
+											class="h-8 text-xs"
+										/>
+									</div>
+									<Button type="submit" size="xs" variant="outline" disabled={archivePending}>
+										{strings.common.save}
+									</Button>
+								</form>
 							</li>
 						{/each}
 					</ul>
@@ -928,6 +954,20 @@
 											{/each}
 										</select>
 									{/if}
+								</div>
+								<div class="space-y-1.5 sm:col-span-2">
+									<Label for="archive-telegram" class="text-xs">
+										{adminStrings.chapterTelegramLabel}
+									</Label>
+									<Input
+										id="archive-telegram"
+										name="telegramPostUrl"
+										type="url"
+										bind:value={archiveTelegramPostUrl}
+										maxlength={1024}
+										placeholder="https://t.me/..."
+										class="text-xs"
+									/>
 								</div>
 								<div class="space-y-1.5">
 									<Label for="archive-start" class="text-xs"

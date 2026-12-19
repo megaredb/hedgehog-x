@@ -1,5 +1,12 @@
 import { db } from '$lib/server/db';
-import { books, volumes, chapters, illustrations } from '$lib/server/db/schema';
+import {
+	books,
+	volumes,
+	chapters,
+	illustrations,
+	chapterLikes,
+	volumeLikes
+} from '$lib/server/db/schema';
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { count, desc } from 'drizzle-orm';
 import { countActiveSubscribers } from '$lib/server/subscriptions/reports';
@@ -15,20 +22,38 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!isAdminRole(locals.user.role)) {
 		return {
 			notAdmin: true,
-			counts: { books: 0, volumes: 0, chapters: 0, illustrations: 0, users: 0, subscribers: 0 },
+			counts: {
+				books: 0,
+				volumes: 0,
+				chapters: 0,
+				illustrations: 0,
+				likes: 0,
+				users: 0,
+				subscribers: 0
+			},
 			recentBooks: []
 		};
 	}
 
-	const [[booksC], [volumesC], [chaptersC], [illustrationsC], [usersC], subscribers] =
-		await Promise.all([
-			db.select({ count: count() }).from(books),
-			db.select({ count: count() }).from(volumes),
-			db.select({ count: count() }).from(chapters),
-			db.select({ count: count() }).from(illustrations),
-			db.select({ count: count() }).from(userTable),
-			countActiveSubscribers()
-		]);
+	const [
+		[booksC],
+		[volumesC],
+		[chaptersC],
+		[illustrationsC],
+		[usersC],
+		subscribers,
+		[chapterLikesC],
+		[volumeLikesC]
+	] = await Promise.all([
+		db.select({ count: count() }).from(books),
+		db.select({ count: count() }).from(volumes),
+		db.select({ count: count() }).from(chapters),
+		db.select({ count: count() }).from(illustrations),
+		db.select({ count: count() }).from(userTable),
+		countActiveSubscribers(),
+		db.select({ count: count() }).from(chapterLikes),
+		db.select({ count: count() }).from(volumeLikes)
+	]);
 
 	const recentBooks = await db.select().from(books).orderBy(desc(books.updatedAt)).limit(5);
 
@@ -39,6 +64,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			volumes: volumesC?.count ?? 0,
 			chapters: chaptersC?.count ?? 0,
 			illustrations: illustrationsC?.count ?? 0,
+			likes: Number(chapterLikesC?.count ?? 0) + Number(volumeLikesC?.count ?? 0),
 			users: usersC?.count ?? 0,
 			subscribers
 		},

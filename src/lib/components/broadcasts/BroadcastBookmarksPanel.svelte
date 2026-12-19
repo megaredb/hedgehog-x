@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Bookmark as BookmarkIcon, Eye, EyeOff, Pencil, Share2, Trash2 } from '@lucide/svelte';
+	import { Bookmark as BookmarkIcon, Eye, EyeOff, Pencil, Trash2 } from '@lucide/svelte';
+	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { formatDuration } from '$lib/utils/time';
 	import { strings } from '$lib/constants/strings';
@@ -90,7 +91,7 @@
 						title={strings.broadcasts.shareTitle}
 						aria-label={strings.bookmarks.shareBookmarkTitle}
 					>
-						<Share2 class="h-3.5 w-3.5" />
+						<ShareIcon class="h-3.5 w-3.5" />
 					</button>
 					{#if clip}
 						<button

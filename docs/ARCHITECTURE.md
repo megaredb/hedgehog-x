@@ -225,6 +225,12 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
   только ~2.8 МБ страниц). Ответ кэшируется под resolved URL рендерера без
   дублей; старые opaque-записи чистятся при prepare/activate, а медийные
   Workbox-маршруты не кэшируют opaque-ответы и не перехватывают `?proxy=1`;
+- `layout.server` перед SSR применяет `configureMirrors`/`configureMediaProxy`:
+  без этого серверный HTML ссылался на дефолтный prod CDN и не совпадал с
+  URL прогретого кэша — после оффлайн-перезагрузки картинки получали 503;
+- ссылка «Открыть настройки» в `offlineDocument` перед переходом выключает
+  залипший force-offline (localStorage, offline-meta, postMessage SW): после
+  активации нового SW страницы могли быть очищены, а флаг режима оставался;
 - в установленном PWA на /settings есть переключатель «Офлайн-режим»: флаг хранится в localStorage и в offline-meta; SW не делает сетевых запросов, отдаёт только Cache Storage, а при промахе — 503/офлайн-страницу. Кнопка «Продолжить» при включённом режиме сначала предлагает его выключить;
 - прогресс показывает текущий объект, количество, байты и ETA; кнопка
   «Продолжить» в баннере и ссылка на настройки возобновляют очередь;
@@ -384,8 +390,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 ## 8. Аналитика
 
-- `listeningTracker`: активное время, heartbeat 30 с (≤300 с), flush на
-  pause/скрытие/выгрузку; offline → `LISTEN_SESSION`; батч.
+- `listeningTracker`: активное время, heartbeat 30 с (≤300 с); все heartbeat
+  одного непрерывного прослушивания сохраняют исходный `startedAt`, а flush —
+  только на pause/конец трека/выгрузку (смена вкладки/приложения сессию не
+  завершает); offline → `LISTEN_SESSION`; батч.
+- `/api/analytics/listen` объединяет heartbeat-куски по ключу
+  (user, chapter, version, startedAt): `listenedSeconds` суммируется в одну
+  строку, `sessionsCount` растёт только для новой логической сессии.
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
   ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
   только опубликованные главы, окно startedAt, insert session + upsert daily
@@ -393,7 +404,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `buildDailyStatId` — 34 символа для default (4 части), 42 для именованной
   (5 частей); не хардкодить длину.
 - Админ-аналитика: прослушивания, 30 дней, top-5, 10 сессий, unique listeners
-  (исключая авторов с `includeInStats=false`) + revenue/donations из
+  (исключая авторов с `includeInStats=false`) + лайки глав и томов +
+  revenue/donations из
   `donation_ledger` (всего/30 дней/донатеры/последние).
 - Umami опционален.
 

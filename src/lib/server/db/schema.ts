@@ -152,6 +152,7 @@ export const chapterAudioVersions = pgTable(
 		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
 		durationSeconds: doublePrecision('duration_seconds').notNull(),
 		audioSizeBytes: bigint('audio_size_bytes', { mode: 'number' }),
+		telegramPostUrl: varchar('telegram_post_url', { length: 1024 }),
 		chapterStart: integer('chapter_start').notNull(),
 		chapterEnd: integer('chapter_end').notNull(),
 		createdAt: timestamp('created_at').defaultNow()

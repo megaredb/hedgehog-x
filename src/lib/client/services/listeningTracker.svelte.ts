@@ -36,9 +36,14 @@ export class ListeningTrackerService {
 
 			if (typeof document !== 'undefined') {
 				document.addEventListener('visibilitychange', () => {
-					if (document.visibilityState === 'hidden') {
-						this.flush();
-					} else if (typeof navigator !== 'undefined' && navigator.onLine) {
+					// A tab/app switch is not a pause: the audio keeps playing, so the
+					// current session stays open. Only pause/ended/track change/unload
+					// close it. Returning to the tab just resumes queued uploads.
+					if (
+						document.visibilityState !== 'hidden' &&
+						typeof navigator !== 'undefined' &&
+						navigator.onLine
+					) {
 						this.flushOfflineQueue();
 					}
 				});
@@ -103,7 +108,6 @@ export class ListeningTrackerService {
 				dateKey: formatLocalDateKey(this.currentSession.startedAt)
 			};
 
-			this.currentSession.startedAt = now;
 			void this.dispatchSession(payload);
 		}
 	}

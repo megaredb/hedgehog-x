@@ -4,6 +4,7 @@ import {
 	formatDateKey,
 	buildDailyStatId,
 	validateListenSession,
+	buildListeningSessionKey,
 	formatListeningDuration,
 	calculateSummaryMetrics
 } from '$lib/analytics/stats';
@@ -74,6 +75,34 @@ describe('Analytics Math, Formatting, and Validation', () => {
 	});
 
 	describe('validateListenSession', () => {
+		it('builds the same logical session key for all heartbeat chunks', () => {
+			const startedAt = new Date('2026-12-19T20:12:00.000Z');
+			const key = buildListeningSessionKey({
+				userId: 'u1',
+				chapterId: 'ch_1',
+				versionId: 'default',
+				startedAt
+			});
+			assert.equal(
+				key,
+				buildListeningSessionKey({
+					userId: 'u1',
+					chapterId: 'ch_1',
+					versionId: 'default',
+					startedAt: startedAt.toISOString()
+				})
+			);
+			assert.notEqual(
+				key,
+				buildListeningSessionKey({
+					userId: 'u1',
+					chapterId: 'ch_1',
+					versionId: 'default',
+					startedAt: new Date(startedAt.getTime() + 30000)
+				})
+			);
+		});
+
 		it('validates a complete valid session payload', () => {
 			const startedAt = new Date(Date.now() - 60_000).toISOString();
 			const input = {

@@ -10,12 +10,15 @@
 		open: boolean;
 		chapter: OfflineChapter | null;
 		volumeTitle?: string;
+		/** Version-specific Telegram post. Falls back to the chapter link for the default voice. */
+		telegramPostUrl?: string | null;
 	}
 
 	let {
 		open = $bindable(false),
 		chapter,
-		volumeTitle = strings.comments.volumeFallback
+		volumeTitle = strings.comments.volumeFallback,
+		telegramPostUrl = undefined
 	}: Props = $props();
 
 	let isDesktop = $state(false);
@@ -114,7 +117,7 @@
 			>
 				{#if chapter}
 					<TelegramComments
-						discussion={chapter.telegramPostUrl}
+						discussion={telegramPostUrl === undefined ? chapter.telegramPostUrl : telegramPostUrl}
 						edgeToEdge={true}
 						onContentResize={scrollToBottom}
 					/>

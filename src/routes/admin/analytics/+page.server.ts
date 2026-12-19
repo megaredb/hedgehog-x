@@ -7,7 +7,9 @@ import {
 	listeningSessions,
 	books,
 	volumes,
-	chapters
+	chapters,
+	chapterLikes,
+	volumeLikes
 } from '$lib/server/db/schema';
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
@@ -29,6 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 				totalSeconds: 0,
 				totalSessions: 0,
 				uniqueListeners: 0,
+				likes: 0,
 				formattedTotalTime: formatListeningDuration(0).formatted
 			},
 			dailyBreakdown: [],
@@ -77,7 +80,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		topBooksRows,
 		topChaptersRows,
 		recentSessionRows,
-		revenue
+		revenue,
+		[chapterLikesC],
+		[volumeLikesC]
 	] = await Promise.all([
 		db
 			.select({
@@ -160,13 +165,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.where(visibleSessions)
 			.orderBy(desc(listeningSessions.startedAt))
 			.limit(10),
-		getRevenueSummary()
+		getRevenueSummary(),
+		db.select({ count: count() }).from(chapterLikes),
+		db.select({ count: count() }).from(volumeLikes)
 	]);
 
 	const totalSeconds = Number(totals?.totalSeconds) || 0;
 	const totalSessions = Number(totals?.totalSessions) || 0;
 	const totalHours = Number((totalSeconds / 3600).toFixed(1));
 	const uniqueListeners = Number(uniqueListenersCount?.count) || 0;
+	const likes = Number(chapterLikesC?.count ?? 0) + Number(volumeLikesC?.count ?? 0);
 	const formattedTotalTime = formatListeningDuration(totalSeconds).formatted;
 
 	const dailyBreakdown = padDailyBreakdown(
@@ -237,6 +245,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			totalSeconds,
 			totalSessions,
 			uniqueListeners,
+			likes,
 			formattedTotalTime
 		},
 		dailyBreakdown,

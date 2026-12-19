@@ -787,7 +787,7 @@ export const strings = {
 		pwaWarmResumeBtn: 'Продолжить',
 		pwaWarmRefreshBtn: 'Обновить кэш',
 		pwaWarmStartBtn: 'Сохранить сейчас',
-		offlineChaptersTitle: 'Офлайн-главы в базе данных',
+		offlineChaptersTitle: 'Офлайн-главы',
 		offlineChaptersDesc: (hostname: string) =>
 			`Сохранено для прослушивания без подключения к сети на домене ${hostname} (скачанные файлы OPFS и кэш PWA не переносятся между основным доменом и RU-зеркалом)`,
 		clearCacheDesc: 'Очищает кэш страниц. Скачанные главы и данные локальной БД остаются.',

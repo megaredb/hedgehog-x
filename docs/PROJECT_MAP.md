@@ -417,6 +417,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0053`   | `shared_clips` / `chapters` дополнительные поля                                                                                                                                                    |
 | `0054`   | `user_preferences`, `broadcast_chat_mutes`, `broadcasts`/`broadcast_messages` модерация, `app_error_logs`                                                                                          |
 | `0055`   | `media_assets`, `chapter_moments` (с копированием `chapter_illustrations` с сохранением UUID), `moment_submissions`, `user.timecode_access`, `user_preferences.last_player_state/field_timestamps` |
+| `0056`   | `chapter_audio_versions.telegram_post_url` — Telegram-пост архивной озвучки                                                                                                                        |
 
 ### 8.7. Seed
 

@@ -24,8 +24,8 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { strings } from '$lib/constants/strings';
+	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
 	import {
-		Share2,
 		XCircle,
 		Download as DownloadIcon,
 		ZoomIn,
@@ -609,7 +609,7 @@
 					onclick={handleShare}
 					aria-label={strings.volume.shareVolumeAria}
 				>
-					<Share2 class="h-4 w-4" />
+					<ShareIcon class="h-4 w-4" />
 					<span>{strings.share.title}</span>
 				</Button>
 			</div>

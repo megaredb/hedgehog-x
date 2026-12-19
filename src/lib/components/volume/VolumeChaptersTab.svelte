@@ -35,6 +35,7 @@
 		audioUrl: string;
 		durationSeconds: number;
 		audioSizeBytes?: number | null;
+		telegramPostUrl?: string | null;
 		chapterStart: number;
 		chapterEnd: number;
 	}
@@ -256,6 +257,7 @@
 	}
 
 	let selectedChapterForComments = $state<OfflineChapter | null>(null);
+	let selectedChapterTelegramUrl = $state<string | null>(null);
 	let isCommentsDrawerOpen = $state(false);
 	let seekingChapterId = $state<string | null>(null);
 
@@ -387,6 +389,9 @@
 	function openComments(e: MouseEvent, chapter: OfflineChapter) {
 		e.stopPropagation();
 		selectedChapterForComments = chapter;
+		selectedChapterTelegramUrl = isDefaultVersion
+			? (chapter.telegramPostUrl ?? null)
+			: (versionTrackFor(chapter.id)?.telegramPostUrl ?? null);
 		isCommentsDrawerOpen = true;
 	}
 </script>
@@ -567,6 +572,7 @@
 							<Button
 								variant="ghost"
 								size="sm"
+								disabled={!isAvailable}
 								class="h-11 min-w-11 gap-1 px-2.5 text-xs transition-colors sm:h-8 sm:min-w-0 sm:px-2 {likedChapterIds.has(
 									audioVersionKey(chapter.id, activeVersionId)
 								)
@@ -595,6 +601,7 @@
 							<Button
 								variant="ghost"
 								size="icon"
+								disabled={!isAvailable}
 								class="h-11 w-11 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
 								onclick={(e) => openComments(e, chapter)}
 								title={strings.volume.chapterCommentsTitle}
@@ -631,6 +638,7 @@
 <ChapterCommentsDrawer
 	bind:open={isCommentsDrawerOpen}
 	chapter={selectedChapterForComments}
+	telegramPostUrl={selectedChapterTelegramUrl}
 	volumeTitle={volume?.title}
 />
 

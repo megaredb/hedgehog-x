@@ -10,6 +10,7 @@ import {
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadAdSettings } from '$lib/server/ads';
 import { loadFeatureSettings, loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
+import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
@@ -20,6 +21,11 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 		loadFeatureSettings(),
 		loadAdSettings()
 	]);
+	// SSR components call resolveMediaUrl too. Without this, server HTML points
+	// at the default production CDN while the client/offline cache uses the
+	// configured dev CDN (or /api/media); after an offline reload those URLs 503.
+	configureMirrors(mirrors);
+	configureMediaProxy(Boolean(mediaSettings.mediaProxyEnabled));
 	const uiCookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
 	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
 	const uiCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, url.hostname)

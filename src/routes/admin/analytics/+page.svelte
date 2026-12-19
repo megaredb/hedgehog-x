@@ -15,6 +15,7 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
 	import { pluralRu } from '$lib/utils/plural';
+	import { formatListeningDuration } from '$lib/analytics/stats';
 	import {
 		Clock,
 		Headphones,
@@ -25,7 +26,8 @@
 		BarChart3,
 		Radio,
 		ExternalLink,
-		Wallet
+		Wallet,
+		Heart
 	} from '@lucide/svelte';
 
 	let { data } = $props();
@@ -99,11 +101,12 @@
 		});
 	}
 
-	const avgMinutesPerSession = $derived(
+	const avgSecondsPerSession = $derived(
 		data.summary.totalSessions > 0
-			? Math.round(data.summary.totalSeconds / data.summary.totalSessions / 60)
+			? Math.round(data.summary.totalSeconds / data.summary.totalSessions)
 			: 0
 	);
+	const avgSessionFormatted = $derived(formatListeningDuration(avgSecondsPerSession).formatted);
 
 	// For small libraries the daily activity is more readable in minutes. Switch
 	// the whole chart to hours only when there is at least an hour of listening.
@@ -160,10 +163,17 @@
 		},
 		{
 			label: adminStrings.analyticsAvgSessionLabel,
-			value: `${avgMinutesPerSession}${adminStrings.analyticsMinSuffix}`,
+			value: avgSessionFormatted,
 			subtext: adminStrings.analyticsPerListenSub,
 			icon: Activity,
 			color: 'text-amber-500'
+		},
+		{
+			label: adminStrings.analyticsLikesLabel,
+			value: data.summary.likes.toLocaleString('ru-RU'),
+			subtext: adminStrings.analyticsLikesSub,
+			icon: Heart,
+			color: 'text-rose-500'
 		},
 		{
 			label: adminStrings.analyticsRevenueLabel,
@@ -213,7 +223,7 @@
 	</div>
 
 	<!-- Summary Cards -->
-	<div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+	<div class="grid grid-cols-2 gap-4 lg:grid-cols-6">
 		{#each summaryCards as item (item.label)}
 			{@const Icon = item.icon}
 			<Card class="border-border/50">
