@@ -670,6 +670,39 @@ export async function createMultipartUpload(params: {
 	};
 }
 
+export async function getPresignedMultipartPartUrls(params: {
+	key: string;
+	uploadId: string;
+	totalParts: number;
+	expiresIn?: number;
+}): Promise<string[] | null> {
+	if (!isSafeMultipartKey(params.key) || params.totalParts < 1 || params.totalParts > 1000) {
+		return null;
+	}
+	const r2 = getS3Client();
+	if (!r2) return null;
+	const expiresIn = params.expiresIn ?? 3600;
+	try {
+		return await Promise.all(
+			Array.from({ length: params.totalParts }, (_, idx) =>
+				getSignedUrl(
+					r2.client,
+					new UploadPartCommand({
+						Bucket: r2.bucket,
+						Key: params.key,
+						UploadId: params.uploadId,
+						PartNumber: idx + 1
+					}),
+					{ expiresIn }
+				)
+			)
+		);
+	} catch (error) {
+		log.warn(`Failed to presign multipart URLs for ${params.key}:`, error);
+		return null;
+	}
+}
+
 export async function uploadMultipartPart(params: {
 	key: string;
 	uploadId: string;

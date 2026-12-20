@@ -7,6 +7,7 @@ import {
 	abortMultipartUpload,
 	completeMultipartUpload,
 	createMultipartUpload,
+	getPresignedMultipartPartUrls,
 	isSafeMultipartKey,
 	uploadMultipartPart,
 	type MediaType
@@ -17,9 +18,9 @@ import type { RequestHandler } from './$types';
 const log = createLogger('AdminR2Multipart');
 
 const MULTIPART_TYPES = new Set<Exclude<MediaType, 'image'>>(['audio', 'video', 'document']);
-// 16 MB parts stay well under Cloudflare's 100 MB request cap (and well above
-// R2/S3's 5 MB minimum part size) while keeping Node RAM usage low.
-const MULTIPART_PART_BYTES = 16 * 1024 * 1024;
+// 8 MB parts stay well under Cloudflare's 100 MB request cap (and above
+// R2/S3's 5 MB minimum part size), enabling 4x parallel pipelining with low RAM.
+const MULTIPART_PART_BYTES = 8 * 1024 * 1024;
 const MAX_PART_BYTES = 20 * 1024 * 1024;
 const MAX_PARTS = 1000;
 
@@ -95,13 +96,20 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			if (!created) {
 				return json({ mode: 'single' });
 			}
+			const totalParts = Math.ceil(totalSize / MULTIPART_PART_BYTES);
+			const directPartUrls = await getPresignedMultipartPartUrls({
+				key: created.key,
+				uploadId: created.uploadId,
+				totalParts
+			});
 			return json({
 				mode: 'multipart',
 				uploadId: created.uploadId,
 				key: created.key,
 				contentType: created.contentType,
 				folder: created.folder,
-				partSize: MULTIPART_PART_BYTES
+				partSize: MULTIPART_PART_BYTES,
+				directPartUrls
 			});
 		} catch (e) {
 			if (e instanceof StorageValidationError) throw error(400, e.message);
