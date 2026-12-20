@@ -74,6 +74,7 @@
 	};
 	let activeBroadcast = $state<BroadcastInfo | null>(null);
 	let broadcastTimer: ReturnType<typeof setInterval> | null = null;
+	let activeBroadcastInFlight = false;
 
 	const liveBroadcast = $derived(activeBroadcast?.kind === 'live' ? activeBroadcast : null);
 	const scheduledBroadcast = $derived(
@@ -81,7 +82,8 @@
 	);
 
 	async function refreshActiveBroadcast() {
-		if (!browser || !navigator.onLine || forceOffline.enabled) return;
+		if (!browser || !navigator.onLine || forceOffline.enabled || activeBroadcastInFlight) return;
+		activeBroadcastInFlight = true;
 		try {
 			const res = await fetch('/api/broadcasts/active', { cache: 'no-store' });
 			if (!res.ok) return;
@@ -96,6 +98,8 @@
 					: null;
 		} catch {
 			// The menu is usable even if the broadcast endpoint is unavailable.
+		} finally {
+			activeBroadcastInFlight = false;
 		}
 	}
 
@@ -190,7 +194,6 @@
 			if (typeof collapsed === 'boolean') isCollapsed = collapsed;
 		};
 		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
-		void refreshActiveBroadcast();
 		const refreshWhenVisible = () => {
 			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
 		};

@@ -4,9 +4,8 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
-	import { cacheVideoForOffline } from '$lib/client/page-cache';
 	import { showcasePreloadHref, showcaseSrcset } from '$lib/client/showcase-image';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 
 	let {
 		books,
@@ -130,8 +129,6 @@
 		}, 100);
 	}
 
-	const warmedVideoIds = new SvelteSet<string>();
-
 	/**
 	 * bind:this on an array index is not reactive enough to replay after a
 	 * reload/remount, so let the action own play/pause for the active slide.
@@ -209,17 +206,6 @@
 			void video.play().catch(() => {});
 		}, 0);
 		return () => clearTimeout(timer);
-	});
-
-	// Never compete with LCP: cache the video only after the user starts it.
-	$effect(() => {
-		if (!isVideoPlaying) return;
-		const book = books[currentIndex];
-		if (!book?.bgVideo || warmedVideoIds.has(book.id)) return;
-		warmedVideoIds.add(book.id);
-		const local = sameOriginCandidate(book);
-		const [first] = getMediaUrlCandidates(book.bgVideo);
-		if (local ?? first) void cacheVideoForOffline(local ?? first);
 	});
 </script>
 

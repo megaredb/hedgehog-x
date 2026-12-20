@@ -144,8 +144,8 @@
 		const volumeId = volume?.id;
 		if (!volumeId) return;
 		let cancelled = false;
-		const load = async (force = false) => {
-			const data = await loadVolumeStats(volumeId, { force });
+		const load = async (options: { force?: boolean; maxAgeMs?: number } = {}) => {
+			const data = await loadVolumeStats(volumeId, options);
 			if (!cancelled && data?.chapterLikes) remoteLikeCounts = data.chapterLikes;
 		};
 		void load();
@@ -154,7 +154,9 @@
 		};
 		window.addEventListener('focus', refresh);
 		window.addEventListener('online', refresh);
-		const refreshAfterSync = () => void load(true);
+		// Reuse in-flight or just-loaded stats on initial page mount, while still
+		// refreshing after background/focus user sync.
+		const refreshAfterSync = () => void load({ maxAgeMs: 5_000 });
 		window.addEventListener('hedgehog:user-data-synced', refreshAfterSync);
 		return () => {
 			cancelled = true;

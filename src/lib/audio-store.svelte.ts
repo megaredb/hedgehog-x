@@ -450,8 +450,8 @@ class AudioStore {
 		}
 		this.currentTime = valid;
 		this.progress = this.duration > 0 ? (valid / this.duration) * 100 : 0;
-		// Directly seek the audio element so fast drags are applied immediately.
-		// The $effect in AudioProvider will skip the redundant seek via lastSeekTime.
+		// Directly seek the audio element so fast drags and explicit seeks apply
+		// immediately without an effect touching an outgoing track during switches.
 		htmlAudio.setCurrentTime(valid);
 		if (isInteractive && !this.isSeeking && typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: valid } }));

@@ -223,6 +223,9 @@
 		return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
 	}
 
+	let probeInFlight: Promise<void> | null = null;
+	let prevForceOffline: boolean | null = null;
+
 	// SvelteKit's client router waits for server data. Offline, that looks like
 	// a frozen page: cancel the SPA transition and let the service worker serve
 	// the cached HTML (or the explicit offline fallback) instead.
@@ -236,19 +239,26 @@
 			serverReachable = false;
 			return;
 		}
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), 3000);
-		try {
-			const response = await fetch(`/health?probe=${Date.now()}`, {
-				cache: 'no-store',
-				signal: controller.signal
-			});
-			serverReachable = response.ok;
-		} catch {
-			serverReachable = false;
-		} finally {
-			clearTimeout(timer);
-		}
+		if (probeInFlight) return probeInFlight;
+		const run = (async () => {
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), 3000);
+			try {
+				const response = await fetch(`/health?probe=${Date.now()}`, {
+					cache: 'no-store',
+					signal: controller.signal
+				});
+				serverReachable = response.ok;
+			} catch {
+				serverReachable = false;
+			} finally {
+				clearTimeout(timer);
+			}
+		})().finally(() => {
+			if (probeInFlight === run) probeInFlight = null;
+		});
+		probeInFlight = run;
+		return run;
 	}
 
 	beforeNavigate(({ to, cancel }) => {
@@ -485,16 +495,21 @@
 	});
 	let lastSyncedUserId: string | null = null;
 
+	const activeBroadcastTrackId = $derived(
+		audioStore.currentTrack?.broadcastId ? String(audioStore.currentTrack.broadcastId) : null
+	);
+	const activeBroadcastIsLive = $derived(audioStore.currentTrack?.broadcastLive === true);
+
 	$effect(() => {
 		if (!browser) return;
-		const broadcastId = audioStore.currentTrack?.broadcastId;
+		const broadcastId = activeBroadcastTrackId;
 		if (!broadcastId) return;
 
 		let cancelled = false;
 		const checkStillExists = async () => {
 			if (cancelled || !navigator.onLine || forceOffline.enabled) return;
-			const deleted = await broadcastWasDeleted(String(broadcastId));
-			if (!cancelled && deleted) await audioStore.removeBroadcast(String(broadcastId));
+			const deleted = await broadcastWasDeleted(broadcastId);
+			if (!cancelled && deleted) await audioStore.removeBroadcast(broadcastId);
 		};
 		void checkStillExists();
 		const timer = setInterval(() => void checkStillExists(), BROADCAST_CHECK_INTERVAL_MS);
@@ -506,8 +521,8 @@
 
 	$effect(() => {
 		if (!browser) return;
-		const broadcastId = audioStore.currentTrack?.broadcastId;
-		const isLive = audioStore.currentTrack?.broadcastLive === true;
+		const broadcastId = activeBroadcastTrackId;
+		const isLive = activeBroadcastIsLive;
 		if (!broadcastId || !isLive || !audioStore.isPlaying) return;
 		let stopped = false;
 		let timer: ReturnType<typeof setInterval> | null = null;
@@ -577,8 +592,15 @@
 	// Only the installed PWA keeps the whole site offline; in a regular tab the
 	// warm-up is available on demand from /admin/site?tab=settings.
 	$effect(() => {
-		if (forceOffline.enabled) serverReachable = false;
-		else if (browser && navigator.onLine) void probeServer();
+		const forced = forceOffline.enabled;
+		if (forced) {
+			serverReachable = false;
+		} else if (prevForceOffline === true && browser && navigator.onLine) {
+			// Initial mount already probes inside onMount; only re-probe when
+			// leaving forced-offline mode.
+			void probeServer();
+		}
+		prevForceOffline = forced;
 	});
 
 	$effect(() => {

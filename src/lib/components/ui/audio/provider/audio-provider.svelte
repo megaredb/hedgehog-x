@@ -29,7 +29,6 @@
 	// ─── Non-reactive refs (no $state — mutations must not trigger re-renders) ──
 	let preloadAudio: HTMLAudioElement | null = null;
 	let errorRetryCount = 0;
-	let lastSeekTime = 0;
 	let lastUpdateTime = 0;
 	let prevTrackKey: string | null = null;
 	let loadSeq = 0;
@@ -899,19 +898,10 @@
 			});
 	});
 
-	// Play/pause is now synchronously handled by audioStore.play() and .pause()
-
-	/** Seek when store currentTime is updated by user (not by syncTime) */
-	$effect(() => {
-		const currentTime = audioStore.currentTime;
-		const audio = htmlAudio.getAudioElement();
-		if (!audio) return;
-		const diff = Math.abs(audio.currentTime - currentTime);
-		if (diff > 0.1 && currentTime !== lastSeekTime) {
-			lastSeekTime = currentTime;
-			htmlAudio.setCurrentTime(currentTime);
-		}
-	});
+	// Play/pause and seek are handled directly by audioStore.play()/.pause()/.seek()
+	// and htmlAudio.load({ startTime }) on track switches; an $effect on
+	// audioStore.currentTime would fire while htmlAudio.load() is awaiting local
+	// source lookup and seek the outgoing audio file before its src is replaced.
 
 	/** Sync volume changes */
 	$effect(() => {

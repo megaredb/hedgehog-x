@@ -600,6 +600,7 @@ class HtmlAudio {
 
 	setCurrentTime(time: number): void {
 		this.ifClient(() => {
+			if (this.isSwitching) return;
 			const audio = this.ensureAudio();
 			const duration = audio.duration;
 			if (Number.isNaN(duration)) return;
