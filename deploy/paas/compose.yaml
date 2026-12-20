@@ -22,6 +22,7 @@ services:
 
   app:
     image: ghcr.io/megaredb/hedgehog-x:${APP_IMAGE_TAG:-prod-latest}
+    pull_policy: always
     restart: unless-stopped
     init: true
     depends_on:

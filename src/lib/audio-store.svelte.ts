@@ -81,6 +81,7 @@ class AudioStore {
 	/** True while the user drags the progress bar; progress must not be persisted yet. */
 	isSeeking = $state(false);
 	private seekAnchor: number | null = null;
+	private playRequestSeq = 0;
 	private undoTimer: ReturnType<typeof setTimeout> | null = null;
 	private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 	private lastSyncedPlayerKey = '';
@@ -567,8 +568,8 @@ class AudioStore {
 			(this.currentTrack?.broadcastId ?? null) === (target.broadcastId ?? null) &&
 			Boolean(this.currentTrack?.broadcastLive) === Boolean(target.broadcastLive) &&
 			Boolean(htmlAudio.getAudioElement()?.src);
-		this.setQueue(songs, startIndex);
 		if (wasSameTrack) {
+			this.setQueue(songs, startIndex);
 			if (target.startTime !== undefined) {
 				this.seek(target.startTime, false);
 			}
@@ -577,9 +578,19 @@ class AudioStore {
 			if (!this.isPlaying) this.play();
 			return;
 		}
-		void this.withSavedStart(target).then((resolved) =>
-			this.loadAndPlayTrack(resolved, startIndex)
-		);
+		// Update queue without setting currentTrack yet so AudioProvider does not
+		// fire a premature load(startTime=0) before withSavedStart() resolves.
+		const resolvedQueue = songs.map((t) => ({ ...t, url: resolveMediaUrl(t.url) }));
+		this.queue = resolvedQueue;
+		this.currentQueueIndex = startIndex;
+		this.isLoading = true;
+		this.isBuffering = false;
+		const reqSeq = ++this.playRequestSeq;
+		const queuedTarget = resolvedQueue[startIndex] ?? target;
+		void this.withSavedStart(queuedTarget).then((resolved) => {
+			if (reqSeq !== this.playRequestSeq) return;
+			this.loadAndPlayTrack(resolved, startIndex);
+		});
 	}
 
 	handleTrackEnd(): void {
@@ -948,6 +959,7 @@ class AudioStore {
 	 * The actual audio loading is handled by AudioProvider via $effect.
 	 */
 	loadAndPlayTrack(track: Track, queueIndex: number): void {
+		this.playRequestSeq += 1;
 		const resolvedTrack: Track = { ...track, url: resolveMediaUrl(track.url) };
 		const isLiveStream =
 			resolvedTrack.live === true ||

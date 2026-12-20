@@ -335,14 +335,10 @@
 		return () => window.removeEventListener('audio:seek-end', onSeekEnd);
 	});
 
-	function preloadTrackUrl(url: string, isLocal: boolean) {
+	function preloadTrackUrl(url: string) {
 		if (!preloadAudio || !url || preloadAudio.src === url) return;
 		try {
-			if (!isLocal && !url.startsWith('blob:')) {
-				preloadAudio.crossOrigin = 'anonymous';
-			} else {
-				preloadAudio.removeAttribute('crossorigin');
-			}
+			preloadAudio.removeAttribute('crossorigin');
 			preloadAudio.src = url;
 			preloadAudio.preload = 'metadata';
 			preloadAudio.load();
@@ -383,7 +379,7 @@
 				createdBlobUrl: preparedSource.createdBlobUrl,
 				isLocal: preparedSource.isLocal
 			};
-			preloadTrackUrl(preparedSource.resolvedUrl, preparedSource.isLocal);
+			preloadTrackUrl(preparedSource.resolvedUrl);
 		} catch {
 			/* pre-resolve is best-effort; handleEnded still resolves safely */
 		} finally {
