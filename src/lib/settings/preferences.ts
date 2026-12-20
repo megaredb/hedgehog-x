@@ -2,6 +2,20 @@ import { isValidPlaybackRate, isValidSeekStep, type PlaybackRate, type SeekStep 
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export const PREFERENCE_FIELD_KEYS = [
+	'theme',
+	'sidebarCollapsed',
+	'seekStep',
+	'playbackRate',
+	'autoAdvance',
+	'wakeLock',
+	'reduceMotion',
+	'volume',
+	'lastPlayerState'
+] as const;
+
+export type PreferenceFieldKey = (typeof PREFERENCE_FIELD_KEYS)[number];
+
 export interface LastPlayerState {
 	chapterId: string;
 	versionId: string;
@@ -24,6 +38,7 @@ export interface UserPreferencesPatch {
 	volume?: number;
 	lastPlayerState?: LastPlayerState | null;
 	updatedAt?: number;
+	fieldTimestamps?: Partial<Record<PreferenceFieldKey, number>>;
 }
 
 export interface UserPreferencesRecord {
@@ -158,23 +173,71 @@ export function normalizePreferencesPatch(
 	out.updatedAt =
 		Number.isFinite(rawUpdated) && rawUpdated > 0 ? Math.min(rawUpdated, now + 5 * 60_000) : now;
 
+	if (
+		row.fieldTimestamps &&
+		typeof row.fieldTimestamps === 'object' &&
+		!Array.isArray(row.fieldTimestamps)
+	) {
+		const rawFieldTs = row.fieldTimestamps as Record<string, unknown>;
+		const normalizedFieldTs: Partial<Record<PreferenceFieldKey, number>> = {};
+		let hasFieldTs = false;
+		for (const key of PREFERENCE_FIELD_KEYS) {
+			if (out[key] === undefined) continue;
+			const ts = rawFieldTs[key];
+			if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+				normalizedFieldTs[key] = Math.min(ts, now + 5 * 60_000);
+				hasFieldTs = true;
+			}
+		}
+		if (hasFieldTs) {
+			out.fieldTimestamps = normalizedFieldTs;
+		}
+	}
+
 	return out;
 }
 
-/** Combines multiple queued patches in chronological order into one coalesced patch. */
+/**
+ * Combines multiple queued patches into one coalesced patch while preserving
+ * per-field timestamps so older offline edits do not inherit a newer field's
+ * timestamp and clobber another device's change.
+ */
 export function mergePreferencesPatches(
 	patches: ReadonlyArray<UserPreferencesPatch>
 ): UserPreferencesPatch | null {
 	let merged: UserPreferencesPatch | null = null;
+	const fieldTimestamps: Partial<Record<PreferenceFieldKey, number>> = {};
+	let maxUpdatedAt = 0;
+
 	for (const patch of patches) {
 		const valid = normalizePreferencesPatch(patch);
 		if (!valid) continue;
-		const prevUpdated: number = merged?.updatedAt ?? 0;
-		merged = {
-			...(merged ?? {}),
-			...valid,
-			updatedAt: Math.max(prevUpdated, valid.updatedAt ?? 0)
-		};
+		const fallbackTs = valid.updatedAt ?? 0;
+		maxUpdatedAt = Math.max(maxUpdatedAt, fallbackTs);
+
+		for (const key of PREFERENCE_FIELD_KEYS) {
+			const incoming = valid[key];
+			if (incoming === undefined) continue;
+			const incomingTs = valid.fieldTimestamps?.[key] ?? fallbackTs;
+			const existingTs = fieldTimestamps[key];
+			if (existingTs === undefined || incomingTs >= existingTs) {
+				if (!merged) merged = {};
+				(merged as Record<string, unknown>)[key] = incoming;
+				fieldTimestamps[key] = incomingTs;
+				maxUpdatedAt = Math.max(maxUpdatedAt, incomingTs);
+			}
+		}
 	}
+
+	if (!merged) return null;
+	merged.updatedAt = maxUpdatedAt;
+
+	// Attach per-field timestamps whenever at least one field has an older timestamp
+	// than the overall patch updatedAt.
+	const tsValues = Object.values(fieldTimestamps).filter((v): v is number => typeof v === 'number');
+	if (tsValues.some((ts) => ts !== maxUpdatedAt)) {
+		merged.fieldTimestamps = fieldTimestamps;
+	}
+
 	return merged;
 }

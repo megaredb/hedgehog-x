@@ -65,6 +65,13 @@ async function notifyServiceWorker(value: boolean): Promise<void> {
 	}
 }
 
+function notifyForceOfflineChange(value: boolean): void {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(
+		new CustomEvent('hedgehog:force-offline-change', { detail: { enabled: value } })
+	);
+}
+
 export const forceOffline = {
 	get enabled(): boolean {
 		return enabled;
@@ -77,9 +84,12 @@ export const forceOffline = {
 		void notifyServiceWorker(enabled);
 		window.addEventListener('storage', (event) => {
 			if (event.key !== STORAGE_KEY) return;
-			enabled = event.newValue === '1';
+			const next = event.newValue === '1';
+			if (next === enabled) return;
+			enabled = next;
 			void writeCache(enabled);
 			void notifyServiceWorker(enabled);
+			notifyForceOfflineChange(enabled);
 		});
 	},
 	async set(value: boolean, signal?: AbortSignal): Promise<void> {
@@ -90,11 +100,13 @@ export const forceOffline = {
 		if (signal?.aborted) return;
 		await notifyServiceWorker(value);
 		if (signal?.aborted) return;
+		const changed = enabled !== value;
 		enabled = value;
 		try {
 			localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
 		} catch {
 			// Storage can be unavailable.
 		}
+		if (changed) notifyForceOfflineChange(value);
 	}
 };

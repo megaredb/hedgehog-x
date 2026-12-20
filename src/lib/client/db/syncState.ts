@@ -5,6 +5,7 @@ const SYNC_OWNER_KEY = 'syncOwner';
 /** Local actions which mutate user data and can be lost by an authoritative purge. */
 export const USER_MUTATION_ACTIONS = [
 	'UPDATE_PROGRESS',
+	'UPDATE_BROADCAST_PROGRESS',
 	'LIKE_VOLUME',
 	'UNLIKE_VOLUME',
 	'LIKE_CHAPTER',

@@ -3,11 +3,17 @@ import { liveQuery } from 'dexie';
 import { db } from '$lib/client/db';
 import { getCurrentOwnerId, isMutationOwnedBy } from '$lib/client/db/syncState';
 import { LAST_USER_SYNC_STORAGE_KEY, syncService } from './syncService';
-import { formatSyncQueueItem, type SyncQueueItemView } from './syncQueueFormat';
+import { syncEngine } from './syncEngine';
+import {
+	formatSyncQueueItem,
+	HEADER_BADGE_DELAY_MS,
+	shouldShowHeaderBadge,
+	type SyncQueueItemView,
+	type SyncStateStatus
+} from './syncQueueFormat';
 
-export type SyncStateStatus = 'idle' | 'syncing' | 'error' | 'offline';
-export type { SyncQueueItemView };
-export { formatSyncQueueItem };
+export type { SyncStateStatus, SyncQueueItemView };
+export { formatSyncQueueItem, HEADER_BADGE_DELAY_MS, shouldShowHeaderBadge };
 
 function readStoredLastSyncAt(): number | null {
 	if (!browser || typeof localStorage === 'undefined') return null;
@@ -25,26 +31,67 @@ class SyncStatusStore {
 	lastSyncedAt = $state<number | null>(readStoredLastSyncAt());
 	lastError = $state<string | null>(null);
 	isSyncing = $state(false);
+	private badgeClock = $state(Date.now());
+	private badgeTimer: ReturnType<typeof setTimeout> | null = null;
 	private initialized = false;
 
 	get pendingCount(): number {
 		return this.pendingItems.length;
 	}
 
+	get showHeaderBadge(): boolean {
+		return shouldShowHeaderBadge({
+			status: this.status,
+			isSyncing: this.isSyncing,
+			pendingItems: this.pendingItems,
+			now: this.badgeClock
+		});
+	}
+
+	get headerBadgeCount(): number {
+		return this.showHeaderBadge ? this.pendingItems.length : 0;
+	}
+
+	private scheduleBadgeCheck(): void {
+		if (this.badgeTimer) {
+			clearTimeout(this.badgeTimer);
+			this.badgeTimer = null;
+		}
+		if (!browser || this.pendingItems.length === 0 || this.status === 'offline') return;
+		const now = Date.now();
+		this.badgeClock = now;
+		const oldest = this.pendingItems.reduce(
+			(min, item) => Math.min(min, item.timestamp),
+			Number.POSITIVE_INFINITY
+		);
+		if (!Number.isFinite(oldest)) return;
+		const waitMs = HEADER_BADGE_DELAY_MS - (now - oldest);
+		if (waitMs > 0) {
+			this.badgeTimer = setTimeout(() => {
+				this.badgeTimer = null;
+				this.badgeClock = Date.now();
+			}, waitMs + 50);
+		}
+	}
+
+	private syncConnectionStatus(): void {
+		if (!syncEngine.isNetworkAvailable()) {
+			this.status = 'offline';
+		} else if (this.status === 'offline') {
+			this.status = 'idle';
+		}
+		this.scheduleBadgeCheck();
+	}
+
 	init(): void {
 		if (!browser || this.initialized) return;
 		this.initialized = true;
 
-		if (typeof navigator !== 'undefined' && !navigator.onLine) {
-			this.status = 'offline';
-		}
+		this.syncConnectionStatus();
 
-		window.addEventListener('online', () => {
-			if (this.status === 'offline') this.status = 'idle';
-		});
-		window.addEventListener('offline', () => {
-			this.status = 'offline';
-		});
+		window.addEventListener('online', () => this.syncConnectionStatus());
+		window.addEventListener('offline', () => this.syncConnectionStatus());
+		window.addEventListener('hedgehog:force-offline-change', () => this.syncConnectionStatus());
 		window.addEventListener('hedgehog:user-data-synced', () => {
 			this.lastSyncedAt = readStoredLastSyncAt() ?? Date.now();
 			if (this.status === 'error') this.status = 'idle';
@@ -71,6 +118,7 @@ class SyncStatusStore {
 		observable.subscribe({
 			next: (items) => {
 				this.pendingItems = items;
+				this.scheduleBadgeCheck();
 			},
 			error: () => {
 				// Ignore transient Dexie liveQuery teardown errors.
@@ -85,7 +133,7 @@ class SyncStatusStore {
 		error?: string;
 	}> {
 		if (!browser) return { ok: false, pushed: 0, pulled: false };
-		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+		if (!syncEngine.isNetworkAvailable() && fetchFn === fetch) {
 			this.status = 'offline';
 			return { ok: false, pushed: 0, pulled: false, error: 'Нет подключения к сети' };
 		}
@@ -104,36 +152,23 @@ class SyncStatusStore {
 			}
 
 			const beforeCount = this.pendingItems.length;
-			const [
-				{ likeService },
-				{ progressSync },
-				{ flushBookmarkQueue },
-				{ historyService },
-				{ listeningTracker },
-				{ flushPreferencesQueue },
-				{ broadcastProgressSync }
-			] = await Promise.all([
-				import('./likeService'),
-				import('./progressSync.svelte'),
-				import('./bookmarkSync'),
-				import('./historyService.svelte'),
-				import('./listeningTracker.svelte'),
-				import('./preferencesSync'),
-				import('./broadcastProgressSync')
-			]);
+			const [{ progressSync }, { listeningTracker }, { broadcastProgressSync }] = await Promise.all(
+				[
+					import('./progressSync.svelte'),
+					import('./listeningTracker.svelte'),
+					import('./broadcastProgressSync')
+				]
+			);
 
-			const likeRes = await likeService.syncLikesQueue(fetchFn).catch(() => ({ synced: 0 }));
-			pushed += likeRes.synced;
-			await progressSync.flushImmediately().catch(() => {});
-			await progressSync.flushOfflineQueue().catch(() => {});
-			const bmCount = await flushBookmarkQueue(fetchFn).catch(() => 0);
-			pushed += bmCount;
-			await historyService.flushHistoryQueue(fetchFn).catch(() => {});
 			await listeningTracker.flush().catch(() => {});
-			await listeningTracker.flushOfflineQueue().catch(() => {});
-			const prefCount = await flushPreferencesQueue(fetchFn).catch(() => 0);
-			pushed += prefCount;
-			await broadcastProgressSync.flush().catch(() => {});
+			await Promise.allSettled([
+				progressSync.awaitPendingEnqueues(),
+				broadcastProgressSync.awaitPendingEnqueues()
+			]);
+			const flushResult = await syncEngine
+				.flushAll({ fetchFn, ignoreBackoff: true })
+				.catch(() => ({ synced: 0, dropped: 0, deferred: true }));
+			pushed = flushResult.synced;
 
 			const pullResult = await syncService.syncUserData(fetchFn, { forcePull: true });
 			const afterCount = (await db.syncQueue.toArray()).filter((item) =>
@@ -150,6 +185,10 @@ class SyncStatusStore {
 				this.status = 'error';
 				this.lastError = 'Сессия истекла';
 				return { ok: false, pushed, pulled: false, error: this.lastError };
+			}
+			if (pullResult.status === 'offline') {
+				this.status = 'offline';
+				return { ok: false, pushed, pulled: false, error: 'Нет подключения к сети' };
 			}
 
 			this.lastSyncedAt = readStoredLastSyncAt() ?? Date.now();
@@ -168,6 +207,7 @@ class SyncStatusStore {
 			return { ok: false, pushed, pulled: false, error: this.lastError };
 		} finally {
 			this.isSyncing = false;
+			this.scheduleBadgeCheck();
 		}
 	}
 

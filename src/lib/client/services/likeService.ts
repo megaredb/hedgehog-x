@@ -1,10 +1,15 @@
 import { db, type SyncItem } from '$lib/client/db';
 import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/client/db/syncState';
-import { audioVersionKey } from '$lib/audio-version';
+import { audioVersionKey, normalizeVersionId } from '$lib/audio-version';
 import { createLogger } from '$lib/logger';
+import { syncEngine } from './syncEngine';
+import {
+	MAX_SYNC_BATCH,
+	compactUserQueueItems,
+	nextMonotonicTimestamp
+} from './syncQueueCompaction';
 
 const log = createLogger('LikeService');
-const MAX_SYNC_BATCH = 100;
 
 export interface LikeToggleResult {
 	liked: boolean;
@@ -18,16 +23,94 @@ export interface LikeSyncResult {
 }
 
 export function createLikeService(database = db) {
+	const isDefaultDb = database === db;
 	let isSyncing = false;
 
 	async function resolveOwner(): Promise<string | null> {
 		return getOwnerIdFrom(database);
 	}
 
+	async function enqueueCompactedVolumeLike(
+		volumeId: string,
+		liked: boolean,
+		ownerUserId: string | null
+	): Promise<void> {
+		if (isDefaultDb) {
+			await syncEngine.enqueueVolumeLike(volumeId, liked, ownerUserId);
+			return;
+		}
+		const action: SyncItem['action'] = liked ? 'LIKE_VOLUME' : 'UNLIKE_VOLUME';
+		const payload = { id: volumeId, volumeId };
+		const now = Date.now();
+		const existing = (
+			await database.syncQueue.where('action').anyOf(['LIKE_VOLUME', 'UNLIKE_VOLUME']).toArray()
+		).filter((item) => {
+			if (!isMutationOwnedBy(item, ownerUserId)) return false;
+			const p = (item.payload || {}) as { volumeId?: string; id?: string };
+			return (p.volumeId || p.id) === volumeId;
+		});
+		const [first, ...rest] = existing;
+		if (first?.id !== undefined) {
+			await database.syncQueue.update(first.id, {
+				action,
+				payload,
+				timestamp: nextMonotonicTimestamp(now, first.timestamp)
+			});
+			for (const dup of rest) {
+				if (dup.id !== undefined) await database.syncQueue.delete(dup.id);
+			}
+		} else {
+			await database.syncQueue.add({ action, payload, timestamp: now, ownerUserId } as SyncItem);
+		}
+	}
+
+	async function enqueueCompactedChapterLike(
+		chapterId: string,
+		versionId: string,
+		liked: boolean,
+		ownerUserId: string | null
+	): Promise<void> {
+		if (isDefaultDb) {
+			await syncEngine.enqueueChapterLike(chapterId, versionId, liked, ownerUserId);
+			return;
+		}
+		const normalizedVersion = normalizeVersionId(versionId);
+		const key = audioVersionKey(chapterId, normalizedVersion);
+		const action: SyncItem['action'] = liked ? 'LIKE_CHAPTER' : 'UNLIKE_CHAPTER';
+		const payload = { id: key, chapterId, versionId: normalizedVersion };
+		const now = Date.now();
+		const existing = (
+			await database.syncQueue.where('action').anyOf(['LIKE_CHAPTER', 'UNLIKE_CHAPTER']).toArray()
+		).filter((item) => {
+			if (!isMutationOwnedBy(item, ownerUserId)) return false;
+			const p = (item.payload || {}) as {
+				chapterId?: string;
+				id?: string;
+				versionId?: string;
+			};
+			const cId = p.chapterId || p.id;
+			if (!cId) return false;
+			return audioVersionKey(cId, normalizeVersionId(p.versionId)) === key;
+		});
+		const [first, ...rest] = existing;
+		if (first?.id !== undefined) {
+			await database.syncQueue.update(first.id, {
+				action,
+				payload,
+				timestamp: nextMonotonicTimestamp(now, first.timestamp)
+			});
+			for (const dup of rest) {
+				if (dup.id !== undefined) await database.syncQueue.delete(dup.id);
+			}
+		} else {
+			await database.syncQueue.add({ action, payload, timestamp: now, ownerUserId } as SyncItem);
+		}
+	}
+
 	return {
 		/**
 		 * Optimistically toggles like status for a volume in local Dexie storage,
-		 * updates the likes count, queues an offline sync mutation, and flushes to the server if online.
+		 * updates the likes count, and writes a compacted mutation into syncQueue.
 		 */
 		async toggleVolumeLike(
 			volumeId: string,
@@ -48,29 +131,16 @@ export function createLikeService(database = db) {
 					volumeId,
 					createdAt: Date.now()
 				});
-				if (vol) {
-					await database.volumes.update(volumeId, { likesCount: newLikesCount });
-				}
-				await database.syncQueue.add({
-					action: 'LIKE_VOLUME',
-					payload: { id: volumeId, volumeId },
-					timestamp: Date.now(),
-					ownerUserId
-				} as SyncItem);
 			} else {
 				await database.volumeLikes.delete(volumeId);
-				if (vol) {
-					await database.volumes.update(volumeId, { likesCount: newLikesCount });
-				}
-				await database.syncQueue.add({
-					action: 'UNLIKE_VOLUME',
-					payload: { id: volumeId, volumeId },
-					timestamp: Date.now(),
-					ownerUserId
-				} as SyncItem);
+			}
+			if (vol) {
+				await database.volumes.update(volumeId, { likesCount: newLikesCount });
 			}
 
-			if (ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
+			await enqueueCompactedVolumeLike(volumeId, targetLiked, ownerUserId);
+
+			if (!isDefaultDb && ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
 				this.syncLikesQueue(fetchFn).catch((err) => {
 					log.warn('Background volume like sync failed:', err);
 				});
@@ -81,7 +151,7 @@ export function createLikeService(database = db) {
 
 		/**
 		 * Optimistically toggles like status for a chapter in local Dexie storage,
-		 * updates the likes count, queues an offline sync mutation, and flushes to the server if online.
+		 * updates the likes count, and writes a compacted mutation into syncQueue.
 		 */
 		async toggleChapterLike(
 			chapterId: string,
@@ -89,13 +159,15 @@ export function createLikeService(database = db) {
 			versionId = 'default',
 			fetchFn: typeof fetch = fetch
 		): Promise<LikeToggleResult> {
-			const key = audioVersionKey(chapterId, versionId);
+			const normalizedVersion = normalizeVersionId(versionId);
+			const key = audioVersionKey(chapterId, normalizedVersion);
 			const existing = await database.chapterLikes.get(key);
 			const isCurrentlyLiked = !!existing;
 			const targetLiked = !isCurrentlyLiked;
 			const ownerUserId = await resolveOwner();
 
-			const ch = versionId === 'default' ? await database.chapters.get(chapterId) : undefined;
+			const ch =
+				normalizedVersion === 'default' ? await database.chapters.get(chapterId) : undefined;
 			const baseCount = currentCount ?? ch?.likesCount ?? (isCurrentlyLiked ? 1 : 0);
 			const newLikesCount = targetLiked ? baseCount + 1 : Math.max(0, baseCount - 1);
 
@@ -103,32 +175,19 @@ export function createLikeService(database = db) {
 				await database.chapterLikes.put({
 					chapterId: key,
 					baseChapterId: chapterId,
-					versionId,
+					versionId: normalizedVersion,
 					createdAt: Date.now()
 				});
-				if (ch) {
-					await database.chapters.update(chapterId, { likesCount: newLikesCount });
-				}
-				await database.syncQueue.add({
-					action: 'LIKE_CHAPTER',
-					payload: { id: key, chapterId, versionId },
-					timestamp: Date.now(),
-					ownerUserId
-				} as SyncItem);
 			} else {
 				await database.chapterLikes.delete(key);
-				if (ch) {
-					await database.chapters.update(chapterId, { likesCount: newLikesCount });
-				}
-				await database.syncQueue.add({
-					action: 'UNLIKE_CHAPTER',
-					payload: { id: key, chapterId, versionId },
-					timestamp: Date.now(),
-					ownerUserId
-				} as SyncItem);
+			}
+			if (ch) {
+				await database.chapters.update(chapterId, { likesCount: newLikesCount });
 			}
 
-			if (ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
+			await enqueueCompactedChapterLike(chapterId, normalizedVersion, targetLiked, ownerUserId);
+
+			if (!isDefaultDb && ownerUserId && typeof navigator !== 'undefined' && navigator.onLine) {
 				this.syncLikesQueue(fetchFn).catch((err) => {
 					log.warn('Background chapter like sync failed:', err);
 				});
@@ -138,9 +197,15 @@ export function createLikeService(database = db) {
 		},
 
 		/**
-		 * Flushes queued like/unlike mutations to POST /api/user/sync and cleans up processed items.
+		 * Flushes queued like/unlike mutations via the unified syncEngine (default DB)
+		 * or compacted batches (injected test DB).
 		 */
 		async syncLikesQueue(fetchFn: typeof fetch = fetch): Promise<LikeSyncResult> {
+			if (isDefaultDb) {
+				const res = await syncEngine.flushUserMutations(fetchFn);
+				return { synced: res.synced, status: res.status, error: res.error };
+			}
+
 			if (isSyncing) return { synced: 0 };
 			isSyncing = true;
 
@@ -161,97 +226,36 @@ export function createLikeService(database = db) {
 
 				if (items.length === 0) return { synced: 0 };
 
-				type ParsedLikeUpdate =
-					| {
-							kind: 'volume';
-							queueId?: number;
-							update: {
-								id: string;
-								volumeId: string;
-								action: 'like' | 'unlike';
-								timestamp: number;
-							};
-					  }
-					| {
-							kind: 'chapter';
-							queueId?: number;
-							update: {
-								id: string;
-								chapterId: string;
-								versionId: string;
-								action: 'like' | 'unlike';
-								timestamp: number;
-							};
-					  };
-
-				const parsedUpdates: ParsedLikeUpdate[] = [];
-				const invalidIds: number[] = [];
-
-				for (const item of items) {
-					const payload = (item.payload || (item as unknown as { data?: unknown }).data || {}) as {
-						id?: string;
-						volumeId?: string;
-						chapterId?: string;
-						versionId?: string;
-					};
-					const targetId = payload.volumeId || payload.chapterId || payload.id;
-					if (!targetId) {
-						if (item.id !== undefined) invalidIds.push(item.id);
-						continue;
-					}
-
-					if (item.action === 'LIKE_VOLUME' || item.action === 'UNLIKE_VOLUME') {
-						parsedUpdates.push({
-							kind: 'volume',
-							queueId: item.id,
-							update: {
-								id: targetId,
-								volumeId: targetId,
-								action: item.action === 'LIKE_VOLUME' ? 'like' : 'unlike',
-								timestamp: item.timestamp
-							}
-						});
-					} else if (item.action === 'LIKE_CHAPTER' || item.action === 'UNLIKE_CHAPTER') {
-						parsedUpdates.push({
-							kind: 'chapter',
-							queueId: item.id,
-							update: {
-								id: targetId,
-								chapterId: payload.chapterId || targetId,
-								versionId: payload.versionId ?? 'default',
-								action: item.action === 'LIKE_CHAPTER' ? 'like' : 'unlike',
-								timestamp: item.timestamp
-							}
-						});
-					}
+				const compacted = compactUserQueueItems(items);
+				for (const ref of compacted.dropRefs) {
+					await database.syncQueue.delete(ref.id);
 				}
 
-				for (const id of invalidIds) {
-					await database.syncQueue.delete(id);
-				}
+				const combined = [
+					...compacted.volumeLikes.map((entry) => ({
+						kind: 'volume' as const,
+						update: entry.update,
+						ids: entry.refs.map((r) => r.id)
+					})),
+					...compacted.chapterLikes.map((entry) => ({
+						kind: 'chapter' as const,
+						update: entry.update,
+						ids: entry.refs.map((r) => r.id)
+					}))
+				];
 
-				if (parsedUpdates.length === 0) {
-					return { synced: invalidIds.length };
-				}
+				if (combined.length === 0) return { synced: compacted.dropRefs.length };
 
-				let totalSynced = invalidIds.length;
-				for (let i = 0; i < parsedUpdates.length; i += MAX_SYNC_BATCH) {
-					const chunk = parsedUpdates.slice(i, i + MAX_SYNC_BATCH);
+				let totalSynced = compacted.dropRefs.length;
+				for (let i = 0; i < combined.length; i += MAX_SYNC_BATCH) {
+					const chunk = combined.slice(i, i + MAX_SYNC_BATCH);
 					const volumeLikeUpdates = chunk
-						.filter(
-							(entry): entry is Extract<ParsedLikeUpdate, { kind: 'volume' }> =>
-								entry.kind === 'volume'
-						)
+						.filter((entry) => entry.kind === 'volume')
 						.map((entry) => entry.update);
 					const chapterLikeUpdates = chunk
-						.filter(
-							(entry): entry is Extract<ParsedLikeUpdate, { kind: 'chapter' }> =>
-								entry.kind === 'chapter'
-						)
+						.filter((entry) => entry.kind === 'chapter')
 						.map((entry) => entry.update);
-					const chunkIds = chunk
-						.map((entry) => entry.queueId)
-						.filter((id): id is number => id !== undefined);
+					const chunkIds = chunk.flatMap((entry) => entry.ids);
 
 					const res = await fetchFn('/api/user/sync', {
 						method: 'POST',
@@ -284,9 +288,6 @@ export function createLikeService(database = db) {
 					}
 				}
 
-				if (totalSynced > 0) {
-					log.info(`Synced ${totalSynced} like mutations to server.`);
-				}
 				return { synced: totalSynced };
 			} catch (err) {
 				const message = err instanceof Error ? err.message : String(err);
@@ -297,33 +298,21 @@ export function createLikeService(database = db) {
 			}
 		},
 
-		/**
-		 * Checks whether a volume is currently liked locally.
-		 */
 		async isVolumeLiked(volumeId: string): Promise<boolean> {
 			const record = await database.volumeLikes.get(volumeId);
 			return !!record;
 		},
 
-		/**
-		 * Checks whether a chapter is currently liked locally.
-		 */
 		async isChapterLiked(chapterId: string, versionId = 'default'): Promise<boolean> {
 			const record = await database.chapterLikes.get(audioVersionKey(chapterId, versionId));
 			return !!record;
 		},
 
-		/**
-		 * Returns the cached likes count for a volume.
-		 */
 		async getVolumeLikesCount(volumeId: string): Promise<number> {
 			const vol = await database.volumes.get(volumeId);
 			return vol?.likesCount ?? 0;
 		},
 
-		/**
-		 * Returns the cached likes count for a chapter.
-		 */
 		async getChapterLikesCount(chapterId: string, versionId = 'default'): Promise<number> {
 			if (versionId !== 'default') return 0;
 			const ch = await database.chapters.get(chapterId);
@@ -333,11 +322,3 @@ export function createLikeService(database = db) {
 }
 
 export const likeService = createLikeService(db);
-
-if (typeof window !== 'undefined') {
-	window.addEventListener('online', () => {
-		likeService.syncLikesQueue().catch((e) => {
-			log.warn('Auto online likes sync error:', e);
-		});
-	});
-}

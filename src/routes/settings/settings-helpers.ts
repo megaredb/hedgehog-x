@@ -1,6 +1,6 @@
 import { db } from '$lib/client/db';
 import strings from '$lib/constants/strings';
-import { likeService } from '$lib/client/services/likeService';
+import { syncEngine } from '$lib/client/services/syncEngine';
 import {
 	getMirrorPreference,
 	setMirrorPreference,
@@ -284,57 +284,35 @@ export interface ManualSyncResult {
 }
 
 /**
- * Performs manual synchronization of pending mutations in syncQueue
- * (likes, progress, bookmarks).
+ * Performs manual synchronization of all pending mutations in syncQueue
+ * via the unified sync engine.
  */
 export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<ManualSyncResult> {
 	try {
-		const likeRes = await likeService.syncLikesQueue(fetchFn);
-		let syncedBookmarks = 0;
-
 		if (typeof window !== 'undefined') {
 			try {
-				const { progressSync } = await import('$lib/client/services/progressSync.svelte.js');
-				await progressSync.flushImmediately();
-				await progressSync.flushOfflineQueue();
+				const [{ progressSync }, { broadcastProgressSync }, { listeningTracker }] =
+					await Promise.all([
+						import('$lib/client/services/progressSync.svelte'),
+						import('$lib/client/services/broadcastProgressSync'),
+						import('$lib/client/services/listeningTracker.svelte')
+					]);
+				await listeningTracker.flush().catch(() => {});
+				await Promise.allSettled([
+					progressSync.awaitPendingEnqueues(),
+					broadcastProgressSync.awaitPendingEnqueues()
+				]);
 			} catch {
-				// Ignore progressSync error
-			}
-
-			try {
-				const { flushBookmarkQueue } = await import('$lib/client/services/bookmarkSync');
-				syncedBookmarks = await flushBookmarkQueue(fetchFn);
-			} catch {
-				// Ignore bookmarkSync error; queue stays for the next retry
-			}
-
-			try {
-				const { historyService } = await import('$lib/client/services/historyService.svelte');
-				await historyService.flushHistoryQueue(fetchFn);
-			} catch {
-				// History sync will retry on next load/online event.
-			}
-
-			try {
-				const { listeningTracker } = await import('$lib/client/services/listeningTracker.svelte');
-				listeningTracker.flush();
-				await listeningTracker.flushOfflineQueue();
-			} catch {
-				// Listening stats will retry later; do not fail the whole manual sync.
-			}
-
-			try {
-				const { flushPreferencesQueue } = await import('$lib/client/services/preferencesSync');
-				await flushPreferencesQueue(fetchFn);
-			} catch {
-				// Preferences sync will retry on next load/online event.
+				// Proceed with flushing whatever is already in syncQueue.
 			}
 		}
 
+		const result = await syncEngine.flushAll({ fetchFn, ignoreBackoff: true });
+
 		return {
-			success: true,
-			syncedLikes: likeRes.synced,
-			syncedBookmarks
+			success: !result.deferred,
+			syncedLikes: result.synced,
+			syncedBookmarks: 0
 		};
 	} catch (err) {
 		return {

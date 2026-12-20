@@ -22,7 +22,7 @@
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { useSession } from '$lib/client/session.svelte';
 	import { syncService } from '$lib/client/services/syncService';
-	import { progressSync } from '$lib/client/services/progressSync.svelte';
+	import { syncEngine } from '$lib/client/services/syncEngine';
 	import { createLogger } from '$lib/logger';
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
@@ -272,6 +272,16 @@
 
 	onMount(() => {
 		forceOffline.init();
+		syncEngine.init({
+			onReconnect: () => {
+				if (!session.user?.id) return;
+				void syncService.syncUserData().then((result) => {
+					if (result.status === 'synced' || result.status === 'not_modified') {
+						window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+					}
+				});
+			}
+		});
 		syncStatus.init();
 		initReduceMotion();
 		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
@@ -640,10 +650,11 @@
 	$effect(() => {
 		if (!browser) return;
 		const refresh = async () => {
-			if (!navigator.onLine || !session.user?.id) return;
-			await progressSync.flushImmediately().catch(() => {});
-			await syncService.syncUserData();
-			window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+			if (!syncEngine.isNetworkAvailable() || !session.user?.id) return;
+			const result = await syncService.syncUserData();
+			if (result.status === 'synced' || result.status === 'not_modified') {
+				window.dispatchEvent(new Event('hedgehog:user-data-synced'));
+			}
 		};
 		const onFocus = () => void refresh();
 		const onVisibility = () => {
@@ -663,7 +674,7 @@
 		};
 	});
 
-	// A reconnect must also refresh server data, not only flush local queues.
+	// Warm the offline cache on reconnect; user sync runs through syncEngine.init.
 	$effect(() => {
 		if (!browser) return;
 
@@ -681,7 +692,6 @@
 					session.user?.id ?? null
 				);
 			}
-			if (session.user?.id) void syncService.syncUserData();
 		};
 		window.addEventListener('online', onOnline);
 		return () => window.removeEventListener('online', onOnline);

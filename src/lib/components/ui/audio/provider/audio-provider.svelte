@@ -280,7 +280,8 @@
 				String(broadcastTrack.broadcastId),
 				broadcastTrack.broadcastLive ? 'live' : 'replay',
 				audio.currentTime,
-				false
+				false,
+				broadcastTrack.title
 			);
 		}
 
@@ -620,7 +621,8 @@
 					String(audioStore.currentTrack.broadcastId),
 					'replay',
 					audioDuration,
-					true
+					true,
+					audioStore.currentTrack.title
 				);
 				void broadcastProgressSync.flush();
 			}

@@ -180,7 +180,7 @@ class AudioStore {
 		const versionId = normalizeVersionId(track.versionId);
 		const key = `${chapterId}::${versionId}`;
 		const now = Date.now();
-		if (!force && key === this.lastSyncedPlayerKey && now - this.lastSyncedPlayerAt < 10_000) {
+		if (!force && key === this.lastSyncedPlayerKey && now - this.lastSyncedPlayerAt < 30_000) {
 			return;
 		}
 		this.lastSyncedPlayerKey = key;
@@ -196,7 +196,7 @@ class AudioStore {
 			updatedAt: now
 		};
 		void import('$lib/client/services/preferencesSync').then((mod) =>
-			mod.enqueuePreferencesUpdate({ lastPlayerState })
+			mod.enqueuePreferencesUpdate({ lastPlayerState }, { tier: force ? 'fast' : 'playback' })
 		);
 	}
 
