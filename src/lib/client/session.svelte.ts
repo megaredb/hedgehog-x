@@ -286,57 +286,32 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 			// Flush current user's pending mutations while the session cookie is
 			// still valid. If offline, cleanup below still wins for privacy.
 			try {
-				if (typeof navigator !== 'undefined' && navigator.onLine) {
-					const [
-						{ likeService },
-						{ flushBookmarkQueue },
-						{ flushPreferencesQueue, clearPendingPreferencesTimer },
-						{ progressSync },
-						{ historyService },
-						{ listeningTracker },
-						{ broadcastProgressSync }
-					] = await Promise.all([
-						import('./services/likeService'),
-						import('./services/bookmarkSync'),
-						import('./services/preferencesSync'),
-						import('./services/progressSync.svelte'),
-						import('./services/historyService.svelte'),
-						import('./services/listeningTracker.svelte'),
-						import('./services/broadcastProgressSync')
-					]);
+				const [
+					{ syncEngine },
+					{ clearPendingPreferencesTimer },
+					{ progressSync },
+					{ listeningTracker },
+					{ broadcastProgressSync }
+				] = await Promise.all([
+					import('./services/syncEngine'),
+					import('./services/preferencesSync'),
+					import('./services/progressSync.svelte'),
+					import('./services/listeningTracker.svelte'),
+					import('./services/broadcastProgressSync')
+				]);
 
+				if (syncEngine.isNetworkAvailable()) {
 					await listeningTracker.flush().catch(() => {});
-					await progressSync.flushImmediately().catch(() => {});
-					await progressSync.flushOfflineQueue().catch(() => {});
 					await Promise.allSettled([
-						historyService.flushHistoryQueue(),
-						likeService.syncLikesQueue(),
-						flushBookmarkQueue(),
-						flushPreferencesQueue(),
-						listeningTracker.flushOfflineQueue(),
-						broadcastProgressSync.flush()
+						progressSync.awaitPendingEnqueues(),
+						broadcastProgressSync.awaitPendingEnqueues()
 					]);
-					clearPendingPreferencesTimer();
-					progressSync.clearPending();
-					listeningTracker.reset();
-					(broadcastProgressSync as { clear?: () => void }).clear?.();
-				} else {
-					const [
-						{ clearPendingPreferencesTimer },
-						{ progressSync },
-						{ listeningTracker },
-						{ broadcastProgressSync }
-					] = await Promise.all([
-						import('./services/preferencesSync'),
-						import('./services/progressSync.svelte'),
-						import('./services/listeningTracker.svelte'),
-						import('./services/broadcastProgressSync')
-					]);
-					clearPendingPreferencesTimer();
-					progressSync.clearPending();
-					listeningTracker.reset();
-					(broadcastProgressSync as { clear?: () => void }).clear?.();
+					await syncEngine.flushAll({ ignoreBackoff: true }).catch(() => {});
 				}
+				clearPendingPreferencesTimer();
+				progressSync.clearPending();
+				listeningTracker.reset();
+				broadcastProgressSync.clear();
 			} catch (e) {
 				log.warn('Ошибка flush перед signOut:', e);
 			}

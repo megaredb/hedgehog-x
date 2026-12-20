@@ -214,16 +214,6 @@
 		isSwitchingMirror = true;
 		try {
 			await performManualSync();
-			const [{ progressSync }, { broadcastProgressSync }, { historyService }] = await Promise.all([
-				import('$lib/client/services/progressSync.svelte'),
-				import('$lib/client/services/broadcastProgressSync'),
-				import('$lib/client/services/historyService.svelte')
-			]);
-			await Promise.allSettled([
-				progressSync.flushImmediately(),
-				historyService.flushHistoryQueue(),
-				broadcastProgressSync.flush()
-			]);
 		} catch {
 			// Best effort flush before navigating to the paired domain.
 		}
@@ -421,8 +411,8 @@
 	}
 
 	function handleOnline() {
-		isOnline = true;
-		showToast(strings.settings.toastOnline);
+		isOnline = !forceOffline.enabled;
+		if (!forceOffline.enabled) showToast(strings.settings.toastOnline);
 	}
 
 	function handleOffline() {
@@ -470,7 +460,7 @@
 
 		// Realtime online status
 		if (typeof navigator !== 'undefined') {
-			isOnline = navigator.onLine;
+			isOnline = navigator.onLine && !forceOffline.enabled;
 		}
 		window.addEventListener('online', handleOnline);
 		window.addEventListener('offline', handleOffline);

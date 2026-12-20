@@ -1,5 +1,4 @@
 import { SvelteDate } from 'svelte/reactivity';
-import { db } from '$lib/client/db';
 import { getCurrentOwnerId } from '$lib/client/db/syncState';
 import {
 	sendListenHeartbeat,
@@ -8,13 +7,13 @@ import {
 } from '$lib/client/analytics';
 import { createLogger } from '$lib/logger';
 import { formatLocalDateKey } from '$lib/analytics/stats';
+import { syncEngine } from './syncEngine';
 
 const log = createLogger('ListeningTracker');
 
 const HEARTBEAT_INTERVAL_MS = 30000; // Emit listening heartbeat every 30s of active playback
 const MIN_FLUSH_SECONDS = 2; // Minimum threshold to record a session on pause/track change
 const MAX_SINGLE_SESSION_SECONDS = 300; // Endpoint constraint: max 300s per ping
-const MAX_SYNC_BATCH = 100;
 
 interface ActiveSession {
 	chapterId: string;
@@ -31,31 +30,22 @@ export class ListeningTrackerService {
 
 	constructor() {
 		if (typeof window !== 'undefined') {
-			window.addEventListener('online', () => this.flushOfflineQueue());
-			window.addEventListener('beforeunload', () => this.flush());
+			window.addEventListener('beforeunload', () => void this.flush());
 
 			if (typeof document !== 'undefined') {
 				document.addEventListener('visibilitychange', () => {
 					// A tab/app switch is not a pause: the audio keeps playing, so the
 					// current session stays open. Only pause/ended/track change/unload
 					// close it. Returning to the tab just resumes queued uploads.
-					if (
-						document.visibilityState !== 'hidden' &&
-						typeof navigator !== 'undefined' &&
-						navigator.onLine
-					) {
-						this.flushOfflineQueue();
+					if (document.visibilityState !== 'hidden' && syncEngine.isNetworkAvailable()) {
+						void this.flushOfflineQueue();
 					}
 				});
 			}
 
 			// Initial queue flush attempt if online (browser only).
-			if (
-				typeof indexedDB !== 'undefined' &&
-				typeof navigator !== 'undefined' &&
-				navigator.onLine
-			) {
-				setTimeout(() => this.flushOfflineQueue(), 2000);
+			if (typeof indexedDB !== 'undefined' && syncEngine.isNetworkAvailable()) {
+				setTimeout(() => void this.flushOfflineQueue(), 2000);
 			}
 		}
 	}
@@ -73,7 +63,7 @@ export class ListeningTrackerService {
 			this.currentSession.versionId !== versionId
 		) {
 			// Flush previous session if switching tracks or versions
-			this.flush();
+			void this.flush();
 			this.currentSession = {
 				chapterId,
 				versionId,
@@ -147,13 +137,11 @@ export class ListeningTrackerService {
 	}
 
 	/**
-	 * Dispatches a listening session to the server, or queues it locally if offline/failed.
-	 * Works for all users: authenticated, guests, and offline listeners.
+	 * Dispatches a listening session to the server, or queues it locally (coalesced
+	 * up to 300s per chunk) if offline/force-offline/failed.
 	 */
 	async dispatchSession(session: ListenHeartbeatPayload) {
-		const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-
-		if (isOffline) {
+		if (!syncEngine.isNetworkAvailable()) {
 			await this.enqueueOffline(session);
 			return;
 		}
@@ -177,18 +165,14 @@ export class ListeningTrackerService {
 	}
 
 	/**
-	 * Saves an unsubmitted listening session into Dexie offline syncQueue.
+	 * Saves an unsubmitted listening session into Dexie offline syncQueue,
+	 * coalescing consecutive chunks of the same session up to 300 seconds.
 	 */
 	private async enqueueOffline(session: ListenHeartbeatPayload) {
 		if (typeof indexedDB === 'undefined') return;
 
 		try {
-			await db.syncQueue.add({
-				action: 'LISTEN_SESSION',
-				payload: session,
-				timestamp: Date.now(),
-				ownerUserId: await getCurrentOwnerId()
-			});
+			await syncEngine.enqueueListenSession(session, await getCurrentOwnerId());
 			log.debug(`Saved ${session.listenedSeconds}s listening session to offline syncQueue`);
 		} catch (err) {
 			log.warn('Failed to save listening session to syncQueue:', err);
@@ -198,69 +182,14 @@ export class ListeningTrackerService {
 	/**
 	 * Flushes all pending offline listening sessions to the server in chunks of <= 100.
 	 */
-	async flushOfflineQueue() {
+	async flushOfflineQueue(fetchFn: typeof fetch = fetch) {
 		if (typeof indexedDB === 'undefined') return;
-		if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+		if (!syncEngine.isNetworkAvailable()) return;
 
 		try {
-			const ownerUserId = await getCurrentOwnerId();
-			const queued = (await db.syncQueue.where('action').equals('LISTEN_SESSION').toArray()).filter(
-				(item) => (item.ownerUserId ?? null) === ownerUserId
-			);
-			if (queued.length === 0) return;
-
-			const validItems: Array<{ id?: number; session: ListenHeartbeatPayload }> = [];
-			const invalidIds: number[] = [];
-			for (const item of queued) {
-				const session = item.payload as ListenHeartbeatPayload | undefined;
-				if (session && session.chapterId && session.listenedSeconds > 0) {
-					validItems.push({ id: item.id, session });
-				} else if (item.id !== undefined) {
-					invalidIds.push(item.id);
-				}
-			}
-
-			if (invalidIds.length > 0) {
-				await db.syncQueue.bulkDelete(invalidIds);
-			}
-			if (validItems.length === 0) return;
-
-			let flushedCount = 0;
-			for (let i = 0; i < validItems.length; i += MAX_SYNC_BATCH) {
-				const chunk = validItems.slice(i, i + MAX_SYNC_BATCH);
-				const chunkIds = chunk
-					.map((entry) => entry.id)
-					.filter((id): id is number => id !== undefined);
-				const sessions = chunk.map((entry) => entry.session);
-
-				const res = await fetch('/api/analytics/listen', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ sessions })
-				});
-
-				if (res.ok) {
-					if (chunkIds.length > 0) await db.syncQueue.bulkDelete(chunkIds);
-					flushedCount += sessions.length;
-				} else if (
-					res.status >= 400 &&
-					res.status < 500 &&
-					res.status !== 401 &&
-					res.status !== 429
-				) {
-					log.warn(`Dropping invalid listening session batch after HTTP ${res.status}`);
-					if (chunkIds.length > 0) await db.syncQueue.bulkDelete(chunkIds);
-					continue;
-				} else {
-					log.warn(
-						`Server rejected batch offline listening sessions (HTTP ${res.status}), will retry later`
-					);
-					break;
-				}
-			}
-
-			if (flushedCount > 0) {
-				log.info(`Successfully flushed ${flushedCount} offline listening sessions to server`);
+			const res = await syncEngine.flushListenSessions(fetchFn);
+			if (res.synced > 0) {
+				log.info(`Successfully flushed ${res.synced} offline listening session chunk(s) to server`);
 			}
 		} catch (err) {
 			log.warn('Error flushing offline listening queue:', err);

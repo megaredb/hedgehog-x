@@ -1,6 +1,27 @@
 import type { SyncItem } from '$lib/client/db';
 import { formatDuration } from '$lib/utils/time';
 
+export type SyncStateStatus = 'idle' | 'syncing' | 'error' | 'offline';
+
+/**
+ * Show the header pending-count badge only when offline, on error, or after
+ * items have waited longer than the normal 30s online playback batch window.
+ */
+export const HEADER_BADGE_DELAY_MS = 35_000;
+
+export function shouldShowHeaderBadge(input: {
+	status: SyncStateStatus;
+	isSyncing: boolean;
+	pendingItems: ReadonlyArray<{ timestamp: number }>;
+	now?: number;
+}): boolean {
+	if (input.isSyncing || input.status === 'error') return true;
+	if (input.pendingItems.length === 0) return false;
+	if (input.status === 'offline') return true;
+	const now = input.now ?? Date.now();
+	return input.pendingItems.some((item) => now - item.timestamp >= HEADER_BADGE_DELAY_MS);
+}
+
 export interface SyncQueueItemView {
 	id: number;
 	action: SyncItem['action'];
@@ -95,8 +116,22 @@ export function formatSyncQueueItem(
 				timestamp: item.timestamp
 			};
 		}
+		case 'UPDATE_BROADCAST_PROGRESS': {
+			const title =
+				typeof payload.title === 'string' && payload.title.trim()
+					? payload.title.trim()
+					: 'Трансляция';
+			const sec = Number(payload.positionSeconds ?? 0);
+			return {
+				id: item.id,
+				action: item.action,
+				label: `Прогресс трансляции · ${title}`,
+				detail: `Позиция ${formatDuration(sec)}`,
+				timestamp: item.timestamp
+			};
+		}
 		case 'UPDATE_PREFERENCES': {
-			const keys = Object.keys(payload).filter((k) => k !== 'updatedAt');
+			const keys = Object.keys(payload).filter((k) => k !== 'updatedAt' && k !== 'fieldTimestamps');
 			const labelMap: Record<string, string> = {
 				theme: 'тема',
 				sidebarCollapsed: 'сайдбар',

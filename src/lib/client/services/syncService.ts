@@ -13,16 +13,12 @@ import {
 import { createLogger } from '$lib/logger';
 import { withCrossTabLock } from '$lib/client/web-locks';
 import { audioVersionKey, broadcastProgressKey, isBroadcastProgressKey } from '$lib/audio-version';
-import { flushBookmarkQueue, reconcileBookmarkIds } from './bookmarkSync';
+import { reconcileBookmarkIds } from './bookmarkSync';
+import { broadcastProgressSync } from './broadcastProgressSync';
 import { guestAdoption } from './guestAdoption.svelte';
-import { historyService } from './historyService.svelte';
-import { likeService } from './likeService';
-import {
-	applyRemotePreferences,
-	collectLocalPreferencesSnapshot,
-	flushPreferencesQueue
-} from './preferencesSync';
+import { applyRemotePreferences, collectLocalPreferencesSnapshot } from './preferencesSync';
 import { progressSync } from './progressSync.svelte';
+import { syncEngine } from './syncEngine';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
 import type { UserPreferencesRecord } from '$lib/settings/preferences';
 import { readSharedSyncCooldown, syncCooldownMs, writeSharedSyncCooldown } from './syncBackoff';
@@ -454,13 +450,17 @@ async function hydrateUserSnapshot(
 
 async function flushPendingMutations(fetchFn: typeof fetch): Promise<void> {
 	await Promise.allSettled([
-		progressSync.flushImmediately(),
-		progressSync.flushOfflineQueue(),
-		historyService.flushHistoryQueue(fetchFn),
-		likeService.syncLikesQueue(fetchFn),
-		flushBookmarkQueue(fetchFn),
-		flushPreferencesQueue(fetchFn)
+		progressSync.awaitPendingEnqueues(),
+		broadcastProgressSync.awaitPendingEnqueues()
 	]);
+	await syncEngine
+		.flushAll({
+			fetchFn,
+			ignoreBackoff: true,
+			includeBroadcastProgress: true,
+			includeListenSessions: false
+		})
+		.catch(() => {});
 }
 
 async function resolveGuestAdoption(
@@ -521,8 +521,11 @@ async function loadSyncState(
 	options: { forcePull?: boolean } = {}
 ): Promise<LoadSyncResult> {
 	let flushedBeforePull = false;
-	if (typeof navigator !== 'undefined' && navigator.onLine) {
-		await progressSync.flushImmediately().catch(() => {});
+	if (syncEngine.isNetworkAvailable()) {
+		await Promise.allSettled([
+			progressSync.awaitPendingEnqueues(),
+			broadcastProgressSync.awaitPendingEnqueues()
+		]);
 		const [ownerPre, , pendingPre] = await readSyncCounts();
 		if (ownerPre?.userId && pendingPre > 0) {
 			await flushPendingMutations(fetchFn);
@@ -610,12 +613,8 @@ async function decideAndApply(
 			// Ignore storage errors.
 		}
 	}
-	// The queue may contain bookmark/history/preferences mutations created before login/offline.
-	await Promise.allSettled([
-		flushBookmarkQueue(fetchFn),
-		historyService.flushHistoryQueue(fetchFn),
-		flushPreferencesQueue(fetchFn)
-	]);
+	// The queue may contain mutations created before login/offline (or just adopted).
+	await flushPendingMutations(fetchFn);
 	return decision;
 }
 
@@ -791,6 +790,7 @@ export const syncService = {
 		options: { forcePull?: boolean } = {}
 	): Promise<UserSyncResult> {
 		if (!browser) return { status: 'skipped' };
+		if (!syncEngine.isNetworkAvailable() && fetchFn === fetch) return { status: 'offline' };
 		if (activeUserSync) return activeUserSync;
 
 		const now = Date.now();

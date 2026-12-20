@@ -18,7 +18,7 @@ import {
 import { createLogger } from '$lib/logger';
 import { normalizeVersionId } from '$lib/audio-version';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
-import { normalizePreferencesPatch } from '$lib/settings/preferences';
+import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/settings/preferences';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
@@ -624,30 +624,21 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				};
 				const fallbackTs = existingPref?.updatedAt?.getTime() ?? 0;
 
-				const prefFieldKeys = [
-					'theme',
-					'sidebarCollapsed',
-					'seekStep',
-					'playbackRate',
-					'autoAdvance',
-					'wakeLock',
-					'reduceMotion',
-					'volume',
-					'lastPlayerState'
-				] as const;
-
 				const nextFields: Record<string, unknown> = {};
-				for (const key of prefFieldKeys) {
+				let maxAppliedTs = fallbackTs;
+				for (const key of PREFERENCE_FIELD_KEYS) {
 					const incoming = preferencesUpdate[key];
 					if (incoming === undefined) continue;
+					const incomingTs = preferencesUpdate.fieldTimestamps?.[key] ?? patchTs;
 					const currentTs = existingTimestamps[key] ?? fallbackTs;
-					if (patchTs >= currentTs) {
+					if (incomingTs >= currentTs) {
 						nextFields[key] = incoming;
-						existingTimestamps[key] = patchTs;
+						existingTimestamps[key] = incomingTs;
+						maxAppliedTs = Math.max(maxAppliedTs, incomingTs);
 					}
 				}
 
-				const nextUpdatedAt = new Date(Math.max(fallbackTs, patchTs));
+				const nextUpdatedAt = new Date(Math.max(maxAppliedTs, patchTs));
 				if (existingPref) {
 					if (Object.keys(nextFields).length > 0) {
 						await tx

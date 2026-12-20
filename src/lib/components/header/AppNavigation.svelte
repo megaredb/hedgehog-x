@@ -651,7 +651,7 @@
 							{#if !compact}
 								<span class="truncate">{strings.nav.settings}</span>
 							{/if}
-							{#if session.user && (syncStatus.isSyncing || syncStatus.pendingCount > 0 || syncStatus.status === 'error')}
+							{#if session.user && syncStatus.showHeaderBadge}
 								<span
 									class="ml-auto inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold {syncStatus.status ===
 									'error'
@@ -661,8 +661,8 @@
 								>
 									{#if syncStatus.isSyncing}
 										<span class="h-1.5 w-1.5 animate-ping rounded-full bg-primary"></span>
-									{:else if syncStatus.pendingCount > 0}
-										<span>{syncStatus.pendingCount}</span>
+									{:else if syncStatus.headerBadgeCount > 0}
+										<span>{syncStatus.headerBadgeCount}</span>
 									{:else}
 										<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span>
 									{/if}
@@ -962,7 +962,7 @@
 	</a>
 
 	<div class="flex items-center gap-1.5">
-		{#if session.user && (syncStatus.isSyncing || syncStatus.pendingCount > 0 || syncStatus.status === 'error')}
+		{#if session.user && syncStatus.showHeaderBadge}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				href={`${resolve('/settings')}#sync`}
@@ -974,8 +974,8 @@
 			>
 				{#if syncStatus.isSyncing}
 					<span class="h-1.5 w-1.5 animate-ping rounded-full bg-primary"></span>
-				{:else if syncStatus.pendingCount > 0}
-					<span>{syncStatus.pendingCount}</span>
+				{:else if syncStatus.headerBadgeCount > 0}
+					<span>{syncStatus.headerBadgeCount}</span>
 				{:else}
 					<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span>
 				{/if}

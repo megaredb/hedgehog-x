@@ -11,8 +11,8 @@ Hedgehog X — SvelteKit-приложение (adapter-node) для аудиок
 публичные страницы сайта, подписка, трансляции и админка рендерятся на сервере;
 история/закладки/загрузки/настройки — клиентские. Плеер — глобальный runes-store
 плюс singleton `HTMLAudioElement`; он же играет live/replay трансляции. Личные
-мутации идут в `syncQueue` с владельцем; прогресс трансляций — отдельным
-owner-aware сервисом. PWA кэширует страницы (с denylist) и аудио. Вход —
+мутации (включая прогресс трансляций) идут в компактифицируемую `syncQueue` с
+владельцем через единый `syncEngine`. PWA кэширует страницы (с denylist) и аудио. Вход —
 better-auth (Telegram OIDC, Discord), роли — `user|admin|author`, подписка —
 ручная/Boosty через Telegram/Discord. Медиа — Cloudflare R2 с опциональным
 media-proxy.
@@ -168,19 +168,42 @@ signOut сначала флашит очереди (online). `blocked` акка�
 
 ### 5.3. Очередь и синхронизация между Main и RU
 
-11 actions: progress/likes/bookmarks/history/listen + `UPDATE_PREFERENCES`; FLUSH-точки — online, visibility,
-30 с progress, 10 с listen, debounce 300 мс на настройки, старт, manual sync, signOut, переключение зеркала в `/settings`.
-Owner фильтруется; 401/429/5xx сохраняются, прочие 4xx для progress/bookmarks/history дропаются.
-UUID закладки сохраняется при синхронизации, перегенерация делается только при коллизии с чужим `user_id` (`bookmarkIdMap`).
-Прогресс трансляций в `syncQueue` не входит: `broadcastProgressSync` шлёт
-`/api/broadcasts/[id]/progress` батчем 15 с + `pagehide` beacon.
-Офлайн-аудио (OPFS) и CacheStorage привязаны браузером к origin (Main и RU хранят их отдельно).
+Единый клиентский движок (`syncEngine.ts` + `syncQueueCompaction.ts`) управляет
+11 actions в `syncQueue`: `UPDATE_PROGRESS`, `UPDATE_BROADCAST_PROGRESS`,
+`UPSERT_HISTORY`, `LIKE_*`/`UNLIKE_*`, `ADD_BOOKMARK`/`REMOVE_BOOKMARK`,
+`UPDATE_PREFERENCES`, `LISTEN_SESSION`.
 
-**Конфликты прогресса:** позиция главы — last-write-wins по клиентскому
-`updatedAt`; сервер применяет update только если он новее сохранённого.
-`isCompleted` монотонен. Перед pull локальные незаписанные progress сначала
-флашатся. История прослушивания — append-only, поэтому параллельные сессии
-обоих устройств сохраняются.
+- **Компактификация при записи и перед отправкой:** на каждую сущность хранится
+  1 актуальная строка (`chapterId+versionId` для прогресса, `session.id` для истории,
+  `volumeId`/`chapterId+versionId` для лайков, `bookmark.id` для закладок, 1 строка
+  на владельца для настроек, `broadcastId` для трансляций). `ADD_BOOKMARK` с флагом
+  `createdOffline` при последующем `REMOVE_BOOKMARK` до отправки аннулируется целиком.
+  `LISTEN_SESSION` одной сессии (`chapterId+versionId+startedAt+dateKey`) укрупняются
+  до чанков `≤ 300 с` (потолок серверной валидации). Legacy-строки `UPDATE_PROGRESS`
+  с массивом глав автоматически распаковываются.
+- **Двухуровневое расписание и объединённый POST:** фоновые пульсы прослушивания
+  (`progress`, `history`, `lastPlayerState`, `broadcastProgress`) уходят раз в 30 с
+  (+ сразу на паузе/смене главы/`visibilitychange(hidden)`/`pagehide`/`beforeunload`
+  с `keepalive`); дискретные действия (лайки, закладки, настройки) — с debounce 600 мс.
+  Все пользовательские мутации объединяются в один `POST /api/user/sync` (батчи до 100
+  записей на категорию); `UPDATE_BROADCAST_PROGRESS` уходит на `/api/broadcasts/[id]/progress`,
+  `LISTEN_SESSION` — на `/api/analytics/listen` (работает и для гостей).
+- **Устойчивость и конкуренция:** cross-tab Web Locks, CAS-проверка `timestamp` при
+  удалении (правки во время in-flight запроса не теряются; для `LISTEN_SESSION` —
+  аддитивное вычитание), изоляция permanent `4xx` по категориям (одна битая запись не
+  роняет валидный батч), общий backoff с учётом `Retry-After` на `429`/`5xx`, строгое
+  уважение `forceOffline` с автосбросом при выходе из него. Бейдж в шапке (`AppNavigation`)
+  показывает счётчик только в офлайне, при ошибке или если запись ждёт > 35 с; в
+  `/settings#sync` всегда видна вся очередь.
+- UUID закладки сохраняется при синхронизации, перегенерация делается только при
+  коллизии с чужим `user_id` (`bookmarkIdMap`). Офлайн-аудио (OPFS) и CacheStorage
+  привязаны браузером к origin (Main и RU хранят их отдельно).
+
+**Конфликты:** позиция главы — last-write-wins по клиентскому `updatedAt`
+(`isCompleted` монотонен); настройки — по-полевые `fieldTimestamps` (передаются в
+`preferencesUpdate`, чтобы офлайн-правка темы не перетиралась новым `lastPlayerState`).
+Перед pull локальные мутации сначала флашатся. История прослушивания — append-only,
+поэтому параллельные сессии обоих устройств сохраняются.
 
 ### 5.4. Аудио
 

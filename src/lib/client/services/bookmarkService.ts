@@ -1,22 +1,6 @@
 import { db, type OfflineBookmark } from '$lib/client/db';
 import { getCurrentOwnerId } from '$lib/client/db/syncState';
-import { createLogger } from '$lib/logger';
-import { flushBookmarkQueue } from './bookmarkSync';
-
-const log = createLogger('BookmarkService');
-
-async function enqueue(action: 'ADD_BOOKMARK' | 'REMOVE_BOOKMARK', payload: unknown) {
-	try {
-		await db.syncQueue.add({
-			action,
-			payload,
-			timestamp: Date.now(),
-			ownerUserId: await getCurrentOwnerId()
-		});
-	} catch (err) {
-		log.warn('Failed to enqueue bookmark change:', err);
-	}
-}
+import { syncEngine } from './syncEngine';
 
 function normalizeEndTimestamp(start: number, end?: number | null): number | null {
 	if (end == null || !Number.isFinite(end)) return null;
@@ -26,7 +10,8 @@ function normalizeEndTimestamp(start: number, end?: number | null): number | nul
 
 export const bookmarkService = {
 	/**
-	 * Creates a new bookmark locally and queues sync via bookmarkSync.
+	 * Creates a new bookmark locally and enqueues a compacted upsert (marked
+	 * createdOffline so deleting it before first sync cancels both rows).
 	 */
 	async addBookmark(params: {
 		chapterId: string;
@@ -63,13 +48,13 @@ export const bookmarkService = {
 		};
 
 		await db.bookmarks.put(bookmark);
-		await enqueue('ADD_BOOKMARK', bookmark);
-		void flushBookmarkQueue();
+		const ownerUserId = await getCurrentOwnerId();
+		await syncEngine.enqueueBookmarkUpsert(bookmark, ownerUserId, { createdOffline: true });
 		return bookmark;
 	},
 
 	/**
-	 * Updates an existing bookmark locally and queues sync via bookmarkSync.
+	 * Updates an existing bookmark locally and compacts into syncQueue.
 	 */
 	async updateBookmark(
 		id: string,
@@ -85,17 +70,17 @@ export const bookmarkService = {
 			note: params.note?.trim() || ''
 		};
 		await db.bookmarks.put(updated);
-		await enqueue('ADD_BOOKMARK', updated);
-		void flushBookmarkQueue();
+		const ownerUserId = await getCurrentOwnerId();
+		await syncEngine.enqueueBookmarkUpsert(updated, ownerUserId);
 		return updated;
 	},
 
 	/**
-	 * Deletes a bookmark locally and queues deletion via bookmarkSync.
+	 * Deletes a bookmark locally and queues deletion (or cancels an unsynced offline add).
 	 */
 	async deleteBookmark(id: string): Promise<void> {
 		await db.bookmarks.delete(id);
-		await enqueue('REMOVE_BOOKMARK', { id });
-		void flushBookmarkQueue();
+		const ownerUserId = await getCurrentOwnerId();
+		await syncEngine.enqueueBookmarkDelete(id, ownerUserId);
 	}
 };

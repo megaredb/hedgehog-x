@@ -156,6 +156,7 @@ export interface SyncItem {
 	id?: number;
 	action:
 		| 'UPDATE_PROGRESS'
+		| 'UPDATE_BROADCAST_PROGRESS'
 		| 'LIKE_VOLUME'
 		| 'UNLIKE_VOLUME'
 		| 'LIKE_CHAPTER'

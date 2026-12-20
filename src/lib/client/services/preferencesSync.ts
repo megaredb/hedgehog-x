@@ -21,11 +21,13 @@ import {
 	WAKE_LOCK_STORAGE_KEY
 } from '$lib/constants/settings';
 import { setStoredReduceMotion } from '$lib/settings/motion';
+import { syncEngine, type SyncFlushTier } from './syncEngine';
+import { nextMonotonicTimestamp } from './syncQueueCompaction';
 
 const log = createLogger('PreferencesSync');
 const PREF_ACTION = 'UPDATE_PREFERENCES' as const;
 const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
-const FLUSH_DEBOUNCE_MS = 400;
+const FLUSH_DEBOUNCE_MS = 600;
 
 export interface PreferencesSyncDb {
 	meta: {
@@ -33,6 +35,7 @@ export interface PreferencesSyncDb {
 	};
 	syncQueue: {
 		add(item: SyncItem): Promise<unknown>;
+		update?(id: number, changes: Partial<SyncItem>): Promise<unknown>;
 		where(index: 'action'): {
 			equals(value: string): {
 				toArray(): Promise<SyncItem[]>;
@@ -51,13 +54,14 @@ export interface PreferencesAppliers {
 }
 
 function canSyncNetwork(): boolean {
-	return typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine;
+	return typeof window !== 'undefined' && syncEngine.isNetworkAvailable();
 }
 
 export function createPreferencesSync(
 	database: PreferencesSyncDb = db as unknown as PreferencesSyncDb,
 	appliers?: PreferencesAppliers
 ) {
+	const isDefaultDb = database === (db as unknown as PreferencesSyncDb);
 	let activeFlush: Promise<number> | null = null;
 	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -66,9 +70,15 @@ export function createPreferencesSync(
 			clearTimeout(debounceTimer);
 			debounceTimer = null;
 		}
+		if (isDefaultDb) syncEngine.clearScheduledTimers();
 	}
 
 	async function flushInternal(fetchFn: typeof fetch): Promise<number> {
+		if (isDefaultDb) {
+			const res = await syncEngine.flushUserMutations(fetchFn);
+			return res.synced;
+		}
+
 		const ownerUserId = await getOwnerIdFrom(database);
 		if (!ownerUserId) return 0;
 
@@ -124,7 +134,13 @@ export function createPreferencesSync(
 	}
 
 	function flushPreferencesQueue(fetchFn: typeof fetch = fetch): Promise<number> {
-		clearPendingTimer();
+		if (debounceTimer) {
+			clearTimeout(debounceTimer);
+			debounceTimer = null;
+		}
+		if (isDefaultDb) {
+			return syncEngine.flushUserMutations(fetchFn).then((r) => r.synced);
+		}
 		if (!canSyncNetwork() && fetchFn === fetch) return Promise.resolve(0);
 		if (activeFlush) return activeFlush;
 		activeFlush = flushInternal(fetchFn).finally(() => {
@@ -135,9 +151,9 @@ export function createPreferencesSync(
 
 	async function enqueuePreferencesUpdate(
 		rawPatch: UserPreferencesPatch,
-		options: { immediate?: boolean } = {}
+		options: { immediate?: boolean; tier?: SyncFlushTier } = {}
 	): Promise<boolean> {
-		if (typeof window === 'undefined' && database === (db as unknown as PreferencesSyncDb)) {
+		if (typeof window === 'undefined' && isDefaultDb) {
 			return false;
 		}
 		const patch = normalizePreferencesPatch(rawPatch);
@@ -145,16 +161,50 @@ export function createPreferencesSync(
 
 		try {
 			const ownerUserId = await getOwnerIdFrom(database);
-			await database.syncQueue.add({
-				action: PREF_ACTION,
-				payload: patch,
-				timestamp: patch.updatedAt ?? Date.now(),
-				ownerUserId
-			});
+			if (isDefaultDb) {
+				return await syncEngine.enqueuePreferences(patch, ownerUserId, options);
+			}
+
+			// Compact in-place when injected mock DB supports update().
+			if (typeof database.syncQueue.update === 'function') {
+				const owned = (await database.syncQueue.where('action').equals(PREF_ACTION).toArray())
+					.filter((item) => isMutationOwnedBy(item, ownerUserId))
+					.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+				const existingPatches = owned
+					.map((item) => normalizePreferencesPatch(item.payload, item.timestamp))
+					.filter((p): p is UserPreferencesPatch => p !== null);
+				const merged = mergePreferencesPatches([...existingPatches, patch]) ?? patch;
+				const [first, ...rest] = owned;
+				const maxPrevTs = owned.reduce((acc, item) => Math.max(acc, item.timestamp ?? 0), 0);
+				const nextTs = nextMonotonicTimestamp(
+					merged.updatedAt ?? Date.now(),
+					maxPrevTs || undefined
+				);
+				if (first?.id !== undefined) {
+					await database.syncQueue.update(first.id, { payload: merged, timestamp: nextTs });
+					const dupIds = rest.map((r) => r.id).filter((id): id is number => id !== undefined);
+					if (dupIds.length > 0) await database.syncQueue.bulkDelete(dupIds);
+				} else {
+					await database.syncQueue.add({
+						action: PREF_ACTION,
+						payload: merged,
+						timestamp: nextTs,
+						ownerUserId
+					});
+				}
+			} else {
+				await database.syncQueue.add({
+					action: PREF_ACTION,
+					payload: patch,
+					timestamp: patch.updatedAt ?? Date.now(),
+					ownerUserId
+				});
+			}
+
 			if (options.immediate) {
 				void flushPreferencesQueue();
 			} else if (canSyncNetwork()) {
-				clearPendingTimer();
+				if (debounceTimer) clearTimeout(debounceTimer);
 				debounceTimer = setTimeout(() => {
 					debounceTimer = null;
 					void flushPreferencesQueue();
@@ -264,12 +314,6 @@ export function createPreferencesSync(
 }
 
 const defaultPreferencesSync = createPreferencesSync();
-
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-	window.addEventListener('online', () => {
-		void defaultPreferencesSync.flushPreferencesQueue();
-	});
-}
 
 export const enqueuePreferencesUpdate = defaultPreferencesSync.enqueuePreferencesUpdate;
 export const flushPreferencesQueue = defaultPreferencesSync.flushPreferencesQueue;
