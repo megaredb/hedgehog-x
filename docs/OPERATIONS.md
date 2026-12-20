@@ -114,6 +114,9 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
   манифеста. Обычно пусто: приложение само отдаёт
   `/tonconnect-manifest.json` с учётом текущего origin и
   `X-Forwarded-Host/Proto`.
+- `iconUrl` манифеста — `/tonconnect-icon`: route-handler отдаёт 180×180 PNG
+  с `Access-Control-Allow-Origin: *` (статический `static/` adapter-node
+  отдаёт без CORS, поэтому для кошельков иконка не загружалась).
 - Для телефона откройте сайт через HTTPS-прокси Tuna Desktop: кошелёк должен
   скачать манифест и иконку с публичного адреса. При первом переходе Tuna
   показывает предупреждение — нажмите «Посетить».
