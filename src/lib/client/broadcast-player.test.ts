@@ -50,6 +50,31 @@ test('broadcast deletion probe encodes the broadcast id and ignores empty ids', 
 	assert.equal(BROADCAST_CHECK_INTERVAL_MS, 5_000);
 });
 
+test('broadcast deletion probe coalesces concurrent requests for the same id', async () => {
+	const originalFetch = globalThis.fetch;
+	let calls = 0;
+	let release!: () => void;
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	globalThis.fetch = (async () => {
+		calls += 1;
+		await gate;
+		return response(200);
+	}) as typeof fetch;
+	try {
+		const first = broadcastWasDeleted('coalesce-1');
+		const second = broadcastWasDeleted('coalesce-1');
+		release();
+		const [r1, r2] = await Promise.all([first, second]);
+		assert.equal(r1, false);
+		assert.equal(r2, false);
+		assert.equal(calls, 1);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
 test('replay resume uses saved replay position within duration', () => {
 	assert.equal(
 		replayResumeOffset({ kind: 'replay', positionSeconds: 42, isCompleted: false }, 100),

@@ -93,6 +93,7 @@ export interface AdminArchiveTrack {
 	audioUrl: string;
 	audioSizeBytes: number | null;
 	durationSeconds: number;
+	telegramPostUrl: string | null;
 	chapterStart: number;
 	chapterEnd: number;
 	createdAt: Date | string | null;

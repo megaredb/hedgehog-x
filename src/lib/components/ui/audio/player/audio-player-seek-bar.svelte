@@ -40,10 +40,6 @@
 		audioStore.seek(pos * audioStore.duration);
 	}
 
-	function handleMouseMove(e: MouseEvent) {
-		if (!isLiveStream && e.buttons === 1) seekFromEvent(e);
-	}
-
 	function handleTouchStart(e: TouchEvent) {
 		if (!isLiveStream) seekFromEvent(e);
 	}
@@ -69,7 +65,6 @@
 	bufferValue={bufferedProgress()}
 	{markers}
 	onValueChange={handleValueChange}
-	onMouseMove={handleMouseMove}
 	onTouchStart={handleTouchStart}
 	onTouchMove={handleTouchMove}
 />

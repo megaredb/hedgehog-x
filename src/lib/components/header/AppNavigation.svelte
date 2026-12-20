@@ -43,6 +43,7 @@
 	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { formatLocalDateTime } from '$lib/utils/time';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
@@ -73,6 +74,7 @@
 	};
 	let activeBroadcast = $state<BroadcastInfo | null>(null);
 	let broadcastTimer: ReturnType<typeof setInterval> | null = null;
+	let activeBroadcastInFlight = false;
 
 	const liveBroadcast = $derived(activeBroadcast?.kind === 'live' ? activeBroadcast : null);
 	const scheduledBroadcast = $derived(
@@ -80,6 +82,8 @@
 	);
 
 	async function refreshActiveBroadcast() {
+		if (!browser || !navigator.onLine || forceOffline.enabled || activeBroadcastInFlight) return;
+		activeBroadcastInFlight = true;
 		try {
 			const res = await fetch('/api/broadcasts/active', { cache: 'no-store' });
 			if (!res.ok) return;
@@ -94,6 +98,8 @@
 					: null;
 		} catch {
 			// The menu is usable even if the broadcast endpoint is unavailable.
+		} finally {
+			activeBroadcastInFlight = false;
 		}
 	}
 
@@ -146,6 +152,7 @@
 	onMount(() => {
 		const syncOnline = () => {
 			isOnline = navigator.onLine;
+			if (navigator.onLine && !forceOffline.enabled) void refreshActiveBroadcast();
 		};
 		syncOnline();
 		window.addEventListener('online', syncOnline);
@@ -187,7 +194,6 @@
 			if (typeof collapsed === 'boolean') isCollapsed = collapsed;
 		};
 		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
-		void refreshActiveBroadcast();
 		const refreshWhenVisible = () => {
 			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
 		};

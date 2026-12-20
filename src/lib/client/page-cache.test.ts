@@ -6,7 +6,8 @@ import {
 	isAuthPage,
 	isNavigationCacheable,
 	isProtectedAuthPage,
-	pageCacheName
+	pageCacheName,
+	canServePageFromCache
 } from './page-cache';
 
 test('classifies protected vs guest-accessible auth pages accurately', () => {
@@ -34,6 +35,14 @@ test('classifies protected vs guest-accessible auth pages accurately', () => {
 		assert.equal(isProtectedAuthPage(path), false, `${path} should allow guest caching`);
 		assert.equal(pageCacheName(path), AUTH_PAGE_CACHE);
 	}
+});
+
+test('cached documents require app-ready except for the settings escape hatch', () => {
+	assert.equal(canServePageFromCache('/books', true), true);
+	assert.equal(canServePageFromCache('/books', false), false);
+	// A cached /settings without traceable app-ready chunks causes the same
+	// "missing chunk -> SvelteKit reload" loop as any other document.
+	assert.equal(canServePageFromCache('/settings', false), false);
 });
 
 test('routes public pages to pages-cache and excludes admin/api/auth/feedback', () => {

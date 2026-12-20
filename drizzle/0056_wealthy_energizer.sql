@@ -1,0 +1,1 @@
+ALTER TABLE "chapter_audio_versions" ADD COLUMN "telegram_post_url" varchar(1024);

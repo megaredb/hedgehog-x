@@ -17,8 +17,10 @@
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { audioVersionKey } from '$lib/audio-version';
+	import { audioVersionKey, broadcastProgressKey } from '$lib/audio-version';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -180,6 +182,7 @@
 	};
 	let fetchedArtworks = $state<ScheduledArtwork[]>([]);
 	let fetchedMoments = $state<ChapterMomentItem[]>([]);
+	let fetchedMomentsKey = $state('');
 	let isMomentsPanelOpen = $state(false);
 	let showSpoilerMoments = $state(false);
 	let isSubmitMomentModalOpen = $state(false);
@@ -214,13 +217,28 @@
 			fallback
 		);
 	});
+	const currentChapterId = $derived(String(audioStore.currentTrack?.id ?? ''));
+	const currentVersionId = $derived(
+		typeof audioStore.currentTrack?.versionId === 'string'
+			? audioStore.currentTrack.versionId
+			: 'default'
+	);
+	const currentMomentsKey = $derived(
+		currentChapterId ? `${currentChapterId}|${currentVersionId}` : ''
+	);
+
+	// Depend only on chapter/version identity (not the whole currentTrack object),
+	// so broadcast updateTrackMetadata() calls never abort the in-flight fetch,
+	// and always clear previous chapter moments immediately on track switch.
 	$effect(() => {
-		const track = audioStore.currentTrack;
-		const chapterId = String(track?.id ?? '');
-		const versionId = typeof track?.versionId === 'string' ? track.versionId : 'default';
-		if (!chapterId) {
-			fetchedArtworks = [];
-			fetchedMoments = [];
+		const chapterId = currentChapterId;
+		const versionId = currentVersionId;
+		const requestKey = currentMomentsKey;
+		fetchedArtworks = [];
+		fetchedMoments = [];
+		fetchedMomentsKey = '';
+		if (!chapterId) return;
+		if (typeof navigator !== 'undefined' && (!navigator.onLine || forceOffline.enabled)) {
 			return;
 		}
 		const controller = new AbortController();
@@ -237,11 +255,15 @@
 			.then((response) => (response.ok ? response.json() : null))
 			.then((payload) => {
 				if (controller.signal.aborted) return;
-				if (!Array.isArray(track?.illustrations) && Array.isArray(payload?.illustrations)) {
+				const hasTrackIllustrations = Array.isArray(
+					untrack(() => audioStore.currentTrack?.illustrations)
+				);
+				if (!hasTrackIllustrations && Array.isArray(payload?.illustrations)) {
 					fetchedArtworks = payload.illustrations;
 				}
 				if (Array.isArray(payload?.moments)) {
 					fetchedMoments = payload.moments;
+					fetchedMomentsKey = requestKey;
 				}
 			})
 			.catch(() => {});
@@ -264,12 +286,17 @@
 	const activeProgressQuery = useDexie(
 		() => {
 			const track = audioStore.currentTrack;
-			if (!track?.id || track.broadcastId) return Promise.resolve(undefined);
+			if (!track?.id) return Promise.resolve(undefined);
+			if (track.broadcastId) {
+				if (track.broadcastLive) return Promise.resolve(undefined);
+				return db.progress.get(broadcastProgressKey(String(track.broadcastId)));
+			}
 			const versionId = typeof track.versionId === 'string' ? track.versionId : 'default';
 			return db.progress.get(audioVersionKey(String(track.id), versionId));
 		},
 		() => undefined,
 		() => [
+			String(audioStore.currentTrack?.broadcastId ?? ''),
 			String(audioStore.currentTrack?.id ?? ''),
 			audioStore.currentTrack?.versionId ?? 'default',
 			Math.floor(audioStore.currentTime / 15)
@@ -277,9 +304,13 @@
 	);
 
 	const activeChapterMoments = $derived.by<ChapterMomentItem[]>(() => {
-		const versionId = audioStore.currentTrack?.versionId ?? 'default';
-		if (fetchedMoments.length > 0) return fetchedMoments;
-		const rows = localMomentsQuery.data;
+		const chapterId = currentChapterId;
+		const versionId = currentVersionId;
+		if (!chapterId) return [];
+		if (fetchedMomentsKey === currentMomentsKey && fetchedMoments.length > 0) {
+			return fetchedMoments.filter((m) => m.chapterId === chapterId);
+		}
+		const rows = localMomentsQuery.data.filter((m) => m.chapterId === chapterId);
 		if (!rows.length) return [];
 		const versionRows = rows.filter((m) => (m.versionId ?? 'default') === versionId);
 		const picked =
@@ -308,16 +339,47 @@
 		return current;
 	});
 
+	let lastMomentsTrackKey = '';
+	$effect(() => {
+		const track = audioStore.currentTrack;
+		const key = `${track?.broadcastId ?? ''}|${track?.id ?? ''}|${track?.versionId ?? 'default'}`;
+		if (key === lastMomentsTrackKey) return;
+		lastMomentsTrackKey = key;
+		isMomentsPanelOpen = false;
+		showSpoilerMoments =
+			track?.broadcastId && typeof track.broadcastSpoilersHidden === 'boolean'
+				? !track.broadcastSpoilersHidden
+				: false;
+	});
+
+	$effect(() => {
+		const track = audioStore.currentTrack;
+		if (!track?.broadcastId || typeof track.broadcastSpoilersHidden !== 'boolean') return;
+		const nextShowAll = !track.broadcastSpoilersHidden;
+		if (untrack(() => showSpoilerMoments) !== nextShowAll) {
+			showSpoilerMoments = nextShowAll;
+		}
+	});
+
+	function toggleSpoilerMoments() {
+		const nextShowAll = !showSpoilerMoments;
+		showSpoilerMoments = nextShowAll;
+		if (audioStore.currentTrack?.broadcastId) {
+			audioStore.updateTrackMetadata({ broadcastSpoilersHidden: !nextShowAll });
+		}
+	}
+
 	function formatRateLabel(rate: number): string {
 		return `${Number(rate.toFixed(2))}×`;
 	}
 
 	function isMomentLocked(moment: ChapterMomentItem): boolean {
-		if (showSpoilerMoments || isChapterCompletedForMoments) return false;
-		if (isBroadcast && !isLiveBroadcast) return false;
-		if (isBroadcastHost) return false;
-		if (moment.timestampSeconds <= 0) return reachedMomentSeconds <= 0;
-		return moment.timestampSeconds > reachedMomentSeconds;
+		return isMomentSpoilerLocked({
+			timestampSeconds: moment.timestampSeconds,
+			reachedSeconds: reachedMomentSeconds,
+			showAllSpoilers: showSpoilerMoments,
+			isChapterCompleted: isChapterCompletedForMoments
+		});
 	}
 
 	let isBookmarkModalOpen = $state(false);
@@ -1230,7 +1292,7 @@
 				<button
 					type="button"
 					class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
-					onclick={() => (showSpoilerMoments = !showSpoilerMoments)}
+					onclick={toggleSpoilerMoments}
 				>
 					<Eye class="h-3.5 w-3.5" />
 					{showSpoilerMoments ? 'Скрыть спойлеры' : 'Показать все'}

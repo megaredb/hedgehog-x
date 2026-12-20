@@ -38,6 +38,8 @@ export const strings = {
 		updateAvailableTitle: 'Доступна новая версия',
 		updateAvailableDesc: 'Обновите приложение, чтобы получить исправления.',
 		updateAvailableBtn: 'Обновить',
+		updateApplyingDesc: 'Применяем обновление и перезагружаем страницу…',
+		updateApplyingBtn: 'Обновление…',
 		remindLaterAria: 'Напомнить позже',
 		etaLessThanMinute: 'меньше минуты',
 		etaMinutes: (minutes: number, seconds: number) => `~${minutes} мин ${seconds} с`,
@@ -787,7 +789,7 @@ export const strings = {
 		pwaWarmResumeBtn: 'Продолжить',
 		pwaWarmRefreshBtn: 'Обновить кэш',
 		pwaWarmStartBtn: 'Сохранить сейчас',
-		offlineChaptersTitle: 'Офлайн-главы в базе данных',
+		offlineChaptersTitle: 'Офлайн-главы',
 		offlineChaptersDesc: (hostname: string) =>
 			`Сохранено для прослушивания без подключения к сети на домене ${hostname} (скачанные файлы OPFS и кэш PWA не переносятся между основным доменом и RU-зеркалом)`,
 		clearCacheDesc: 'Очищает кэш страниц. Скачанные главы и данные локальной БД остаются.',

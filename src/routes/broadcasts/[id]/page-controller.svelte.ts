@@ -387,6 +387,14 @@ export function useBroadcastPage(getData: () => PageData) {
 			audioStore.updateTrackMetadata({ broadcastBookmarksVisible: visible });
 		}
 	});
+	$effect(() => {
+		if (!isCurrentBroadcast) return;
+		const trackFlag = audioStore.currentTrack?.broadcastSpoilersHidden;
+		if (typeof trackFlag === 'boolean' && trackFlag !== untrack(() => timingIllustrations)) {
+			timingIllustrations = trackFlag;
+			if (trackFlag) selectedImageId = null;
+		}
+	});
 	const forcedImage = $derived(
 		broadcast.activeIllustrationId
 			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
@@ -1226,6 +1234,7 @@ export function useBroadcastPage(getData: () => PageData) {
 					broadcastHost: isHost,
 					broadcastBookmarks: liveHostBookmarks,
 					broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
+					broadcastSpoilersHidden: timingIllustrations,
 					broadcastStartedAt: broadcast.startedAt
 						? new Date(broadcast.startedAt).getTime()
 						: undefined,
@@ -2020,6 +2029,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		},
 		set timingIllustrations(value) {
 			timingIllustrations = value;
+			if (isCurrentBroadcast && audioStore.currentTrack?.broadcastSpoilersHidden !== value) {
+				audioStore.updateTrackMetadata({ broadcastSpoilersHidden: value });
+			}
 		},
 		get chatByRecording() {
 			return chatByRecording;

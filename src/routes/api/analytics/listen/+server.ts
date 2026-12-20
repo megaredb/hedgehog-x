@@ -6,6 +6,7 @@ import {
 	validateListenSession,
 	formatDateKey,
 	buildDailyStatId,
+	buildListeningSessionKey,
 	type ValidatedListenSession
 } from '$lib/analytics/stats';
 import { createLogger } from '$lib/logger';
@@ -117,19 +118,48 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		: [];
 	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
 
-	const sessionRows: (typeof listeningSessions.$inferInsert)[] = [];
-	const statRows = new Map<
+	// A heartbeat chunk is not a new listening session. The client keeps the
+	// original startedAt for the whole continuous listen; merge chunks by that
+	// logical session key so tab/app switches and 30s pings do not inflate
+	// sessionsCount or the "Последние сессии" list.
+	const startedAtValues = [
+		...new Map(
+			validatedSessions.map((session) => [session.startedAt.getTime(), session.startedAt])
+		).values()
+	];
+	const existingSessionRows =
+		chapterIds.length > 0 && startedAtValues.length > 0
+			? await db
+					.select({
+						id: listeningSessions.id,
+						userId: listeningSessions.userId,
+						chapterId: listeningSessions.chapterId,
+						versionId: listeningSessions.versionId,
+						startedAt: listeningSessions.startedAt
+					})
+					.from(listeningSessions)
+					.where(
+						and(
+							inArray(listeningSessions.chapterId, chapterIds),
+							inArray(listeningSessions.startedAt, startedAtValues)
+						)
+					)
+			: [];
+	const existingBySessionKey = new Map(
+		existingSessionRows.map((row) => [buildListeningSessionKey(row), row.id] as const)
+	);
+
+	const sessionGroups = new Map<
 		string,
 		{
-			id: string;
-			date: string;
-			userId: string | null;
+			existingId: string | null;
 			bookId: string;
+			volumeId: string | null;
 			chapterId: string;
 			versionId: string;
-			totalSeconds: number;
-			sessionsCount: number;
-			updatedAt: Date;
+			startedAt: Date;
+			dateKey: string;
+			listenedSeconds: number;
 		}
 	>();
 
@@ -151,40 +181,26 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 			rejected++;
 			continue;
 		}
-		sessionRows.push({
+
+		const sessionKey = buildListeningSessionKey({
 			userId,
-			bookId: resolvedBookId as string,
-			volumeId: resolvedVolumeId,
 			chapterId: session.chapterId,
 			versionId: session.versionId,
-			listenedSeconds: session.listenedSeconds,
-			startedAt: session.startedAt,
-			createdAt: new Date()
+			startedAt: session.startedAt
 		});
-
-		const dateKey = session.dateKey || formatDateKey(session.startedAt);
-		const statId = buildDailyStatId(
-			dateKey,
-			resolvedBookId,
-			session.chapterId,
-			userId,
-			session.versionId
-		);
-		const existing = statRows.get(statId);
-		if (existing) {
-			existing.totalSeconds += session.listenedSeconds;
-			existing.sessionsCount += 1;
+		const group = sessionGroups.get(sessionKey);
+		if (group) {
+			group.listenedSeconds += session.listenedSeconds;
 		} else {
-			statRows.set(statId, {
-				id: statId,
-				date: dateKey,
-				userId,
-				bookId: resolvedBookId as string,
+			sessionGroups.set(sessionKey, {
+				existingId: existingBySessionKey.get(sessionKey) ?? null,
+				bookId: resolvedBookId,
+				volumeId: resolvedVolumeId,
 				chapterId: session.chapterId,
 				versionId: session.versionId,
-				totalSeconds: session.listenedSeconds,
-				sessionsCount: 1,
-				updatedAt: new Date()
+				startedAt: session.startedAt,
+				dateKey: session.dateKey || formatDateKey(session.startedAt),
+				listenedSeconds: session.listenedSeconds
 			});
 		}
 
@@ -192,9 +208,74 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		recordedSeconds += session.listenedSeconds;
 	}
 
-	if (sessionRows.length > 0) {
+	const sessionRows: (typeof listeningSessions.$inferInsert)[] = [];
+	const statRows = new Map<
+		string,
+		{
+			id: string;
+			date: string;
+			userId: string | null;
+			bookId: string;
+			chapterId: string;
+			versionId: string;
+			totalSeconds: number;
+			sessionsCount: number;
+			updatedAt: Date;
+		}
+	>();
+	for (const group of sessionGroups.values()) {
+		if (!group.existingId) {
+			sessionRows.push({
+				userId,
+				bookId: group.bookId,
+				volumeId: group.volumeId,
+				chapterId: group.chapterId,
+				versionId: group.versionId,
+				listenedSeconds: group.listenedSeconds,
+				startedAt: group.startedAt,
+				createdAt: new Date()
+			});
+		}
+
+		const statId = buildDailyStatId(
+			group.dateKey,
+			group.bookId,
+			group.chapterId,
+			userId,
+			group.versionId
+		);
+		const existingStat = statRows.get(statId);
+		if (existingStat) {
+			existingStat.totalSeconds += group.listenedSeconds;
+			if (!group.existingId) existingStat.sessionsCount += 1;
+		} else {
+			statRows.set(statId, {
+				id: statId,
+				date: group.dateKey,
+				userId,
+				bookId: group.bookId,
+				chapterId: group.chapterId,
+				versionId: group.versionId,
+				totalSeconds: group.listenedSeconds,
+				sessionsCount: group.existingId ? 0 : 1,
+				updatedAt: new Date()
+			});
+		}
+	}
+
+	if (sessionGroups.size > 0) {
 		await db.transaction(async (tx) => {
-			await tx.insert(listeningSessions).values(sessionRows);
+			for (const group of sessionGroups.values()) {
+				if (group.existingId) {
+					await tx
+						.update(listeningSessions)
+						.set({
+							listenedSeconds: sql`${listeningSessions.listenedSeconds} + ${group.listenedSeconds}`
+						})
+						.where(eq(listeningSessions.id, group.existingId));
+				}
+			}
+			if (sessionRows.length > 0) await tx.insert(listeningSessions).values(sessionRows);
 			if (statRows.size > 0) {
 				await tx
 					.insert(dailyListeningStats)

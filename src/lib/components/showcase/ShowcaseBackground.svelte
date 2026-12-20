@@ -3,9 +3,9 @@
 	import type { ShowcaseBook } from '$lib/types/showcase';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
-	import { cacheVideoForOffline } from '$lib/client/page-cache';
+	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { showcasePreloadHref, showcaseSrcset } from '$lib/client/showcase-image';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 
 	let {
 		books,
@@ -102,6 +102,14 @@
 		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
 		if (next < candidates.length) {
 			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
+		} else {
+			reportUnavailableMedia({
+				kind: 'video',
+				originalUrl: book.bgVideo,
+				attemptedUrls: candidates,
+				reason: 'Фоновое видео недоступно по всем зеркалам'
+			});
+			return;
 		}
 		readyVideoIds = { ...readyVideoIds, [book.id]: false };
 		playingVideoIds = { ...playingVideoIds, [book.id]: false };
@@ -120,8 +128,6 @@
 			if (isVideoPlaying && currentIndex === index) void video.play().catch(() => {});
 		}, 100);
 	}
-
-	const warmedVideoIds = new SvelteSet<string>();
 
 	/**
 	 * bind:this on an array index is not reactive enough to replay after a
@@ -200,17 +206,6 @@
 			void video.play().catch(() => {});
 		}, 0);
 		return () => clearTimeout(timer);
-	});
-
-	// Never compete with LCP: cache the video only after the user starts it.
-	$effect(() => {
-		if (!isVideoPlaying) return;
-		const book = books[currentIndex];
-		if (!book?.bgVideo || warmedVideoIds.has(book.id)) return;
-		warmedVideoIds.add(book.id);
-		const local = sameOriginCandidate(book);
-		const [first] = getMediaUrlCandidates(book.bgVideo);
-		if (local ?? first) void cacheVideoForOffline(local ?? first);
 	});
 </script>
 

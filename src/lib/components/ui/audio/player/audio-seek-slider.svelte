@@ -47,6 +47,37 @@
 	let hoveredMarker = $state<SeekMarker | null>(null);
 	let hoverPercent = $state(0);
 
+	function endInteraction() {
+		if (!isPointerDown && !isDragging) return;
+		isPointerDown = false;
+		isDragging = false;
+		audioStore.endSeek();
+		if (typeof window !== 'undefined') {
+			window.removeEventListener('pointerup', endInteraction, true);
+			window.removeEventListener('mouseup', endInteraction, true);
+			window.removeEventListener('pointercancel', endInteraction, true);
+			window.removeEventListener('touchend', endInteraction, true);
+			window.removeEventListener('touchcancel', endInteraction, true);
+			window.removeEventListener('blur', endInteraction);
+		}
+	}
+
+	function beginInteraction() {
+		if (isPointerDown) return;
+		isPointerDown = true;
+		audioStore.beginSeek();
+		if (typeof window !== 'undefined') {
+			window.addEventListener('pointerup', endInteraction, true);
+			window.addEventListener('mouseup', endInteraction, true);
+			window.addEventListener('pointercancel', endInteraction, true);
+			window.addEventListener('touchend', endInteraction, true);
+			window.addEventListener('touchcancel', endInteraction, true);
+			window.addEventListener('blur', endInteraction);
+		}
+	}
+
+	$effect(() => () => endInteraction());
+
 	function handleHover(event: MouseEvent) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		// The wrapper keeps a generous touch target, but hover/active styling may
@@ -85,15 +116,6 @@
 		isHovering = false;
 	}}
 	onpointermove={(event) => handleHover(event)}
-	onpointerdown={(event) => {
-		audioStore.beginSeek();
-		handleHover(event);
-	}}
-	onpointerup={() => audioStore.endSeek()}
-	onpointercancel={() => audioStore.endSeek()}
-	onlostpointercapture={() => audioStore.endSeek()}
-	ontouchend={() => audioStore.endSeek()}
-	ontouchcancel={() => audioStore.endSeek()}
 >
 	<div
 		class={cn(
@@ -174,38 +196,26 @@
 		aria-valuenow={value}
 		class="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
 		oninput={handleInput}
-		onmousemove={onMouseMove}
+		onchange={endInteraction}
 		ontouchstart={(e) => {
-			isPointerDown = true;
-			audioStore.beginSeek();
+			beginInteraction();
 			onTouchStart?.(e);
 		}}
 		ontouchmove={(e) => {
 			if (isPointerDown) isDragging = true;
 			onTouchMove?.(e);
 		}}
-		ontouchend={() => {
-			isPointerDown = false;
-			isDragging = false;
-			audioStore.endSeek();
-		}}
+		ontouchend={endInteraction}
+		ontouchcancel={endInteraction}
 		onpointerdown={(e) => {
-			isPointerDown = true;
-			audioStore.beginSeek();
-			(e.currentTarget as HTMLInputElement).setPointerCapture?.(e.pointerId);
+			beginInteraction();
+			handleHover(e);
 		}}
-		onpointermove={() => {
-			if (isPointerDown) isDragging = true;
+		onpointermove={(e) => {
+			if (isPointerDown && e.buttons !== 0) isDragging = true;
+			else if (isPointerDown && e.pointerType === 'mouse' && e.buttons === 0) endInteraction();
 		}}
-		onpointerup={() => {
-			isPointerDown = false;
-			isDragging = false;
-			audioStore.endSeek();
-		}}
-		onpointercancel={() => {
-			isPointerDown = false;
-			isDragging = false;
-			audioStore.endSeek();
-		}}
+		onpointerup={endInteraction}
+		onpointercancel={endInteraction}
 	/>
 </div>

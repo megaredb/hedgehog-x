@@ -73,13 +73,35 @@ const state = $state({
 });
 
 function offlineFetchUrl(url: string): string {
-	// Warm and render must use the same URL; otherwise a proxied copy is cached
-	// while the page requests the CDN (or vice versa) and offline still misses.
 	return resolveMediaUrl(url) || url;
 }
 
+/** Old and current cache keys (target and original manifest path). */
+function offlineCacheTargets(url: string): string[] {
+	return [...new Set([offlineFetchUrl(url), url])];
+}
+
+function offlineMediaFetchUrl(url: string): string {
+	// Warm through the same-origin media proxy even when a direct CDN is enabled.
+	// A cross-origin no-cors response is opaque: Chrome cannot read its
+	// Content-Length and books roughly 7 MB against storage quota per response.
+	// 482 images then show as ~2.8 MB in our progress (pages only) while taking
+	// gigabytes on disk. The proxy returns a regular readable response instead;
+	// cacheOfflineMedia stores it under the URL the renderer will request.
+	try {
+		const parsed = new URL(url, location.origin);
+		if (parsed.pathname.startsWith('/api/media/')) {
+			parsed.searchParams.set('proxy', '1');
+			return parsed.pathname + parsed.search;
+		}
+	} catch {
+		// Fall through to the normal resolved URL.
+	}
+	return offlineFetchUrl(url);
+}
+
 function offlineFetchMode(url: string): RequestMode {
-	return url.startsWith('/') ? 'same-origin' : 'no-cors';
+	return url.startsWith('/') ? 'same-origin' : 'cors';
 }
 
 async function cachedMediaBytes(kind: TaskKind, url: string): Promise<number | null> {
@@ -87,12 +109,31 @@ async function cachedMediaBytes(kind: TaskKind, url: string): Promise<number | n
 		const cacheName =
 			kind === 'video' ? 'video-cache-v2' : kind === 'audio' ? AUDIO_CACHE : 'image-cache';
 		const cache = await caches.open(cacheName);
-		const target = offlineFetchUrl(url);
-		const response = (await cache.match(target)) ?? (await cache.match(url));
-		if (!response) return null;
-		return Number(response.headers.get('content-length') ?? 0) || 0;
+		for (const target of offlineCacheTargets(url)) {
+			const response = await cache.match(target);
+			if (!response) continue;
+			// Legacy opaque responses cannot be measured and inflate quota; ignore them
+			// so prepare re-fetches the file as a readable same-origin response.
+			if (response.type === 'opaque') continue;
+			return Number(response.headers.get('content-length') ?? 0) || 0;
+		}
+		return null;
 	} catch {
 		return null;
+	}
+}
+
+async function purgeOpaqueMediaCache(): Promise<void> {
+	for (const cacheName of ['image-cache', 'video-cache-v2', AUDIO_CACHE]) {
+		try {
+			const cache = await caches.open(cacheName);
+			for (const request of await cache.keys()) {
+				const response = await cache.match(request);
+				if (response?.type === 'opaque') await cache.delete(request);
+			}
+		} catch {
+			// Cleanup is best effort; the cache is checked again on the next prepare.
+		}
 	}
 }
 
@@ -169,9 +210,7 @@ async function probeBytes(url: string): Promise<number> {
 	const known = sizeCache.get(url);
 	if (known && known > 0) return known;
 	try {
-		const target = offlineFetchUrl(url);
-		// Cross-origin no-cors HEAD requests produce opaque responses with no readable headers.
-		if (offlineFetchMode(target) === 'no-cors') return 0;
+		const target = offlineMediaFetchUrl(url);
 		const response = await fetch(target, {
 			method: 'HEAD',
 			mode: offlineFetchMode(target),
@@ -187,50 +226,41 @@ async function probeBytes(url: string): Promise<number> {
 }
 
 async function cacheImage(url: string): Promise<number> {
-	const cache = await caches.open('image-cache');
-	const target = offlineFetchUrl(url);
-	const existing = (await cache.match(target)) ?? (await cache.match(url));
-	if (existing) {
-		markImageReady(url);
-		markImageReady(target);
+	const bytes = await cacheOfflineMedia(url, 'image-cache');
+	for (const target of offlineCacheTargets(url)) markImageReady(target);
+	return bytes;
+}
+
+async function cacheOfflineMedia(url: string, cacheName: string): Promise<number> {
+	const cache = await caches.open(cacheName);
+	const targets = offlineCacheTargets(url);
+	let existing: Response | undefined;
+	for (const target of targets) {
+		existing = await cache.match(target);
+		if (existing) break;
+	}
+	if (existing && existing.type !== 'opaque') {
 		return Number(existing.headers.get('content-length') ?? 0) || 0;
 	}
-	const response = await fetch(target, { mode: offlineFetchMode(target) });
-	if (response.ok || response.type === 'opaque') {
-		await cache.put(target, response.clone());
-		markImageReady(url);
-		markImageReady(target);
-		return Number(response.headers.get('content-length') ?? 0) || 0;
+	if (existing) {
+		for (const target of targets) await cache.delete(target);
 	}
-	return 0;
+	const target = offlineMediaFetchUrl(url);
+	const response = await fetch(target, { mode: offlineFetchMode(target) });
+	if (!response.ok || response.type === 'opaque') return 0;
+	const bytes = Number(response.headers.get('content-length') ?? 0) || 0;
+	// Store only the resolved URL the renderer asks for; aliases would duplicate
+	// the response body in Cache Storage and double the device usage again.
+	await cache.put(offlineFetchUrl(url), response.clone());
+	return bytes;
 }
 
 async function cacheVideo(url: string): Promise<number> {
-	const cache = await caches.open('video-cache-v2');
-	const target = offlineFetchUrl(url);
-	const existing = (await cache.match(target)) ?? (await cache.match(url));
-	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 0;
-	const response = await fetch(target, { mode: offlineFetchMode(target) });
-	if (response.ok || response.type === 'opaque') {
-		await cache.put(target, response.clone());
-
-		return Number(response.headers.get('content-length') ?? 0) || 0;
-	}
-	return 0;
+	return cacheOfflineMedia(url, 'video-cache-v2');
 }
 
 async function cacheAudio(url: string): Promise<number> {
-	const cache = await caches.open(AUDIO_CACHE);
-	const target = offlineFetchUrl(url);
-	const existing = (await cache.match(target)) ?? (await cache.match(url));
-	if (existing) return Number(existing.headers.get('content-length') ?? 0) || 0;
-	const response = await fetch(target, { mode: offlineFetchMode(target) });
-	if (response.ok || response.type === 'opaque') {
-		await cache.put(target, response.clone());
-
-		return Number(response.headers.get('content-length') ?? 0) || 0;
-	}
-	return 0;
+	return cacheOfflineMedia(url, AUDIO_CACHE);
 }
 
 async function execute(task: Task): Promise<number> {
@@ -317,6 +347,7 @@ async function prepare(
 ): Promise<void> {
 	state.status = 'preparing';
 	try {
+		await purgeOpaqueMediaCache();
 		const response = await fetch('/api/offline/manifest', {
 			cache: 'no-store',
 			credentials: 'same-origin',

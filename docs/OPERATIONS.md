@@ -46,7 +46,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PRIMARY_FILES_HOST`, `RU_FILES_HOST`, `MEDIA_DIRECT_BASE_URL`   |
 | Крипто-донаты   | `TON_RUB_RATE` (опционально), `TONCENTER_API_KEY`, `CRYPTO_DONATIONS_POLL_MS`                                                                                    |
 | Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                    |
-| Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_WEBSITE_ID`                                                                                 |
+| Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_HOST_RU`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_HOST_RU`, `UMAMI_WEBSITE_ID`                                        |
 | Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                   |
 | Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT` |
 | Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`                                    |
@@ -86,18 +86,24 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 - `R2_PUBLIC_URL` — база медиа; для работы переключателя используйте
   относительный `/api/media`. Новые загрузки сохраняются как `/api/media/...`
   независимо от режима; absolute CDN-URL не запекается в контент.
-- `/admin/site` → «Настройки»: `mediaProxyEnabled` и `mediaDirectBaseUrl`.
+- `/admin/content` → «Медиа и загрузки» → «Сеть и зеркала»:
+  `mediaProxyEnabled` и `mediaDirectBaseUrl`; свичеры сохраняются сразу.
   При выключенном proxy `/api/media` отдаёт 302 на direct URL, но сначала
   проверяет CDN через HEAD; если объекта там нет — 302 на signed R2 URL
   (6 ч, no-store). Иначе стримит Range и кэширует изображения
   (10 МиБ/файл, 100 МиБ total).
 - `site_settings.mirrors` — CDN-хосты с ролями default/ru/none; клиент
-  применяет их автоматически.
+  применяет их автоматически. При выключенном proxy кандидаты остаются только
+  на зеркалах (без `/api/media`); сравнение hostname точное, а legacy
+  `ru-dev-ru-files...` чинится при чтении. SSR выбирает RU-зеркало по Host
+  заголовку запроса.
 
 ### 2.6. Umami
 
-`PUBLIC_UMAMI_WEBSITE_ID/HOST` для клиента; `UMAMI_HOST`/`UMAMI_APP_SECRET`
-для контейнера; без id скрипт не подключается.
+`PUBLIC_UMAMI_WEBSITE_ID`, `PUBLIC_UMAMI_HOST` и опциональный `PUBLIC_UMAMI_HOST_RU`
+для клиента (на RU-домене выбирается `PUBLIC_UMAMI_HOST_RU` с fallback на основной
+хост при ошибке загрузки; поддерживаются оба формата — `ru-umami.*` и `ru.umami.*`);
+`UMAMI_HOST`/`UMAMI_APP_SECRET` для контейнера; без id скрипт не подключается.
 
 ### 2.7. TON Connect
 

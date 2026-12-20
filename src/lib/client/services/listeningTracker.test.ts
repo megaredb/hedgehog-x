@@ -153,4 +153,70 @@ describe('ListeningTrackerService Unit Tests', () => {
 			// IndexedDB might not be present in pure node test without mock, pass gracefully
 		}
 	});
+
+	it('keeps the same session across heartbeat chunks', async () => {
+		tracker.tick('ch_long', 'book_1', 'vol_1');
+		const session = (tracker as unknown as { currentSession: { accumulatedMs: number } })
+			.currentSession;
+		assert.ok(session);
+
+		session.accumulatedMs = 30000;
+		tracker.tick('ch_long', 'book_1', 'vol_1');
+		await new Promise((r) => setTimeout(r, 10));
+		session.accumulatedMs = 30000;
+		tracker.tick('ch_long', 'book_1', 'vol_1');
+		await new Promise((r) => setTimeout(r, 10));
+
+		assert.equal(fetchCalls.length, 2);
+		const first = fetchCalls[0].body as { startedAt: string; listenedSeconds: number };
+		const second = fetchCalls[1].body as { startedAt: string; listenedSeconds: number };
+		assert.equal(first.listenedSeconds, 30);
+		assert.equal(second.listenedSeconds, 30);
+		assert.equal(second.startedAt, first.startedAt);
+	});
+
+	it('does not end the session when the tab becomes hidden', async () => {
+		const previousDocument = (globalThis as { document?: unknown }).document;
+		const listeners: Record<string, () => void> = {};
+		try {
+			Object.defineProperty(globalThis, 'document', {
+				value: {
+					visibilityState: 'visible',
+					addEventListener: (name: string, fn: () => void) => {
+						listeners[name] = fn;
+					}
+				},
+				configurable: true,
+				writable: true
+			});
+			const visibilityTracker = new ListeningTrackerService();
+			visibilityTracker.tick('ch_vis', 'book_1');
+			const session = (
+				visibilityTracker as unknown as { currentSession: { accumulatedMs: number } }
+			).currentSession;
+			assert.ok(session);
+			session.accumulatedMs = 12000;
+
+			(globalThis as { document: { visibilityState: string } }).document.visibilityState = 'hidden';
+			listeners.visibilitychange?.();
+			assert.equal(fetchCalls.length, 0, 'hidden tab must not flush the active session');
+			assert.ok(
+				(visibilityTracker as unknown as { currentSession: unknown }).currentSession,
+				'session survives a tab switch'
+			);
+
+			(globalThis as { document: { visibilityState: string } }).document.visibilityState =
+				'visible';
+			listeners.visibilitychange?.();
+			visibilityTracker.flush();
+			await new Promise((r) => setTimeout(r, 10));
+			assert.equal(fetchCalls.length, 1);
+		} finally {
+			Object.defineProperty(globalThis, 'document', {
+				value: previousDocument,
+				configurable: true,
+				writable: true
+			});
+		}
+	});
 });

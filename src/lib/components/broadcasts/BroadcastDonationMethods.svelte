@@ -1,44 +1,33 @@
 <script lang="ts">
-	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
-	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
-	import type { SiteCryptoWallet, SiteSupportSettings } from '$lib/types/site';
+	import SupportBlock from '$lib/components/support/SupportBlock.svelte';
+	import type { SiteSupportSettings } from '$lib/types/site';
 	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		support: SiteSupportSettings;
-		onTelegramDonate: () => void;
-		onCryptoDonate: (wallet: SiteCryptoWallet) => void;
 	}
 
-	let { support, onTelegramDonate, onCryptoDonate }: Props = $props();
+	let { support }: Props = $props();
 
-	const wallets = $derived(support.wallets.filter((wallet) => wallet.enabled && wallet.address));
+	// The support page shows every enabled method. On a broadcast, Boosty and
+	// bank cards have separate «Показывать на трансляции» switches in admin.
+	const broadcastSupport = $derived<SiteSupportSettings>({
+		...support,
+		boostyEnabled: support.boostyEnabled && support.broadcastBoostyEnabled,
+		cards: support.broadcastCardsEnabled ? support.cards : []
+	});
+	const hasDonationMethod = $derived(
+		Boolean(broadcastSupport.boostyEnabled && broadcastSupport.boostyUrl) ||
+			Boolean(broadcastSupport.telegramWalletEnabled && broadcastSupport.telegramWalletAddress) ||
+			broadcastSupport.wallets.some((wallet) => wallet.enabled && wallet.address) ||
+			broadcastSupport.cards.some((card) => card.enabled && (card.number || card.payUrl))
+	);
 </script>
 
-<div class="space-y-3">
-	{#if support.telegramWalletEnabled && support.telegramWalletAddress}
-		<button
-			type="button"
-			class="block w-full text-left transition hover:brightness-105"
-			onclick={onTelegramDonate}
-		>
-			<span class="sr-only">{strings.broadcasts.openTelegramWalletSr}</span>
-			<TelegramWalletCard />
-		</button>
-	{/if}
-	{#each wallets as wallet (wallet.network + wallet.address)}
-		<button
-			type="button"
-			class="block w-full text-left transition hover:brightness-105"
-			onclick={() => onCryptoDonate(wallet)}
-		>
-			<span class="sr-only">{strings.broadcasts.openWalletQrSr}</span>
-			<CryptoWalletCard {wallet} />
-		</button>
-	{/each}
-	{#if !(support.telegramWalletEnabled && support.telegramWalletAddress) && wallets.length === 0}
-		<p class="py-6 text-center text-xs text-muted-foreground">
-			{strings.broadcasts.requisitesSoon}
-		</p>
-	{/if}
-</div>
+{#if hasDonationMethod}
+	<SupportBlock support={broadcastSupport} compact />
+{:else}
+	<p class="py-6 text-center text-xs text-muted-foreground">
+		{strings.broadcasts.requisitesSoon}
+	</p>
+{/if}

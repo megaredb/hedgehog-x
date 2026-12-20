@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -32,7 +33,6 @@
 		Play,
 		Quote,
 		Search,
-		Share2,
 		Trash2
 	} from '@lucide/svelte';
 
@@ -403,7 +403,7 @@
 										{:else if clipsCtrl.copiedBookmarkId === bookmark.id}
 											<Check class="h-4 w-4" />
 										{:else}
-											<Share2 class="h-4 w-4" />
+											<ShareIcon class="h-4 w-4" />
 										{/if}
 									</Button>
 									{#if shared}

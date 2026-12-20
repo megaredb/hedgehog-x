@@ -11,6 +11,7 @@
 	import { listeningTracker } from '$lib/client/services/listeningTracker.svelte.js';
 	import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
 
 	interface Props {
 		tracks?: Track[];
@@ -28,7 +29,6 @@
 	// ─── Non-reactive refs (no $state — mutations must not trigger re-renders) ──
 	let preloadAudio: HTMLAudioElement | null = null;
 	let errorRetryCount = 0;
-	let lastSeekTime = 0;
 	let lastUpdateTime = 0;
 	let prevTrackKey: string | null = null;
 	let loadSeq = 0;
@@ -87,7 +87,7 @@
 		const isLive = Boolean(track?.broadcastLive) || htmlAudio.isLive(audioStore.duration);
 		if (track) {
 			const artwork = track.artwork
-				? [{ src: track.artwork, sizes: '512x512', type: 'image/webp' }]
+				? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
 				: [];
 			navigator.mediaSession.metadata = new MediaMetadata({
 				title: track.title || 'Hedgehog X',
@@ -334,16 +334,12 @@
 		return () => window.removeEventListener('audio:seek-end', onSeekEnd);
 	});
 
-	function preloadTrackUrl(url: string, isLocal: boolean) {
+	function preloadTrackUrl(url: string) {
 		if (!preloadAudio || !url || preloadAudio.src === url) return;
 		try {
-			if (!isLocal && !url.startsWith('blob:')) {
-				preloadAudio.crossOrigin = 'anonymous';
-			} else {
-				preloadAudio.removeAttribute('crossorigin');
-			}
+			preloadAudio.removeAttribute('crossorigin');
 			preloadAudio.src = url;
-			preloadAudio.preload = 'auto';
+			preloadAudio.preload = 'metadata';
 			preloadAudio.load();
 		} catch {
 			if (preloadAudio) preloadAudio.src = '';
@@ -382,26 +378,12 @@
 				createdBlobUrl: preparedSource.createdBlobUrl,
 				isLocal: preparedSource.isLocal
 			};
-			preloadTrackUrl(preparedSource.resolvedUrl, preparedSource.isLocal);
+			preloadTrackUrl(preparedSource.resolvedUrl);
 		} catch {
 			/* pre-resolve is best-effort; handleEnded still resolves safely */
 		} finally {
 			if (preparingForKey === currentKey) preparingForKey = null;
 		}
-	}
-
-	function preloadNextTrack() {
-		if (!preloadAudio) return;
-		const nextIdx = calculateNextIndex({
-			queue: audioStore.queue,
-			currentQueueIndex: audioStore.currentQueueIndex,
-			shuffleEnabled: audioStore.shuffleEnabled,
-			repeatMode: audioStore.repeatMode
-		});
-		if (nextIdx === -1 || nextIdx >= audioStore.queue.length) return;
-		const next = audioStore.queue[nextIdx];
-		if (!next || next.id === audioStore.currentTrack?.id) return;
-		preloadTrackUrl(next.url, next.url.startsWith('blob:'));
 	}
 
 	async function retryPlayback(audio: HTMLAudioElement): Promise<boolean> {
@@ -508,7 +490,6 @@
 			forceTimeUpdate();
 			requestAnimationFrame(forceTimeUpdate);
 			setTimeout(forceTimeUpdate, 50);
-			preloadNextTrack();
 		};
 
 		const handlePause = () => {
@@ -917,19 +898,10 @@
 			});
 	});
 
-	// Play/pause is now synchronously handled by audioStore.play() and .pause()
-
-	/** Seek when store currentTime is updated by user (not by syncTime) */
-	$effect(() => {
-		const currentTime = audioStore.currentTime;
-		const audio = htmlAudio.getAudioElement();
-		if (!audio) return;
-		const diff = Math.abs(audio.currentTime - currentTime);
-		if (diff > 0.1 && currentTime !== lastSeekTime) {
-			lastSeekTime = currentTime;
-			htmlAudio.setCurrentTime(currentTime);
-		}
-	});
+	// Play/pause and seek are handled directly by audioStore.play()/.pause()/.seek()
+	// and htmlAudio.load({ startTime }) on track switches; an $effect on
+	// audioStore.currentTime would fire while htmlAudio.load() is awaiting local
+	// source lookup and seek the outgoing audio file before its src is replaced.
 
 	/** Sync volume changes */
 	$effect(() => {

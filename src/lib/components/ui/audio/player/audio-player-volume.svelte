@@ -50,7 +50,7 @@
 		closeTimer = setTimeout(() => {
 			open = false;
 			closeTimer = null;
-		}, 150);
+		}, 300);
 	}
 
 	function toggleMute() {
@@ -82,12 +82,13 @@
 	onfocusout={handleFocusOut}
 	onkeydown={handleKeydown}
 >
+	<!-- Hover already opened the panel; a click must not immediately close it. -->
 	<Button
 		class="shrink-0"
 		data-slot="audio-volume-button"
 		{size}
 		{variant}
-		onclick={() => (open = !open)}
+		onclick={show}
 		aria-expanded={open}
 		aria-controls="audio-volume-panel"
 		aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
@@ -98,39 +99,43 @@
 
 	{#if open}
 		<div
-			id="audio-volume-panel"
-			class="absolute right-0 bottom-full z-50 mb-2 flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-popover p-2 text-popover-foreground shadow-lg"
+			class="absolute right-0 bottom-full z-50 pb-2"
 			role="group"
 			aria-label={strings.player.volumeSliderAria}
 			onmouseenter={show}
 			onmouseleave={hide}
 		>
-			<button
-				type="button"
-				aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
-				class={cn(
-					'size-4 shrink-0 cursor-pointer',
-					audioStore.isMuted ? 'opacity-40' : 'opacity-60'
-				)}
-				onclick={toggleMute}
+			<div
+				id="audio-volume-panel"
+				class="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-popover p-2 text-popover-foreground shadow-lg"
 			>
-				<VolumeX class="size-4" />
-			</button>
+				<button
+					type="button"
+					aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
+					class={cn(
+						'size-4 shrink-0 cursor-pointer',
+						audioStore.isMuted ? 'opacity-40' : 'opacity-60'
+					)}
+					onclick={toggleMute}
+				>
+					<VolumeX class="size-4" />
+				</button>
 
-			<Slider
-				type="single"
-				orientation="vertical"
-				aria-label={strings.player.volume}
-				aria-valuetext={`${volumePercent}%`}
-				class="h-24"
-				max={100}
-				min={0}
-				value={volumePercent}
-				onValueChange={handleSliderChange}
-			/>
+				<Slider
+					type="single"
+					orientation="vertical"
+					aria-label={strings.player.volume}
+					aria-valuetext={`${volumePercent}%`}
+					class="h-24"
+					max={100}
+					min={0}
+					value={volumePercent}
+					onValueChange={handleSliderChange}
+				/>
 
-			<Volume2 aria-hidden="true" class="size-4 shrink-0 opacity-60" />
-			<span class="font-mono text-xs tabular-nums">{volumePercent}%</span>
+				<Volume2 aria-hidden="true" class="size-4 shrink-0 opacity-60" />
+				<span class="font-mono text-xs tabular-nums">{volumePercent}%</span>
+			</div>
 		</div>
 	{/if}
 </div>

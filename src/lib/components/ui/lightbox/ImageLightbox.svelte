@@ -4,6 +4,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Portal } from 'bits-ui';
 	import { strings } from '$lib/constants/strings';
+	import { getImageUrlCandidates } from '$lib/utils/mirror';
+	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 
 	interface Props {
 		open: boolean;
@@ -21,6 +23,26 @@
 
 	const MIN_ZOOM = 1;
 	const MAX_ZOOM = 5;
+
+	const candidates = $derived(getImageUrlCandidates(src));
+	let candidateIndex = $derived.by(() => {
+		void src;
+		return 0;
+	});
+	const resolvedSrc = $derived(candidates[candidateIndex] ?? src);
+
+	function handleImageError() {
+		if (candidateIndex + 1 < candidates.length) {
+			candidateIndex += 1;
+		} else {
+			reportUnavailableMedia({
+				kind: 'image',
+				originalUrl: src,
+				attemptedUrls: candidates,
+				reason: 'Изображение не загрузилось в полноэкранном просмотре'
+			});
+		}
+	}
 
 	let zoom = $state(1);
 	let panX = $state(0);
@@ -260,8 +282,10 @@
 				ontouchend={handleTouchEnd}
 			>
 				<img
-					{src}
+					data-managed-fallback=""
+					src={resolvedSrc}
 					{alt}
+					onerror={handleImageError}
 					class="max-h-[92vh] max-w-[96vw] object-contain select-none {isDragging || isWheeling
 						? 'transition-none'
 						: 'transition-transform duration-150 ease-out'}"

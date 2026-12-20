@@ -100,7 +100,7 @@
 				customBanner.targetUrl.startsWith('http://') ||
 				customBanner.targetUrl.startsWith('https://')}
 			<div
-				class="relative flex h-full flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+				class="relative flex h-full min-h-[inherit] flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
 				style={customBanner.accentColor
 					? `background: linear-gradient(135deg, ${customBanner.accentColor}1a, transparent 65%);`
 					: undefined}

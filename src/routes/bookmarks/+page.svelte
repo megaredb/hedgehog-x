@@ -1,5 +1,6 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
+	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
 	import { pageTitle } from '$lib/constants/brand';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
@@ -47,7 +48,6 @@
 		BookOpen,
 		Quote,
 		Search,
-		Share2,
 		X
 	} from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
@@ -635,7 +635,7 @@
 										{:else if clipsCtrl.copiedBookmarkId === item.id}
 											<Check class="h-4 w-4" />
 										{:else}
-											<Share2 class="h-4 w-4" />
+											<ShareIcon class="h-4 w-4" />
 										{/if}
 									</Button>
 									{#if shared}

@@ -22,6 +22,7 @@ services:
 
   app:
     image: ghcr.io/megaredb/hedgehog-x:${APP_IMAGE_TAG:-prod-latest}
+    pull_policy: always
     restart: unless-stopped
     init: true
     depends_on:
@@ -72,6 +73,7 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       LOG_FORMAT: ${LOG_FORMAT:-text}
       PUBLIC_UMAMI_HOST: ${PUBLIC_UMAMI_HOST:-}
+      PUBLIC_UMAMI_HOST_RU: ${PUBLIC_UMAMI_HOST_RU:-}
       PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
     expose:
       - '3000'

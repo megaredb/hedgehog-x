@@ -1,9 +1,9 @@
 name: CI
 
+# Quality checks (lint, check, test:unit) run locally in .githooks/pre-commit
+# to save GitHub Actions minutes. Keep this workflow for manual full-stack
+# verification (Postgres migrations + seed + DB tests + build + Playwright E2E).
 on:
-  push:
-    branches: [dev, main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

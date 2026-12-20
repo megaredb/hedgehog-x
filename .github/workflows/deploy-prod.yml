@@ -7,7 +7,13 @@ on:
       - 'docs/**'
       - 'AGENTS.md'
       - '*.md'
+      - '.github/**'
   workflow_dispatch:
+    inputs:
+      skip_build:
+        description: 'Skip Docker build and only trigger Dokploy webhook'
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-prod
@@ -20,6 +26,7 @@ permissions:
 jobs:
   image:
     name: Build and push image
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_build != true }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +55,7 @@ jobs:
   deploy:
     name: Trigger Dokploy deploy (prod)
     needs: image
+    if: ${{ always() && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Dokploy webhook
@@ -58,4 +66,22 @@ jobs:
             echo "DOKPLOY_WEBHOOK_PROD is not set; skipping webhook trigger."
             exit 0
           fi
-          curl -fsS -X POST "$DOKPLOY_WEBHOOK_URL"
+          WEBHOOK_TOKEN="${DOKPLOY_WEBHOOK_URL##*/}"
+          if [ -n "$WEBHOOK_TOKEN" ]; then
+            echo "::add-mask::$WEBHOOK_TOKEN"
+          fi
+          HTTP_STATUS=$(curl -sS -o /tmp/dokploy-resp.txt -w "%{http_code}" -X POST "$DOKPLOY_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: push" \
+            -d '{"ref": "refs/heads/main"}')
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "Dokploy webhook failed with HTTP $HTTP_STATUS"
+            if grep -qiE "challenges\.cloudflare\.com|Just a moment" /tmp/dokploy-resp.txt; then
+              echo "Blocked by Cloudflare challenge/WAF — set dokploy DNS record to DNS-only or bypass WAF for /api/deploy/*"
+            else
+              head -c 500 /tmp/dokploy-resp.txt
+              echo ""
+            fi
+            exit 1
+          fi
+          echo "Dokploy deploy triggered (HTTP $HTTP_STATUS)."

@@ -378,6 +378,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 							audioUrl: chapterAudioVersions.audioUrl,
 							audioSizeBytes: chapterAudioVersions.audioSizeBytes,
 							durationSeconds: chapterAudioVersions.durationSeconds,
+							telegramPostUrl: chapterAudioVersions.telegramPostUrl,
 							chapterStart: chapterAudioVersions.chapterStart,
 							chapterEnd: chapterAudioVersions.chapterEnd,
 							createdAt: chapterAudioVersions.createdAt,
@@ -1566,6 +1567,7 @@ export const actions: Actions = {
 		const durationInput = parseNumber(form.get('durationSeconds'));
 		const audioSizeBytesInput = parseOptionalSizeBytes(form.get('audioSizeBytes'));
 		const audioUrlInput = text(form, 'audioUrl');
+		const telegramPostUrl = text(form, 'telegramPostUrl') || null;
 
 		if (!chapterId) return fail(400, { error: 'Выберите главу' });
 		if (!VERSION_ID_PATTERN.test(versionId) || versionId === 'default') {
@@ -1573,6 +1575,16 @@ export const actions: Actions = {
 		}
 		if (!title) return fail(400, { error: 'Название версии обязательно' });
 		if (title.length > 255) return fail(400, { error: 'Название версии длиннее 255 символов' });
+		if (telegramPostUrl) {
+			if (telegramPostUrl.length > 1024) {
+				return fail(400, { error: 'Ссылка на Telegram длиннее 1024 символов' });
+			}
+			if (!sanitizeHttpUrl(telegramPostUrl, { allowTg: true })) {
+				return fail(400, {
+					error: 'Ссылка на Telegram должна использовать протокол http, https или tg'
+				});
+			}
+		}
 		if (
 			!Number.isInteger(chapterStart) ||
 			!Number.isInteger(chapterEnd) ||
@@ -1607,6 +1619,7 @@ export const actions: Actions = {
 				audioUrl,
 				audioSizeBytes,
 				durationSeconds: duration,
+				telegramPostUrl,
 				chapterStart,
 				chapterEnd
 			});
@@ -1624,6 +1637,35 @@ export const actions: Actions = {
 				error: 'Ошибка сохранения версии: ' + (e instanceof Error ? e.message : String(e))
 			});
 		}
+	},
+
+	audioUpdate: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const id = text(form, 'id');
+		const telegramPostUrl = text(form, 'telegramPostUrl') || null;
+		if (!id) return fail(400, { error: 'Не указана версия' });
+		if (telegramPostUrl) {
+			if (telegramPostUrl.length > 1024) {
+				return fail(400, { error: 'Ссылка на Telegram длиннее 1024 символов' });
+			}
+			if (!sanitizeHttpUrl(telegramPostUrl, { allowTg: true })) {
+				return fail(400, {
+					error: 'Ссылка на Telegram должна использовать протокол http, https или tg'
+				});
+			}
+		}
+		const [track] = await db
+			.select({ id: chapterAudioVersions.id })
+			.from(chapterAudioVersions)
+			.where(eq(chapterAudioVersions.id, id))
+			.limit(1);
+		if (!track) return fail(404, { error: 'Версия не найдена' });
+		await db
+			.update(chapterAudioVersions)
+			.set({ telegramPostUrl })
+			.where(eq(chapterAudioVersions.id, id));
+		return { success: true };
 	},
 
 	audioPromote: async ({ request, locals }) => {
@@ -1658,7 +1700,8 @@ export const actions: Actions = {
 				.set({
 					audioUrl: track.audioUrl,
 					audioSizeBytes: track.audioSizeBytes,
-					durationSeconds: track.durationSeconds
+					durationSeconds: track.durationSeconds,
+					telegramPostUrl: track.telegramPostUrl
 				})
 				.where(eq(chapters.id, chapter.id));
 			await tx
@@ -1669,7 +1712,8 @@ export const actions: Actions = {
 					durationSeconds: chapter.durationSeconds,
 					title: chapter.title,
 					chapterStart: chapter.chapterNumber,
-					chapterEnd: chapter.chapterNumber
+					chapterEnd: chapter.chapterNumber,
+					telegramPostUrl: chapter.telegramPostUrl
 				})
 				.where(eq(chapterAudioVersions.id, track.id));
 			return null;

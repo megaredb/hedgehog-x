@@ -108,12 +108,18 @@ pnpm test:docker:down
 
 Postgres 18 tmpfs + Playwright; `db:migrate` → `db:seed` → `build` → test.
 
-## 5. CI
+## 5. Pre-commit и CI
 
-`.github/workflows/ci.yml`: Postgres 18, Node 26, pnpm 11.7.0;
-`install --frozen-lockfile` → `lint` → `check` → `test:unit` →
-`db:migrate` → `db:generate` → `git diff --exit-code -- drizzle` → `db:seed` →
-`build` → `playwright install` → `playwright test --workers=1`.
+- Локальный pre-commit хук: `.githooks/pre-commit` (активируется через `core.hooksPath`
+  при `pnpm install` / `prepare`). Для коммитов с кодом автоматически запускает
+  `pnpm lint` → `pnpm check` → `pnpm test:unit` (с `PRECOMMIT_BUILD=1` также `pnpm build`);
+  для коммитов только с документацией/CI проверяет Prettier по staged-файлам.
+  Полный локальный прогон: `pnpm quality`.
+- `.github/workflows/ci.yml`: запускается вручную (`workflow_dispatch`) для полной
+  проверки с Postgres 18, Node 26, pnpm 11.7.0:
+  `install --frozen-lockfile` → `lint` → `check` → `test:unit` →
+  `db:migrate` → `db:generate` → `git diff --exit-code -- drizzle` → `db:seed` →
+  `test:db` → `build` → `playwright install` → `playwright test --workers=1`.
 
 Env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`,
 `BETTER_AUTH_FALLBACK_URL`, `ORIGIN`.

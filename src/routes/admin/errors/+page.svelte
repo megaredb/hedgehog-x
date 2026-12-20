@@ -18,7 +18,16 @@
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { Bug, CheckCircle2, RotateCcw, Server, Smartphone, Trash2 } from '@lucide/svelte';
+	import {
+		Bug,
+		CheckCircle2,
+		ExternalLink,
+		ImageOff,
+		RotateCcw,
+		Server,
+		Smartphone,
+		Trash2
+	} from '@lucide/svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -39,6 +48,15 @@
 			noScroll: true,
 			keepFocus: true
 		});
+	}
+
+	function isOpenableUrl(raw: string | null): boolean {
+		if (!raw) return false;
+		return (
+			(raw.startsWith('/') && !raw.startsWith('//')) ||
+			raw.startsWith('https://') ||
+			raw.startsWith('http://')
+		);
 	}
 
 	function formatDateTime(value: Date | string | null): string {
@@ -91,7 +109,7 @@
 		{/if}
 	</header>
 
-	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
 		<Card>
 			<CardHeader class="pb-1">
 				<CardDescription>{adminStrings.openErrorsCard}</CardDescription>
@@ -113,6 +131,15 @@
 				<CardTitle class="flex items-center gap-2 text-2xl">
 					<Smartphone class="h-4 w-4 text-amber-500" />
 					{data.counts.clientOpen}
+				</CardTitle>
+			</CardHeader>
+		</Card>
+		<Card>
+			<CardHeader class="pb-1">
+				<CardDescription>{adminStrings.mediaOpenCard}</CardDescription>
+				<CardTitle class="flex items-center gap-2 text-2xl">
+					<ImageOff class="h-4 w-4 text-rose-500" />
+					{data.counts.mediaOpen}
 				</CardTitle>
 			</CardHeader>
 		</Card>
@@ -150,7 +177,7 @@
 				<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 					>{adminStrings.sourceFilterLabel}</span
 				>
-				{#each [{ value: 'all', label: adminStrings.filterAll }, { value: 'server', label: adminStrings.sourceServer }, { value: 'client', label: adminStrings.sourceClient }] as tab (tab.value)}
+				{#each [{ value: 'all', label: adminStrings.filterAll }, { value: 'server', label: adminStrings.sourceServer }, { value: 'client', label: adminStrings.sourceClient }, { value: 'media', label: adminStrings.sourceMedia }] as tab (tab.value)}
 					<button
 						type="button"
 						class="rounded-md px-2.5 py-1 text-xs font-medium transition {data.filters.source ===
@@ -185,8 +212,21 @@
 						<div class="flex flex-wrap items-start justify-between gap-2">
 							<div class="min-w-0 flex-1 space-y-1">
 								<div class="flex flex-wrap items-center gap-1.5">
-									<Badge variant={entry.source === 'server' ? 'destructive' : 'secondary'}>
-										{entry.source === 'server' ? 'SERVER' : 'CLIENT'}
+									<Badge
+										variant={entry.source === 'server'
+											? 'destructive'
+											: entry.source === 'media'
+												? 'outline'
+												: 'secondary'}
+										class={entry.source === 'media'
+											? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+											: ''}
+									>
+										{entry.source === 'server'
+											? 'SERVER'
+											: entry.source === 'media'
+												? 'MEDIA'
+												: 'CLIENT'}
 									</Badge>
 									{#if entry.status}
 										<Badge variant="outline" class="font-mono text-[11px]">{entry.status}</Badge>
@@ -210,7 +250,18 @@
 								<p class="text-xs break-all text-muted-foreground">
 									{#if entry.route}{adminStrings.routePrefix} <code>{entry.route}</code> ·
 									{/if}
-									{#if entry.url}URL: <code>{entry.url}</code> ·
+									{#if entry.url}URL: <code>{entry.url}</code>
+										{#if entry.source === 'media' && isOpenableUrl(entry.url)}
+											<a
+												href={entry.url}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="ml-1 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline"
+											>
+												{adminStrings.openFileLink}
+												<ExternalLink class="h-3 w-3" />
+											</a>
+										{/if} ·
 									{/if}
 									{#if entry.userName}{adminStrings.userPrefix} {entry.userName} ·
 									{/if}

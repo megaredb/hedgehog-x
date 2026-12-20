@@ -1,5 +1,7 @@
 export const BROADCAST_CHECK_INTERVAL_MS = 5_000;
 
+const statusCheckInFlight = new Map<string, Promise<boolean>>();
+
 /**
  * The player must distinguish "broadcast was deleted" from transient network
  * and auth failures. Only an explicit 404 means the admin removed it; 401/403/
@@ -10,14 +12,30 @@ export async function broadcastWasDeleted(
 	fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> = fetch
 ): Promise<boolean> {
 	if (!broadcastId) return false;
-	try {
-		const response = await fetchImpl(`/api/broadcasts/${encodeURIComponent(broadcastId)}/status`, {
-			cache: 'no-store'
-		});
-		return response.status === 404;
-	} catch {
-		return false;
+	const useCoalescing = fetchImpl === fetch;
+	if (useCoalescing) {
+		const pending = statusCheckInFlight.get(broadcastId);
+		if (pending) return pending;
 	}
+	const run = (async () => {
+		try {
+			const response = await fetchImpl(
+				`/api/broadcasts/${encodeURIComponent(broadcastId)}/status`,
+				{
+					cache: 'no-store'
+				}
+			);
+			return response.status === 404;
+		} catch {
+			return false;
+		}
+	})().finally(() => {
+		if (useCoalescing && statusCheckInFlight.get(broadcastId) === run) {
+			statusCheckInFlight.delete(broadcastId);
+		}
+	});
+	if (useCoalescing) statusCheckInFlight.set(broadcastId, run);
+	return run;
 }
 
 export interface SavedBroadcastProgress {

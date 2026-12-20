@@ -30,12 +30,15 @@ export type Track = {
 	broadcastPlaybackUpdatedAt?: number | null;
 	/** Whether the host playback is currently playing. */
 	broadcastPlaybackPlaying?: boolean;
+	/** Whether broadcast spoilers (illustrations & future moments) are hidden. */
+	broadcastSpoilersHidden?: boolean;
 	[key: string]: unknown;
 };
 
 import { createLogger } from './logger';
 import { opfsAudioFileName } from './audio-version';
 import { getMediaUrlCandidates } from './utils/mirror';
+import { reportUnavailableMedia } from './client/media-error-reporter';
 const log = createLogger('Audio');
 
 type LoadParams = {
@@ -135,23 +138,8 @@ class HtmlAudio {
 		return this.isSwitching;
 	}
 
-	private shouldUseCors(url: string): boolean {
-		if (!url || url.startsWith('blob:') || url.startsWith('data:')) return false;
-		if (url.startsWith('/')) return true;
-		try {
-			const parsed = new URL(url, window.location.origin);
-			return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-		} catch {
-			return false;
-		}
-	}
-
-	private applyCorsMode(audio: HTMLAudioElement, url: string, useCors: boolean): void {
-		if (useCors && this.shouldUseCors(url)) {
-			audio.crossOrigin = 'anonymous';
-		} else {
-			audio.removeAttribute('crossorigin');
-		}
+	private clearCorsMode(audio: HTMLAudioElement): void {
+		audio.removeAttribute('crossorigin');
 	}
 
 	private async resolveLocalBlobUrl(
@@ -271,9 +259,9 @@ class HtmlAudio {
 				this.currentBlobUrl = params.createdBlobUrl;
 			}
 
-			this.applyCorsMode(audio, params.resolvedUrl, !params.createdBlobUrl);
+			this.clearCorsMode(audio);
 			audio.src = params.resolvedUrl;
-			audio.preload = 'auto';
+			audio.preload = 'metadata';
 
 			const targetStart =
 				typeof params.startTime === 'number' &&
@@ -397,18 +385,7 @@ class HtmlAudio {
 				return;
 			}
 
-			const attempts: Array<{ url: string; useCors: boolean }> = [];
-			for (const candidateUrl of candidates) {
-				if (this.shouldUseCors(candidateUrl)) {
-					attempts.push({ url: candidateUrl, useCors: true });
-					// Keep a non-CORS fallback in case a third-party mirror omits ACAO headers.
-					if (!candidateUrl.startsWith('/')) {
-						attempts.push({ url: candidateUrl, useCors: false });
-					}
-				} else {
-					attempts.push({ url: candidateUrl, useCors: false });
-				}
-			}
+			const attempts = candidates.map((candidateUrl) => ({ url: candidateUrl }));
 
 			const loadTimeout = isLiveStream ? this.LOAD_TIMEOUT_LIVE : this.LOAD_TIMEOUT_NORMAL;
 			let lastError: unknown = null;
@@ -420,9 +397,9 @@ class HtmlAudio {
 					if (seq !== this.loadSeq) return;
 
 					audio.pause();
-					this.applyCorsMode(audio, attempt.url, attempt.useCors);
+					this.clearCorsMode(audio);
 					audio.src = attempt.url;
-					audio.preload = 'auto';
+					audio.preload = 'metadata';
 
 					try {
 						await new Promise<void>((resolve, reject) => {
@@ -513,7 +490,15 @@ class HtmlAudio {
 				}
 			}
 
-			if (lastError) throw lastError;
+			if (lastError) {
+				reportUnavailableMedia({
+					kind: 'audio',
+					originalUrl: url,
+					attemptedUrls: attempts.map((a) => a.url),
+					reason: lastError instanceof Error ? lastError.message : String(lastError)
+				});
+				throw lastError;
+			}
 		} catch (error) {
 			if (seq !== this.loadSeq) return;
 			log.error('Ошибка в процессе загрузки аудио:', error);
@@ -615,6 +600,7 @@ class HtmlAudio {
 
 	setCurrentTime(time: number): void {
 		this.ifClient(() => {
+			if (this.isSwitching) return;
 			const audio = this.ensureAudio();
 			const duration = audio.duration;
 			if (Number.isNaN(duration)) return;

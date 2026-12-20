@@ -21,10 +21,12 @@ export default defineConfig({
 					// Inline scripts are nonce-protected. External https: stays for
 					// Umami, Telegram and ad widgets until they get explicit hosts.
 					'script-src': ['self', 'https:'],
-					// Svelte 5 emits fixed onload/onerror hydration handlers.
+					// Svelte 5 emits fixed onload/onerror hydration handlers;
+					// @tonconnect/ui sets empty ontouchstart="" on <body> for iOS :active styles.
 					'script-src-attr': [
 						'unsafe-hashes',
-						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=',
+						'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='
 					],
 					'style-src': ['self', 'unsafe-inline'],
 					'img-src': ['self', 'data:', 'blob:', 'https:'],

@@ -2,8 +2,9 @@
 	import { onMount } from 'svelte';
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/utils';
-	import { getMediaUrlCandidates } from '$lib/utils/mirror';
+	import { getImageUrlCandidates } from '$lib/utils/mirror';
 	import { isImageReady, markImageReady } from '$lib/client/image-cache-state';
+	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 
 	interface Props {
 		src: string | null | undefined;
@@ -42,7 +43,8 @@
 	}: Props = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
-	const candidates = $derived(getMediaUrlCandidates(src));
+	let imgEl = $state<HTMLImageElement | null>(null);
+	const candidates = $derived(getImageUrlCandidates(src));
 	let candidateIndex = $derived.by(() => {
 		void src;
 		return 0;
@@ -50,6 +52,10 @@
 	let imageFailed = $derived.by(() => {
 		void src;
 		return false;
+	});
+	let lastHandledErrorIndex = $derived.by(() => {
+		void src;
+		return -1;
 	});
 	let hasLoadedBefore = $derived(typeof window !== 'undefined' && src ? isImageReady(src) : false);
 	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
@@ -69,6 +75,7 @@
 		const retry = () => {
 			if (!navigator.onLine || !resolvedSrc) return;
 			candidateIndex = 0;
+			lastHandledErrorIndex = -1;
 			imageFailed = false;
 		};
 		window.addEventListener('online', retry);
@@ -76,11 +83,19 @@
 	});
 
 	function handleImageError() {
+		if (lastHandledErrorIndex === candidateIndex) return;
+		lastHandledErrorIndex = candidateIndex;
 		if (candidateIndex + 1 < candidates.length) {
 			candidateIndex += 1;
 		} else {
 			// Keep the blurhash/placeholder instead of the browser's broken icon.
 			imageFailed = true;
+			reportUnavailableMedia({
+				kind: 'image',
+				originalUrl: src,
+				attemptedUrls: candidates,
+				reason: 'Все зеркала изображения не ответили'
+			});
 		}
 	}
 
@@ -89,6 +104,22 @@
 		hasLoadedBefore = true;
 		markImageReady(src);
 	}
+
+	// Recover from images that finished failing or loading during SSR before
+	// Svelte attached onerror/onload event listeners.
+	$effect(() => {
+		const el = imgEl;
+		const currentIdx = candidateIndex;
+		const currentSrc = resolvedSrc;
+		if (!el || !currentSrc || imageFailed) return;
+		if (el.complete) {
+			if (el.naturalWidth > 0) {
+				handleImageLoad();
+			} else if (el.getAttribute('src') === currentSrc && lastHandledErrorIndex !== currentIdx) {
+				handleImageError();
+			}
+		}
+	});
 
 	$effect(() => {
 		if (!canvas || !blurhash) return;
@@ -124,6 +155,8 @@
 				<source type="image/webp" srcset={webpSrcset} {sizes} />
 			{/if}
 			<img
+				bind:this={imgEl}
+				data-managed-fallback=""
 				src={resolvedSrc}
 				{srcset}
 				{alt}

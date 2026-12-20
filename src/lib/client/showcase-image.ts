@@ -1,3 +1,5 @@
+import { isMediaProxyEnabled, resolveMediaUrl } from '$lib/utils/mirror';
+
 const SHOWCASE_WIDTHS = [640, 960, 1440, 1920] as const;
 const IMAGE_KEY_EXT = /\.(?:webp|png|jpe?g|avif)$/i;
 
@@ -39,6 +41,7 @@ export function mediaThumbUrl(
 	if (!url) return null;
 	const key = showcaseMediaKey(url);
 	if (!key) return url;
+	if (!isMediaProxyEnabled()) return resolveMediaUrl(url) || url;
 	const encoded = key.split('/').map(encodeURIComponent).join('/');
 	return `/api/media/${encoded}?w=${width}&f=${format}`;
 }
@@ -49,6 +52,7 @@ export function showcaseSrcset(
 ): string | undefined {
 	const key = showcaseMediaKey(url);
 	if (!key) return undefined;
+	if (!isMediaProxyEnabled()) return undefined;
 	const encoded = key.split('/').map(encodeURIComponent).join('/');
 	return SHOWCASE_WIDTHS.map(
 		(width) => `/api/media/${encoded}?w=${width}&f=${format} ${width}w`
@@ -58,6 +62,7 @@ export function showcaseSrcset(
 export function showcasePreloadHref(url: string | null | undefined): string | null {
 	const key = showcaseMediaKey(url);
 	if (!key) return null;
+	if (!isMediaProxyEnabled()) return null;
 	const encoded = key.split('/').map(encodeURIComponent).join('/');
 	return `/api/media/${encoded}?w=1440&f=avif`;
 }

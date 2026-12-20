@@ -119,6 +119,7 @@
 			: 'about'
 	);
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
+	let adBaseline = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let adFormEl = $state<HTMLFormElement | null>(null);
 	let adDirty = $state(false);
 	let adPending = $state(false);
@@ -250,7 +251,9 @@
 		boostyTitle: '',
 		boostyDescription: '',
 		boostyCardLabel: '',
+		broadcastBoostyEnabled: true,
 		cards: [],
+		broadcastCardsEnabled: true,
 		wallets: [],
 		telegramWalletEnabled: false,
 		telegramWalletAddress: ''
@@ -285,6 +288,38 @@
 	const currentPage = $derived(
 		activePage === 'about' ? about : activePage === 'support' ? support : community
 	);
+
+	type ContentPageKey = 'about' | 'support' | 'community';
+	const isContentPage = (key: PageKey): key is ContentPageKey =>
+		key === 'about' || key === 'support' || key === 'community';
+	const pageStateSnapshot = (key: ContentPageKey): string =>
+		JSON.stringify(key === 'about' ? about : key === 'support' ? support : community);
+	let pageBaselines = $state<Record<ContentPageKey, string>>({
+		about: pageStateSnapshot('about'),
+		support: pageStateSnapshot('support'),
+		community: pageStateSnapshot('community')
+	});
+
+	function resetCurrentPageEdits() {
+		const key = activePage;
+		if (!isContentPage(key)) return;
+		const draft = JSON.parse(pageBaselines[key]) as Record<string, unknown>;
+		if (key === 'about') Object.assign(about, draft);
+		else if (key === 'support') Object.assign(support, draft);
+		else Object.assign(community, draft);
+		pageDirty[key] = false;
+		pageSaved = false;
+	}
+
+	function rememberPageBaseline(key: ContentPageKey) {
+		pageBaselines[key] = pageStateSnapshot(key);
+	}
+
+	function cancelAdEdits() {
+		adSettings = structuredClone(adBaseline);
+		adDirty = false;
+		adSaved = false;
+	}
 
 	$effect(() => {
 		const tab = page.url.searchParams.get('tab');
@@ -588,7 +623,9 @@
 					boostyTitle: support.boostyTitle,
 					boostyDescription: support.boostyDescription,
 					boostyCardLabel: support.boostyCardLabel,
+					broadcastBoostyEnabled: support.broadcastBoostyEnabled,
 					cards: support.cards,
+					broadcastCardsEnabled: support.broadcastCardsEnabled,
 					wallets: support.wallets,
 					telegramWalletEnabled: support.telegramWalletEnabled,
 					telegramWalletAddress: support.telegramWalletAddress
@@ -657,6 +694,7 @@
 					if (result.type === 'success') {
 						adDirty = false;
 						adSaved = true;
+						adBaseline = structuredClone(adSettings);
 					}
 				};
 			}}
@@ -669,8 +707,6 @@
 			class="space-y-6"
 		>
 			<input type="hidden" name="ads" value={JSON.stringify(adSettings)} />
-			<AdminFormSaveBar dirty={adDirty} pending={adPending} justSaved={adSaved} />
-
 			<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
 				<div class="space-y-6">
 					<Card class="border-border/60">
@@ -1004,6 +1040,14 @@
 			</div>
 
 			<R2FilePicker bind:open={pickerOpen} type={pickerType} onSelect={handleMediaSelect} />
+			<AdminFormSaveBar
+				dirty={adDirty}
+				pending={adPending}
+				justSaved={adSaved}
+				sticky
+				hideWhenClean
+				onCancel={cancelAdEdits}
+			/>
 		</form>
 	{/if}
 
@@ -1285,6 +1329,7 @@
 								if (result.type === 'success') {
 									pageDirty[currentTabKey] = false;
 									pageSaved = true;
+									if (isContentPage(currentTabKey)) rememberPageBaseline(currentTabKey);
 								}
 							};
 						}}
@@ -1296,11 +1341,6 @@
 						}}
 						class="space-y-4"
 					>
-						<AdminFormSaveBar
-							dirty={pageDirty[currentTabKey]}
-							pending={pagePending}
-							justSaved={pageSaved}
-						/>
 						<input type="hidden" name="key" value={activePage} />
 						<input type="hidden" name="data" value={pageDataJson()} />
 						<div class="rounded-xl border bg-muted/20 p-4">
@@ -1496,13 +1536,22 @@
 												<p class="text-xs text-muted-foreground">{adminStrings.siteBoostyDesc}</p>
 											</div>
 										</div>
-										<label class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-											{adminStrings.siteShowLabel}
-											<Switch
-												bind:checked={support.boostyEnabled}
-												aria-label={adminStrings.siteShowBoostyAria}
-											/>
-										</label>
+										<div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteShowLabel}
+												<Switch
+													bind:checked={support.boostyEnabled}
+													aria-label={adminStrings.siteShowBoostyAria}
+												/>
+											</label>
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteBroadcastVisibilityLabel}
+												<Switch
+													bind:checked={support.broadcastBoostyEnabled}
+													aria-label={adminStrings.siteBroadcastBoostyAria}
+												/>
+											</label>
+										</div>
 									</div>
 									<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
 										<div>
@@ -1639,7 +1688,7 @@
 								</div>
 
 								<div class="space-y-3">
-									<div class="flex items-center justify-between gap-3">
+									<div class="flex flex-wrap items-center justify-between gap-3">
 										<div class="flex items-center gap-2">
 											<Wallet class="h-4 w-4 text-sky-500" />
 											<div>
@@ -1812,19 +1861,28 @@
 												</p>
 											</div>
 										</div>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											class="gap-1.5"
-											onclick={(event) => {
-												addCard();
-												touchAutosave(event);
-											}}
-										>
-											<Plus class="h-4 w-4" />
-											{adminStrings.siteAddCardBtn}
-										</Button>
+										<div class="flex flex-wrap items-center gap-3">
+											<label class="flex items-center gap-2 text-xs text-muted-foreground">
+												{adminStrings.siteBroadcastVisibilityLabel}
+												<Switch
+													bind:checked={support.broadcastCardsEnabled}
+													aria-label={adminStrings.siteBroadcastCardsAria}
+												/>
+											</label>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												class="gap-1.5"
+												onclick={(event) => {
+													addCard();
+													touchAutosave(event);
+												}}
+											>
+												<Plus class="h-4 w-4" />
+												{adminStrings.siteAddCardBtn}
+											</Button>
+										</div>
 									</div>
 
 									{#if support.cards.length === 0}
@@ -2204,6 +2262,9 @@
 							dirty={pageDirty[currentTabKey]}
 							pending={pagePending}
 							justSaved={pageSaved}
+							sticky
+							hideWhenClean
+							onCancel={resetCurrentPageEdits}
 						/>
 					</form>
 				{/key}
@@ -2439,10 +2500,8 @@
 		const target = pendingTabTarget;
 		confirmTabSwitchOpen = false;
 		pendingTabTarget = null;
-		if (activePage === 'ads') adDirty = false;
-		else if (activePage === 'about' || activePage === 'support' || activePage === 'community') {
-			pageDirty[activePage] = false;
-		}
+		if (activePage === 'ads') cancelAdEdits();
+		else resetCurrentPageEdits();
 		if (target) applySelectPage(target);
 	}}
 	onCancel={() => {

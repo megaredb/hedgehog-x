@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { configureMediaProxy, PRIMARY_CDN_HOST } from '$lib/utils/mirror';
 import {
 	mediaThumbUrl,
 	showcaseMediaKey,
@@ -8,6 +9,9 @@ import {
 } from './showcase-image';
 
 describe('showcase-image & universal media resize URLs', () => {
+	beforeEach(() => configureMediaProxy(true));
+	afterEach(() => configureMediaProxy(false));
+
 	it('extracts storage keys for any /api/media/ image folder', () => {
 		assert.equal(showcaseMediaKey('/api/media/home/hero.webp'), 'home/hero.webp');
 		assert.equal(
@@ -38,5 +42,15 @@ describe('showcase-image & universal media resize URLs', () => {
 		const srcset = showcaseSrcset('/api/media/books/cover.webp', 'webp');
 		assert.ok(srcset?.includes('/api/media/books/cover.webp?w=640&f=webp 640w'));
 		assert.ok(srcset?.includes('/api/media/books/cover.webp?w=1920&f=webp 1920w'));
+	});
+
+	it('does not emit /api/media URLs when the site proxy is disabled', () => {
+		configureMediaProxy(false);
+		assert.equal(
+			mediaThumbUrl('/api/media/home/hero.webp', 480, 'webp'),
+			`https://${PRIMARY_CDN_HOST}/home/hero.webp`
+		);
+		assert.equal(showcasePreloadHref('/api/media/home/hero.webp'), null);
+		assert.equal(showcaseSrcset('/api/media/home/hero.webp', 'avif'), undefined);
 	});
 });

@@ -170,6 +170,17 @@ export function validateListenSession(input: unknown): {
 	};
 }
 
+/** Logical continuous-listening session shared by its 30s heartbeat chunks. */
+export function buildListeningSessionKey(session: {
+	userId?: string | null;
+	chapterId: string;
+	versionId: string;
+	startedAt: Date | string;
+}): string {
+	const startedAt = new Date(session.startedAt).getTime();
+	return `${session.userId ?? 'guest'}|${session.chapterId}|${session.versionId}|${startedAt}`;
+}
+
 /**
  * Converts total seconds into structured hours, minutes, and localized string.
  */

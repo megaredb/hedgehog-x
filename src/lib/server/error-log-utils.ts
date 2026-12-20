@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export type ErrorLogSource = 'server' | 'client';
+export type ErrorLogSource = 'server' | 'client' | 'media';
 export type ErrorLogLevel = 'error' | 'warn';
 
 export interface NormalizedErrorLogInput {
@@ -67,15 +67,19 @@ export function scrubErrorUrl(rawUrl: unknown, maxLength = 1024): string | null 
 export function buildErrorFingerprint(input: {
 	source: ErrorLogSource;
 	route: string | null;
+	url?: string | null;
 	status: number | null;
 	message: string;
 }): string {
-	const basis = [
-		input.source,
-		(input.route ?? '').slice(0, 120),
-		String(input.status ?? ''),
-		input.message.replace(/\d{6,}/g, '#').slice(0, 300)
-	].join('|');
+	const basis =
+		input.source === 'media'
+			? ['media', (input.url ?? input.message).slice(0, 500)].join('|')
+			: [
+					input.source,
+					(input.route ?? '').slice(0, 120),
+					String(input.status ?? ''),
+					input.message.replace(/\d{6,}/g, '#').slice(0, 300)
+				].join('|');
 	return createHash('sha256').update(basis).digest('hex');
 }
 
@@ -124,6 +128,6 @@ export function normalizeErrorLogInput(raw: {
 		status,
 		userId,
 		userAgent,
-		fingerprint: buildErrorFingerprint({ source: raw.source, route, status, message })
+		fingerprint: buildErrorFingerprint({ source: raw.source, route, url, status, message })
 	};
 }

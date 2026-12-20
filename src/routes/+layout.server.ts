@@ -10,7 +10,26 @@ import {
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadAdSettings } from '$lib/server/ads';
 import { loadFeatureSettings, loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
+import {
+	configureMediaProxy,
+	configureMirrors,
+	setServerMirrorHostnameResolver
+} from '$lib/utils/mirror';
+import { getRequestEvent } from '$app/server';
 import type { LayoutServerLoad } from './$types';
+
+// Request-scoped hostname for auto mirror selection during SSR. `isRuHost()`
+// used to see an empty hostname on the server and always pick the primary CDN.
+setServerMirrorHostnameResolver(() => {
+	try {
+		const event = getRequestEvent();
+		const forwarded = event.request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+		const host = forwarded || event.request.headers.get('host') || event.url.hostname;
+		return host.split(':')[0];
+	} catch {
+		return undefined;
+	}
+});
 
 export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 	const [subscription, mirrors, mediaSettings, featureSettings, ads] = await Promise.all([
@@ -20,6 +39,11 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 		loadFeatureSettings(),
 		loadAdSettings()
 	]);
+	// SSR components call resolveMediaUrl too. Without this, server HTML points
+	// at the default production CDN while the client/offline cache uses the
+	// configured dev CDN (or /api/media); after an offline reload those URLs 503.
+	configureMirrors(mirrors);
+	configureMediaProxy(Boolean(mediaSettings.mediaProxyEnabled));
 	const uiCookiePrefix = normalizeCookiePrefix(env.BETTER_AUTH_COOKIE_PREFIX);
 	const rawCookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
 	const uiCookieDomain = cookieDomainAppliesToHost(rawCookieDomain, url.hostname)

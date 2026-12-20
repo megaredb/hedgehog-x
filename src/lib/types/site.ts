@@ -95,7 +95,11 @@ export interface SiteSupportSettings {
 	boostyTitle: string;
 	boostyDescription: string;
 	boostyCardLabel: string;
+	/** Show the Boosty support entry in the broadcast donation panel. */
+	broadcastBoostyEnabled: boolean;
 	cards: SiteBankCard[];
+	/** Show enabled bank cards in the broadcast donation panel. */
+	broadcastCardsEnabled: boolean;
 	wallets: SiteCryptoWallet[];
 	telegramWalletEnabled: boolean;
 	telegramWalletAddress: string;
@@ -121,6 +125,7 @@ export const DEFAULT_SUPPORT_SETTINGS: SiteSupportSettings = {
 	boostyTitle: 'Boosty',
 	boostyDescription: 'Ежемесячная подписка и донаты',
 	boostyCardLabel: 'Поддержка Boosty',
+	broadcastBoostyEnabled: true,
 	cards: [
 		{
 			enabled: true,
@@ -134,6 +139,7 @@ export const DEFAULT_SUPPORT_SETTINGS: SiteSupportSettings = {
 			colorTo: '#312e81'
 		}
 	],
+	broadcastCardsEnabled: true,
 	wallets: [
 		{
 			enabled: true,

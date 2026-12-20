@@ -184,17 +184,25 @@ UUID закладки сохраняется при синхронизации, 
 
 ### 5.4. Аудио
 
-Одна загрузка одновременно; при отключённом прокси (`mediaProxyEnabled=false`
-Для hero-картинок `/api/media/home/*` поддерживает `?w=640|960|1440|1920&f=avif|webp`:
+Одна загрузка одновременно. При включённом «Через сайт» (`mediaProxyEnabled=true`)
+URL медиа остаются `/api/media/*` и отдаются same-origin прокси. При выключенном
+(`false`) они резолвятся напрямую в активный CDN-домен, fallback — только по
+включённым зеркалам (активный CDN → резервное зеркало, без `/api/media` — иначе
+302 на CDN без CORS даёт ошибки fetch). Сравнение хоста точное (hostname, не
+substring), а ранее сохранённые `ru-dev-ru-files...`/`ru-ru-files...` чинятся в
+`resolveMediaUrl`. Для SSR hostname берётся из request event (`getRequestEvent`),
+поэтому ru-dev сразу выбирает `ru-dev-files`. При выключенном прокси hero-картинки
+не получают `/api/media?w=` srcset/preload — используются оригиналы напрямую с CDN.
+При включённом прокси `/api/media/home/*` поддерживает `?w=640|960|1440|1920&f=avif|webp`:
 sharp ресайзит и кодирует вариант, результат кэшируется на диске; главная
 отдаёт `<picture>`/`srcset` и preload только первого кадра.
 
-по умолчанию) `/api/media/*` резолвится напрямую в активный CDN-домен с
-цепочкой fallback: активный CDN → резервное зеркало → `/api/media/*`;
-резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке, статусы
-queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
+Загрузка: резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке,
+статусы queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
-`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты.
+`html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
+и включения зеркал в `/admin/content` автосохраняются (requestSubmit после change),
+а успешная запись сразу применяет `configureMirrors/configureMediaProxy` на клиенте.
 
 ### 5.5. Service worker, offline-manifest и page cache
 
@@ -217,6 +225,29 @@ queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 - прогрев дополнительно вызывает `preloadData` для каждой страницы, чтобы
   закэшировать её route-чанки, и помечает страницу app-ready; `/settings`
   прогревается первым даже при паузе, чтобы из него можно было продолжить;
+- app-ready guard действует и в принудительном офлайне: `pages-cache` пишется
+  при каждой HTML-навигации, а cached-документ без чанков давал reload-loop.
+  Исключения для `/settings` больше нет: он тоже требует app-ready. При
+  включении офлайн-режима settings-обработчик кэширует HTML и **все** его
+  `/_app/immutable/`-чанки (performance entries + Link + HTML, больше не
+  обрезая список на 120), ждёт ack service worker, делает паузу 500 мс для
+  durability CacheStorage в WebKit и только потом фиксирует localStorage;
+  `pagehide`/`onDestroy`/AbortSignal отменяют включение, если страницу успели
+  перезагрузить. Раньше switch показывался включённым до окончания укладки
+  ассетов: reload в этот момент оставлял app-ready HTML без чанков — 503 при
+  импорте — SvelteKit перезагружал страницу бесконечно;
+- медиа-прогрев ходит через same-origin `/api/media/...?proxy=1`, а не через
+  прямой CDN: no-cors CDN-ответ был opaque, браузер не отдаёт его Content-Length
+  и начисляет ~7 МБ quota на ответ (482 картинки → ~3.4 ГБ, а прогресс показывал
+  только ~2.8 МБ страниц). Ответ кэшируется под resolved URL рендерера без
+  дублей; старые opaque-записи чистятся при prepare/activate, а медийные
+  Workbox-маршруты не кэшируют opaque-ответы и не перехватывают `?proxy=1`;
+- `layout.server` перед SSR применяет `configureMirrors`/`configureMediaProxy`:
+  без этого серверный HTML ссылался на дефолтный prod CDN и не совпадал с
+  URL прогретого кэша — после оффлайн-перезагрузки картинки получали 503;
+- ссылка «Открыть настройки» в `offlineDocument` перед переходом выключает
+  залипший force-offline (localStorage, offline-meta, postMessage SW): после
+  активации нового SW страницы могли быть очищены, а флаг режима оставался;
 - в установленном PWA на /settings есть переключатель «Офлайн-режим»: флаг хранится в localStorage и в offline-meta; SW не делает сетевых запросов, отдаёт только Cache Storage, а при промахе — 503/офлайн-страницу. Кнопка «Продолжить» при включённом режиме сначала предлагает его выключить;
 - прогресс показывает текущий объект, количество, байты и ETA; кнопка
   «Продолжить» в баннере и ссылка на настройки возобновляют очередь;
@@ -376,8 +407,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 
 ## 8. Аналитика
 
-- `listeningTracker`: активное время, heartbeat 30 с (≤300 с), flush на
-  pause/скрытие/выгрузку; offline → `LISTEN_SESSION`; батч.
+- `listeningTracker`: активное время, heartbeat 30 с (≤300 с); все heartbeat
+  одного непрерывного прослушивания сохраняют исходный `startedAt`, а flush —
+  только на pause/конец трека/выгрузку (смена вкладки/приложения сессию не
+  завершает); offline → `LISTEN_SESSION`; батч.
+- `/api/analytics/listen` объединяет heartbeat-куски по ключу
+  (user, chapter, version, startedAt): `listenedSeconds` суммируется в одну
+  строку, `sessionsCount` растёт только для новой логической сессии.
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
   ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
   только опубликованные главы, окно startedAt, insert session + upsert daily
@@ -385,13 +421,16 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `buildDailyStatId` — 34 символа для default (4 части), 42 для именованной
   (5 частей); не хардкодить длину.
 - Админ-аналитика: прослушивания, 30 дней, top-5, 10 сессий, unique listeners
-  (исключая авторов с `includeInStats=false`) + revenue/donations из
+  (исключая авторов с `includeInStats=false`) + лайки глав и томов +
+  revenue/donations из
   `donation_ledger` (всего/30 дней/донатеры/последние).
 - Umami опционален.
 
 ## 9. Админка
 
-- `/admin` — counts + активные подписчики + recent books.
+- `/admin` — counts + активные подписчики + recent books; «Аудио глав» =
+  `chapters` + `chapter_audio_versions` (текущие и архивные озвучки), лайки =
+  `chapter_likes` + `volume_likes`.
 - `/admin/content` — книги/тома/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
@@ -412,8 +451,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
 - `/admin/site` — about/support/community, переводчики, соцсети, поддержка,
-  feedback URL, media/mirrors, флаги доступа к трансляциям (`broadcastViewAll`,
-  `broadcastCreateAll`).
+  feedback URL, флаги доступа к трансляциям (`broadcastViewAll`,
+  `broadcastCreateAll`). В support-настройках есть свичеры
+  `broadcastBoostyEnabled`/`broadcastCardsEnabled` («Показывать на трансляции»).
 - R2 pipeline: лимиты из `site_settings.uploads` (дефолт 15/500/100/25 МиБ), magic bytes, WebP/blurhash/theme,
   prod fail-fast, delete из content/broadcasts, library list/upload.
   При каскадном удалении тома/главы с `deleteFiles=true` URL затронутых медиа
@@ -451,6 +491,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   сообщений); page 30.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
+- Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские
+  карты показываются только при включённых общих и broadcast-свичерах; Telegram
+  Wallet и крипто-кошельки — как раньше.
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление ловится status-поллингом 5 с.
 - Offline: чат сохраняется в Dexie `broadcastChats`; downloads

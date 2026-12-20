@@ -48,7 +48,7 @@
 	} from '$lib/components/ui/table';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import { cn } from '$lib/utils';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { configureMediaProxy, configureMirrors, resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
 	import { formatDuration } from '$lib/utils/time';
 	import { audioStore } from '$lib/audio-store.svelte';
@@ -117,6 +117,14 @@
 	});
 	let mediaProxyEnabled = $state(untrack(() => data.mediaSettings.mediaProxyEnabled));
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(data.mirrors)));
+	let mirrorsForm = $state<HTMLFormElement | null>(null);
+
+	// Visibility switches save on change. Text/url edits still use the explicit
+	// "Сохранить зеркала" button so a half-typed host is never persisted.
+	async function autosaveMirrorSwitches() {
+		await tick();
+		mirrorsForm?.requestSubmit();
+	}
 
 	function addMirror() {
 		mirrors = [
@@ -854,6 +862,11 @@
 					notifyError(adminStrings.contentSettingsServerError);
 				} else {
 					notify('success', successMessage);
+					// Settings are saved without invalidateAll (to keep this large page from
+					// remounting); apply the new mirror/proxy values for subsequent renders
+					// immediately so a toggled «Через сайт» works without a reload.
+					configureMirrors(mirrors);
+					configureMediaProxy(Boolean(mediaProxyEnabled));
 				}
 				// Settings live in local state after saving, so page data does not need
 				// a full invalidation (it used to remount the block and close it).
@@ -1003,6 +1016,7 @@
 				method="POST"
 				action="?/saveMirrors"
 				use:enhance={settingsEnhance(adminStrings.contentMirrorsSaved)}
+				bind:this={mirrorsForm}
 				class="space-y-4 border-t border-border/50 pt-4"
 			>
 				<div class="flex items-center gap-2">
@@ -1020,7 +1034,11 @@
 							{adminStrings.contentViaSiteDesc}
 						</span>
 					</span>
-					<Switch bind:checked={mediaProxyEnabled} aria-label={adminStrings.contentViaSiteAria} />
+					<Switch
+						bind:checked={mediaProxyEnabled}
+						onCheckedChange={() => void autosaveMirrorSwitches()}
+						aria-label={adminStrings.contentViaSiteAria}
+					/>
 				</label>
 				{#each mirrors as mirror (mirror.id)}
 					<div class="rounded-xl border bg-card p-4">
@@ -1035,6 +1053,7 @@
 								{adminStrings.adScheduleEnabledLabel}
 								<Switch
 									bind:checked={mirror.enabled}
+									onCheckedChange={() => void autosaveMirrorSwitches()}
 									aria-label={`${adminStrings.contentShowMirrorAriaPrefix}${mirror.label}`}
 								/>
 							</label>
@@ -1635,7 +1654,7 @@
 											target="_blank"
 											rel="noreferrer"
 											title={adminStrings.contentOpenVolumeOnSiteTitle}
-											class="mt-0.5 block truncate text-xs font-semibold hover:underline"
+											class="mt-0.5 block w-fit max-w-full truncate text-xs font-semibold hover:underline"
 											onclick={(event) => event.stopPropagation()}>{volume.title}</a
 										>
 										<p class="mt-1 text-[10px] text-muted-foreground">

@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { getMediaObject, getPresignedMediaUrl } from '$lib/server/storage/r2';
 import { directMediaUrl, loadMediaSettings } from '$lib/server/site-settings';
+import { recordAppError } from '$lib/server/error-logs';
 
 const CACHE_DIR = process.env.MEDIA_CACHE_DIR ?? '/tmp/hedgehog-media';
 const MAX_CACHE_FILE_BYTES = 10 * 1024 * 1024;
@@ -320,10 +321,49 @@ async function writeVariant(target: string, bytes: Uint8Array): Promise<void> {
 	void pruneCacheIfNeeded();
 }
 
+function refererRoute(request: Request, currentOrigin: string): string | null {
+	const raw = request.headers.get('referer');
+	if (!raw) return null;
+	try {
+		const parsed = new URL(raw);
+		if (parsed.origin !== currentOrigin) return null;
+		return parsed.pathname;
+	} catch {
+		return null;
+	}
+}
+
+function recordMissingMediaFile(
+	key: string,
+	request: Request,
+	userId: string | null | undefined,
+	reason: string
+): void {
+	const ext = key.split('.').pop()?.toLowerCase() ?? '';
+	if (!(ext in EXT_TO_MIME)) return;
+	const requestUrl = new URL(request.url);
+	const route = refererRoute(request, requestUrl.origin) ?? '/api/media';
+	const mediaPath = `/api/media/${key}`;
+	void recordAppError({
+		source: 'media',
+		level: 'error',
+		method: 'GET',
+		status: 404,
+		route,
+		url: mediaPath,
+		message: `Файл не найден на сервере: ${mediaPath}`,
+		stack: `Ключ: ${key}\nПричина: ${reason}`,
+		userId: userId ?? null,
+		userAgent: request.headers.get('user-agent')
+	});
+}
+
 async function serveImageVariant(
 	key: string,
 	width: number,
-	format: 'avif' | 'webp'
+	format: 'avif' | 'webp',
+	request: Request,
+	userId: string | null | undefined
 ): Promise<Response> {
 	if (!VARIANT_EXT.test(key)) {
 		throw error(400, 'Image variants are only supported for raster images');
@@ -381,7 +421,10 @@ async function serveImageVariant(
 				}
 			}
 		}
-		if (!source) throw error(404, 'Not found');
+		if (!source) {
+			recordMissingMediaFile(key, request, userId, 'Отсутствует в локальном кэше, R2 и CDN');
+			throw error(404, 'Not found');
+		}
 	}
 	if (source.byteLength > MAX_CACHE_FILE_BYTES) throw error(413, 'Image too large');
 
@@ -411,7 +454,7 @@ async function serveImageVariant(
 	}
 }
 
-export const GET: RequestHandler = async ({ params, request }) => {
+export const GET: RequestHandler = async ({ params, request, locals }) => {
 	const key = params.key?.trim();
 	if (!key || !isAllowedMediaKey(key)) throw error(404, 'Not found');
 
@@ -430,12 +473,22 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		if (!VARIANT_WIDTHS.has(variantWidth) || !VARIANT_FORMATS.has(variantFormat ?? '')) {
 			throw error(400, 'Unsupported image variant');
 		}
-		return serveImageVariant(key, variantWidth, variantFormat as 'avif' | 'webp');
+		return serveImageVariant(
+			key,
+			variantWidth,
+			variantFormat as 'avif' | 'webp',
+			request,
+			locals.user?.id
+		);
 	}
 
 	const forceProxy = url.searchParams.get('proxy') === '1';
 	const mediaSettings = await loadMediaSettings();
-	const directUrl = forceProxy ? null : directMediaUrl(mediaSettings, key);
+	// A cross-origin fetch that follows a 302 needs CORS on the CDN target;
+	// the main CDN doesn't always send it. Serve an explicit fetch here instead
+	// of redirecting (normal <img>/<video> requests remain direct when proxy is off).
+	const corsFetch = request.headers.get('sec-fetch-mode') === 'cors';
+	const directUrl = forceProxy || corsFetch ? null : directMediaUrl(mediaSettings, key);
 	if (directUrl) {
 		if (await isDirectMediaAvailable(directUrl)) throw redirect(302, directUrl);
 		const signedUrl = await getPresignedMediaUrl(key);
@@ -455,7 +508,15 @@ export const GET: RequestHandler = async ({ params, request }) => {
 
 	try {
 		const object = await getMediaObject(key, rangeHeader ?? undefined);
-		if (!object?.Body) throw error(404, 'Not found');
+		if (!object?.Body) {
+			recordMissingMediaFile(
+				key,
+				request,
+				locals.user?.id,
+				'Объект не найден в R2 и локальном кэше'
+			);
+			throw error(404, 'Not found');
+		}
 		const headers = buildMediaHeaders(key, object.ContentType);
 		if (object.ContentLength !== undefined) {
 			headers.set('Content-Length', String(object.ContentLength));
@@ -480,6 +541,12 @@ export const GET: RequestHandler = async ({ params, request }) => {
 	} catch (e) {
 		if (typeof e === 'object' && e && 'status' in e) throw e;
 		console.error('[media] Failed to read R2 object', key, e);
+		recordMissingMediaFile(
+			key,
+			request,
+			locals.user?.id,
+			e instanceof Error ? e.message : 'Ошибка чтения объекта из R2'
+		);
 		throw error(404, 'Not found');
 	}
 };
