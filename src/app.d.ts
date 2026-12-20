@@ -24,7 +24,10 @@ declare global {
 			session?: Session;
 		}
 
-		// interface Error {}
+		interface Error {
+			message: string;
+			offline?: boolean;
+		}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}

@@ -9,11 +9,20 @@ import {
 	AUTH_PAGE_CACHE,
 	PUBLIC_PAGE_CACHE,
 	VIDEO_CACHE,
+	ROOT_LAYOUT_DATA_KEY,
+	OFFLINE_DATA_ERROR_MESSAGE,
 	isAuthPage,
 	isNavigationCacheable,
 	isPageAppReady,
 	clearAppReady,
-	canServePageFromCache
+	canServePageFromCache,
+	pageCacheName,
+	dataPathForPage,
+	pagePathnameFromDataPath,
+	hasUserSearchParams,
+	mergeSvelteKitDataPayload,
+	patchSvelteKitDataWithRootNode,
+	buildRootOnlyDataPayload
 } from './lib/client/page-cache';
 
 const log = createLogger('SW');
@@ -119,6 +128,158 @@ const passThroughOrForceOffline = async ({ request }: { request: Request }) => {
 	}
 	return fetch(request);
 };
+
+async function readCachedRootNode(): Promise<Record<string, unknown> | null> {
+	try {
+		const authCache = await caches.open(AUTH_PAGE_CACHE);
+		const cached = await authCache.match(ROOT_LAYOUT_DATA_KEY);
+		if (!cached?.ok) return null;
+		const parsed: unknown = await cached.json();
+		return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
+}
+
+async function writeCachedRootNode(rootNode: Record<string, unknown>): Promise<void> {
+	try {
+		const authCache = await caches.open(AUTH_PAGE_CACHE);
+		await authCache.put(
+			ROOT_LAYOUT_DATA_KEY,
+			new Response(JSON.stringify(rootNode), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json; charset=utf-8' }
+			})
+		);
+	} catch {
+		// Cache Storage can be unavailable.
+	}
+}
+
+function offlineDataErrorResponse(): Response {
+	return new Response(JSON.stringify({ message: OFFLINE_DATA_ERROR_MESSAGE, offline: true }), {
+		status: 503,
+		headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+	});
+}
+
+// 1b. SvelteKit client-side navigation fetches `/<path>/__data.json`.
+// Cache it network-first (2.5s timeout -> cache) alongside cached HTML pages
+// so SPA transitions keep working offline without full document reloads or
+// interrupting audio playback.
+self.addEventListener('fetch', (event) => {
+	if (event.request.method !== 'GET' || event.request.mode === 'navigate') return;
+	const url = new URL(event.request.url);
+	if (url.origin !== self.location.origin) return;
+	const pagePathname = pagePathnameFromDataPath(url.pathname);
+	if (!pagePathname) return;
+
+	const invalidated = url.searchParams.get('x-sveltekit-invalidated');
+	const isRootOnlyRequest = invalidated === '1';
+
+	event.respondWith(
+		(async () => {
+			const forced = await loadForceOffline();
+			const skipNetwork = forced || self.navigator?.onLine === false;
+
+			if (!isNavigationCacheable(pagePathname)) {
+				if (!skipNetwork) {
+					try {
+						return await fetch(event.request);
+					} catch {
+						// Fall through to offline SPA error handling below.
+					}
+				}
+				if (isRootOnlyRequest) {
+					const rootNode = await readCachedRootNode();
+					if (rootNode) {
+						return new Response(buildRootOnlyDataPayload(rootNode), {
+							status: 200,
+							headers: { 'Content-Type': 'application/json; charset=utf-8' }
+						});
+					}
+				}
+				return offlineDataErrorResponse();
+			}
+
+			const cacheName = pageCacheName(pagePathname);
+			const cache = await caches.open(cacheName);
+			const cacheKey = new Request(url.origin + dataPathForPage(pagePathname));
+
+			const fetchFromNetwork = async (): Promise<Response | null> => {
+				const controller = new AbortController();
+				const timer = setTimeout(() => controller.abort(), 2500);
+				try {
+					const response = await fetch(event.request, {
+						signal: controller.signal,
+						redirect: 'follow'
+					});
+					if (response.ok) {
+						const contentType = response.headers.get('content-type') ?? '';
+						if (contentType.includes('application/json')) {
+							const incomingText = await response.clone().text();
+							const existing = await cache.match(cacheKey);
+							const existingText = existing ? await existing.text() : null;
+							const merged = mergeSvelteKitDataPayload(existingText, incomingText);
+							if (merged) {
+								if (!hasUserSearchParams(url)) {
+									await cache.put(
+										cacheKey,
+										new Response(merged.merged, {
+											status: 200,
+											headers: { 'Content-Type': 'application/json; charset=utf-8' }
+										})
+									);
+								}
+								if (merged.rootNode) {
+									await writeCachedRootNode(merged.rootNode);
+								}
+							}
+						}
+						return response;
+					}
+					if (response.status >= 502 && response.status <= 504) {
+						return null;
+					}
+					return response;
+				} catch (error) {
+					log.warn('Data navigation network request failed:', error);
+				} finally {
+					clearTimeout(timer);
+				}
+				return null;
+			};
+
+			const fresh = skipNetwork ? null : await fetchFromNetwork();
+			if (fresh) return fresh;
+
+			if (isRootOnlyRequest) {
+				const rootNode = await readCachedRootNode();
+				if (rootNode) {
+					return new Response(buildRootOnlyDataPayload(rootNode), {
+						status: 200,
+						headers: { 'Content-Type': 'application/json; charset=utf-8' }
+					});
+				}
+				return offlineDataErrorResponse();
+			}
+
+			const cached = await cache.match(cacheKey);
+			if (cached?.ok && canServePageFromCache(pagePathname, await isPageAppReady(pagePathname))) {
+				const cachedText = await cached.text();
+				const needsRootNode = invalidated === null || invalidated.startsWith('1');
+				const rootNode = needsRootNode ? await readCachedRootNode() : null;
+				const body = patchSvelteKitDataWithRootNode(cachedText, rootNode, needsRootNode);
+				return new Response(body, {
+					status: 200,
+					headers: { 'Content-Type': 'application/json; charset=utf-8' }
+				});
+			}
+
+			return offlineDataErrorResponse();
+		})()
+	);
+});
 
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode !== 'navigate') return;

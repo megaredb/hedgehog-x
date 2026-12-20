@@ -284,7 +284,15 @@ sharp ресайзит и кодирует вариант, результат к
 - install `skipWaiting`, activate `clients.claim`;
 - `/service-worker.js` отдаётся с `no-cache, no-store`, регистрация использует
   `?v=<build-id>`;
-- при `offline` SPA-переход отменяется и выполняется full navigation через SW;
+- при `offline` сохраняется SPA-навигация (без принудительной перезагрузки и
+  остановки плеера): SW кэширует `/<path>/__data.json` по схеме network-first
+  (таймаут 2.5 с → кэш, при `forceOffline`/offline — сразу кэш) в тех же
+  `pages-cache`/`pages-auth-cache` с нормализацией пути, склейкой `nodes` и
+  отдельным кэшем корневого `layout`-узла в `pages-auth-cache`; стартовая
+  SSR-страница фоново прогревает свой `__data.json` после `onMount`; при
+  переходе на некэшированную страницу в офлайне SW отдаёт 503 JSON и
+  кэшированный корневой узел для `?x-sveltekit-invalidated=1`, чтобы внутри
+  `+layout.svelte` рендерился офлайн-экран `+error.svelte` без перезагрузки;
   отдельного баннера «нет интернета» нет; safe-area учтена в header,
   mobile-menu и плеере.
 

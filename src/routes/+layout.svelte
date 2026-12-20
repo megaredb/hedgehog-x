@@ -29,7 +29,12 @@
 	import { resolveUmamiHosts } from '$lib/utils/umami';
 	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
-	import { AUTH_PAGE_CACHE, cachePage, markPageAppReady } from '$lib/client/page-cache';
+	import {
+		AUTH_PAGE_CACHE,
+		cachePage,
+		cachePageData,
+		markPageAppReady
+	} from '$lib/client/page-cache';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
 	import { strings } from '$lib/constants/strings';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
@@ -261,13 +266,9 @@
 		return run;
 	}
 
-	beforeNavigate(({ to, cancel }) => {
+	beforeNavigate(({ to }) => {
 		if (!browser || !to) return;
 		isNavigating = true;
-		if (isOnline && serverReachable) return;
-		cancel();
-		isNavigating = false;
-		window.location.assign(to.url.href);
 	});
 
 	onMount(() => {
@@ -355,39 +356,6 @@
 	$effect(() => {
 		if (!browser) return;
 		if (isOnline && !forceOffline.enabled) loadUmamiScript();
-	});
-
-	// SvelteKit still routes clicks through its client router even when the
-	// network is gone. Force a document navigation so the service worker can
-	// serve the cached page instead of leaving the current screen frozen.
-	$effect(() => {
-		if (!browser) return;
-		const onClick = (event: MouseEvent) => {
-			if (
-				event.defaultPrevented ||
-				event.button !== 0 ||
-				event.metaKey ||
-				event.ctrlKey ||
-				event.shiftKey ||
-				event.altKey
-			)
-				return;
-			if (typeof navigator === 'undefined' || (isOnline && serverReachable)) return;
-			const target = event.target as Element | null;
-			const anchor = target?.closest('a');
-			if (!anchor) return;
-			if (anchor.target && anchor.target !== '_self') return;
-			if (anchor.hasAttribute('download')) return;
-			const href = anchor.getAttribute('href');
-			if (!href || href.startsWith('#')) return;
-			const url = new URL(anchor.href, window.location.href);
-			if (url.origin !== window.location.origin) return;
-			event.preventDefault();
-			event.stopPropagation();
-			window.location.assign(url.href);
-		};
-		document.addEventListener('click', onClick, true);
-		return () => document.removeEventListener('click', onClick, true);
 	});
 
 	// Never show Chromium/Safari broken-image glyphs. The blurhash or the
@@ -739,8 +707,14 @@
 	});
 
 	onMount(() => {
-		if (hadControllerWhenLoaded && navigator.onLine) {
+		if (hadControllerWhenLoaded && navigator.onLine && !forceOffline.enabled) {
 			void markPageAppReady(page.url.pathname);
+		}
+		// Initial SSR load embeds server data in HTML without fetching __data.json.
+		// Warm the entry page's __data.json (and root layout node) in the background
+		// so Back navigation and offline SPA error fallback work without reloading.
+		if (navigator.onLine && !forceOffline.enabled) {
+			void cachePageData(page.url.pathname, Boolean(data.ssrUser?.id ?? session.user?.id));
 		}
 		document.documentElement.dataset.pageMounted = '1';
 		const timer = window.setTimeout(() => {
