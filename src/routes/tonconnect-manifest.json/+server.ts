@@ -9,7 +9,8 @@ export const GET: RequestHandler = ({ url }) => {
 			name: 'HEDGEHOG.INC',
 			// Served by a route handler (with CORS) rather than static/ so wallets
 			// allowed to fetch the manifest can also fetch the icon cross-origin.
-			iconUrl: origin + '/tonconnect-icon'
+			// Bump v= when the icon file changes (the route is immutable-cached).
+			iconUrl: origin + '/tonconnect-icon?v=2'
 		},
 		{
 			headers: {
