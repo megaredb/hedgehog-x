@@ -1,9 +1,16 @@
 export const PUBLIC_PAGE_CACHE = 'pages-cache';
 export const AUTH_PAGE_CACHE = 'pages-auth-cache';
 export const VIDEO_CACHE = 'video-cache-v2';
+export const ROOT_LAYOUT_DATA_KEY = '/__offline-root-layout-node';
+export const OFFLINE_DATA_ERROR_MESSAGE = 'Эта страница ещё не загружена для работы без сети.';
 const APP_ASSET_CACHE = 'app-assets';
 const OFFLINE_META_CACHE = 'offline-meta';
 const APP_READY_KEY = '/__offline-app-ready';
+const SVELTEKIT_DATA_SUFFIX = '/__data.json';
+const SVELTEKIT_INTERNAL_PARAMS = new Set([
+	'x-sveltekit-invalidated',
+	'x-sveltekit-trailing-slash'
+]);
 
 const PROTECTED_AUTH_PATHS: readonly RegExp[] = [
 	/^\/bookmarks(?:\/|$)/,
@@ -60,6 +67,135 @@ export function isNavigationCacheable(pathname: string): boolean {
 
 export function pageCacheName(pathname: string): string {
 	return isAuthPage(pathname) ? AUTH_PAGE_CACHE : PUBLIC_PAGE_CACHE;
+}
+
+export function normalizePagePathname(pathname: string): string {
+	const pathOnly = pathname.split(/[?#]/)[0] || '/';
+	if (pathOnly.length > 1 && pathOnly.endsWith('/')) {
+		return pathOnly.slice(0, -1);
+	}
+	return pathOnly.startsWith('/') ? pathOnly : `/${pathOnly}`;
+}
+
+export function dataPathForPage(pathname: string): string {
+	const normalized = normalizePagePathname(pathname);
+	return normalized === '/' ? SVELTEKIT_DATA_SUFFIX : `${normalized}${SVELTEKIT_DATA_SUFFIX}`;
+}
+
+export function pagePathnameFromDataPath(dataPathname: string): string | null {
+	if (dataPathname === SVELTEKIT_DATA_SUFFIX) return '/';
+	if (!dataPathname.endsWith(SVELTEKIT_DATA_SUFFIX)) return null;
+	const base = dataPathname.slice(0, -SVELTEKIT_DATA_SUFFIX.length);
+	return base || '/';
+}
+
+export function hasUserSearchParams(url: URL): boolean {
+	for (const key of url.searchParams.keys()) {
+		if (!SVELTEKIT_INTERNAL_PARAMS.has(key)) return true;
+	}
+	return false;
+}
+
+interface SvelteKitDataNode {
+	type?: string;
+	[key: string]: unknown;
+}
+
+interface SvelteKitDataEnvelope {
+	type?: string;
+	nodes?: (SvelteKitDataNode | null)[];
+	[key: string]: unknown;
+}
+
+function parseSingleLineDataEnvelope(text: string | null): SvelteKitDataEnvelope | null {
+	if (!text) return null;
+	const lines = text.split('\n').filter((line) => line.trim().length > 0);
+	if (lines.length !== 1) return null;
+	try {
+		const parsed = JSON.parse(lines[0]) as SvelteKitDataEnvelope;
+		if (parsed && parsed.type === 'data' && Array.isArray(parsed.nodes)) {
+			return parsed;
+		}
+	} catch {
+		// Malformed or non-JSON body.
+	}
+	return null;
+}
+
+/**
+ * Merges a freshly fetched SvelteKit __data.json payload with a previously
+ * cached one so nodes skipped via `x-sveltekit-invalidated=01` do not erase
+ * previously cached layout/parent data. Returns null for redirects/errors so
+ * they are never written to Cache Storage.
+ */
+export function mergeSvelteKitDataPayload(
+	existingText: string | null,
+	incomingText: string
+): { merged: string; rootNode: SvelteKitDataNode | null } | null {
+	const lines = incomingText.split('\n').filter((line) => line.trim().length > 0);
+	if (lines.length === 0) return null;
+	let firstLine: SvelteKitDataEnvelope;
+	try {
+		firstLine = JSON.parse(lines[0]) as SvelteKitDataEnvelope;
+	} catch {
+		return null;
+	}
+	if (!firstLine || firstLine.type !== 'data' || !Array.isArray(firstLine.nodes)) {
+		return null;
+	}
+
+	// Streamed multi-line payloads (unresolved server promises) are stored as-is
+	// without JSON rewriting; still extract node[0] if present.
+	if (lines.length > 1) {
+		const root = firstLine.nodes[0];
+		return {
+			merged: incomingText,
+			rootNode: root && root.type === 'data' ? root : null
+		};
+	}
+
+	const existing = parseSingleLineDataEnvelope(existingText);
+	const incomingNodes = firstLine.nodes;
+	const existingNodes = existing?.nodes ?? [];
+	const maxLen = Math.max(incomingNodes.length, existingNodes.length);
+	const mergedNodes: (SvelteKitDataNode | null)[] = [];
+
+	for (let i = 0; i < maxLen; i += 1) {
+		const inc = incomingNodes[i] ?? null;
+		const ext = existingNodes[i] ?? null;
+		if (inc && inc.type !== 'skip') {
+			mergedNodes.push(inc);
+		} else if (ext && ext.type !== 'skip') {
+			mergedNodes.push(ext);
+		} else {
+			mergedNodes.push(inc ?? ext ?? null);
+		}
+	}
+
+	const root = mergedNodes[0];
+	return {
+		merged: JSON.stringify({ ...firstLine, nodes: mergedNodes }),
+		rootNode: root && root.type === 'data' ? root : null
+	};
+}
+
+export function patchSvelteKitDataWithRootNode(
+	cachedText: string,
+	rootNode: SvelteKitDataNode | null,
+	needsRootNode: boolean
+): string {
+	if (!needsRootNode || !rootNode) return cachedText;
+	const parsed = parseSingleLineDataEnvelope(cachedText);
+	if (!parsed || !parsed.nodes || parsed.nodes.length === 0) return cachedText;
+	const currentRoot = parsed.nodes[0];
+	if (currentRoot && currentRoot.type === 'data') return cachedText;
+	const nextNodes = [...parsed.nodes];
+	nextNodes[0] = rootNode;
+	return JSON.stringify({ ...parsed, nodes: nextNodes });
+}
+
+export function buildRootOnlyDataPayload(rootNode: SvelteKitDataNode): string {
+	return JSON.stringify({ type: 'data', nodes: [rootNode] });
 }
 
 async function readReadyPages(): Promise<Set<string>> {
@@ -134,8 +270,43 @@ async function cacheAppAssets(html: string): Promise<void> {
 	}
 }
 
+async function putPageData(cacheName: string, pathname: string): Promise<boolean> {
+	const normalizedPath = normalizePagePathname(pathname);
+	const dataPath = dataPathForPage(normalizedPath);
+	const response = await fetch(dataPath, {
+		credentials: 'same-origin',
+		headers: { accept: 'application/json' }
+	});
+	if (response.redirected || !response.ok) return false;
+	if (!(response.headers.get('content-type') ?? '').includes('application/json')) return false;
+	const incomingText = await response.text();
+	const cache = await caches.open(cacheName);
+	const existing = await cache.match(dataPath);
+	const existingText = existing ? await existing.text() : null;
+	const result = mergeSvelteKitDataPayload(existingText, incomingText);
+	if (!result) return false;
+	await cache.put(
+		dataPath,
+		new Response(result.merged, {
+			status: 200,
+			headers: { 'Content-Type': 'application/json; charset=utf-8' }
+		})
+	);
+	if (result.rootNode) {
+		const authCache = await caches.open(AUTH_PAGE_CACHE);
+		await authCache.put(
+			ROOT_LAYOUT_DATA_KEY,
+			new Response(JSON.stringify(result.rootNode), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json; charset=utf-8' }
+			})
+		);
+	}
+	return true;
+}
+
 async function putPage(cacheName: string, pathname: string): Promise<boolean> {
-	const normalizedPath = pathname.split('?')[0] || '/';
+	const normalizedPath = normalizePagePathname(pathname);
 	const cache = await caches.open(cacheName);
 	const response = await fetch(normalizedPath, {
 		credentials: 'same-origin',
@@ -146,9 +317,21 @@ async function putPage(cacheName: string, pathname: string): Promise<boolean> {
 		const html = await response.clone().text();
 		await cache.put(normalizedPath, response);
 		await cacheAppAssets(html);
+		await putPageData(cacheName, normalizedPath).catch(() => false);
 		return true;
 	}
 	return false;
+}
+
+export async function cachePageData(pathname: string, authenticated: boolean): Promise<boolean> {
+	const normalizedPath = normalizePagePathname(pathname);
+	if (typeof caches === 'undefined' || !isNavigationCacheable(normalizedPath)) return false;
+	if (isProtectedAuthPage(normalizedPath) && !authenticated) return false;
+	try {
+		return await putPageData(pageCacheName(normalizedPath), normalizedPath);
+	} catch {
+		return false;
+	}
 }
 
 export async function cachePage(pathname: string, authenticated: boolean): Promise<boolean> {

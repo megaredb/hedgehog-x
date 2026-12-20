@@ -74,6 +74,13 @@ if (typeof window !== 'undefined') {
 }
 
 export const handleError: HandleClientError = ({ error, event, status, message }) => {
+	if (isClientOffline()) {
+		return {
+			message: 'Эта страница ещё не загружена для работы без сети.',
+			offline: true
+		};
+	}
+
 	const err = error instanceof Error ? error : null;
 	reportClientError({
 		message: err?.message || message || 'Client navigation error',

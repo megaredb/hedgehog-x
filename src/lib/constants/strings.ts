@@ -53,7 +53,13 @@ export const strings = {
 		notFoundTitle: 'Страница не найдена',
 		genericTitle: 'Не удалось открыть страницу',
 		notFoundDescription: 'Запрашиваемая страница не найдена или была удалена.',
-		genericDescription: 'Попробуйте вернуться на главную или обновить страницу.'
+		genericDescription: 'Попробуйте вернуться на главную или обновить страницу.',
+		offlineBadge: 'ОФЛАЙН',
+		offlineTitle: 'Страница не сохранена',
+		offlineDescription:
+			'Эта страница ещё не загружена для работы без сети. Вернитесь назад или откройте настройки, чтобы сохранить данные PWA.',
+		offlineBack: 'Назад',
+		offlineOpenSettings: 'Открыть настройки'
 	},
 	auth: {
 		pageTitle: 'Вход',
