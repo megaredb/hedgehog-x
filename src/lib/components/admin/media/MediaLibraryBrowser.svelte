@@ -103,6 +103,10 @@
 	let syncing = $state(false);
 	let uploading = $state(false);
 	let uploadProgress = $state('');
+	let uploadPercent = $state<number | null>(null);
+	let uploadBytesLabel = $state('');
+	let activeXhr: XMLHttpRequest | null = null;
+	let uploadCancelled = false;
 	let error = $state('');
 	let dragActive = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
@@ -230,10 +234,255 @@
 		return 'document';
 	}
 
+	const MULTIPART_THRESHOLD_BYTES = 16 * 1024 * 1024;
+	const XHR_REQUEST_TIMEOUT_MS = 120_000;
+
+	function describeUploadHttpError(status: number, payload: { message?: string } | null): string {
+		if (payload?.message) return payload.message;
+		if (status === 413) {
+			return 'Файл превышает лимит размера сервера или прокси (413). Попробуйте обновить страницу или уменьшить файл.';
+		}
+		if (status === 504 || status === 524) {
+			return (
+				'Превышено время ожидания ответа от сервера (' +
+				status +
+				'). Попробуйте повторить загрузку.'
+			);
+		}
+		if (status === 429) {
+			return 'Слишком много запросов на загрузку. Подождите минуту и повторите.';
+		}
+		return `${adminStrings.r2UploadFileError} (HTTP ${status})`;
+	}
+
+	function xhrUpload<T>(params: {
+		method: 'POST' | 'PUT';
+		url: string;
+		body: Document | XMLHttpRequestBodyInit;
+		contentType?: string;
+		onProgress?: (loaded: number, total: number) => void;
+	}): Promise<T> {
+		return new Promise((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			activeXhr = xhr;
+			xhr.open(params.method, params.url, true);
+			xhr.withCredentials = true;
+			xhr.timeout = XHR_REQUEST_TIMEOUT_MS;
+			if (params.contentType) {
+				xhr.setRequestHeader('Content-Type', params.contentType);
+			}
+			xhr.upload.onprogress = (event) => {
+				if (event.lengthComputable) {
+					params.onProgress?.(event.loaded, event.total);
+				}
+			};
+			xhr.onload = () => {
+				if (activeXhr === xhr) activeXhr = null;
+				let payload: { message?: string } | null;
+				try {
+					payload = xhr.responseText
+						? (JSON.parse(xhr.responseText) as { message?: string })
+						: null;
+				} catch {
+					payload = null;
+				}
+				if (xhr.status >= 200 && xhr.status < 300) {
+					resolve(payload as T);
+					return;
+				}
+				const err = new Error(describeUploadHttpError(xhr.status, payload)) as Error & {
+					status?: number;
+				};
+				err.status = xhr.status;
+				reject(err);
+			};
+			xhr.onerror = () => {
+				if (activeXhr === xhr) activeXhr = null;
+				reject(new Error('Сетевая ошибка при загрузке файла. Проверьте соединение.'));
+			};
+			xhr.ontimeout = () => {
+				if (activeXhr === xhr) activeXhr = null;
+				reject(new Error('Превышено время ожидания загрузки. Попробуйте ещё раз.'));
+			};
+			xhr.onabort = () => {
+				if (activeXhr === xhr) activeXhr = null;
+				reject(new Error('Загрузка отменена'));
+			};
+			xhr.send(params.body);
+		});
+	}
+
+	async function readHeadBase64(file: File): Promise<string> {
+		const slice = await file.slice(0, 64).arrayBuffer();
+		const bytes = new Uint8Array(slice);
+		let binary = '';
+		for (let i = 0; i < bytes.length; i += 1) {
+			binary += String.fromCharCode(bytes[i]!);
+		}
+		return btoa(binary);
+	}
+
+	function updateFileProgress(loaded: number, totalSize: number) {
+		const clamped = Math.min(totalSize, Math.max(0, loaded));
+		uploadPercent = totalSize > 0 ? Math.min(99, Math.round((clamped / totalSize) * 100)) : 0;
+		uploadBytesLabel = `${formatBytes(clamped)} / ${formatBytes(totalSize)}`;
+	}
+
+	async function uploadSingleFile(
+		file: File,
+		uploadType: MediaType,
+		folder: string
+	): Promise<MediaLibraryFile> {
+		const form = new FormData();
+		form.set('type', uploadType);
+		form.set('folder', folder);
+		form.set('file', file);
+		if (bookId) form.set('bookId', bookId);
+		if (volumeId) form.set('volumeId', volumeId);
+
+		const payload = await xhrUpload<{ file: MediaLibraryFile }>({
+			method: 'POST',
+			url: '/api/admin/r2/files',
+			body: form,
+			onProgress: (loaded, totalSize) => updateFileProgress(loaded, totalSize || file.size)
+		});
+		return payload.file;
+	}
+
+	async function uploadMultipartFile(
+		file: File,
+		uploadType: Exclude<MediaType, 'image'>,
+		folder: string
+	): Promise<MediaLibraryFile> {
+		const headBase64 = await readHeadBase64(file);
+		const initRes = await fetch('/api/admin/r2/files/multipart', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				action: 'init',
+				type: uploadType,
+				folder,
+				originalName: file.name,
+				totalSize: file.size,
+				headBase64
+			})
+		});
+		const initPayload = (await initRes.json().catch(() => null)) as {
+			mode?: 'single' | 'multipart';
+			uploadId?: string;
+			key?: string;
+			contentType?: string;
+			folder?: string;
+			partSize?: number;
+			message?: string;
+		} | null;
+		if (!initRes.ok) {
+			throw new Error(describeUploadHttpError(initRes.status, initPayload));
+		}
+		if (initPayload?.mode === 'single') {
+			return uploadSingleFile(file, uploadType, folder);
+		}
+		if (!initPayload?.uploadId || !initPayload.key || !initPayload.partSize) {
+			throw new Error('Сервер не вернул параметры чанковой загрузки');
+		}
+
+		const { uploadId, key, partSize, contentType } = initPayload;
+		const resolvedFolder = initPayload.folder ?? folder;
+		const totalParts = Math.ceil(file.size / partSize);
+		const completedParts: Array<{ partNumber: number; etag: string }> = [];
+
+		try {
+			let uploadedBeforePart = 0;
+			for (let partNumber = 1; partNumber <= totalParts; partNumber += 1) {
+				if (uploadCancelled) throw new Error('Загрузка отменена');
+				const start = (partNumber - 1) * partSize;
+				const end = Math.min(file.size, start + partSize);
+				const chunk = file.slice(start, end);
+				const query = new URLSearchParams({
+					uploadId,
+					key,
+					partNumber: String(partNumber)
+				});
+
+				let partResult: { partNumber: number; etag: string } | null = null;
+				let lastError: unknown = null;
+				for (let attempt = 1; attempt <= 3; attempt += 1) {
+					if (uploadCancelled) throw new Error('Загрузка отменена');
+					try {
+						partResult = await xhrUpload<{ partNumber: number; etag: string }>({
+							method: 'PUT',
+							url: `/api/admin/r2/files/multipart?${query.toString()}`,
+							body: chunk,
+							contentType: 'application/octet-stream',
+							onProgress: (loaded) => updateFileProgress(uploadedBeforePart + loaded, file.size)
+						});
+						break;
+					} catch (e) {
+						lastError = e;
+						const status = (e as { status?: number })?.status;
+						if (uploadCancelled || (status && status >= 400 && status < 500 && status !== 429)) {
+							throw e;
+						}
+						if (attempt < 3) {
+							await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+						}
+					}
+				}
+				if (!partResult) throw lastError ?? new Error(adminStrings.r2UploadFileError);
+				completedParts.push(partResult);
+				uploadedBeforePart = end;
+				updateFileProgress(uploadedBeforePart, file.size);
+			}
+
+			uploadPercent = 99;
+			const completeRes = await fetch('/api/admin/r2/files/multipart', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					action: 'complete',
+					uploadId,
+					key,
+					type: uploadType,
+					folder: resolvedFolder,
+					originalName: file.name,
+					contentType,
+					totalSize: file.size,
+					parts: completedParts,
+					bookId: bookId || null,
+					volumeId: volumeId || null
+				})
+			});
+			const completePayload = (await completeRes.json().catch(() => null)) as {
+				file?: MediaLibraryFile;
+				message?: string;
+			} | null;
+			if (!completeRes.ok || !completePayload?.file) {
+				throw new Error(describeUploadHttpError(completeRes.status, completePayload));
+			}
+			return completePayload.file;
+		} catch (e) {
+			void fetch('/api/admin/r2/files/multipart', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'abort', uploadId, key })
+			}).catch(() => {});
+			throw e;
+		}
+	}
+
+	function cancelActiveUpload(event: MouseEvent) {
+		event.stopPropagation();
+		uploadCancelled = true;
+		activeXhr?.abort();
+	}
+
 	async function uploadFiles(fileList: FileList | File[]) {
 		const queue = Array.from(fileList).filter((f) => f && f.size > 0);
 		if (!queue.length || uploading) return;
 		uploading = true;
+		uploadCancelled = false;
+		uploadPercent = 0;
+		uploadBytesLabel = '';
 		error = '';
 		const uploadedBatch: MediaLibraryFile[] = [];
 
@@ -242,6 +491,8 @@
 				const file = queue[idx]!;
 				uploadProgress =
 					queue.length > 1 ? `Загрузка ${idx + 1} из ${queue.length}: ${file.name}` : file.name;
+				uploadPercent = 0;
+				uploadBytesLabel = `0 МБ / ${formatBytes(file.size)}`;
 				const uploadType = detectUploadType(file);
 				const folder =
 					defaultFolder ||
@@ -254,17 +505,12 @@
 								? 'video'
 								: 'documents');
 
-				const form = new FormData();
-				form.set('type', uploadType);
-				form.set('folder', folder);
-				form.set('file', file);
-				if (bookId) form.set('bookId', bookId);
-				if (volumeId) form.set('volumeId', volumeId);
+				const uploaded =
+					uploadType !== 'image' && file.size > MULTIPART_THRESHOLD_BYTES
+						? await uploadMultipartFile(file, uploadType, folder)
+						: await uploadSingleFile(file, uploadType, folder);
 
-				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok) throw new Error(payload?.message ?? adminStrings.r2UploadFileError);
-				const uploaded = payload.file as MediaLibraryFile;
+				uploadPercent = 100;
 				files = [uploaded, ...files.filter((item) => item.key !== uploaded.key)];
 				uploadedBatch.push(uploaded);
 				if (uploaded.deduplicated) {
@@ -298,6 +544,10 @@
 		} finally {
 			uploading = false;
 			uploadProgress = '';
+			uploadPercent = null;
+			uploadBytesLabel = '';
+			activeXhr = null;
+			uploadCancelled = false;
 			if (fileInput) fileInput.value = '';
 		}
 	}
@@ -444,6 +694,20 @@
 		{#if uploading}
 			<Loader2 class="h-6 w-6 animate-spin text-primary" />
 			<span class="text-sm font-medium">{uploadProgress || adminStrings.r2UploadingProgress}</span>
+			{#if uploadPercent !== null}
+				<div class="mt-1 w-full max-w-xs space-y-1">
+					<div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+						<div
+							class="h-full bg-primary transition-[width] duration-150"
+							style="width: {uploadPercent}%"
+						></div>
+					</div>
+					<div class="flex items-center justify-between text-[11px] text-muted-foreground">
+						<span>{uploadBytesLabel}</span>
+						<span class="font-mono">{uploadPercent}%</span>
+					</div>
+				</div>
+			{/if}
 		{:else}
 			<UploadCloud class="h-6 w-6 text-primary" />
 			<span class="text-sm font-medium">
@@ -457,6 +721,13 @@
 			</span>
 		{/if}
 	</button>
+	{#if uploading}
+		<div class="flex justify-center">
+			<Button type="button" size="sm" variant="outline" onclick={cancelActiveUpload}>
+				Отменить загрузку
+			</Button>
+		</div>
+	{/if}
 	<input
 		bind:this={fileInput}
 		type="file"

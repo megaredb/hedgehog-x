@@ -165,19 +165,20 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ### 4.3. Админ/интеграции
 
-| Метод и путь                             | Auth                                 | Назначение                                                                                       |
-| ---------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `GET /api/admin/integrations`            | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                |
-| `GET /api/admin/r2/files`                | `requireAdmin`                       | Каталог `media_assets`: `type`, `folder`, `q`, `unusedOnly`, `page`, `limit`, `maxBytes`         |
-| `POST /api/admin/r2/files`               | `requireAdmin`                       | Загрузка в смысловые папки с SHA-256 дедупликацией; лимиты из `site_settings.uploads`            |
-| `PATCH /DELETE /api/admin/r2/files/[id]` | `requireAdmin` / `requireFullAdmin`  | Обновление `originalName`/`alt`/`tags` или безопасное удаление неиспользуемого файла             |
-| `POST /api/admin/r2/sync`                | `requireFullAdmin`                   | Индексация существующего бакета R2 в `media_assets` (in-place без переноса ключей)               |
-| `GET /api/admin/r2/orphans`              | `requireFullAdmin`                   | Превью неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч) в R2/локальном хранилище   |
-| `POST /api/admin/r2/orphans`             | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч); CSRF `isTrustedRequest` |
-| `POST /api/telegram/webhook`             | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                  |
-| `POST /api/link-preview`                 | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                      |
-| `GET /api/chapters/[id]/illustrations`   | нет (admin видит и неопубликованные) | Тайминги иллюстраций и моменты главы (`?versionId=`)                                             |
-| `GET/POST /api/moments/submissions`      | auth (`canUserSubmitTimecodes`)      | Мои заявки / отправка предложения таймкода на модерацию (20/час, Origin-проверка)                |
+| Метод и путь                              | Auth                                 | Назначение                                                                                        |
+| ----------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/integrations`             | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                 |
+| `GET /api/admin/r2/files`                 | `requireAdmin`                       | Каталог `media_assets`: `type`, `folder`, `q`, `unusedOnly`, `page`, `limit`, `maxBytes`          |
+| `POST /api/admin/r2/files`                | `requireAdmin`                       | Загрузка в смысловые папки с SHA-256 дедупликацией; лимиты из `site_settings.uploads`             |
+| `POST /PUT /api/admin/r2/files/multipart` | `requireAdmin`                       | Чанковая S3 multipart-загрузка (16 МБ/часть) для крупных аудио/видео/документов (обход 100 МБ CF) |
+| `PATCH /DELETE /api/admin/r2/files/[id]`  | `requireAdmin` / `requireFullAdmin`  | Обновление `originalName`/`alt`/`tags` или безопасное удаление неиспользуемого файла              |
+| `POST /api/admin/r2/sync`                 | `requireFullAdmin`                   | Индексация существующего бакета R2 в `media_assets` (in-place без переноса ключей)                |
+| `GET /api/admin/r2/orphans`               | `requireFullAdmin`                   | Превью неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч) в R2/локальном хранилище    |
+| `POST /api/admin/r2/orphans`              | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч); CSRF `isTrustedRequest`  |
+| `POST /api/telegram/webhook`              | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                   |
+| `POST /api/link-preview`                  | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                       |
+| `GET /api/chapters/[id]/illustrations`    | нет (admin видит и неопубликованные) | Тайминги иллюстраций и моменты главы (`?versionId=`)                                              |
+| `GET/POST /api/moments/submissions`       | auth (`canUserSubmitTimecodes`)      | Мои заявки / отправка предложения таймкода на модерацию (20/час, Origin-проверка)                 |
 
 ### 4.1. Публичные ссылки на фрагменты (clips)
 

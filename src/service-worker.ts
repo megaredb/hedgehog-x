@@ -440,7 +440,18 @@ registerRoute(
 
 for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const) {
 	registerRoute(
-		({ request }) => request.mode !== 'navigate' && (!forceOfflineLoaded || forceOffline),
+		({ request, url }) => {
+			if (request.mode === 'navigate') return false;
+			// Never proxy admin/upload requests through the Service Worker: streaming
+			// large multipart bodies through a SW can stall uploads in Chromium/Safari.
+			if (
+				url.origin === self.location.origin &&
+				(url.pathname.startsWith('/api/admin/') || url.pathname.startsWith('/admin/'))
+			) {
+				return false;
+			}
+			return !forceOfflineLoaded || forceOffline;
+		},
 		passThroughOrForceOffline,
 		method
 	);

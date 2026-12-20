@@ -1,0 +1,219 @@
+import { error, json } from '@sveltejs/kit';
+import { createLogger } from '$lib/logger';
+import { requireAdmin } from '$lib/server/admin';
+import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
+import {
+	StorageValidationError,
+	abortMultipartUpload,
+	completeMultipartUpload,
+	createMultipartUpload,
+	isSafeMultipartKey,
+	uploadMultipartPart,
+	type MediaType
+} from '$lib/server/storage/r2';
+import { normalizeTags, registerMediaAsset } from '$lib/server/storage/media-catalog';
+import type { RequestHandler } from './$types';
+
+const log = createLogger('AdminR2Multipart');
+
+const MULTIPART_TYPES = new Set<Exclude<MediaType, 'image'>>(['audio', 'video', 'document']);
+// 16 MB parts stay well under Cloudflare's 100 MB request cap (and well above
+// R2/S3's 5 MB minimum part size) while keeping Node RAM usage low.
+const MULTIPART_PART_BYTES = 16 * 1024 * 1024;
+const MAX_PART_BYTES = 20 * 1024 * 1024;
+const MAX_PARTS = 1000;
+
+function parseMultipartType(value: unknown): Exclude<MediaType, 'image'> {
+	if (typeof value !== 'string' || !MULTIPART_TYPES.has(value as Exclude<MediaType, 'image'>)) {
+		throw error(400, 'Чанковая загрузка поддерживается для аудио, видео и документов');
+	}
+	return value as Exclude<MediaType, 'image'>;
+}
+
+function limitsFor(
+	settings: Awaited<ReturnType<typeof loadUploadSettings>>
+): Record<Exclude<MediaType, 'image'>, number> {
+	return {
+		audio: settings.audioMaxBytes,
+		video: settings.videoMaxBytes,
+		document: settings.documentMaxBytes
+	};
+}
+
+function parseUploadId(value: unknown): string {
+	if (typeof value !== 'string' || !value.trim() || value.length > 512) {
+		throw error(400, 'Некорректный идентификатор загрузки');
+	}
+	return value.trim();
+}
+
+function parseKey(value: unknown): string {
+	if (typeof value !== 'string' || !isSafeMultipartKey(value)) {
+		throw error(400, 'Некорректный ключ файла');
+	}
+	return value;
+}
+
+export const POST: RequestHandler = async ({ locals, request }) => {
+	requireAdmin(locals);
+
+	let body: Record<string, unknown>;
+	try {
+		body = (await request.json()) as Record<string, unknown>;
+	} catch {
+		throw error(400, 'Некорректный JSON');
+	}
+
+	const action = typeof body.action === 'string' ? body.action : '';
+
+	if (action === 'init') {
+		const type = parseMultipartType(body.type);
+		const originalName = typeof body.originalName === 'string' ? body.originalName.trim() : '';
+		const totalSize = Number(body.totalSize);
+		if (!originalName || !Number.isFinite(totalSize) || totalSize <= 0) {
+			throw error(400, 'Некорректные метаданные файла');
+		}
+		const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
+		const maxBytes = limitsFor(limits)[type];
+		if (totalSize > maxBytes) {
+			throw error(413, 'Файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ');
+		}
+
+		const headBase64 = typeof body.headBase64 === 'string' ? body.headBase64.slice(0, 512) : '';
+		const headBytes = headBase64 ? Buffer.from(headBase64, 'base64') : Buffer.alloc(0);
+		const folder = typeof body.folder === 'string' ? body.folder.trim() || null : null;
+
+		try {
+			const created = await createMultipartUpload({
+				type,
+				folder,
+				originalName,
+				totalSize,
+				maxBytes,
+				headBytes
+			});
+			if (!created) {
+				return json({ mode: 'single' });
+			}
+			return json({
+				mode: 'multipart',
+				uploadId: created.uploadId,
+				key: created.key,
+				contentType: created.contentType,
+				folder: created.folder,
+				partSize: MULTIPART_PART_BYTES
+			});
+		} catch (e) {
+			if (e instanceof StorageValidationError) throw error(400, e.message);
+			if (e && typeof e === 'object' && 'status' in e) throw e;
+			log.error('Failed to init multipart upload:', e);
+			throw error(500, 'Не удалось начать загрузку файла');
+		}
+	}
+
+	if (action === 'complete') {
+		const type = parseMultipartType(body.type);
+		const uploadId = parseUploadId(body.uploadId);
+		const key = parseKey(body.key);
+		const originalName =
+			typeof body.originalName === 'string' && body.originalName.trim()
+				? body.originalName.trim().slice(0, 255)
+				: key.split('/').pop() || 'file';
+		const contentType =
+			typeof body.contentType === 'string' && body.contentType.trim()
+				? body.contentType.trim().slice(0, 120)
+				: null;
+		const totalSize = Math.max(0, Math.trunc(Number(body.totalSize) || 0));
+		const folder = typeof body.folder === 'string' ? body.folder.trim() || null : null;
+		const bookId = typeof body.bookId === 'string' ? body.bookId.trim() || null : null;
+		const volumeId = typeof body.volumeId === 'string' ? body.volumeId.trim() || null : null;
+		const alt = typeof body.alt === 'string' ? body.alt.trim() || null : null;
+		const tags = normalizeTags(body.tags);
+
+		if (!Array.isArray(body.parts) || body.parts.length === 0 || body.parts.length > MAX_PARTS) {
+			throw error(400, 'Некорректный список частей файла');
+		}
+		const parts: Array<{ partNumber: number; etag: string }> = [];
+		for (const item of body.parts) {
+			const partNumber = Number((item as { partNumber?: unknown })?.partNumber);
+			const etag = (item as { etag?: unknown })?.etag;
+			if (
+				!Number.isInteger(partNumber) ||
+				partNumber < 1 ||
+				partNumber > 10_000 ||
+				typeof etag !== 'string' ||
+				!etag.trim()
+			) {
+				throw error(400, 'Некорректные данные части файла');
+			}
+			parts.push({ partNumber, etag: etag.trim() });
+		}
+
+		try {
+			const completed = await completeMultipartUpload({ key, uploadId, parts });
+			const file = await registerMediaAsset({
+				key: completed.key,
+				url: completed.url,
+				type,
+				folder,
+				originalName,
+				mimeType: contentType,
+				sizeBytes: totalSize,
+				alt,
+				tags,
+				bookId,
+				volumeId,
+				uploadedBy: locals.user?.id ?? null
+			});
+			return json({ file });
+		} catch (e) {
+			if (e instanceof StorageValidationError) throw error(400, e.message);
+			if (e && typeof e === 'object' && 'status' in e) throw e;
+			log.error('Failed to complete multipart upload:', e);
+			throw error(500, 'Не удалось завершить загрузку файла');
+		}
+	}
+
+	if (action === 'abort') {
+		const uploadId = parseUploadId(body.uploadId);
+		const key = parseKey(body.key);
+		await abortMultipartUpload({ key, uploadId });
+		return json({ ok: true });
+	}
+
+	throw error(400, 'Неизвестное действие');
+};
+
+export const PUT: RequestHandler = async ({ locals, request, url }) => {
+	requireAdmin(locals);
+
+	const uploadId = parseUploadId(url.searchParams.get('uploadId'));
+	const key = parseKey(url.searchParams.get('key'));
+	const partNumber = Number(url.searchParams.get('partNumber'));
+	if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10_000) {
+		throw error(400, 'Некорректный номер части');
+	}
+
+	const declaredLength = Number(request.headers.get('content-length') ?? '0');
+	if (Number.isFinite(declaredLength) && declaredLength > MAX_PART_BYTES) {
+		throw error(413, 'Размер части превышает лимит');
+	}
+
+	const body = Buffer.from(await request.arrayBuffer());
+	if (body.byteLength === 0) {
+		throw error(400, 'Пустая часть файла');
+	}
+	if (body.byteLength > MAX_PART_BYTES) {
+		throw error(413, 'Размер части превышает лимит');
+	}
+
+	try {
+		const uploaded = await uploadMultipartPart({ key, uploadId, partNumber, body });
+		return json(uploaded);
+	} catch (e) {
+		if (e instanceof StorageValidationError) throw error(400, e.message);
+		if (e && typeof e === 'object' && 'status' in e) throw e;
+		log.error(`Failed to upload part ${partNumber} for ${key}:`, e);
+		throw error(500, 'Не удалось загрузить часть файла');
+	}
+};

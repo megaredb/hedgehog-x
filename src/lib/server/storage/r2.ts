@@ -3,7 +3,11 @@ import {
 	PutObjectCommand,
 	DeleteObjectCommand,
 	GetObjectCommand,
-	ListObjectsV2Command
+	ListObjectsV2Command,
+	CreateMultipartUploadCommand,
+	UploadPartCommand,
+	CompleteMultipartUploadCommand,
+	AbortMultipartUploadCommand
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
@@ -272,6 +276,9 @@ export function getS3Client(): { client: S3Client; bucket: string; publicUrl: st
 	return cachedS3Client;
 }
 
+const R2_UPLOAD_TIMEOUT_MS = 120_000;
+const R2_CONTROL_TIMEOUT_MS = 30_000;
+
 async function putBuffer(
 	key: string,
 	body: Buffer,
@@ -287,7 +294,8 @@ async function putBuffer(
 				Key: key,
 				Body: body,
 				ContentType: contentType
-			})
+			}),
+			{ abortSignal: AbortSignal.timeout(R2_UPLOAD_TIMEOUT_MS) }
 		);
 		return await publicMediaUrl(r2.publicUrl, key);
 	}
@@ -557,6 +565,190 @@ export async function getMediaUrl(key: string): Promise<string> {
 	const r2 = getS3Client();
 	if (!r2) return `/uploads/${key}`;
 	return publicMediaUrl(r2.publicUrl, key);
+}
+
+const SAFE_MULTIPART_KEY_RE =
+	/^([a-z0-9-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,8}$/i;
+
+export function isSafeMultipartKey(key: string): boolean {
+	const match = SAFE_MULTIPART_KEY_RE.exec(key);
+	if (!match) return false;
+	return (MEDIA_FOLDERS as readonly string[]).includes(match[1].toLowerCase());
+}
+
+export function resolveMultipartTarget(params: {
+	type: Exclude<MediaType, 'image'>;
+	folder?: string | null;
+	originalName: string;
+	totalSize: number;
+	maxBytes: number;
+	headBytes: Buffer;
+}): { key: string; contentType: string; folder: MediaFolder } {
+	if (
+		!Number.isFinite(params.totalSize) ||
+		params.totalSize <= 0 ||
+		params.totalSize > params.maxBytes
+	) {
+		throw new StorageValidationError(
+			'Файл больше ' + Math.round(params.maxBytes / 1024 / 1024) + ' МБ'
+		);
+	}
+
+	const defaultFolder: MediaFolder =
+		params.type === 'audio' ? 'audio' : params.type === 'video' ? 'video' : 'documents';
+	const folder = sanitizeMediaFolder(params.folder, defaultFolder);
+	const rawExt = params.originalName ? path.extname(params.originalName).toLowerCase() : '';
+
+	if (params.type === 'audio') {
+		if (params.headBytes.length >= 4 && !isSupportedAudio(params.headBytes)) {
+			throw new StorageValidationError('Unsupported audio format');
+		}
+		const safeExt = ALLOWED_AUDIO_EXTENSIONS.has(rawExt) ? rawExt : '.mp3';
+		return {
+			key: `${folder}/${randomUUID()}${safeExt}`,
+			contentType: audioContentTypeForExt(safeExt),
+			folder
+		};
+	}
+
+	if (params.type === 'video') {
+		if (params.headBytes.length >= 12 && !isSupportedVideo(params.headBytes)) {
+			throw new StorageValidationError('Unsupported video format');
+		}
+		const safeExt = ALLOWED_VIDEO_EXTENSIONS.has(rawExt) ? rawExt : '.mp4';
+		return {
+			key: `${folder}/${randomUUID()}${safeExt}`,
+			contentType: videoContentTypeForExt(safeExt),
+			folder
+		};
+	}
+
+	if (!ALLOWED_DOCUMENT_EXTENSIONS.has(rawExt)) {
+		throw new StorageValidationError('Unsupported document format');
+	}
+	return {
+		key: `${folder}/${randomUUID()}${rawExt}`,
+		contentType: DOCUMENT_CONTENT_TYPES[rawExt] ?? 'application/octet-stream',
+		folder
+	};
+}
+
+export async function createMultipartUpload(params: {
+	type: Exclude<MediaType, 'image'>;
+	folder?: string | null;
+	originalName: string;
+	totalSize: number;
+	maxBytes: number;
+	headBytes: Buffer;
+}): Promise<{ uploadId: string; key: string; contentType: string; folder: MediaFolder } | null> {
+	const r2 = getS3Client();
+	if (!r2) {
+		if (isProduction()) {
+			throw new Error('R2 is not configured; uploads are disabled in production');
+		}
+		return null;
+	}
+
+	const target = resolveMultipartTarget(params);
+	log.info(`Starting multipart upload to R2 bucket ${r2.bucket}: ${target.key}`);
+	const created = await r2.client.send(
+		new CreateMultipartUploadCommand({
+			Bucket: r2.bucket,
+			Key: target.key,
+			ContentType: target.contentType
+		}),
+		{ abortSignal: AbortSignal.timeout(R2_CONTROL_TIMEOUT_MS) }
+	);
+	if (!created.UploadId) {
+		throw new Error('R2 did not return UploadId for multipart upload');
+	}
+	return {
+		uploadId: created.UploadId,
+		key: target.key,
+		contentType: target.contentType,
+		folder: target.folder
+	};
+}
+
+export async function uploadMultipartPart(params: {
+	key: string;
+	uploadId: string;
+	partNumber: number;
+	body: Buffer;
+}): Promise<{ partNumber: number; etag: string }> {
+	if (!isSafeMultipartKey(params.key)) {
+		throw new StorageValidationError('Некорректный ключ файла');
+	}
+	const r2 = getS3Client();
+	if (!r2) {
+		throw new Error('R2 is not configured; multipart uploads are unavailable');
+	}
+	const uploaded = await r2.client.send(
+		new UploadPartCommand({
+			Bucket: r2.bucket,
+			Key: params.key,
+			UploadId: params.uploadId,
+			PartNumber: params.partNumber,
+			Body: params.body
+		}),
+		{ abortSignal: AbortSignal.timeout(R2_UPLOAD_TIMEOUT_MS) }
+	);
+	if (!uploaded.ETag) {
+		throw new Error(`R2 did not return ETag for part ${params.partNumber}`);
+	}
+	return { partNumber: params.partNumber, etag: uploaded.ETag };
+}
+
+export async function completeMultipartUpload(params: {
+	key: string;
+	uploadId: string;
+	parts: Array<{ partNumber: number; etag: string }>;
+}): Promise<{ url: string; key: string }> {
+	if (!isSafeMultipartKey(params.key)) {
+		throw new StorageValidationError('Некорректный ключ файла');
+	}
+	const r2 = getS3Client();
+	if (!r2) {
+		throw new Error('R2 is not configured; multipart uploads are unavailable');
+	}
+	const sortedParts = [...params.parts].sort((a, b) => a.partNumber - b.partNumber);
+	await r2.client.send(
+		new CompleteMultipartUploadCommand({
+			Bucket: r2.bucket,
+			Key: params.key,
+			UploadId: params.uploadId,
+			MultipartUpload: {
+				Parts: sortedParts.map((part) => ({
+					PartNumber: part.partNumber,
+					ETag: part.etag
+				}))
+			}
+		}),
+		{ abortSignal: AbortSignal.timeout(R2_CONTROL_TIMEOUT_MS) }
+	);
+	const url = await publicMediaUrl(r2.publicUrl, params.key);
+	return { url, key: params.key };
+}
+
+export async function abortMultipartUpload(params: {
+	key: string;
+	uploadId: string;
+}): Promise<void> {
+	if (!isSafeMultipartKey(params.key)) return;
+	const r2 = getS3Client();
+	if (!r2) return;
+	try {
+		await r2.client.send(
+			new AbortMultipartUploadCommand({
+				Bucket: r2.bucket,
+				Key: params.key,
+				UploadId: params.uploadId
+			}),
+			{ abortSignal: AbortSignal.timeout(R2_CONTROL_TIMEOUT_MS) }
+		);
+	} catch (error) {
+		log.warn(`Failed to abort multipart upload ${params.key}:`, error);
+	}
 }
 
 async function localMediaFiles(root: string, prefix = ''): Promise<MediaLibraryFile[]> {

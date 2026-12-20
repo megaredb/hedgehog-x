@@ -15,6 +15,8 @@ import {
 	extractStorageKey,
 	isUserUploadKey,
 	parseR2DeleteAllowed,
+	isSafeMultipartKey,
+	resolveMultipartTarget,
 	StorageValidationError
 } from './r2';
 
@@ -180,5 +182,74 @@ describe('R2 storage key extraction and user upload classification', () => {
 		assert.strictEqual(parseR2DeleteAllowed('false', true), false);
 		assert.strictEqual(parseR2DeleteAllowed('0', true), false);
 		assert.strictEqual(parseR2DeleteAllowed('FALSE', true), false);
+	});
+});
+
+describe('R2 multipart upload key and target validation', () => {
+	it('accepts only generated folder/uuid.ext keys in allowed media folders', () => {
+		assert.strictEqual(isSafeMultipartKey('audio/123e4567-e89b-12d3-a456-426614174000.mp3'), true);
+		assert.strictEqual(isSafeMultipartKey('video/123e4567-e89b-12d3-a456-426614174000.mp4'), true);
+		assert.strictEqual(
+			isSafeMultipartKey('documents/123e4567-e89b-12d3-a456-426614174000.pdf'),
+			true
+		);
+
+		assert.strictEqual(isSafeMultipartKey('evil/123e4567-e89b-12d3-a456-426614174000.mp3'), false);
+		assert.strictEqual(
+			isSafeMultipartKey('../audio/123e4567-e89b-12d3-a456-426614174000.mp3'),
+			false
+		);
+		assert.strictEqual(isSafeMultipartKey('audio/custom-name.mp3'), false);
+		assert.strictEqual(isSafeMultipartKey(''), false);
+	});
+
+	it('validates multipart audio/video/document targets, sizes, and magic bytes', () => {
+		const audioTarget = resolveMultipartTarget({
+			type: 'audio',
+			folder: 'audio',
+			originalName: 'chapter-180mb.mp3',
+			totalSize: 180 * 1024 * 1024,
+			maxBytes: 500 * 1024 * 1024,
+			headBytes: Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00\x00\x00')
+		});
+		assert.strictEqual(audioTarget.contentType, 'audio/mpeg');
+		assert.strictEqual(audioTarget.folder, 'audio');
+		assert.strictEqual(isSafeMultipartKey(audioTarget.key), true);
+
+		assert.throws(
+			() =>
+				resolveMultipartTarget({
+					type: 'audio',
+					originalName: 'too-big.mp3',
+					totalSize: 600 * 1024 * 1024,
+					maxBytes: 500 * 1024 * 1024,
+					headBytes: Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00\x00\x00')
+				}),
+			StorageValidationError
+		);
+
+		assert.throws(
+			() =>
+				resolveMultipartTarget({
+					type: 'audio',
+					originalName: 'fake.mp3',
+					totalSize: 20 * 1024 * 1024,
+					maxBytes: 500 * 1024 * 1024,
+					headBytes: Buffer.from('<html>not audio</html>')
+				}),
+			StorageValidationError
+		);
+
+		assert.throws(
+			() =>
+				resolveMultipartTarget({
+					type: 'document',
+					originalName: 'script.exe',
+					totalSize: 1024,
+					maxBytes: 25 * 1024 * 1024,
+					headBytes: Buffer.from('MZ\x90\x00')
+				}),
+			StorageValidationError
+		);
 	});
 });
