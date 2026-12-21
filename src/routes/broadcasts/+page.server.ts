@@ -1,10 +1,10 @@
 import { fail } from '@sveltejs/kit';
-import { desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts, chapters, volumes, books, audioVersions } from '$lib/server/db/schema';
+import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import {
-	activeListenerCount,
+	ACTIVE_LISTENER_WINDOW_MS,
 	broadcastKind,
 	canManageBroadcast,
 	loadBroadcastState,
@@ -17,6 +17,17 @@ import {
 	canCreateCommunityBroadcast,
 	canManageCommunityBroadcast
 } from '$lib/server/subscription-access';
+import {
+	applyBroadcastSyncState,
+	broadcastItemSnapshotsSql,
+	broadcastListKindState,
+	broadcastSearchCondition
+} from '$lib/server/broadcast-list';
+import {
+	getBroadcastItemsView,
+	normalizeBroadcastSearch,
+	broadcastSearchPattern
+} from '$lib/broadcasts/list';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,7 +37,8 @@ function text(form: FormData, key: string, maxLength = 5000): string {
 		.slice(0, maxLength);
 }
 
-async function loadBroadcastRows() {
+async function loadBroadcastRows(searchQuery: string) {
+	const pattern = broadcastSearchPattern(searchQuery);
 	const rows = await db
 		.select({
 			id: broadcasts.id,
@@ -36,39 +48,132 @@ async function loadBroadcastRows() {
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
 			endedAt: broadcasts.endedAt,
-			durationSeconds: chapters.durationSeconds,
 			publishedAt: broadcasts.publishedAt,
 			versionId: broadcasts.versionId,
 			versionTitle: audioVersions.label,
 			hostUserId: broadcasts.hostUserId,
 			hostName: user.name,
-			chapterTitle: chapters.title,
-			volumeTitle: volumes.title,
-			bookTitle: books.title
+			currentItemId: broadcasts.currentItemId,
+			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
+			playbackUpdatedAt: broadcasts.playbackUpdatedAt,
+			playbackPlaying: broadcasts.playbackPlaying,
+			items: broadcastItemSnapshotsSql
 		})
 		.from(broadcasts)
-		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
 		.leftJoin(audioVersions, eq(audioVersions.id, broadcasts.versionId))
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
+		.where(pattern ? broadcastSearchCondition(pattern) : undefined)
 		.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.scheduledStartAt))
 		.limit(100);
-	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));
-
-	const visible = synced
-		.map((row) => ({ ...row, kind: broadcastKind(row as never) }))
-		.filter((row) => row.kind === 'live' || row.kind === 'scheduled' || row.kind === 'published');
-	return Promise.all(
-		visible.map(async (row) => ({
-			...row,
-			listeners:
-				row.kind === 'live' || row.kind === 'scheduled' ? await activeListenerCount(row.id) : 0
-		}))
+	const synced = await Promise.all(
+		rows.map(async (row) => applyBroadcastSyncState(row, await syncBroadcast(row.id)))
 	);
+	const now = new Date();
+	const visible = synced
+		.map((row) => {
+			const view = getBroadcastItemsView(row.items, row.currentItemId);
+			const current = view.current;
+			const currentItemId = current?.id ?? row.currentItemId;
+			return {
+				row,
+				view,
+				current,
+				kind: broadcastKind(
+					broadcastListKindState(row, row.items, currentItemId, view.durationSeconds),
+					now
+				)
+			};
+		})
+		.filter(({ kind }) => kind === 'live' || kind === 'scheduled' || kind === 'published');
+
+	const listenerBroadcastIds = visible
+		.filter(({ kind }) => kind === 'live' || kind === 'scheduled')
+		.map(({ row }) => row.id);
+	const listenerCounts = new Map<string, number>();
+	if (listenerBroadcastIds.length > 0) {
+		const since = new Date(now.getTime() - ACTIVE_LISTENER_WINDOW_MS);
+		const listenerRows = await db
+			.select({
+				broadcastId: broadcastListeners.broadcastId,
+				value: count()
+			})
+			.from(broadcastListeners)
+			.where(
+				and(
+					inArray(broadcastListeners.broadcastId, listenerBroadcastIds),
+					isNull(broadcastListeners.leftAt),
+					gt(broadcastListeners.lastSeenAt, since)
+				)
+			)
+			.groupBy(broadcastListeners.broadcastId);
+		for (const listenerRow of listenerRows) {
+			listenerCounts.set(listenerRow.broadcastId, Number(listenerRow.value ?? 0));
+		}
+	}
+
+	return visible.map(({ row, view, current, kind }) => ({
+		id: row.id,
+		title: row.title,
+		description: row.description,
+		coverUrl: row.coverUrl,
+		scheduledStartAt: row.scheduledStartAt,
+		startedAt: row.startedAt,
+		endedAt: row.endedAt,
+		publishedAt: row.publishedAt,
+		versionId: row.versionId,
+		versionTitle: row.versionTitle,
+		hostUserId: row.hostUserId,
+		hostName: row.hostName,
+		kind,
+		listeners: kind === 'live' || kind === 'scheduled' ? (listenerCounts.get(row.id) ?? 0) : 0,
+		durationSeconds: view.durationSeconds,
+		itemCount: view.count,
+		itemsPreview: view.preview,
+		itemsHiddenCount: view.hiddenCount,
+		currentItem: current,
+		chapterTitle: current?.title ?? '',
+		volumeTitle: current?.volumeTitle ?? '',
+		bookTitle: current?.bookTitle ?? ''
+	}));
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+async function loadMyBroadcastRows(userId: string) {
+	const rows = await db
+		.select({
+			id: broadcasts.id,
+			title: broadcasts.title,
+			scheduledStartAt: broadcasts.scheduledStartAt,
+			startedAt: broadcasts.startedAt,
+			endedAt: broadcasts.endedAt,
+			publishedAt: broadcasts.publishedAt,
+			chatEnabled: broadcasts.chatEnabled,
+			saveRecording: broadcasts.saveRecording,
+			currentItemId: broadcasts.currentItemId,
+			items: broadcastItemSnapshotsSql
+		})
+		.from(broadcasts)
+		.where(eq(broadcasts.hostUserId, userId))
+		.orderBy(desc(broadcasts.scheduledStartAt))
+		.limit(30);
+	return rows.map((row) => {
+		const view = getBroadcastItemsView(row.items, row.currentItemId);
+		return {
+			id: row.id,
+			title: row.title,
+			scheduledStartAt: row.scheduledStartAt,
+			startedAt: row.startedAt,
+			endedAt: row.endedAt,
+			publishedAt: row.publishedAt,
+			chatEnabled: row.chatEnabled,
+			saveRecording: row.saveRecording,
+			chapterTitle: view.current?.title ?? '',
+			durationSeconds: view.durationSeconds
+		};
+	});
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const searchQuery = normalizeBroadcastSearch(url.searchParams.get('q'));
 	const currentUser = locals.user;
 	const subscriptionActive = currentUser
 		? Boolean((await getSubscriptionSummary(currentUser.id)).active)
@@ -78,27 +183,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	);
 
 	const [broadcastItems, myRows] = await Promise.all([
-		loadBroadcastRows(),
-		currentUser
-			? db
-					.select({
-						id: broadcasts.id,
-						title: broadcasts.title,
-						scheduledStartAt: broadcasts.scheduledStartAt,
-						startedAt: broadcasts.startedAt,
-						endedAt: broadcasts.endedAt,
-						publishedAt: broadcasts.publishedAt,
-						chatEnabled: broadcasts.chatEnabled,
-						saveRecording: broadcasts.saveRecording,
-						chapterTitle: chapters.title,
-						durationSeconds: chapters.durationSeconds
-					})
-					.from(broadcasts)
-					.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
-					.where(eq(broadcasts.hostUserId, currentUser.id))
-					.orderBy(desc(broadcasts.scheduledStartAt))
-					.limit(30)
-			: Promise.resolve([])
+		loadBroadcastRows(searchQuery),
+		currentUser ? loadMyBroadcastRows(currentUser.id) : Promise.resolve([])
 	]);
 
 	return {
@@ -106,7 +192,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		myBroadcasts: myRows,
 		canHost,
 		subscriptionActive,
-		isAuthenticated: Boolean(currentUser)
+		isAuthenticated: Boolean(currentUser),
+		searchQuery
 	};
 };
 

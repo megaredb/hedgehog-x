@@ -76,6 +76,9 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			broadcast: {
 				...state,
 				audioUrl: canRevealAudio ? state.audioUrl : '',
+				items: canRevealAudio
+					? state.items
+					: state.items.map((item) => ({ ...item, audioUrl: '' })),
 				scheduledStartAt: state.scheduledStartAt.toISOString(),
 				startedAt: state.startedAt?.toISOString() ?? null,
 				endedAt: state.endedAt?.toISOString() ?? null,

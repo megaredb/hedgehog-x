@@ -15,11 +15,13 @@
 		books: PickerBook[];
 		selected: string | null;
 		selectedVersion: string | null;
-		/** Called whenever the chosen chapter changes (including clearing it). */
-		onSelect?: (chapterId: string | null) => void;
+		/** Called whenever the chosen chapter or voice version changes (including clearing it). */
+		onSelect?: (chapterId: string | null, versionId: string) => void;
+		/** Omit the native chapterId/versionId inputs when the parent owns the payload. */
+		hideInputs?: boolean;
 	}
 
-	let { books, selected, selectedVersion, onSelect }: Props = $props();
+	let { books, selected, selectedVersion, onSelect, hideInputs = false }: Props = $props();
 
 	function volumeLabel(volume: PickerVolume): string {
 		return (
@@ -79,7 +81,7 @@
 	 * events lets the admin dirty-guard notice a picker-only edit as well.
 	 */
 	function notifySelection() {
-		onSelect?.(selectedChapterId);
+		onSelect?.(selectedChapterId, selectedVersionId);
 		chapterInput?.dispatchEvent(new Event('input', { bubbles: true }));
 		chapterInput?.dispatchEvent(new Event('change', { bubbles: true }));
 	}
@@ -366,12 +368,19 @@
 		</div>
 	{/if}
 
-	<input bind:this={chapterInput} type="hidden" name="chapterId" value={selectedChapterId ?? ''} />
-	<input
-		type="hidden"
-		name="versionId"
-		value={availableVersions.length ? selectedVersionId : 'default'}
-	/>
+	{#if !hideInputs}
+		<input
+			bind:this={chapterInput}
+			type="hidden"
+			name="chapterId"
+			value={selectedChapterId ?? ''}
+		/>
+		<input
+			type="hidden"
+			name="versionId"
+			value={availableVersions.length ? selectedVersionId : 'default'}
+		/>
+	{/if}
 
 	<p class="mt-2 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
 		{#if selectedChapter && activeVolume && activeBook}

@@ -390,6 +390,8 @@ export const broadcasts = pgTable(
 		playbackPlaying: boolean('playback_playing').notNull().default(false),
 		/** Illustration the host is showing to every viewer right now. */
 		activeIllustrationId: varchar('active_illustration_id', { length: 128 }),
+		/** Item within broadcast_items that is playing (or was played last). */
+		currentItemId: varchar('current_item_id', { length: 36 }),
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
@@ -404,6 +406,64 @@ export const broadcasts = pgTable(
 		index('broadcasts_published_idx').on(t.publishedAt)
 	]
 );
+
+export const broadcastItems = pgTable(
+	'broadcast_items',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		position: integer('position').notNull().default(0),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		/** Snapshot of what was played, independent of later chapter edits. */
+		title: varchar('title', { length: 255 }).notNull(),
+		chapterNumber: integer('chapter_number').notNull(),
+		volumeId: varchar('volume_id', { length: 128 }).notNull(),
+		volumeTitle: varchar('volume_title', { length: 255 }).notNull(),
+		bookId: varchar('book_id', { length: 128 }).notNull(),
+		bookTitle: varchar('book_title', { length: 255 }).notNull(),
+		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
+		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('broadcast_items_broadcast_position_idx').on(t.broadcastId, t.position),
+		index('broadcast_items_chapter_idx').on(t.chapterId)
+	]
+);
+
+/** Immutable program-time map of what was actually played in a broadcast. */
+export const broadcastTimelineSegments = pgTable(
+	'broadcast_timeline_segments',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		itemId: varchar('item_id', { length: 36 })
+			.references(() => broadcastItems.id, { onDelete: 'cascade' })
+			.notNull(),
+		programStartSeconds: integer('program_start_seconds').notNull(),
+		programEndSeconds: integer('program_end_seconds'),
+		audioStartSeconds: doublePrecision('audio_start_seconds').notNull().default(0),
+		audioEndSeconds: doublePrecision('audio_end_seconds'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('broadcast_timeline_program_idx').on(t.broadcastId, t.programStartSeconds),
+		index('broadcast_timeline_item_idx').on(t.itemId)
+	]
+);
+export type BroadcastItemRow = typeof broadcastItems.$inferSelect;
+export type BroadcastTimelineSegmentRow = typeof broadcastTimelineSegments.$inferSelect;
 
 export const broadcastMessages = pgTable(
 	'broadcast_messages',

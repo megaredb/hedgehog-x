@@ -129,7 +129,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				...illustrations
 			]
 		: [];
-	const publicBroadcast = canRevealAudio ? state : { ...state, audioUrl: '' };
+	const publicBroadcast = canRevealAudio
+		? state
+		: {
+				...state,
+				audioUrl: '',
+				items: state.items.map((item) => ({ ...item, audioUrl: '' }))
+			};
 	return {
 		broadcast: publicBroadcast,
 		kind,

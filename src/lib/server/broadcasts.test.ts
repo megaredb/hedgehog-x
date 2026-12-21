@@ -13,6 +13,10 @@ import {
 
 const base: BroadcastState = {
 	id: 'b1',
+	items: [],
+	currentItemId: null,
+	programDurationSeconds: 3600,
+	segments: [],
 	chapterId: 'c1',
 	title: 'Test',
 	description: null,
@@ -64,18 +68,16 @@ describe('host-controlled playback', () => {
 		assert.equal(broadcastKind(paused, now), 'live');
 	});
 
-	it('ends when host playback reaches the chapter duration', () => {
+	it('keeps a host broadcast live at the last item end until manual end', () => {
 		const nearEnd: BroadcastState = {
 			...hostState,
 			playbackPositionSeconds: 3590,
 			playbackUpdatedAt: new Date('2026-01-01T10:59:50Z')
 		};
 		assert.equal(broadcastKind(nearEnd, new Date('2026-01-01T10:59:55Z')), 'live');
-		assert.equal(broadcastKind(nearEnd, new Date('2026-01-01T11:00:20Z')), 'ended');
-		assert.equal(
-			broadcastKind({ ...nearEnd, publishedAt: new Date() }, new Date('2026-01-01T11:00:20Z')),
-			'published'
-		);
+		assert.equal(broadcastKind(nearEnd, new Date('2026-01-01T11:00:20Z')), 'live');
+		assert.equal(broadcastPlaybackPosition(nearEnd, new Date('2026-01-01T11:00:20Z')), 3600);
+		assert.equal(broadcastKind({ ...nearEnd, endedAt: new Date() }), 'ended');
 	});
 });
 

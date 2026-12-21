@@ -77,7 +77,8 @@ export {
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
 	setBroadcastPlayback,
-	setBroadcastSlowMode
+	setBroadcastSlowMode,
+	switchBroadcastItem
 } from './broadcast-host';
 export {
 	ACTIVE_LISTENER_WINDOW_MS,

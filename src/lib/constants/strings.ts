@@ -1058,14 +1058,14 @@ export const strings = {
 		communityBroadcastBadge: 'Эфир сообщества',
 		createTitle: 'Создать трансляцию',
 		createDescription:
-			'Выберите опубликованную главу — слушатели услышат её аудио синхронно с вами. Вы сможете ставить паузу, перематывать и показывать иллюстрации всем зрителям.',
+			'Добавьте в программу одну или несколько опубликованных глав — слушатели услышат их синхронно с вами. Вы сможете ставить паузу, перематывать и показывать иллюстрации всем зрителям.',
 		alreadyHasActiveTitle: 'У вас уже есть активная или запланированная трансляция.',
 		alreadyHasActiveDesc:
 			'Одновременно можно вести только один эфир. Завершите текущий или отмените запланированный — после этого создание снова станет доступно.',
 		toMyBroadcastsBtn: 'К моим трансляциям',
 		whatsAvailableTitle: 'Что будет доступно в эфире',
 		whatsAvailableItems: [
-			'• аудио выбранной главы и синхронное прослушивание;',
+			'• аудио выбранных глав и синхронное прослушивание;',
 			'• пауза и перемотка для всех слушателей;',
 			'• показ иллюстраций главы в любой момент;',
 			'• чат с возможностью удалять сообщения;',
@@ -1290,7 +1290,7 @@ export const strings = {
 		chatDisabledBadge: 'Чат выключен',
 		startShortBtn: 'Начать',
 		deleteBroadcastAria: 'Удалить трансляцию',
-		formChapterGroupLabel: 'Книга, том и глава',
+		formChapterGroupLabel: 'Программа эфира',
 		formTitleLabel: 'Название',
 		formTitlePlaceholder: 'Вечернее чтение',
 		formStartWithTz: (tz: string) => `Начало (${tz})`,
@@ -1313,7 +1313,41 @@ export const strings = {
 		formSaveRecording: 'Оставить в записях после эфира',
 		formSaveChanges: 'Сохранить изменения',
 		formLimitsHint:
-			'Одна активная/запланированная трансляция, старт не позже +30 дней, до 3 в день.'
+			'Одна активная/запланированная трансляция, старт не позже +30 дней, до 3 в день.',
+		programDescription:
+			'Добавьте главы в порядке эфира — слушатели услышат их одну за другой. Первая глава станет стартовой.',
+		programChapterForms: ['глава', 'главы', 'глав'] as const,
+		programEmpty: 'В программе пока нет глав. Выберите главу ниже и добавьте её в эфир.',
+		programEmptyError: 'Добавьте в программу хотя бы одну главу.',
+		programUnavailableError:
+			'В программе есть недоступные главы. Удалите их, чтобы сохранить трансляцию.',
+		programUnavailableBadge: 'Недоступна',
+		programUnavailable: 'Глава снята с публикации или удалена — удалите её из программы.',
+		programUnknownChapter: 'Глава недоступна',
+		programFirstBadge: 'Первая в эфире',
+		programListAria: 'Порядок глав в эфире',
+		programDragHint: 'Перетаскивайте главы за значок слева или меняйте порядок стрелками.',
+		programMoved: (position: number) => `Глава перемещена на позицию ${position}.`,
+		programAdded: (label: string) => `Глава добавлена в программу: ${label}`,
+		programRemoved: (label: string) => `Глава убрана из программы: ${label}`,
+		programRemoveAria: (label: string) => `Убрать из программы: ${label}`,
+		programMoveUpAria: (label: string) => `Переместить выше: ${label}`,
+		programMoveDownAria: (label: string) => `Переместить ниже: ${label}`,
+		programAddHeading: 'Добавить главу в программу',
+		programAddHint:
+			'Выберите книгу, том, главу и версию озвучки, затем нажмите «Добавить в программу».',
+		programAddBtn: 'Добавить в программу',
+		programAddLimit: (max: number) => `Достигнут лимит: в одном эфире не больше ${max} глав.`,
+		programAddLimitShort: (max: number) => `Не больше ${max} глав в эфире.`,
+		programAddSameAgainHint: 'Можно добавить одну и ту же главу несколько раз.',
+		programTotalDuration: (duration: string) => `Общая длительность: ${duration}`,
+		listSearchPlaceholder: 'Поиск по названию, книге, тому или главе',
+		listSearchAria: 'Поиск трансляций',
+		listSearchSubmit: 'Найти',
+		listSearchReset: 'Сбросить',
+		listSearchEmptyTitle: 'По вашему запросу ничего не найдено',
+		listSearchEmptyDesc: 'Попробуйте изменить запрос или сбросить поиск.',
+		listItemsMore: (count: number) => `+ ещё ${count}`
 	},
 	ads: {
 		ariaLabel: 'Реклама',

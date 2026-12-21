@@ -18,6 +18,8 @@
 	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
 	import { autosave, autosaveEnhance, dirtyForm, type AutosaveStatus } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import { getBroadcastItemsView, normalizeBroadcastSearch } from '$lib/broadcasts/list';
+	import { pluralRu } from '$lib/utils/plural';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		Card,
@@ -43,6 +45,7 @@
 		Play,
 		Plus,
 		Radio,
+		Search,
 		Send,
 		Square,
 		Trash2,
@@ -101,6 +104,31 @@
 			noScroll: true,
 			keepFocus: true
 		});
+	}
+
+	function setBroadcastSearch(raw: string) {
+		const q = normalizeBroadcastSearch(raw);
+		const url = new URL(page.url);
+		if (q) url.searchParams.set('q', q);
+		else url.searchParams.delete('q');
+		url.searchParams.delete('created');
+		url.searchParams.delete('updated');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
+		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function handleBroadcastSearch(event: SubmitEvent) {
+		event.preventDefault();
+		const form = event.currentTarget as HTMLFormElement;
+		const value = new FormData(form).get('q');
+		setBroadcastSearch(typeof value === 'string' ? value : '');
+	}
+
+	function clearBroadcastSearch() {
+		setBroadcastSearch('');
 	}
 
 	function toLocalInput(date: Date): string {
@@ -396,6 +424,36 @@
 			</CardContent>
 		</Card>
 	</section>
+	<form
+		class="flex w-full flex-wrap items-center gap-2"
+		method="GET"
+		role="search"
+		onsubmit={handleBroadcastSearch}
+	>
+		<div class="relative w-full min-w-0 sm:max-w-md">
+			<Search class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+			<Input
+				type="search"
+				name="q"
+				value={data.searchQuery}
+				placeholder={adminStrings.broadcastsSearchPlaceholder}
+				aria-label={adminStrings.broadcastsSearchAria}
+				class="pl-8"
+				maxlength={80}
+			/>
+		</div>
+		<Button type="submit" variant="outline" size="sm">
+			{adminStrings.broadcastsFindBtn}
+		</Button>
+		{#if data.searchQuery}
+			<Button type="button" variant="ghost" size="sm" onclick={clearBroadcastSearch}>
+				{adminStrings.broadcastsResetBtn}
+			</Button>
+		{/if}
+		{#if activeFilter !== 'all'}
+			<input type="hidden" name="filter" value={activeFilter} />
+		{/if}
+	</form>
 	<div class="flex flex-wrap items-center gap-2">
 		{#each [['all', adminStrings.broadcastsFilterAll, data.broadcasts.length], ['live', adminStrings.broadcastsFilterLive, liveCount], ['scheduled', adminStrings.broadcastsFilterScheduled, scheduledCount], ['ended', adminStrings.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
 			<button
@@ -577,7 +635,11 @@
 			{#if data.broadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center">
 					<Radio class="mx-auto h-8 w-8 text-muted-foreground/50" />
-					<p class="mt-2 text-sm text-muted-foreground">{adminStrings.broadcastsEmptyAll}</p>
+					<p class="mt-2 text-sm text-muted-foreground">
+						{data.searchQuery
+							? strings.broadcasts.listSearchEmptyTitle
+							: adminStrings.broadcastsEmptyAll}
+					</p>
 				</div>
 			{:else if filteredBroadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -586,6 +648,7 @@
 			{/if}
 			{#each filteredBroadcasts as row (row.id)}
 				{@const elapsed = broadcastElapsed(row)}
+				{@const itemsView = getBroadcastItemsView(row.items, row.currentItemId)}
 				<article
 					class="rounded-2xl border border-border/60 bg-card p-4 transition hover:border-border"
 				>
@@ -608,6 +671,12 @@
 										<Badge variant="outline" class={statusClass(row.kind)}
 											>{statusLabel(row.kind)}</Badge
 										>
+										{#if itemsView.count > 0}
+											<Badge variant="outline">
+												{itemsView.count}
+												{pluralRu(itemsView.count, ...strings.broadcasts.programChapterForms)}
+											</Badge>
+										{/if}
 										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
 										{#if row.hostUserId}<Badge variant="secondary"
 												>{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
@@ -618,9 +687,33 @@
 												{adminStrings.broadcastsChatBadge}</Badge
 											>{/if}
 									</div>
-									<p class="mt-1 text-xs text-muted-foreground">
-										{row.bookTitle} · {row.volumeTitle} · {row.chapterTitle}
-									</p>
+									{#if itemsView.current}
+										<p class="mt-1 truncate text-xs text-muted-foreground">
+											{itemsView.current.bookTitle} · {itemsView.current.volumeTitle} ·
+											{itemsView.current.title}
+										</p>
+									{/if}
+									{#if itemsView.count > 1}
+										<div
+											class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground"
+										>
+											{#each itemsView.preview as item, index (item.id)}
+												{#if index > 0}<span class="opacity-40">·</span>{/if}
+												<span
+													class={item.id === itemsView.current?.id
+														? 'font-semibold text-foreground'
+														: ''}
+												>
+													{item.title}
+												</span>
+											{/each}
+											{#if itemsView.hiddenCount > 0}
+												<span class="opacity-70">
+													{adminStrings.broadcastsItemsMore(itemsView.hiddenCount)}
+												</span>
+											{/if}
+										</div>
+									{/if}
 									<p class="mt-1 text-[10px] text-muted-foreground">
 										{adminStrings.broadcastsStartedAtPrefix}{formatDate(
 											row.scheduledStartAt

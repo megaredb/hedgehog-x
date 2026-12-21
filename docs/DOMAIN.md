@@ -154,6 +154,13 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   старым `broadcastCreateAll`.
 - **Live:** та же глава; позиция = `now - startedAt`, синхронизация по
   `serverNow`; replay — с серверного прогресса; live всегда с края.
+- **Программа:** `broadcast_items` — упорядоченный список глав (`position`) со
+  снимком метаданных/аудио и `version_id` у каждого item; `broadcasts.chapter_id`
+  и `version_id` дублируют первую главу, `current_item_id` — текущий item.
+  Редактор `/broadcasts/new` шлёт hidden `items` JSON `[{chapterId,versionId}]`
+  (до 100, fallback старых `chapterId/versionId`), валидирует published
+  главы/тома и версии; update переиспользует id существующих строк и не меняет
+  программу, если на её items уже ссылаются `broadcast_timeline_segments`.
 - **Своя трансляция:** подписчик (или любой авторизованный при
   `broadcastCreateAll`) создаёт эфир на опубликованной главе (`host_user_id`),
   одна активная/запланированная, старт до +30 дней, до 3 в день; может начать

@@ -8,8 +8,15 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Play } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
-	import ChapterPicker from './ChapterPicker.svelte';
+	import BroadcastPlaylistEditor from './BroadcastPlaylistEditor.svelte';
 	import type { PickerBook } from './chapter-picker-search';
+	import {
+		buildInitialBroadcastPlaylist,
+		resolveBroadcastPlaylist,
+		serializeBroadcastPlaylist,
+		type BroadcastPlaylistEditingItem,
+		type BroadcastPlaylistRow
+	} from '$lib/broadcasts/playlist';
 	import CoverDropzone from './CoverDropzone.svelte';
 	import CoverGallery from './CoverGallery.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
@@ -32,6 +39,7 @@
 		coverUrl: string | null;
 		scheduledStartAt: string;
 		versionId: string;
+		items?: BroadcastPlaylistEditingItem[];
 		chatEnabled: boolean;
 		saveRecording: boolean;
 	}
@@ -63,6 +71,11 @@
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let clientError = $state('');
+	let playlist = $state<BroadcastPlaylistRow[]>(
+		untrack(() => buildInitialBroadcastPlaylist(editing))
+	);
+	const serializedPlaylist = $derived(serializeBroadcastPlaylist(playlist));
+	const resolvedPlaylist = $derived(resolveBroadcastPlaylist(library, playlist));
 	let customCoverFile = $state<File | null>(null);
 	let coverUrl = $state(untrack(() => editing?.coverUrl ?? ''));
 	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
@@ -85,6 +98,11 @@
 		customCoverFile = null;
 	}
 
+	function handlePlaylistChange(next: BroadcastPlaylistRow[]) {
+		playlist = next;
+		clientError = '';
+	}
+
 	function handleSubmit(event: SubmitEvent) {
 		const parsed = scheduledStartAtIso
 			? new Date(scheduledStartAtIso)
@@ -95,6 +113,16 @@
 		if (scheduleError) {
 			event.preventDefault();
 			clientError = scheduleError;
+			return;
+		}
+		if (resolvedPlaylist.length === 0) {
+			event.preventDefault();
+			clientError = strings.broadcasts.programEmptyError;
+			return;
+		}
+		if (resolvedPlaylist.some((row) => !row.available)) {
+			event.preventDefault();
+			clientError = strings.broadcasts.programUnavailableError;
 			return;
 		}
 		clientError = '';
@@ -121,15 +149,11 @@
 		<input type="hidden" name="id" value={editing.id} />
 	{/if}
 	<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
+	<input type="hidden" name="items" value={serializedPlaylist} />
 
 	<div class="grid gap-4 sm:grid-cols-2">
-		<div class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">{strings.broadcasts.formChapterGroupLabel}</Label>
-			<ChapterPicker
-				books={library}
-				selected={editing?.chapterId ?? null}
-				selectedVersion={editing?.versionId ?? 'default'}
-			/>
+		<div class="sm:col-span-2">
+			<BroadcastPlaylistEditor {library} items={playlist} onChange={handlePlaylistChange} />
 		</div>
 
 		<label class="space-y-1">

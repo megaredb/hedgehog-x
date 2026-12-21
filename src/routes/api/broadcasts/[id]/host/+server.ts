@@ -23,6 +23,7 @@ import {
 	setBroadcastPinnedMessage,
 	setBroadcastPlayback,
 	setBroadcastSlowMode,
+	switchBroadcastItem,
 	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
 import type { RequestHandler } from './$types';
@@ -37,7 +38,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const payload = (await request.json().catch(() => null)) as {
 		action?: string;
 		positionSeconds?: number;
+		position?: number;
 		playing?: boolean;
+		itemId?: string;
 		illustrationId?: string | null;
 		enabled?: boolean;
 		seconds?: number;
@@ -72,6 +75,23 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			const position = Number(payload.positionSeconds);
 			if (!Number.isFinite(position)) throw error(400, 'Некорректная позиция');
 			await setBroadcastPlayback(state.id, position, Boolean(payload.playing));
+			break;
+		}
+		case 'switchItem': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
+			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
+			const itemId = typeof payload.itemId === 'string' ? payload.itemId.trim() : '';
+			if (!itemId || itemId.length > 36) throw error(400, 'Не указана глава');
+			if (!state.items.some((item) => item.id === itemId)) {
+				throw error(404, 'Глава плейлиста не найдена');
+			}
+			const rawPosition = payload.positionSeconds ?? payload.position ?? 0;
+			const position = Number(rawPosition);
+			if (!Number.isFinite(position)) throw error(400, 'Некорректная позиция');
+			const playing = typeof payload.playing === 'boolean' ? payload.playing : undefined;
+			const switched = await switchBroadcastItem(state.id, itemId, position, playing);
+			if (!switched) throw error(400, 'Не удалось переключить главу');
 			break;
 		}
 		case 'illustration': {
