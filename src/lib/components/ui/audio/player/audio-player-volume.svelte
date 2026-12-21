@@ -114,6 +114,7 @@
 			class="absolute right-0 bottom-full z-50 pb-2"
 			role="group"
 			aria-label={strings.player.volumeSliderAria}
+			onwheel={handleWheel}
 			onmouseenter={show}
 			onmouseleave={hide}
 		>
@@ -136,7 +137,6 @@
 				<Slider
 					type="single"
 					orientation="vertical"
-					onwheel={handleWheel}
 					aria-label={strings.player.volume}
 					aria-valuetext={`${volumePercent}%`}
 					class="h-24"

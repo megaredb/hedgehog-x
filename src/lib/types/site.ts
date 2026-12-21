@@ -63,6 +63,15 @@ export interface SitePerson {
 	links: SiteSocialLink[];
 }
 
+export type SiteAboutSection = 'translators' | 'developers' | 'credits';
+
+/** Public /about block order used until an admin saves a custom `sectionOrder`. */
+export const DEFAULT_ABOUT_SECTION_ORDER: readonly SiteAboutSection[] = [
+	'translators',
+	'developers',
+	'credits'
+];
+
 export interface SiteBankCard {
 	enabled: boolean;
 	brand: string;
@@ -113,6 +122,8 @@ export interface SitePageData {
 	developers?: SitePerson[];
 	/** People we want to thank who are neither authors nor developers. */
 	credits?: SitePerson[];
+	/** Visual order of the three people blocks on /about (author stays first). */
+	sectionOrder?: SiteAboutSection[];
 	communityLinks?: SiteLink[];
 	benefits?: SiteBenefit[];
 	support?: SiteSupportSettings;

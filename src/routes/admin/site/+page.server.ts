@@ -1,5 +1,5 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { eq, inArray, max } from 'drizzle-orm';
+import { asc, eq, inArray, max } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { sitePages, translators } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
@@ -262,5 +262,39 @@ export const actions: Actions = {
 		if (!id) return fail(400, { error: 'Не найден переводчик' });
 		await db.delete(translators).where(eq(translators.id, id));
 		return { success: true, message: 'Переводчик удалён' };
+	},
+
+	reorderTranslators: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(String(form.get('order') ?? '[]'));
+		} catch {
+			return fail(400, { error: 'Некорректный порядок переводчиков' });
+		}
+		if (!Array.isArray(parsed)) {
+			return fail(400, { error: 'Некорректный порядок переводчиков' });
+		}
+		const rows = await db
+			.select({ id: translators.id })
+			.from(translators)
+			.orderBy(asc(translators.sortOrder), asc(translators.createdAt));
+		const existingIds = rows.map((row) => row.id);
+		const existingSet = new Set(existingIds);
+		const ordered = parsed
+			.slice(0, 1000)
+			.map((value) => String(value))
+			.filter((id, index, list) => existingSet.has(id) && list.indexOf(id) === index);
+		const orderedSet = new Set(ordered);
+		const finalOrder = [...ordered, ...existingIds.filter((id) => !orderedSet.has(id))];
+		if (finalOrder.length > 0) {
+			await db.transaction(async (tx) => {
+				for (const [sortOrder, id] of finalOrder.entries()) {
+					await tx.update(translators).set({ sortOrder }).where(eq(translators.id, id));
+				}
+			});
+		}
+		return { success: true, message: 'Порядок переводчиков сохранён' };
 	}
 };

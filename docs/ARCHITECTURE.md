@@ -535,7 +535,10 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `/about`, `/community`, `/support` читают `site_pages`; при отсутствии —
   дефолты `site-content.ts`; данные (developers, links, support, benefits)
   нормализуются/санитизируются.
-- `translators` — отдельная таблица, привязка к user, соцсети jsonb, enabled.
+  У `/about` порядок блоков «Переводчики», «Разработчики», «Благодарности»
+  хранится в `about.data.sectionOrder`; порядок карточек — в массивах
+  developers/credits и в `translators.sort_order` (drag&drop в admin/site).
+- `translators` — отдельная таблица, привязка к user, соцсети jsonb, enabled, sort_order.
 - `site_settings.media`: `mediaProxyEnabled`, `mediaDirectBaseUrl`;
   при выключенном proxy `/api/media` отдаёт 302 на direct URL.
 - `site_settings.mirrors`: список CDN с ролями default/ru/none; root layout

@@ -65,7 +65,11 @@
 		<Tooltip.Content sideOffset={4}>{tooltipLabel}</Tooltip.Content>
 	</Tooltip.Root>
 
-	<DropdownMenu.Content align="center" class={cn('flex min-w-8 flex-col gap-1.5 p-1.5', className)}>
+	<DropdownMenu.Content
+		align="center"
+		onwheel={handleWheel}
+		class={cn('flex min-w-8 flex-col gap-1.5 p-1.5', className)}
+	>
 		<div class="flex flex-col items-center gap-2">
 			<!-- Fast reset to 100% button -->
 			<button
@@ -83,7 +87,6 @@
 			<Slider
 				type="single"
 				orientation="vertical"
-				onwheel={handleWheel}
 				aria-label={strings.player.playbackSpeedAria}
 				aria-valuetext={`${speedPercent}%`}
 				class={className}

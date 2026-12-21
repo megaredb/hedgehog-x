@@ -3,7 +3,6 @@
 	import { htmlAudio } from '$lib/html-audio.js';
 	import { cn } from '$lib/utils.js';
 	import AudioSeekSlider from './audio-seek-slider.svelte';
-	import { seekPercentFromClientX } from './audio-seek-geometry.js';
 
 	interface Props {
 		class?: string;
@@ -32,26 +31,6 @@
 		return (audioStore.bufferedTime / audioStore.duration) * 100;
 	});
 
-	function seekFromEvent(e: MouseEvent | TouchEvent) {
-		if (isLiveStream || !audioStore.duration) return;
-		const target = e.currentTarget as HTMLElement;
-		const clientX = 'touches' in e ? (e.touches[0]?.clientX ?? 0) : e.clientX;
-		const rect = target.getBoundingClientRect();
-		const pos = seekPercentFromClientX(clientX, rect) / 100;
-		audioStore.seek(pos * audioStore.duration);
-	}
-
-	function handleTouchStart(e: TouchEvent) {
-		if (!isLiveStream) seekFromEvent(e);
-	}
-
-	function handleTouchMove(e: TouchEvent) {
-		if (!isLiveStream) {
-			e.preventDefault();
-			seekFromEvent(e);
-		}
-	}
-
 	function handleValueChange(values: number[]) {
 		if (!isLiveStream && values[0] !== undefined && audioStore.duration > 0) {
 			audioStore.seek((values[0] / 100) * audioStore.duration);
@@ -66,6 +45,4 @@
 	bufferValue={bufferedProgress()}
 	{markers}
 	onValueChange={handleValueChange}
-	onTouchStart={handleTouchStart}
-	onTouchMove={handleTouchMove}
 />

@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import {
 	SITE_PAGE_DEFAULTS,
 	normalizeSitePageData,
+	normalizeAboutSectionOrder,
 	normalizeSocialLinks,
 	setDeveloperAccount
 } from './site-content';
-import { DEFAULT_FEEDBACK_URL, DEFAULT_SUPPORT_SETTINGS } from '$lib/types/site';
+import {
+	DEFAULT_ABOUT_SECTION_ORDER,
+	DEFAULT_FEEDBACK_URL,
+	DEFAULT_SUPPORT_SETTINGS
+} from '$lib/types/site';
 
 describe('site content normalization', () => {
 	it('keeps feedback URL and developer account links for the about page', () => {
@@ -108,6 +113,27 @@ describe('site content normalization', () => {
 		assert.equal(data.credits?.[0]?.userId, 'user-42');
 		assert.equal(data.credits?.[0]?.links[0]?.enabled, true);
 		assert.deepEqual(normalizeSitePageData('about', {}).credits, []);
+	});
+
+	it('normalizes about section order and appends missing blocks', () => {
+		assert.deepEqual(normalizeSitePageData('about', {}).sectionOrder, [
+			...DEFAULT_ABOUT_SECTION_ORDER
+		]);
+		assert.deepEqual(normalizeAboutSectionOrder(['credits', 'unknown', 'developers', 'credits']), [
+			'credits',
+			'developers',
+			'translators'
+		]);
+		assert.deepEqual(normalizeAboutSectionOrder('nonsense'), [
+			'translators',
+			'developers',
+			'credits'
+		]);
+		assert.deepEqual(
+			normalizeSitePageData('about', { sectionOrder: ['credits', 'developers', 'translators'] })
+				.sectionOrder,
+			['credits', 'developers', 'translators']
+		);
 	});
 	describe('developer account links', () => {
 		it('adds a developer profile from a linked user', () => {

@@ -1,11 +1,13 @@
 /**
- * Wheel control for the vertical volume/speed sliders.
+ * Wheel control for the volume/speed popovers.
  *
- * Only the 16px-wide slider itself listens for wheel events. A mouse-wheel notch
- * (or non-pixel delta) moves exactly one fixed step. Smooth trackpads accumulate
- * pixels until a threshold is crossed, so a light two-finger scroll does not
- * flick the value. We only preventDefault when the value actually changes; at
- * the min/max boundary and for sub-threshold events the page keeps scrolling.
+ * The handler is attached to the whole visible popover, not only to the narrow
+ * slider: any vertical wheel inside an open popover belongs to its slider, so
+ * `preventDefault()` is always called — including min/max boundaries and
+ * sub-threshold trackpad deltas — and the page behind cannot scroll. Ctrl/meta
+ * (pinch zoom) and horizontal gestures are left to the browser. A mouse-wheel
+ * notch (or non-pixel delta) moves one fixed step; smooth trackpads accumulate
+ * pixels until a threshold so a light two-finger scroll does not flick the value.
  */
 export interface VerticalWheelState {
 	accumulatedPx: number;
@@ -30,7 +32,10 @@ export interface VerticalWheelInput {
 
 export interface VerticalWheelOutcome {
 	value: number;
-	handled: boolean;
+	/** True when the value actually changed and should be applied. */
+	changed: boolean;
+	/** True for a vertical wheel gesture owned by the open popover. */
+	preventDefault: boolean;
 	state: VerticalWheelState;
 }
 
@@ -69,15 +74,16 @@ export function resolveVerticalWheelStep(
 	previous: VerticalWheelState,
 	input: VerticalWheelInput
 ): VerticalWheelOutcome {
-	const idle = (): VerticalWheelOutcome => ({
+	const ignored = (): VerticalWheelOutcome => ({
 		value: input.value,
-		handled: false,
+		changed: false,
+		preventDefault: false,
 		state: { accumulatedPx: 0, lastEventAt: input.now }
 	});
-	if (input.ctrlKey || input.metaKey) return idle();
+	if (input.ctrlKey || input.metaKey) return ignored();
 	const deltaX = input.deltaX ?? 0;
-	if (!Number.isFinite(input.deltaY) || input.deltaY === 0) return idle();
-	if (Math.abs(deltaX) > Math.abs(input.deltaY)) return idle();
+	if (!Number.isFinite(input.deltaY) || input.deltaY === 0) return ignored();
+	if (Math.abs(deltaX) > Math.abs(input.deltaY)) return ignored();
 
 	const deltaMode = input.deltaMode ?? 0;
 	const pixels =
@@ -98,7 +104,8 @@ export function resolveVerticalWheelStep(
 		if (totalSteps === 0) {
 			return {
 				value: input.value,
-				handled: false,
+				changed: false,
+				preventDefault: true,
 				state: { accumulatedPx, lastEventAt: input.now }
 			};
 		}
@@ -118,16 +125,18 @@ export function resolveVerticalWheelStep(
 		count
 	);
 	if (next === input.value) {
-		// At the boundary: let the page scroll instead of swallowing the wheel.
+		// At the boundary the wheel is still consumed by the open popover.
 		return {
 			value: input.value,
-			handled: false,
+			changed: false,
+			preventDefault: true,
 			state: { accumulatedPx: 0, lastEventAt: input.now }
 		};
 	}
 	return {
 		value: next,
-		handled: true,
+		changed: true,
+		preventDefault: true,
 		state: { accumulatedPx, lastEventAt: input.now }
 	};
 }
@@ -141,7 +150,7 @@ export interface VerticalWheelHandlerOptions {
 	onValueChange: (value: number) => void;
 }
 
-/** Applies a DOM WheelEvent to a vertical slider; prevents page scroll only when handled. */
+/** Applies a DOM WheelEvent to an open popover; prevents page scroll for vertical wheels. */
 export function applyVerticalWheelStep(
 	event: WheelEvent,
 	state: VerticalWheelState,
@@ -162,7 +171,6 @@ export function applyVerticalWheelStep(
 	});
 	state.accumulatedPx = outcome.state.accumulatedPx;
 	state.lastEventAt = outcome.state.lastEventAt;
-	if (!outcome.handled) return;
-	event.preventDefault();
-	options.onValueChange(outcome.value);
+	if (outcome.preventDefault) event.preventDefault();
+	if (outcome.changed) options.onValueChange(outcome.value);
 }

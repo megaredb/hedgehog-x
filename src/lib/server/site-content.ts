@@ -4,11 +4,13 @@ import { sitePages, translators } from '$lib/server/db/schema';
 import {
 	DEFAULT_BOOSTY_URL,
 	DEFAULT_FEEDBACK_URL,
+	DEFAULT_ABOUT_SECTION_ORDER,
 	DEFAULT_SUPPORT_SETTINGS,
 	detectSocialType,
 	formatCardNumber,
 	CRYPTO_NETWORK_COINS,
 	CRYPTO_NETWORK_COLORS,
+	type SiteAboutSection,
 	type SitePageData,
 	type SitePerson,
 	type SiteSocialLink,
@@ -124,7 +126,8 @@ export const SITE_PAGE_DEFAULTS: Record<SitePageKey, SitePageSettings> = {
 			authorName: 'HEDGEHOG.INC',
 			authorLogoUrl: '/logo-full.webp',
 			developers: DEFAULT_DEVELOPERS,
-			credits: []
+			credits: [],
+			sectionOrder: [...DEFAULT_ABOUT_SECTION_ORDER]
 		}
 	},
 	support: {
@@ -244,6 +247,25 @@ function normalizePeople(value: unknown) {
 			links: normalizeSocialLinks(row.links, typeof row.url === 'string' ? row.url : null)
 		};
 	});
+}
+
+export function normalizeAboutSectionOrder(value: unknown): SiteAboutSection[] {
+	const order: SiteAboutSection[] = [];
+	if (Array.isArray(value)) {
+		for (const item of value.slice(0, 20)) {
+			if (
+				typeof item === 'string' &&
+				(DEFAULT_ABOUT_SECTION_ORDER as readonly string[]).includes(item) &&
+				!order.includes(item as SiteAboutSection)
+			) {
+				order.push(item as SiteAboutSection);
+			}
+		}
+	}
+	for (const section of DEFAULT_ABOUT_SECTION_ORDER) {
+		if (!order.includes(section)) order.push(section);
+	}
+	return order;
 }
 
 function normalizeLinks(value: unknown) {
@@ -402,7 +424,8 @@ export function normalizeSitePageData(key: SitePageKey, input: unknown): SitePag
 				sanitizeHttpUrl(source.authorLogoUrl, { allowRelative: true }) || defaults.authorLogoUrl,
 			developers:
 				source.developers === undefined ? defaults.developers : normalizePeople(source.developers),
-			credits: source.credits === undefined ? [] : normalizePeople(source.credits)
+			credits: source.credits === undefined ? [] : normalizePeople(source.credits),
+			sectionOrder: normalizeAboutSectionOrder(source.sectionOrder)
 		};
 	}
 	if (key === 'support') {

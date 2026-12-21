@@ -20,8 +20,6 @@
 		class?: string;
 		onValueChange?: (values: number[]) => void;
 		onMouseMove?: (e: MouseEvent) => void;
-		onTouchStart?: (e: TouchEvent) => void;
-		onTouchMove?: (e: TouchEvent) => void;
 	}
 
 	let {
@@ -31,9 +29,7 @@
 		disabled = false,
 		class: className = '',
 		onValueChange,
-		onMouseMove,
-		onTouchStart,
-		onTouchMove
+		onMouseMove
 	}: Props = $props();
 
 	const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
@@ -47,6 +43,7 @@
 	let isHovering = $state(false);
 	let hoveredMarker = $state<SeekMarker | null>(null);
 	let hoverPercent = $state(0);
+	let rootEl = $state<HTMLDivElement | null>(null);
 
 	function endInteraction() {
 		if (!isPointerDown && !isDragging) return;
@@ -79,6 +76,45 @@
 
 	$effect(() => () => endInteraction());
 
+	function seekFromClientX(clientX: number) {
+		if (!rootEl || disabled) return;
+		const percent = seekPercentFromClientX(clientX, rootEl.getBoundingClientRect());
+		onValueChange?.([percent]);
+	}
+
+	// Touch seeking is owned by non-passive listeners on the whole bar. Svelte's
+	// `ontouchmove` event attributes are passive, so preventDefault() there is a
+	// no-op and the browser can steal the gesture or handle the native range in
+	// its own way. Owning touch here keeps drawer scrubbing deterministic in both
+	// Blink and WebKit, independently of the native range appearance.
+	$effect(() => {
+		const el = rootEl;
+		if (!el) return;
+		const onTouchStart = (event: TouchEvent) => {
+			if (disabled) return;
+			const touch = event.touches[0];
+			if (!touch) return;
+			beginInteraction();
+			isDragging = true;
+			if (event.cancelable) event.preventDefault();
+			seekFromClientX(touch.clientX);
+		};
+		const onTouchMove = (event: TouchEvent) => {
+			if (disabled || !isPointerDown) return;
+			const touch = event.touches[0];
+			if (!touch) return;
+			isDragging = true;
+			if (event.cancelable) event.preventDefault();
+			seekFromClientX(touch.clientX);
+		};
+		el.addEventListener('touchstart', onTouchStart, { passive: false });
+		el.addEventListener('touchmove', onTouchMove, { passive: false });
+		return () => {
+			el.removeEventListener('touchstart', onTouchStart);
+			el.removeEventListener('touchmove', onTouchMove);
+		};
+	});
+
 	function handleHover(event: MouseEvent) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		// The wrapper keeps a generous touch target, but hover/active styling may
@@ -102,6 +138,7 @@
 </script>
 
 <div
+	bind:this={rootEl}
 	class={cn(
 		'group relative flex w-full cursor-pointer touch-none items-center py-5 select-none',
 		disabled && 'pointer-events-none opacity-50',
@@ -200,16 +237,6 @@
 		class="seek-range-input absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
 		oninput={handleInput}
 		onchange={endInteraction}
-		ontouchstart={(e) => {
-			beginInteraction();
-			onTouchStart?.(e);
-		}}
-		ontouchmove={(e) => {
-			if (isPointerDown) isDragging = true;
-			onTouchMove?.(e);
-		}}
-		ontouchend={endInteraction}
-		ontouchcancel={endInteraction}
 		onpointerdown={(e) => {
 			beginInteraction();
 			handleHover(e);
