@@ -353,11 +353,14 @@ export function useBroadcastPage(getData: () => PageData) {
 		const startsAt = new Date(broadcast.scheduledStartAt).getTime();
 		return Math.max(0, startsAt - (nowMs - clockSkew));
 	});
+	const replayChatOpen = $derived(
+		Boolean(broadcast.endedAt && broadcast.publishedAt && broadcast.saveRecording)
+	);
 	const chatOpen = $derived(
 		broadcast.chatEnabled &&
 			(kind === 'live' ||
 				(kind === 'scheduled' && timeUntilStart <= CHAT_EARLY_OPEN_MS) ||
-				(kind === 'published' && Boolean(data.chatOpen)))
+				(kind === 'published' && data.canWatch && replayChatOpen))
 	);
 	const scheduledAtLabel = $derived(
 		formatLocalDateTime(broadcast.scheduledStartAt, {

@@ -246,14 +246,14 @@
 		</div>
 	</div>
 {:else}
-	<div class="space-y-10">
+	<div class="@container space-y-10">
 		<!-- TON Connect wallet login -->
 		{#if showTonConnect && hasSupportWallet}
 			<TonWalletConnect manifestUrl={tonConnectManifestUrl} />
 		{/if}
 
 		<!-- Boosty, Telegram and crypto -->
-		<div class="grid grid-cols-1 gap-8 sm:grid-cols-2 xl:grid-cols-3">
+		<div class="grid grid-cols-1 gap-8 @lg:grid-cols-2 @3xl:grid-cols-3">
 			{#if support.boostyEnabled && support.boostyUrl}
 				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">

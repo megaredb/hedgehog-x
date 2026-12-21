@@ -200,25 +200,54 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	});
 
-	const chapterRows = await db
-		.select({
-			id: chapters.id,
-			title: chapters.title,
-			durationSeconds: chapters.durationSeconds,
-			published: chapters.published,
-			volumeId: volumes.id,
-			volumeTitle: volumes.title,
-			bookTitle: books.title
-		})
-		.from(chapters)
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
-		.orderBy(desc(chapters.createdAt));
+	// The admin picker shares the community picker's book → volume → chapter
+	// cascade. Unlike the community page it also lists unpublished chapters
+	// (suffixed in the UI) and has no audio versions to choose from.
+	const [bookRows, volumeRows, chapterRows] = await Promise.all([
+		db
+			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
+			.from(books)
+			.orderBy(asc(books.sortOrder), asc(books.title)),
+		db
+			.select({
+				id: volumes.id,
+				bookId: volumes.bookId,
+				title: volumes.title,
+				volumeNumber: volumes.volumeNumber,
+				coverUrl: volumes.coverUrl,
+				displayLabel: volumes.displayLabel,
+				badgeLabel: volumes.badgeLabel
+			})
+			.from(volumes)
+			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
+		db
+			.select({
+				id: chapters.id,
+				volumeId: chapters.volumeId,
+				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
+				durationSeconds: chapters.durationSeconds,
+				published: chapters.published
+			})
+			.from(chapters)
+			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
+	]);
+	const library = bookRows.map((book) => ({
+		...book,
+		volumes: volumeRows
+			.filter((volume) => volume.bookId === book.id)
+			.map((volume) => ({
+				...volume,
+				chapters: chapterRows
+					.filter((chapter) => chapter.volumeId === volume.id)
+					.map((chapter) => ({ ...chapter, versions: [] }))
+			}))
+	}));
 
 	return {
 		featureSettings,
 		broadcasts: liveRows,
-		chapters: chapterRows
+		library
 	};
 };
 

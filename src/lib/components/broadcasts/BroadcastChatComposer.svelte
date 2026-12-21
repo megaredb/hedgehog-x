@@ -87,6 +87,13 @@
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
 
 	$effect(() => {
+		// The native scroll event fires before Svelte has rendered the updated mirror,
+		// so its scrollHeight is still stale at that point. Re-sync after the DOM update.
+		void chatText;
+		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
+	});
+
+	$effect(() => {
 		if (myMute) {
 			attachMenuOpen = false;
 		}
@@ -155,15 +162,15 @@
 			aria-label={strings.broadcasts.donateAria}><Coins class="h-4 w-4" /></button
 		>
 		<div class="relative min-w-0 flex-1">
+			<!-- prettier-ignore -->
 			<div
 				bind:this={inputMirrorEl}
 				aria-hidden="true"
-				class="pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-base leading-5 break-words whitespace-pre-wrap md:text-sm"
+				class="pointer-events-none absolute inset-0 overflow-hidden rounded-md border border-transparent px-2.5 py-2 text-base leading-5 break-words whitespace-pre-wrap md:text-sm"
 			>
 				{#each chatTextSegments as segment, index (index)}{#if segment.mention}<span
 							class="font-semibold text-sky-400">{segment.text}</span
-						>{:else}{segment.text}{/if}{/each}
-			</div>
+						>{:else}{segment.text}{/if}{/each}{#if chatText.endsWith('\n')}<br />{/if}</div>
 			<Textarea
 				bind:ref={chatInputEl}
 				bind:value={chatText}
@@ -176,7 +183,7 @@
 						? strings.broadcasts.chatInputAddTextPlaceholder
 						: strings.broadcasts.chatInputPlaceholder}
 				aria-label={strings.broadcasts.chatInputAria}
-				class="relative max-h-36 min-h-9 resize-none bg-transparent py-2 leading-5 text-transparent caret-foreground landscape:max-h-24 dark:bg-transparent"
+				class="relative max-h-36 min-h-9 resize-none [scrollbar-width:none] bg-transparent py-2 leading-5 text-transparent caret-foreground max-lg:landscape:max-h-24 dark:bg-transparent [&::-webkit-scrollbar]:hidden"
 				oninput={onInput}
 				onpaste={onPasteLink}
 				onkeydown={onKeydown}

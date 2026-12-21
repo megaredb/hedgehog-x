@@ -7,6 +7,7 @@
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
 	import { strings } from '$lib/constants/strings';
+	import { applyVerticalWheelStep, createVerticalWheelState } from './audio-slider-wheel.js';
 
 	interface Props {
 		class?: string;
@@ -23,6 +24,17 @@
 	function handleSliderChange(v: number) {
 		if (v === undefined) return;
 		audioStore.setPlaybackRate(v / 100);
+	}
+	const wheelState = createVerticalWheelState();
+	function handleWheel(event: WheelEvent) {
+		applyVerticalWheelStep(event, wheelState, {
+			value: speedPercent,
+			min: 25,
+			max: 200,
+			step: 5,
+			wheelStep: 5,
+			onValueChange: handleSliderChange
+		});
 	}
 
 	function resetSpeed() {
@@ -71,6 +83,7 @@
 			<Slider
 				type="single"
 				orientation="vertical"
+				onwheel={handleWheel}
 				aria-label={strings.player.playbackSpeedAria}
 				aria-valuetext={`${speedPercent}%`}
 				class={className}

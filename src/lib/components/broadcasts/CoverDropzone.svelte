@@ -7,9 +7,16 @@
 		name?: string;
 		existingUrl?: string | null;
 		maxBytes?: number;
+		/** Bound so picking a ready-made cover can discard the staged custom file. */
+		file?: File | null;
 	}
 
-	let { name = 'coverFile', existingUrl = null, maxBytes = 15 * 1024 * 1024 }: Props = $props();
+	let {
+		name = 'coverFile',
+		existingUrl = null,
+		maxBytes = 15 * 1024 * 1024,
+		file = $bindable(null)
+	}: Props = $props();
 	const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 	let inputEl = $state<HTMLInputElement | null>(null);
@@ -23,23 +30,26 @@
 		previewUrl = null;
 	}
 
-	function applyFile(file: File) {
+	function applyFile(nextFile: File) {
 		error = null;
-		if (!ACCEPTED.includes(file.type)) {
+		if (!ACCEPTED.includes(nextFile.type)) {
+			if (inputEl) inputEl.value = '';
 			error = strings.broadcasts.coverSupportedFormats;
 			return;
 		}
-		if (file.size > maxBytes) {
+		if (nextFile.size > maxBytes) {
+			if (inputEl) inputEl.value = '';
 			error = strings.broadcasts.coverTooLarge(Math.round(maxBytes / 1024 / 1024));
 			return;
 		}
 		if (!inputEl) return;
 		const transfer = new DataTransfer();
-		transfer.items.add(file);
+		transfer.items.add(nextFile);
 		inputEl.files = transfer.files;
 		revokePreview();
-		previewUrl = URL.createObjectURL(file);
-		fileName = file.name;
+		previewUrl = URL.createObjectURL(nextFile);
+		fileName = nextFile.name;
+		file = nextFile;
 	}
 
 	function onDrop(event: DragEvent) {
@@ -59,7 +69,19 @@
 		fileName = null;
 		error = null;
 		if (inputEl) inputEl.value = '';
+		file = null;
 	}
+
+	// A ready-made cover selected in the gallery clears the binding; drop the
+	// staged custom file from the native input and preview as well.
+	$effect(() => {
+		if (file !== null) return;
+		if (previewUrl) {
+			revokePreview();
+			fileName = null;
+		}
+		if (inputEl) inputEl.value = '';
+	});
 
 	onDestroy(revokePreview);
 </script>

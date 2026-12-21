@@ -33,6 +33,8 @@ export interface FeatureSettings {
 	timecodeSubmissionsEnabled: boolean;
 	/** Who can propose timecodes when enabled: 'all' (except blacklist) or 'whitelist' only. */
 	timecodeSubmissionsAccessMode: 'all' | 'whitelist';
+	/** Hide previous/next chapter buttons in the compact player and mobile drawer. */
+	hideChapterNavButtons: boolean;
 }
 
 export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
@@ -49,7 +51,8 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastCoverUploads: true,
 	offlineWarmAll: false,
 	timecodeSubmissionsEnabled: false,
-	timecodeSubmissionsAccessMode: 'all'
+	timecodeSubmissionsAccessMode: 'all',
+	hideChapterNavButtons: false
 };
 
 export interface CompletionAudioSettings {
@@ -378,7 +381,8 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		offlineWarmAll: row.offlineWarmAll === true,
 		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
 		timecodeSubmissionsAccessMode:
-			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all'
+			row.timecodeSubmissionsAccessMode === 'whitelist' ? 'whitelist' : 'all',
+		hideChapterNavButtons: row.hideChapterNavButtons === true
 	};
 }
 

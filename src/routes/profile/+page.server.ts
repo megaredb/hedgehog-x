@@ -8,7 +8,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) {
 		return {
 			subscription: null,
-			donorPrivacy: { showInDonorsList: true, showDonationAmount: false }
+			donorPrivacy: { showInDonorsList: true, showDonationAmount: false },
+			registeredAt: null
 		};
 	}
 
@@ -16,6 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		getSubscriptionSummary(locals.user.id),
 		db
 			.select({
+				createdAt: user.createdAt,
 				showInDonorsList: user.showInDonorsList,
 				showDonationAmount: user.showDonationAmount
 			})
@@ -26,6 +28,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		subscription,
+		registeredAt: privacyRow?.createdAt?.toISOString() ?? null,
 		donorPrivacy: {
 			showInDonorsList: privacyRow?.showInDonorsList ?? true,
 			showDonationAmount: privacyRow?.showDonationAmount ?? false

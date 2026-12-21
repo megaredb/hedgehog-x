@@ -3,6 +3,7 @@
 	import { htmlAudio } from '$lib/html-audio.js';
 	import { cn } from '$lib/utils.js';
 	import AudioSeekSlider from './audio-seek-slider.svelte';
+	import { seekPercentFromClientX } from './audio-seek-geometry.js';
 
 	interface Props {
 		class?: string;
@@ -36,7 +37,7 @@
 		const target = e.currentTarget as HTMLElement;
 		const clientX = 'touches' in e ? (e.touches[0]?.clientX ?? 0) : e.clientX;
 		const rect = target.getBoundingClientRect();
-		const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+		const pos = seekPercentFromClientX(clientX, rect) / 100;
 		audioStore.seek(pos * audioStore.duration);
 	}
 

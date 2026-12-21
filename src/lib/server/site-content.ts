@@ -123,7 +123,8 @@ export const SITE_PAGE_DEFAULTS: Record<SitePageKey, SitePageSettings> = {
 			authorEnabled: true,
 			authorName: 'HEDGEHOG.INC',
 			authorLogoUrl: '/logo-full.webp',
-			developers: DEFAULT_DEVELOPERS
+			developers: DEFAULT_DEVELOPERS,
+			credits: []
 		}
 	},
 	support: {
@@ -400,7 +401,8 @@ export function normalizeSitePageData(key: SitePageKey, input: unknown): SitePag
 			authorLogoUrl:
 				sanitizeHttpUrl(source.authorLogoUrl, { allowRelative: true }) || defaults.authorLogoUrl,
 			developers:
-				source.developers === undefined ? defaults.developers : normalizePeople(source.developers)
+				source.developers === undefined ? defaults.developers : normalizePeople(source.developers),
+			credits: source.credits === undefined ? [] : normalizePeople(source.credits)
 		};
 	}
 	if (key === 'support') {

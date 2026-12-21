@@ -91,6 +91,24 @@ describe('site content normalization', () => {
 		assert.ok((defaults.developers ?? []).length > 0);
 		assert.ok((defaults.developers ?? []).every((developer) => developer.userId === ''));
 	});
+
+	it('normalizes about-page thanks credits separately from developers', () => {
+		const data = normalizeSitePageData('about', {
+			credits: [
+				{
+					name: 'Helper',
+					role: 'Помощь',
+					userId: 'user-42',
+					links: [{ type: 'telegram', url: 'https://t.me/helper', enabled: true }]
+				}
+			]
+		});
+
+		assert.equal(data.credits?.[0]?.name, 'Helper');
+		assert.equal(data.credits?.[0]?.userId, 'user-42');
+		assert.equal(data.credits?.[0]?.links[0]?.enabled, true);
+		assert.deepEqual(normalizeSitePageData('about', {}).credits, []);
+	});
 	describe('developer account links', () => {
 		it('adds a developer profile from a linked user', () => {
 			const result = setDeveloperAccount([], 'user-1', 'User One');

@@ -19,6 +19,7 @@
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
 	import {
 		Ban,
+		CalendarDays,
 		Code,
 		Crown,
 		ExternalLink,
@@ -776,6 +777,10 @@
 												.join(', ')}
 										{/if}
 									</p>
+									<p class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+										<CalendarDays class="h-3 w-3 shrink-0" />
+										<span>{adminStrings.usersRegisteredPrefix}{formatDate(item.createdAt)}</span>
+									</p>
 									{#if item.role !== 'author'}
 										<p
 											class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground"
@@ -1206,6 +1211,9 @@
 					</p>
 					<p class="truncate text-xs text-muted-foreground">{identityFor(selected)}</p>
 					<p class="truncate font-mono text-[10px] text-muted-foreground">{selected.id}</p>
+					<p class="mt-0.5 text-[10px] text-muted-foreground">
+						{adminStrings.usersRegisteredPrefix}{formatDate(selected.createdAt)}
+					</p>
 				</div>
 			</div>
 

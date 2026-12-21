@@ -111,6 +111,8 @@ export interface SitePageData {
 	authorName?: string;
 	authorLogoUrl?: string;
 	developers?: SitePerson[];
+	/** People we want to thank who are neither authors nor developers. */
+	credits?: SitePerson[];
 	communityLinks?: SiteLink[];
 	benefits?: SiteBenefit[];
 	support?: SiteSupportSettings;

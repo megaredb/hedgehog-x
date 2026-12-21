@@ -166,6 +166,7 @@
 		};
 	});
 	const playbackSource = $derived(isLiveBroadcast ? 'live' : isBroadcast ? 'replay' : 'regular');
+	const hideChapterNavButtons = $derived(Boolean(page.data.hideChapterNavButtons));
 	const isBroadcastPage = $derived(
 		page.url.pathname === '/broadcasts' || page.url.pathname.startsWith('/broadcasts/')
 	);
@@ -629,13 +630,13 @@
 		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-right lg:w-16" />
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 text-center lg:gap-4">
 			{#if !isLiveBroadcast || isBroadcastHost}
-				{#if !isBroadcast}<AudioPlayer.SkipBack />{/if}
+				{#if !isBroadcast && !hideChapterNavButtons}<AudioPlayer.SkipBack />{/if}
 				<AudioPlayer.Rewind />
 			{/if}
 			<AudioPlayer.Play />
 			{#if !isLiveBroadcast || isBroadcastHost}
 				<AudioPlayer.FastForward />
-				{#if !isBroadcast}<AudioPlayer.SkipForward />{/if}
+				{#if !isBroadcast && !hideChapterNavButtons}<AudioPlayer.SkipForward />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
 		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-left lg:w-16" remaining />
@@ -647,7 +648,7 @@
 		class="flex items-center justify-center gap-3 py-1.5 sm:gap-5 max-lg:landscape:gap-2 max-lg:landscape:py-1"
 	>
 		{#if !isLiveBroadcast || isBroadcastHost}
-			{#if !isBroadcast}
+			{#if !isBroadcast && !hideChapterNavButtons}
 				<AudioPlayer.SkipBack
 					class="h-11 w-11 rounded-full max-lg:landscape:h-9 max-lg:landscape:w-9 [&_svg]:size-5"
 				/>
@@ -664,7 +665,7 @@
 			<AudioPlayer.FastForward
 				class="h-12 w-12 rounded-full max-lg:landscape:h-10 max-lg:landscape:w-10 [&_svg]:size-6 max-lg:landscape:[&_svg]:size-5"
 			/>
-			{#if !isBroadcast}
+			{#if !isBroadcast && !hideChapterNavButtons}
 				<AudioPlayer.SkipForward
 					class="h-11 w-11 rounded-full max-lg:landscape:h-9 max-lg:landscape:w-9 [&_svg]:size-5"
 				/>
@@ -723,7 +724,11 @@
 		{:else}
 			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip">
 				<div class="relative w-full">
-					<AudioPlayer.SeekBar class="relative z-80" markers={combinedSeekMarkers} />
+					<!-- The compact mobile bar is display-only: touch seeking lives in the drawer. -->
+					<AudioPlayer.SeekBar
+						class="relative z-80 max-md:pointer-events-none"
+						markers={combinedSeekMarkers}
+					/>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1 -translate-y-1/2 overflow-hidden"
 					>

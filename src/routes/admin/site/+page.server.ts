@@ -109,6 +109,9 @@ export const actions: Actions = {
 				? 'whitelist'
 				: 'all'
 			: current.timecodeSubmissionsAccessMode;
+		const hideChapterNavButtons = form.has('hideChapterNavButtons')
+			? form.get('hideChapterNavButtons') === 'true'
+			: current.hideChapterNavButtons;
 		await saveFeatureSettings({
 			...current,
 			donorsPageEnabled,
@@ -116,19 +119,24 @@ export const actions: Actions = {
 			donorsLeaderboardLimit,
 			offlineWarmAll,
 			timecodeSubmissionsEnabled,
-			timecodeSubmissionsAccessMode
+			timecodeSubmissionsAccessMode,
+			hideChapterNavButtons
 		});
-		const message = form.has('offlineWarmAll')
-			? offlineWarmAll
-				? 'Офлайн-прогрев включён для всех посетителей'
-				: 'Офлайн-прогрев только в установленном PWA'
-			: form.has('timecodeSubmissionsEnabled') || form.has('timecodeSubmissionsAccessMode')
-				? 'Настройки приёма таймкодов сохранены'
-				: donorsPageEnabled
-					? donorsLeaderboardUnlimited
-						? 'Топ донатеров включён без ограничения числа мест'
-						: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
-					: 'Страница топа донатеров скрыта от пользователей';
+		const message = form.has('hideChapterNavButtons')
+			? hideChapterNavButtons
+				? 'Кнопки перехода между главами скрыты в плеере'
+				: 'Кнопки перехода между главами показаны в плеере'
+			: form.has('offlineWarmAll')
+				? offlineWarmAll
+					? 'Офлайн-прогрев включён для всех посетителей'
+					: 'Офлайн-прогрев только в установленном PWA'
+				: form.has('timecodeSubmissionsEnabled') || form.has('timecodeSubmissionsAccessMode')
+					? 'Настройки приёма таймкодов сохранены'
+					: donorsPageEnabled
+						? donorsLeaderboardUnlimited
+							? 'Топ донатеров включён без ограничения числа мест'
+							: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
+						: 'Страница топа донатеров скрыта от пользователей';
 		return { success: true, message };
 	},
 	saveAdSettings: async ({ request, locals }) => {

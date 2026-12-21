@@ -1,8 +1,8 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { publicOrigin } from '$lib/server/public-origin';
 
-export const GET: RequestHandler = ({ url }) => {
-	const origin = publicOrigin(url);
+export const GET: RequestHandler = ({ url, request }) => {
+	const origin = publicOrigin(url, request);
 	return json(
 		{
 			url: origin,

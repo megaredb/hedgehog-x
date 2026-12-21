@@ -14,6 +14,7 @@ import {
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
 import { formatListeningDuration, padDailyBreakdown } from '$lib/analytics/stats';
+import { decimalHours } from '$lib/utils/format';
 import { getRevenueSummary } from '$lib/server/subscriptions/reports';
 import { isAdminRole } from '$lib/server/admin';
 import { resolveUmamiHosts } from '$lib/utils/umami';
@@ -173,7 +174,7 @@ export const load: PageServerLoad = async ({ locals, request, url }) => {
 
 	const totalSeconds = Number(totals?.totalSeconds) || 0;
 	const totalSessions = Number(totals?.totalSessions) || 0;
-	const totalHours = Number((totalSeconds / 3600).toFixed(1));
+	const totalHours = decimalHours(totalSeconds);
 	const uniqueListeners = Number(uniqueListenersCount?.count) || 0;
 	const likes = Number(chapterLikesC?.count ?? 0) + Number(volumeLikesC?.count ?? 0);
 	const formattedTotalTime = formatListeningDuration(totalSeconds).formatted;
@@ -195,7 +196,7 @@ export const load: PageServerLoad = async ({ locals, request, url }) => {
 			coverUrl: b.coverUrl,
 			totalSeconds: secs,
 			sessionsCount: Number(b.sessionsCount) || 0,
-			hours: Number((secs / 3600).toFixed(1)),
+			hours: decimalHours(secs),
 			formattedDuration: formatListeningDuration(secs).formatted
 		};
 	});

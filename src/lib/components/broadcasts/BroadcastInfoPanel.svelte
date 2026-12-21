@@ -97,7 +97,7 @@
 			</p>
 		</div>
 	</div>
-	{#if canManage}
+	{#if canManage && kind !== 'published'}
 		<label
 			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 		>

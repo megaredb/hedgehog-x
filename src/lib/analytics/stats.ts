@@ -1,4 +1,5 @@
 import strings from '$lib/constants/strings';
+import { decimalHours } from '$lib/utils/format';
 
 /**
  * Analytics math, date utilities, and validation helpers.
@@ -252,7 +253,7 @@ export function calculateSummaryMetrics(
 		}
 	}
 
-	const hoursFloat = Number((totalSeconds / 3600).toFixed(1));
+	const hoursFloat = decimalHours(totalSeconds);
 	const formatted = formatListeningDuration(totalSeconds).formatted;
 
 	return {
@@ -314,7 +315,7 @@ export function padDailyBreakdown(
 			date: key,
 			totalSeconds: secs,
 			sessionsCount: item?.sessionsCount ?? 0,
-			hours: Number((secs / 3600).toFixed(1)),
+			hours: decimalHours(secs),
 			minutes: Math.round(secs / 60)
 		});
 	}

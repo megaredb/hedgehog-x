@@ -11,6 +11,7 @@
 	import { tick, untrack } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
+	import ChapterPicker from '$lib/components/broadcasts/ChapterPicker.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
@@ -77,6 +78,9 @@
 	let deleteFormEl = $state<HTMLFormElement | null>(null);
 	let accessStatus = $state<AutosaveStatus>('idle');
 	let formOpen = $state(false);
+	// Bumped whenever the editor resets/switches rows so the stateful chapter
+	// picker remounts from the new `selected` value.
+	let editorInstance = $state(0);
 	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
 	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
 	let broadcastCoverUploads = $state(untrack(() => data.featureSettings.broadcastCoverUploads));
@@ -108,6 +112,7 @@
 	}
 
 	function resetForm() {
+		editorInstance += 1;
 		editingId = null;
 		editingStarted = false;
 		title = '';
@@ -146,6 +151,7 @@
 
 	function editBroadcast(row: PageData['broadcasts'][number]) {
 		guardDirty(() => {
+			editorInstance += 1;
 			editingId = row.id;
 			editingStarted = Boolean(row.startedAt);
 			title = row.title;
@@ -186,6 +192,12 @@
 	const totalViews = $derived(data.broadcasts.reduce((sum, row) => sum + row.views, 0));
 	const totalViewers = $derived(data.broadcasts.reduce((sum, row) => sum + row.uniqueViewers, 0));
 	const totalMessages = $derived(data.broadcasts.reduce((sum, row) => sum + row.messageCount, 0));
+	const formError = $derived.by(() => {
+		const form = page.form;
+		if (!form || typeof form !== 'object' || !('error' in form)) return '';
+		const error = form.error;
+		return typeof error === 'string' ? error : '';
+	});
 	const filteredBroadcasts = $derived(
 		data.broadcasts.filter((row) => {
 			if (activeFilter === 'all') return true;
@@ -439,6 +451,14 @@
 					}}
 					class="space-y-4"
 				>
+					{#if formError}
+						<p
+							class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+							role="alert"
+						>
+							{formError}
+						</p>
+					{/if}
 					<input type="hidden" name="id" value={editingId ?? ''} />
 					<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 					<input type="hidden" name="saveRecording" value={String(saveRecording)} />
@@ -467,23 +487,15 @@
 							/>
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="broadcast-chapter">{adminStrings.broadcastsChapterLabel}</Label>
-							<select
-								id="broadcast-chapter"
-								name="chapterId"
-								bind:value={chapterId}
-								class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
-								required
-							>
-								<option value="">{adminStrings.broadcastsChapterSelect}</option>
-								{#each data.chapters as chapter (chapter.id)}
-									<option value={chapter.id}
-										>{chapter.bookTitle} · {chapter.volumeTitle} · {chapter.title}{chapter.published
-											? ''
-											: adminStrings.broadcastsChapterHiddenSuffix}</option
-									>
-								{/each}
-							</select>
+							<Label>{adminStrings.broadcastsChapterLabel}</Label>
+							{#key editorInstance}
+								<ChapterPicker
+									books={data.library}
+									selected={chapterId || null}
+									selectedVersion="default"
+									onSelect={(id) => (chapterId = id ?? '')}
+								/>
+							{/key}
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
 							<ImageField

@@ -12,7 +12,12 @@
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import ShareModal from '$lib/components/share/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/utils/color';
-	import { formatBytes, formatStatNumber, formatVolumeLabel } from '$lib/utils/format';
+	import {
+		decimalHours,
+		formatBytes,
+		formatStatNumber,
+		formatVolumeLabel
+	} from '$lib/utils/format';
 	import { pluralRu } from '$lib/utils/plural';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/audio-version';
@@ -137,7 +142,7 @@
 		const safe = Math.max(0, Math.floor(seconds));
 		if (safe < 60) return `${Math.floor(safe)} ${strings.volume.statSecShort}`;
 		if (safe < 3600) return `${formatStatNumber(safe / 60)} ${strings.volume.statMinShort}`;
-		const hours = safe / 3600;
+		const hours = decimalHours(safe);
 		return `${compactNumber(hours, full)} ${strings.volume.statHourShort}`;
 	}
 

@@ -249,12 +249,12 @@
 </div>
 
 <style>
-	:global(.admin-root [class*='overflow-x-auto']) {
+	:global(.admin-root [class*='overflow-x-auto']:not(.admin-scrollbar-visible)) {
 		scrollbar-width: none;
 		-ms-overflow-style: none;
 	}
 
-	:global(.admin-root [class*='overflow-x-auto']::-webkit-scrollbar) {
+	:global(.admin-root [class*='overflow-x-auto']:not(.admin-scrollbar-visible)::-webkit-scrollbar) {
 		display: none;
 		height: 0;
 		width: 0;

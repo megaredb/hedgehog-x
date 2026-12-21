@@ -95,6 +95,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 		mediaProxyEnabled: mediaSettings.mediaProxyEnabled,
 		donorsPageEnabled: featureSettings.donorsPageEnabled,
 		offlineWarmAll: featureSettings.offlineWarmAll,
+		hideChapterNavButtons: featureSettings.hideChapterNavButtons,
 		canSubmitTimecodes,
 		uiCookieDomain,
 		uiCookiePrefix,

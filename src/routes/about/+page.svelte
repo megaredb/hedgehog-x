@@ -203,6 +203,67 @@
 		</div>
 	{/if}
 
+	<!-- Credits: people who are neither authors nor developers -->
+	{#if (data.page.data.credits ?? []).some((credit) => credit.enabled)}
+		<div class="space-y-6">
+			<div class="flex items-center gap-2 border-b border-border/40 pb-2">
+				<Heart class="h-5 w-5 text-primary" />
+				<h2 class="text-xl font-bold tracking-tight text-foreground">Благодарности</h2>
+			</div>
+
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+				{#each (data.page.data.credits ?? []).filter((credit) => credit.enabled) as credit, creditIndex (`${credit.name}-${creditIndex}`)}
+					<div
+						class="group relative overflow-hidden rounded-2xl border border-border/50 bg-card p-6 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-md"
+					>
+						<div class="relative z-10 flex items-start gap-4">
+							<Avatar.Root class="h-14 w-14 overflow-hidden border border-border/80 shadow-sm">
+								{#if credit.userId && data.avatars[credit.userId]}
+									<Avatar.Image
+										src={data.avatars[credit.userId]}
+										alt={credit.name}
+										class="h-full w-full object-cover"
+									/>
+								{/if}
+								<Avatar.Fallback class="bg-primary/10 text-base font-extrabold text-primary">
+									{credit.name.charAt(0).toUpperCase()}
+								</Avatar.Fallback>
+							</Avatar.Root>
+							<div class="min-w-0 flex-1 space-y-2">
+								<div>
+									<h3 class="truncate text-lg font-extrabold text-foreground">{credit.name}</h3>
+									{#if credit.role}
+										<p class="text-xs font-medium text-muted-foreground">{credit.role}</p>
+									{/if}
+								</div>
+								{#if credit.description}
+									<p class="text-sm leading-relaxed text-muted-foreground">
+										{credit.description}
+									</p>
+								{/if}
+								{#if credit.links.some((link) => link.enabled !== false)}
+									<div class="flex flex-wrap items-center gap-2">
+										{#each credit.links.filter((link) => link.enabled !== false) as link, linkIndex (`${link.type}-${link.url}-${linkIndex}`)}
+											<a
+												href={link.url}
+												target="_blank"
+												rel="noopener noreferrer"
+												title={link.type}
+												class="flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background transition hover:-translate-y-0.5 hover:bg-muted"
+											>
+												<SocialIcon type={link.type} size={16} />
+											</a>
+										{/each}
+									</div>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
 	<!-- Copyright and page footer -->
 	<div
 		class="flex flex-col items-center justify-between gap-4 border-t border-border/30 pt-8 text-xs text-muted-foreground/80 sm:flex-row"

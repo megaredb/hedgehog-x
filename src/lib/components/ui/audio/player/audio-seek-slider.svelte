@@ -2,6 +2,7 @@
 	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { cn } from '$lib/utils.js';
 	import { strings } from '$lib/constants/strings';
+	import { seekLeftStyle, seekPercentFromClientX } from './audio-seek-geometry.js';
 
 	interface SeekMarker {
 		id: string;
@@ -90,7 +91,7 @@
 			hoveredMarker = null;
 			return;
 		}
-		const percent = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
+		const percent = seekPercentFromClientX(event.clientX, rect);
 		hoverPercent = percent;
 		hoveredMarker =
 			markers.find((marker) => {
@@ -146,7 +147,9 @@
 			{#if marker.endPercent && marker.endPercent > marker.percent}
 				<span
 					class="pointer-events-none absolute inset-y-0 bg-amber-400/50"
-					style="left: {pct(marker.percent)}; width: {pct(marker.endPercent - marker.percent)}"
+					style="left: {seekLeftStyle(marker.percent)}; width: {pct(
+						marker.endPercent - marker.percent
+					)}"
 				></span>
 			{/if}
 			<span
@@ -154,7 +157,7 @@
 					'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
 					markerClass
 				)}
-				style="left: {pct(marker.percent)}"
+				style="left: {seekLeftStyle(marker.percent)}"
 			></span>
 			{#if marker.endPercent}
 				<span
@@ -162,7 +165,7 @@
 						'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
 						markerClass
 					)}
-					style="left: {pct(marker.endPercent)}"
+					style="left: {seekLeftStyle(marker.endPercent)}"
 				></span>
 			{/if}
 		{/each}
@@ -183,7 +186,7 @@
 			isDragging || isHovering ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
 			!isDragging && 'transition-all duration-200'
 		)}
-		style="left: clamp(7px, {pct(value)}, calc(100% - 7px))"
+		style="left: {seekLeftStyle(value)}"
 	></div>
 
 	<input
@@ -194,7 +197,7 @@
 		{value}
 		{disabled}
 		aria-valuenow={value}
-		class="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
+		class="seek-range-input absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
 		oninput={handleInput}
 		onchange={endInteraction}
 		ontouchstart={(e) => {
@@ -219,3 +222,47 @@
 		onpointercancel={endInteraction}
 	/>
 </div>
+
+<style>
+	/*
+	 * The native range stays invisible but drives mouse/touch dragging. Giving its
+	 * thumb the same 14px size as the visual thumb makes the browser map the
+	 * pointer to the same 0–100 travel as `audio-seek-geometry.ts` (7px inset).
+	 */
+	.seek-range-input {
+		-webkit-appearance: none;
+		appearance: none;
+		background: transparent;
+		border: 0;
+		padding: 0;
+		margin: 0;
+	}
+
+	.seek-range-input::-webkit-slider-runnable-track {
+		height: 2px;
+		background: transparent;
+	}
+
+	.seek-range-input::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		appearance: none;
+		width: 14px;
+		height: 14px;
+		border: 0;
+		border-radius: 9999px;
+		background: transparent;
+	}
+
+	.seek-range-input::-moz-range-track {
+		height: 2px;
+		background: transparent;
+	}
+
+	.seek-range-input::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		border: 0;
+		border-radius: 9999px;
+		background: transparent;
+	}
+</style>

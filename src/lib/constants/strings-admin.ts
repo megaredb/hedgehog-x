@@ -639,6 +639,7 @@ export const adminStrings = {
 	usersSelfBadge: '(вы)',
 	usersAdminBadge: 'Админ',
 	usersLoginPrefix: ' · вход: ',
+	usersRegisteredPrefix: 'Дата регистрации: ',
 	usersRevenuePrefix: 'Доход: ',
 	usersLastDonationPrefix: ' · последний ',
 	usersNoDonations: 'Донатов нет',
@@ -865,10 +866,20 @@ export const adminStrings = {
 	contentDeleteChapterFilesLabel: 'Также удалить аудиофайлы главы из R2',
 	contentDeleteChapterFilesDesc: 'Файлы, используемые другими главами, останутся в хранилище.',
 	contentIllustrationsHelp:
-		'Иллюстрации с таймкодом сортируются автоматически. Остальные можно перетаскивать в любое место сетки; порядок также задаётся вручную в карточке иллюстрации.',
+		'Иллюстрации с таймкодом сортируются автоматически. Остальные можно перетаскивать в любое место сетки; порядок также задаётся вручную в карточке иллюстрации. Файлы изображений можно перетащить прямо в галерею.',
 	contentImportR2Btn: 'Импорт изображений',
+	contentIllustrationDropHintSmall:
+		'Перетащите изображения в галерею или вставьте из буфера обмена.',
+	contentIllustrationDropActive: 'Отпустите, чтобы загрузить изображения',
+	contentIllustrationDropFormats: 'PNG, JPEG, WebP, GIF или AVIF · можно несколько файлов',
+	contentIllustrationDropOnlyImages: 'Можно загрузить только изображения.',
+	contentIllustrationDropLimit: (max: number) =>
+		`За один раз можно загрузить не больше ${max} изображений.`,
+	contentIllustrationUploading: 'Загружаем изображения…',
+	contentIllustrationDropAria: 'Загрузить иллюстрации перетаскиванием',
 	contentNoIllustrationsYet: 'Иллюстраций пока нет',
-	contentNoIllustrationsHint: 'Загрузите арт или укажите ссылку на изображение.',
+	contentNoIllustrationsHint:
+		'Загрузите арт, перетащите изображения сюда или укажите ссылку на изображение.',
 	contentIllustrationFallback: 'Иллюстрация',
 	contentDragActionTitle: 'Перетащить',
 	contentAutoByTiming: 'Авто по таймингу',
@@ -956,6 +967,11 @@ export const adminStrings = {
 	siteAdsSelectedBannerAria: 'Включить выбранный баннер',
 	siteAdsSelectBannerHint: 'Добавьте баннер и выберите его — здесь появится визуальный редактор.',
 	siteAdsSidebarNote: 'График и провайдер применяются к блоку, медиа и текст — к баннеру.',
+	sitePlayerTitle: 'Плеер',
+	sitePlayerDesc: 'Настройки отображения глобального аудиоплеера на сайте.',
+	sitePlayerHideChapterNavLabel: 'Скрывать кнопки перехода между главами',
+	sitePlayerHideChapterNavDesc:
+		'Убирает кнопки «Предыдущий» и «Следующий» из шапки плеера и мобильного drawer. Перемотка, автопереход и очередь продолжат работать.',
 	siteOfflineTitle: 'Офлайн-доступ',
 	siteOfflineDesc:
 		'Включено — офлайн-кэш прогревают все посетители сразу при открытии сайта. Выключено — только установленное PWA.',

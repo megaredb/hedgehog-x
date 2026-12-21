@@ -56,6 +56,7 @@
 		Radio,
 		Languages,
 		Link2,
+		ListMusic,
 		Megaphone,
 		MessageCircle,
 		Plus,
@@ -166,6 +167,8 @@
 			null
 	);
 	let offlineWarmAll = $state(untrack(() => data.featureSettings.offlineWarmAll));
+	let hideChapterNavButtons = $state(untrack(() => data.featureSettings.hideChapterNavButtons));
+	let playerSettingsStatus = $state<AutosaveStatus>('idle');
 	let timecodeSubmissionsEnabled = $state(
 		untrack(() => data.featureSettings.timecodeSubmissionsEnabled)
 	);
@@ -269,7 +272,8 @@
 		authorEnabled: initialPages.about.data.authorEnabled !== false,
 		authorName: initialPages.about.data.authorName ?? '',
 		authorLogoUrl: initialPages.about.data.authorLogoUrl ?? '',
-		developers: structuredClone(initialPages.about.data.developers ?? []) as SitePerson[]
+		developers: structuredClone(initialPages.about.data.developers ?? []) as SitePerson[],
+		credits: structuredClone(initialPages.about.data.credits ?? []) as SitePerson[]
 	});
 	let support = $state({
 		title: initialPages.support.title,
@@ -546,6 +550,13 @@
 		];
 	}
 
+	function addCredit() {
+		about.credits = [
+			...about.credits,
+			{ enabled: true, userId: '', name: '', role: '', description: '', links: [] }
+		];
+	}
+
 	function addLink() {
 		community.links = [
 			...community.links,
@@ -612,7 +623,8 @@
 				authorEnabled: about.authorEnabled,
 				authorName: about.authorName,
 				authorLogoUrl: about.authorLogoUrl,
-				developers: about.developers
+				developers: about.developers,
+				credits: about.credits
 			});
 		}
 		if (activePage === 'support') {
@@ -1052,6 +1064,53 @@
 	{/if}
 
 	{#if activePage === 'settings'}
+		<Card class="border-border/60">
+			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
+				<div>
+					<CardTitle class="flex items-center gap-2 text-base">
+						<ListMusic class="h-4 w-4 text-primary" />
+						{adminStrings.sitePlayerTitle}
+					</CardTitle>
+					<CardDescription class="mt-1 text-xs">
+						{adminStrings.sitePlayerDesc}
+					</CardDescription>
+				</div>
+				<AutosaveStatusPill status={playerSettingsStatus} />
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/saveFeatureSettings"
+					use:enhance={autosaveEnhance()}
+					use:autosave={{
+						delay: 700,
+						onStatusChange: (status) => {
+							playerSettingsStatus = status;
+						}
+					}}
+					class="space-y-4"
+				>
+					<input type="hidden" name="hideChapterNavButtons" value={String(hideChapterNavButtons)} />
+					<div
+						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+					>
+						<div>
+							<p class="text-sm font-semibold">
+								{adminStrings.sitePlayerHideChapterNavLabel}
+							</p>
+							<p class="text-xs text-muted-foreground">
+								{adminStrings.sitePlayerHideChapterNavDesc}
+							</p>
+						</div>
+						<Switch
+							bind:checked={hideChapterNavButtons}
+							aria-label={adminStrings.sitePlayerHideChapterNavLabel}
+						/>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+
 		<Card class="border-border/60">
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>
@@ -1513,6 +1572,88 @@
 											</div>
 											<Textarea
 												bind:value={developer.description}
+												placeholder={adminStrings.siteDescPlaceholder}
+												rows={2}
+												maxlength={2000}
+											/>
+										</div>
+									</div>
+								{/each}
+							</div>
+
+							<div class="space-y-3">
+								<div class="flex items-center justify-between gap-3">
+									<div>
+										<p class="flex items-center gap-1.5 text-sm font-semibold">
+											<Heart class="h-4 w-4 text-primary" />
+											Благодарности
+										</p>
+										<p class="text-xs text-muted-foreground">
+											Люди, которым мы хотим сказать спасибо, кроме автора и разработчиков.
+										</p>
+									</div>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										class="gap-1.5"
+										onclick={(event) => {
+											addCredit();
+											touchAutosave(event);
+										}}
+									>
+										<Plus class="h-4 w-4" />
+										{adminStrings.siteAddBtn}
+									</Button>
+								</div>
+								{#each about.credits as credit, index (index)}
+									<div class="rounded-xl border bg-card p-4">
+										<div class="flex items-start gap-3">
+											<div
+												class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-extrabold text-primary"
+											>
+												{credit.name.charAt(0).toUpperCase() || '?'}
+											</div>
+											<div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+												<Input
+													bind:value={credit.name}
+													placeholder={adminStrings.siteNamePlaceholder}
+													maxlength={255}
+												/>
+												<Input
+													bind:value={credit.role}
+													placeholder={adminStrings.siteRolePlaceholder}
+													maxlength={120}
+												/>
+												<Input
+													bind:value={credit.userId}
+													placeholder={adminStrings.siteUserIdOptionalPlaceholder}
+													maxlength={255}
+													class="sm:col-span-2"
+												/>
+											</div>
+											<Switch bind:checked={credit.enabled} aria-label="Показать благодарность" />
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="text-muted-foreground hover:text-destructive"
+												onclick={(event) => {
+													about.credits = about.credits.filter((_, i) => i !== index);
+													touchAutosave(event);
+												}}
+												aria-label="Удалить благодарность"
+											>
+												<Trash2 class="h-4 w-4" />
+											</Button>
+										</div>
+										<div class="mt-3 space-y-3">
+											<div class="space-y-1.5">
+												<Label>{adminStrings.siteSocialLinksLabel}</Label>
+												<SocialLinksEditor bind:links={credit.links} includeGithub />
+											</div>
+											<Textarea
+												bind:value={credit.description}
 												placeholder={adminStrings.siteDescPlaceholder}
 												rows={2}
 												maxlength={2000}

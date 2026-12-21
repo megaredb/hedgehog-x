@@ -63,7 +63,9 @@
 		FolderOpen,
 		GripVertical,
 		Image as ImageIcon,
+		ImagePlus,
 		Layers,
+		Loader2,
 		MessageSquare,
 		Pencil,
 		Play,
@@ -323,6 +325,9 @@
 	let illustrationOrder = $state('[]');
 	let illustrationReorderForm = $state<HTMLFormElement | null>(null);
 	let illustrationGrid = $state<HTMLDivElement | null>(null);
+	const ILLUSTRATION_UPLOAD_LIMIT = 80;
+	let illustrationFileDragActive = $state(false);
+	let illustrationFileDragDepth = 0;
 
 	function startIllustrationDrag(event: DragEvent, illustration: AdminIllustration) {
 		if (illustrationTimingsById.has(illustration.id)) return;
@@ -384,7 +389,7 @@
 	}
 
 	function handleIllustrationDragOver(event: DragEvent) {
-		if (!illustrationDragId) return;
+		if (!illustrationDragId || isIllustrationFileDrag(event)) return;
 		event.preventDefault();
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 		illustrationDropIndex = illustrationDropIndexAt(event.clientX, event.clientY);
@@ -397,6 +402,7 @@
 	}
 
 	async function handleIllustrationDrop(event: DragEvent) {
+		if (isIllustrationFileDrag(event)) return;
 		event.preventDefault();
 		const sourceId = illustrationDragId;
 		const insertAt = illustrationDropIndexAt(event.clientX, event.clientY);
@@ -409,6 +415,50 @@
 		const target = Math.max(0, Math.min(ids.length, from < insertAt ? insertAt - 1 : insertAt));
 		ids.splice(target, 0, sourceId);
 		await submitIllustrationOrder(ids);
+	}
+
+	function isIllustrationFileDrag(event: DragEvent): boolean {
+		const dataTransfer = event.dataTransfer;
+		if (!dataTransfer) return false;
+		const types = Array.from(dataTransfer.types);
+		return (
+			types.includes('Files') ||
+			types.includes('application/x-moz-file') ||
+			dataTransfer.files.length > 0
+		);
+	}
+
+	function resetIllustrationFileDrag() {
+		illustrationFileDragDepth = 0;
+		illustrationFileDragActive = false;
+	}
+
+	function handleIllustrationFileDragEnter(event: DragEvent) {
+		if (!isIllustrationFileDrag(event) || !data.selectedVolume) return;
+		event.preventDefault();
+		illustrationFileDragDepth += 1;
+		illustrationFileDragActive = true;
+	}
+
+	function handleIllustrationFileDragOver(event: DragEvent) {
+		if (!isIllustrationFileDrag(event) || !data.selectedVolume) return;
+		event.preventDefault();
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+		illustrationFileDragActive = true;
+	}
+
+	function handleIllustrationFileDragLeave() {
+		if (!illustrationFileDragActive) return;
+		illustrationFileDragDepth = Math.max(0, illustrationFileDragDepth - 1);
+		if (illustrationFileDragDepth === 0) illustrationFileDragActive = false;
+	}
+
+	function handleIllustrationFileDrop(event: DragEvent) {
+		if (!isIllustrationFileDrag(event) || !data.selectedVolume) return;
+		event.preventDefault();
+		const files = Array.from(event.dataTransfer?.files ?? []);
+		resetIllustrationFileDrag();
+		if (files.length) void uploadIllustrationImageFiles(files);
 	}
 
 	const sortedVolumes = $derived.by(() => {
@@ -517,12 +567,15 @@
 		adminToast.error(message);
 	}
 
-	async function bulkCreateIllustrations(items: Array<{ url: string; caption?: string }>) {
-		if (!items.length || !data.selectedVolume) return false;
+	async function bulkCreateIllustrations(
+		items: Array<{ url: string; caption?: string }>,
+		volumeId: string | null | undefined = data.selectedVolume?.id
+	) {
+		if (!items.length || !volumeId) return false;
 		illustrationBulkSaving = true;
 		try {
 			const body = new URLSearchParams({
-				volumeId: data.selectedVolume.id,
+				volumeId,
 				items: JSON.stringify(items)
 			});
 			const res = await fetch('?/illustrationBulkSave', {
@@ -558,6 +611,58 @@
 		if (files.length) await bulkCreateIllustrations(files.map((file) => ({ url: file.url })));
 	}
 
+	function isIllustrationImageFile(file: File): boolean {
+		return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif)$/i.test(file.name);
+	}
+
+	/**
+	 * Uploads files through the same R2 API used by the import modal and pasted
+	 * images, then appends them to the volume with the bulk-save action.
+	 */
+	async function uploadIllustrationImageFiles(files: File[]) {
+		if (!files.length || activeTab !== 'illustrations' || !data.selectedVolume) return;
+		if (illustrationBulkSaving) return;
+		const volume = data.selectedVolume;
+		const bookId = selectedBook?.id ?? null;
+		const images = files.filter(isIllustrationImageFile);
+		if (!images.length) {
+			notifyError(adminStrings.contentIllustrationDropOnlyImages);
+			return;
+		}
+		const accepted = images.slice(0, ILLUSTRATION_UPLOAD_LIMIT);
+		if (images.length > accepted.length) {
+			notifyError(adminStrings.contentIllustrationDropLimit(ILLUSTRATION_UPLOAD_LIMIT));
+		}
+		illustrationBulkSaving = true;
+		let reportedError = false;
+		try {
+			const uploaded: Array<{ url: string }> = [];
+			for (const file of accepted) {
+				const form = new FormData();
+				form.set('type', 'image');
+				form.set('folder', 'illustrations');
+				if (bookId) form.set('bookId', bookId);
+				form.set('volumeId', volume.id);
+				form.set('file', file);
+				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
+				const payload = await res.json().catch(() => null);
+				if (!res.ok || !payload?.file?.url) {
+					if (!reportedError) {
+						notifyError(payload?.message ?? adminStrings.contentUploadImageError);
+						reportedError = true;
+					}
+					continue;
+				}
+				uploaded.push({ url: payload.file.url });
+			}
+			if (uploaded.length) await bulkCreateIllustrations(uploaded, volume.id);
+		} catch {
+			if (!reportedError) notifyError(adminStrings.contentUploadImageError);
+		} finally {
+			illustrationBulkSaving = false;
+		}
+	}
+
 	async function handleIllustrationPaste(event: ClipboardEvent) {
 		if (activeTab !== 'illustrations' || !data.selectedVolume) return;
 		const target = event.target as HTMLElement | null;
@@ -570,25 +675,7 @@
 		}
 		if (!imageFiles.length) return;
 		event.preventDefault();
-		illustrationBulkSaving = true;
-		try {
-			const uploaded: Array<{ url: string }> = [];
-			for (const file of imageFiles) {
-				const form = new FormData();
-				form.set('type', 'image');
-				form.set('file', file);
-				const res = await fetch('/api/admin/r2/files', { method: 'POST', body: form });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok || !payload?.file?.url) {
-					notifyError(payload?.message ?? adminStrings.contentUploadImageError);
-					return;
-				}
-				uploaded.push({ url: payload.file.url });
-			}
-			await bulkCreateIllustrations(uploaded);
-		} finally {
-			illustrationBulkSaving = false;
-		}
+		await uploadIllustrationImageFiles(imageFiles);
 	}
 
 	$effect(() => {
@@ -1590,7 +1677,10 @@
 							</Button>
 						</div>
 					{:else}
-						<div bind:this={volumeScroller} class="flex gap-2 overflow-x-auto pb-1">
+						<div
+							bind:this={volumeScroller}
+							class="admin-scrollbar-visible flex gap-2 overflow-x-auto pb-2"
+						>
 							{#each sortedVolumes as volume (volume.id)}
 								{@const selected = selectedVolume?.id === volume.id}
 								<button
@@ -2063,7 +2153,17 @@
 									</div>
 								</div>
 								{#if illustrationSubTab === 'gallery'}
-									<div class="flex flex-wrap items-center gap-2">
+									<div class="flex flex-wrap items-center justify-end gap-2">
+										{#if illustrationBulkSaving}
+											<span class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+												<Loader2 class="h-3 w-3 animate-spin" />
+												{adminStrings.contentIllustrationUploading}
+											</span>
+										{:else}
+											<p class="text-[11px] text-muted-foreground">
+												{adminStrings.contentIllustrationDropHintSmall}
+											</p>
+										{/if}
 										<Button
 											size="sm"
 											class="gap-1.5"
@@ -2098,164 +2198,195 @@
 										<input type="hidden" name="volumeId" value={data.selectedVolume?.id ?? ''} />
 										<input type="hidden" name="order" value={illustrationOrder} />
 									</form>
-									{#if data.illustrations.length === 0}
-										<div class="flex flex-col items-center gap-1 py-12 text-center">
-											<ImageIcon class="h-8 w-8 text-muted-foreground" />
-											<p class="text-sm font-medium">{adminStrings.contentNoIllustrationsYet}</p>
-											<p class="text-xs text-muted-foreground">
-												{adminStrings.contentNoIllustrationsHint}
-											</p>
-											<Button
-												size="sm"
-												class="mt-2 gap-1.5"
-												disabled={illustrationBulkSaving}
-												onclick={() => (illustrationBulkPickerOpen = true)}
+									<div
+										class="relative rounded-lg transition {illustrationFileDragActive
+											? 'ring-2 ring-primary ring-offset-2'
+											: ''}"
+										role="region"
+										aria-label={adminStrings.contentIllustrationDropAria}
+										ondragenter={handleIllustrationFileDragEnter}
+										ondragover={handleIllustrationFileDragOver}
+										ondragleave={handleIllustrationFileDragLeave}
+										ondrop={handleIllustrationFileDrop}
+									>
+										{#if illustrationFileDragActive}
+											<div
+												class="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-primary bg-background/85 p-6 text-center backdrop-blur-sm"
 											>
-												<Upload class="h-4 w-4" />
-												{adminStrings.contentImportR2Btn}
-											</Button>
-										</div>
-									{:else}
-										<div
-											bind:this={illustrationGrid}
-											class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
-											role="list"
-											ondragover={handleIllustrationDragOver}
-											ondrop={(event) => void handleIllustrationDrop(event)}
-										>
-											{#each orderedIllustrations as illustration (illustration.id)}
-												{@const timing = illustrationTimingsById.get(illustration.id)}
-												<div
-													role="listitem"
-													aria-label={illustration.caption ||
-														adminStrings.contentIllustrationFallback}
-													data-illustration-id={illustration.id}
-													data-movable={timing ? 'false' : 'true'}
-													class="overflow-hidden rounded-lg border border-border/50 transition {timing
-														? 'border-primary/20'
-														: 'cursor-grab active:cursor-grabbing'} {illustrationDragId ===
-													illustration.id
-														? 'opacity-50'
-														: ''} {!timing &&
-													illustrationDropIndex ===
-														draggableIllustrations.findIndex((item) => item.id === illustration.id)
-														? 'ring-2 ring-primary ring-offset-2'
-														: ''}"
-													draggable={!timing}
-													ondragstart={(event) => startIllustrationDrag(event, illustration)}
-													ondragend={endIllustrationDrag}
+												<ImagePlus class="h-6 w-6 text-primary" />
+												<p class="text-sm font-medium">
+													{adminStrings.contentIllustrationDropActive}
+												</p>
+												<p class="text-xs text-muted-foreground">
+													{adminStrings.contentIllustrationDropFormats}
+												</p>
+											</div>
+										{/if}
+										{#if data.illustrations.length === 0}
+											<div class="flex flex-col items-center gap-1 py-12 text-center">
+												<ImageIcon class="h-8 w-8 text-muted-foreground" />
+												<p class="text-sm font-medium">{adminStrings.contentNoIllustrationsYet}</p>
+												<p class="text-xs text-muted-foreground">
+													{adminStrings.contentNoIllustrationsHint}
+												</p>
+												<Button
+													size="sm"
+													class="mt-2 gap-1.5"
+													disabled={illustrationBulkSaving}
+													onclick={() => (illustrationBulkPickerOpen = true)}
 												>
-													<div class="flex items-center justify-between gap-2 px-2 pt-2">
-														{#if !timing}
-															<!-- A <button> never starts a native HTML5 drag in Chrome, so the
-														grip is a plain element; keyboard users set the order in the dialog. -->
-															<span
-																class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
-																draggable="true"
-																title={adminStrings.contentDragActionTitle}
-																aria-hidden="true"
-																ondragstart={(event) => startIllustrationDrag(event, illustration)}
-																ondragend={endIllustrationDrag}
-															>
-																<GripVertical class="h-3.5 w-3.5" />
-															</span>
-														{:else}
-															<span class="text-[10px] text-muted-foreground"
-																>{adminStrings.contentAutoByTiming}</span
-															>
-														{/if}
-														<span class="font-mono text-[10px] text-muted-foreground"
-															>№ {illustration.sortOrder}</span
-														>
-													</div>
-													<!-- role=button instead of <button>: form controls swallow the native
-												drag, and the card image is the largest grab area. -->
+													<Upload class="h-4 w-4" />
+													{adminStrings.contentImportR2Btn}
+												</Button>
+											</div>
+										{:else}
+											<div
+												bind:this={illustrationGrid}
+												class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+												role="list"
+												ondragover={handleIllustrationDragOver}
+												ondrop={(event) => void handleIllustrationDrop(event)}
+											>
+												{#each orderedIllustrations as illustration (illustration.id)}
+													{@const timing = illustrationTimingsById.get(illustration.id)}
 													<div
-														role="button"
-														tabindex="0"
-														class="block aspect-4/3 w-full cursor-pointer bg-muted"
-														aria-label={adminStrings.contentOpenIllustrationAriaPrefix +
-															(illustration.caption ?? '')}
-														onclick={() =>
-															openMedia(
-																illustration.imageUrl,
-																illustration.caption || adminStrings.contentIllustrationFallback
-															)}
-														onkeydown={(event) => {
-															if (event.key === 'Enter' || event.key === ' ') {
-																event.preventDefault();
+														role="listitem"
+														aria-label={illustration.caption ||
+															adminStrings.contentIllustrationFallback}
+														data-illustration-id={illustration.id}
+														data-movable={timing ? 'false' : 'true'}
+														class="overflow-hidden rounded-lg border border-border/50 transition {timing
+															? 'border-primary/20'
+															: 'cursor-grab active:cursor-grabbing'} {illustrationDragId ===
+														illustration.id
+															? 'opacity-50'
+															: ''} {!timing &&
+														illustrationDropIndex ===
+															draggableIllustrations.findIndex(
+																(item) => item.id === illustration.id
+															)
+															? 'ring-2 ring-primary ring-offset-2'
+															: ''}"
+														draggable={!timing}
+														ondragstart={(event) => startIllustrationDrag(event, illustration)}
+														ondragend={endIllustrationDrag}
+													>
+														<div class="flex items-center justify-between gap-2 px-2 pt-2">
+															{#if !timing}
+																<!-- A <button> never starts a native HTML5 drag in Chrome, so the
+														grip is a plain element; keyboard users set the order in the dialog. -->
+																<span
+																	class="cursor-grab rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
+																	draggable="true"
+																	title={adminStrings.contentDragActionTitle}
+																	aria-hidden="true"
+																	ondragstart={(event) =>
+																		startIllustrationDrag(event, illustration)}
+																	ondragend={endIllustrationDrag}
+																>
+																	<GripVertical class="h-3.5 w-3.5" />
+																</span>
+															{:else}
+																<span class="text-[10px] text-muted-foreground"
+																	>{adminStrings.contentAutoByTiming}</span
+																>
+															{/if}
+															<span class="font-mono text-[10px] text-muted-foreground"
+																>№ {illustration.sortOrder}</span
+															>
+														</div>
+														<!-- role=button instead of <button>: form controls swallow the native
+												drag, and the card image is the largest grab area. -->
+														<div
+															role="button"
+															tabindex="0"
+															class="block aspect-4/3 w-full cursor-pointer bg-muted"
+															aria-label={adminStrings.contentOpenIllustrationAriaPrefix +
+																(illustration.caption ?? '')}
+															onclick={() =>
 																openMedia(
 																	illustration.imageUrl,
 																	illustration.caption || adminStrings.contentIllustrationFallback
-																);
-															}
-														}}
-													>
-														<BlurhashImage
-															src={illustration.imageUrl}
-															alt={illustration.caption ?? adminStrings.contentIllustrationFallback}
-															class="h-full w-full object-cover"
-															loading="lazy"
-															blurhash={illustration.blurhash}
-														/>
-													</div>
-													<div class="space-y-1.5 p-2">
-														<p class="truncate text-xs font-medium">
-															{illustration.caption || adminStrings.contentNoCaption}
-														</p>
-														{#if timing}
-															<p
-																class="truncate text-[10px] text-primary"
-																title={timing.chapterTitle}
-															>
-																{adminStrings.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
-																	timing.showAtSeconds
 																)}
-															</p>
-															<p class="text-[9px] text-muted-foreground">
-																{adminStrings.contentAutoByTiming}
-															</p>
-														{:else}
-															<p class="flex items-center gap-1 text-[10px] text-muted-foreground">
-																<GripVertical class="h-3 w-3" />
-																{adminStrings.contentNoTimecodeDrag}
-															</p>
-														{/if}
-														<div class="flex items-center justify-end gap-0.5">
-															<Button
-																size="icon-xs"
-																variant="ghost"
-																title={strings.common.edit}
-																aria-label={adminStrings.contentEditIllustrationAria}
-																onclick={() => (illustrationDialog = { illustration })}
-															>
-																<Pencil class="h-3 w-3" />
-															</Button>
-															<ConfirmDeleteForm
-																id={illustration.id}
-																action="?/illustrationDelete"
-																title={adminStrings.contentDeleteIllustrationTitle}
-																description={adminStrings.contentDeleteIllustrationDesc}
-																onDeleted={() => handleIllustrationDeleted(illustration.id)}
-																onError={notifyError}
+															onkeydown={(event) => {
+																if (event.key === 'Enter' || event.key === ' ') {
+																	event.preventDefault();
+																	openMedia(
+																		illustration.imageUrl,
+																		illustration.caption || adminStrings.contentIllustrationFallback
+																	);
+																}
+															}}
+														>
+															<BlurhashImage
+																src={illustration.imageUrl}
+																alt={illustration.caption ??
+																	adminStrings.contentIllustrationFallback}
+																class="h-full w-full object-cover"
+																loading="lazy"
+																blurhash={illustration.blurhash}
 															/>
 														</div>
+														<div class="space-y-1.5 p-2">
+															<p class="truncate text-xs font-medium">
+																{illustration.caption || adminStrings.contentNoCaption}
+															</p>
+															{#if timing}
+																<p
+																	class="truncate text-[10px] text-primary"
+																	title={timing.chapterTitle}
+																>
+																	{adminStrings.timingEditorChapterPrefix}{timing.chapterNumber} · {formatDuration(
+																		timing.showAtSeconds
+																	)}
+																</p>
+																<p class="text-[9px] text-muted-foreground">
+																	{adminStrings.contentAutoByTiming}
+																</p>
+															{:else}
+																<p
+																	class="flex items-center gap-1 text-[10px] text-muted-foreground"
+																>
+																	<GripVertical class="h-3 w-3" />
+																	{adminStrings.contentNoTimecodeDrag}
+																</p>
+															{/if}
+															<div class="flex items-center justify-end gap-0.5">
+																<Button
+																	size="icon-xs"
+																	variant="ghost"
+																	title={strings.common.edit}
+																	aria-label={adminStrings.contentEditIllustrationAria}
+																	onclick={() => (illustrationDialog = { illustration })}
+																>
+																	<Pencil class="h-3 w-3" />
+																</Button>
+																<ConfirmDeleteForm
+																	id={illustration.id}
+																	action="?/illustrationDelete"
+																	title={adminStrings.contentDeleteIllustrationTitle}
+																	description={adminStrings.contentDeleteIllustrationDesc}
+																	onDeleted={() => handleIllustrationDeleted(illustration.id)}
+																	onError={notifyError}
+																/>
+															</div>
+														</div>
 													</div>
-												</div>
-											{/each}
-										</div>
-										{#if data.illustrationPagination.total > data.illustrationPagination.pageSize}
-											<div class="mt-4 border-t border-border/50 pt-2">
-												<PaginationBar
-													totalItems={data.illustrationPagination.total}
-													currentPage={data.illustrationPagination.page}
-													pageSize={data.illustrationPagination.pageSize}
-													onPageChange={(nextPage) =>
-														updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
-												/>
+												{/each}
 											</div>
+											{#if data.illustrationPagination.total > data.illustrationPagination.pageSize}
+												<div class="mt-4 border-t border-border/50 pt-2">
+													<PaginationBar
+														totalItems={data.illustrationPagination.total}
+														currentPage={data.illustrationPagination.page}
+														pageSize={data.illustrationPagination.pageSize}
+														onPageChange={(nextPage) =>
+															updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
+													/>
+												</div>
+											{/if}
 										{/if}
-									{/if}
+									</div>
 								{/if}
 							</CardContent>
 						</Card>
@@ -2366,3 +2497,34 @@
 {/if}
 
 <MediaLightbox bind:open={mediaOpen} src={mediaSrc} title={mediaTitle} kind={mediaKind} />
+
+<style>
+	/* The admin layout hides horizontal scrollbars by default; the volume strip opts
+	   back in so long book lists remain scrollable with a visible thumb. */
+	@supports not selector(::-webkit-scrollbar) {
+		:global(.admin-root .admin-scrollbar-visible) {
+			scrollbar-width: thin;
+			scrollbar-color: color-mix(in oklch, var(--color-muted-foreground) 40%, transparent)
+				transparent;
+		}
+	}
+
+	:global(.admin-root .admin-scrollbar-visible::-webkit-scrollbar) {
+		display: block;
+		height: 8px;
+	}
+
+	:global(.admin-root .admin-scrollbar-visible::-webkit-scrollbar-track) {
+		border-radius: 9999px;
+		background: color-mix(in oklch, var(--muted) 60%, transparent);
+	}
+
+	:global(.admin-root .admin-scrollbar-visible::-webkit-scrollbar-thumb) {
+		border-radius: 9999px;
+		background: color-mix(in oklch, var(--color-muted-foreground) 40%, transparent);
+	}
+
+	:global(.admin-root .admin-scrollbar-visible::-webkit-scrollbar-thumb:hover) {
+		background: color-mix(in oklch, var(--color-muted-foreground) 60%, transparent);
+	}
+</style>

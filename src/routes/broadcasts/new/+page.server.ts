@@ -109,8 +109,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const featureSettings = await loadFeatureSettings();
 	const uploadSettings = await loadUploadSettings();
 	const coverMap = new Map<string, string>();
+	const bookTitles = new Map(bookRows.map((book) => [book.id, book.title]));
 	for (const book of bookRows) if (book.coverUrl) coverMap.set(book.coverUrl, book.title);
-	for (const volume of volumeRows) if (volume.coverUrl) coverMap.set(volume.coverUrl, volume.title);
+	for (const volume of volumeRows) {
+		if (!volume.coverUrl) continue;
+		const bookTitle = bookTitles.get(volume.bookId);
+		coverMap.set(volume.coverUrl, bookTitle ? `${bookTitle} · ${volume.title}` : volume.title);
+	}
 	const coverOptions = [...coverMap.entries()].map(([url, label]) => ({ url, label }));
 
 	const editId = url.searchParams.get('edit');
@@ -357,6 +362,7 @@ export const actions: Actions = {
 		const settings = await loadFeatureSettings();
 		const coverFile = form.get('coverFile');
 		const selectedCover = text(form, 'coverUrl', 1024);
+		const removeCover = form.get('removeCover') === 'true';
 		if (coverFile instanceof File && coverFile.size > 0) {
 			if (!settings.broadcastCoverUploads) {
 				return fail(400, {
@@ -380,6 +386,11 @@ export const actions: Actions = {
 					error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
 				});
 			}
+		} else if (removeCover) {
+			// Explicit "Без обложки" in the cover gallery; previously an empty value
+			// silently kept the old cover when editing.
+			coverUrl = null;
+			coverBlurhash = null;
 		} else if (selectedCover && selectedCover !== existing.coverUrl) {
 			const allowed = await loadAllowedCovers();
 			if (!allowed.has(selectedCover)) {

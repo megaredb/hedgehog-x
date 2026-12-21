@@ -44,6 +44,20 @@
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
 
+	function formatRegisteredAt(value: string | null | undefined): string {
+		if (!value) return '—';
+		const date = new Date(value);
+		if (Number.isNaN(date.getTime())) return '—';
+		return date
+			.toLocaleDateString('ru-RU', {
+				day: 'numeric',
+				month: 'long',
+				year: 'numeric',
+				timeZone: 'Europe/Moscow'
+			})
+			.replace(/\s*г\.$/, '');
+	}
+
 	let showInDonorsList = $derived(data.donorPrivacy?.showInDonorsList ?? true);
 	let showDonationAmount = $derived(data.donorPrivacy?.showDonationAmount ?? false);
 	let savingPrivacy = $state(false);
@@ -371,6 +385,18 @@
 							{strings.profile.userIdLabel}
 						</dt>
 						<dd class="mt-1 font-mono text-xs break-all text-foreground">{session.user.id}</dd>
+					</div>
+					<div class="rounded-lg bg-muted/40 p-3">
+						<dt class="text-xs tracking-wide text-muted-foreground uppercase">
+							{strings.profile.registeredAtLabel}
+						</dt>
+						<dd class="mt-1 text-foreground">
+							{#if data.registeredAt}
+								<time datetime={data.registeredAt}>{formatRegisteredAt(data.registeredAt)}</time>
+							{:else}
+								—
+							{/if}
+						</dd>
 					</div>
 				</dl>
 			</section>
