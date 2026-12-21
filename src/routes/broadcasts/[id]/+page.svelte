@@ -65,6 +65,7 @@
 	const canZoom = $derived(vm.canZoom);
 	const isHost = $derived(vm.isHost);
 	const canManage = $derived(vm.canManage);
+	const programCanSwitch = $derived(canManage && Boolean(broadcast.hostUserId) && kind === 'live');
 	const displayedBookmarks = $derived(vm.displayedBookmarks);
 	const forcedImage = $derived(vm.forcedImage);
 	const visibleMessages = $derived(vm.visibleMessages);
@@ -327,6 +328,10 @@
 					slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
 					{mutedUsers}
 					bind:chatByRecording={vm.chatByRecording}
+					programItems={broadcast.items}
+					programCurrentItemId={broadcast.currentItemId}
+					programDurationSeconds={broadcast.programDurationSeconds}
+					{programCanSwitch}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
 						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
@@ -335,6 +340,7 @@
 					onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
+					onSwitchProgramItem={vm.hostSwitchItem}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<BroadcastBookmarksPanel

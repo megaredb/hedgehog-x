@@ -15,6 +15,7 @@
 			chapterTitle: string;
 			hostName: string | null;
 			durationSeconds: number;
+			programDurationSeconds?: number;
 		};
 		kind: string;
 	}
@@ -53,7 +54,7 @@
 							: strings.broadcasts.statusReplayShort}
 				</span>
 				<span class="rounded-full bg-black/60 px-2 py-0.5 text-[9px] text-white">
-					{formatDuration(broadcast.durationSeconds)}
+					{formatDuration(broadcast.programDurationSeconds ?? broadcast.durationSeconds)}
 				</span>
 			</div>
 		</div>

@@ -4,12 +4,14 @@
 		CHAT_SLOW_MODE_OPTIONS,
 		isProtectedFromMute,
 		type BroadcastChatMuteEntry,
+		type BroadcastPlaylistItem,
 		type ChatSlowModeSeconds,
 		type MuteDurationMinutes
 	} from '$lib/broadcasts/domain';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
+	import BroadcastProgramPanel from './BroadcastProgramPanel.svelte';
 
 	interface Participant {
 		id: string;
@@ -30,12 +32,17 @@
 		slowModeSeconds?: number;
 		mutedUsers?: BroadcastChatMuteEntry[];
 		chatByRecording?: boolean;
+		programItems?: BroadcastPlaylistItem[];
+		programCurrentItemId?: string | null;
+		programDurationSeconds?: number;
+		programCanSwitch?: boolean;
 		className?: string;
 		onSetChat: (enabled: boolean) => void;
 		onSetSlowMode?: (seconds: ChatSlowModeSeconds) => void;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
+		onSwitchProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
 	}
 
 	let {
@@ -50,12 +57,17 @@
 		slowModeSeconds = 0,
 		mutedUsers = [],
 		chatByRecording = $bindable(false),
+		programItems = [],
+		programCurrentItemId = null,
+		programDurationSeconds = 0,
+		programCanSwitch = false,
 		className = '',
 		onSetChat,
 		onSetSlowMode,
 		onMuteUser,
 		onUnmuteUser,
-		onEndBroadcast
+		onEndBroadcast,
+		onSwitchProgramItem
 	}: Props = $props();
 
 	let mutePickerUserId = $state<string | null>(null);
@@ -73,6 +85,16 @@
 
 <div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 {className}">
 	<h2 class="text-sm font-bold">{strings.broadcasts.infoHeading}</h2>
+	<div class="mt-3">
+		<BroadcastProgramPanel
+			items={programItems}
+			currentItemId={programCurrentItemId}
+			{programDurationSeconds}
+			{kind}
+			canSwitch={programCanSwitch}
+			onSwitch={onSwitchProgramItem}
+		/>
+	</div>
 	<div class="mt-3 grid grid-cols-2 gap-2">
 		<div class="rounded-xl border border-border/50 bg-muted/30 p-3">
 			<p class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">

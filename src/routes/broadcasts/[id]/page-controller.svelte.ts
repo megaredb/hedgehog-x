@@ -5,9 +5,9 @@ import { page } from '$app/state';
 import { formatLocalDateTime } from '$lib/utils/time';
 import { strings } from '$lib/constants/strings';
 import { audioStore } from '$lib/audio-store.svelte';
-import { htmlAudio } from '$lib/html-audio.js';
+import { htmlAudio, type Track } from '$lib/html-audio.js';
 import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
-import { audioVersionKey } from '$lib/audio-version';
+import { audioVersionKey, normalizeVersionId } from '$lib/audio-version';
 import { db } from '$lib/client/db';
 import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 import { saveBroadcastChat } from '$lib/client/broadcast-chat';
@@ -30,11 +30,13 @@ import type {
 	BroadcastChatMessage,
 	BroadcastChatMuteEntry,
 	BroadcastPinnedMessage,
+	BroadcastState,
 	ChatSlowModeSeconds,
 	MuteDurationMinutes,
 	MyBroadcastMute
 } from '$lib/broadcasts/domain';
 import { linkFromText } from '$lib/broadcasts/chat-view';
+import { broadcastProgramTime, resolveOfficialBroadcastPosition } from '$lib/broadcasts/domain';
 import type { PageData } from './$types';
 
 export function useBroadcastPage(getData: () => PageData) {
@@ -328,24 +330,30 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
 	}
 
+	function computeLiveOffset(state: BroadcastState, skewMs: number, atMs: number): number {
+		if (state.playbackPositionSeconds != null && state.playbackUpdatedAt) {
+			const base = Math.max(0, state.playbackPositionSeconds);
+			const elapsed = state.playbackPlaying
+				? Math.max(0, (atMs - skewMs - new Date(state.playbackUpdatedAt).getTime()) / 1000)
+				: 0;
+			return Math.max(0, Math.min(base + elapsed, state.durationSeconds));
+		}
+		if (!state.startedAt) return 0;
+		if (!state.hostUserId && state.items.length > 0) {
+			const programSeconds = broadcastProgramTime(state.startedAt, atMs - skewMs) ?? 0;
+			const position = resolveOfficialBroadcastPosition(state.items, programSeconds);
+			return position ? position.audioPositionSeconds : state.durationSeconds;
+		}
+		const expected = (atMs - skewMs - new Date(state.startedAt).getTime()) / 1000;
+		return Math.max(0, Math.min(expected, state.durationSeconds));
+	}
+
 	const currentTime = $derived(audioStore.currentTime);
 	const isCurrentBroadcast = $derived(audioStore.currentTrack?.broadcastId === broadcast.id);
 	const liveOffset = $derived.by(() => {
 		void currentTime;
 		void serverNow;
-		if (broadcast.playbackPositionSeconds != null && broadcast.playbackUpdatedAt) {
-			const base = Math.max(0, broadcast.playbackPositionSeconds);
-			const elapsed = broadcast.playbackPlaying
-				? Math.max(
-						0,
-						(Date.now() - clockSkew - new Date(broadcast.playbackUpdatedAt).getTime()) / 1000
-					)
-				: 0;
-			return Math.max(0, Math.min(base + elapsed, broadcast.durationSeconds));
-		}
-		if (!broadcast.startedAt) return 0;
-		const expected = (Date.now() - clockSkew - new Date(broadcast.startedAt).getTime()) / 1000;
-		return Math.max(0, Math.min(expected, broadcast.durationSeconds));
+		return computeLiveOffset(broadcast, clockSkew, Date.now());
 	});
 	const CHAT_EARLY_OPEN_MS = 60 * 60 * 1000;
 	const timeUntilStart = $derived.by(() => {
@@ -543,6 +551,18 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (Math.abs(current - targetOffset) > 2) {
 			audioStore.seek(targetOffset, false);
 		}
+	});
+
+	$effect(() => {
+		const pending = pendingLiveSeek;
+		if (!pending) return;
+		if (kind !== 'live' || pending.broadcastId !== broadcast.id) {
+			pendingLiveSeek = null;
+			return;
+		}
+		if (!loadedBroadcastItemMatches() || audioStore.isLoading) return;
+		audioStore.seek(computeLiveOffset(broadcast, clockSkew, Date.now()), false);
+		pendingLiveSeek = null;
 	});
 
 	$effect(() => {
@@ -1202,67 +1222,101 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 	}
 
-	function startListening() {
+	let pendingLiveSeek: { broadcastId: string } | null = $state(null);
+
+	function loadedBroadcastItemMatches(state: BroadcastState = broadcast): boolean {
+		const track = audioStore.currentTrack;
+		if (!track || track.broadcastId !== state.id) return false;
+		if (String(track.id ?? '') !== state.chapterId) return false;
+		if (normalizeVersionId(track.versionId) !== normalizeVersionId(state.versionId || 'default')) {
+			return false;
+		}
+		const trackItemId = typeof track.broadcastItemId === 'string' ? track.broadcastItemId : null;
+		return trackItemId === (state.currentItemId ?? null);
+	}
+
+	function buildBroadcastTrack(offsetOverride?: number): Track {
 		const requested = Number(page.url.searchParams.get('t') ?? 0);
 		const savedOffset = replayResumeOffset(data.savedProgress, broadcast.durationSeconds);
 		const offset =
-			kind === 'live'
+			offsetOverride ??
+			(kind === 'live'
 				? liveOffset
 				: Number.isFinite(requested) && requested > 0
 					? Math.min(requested, broadcast.durationSeconds)
-					: savedOffset;
+					: savedOffset);
 		const parsedPlaybackUpdatedAt = broadcast.playbackUpdatedAt
 			? new Date(broadcast.playbackUpdatedAt).getTime()
 			: null;
-		audioStore.setQueueAndPlay(
-			[
-				{
-					id: broadcast.chapterId,
-					url: broadcast.audioUrl,
-					title: broadcast.title,
-					album: broadcast.chapterTitle,
-					artist: broadcast.bookTitle,
-					bookId: broadcast.bookId,
-					volumeId: broadcast.volumeId,
-					versionId: broadcast.versionId || 'default',
-					duration: broadcast.durationSeconds,
-					startTime: offset > 0 ? offset : kind === 'live' ? 0.001 : undefined,
-					broadcastId: broadcast.id,
-					broadcastHref: '/broadcasts/' + broadcast.id,
-					broadcastTitle: broadcast.title,
-					broadcastBookTitle: broadcast.bookTitle,
-					broadcastVolumeTitle: broadcast.volumeTitle,
-					broadcastCoverUrl: broadcast.coverUrl,
-					broadcastLive: kind === 'live',
-					broadcastHost: isHost,
-					broadcastBookmarks: liveHostBookmarks,
-					broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
-					broadcastSpoilersHidden: timingIllustrations,
-					broadcastStartedAt: broadcast.startedAt
-						? new Date(broadcast.startedAt).getTime()
-						: undefined,
-					broadcastPlaybackPosition:
-						broadcast.playbackPositionSeconds != null &&
-						Number.isFinite(broadcast.playbackPositionSeconds)
-							? broadcast.playbackPositionSeconds
-							: null,
-					broadcastPlaybackUpdatedAt:
-						parsedPlaybackUpdatedAt != null && Number.isFinite(parsedPlaybackUpdatedAt)
-							? parsedPlaybackUpdatedAt
-							: null,
-					broadcastPlaybackPlaying: Boolean(broadcast.playbackPlaying),
-					clockSkewMs: kind === 'live' ? clockSkew : undefined,
-					illustrationTimes: data.images.map((image) => image.showAtSeconds),
-					illustrations: data.images.map((image) => ({
-						id: image.id,
-						imageUrl: image.imageUrl,
-						showAtSeconds: image.showAtSeconds
-					})),
-					artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp'
-				}
-			],
-			0
-		);
+		return {
+			id: broadcast.chapterId,
+			url: broadcast.audioUrl,
+			title: broadcast.title,
+			album: broadcast.chapterTitle,
+			artist: broadcast.bookTitle,
+			bookId: broadcast.bookId,
+			volumeId: broadcast.volumeId,
+			versionId: broadcast.versionId || 'default',
+			duration: broadcast.durationSeconds,
+			startTime: offset > 0 ? offset : kind === 'live' ? 0.001 : undefined,
+			broadcastId: broadcast.id,
+			broadcastItemId: broadcast.currentItemId ?? null,
+			broadcastHref: '/broadcasts/' + broadcast.id,
+			broadcastTitle: broadcast.title,
+			broadcastBookTitle: broadcast.bookTitle,
+			broadcastVolumeTitle: broadcast.volumeTitle,
+			broadcastCoverUrl: broadcast.coverUrl,
+			broadcastLive: kind === 'live',
+			broadcastHost: isHost,
+			broadcastBookmarks: liveHostBookmarks,
+			broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
+			broadcastSpoilersHidden: timingIllustrations,
+			broadcastStartedAt: broadcast.startedAt ? new Date(broadcast.startedAt).getTime() : undefined,
+			broadcastPlaybackPosition:
+				broadcast.playbackPositionSeconds != null &&
+				Number.isFinite(broadcast.playbackPositionSeconds)
+					? broadcast.playbackPositionSeconds
+					: null,
+			broadcastPlaybackUpdatedAt:
+				parsedPlaybackUpdatedAt != null && Number.isFinite(parsedPlaybackUpdatedAt)
+					? parsedPlaybackUpdatedAt
+					: null,
+			broadcastPlaybackPlaying: Boolean(broadcast.playbackPlaying),
+			clockSkewMs: kind === 'live' ? clockSkew : undefined,
+			illustrationTimes: data.images.map((image) => image.showAtSeconds),
+			illustrations: data.images.map((image) => ({
+				id: image.id,
+				imageUrl: image.imageUrl,
+				showAtSeconds: image.showAtSeconds
+			})),
+			artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp'
+		};
+	}
+
+	function startListening() {
+		audioStore.setQueueAndPlay([buildBroadcastTrack()], 0);
+		if (kind === 'live') pendingLiveSeek = { broadcastId: broadcast.id };
+	}
+
+	function syncLiveAudioToCurrentItem(
+		options: { forcePlay?: boolean; startIfMissing?: boolean } = {}
+	): boolean {
+		if (kind !== 'live' || !broadcast.audioUrl) return false;
+		const track = audioStore.currentTrack;
+		const hasBroadcastTrack = Boolean(track && track.broadcastId === broadcast.id);
+		if (!hasBroadcastTrack && !options.startIfMissing) return false;
+		if (hasBroadcastTrack && loadedBroadcastItemMatches()) return false;
+		const shouldPlay = options.forcePlay ?? audioStore.isPlaying;
+		const offset = computeLiveOffset(broadcast, clockSkew, Date.now());
+		const nextTrack = buildBroadcastTrack(offset);
+		if (shouldPlay) {
+			audioStore.setQueueAndPlay([nextTrack], 0);
+		} else {
+			audioStore.isLoading = true;
+			audioStore.setQueue([nextTrack], 0);
+		}
+		pendingLiveSeek = { broadcastId: broadcast.id };
+		return true;
 	}
 
 	let hostPlaybackEpoch = 0;
@@ -1290,7 +1344,12 @@ export function useBroadcastPage(getData: () => PageData) {
 			const payload = await res.json();
 			if (signal.aborted || broadcast.id !== broadcastId) return;
 			updateClock(payload.serverNow);
-			if (isHost && playbackEpoch !== hostPlaybackEpoch) {
+			const previousCurrentItemId = broadcast.currentItemId;
+			if (
+				isHost &&
+				playbackEpoch !== hostPlaybackEpoch &&
+				payload.broadcast.currentItemId === previousCurrentItemId
+			) {
 				broadcast = {
 					...payload.broadcast,
 					playbackPositionSeconds: broadcast.playbackPositionSeconds,
@@ -1301,6 +1360,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				broadcast = payload.broadcast;
 			}
 			kind = payload.broadcast.kind;
+			const switchedLiveItem = syncLiveAudioToCurrentItem();
 			listeners = payload.listeners;
 			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
 				bookmarksFetchedAt = Date.now();
@@ -1362,7 +1422,13 @@ export function useBroadcastPage(getData: () => PageData) {
 			) {
 				audioStore.pause();
 			}
-			if (!isHost && kind === 'live' && isCurrentBroadcast && audioStore.isPlaying) {
+			if (
+				!switchedLiveItem &&
+				!isHost &&
+				kind === 'live' &&
+				isCurrentBroadcast &&
+				audioStore.isPlaying
+			) {
 				const drift = currentTime - liveOffset;
 				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
 			}
@@ -1458,6 +1524,18 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function hostEndBroadcast() {
 		await hostAction('end');
+	}
+
+	async function hostSwitchItem(itemId: string): Promise<boolean> {
+		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		const ok = await hostAction('switchItem', {
+			itemId,
+			positionSeconds: 0,
+			playing: true
+		});
+		if (!ok) return false;
+		syncLiveAudioToCurrentItem({ forcePlay: true, startIfMissing: true });
+		return true;
 	}
 
 	async function deleteChatMessage(messageId: string) {
@@ -1692,6 +1770,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				showLinkHint = false;
 				mentionTags = [];
 				initialLiveSyncedForId = null;
+				pendingLiveSeek = null;
 				hostPlaybackEpoch = 0;
 				closeChatOverlays();
 			}
@@ -2271,6 +2350,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		openChatImageLightbox,
 		hostStartBroadcast,
 		hostEndBroadcast,
+		hostSwitchItem,
 		deleteChatMessage,
 		heartbeat,
 		sendMessage,
