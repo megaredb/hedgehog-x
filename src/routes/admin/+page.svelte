@@ -9,6 +9,7 @@
 		CardContent
 	} from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
+	import OnlineCard from '$lib/components/admin/OnlineCard.svelte';
 	import { strings } from '$lib/constants/strings';
 	import adminStrings from '$lib/constants/strings-admin';
 	import {
@@ -94,6 +95,8 @@
 			{adminStrings.overviewSubtitle}
 		</p>
 	</div>
+
+	<OnlineCard initial={data.online} />
 
 	<!-- Stats Grid -->
 	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

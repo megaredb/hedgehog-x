@@ -23,6 +23,7 @@ export interface OfflineVolume {
 	coverUrl: string;
 	blurhash?: string | null;
 	status?: string | null;
+	published?: boolean;
 	likesCount: number;
 }
 export interface OfflineChapter {

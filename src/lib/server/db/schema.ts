@@ -86,6 +86,7 @@ export const volumes = pgTable(
 		coverHeight: integer('cover_height'),
 		blurhash: varchar('blurhash', { length: 100 }),
 		status: varchar('status', { length: 50 }).default('ongoing'),
+		published: boolean('published').notNull().default(true),
 		createdAt: timestamp('created_at').defaultNow(),
 		updatedAt: timestamp('updated_at')
 			.defaultNow()
@@ -692,6 +693,19 @@ export const dailyListeningStatsRelations = relations(dailyListeningStats, ({ on
 		references: [chapters.id]
 	})
 }));
+
+/** One row per authenticated user per Moscow calendar day they visited the site. */
+export const userVisitDays = pgTable(
+	'user_visit_days',
+	{
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		date: varchar('date', { length: 10 }).notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.date] }), index('user_visit_days_date_idx').on(t.date)]
+);
 
 export const subscriptions = pgTable(
 	'subscriptions',

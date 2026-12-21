@@ -124,6 +124,10 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 - Auth: `user/session/account/verification`; роли `user|admin|author`.
 - `chapters.published` — публичная видимость; по умолчанию false, seed и старт
   эфира выставляют true. API/SSR отдают только опубликованные.
+- `volumes.published` — видимость тома; по умолчанию true (миграция 0057),
+  новый том из админки создаётся `false`. Публичные API/SSR/каталог,
+  sitemap, офлайн-манифест и API по главам учитывают флаг; admin/author
+  могут открыть прямой URL черновика.
 - ID — строки; закладки/сессии/трансляции — UUID. Полная схема — PROJECT_MAP §8.
 
 ### 4.2. API-стиль
@@ -456,13 +460,23 @@ manual_expires_at > now || telegram.active || discord.active)`.
   revenue/donations из
   `donation_ledger` (всего/30 дней/донатеры/последние).
 - Umami опционален.
+- Стрики в профиле: посещения — distinct `user_visit_days` (layout пишет день
+  захода авторизованного пользователя по Москве, idempotent upsert); главы —
+  distinct `date` из `daily_listening_stats`. Текущий стрик жив, если последний
+  активный день сегодня/вчера; хранится самый длинный стрик и его период.
+- Онлайн: in-memory presence (TTL 30с, heartbeat 20с с страницы/плеера,
+  poll админки 15с). Идентификатор — `locals.user.id` или HttpOnly-cookie
+  `hedgehog_presence_id` + clientId вкладки; трек `{title,kind,isPlaying}`.
+  `GET /api/presence` только admin/author: summary и зарегистрированные online;
+  админ-фильтр `?online=1`; присутствие не переживает рестарт/неделится между
+  инстансами.
 
 ## 9. Админка
 
 - `/admin` — counts + активные подписчики + recent books; «Аудио глав» =
   `chapters` + `chapter_audio_versions` (текущие и архивные озвучки), лайки =
   `chapter_likes` + `volume_likes`.
-- `/admin/content` — книги/тома/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
+- `/admin/content` — книги/тома (свичер `published`)/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
   URL хранит выбранные книгу/том/таб, поиск и сортировки;
@@ -608,6 +622,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.
 6. `broadcast_illustrations` и `chapter_illustrations` — legacy, данные перенесены в `chapter_moments`.
 7. `chapters.published` default false; забытая публикация скрывает главу.
+   `volumes.published` default true в схеме, новый том из формы — `false`;
+   неопубликованный том скрыт из публичных API/SSR/каталога/sitemap/манифеста.
 8. OPFS и CacheStorage привязаны браузером к origin (отдельно для Main и RU);
    имена версий в OPFS кодируются, старый default сохранён.
 9. Закладка сохраняет клиентский UUID и перегенерируется сервером только при

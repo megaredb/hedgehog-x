@@ -12,6 +12,7 @@ import { user as userTable } from '$lib/server/db/auth.schema';
 import { count, desc } from 'drizzle-orm';
 import { countActiveSubscribers } from '$lib/server/subscriptions/reports';
 import { isAdminRole } from '$lib/server/admin';
+import { getPresenceSummary } from '$lib/server/presence';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
@@ -32,6 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 				users: 0,
 				subscribers: 0
 			},
+			online: getPresenceSummary(),
 			recentBooks: []
 		};
 	}
@@ -72,6 +74,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			users: usersC?.count ?? 0,
 			subscribers
 		},
+		online: getPresenceSummary(),
 		recentBooks
 	};
 };

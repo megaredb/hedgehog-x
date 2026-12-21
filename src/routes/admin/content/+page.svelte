@@ -1816,6 +1816,9 @@
 										{/if}
 									</h2>
 									<div class="mt-2 flex flex-wrap items-center gap-1.5">
+										{#if !selectedVolume.published}
+											<Badge variant="secondary">{adminStrings.volumeDraftBadge}</Badge>
+										{/if}
 										<Badge variant={statusVariant(selectedVolume.status)}>
 											{statusLabel(selectedVolume.status)}
 										</Badge>

@@ -30,6 +30,10 @@
 	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import {
+		startPresenceHeartbeat,
+		type PresenceHeartbeatHandle
+	} from '$lib/client/presence-heartbeat';
+	import {
 		AUTH_PAGE_CACHE,
 		cachePage,
 		cachePageData,
@@ -56,6 +60,7 @@
 	let updateFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 	let GlobalPlayer = $state<Component | null>(null);
 	let playerImportStarted = false;
+	let presenceHeartbeat: PresenceHeartbeatHandle | null = null;
 
 	$effect(() => {
 		if (playerImportStarted) return;
@@ -541,6 +546,31 @@
 				keepalive: true
 			}).catch(() => {});
 		};
+	});
+
+	// Page/player presence for the admin online card. Heartbeats run while the tab
+	// is visible or audio is playing; idle hidden tabs expire by the server TTL.
+	$effect(() => {
+		if (!browser) return;
+		const heartbeat = startPresenceHeartbeat({
+			getTrack: () => audioStore.currentTrack,
+			getIsPlaying: () => audioStore.isPlaying,
+			isBlocked: () => forceOffline.enabled
+		});
+		presenceHeartbeat = heartbeat;
+		return () => {
+			heartbeat.stop();
+			if (presenceHeartbeat === heartbeat) presenceHeartbeat = null;
+		};
+	});
+
+	$effect(() => {
+		if (!browser) return;
+		// A new chapter/track or pause/play sends the full state right away instead
+		// of waiting for the next heartbeat tick.
+		void audioStore.currentTrack;
+		void audioStore.isPlaying;
+		untrack(() => presenceHeartbeat?.notify());
 	});
 
 	// Load server-side personal data as soon as a user signs in, regardless of

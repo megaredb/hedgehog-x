@@ -60,6 +60,7 @@ import {
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
+import { getPresenceSummary, getRegisteredPresence } from '$lib/server/presence';
 
 const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
@@ -104,6 +105,11 @@ function buildIdentity(userId: string, accounts: AccountIdentity[]): UserIdentit
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
+
+	const onlineOnly = url.searchParams.get('online') === '1';
+	const onlineSummary = getPresenceSummary();
+	const onlineUsers = getRegisteredPresence();
+	const onlineUserIds = Object.keys(onlineUsers);
 
 	const q = (url.searchParams.get('q') ?? '').trim();
 	const requestedRole = url.searchParams.get('role') ?? 'all';
@@ -159,6 +165,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					.where(and(eq(account.userId, user.id), eq(account.providerId, provider)))
 			)
 		);
+	}
+	if (onlineOnly) {
+		// Presence is in-memory, so the online set is resolved first and applied
+		// to the SQL query to keep pagination and counts exact.
+		baseConditions.push(onlineUserIds.length ? inArray(user.id, onlineUserIds) : sql`false`);
 	}
 	const baseWhere = baseConditions.length ? and(...baseConditions) : undefined;
 
@@ -404,8 +415,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			pageSize,
 			totalItems: filteredTotalCount
 		},
+		online: onlineSummary,
+		onlineUsers,
 		providers,
-		filters: { q, role, provider, sort, subscription: subscriptionFilter },
+		filters: { q, role, provider, sort, subscription: subscriptionFilter, online: onlineOnly },
 		currentUserId: locals.user?.id ?? '',
 		currentUserRole: locals.user?.role ?? 'user',
 		subscriptionCounts: { active, boosty, expiring, lifetime, blocked },

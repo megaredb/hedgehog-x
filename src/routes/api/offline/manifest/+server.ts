@@ -17,7 +17,11 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 	const [bookRows, volumeRows, chapterRows, illustrationRows, completionAudio] = await Promise.all([
 		db.select().from(books).orderBy(asc(books.sortOrder)),
-		db.select().from(volumes).orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber)),
+		db
+			.select()
+			.from(volumes)
+			.where(eq(volumes.published, true))
+			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber)),
 		db
 			.select()
 			.from(chapters)
@@ -26,6 +30,11 @@ export const GET: RequestHandler = async ({ locals }) => {
 		db.select().from(illustrations).orderBy(asc(illustrations.sortOrder)),
 		loadCompletionAudioSettings()
 	]);
+	const volumeIds = new Set(volumeRows.map((volume) => volume.id));
+	const visibleChapterRows = chapterRows.filter((chapter) => volumeIds.has(chapter.volumeId));
+	const visibleIllustrationRows = illustrationRows.filter((illustration) =>
+		volumeIds.has(illustration.volumeId)
+	);
 
 	const pages = new Set<string>([
 		'/',
@@ -67,7 +76,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	for (const volume of volumeRows) {
 		if (volume.coverUrl) images.add(volume.coverUrl);
 	}
-	for (const illustration of illustrationRows) {
+	for (const illustration of visibleIllustrationRows) {
 		images.add(illustration.imageUrl);
 	}
 
@@ -98,7 +107,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 					coverUrl
 				})
 			),
-			chapters: chapterRows.map(
+			chapters: visibleChapterRows.map(
 				({ id, volumeId, title, chapterNumber, parentChapterId, partOrder, durationSeconds }) => ({
 					id,
 					volumeId,

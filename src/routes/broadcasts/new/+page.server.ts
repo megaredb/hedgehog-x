@@ -57,6 +57,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				badgeLabel: volumes.badgeLabel
 			})
 			.from(volumes)
+			.where(eq(volumes.published, true))
 			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
 		db
 			.select({
@@ -162,7 +163,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 async function loadAllowedCovers(): Promise<Set<string>> {
 	const [bookRows, volumeRows] = await Promise.all([
 		db.select({ coverUrl: books.coverUrl }).from(books),
-		db.select({ coverUrl: volumes.coverUrl }).from(volumes)
+		db.select({ coverUrl: volumes.coverUrl }).from(volumes).where(eq(volumes.published, true))
 	]);
 	return new Set(
 		[...bookRows, ...volumeRows]
@@ -197,11 +198,16 @@ export const actions: Actions = {
 		}
 
 		const [chapter] = await db
-			.select({ id: chapters.id, published: chapters.published })
+			.select({
+				id: chapters.id,
+				published: chapters.published,
+				volumePublished: volumes.published
+			})
 			.from(chapters)
+			.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 			.where(eq(chapters.id, chapterId))
 			.limit(1);
-		if (!chapter || !chapter.published) {
+		if (!chapter || !chapter.published || !chapter.volumePublished) {
 			return fail(404, { error: 'Глава не найдена или ещё не опубликована' });
 		}
 		const versionId = text(form, 'versionId', 64) || 'default';
@@ -334,11 +340,16 @@ export const actions: Actions = {
 			return fail(400, { error: scheduleError });
 		}
 		const [chapter] = await db
-			.select({ id: chapters.id, published: chapters.published })
+			.select({
+				id: chapters.id,
+				published: chapters.published,
+				volumePublished: volumes.published
+			})
 			.from(chapters)
+			.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 			.where(eq(chapters.id, chapterId))
 			.limit(1);
-		if (!chapter || !chapter.published) {
+		if (!chapter || !chapter.published || !chapter.volumePublished) {
 			return fail(404, { error: 'Глава не найдена или ещё не опубликована' });
 		}
 		const versionId = text(form, 'versionId', 64) || 'default';

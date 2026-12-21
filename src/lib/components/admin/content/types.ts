@@ -43,6 +43,7 @@ export interface AdminVolume {
 	coverHeight: number | null;
 	blurhash: string | null;
 	status: string | null;
+	published: boolean;
 	createdAt: Date | string | null;
 	updatedAt: Date | string | null;
 	chapterCount: number;

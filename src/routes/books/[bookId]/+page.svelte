@@ -64,16 +64,21 @@
 			volumes?: OfflineVolume[];
 		}
 	);
+	const isAdminViewer = $derived(Boolean((data as { isAdmin?: boolean }).isAdmin));
+	const isVisibleVolume = (volume: OfflineVolume) => isAdminViewer || volume.published !== false;
 	const book = $derived(bookQuery.data ?? serverData.book);
 	// SSR already has the complete sorted list; prefer it to avoid a hydration shift
 	// when Dexie is still catching up with the server catalog.
 	const volumes = $derived(
 		(serverData.volumes?.length ?? 0) > 0
-			? serverData.volumes!
-			: [...volumesQuery.data].sort(
-					(a, b) =>
-						(a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
-				)
+			? serverData.volumes!.filter(isVisibleVolume)
+			: [...volumesQuery.data]
+					.filter(isVisibleVolume)
+					.sort(
+						(a, b) =>
+							(a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+							(a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
+					)
 	);
 	const sortedVolumes = $derived.by(() => {
 		const list = [...volumes];

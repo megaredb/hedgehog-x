@@ -114,7 +114,13 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 				})
 				.from(chapters)
 				.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
-				.where(and(inArray(chapters.id, chapterIds), eq(chapters.published, true)))
+				.where(
+					and(
+						inArray(chapters.id, chapterIds),
+						eq(chapters.published, true),
+						eq(volumes.published, true)
+					)
+				)
 		: [];
 	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
 

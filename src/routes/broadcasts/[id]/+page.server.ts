@@ -9,6 +9,7 @@ import {
 	broadcastViewerParticipants,
 	broadcastViewerCount,
 	CHAT_PAGE_SIZE,
+	canManageBroadcast,
 	getBroadcastIllustrations,
 	getMyBroadcastMute,
 	hasBroadcastAccess,
@@ -18,7 +19,6 @@ import {
 	loadPinnedBroadcastMessage,
 	syncBroadcast
 } from '$lib/server/broadcasts';
-import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
@@ -39,7 +39,6 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		savedProgressRows,
 		subscription,
 		canWatch,
-		canManageCommunity,
 		viewersCount,
 		supportPage,
 		participants,
@@ -64,9 +63,6 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			: Promise.resolve([]),
 		currentUser ? getSubscriptionSummary(currentUser.id) : Promise.resolve(null),
 		currentUser ? hasBroadcastAccess(currentUser) : Promise.resolve(false),
-		!isAdmin && isHost && currentUser != null
-			? canManageCommunityBroadcast(currentUser.id, currentUser.role)
-			: Promise.resolve(false),
 		kind === 'published' ? broadcastViewerCount(state.id) : Promise.resolve(0),
 		loadSitePage('support'),
 		kind === 'live' || kind === 'scheduled'
@@ -82,7 +78,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const canRevealImages = canWatch;
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);
-	const canManage = isAdmin || (isHost && canManageCommunity);
+	const canManage = canManageBroadcast(currentUser, state);
 	const support = (supportPage.data as { support?: Record<string, unknown> }).support ?? null;
 
 	const [latestMessages, illustrations, pinnedMessage, myMute, mutedUsers, hostBookmarks] =

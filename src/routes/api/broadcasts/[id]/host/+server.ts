@@ -4,6 +4,10 @@ import {
 	MUTE_DURATIONS_MINUTES,
 	type MuteDurationMinutes
 } from '$lib/broadcasts/domain';
+import {
+	canPerformBroadcastHostAction,
+	isBroadcastChatModerationAction
+} from '$lib/server/broadcast-access';
 import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import {
 	canManageBroadcast,
@@ -26,9 +30,6 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const currentUser = locals.user;
 	if (!currentUser) throw error(401, 'Требуется вход');
-	if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
-		throw error(403, 'Нужна активная подписка');
-	}
 	const state = await loadBroadcastState(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(currentUser, state)) throw error(403, 'Недостаточно прав');
@@ -46,6 +47,12 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		reason?: string | null;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
+	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
+		? false
+		: await canManageCommunityBroadcast(currentUser.id, currentUser.role);
+	if (!canPerformBroadcastHostAction(currentUser, state, payload.action, hasHostingAccess)) {
+		throw error(403, 'Нужна активная подписка');
+	}
 
 	let deletedIds: string[] | undefined;
 

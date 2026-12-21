@@ -1262,6 +1262,8 @@ export const actions: Actions = {
 		const badgeLabel = text(form, 'badgeLabel') || null;
 		const description = text(form, 'description') || null;
 		const status = text(form, 'status') || 'ongoing';
+		const hasPublished = form.has('published');
+		const published = String(form.get('published') ?? 'false') === 'true';
 		const suppliedCoverUrl = text(form, 'coverUrl') || null;
 
 		if (!bookId) return fail(400, { error: 'Необходимо выбрать книгу' });
@@ -1355,6 +1357,7 @@ export const actions: Actions = {
 						data.blurhash = volumeCoverMeta.blurhash ?? null;
 					}
 				}
+				if (hasPublished) data.published = published;
 				await db.update(volumes).set(data).where(eq(volumes.id, id));
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
 					await deleteUnusedStorageMedia([oldCoverUrl]).catch(() => {});
@@ -1375,7 +1378,8 @@ export const actions: Actions = {
 				coverWidth: volumeCoverMeta.width ?? null,
 				coverHeight: volumeCoverMeta.height ?? null,
 				blurhash: volumeCoverMeta.blurhash ?? null,
-				status
+				status,
+				published
 			});
 			return { success: true, volumeId: id, bookId };
 		} catch (e) {

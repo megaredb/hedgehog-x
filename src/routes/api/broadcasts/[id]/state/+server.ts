@@ -18,7 +18,6 @@ import {
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
-import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -44,45 +43,33 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const canReadChat = chatOpen;
 	const mayManage = canManageBroadcast(currentUser, state);
 
-	const [
-		listeners,
-		participants,
-		canManageCommunity,
-		messages,
-		images,
-		pinnedMessage,
-		myMute,
-		deletedMessageIds
-	] = await Promise.all([
-		kind === 'live' || kind === 'scheduled'
-			? activeListenerCount(state.id, now)
-			: Promise.resolve(0),
-		kind === 'live' || kind === 'scheduled'
-			? activeBroadcastParticipants(state.id, now)
-			: kind === 'published'
-				? broadcastViewerParticipants(state.id)
+	const [listeners, participants, messages, images, pinnedMessage, myMute, deletedMessageIds] =
+		await Promise.all([
+			kind === 'live' || kind === 'scheduled'
+				? activeListenerCount(state.id, now)
+				: Promise.resolve(0),
+			kind === 'live' || kind === 'scheduled'
+				? activeBroadcastParticipants(state.id, now)
+				: kind === 'published'
+					? broadcastViewerParticipants(state.id)
+					: Promise.resolve([]),
+			canReadChat
+				? listMessages(
+						state.id,
+						state.startedAt,
+						afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
+						currentUser.id,
+						undefined,
+						undefined,
+						afterId
+					)
 				: Promise.resolve([]),
-		mayManage
-			? canManageCommunityBroadcast(currentUser.id, currentUser.role)
-			: Promise.resolve(false),
-		canReadChat
-			? listMessages(
-					state.id,
-					state.startedAt,
-					afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
-					currentUser.id,
-					undefined,
-					undefined,
-					afterId
-				)
-			: Promise.resolve([]),
-		canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
-		loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
-		getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
-		listDeletedMessageIds(state.id)
-	]);
-	const canManage = mayManage && canManageCommunity;
-	const mutedUsers = canManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
+			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
+			loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
+			getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
+			listDeletedMessageIds(state.id)
+		]);
+	const mutedUsers = mayManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
 
 	return json(
 		{

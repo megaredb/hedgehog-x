@@ -7,7 +7,8 @@ import {
 	chapterMoments,
 	chapters,
 	illustrations,
-	momentSubmissions
+	momentSubmissions,
+	volumes
 } from '$lib/server/db/schema';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
@@ -123,13 +124,15 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 			id: chapters.id,
 			volumeId: chapters.volumeId,
 			published: chapters.published,
+			volumePublished: volumes.published,
 			durationSeconds: chapters.durationSeconds
 		})
 		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 		.where(eq(chapters.id, chapterId))
 		.limit(1);
 
-	if (!chapter || !chapter.published) {
+	if (!chapter || !chapter.published || !chapter.volumePublished) {
 		throw error(404, 'Глава не найдена');
 	}
 

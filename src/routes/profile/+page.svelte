@@ -5,6 +5,11 @@
 	import { resolve } from '$app/paths';
 	import {
 		Camera,
+		CalendarDays,
+		Clock,
+		ExternalLink,
+		Flame,
+		Headphones,
 		Link2Off,
 		Pencil,
 		Plus,
@@ -37,12 +42,49 @@
 		nextDeleteConfirmPos
 	} from '$lib/delete-confirm';
 	import type { PageData } from './$types';
+	import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
+	import { pluralRu } from '$lib/utils/plural';
+	import { formatStreakPeriod } from '$lib/streaks';
 
 	let { data }: { data: PageData } = $props();
 
 	const session = useSession();
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
+	const streakCards = $derived(
+		data.streaks
+			? [
+					{
+						key: 'visits',
+						label: strings.profile.visitsStreakLabel,
+						icon: CalendarDays,
+						summary: data.streaks.visits
+					},
+					{
+						key: 'listening',
+						label: strings.profile.listeningStreakLabel,
+						icon: Headphones,
+						summary: data.streaks.listening
+					}
+				]
+			: []
+	);
+
+	function proposalStatusLabel(status: string): string {
+		if (status === 'approved') return strings.profile.momentStatusApproved;
+		if (status === 'rejected') return strings.profile.momentStatusRejected;
+		return strings.profile.momentStatusPending;
+	}
+
+	function proposalStatusClass(status: string): string {
+		if (status === 'approved') {
+			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+		}
+		if (status === 'rejected') {
+			return 'border-destructive/30 bg-destructive/10 text-destructive';
+		}
+		return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400';
+	}
 
 	function formatRegisteredAt(value: string | null | undefined): string {
 		if (!value) return '—';
@@ -399,6 +441,149 @@
 						</dd>
 					</div>
 				</dl>
+			</section>
+
+			<!-- Activity streaks -->
+			{#if data.streaks}
+				<section
+					id="activity-streaks"
+					class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm"
+				>
+					<div class="flex items-center gap-2">
+						<Flame class="size-5 text-orange-500" />
+						<h2 class="text-lg font-bold tracking-tight">{strings.profile.streaksHeading}</h2>
+					</div>
+					<p class="mt-1 text-sm text-muted-foreground">{strings.profile.streaksSubtitle}</p>
+					<div class="mt-4 grid gap-3 sm:grid-cols-2">
+						{#each streakCards as card (card.key)}
+							{@const Icon = card.icon}
+							<div class="rounded-xl border border-border/50 bg-muted/20 p-4">
+								<p class="flex items-center gap-2 text-sm font-medium">
+									<Icon class="size-4 text-muted-foreground" />
+									{card.label}
+								</p>
+								<p class="mt-2 flex flex-wrap items-baseline gap-1.5">
+									<span class="text-3xl font-bold tabular-nums">{card.summary.current}</span>
+									<span class="text-sm text-muted-foreground">
+										{pluralRu(card.summary.current, 'день', 'дня', 'дней')}
+										{strings.profile.streakCurrentSuffix}
+									</span>
+								</p>
+								<dl class="mt-3 space-y-1 text-xs">
+									<div class="flex items-baseline justify-between gap-3">
+										<dt class="text-muted-foreground">{strings.profile.streakMaxLabel}</dt>
+										<dd class="font-medium tabular-nums">
+											{card.summary.max}
+											{pluralRu(card.summary.max, 'день', 'дня', 'дней')}
+										</dd>
+									</div>
+									<div class="flex items-baseline justify-between gap-3">
+										<dt class="text-muted-foreground">{strings.profile.streakMaxPeriodLabel}</dt>
+										<dd class="text-right font-medium tabular-nums">
+											{formatStreakPeriod(card.summary.maxPeriodStart, card.summary.maxPeriodEnd)}
+										</dd>
+									</div>
+								</dl>
+							</div>
+						{/each}
+					</div>
+				</section>
+			{/if}
+
+			<!-- My moment proposals -->
+			<section
+				id="moment-proposals"
+				class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm"
+			>
+				<div class="flex items-center gap-2">
+					<Clock class="size-5 text-primary" />
+					<h2 class="text-lg font-bold tracking-tight">{strings.profile.momentProposalsHeading}</h2>
+				</div>
+				<p class="mt-1 text-sm text-muted-foreground">
+					{strings.profile.momentProposalsSubtitle}
+				</p>
+
+				{#if data.momentProposals.length === 0}
+					<p
+						class="mt-4 rounded-xl border border-dashed border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground"
+					>
+						{strings.profile.momentProposalsEmpty}
+					</p>
+				{:else}
+					<div class="mt-4 space-y-3">
+						{#each data.momentProposals as proposal (proposal.id)}
+							<article class="rounded-xl border border-border/50 bg-muted/20 p-4">
+								<div class="flex flex-wrap items-start justify-between gap-2">
+									<div class="min-w-0">
+										<p class="text-sm font-medium break-words">
+											{proposal.bookTitle} · {proposal.volumeTitle}
+										</p>
+										<p class="mt-0.5 text-xs text-muted-foreground">
+											{strings.profile.momentChapterLabel(
+												proposal.chapterNumber,
+												proposal.chapterTitle
+											)}
+										</p>
+									</div>
+									<span
+										class="inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-xs font-medium {proposalStatusClass(
+											proposal.status
+										)}"
+									>
+										{proposalStatusLabel(proposal.status)}
+									</span>
+								</div>
+
+								<div class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+									<span
+										class="inline-flex items-center gap-1 rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums"
+									>
+										<Clock class="size-3" />
+										{formatDuration(proposal.timestampSeconds)}
+									</span>
+									<p class="text-sm font-medium break-words">{proposal.title}</p>
+								</div>
+								{#if proposal.note}
+									<p class="mt-1.5 text-sm break-words whitespace-pre-line text-muted-foreground">
+										{proposal.note}
+									</p>
+								{/if}
+								{#if proposal.reviewComment}
+									<div
+										class="mt-2 rounded-lg border border-border/50 bg-background/60 px-3 py-2 text-xs"
+									>
+										<p class="font-medium text-foreground">
+											{strings.profile.momentReviewCommentLabel}
+										</p>
+										<p class="mt-0.5 break-words whitespace-pre-line text-muted-foreground">
+											{proposal.reviewComment}
+										</p>
+									</div>
+								{/if}
+								<div
+									class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
+								>
+									<span>
+										{strings.profile.momentSubmittedAt(formatMoscowDateTime(proposal.createdAt))}
+										{#if proposal.reviewedAt}
+											<span class="mx-1">·</span>
+											{strings.profile.momentReviewedAt(formatMoscowDateTime(proposal.reviewedAt))}
+										{/if}
+									</span>
+									{#if proposal.href}
+										<a
+											href={resolve(proposal.href as '/')}
+											class="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+										>
+											{strings.profile.momentOpenLink}
+											<ExternalLink class="size-3" />
+										</a>
+									{/if}
+								</div>
+							</article>
+						{/each}
+					</div>
+				{/if}
 			</section>
 
 			<!-- Authentication methods -->
