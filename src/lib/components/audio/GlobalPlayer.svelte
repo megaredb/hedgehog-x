@@ -21,6 +21,7 @@
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
+	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -321,9 +322,14 @@
 		return [...picked].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 	});
 
-	const isChapterCompletedForMoments = $derived(Boolean(activeProgressQuery.data?.isCompleted));
+	const replayTrackMeta = $derived(readBroadcastReplayTrackMeta(audioStore.currentTrack));
+	const isChapterCompletedForMoments = $derived(
+		replayTrackMeta ? false : Boolean(activeProgressQuery.data?.isCompleted)
+	);
 	const reachedMomentSeconds = $derived(
-		Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
+		replayTrackMeta
+			? audioStore.currentTime
+			: Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
 	);
 
 	const currentChapterMoment = $derived.by<ChapterMomentItem | null>(() => {

@@ -36,6 +36,7 @@
 		programCurrentItemId?: string | null;
 		programDurationSeconds?: number;
 		programCanSwitch?: boolean;
+		programTime?: number;
 		className?: string;
 		onSetChat: (enabled: boolean) => void;
 		onSetSlowMode?: (seconds: ChatSlowModeSeconds) => void;
@@ -43,6 +44,7 @@
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
 		onSwitchProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
+		onSeekProgramTime?: (programSeconds: number) => void;
 	}
 
 	let {
@@ -61,13 +63,15 @@
 		programCurrentItemId = null,
 		programDurationSeconds = 0,
 		programCanSwitch = false,
+		programTime = 0,
 		className = '',
 		onSetChat,
 		onSetSlowMode,
 		onMuteUser,
 		onUnmuteUser,
 		onEndBroadcast,
-		onSwitchProgramItem
+		onSwitchProgramItem,
+		onSeekProgramTime
 	}: Props = $props();
 
 	let mutePickerUserId = $state<string | null>(null);
@@ -92,7 +96,9 @@
 			{programDurationSeconds}
 			{kind}
 			canSwitch={programCanSwitch}
+			{programTime}
 			onSwitch={onSwitchProgramItem}
+			{onSeekProgramTime}
 		/>
 	</div>
 	<div class="mt-3 grid grid-cols-2 gap-2">

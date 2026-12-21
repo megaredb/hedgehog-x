@@ -62,6 +62,10 @@
 	const scheduledAtLabel = $derived(vm.scheduledAtLabel);
 	const countdownLabel = $derived(vm.countdownLabel);
 	const pageTimelineTime = $derived(vm.pageTimelineTime);
+	const currentProgramItemId = $derived(vm.currentProgramItemId);
+	const programDurationSeconds = $derived(
+		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
+	);
 	const canZoom = $derived(vm.canZoom);
 	const isHost = $derived(vm.isHost);
 	const canManage = $derived(vm.canManage);
@@ -116,6 +120,7 @@
 	const handleChatKeydown = vm.handleChatKeydown;
 	const handleChatInput = vm.handleChatInput;
 	const startListening = vm.startListening;
+	const seekReplayProgramTime = vm.seekReplayProgramTime;
 	const hostSetChat = vm.hostSetChat;
 	const hostSetSlowMode = vm.hostSetSlowMode;
 	const hostPinMessage = vm.hostPinMessage;
@@ -329,9 +334,10 @@
 					{mutedUsers}
 					bind:chatByRecording={vm.chatByRecording}
 					programItems={broadcast.items}
-					programCurrentItemId={broadcast.currentItemId}
-					programDurationSeconds={broadcast.programDurationSeconds}
+					programCurrentItemId={currentProgramItemId}
+					{programDurationSeconds}
 					{programCanSwitch}
+					programTime={pageTimelineTime}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
 						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
@@ -341,6 +347,7 @@
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
 					onSwitchProgramItem={vm.hostSwitchItem}
+					onSeekProgramTime={kind === 'published' ? seekReplayProgramTime : undefined}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<BroadcastBookmarksPanel

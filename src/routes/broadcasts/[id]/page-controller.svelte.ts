@@ -13,6 +13,7 @@ import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 import { saveBroadcastChat } from '$lib/client/broadcast-chat';
 import { bookmarkService } from '$lib/client/services/bookmarkService';
 import { shareBookmarkClip } from '$lib/client/services/clipShare';
+import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
 import { replayResumeOffset } from '$lib/client/broadcast-player';
 import { resolveClipRangeForBookmark } from '$lib/clips/domain';
 import type {
@@ -37,6 +38,16 @@ import type {
 } from '$lib/broadcasts/domain';
 import { linkFromText } from '$lib/broadcasts/chat-view';
 import { broadcastProgramTime, resolveOfficialBroadcastPosition } from '$lib/broadcasts/domain';
+import {
+	broadcastReplayProgramTimeFromAudio,
+	buildBroadcastReplayTimeline,
+	readBroadcastReplayTrackMeta,
+	replayTrackMetaForSegment,
+	resolveBroadcastReplayPosition,
+	resolveReplayStartProgramTime,
+	type BroadcastReplaySegment,
+	type BroadcastReplayTimeline
+} from '$lib/broadcasts/replay';
 import type { PageData } from './$types';
 
 export function useBroadcastPage(getData: () => PageData) {
@@ -379,13 +390,53 @@ export function useBroadcastPage(getData: () => PageData) {
 	const countdownLabel = $derived(formatCountdown(timeUntilStart));
 	const isHost = $derived(Boolean(data.isHost));
 	const canManage = $derived(Boolean(data.canManage));
+	const replayTimeline = $derived(buildBroadcastReplayTimeline(broadcast));
+	const replayStartProgramTime = $derived(
+		resolveReplayStartProgramTime(
+			data.savedProgress,
+			replayTimeline.programDurationSeconds,
+			Number(page.url.searchParams.get('t') ?? 0)
+		)
+	);
+	let replayCompleted = $state(false);
+	const currentReplayTrackMeta = $derived(
+		kind === 'published' && isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive
+			? readBroadcastReplayTrackMeta(audioStore.currentTrack)
+			: null
+	);
 	const pageTimelineTime = $derived.by(() => {
 		if (kind === 'live') {
 			return isHost && isCurrentBroadcast && !audioStore.isLoading ? currentTime : liveOffset;
 		}
+		if (kind === 'published') {
+			if (replayCompleted) return replayTimeline.programDurationSeconds;
+			if (isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive) {
+				if (currentReplayTrackMeta) {
+					return broadcastReplayProgramTimeFromAudio(currentReplayTrackMeta, currentTime);
+				}
+				return Math.max(0, Math.min(currentTime, replayTimeline.programDurationSeconds));
+			}
+			return resolveBroadcastReplayPosition(replayTimeline, replayStartProgramTime)
+				.programTimeSeconds;
+		}
 		if (isCurrentBroadcast) return currentTime;
 		const requested = Number(page.url.searchParams.get('t') ?? 0);
 		return Number.isFinite(requested) && requested > 0 ? requested : 0;
+	});
+	const currentProgramItemId = $derived.by(() => {
+		if (kind !== 'published') return broadcast.currentItemId;
+		if (replayCompleted) {
+			return replayTimeline.segments.at(-1)?.itemId ?? broadcast.currentItemId;
+		}
+		if (currentReplayTrackMeta) {
+			const segment = replayTimeline.segments.find(
+				(candidate) => candidate.id === currentReplayTrackMeta.segmentId
+			);
+			if (segment) return segment.itemId;
+		}
+		const resolution = resolveBroadcastReplayPosition(replayTimeline, pageTimelineTime);
+		if (resolution.status === 'segment') return resolution.segment.itemId;
+		return replayTimeline.segments.at(-1)?.itemId ?? broadcast.currentItemId;
 	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
 	const displayedBookmarks = $derived(
@@ -569,6 +620,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (
 			kind === 'published' &&
 			isCurrentBroadcast &&
+			!currentReplayTrackMeta &&
 			(audioStore.currentTrack?.broadcastLive === true ||
 				audioStore.currentTrack?.broadcastTitle !== broadcast.title ||
 				audioStore.currentTrack?.id !== broadcast.chapterId)
@@ -1294,6 +1346,19 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function startListening() {
+		if (kind === 'published') {
+			const currentReplay = isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive;
+			const currentDuration = audioStore.duration || Number(audioStore.currentTrack?.duration ?? 0);
+			const currentAtEnd = currentDuration > 0 && audioStore.currentTime >= currentDuration - 0.25;
+			if (currentReplay && !replayCompleted && !currentAtEnd) {
+				audioStore.play();
+				return;
+			}
+			const target = replayCompleted || currentAtEnd ? 0 : replayStartProgramTime;
+			replayCompleted = false;
+			seekReplayProgramTime(target, { play: true });
+			return;
+		}
 		audioStore.setQueueAndPlay([buildBroadcastTrack()], 0);
 		if (kind === 'live') pendingLiveSeek = { broadcastId: broadcast.id };
 	}
@@ -1316,6 +1381,130 @@ export function useBroadcastPage(getData: () => PageData) {
 			audioStore.setQueue([nextTrack], 0);
 		}
 		pendingLiveSeek = { broadcastId: broadcast.id };
+		return true;
+	}
+
+	function buildReplayTrackBase(
+		segment: BroadcastReplaySegment,
+		audioPositionSeconds: number,
+		timeline: BroadcastReplayTimeline
+	): Track {
+		const item = segment.item;
+		const itemDuration =
+			Number.isFinite(item.durationSeconds) && item.durationSeconds > 0 ? item.durationSeconds : 0;
+		const clampedAudio = Math.max(0, Math.min(audioPositionSeconds, itemDuration));
+		const needsReplayMeta =
+			timeline.segments.length > 1 ||
+			segment.programStartSeconds !== 0 ||
+			segment.audioStartSeconds !== 0;
+		return {
+			id: item.chapterId,
+			url: item.audioUrl,
+			title: broadcast.title,
+			album: item.title,
+			artist: item.bookTitle,
+			bookId: item.bookId,
+			volumeId: item.volumeId,
+			versionId: item.versionId || 'default',
+			duration: itemDuration,
+			startTime: clampedAudio,
+			broadcastId: broadcast.id,
+			broadcastItemId: item.id,
+			broadcastHref: '/broadcasts/' + broadcast.id,
+			broadcastTitle: broadcast.title,
+			broadcastBookTitle: item.bookTitle,
+			broadcastVolumeTitle: item.volumeTitle,
+			broadcastCoverUrl: broadcast.coverUrl,
+			broadcastLive: false,
+			broadcastHost: false,
+			broadcastSpoilersHidden: timingIllustrations,
+			artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp',
+			...(needsReplayMeta
+				? {
+						broadcastReplay: replayTrackMetaForSegment(segment, timeline.programDurationSeconds)
+					}
+				: {})
+		};
+	}
+
+	function buildReplayTrack(segment: BroadcastReplaySegment, audioPositionSeconds: number): Track {
+		const track = buildReplayTrackBase(segment, audioPositionSeconds, replayTimeline);
+		const segmentIndex = replayTimeline.segments.findIndex(
+			(candidate) => candidate.id === segment.id
+		);
+		if (segmentIndex >= 0) {
+			const remaining = replayTimeline.segments
+				.slice(segmentIndex + 1)
+				.map((next) => buildReplayTrackBase(next, next.audioStartSeconds, replayTimeline));
+			if (remaining.length > 0) track.broadcastReplayQueue = remaining;
+		}
+		return track;
+	}
+
+	function finishReplayPlayback() {
+		replayCompleted = true;
+		audioStore.pause();
+		broadcastProgressSync.record(
+			broadcast.id,
+			'replay',
+			Math.floor(replayTimeline.programDurationSeconds),
+			true,
+			broadcast.title
+		);
+		void broadcastProgressSync.flush();
+	}
+
+	function loadReplaySegment(
+		segment: BroadcastReplaySegment,
+		audioPositionSeconds: number,
+		play: boolean
+	) {
+		const track = buildReplayTrack(segment, audioPositionSeconds);
+		const previous = audioStore.currentTrack;
+		const sameAudioKey = Boolean(
+			previous &&
+			previous.broadcastId === broadcast.id &&
+			!previous.broadcastLive &&
+			String(previous.id ?? '') === segment.item.chapterId &&
+			normalizeVersionId(previous.versionId) ===
+				normalizeVersionId(segment.item.versionId || 'default')
+		);
+		replayCompleted = false;
+		const itemDuration =
+			Number.isFinite(segment.item.durationSeconds) && segment.item.durationSeconds > 0
+				? segment.item.durationSeconds
+				: 0;
+		const clampedAudio = Math.max(0, Math.min(audioPositionSeconds, itemDuration));
+		if (play) {
+			audioStore.setQueueAndPlay([track], 0);
+		} else {
+			const sameLoadedAudio = sameAudioKey && Boolean(htmlAudio.getAudioElement()?.src);
+			if (!sameLoadedAudio) audioStore.isLoading = true;
+			audioStore.setQueue([track], 0);
+			audioStore.syncTime(clampedAudio, itemDuration);
+			if (sameLoadedAudio) audioStore.seek(clampedAudio, false);
+		}
+	}
+
+	function seekReplayProgramTime(
+		programSeconds: number,
+		options: { play?: boolean } = {}
+	): boolean {
+		if (kind !== 'published') return false;
+		const resolution = resolveBroadcastReplayPosition(replayTimeline, programSeconds);
+		if (resolution.status === 'completed') {
+			finishReplayPlayback();
+			return true;
+		}
+		const play = options.play ?? audioStore.isPlaying;
+		loadReplaySegment(resolution.segment, resolution.audioPositionSeconds, play);
+		broadcastProgressSync.record(
+			broadcast.id,
+			'replay',
+			Math.floor(resolution.programTimeSeconds),
+			false,
+			broadcast.title
+		);
 		return true;
 	}
 
@@ -1771,6 +1960,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				mentionTags = [];
 				initialLiveSyncedForId = null;
 				pendingLiveSeek = null;
+				replayCompleted = false;
 				hostPlaybackEpoch = 0;
 				closeChatOverlays();
 			}
@@ -1820,6 +2010,13 @@ export function useBroadcastPage(getData: () => PageData) {
 						? detail.playbackPlaying
 						: broadcast.playbackPlaying
 			};
+		}
+
+		function onReplaySegmentEnded(event: Event) {
+			const detail = (event as CustomEvent<{ broadcastId?: string; completed?: boolean }>).detail;
+			if (!detail || detail.broadcastId !== currentId || broadcast.id !== currentId) return;
+			if (untrack(() => kind) !== 'published') return;
+			replayCompleted = Boolean(detail.completed);
 		}
 
 		function sendLeaveBeacon() {
@@ -1901,6 +2098,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		window.addEventListener('audio:user-seek', onUserSeek);
 		window.addEventListener('broadcast:host-playback', onHostPlayback);
+		window.addEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
 
 		return () => {
 			active = false;
@@ -1911,6 +2109,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			window.removeEventListener('pagehide', sendLeaveBeacon);
 			window.removeEventListener('audio:user-seek', onUserSeek);
 			window.removeEventListener('broadcast:host-playback', onHostPlayback);
+			window.removeEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
 			sendLeaveBeacon();
 		};
 	});
@@ -2237,6 +2436,15 @@ export function useBroadcastPage(getData: () => PageData) {
 		get pageTimelineTime() {
 			return pageTimelineTime;
 		},
+		get currentProgramItemId() {
+			return currentProgramItemId;
+		},
+		get replayCompleted() {
+			return replayCompleted;
+		},
+		get replayProgramDurationSeconds() {
+			return replayTimeline.programDurationSeconds;
+		},
 		get canZoom() {
 			return canZoom;
 		},
@@ -2336,6 +2544,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		startListeningWithAutoplay,
 		updateClock,
 		startListening,
+		seekReplayProgramTime,
 		poll,
 		hostAction,
 		hostSetChat,

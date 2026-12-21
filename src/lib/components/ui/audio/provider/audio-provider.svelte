@@ -12,6 +12,10 @@
 	import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import {
+		broadcastReplayProgramTimeFromAudio,
+		readBroadcastReplayTrackMeta
+	} from '$lib/broadcasts/replay';
 
 	interface Props {
 		tracks?: Track[];
@@ -167,6 +171,7 @@
 		lastUpdateTime = now;
 		const audio = htmlAudio.getAudioElement();
 		if (!audio) return;
+		const replayMeta = readBroadcastReplayTrackMeta(audioStore.currentTrack);
 		if (audioStore.clipEnd !== null && audio.currentTime >= audioStore.clipEnd) {
 			const end = audioStore.clipEnd;
 			const start = audioStore.clipStart;
@@ -191,7 +196,9 @@
 		) {
 			lastProgressSaveTime = now;
 			const chapterId = String(audioStore.currentTrack.id);
-			const progressSeconds = Math.floor(audio.currentTime);
+			const progressSeconds = replayMeta
+				? Math.floor(broadcastReplayProgramTimeFromAudio(replayMeta, audio.currentTime))
+				: Math.floor(audio.currentTime);
 			const versionId =
 				typeof audioStore.currentTrack?.versionId === 'string'
 					? audioStore.currentTrack.versionId
@@ -276,10 +283,14 @@
 			now - lastBroadcastProgressTime >= PROGRESS_SAVE_INTERVAL
 		) {
 			lastBroadcastProgressTime = now;
+			const replayBroadcastMeta = readBroadcastReplayTrackMeta(broadcastTrack);
+			const broadcastProgressSeconds = replayBroadcastMeta
+				? Math.floor(broadcastReplayProgramTimeFromAudio(replayBroadcastMeta, audio.currentTime))
+				: audio.currentTime;
 			broadcastProgressSync.record(
 				String(broadcastTrack.broadcastId),
 				broadcastTrack.broadcastLive ? 'live' : 'replay',
-				audio.currentTime,
+				broadcastProgressSeconds,
 				false,
 				broadcastTrack.title
 			);
@@ -548,6 +559,88 @@
 			audioStore.isPlaying = false;
 			audioStore.isBuffering = false;
 			listeningTracker.flush();
+			const endedReplayTrack = audioStore.currentTrack;
+			const endedReplayMeta = readBroadcastReplayTrackMeta(endedReplayTrack);
+			if (endedReplayMeta && endedReplayTrack?.broadcastId) {
+				const rawReplayQueue = endedReplayTrack.broadcastReplayQueue;
+				const replayQueue: Track[] = Array.isArray(rawReplayQueue)
+					? (rawReplayQueue as Track[])
+					: [];
+				const nextReplayTrack = replayQueue[0];
+				if (nextReplayTrack) {
+					const remaining = replayQueue.slice(1);
+					const nextTrack =
+						remaining.length > 0
+							? { ...nextReplayTrack, broadcastReplayQueue: remaining }
+							: nextReplayTrack;
+					audioStore.setQueueAndPlay([nextTrack], 0);
+					const nextMeta = readBroadcastReplayTrackMeta(nextTrack);
+					const nextProgramSeconds =
+						nextMeta?.programStartSeconds ?? endedReplayMeta.programEndSeconds;
+					broadcastProgressSync.record(
+						String(endedReplayTrack.broadcastId),
+						'replay',
+						Math.floor(nextProgramSeconds),
+						false,
+						endedReplayTrack.title
+					);
+					if (typeof window !== 'undefined') {
+						window.dispatchEvent(
+							new CustomEvent('broadcast:replay-segment-ended', {
+								detail: {
+									broadcastId: String(endedReplayTrack.broadcastId),
+									completed: false,
+									programTimeSeconds: nextProgramSeconds
+								}
+							})
+						);
+					}
+					return;
+				}
+				const completedProgramTime = Math.max(0, endedReplayMeta.programDurationSeconds);
+				const endedVersionId =
+					typeof endedReplayTrack.versionId === 'string' ? endedReplayTrack.versionId : 'default';
+				db.progress
+					.put({
+						chapterId: broadcastProgressKey(String(endedReplayTrack.broadcastId)),
+						baseChapterId: String(endedReplayTrack.id),
+						versionId: endedVersionId,
+						progressSeconds: Math.floor(completedProgramTime),
+						isCompleted: true,
+						updatedAt: Date.now(),
+						broadcastId: String(endedReplayTrack.broadcastId),
+						broadcastLive: false,
+						broadcastHref:
+							typeof endedReplayTrack.broadcastHref === 'string'
+								? endedReplayTrack.broadcastHref
+								: undefined,
+						broadcastTitle:
+							typeof endedReplayTrack.broadcastTitle === 'string'
+								? endedReplayTrack.broadcastTitle
+								: undefined
+					})
+					.catch(() => {});
+				broadcastProgressSync.record(
+					String(endedReplayTrack.broadcastId),
+					'replay',
+					Math.floor(completedProgramTime),
+					true,
+					endedReplayTrack.title
+				);
+				void broadcastProgressSync.flush();
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('broadcast:replay-segment-ended', {
+							detail: {
+								broadcastId: String(endedReplayTrack.broadcastId),
+								completed: true,
+								programTimeSeconds: completedProgramTime
+							}
+						})
+					);
+				}
+				return;
+			}
 			const audioDuration = audio.duration || 0;
 			const isLiveStream = htmlAudio.isLive(audioDuration);
 
@@ -625,6 +718,17 @@
 					audioStore.currentTrack.title
 				);
 				void broadcastProgressSync.flush();
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('broadcast:replay-segment-ended', {
+							detail: {
+								broadcastId: String(audioStore.currentTrack.broadcastId),
+								completed: true,
+								programTimeSeconds: audioDuration
+							}
+						})
+					);
+				}
 			}
 
 			if (audioStore.sleepTimerEndOnTrack) {
