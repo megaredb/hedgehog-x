@@ -18,6 +18,7 @@ import {
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { chatReactionCutoff, isChatMessageVisibleAtProgramTime } from '$lib/broadcasts/chat-view';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -27,6 +28,22 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	if (!state) throw error(404, 'Трансляция не найдена');
 	assertBroadcastVisible(currentUser, state);
 	const kind = broadcastKind(state);
+	const programTimeRaw = url.searchParams.get('programTime');
+	const parsedProgramTime = programTimeRaw === null ? null : Number(programTimeRaw);
+	const replayProgramTime =
+		kind === 'published' &&
+		parsedProgramTime !== null &&
+		Number.isFinite(parsedProgramTime) &&
+		parsedProgramTime >= 0
+			? Math.floor(parsedProgramTime)
+			: null;
+	const reactionCutoff =
+		replayProgramTime !== null ? chatReactionCutoff(state.startedAt, replayProgramTime) : null;
+	const parsedLimit = Number(url.searchParams.get('limit') ?? Number.NaN);
+	const chatLimit =
+		Number.isFinite(parsedLimit) && parsedLimit > 0
+			? Math.min(Math.floor(parsedLimit), 200)
+			: undefined;
 	const admin = isAdminRole(currentUser.role);
 	const canWatch = await hasBroadcastAccess(currentUser);
 	if (!canWatch) {
@@ -59,9 +76,11 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 						state.startedAt,
 						afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
 						currentUser.id,
+						chatLimit,
 						undefined,
+						afterId,
 						undefined,
-						afterId
+						{ reactionsBefore: reactionCutoff ?? undefined }
 					)
 				: Promise.resolve([]),
 			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
@@ -70,6 +89,12 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			listDeletedMessageIds(state.id)
 		]);
 	const mutedUsers = mayManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
+	const effectivePinnedMessage =
+		pinnedMessage && replayProgramTime !== null
+			? isChatMessageVisibleAtProgramTime(pinnedMessage, state.startedAt, replayProgramTime)
+				? pinnedMessage
+				: null
+			: pinnedMessage;
 
 	return json(
 		{
@@ -88,7 +113,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			},
 			messages,
 			deletedMessageIds,
-			pinnedMessage,
+			pinnedMessage: effectivePinnedMessage,
 			myMute,
 			mutedUsers,
 			images,

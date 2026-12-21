@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import {
 	addMessage,
+	broadcastKind,
 	broadcastPlaybackPosition,
 	canManageBroadcast,
 	getBroadcastIllustrations,
@@ -11,6 +12,7 @@ import {
 	syncBroadcast,
 	validateChatBodyDetailed
 } from '$lib/server/broadcasts';
+import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import type { RequestHandler } from './$types';
 
@@ -119,6 +121,18 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const before = beforeRaw ? new Date(beforeRaw) : undefined;
 	if (beforeRaw && (!before || Number.isNaN(before.getTime())))
 		throw error(400, 'Некорректная дата');
+	const kind = broadcastKind(state);
+	const programTimeRaw = url.searchParams.get('programTime');
+	const parsedProgramTime = programTimeRaw === null ? null : Number(programTimeRaw);
+	const replayProgramTime =
+		kind === 'published' &&
+		parsedProgramTime !== null &&
+		Number.isFinite(parsedProgramTime) &&
+		parsedProgramTime >= 0
+			? Math.floor(parsedProgramTime)
+			: null;
+	const reactionCutoff =
+		replayProgramTime !== null ? chatReactionCutoff(state.startedAt, replayProgramTime) : null;
 	const rows = await listMessages(
 		state.id,
 		state.startedAt,
@@ -127,7 +141,8 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 		CHAT_PAGE_SIZE + 1,
 		before,
 		undefined,
-		beforeId
+		beforeId,
+		{ reactionsBefore: reactionCutoff ?? undefined }
 	);
 	const hasMore = rows.length > CHAT_PAGE_SIZE;
 	return json({ messages: hasMore ? rows.slice(1) : rows, hasMore });

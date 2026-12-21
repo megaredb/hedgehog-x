@@ -68,3 +68,117 @@ export function reactionOptions(message: { reactions?: Record<string, number> | 
 	const order = ['👍', '❤️', '🔥', '😂'];
 	return [...order].sort((a, b) => (message.reactions?.[b] ?? 0) - (message.reactions?.[a] ?? 0));
 }
+
+export type ChatTimestamp = Date | string;
+
+function chatTimestampMs(value: ChatTimestamp | null | undefined): number | null {
+	if (value === null || value === undefined) return null;
+	const ms = value instanceof Date ? value.getTime() : new Date(value).getTime();
+	return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Program second (`floor`) of a chat event relative to `broadcast.startedAt`.
+ * This is wall-clock program time, not the item-local `offsetSeconds` saved with
+ * host messages. Returns null when the timestamp cannot be computed.
+ */
+export function chatProgramSeconds(
+	createdAt: ChatTimestamp | null | undefined,
+	startedAt: ChatTimestamp | null | undefined
+): number | null {
+	const createdMs = chatTimestampMs(createdAt);
+	const startedMs = chatTimestampMs(startedAt);
+	if (createdMs === null || startedMs === null) return null;
+	return Math.max(0, Math.floor((createdMs - startedMs) / 1000));
+}
+
+/**
+ * A recorded message is visible in replay once its program second has been reached.
+ * Without usable timestamps the message stays visible (never hide history silently).
+ */
+export function isChatMessageVisibleAtProgramTime(
+	message: { createdAt: ChatTimestamp },
+	startedAt: ChatTimestamp | null | undefined,
+	programTimeSeconds: number
+): boolean {
+	if (!Number.isFinite(programTimeSeconds)) return true;
+	const messageSeconds = chatProgramSeconds(message.createdAt, startedAt);
+	if (messageSeconds === null) return true;
+	return messageSeconds <= Math.max(0, programTimeSeconds);
+}
+
+export function filterChatMessagesAtProgramTime<T extends { createdAt: ChatTimestamp }>(
+	messages: readonly T[],
+	startedAt: ChatTimestamp | null | undefined,
+	programTimeSeconds: number
+): T[] {
+	return messages.filter((message) =>
+		isChatMessageVisibleAtProgramTime(message, startedAt, programTimeSeconds)
+	);
+}
+
+/**
+ * Exclusive upper bound for `broadcast_reactions.created_at` at a replay
+ * program second: reactions whose floor program second is <= programTime count.
+ */
+export function chatReactionCutoff(
+	startedAt: ChatTimestamp | null | undefined,
+	programTimeSeconds: number
+): Date | null {
+	const startedMs = chatTimestampMs(startedAt);
+	if (startedMs === null || !Number.isFinite(programTimeSeconds)) return null;
+	const program = Math.max(0, Math.floor(programTimeSeconds));
+	return new Date(startedMs + (program + 1) * 1000);
+}
+
+/** Display time for a recorded message: program time, legacy offset as fallback. */
+export function chatMessageProgramSeconds(
+	message: { createdAt: ChatTimestamp; offsetSeconds?: number | null },
+	startedAt: ChatTimestamp | null | undefined
+): number | null {
+	const program = chatProgramSeconds(message.createdAt, startedAt);
+	if (program !== null) return program;
+	const offset = Number(message.offsetSeconds);
+	return Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : null;
+}
+
+export interface ChatMessageTimingSegment {
+	programStartSeconds: number;
+	programEndSeconds: number;
+	audioStartSeconds: number;
+	audioEndSeconds: number;
+	item: { title: string };
+}
+
+export interface ChatMessageTiming {
+	programSeconds: number;
+	audioSeconds: number | null;
+	itemTitle: string | null;
+}
+
+/**
+ * Program time plus the chapter audio position for a recorded message.
+ * Gaps in the program map keep the program time and leave the audio position null.
+ */
+export function resolveChatMessageTiming(
+	message: { createdAt: ChatTimestamp; offsetSeconds?: number | null },
+	startedAt: ChatTimestamp | null | undefined,
+	segments: readonly ChatMessageTimingSegment[] | null | undefined
+): ChatMessageTiming | null {
+	const programSeconds = chatMessageProgramSeconds(message, startedAt);
+	if (programSeconds === null) return null;
+	const segment = segments?.find(
+		(candidate) =>
+			programSeconds >= candidate.programStartSeconds &&
+			programSeconds < candidate.programEndSeconds
+	);
+	if (!segment) return { programSeconds, audioSeconds: null, itemTitle: null };
+	const audioSeconds = Math.max(
+		segment.audioStartSeconds,
+		Math.min(
+			segment.audioEndSeconds,
+			segment.audioStartSeconds + (programSeconds - segment.programStartSeconds)
+		)
+	);
+	return { programSeconds, audioSeconds, itemTitle: segment.item.title };
+}

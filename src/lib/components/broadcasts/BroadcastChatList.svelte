@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { Pin, PinOff } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
-	import type { BroadcastChatRowMessage } from '$lib/broadcasts/chat-view';
+	import type {
+		BroadcastChatRowMessage,
+		ChatMessageTimingSegment
+	} from '$lib/broadcasts/chat-view';
 	import type {
 		BroadcastPinnedMessage,
 		MuteDurationMinutes,
@@ -32,6 +35,8 @@
 		images: Image[];
 		timingIllustrations: boolean;
 		pageTimelineTime: number;
+		startedAt?: Date | string | null;
+		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
 		canManage: boolean;
 		canSaveClips: boolean;
@@ -71,6 +76,8 @@
 		images,
 		timingIllustrations,
 		pageTimelineTime,
+		startedAt = null,
+		replaySegments = null,
 		highlightedMessageId,
 		canManage,
 		canSaveClips,
@@ -162,6 +169,8 @@
 						{images}
 						{timingIllustrations}
 						{pageTimelineTime}
+						{startedAt}
+						{replaySegments}
 						{highlightedMessageId}
 						pinnedMessageId={pinnedMessage?.id ?? null}
 						{hostUserId}

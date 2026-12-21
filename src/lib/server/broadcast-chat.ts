@@ -321,6 +321,11 @@ export async function setBroadcastPinnedMessage(
 	return true;
 }
 
+export interface ListMessagesOptions {
+	/** Recorded replay only: count reactions created strictly before this instant. */
+	reactionsBefore?: Date;
+}
+
 export async function listMessages(
 	broadcastId: string,
 	startedAt: Date | null,
@@ -329,7 +334,8 @@ export async function listMessages(
 	limit = CHAT_PAGE_SIZE,
 	beforeCreatedAt?: Date,
 	afterId?: string,
-	beforeId?: string
+	beforeId?: string,
+	options: ListMessagesOptions = {}
 ): Promise<ChatMessage[]> {
 	const afterCond = afterCreatedAt
 		? afterId
@@ -401,7 +407,14 @@ export async function listMessages(
 						value: sql<number>`count(*)`
 					})
 					.from(broadcastReactions)
-					.where(inArray(broadcastReactions.messageId, messageIds))
+					.where(
+						and(
+							inArray(broadcastReactions.messageId, messageIds),
+							options.reactionsBefore
+								? lt(broadcastReactions.createdAt, options.reactionsBefore)
+								: undefined
+						)
+					)
 					.groupBy(broadcastReactions.messageId, broadcastReactions.emoji)
 			: Promise.resolve([]),
 		viewerUserId && messageIds.length
@@ -411,7 +424,10 @@ export async function listMessages(
 					.where(
 						and(
 							inArray(broadcastReactions.messageId, messageIds),
-							eq(broadcastReactions.userId, viewerUserId)
+							eq(broadcastReactions.userId, viewerUserId),
+							options.reactionsBefore
+								? lt(broadcastReactions.createdAt, options.reactionsBefore)
+								: undefined
 						)
 					)
 			: Promise.resolve([]),

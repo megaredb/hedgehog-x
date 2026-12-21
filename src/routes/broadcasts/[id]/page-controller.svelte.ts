@@ -36,7 +36,11 @@ import type {
 	MuteDurationMinutes,
 	MyBroadcastMute
 } from '$lib/broadcasts/domain';
-import { linkFromText } from '$lib/broadcasts/chat-view';
+import {
+	filterChatMessagesAtProgramTime,
+	isChatMessageVisibleAtProgramTime,
+	linkFromText
+} from '$lib/broadcasts/chat-view';
 import { broadcastProgramTime, resolveOfficialBroadcastPosition } from '$lib/broadcasts/domain';
 import {
 	broadcastReplayProgramTimeFromAudio,
@@ -164,6 +168,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	let autoplayWasMuted = false;
 	let autoplayTimer: ReturnType<typeof setTimeout> | null = null;
 	let chatText = $state('');
+	let chatViewRevision = 0;
 	let chatError = $state('');
 	let showLinkHint = $state(false);
 	let pendingLink = $state<string | null>(null);
@@ -477,10 +482,17 @@ export function useBroadcastPage(getData: () => PageData) {
 			: null
 	);
 	const visibleMessages = $derived(
-		kind === 'live' || !chatByRecording
+		kind !== 'published' || !chatByRecording
 			? messages
-			: messages.filter((message) => message.offsetSeconds <= pageTimelineTime)
+			: filterChatMessagesAtProgramTime(messages, broadcast.startedAt, pageTimelineTime)
 	);
+	const visiblePinnedMessage = $derived.by(() => {
+		if (!pinnedMessage) return null;
+		if (kind !== 'published' || !chatByRecording) return pinnedMessage;
+		return isChatMessageVisibleAtProgramTime(pinnedMessage, broadcast.startedAt, pageTimelineTime)
+			? pinnedMessage
+			: null;
+	});
 	let selectedImageId = $state<string | null>(null);
 	const previewImage = $derived.by(() => {
 		if (selectedImageId) {
@@ -890,6 +902,9 @@ export function useBroadcastPage(getData: () => PageData) {
 			const queryParts: string[] = [];
 			if (before) queryParts.push('before=' + encodeURIComponent(before));
 			if (oldest?.id) queryParts.push('beforeId=' + encodeURIComponent(oldest.id));
+			if (kind === 'published' && chatByRecording) {
+				queryParts.push('programTime=' + Math.floor(pageTimelineTime));
+			}
 			const res = await fetch(
 				'/api/broadcasts/' + broadcast.id + '/messages?' + queryParts.join('&'),
 				{ cache: 'no-store' }
@@ -1510,16 +1525,28 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	let hostPlaybackEpoch = 0;
 
-	async function poll(broadcastId: string, signal: AbortSignal) {
+	async function poll(
+		broadcastId: string,
+		signal: AbortSignal,
+		options: { snapshot?: boolean } = {}
+	) {
 		const playbackEpoch = hostPlaybackEpoch;
+		const chatRevisionAtStart = chatViewRevision;
 		try {
+			const replayProgramTime =
+				kind === 'published' && chatByRecording ? Math.floor(pageTimelineTime) : null;
 			const lastMessage = messages[messages.length - 1];
 			const queryParts: string[] = [];
-			if (lastMessage?.createdAt) {
+			if (replayProgramTime !== null) {
+				queryParts.push('programTime=' + replayProgramTime);
+				queryParts.push('limit=' + Math.min(Math.max(messages.length, 30), 200));
+			} else if (!options.snapshot && lastMessage?.createdAt) {
 				queryParts.push(
 					'after=' + encodeURIComponent(new Date(lastMessage.createdAt).toISOString())
 				);
 				if (lastMessage.id) queryParts.push('afterId=' + encodeURIComponent(lastMessage.id));
+			} else if (options.snapshot) {
+				queryParts.push('limit=' + Math.min(Math.max(messages.length, 30), 200));
 			}
 			const query = queryParts.join('&');
 			const res = await fetch(
@@ -1532,6 +1559,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (!res.ok || signal.aborted || broadcast.id !== broadcastId) return;
 			const payload = await res.json();
 			if (signal.aborted || broadcast.id !== broadcastId) return;
+			const chatRevisionUnchanged = chatRevisionAtStart === chatViewRevision;
 			updateClock(payload.serverNow);
 			const previousCurrentItemId = broadcast.currentItemId;
 			if (
@@ -1570,7 +1598,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				}
 			}
 			participants = Array.isArray(payload.participants) ? payload.participants : participants;
-			if ('pinnedMessage' in payload) {
+			if (chatRevisionUnchanged && 'pinnedMessage' in payload) {
 				pinnedMessage = payload.pinnedMessage ?? null;
 			}
 			if ('myMute' in payload) {
@@ -1590,7 +1618,7 @@ export function useBroadcastPage(getData: () => PageData) {
 					pinnedMessage = null;
 				}
 			}
-			if (Array.isArray(payload.messages) && payload.messages.length) {
+			if (chatRevisionUnchanged && Array.isArray(payload.messages) && payload.messages.length) {
 				const incoming = new Map<string, ChatMessage>(
 					payload.messages.map((message: ChatMessage) => [message.id, message])
 				);
@@ -2318,7 +2346,12 @@ export function useBroadcastPage(getData: () => PageData) {
 			return chatByRecording;
 		},
 		set chatByRecording(value) {
+			if (chatByRecording === value) return;
 			chatByRecording = value;
+			chatViewRevision += 1;
+			if (kind === 'published' && broadcast.id) {
+				void poll(broadcast.id, new AbortController().signal, { snapshot: true });
+			}
 		},
 		get isLightboxOpen() {
 			return isLightboxOpen;
@@ -2331,7 +2364,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			return lightboxMedia;
 		},
 		get pinnedMessage() {
-			return pinnedMessage;
+			return visiblePinnedMessage;
 		},
 		get myMute() {
 			return myMute;
@@ -2444,6 +2477,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		},
 		get replayProgramDurationSeconds() {
 			return replayTimeline.programDurationSeconds;
+		},
+		get replaySegments() {
+			return replayTimeline.segments;
 		},
 		get canZoom() {
 			return canZoom;

@@ -423,6 +423,8 @@
 						images={data.images}
 						timingIllustrations={vm.timingIllustrations}
 						{pageTimelineTime}
+						startedAt={broadcast.startedAt}
+						replaySegments={vm.replaySegments}
 						{highlightedMessageId}
 						{canManage}
 						canSaveClips={data.subscribed || data.isAdmin}

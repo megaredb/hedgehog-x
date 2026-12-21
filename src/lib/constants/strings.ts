@@ -1287,6 +1287,8 @@ export const strings = {
 		offLabel: 'Выкл',
 		endBroadcastFullBtn: 'Завершить трансляцию',
 		chatByRecordingLabel: 'Чат по записи',
+		chatMessageProgramTimeTitle: (time: string) => `Время по программе эфира: ${time}`,
+		chatMessageAudioPosition: (title: string, time: string) => `${title} · ${time} по аудио`,
 		mutedInChatHeading: 'Ограничены в чате',
 		unmuteShortBtn: 'Снять',
 		onBroadcastTab: 'На трансляции',

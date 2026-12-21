@@ -26,7 +26,9 @@
 		linkFromText,
 		linkLabel,
 		reactionOptions,
-		splitMentions
+		resolveChatMessageTiming,
+		splitMentions,
+		type ChatMessageTimingSegment
 	} from '$lib/broadcasts/chat-view';
 	import { formatDuration } from '$lib/utils/time';
 
@@ -47,6 +49,8 @@
 		images: Image[];
 		timingIllustrations: boolean;
 		pageTimelineTime: number;
+		startedAt?: Date | string | null;
+		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
 		pinnedMessageId?: string | null;
 		hostUserId?: string | null;
@@ -78,6 +82,8 @@
 		images,
 		timingIllustrations,
 		pageTimelineTime,
+		startedAt = null,
+		replaySegments = null,
 		highlightedMessageId,
 		pinnedMessageId = null,
 		hostUserId = null,
@@ -104,6 +110,24 @@
 	let modMenuOpen = $state(false);
 	let actionsOpen = $state(false);
 	const isPinned = $derived(pinnedMessageId === message.id);
+	const recordedTiming = $derived(
+		kind === 'published' ? resolveChatMessageTiming(message, startedAt, replaySegments) : null
+	);
+	const recordedTimeLabel = $derived(
+		recordedTiming ? formatDuration(recordedTiming.programSeconds) : null
+	);
+	const recordedTimeTitle = $derived.by(() => {
+		if (!recordedTiming) return undefined;
+		if (recordedTiming.itemTitle && recordedTiming.audioSeconds !== null) {
+			return strings.broadcasts.chatMessageAudioPosition(
+				recordedTiming.itemTitle,
+				formatDuration(recordedTiming.audioSeconds)
+			);
+		}
+		return recordedTimeLabel
+			? strings.broadcasts.chatMessageProgramTimeTitle(recordedTimeLabel)
+			: undefined;
+	});
 	const canInteract = $derived(chatOpen && kind !== 'published' && !myMute);
 	const canReact = $derived(canInteract && (!currentUserId || currentUserId !== message.userId));
 	const hasToolbar = $derived(canInteract || canManage);
@@ -279,9 +303,9 @@
 					{/if}
 				</div>
 			{/if}
-			{#if kind === 'published'}<span
+			{#if kind === 'published' && recordedTimeLabel !== null}<span
 					class="ml-auto shrink-0 pl-1.5 font-mono text-[9px] text-muted-foreground"
-					>{formatDuration(message.offsetSeconds)}</span
+					title={recordedTimeTitle}>{recordedTimeLabel}</span
 				>{/if}
 		</div>
 		<div class="mt-0.5 flex max-w-full min-w-0 items-center gap-1">
