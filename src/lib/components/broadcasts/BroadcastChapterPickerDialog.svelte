@@ -1,0 +1,281 @@
+<script lang="ts">
+	import { Search, X } from '@lucide/svelte';
+	import * as Dialog from '$lib/components/ui/dialog';
+	import { Button } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
+	import { pluralRu } from '$lib/utils/plural';
+	import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
+	import type { PickerBook, PickerChapter, PickerVolume } from './chapter-picker-search';
+	import {
+		countSelectedVolumes,
+		filterPickerLibrary,
+		getVolumeSelectionState,
+		selectableVolumeChapters,
+		toggleChapterSelection,
+		toggleVolumeSelection
+	} from './chapter-multiselect';
+	import SelectionCheckbox from './SelectionCheckbox.svelte';
+
+	interface Props {
+		open?: boolean;
+		library: PickerBook[];
+		/** How many chapters can still be appended before hitting MAX_BROADCAST_ITEMS. */
+		remaining: number;
+		onAdd: (chapterIds: string[]) => void;
+	}
+
+	let { open = $bindable(false), library, remaining, onAdd }: Props = $props();
+
+	let query = $state('');
+	let selectedIds = $state<string[]>([]);
+	let limitNotice = $state('');
+
+	const filtered = $derived(filterPickerLibrary(library, query));
+	const selectedSet = $derived(new Set(selectedIds));
+	const selectedCount = $derived(selectedIds.length);
+	const selectedVolumes = $derived(countSelectedVolumes(library, selectedIds));
+	const capacity = $derived(Math.max(0, Math.min(remaining, MAX_BROADCAST_ITEMS)));
+	const hasActiveQueryOrSelection = $derived(query.trim().length > 0 || selectedCount > 0);
+
+	$effect(() => {
+		if (!open) {
+			query = '';
+			selectedIds = [];
+			limitNotice = '';
+		}
+	});
+
+	function formatChapterCount(count: number): string {
+		return `${count} ${pluralRu(count, ...strings.broadcasts.programChapterForms)}`;
+	}
+
+	function formatChapterAccCount(count: number): string {
+		return `${count} ${pluralRu(count, ...strings.broadcasts.programChapterAccForms)}`;
+	}
+
+	function formatVolumeCount(count: number): string {
+		return `${count} ${pluralRu(count, ...strings.broadcasts.programVolumeForms)}`;
+	}
+
+	function formatDuration(seconds: number): string {
+		const safe = Math.max(0, Math.floor(seconds));
+		if (safe < 60) return strings.broadcasts.durationSecShort(safe);
+		const hours = Math.floor(safe / 3600);
+		const minutes = Math.floor((safe % 3600) / 60);
+		return hours > 0
+			? strings.broadcasts.durationHoursMinutes(hours, minutes)
+			: strings.broadcasts.durationMinutes(minutes);
+	}
+
+	function volumeLabel(volume: PickerVolume): string {
+		return (
+			volume.displayLabel?.trim() ||
+			(volume.volumeNumber != null
+				? strings.broadcasts.volumeNumberLabel(volume.volumeNumber)
+				: strings.broadcasts.noNumberLabel)
+		);
+	}
+
+	function chapterLabel(chapter: PickerChapter): string {
+		return `${chapter.chapterNumber}. ${chapter.title}`;
+	}
+
+	function rejectLimit() {
+		limitNotice = strings.broadcasts.programDialogLimit(
+			MAX_BROADCAST_ITEMS,
+			formatChapterAccCount(capacity)
+		);
+	}
+
+	function toggleChapterItem(chapterId: string, checked: boolean): boolean {
+		const result = toggleChapterSelection(selectedIds, chapterId, checked, capacity);
+		if (result.limited) {
+			rejectLimit();
+			return false;
+		}
+		selectedIds = result.selectedIds;
+		limitNotice = '';
+		return true;
+	}
+
+	function toggleVolumeGroup(volume: PickerVolume, checked: boolean): boolean {
+		const result = toggleVolumeSelection(selectedIds, volume, checked, capacity);
+		if (result.limited) {
+			rejectLimit();
+			return false;
+		}
+		selectedIds = result.selectedIds;
+		limitNotice = '';
+		return true;
+	}
+
+	function clearQuery() {
+		query = '';
+	}
+
+	function clearAll() {
+		query = '';
+		selectedIds = [];
+		limitNotice = '';
+	}
+
+	function confirm() {
+		if (selectedCount === 0) return;
+		const ids = selectedIds.slice(0, capacity);
+		if (ids.length === 0) return;
+		onAdd(ids);
+		open = false;
+	}
+</script>
+
+<Dialog.Root bind:open>
+	<Dialog.Content
+		class="flex max-h-[min(86dvh,880px)] w-[min(760px,calc(100vw-28px))] max-w-[calc(100vw-28px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[760px]"
+	>
+		<Dialog.Header
+			class="shrink-0 gap-1 border-b border-border/60 px-5 py-4 pr-12 text-left sm:px-6"
+		>
+			<Dialog.Title class="text-lg font-bold sm:text-xl">
+				{strings.broadcasts.programDialogTitle}
+			</Dialog.Title>
+			<Dialog.Description class="text-xs text-muted-foreground">
+				{strings.broadcasts.programDialogDescription}
+			</Dialog.Description>
+			<p class="text-[11px] text-muted-foreground">
+				{strings.broadcasts.programDialogVersionHint}
+			</p>
+		</Dialog.Header>
+
+		<div class="flex shrink-0 items-center gap-2 border-b border-border/60 px-5 py-3 sm:px-6">
+			<div class="relative min-w-0 flex-1">
+				<Search
+					class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+				/>
+				<input
+					bind:value={query}
+					type="search"
+					placeholder={strings.broadcasts.programDialogSearchPlaceholder}
+					aria-label={strings.broadcasts.programDialogSearchAria}
+					autocomplete="off"
+					spellcheck="false"
+					class="h-9 w-full rounded-lg border border-input bg-background pr-8 pl-8 text-sm outline-none placeholder:text-muted-foreground focus:border-primary"
+				/>
+				{#if query}
+					<button
+						type="button"
+						class="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+						aria-label={strings.broadcasts.pickerSearchClearAria}
+						onclick={clearQuery}
+					>
+						<X class="h-3.5 w-3.5" />
+					</button>
+				{/if}
+			</div>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				disabled={!hasActiveQueryOrSelection}
+				title={strings.broadcasts.programDialogClearAria}
+				onclick={clearAll}
+			>
+				{strings.broadcasts.programDialogClear}
+			</Button>
+		</div>
+
+		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6">
+			{#if filtered.length === 0}
+				<p class="px-1 py-10 text-center text-xs text-muted-foreground">
+					{strings.broadcasts.programDialogNothingFound}
+				</p>
+			{:else}
+				{#each filtered as bookGroup (bookGroup.book.id)}
+					<section class="pt-3 last:pb-3">
+						<h3 class="mb-2 px-1 text-xs font-bold text-muted-foreground">
+							{bookGroup.book.title}
+						</h3>
+						<div class="space-y-2.5">
+							{#each bookGroup.volumes as volumeGroup (volumeGroup.volume.id)}
+								{@const volumeState = getVolumeSelectionState(volumeGroup.volume, selectedSet)}
+								{@const totalChapters = selectableVolumeChapters(volumeGroup.volume).length}
+								<div class="overflow-hidden rounded-xl border border-border/60 bg-background/40">
+									<div class="flex items-center bg-muted/40 px-3 py-2.5">
+										<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+											<SelectionCheckbox
+												checked={volumeState === 'all'}
+												indeterminate={volumeState === 'some'}
+												ariaLabel={strings.broadcasts.programDialogSelectVolumeAria(
+													volumeGroup.volume.title
+												)}
+												onchange={(checked) => toggleVolumeGroup(volumeGroup.volume, checked)}
+											/>
+											<span class="min-w-0 flex-1">
+												<span class="block truncate text-xs font-semibold">
+													{volumeGroup.volume.title}
+												</span>
+												<span class="block text-[10px] text-muted-foreground">
+													{volumeLabel(volumeGroup.volume)} · {formatChapterCount(totalChapters)}
+												</span>
+											</span>
+										</label>
+									</div>
+									<div class="border-t border-border/50">
+										{#each volumeGroup.chapters as chapter (chapter.id)}
+											<label
+												class="flex cursor-pointer items-center gap-2.5 px-3 py-2 pl-8 text-xs transition hover:bg-muted/30"
+											>
+												<SelectionCheckbox
+													checked={selectedSet.has(chapter.id)}
+													ariaLabel={chapterLabel(chapter)}
+													onchange={(checked) => toggleChapterItem(chapter.id, checked)}
+												/>
+												<span class="min-w-0 flex-1 break-words">
+													{chapterLabel(chapter)}
+												</span>
+												<span class="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+													{formatDuration(chapter.durationSeconds)}
+												</span>
+											</label>
+										{/each}
+									</div>
+								</div>
+							{/each}
+						</div>
+					</section>
+				{/each}
+			{/if}
+		</div>
+
+		<div
+			class="flex shrink-0 flex-col items-stretch justify-between gap-3 border-t border-border/60 bg-muted/20 px-5 py-3 sm:flex-row sm:items-center sm:px-6"
+		>
+			<div class="min-w-0 text-xs text-muted-foreground" aria-live="polite">
+				{#if selectedCount > 0}
+					{strings.broadcasts.selectedLabel}
+					<strong class="font-semibold text-foreground">
+						{formatVolumeCount(selectedVolumes)} · {formatChapterCount(selectedCount)}
+					</strong>
+				{:else}
+					{strings.broadcasts.programDialogNothingSelected}
+				{/if}
+				{#if limitNotice}
+					<p class="mt-1 text-[11px] text-destructive" role="alert">{limitNotice}</p>
+				{:else if remaining < MAX_BROADCAST_ITEMS}
+					<p class="mt-1 text-[11px] text-muted-foreground">
+						{strings.broadcasts.programDialogRemaining(formatChapterAccCount(capacity))}
+					</p>
+				{/if}
+			</div>
+			<div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+				<Button type="button" variant="ghost" size="sm" onclick={() => (open = false)}>
+					{strings.common.cancel}
+				</Button>
+				<Button type="button" size="sm" disabled={selectedCount === 0} onclick={confirm}>
+					{selectedCount > 0
+						? strings.broadcasts.programDialogAdd(formatChapterAccCount(selectedCount))
+						: strings.broadcasts.programDialogAddEmpty}
+				</Button>
+			</div>
+		</div>
+	</Dialog.Content>
+</Dialog.Root>

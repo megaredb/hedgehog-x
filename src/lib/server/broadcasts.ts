@@ -74,9 +74,11 @@ export {
 } from './broadcast-state';
 
 export {
+	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
 	setBroadcastPlayback,
+	setBroadcastPlaybackRate,
 	setBroadcastSlowMode,
 	switchBroadcastItem
 } from './broadcast-host';

@@ -7,7 +7,10 @@ import {
 	broadcastProgramTime,
 	buildBroadcastSequentialTimeline,
 	getBroadcastTimelineItems,
+	normalizeBroadcastPlaybackRate,
+	resolveBroadcastAutoStart,
 	resolveBroadcastTimelineSegment,
+	resolveLiveBroadcastResumeOffset,
 	resolveOfficialBroadcastPosition,
 	sortBroadcastPlaylist,
 	type BroadcastPlaylistItem,
@@ -62,12 +65,14 @@ function makeState(overrides: Partial<BroadcastState> = {}): BroadcastState {
 		saveRecording: true,
 		publishAfterEnd: true,
 		chatEnabled: true,
+		autoStart: true,
 		publishedAt: null,
 		hostUserId: null,
 		hostName: null,
 		playbackPositionSeconds: null,
 		playbackUpdatedAt: null,
 		playbackPlaying: false,
+		playbackRate: 1,
 		activeIllustrationId: null,
 		versionId: 'default',
 		versionTitle: null,
@@ -97,6 +102,175 @@ describe('broadcastProgramTime', () => {
 
 	it('clamps time before start to program second zero', () => {
 		assert.equal(broadcastProgramTime(START, new Date('2026-01-01T09:59:59.000Z')), 0);
+	});
+});
+
+describe('broadcast auto-start decision', () => {
+	const scheduled = new Date('2026-01-01T10:00:00.000Z');
+	const afterTimer = new Date('2026-01-01T10:10:00.000Z');
+
+	it('does not auto-start when autoStart is disabled after the timer', () => {
+		assert.equal(
+			resolveBroadcastAutoStart(
+				makeState({ autoStart: false, scheduledStartAt: scheduled }),
+				afterTimer
+			),
+			null
+		);
+		assert.equal(
+			resolveBroadcastAutoStart(
+				makeState({ autoStart: false, scheduledStartAt: scheduled, hostUserId: 'host-1' }),
+				afterTimer
+			),
+			null
+		);
+	});
+
+	it('returns null before the scheduled time, after start and after end', () => {
+		assert.equal(
+			resolveBroadcastAutoStart(
+				makeState({ scheduledStartAt: scheduled }),
+				new Date(scheduled.getTime() - 1_000)
+			),
+			null
+		);
+		assert.equal(
+			resolveBroadcastAutoStart(
+				makeState({ scheduledStartAt: scheduled, startedAt: scheduled }),
+				afterTimer
+			),
+			null
+		);
+		assert.equal(
+			resolveBroadcastAutoStart(
+				makeState({ scheduledStartAt: scheduled, endedAt: afterTimer }),
+				afterTimer
+			),
+			null
+		);
+	});
+
+	it('starts official from scheduledStartAt and host playback anchors at scheduledStartAt', () => {
+		const official = resolveBroadcastAutoStart(
+			makeState({ scheduledStartAt: scheduled, autoStart: true }),
+			afterTimer
+		);
+		assert.ok(official);
+		assert.equal(official.startedAt.toISOString(), scheduled.toISOString());
+		assert.equal(official.hostPlayback, null);
+
+		const host = resolveBroadcastAutoStart(
+			makeState({
+				scheduledStartAt: scheduled,
+				autoStart: true,
+				hostUserId: 'host-1'
+			}),
+			afterTimer
+		);
+		assert.ok(host);
+		assert.equal(host.startedAt.toISOString(), scheduled.toISOString());
+		assert.equal(host.hostPlayback?.playbackPositionSeconds, 0);
+		assert.equal(host.hostPlayback?.playbackUpdatedAt.toISOString(), scheduled.toISOString());
+		assert.equal(host.hostPlayback?.playbackPlaying, true);
+	});
+});
+
+describe('host playback speed (playbackRate)', () => {
+	it('clamps rates to the audioStore range and defaults invalid values to 1', () => {
+		assert.equal(normalizeBroadcastPlaybackRate(1.5), 1.5);
+		assert.equal(normalizeBroadcastPlaybackRate(0.1), 0.25);
+		assert.equal(normalizeBroadcastPlaybackRate(3), 2);
+		assert.equal(normalizeBroadcastPlaybackRate(0), 0.25);
+		assert.equal(normalizeBroadcastPlaybackRate(Number.NaN), 1);
+		assert.equal(normalizeBroadcastPlaybackRate(undefined), 1);
+	});
+
+	it('broadcastPlaybackPosition advances audio time by wall elapsed * rate', () => {
+		const state = makeState({
+			startedAt: START,
+			hostUserId: 'host-1',
+			playbackPositionSeconds: 30,
+			playbackUpdatedAt: new Date(START.getTime() + 30_000),
+			playbackPlaying: true,
+			playbackRate: 1.5
+		});
+		assert.equal(broadcastPlaybackPosition(state, new Date(START.getTime() + 45_000)), 52.5);
+		assert.equal(
+			broadcastPlaybackPosition(
+				{ ...state, playbackPlaying: false },
+				new Date(START.getTime() + 45_000)
+			),
+			30
+		);
+	});
+
+	it('advanceHostPlayback crosses item boundaries faster at rate 2', () => {
+		const advance = advanceHostPlayback(
+			playlist,
+			{
+				startedAt: START,
+				currentItemId: 'a',
+				playbackPositionSeconds: 90,
+				playbackUpdatedAt: new Date(START.getTime() + 30_000),
+				playbackPlaying: true,
+				playbackRate: 2
+			},
+			new Date(START.getTime() + 50_000)
+		);
+		assert.equal(advance.changed, true);
+		assert.equal(advance.currentItemId, 'b');
+		assert.equal(advance.playbackRate, 2);
+		assert.equal(advance.playbackPositionSeconds, 0);
+		assert.equal(advance.playbackUpdatedAt.toISOString(), '2026-01-01T10:00:35.000Z');
+		assert.equal(advance.transitions.length, 1);
+		assert.equal(advance.transitions[0].programSeconds, 35);
+		assert.equal(advance.transitions[0].playbackRate, 2);
+		assert.equal(advance.transitions[0].audioEndSeconds, 100);
+		const positionAtNow = broadcastPlaybackPosition(
+			makeState({
+				items: playlist,
+				currentItemId: 'b',
+				durationSeconds: 200,
+				playbackPositionSeconds: advance.playbackPositionSeconds,
+				playbackUpdatedAt: advance.playbackUpdatedAt,
+				playbackPlaying: true,
+				playbackRate: advance.playbackRate
+			}),
+			new Date(START.getTime() + 50_000)
+		);
+		assert.equal(positionAtNow, 30);
+	});
+
+	it('maps host segment audio positions through segment playbackRate', () => {
+		const fastSegment: BroadcastTimelineSegment = {
+			id: 'fast',
+			broadcastId: 'b1',
+			itemId: 'a',
+			programStartSeconds: 0,
+			programEndSeconds: 30,
+			audioStartSeconds: 0,
+			audioEndSeconds: 60,
+			playbackRate: 2,
+			createdAt: START
+		};
+		assert.equal(resolveBroadcastTimelineSegment([fastSegment], 10)?.audioPositionSeconds, 20);
+		assert.equal(resolveBroadcastTimelineSegment([fastSegment], 30), null);
+	});
+
+	it('resolveLiveBroadcastResumeOffset multiplies elapsed time by broadcastPlaybackRate', () => {
+		const offset = resolveLiveBroadcastResumeOffset(
+			{
+				broadcastLive: true,
+				broadcastHost: false,
+				broadcastPlaybackPosition: 100,
+				broadcastPlaybackUpdatedAt: START.getTime(),
+				broadcastPlaybackPlaying: true,
+				broadcastPlaybackRate: 1.5,
+				duration: 3600
+			},
+			START.getTime() + 10_000
+		);
+		assert.equal(offset, 115);
 	});
 });
 
@@ -265,6 +439,7 @@ describe('host timeline segments', () => {
 			programEndSeconds: 30,
 			audioStartSeconds: 0,
 			audioEndSeconds: 30,
+			playbackRate: 1,
 			createdAt: START
 		},
 		{
@@ -275,6 +450,7 @@ describe('host timeline segments', () => {
 			programEndSeconds: 70,
 			audioStartSeconds: 10,
 			audioEndSeconds: 40,
+			playbackRate: 1,
 			createdAt: START
 		},
 		{
@@ -285,6 +461,7 @@ describe('host timeline segments', () => {
 			programEndSeconds: null,
 			audioStartSeconds: 45,
 			audioEndSeconds: null,
+			playbackRate: 1,
 			createdAt: START
 		}
 	];

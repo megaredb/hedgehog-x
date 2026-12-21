@@ -41,7 +41,11 @@ import {
 	isChatMessageVisibleAtProgramTime,
 	linkFromText
 } from '$lib/broadcasts/chat-view';
-import { broadcastProgramTime, resolveOfficialBroadcastPosition } from '$lib/broadcasts/domain';
+import {
+	broadcastProgramTime,
+	normalizeBroadcastPlaybackRate,
+	resolveOfficialBroadcastPosition
+} from '$lib/broadcasts/domain';
 import {
 	broadcastReplayProgramTimeFromAudio,
 	buildBroadcastReplayTimeline,
@@ -349,8 +353,9 @@ export function useBroadcastPage(getData: () => PageData) {
 	function computeLiveOffset(state: BroadcastState, skewMs: number, atMs: number): number {
 		if (state.playbackPositionSeconds != null && state.playbackUpdatedAt) {
 			const base = Math.max(0, state.playbackPositionSeconds);
+			const rate = normalizeBroadcastPlaybackRate(state.playbackRate);
 			const elapsed = state.playbackPlaying
-				? Math.max(0, (atMs - skewMs - new Date(state.playbackUpdatedAt).getTime()) / 1000)
+				? Math.max(0, (atMs - skewMs - new Date(state.playbackUpdatedAt).getTime()) / 1000) * rate
 				: 0;
 			return Math.max(0, Math.min(base + elapsed, state.durationSeconds));
 		}
@@ -360,7 +365,8 @@ export function useBroadcastPage(getData: () => PageData) {
 			const position = resolveOfficialBroadcastPosition(state.items, programSeconds);
 			return position ? position.audioPositionSeconds : state.durationSeconds;
 		}
-		const expected = (atMs - skewMs - new Date(state.startedAt).getTime()) / 1000;
+		const rate = state.hostUserId ? normalizeBroadcastPlaybackRate(state.playbackRate) : 1;
+		const expected = ((atMs - skewMs - new Date(state.startedAt).getTime()) / 1000) * rate;
 		return Math.max(0, Math.min(expected, state.durationSeconds));
 	}
 
@@ -395,6 +401,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	const countdownLabel = $derived(formatCountdown(timeUntilStart));
 	const isHost = $derived(Boolean(data.isHost));
 	const canManage = $derived(Boolean(data.canManage));
+	const isHostController = $derived(isHost || (canManage && Boolean(broadcast.hostUserId)));
 	const replayTimeline = $derived(buildBroadcastReplayTimeline(broadcast));
 	const replayStartProgramTime = $derived(
 		resolveReplayStartProgramTime(
@@ -574,11 +581,13 @@ export function useBroadcastPage(getData: () => PageData) {
 			broadcastPlaybackPosition?: number | null;
 			broadcastPlaybackUpdatedAt?: number | null;
 			broadcastPlaybackPlaying?: boolean;
+			broadcastPlaybackRate?: number;
 		} = {};
 		if (track.broadcastHost !== targetHost) {
 			patch.broadcastHost = targetHost;
 		}
 		if (liveKind === 'live') {
+			const nextRate = normalizeBroadcastPlaybackRate(broadcast.playbackRate);
 			const nextPos = pos != null && Number.isFinite(pos) ? pos : null;
 			const parsedUpdatedAt = updatedAt ? new Date(updatedAt).getTime() : null;
 			const nextUpdatedAt =
@@ -592,6 +601,9 @@ export function useBroadcastPage(getData: () => PageData) {
 			}
 			if (Boolean(track.broadcastPlaybackPlaying) !== nextPlaying) {
 				patch.broadcastPlaybackPlaying = nextPlaying;
+			}
+			if (Number(track.broadcastPlaybackRate) !== nextRate) {
+				patch.broadcastPlaybackRate = nextRate;
 			}
 		}
 		if (Object.keys(patch).length > 0) {
@@ -626,6 +638,44 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (!loadedBroadcastItemMatches() || audioStore.isLoading) return;
 		audioStore.seek(computeLiveOffset(broadcast, clockSkew, Date.now()), false);
 		pendingLiveSeek = null;
+	});
+
+	let hostRateSyncId: string | null = null;
+	let hostRateLastAudio = 1;
+	let hostRateLastServer = 1;
+
+	$effect(() => {
+		const serverRate = normalizeBroadcastPlaybackRate(broadcast.playbackRate);
+		const localRate = normalizeBroadcastPlaybackRate(audioStore.playbackRate);
+		if (kind !== 'live' || !isHostController) {
+			hostRateSyncId = null;
+			return;
+		}
+		if (hostRateSyncId !== broadcast.id) {
+			hostRateSyncId = broadcast.id;
+			hostRateLastServer = serverRate;
+			hostRateLastAudio = serverRate;
+			if (Math.abs(localRate - serverRate) > 0.001) audioStore.playbackRate = serverRate;
+			return;
+		}
+		if (Math.abs(serverRate - hostRateLastServer) > 0.001) {
+			hostRateLastServer = serverRate;
+			hostRateLastAudio = serverRate;
+			if (Math.abs(localRate - serverRate) > 0.001) audioStore.playbackRate = serverRate;
+			return;
+		}
+		if (Math.abs(localRate - hostRateLastAudio) > 0.001) {
+			hostRateLastAudio = localRate;
+			void hostSetPlaybackRate(localRate);
+		}
+	});
+
+	$effect(() => {
+		if (kind !== 'live' || isHostController || !isCurrentBroadcast || !broadcast.hostUserId) return;
+		const serverRate = normalizeBroadcastPlaybackRate(broadcast.playbackRate);
+		if (Math.abs(normalizeBroadcastPlaybackRate(audioStore.playbackRate) - serverRate) > 0.001) {
+			audioStore.playbackRate = serverRate;
+		}
 	});
 
 	$effect(() => {
@@ -1349,6 +1399,7 @@ export function useBroadcastPage(getData: () => PageData) {
 					? parsedPlaybackUpdatedAt
 					: null,
 			broadcastPlaybackPlaying: Boolean(broadcast.playbackPlaying),
+			broadcastPlaybackRate: normalizeBroadcastPlaybackRate(broadcast.playbackRate),
 			clockSkewMs: kind === 'live' ? clockSkew : undefined,
 			illustrationTimes: data.images.map((image) => image.showAtSeconds),
 			illustrations: data.images.map((image) => ({
@@ -1475,6 +1526,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		play: boolean
 	) {
 		const track = buildReplayTrack(segment, audioPositionSeconds);
+		audioStore.playbackRate = normalizeBroadcastPlaybackRate(segment.playbackRate);
 		const previous = audioStore.currentTrack;
 		const sameAudioKey = Boolean(
 			previous &&
@@ -1692,6 +1744,14 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function hostSetChat(enabled: boolean) {
 		await hostAction('chat', { enabled });
+	}
+
+	async function hostSetAutoStart(enabled: boolean) {
+		await hostAction('autoStart', { enabled });
+	}
+
+	async function hostSetPlaybackRate(rate: number): Promise<boolean> {
+		return hostAction('setPlaybackRate', { rate });
 	}
 
 	async function hostSetSlowMode(seconds: ChatSlowModeSeconds) {
@@ -2154,7 +2214,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	$effect(() => {
 		void nowMs;
-		if (kind === 'scheduled' && timeUntilStart <= 0 && !autoStartRequested) {
+		if (kind === 'scheduled' && timeUntilStart <= 0 && !autoStartRequested && broadcast.autoStart) {
 			autoStartRequested = true;
 			void nudgeBroadcastLive();
 		}
@@ -2584,6 +2644,8 @@ export function useBroadcastPage(getData: () => PageData) {
 		poll,
 		hostAction,
 		hostSetChat,
+		hostSetAutoStart,
+		hostSetPlaybackRate,
 		hostSetSlowMode,
 		hostPinMessage,
 		hostMuteUser,

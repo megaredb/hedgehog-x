@@ -16,6 +16,7 @@
 		broadcastReplayProgramTimeFromAudio,
 		readBroadcastReplayTrackMeta
 	} from '$lib/broadcasts/replay';
+	import { normalizeBroadcastPlaybackRate } from '$lib/broadcasts/domain';
 
 	interface Props {
 		tracks?: Track[];
@@ -573,8 +574,11 @@
 						remaining.length > 0
 							? { ...nextReplayTrack, broadcastReplayQueue: remaining }
 							: nextReplayTrack;
-					audioStore.setQueueAndPlay([nextTrack], 0);
 					const nextMeta = readBroadcastReplayTrackMeta(nextTrack);
+					audioStore.playbackRate = normalizeBroadcastPlaybackRate(
+						nextMeta?.playbackRate ?? endedReplayMeta.playbackRate
+					);
+					audioStore.setQueueAndPlay([nextTrack], 0);
 					const nextProgramSeconds =
 						nextMeta?.programStartSeconds ?? endedReplayMeta.programEndSeconds;
 					broadcastProgressSync.record(
@@ -903,6 +907,8 @@
 			if (!audioStore.currentTrack || audioStore.currentTime <= 0) return;
 			const seq = ++loadSeq;
 			const track = audioStore.currentTrack;
+			const restoredReplayMeta = readBroadcastReplayTrackMeta(track);
+			if (restoredReplayMeta) audioStore.playbackRate = restoredReplayMeta.playbackRate;
 			const audioDur = audio.duration || audioStore.duration || 0;
 			const isLive = htmlAudio.isLive(audioDur);
 			const startTime = isLive ? 0 : audioStore.currentTime;
@@ -973,6 +979,8 @@
 
 		const startTime = track.startTime ?? 0;
 		const seq = ++loadSeq;
+		const replayMeta = readBroadcastReplayTrackMeta(track);
+		if (replayMeta) audioStore.playbackRate = replayMeta.playbackRate;
 
 		htmlAudio
 			.load({

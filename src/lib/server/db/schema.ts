@@ -377,6 +377,8 @@ export const broadcasts = pgTable(
 		saveRecording: boolean('save_recording').notNull().default(true),
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
+		/** Start automatically at scheduledStartAt; false waits for a manual start. */
+		autoStart: boolean('auto_start').notNull().default(true),
 		chatSlowModeSeconds: integer('chat_slow_mode_seconds').notNull().default(0),
 		pinnedMessageId: varchar('pinned_message_id', { length: 36 }),
 		publishedAt: timestamp('published_at'),
@@ -388,6 +390,8 @@ export const broadcasts = pgTable(
 		playbackPositionSeconds: integer('playback_position_seconds'),
 		playbackUpdatedAt: timestamp('playback_updated_at'),
 		playbackPlaying: boolean('playback_playing').notNull().default(false),
+		/** Current host playback rate; every timeline segment snapshots the rate it played at. */
+		playbackRate: doublePrecision('playback_rate').notNull().default(1),
 		/** Illustration the host is showing to every viewer right now. */
 		activeIllustrationId: varchar('active_illustration_id', { length: 128 }),
 		/** Item within broadcast_items that is playing (or was played last). */
@@ -455,6 +459,7 @@ export const broadcastTimelineSegments = pgTable(
 		programEndSeconds: integer('program_end_seconds'),
 		audioStartSeconds: doublePrecision('audio_start_seconds').notNull().default(0),
 		audioEndSeconds: doublePrecision('audio_end_seconds'),
+		playbackRate: doublePrecision('playback_rate').notNull().default(1),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(t) => [

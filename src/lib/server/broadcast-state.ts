@@ -19,6 +19,8 @@ import {
 	broadcastPlaybackPosition,
 	buildBroadcastSequentialTimeline,
 	getBroadcastProgramDuration,
+	normalizeBroadcastPlaybackRate,
+	resolveBroadcastAutoStart,
 	resolveOfficialBroadcastPosition,
 	sortBroadcastPlaylist,
 	sumBroadcastDurations,
@@ -52,6 +54,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			saveRecording: broadcasts.saveRecording,
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
+			autoStart: broadcasts.autoStart,
 			chatSlowModeSeconds: broadcasts.chatSlowModeSeconds,
 			pinnedMessageId: broadcasts.pinnedMessageId,
 			publishedAt: broadcasts.publishedAt,
@@ -65,6 +68,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
 			playbackUpdatedAt: broadcasts.playbackUpdatedAt,
 			playbackPlaying: broadcasts.playbackPlaying,
+			playbackRate: broadcasts.playbackRate,
 			activeIllustrationId: broadcasts.activeIllustrationId,
 			currentItemId: broadcasts.currentItemId,
 			chapterTitle: chapters.title,
@@ -144,6 +148,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		saveRecording: row.saveRecording,
 		publishAfterEnd: row.publishAfterEnd,
 		chatEnabled: row.chatEnabled,
+		autoStart: row.autoStart,
 		chatSlowModeSeconds: row.chatSlowModeSeconds,
 		pinnedMessageId: row.pinnedMessageId,
 		publishedAt: row.publishedAt,
@@ -152,6 +157,7 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 		playbackPositionSeconds: row.playbackPositionSeconds,
 		playbackUpdatedAt: row.playbackUpdatedAt,
 		playbackPlaying: row.playbackPlaying,
+		playbackRate: normalizeBroadcastPlaybackRate(row.playbackRate),
 		activeIllustrationId: row.activeIllustrationId,
 		versionId: currentItem?.versionId ?? row.versionId,
 		versionTitle,
@@ -230,7 +236,8 @@ async function reconcileOfficialTimelineSegments(
 				programStartSeconds: Math.floor(slot.programStartSeconds),
 				programEndSeconds: Math.floor(slot.programEndSeconds),
 				audioStartSeconds: 0,
-				audioEndSeconds: slot.audioEndSeconds
+				audioEndSeconds: slot.audioEndSeconds,
+				playbackRate: 1
 			})
 			.returning();
 		if (inserted) existing.push(inserted);
@@ -247,7 +254,8 @@ async function reconcileOfficialTimelineSegments(
 				broadcastId,
 				itemId: slot.item.id,
 				programStartSeconds: Math.floor(slot.programStartSeconds),
-				audioStartSeconds: 0
+				audioStartSeconds: 0,
+				playbackRate: 1
 			});
 			touched = true;
 		}
@@ -262,7 +270,8 @@ async function ensureHostOpenSegment(
 	startedAt: Date,
 	playbackPositionSeconds: number | null,
 	playbackUpdatedAt: Date | null,
-	now: Date
+	now: Date,
+	playbackRate: number
 ): Promise<boolean> {
 	if (segments.some((segment) => segment.programEndSeconds === null)) return false;
 	const updatedAt = playbackUpdatedAt ?? now;
@@ -277,7 +286,8 @@ async function ensureHostOpenSegment(
 		broadcastId,
 		itemId: item.id,
 		programStartSeconds,
-		audioStartSeconds
+		audioStartSeconds,
+		playbackRate
 	});
 	return true;
 }
@@ -294,18 +304,22 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 	let playbackPositionSeconds = state.playbackPositionSeconds;
 	let playbackUpdatedAt = state.playbackUpdatedAt;
 	let playbackPlaying = state.playbackPlaying;
+	const playbackRate = normalizeBroadcastPlaybackRate(state.playbackRate);
 	let changed = false;
 
-	if (!startedAt && now >= state.scheduledStartAt) {
-		startedAt = state.hostUserId ? now : state.scheduledStartAt;
-		if (playlist.length > 0) currentItemId = playlist[0].id;
-		if (state.hostUserId) {
-			playbackPositionSeconds = 0;
-			playbackUpdatedAt = now;
-			playbackPlaying = true;
+	if (!startedAt && !endedAt) {
+		const autoStart = resolveBroadcastAutoStart({ ...state, startedAt, endedAt }, now);
+		if (autoStart) {
+			startedAt = autoStart.startedAt;
+			if (playlist.length > 0) currentItemId = playlist[0].id;
+			if (autoStart.hostPlayback) {
+				playbackPositionSeconds = autoStart.hostPlayback.playbackPositionSeconds;
+				playbackUpdatedAt = autoStart.hostPlayback.playbackUpdatedAt;
+				playbackPlaying = autoStart.hostPlayback.playbackPlaying;
+			}
+			changed = true;
+			await publishChaptersAtBroadcastStart(playlist, state.chapterId);
 		}
-		changed = true;
-		await publishChaptersAtBroadcastStart(playlist, state.chapterId);
 	}
 
 	if (startedAt && !endedAt) {
@@ -328,7 +342,8 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 						startedAt,
 						playbackPositionSeconds,
 						playbackUpdatedAt,
-						now
+						now,
+						playbackRate
 					);
 					if (opened) changed = true;
 				}
@@ -339,7 +354,8 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 						currentItemId,
 						playbackPositionSeconds,
 						playbackUpdatedAt,
-						playbackPlaying
+						playbackPlaying,
+						playbackRate
 					},
 					now
 				);
@@ -362,7 +378,8 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 								broadcastId: id,
 								itemId: transition.toItemId,
 								programStartSeconds: transition.programSeconds,
-								audioStartSeconds: transition.audioStartSeconds
+								audioStartSeconds: transition.audioStartSeconds,
+								playbackRate: transition.playbackRate
 							});
 						}
 					}
@@ -424,6 +441,7 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 				playbackPositionSeconds,
 				playbackUpdatedAt,
 				playbackPlaying,
+				playbackRate,
 				updatedAt: now
 			})
 			.where(eq(broadcasts.id, id));

@@ -1,4 +1,5 @@
 import strings from '$lib/constants/strings';
+import { normalizeBroadcastPlaybackRate } from './domain';
 
 export interface BroadcastChatRowMessage {
 	id: string;
@@ -147,6 +148,7 @@ export interface ChatMessageTimingSegment {
 	programEndSeconds: number;
 	audioStartSeconds: number;
 	audioEndSeconds: number;
+	playbackRate?: number;
 	item: { title: string };
 }
 
@@ -173,11 +175,12 @@ export function resolveChatMessageTiming(
 			programSeconds < candidate.programEndSeconds
 	);
 	if (!segment) return { programSeconds, audioSeconds: null, itemTitle: null };
+	const rate = normalizeBroadcastPlaybackRate(segment.playbackRate);
 	const audioSeconds = Math.max(
 		segment.audioStartSeconds,
 		Math.min(
 			segment.audioEndSeconds,
-			segment.audioStartSeconds + (programSeconds - segment.programStartSeconds)
+			segment.audioStartSeconds + (programSeconds - segment.programStartSeconds) * rate
 		)
 	);
 	return { programSeconds, audioSeconds, itemTitle: segment.item.title };

@@ -122,6 +122,7 @@
 	const startListening = vm.startListening;
 	const seekReplayProgramTime = vm.seekReplayProgramTime;
 	const hostSetChat = vm.hostSetChat;
+	const hostSetAutoStart = vm.hostSetAutoStart;
 	const hostSetSlowMode = vm.hostSetSlowMode;
 	const hostPinMessage = vm.hostPinMessage;
 	const hostMuteUser = vm.hostMuteUser;
@@ -231,7 +232,8 @@
 				{countdownLabel}
 				{scheduledAtLabel}
 				{timeUntilStart}
-				{isHost}
+				{canManage}
+				autoStart={broadcast.autoStart}
 				{isCurrentBroadcast}
 				isPlaying={audioStore.isPlaying}
 				hasQueue={audioStore.queue.length > 0}
@@ -338,6 +340,8 @@
 					{programDurationSeconds}
 					{programCanSwitch}
 					programTime={pageTimelineTime}
+					autoStart={broadcast.autoStart}
+					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
 						mobileTab === 'info' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 					} ${landscapeTab === 'info' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
@@ -348,6 +352,7 @@
 					onEndBroadcast={hostEndBroadcast}
 					onSwitchProgramItem={vm.hostSwitchItem}
 					onSeekProgramTime={kind === 'published' ? seekReplayProgramTime : undefined}
+					onSetAutoStart={hostSetAutoStart}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 					<BroadcastBookmarksPanel

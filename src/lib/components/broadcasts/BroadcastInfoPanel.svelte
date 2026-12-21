@@ -37,6 +37,8 @@
 		programDurationSeconds?: number;
 		programCanSwitch?: boolean;
 		programTime?: number;
+		autoStart?: boolean;
+		scheduledAtLabel?: string;
 		className?: string;
 		onSetChat: (enabled: boolean) => void;
 		onSetSlowMode?: (seconds: ChatSlowModeSeconds) => void;
@@ -45,6 +47,7 @@
 		onEndBroadcast: () => void;
 		onSwitchProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onSeekProgramTime?: (programSeconds: number) => void;
+		onSetAutoStart?: (enabled: boolean) => void;
 	}
 
 	let {
@@ -64,6 +67,8 @@
 		programDurationSeconds = 0,
 		programCanSwitch = false,
 		programTime = 0,
+		autoStart = true,
+		scheduledAtLabel = '',
 		className = '',
 		onSetChat,
 		onSetSlowMode,
@@ -71,7 +76,8 @@
 		onUnmuteUser,
 		onEndBroadcast,
 		onSwitchProgramItem,
-		onSeekProgramTime
+		onSeekProgramTime,
+		onSetAutoStart
 	}: Props = $props();
 
 	let mutePickerUserId = $state<string | null>(null);
@@ -125,6 +131,34 @@
 			</p>
 		</div>
 	</div>
+	{#if kind === 'scheduled'}
+		<div class="mt-3 rounded-xl border border-border/50 bg-muted/30 p-3">
+			<div class="flex items-center justify-between gap-2">
+				<div class="min-w-0">
+					<p class="text-xs font-medium">{strings.broadcasts.autoStartLabel}</p>
+					<p class="mt-0.5 text-[10px] text-muted-foreground">
+						{autoStart
+							? strings.broadcasts.autoStartDescOn(scheduledAtLabel || '—')
+							: strings.broadcasts.autoStartDescOff}
+					</p>
+				</div>
+				{#if canManage && onSetAutoStart}
+					<Switch
+						checked={autoStart}
+						onCheckedChange={onSetAutoStart}
+						aria-label={strings.broadcasts.autoStartLabel}
+					/>
+				{:else}
+					<span
+						class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+						>{autoStart
+							? strings.broadcasts.autoStartStatusOn
+							: strings.broadcasts.autoStartStatusOff}</span
+					>
+				{/if}
+			</div>
+		</div>
+	{/if}
 	{#if canManage && kind !== 'published'}
 		<label
 			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"

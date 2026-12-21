@@ -3,6 +3,7 @@ import {
 	buildBroadcastSequentialTimeline,
 	getBroadcastProgramDuration,
 	getBroadcastTimelineItems,
+	normalizeBroadcastPlaybackRate,
 	type BroadcastPlaylistItem,
 	type BroadcastState
 } from './domain';
@@ -17,6 +18,7 @@ export interface BroadcastReplaySegment {
 	programEndSeconds: number;
 	audioStartSeconds: number;
 	audioEndSeconds: number;
+	playbackRate: number;
 }
 
 export type BroadcastReplaySource = 'segments' | 'sequential' | 'single';
@@ -48,6 +50,7 @@ export interface BroadcastReplayTrackMeta {
 	audioStartSeconds: number;
 	audioEndSeconds: number;
 	programDurationSeconds: number;
+	playbackRate: number;
 }
 
 function safeDuration(value: number): number {
@@ -65,8 +68,10 @@ function normalizeReplaySegment(
 	programStartSeconds: number,
 	programEndSeconds: number | null,
 	audioStartSeconds: number,
-	audioEndSeconds: number | null
+	audioEndSeconds: number | null,
+	playbackRate: number
 ): BroadcastReplaySegment | null {
+	const rate = normalizeBroadcastPlaybackRate(playbackRate);
 	const itemDuration = safeDuration(item.durationSeconds);
 	const programStart = Math.max(0, Number.isFinite(programStartSeconds) ? programStartSeconds : 0);
 	const audioStart = clamp(
@@ -80,7 +85,7 @@ function normalizeReplaySegment(
 			: clamp(audioEndSeconds, audioStart, itemDuration);
 	let programEnd =
 		programEndSeconds === null || !Number.isFinite(programEndSeconds)
-			? programStart + Math.max(0, audioEnd - audioStart)
+			? programStart + Math.max(0, audioEnd - audioStart) / rate
 			: Number(programEndSeconds);
 	programEnd = Math.max(programStart, programEnd);
 	// A zero-length program or audio range cannot be played; skip it instead of hanging on a boundary.
@@ -93,7 +98,8 @@ function normalizeReplaySegment(
 		programStartSeconds: programStart,
 		programEndSeconds: programEnd,
 		audioStartSeconds: audioStart,
-		audioEndSeconds: audioEnd
+		audioEndSeconds: audioEnd,
+		playbackRate: rate
 	};
 }
 
@@ -124,7 +130,8 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 				raw.programStartSeconds,
 				raw.programEndSeconds,
 				raw.audioStartSeconds,
-				raw.audioEndSeconds
+				raw.audioEndSeconds,
+				raw.playbackRate
 			);
 			if (normalized) segments.push(normalized);
 		}
@@ -158,7 +165,8 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 			0,
 			programDuration,
 			0,
-			itemDuration
+			itemDuration,
+			1
 		);
 		return {
 			source: 'single',
@@ -178,7 +186,8 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 			slot.programStartSeconds,
 			slot.programEndSeconds,
 			slot.audioStartSeconds,
-			slot.audioEndSeconds
+			slot.audioEndSeconds,
+			1
 		);
 		if (normalized) segments.push(normalized);
 	}
@@ -195,7 +204,10 @@ function audioPositionForProgramTime(
 	segment: BroadcastReplaySegment,
 	programSeconds: number
 ): number {
-	const raw = segment.audioStartSeconds + Math.max(0, programSeconds - segment.programStartSeconds);
+	const raw =
+		segment.audioStartSeconds +
+		Math.max(0, programSeconds - segment.programStartSeconds) *
+			normalizeBroadcastPlaybackRate(segment.playbackRate);
 	return clamp(raw, segment.audioStartSeconds, segment.audioEndSeconds);
 }
 
@@ -271,7 +283,8 @@ export function replayTrackMetaForSegment(
 		programEndSeconds: segment.programEndSeconds,
 		audioStartSeconds: segment.audioStartSeconds,
 		audioEndSeconds: segment.audioEndSeconds,
-		programDurationSeconds: Math.max(0, programDurationSeconds)
+		programDurationSeconds: Math.max(0, programDurationSeconds),
+		playbackRate: normalizeBroadcastPlaybackRate(segment.playbackRate)
 	};
 }
 
@@ -287,6 +300,18 @@ export function readBroadcastReplayTrackMeta(track: unknown): BroadcastReplayTra
 	const audioStartSeconds = Number(value.audioStartSeconds);
 	const audioEndSeconds = Number(value.audioEndSeconds);
 	const programDurationSeconds = Number(value.programDurationSeconds);
+	const rawPlaybackRate = value.playbackRate;
+	if (
+		rawPlaybackRate !== undefined &&
+		rawPlaybackRate !== null &&
+		!Number.isFinite(Number(rawPlaybackRate))
+	) {
+		return null;
+	}
+	const playbackRate =
+		rawPlaybackRate === undefined || rawPlaybackRate === null
+			? 1
+			: normalizeBroadcastPlaybackRate(rawPlaybackRate);
 	if (
 		![
 			programStartSeconds,
@@ -305,7 +330,8 @@ export function readBroadcastReplayTrackMeta(track: unknown): BroadcastReplayTra
 		programEndSeconds,
 		audioStartSeconds,
 		audioEndSeconds,
-		programDurationSeconds
+		programDurationSeconds,
+		playbackRate
 	};
 }
 
@@ -316,6 +342,8 @@ export function broadcastReplayProgramTimeFromAudio(
 ): number {
 	const audio = Number.isFinite(audioSeconds) ? audioSeconds : meta.audioStartSeconds;
 	const clampedAudio = clamp(audio, meta.audioStartSeconds, meta.audioEndSeconds);
-	const raw = meta.programStartSeconds + (clampedAudio - meta.audioStartSeconds);
+	const raw =
+		meta.programStartSeconds +
+		(clampedAudio - meta.audioStartSeconds) / normalizeBroadcastPlaybackRate(meta.playbackRate);
 	return clamp(raw, meta.programStartSeconds, meta.programEndSeconds);
 }

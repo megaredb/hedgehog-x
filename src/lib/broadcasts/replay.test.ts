@@ -58,12 +58,14 @@ function makeState(overrides: Partial<BroadcastState> = {}): BroadcastState {
 		saveRecording: true,
 		publishAfterEnd: true,
 		chatEnabled: true,
+		autoStart: true,
 		publishedAt: null,
 		hostUserId: null,
 		hostName: null,
 		playbackPositionSeconds: null,
 		playbackUpdatedAt: null,
 		playbackPlaying: false,
+		playbackRate: 1,
 		activeIllustrationId: null,
 		versionId: 'default',
 		versionTitle: null,
@@ -84,7 +86,8 @@ function seg(
 	programStartSeconds: number,
 	programEndSeconds: number | null,
 	audioStartSeconds: number,
-	audioEndSeconds: number | null
+	audioEndSeconds: number | null,
+	playbackRate = 1
 ): BroadcastTimelineSegment {
 	return {
 		id,
@@ -94,6 +97,7 @@ function seg(
 		programEndSeconds,
 		audioStartSeconds,
 		audioEndSeconds,
+		playbackRate,
 		createdAt: START
 	};
 }
@@ -192,6 +196,81 @@ describe('buildBroadcastReplayTimeline', () => {
 			})
 		);
 		assert.equal(timeline.source, 'sequential');
+	});
+});
+
+describe('replay playbackRate mapping', () => {
+	it('maps program time to audio by segment playbackRate', () => {
+		const timeline = buildBroadcastReplayTimeline(
+			makeState({
+				items: playlist,
+				segments: [seg('fast', 'a', 0, 20, 0, 40, 2)],
+				programDurationSeconds: 20
+			})
+		);
+		assert.equal(timeline.segments[0].playbackRate, 2);
+		const at5 = resolveBroadcastReplayPosition(timeline, 5);
+		assert.equal(at5.status === 'segment' && at5.audioPositionSeconds, 10);
+		const at15 = resolveBroadcastReplayPosition(timeline, 15);
+		assert.equal(at15.status === 'segment' && at15.audioPositionSeconds, 30);
+		const atEnd = resolveBroadcastReplayPosition(timeline, 19.5);
+		assert.equal(atEnd.status === 'segment' && atEnd.audioPositionSeconds, 39);
+		assert.equal(resolveBroadcastReplayPosition(timeline, 20).status, 'completed');
+	});
+
+	it('derives an open segment program end as audio duration / playbackRate', () => {
+		const timeline = buildBroadcastReplayTimeline(
+			makeState({
+				items: playlist,
+				segments: [seg('open-fast', 'a', 0, null, 0, 60, 1.5)],
+				programDurationSeconds: 0
+			})
+		);
+		assert.equal(timeline.segments[0].programEndSeconds, 40);
+		assert.equal(timeline.segments[0].playbackRate, 1.5);
+		assert.equal(timeline.programDurationSeconds, 40);
+		const resolved = resolveBroadcastReplayPosition(timeline, 10);
+		assert.equal(resolved.status === 'segment' && resolved.audioPositionSeconds, 15);
+		assert.equal(resolveBroadcastReplayPosition(timeline, 40).status, 'completed');
+	});
+
+	it('converts audio time back to program time dividing by playbackRate', () => {
+		const timeline = buildBroadcastReplayTimeline(
+			makeState({
+				items: playlist,
+				segments: [seg('fast', 'a', 0, 20, 0, 40, 2)],
+				programDurationSeconds: 20
+			})
+		);
+		const meta = replayTrackMetaForSegment(timeline.segments[0], 20);
+		assert.equal(meta.playbackRate, 2);
+		assert.equal(broadcastReplayProgramTimeFromAudio(meta, 10), 5);
+		assert.equal(broadcastReplayProgramTimeFromAudio(meta, 40), 20);
+		assert.equal(broadcastReplayProgramTimeFromAudio(meta, 5), 2.5);
+		assert.equal(broadcastReplayProgramTimeFromAudio(meta, 100), 20);
+	});
+
+	it('keeps playbackRate in track metadata and defaults legacy metadata to 1', () => {
+		const timeline = buildBroadcastReplayTimeline(
+			makeState({
+				items: playlist,
+				segments: [seg('fast', 'a', 0, 20, 0, 40, 2)],
+				programDurationSeconds: 20
+			})
+		);
+		const meta = replayTrackMetaForSegment(timeline.segments[0], 20);
+		assert.equal(readBroadcastReplayTrackMeta({ broadcastReplay: meta })?.playbackRate, 2);
+		const legacy = { ...meta };
+		delete (legacy as Partial<typeof meta>).playbackRate;
+		assert.equal(readBroadcastReplayTrackMeta({ broadcastReplay: legacy })?.playbackRate, 1);
+		assert.equal(
+			readBroadcastReplayTrackMeta({ broadcastReplay: { ...meta, playbackRate: 'fast' } }),
+			null
+		);
+		assert.equal(
+			readBroadcastReplayTrackMeta({ broadcastReplay: { ...meta, playbackRate: 9 } })?.playbackRate,
+			2
+		);
 	});
 });
 

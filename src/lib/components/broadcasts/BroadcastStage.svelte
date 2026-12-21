@@ -23,7 +23,8 @@
 		countdownLabel: string;
 		scheduledAtLabel: string;
 		timeUntilStart: number;
-		isHost: boolean;
+		canManage: boolean;
+		autoStart: boolean;
 		isCurrentBroadcast: boolean;
 		isPlaying: boolean;
 		hasQueue: boolean;
@@ -48,7 +49,8 @@
 		countdownLabel,
 		scheduledAtLabel,
 		timeUntilStart,
-		isHost,
+		canManage,
+		autoStart,
 		isCurrentBroadcast,
 		isPlaying,
 		hasQueue,
@@ -126,14 +128,22 @@
 					</p>
 					<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
 					{#if timeUntilStart <= 0}
-						<p class="mt-2 text-[10px] text-white/60">
-							{strings.broadcasts.startingBroadcastEllipsis}
-						</p>
+						{#if autoStart}
+							<p class="mt-2 text-[10px] text-white/60">
+								{strings.broadcasts.startingBroadcastEllipsis}
+							</p>
+						{:else}
+							<p class="mx-auto mt-2 max-w-xs text-xs leading-snug text-white/80" role="status">
+								{strings.broadcasts.autoStartWaitingStage}
+							</p>
+						{/if}
 					{/if}
-					{#if isHost}
+					{#if canManage}
 						<Button size="sm" class="mt-4 gap-1.5" onclick={onStartBroadcast}>
 							<Play class="h-4 w-4" />
-							{strings.broadcasts.startBroadcastBtn}
+							{timeUntilStart <= 0 && !autoStart
+								? strings.broadcasts.autoStartManualStartBtn
+								: strings.broadcasts.startBroadcastBtn}
 						</Button>
 					{/if}
 				</div>

@@ -18,10 +18,12 @@ import {
 	markBroadcastStarted,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
+	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
 	setBroadcastPinnedMessage,
 	setBroadcastPlayback,
+	setBroadcastPlaybackRate,
 	setBroadcastSlowMode,
 	switchBroadcastItem,
 	unmuteBroadcastUser
@@ -48,6 +50,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		targetUserId?: string;
 		durationMinutes?: number | null;
 		reason?: string | null;
+		rate?: number;
+		playbackRate?: number;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
 	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
@@ -92,6 +96,25 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			const playing = typeof payload.playing === 'boolean' ? payload.playing : undefined;
 			const switched = await switchBroadcastItem(state.id, itemId, position, playing);
 			if (!switched) throw error(400, 'Не удалось переключить главу');
+			break;
+		}
+		case 'autoStart': {
+			if (state.startedAt || state.endedAt) {
+				throw error(400, 'Автозапуск можно менять только до старта');
+			}
+			const enabled = typeof payload.enabled === 'boolean' ? payload.enabled : undefined;
+			const updated = await setBroadcastAutoStart(state.id, enabled);
+			if (!updated) throw error(400, 'Не удалось изменить автозапуск');
+			break;
+		}
+		case 'setPlaybackRate': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
+			const rawRate = payload.rate ?? payload.playbackRate;
+			const rate = Number(rawRate);
+			if (!Number.isFinite(rate)) throw error(400, 'Некорректная скорость');
+			const updated = await setBroadcastPlaybackRate(state.id, rate);
+			if (!updated) throw error(400, 'Не удалось изменить скорость');
 			break;
 		}
 		case 'illustration': {

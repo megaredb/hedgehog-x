@@ -5,6 +5,7 @@ import { getBroadcastIllustrations } from './broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
 	broadcastProgramTime,
+	normalizeBroadcastPlaybackRate,
 	normalizeSlowModeSeconds,
 	type BroadcastPlaylistItem,
 	type BroadcastState,
@@ -67,7 +68,8 @@ async function applyHostPlaybackChange(
 				broadcastId: state.id,
 				itemId: item.id,
 				programStartSeconds: programSeconds,
-				audioStartSeconds: clamped
+				audioStartSeconds: clamped,
+				playbackRate: normalizeBroadcastPlaybackRate(state.playbackRate)
 			});
 		}
 	}
@@ -136,6 +138,96 @@ export async function switchBroadcastItem(
 	if (!target) return null;
 	const nextPlaying = playing ?? state.playbackPlaying;
 	return applyHostPlaybackChange(state, now, target, position, nextPlaying);
+}
+
+/** Host-only auto-start switch for a scheduled broadcast; enabling after the timer syncs it live. */
+export async function setBroadcastAutoStart(
+	id: string,
+	enabled?: boolean,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const state = await loadBroadcastState(id);
+	if (!state) return null;
+	if (state.startedAt || state.endedAt) return null;
+	const synced = (await syncBroadcast(id, now)) ?? state;
+	if (synced.startedAt || synced.endedAt) return null;
+	const next = typeof enabled === 'boolean' ? enabled : !synced.autoStart;
+	await db.update(broadcasts).set({ autoStart: next, updatedAt: now }).where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return (await syncBroadcast(id, now)) ?? loadBroadcastState(id);
+}
+
+/**
+ * Host playback speed change. During live host playback the current open segment is closed at the
+ * current anchor and a new open segment starts with the new rate, so replay preserves the change.
+ */
+export async function setBroadcastPlaybackRate(
+	id: string,
+	rate: number,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.hostUserId || initial.endedAt) return null;
+	const normalized = normalizeBroadcastPlaybackRate(rate);
+	if (!initial.startedAt) {
+		await db
+			.update(broadcasts)
+			.set({ playbackRate: normalized, updatedAt: now })
+			.where(eq(broadcasts.id, id));
+		invalidateActiveBroadcastCache(id);
+		return loadBroadcastState(id);
+	}
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (state.endedAt) return null;
+	if (Math.abs(normalizeBroadcastPlaybackRate(state.playbackRate) - normalized) < 0.0001) {
+		return state;
+	}
+	const currentItem = state.items.find((item) => item.id === state.currentItemId) ?? state.items[0];
+	if (!currentItem) {
+		await db
+			.update(broadcasts)
+			.set({ playbackRate: normalized, updatedAt: now })
+			.where(eq(broadcasts.id, id));
+		invalidateActiveBroadcastCache(id);
+		return loadBroadcastState(id);
+	}
+	const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
+	const rawPosition = broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
+	const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
+	const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
+	if (hasOpenSegment) {
+		const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
+		await db
+			.update(broadcastTimelineSegments)
+			.set({ programEndSeconds: programSeconds, audioEndSeconds })
+			.where(
+				and(
+					eq(broadcastTimelineSegments.broadcastId, id),
+					isNull(broadcastTimelineSegments.programEndSeconds)
+				)
+			);
+	}
+	if (state.playbackPlaying) {
+		await db.insert(broadcastTimelineSegments).values({
+			broadcastId: id,
+			itemId: currentItem.id,
+			programStartSeconds: programSeconds,
+			audioStartSeconds: clamped,
+			playbackRate: normalized
+		});
+	}
+	await db
+		.update(broadcasts)
+		.set({
+			playbackRate: normalized,
+			playbackPositionSeconds: clamped,
+			playbackUpdatedAt: now,
+			playbackPlaying: state.playbackPlaying,
+			updatedAt: now
+		})
+		.where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
 }
 
 /** Host-only "show this illustration to everyone" control. */

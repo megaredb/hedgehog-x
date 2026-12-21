@@ -113,6 +113,7 @@ export interface BroadcastTimelineSegment {
 	programEndSeconds: number | null;
 	audioStartSeconds: number;
 	audioEndSeconds: number | null;
+	playbackRate: number;
 	createdAt: Date | string;
 }
 
@@ -162,6 +163,8 @@ export interface BroadcastState {
 	saveRecording: boolean;
 	publishAfterEnd: boolean;
 	chatEnabled: boolean;
+	/** Start automatically at scheduledStartAt; false waits for a manual host/admin start. */
+	autoStart: boolean;
 	chatSlowModeSeconds?: number;
 	pinnedMessageId?: string | null;
 	publishedAt: Date | null;
@@ -172,6 +175,8 @@ export interface BroadcastState {
 	playbackPositionSeconds: number | null;
 	playbackUpdatedAt: Date | null;
 	playbackPlaying: boolean;
+	/** Host playback speed (0.25..2); each timeline segment snapshots the rate it played at. */
+	playbackRate: number;
 	activeIllustrationId: string | null;
 	versionId: string;
 	versionTitle: string | null;
@@ -182,6 +187,51 @@ export interface BroadcastState {
 	durationSeconds: number;
 	volumeId: string;
 	bookId: string;
+}
+
+export const MIN_BROADCAST_PLAYBACK_RATE = 0.25;
+export const MAX_BROADCAST_PLAYBACK_RATE = 2;
+
+/** Clamp a host playback speed to the audioStore range; invalid values fall back to 1x. */
+export function normalizeBroadcastPlaybackRate(value: unknown): number {
+	const rate = Number(value);
+	if (!Number.isFinite(rate)) return 1;
+	return Math.min(MAX_BROADCAST_PLAYBACK_RATE, Math.max(MIN_BROADCAST_PLAYBACK_RATE, rate));
+}
+
+export interface BroadcastAutoStartDecision {
+	/** Both official and host auto-starts count from the scheduled moment, not from the late request. */
+	startedAt: Date;
+	hostPlayback: {
+		playbackPositionSeconds: 0;
+		playbackUpdatedAt: Date;
+		playbackPlaying: true;
+	} | null;
+}
+
+/** Lazy auto-start is allowed only before start/end, when enabled and the timer has elapsed. */
+export function resolveBroadcastAutoStart(
+	state: BroadcastState,
+	now = new Date()
+): BroadcastAutoStartDecision | null {
+	if (state.startedAt || state.endedAt) return null;
+	if (state.autoStart === false) return null;
+	const scheduledMs =
+		state.scheduledStartAt instanceof Date
+			? state.scheduledStartAt.getTime()
+			: new Date(state.scheduledStartAt).getTime();
+	if (!Number.isFinite(scheduledMs) || now.getTime() < scheduledMs) return null;
+	const startedAt = new Date(scheduledMs);
+	return {
+		startedAt,
+		hostPlayback: state.hostUserId
+			? {
+					playbackPositionSeconds: 0,
+					playbackUpdatedAt: startedAt,
+					playbackPlaying: true
+				}
+			: null
+	};
 }
 
 /** Total broadcast duration across the playlist, with a fallback for legacy state/rows. */
@@ -212,8 +262,9 @@ export function broadcastKind(state: BroadcastState, now = new Date()): Broadcas
 export function broadcastPlaybackPosition(state: BroadcastState, now = new Date()): number | null {
 	if (state.playbackPositionSeconds === null || !state.playbackUpdatedAt) return null;
 	const base = Math.max(0, state.playbackPositionSeconds);
+	const rate = normalizeBroadcastPlaybackRate(state.playbackRate);
 	const elapsed = state.playbackPlaying
-		? Math.max(0, (now.getTime() - state.playbackUpdatedAt.getTime()) / 1000)
+		? Math.max(0, (now.getTime() - state.playbackUpdatedAt.getTime()) / 1000) * rate
 		: 0;
 	return Math.min(state.durationSeconds, base + elapsed);
 }
@@ -358,7 +409,8 @@ export function resolveBroadcastTimelineSegment(
 		if (!best || segment.programStartSeconds >= best.programStartSeconds) best = segment;
 	}
 	if (!best) return null;
-	let audio = best.audioStartSeconds + Math.max(0, t - best.programStartSeconds);
+	const rate = normalizeBroadcastPlaybackRate(best.playbackRate);
+	let audio = best.audioStartSeconds + Math.max(0, t - best.programStartSeconds) * rate;
 	if (best.audioEndSeconds !== null) audio = Math.min(audio, best.audioEndSeconds);
 	return { segment: best, audioPositionSeconds: Math.max(0, audio) };
 }
@@ -369,6 +421,7 @@ export interface BroadcastHostPlaybackCursor {
 	playbackPositionSeconds: number | null;
 	playbackUpdatedAt: Date | string | null;
 	playbackPlaying: boolean;
+	playbackRate?: number;
 }
 
 export interface BroadcastHostPlaybackTransition {
@@ -382,6 +435,7 @@ export interface BroadcastHostPlaybackTransition {
 	at: Date;
 	audioEndSeconds: number;
 	audioStartSeconds: number;
+	playbackRate: number;
 }
 
 export interface BroadcastHostPlaybackAdvance {
@@ -394,6 +448,7 @@ export interface BroadcastHostPlaybackAdvance {
 	changed: boolean;
 	atEnd: boolean;
 	programDurationSeconds: number;
+	playbackRate: number;
 }
 
 /**
@@ -409,6 +464,7 @@ export function advanceHostPlayback(
 ): BroadcastHostPlaybackAdvance {
 	const sorted = sortBroadcastPlaylist(items);
 	const nowMs = typeof now === 'number' ? now : new Date(now).getTime();
+	const playbackRate = normalizeBroadcastPlaybackRate(playback.playbackRate);
 	const startedMs = playback.startedAt
 		? playback.startedAt instanceof Date
 			? playback.startedAt.getTime()
@@ -432,7 +488,8 @@ export function advanceHostPlayback(
 			transitions: [],
 			changed: false,
 			atEnd: false,
-			programDurationSeconds: 0
+			programDurationSeconds: 0,
+			playbackRate
 		};
 	}
 	let currentIndex = sorted.findIndex((item) => item.id === playback.currentItemId);
@@ -450,7 +507,8 @@ export function advanceHostPlayback(
 		transitions: [],
 		changed: false,
 		atEnd: false,
-		programDurationSeconds
+		programDurationSeconds,
+		playbackRate
 	};
 	if (!playback.playbackPlaying || !Number.isFinite(startedMs) || !Number.isFinite(updatedMs)) {
 		return unchanged;
@@ -461,12 +519,12 @@ export function advanceHostPlayback(
 	let lastBoundaryMs: number | null = null;
 	const transitions: BroadcastHostPlaybackTransition[] = [];
 	while (true) {
-		const remainingAudioMs = Math.max(0, (duration - position) * 1000);
-		if (remainingMs < remainingAudioMs) {
+		const remainingWallMs = Math.max(0, ((duration - position) / playbackRate) * 1000);
+		if (remainingMs < remainingWallMs) {
 			break;
 		}
-		const boundaryMs = cursorMs + remainingAudioMs;
-		remainingMs -= remainingAudioMs;
+		const boundaryMs = cursorMs + remainingWallMs;
+		remainingMs -= remainingWallMs;
 		cursorMs = boundaryMs;
 		lastBoundaryMs = boundaryMs;
 		const nextIndex = currentIndex + 1;
@@ -479,7 +537,8 @@ export function advanceHostPlayback(
 			programSeconds: Math.max(0, Math.floor((boundaryMs - startedMs) / 1000)),
 			at: new Date(boundaryMs),
 			audioEndSeconds: duration,
-			audioStartSeconds: 0
+			audioStartSeconds: 0,
+			playbackRate
 		});
 		if (!nextItem) {
 			return {
@@ -491,7 +550,8 @@ export function advanceHostPlayback(
 				transitions,
 				changed: true,
 				atEnd: true,
-				programDurationSeconds
+				programDurationSeconds,
+				playbackRate
 			};
 		}
 		currentIndex = nextIndex;
@@ -511,7 +571,8 @@ export function advanceHostPlayback(
 		transitions,
 		changed: true,
 		atEnd: false,
-		programDurationSeconds
+		programDurationSeconds,
+		playbackRate
 	};
 }
 
@@ -522,6 +583,7 @@ export interface LiveBroadcastResumeTrack {
 	broadcastPlaybackPosition?: unknown;
 	broadcastPlaybackUpdatedAt?: unknown;
 	broadcastPlaybackPlaying?: unknown;
+	broadcastPlaybackRate?: unknown;
 	clockSkewMs?: unknown;
 	duration?: unknown;
 }
@@ -557,8 +619,9 @@ export function resolveLiveBroadcastResumeOffset(
 			: null;
 	if (playbackPos !== null && playbackUpdatedAt !== null) {
 		const base = Math.max(0, playbackPos);
+		const rate = normalizeBroadcastPlaybackRate(track.broadcastPlaybackRate);
 		const elapsed = track.broadcastPlaybackPlaying
-			? Math.max(0, (nowMs - clockSkewMs - playbackUpdatedAt) / 1000)
+			? Math.max(0, (nowMs - clockSkewMs - playbackUpdatedAt) / 1000) * rate
 			: 0;
 		const offset = Math.max(0, base + elapsed);
 		return offset < duration ? offset : null;

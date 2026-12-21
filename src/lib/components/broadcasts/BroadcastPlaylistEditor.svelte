@@ -2,6 +2,7 @@
 	import { ArrowDown, ArrowUp, GripVertical, ListMusic, Plus, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 	import { Button } from '$lib/components/ui/button';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { pluralRu } from '$lib/utils/plural';
 	import {
 		MAX_BROADCAST_ITEMS,
@@ -9,8 +10,8 @@
 		type BroadcastPlaylistResolvedRow,
 		type BroadcastPlaylistRow
 	} from '$lib/broadcasts/playlist';
-	import ChapterPicker from './ChapterPicker.svelte';
-	import type { PickerBook } from './chapter-picker-search';
+	import type { PickerBook, PickerVersion } from './chapter-picker-search';
+	import BroadcastChapterPickerDialog from './BroadcastChapterPickerDialog.svelte';
 
 	interface Props {
 		library: PickerBook[];
@@ -20,29 +21,24 @@
 
 	let { library, items, onChange }: Props = $props();
 
-	let pendingChapterId = $state<string | null>(null);
-	let pendingVersionId = $state('default');
-	let pickerNonce = $state(0);
 	let dragIndex = $state<number | null>(null);
 	let dragOverIndex = $state<number | null>(null);
 	let announcement = $state('');
+	let dialogOpen = $state(false);
 	let keySeq = 0;
 
 	const resolved = $derived(resolveBroadcastPlaylist(library, items));
 	const totalDuration = $derived(resolved.reduce((sum, row) => sum + row.durationSeconds, 0));
-	const limitReached = $derived(items.length >= MAX_BROADCAST_ITEMS);
-	const canAdd = $derived(Boolean(pendingChapterId) && !limitReached);
-	const pendingResolved = $derived.by(() => {
-		if (!pendingChapterId) return null;
-		return (
-			resolveBroadcastPlaylist(library, [
-				{
-					key: 'pending',
-					chapterId: pendingChapterId,
-					versionId: pendingVersionId || 'default'
-				}
-			])[0] ?? null
-		);
+	const remainingSlots = $derived(Math.max(0, MAX_BROADCAST_ITEMS - items.length));
+	const limitReached = $derived(remainingSlots === 0);
+	const versionsByChapter = $derived.by(() => {
+		const map = new SvelteMap<string, PickerVersion[]>();
+		for (const book of library) {
+			for (const volume of book.volumes) {
+				for (const chapter of volume.chapters) map.set(chapter.id, chapter.versions);
+			}
+		}
+		return map;
 	});
 
 	function formatDuration(seconds: number): string {
@@ -64,35 +60,32 @@
 		return [row.bookTitle, row.volumeTitle].filter(Boolean).join(' · ');
 	}
 
-	function pendingSummary(row: BroadcastPlaylistResolvedRow): string {
-		return [
-			row.bookTitle,
-			row.volumeTitle,
-			rowLabel(row),
-			row.versionLabel ?? strings.broadcasts.originalVersion
-		]
-			.filter(Boolean)
-			.join(' · ');
+	function versionsFor(chapterId: string): PickerVersion[] {
+		return versionsByChapter.get(chapterId) ?? [];
 	}
 
-	function handlePickerSelect(chapterId: string | null, versionId: string) {
-		pendingChapterId = chapterId;
-		pendingVersionId = versionId || 'default';
-	}
-
-	function addPending() {
-		if (!pendingChapterId || limitReached) return;
-		const entry: BroadcastPlaylistRow = {
+	function addChapters(chapterIds: string[]) {
+		const allowed = chapterIds.slice(0, remainingSlots);
+		if (allowed.length === 0) return;
+		const next: BroadcastPlaylistRow[] = allowed.map((chapterId) => ({
 			key: `new-${++keySeq}`,
-			chapterId: pendingChapterId,
-			versionId: pendingVersionId || 'default'
-		};
-		if (pendingResolved)
-			announcement = strings.broadcasts.programAdded(pendingSummary(pendingResolved));
-		onChange([...items, entry]);
-		pendingChapterId = null;
-		pendingVersionId = 'default';
-		pickerNonce += 1;
+			chapterId,
+			versionId: 'default'
+		}));
+		onChange([...items, ...next]);
+		announcement = strings.broadcasts.programAddedMany(
+			`${allowed.length} ${pluralRu(allowed.length, ...strings.broadcasts.programChapterAccForms)}`
+		);
+	}
+
+	function changeVersion(index: number, versionId: string) {
+		const normalized = versionId || 'default';
+		if (items[index]?.versionId === normalized) return;
+		onChange(
+			items.map((item, itemIndex) =>
+				itemIndex === index ? { ...item, versionId: normalized } : item
+			)
+		);
 	}
 
 	function reorder(from: number, to: number) {
@@ -151,22 +144,42 @@
 
 <section class="rounded-xl border border-border/70 bg-muted/10 p-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-			<ListMusic class="h-3.5 w-3.5" />
-			{strings.broadcasts.formChapterGroupLabel}
-		</p>
-		{#if items.length > 0}
-			<span
-				class="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
-			>
-				{items.length}
-				{pluralRu(items.length, ...strings.broadcasts.programChapterForms)}
-			</span>
-		{/if}
+		<div class="flex flex-wrap items-center gap-2">
+			<p class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+				<ListMusic class="h-3.5 w-3.5" />
+				{strings.broadcasts.formChapterGroupLabel}
+			</p>
+			{#if items.length > 0}
+				<span
+					class="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+				>
+					{items.length}
+					{pluralRu(items.length, ...strings.broadcasts.programChapterForms)}
+				</span>
+			{/if}
+		</div>
+		<Button
+			type="button"
+			size="sm"
+			variant="outline"
+			class="gap-1.5"
+			disabled={limitReached}
+			onclick={() => (dialogOpen = true)}
+		>
+			<Plus class="h-3.5 w-3.5" />
+			{strings.broadcasts.programDialogTitle}
+		</Button>
 	</div>
 	<p class="mt-1 text-[11px] text-muted-foreground">
 		{strings.broadcasts.programDescription}
 	</p>
+	{#if limitReached}
+		<p
+			class="mt-2 rounded-lg border border-dashed border-border/60 p-2.5 text-[11px] text-muted-foreground"
+		>
+			{strings.broadcasts.programAddLimit(MAX_BROADCAST_ITEMS)}
+		</p>
+	{/if}
 
 	{#if resolved.length === 0}
 		<div
@@ -177,6 +190,7 @@
 	{:else}
 		<ol class="mt-3 space-y-1.5" aria-label={strings.broadcasts.programListAria}>
 			{#each resolved as row, index (row.key)}
+				{@const versions = versionsFor(row.chapterId)}
 				<li
 					class="flex items-start gap-2 rounded-lg border bg-background/70 p-2 transition {dragOverIndex ===
 						index &&
@@ -229,7 +243,29 @@
 								<span class="truncate">{rowBreadcrumb(row)}</span>
 								<span aria-hidden="true">·</span>
 							{/if}
-							<span>{row.versionLabel ?? strings.broadcasts.originalVersion}</span>
+							{#if row.available && versions.length > 0}
+								<label class="inline-flex max-w-full min-w-0 items-center">
+									<span class="sr-only">
+										{strings.broadcasts.programVoiceVersionAria(rowLabel(row))}
+									</span>
+									<select
+										value={row.versionId}
+										onchange={(event) => changeVersion(index, event.currentTarget.value)}
+										class="h-6 max-w-44 rounded-md border border-border/60 bg-background px-1 text-[10px] text-muted-foreground outline-none focus:border-primary"
+									>
+										<option value="default">
+											{strings.broadcasts.originalVersion}
+										</option>
+										{#each versions as version (version.versionId)}
+											<option value={version.versionId}>
+												{version.label}: {version.title}
+											</option>
+										{/each}
+									</select>
+								</label>
+							{:else}
+								<span>{row.versionLabel ?? strings.broadcasts.originalVersion}</span>
+							{/if}
 							{#if row.durationSeconds > 0}
 								<span aria-hidden="true">·</span>
 								<span>{formatDuration(row.durationSeconds)}</span>
@@ -282,48 +318,12 @@
 			</p>
 		{/if}
 	{/if}
-
-	<div class="mt-3 space-y-2 border-t border-border/50 pt-3">
-		<p class="text-[11px] font-semibold text-muted-foreground">
-			{strings.broadcasts.programAddHeading}
-		</p>
-		{#if limitReached}
-			<p class="rounded-lg border border-dashed border-border/60 p-3 text-xs text-muted-foreground">
-				{strings.broadcasts.programAddLimit(MAX_BROADCAST_ITEMS)}
-			</p>
-		{:else}
-			{#key pickerNonce}
-				<ChapterPicker
-					books={library}
-					selected={null}
-					selectedVersion="default"
-					hideInputs
-					onSelect={handlePickerSelect}
-				/>
-			{/key}
-			<div class="flex flex-wrap items-center gap-2">
-				<Button type="button" size="sm" class="gap-1.5" disabled={!canAdd} onclick={addPending}>
-					<Plus class="h-3.5 w-3.5" />
-					{strings.broadcasts.programAddBtn}
-				</Button>
-				{#if pendingResolved?.available}
-					<p class="min-w-0 text-[11px] text-muted-foreground">
-						{strings.broadcasts.selectedLabel}
-						<span class="text-foreground">{pendingSummary(pendingResolved)}</span>
-					</p>
-				{:else}
-					<p class="text-[11px] text-muted-foreground">{strings.broadcasts.programAddHint}</p>
-				{/if}
-			</div>
-			{#if items.length > 0}
-				<p class="text-[10px] text-muted-foreground">
-					{strings.broadcasts.programAddSameAgainHint}
-				</p>
-			{/if}
-			<p class="text-[10px] text-muted-foreground">
-				{strings.broadcasts.programAddLimitShort(MAX_BROADCAST_ITEMS)}
-			</p>
-		{/if}
-	</div>
 	<div class="sr-only" aria-live="polite">{announcement}</div>
+
+	<BroadcastChapterPickerDialog
+		bind:open={dialogOpen}
+		{library}
+		remaining={remainingSlots}
+		onAdd={addChapters}
+	/>
 </section>

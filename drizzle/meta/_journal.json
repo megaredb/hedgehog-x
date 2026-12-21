@@ -414,6 +414,13 @@
       "when": 1797890770923,
       "tag": "0058_purple_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797894994668,
+      "tag": "0059_elite_hydra",
+      "breakpoints": true
     }
   ]
 }

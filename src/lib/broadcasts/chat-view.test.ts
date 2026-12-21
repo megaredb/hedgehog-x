@@ -135,3 +135,20 @@ test('resolveChatMessageTiming maps program time to chapter audio position', () 
 		{ programSeconds: 5, audioSeconds: null, itemTitle: null }
 	);
 });
+
+test('resolveChatMessageTiming accounts for segment playbackRate', () => {
+	const segments = [
+		{
+			programStartSeconds: 0,
+			programEndSeconds: 20,
+			audioStartSeconds: 0,
+			audioEndSeconds: 40,
+			playbackRate: 2,
+			item: { title: 'Быстрая глава' }
+		}
+	];
+	assert.deepEqual(
+		resolveChatMessageTiming({ createdAt: at(5, 500), offsetSeconds: 0 }, startedAt, segments),
+		{ programSeconds: 5, audioSeconds: 10, itemTitle: 'Быстрая глава' }
+	);
+});
