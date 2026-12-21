@@ -120,7 +120,6 @@
 	const handleChatKeydown = vm.handleChatKeydown;
 	const handleChatInput = vm.handleChatInput;
 	const startListening = vm.startListening;
-	const seekReplayProgramTime = vm.seekReplayProgramTime;
 	const hostSetChat = vm.hostSetChat;
 	const hostSetAutoStart = vm.hostSetAutoStart;
 	const hostSetSlowMode = vm.hostSetSlowMode;
@@ -339,7 +338,6 @@
 					programCurrentItemId={currentProgramItemId}
 					{programDurationSeconds}
 					{programCanSwitch}
-					programTime={pageTimelineTime}
 					autoStart={broadcast.autoStart}
 					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
@@ -351,7 +349,6 @@
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
 					onSwitchProgramItem={vm.hostSwitchItem}
-					onSeekProgramTime={kind === 'published' ? seekReplayProgramTime : undefined}
 					onSetAutoStart={hostSetAutoStart}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}

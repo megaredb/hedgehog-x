@@ -10,9 +10,7 @@
 		programDurationSeconds: number;
 		kind: string;
 		canSwitch?: boolean;
-		programTime?: number;
 		onSwitch?: (itemId: string) => boolean | void | Promise<boolean | void>;
-		onSeekProgramTime?: (programSeconds: number) => void;
 	}
 
 	let {
@@ -21,14 +19,11 @@
 		programDurationSeconds,
 		kind,
 		canSwitch = false,
-		programTime = 0,
-		onSwitch,
-		onSeekProgramTime
+		onSwitch
 	}: Props = $props();
 
 	let switchingItemId = $state<string | null>(null);
 	let switchError = $state('');
-	let replaySeekDraft = $state<number | null>(null);
 
 	const ordered = $derived(sortBroadcastPlaylist(items));
 	const activeItemId = $derived(currentItemId ?? ordered[0]?.id ?? null);
@@ -53,14 +48,6 @@
 				: kind === 'scheduled'
 					? strings.broadcasts.pageProgramBadgeScheduled
 					: strings.broadcasts.pageProgramBadgeFinished
-	);
-	const safeProgramTime = $derived(
-		Math.max(0, Math.min(Number.isFinite(programTime) ? programTime : 0, totalDuration))
-	);
-	const displayedProgramTime = $derived(
-		replaySeekDraft === null
-			? safeProgramTime
-			: Math.max(0, Math.min(replaySeekDraft, totalDuration))
 	);
 
 	async function handleSwitch(itemId: string) {
@@ -94,29 +81,6 @@
 	<p class="mt-1 text-[10px] text-muted-foreground">
 		{strings.broadcasts.programTotalDuration(formatDuration(totalDuration))}
 	</p>
-	{#if kind === 'published' && onSeekProgramTime && totalDuration > 0}
-		<div class="mt-2">
-			<input
-				type="range"
-				class="h-1.5 w-full cursor-pointer accent-primary"
-				min="0"
-				max={totalDuration}
-				step="1"
-				value={Math.floor(displayedProgramTime)}
-				aria-label={strings.broadcasts.pageProgramReplaySeekAria}
-				oninput={(event) => (replaySeekDraft = Number(event.currentTarget.value))}
-				onchange={(event) => {
-					const next = Number(event.currentTarget.value);
-					replaySeekDraft = null;
-					onSeekProgramTime?.(next);
-				}}
-			/>
-			<div class="mt-1 flex justify-between text-[10px] text-muted-foreground tabular-nums">
-				<span>{formatDuration(displayedProgramTime)}</span>
-				<span>{formatDuration(totalDuration)}</span>
-			</div>
-		</div>
-	{/if}
 	{#if canSwitch && ordered.length > 0}
 		<p class="mt-1 text-[10px] text-muted-foreground">
 			{strings.broadcasts.pageProgramSwitchHint}

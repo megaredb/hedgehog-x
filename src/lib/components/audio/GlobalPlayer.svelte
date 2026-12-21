@@ -22,6 +22,8 @@
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
 	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
+	import { broadcastProgramBarTime, readBroadcastProgramBar } from '$lib/broadcasts/program-bar';
+	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -66,6 +68,52 @@
 	const isBroadcastHost = $derived(
 		isLiveBroadcast && Boolean(audioStore.currentTrack?.broadcastHost)
 	);
+	const programBar = $derived(readBroadcastProgramBar(audioStore.currentTrack));
+	const hasProgramBar = $derived(Boolean(programBar));
+	const programTime = $derived.by(() => {
+		const bar = programBar;
+		const track = audioStore.currentTrack;
+		if (!bar || !track) return 0;
+		if (bar.mode === 'replay') {
+			const meta = readBroadcastReplayTrackMeta(track);
+			return broadcastProgramBarTime(bar, audioStore.currentTime, { replayMeta: meta });
+		}
+		return broadcastProgramBarTime(bar, audioStore.currentTime, {
+			itemId: typeof track.broadcastItemId === 'string' ? track.broadcastItemId : null
+		});
+	});
+	const programDuration = $derived(programBar?.programDurationSeconds ?? 0);
+
+	function handleProgramBarSeek(programSeconds: number) {
+		const bar = programBar;
+		const track = audioStore.currentTrack;
+		if (!bar || !track || !bar.canSeek || typeof window === 'undefined') return;
+		const broadcastId = String(track.broadcastId ?? bar.broadcastId);
+		window.dispatchEvent(
+			new CustomEvent('broadcast:program-seek', {
+				detail: { broadcastId, mode: bar.mode, programTimeSeconds: programSeconds }
+			})
+		);
+		if (bar.mode !== 'replay' || page.url.pathname === '/broadcasts/' + broadcastId) return;
+		// Outside the broadcast page the page-controller is absent: at least allow a local seek
+		// inside the currently loaded replay segment.
+		const meta = readBroadcastReplayTrackMeta(track);
+		if (!meta) {
+			audioStore.seek(programSeconds, false);
+			return;
+		}
+		const segment = (bar.segments ?? []).find((candidate) => candidate.id === meta.segmentId);
+		if (!segment) return;
+		const audioPosition = Math.max(
+			segment.audioStartSeconds,
+			Math.min(
+				segment.audioEndSeconds,
+				segment.audioStartSeconds +
+					(programSeconds - segment.programStartSeconds) * segment.playbackRate
+			)
+		);
+		audioStore.seek(audioPosition, false);
+	}
 
 	async function postHostPlayback(playing: boolean, position?: number) {
 		const id = audioStore.currentTrack?.broadcastId;
@@ -633,7 +681,11 @@
 
 {#snippet desktopControls()}
 	<div class="flex items-center justify-center gap-2 lg:gap-3">
-		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-right lg:w-16" />
+		<AudioPlayer.TimeDisplay
+			class="w-12 shrink-0 text-right lg:w-16"
+			programTime={hasProgramBar ? programTime : null}
+			programDuration={hasProgramBar ? programDuration : null}
+		/>
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 text-center lg:gap-4">
 			{#if !isLiveBroadcast || isBroadcastHost}
 				{#if !isBroadcast && !hideChapterNavButtons}<AudioPlayer.SkipBack />{/if}
@@ -645,7 +697,12 @@
 				{#if !isBroadcast && !hideChapterNavButtons}<AudioPlayer.SkipForward />{/if}
 			{/if}
 		</AudioPlayer.ControlGroup>
-		<AudioPlayer.TimeDisplay class="w-12 shrink-0 text-left lg:w-16" remaining />
+		<AudioPlayer.TimeDisplay
+			class="w-12 shrink-0 text-left lg:w-16"
+			programTime={hasProgramBar ? programTime : null}
+			programDuration={hasProgramBar ? programDuration : null}
+			remaining
+		/>
 	</div>
 {/snippet}
 
@@ -701,7 +758,17 @@
 			</div>
 		{/if}
 		<!-- Read-only progress for listeners; the host gets the normal seek bar. -->
-		{#if isLiveBroadcast && !isBroadcastHost}
+		{#if programBar}
+			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2">
+				<BroadcastProgramSeekBar
+					bar={programBar}
+					{programTime}
+					onSeek={handleProgramBarSeek}
+					compact
+					class="relative z-80 max-md:pointer-events-none"
+				/>
+			</div>
+		{:else if isLiveBroadcast && !isBroadcastHost}
 			<div
 				class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip"
 				aria-hidden="true"
@@ -1129,7 +1196,16 @@
 
 								<!-- Seek bar + time display -->
 								<div class="w-full" data-vaul-no-drag="">
-									{#if isLiveBroadcast && !isBroadcastHost}
+									{#if programBar}
+										<div class="relative py-1">
+											<BroadcastProgramSeekBar
+												bar={programBar}
+												{programTime}
+												onSeek={handleProgramBarSeek}
+												class="w-full"
+											/>
+										</div>
+									{:else if isLiveBroadcast && !isBroadcastHost}
 										<div class="relative my-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
 											<div
 												class="h-full rounded-full bg-primary transition-[width]"
@@ -1162,8 +1238,17 @@
 									<div
 										class="-mt-2 flex items-center justify-between px-0.5 font-mono text-xs text-muted-foreground tabular-nums"
 									>
-										<AudioPlayer.TimeDisplay class="text-xs tabular-nums" />
-										<AudioPlayer.TimeDisplay class="text-xs tabular-nums" remaining />
+										<AudioPlayer.TimeDisplay
+											class="text-xs tabular-nums"
+											programTime={hasProgramBar ? programTime : null}
+											programDuration={hasProgramBar ? programDuration : null}
+										/>
+										<AudioPlayer.TimeDisplay
+											class="text-xs tabular-nums"
+											programTime={hasProgramBar ? programTime : null}
+											programDuration={hasProgramBar ? programDuration : null}
+											remaining
+										/>
 									</div>
 								</div>
 

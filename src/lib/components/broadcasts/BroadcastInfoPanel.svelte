@@ -36,7 +36,6 @@
 		programCurrentItemId?: string | null;
 		programDurationSeconds?: number;
 		programCanSwitch?: boolean;
-		programTime?: number;
 		autoStart?: boolean;
 		scheduledAtLabel?: string;
 		className?: string;
@@ -46,7 +45,6 @@
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
 		onSwitchProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
-		onSeekProgramTime?: (programSeconds: number) => void;
 		onSetAutoStart?: (enabled: boolean) => void;
 	}
 
@@ -66,7 +64,6 @@
 		programCurrentItemId = null,
 		programDurationSeconds = 0,
 		programCanSwitch = false,
-		programTime = 0,
 		autoStart = true,
 		scheduledAtLabel = '',
 		className = '',
@@ -76,7 +73,6 @@
 		onUnmuteUser,
 		onEndBroadcast,
 		onSwitchProgramItem,
-		onSeekProgramTime,
 		onSetAutoStart
 	}: Props = $props();
 
@@ -102,9 +98,7 @@
 			{programDurationSeconds}
 			{kind}
 			canSwitch={programCanSwitch}
-			{programTime}
 			onSwitch={onSwitchProgramItem}
-			{onSeekProgramTime}
 		/>
 	</div>
 	<div class="mt-3 grid grid-cols-2 gap-2">

@@ -7,10 +7,18 @@
 	interface Props {
 		remaining?: boolean;
 		class?: string;
+		programTime?: number | null;
+		programDuration?: number | null;
 		[key: string]: unknown;
 	}
 
-	let { remaining = false, class: className = '', ...rest }: Props = $props();
+	let {
+		remaining = false,
+		class: className = '',
+		programTime = null,
+		programDuration = null,
+		...rest
+	}: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 
@@ -21,18 +29,26 @@
 		return `${hours}:${String(minutes).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
 	}
 
-	const formattedCurrentTime = $derived(formatPlayerTime(audioStore.currentTime));
+	const hasProgramTime = $derived(
+		typeof programTime === 'number' &&
+			Number.isFinite(programTime) &&
+			typeof programDuration === 'number' &&
+			Number.isFinite(programDuration)
+	);
+	const effectiveCurrentTime = $derived(hasProgramTime ? programTime! : audioStore.currentTime);
+	const effectiveDuration = $derived(hasProgramTime ? programDuration! : audioStore.duration);
+	const formattedCurrentTime = $derived(formatPlayerTime(effectiveCurrentTime));
 	const formattedRemaining = $derived(
-		formatPlayerTime(audioStore.duration - audioStore.currentTime)
+		formatPlayerTime(Math.max(0, effectiveDuration - effectiveCurrentTime))
 	);
 
 	const timeValue = $derived.by(() => {
-		if (isLiveStream && remaining) return 'LIVE';
-		if (isLiveStream && !remaining) return formattedCurrentTime;
+		if (isLiveStream && !hasProgramTime && remaining) return 'LIVE';
+		if (isLiveStream && !hasProgramTime && !remaining) return formattedCurrentTime;
 		return remaining ? formattedRemaining : formattedCurrentTime;
 	});
 
-	const showLiveIcon = $derived(isLiveStream && remaining);
+	const showLiveIcon = $derived(isLiveStream && !hasProgramTime && remaining);
 </script>
 
 <time
