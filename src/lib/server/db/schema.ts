@@ -1117,7 +1117,6 @@ export const notifications = pgTable(
 		readAt: timestamp('read_at')
 	},
 	(t) => [
-		uniqueIndex('notifications_user_kind_chapter_unique').on(t.userId, t.kind, t.chapterId),
 		uniqueIndex('notifications_user_dedupe_unique').on(t.userId, t.dedupeKey),
 		index('notifications_user_created_idx').on(t.userId, t.createdAt),
 		index('notifications_user_unread_idx').on(t.userId, t.readAt)

@@ -1,0 +1,1 @@
+DROP INDEX "notifications_user_kind_chapter_unique";

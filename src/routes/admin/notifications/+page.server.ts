@@ -121,15 +121,13 @@ export const actions: Actions = {
 		if (key === 'update') {
 			const result = await sendUpdateNotificationExample();
 			if (result.inserted === 0) {
-				return { success: true, message: 'Пример «Обновления» уже был отправлен ранее' };
+				return fail(400, { error: 'Нет получателей для примера «Обновления»' });
 			}
 			return { success: true, message: `Отправлен пример «Обновления»: ${result.inserted}` };
 		}
 		if (!getImportantNotificationExample(key)) return fail(400, { error: 'Пример не найден' });
 		const inserted = await sendImportantNotificationExample({ exampleKey: key });
-		if (inserted === 0) {
-			return { success: true, message: 'Этот пример уже был отправлен ранее' };
-		}
+		if (inserted === 0) return fail(400, { error: 'Нет получателей для этого примера' });
 		return { success: true, message: `Отправлен пример: ${inserted}` };
 	},
 

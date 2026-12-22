@@ -352,7 +352,13 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   примеры всех трёх типов (`sendExample`), список рассылок по `dedupe_key` с
   удалением. Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
   Ручная важная рассылка уважает `payment_notifications` /
-  `system_notifications`; аудитория и настройка применяются вместе.
+  `system_notifications`; аудитория и настройка применяются вместе. Формы
+  отправки/примеров/удаления используют `use:enhance` — без перезагрузки страницы;
+  форма ручной отправки сохраняет получателя и поля (`update({reset:false})`).
+  Примеры можно отправлять сколько угодно раз: каждый клик получает новый
+  `dedupeKey` (`example:<key>:<uuid>` / `example-chapter:<id>:<uuid>`), а старый
+  `unique(user_id,kind,chapter_id)` снят в 0069; реальные авто-уведомления
+  по-прежнему дедуплицируются `dedupeKey = new_chapter:<chapterId>`.
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
   user_agent); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через

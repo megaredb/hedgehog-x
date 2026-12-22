@@ -606,7 +606,9 @@ export async function sendImportantNotificationExample(input: {
 		body: example.body,
 		href: example.href,
 		imageUrl: null,
-		dedupeKey: 'example:' + example.key,
+		// Every click is a fresh send: examples intentionally bypass idempotency,
+		// only real chapter publish notifications must be deduplicated.
+		dedupeKey: 'example:' + example.key + ':' + randomUUID(),
 		recipientIds: input.recipientIds
 	});
 }
@@ -644,35 +646,49 @@ export async function sendUpdateNotificationExample(
 ): Promise<NotificationExampleResult> {
 	const chapter = await getLatestChapterForUpdateExample();
 	if (!chapter) return { inserted: 0 };
-	if (recipientIds) {
-		// Only the requested recipients should receive the example, while the
-		// normal chapter fan-out remains unaffected.
-		let inserted = 0;
-		for (const recipientId of [...new Set(recipientIds)].slice(0, 5000)) {
-			const [recipient] = await db
-				.select({ id: user.id })
-				.from(user)
-				.where(eq(user.id, recipientId))
-				.limit(1);
-			if (!recipient) continue;
-			const result = await db
-				.insert(notifications)
-				.values({
-					userId: recipientId,
-					kind: CHAPTER_NOTIFICATION_KIND,
-					chapterId: chapter.id,
-					dedupeKey: 'example-chapter:' + chapter.id
-				})
-				.onConflictDoNothing()
-				.returning({ id: notifications.id });
-			inserted += result.length;
-		}
-		return { inserted, chapterId: chapter.id, chapterTitle: chapter.title };
+	const requestedIds = recipientIds
+		? [...new Set(recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
+		: null;
+	if (requestedIds && requestedIds.length === 0) {
+		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
-	const inserted = await notifyNewChapters([chapter.id]);
+	const recipients = await db
+		.select({ id: user.id })
+		.from(user)
+		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
+		.where(
+			and(
+				or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)),
+				requestedIds ? inArray(user.id, requestedIds) : undefined
+			)
+		)
+		.limit(MAX_NOTIFICATION_RECIPIENTS);
+	if (recipients.length === 0) {
+		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
+	}
+	// Examples may be sent any number of times. Use a fresh dedupe key for each
+	// click so the normal chapter-publish deduplication does not block them.
+	const dedupeKey = 'example-chapter:' + chapter.id + ':' + randomUUID();
+	const values = recipients.map((recipient) => ({
+		userId: recipient.id,
+		kind: CHAPTER_NOTIFICATION_KIND,
+		chapterId: chapter.id,
+		dedupeKey
+	}));
+	let inserted = 0;
+	const insertedPairs: Array<{ userId: string; chapterId: string | null }> = [];
+	for (let i = 0; i < values.length; i += 500) {
+		const result = await db
+			.insert(notifications)
+			.values(values.slice(i, i + 500))
+			.onConflictDoNothing()
+			.returning({ id: notifications.id, userId: notifications.userId });
+		inserted += result.length;
+		for (const row of result) insertedPairs.push({ userId: row.userId, chapterId: chapter.id });
+	}
+	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return { inserted, chapterId: chapter.id, chapterTitle: chapter.title };
 }
-
 export async function listNotificationCampaigns(limit = 50): Promise<NotificationCampaignRow[]> {
 	const rows = await db
 		.select({

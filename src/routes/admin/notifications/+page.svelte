@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { Bell, Send, Settings2, Sparkles, Trash2, Wallet } from '@lucide/svelte';
 	import {
 		Card,
@@ -26,6 +27,7 @@
 	let target = $state(untrack(() => (data.selectedUserId ? 'specific' : 'all')));
 	let targetUserId = $state(untrack(() => data.selectedUserId ?? ''));
 	let lastPreselectedUserId: string | null = null;
+	let sendingImportant = $state(false);
 
 	$effect(() => {
 		const selected = data.selectedUserId;
@@ -114,6 +116,18 @@
 			<form
 				method="POST"
 				action="?/sendImportant"
+				use:enhance={() => {
+					sendingImportant = true;
+					return async ({ update }) => {
+						try {
+							// Keep target/user/title/body after a successful send (no reload and
+							// no silent reset to the first/«all» target after a specific send).
+							await update({ reset: false });
+						} finally {
+							sendingImportant = false;
+						}
+					};
+				}}
 				class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_170px_minmax(0,1fr)]"
 			>
 				<div>
@@ -191,8 +205,9 @@
 					/>
 				</div>
 				<div class="flex items-end sm:col-span-2 lg:col-span-1 lg:justify-end">
-					<Button type="submit" class="gap-2">
-						<Send class="h-4 w-4" /> Отправить
+					<Button type="submit" class="gap-2" disabled={sendingImportant}>
+						<Send class="h-4 w-4" />
+						{sendingImportant ? 'Отправляем…' : 'Отправить'}
 					</Button>
 				</div>
 			</form>
@@ -203,7 +218,8 @@
 		<div>
 			<h2 class="text-lg font-semibold">Примеры уведомлений</h2>
 			<p class="text-xs text-muted-foreground">
-				Отправляются всем пользователям. Повторное нажатие не создаёт дублей.
+				Отправляются всем пользователям. Каждый клик создаёт новую отправку — можно нажимать сколько
+				угодно раз.
 			</p>
 		</div>
 		<div class="grid gap-3 lg:grid-cols-3">
@@ -221,7 +237,7 @@
 								{data.latestChapter.bookTitle} · {data.latestChapter.volumeTitle}
 							</p>
 						</div>
-						<form method="POST" action="?/sendExample">
+						<form method="POST" action="?/sendExample" use:enhance>
 							<input type="hidden" name="exampleKey" value="update" />
 							<Button type="submit" size="sm" variant="outline" class="gap-2">
 								<Sparkles class="h-3.5 w-3.5" /> Отправить пример
@@ -251,7 +267,7 @@
 								<p class="text-xs font-medium">{example.title}</p>
 								<p class="mt-1 text-[11px] text-muted-foreground">{example.body}</p>
 							</div>
-							<form method="POST" action="?/sendExample">
+							<form method="POST" action="?/sendExample" use:enhance>
 								<input type="hidden" name="exampleKey" value={example.key} />
 								<Button type="submit" size="sm" variant="outline" class="gap-2">
 									<Sparkles class="h-3.5 w-3.5" /> Отправить пример
@@ -289,7 +305,7 @@
 									{formatDate(campaign.createdAt)} · прочитали {campaign.read} из {campaign.total}
 								</p>
 							</div>
-							<form method="POST" action="?/deleteCampaign">
+							<form method="POST" action="?/deleteCampaign" use:enhance>
 								<input type="hidden" name="dedupeKey" value={campaign.dedupeKey} />
 								<Button
 									type="submit"
