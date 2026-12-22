@@ -66,6 +66,14 @@
 	const programDurationSeconds = $derived(
 		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
 	);
+	const programElapsedSeconds = $derived.by(() => {
+		if (kind !== 'live' || !broadcast.startedAt) return 0;
+		return Math.max(
+			0,
+			Math.floor((vm.nowMs - vm.clockSkew - new Date(broadcast.startedAt).getTime()) / 1000)
+		);
+	});
+	const programCurrentAudioSeconds = $derived(kind === 'live' ? vm.liveOffset : null);
 	const canZoom = $derived(vm.canZoom);
 	const isHost = $derived(vm.isHost);
 	const canManage = $derived(vm.canManage);
@@ -276,7 +284,7 @@
 			<aside
 				class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/50 bg-card/90 {isChatCollapsed
 					? 'hidden'
-					: ''} shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:w-[420px] lg:flex-none max-lg:landscape:w-[48%] max-lg:landscape:flex-none {mobileTab ===
+					: ''} shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:w-[472px] lg:flex-none max-lg:landscape:w-[48%] max-lg:landscape:flex-none {mobileTab ===
 					'overview' ||
 				mobileTab === 'illustrations' ||
 				mobileTab === 'donate'
@@ -341,6 +349,8 @@
 					{programCanEdit}
 					programCurrentItemId={currentProgramItemId}
 					{programDurationSeconds}
+					{programElapsedSeconds}
+					{programCurrentAudioSeconds}
 					{programCanSwitch}
 					skipReplayPauses={vm.skipReplayPauses}
 					onSetSkipReplayPauses={vm.setSkipReplayPauses}

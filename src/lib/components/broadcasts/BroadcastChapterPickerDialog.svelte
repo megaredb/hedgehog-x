@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ImageOff, Search, X } from '@lucide/svelte';
+	import { ImageOff, Lock, Search, X } from '@lucide/svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
@@ -9,10 +9,8 @@
 	import {
 		countSelectedVolumes,
 		filterPickerLibrary,
-		getVolumeSelectionState,
 		selectableVolumeChapters,
-		toggleChapterSelection,
-		toggleVolumeSelection
+		toggleChapterSelection
 	} from './chapter-multiselect';
 	import SelectionCheckbox from './SelectionCheckbox.svelte';
 
@@ -24,6 +22,10 @@
 		/** In edit mode these chapters start checked and the confirm applies the whole selection. */
 		initialSelectedIds?: string[];
 		mode?: 'add' | 'edit';
+		/** Checked, but locked: a chapter already heard or currently on air in a LIVE broadcast. */
+		disabledChapterIds?: string[];
+		chapterProgressById?: Record<string, number>;
+		currentChapterId?: string | null;
 		onAdd: (chapterIds: string[]) => void;
 	}
 
@@ -33,6 +35,9 @@
 		remaining,
 		initialSelectedIds = [],
 		mode = 'add',
+		disabledChapterIds = [],
+		chapterProgressById = {},
+		currentChapterId = null,
 		onAdd
 	}: Props = $props();
 	let wasOpen = false;
@@ -42,14 +47,16 @@
 	let limitNotice = $state('');
 
 	const filtered = $derived(filterPickerLibrary(library, query));
+	const disabledSet = $derived(new Set(disabledChapterIds));
 	const selectedSet = $derived(new Set(selectedIds));
 	const selectedCount = $derived(selectedIds.length);
+	const editableSelectedCount = $derived(selectedIds.filter((id) => !disabledSet.has(id)).length);
 	const selectedVolumes = $derived(countSelectedVolumes(library, selectedIds));
 	const capacity = $derived(
 		mode === 'edit' ? MAX_BROADCAST_ITEMS : Math.max(0, Math.min(remaining, MAX_BROADCAST_ITEMS))
 	);
 	const availableSlots = $derived(Math.max(0, capacity - selectedCount));
-	const hasActiveQueryOrSelection = $derived(query.trim().length > 0 || selectedCount > 0);
+	const hasActiveQueryOrSelection = $derived(query.trim().length > 0 || editableSelectedCount > 0);
 
 	$effect(() => {
 		if (open && !wasOpen) {
@@ -108,6 +115,7 @@
 	}
 
 	function toggleChapterItem(chapterId: string, checked: boolean): boolean {
+		if (disabledSet.has(chapterId)) return false;
 		const result = toggleChapterSelection(selectedIds, chapterId, checked, capacity);
 		if (result.limited) {
 			rejectLimit();
@@ -118,13 +126,34 @@
 		return true;
 	}
 
+	function editableVolumeChapters(volume: PickerVolume): PickerChapter[] {
+		return selectableVolumeChapters(volume).filter((chapter) => !disabledSet.has(chapter.id));
+	}
+
+	function volumeSelectionState(volume: PickerVolume): 'none' | 'some' | 'all' {
+		const chapters = editableVolumeChapters(volume);
+		if (chapters.length === 0) return 'none';
+		const count = chapters.filter((chapter) => selectedSet.has(chapter.id)).length;
+		if (count === 0) return 'none';
+		return count === chapters.length ? 'all' : 'some';
+	}
+
 	function toggleVolumeGroup(volume: PickerVolume, checked: boolean): boolean {
-		const result = toggleVolumeSelection(selectedIds, volume, checked, capacity);
-		if (result.limited) {
+		const chapterIds = editableVolumeChapters(volume).map((chapter) => chapter.id);
+		if (chapterIds.length === 0) return false;
+		if (!checked) {
+			const removed = new Set(chapterIds);
+			selectedIds = selectedIds.filter((id) => !removed.has(id));
+			limitNotice = '';
+			return true;
+		}
+		const selected = new Set(selectedIds);
+		const additions = chapterIds.filter((id) => !selected.has(id));
+		if (selectedIds.length + additions.length > capacity) {
 			rejectLimit();
 			return false;
 		}
-		selectedIds = result.selectedIds;
+		selectedIds = [...selectedIds, ...additions];
 		limitNotice = '';
 		return true;
 	}
@@ -135,7 +164,7 @@
 
 	function clearAll() {
 		query = '';
-		selectedIds = [];
+		selectedIds = selectedIds.filter((id) => disabledSet.has(id));
 		limitNotice = '';
 	}
 
@@ -216,7 +245,8 @@
 						</h3>
 						<div class="space-y-2.5">
 							{#each bookGroup.volumes as volumeGroup (volumeGroup.volume.id)}
-								{@const volumeState = getVolumeSelectionState(volumeGroup.volume, selectedSet)}
+								{@const volumeState = volumeSelectionState(volumeGroup.volume)}
+								{@const editableVolumeCount = editableVolumeChapters(volumeGroup.volume).length}
 								{@const volumeChapters = selectableVolumeChapters(volumeGroup.volume)}
 								{@const totalChapters = volumeChapters.length}
 								{@const volumeDuration = volumeChapters.reduce(
@@ -229,6 +259,7 @@
 											<SelectionCheckbox
 												checked={volumeState === 'all'}
 												indeterminate={volumeState === 'some'}
+												disabled={editableVolumeCount === 0}
 												ariaLabel={strings.broadcasts.programDialogSelectVolumeAria(
 													volumeGroup.volume.title
 												)}
@@ -262,17 +293,40 @@
 									</div>
 									<div class="border-t border-border/50">
 										{#each volumeGroup.chapters as chapter (chapter.id)}
+											{@const locked = disabledSet.has(chapter.id)}
+											{@const chapterPercent = Math.round(chapterProgressById[chapter.id] ?? 0)}
 											<label
-												class="flex cursor-pointer items-center gap-2.5 px-3 py-2 pl-8 text-xs transition hover:bg-muted/30"
+												class="flex items-center gap-2.5 px-3 py-2 pl-8 text-xs transition {locked
+													? 'cursor-not-allowed bg-muted/15'
+													: 'cursor-pointer hover:bg-muted/30'}"
+												aria-disabled={locked ? 'true' : undefined}
 											>
 												<SelectionCheckbox
 													checked={selectedSet.has(chapter.id)}
+													disabled={locked}
 													ariaLabel={chapterLabel(chapter)}
 													onchange={(checked) => toggleChapterItem(chapter.id, checked)}
 												/>
 												<span class="min-w-0 flex-1 break-words">
 													{chapterLabel(chapter)}
 												</span>
+												{#if locked}
+													<span
+														class="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground"
+													>
+														<Lock class="h-3 w-3" />
+														{chapter.id === currentChapterId
+															? strings.broadcasts.programDialogCurrentChapter
+															: chapterPercent > 0
+																? strings.broadcasts.programDialogListened(chapterPercent)
+																: strings.broadcasts.programDialogAlreadyPlayed}
+													</span>
+												{:else if selectedSet.has(chapter.id)}
+													<span
+														class="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-primary"
+														>{strings.broadcasts.programDialogInProgram}</span
+													>
+												{/if}
 												<span class="shrink-0 text-[10px] text-muted-foreground tabular-nums">
 													{formatDuration(chapter.durationSeconds)}
 												</span>
