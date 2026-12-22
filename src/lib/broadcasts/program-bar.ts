@@ -21,6 +21,8 @@ export interface BroadcastProgramBarItem {
 	programStartSeconds: number;
 	programEndSeconds: number;
 	durationSeconds: number;
+	/** Chapter-audio offset at which this program item starts (0 in the live plan). */
+	audioStartSeconds?: number;
 }
 
 /** Serializable actual replay segment for the program scale (gaps are derived between segments). */
@@ -53,6 +55,8 @@ export interface BroadcastProgramBarRun {
 	itemId: string | null;
 	itemIndex: number;
 	title: string;
+	/** Chapter-audio offset at which the run starts (0 for gaps and live runs). */
+	audioStartSeconds?: number;
 	programStartSeconds: number;
 	programEndSeconds: number;
 	playbackRate: number;
@@ -101,7 +105,8 @@ export function buildBroadcastLiveProgramBar(
 			volumeTitle: slot.item.volumeTitle,
 			programStartSeconds: slot.programStartSeconds,
 			programEndSeconds: slot.programEndSeconds,
-			durationSeconds: Math.max(0, slot.audioEndSeconds - slot.audioStartSeconds)
+			durationSeconds: Math.max(0, slot.audioEndSeconds - slot.audioStartSeconds),
+			audioStartSeconds: Math.max(0, slot.audioStartSeconds)
 		}));
 	const total = slots.at(-1)?.programEndSeconds ?? 0;
 	return {
@@ -159,6 +164,7 @@ export function getBroadcastProgramBarRuns(bar: BroadcastProgramBar): BroadcastP
 				itemId: item.id,
 				itemIndex: item.itemIndex,
 				title: item.title,
+				audioStartSeconds: item.audioStartSeconds ?? 0,
 				programStartSeconds: item.programStartSeconds,
 				programEndSeconds: item.programEndSeconds,
 				playbackRate: 1
@@ -180,6 +186,7 @@ export function getBroadcastProgramBarRuns(bar: BroadcastProgramBar): BroadcastP
 				itemId: null,
 				itemIndex: -1,
 				title: '',
+				audioStartSeconds: 0,
 				programStartSeconds: cursor,
 				programEndSeconds: start,
 				playbackRate: 1
@@ -192,6 +199,7 @@ export function getBroadcastProgramBarRuns(bar: BroadcastProgramBar): BroadcastP
 				itemId: segment.itemId,
 				itemIndex: segment.itemIndex,
 				title: segment.title,
+				audioStartSeconds: segment.audioStartSeconds,
 				programStartSeconds: start,
 				programEndSeconds: end,
 				playbackRate: normalizeBroadcastPlaybackRate(segment.playbackRate)
@@ -206,6 +214,7 @@ export function getBroadcastProgramBarRuns(bar: BroadcastProgramBar): BroadcastP
 			itemId: null,
 			itemIndex: -1,
 			title: '',
+			audioStartSeconds: 0,
 			programStartSeconds: cursor,
 			programEndSeconds: duration,
 			playbackRate: 1
@@ -225,6 +234,43 @@ export function findBroadcastProgramBarRun(
 		if (t >= run.programStartSeconds && t < run.programEndSeconds) return run;
 	}
 	return runs[runs.length - 1] ?? null;
+}
+
+const BADGE_FALLBACK_LENGTH = 16;
+const CHAPTER_BADGE_PATTERN =
+	/^(?:глава|гл\.?)\s*(\d+(?:[.,]\d+)?|[ivxlcdm]+)(?=$|[\s.,:;!?)\]\-–—])/i;
+const NAMED_PART_PATTERN = /^(пролог|эпилог|интерлюдия)(?=$|[\s.,:;!?)\]\-–—])/i;
+
+/** Compact chapter badge for the hover tooltip: "Глава 3" from "Глава 3. Длинное название". */
+export function broadcastProgramBarBadge(title: string): string {
+	const clean = String(title ?? '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!clean) return '';
+	const chapter = CHAPTER_BADGE_PATTERN.exec(clean);
+	if (chapter) return `Глава ${chapter[1]}`;
+	const named = NAMED_PART_PATTERN.exec(clean);
+	if (named) return named[1][0].toUpperCase() + named[1].slice(1).toLowerCase();
+	const chars = Array.from(clean);
+	if (chars.length <= BADGE_FALLBACK_LENGTH) return clean;
+	return `${chars.slice(0, BADGE_FALLBACK_LENGTH).join('').trimEnd()}…`;
+}
+
+/**
+ * Chapter-audio position at a program second for a run. Replay runs convert program
+ * time to audio time using their playback rate; live runs use rate 1 from audio start 0.
+ * Pause gaps have no audio position and return 0.
+ */
+export function broadcastProgramBarLocalTime(
+	run: BroadcastProgramBarRun,
+	programSeconds: number
+): number {
+	if (run.kind === 'gap') return 0;
+	const start = run.programStartSeconds;
+	const end = Math.max(start, run.programEndSeconds);
+	const t = clamp(Number.isFinite(programSeconds) ? programSeconds : 0, start, end);
+	const rate = normalizeBroadcastPlaybackRate(run.playbackRate);
+	return Math.max(0, (run.audioStartSeconds ?? 0) + (t - start) * rate);
 }
 
 /** Converts the current item-local audio clock to live/replay program time for the bar. */
@@ -315,6 +361,11 @@ function readBarItem(raw: unknown): BroadcastProgramBarItem | null {
 	) {
 		return null;
 	}
+	const audioStartSeconds = clamp(
+		finiteNumber(value.audioStartSeconds, 0),
+		0,
+		Math.max(0, durationSeconds)
+	);
 	return {
 		id: value.id,
 		itemIndex,
@@ -323,7 +374,8 @@ function readBarItem(raw: unknown): BroadcastProgramBarItem | null {
 		volumeTitle: typeof value.volumeTitle === 'string' ? value.volumeTitle : '',
 		programStartSeconds,
 		programEndSeconds,
-		durationSeconds: Math.max(0, durationSeconds)
+		durationSeconds: Math.max(0, durationSeconds),
+		audioStartSeconds
 	};
 }
 

@@ -418,6 +418,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		)
 	);
 	let replayCompleted = $state(false);
+	const hostItemResumePositions = new Map<string, number>();
 	const currentReplayTrackMeta = $derived(
 		kind === 'published' && isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive
 			? readBroadcastReplayTrackMeta(audioStore.currentTrack)
@@ -429,6 +430,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		if (kind === 'published') {
 			if (replayCompleted) return replayTimeline.programDurationSeconds;
+			const replayGap = audioStore.replayGap;
+			if (replayGap && replayGap.broadcastId === broadcast.id) {
+				return Math.max(0, replayGap.programEndSeconds - replayGap.remainingSeconds);
+			}
 			if (isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive) {
 				if (currentReplayTrackMeta) {
 					return broadcastReplayProgramTimeFromAudio(currentReplayTrackMeta, currentTime);
@@ -1833,15 +1838,37 @@ export function useBroadcastPage(getData: () => PageData) {
 		await hostAction('start');
 	}
 
+	function setSkipReplayPauses(enabled: boolean): void {
+		audioStore.setSkipReplayPauses(enabled);
+	}
+
+	function rememberHostItemPosition() {
+		if (kind !== 'live' || !isHostController || !broadcast.hostUserId) return;
+		const itemId = broadcast.currentItemId;
+		if (!itemId) return;
+		const item = broadcast.items.find((entry) => entry.id === itemId);
+		if (!item) return;
+		hostItemResumePositions.set(
+			itemId,
+			Math.max(
+				0,
+				Math.min(item.durationSeconds, computeLiveOffset(broadcast, clockSkew, Date.now()))
+			)
+		);
+	}
+
 	async function hostEndBroadcast() {
 		await hostAction('end');
 	}
 
 	async function hostSwitchItem(itemId: string): Promise<boolean> {
 		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		if (itemId === broadcast.currentItemId) return true;
+		rememberHostItemPosition();
+		const resumePosition = hostItemResumePositions.get(itemId) ?? 0;
 		const ok = await hostAction('switchItem', {
 			itemId,
-			positionSeconds: 0,
+			positionSeconds: resumePosition,
 			playing: true
 		});
 		if (!ok) return false;
@@ -1854,12 +1881,14 @@ export function useBroadcastPage(getData: () => PageData) {
 		const target = resolveBroadcastLiveProgramSeek(broadcast, programSeconds);
 		if (!target) return false;
 		const wasPlaying = isCurrentBroadcast ? audioStore.isPlaying : broadcast.playbackPlaying;
+		rememberHostItemPosition();
 		const ok = await hostAction('switchItem', {
 			itemId: target.itemId,
 			positionSeconds: target.audioPositionSeconds,
 			playing: wasPlaying
 		});
 		if (!ok) return false;
+		hostItemResumePositions.set(target.itemId, target.audioPositionSeconds);
 		if (isCurrentBroadcast && loadedBroadcastItemMatches()) {
 			audioStore.seek(broadcast.playbackPositionSeconds ?? target.audioPositionSeconds, false);
 			if (wasPlaying) {
@@ -1871,6 +1900,18 @@ export function useBroadcastPage(getData: () => PageData) {
 			syncLiveAudioToCurrentItem({ forcePlay: wasPlaying, startIfMissing: wasPlaying });
 		}
 		return true;
+	}
+
+	async function hostAddProgramItems(chapterIds: string[]): Promise<boolean> {
+		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		return hostAction('addItems', { chapterIds });
+	}
+
+	async function hostRemoveProgramItem(itemId: string): Promise<boolean> {
+		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		const ok = await hostAction('removeItem', { itemId });
+		if (ok) hostItemResumePositions.delete(itemId);
+		return ok;
 	}
 
 	async function deleteChatMessage(messageId: string) {
@@ -2108,6 +2149,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				pendingLiveSeek = null;
 				replayCompleted = false;
 				hostPlaybackEpoch = 0;
+				hostItemResumePositions.clear();
 				closeChatOverlays();
 			}
 		});
@@ -2613,6 +2655,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		get replayCompleted() {
 			return replayCompleted;
 		},
+		get skipReplayPauses() {
+			return audioStore.skipReplayPauses;
+		},
+		setSkipReplayPauses,
 		get replayProgramDurationSeconds() {
 			return replayTimeline.programDurationSeconds;
 		},
@@ -2736,6 +2782,8 @@ export function useBroadcastPage(getData: () => PageData) {
 		hostStartBroadcast,
 		hostEndBroadcast,
 		hostSwitchItem,
+		hostAddProgramItems,
+		hostRemoveProgramItem,
 		deleteChatMessage,
 		heartbeat,
 		sendMessage,

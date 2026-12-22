@@ -335,9 +335,14 @@
 					{mutedUsers}
 					bind:chatByRecording={vm.chatByRecording}
 					programItems={broadcast.items}
+					programSegments={broadcast.segments}
+					programLibrary={data.hostLibrary ?? []}
+					programCanEdit={programCanSwitch}
 					programCurrentItemId={currentProgramItemId}
 					{programDurationSeconds}
 					{programCanSwitch}
+					skipReplayPauses={vm.skipReplayPauses}
+					onSetSkipReplayPauses={vm.setSkipReplayPauses}
 					autoStart={broadcast.autoStart}
 					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
@@ -349,6 +354,8 @@
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
 					onSwitchProgramItem={vm.hostSwitchItem}
+					onAddProgramItems={vm.hostAddProgramItems}
+					onRemoveProgramItem={vm.hostRemoveProgramItem}
 					onSetAutoStart={hostSetAutoStart}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}

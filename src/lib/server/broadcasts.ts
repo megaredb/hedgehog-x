@@ -74,6 +74,8 @@ export {
 } from './broadcast-state';
 
 export {
+	addBroadcastProgramItems,
+	removeBroadcastProgramItem,
 	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,

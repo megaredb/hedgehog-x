@@ -24,6 +24,7 @@
 	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
 	import { broadcastProgramBarTime, readBroadcastProgramBar } from '$lib/broadcasts/program-bar';
 	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
+	import BroadcastReplayPausePrompt from '$lib/components/broadcasts/BroadcastReplayPausePrompt.svelte';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -75,6 +76,16 @@
 		const track = audioStore.currentTrack;
 		if (!bar || !track) return 0;
 		if (bar.mode === 'replay') {
+			const replayGap = audioStore.replayGap;
+			if (replayGap && replayGap.broadcastId === bar.broadcastId) {
+				return Math.max(
+					0,
+					Math.min(
+						bar.programDurationSeconds,
+						replayGap.programEndSeconds - replayGap.remainingSeconds
+					)
+				);
+			}
 			const meta = readBroadcastReplayTrackMeta(track);
 			return broadcastProgramBarTime(bar, audioStore.currentTime, { replayMeta: meta });
 		}
@@ -83,6 +94,24 @@
 		});
 	});
 	const programDuration = $derived(programBar?.programDurationSeconds ?? 0);
+
+	let showChapterTime = $state(false);
+	const programBarKey = $derived(
+		programBar ? `${programBar.broadcastId}:${programBar.mode}` : null
+	);
+	let lastProgramBarKey: string | null = null;
+
+	$effect(() => {
+		const key = programBarKey;
+		if (key === lastProgramBarKey) return;
+		lastProgramBarKey = key;
+		showChapterTime = false;
+	});
+
+	function toggleTimeDisplay() {
+		if (!hasProgramBar) return;
+		showChapterTime = !showChapterTime;
+	}
 
 	function handleProgramBarSeek(programSeconds: number) {
 		const bar = programBar;
@@ -685,6 +714,8 @@
 			class="w-12 shrink-0 text-right lg:w-16"
 			programTime={hasProgramBar ? programTime : null}
 			programDuration={hasProgramBar ? programDuration : null}
+			showChapterTime={hasProgramBar && showChapterTime}
+			onToggleTime={hasProgramBar ? toggleTimeDisplay : null}
 		/>
 		<AudioPlayer.ControlGroup class="flex items-center justify-center gap-2 text-center lg:gap-4">
 			{#if !isLiveBroadcast || isBroadcastHost}
@@ -701,6 +732,8 @@
 			class="w-12 shrink-0 text-left lg:w-16"
 			programTime={hasProgramBar ? programTime : null}
 			programDuration={hasProgramBar ? programDuration : null}
+			showChapterTime={hasProgramBar && showChapterTime}
+			onToggleTime={hasProgramBar ? toggleTimeDisplay : null}
 			remaining
 		/>
 	</div>
@@ -764,7 +797,6 @@
 					bar={programBar}
 					{programTime}
 					onSeek={handleProgramBarSeek}
-					compact
 					class="relative z-80 max-md:pointer-events-none"
 				/>
 			</div>
@@ -1236,17 +1268,21 @@
 										</div>
 									{/if}
 									<div
-										class="-mt-2 flex items-center justify-between px-0.5 font-mono text-xs text-muted-foreground tabular-nums"
+										class="-mt-1 flex items-center justify-between px-0.5 font-mono text-xs text-muted-foreground tabular-nums"
 									>
 										<AudioPlayer.TimeDisplay
 											class="text-xs tabular-nums"
 											programTime={hasProgramBar ? programTime : null}
 											programDuration={hasProgramBar ? programDuration : null}
+											showChapterTime={hasProgramBar && showChapterTime}
+											onToggleTime={hasProgramBar ? toggleTimeDisplay : null}
 										/>
 										<AudioPlayer.TimeDisplay
 											class="text-xs tabular-nums"
 											programTime={hasProgramBar ? programTime : null}
 											programDuration={hasProgramBar ? programDuration : null}
+											showChapterTime={hasProgramBar && showChapterTime}
+											onToggleTime={hasProgramBar ? toggleTimeDisplay : null}
 											remaining
 										/>
 									</div>
@@ -1497,6 +1533,7 @@
 			</div>
 		</div>
 	{/if}
+	<BroadcastReplayPausePrompt />
 {/if}
 
 <!-- Add Bookmark Dialog with visual timeline -->

@@ -10,6 +10,7 @@ import {
 } from '$lib/server/broadcast-access';
 import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import {
+	addBroadcastProgramItems,
 	canManageBroadcast,
 	listActiveBroadcastMutes,
 	loadBroadcastState,
@@ -18,6 +19,7 @@ import {
 	markBroadcastStarted,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
+	removeBroadcastProgramItem,
 	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
@@ -52,6 +54,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		reason?: string | null;
 		rate?: number;
 		playbackRate?: number;
+		chapterIds?: unknown;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
 	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
@@ -105,6 +108,33 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			const enabled = typeof payload.enabled === 'boolean' ? payload.enabled : undefined;
 			const updated = await setBroadcastAutoStart(state.id, enabled);
 			if (!updated) throw error(400, 'Не удалось изменить автозапуск');
+			break;
+		}
+		case 'addItems': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
+			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
+			if (!Array.isArray(payload.chapterIds)) throw error(400, 'Не указаны главы');
+			const chapterIds = payload.chapterIds
+				.filter((id): id is string => typeof id === 'string')
+				.map((id) => id.trim())
+				.filter(Boolean);
+			if (chapterIds.length === 0 || chapterIds.length !== payload.chapterIds.length) {
+				throw error(400, 'Некорректный список глав');
+			}
+			if (chapterIds.length > 100) throw error(400, 'Слишком много глав для добавления');
+			const updated = await addBroadcastProgramItems(state.id, chapterIds);
+			if (!updated) throw error(400, 'Не удалось добавить главы в программу');
+			break;
+		}
+		case 'removeItem': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
+			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
+			const itemId = typeof payload.itemId === 'string' ? payload.itemId.trim() : '';
+			if (!itemId || itemId.length > 36) throw error(400, 'Не указана глава');
+			const updated = await removeBroadcastProgramItem(state.id, itemId);
+			if (!updated) throw error(400, 'Можно убрать только ещё не прозвучавшую главу');
 			break;
 		}
 		case 'setPlaybackRate': {

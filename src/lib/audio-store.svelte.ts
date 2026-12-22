@@ -9,6 +9,13 @@ import type { LastPlayerState } from '$lib/settings/preferences';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
+
+export interface BroadcastReplayGapState {
+	broadcastId: string;
+	programStartSeconds: number;
+	programEndSeconds: number;
+	remainingSeconds: number;
+}
 import {
 	parseSeekStep,
 	parsePlaybackRate,
@@ -38,6 +45,7 @@ export function canUseDOM(): boolean {
 // ─── Store ───────────────────────────────────────────────────────────────────
 
 const STORAGE_KEY = 'audio:ui:store';
+const SKIP_REPLAY_PAUSES_STORAGE_KEY = 'hedgehog:broadcast:skip-replay-pauses';
 
 class AudioStore {
 	// ── Reactive state ──────────────────────────────────────────────────────
@@ -65,6 +73,9 @@ class AudioStore {
 	/** Bookmark fragment bounds; playback pauses when clipEnd is reached. */
 	clipStart: number | null = $state(null);
 	clipEnd: number | null = $state(null);
+	/** Active replay pause gap while waiting in wall-clock time instead of skipping it. */
+	replayGap: BroadcastReplayGapState | null = $state.raw(null);
+	skipReplayPauses = $state(false);
 
 	// ── User preferences ────────────────────────────────────────────────────
 	seekStep = $state(10);
@@ -142,6 +153,10 @@ class AudioStore {
 			if (wake !== null) this.wakeLockEnabled = wake;
 			const rate = parsePlaybackRate(localStorage.getItem(PLAYBACK_RATE_STORAGE_KEY));
 			if (rate !== null) this.playbackRate = rate;
+			const skipReplayPauses = localStorage.getItem(SKIP_REPLAY_PAUSES_STORAGE_KEY);
+			if (skipReplayPauses === '1' || skipReplayPauses === '0') {
+				this.skipReplayPauses = skipReplayPauses === '1';
+			}
 		} catch {
 			/* ignore */
 		}
@@ -359,8 +374,47 @@ class AudioStore {
 
 	// ── Playback actions ────────────────────────────────────────────────────
 
+	setSkipReplayPauses(enabled: boolean): void {
+		this.skipReplayPauses = Boolean(enabled);
+		try {
+			localStorage.setItem(SKIP_REPLAY_PAUSES_STORAGE_KEY, enabled ? '1' : '0');
+		} catch {
+			/* storage can be unavailable */
+		}
+		if (enabled) this.skipReplayGap();
+	}
+
+	beginReplayGap(gap: BroadcastReplayGapState): void {
+		this.replayGap = { ...gap };
+		this.isPlaying = true;
+		this.isLoading = false;
+		this.isBuffering = false;
+	}
+
+	setReplayGapRemaining(remainingSeconds: number): void {
+		if (!this.replayGap) return;
+		this.replayGap = {
+			...this.replayGap,
+			remainingSeconds: Math.max(0, Number.isFinite(remainingSeconds) ? remainingSeconds : 0)
+		};
+	}
+
+	skipReplayGap(): void {
+		if (!this.replayGap) return;
+		this.isPlaying = true;
+		this.replayGap = { ...this.replayGap, remainingSeconds: 0 };
+	}
+
+	clearReplayGap(): void {
+		if (this.replayGap) this.replayGap = null;
+	}
+
 	play(): void {
 		if (this.isLoading) return;
+		if (this.replayGap) {
+			this.isPlaying = true;
+			return;
+		}
 		const liveResumeOffset = resolveLiveBroadcastResumeOffset(this.currentTrack);
 		if (liveResumeOffset !== null) {
 			this.seek(liveResumeOffset, false);
@@ -436,6 +490,8 @@ class AudioStore {
 	}
 
 	seek(time: number, isInteractive = true): void {
+		const wasReplayGap = Boolean(this.replayGap);
+		if (wasReplayGap) this.clearReplayGap();
 		const valid =
 			this.duration > 0 ? Math.max(0, Math.min(time, this.duration)) : Math.max(0, time);
 		// While scrubbing the anchor is captured once in beginSeek/endSeek; do not
@@ -456,6 +512,7 @@ class AudioStore {
 		if (isInteractive && !this.isSeeking && typeof window !== 'undefined') {
 			window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: valid } }));
 		}
+		if (wasReplayGap && this.isPlaying) this.play();
 	}
 
 	undoSeek(): void {
@@ -551,6 +608,7 @@ class AudioStore {
 	}
 
 	setQueueAndPlay(songs: Track[], startIndex: number): void {
+		this.clearReplayGap();
 		const target = songs[startIndex];
 		if (!target) {
 			this.clearQueue();
@@ -604,6 +662,7 @@ class AudioStore {
 	// ── Queue actions ───────────────────────────────────────────────────────
 
 	setQueue(tracks: Track[], startIndex = 0): void {
+		this.clearReplayGap();
 		const resolvedTracks = tracks.map((t) => ({ ...t, url: resolveMediaUrl(t.url) }));
 		const current = resolvedTracks[startIndex] ?? null;
 		if (
@@ -787,6 +846,7 @@ class AudioStore {
 		this.sleepTimerEndsAt = null;
 		this.sleepTimerEndOnTrack = false;
 		this.sleepTimerRemainingSec = 0;
+		this.replayGap = null;
 	}
 
 	shuffle(): void {
@@ -881,6 +941,7 @@ class AudioStore {
 		this.clearClipRange();
 		this.lastSeekFrom = null;
 		this.undoSeekAvailable = false;
+		this.replayGap = null;
 		if (this.undoTimer) {
 			clearTimeout(this.undoTimer);
 			this.undoTimer = null;
@@ -959,6 +1020,7 @@ class AudioStore {
 	 * The actual audio loading is handled by AudioProvider via $effect.
 	 */
 	loadAndPlayTrack(track: Track, queueIndex: number): void {
+		this.replayGap = null;
 		this.playRequestSeq += 1;
 		const resolvedTrack: Track = { ...track, url: resolveMediaUrl(track.url) };
 		const isLiveStream =

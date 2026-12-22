@@ -306,6 +306,21 @@ export function sumBroadcastDurations(items: BroadcastPlaylistItem[]): number {
 	return items.reduce((total, item) => total + broadcastItemDuration(item), 0);
 }
 
+/**
+ * Playlist items that were actually aired, i.e. have at least one closed timeline
+ * segment. The still-open current segment is not reported here: the UI highlights
+ * it separately as “live”; planned but never reached items stay unplayed.
+ */
+export function getBroadcastPlayedItemIds(
+	segments: readonly BroadcastTimelineSegment[]
+): Set<string> {
+	const ids = new Set<string>();
+	for (const segment of segments) {
+		if (segment.programEndSeconds !== null) ids.add(segment.itemId);
+	}
+	return ids;
+}
+
 /** Ordered playlist, or a synthetic single item built from legacy chapter fields. */
 export function getBroadcastTimelineItems(state: BroadcastState): BroadcastPlaylistItem[] {
 	if (state.items.length > 0) return sortBroadcastPlaylist(state.items);

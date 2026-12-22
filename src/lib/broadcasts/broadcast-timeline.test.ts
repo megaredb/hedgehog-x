@@ -7,6 +7,7 @@ import {
 	broadcastProgramTime,
 	buildBroadcastSequentialTimeline,
 	getBroadcastTimelineItems,
+	getBroadcastPlayedItemIds,
 	normalizeBroadcastPlaybackRate,
 	resolveBroadcastAutoStart,
 	resolveBroadcastTimelineSegment,
@@ -102,6 +103,54 @@ describe('broadcastProgramTime', () => {
 
 	it('clamps time before start to program second zero', () => {
 		assert.equal(broadcastProgramTime(START, new Date('2026-01-01T09:59:59.000Z')), 0);
+	});
+});
+
+describe('getBroadcastPlayedItemIds', () => {
+	it('counts only items with a closed timeline segment and excludes the live item', () => {
+		const base = {
+			broadcastId: 'b1',
+			programStartSeconds: 0,
+			audioStartSeconds: 0,
+			playbackRate: 1,
+			createdAt: START
+		};
+		const played = getBroadcastPlayedItemIds([
+			{
+				...base,
+				id: 's1',
+				itemId: 'a',
+				programStartSeconds: 0,
+				programEndSeconds: 100,
+				audioEndSeconds: 100
+			},
+			{
+				...base,
+				id: 's2',
+				itemId: 'b',
+				programStartSeconds: 100,
+				programEndSeconds: 130,
+				audioEndSeconds: 30
+			},
+			{
+				...base,
+				id: 's3',
+				itemId: 'c',
+				programStartSeconds: 130,
+				programEndSeconds: null,
+				audioEndSeconds: null
+			},
+			{
+				...base,
+				id: 's4',
+				itemId: 'a',
+				programStartSeconds: 200,
+				programEndSeconds: 220,
+				audioEndSeconds: 20
+			}
+		]);
+		assert.deepEqual([...played].sort(), ['a', 'b']);
+		assert.equal(played.has('c'), false);
 	});
 });
 

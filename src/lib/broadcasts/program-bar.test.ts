@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	broadcastProgramBarBadge,
+	broadcastProgramBarLocalTime,
 	broadcastProgramBarTime,
 	buildBroadcastLiveProgramBar,
 	buildBroadcastReplayProgramBar,
@@ -191,6 +193,20 @@ describe('live program bar', () => {
 		assert.equal(findBroadcastProgramBarRun(runs, 350)?.itemId, 'c');
 		assert.equal(findBroadcastProgramBarRun([], 10), null);
 	});
+
+	it('tracks chapter audio starts so tooltip local time is chapter-local', () => {
+		const bar = buildBroadcastLiveProgramBar(state());
+		const runs = getBroadcastProgramBarRuns(bar);
+		assert.equal(bar.items?.[1].audioStartSeconds, 0);
+		assert.deepEqual(
+			runs.map((run) => run.audioStartSeconds),
+			[0, 0, 0]
+		);
+		assert.equal(broadcastProgramBarLocalTime(runs[0], 40), 40);
+		assert.equal(broadcastProgramBarLocalTime(runs[1], 125), 25);
+		assert.equal(broadcastProgramBarLocalTime(runs[1], 999), 200);
+		assert.equal(broadcastProgramBarLocalTime(runs[1], 0), 0);
+	});
 });
 
 describe('replay program bar', () => {
@@ -221,6 +237,30 @@ describe('replay program bar', () => {
 		);
 		assert.equal(findBroadcastProgramBarRun(runs, 35)?.kind, 'gap');
 		assert.equal(findBroadcastProgramBarRun(runs, 50)?.id, 'seg:s2');
+	});
+
+	it('converts program time to chapter-local time at the replay rate', () => {
+		const timeline = buildBroadcastReplayTimeline(state({ segments, programDurationSeconds: 100 }));
+		const bar = buildBroadcastReplayProgramBar(timeline, 'b1');
+		const runs = getBroadcastProgramBarRuns(bar);
+		assert.deepEqual(
+			runs.map((run) => [run.kind, run.audioStartSeconds]),
+			[
+				['item', 0],
+				['gap', 0],
+				['item', 10],
+				['gap', 0]
+			]
+		);
+		const s2 = runs.find((run) => run.id === 'seg:s2');
+		assert.ok(s2);
+		assert.equal(broadcastProgramBarLocalTime(s2, 40), 10);
+		assert.equal(broadcastProgramBarLocalTime(s2, 50), 25);
+		assert.equal(broadcastProgramBarLocalTime(s2, 70), 55);
+		assert.equal(broadcastProgramBarLocalTime(s2, 999), 55);
+		const gap = runs.find((run) => run.kind === 'gap');
+		assert.ok(gap);
+		assert.equal(broadcastProgramBarLocalTime(gap, 35), 0);
 	});
 
 	it('maps replay audio time to program time using segment rate', () => {
@@ -261,5 +301,37 @@ describe('replay program bar', () => {
 		});
 		assert.equal(repaired?.canSeek, false);
 		assert.equal(repaired?.segments?.length, replay.segments?.length);
+	});
+
+	it('defaults audioStartSeconds to 0 for program bars saved before local time', () => {
+		const live = buildBroadcastLiveProgramBar(state(), { canSeek: true });
+		const legacyLive = {
+			...live,
+			items: live.items?.map((entry) => ({ ...entry, audioStartSeconds: undefined }))
+		};
+		assert.equal(
+			readBroadcastProgramBar({ broadcastProgramBar: legacyLive })?.items?.[1].audioStartSeconds,
+			0
+		);
+	});
+});
+
+describe('program bar tooltip helpers', () => {
+	it('derives a compact chapter badge from the run title', () => {
+		assert.equal(broadcastProgramBarBadge('Глава 3. Замешательство и понимание'), 'Глава 3');
+		assert.equal(broadcastProgramBarBadge('Глава 3.5. Продолжение'), 'Глава 3.5');
+		assert.equal(broadcastProgramBarBadge('Гл. 7 — Финал'), 'Глава 7');
+		assert.equal(broadcastProgramBarBadge('Пролог. Начало'), 'Пролог');
+		assert.equal(broadcastProgramBarBadge('Интерлюдия'), 'Интерлюдия');
+		assert.equal(broadcastProgramBarBadge(''), '');
+	});
+
+	it('keeps non-chapter titles short instead of showing the full title', () => {
+		const title = 'Очень длинное название без номера главы';
+		const badge = broadcastProgramBarBadge(title);
+		assert.ok(badge.length <= 17);
+		assert.ok(badge.endsWith('…'));
+		assert.notEqual(badge, title);
+		assert.equal(broadcastProgramBarBadge('Короткое'), 'Короткое');
 	});
 });

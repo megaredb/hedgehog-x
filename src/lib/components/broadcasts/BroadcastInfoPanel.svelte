@@ -5,6 +5,7 @@
 		isProtectedFromMute,
 		type BroadcastChatMuteEntry,
 		type BroadcastPlaylistItem,
+		type BroadcastTimelineSegment,
 		type ChatSlowModeSeconds,
 		type MuteDurationMinutes
 	} from '$lib/broadcasts/domain';
@@ -12,6 +13,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
 	import BroadcastProgramPanel from './BroadcastProgramPanel.svelte';
+	import type { PickerBook } from './chapter-picker-search';
 
 	interface Participant {
 		id: string;
@@ -33,9 +35,14 @@
 		mutedUsers?: BroadcastChatMuteEntry[];
 		chatByRecording?: boolean;
 		programItems?: BroadcastPlaylistItem[];
+		programSegments?: BroadcastTimelineSegment[];
+		programLibrary?: PickerBook[];
+		programCanEdit?: boolean;
 		programCurrentItemId?: string | null;
 		programDurationSeconds?: number;
 		programCanSwitch?: boolean;
+		skipReplayPauses?: boolean;
+		onSetSkipReplayPauses?: (enabled: boolean) => void;
 		autoStart?: boolean;
 		scheduledAtLabel?: string;
 		className?: string;
@@ -45,6 +52,8 @@
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
 		onSwitchProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
+		onAddProgramItems?: (chapterIds: string[]) => boolean | void | Promise<boolean | void>;
+		onRemoveProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onSetAutoStart?: (enabled: boolean) => void;
 	}
 
@@ -61,9 +70,14 @@
 		mutedUsers = [],
 		chatByRecording = $bindable(false),
 		programItems = [],
+		programSegments = [],
+		programLibrary = [],
+		programCanEdit = false,
 		programCurrentItemId = null,
 		programDurationSeconds = 0,
 		programCanSwitch = false,
+		skipReplayPauses = false,
+		onSetSkipReplayPauses,
 		autoStart = true,
 		scheduledAtLabel = '',
 		className = '',
@@ -73,6 +87,8 @@
 		onUnmuteUser,
 		onEndBroadcast,
 		onSwitchProgramItem,
+		onAddProgramItems,
+		onRemoveProgramItem,
 		onSetAutoStart
 	}: Props = $props();
 
@@ -99,6 +115,11 @@
 			{kind}
 			canSwitch={programCanSwitch}
 			onSwitch={onSwitchProgramItem}
+			segments={programSegments}
+			library={programLibrary}
+			canEdit={programCanEdit}
+			onAdd={onAddProgramItems}
+			onRemove={onRemoveProgramItem}
 		/>
 	</div>
 	<div class="mt-3 grid grid-cols-2 gap-2">
@@ -195,6 +216,18 @@
 		</Button>
 	{/if}
 	{#if kind === 'published'}
+		{#if onSetSkipReplayPauses}
+			<label
+				class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
+			>
+				<span>{strings.broadcasts.replaySkipPausesLabel}</span>
+				<Switch
+					checked={skipReplayPauses}
+					onCheckedChange={onSetSkipReplayPauses}
+					aria-label={strings.broadcasts.replaySkipPausesLabel}
+				/>
+			</label>
+		{/if}
 		<label
 			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 		>

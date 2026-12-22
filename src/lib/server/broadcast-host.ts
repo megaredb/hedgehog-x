@@ -1,6 +1,14 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastTimelineSegments, broadcasts } from '$lib/server/db/schema';
+import {
+	books,
+	broadcastItems,
+	broadcastTimelineSegments,
+	broadcasts,
+	chapters,
+	volumes
+} from '$lib/server/db/schema';
+import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
 import { getBroadcastIllustrations } from './broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
@@ -138,6 +146,109 @@ export async function switchBroadcastItem(
 	if (!target) return null;
 	const nextPlaying = playing ?? state.playbackPlaying;
 	return applyHostPlaybackChange(state, now, target, position, nextPlaying);
+}
+
+type BroadcastProgramSnapshot = {
+	chapterId: string;
+	versionId: string;
+	title: string;
+	chapterNumber: number;
+	volumeId: string;
+	volumeTitle: string;
+	bookId: string;
+	bookTitle: string;
+	audioUrl: string;
+	durationSeconds: number;
+};
+
+async function loadBroadcastProgramSnapshots(
+	chapterIds: string[]
+): Promise<BroadcastProgramSnapshot[] | null> {
+	const uniqueIds = [...new Set(chapterIds)];
+	if (uniqueIds.length === 0) return null;
+	const rows = await db
+		.select({
+			chapterId: chapters.id,
+			title: chapters.title,
+			chapterNumber: chapters.chapterNumber,
+			audioUrl: chapters.audioUrl,
+			durationSeconds: chapters.durationSeconds,
+			volumeId: volumes.id,
+			volumeTitle: volumes.title,
+			bookId: books.id,
+			bookTitle: books.title
+		})
+		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+		.innerJoin(books, eq(volumes.bookId, books.id))
+		.where(
+			and(
+				inArray(chapters.id, uniqueIds),
+				eq(chapters.published, true),
+				eq(volumes.published, true)
+			)
+		);
+	const byId = new Map(rows.map((row) => [row.chapterId, row]));
+	const snapshots: BroadcastProgramSnapshot[] = [];
+	for (const chapterId of chapterIds) {
+		const row = byId.get(chapterId);
+		if (!row) return null;
+		snapshots.push({ ...row, versionId: 'default' });
+	}
+	return snapshots;
+}
+
+/** Host-only: append published chapters to a community broadcast playlist while it is live. */
+export async function addBroadcastProgramItems(
+	id: string,
+	chapterIds: string[],
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.hostUserId || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.hostUserId || !state.startedAt || state.endedAt) return null;
+	if (chapterIds.length === 0 || state.items.length + chapterIds.length > MAX_BROADCAST_ITEMS) {
+		return null;
+	}
+	const snapshots = await loadBroadcastProgramSnapshots(chapterIds);
+	if (!snapshots) return null;
+	const maxPosition = state.items.reduce((max, item) => Math.max(max, item.position), -1);
+	await db.transaction(async (tx) => {
+		await tx.insert(broadcastItems).values(
+			snapshots.map((snapshot, index) => ({
+				...snapshot,
+				broadcastId: id,
+				position: maxPosition + 1 + index
+			}))
+		);
+		await tx.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	});
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only: remove a future, never aired playlist item from a live community broadcast. */
+export async function removeBroadcastProgramItem(
+	id: string,
+	itemId: string,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.hostUserId || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.hostUserId || !state.startedAt || state.endedAt) return null;
+	if (!itemId || state.currentItemId === itemId) return null;
+	if (!state.items.some((item) => item.id === itemId)) return null;
+	if (state.segments.some((segment) => segment.itemId === itemId)) return null;
+	const [deleted] = await db
+		.delete(broadcastItems)
+		.where(and(eq(broadcastItems.id, itemId), eq(broadcastItems.broadcastId, id)))
+		.returning({ id: broadcastItems.id });
+	if (!deleted) return null;
+	await db.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
 }
 
 /** Host-only auto-start switch for a scheduled broadcast; enabling after the timer syncs it live. */

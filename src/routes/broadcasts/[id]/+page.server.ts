@@ -22,6 +22,7 @@ import {
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
+import { loadBroadcastPickerLibrary } from '$lib/server/broadcast-picker-library';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -79,6 +80,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);
 	const canManage = canManageBroadcast(currentUser, state);
+	const hostLibrary =
+		canManage && kind === 'live' && state.hostUserId ? await loadBroadcastPickerLibrary() : [];
 	const support = (supportPage.data as { support?: Record<string, unknown> }).support ?? null;
 
 	const [latestMessages, illustrations, pinnedMessage, myMute, mutedUsers, hostBookmarks] =
@@ -144,6 +147,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		isAdmin,
 		isHost,
 		canManage,
+		hostLibrary,
 		isAuthenticated: Boolean(currentUser),
 		subscribed,
 		chatEnabled: state.chatEnabled,
