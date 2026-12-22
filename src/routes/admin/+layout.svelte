@@ -18,6 +18,7 @@
 	import adminStrings from '$lib/constants/strings-admin';
 	import {
 		ShieldAlert,
+		Bell,
 		BookOpen,
 		Bug,
 		Clock,
@@ -55,6 +56,7 @@
 		{ href: '/admin/broadcasts', label: adminStrings.navBroadcasts, icon: Radio },
 		{ href: '/admin/subscriptions', label: adminStrings.navSubscriptions, icon: Wallet },
 		{ href: '/admin/users', label: adminStrings.navUsers, icon: Users },
+		{ href: '/admin/notifications', label: 'Уведомления', icon: Bell },
 		{ href: '/admin/analytics', label: adminStrings.navAnalytics, icon: ChartColumn },
 		{ href: '/admin/errors', label: adminStrings.navErrors, icon: Bug },
 		{ href: '/admin/site', label: adminStrings.navSite, icon: Globe }

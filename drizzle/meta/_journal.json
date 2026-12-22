@@ -470,6 +470,13 @@
       "when": 1797974851972,
       "tag": "0066_perfect_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797976513230,
+      "tag": "0067_tranquil_timeslip",
+      "breakpoints": true
     }
   ]
 }

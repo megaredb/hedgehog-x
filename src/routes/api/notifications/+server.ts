@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { listNotifications, type NotificationFilter } from '$lib/server/notifications';
+import { isImportantNotificationKind, type NotificationCategory } from '$lib/notifications/kinds';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, url }) => {
@@ -9,10 +10,18 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	const filterParam = url.searchParams.get('filter');
 	const filter: NotificationFilter =
 		filterParam === 'unread' || filterParam === 'read' ? filterParam : 'all';
+	const categoryParam = url.searchParams.get('category');
+	const category: NotificationCategory | undefined =
+		categoryParam === 'updates' || categoryParam === 'important' ? categoryParam : undefined;
+	const kindParam = url.searchParams.get('kind');
+	const importantKind =
+		category === 'important' && isImportantNotificationKind(kindParam) ? kindParam : undefined;
 	const data = await listNotifications(locals.user.id, {
 		page,
 		pageSize: Math.min(50, Math.max(1, limit)),
-		filter
+		filter,
+		category,
+		importantKind
 	});
 	return json(data, { headers: { 'cache-control': 'private, no-store' } });
 };

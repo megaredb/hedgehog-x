@@ -323,21 +323,28 @@ revision только помечает запись `stale` (без удален
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
   должен отдавать старую auth-страницу после выхода.
 
-### 5.8. Уведомления о новых главах
+### 5.8. Уведомления
 
-- `notifications` — персональные записи `(user_id, kind, chapter_id, read_at)`.
-  Уникальный ключ `(user_id, kind, chapter_id)` делает повторную публикацию
-  идемпотентной. Fan-out — только при переходе главы/тома в published; части
-  (`parent_chapter_id`) не уведомляют. `user_preferences.chapter_notifications`
-  включает/выключает уведомления (default true).
-- `/notifications` — SSR-страница в духе Remanga: вкладка «Обновления» со
-  счётчиком всех, select «Новое / Прочитанные», круглые кнопки массового
-  прочтения/удаления, меню «Прочитать все / К настройкам», чекбоксы выбора
-  (включая выбрать все на странице), карточки с обложкой/книгой/датой, пагинация.
-  Настройка `chapter_notifications` — внизу страницы по якорю из меню. Badge в
+- `notifications` — персональные записи `(user_id, kind, chapter_id, title, body,
+href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
+  «Обновления»; `payment` / `system` → вкладка «Важное» (подвкладки «Платежи» /
+  «Системное»). `dedupe_key` уникален для `(user_id, dedupe_key)`, повторная
+  публикация идемпотентна. Fan-out `new_chapter` — при переходе главы/тома в
+  published; части (`parent_chapter_id`) не уведомляют;
+  `user_preferences.chapter_notifications` отключает только авто-обновления.
+- `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»/«Важное»
+  со счётчиками, подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
+  круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
+  чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
+  иконкой типа и датой, пагинация. Настройка — внизу страницы по якорю. Badge в
   AppNavigation опрашивает `/api/notifications/unread-count`; API —
-  `/api/notifications` (`filter=unread|read|all`), `/api/notifications/read`,
-  `/api/notifications/delete`, `/api/notifications/settings`.
+  `/api/notifications` (`filter=unread|read|all`, `category=updates|important`,
+  `kind=payment|system`), `/api/notifications/read`, `/api/notifications/delete`,
+  `/api/notifications/settings`.
+- `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
+  (`payment|system`, всем или себе), примеры всех трёх типов (`sendExample`),
+  список рассылок по `dedupe_key` с удалением. Авто-уведомления новых глав
+  остаются в `chapterSave`/`volumeSave`.
 
 ## 6. Плеер
 

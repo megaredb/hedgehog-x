@@ -1,41 +1,96 @@
+import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { books, chapters, notifications, user, userPreferences, volumes } from './db/schema';
+import {
+	IMPORTANT_NOTIFICATION_KINDS,
+	isImportantNotificationKind,
+	notificationKindLabel,
+	type ImportantNotificationKind,
+	type NotificationCategory
+} from '$lib/notifications/kinds';
+import { getImportantNotificationExample } from '$lib/notifications/examples';
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export type NotificationFilter = 'all' | 'unread' | 'read';
 
-export interface ChapterNotification {
+export interface UserNotification {
 	id: string;
 	kind: string;
-	chapterId: string;
-	chapterTitle: string;
-	chapterNumber: number;
-	volumeId: string;
-	volumeTitle: string;
-	bookId: string;
-	bookTitle: string;
+	chapterId: string | null;
+	chapterTitle: string | null;
+	chapterNumber: number | null;
+	volumeId: string | null;
+	volumeTitle: string | null;
+	bookId: string | null;
+	bookTitle: string | null;
+	title: string | null;
+	body: string | null;
+	href: string | null;
+	imageUrl: string | null;
 	coverUrl: string | null;
 	coverBlurhash: string | null;
-	href: string;
 	createdAt: string;
 	readAt: string | null;
 }
 
+/** @deprecated use UserNotification */
+export type ChapterNotification = UserNotification;
+
 export interface NotificationPage {
-	items: ChapterNotification[];
+	items: UserNotification[];
 	total: number;
 	page: number;
 	pageSize: number;
 	hasMore: boolean;
 	filter: NotificationFilter;
+	category: NotificationCategory | null;
+	importantKind: ImportantNotificationKind | null;
 	unreadCount: number;
 	allTotal: number;
+	updatesTotal: number;
+	importantTotal: number;
+	paymentTotal: number;
+	systemTotal: number;
 }
 
-function notificationHref(row: { bookId: string; volumeId: string; chapterId: string }): string {
+export interface NotificationCampaignRow {
+	dedupeKey: string;
+	kind: string;
+	kindLabel: string;
+	title: string;
+	body: string | null;
+	href: string | null;
+	imageUrl: string | null;
+	total: number;
+	read: number;
+	createdAt: string;
+}
+
+export interface NotificationCampaignInput {
+	kind: ImportantNotificationKind;
+	title: string;
+	body: string;
+	href: string | null;
+	imageUrl: string | null;
+	dedupeKey: string;
+	recipientIds?: string[];
+}
+
+export interface NotificationExampleResult {
+	inserted: number;
+	chapterId?: string;
+	chapterTitle?: string;
+}
+
+function notificationHref(row: {
+	bookId: string | null;
+	volumeId: string | null;
+	chapterId: string | null;
+}): string | null {
+	if (!row.bookId || !row.volumeId || !row.chapterId) return null;
 	return (
 		'/books/' +
 		encodeURIComponent(row.bookId) +
@@ -45,6 +100,10 @@ function notificationHref(row: { bookId: string; volumeId: string; chapterId: st
 		encodeURIComponent(row.chapterId) +
 		'&version=default'
 	);
+}
+
+function countByKind(counts: Map<string, number>, kind: string): number {
+	return counts.get(kind) ?? 0;
 }
 
 export async function getUnreadNotificationCount(userId: string): Promise<number> {
@@ -57,7 +116,13 @@ export async function getUnreadNotificationCount(userId: string): Promise<number
 
 export async function listNotifications(
 	userId: string,
-	options: { page?: number; pageSize?: number; filter?: NotificationFilter } = {}
+	options: {
+		page?: number;
+		pageSize?: number;
+		filter?: NotificationFilter;
+		category?: NotificationCategory;
+		importantKind?: ImportantNotificationKind;
+	} = {}
 ): Promise<NotificationPage> {
 	const pageSize = Math.max(
 		1,
@@ -65,22 +130,46 @@ export async function listNotifications(
 	);
 	const filter: NotificationFilter =
 		options.filter === 'unread' || options.filter === 'read' ? options.filter : 'all';
+	const category: NotificationCategory | null =
+		options.category === 'updates' || options.category === 'important' ? options.category : null;
+	const importantKind: ImportantNotificationKind | null =
+		category === 'important' && isImportantNotificationKind(options.importantKind)
+			? options.importantKind
+			: category === 'important'
+				? 'payment'
+				: null;
 	const filterCondition =
 		filter === 'unread'
 			? isNull(notifications.readAt)
 			: filter === 'read'
 				? isNotNull(notifications.readAt)
 				: undefined;
+	const categoryCondition =
+		category === 'updates'
+			? eq(notifications.kind, CHAPTER_NOTIFICATION_KIND)
+			: category === 'important'
+				? inArray(notifications.kind, [...IMPORTANT_NOTIFICATION_KINDS])
+				: undefined;
+	const kindCondition = importantKind ? eq(notifications.kind, importantKind) : undefined;
+
 	const [totalRow] = await db
 		.select({ count: sql<number>`count(*)::int` })
 		.from(notifications)
-		.where(and(eq(notifications.userId, userId), filterCondition));
-	const [allTotalRow] = await db
-		.select({ count: sql<number>`count(*)::int` })
+		.where(
+			and(eq(notifications.userId, userId), filterCondition, categoryCondition, kindCondition)
+		);
+	const countRows = await db
+		.select({ kind: notifications.kind, count: sql<number>`count(*)::int` })
 		.from(notifications)
-		.where(eq(notifications.userId, userId));
+		.where(eq(notifications.userId, userId))
+		.groupBy(notifications.kind);
+	const counts = new Map(countRows.map((row) => [row.kind, Number(row.count)]));
 	const total = Number(totalRow?.count ?? 0);
-	const allTotal = Number(allTotalRow?.count ?? 0);
+	const updatesTotal = countByKind(counts, 'new_chapter');
+	const paymentTotal = countByKind(counts, 'payment');
+	const systemTotal = countByKind(counts, 'system');
+	const importantTotal = paymentTotal + systemTotal;
+	const allTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 	const totalPages = Math.max(1, Math.ceil(total / pageSize));
 	const page = Math.max(1, Math.min(totalPages, Math.floor(options.page ?? 1)));
 	const rows = await db
@@ -94,6 +183,10 @@ export async function listNotifications(
 			volumeTitle: volumes.title,
 			bookId: books.id,
 			bookTitle: books.title,
+			title: notifications.title,
+			body: notifications.body,
+			href: notifications.href,
+			imageUrl: notifications.imageUrl,
 			volumeCoverUrl: volumes.coverUrl,
 			volumeBlurhash: volumes.blurhash,
 			bookCoverUrl: books.coverUrl,
@@ -102,20 +195,23 @@ export async function listNotifications(
 			readAt: notifications.readAt
 		})
 		.from(notifications)
-		.innerJoin(chapters, eq(notifications.chapterId, chapters.id))
-		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
-		.innerJoin(books, eq(volumes.bookId, books.id))
-		.where(and(eq(notifications.userId, userId), filterCondition))
+		.leftJoin(chapters, eq(notifications.chapterId, chapters.id))
+		.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
+		.leftJoin(books, eq(volumes.bookId, books.id))
+		.where(and(eq(notifications.userId, userId), filterCondition, categoryCondition, kindCondition))
 		.orderBy(desc(notifications.createdAt), desc(notifications.id))
 		.limit(pageSize)
 		.offset((page - 1) * pageSize);
 	const unreadCount = await getUnreadNotificationCount(userId);
 	return {
 		items: rows.map((row) => {
-			const coverUrl = row.volumeCoverUrl ?? row.bookCoverUrl ?? null;
-			const coverBlurhash = row.volumeCoverUrl
-				? (row.volumeBlurhash ?? row.bookBlurhash)
-				: (row.bookBlurhash ?? null);
+			const externalHref = row.kind === 'new_chapter' ? notificationHref(row) : row.href;
+			const coverUrl = row.imageUrl ?? row.volumeCoverUrl ?? row.bookCoverUrl ?? null;
+			const coverBlurhash = row.imageUrl
+				? null
+				: row.volumeCoverUrl
+					? (row.volumeBlurhash ?? row.bookBlurhash)
+					: (row.bookBlurhash ?? null);
 			return {
 				id: row.id,
 				kind: row.kind,
@@ -126,9 +222,12 @@ export async function listNotifications(
 				volumeTitle: row.volumeTitle,
 				bookId: row.bookId,
 				bookTitle: row.bookTitle,
+				title: row.title,
+				body: row.body,
+				href: externalHref ?? null,
+				imageUrl: row.imageUrl,
 				coverUrl,
 				coverBlurhash,
-				href: notificationHref(row),
 				createdAt: row.createdAt.toISOString(),
 				readAt: row.readAt?.toISOString() ?? null
 			};
@@ -138,8 +237,14 @@ export async function listNotifications(
 		pageSize,
 		hasMore: page * pageSize < total,
 		filter,
+		category,
+		importantKind,
 		unreadCount,
-		allTotal
+		allTotal,
+		updatesTotal,
+		importantTotal,
+		paymentTotal,
+		systemTotal
 	};
 }
 
@@ -197,7 +302,7 @@ export async function setChapterNotificationsEnabled(
 
 /**
  * Fan out one notification per recipient for freshly public chapters. The
- * unique index makes republishing/reopening a chapter idempotent, so admins
+ * unique indexes make republishing/reopening a chapter idempotent, so admins
  * cannot spam the same chapter twice.
  */
 export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
@@ -229,7 +334,8 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		publicChapters.map((chapter) => ({
 			userId: recipient.userId,
 			kind: CHAPTER_NOTIFICATION_KIND,
-			chapterId: chapter.id
+			chapterId: chapter.id,
+			dedupeKey: CHAPTER_NOTIFICATION_KIND + ':' + chapter.id
 		}))
 	);
 	for (let i = 0; i < values.length; i += 500) {
@@ -257,4 +363,210 @@ export async function notifyNewChaptersInVolume(volumeId: string): Promise<numbe
 		)
 		.limit(1000);
 	return notifyNewChapters(rows.map((row) => row.id));
+}
+
+export async function createNotificationCampaign(
+	input: NotificationCampaignInput
+): Promise<number> {
+	const recipients = input.recipientIds
+		? await db
+				.select({ id: user.id })
+				.from(user)
+				.where(inArray(user.id, [...new Set(input.recipientIds)].slice(0, 5000)))
+				.limit(5000)
+		: await db.select({ id: user.id }).from(user).limit(5000);
+	if (recipients.length === 0) return 0;
+	const values = recipients.map((recipient) => ({
+		userId: recipient.id,
+		kind: input.kind,
+		title: input.title,
+		body: input.body,
+		href: input.href,
+		imageUrl: input.imageUrl,
+		dedupeKey: input.dedupeKey
+	}));
+	let inserted = 0;
+	for (let i = 0; i < values.length; i += 500) {
+		const result = await db
+			.insert(notifications)
+			.values(values.slice(i, i + 500))
+			.onConflictDoNothing()
+			.returning({ id: notifications.id });
+		inserted += result.length;
+	}
+	return inserted;
+}
+
+export async function sendImportantNotification(input: {
+	kind: ImportantNotificationKind;
+	title: string;
+	body: string;
+	href: string | null;
+	imageUrl: string | null;
+	recipientIds?: string[];
+	dedupeKey?: string;
+}): Promise<number> {
+	return createNotificationCampaign({
+		...input,
+		dedupeKey: input.dedupeKey ?? 'manual:' + randomUUID()
+	});
+}
+
+export async function sendImportantNotificationExample(input: {
+	exampleKey: string;
+	recipientIds?: string[];
+}): Promise<number> {
+	const example = getImportantNotificationExample(input.exampleKey);
+	if (!example) return 0;
+	return createNotificationCampaign({
+		kind: example.kind,
+		title: example.title,
+		body: example.body,
+		href: example.href,
+		imageUrl: null,
+		dedupeKey: 'example:' + example.key,
+		recipientIds: input.recipientIds
+	});
+}
+
+export async function getLatestChapterForUpdateExample(): Promise<{
+	id: string;
+	title: string;
+	bookTitle: string;
+	volumeTitle: string;
+} | null> {
+	const [row] = await db
+		.select({
+			id: chapters.id,
+			title: chapters.title,
+			bookTitle: books.title,
+			volumeTitle: volumes.title
+		})
+		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+		.innerJoin(books, eq(volumes.bookId, books.id))
+		.where(
+			and(
+				eq(chapters.published, true),
+				eq(volumes.published, true),
+				isNull(chapters.parentChapterId)
+			)
+		)
+		.orderBy(desc(chapters.updatedAt), desc(chapters.createdAt))
+		.limit(1);
+	return row ?? null;
+}
+
+export async function sendUpdateNotificationExample(
+	recipientIds?: string[]
+): Promise<NotificationExampleResult> {
+	const chapter = await getLatestChapterForUpdateExample();
+	if (!chapter) return { inserted: 0 };
+	if (recipientIds) {
+		// Only the requested recipients should receive the example, while the
+		// normal chapter fan-out remains unaffected.
+		let inserted = 0;
+		for (const recipientId of [...new Set(recipientIds)].slice(0, 5000)) {
+			const [recipient] = await db
+				.select({ id: user.id })
+				.from(user)
+				.where(eq(user.id, recipientId))
+				.limit(1);
+			if (!recipient) continue;
+			const result = await db
+				.insert(notifications)
+				.values({
+					userId: recipientId,
+					kind: CHAPTER_NOTIFICATION_KIND,
+					chapterId: chapter.id,
+					dedupeKey: 'example-chapter:' + chapter.id
+				})
+				.onConflictDoNothing()
+				.returning({ id: notifications.id });
+			inserted += result.length;
+		}
+		return { inserted, chapterId: chapter.id, chapterTitle: chapter.title };
+	}
+	const inserted = await notifyNewChapters([chapter.id]);
+	return { inserted, chapterId: chapter.id, chapterTitle: chapter.title };
+}
+
+export async function listNotificationCampaigns(limit = 50): Promise<NotificationCampaignRow[]> {
+	const rows = await db
+		.select({
+			dedupeKey: notifications.dedupeKey,
+			kind: notifications.kind,
+			title: sql<string | null>`max(${notifications.title})`,
+			chapterTitle: sql<string | null>`max(${chapters.title})`,
+			body: sql<string | null>`max(${notifications.body})`,
+			href: sql<string | null>`max(${notifications.href})`,
+			imageUrl: sql<string | null>`max(${notifications.imageUrl})`,
+			createdAt: sql<Date | string>`min(${notifications.createdAt})`,
+			total: sql<number>`count(*)::int`,
+			read: sql<number>`count(*) filter (where ${notifications.readAt} is not null)::int`
+		})
+		.from(notifications)
+		.leftJoin(chapters, eq(notifications.chapterId, chapters.id))
+		.groupBy(notifications.dedupeKey, notifications.kind)
+		.orderBy(desc(sql`min(${notifications.createdAt})`))
+		.limit(Math.max(1, Math.min(100, limit)));
+	return rows.map((row) => ({
+		dedupeKey: row.dedupeKey,
+		kind: row.kind,
+		kindLabel: notificationKindLabel(row.kind),
+		title: row.title ?? row.chapterTitle ?? notificationKindLabel(row.kind),
+		body: row.body,
+		href: row.href,
+		imageUrl: row.imageUrl,
+		total: Number(row.total),
+		read: Number(row.read),
+		createdAt: new Date(row.createdAt).toISOString()
+	}));
+}
+
+export async function deleteNotificationCampaign(dedupeKey: string): Promise<number> {
+	const deleted = await db
+		.delete(notifications)
+		.where(eq(notifications.dedupeKey, dedupeKey))
+		.returning({ id: notifications.id });
+	return deleted.length;
+}
+
+export async function getNotificationAdminCounts(): Promise<{
+	users: number;
+	notifications: number;
+	unread: number;
+	payments: number;
+	system: number;
+	updates: number;
+}> {
+	const [userRow] = await db.select({ count: sql<number>`count(*)::int` }).from(user);
+	const countRows = await db
+		.select({
+			kind: notifications.kind,
+			count: sql<number>`count(*)::int`,
+			unread: sql<number>`count(*) filter (where ${notifications.readAt} is null)::int`
+		})
+		.from(notifications)
+		.groupBy(notifications.kind);
+	let notificationsCount = 0;
+	let unread = 0;
+	let payments = 0;
+	let system = 0;
+	let updates = 0;
+	for (const row of countRows) {
+		notificationsCount += Number(row.count);
+		unread += Number(row.unread);
+		if (row.kind === 'payment') payments += Number(row.count);
+		if (row.kind === 'system') system += Number(row.count);
+		if (row.kind === 'new_chapter') updates += Number(row.count);
+	}
+	return {
+		users: Number(userRow?.count ?? 0),
+		notifications: notificationsCount,
+		unread,
+		payments,
+		system,
+		updates
+	};
 }

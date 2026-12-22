@@ -20,9 +20,11 @@
 		EllipsisVertical,
 		LoaderCircle,
 		Settings2,
-		Trash2
+		Trash2,
+		Wallet
 	} from '@lucide/svelte';
-	import type { ChapterNotification } from '$lib/server/notifications';
+	import type { UserNotification } from '$lib/server/notifications';
+	import { notificationKindLabel, type NotificationCategory } from '$lib/notifications/kinds';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -36,6 +38,14 @@
 	let actionsMenuEl = $state<HTMLDetailsElement | null>(null);
 
 	const isReadFilter = $derived(data.notificationsPage.filter === 'read');
+	const isImportantCategory = $derived(data.notificationsPage.category === 'important');
+
+	function categoryHref(category: NotificationCategory, kind?: 'payment' | 'system'): string {
+		if (category === 'important') {
+			return resolve('/notifications') + '?category=important&kind=' + (kind ?? 'payment');
+		}
+		return resolve('/notifications');
+	}
 	const allSelected = $derived(
 		data.notificationsPage.items.length > 0 &&
 			data.notificationsPage.items.every((item) => selectedIds.includes(item.id))
@@ -65,6 +75,14 @@
 		else url.searchParams.delete('filter');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to the current resolved route
 		void goto(url.pathname + url.search, { noScroll: true, keepFocus: true });
+	}
+
+	function showUnreadInCurrentCategory() {
+		const url = new URL(page.url);
+		url.searchParams.delete('filter');
+		url.searchParams.delete('page');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- current resolved route with query params
+		void goto(url.pathname + url.search, { noScroll: true });
 	}
 
 	function toggleSelected(id: string, checked: boolean) {
@@ -124,7 +142,7 @@
 		}
 	}
 
-	function markOneRead(item: ChapterNotification) {
+	function markOneRead(item: UserNotification) {
 		if (item.readAt) return;
 		selectedIds = selectedIds.filter((id) => id !== item.id);
 		void fetch('/api/notifications/read', {
@@ -205,15 +223,54 @@
 		</h1>
 	</div>
 
-	<div class="mb-4 flex flex-wrap items-center gap-2">
-		<span
-			class="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-sm font-medium text-primary-foreground"
-			aria-current="page"
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- query params are appended to the resolved route -->
+	<nav class="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Категории уведомлений">
+		<a
+			href={categoryHref('updates')}
+			onclick={() => (selectedIds = [])}
+			aria-current={!isImportantCategory ? 'page' : undefined}
+			class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition {!isImportantCategory
+				? 'bg-primary text-primary-foreground'
+				: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
 		>
 			{strings.notifications.updates}
-			<span class="text-[11px] font-semibold opacity-80">{data.notificationsPage.allTotal}</span>
-		</span>
-	</div>
+			<span class="text-[11px] font-semibold opacity-80">{data.notificationsPage.updatesTotal}</span
+			>
+		</a>
+		<a
+			href={categoryHref('important')}
+			onclick={() => (selectedIds = [])}
+			aria-current={isImportantCategory ? 'page' : undefined}
+			class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition {isImportantCategory
+				? 'bg-primary text-primary-foreground'
+				: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
+		>
+			{strings.notifications.important}
+			<span class="text-[11px] font-semibold opacity-80"
+				>{data.notificationsPage.importantTotal}</span
+			>
+		</a>
+	</nav>
+
+	{#if isImportantCategory}
+		<nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="Типы важных уведомлений">
+			{#each [{ id: 'payment' as const, count: data.notificationsPage.paymentTotal }, { id: 'system' as const, count: data.notificationsPage.systemTotal }] as tab (tab.id)}
+				<a
+					href={categoryHref('important', tab.id)}
+					onclick={() => (selectedIds = [])}
+					aria-current={data.notificationsPage.importantKind === tab.id ? 'page' : undefined}
+					class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition {data
+						.notificationsPage.importantKind === tab.id
+						? 'bg-primary text-primary-foreground'
+						: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
+				>
+					{notificationKindLabel(tab.id)}
+					<span class="text-[10px] font-semibold opacity-80">{tab.count}</span>
+				</a>
+			{/each}
+		</nav>
+	{/if}
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 	<div class="mb-4 flex flex-wrap items-center gap-2">
 		<label class="relative inline-flex items-center">
@@ -316,7 +373,7 @@
 				{strings.notifications.emptyDescription}
 			</p>
 			{#if isReadFilter}
-				<Button class="mt-6 gap-2" onclick={() => void goto(resolve('/notifications'))}>
+				<Button class="mt-6 gap-2" onclick={showUnreadInCurrentCategory}>
 					<Bell class="h-4 w-4" />
 					{strings.notifications.newFilter}
 				</Button>
@@ -338,7 +395,7 @@
 						: 'border-primary/25 bg-card/70 hover:border-primary/45'}"
 				>
 					<a
-						href={resolve(item.href as '/')}
+						href={item.href ? resolve(item.href as '/') : undefined}
 						onclick={() => markOneRead(item)}
 						class="flex min-w-0 flex-1 items-center gap-3"
 					>
@@ -346,10 +403,22 @@
 							<BlurhashImage
 								src={item.coverUrl}
 								blurhash={item.coverBlurhash}
-								alt={item.bookTitle}
+								alt={item.bookTitle ?? item.title ?? strings.notifications.title}
 								class="h-14 w-14 shrink-0 rounded-lg object-cover"
 								loading="lazy"
 							/>
+						{:else if item.kind === 'payment'}
+							<span
+								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500"
+							>
+								<Wallet class="h-6 w-6" />
+							</span>
+						{:else if item.kind === 'system'}
+							<span
+								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+							>
+								<Bell class="h-6 w-6" />
+							</span>
 						{:else}
 							<span
 								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
@@ -358,18 +427,32 @@
 							</span>
 						{/if}
 						<span class="min-w-0 flex-1">
-							<span
-								class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold tracking-wide text-primary uppercase"
-							>
-								<span>{strings.notifications.newChapter}</span>
-								<span class="font-normal tracking-normal text-muted-foreground normal-case">
-									{item.bookTitle}{#if item.volumeTitle}
-										· {item.volumeTitle}{/if}
+							{#if item.kind === 'new_chapter'}
+								<span
+									class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-semibold tracking-wide text-primary uppercase"
+								>
+									<span>{strings.notifications.newChapter}</span>
+									<span class="font-normal tracking-normal text-muted-foreground normal-case">
+										{item.bookTitle}{#if item.volumeTitle}
+											· {item.volumeTitle}{/if}
+									</span>
 								</span>
-							</span>
-							<span class="mt-1 block text-sm leading-snug font-medium text-foreground">
-								{item.chapterTitle}
-							</span>
+								<span class="mt-1 block text-sm leading-snug font-medium text-foreground">
+									{item.title ?? item.chapterTitle}
+								</span>
+							{:else}
+								<span class="block text-[10px] font-semibold tracking-wide text-primary uppercase"
+									>{notificationKindLabel(item.kind)}</span
+								>
+								<span class="mt-1 block text-sm leading-snug font-medium text-foreground">
+									{item.title ?? notificationKindLabel(item.kind)}
+								</span>
+								{#if item.body}
+									<span class="mt-1 block text-xs leading-snug text-muted-foreground">
+										{item.body}
+									</span>
+								{/if}
+							{/if}
 							<span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">
 								{formatNotificationDate(item.createdAt)}
 							</span>
@@ -381,7 +464,9 @@
 							class="h-4 w-4 cursor-pointer accent-primary"
 							checked={selectedIds.includes(item.id)}
 							onchange={(event) => toggleSelected(item.id, event.currentTarget.checked)}
-							aria-label="{strings.notifications.selectItem}: {item.chapterTitle}"
+							aria-label="{strings.notifications.selectItem}: {item.title ??
+								item.chapterTitle ??
+								notificationKindLabel(item.kind)}"
 						/>
 					</label>
 				</li>

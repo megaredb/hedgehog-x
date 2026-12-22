@@ -1104,14 +1104,21 @@ export const notifications = pgTable(
 			.references(() => user.id, { onDelete: 'cascade' })
 			.notNull(),
 		kind: varchar('kind', { length: 32 }).notNull().default('new_chapter'),
-		chapterId: varchar('chapter_id', { length: 128 })
-			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
-			.notNull(),
+		chapterId: varchar('chapter_id', { length: 128 }).references(() => chapters.id, {
+			onDelete: 'cascade',
+			onUpdate: 'cascade'
+		}),
+		title: varchar('title', { length: 255 }),
+		body: text('body'),
+		href: varchar('href', { length: 1024 }),
+		imageUrl: varchar('image_url', { length: 2048 }),
+		dedupeKey: varchar('dedupe_key', { length: 255 }).notNull(),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		readAt: timestamp('read_at')
 	},
 	(t) => [
 		uniqueIndex('notifications_user_kind_chapter_unique').on(t.userId, t.kind, t.chapterId),
+		uniqueIndex('notifications_user_dedupe_unique').on(t.userId, t.dedupeKey),
 		index('notifications_user_created_idx').on(t.userId, t.createdAt),
 		index('notifications_user_unread_idx').on(t.userId, t.readAt)
 	]
