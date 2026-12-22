@@ -112,7 +112,6 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		}
 		case 'addItems': {
 			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
 			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
 			if (!Array.isArray(payload.chapterIds)) throw error(400, 'Не указаны главы');
 			const chapterIds = payload.chapterIds
@@ -129,7 +128,6 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		}
 		case 'removeItem': {
 			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			if (!state.hostUserId) throw error(400, 'Недоступно для официальной трансляции');
 			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
 			const itemId = typeof payload.itemId === 'string' ? payload.itemId.trim() : '';
 			if (!itemId || itemId.length > 36) throw error(400, 'Не указана глава');

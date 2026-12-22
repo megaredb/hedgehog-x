@@ -449,9 +449,6 @@
 		}
 	}
 
-	let replayGapTimer: ReturnType<typeof setTimeout> | null = null;
-	let replayGapNextTrack: Track | null = null;
-	let replayGapLastTick = 0;
 	let replayBoundaryPauseGuard = false;
 	let replayBoundaryHandler: (() => void) | null = null;
 
@@ -485,57 +482,6 @@
 			);
 		}
 	}
-
-	function beginReplayGap(
-		endedReplayTrack: Track,
-		endedReplayMeta: BroadcastReplayTrackMeta,
-		nextReplayTrack: Track,
-		gapSeconds: number
-	): void {
-		if (replayGapTimer) clearTimeout(replayGapTimer);
-		replayGapNextTrack = nextReplayTrack;
-		replayGapLastTick = Date.now();
-		audioStore.beginReplayGap({
-			broadcastId: String(endedReplayTrack.broadcastId),
-			programStartSeconds: endedReplayMeta.programEndSeconds,
-			programEndSeconds: endedReplayMeta.programEndSeconds + gapSeconds,
-			remainingSeconds: gapSeconds
-		});
-		const tick = () => {
-			const gap = audioStore.replayGap;
-			const next = replayGapNextTrack;
-			if (!gap || !next) {
-				replayGapTimer = null;
-				return;
-			}
-			const now = Date.now();
-			if (audioStore.isPlaying) {
-				const remaining = Math.max(0, gap.remainingSeconds - (now - replayGapLastTick) / 1000);
-				audioStore.setReplayGapRemaining(remaining);
-				if (remaining <= 0) {
-					replayGapTimer = null;
-					replayGapNextTrack = null;
-					audioStore.clearReplayGap();
-					// setQueueAndPlay treats isPlaying=true as "already playing" and only
-					// seeks a same-chapter segment without starting the paused audio.
-					audioStore.isPlaying = false;
-					continueReplayTrack(endedReplayTrack, endedReplayMeta, next);
-					return;
-				}
-			}
-			replayGapLastTick = now;
-			replayGapTimer = setTimeout(tick, 100);
-		};
-		replayGapTimer = setTimeout(tick, 100);
-	}
-
-	$effect(() => {
-		if (!audioStore.replayGap && replayGapTimer) {
-			clearTimeout(replayGapTimer);
-			replayGapTimer = null;
-			replayGapNextTrack = null;
-		}
-	});
 
 	// ─── Main setup (event listeners on HTMLAudioElement) ──────────────────────
 	onMount(() => {
@@ -689,14 +635,6 @@
 						remaining.length > 0
 							? { ...nextReplayTrack, broadcastReplayQueue: remaining }
 							: nextReplayTrack;
-					const nextMeta = readBroadcastReplayTrackMeta(nextTrack);
-					const gapSeconds = nextMeta
-						? Math.max(0, nextMeta.programStartSeconds - endedReplayMeta.programEndSeconds)
-						: 0;
-					if (nextMeta && gapSeconds > 0.001 && !audioStore.skipReplayPauses) {
-						beginReplayGap(endedReplayTrack, endedReplayMeta, nextTrack, gapSeconds);
-						return;
-					}
 					continueReplayTrack(endedReplayTrack, endedReplayMeta, nextTrack);
 					return;
 				}
@@ -1045,10 +983,6 @@
 			loadSeq++;
 			replayBoundaryHandler = null;
 			ctrl.abort();
-			if (replayGapTimer) {
-				clearTimeout(replayGapTimer);
-				replayGapTimer = null;
-			}
 			clearPreparedNext(true);
 			htmlAudio.removeEventListener('bufferUpdate', handleBufferUpdate);
 			listeningTracker.flush();

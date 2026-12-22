@@ -1838,10 +1838,6 @@ export function useBroadcastPage(getData: () => PageData) {
 		await hostAction('start');
 	}
 
-	function setSkipReplayPauses(enabled: boolean): void {
-		audioStore.setSkipReplayPauses(enabled);
-	}
-
 	function rememberHostItemPosition() {
 		if (kind !== 'live' || !isHostController || !broadcast.hostUserId) return;
 		const itemId = broadcast.currentItemId;
@@ -1903,12 +1899,12 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function hostAddProgramItems(chapterIds: string[]): Promise<boolean> {
-		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		if (!canManage || kind !== 'live') return false;
 		return hostAction('addItems', { chapterIds });
 	}
 
 	async function hostRemoveProgramItem(itemId: string): Promise<boolean> {
-		if (!canManage || !broadcast.hostUserId || kind !== 'live') return false;
+		if (!canManage || kind !== 'live') return false;
 		const ok = await hostAction('removeItem', { itemId });
 		if (ok) hostItemResumePositions.delete(itemId);
 		return ok;
@@ -2655,10 +2651,6 @@ export function useBroadcastPage(getData: () => PageData) {
 		get replayCompleted() {
 			return replayCompleted;
 		},
-		get skipReplayPauses() {
-			return audioStore.skipReplayPauses;
-		},
-		setSkipReplayPauses,
 		get replayProgramDurationSeconds() {
 			return replayTimeline.programDurationSeconds;
 		},

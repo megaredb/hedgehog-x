@@ -80,8 +80,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const canRevealAudio = canWatch && (kind !== 'scheduled' || isAdmin);
 	const canReadChat = canWatch && isBroadcastChatOpen(state);
 	const canManage = canManageBroadcast(currentUser, state);
-	const hostLibrary =
-		canManage && kind === 'live' && state.hostUserId ? await loadBroadcastPickerLibrary() : [];
+	const hostLibrary = canManage && kind === 'live' ? await loadBroadcastPickerLibrary() : [];
 	const support = (supportPage.data as { support?: Record<string, unknown> }).support ?? null;
 
 	const [latestMessages, illustrations, pinnedMessage, myMute, mutedUsers, hostBookmarks] =

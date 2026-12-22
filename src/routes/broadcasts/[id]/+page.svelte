@@ -70,6 +70,7 @@
 	const isHost = $derived(vm.isHost);
 	const canManage = $derived(vm.canManage);
 	const programCanSwitch = $derived(canManage && Boolean(broadcast.hostUserId) && kind === 'live');
+	const programCanEdit = $derived(canManage && kind === 'live');
 	const displayedBookmarks = $derived(vm.displayedBookmarks);
 	const forcedImage = $derived(vm.forcedImage);
 	const visibleMessages = $derived(vm.visibleMessages);
@@ -337,12 +338,10 @@
 					programItems={broadcast.items}
 					programSegments={broadcast.segments}
 					programLibrary={data.hostLibrary ?? []}
-					programCanEdit={programCanSwitch}
+					{programCanEdit}
 					programCurrentItemId={currentProgramItemId}
 					{programDurationSeconds}
 					{programCanSwitch}
-					skipReplayPauses={vm.skipReplayPauses}
-					onSetSkipReplayPauses={vm.setSkipReplayPauses}
 					autoStart={broadcast.autoStart}
 					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${

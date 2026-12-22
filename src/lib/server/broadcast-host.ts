@@ -205,9 +205,9 @@ export async function addBroadcastProgramItems(
 	now = new Date()
 ): Promise<BroadcastState | null> {
 	const initial = await loadBroadcastState(id);
-	if (!initial || !initial.hostUserId || !initial.startedAt || initial.endedAt) return null;
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
 	const state = (await syncBroadcast(id, now)) ?? initial;
-	if (!state.hostUserId || !state.startedAt || state.endedAt) return null;
+	if (!state.startedAt || state.endedAt) return null;
 	if (chapterIds.length === 0 || state.items.length + chapterIds.length > MAX_BROADCAST_ITEMS) {
 		return null;
 	}
@@ -235,9 +235,9 @@ export async function removeBroadcastProgramItem(
 	now = new Date()
 ): Promise<BroadcastState | null> {
 	const initial = await loadBroadcastState(id);
-	if (!initial || !initial.hostUserId || !initial.startedAt || initial.endedAt) return null;
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
 	const state = (await syncBroadcast(id, now)) ?? initial;
-	if (!state.hostUserId || !state.startedAt || state.endedAt) return null;
+	if (!state.startedAt || state.endedAt) return null;
 	if (!itemId || state.currentItemId === itemId) return null;
 	if (!state.items.some((item) => item.id === itemId)) return null;
 	if (state.segments.some((segment) => segment.itemId === itemId)) return null;
