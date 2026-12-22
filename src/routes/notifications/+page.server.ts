@@ -8,7 +8,7 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) throw redirect(303, '/auth?from=' + encodeURIComponent('/notifications'));
-	const filter: NotificationFilter = url.searchParams.get('filter') === 'unread' ? 'unread' : 'all';
+	const filter: NotificationFilter = url.searchParams.get('filter') === 'read' ? 'read' : 'unread';
 	const rawPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
 	const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 	const [notificationsPage, notificationsEnabled] = await Promise.all([

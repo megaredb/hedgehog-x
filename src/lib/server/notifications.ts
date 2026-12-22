@@ -1,11 +1,11 @@
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { books, chapters, notifications, user, userPreferences, volumes } from './db/schema';
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
-export type NotificationFilter = 'all' | 'unread';
+export type NotificationFilter = 'all' | 'unread' | 'read';
 
 export interface ChapterNotification {
 	id: string;
@@ -17,6 +17,8 @@ export interface ChapterNotification {
 	volumeTitle: string;
 	bookId: string;
 	bookTitle: string;
+	coverUrl: string | null;
+	coverBlurhash: string | null;
 	href: string;
 	createdAt: string;
 	readAt: string | null;
@@ -30,6 +32,7 @@ export interface NotificationPage {
 	hasMore: boolean;
 	filter: NotificationFilter;
 	unreadCount: number;
+	allTotal: number;
 }
 
 function notificationHref(row: { bookId: string; volumeId: string; chapterId: string }): string {
@@ -60,17 +63,24 @@ export async function listNotifications(
 		1,
 		Math.min(50, Math.floor(options.pageSize ?? NOTIFICATIONS_PAGE_SIZE))
 	);
-	const filter = options.filter === 'unread' ? 'unread' : 'all';
+	const filter: NotificationFilter =
+		options.filter === 'unread' || options.filter === 'read' ? options.filter : 'all';
+	const filterCondition =
+		filter === 'unread'
+			? isNull(notifications.readAt)
+			: filter === 'read'
+				? isNotNull(notifications.readAt)
+				: undefined;
 	const [totalRow] = await db
 		.select({ count: sql<number>`count(*)::int` })
 		.from(notifications)
-		.where(
-			and(
-				eq(notifications.userId, userId),
-				filter === 'unread' ? isNull(notifications.readAt) : undefined
-			)
-		);
+		.where(and(eq(notifications.userId, userId), filterCondition));
+	const [allTotalRow] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(notifications)
+		.where(eq(notifications.userId, userId));
 	const total = Number(totalRow?.count ?? 0);
+	const allTotal = Number(allTotalRow?.count ?? 0);
 	const totalPages = Math.max(1, Math.ceil(total / pageSize));
 	const page = Math.max(1, Math.min(totalPages, Math.floor(options.page ?? 1)));
 	const rows = await db
@@ -84,6 +94,10 @@ export async function listNotifications(
 			volumeTitle: volumes.title,
 			bookId: books.id,
 			bookTitle: books.title,
+			volumeCoverUrl: volumes.coverUrl,
+			volumeBlurhash: volumes.blurhash,
+			bookCoverUrl: books.coverUrl,
+			bookBlurhash: books.blurhash,
 			createdAt: notifications.createdAt,
 			readAt: notifications.readAt
 		})
@@ -91,29 +105,41 @@ export async function listNotifications(
 		.innerJoin(chapters, eq(notifications.chapterId, chapters.id))
 		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 		.innerJoin(books, eq(volumes.bookId, books.id))
-		.where(
-			and(
-				eq(notifications.userId, userId),
-				filter === 'unread' ? isNull(notifications.readAt) : undefined
-			)
-		)
+		.where(and(eq(notifications.userId, userId), filterCondition))
 		.orderBy(desc(notifications.createdAt), desc(notifications.id))
 		.limit(pageSize)
 		.offset((page - 1) * pageSize);
 	const unreadCount = await getUnreadNotificationCount(userId);
 	return {
-		items: rows.map((row) => ({
-			...row,
-			href: notificationHref(row),
-			createdAt: row.createdAt.toISOString(),
-			readAt: row.readAt?.toISOString() ?? null
-		})),
+		items: rows.map((row) => {
+			const coverUrl = row.volumeCoverUrl ?? row.bookCoverUrl ?? null;
+			const coverBlurhash = row.volumeCoverUrl
+				? (row.volumeBlurhash ?? row.bookBlurhash)
+				: (row.bookBlurhash ?? null);
+			return {
+				id: row.id,
+				kind: row.kind,
+				chapterId: row.chapterId,
+				chapterTitle: row.chapterTitle,
+				chapterNumber: row.chapterNumber,
+				volumeId: row.volumeId,
+				volumeTitle: row.volumeTitle,
+				bookId: row.bookId,
+				bookTitle: row.bookTitle,
+				coverUrl,
+				coverBlurhash,
+				href: notificationHref(row),
+				createdAt: row.createdAt.toISOString(),
+				readAt: row.readAt?.toISOString() ?? null
+			};
+		}),
 		total,
 		page,
 		pageSize,
 		hasMore: page * pageSize < total,
 		filter,
-		unreadCount
+		unreadCount,
+		allTotal
 	};
 }
 
@@ -135,6 +161,16 @@ export async function markNotificationsRead(
 		)
 		.returning({ id: notifications.id });
 	return updated.length;
+}
+
+export async function deleteNotifications(userId: string, ids: string[]): Promise<number> {
+	const uniqueIds = [...new Set(ids.filter(Boolean))].slice(0, 500);
+	if (uniqueIds.length === 0) return 0;
+	const deleted = await db
+		.delete(notifications)
+		.where(and(eq(notifications.userId, userId), inArray(notifications.id, uniqueIds)))
+		.returning({ id: notifications.id });
+	return deleted.length;
 }
 
 export async function getChapterNotificationsEnabled(userId: string): Promise<boolean> {

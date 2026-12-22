@@ -330,10 +330,14 @@ revision только помечает запись `stale` (без удален
   идемпотентной. Fan-out — только при переходе главы/тома в published; части
   (`parent_chapter_id`) не уведомляют. `user_preferences.chapter_notifications`
   включает/выключает уведомления (default true).
-- `/notifications`: SSR-страница с фильтром «Все/Непрочитанные», пагинацией,
-  marking one/all read и переключателем; badge в AppNavigation опрашивает
-  `/api/notifications/unread-count`; API — `/api/notifications`,
-  `/api/notifications/read`, `/api/notifications/settings`.
+- `/notifications` — SSR-страница в духе Remanga: вкладка «Обновления» со
+  счётчиком всех, select «Новое / Прочитанные», круглые кнопки массового
+  прочтения/удаления, меню «Прочитать все / К настройкам», чекбоксы выбора
+  (включая выбрать все на странице), карточки с обложкой/книгой/датой, пагинация.
+  Настройка `chapter_notifications` — внизу страницы по якорю из меню. Badge в
+  AppNavigation опрашивает `/api/notifications/unread-count`; API —
+  `/api/notifications` (`filter=unread|read|all`), `/api/notifications/read`,
+  `/api/notifications/delete`, `/api/notifications/settings`.
 
 ## 6. Плеер
 
