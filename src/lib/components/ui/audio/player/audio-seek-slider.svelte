@@ -2,7 +2,15 @@
 	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { cn } from '$lib/utils.js';
 	import { strings } from '$lib/constants/strings';
-	import { seekLeftStyle, seekPercentFromClientX } from './audio-seek-geometry.js';
+	import { formatDuration } from '$lib/utils/time';
+	import {
+		SEEK_THUMB_SIZE_PX,
+		seekLeftStyle,
+		seekPercentFromClientX,
+		seekPercentFromZoomDrag,
+		seekZoomFactorFromDrag,
+		seekZoomRangePercent
+	} from './audio-seek-geometry.js';
 
 	interface SeekMarker {
 		id: string;
@@ -35,6 +43,8 @@
 	const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
 
 	function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
+		// Keyboard / assistive-technology path. Pointer drags are handled below so
+		// the same gesture can be switched to precise (zoomed) seeking mid-drag.
 		onValueChange?.([Number(e.currentTarget.value)]);
 	}
 
@@ -43,14 +53,28 @@
 	let isHovering = $state(false);
 	let hoveredMarker = $state<SeekMarker | null>(null);
 	let hoverPercent = $state(0);
+	let zoomFactor = $state(1);
+	let isZoomed = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
+	let inputEl = $state<HTMLInputElement | null>(null);
+
+	let dragPointerId: number | null = null;
+	let dragStartY = 0;
+	let dragLastPercent = 0;
+	let dragBounds = { left: 0, width: 0 };
+	let zoomAnchorPercent = $state(0);
+	let zoomOriginX = 0;
 
 	function endInteraction() {
 		if (!isPointerDown && !isDragging) return;
 		isPointerDown = false;
 		isDragging = false;
+		isZoomed = false;
+		zoomFactor = 1;
+		dragPointerId = null;
 		audioStore.endSeek();
 		if (typeof window !== 'undefined') {
+			window.removeEventListener('pointermove', handleDragMove);
 			window.removeEventListener('pointerup', endInteraction, true);
 			window.removeEventListener('mouseup', endInteraction, true);
 			window.removeEventListener('pointercancel', endInteraction, true);
@@ -65,6 +89,7 @@
 		isPointerDown = true;
 		audioStore.beginSeek();
 		if (typeof window !== 'undefined') {
+			window.addEventListener('pointermove', handleDragMove);
 			window.addEventListener('pointerup', endInteraction, true);
 			window.addEventListener('mouseup', endInteraction, true);
 			window.addEventListener('pointercancel', endInteraction, true);
@@ -76,44 +101,55 @@
 
 	$effect(() => () => endInteraction());
 
-	function seekFromClientX(clientX: number) {
-		if (!rootEl || disabled) return;
-		const percent = seekPercentFromClientX(clientX, rootEl.getBoundingClientRect());
+	function handleDragMove(event: PointerEvent) {
+		if (!isPointerDown) return;
+		if (dragPointerId !== null && event.pointerId !== dragPointerId) return;
+		const factor = seekZoomFactorFromDrag(dragStartY, event.clientY);
+		if (!isZoomed && factor <= 1) {
+			const percent = seekPercentFromClientX(event.clientX, dragBounds);
+			dragLastPercent = percent;
+			hoverPercent = percent;
+			onValueChange?.([percent]);
+			return;
+		}
+		if (!isZoomed) {
+			isZoomed = true;
+			zoomAnchorPercent = dragLastPercent;
+			zoomOriginX = event.clientX;
+		}
+		zoomFactor = Math.max(1, factor);
+		const percent = seekPercentFromZoomDrag(
+			zoomAnchorPercent,
+			zoomOriginX,
+			event.clientX,
+			dragBounds,
+			zoomFactor
+		);
+		dragLastPercent = percent;
+		hoverPercent = percent;
+		hoveredMarker = null;
 		onValueChange?.([percent]);
 	}
 
-	// Touch seeking is owned by non-passive listeners on the whole bar. Svelte's
-	// `ontouchmove` event attributes are passive, so preventDefault() there is a
-	// no-op and the browser can steal the gesture or handle the native range in
-	// its own way. Owning touch here keeps drawer scrubbing deterministic in both
-	// Blink and WebKit, independently of the native range appearance.
-	$effect(() => {
-		const el = rootEl;
-		if (!el) return;
-		const onTouchStart = (event: TouchEvent) => {
-			if (disabled) return;
-			const touch = event.touches[0];
-			if (!touch) return;
-			beginInteraction();
-			isDragging = true;
-			if (event.cancelable) event.preventDefault();
-			seekFromClientX(touch.clientX);
-		};
-		const onTouchMove = (event: TouchEvent) => {
-			if (disabled || !isPointerDown) return;
-			const touch = event.touches[0];
-			if (!touch) return;
-			isDragging = true;
-			if (event.cancelable) event.preventDefault();
-			seekFromClientX(touch.clientX);
-		};
-		el.addEventListener('touchstart', onTouchStart, { passive: false });
-		el.addEventListener('touchmove', onTouchMove, { passive: false });
-		return () => {
-			el.removeEventListener('touchstart', onTouchStart);
-			el.removeEventListener('touchmove', onTouchMove);
-		};
-	});
+	function handlePointerDown(event: PointerEvent) {
+		if (disabled || !rootEl) return;
+		if (event.pointerType === 'mouse' && event.button !== 0) return;
+		if (event.cancelable) event.preventDefault();
+		dragPointerId = event.pointerId;
+		dragStartY = event.clientY;
+		dragBounds = rootEl.getBoundingClientRect();
+		const percent = seekPercentFromClientX(event.clientX, dragBounds);
+		dragLastPercent = percent;
+		hoverPercent = percent;
+		zoomFactor = 1;
+		isZoomed = false;
+		zoomAnchorPercent = percent;
+		beginInteraction();
+		isDragging = true;
+		hoveredMarker = null;
+		onValueChange?.([percent]);
+		inputEl?.focus({ preventScroll: true });
+	}
 
 	function handleHover(event: MouseEvent) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -145,15 +181,19 @@
 		className
 	)}
 	role="presentation"
+	onpointerdown={handlePointerDown}
 	onmousemove={(event) => {
-		handleHover(event);
+		if (!isPointerDown) handleHover(event);
 		onMouseMove?.(event);
 	}}
 	onmouseleave={() => {
 		hoveredMarker = null;
 		isHovering = false;
 	}}
-	onpointermove={(event) => handleHover(event)}
+	onpointermove={(event) => {
+		if (!isPointerDown) handleHover(event);
+	}}
+	data-zoom={isZoomed ? zoomFactor : undefined}
 >
 	<div
 		class={cn(
@@ -173,6 +213,18 @@
 			)}
 			style="transform: scaleX({Math.max(0, Math.min(100, value)) / 100})"
 		></div>
+
+		{#if zoomFactor > 1}
+			{@const zoomRange = seekZoomRangePercent(zoomAnchorPercent, zoomFactor)}
+			<span
+				data-slot="seek-zoom-window"
+				class="pointer-events-none absolute inset-y-0 z-[2] rounded-full bg-background/40 ring-1 ring-primary/70"
+				style="left: {seekLeftStyle(
+					zoomRange.start
+				)}; width: calc((100% - {SEEK_THUMB_SIZE_PX}px) * {(zoomRange.end - zoomRange.start) /
+					100})"
+			></span>
+		{/if}
 
 		{#each markers as marker (marker.id)}
 			{@const markerClass =
@@ -208,12 +260,31 @@
 		{/each}
 	</div>
 
-	{#if hoveredMarker}
+	{#if hoveredMarker && !isDragging}
 		<div
 			class="pointer-events-none absolute bottom-full left-0 z-[100] mb-1 w-max max-w-[16rem] -translate-x-1/2 rounded-md border border-amber-500/40 bg-popover px-2.5 py-1 text-left text-[11px] font-semibold break-words whitespace-normal text-popover-foreground shadow-lg"
 			style="left: clamp(8rem, {pct(hoverPercent)}, calc(100% - 8rem))"
 		>
 			{hoveredMarker.note || strings.player.bookmarkFallback}
+		</div>
+	{/if}
+
+	{#if isDragging}
+		<div
+			data-slot="seek-drag-tooltip"
+			class="pointer-events-none absolute bottom-full left-0 z-[101] mb-2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg border border-border/60 bg-popover px-2.5 py-1 font-mono text-[11px] font-semibold text-popover-foreground shadow-lg"
+			style="left: clamp(5rem, {pct(hoverPercent)}, calc(100% - 5rem))"
+		>
+			<span>{formatDuration(audioStore.currentTime)}</span>
+			{#if zoomFactor > 1}
+				<span
+					class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"
+					data-slot="seek-zoom-factor">×{zoomFactor.toFixed(1).replace('.0', '')}</span
+				>
+				<span class="font-sans text-[10px] text-muted-foreground">
+					{strings.player.preciseSeek}
+				</span>
+			{/if}
 		</div>
 	{/if}
 
@@ -227,6 +298,7 @@
 	></div>
 
 	<input
+		bind:this={inputEl}
 		type="range"
 		min="0"
 		max="100"
@@ -234,27 +306,17 @@
 		{value}
 		{disabled}
 		aria-valuenow={value}
-		class="seek-range-input absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
+		class="seek-range-input pointer-events-none absolute inset-0 z-20 h-full w-full opacity-0"
 		oninput={handleInput}
 		onchange={endInteraction}
-		onpointerdown={(e) => {
-			beginInteraction();
-			handleHover(e);
-		}}
-		onpointermove={(e) => {
-			if (isPointerDown && e.buttons !== 0) isDragging = true;
-			else if (isPointerDown && e.pointerType === 'mouse' && e.buttons === 0) endInteraction();
-		}}
-		onpointerup={endInteraction}
-		onpointercancel={endInteraction}
 	/>
 </div>
 
 <style>
 	/*
-	 * The native range stays invisible but drives mouse/touch dragging. Giving its
-	 * thumb the same 14px size as the visual thumb makes the browser map the
-	 * pointer to the same 0–100 travel as `audio-seek-geometry.ts` (7px inset).
+	 * The native range stays keyboard-accessible. Pointer drags are handled by the
+	 * wrapper so a vertical pull can switch to precise (zoomed) seeking mid-drag;
+	 * the invisible thumb keeps the same 14px travel as the visual thumb.
 	 */
 	.seek-range-input {
 		-webkit-appearance: none;

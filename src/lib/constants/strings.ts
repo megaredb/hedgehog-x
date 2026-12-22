@@ -243,6 +243,7 @@ export const strings = {
 		bookmarks: 'Закладки',
 		history: 'История',
 		downloads: 'Загрузки',
+		notifications: 'Уведомления',
 		community: 'Сообщество',
 		support: 'Поддержать',
 		donors: 'Топ донаторов',
@@ -288,6 +289,7 @@ export const strings = {
 		bookmarks: 'Закладки',
 		history: 'История',
 		downloads: 'Загрузки',
+		notifications: 'Уведомления',
 		community: 'Сообщество',
 		support: 'Поддержать',
 		donors: 'Топ донаторов',
@@ -315,6 +317,7 @@ export const strings = {
 		undoSeek: 'Отменить',
 		undoSeekTo: 'К',
 		addBookmark: 'Добавить закладку',
+		preciseSeek: 'Точная перемотка',
 		bookmarkSaved: 'Закладка сохранена',
 		bookmarkNotePlaceholder: 'Заметка (необязательно)...',
 		chapterFallback: 'Глава...',
@@ -1676,6 +1679,23 @@ export const strings = {
 		downloadNoAudioUrl: 'Не указан адрес аудиофайла',
 		downloadCancelled: 'Загрузка отменена',
 		guestFallback: 'Гость'
+	},
+	notifications: {
+		title: 'Уведомления',
+		description: 'Новые главы и другие события библиотеки в одном месте.',
+		all: 'Все',
+		unread: 'Непрочитанные',
+		markAllRead: 'Отметить все прочитанными',
+		readAction: 'Отметить прочитанным',
+		emptyTitle: 'Пока нет уведомлений',
+		emptyUnreadTitle: 'Непрочитанных уведомлений нет',
+		emptyDescription: 'Когда в библиотеке появится новая глава, уведомление появится здесь.',
+		newChapter: 'Новая глава',
+		unreadBadge: 'Есть непрочитанные',
+		settingsTitle: 'Уведомления о новых главах',
+		settingsHint: 'Показывать новую главу в списке и добавлять счётчик в шапку',
+		settingsEnabled: 'Включены',
+		settingsDisabled: 'Выключены'
 	}
 } as const;
 

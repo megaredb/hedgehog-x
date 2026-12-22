@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpRight,
+		Bell,
 		BookOpen,
 		Bookmark,
 		CalendarClock,
@@ -44,6 +45,7 @@
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { notificationBadge } from '$lib/client/notification-badge.svelte';
 	import { formatLocalDateTime } from '$lib/utils/time';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
@@ -195,8 +197,12 @@
 		};
 		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 		const refreshWhenVisible = () => {
-			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
+			if (document.visibilityState === 'visible') {
+				void refreshActiveBroadcast();
+				if (session.user) void notificationBadge.refresh();
+			}
 		};
+		if (session.user) void notificationBadge.refresh();
 		broadcastTimer = setInterval(refreshWhenVisible, 30_000);
 		document.addEventListener('visibilitychange', refreshWhenVisible);
 		return () => {
@@ -211,6 +217,15 @@
 
 	onDestroy(() => {
 		if (broadcastTimer) clearInterval(broadcastTimer);
+	});
+
+	$effect(() => {
+		const userId = session.user?.id;
+		if (!userId) {
+			notificationBadge.clear();
+			return;
+		}
+		void notificationBadge.refresh();
 	});
 
 	$effect(() => {
@@ -490,6 +505,34 @@
 					{/each}
 				</ul>
 			{/each}
+
+			<a
+				href={resolve('/notifications')}
+				onclick={onLinkClick}
+				title={compact ? strings.nav.notifications : undefined}
+				aria-label={strings.nav.notifications}
+				aria-current={isActive('/notifications') ? 'page' : undefined}
+				data-slot="notification-nav-link"
+				class="group relative mb-1 flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+					? 'mx-auto h-10 w-10 justify-center'
+					: 'gap-3 px-3 py-2'} {isActive('/notifications')
+					? 'bg-accent font-semibold text-accent-foreground shadow-sm'
+					: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+			>
+				<Bell
+					class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+				/>
+				{#if !compact}<span class="truncate">{strings.nav.notifications}</span>{/if}
+				{#if notificationBadge.count > 0}
+					<span
+						data-slot="notification-badge"
+						class={compact
+							? 'absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-bold text-primary-foreground'
+							: 'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground'}
+						>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+					>
+				{/if}
+			</a>
 
 			<!-- Dedicated Subscription & Settings section -->
 			<div class="my-2 border-t border-border/40"></div>
@@ -962,6 +1005,22 @@
 	</a>
 
 	<div class="flex items-center gap-1.5">
+		{#if session.user}
+			<a
+				href={resolve('/notifications')}
+				data-slot="notification-bell"
+				aria-label={strings.nav.notifications}
+				class="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+			>
+				<Bell class="h-5 w-5" />
+				{#if notificationBadge.count > 0}
+					<span
+						class="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+						>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+					>
+				{/if}
+			</a>
+		{/if}
 		{#if session.user && syncStatus.showHeaderBadge}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a

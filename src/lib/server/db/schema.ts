@@ -1094,6 +1094,29 @@ export const sharedClipViews = pgTable(
 	]
 );
 
+export const notifications = pgTable(
+	'notifications',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		kind: varchar('kind', { length: 32 }).notNull().default('new_chapter'),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		readAt: timestamp('read_at')
+	},
+	(t) => [
+		uniqueIndex('notifications_user_kind_chapter_unique').on(t.userId, t.kind, t.chapterId),
+		index('notifications_user_created_idx').on(t.userId, t.createdAt),
+		index('notifications_user_unread_idx').on(t.userId, t.readAt)
+	]
+);
+
 export const userPreferences = pgTable('user_preferences', {
 	userId: text('user_id')
 		.primaryKey()
@@ -1106,6 +1129,7 @@ export const userPreferences = pgTable('user_preferences', {
 	wakeLock: boolean('wake_lock'),
 	reduceMotion: boolean('reduce_motion'),
 	volume: doublePrecision('volume'),
+	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
 	lastPlayerState: jsonb('last_player_state').$type<LastPlayerState | null>(),
 	fieldTimestamps: jsonb('field_timestamps').$type<Record<string, number>>().notNull().default({}),
 	updatedAt: timestamp('updated_at')

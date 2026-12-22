@@ -315,13 +315,25 @@ revision только помечает запись `stale` (без удален
 
 ### 5.7. Защищённые страницы и logout
 
-- `/history`, `/admin`, `/broadcasts/new` защищены серверным
+- `/history`, `/notifications`, `/admin`, `/broadcasts/new` защищены серверным
   guard; `/profile` — клиентским. `/subscription`, `/settings` и `/downloads`
   доступны гостям (загрузки хранятся локально в OPFS/Dexie).
 - После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
   layout дополнительно не даёт остаться на защищённом маршруте.
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
   должен отдавать старую auth-страницу после выхода.
+
+### 5.8. Уведомления о новых главах
+
+- `notifications` — персональные записи `(user_id, kind, chapter_id, read_at)`.
+  Уникальный ключ `(user_id, kind, chapter_id)` делает повторную публикацию
+  идемпотентной. Fan-out — только при переходе главы/тома в published; части
+  (`parent_chapter_id`) не уведомляют. `user_preferences.chapter_notifications`
+  включает/выключает уведомления (default true).
+- `/notifications`: SSR-страница с фильтром «Все/Непрочитанные», пагинацией,
+  marking one/all read и переключателем; badge в AppNavigation опрашивает
+  `/api/notifications/unread-count`; API — `/api/notifications`,
+  `/api/notifications/read`, `/api/notifications/settings`.
 
 ## 6. Плеер
 
@@ -332,6 +344,10 @@ broadcast heartbeat/progress).
 - Очередь из глав тома; `startTime` из прогресса.
 - Space — один обработчик; retry — provider (1/2/4 с, до 3); persist — по
   изменениям и 5 с; sleep проверяется до repeat; undo seek 6 с.
+- Seek-шкала (`AudioSeekSlider`) на pointer events: обычный drag идёт по X;
+  при движении вверх больше 14 px включается точная перемотка (zoom до ×16),
+  X-смещение делится на zoom, tooltip показывает время и ×N, на треке — окно
+  диапазона. Работает на desktop и touch/mobile; отпускание завершает seek.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
   `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
