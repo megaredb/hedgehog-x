@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+
 	let {
 		src,
 		class: className = 'h-32 w-32',
@@ -11,12 +13,33 @@
 
 	let container = $state<HTMLDivElement | null>(null);
 
+	let loadedNode: HTMLDivElement | null = null;
+	let loadedUrl = '';
+	let loadId = 0;
+	let animation: { destroy: () => void } | null = null;
+
+	onDestroy(() => {
+		loadId += 1;
+		animation?.destroy();
+		animation = null;
+		loadedNode = null;
+		loadedUrl = '';
+	});
+
 	$effect(() => {
 		const node = container;
 		const url = src;
 		if (!node || !url) return;
-		let cancelled = false;
-		let animation: { destroy: () => void } | null = null;
+		// Chat polling replaces message objects and re-runs this effect even though
+		// the TGS URL is the same. Keep the running Lottie instance in that case:
+		// destroying it and fetching again creates a visible blank gap at loop end.
+		if (loadedNode === node && loadedUrl === url) return;
+		loadId += 1;
+		const requestId = loadId;
+		animation?.destroy();
+		animation = null;
+		loadedNode = node;
+		loadedUrl = url;
 		void (async () => {
 			try {
 				const response = await fetch(url);
@@ -27,7 +50,7 @@
 				).text();
 				const animationData = JSON.parse(text) as Record<string, unknown>;
 				const mod = await import('lottie-web');
-				if (cancelled) return;
+				if (requestId !== loadId) return;
 				const lottie = mod.default ?? mod;
 				animation = lottie.loadAnimation({
 					container: node,
@@ -38,13 +61,13 @@
 					rendererSettings: { preserveAspectRatio: 'xMidYMid meet' }
 				});
 			} catch {
+				if (requestId === loadId) {
+					loadedNode = null;
+					loadedUrl = '';
+				}
 				// A broken sticker should not break the chat; leave the empty box.
 			}
 		})();
-		return () => {
-			cancelled = true;
-			animation?.destroy();
-		};
 	});
 </script>
 

@@ -7,7 +7,6 @@
 		ExternalLink,
 		FileAudio,
 		FileText,
-		FileVideo,
 		Folder,
 		HardDrive,
 		LayoutGrid,
@@ -28,6 +27,7 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import TgsSticker from '$lib/components/broadcasts/TgsSticker.svelte';
 	import { mediaThumbUrl } from '$lib/client/showcase-image';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { cn } from '$lib/utils';
@@ -776,6 +776,18 @@
 		);
 	}
 
+	function isTgsFile(file: MediaLibraryFile): boolean {
+		return (
+			file.name.toLowerCase().endsWith('.tgs') ||
+			file.key.toLowerCase().endsWith('.tgs') ||
+			file.mimeType === 'application/x-tgsticker'
+		);
+	}
+
+	function isGifImageFile(file: MediaLibraryFile): boolean {
+		return file.type === 'image' && /\.gif$/i.test(file.name);
+	}
+
 	function handleCardClick(file: MediaLibraryFile) {
 		if (mode === 'manage') {
 			openPreview(file);
@@ -1096,7 +1108,7 @@
 							class="block w-full text-left"
 							onclick={() => handleCardClick(file)}
 						>
-							{#if file.type === 'image'}
+							{#if file.type === 'image' && !isGifImageFile(file)}
 								<div
 									class="relative w-full overflow-hidden bg-muted/40"
 									style={ratio ? `aspect-ratio: ${ratio};` : 'aspect-ratio: 4 / 3;'}
@@ -1109,12 +1121,56 @@
 										loading="lazy"
 									/>
 								</div>
+							{:else if file.type === 'image'}
+								<div
+									class="relative w-full overflow-hidden bg-muted/40"
+									style={ratio ? `aspect-ratio: ${ratio};` : 'aspect-ratio: 4 / 3;'}
+								>
+									<img
+										src={file.url}
+										alt={file.alt || file.name}
+										class="absolute inset-0 h-full w-full object-contain"
+										loading="lazy"
+									/>
+									<span
+										class="absolute bottom-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold text-foreground shadow backdrop-blur"
+										>GIF</span
+									>
+								</div>
+							{:else if file.type === 'video'}
+								<div
+									class="relative w-full overflow-hidden bg-black/40"
+									style={ratio ? `aspect-ratio: ${ratio};` : 'aspect-ratio: 4 / 3;'}
+								>
+									<video
+										src={file.url}
+										class="absolute inset-0 h-full w-full object-contain"
+										autoplay
+										loop
+										muted
+										playsinline
+										preload="metadata"
+										aria-label={file.name}
+									></video>
+									<span
+										class="absolute bottom-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold text-foreground shadow backdrop-blur"
+										>{file.folder === 'broadcasts' ? 'GIF / стикер' : 'Видео'}</span
+									>
+								</div>
+							{:else if isTgsFile(file)}
+								<div
+									class="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-muted/40 p-2"
+								>
+									<TgsSticker src={file.url} class="h-full w-full" label={file.name} />
+									<span
+										class="absolute bottom-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold text-foreground shadow backdrop-blur"
+										>TGS-стикер</span
+									>
+								</div>
 							{:else}
 								<div class="flex h-28 flex-col items-center justify-center gap-1.5 bg-muted/30 p-3">
 									{#if file.type === 'audio'}
 										<FileAudio class="h-7 w-7 text-primary" />
-									{:else if file.type === 'video'}
-										<FileVideo class="h-7 w-7 text-primary" />
 									{:else}
 										<FileText class="h-7 w-7 text-primary" />
 									{/if}
@@ -1213,17 +1269,35 @@
 							<span
 								class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/50 bg-muted/40"
 							>
-								{#if file.type === 'image'}
+								{#if file.type === 'image' && !isGifImageFile(file)}
 									<img
 										src={mediaThumbUrl(file.url, 320, 'webp') ?? file.url}
 										alt={file.alt || ''}
 										class="h-full w-full object-cover"
 										loading="lazy"
 									/>
+								{:else if file.type === 'image'}
+									<img
+										src={file.url}
+										alt={file.alt || ''}
+										class="h-full w-full object-contain"
+										loading="lazy"
+									/>
+								{:else if file.type === 'video'}
+									<video
+										src={file.url}
+										class="h-full w-full object-cover"
+										autoplay
+										loop
+										muted
+										playsinline
+										preload="metadata"
+										aria-label={file.name}
+									></video>
+								{:else if isTgsFile(file)}
+									<TgsSticker src={file.url} class="h-full w-full" label={file.name} />
 								{:else if file.type === 'audio'}
 									<FileAudio class="h-5 w-5 text-primary" />
-								{:else if file.type === 'video'}
-									<FileVideo class="h-5 w-5 text-primary" />
 								{:else}
 									<FileText class="h-5 w-5 text-primary" />
 								{/if}
@@ -1356,6 +1430,12 @@
 						preload="metadata"
 						class="mx-auto max-h-[65dvh] w-full"
 					></video>
+				</div>
+			{:else if isTgsFile(previewFile)}
+				<div
+					class="flex items-center justify-center rounded-xl border border-border/50 bg-muted/30 p-4"
+				>
+					<TgsSticker src={previewFile.url} class="h-[55dvh] w-full" label={previewFile.name} />
 				</div>
 			{:else if isPdfFile(previewFile)}
 				<iframe

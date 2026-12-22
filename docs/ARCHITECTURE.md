@@ -555,6 +555,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `editedAfter`. Вложения-моменты (`tagged_moment_keys`) и иллюстрации
   показывают том/главу/оба времени. Emoji-only/стикеры/GIF рендерятся без пузыря;
   emoji-only получают размер по количеству эмодзи, набор стикера не подписывается.
+  TGS-стикер сохраняет Lottie-инстанс между polling-обновлениями с тем же URL:
+  пересоздание на границе цикла давало пустой кадр на время перезагрузки.
   Emoji picker — поиск, «Недавние» только из отправленных, табы «Эмодзи /
   Стикеры / GIF», вертикальные ленты категорий и наборов с scroll-to-section;
   на <1024px picker заменяет блок чата, на десктопе — popover. Редактирование —
@@ -564,7 +566,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   выбираются иконками-обложками. Sticker/GIF-каталог (webm, отдельный is_active,
   rename/delete, обложки, emoji поиска), GIF-наборы и реакции настраиваются в
   `/admin/broadcasts/assets` (редизайн: вкладки, сайдбар наборов, карточки; drag&drop
-  файлов на панель или модальный выбор R2FilePicker с загрузкой), файлы в R2.
+  файлов на панель или модальный выбор R2FilePicker с загрузкой); R2FilePicker
+  и MediaLibraryBrowser показывают превью видео/GIF, TGS-стикеров в сетке, списке и
+  полном preview. Файлы в R2.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские
