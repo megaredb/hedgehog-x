@@ -297,8 +297,12 @@ telegram.active || discord.active)`.
     «Платежи» (`payment`) и «Системное» (`system`); важные отправляются вручную
     из `/admin/notifications` (шаблоны примеров там же). `/notifications` —
     вкладки со счётчиками, select «Новое/Прочитанные», пагинация, чекбоксы,
-    массовые read/delete, меню «Прочитать все / К настройкам», внизу настройка
-    `chapter_notifications`; bell badge в навигации. Push/background sync нет.
+    массовые read/delete, меню «Прочитать все / К настройкам» →
+    `/settings?section=notifications`; bell badge в навигации. Категории можно
+    выключить в настройках: `chapter_notifications` (новые главы),
+    `payment_notifications`, `system_notifications`. Push-подписки — Web Push
+    (VAPID), `push_notifications` master-выключатель и `push_quiet` (silent,
+    Urgency low). Отдельной фоновой синхронизации нет.
 12. **Точная перемотка.** На обычной seek-шкале вертикальный drag вверх >14 px
     включает zoom (до ×16); горизонтальный drag делится на zoom и показывает
     время/масштаб; обычный drag и мобильный drawer продолжают работать.

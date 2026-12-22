@@ -228,11 +228,9 @@
 </svelte:head>
 
 <div
-	class="relative overflow-hidden bg-black {isExpanded
-		? 'h-[calc(100dvh-3.625rem)] max-lg:landscape:h-dvh'
-		: hasPlayer
-			? 'h-[calc(100dvh-7.125rem)] lg:h-[calc(100dvh-3.625rem)] max-lg:landscape:h-[calc(100dvh-4rem)]'
-			: 'h-[calc(100dvh-3.625rem)] lg:h-dvh max-lg:landscape:h-dvh'}"
+	class="broadcast-shell relative overflow-hidden bg-black"
+	class:has-player={hasPlayer}
+	class:is-expanded={isExpanded}
 >
 	<BlurhashImage
 		src={null}
@@ -687,6 +685,90 @@
 </div>
 
 <style>
+	/*
+	 * The broadcast shell must fit between the sticky mobile header and the
+	 * in-flow GlobalPlayer. Both add safe-area padding on iOS:
+	 *   header   = py-3 + 36px controls + 1px border + safe-area-inset-top;
+	 *   player   = 48px cover + py-2 + safe-area-inset-bottom (+1px border
+	 *              top/bottom from md up, where the mini-bar is still forced
+	 *              by the media query below).
+	 * Hard-coded heights that ignored the insets pushed the composer behind the
+	 * player / home indicator.
+	 * Custom properties keep the variants (live/replay/expanded/player) and
+	 * breakpoints in one place.
+	 */
+	.broadcast-shell {
+		--broadcast-safe-top: env(safe-area-inset-top, 0px);
+		--broadcast-safe-bottom: env(safe-area-inset-bottom, 0px);
+		--broadcast-header-height: calc(3.75rem + 1px + var(--broadcast-safe-top));
+		--broadcast-mobile-player-height: calc(4rem + var(--broadcast-safe-bottom));
+		--broadcast-desktop-player-height: 3.625rem;
+		--broadcast-chrome-top: var(--broadcast-header-height);
+		--broadcast-chrome-bottom: 0px;
+		--broadcast-safe-top-padding: 0px;
+		--broadcast-safe-bottom-padding: 0px;
+		/* Extra top offset for absolute controls (mobile tabs, collapsed bar). */
+		--broadcast-top-offset: 0px;
+
+		height: calc(100dvh - var(--broadcast-chrome-top) - var(--broadcast-chrome-bottom));
+		padding-top: var(--broadcast-safe-top-padding);
+		padding-bottom: var(--broadcast-safe-bottom-padding);
+	}
+
+	/*
+	 * Expanded hides AppNavigation in +layout.svelte, so the mobile header is
+	 * no longer in flow. Reserve the top inset inside the shell and move the
+	 * absolutely positioned tabs below the notch.
+	 */
+	.broadcast-shell.is-expanded {
+		--broadcast-chrome-top: 0px;
+		--broadcast-safe-top-padding: var(--broadcast-safe-top);
+		--broadcast-top-offset: var(--broadcast-safe-top);
+	}
+
+	/* Below lg the header is visible and the mini player is in normal flow. */
+	@media (max-width: 63.999rem) {
+		.broadcast-shell.has-player {
+			--broadcast-chrome-bottom: var(--broadcast-mobile-player-height);
+		}
+	}
+
+	/* md..lg: the mini-bar is still forced on the broadcast page and has a border. */
+	@media (min-width: 48rem) and (max-width: 63.999rem) {
+		.broadcast-shell {
+			--broadcast-mobile-player-height: calc(4rem + 2px + var(--broadcast-safe-bottom));
+		}
+	}
+
+	/* From lg the sidebar replaces the header and the desktop player is in flow. */
+	@media (min-width: 64rem) {
+		.broadcast-shell {
+			--broadcast-chrome-top: 0px;
+			--broadcast-safe-top-padding: var(--broadcast-safe-top);
+			--broadcast-top-offset: var(--broadcast-safe-top);
+		}
+		.broadcast-shell.has-player {
+			--broadcast-chrome-bottom: var(--broadcast-desktop-player-height);
+		}
+	}
+
+	/* No in-flow player: keep composer / bottom panels above the home indicator. */
+	.broadcast-shell:not(.has-player) {
+		--broadcast-safe-bottom-padding: var(--broadcast-safe-bottom);
+	}
+
+	/*
+	 * Small landscape: the player rule below makes GlobalPlayer fixed over the
+	 * stage, so it no longer occupies flow height. The chat column still needs
+	 * the bottom inset reserved inside the shell.
+	 */
+	@media (max-width: 63.999rem) and (orientation: landscape) {
+		.broadcast-shell.has-player {
+			--broadcast-chrome-bottom: 0px;
+			--broadcast-safe-bottom-padding: var(--broadcast-safe-bottom);
+		}
+	}
+
 	@media (orientation: landscape) and (max-width: 1023px) {
 		:global(body.broadcast-page) :global(.global-audio-player) {
 			position: fixed;

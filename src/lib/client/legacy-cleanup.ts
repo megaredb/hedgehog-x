@@ -94,7 +94,10 @@ export async function runLegacyBrowserCleanup(deps?: LegacyCleanupDeps): Promise
 					registration.active?.scriptURL ??
 					registration.waiting?.scriptURL ??
 					registration.installing?.scriptURL;
-				if (!isCurrentAppServiceWorker(scriptUrl)) {
+				// A registration that is still being created has no worker yet.
+				// It is not a legacy Nuxt worker — unregistering it would race
+				// with the current app's first service-worker install.
+				if (scriptUrl && !isCurrentAppServiceWorker(scriptUrl)) {
 					await registration.unregister().catch(() => false);
 				}
 			}

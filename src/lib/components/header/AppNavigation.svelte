@@ -1024,7 +1024,7 @@
 		{#if session.user && syncStatus.showHeaderBadge}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
-				href={`${resolve('/settings')}#sync`}
+				href={`${resolve('/settings')}?section=sync`}
 				aria-label="Очередь синхронизации"
 				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold {syncStatus.status ===
 				'error'

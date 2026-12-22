@@ -336,15 +336,39 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   со счётчиками, подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
   круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
   чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
-  иконкой типа и датой, пагинация. Настройка — внизу страницы по якорю. Badge в
-  AppNavigation опрашивает `/api/notifications/unread-count`; API —
-  `/api/notifications` (`filter=unread|read|all`, `category=updates|important`,
-  `kind=payment|system`), `/api/notifications/read`, `/api/notifications/delete`,
-  `/api/notifications/settings`.
+  иконкой типа и датой, пагинация. Пункт «К настройкам» ведёт на
+  `/settings?section=notifications`. Badge в AppNavigation опрашивает
+  `/api/notifications/unread-count`; API — `/api/notifications`
+  (`filter=unread|read|all`, `category=updates|important`, `kind=payment|system`),
+  `/api/notifications/read`, `/api/notifications/delete`,
+  `/api/notifications/settings` (объект настроек + legacy `enabled`).
 - `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
-  (`payment|system`, всем или себе), примеры всех трёх типов (`sendExample`),
-  список рассылок по `dedupe_key` с удалением. Авто-уведомления новых глав
-  остаются в `chapterSave`/`volumeSave`.
+  (`payment|system`), аудитория «все / Premium / вечный Premium / без Premium /
+  только мне» (`resolveNotificationAudience` по `getSubscriptionSummaries`),
+  примеры всех трёх типов (`sendExample`), список рассылок по `dedupe_key` с
+  удалением. Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
+  Ручная важная рассылка уважает `payment_notifications` /
+  `system_notifications`; аудитория и настройка применяются вместе.
+- **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
+  user_agent); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
+  `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
+  `PushManager` в `/settings?section=notifications`; API
+  `/api/push/subscribe` (allowlist хостов Apple/Google/Mozilla/Windows,
+  переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`.
+  `dispatchPushNotifications` вызывается после вставки новых уведомлений
+  (`notifyNewChapters`, `createNotificationCampaign`): шифрование RFC8291
+  aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`), concurrency 8,
+  404/410 удаляют подписку. `user_preferences.push_notifications` — мастер-выключатель,
+  `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
+  браузера). Service worker: `push` → `showNotification`, `notificationclick` →
+  focus/open вкладки. Push есть; background sync нет.
+- **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль и
+  меню разделов слева, активный `?section=audio|network|storage|sync|notifications`
+  (старый `#sync` маппится в sync) — справа. Гость видит CTA войти в уведомлениях;
+  компонент `NotificationSettings` даёт переключатели push/quiet/новые главы/
+  платежи/системное с оптимистичным сохранением и обработкой permission. После
+  успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`
+  ждётся только в браузере.
 
 ## 6. Плеер
 
@@ -377,6 +401,13 @@ broadcast heartbeat/progress).
   в шапке чата; на mobile завершение — во вкладке «Инфо». Выбор вкладок
   сохраняется в query: `?tab=` (desktop/portrait), `?ltab=` (landscape), список
   трансляций — `?scope=`.
+- Broadcast safe-area: `.broadcast-shell` вычисляет высоту как `100dvh − header − in-flow player`
+  через CSS-переменные; mobile header (`py-3` + controls + border + `env(safe-area-inset-top)`) и
+  GlobalPlayer (`4rem + env(safe-area-inset-bottom)`) учтены. В expanded/≥lg верхняя safe-area
+  добавляется padding'ом и сдвигает absolute-вкладки/кнопки; без in-flow плеера снизу
+  резервируется `env(safe-area-inset-bottom)` (composer и replay-панель над home indicator).
+  В маленьком landscape fixed-плеер не вычитается из высоты flow. Проверено CDP
+  `Emulation.setSafeAreaInsetsOverride` на 390×844, 820×1180, 844×390 и desktop.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.

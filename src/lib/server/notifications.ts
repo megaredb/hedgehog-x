@@ -10,6 +10,13 @@ import {
 	type NotificationCategory
 } from '$lib/notifications/kinds';
 import { getImportantNotificationExample } from '$lib/notifications/examples';
+import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
+import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
+import { dispatchPushNotifications } from './push';
+import { createLogger } from '$lib/logger';
+
+const log = createLogger('Notifications');
+const MAX_NOTIFICATION_RECIPIENTS = 5000;
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
@@ -83,6 +90,103 @@ export interface NotificationExampleResult {
 	inserted: number;
 	chapterId?: string;
 	chapterTitle?: string;
+}
+
+export interface NotificationPreferences {
+	chapterNotifications: boolean;
+	paymentNotifications: boolean;
+	systemNotifications: boolean;
+	pushNotifications: boolean;
+	pushQuiet: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+	chapterNotifications: true,
+	paymentNotifications: true,
+	systemNotifications: true,
+	pushNotifications: true,
+	pushQuiet: false
+};
+
+export type NotificationPreferencesPatch = Partial<NotificationPreferences>;
+
+export interface NotificationAudienceCounts {
+	all: number;
+	premium: number;
+	lifetime: number;
+	none: number;
+}
+
+type NotificationAudienceCategory = 'premium' | 'lifetime' | 'none';
+
+function audienceCategory(
+	summary: { active: boolean; isLifetime: boolean } | undefined
+): NotificationAudienceCategory {
+	if (!summary?.active) return 'none';
+	return summary.isLifetime ? 'lifetime' : 'premium';
+}
+
+async function getAllUserIds(): Promise<string[]> {
+	const rows = await db.select({ id: user.id }).from(user).limit(MAX_NOTIFICATION_RECIPIENTS);
+	return rows.map((row) => row.id);
+}
+
+export async function getNotificationAudienceCounts(
+	now = new Date()
+): Promise<NotificationAudienceCounts> {
+	const userIds = await getAllUserIds();
+	const summaries = await getSubscriptionSummaries(userIds, now);
+	const counts: NotificationAudienceCounts = {
+		all: userIds.length,
+		premium: 0,
+		lifetime: 0,
+		none: 0
+	};
+	for (const id of userIds) counts[audienceCategory(summaries.get(id))]++;
+	return counts;
+}
+
+export async function resolveNotificationAudience(
+	audience: NotificationAudience,
+	selfUserId: string,
+	now = new Date()
+): Promise<string[]> {
+	if (!isNotificationAudience(audience)) return [];
+	if (audience === 'self') return [selfUserId];
+	if (audience === 'all') return getAllUserIds();
+	const userIds = await getAllUserIds();
+	const summaries = await getSubscriptionSummaries(userIds, now);
+	return userIds.filter((id) => audienceCategory(summaries.get(id)) === audience);
+}
+
+export async function getNotificationPreferences(userId: string): Promise<NotificationPreferences> {
+	const [row] = await db
+		.select({
+			chapterNotifications: userPreferences.chapterNotifications,
+			paymentNotifications: userPreferences.paymentNotifications,
+			systemNotifications: userPreferences.systemNotifications,
+			pushNotifications: userPreferences.pushNotifications,
+			pushQuiet: userPreferences.pushQuiet
+		})
+		.from(userPreferences)
+		.where(eq(userPreferences.userId, userId))
+		.limit(1);
+	return { ...DEFAULT_NOTIFICATION_PREFERENCES, ...(row ?? {}) };
+}
+
+export async function setNotificationPreferences(
+	userId: string,
+	patch: NotificationPreferencesPatch
+): Promise<NotificationPreferences> {
+	const next = { ...(await getNotificationPreferences(userId)), ...patch };
+	await db
+		.insert(userPreferences)
+		.values({ userId, ...next })
+		.onConflictDoUpdate({
+			target: userPreferences.userId,
+			set: { ...next, updatedAt: new Date() }
+		});
+	return next;
 }
 
 function notificationHref(row: {
@@ -279,25 +383,14 @@ export async function deleteNotifications(userId: string, ids: string[]): Promis
 }
 
 export async function getChapterNotificationsEnabled(userId: string): Promise<boolean> {
-	const [row] = await db
-		.select({ enabled: userPreferences.chapterNotifications })
-		.from(userPreferences)
-		.where(eq(userPreferences.userId, userId))
-		.limit(1);
-	return row?.enabled ?? true;
+	return (await getNotificationPreferences(userId)).chapterNotifications;
 }
 
 export async function setChapterNotificationsEnabled(
 	userId: string,
 	enabled: boolean
 ): Promise<void> {
-	await db
-		.insert(userPreferences)
-		.values({ userId, chapterNotifications: enabled })
-		.onConflictDoUpdate({
-			target: userPreferences.userId,
-			set: { chapterNotifications: enabled, updatedAt: new Date() }
-		});
+	await setNotificationPreferences(userId, { chapterNotifications: enabled });
 }
 
 /**
@@ -327,9 +420,10 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
 		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)))
-		.limit(5000);
+		.limit(MAX_NOTIFICATION_RECIPIENTS);
 	if (recipients.length === 0) return 0;
 	let inserted = 0;
+	const insertedPairs: Array<{ userId: string; chapterId: string | null }> = [];
 	const values = recipients.flatMap((recipient) =>
 		publicChapters.map((chapter) => ({
 			userId: recipient.userId,
@@ -340,16 +434,59 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 	);
 	for (let i = 0; i < values.length; i += 500) {
 		const batch = values.slice(i, i + 500);
-		const result = await db
-			.insert(notifications)
-			.values(batch)
-			.onConflictDoNothing()
-			.returning({ id: notifications.id });
+		const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
+			id: notifications.id,
+			userId: notifications.userId,
+			chapterId: notifications.chapterId
+		});
 		inserted += result.length;
+		for (const row of result) insertedPairs.push({ userId: row.userId, chapterId: row.chapterId });
 	}
+	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return inserted;
 }
 
+async function dispatchChapterPushNotifications(
+	pairs: Array<{ userId: string; chapterId: string | null }>
+): Promise<void> {
+	try {
+		const validPairs = pairs.filter((pair): pair is { userId: string; chapterId: string } =>
+			Boolean(pair.chapterId)
+		);
+		if (validPairs.length === 0) return;
+		const infoRows = await db
+			.select({
+				id: chapters.id,
+				title: chapters.title,
+				bookId: books.id,
+				bookTitle: books.title,
+				volumeId: volumes.id,
+				volumeTitle: volumes.title
+			})
+			.from(chapters)
+			.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+			.innerJoin(books, eq(volumes.bookId, books.id))
+			.where(inArray(chapters.id, [...new Set(validPairs.map((pair) => pair.chapterId))]))
+			.limit(1000);
+		const byId = new Map(infoRows.map((row) => [row.id, row]));
+		const items = validPairs.flatMap((pair) => {
+			const row = byId.get(pair.chapterId);
+			if (!row) return [];
+			return [
+				{
+					userId: pair.userId,
+					title: 'Новая глава — ' + row.title,
+					body: row.bookTitle + ' · ' + row.volumeTitle,
+					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
+					tag: 'chapter-' + pair.chapterId
+				}
+			];
+		});
+		if (items.length > 0) await dispatchPushNotifications(items);
+	} catch (error) {
+		log.warn('Chapter push delivery failed', error);
+	}
+}
 export async function notifyNewChaptersInVolume(volumeId: string): Promise<number> {
 	const rows = await db
 		.select({ id: chapters.id })
@@ -368,13 +505,20 @@ export async function notifyNewChaptersInVolume(volumeId: string): Promise<numbe
 export async function createNotificationCampaign(
 	input: NotificationCampaignInput
 ): Promise<number> {
-	const recipients = input.recipientIds
-		? await db
-				.select({ id: user.id })
-				.from(user)
-				.where(inArray(user.id, [...new Set(input.recipientIds)].slice(0, 5000)))
-				.limit(5000)
-		: await db.select({ id: user.id }).from(user).limit(5000);
+	const requestedIds = input.recipientIds
+		? [...new Set(input.recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
+		: null;
+	if (requestedIds && requestedIds.length === 0) return 0;
+	const prefAllowed =
+		input.kind === 'payment'
+			? or(isNull(userPreferences.userId), eq(userPreferences.paymentNotifications, true))
+			: or(isNull(userPreferences.userId), eq(userPreferences.systemNotifications, true));
+	const recipients = await db
+		.select({ id: user.id })
+		.from(user)
+		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
+		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined))
+		.limit(MAX_NOTIFICATION_RECIPIENTS);
 	if (recipients.length === 0) return 0;
 	const values = recipients.map((recipient) => ({
 		userId: recipient.id,
@@ -386,17 +530,34 @@ export async function createNotificationCampaign(
 		dedupeKey: input.dedupeKey
 	}));
 	let inserted = 0;
+	const insertedUserIds: string[] = [];
 	for (let i = 0; i < values.length; i += 500) {
 		const result = await db
 			.insert(notifications)
 			.values(values.slice(i, i + 500))
 			.onConflictDoNothing()
-			.returning({ id: notifications.id });
+			.returning({ id: notifications.id, userId: notifications.userId });
 		inserted += result.length;
+		for (const row of result) insertedUserIds.push(row.userId);
+	}
+	if (insertedUserIds.length > 0) {
+		try {
+			const pushBody = input.body.length > 500 ? input.body.slice(0, 499) + '…' : input.body;
+			await dispatchPushNotifications(
+				insertedUserIds.map((userId) => ({
+					userId,
+					title: input.title,
+					body: pushBody,
+					url: input.href ?? '/notifications',
+					tag: input.dedupeKey.slice(0, 120)
+				}))
+			);
+		} catch (error) {
+			log.warn('Important notification push delivery failed', error);
+		}
 	}
 	return inserted;
 }
-
 export async function sendImportantNotification(input: {
 	kind: ImportantNotificationKind;
 	title: string;

@@ -40,7 +40,7 @@
 </script>
 
 <div
-	class="absolute inset-x-2 top-2 z-40 hidden min-w-0 items-center gap-0.5 overflow-hidden rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
+	class="absolute inset-x-2 top-[calc(0.5rem+var(--broadcast-top-offset))] z-40 hidden min-w-0 items-center gap-0.5 overflow-hidden rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
 >
 	{#each tabs as [key, label, shortLabel, Icon] (key)}
 		<button

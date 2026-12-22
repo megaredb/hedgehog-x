@@ -1,27 +1,48 @@
 import { error, json } from '@sveltejs/kit';
 import {
-	getChapterNotificationsEnabled,
-	setChapterNotificationsEnabled
+	getNotificationPreferences,
+	setNotificationPreferences,
+	type NotificationPreferencesPatch
 } from '$lib/server/notifications';
 import type { RequestHandler } from './$types';
 
+const PREFERENCE_KEYS = [
+	'chapterNotifications',
+	'paymentNotifications',
+	'systemNotifications',
+	'pushNotifications',
+	'pushQuiet'
+] as const;
+
 export const GET: RequestHandler = async ({ locals }) => {
 	if (!locals.user) throw error(401, 'Требуется вход');
+	const preferences = await getNotificationPreferences(locals.user.id);
 	return json(
-		{ enabled: await getChapterNotificationsEnabled(locals.user.id) },
+		{ enabled: preferences.chapterNotifications, ...preferences },
 		{ headers: { 'cache-control': 'private, no-store' } }
 	);
 };
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) throw error(401, 'Требуется вход');
-	let payload: { enabled?: unknown };
+	let payload: Record<string, unknown>;
 	try {
-		payload = (await request.json()) as { enabled?: unknown };
+		const parsed = (await request.json()) as unknown;
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			throw new Error('invalid');
+		}
+		payload = parsed as Record<string, unknown>;
 	} catch {
 		throw error(400, 'Ожидается JSON');
 	}
-	if (typeof payload.enabled !== 'boolean') throw error(400, 'Нужно логическое значение');
-	await setChapterNotificationsEnabled(locals.user.id, payload.enabled);
-	return json({ ok: true, enabled: payload.enabled });
+	const patch: NotificationPreferencesPatch = {};
+	if (typeof payload.enabled === 'boolean') patch.chapterNotifications = payload.enabled;
+	for (const key of PREFERENCE_KEYS) {
+		if (typeof payload[key] === 'boolean') patch[key] = payload[key];
+	}
+	if (Object.keys(patch).length === 0) {
+		throw error(400, 'Нужно передать хотя бы одну настройку уведомлений');
+	}
+	const preferences = await setNotificationPreferences(locals.user.id, patch);
+	return json({ ok: true, enabled: preferences.chapterNotifications, ...preferences });
 };

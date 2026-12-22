@@ -1124,6 +1124,28 @@ export const notifications = pgTable(
 	]
 );
 
+export const pushSubscriptions = pgTable(
+	'push_subscriptions',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull().unique(),
+		p256dh: varchar('p256dh', { length: 255 }).notNull(),
+		auth: varchar('auth', { length: 255 }).notNull(),
+		userAgent: varchar('user_agent', { length: 512 }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date())
+	},
+	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
+);
+
 export const userPreferences = pgTable('user_preferences', {
 	userId: text('user_id')
 		.primaryKey()
@@ -1137,6 +1159,10 @@ export const userPreferences = pgTable('user_preferences', {
 	reduceMotion: boolean('reduce_motion'),
 	volume: doublePrecision('volume'),
 	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
+	paymentNotifications: boolean('payment_notifications').notNull().default(true),
+	systemNotifications: boolean('system_notifications').notNull().default(true),
+	pushNotifications: boolean('push_notifications').notNull().default(true),
+	pushQuiet: boolean('push_quiet').notNull().default(false),
 	lastPlayerState: jsonb('last_player_state').$type<LastPlayerState | null>(),
 	fieldTimestamps: jsonb('field_timestamps').$type<Record<string, number>>().notNull().default({}),
 	updatedAt: timestamp('updated_at')

@@ -12,6 +12,11 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { notificationKindLabel } from '$lib/notifications/kinds';
+	import {
+		NOTIFICATION_AUDIENCES,
+		notificationAudienceLabel,
+		type NotificationAudience
+	} from '$lib/notifications/audiences';
 	import { formatLocalDateTime } from '$lib/utils/time';
 	import type { PageData } from './$types';
 
@@ -19,6 +24,11 @@
 
 	function formatDate(value: string): string {
 		return formatLocalDateTime(value, { timeZone: 'Europe/Moscow' });
+	}
+
+	function audienceCount(audience: NotificationAudience): number {
+		if (audience === 'self') return 1;
+		return data.audienceCounts[audience];
 	}
 </script>
 
@@ -110,8 +120,11 @@
 						name="target"
 						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
 					>
-						<option value="all">Всем пользователям</option>
-						<option value="self">Только мне</option>
+						{#each NOTIFICATION_AUDIENCES as audience (audience)}
+							<option value={audience}
+								>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
+							>
+						{/each}
 					</select>
 				</div>
 				<div class="sm:col-span-2 lg:col-span-1">

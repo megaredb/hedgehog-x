@@ -1,9 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import {
-	getChapterNotificationsEnabled,
-	listNotifications,
-	type NotificationFilter
-} from '$lib/server/notifications';
+import { listNotifications, type NotificationFilter } from '$lib/server/notifications';
 import type { ImportantNotificationKind, NotificationCategory } from '$lib/notifications/kinds';
 import type { PageServerLoad } from './$types';
 
@@ -20,9 +16,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			: undefined;
 	const rawPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
 	const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
-	const [notificationsPage, notificationsEnabled] = await Promise.all([
-		listNotifications(locals.user.id, { page, filter, category, importantKind }),
-		getChapterNotificationsEnabled(locals.user.id)
-	]);
-	return { notificationsPage, notificationsEnabled };
+	const notificationsPage = await listNotifications(locals.user.id, {
+		page,
+		filter,
+		category,
+		importantKind
+	});
+	return { notificationsPage };
 };

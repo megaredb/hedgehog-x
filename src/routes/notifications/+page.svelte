@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { pageTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
 	import { Button } from '$lib/components/ui/button';
-	import { Switch } from '$lib/components/ui/switch';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import { notificationBadge } from '$lib/client/notification-badge.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
@@ -28,9 +26,7 @@
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let notificationsEnabled = $state(untrack(() => data.notificationsEnabled));
 	let selectedIds = $state<string[]>([]);
-	let savingSettings = $state(false);
 	let marking = $state(false);
 	let deleting = $state(false);
 	let deleteConfirmOpen = $state(false);
@@ -95,27 +91,6 @@
 
 	function toggleAllVisible(checked: boolean) {
 		selectedIds = checked ? data.notificationsPage.items.map((item) => item.id) : [];
-	}
-
-	async function toggleNotifications(next: boolean) {
-		if (savingSettings) return;
-		const previous = notificationsEnabled;
-		notificationsEnabled = next;
-		savingSettings = true;
-		actionError = '';
-		try {
-			const res = await fetch('/api/notifications/settings', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ enabled: next })
-			});
-			if (!res.ok) throw new Error('settings');
-		} catch {
-			notificationsEnabled = previous;
-			actionError = 'Не удалось сохранить настройку уведомлений';
-		} finally {
-			savingSettings = false;
-		}
 	}
 
 	async function markAsRead(ids?: string[]) {
@@ -192,13 +167,10 @@
 		if (actionsMenuEl) actionsMenuEl.open = false;
 	}
 
-	function scrollToSettings() {
+	function goToNotificationSettings() {
 		closeActionsMenu();
-		const target = document.getElementById('notification-settings');
-		target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-		requestAnimationFrame(() => {
-			target?.querySelector<HTMLElement>('[role="switch"]')?.focus();
-		});
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query section selects the notifications block
+		void goto(resolve('/settings') + '?section=notifications');
 	}
 
 	function goToPage(nextPage: number) {
@@ -343,7 +315,7 @@
 					<button
 						type="button"
 						class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted"
-						onclick={scrollToSettings}
+						onclick={goToNotificationSettings}
 					>
 						<Settings2 class="h-4 w-4" />
 						{strings.notifications.settingsLink}
@@ -494,39 +466,6 @@
 			/>
 		{/if}
 	{/if}
-
-	<section
-		id="notification-settings"
-		class="mt-10 scroll-mt-24 rounded-2xl border border-border/60 bg-card/50 p-4"
-		aria-label={strings.notifications.settingsTitle}
-	>
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="flex min-w-0 items-center gap-3">
-				<div
-					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 text-muted-foreground"
-				>
-					<Bell class="h-4 w-4" />
-				</div>
-				<div class="min-w-0">
-					<p class="text-sm font-medium">{strings.notifications.settingsTitle}</p>
-					<p class="text-xs text-muted-foreground">{strings.notifications.settingsHint}</p>
-				</div>
-			</div>
-			<div class="flex items-center gap-2">
-				<span class="text-[11px] text-muted-foreground">
-					{notificationsEnabled
-						? strings.notifications.settingsEnabled
-						: strings.notifications.settingsDisabled}
-				</span>
-				<Switch
-					checked={notificationsEnabled}
-					onCheckedChange={(checked) => void toggleNotifications(checked)}
-					disabled={savingSettings}
-					aria-label={strings.notifications.settingsTitle}
-				/>
-			</div>
-		</div>
-	</section>
 </div>
 
 <ConfirmModal

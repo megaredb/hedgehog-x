@@ -5,6 +5,8 @@ import {
 	deleteNotificationCampaign,
 	getLatestChapterForUpdateExample,
 	getNotificationAdminCounts,
+	getNotificationAudienceCounts,
+	resolveNotificationAudience,
 	listNotificationCampaigns,
 	sendImportantNotification,
 	sendImportantNotificationExample,
@@ -15,6 +17,7 @@ import {
 	getImportantNotificationExample
 } from '$lib/notifications/examples';
 import { isImportantNotificationKind } from '$lib/notifications/kinds';
+import { isNotificationAudience } from '$lib/notifications/audiences';
 import type { PageServerLoad } from './$types';
 
 function text(form: FormData, key: string): string {
@@ -30,14 +33,16 @@ function validHref(raw: string): string | null {
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
-	const [campaigns, counts, latestChapter] = await Promise.all([
+	const [campaigns, counts, audienceCounts, latestChapter] = await Promise.all([
 		listNotificationCampaigns(60),
 		getNotificationAdminCounts(),
+		getNotificationAudienceCounts(),
 		getLatestChapterForUpdateExample()
 	]);
 	return {
 		campaigns,
 		counts,
+		audienceCounts,
 		latestChapter,
 		examples: IMPORTANT_NOTIFICATION_EXAMPLES
 	};
@@ -65,7 +70,14 @@ export const actions: Actions = {
 			href = validHref(rawHref);
 			if (!href) return fail(400, { error: 'Ссылка должна быть внутренней или http(s)/tg' });
 		}
-		const recipientIds = text(form, 'target') === 'self' ? [locals.user!.id] : undefined;
+		const target = text(form, 'target');
+		if (!isNotificationAudience(target)) {
+			return fail(400, { error: 'Выберите получателей уведомления' });
+		}
+		const recipientIds = await resolveNotificationAudience(target, locals.user!.id);
+		if (recipientIds.length === 0) {
+			return fail(400, { error: 'В выбранной аудитории нет пользователей' });
+		}
 		const inserted = await sendImportantNotification({
 			kind,
 			title,
@@ -74,7 +86,12 @@ export const actions: Actions = {
 			imageUrl: null,
 			recipientIds
 		});
-		if (inserted === 0) return fail(400, { error: 'Не удалось отправить уведомление' });
+		if (inserted === 0) {
+			return fail(400, {
+				error:
+					'Нет получателей: в выбранной аудитории отключены эти уведомления или они уже отправлены'
+			});
+		}
 		return { success: true, message: `Отправлено уведомлений: ${inserted}` };
 	},
 

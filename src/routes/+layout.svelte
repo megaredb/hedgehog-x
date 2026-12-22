@@ -776,7 +776,10 @@
 			const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
 			const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
 			log.debug('Service Worker registered successfully:', registration);
-			void registration.update();
+			// Calling registration.update() while the first install is still
+			// activating can make Chromium discard the registration. Browser
+			// update checks on navigation are enough; registration itself is
+			// what keeps push delivery available.
 
 			// A new worker waits instead of taking over a live page. Offer the
 			// update only when this is an update (a controller already exists).
