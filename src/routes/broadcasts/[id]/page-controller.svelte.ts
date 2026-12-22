@@ -1908,8 +1908,8 @@ export function useBroadcastPage(getData: () => PageData) {
 		);
 	}
 
-	async function hostEndBroadcast() {
-		await hostAction('end');
+	async function hostEndBroadcast(): Promise<boolean> {
+		return hostAction('end');
 	}
 
 	async function hostSwitchItem(itemId: string): Promise<boolean> {

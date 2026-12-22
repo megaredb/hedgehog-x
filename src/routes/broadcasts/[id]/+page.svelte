@@ -29,6 +29,8 @@
 	import { useBroadcastPage } from './page-controller.svelte';
 	let { data }: { data: PageData } = $props();
 	const vm = useBroadcastPage(() => data);
+	let endBroadcastConfirmOpen = $state(false);
+	let endingBroadcast = $state(false);
 	const broadcast = $derived(vm.broadcast);
 	const bookmarkStatus = $derived(vm.bookmarkStatus);
 	const clipSaveStatus = $derived(vm.clipSaveStatus);
@@ -143,6 +145,25 @@
 	const openChatImageLightbox = vm.openChatImageLightbox;
 	const hostStartBroadcast = vm.hostStartBroadcast;
 	const hostEndBroadcast = vm.hostEndBroadcast;
+
+	function requestEndBroadcast() {
+		endBroadcastConfirmOpen = true;
+	}
+
+	async function confirmEndBroadcast() {
+		if (endingBroadcast) return;
+		endingBroadcast = true;
+		try {
+			const ok = await hostEndBroadcast();
+			if (ok !== false) endBroadcastConfirmOpen = false;
+		} finally {
+			endingBroadcast = false;
+		}
+	}
+
+	function cancelEndBroadcast() {
+		if (!endingBroadcast) endBroadcastConfirmOpen = false;
+	}
 	const deleteChatMessage = vm.deleteChatMessage;
 	const sendMessage = vm.sendMessage;
 	const react = vm.react;
@@ -297,10 +318,11 @@
 					{isHost}
 					{canManage}
 					{kind}
-					chatEnabled={broadcast.chatEnabled}
+					{isExpanded}
 					onSelect={setDesktopTab}
-					onSetChat={hostSetChat}
-					onEndBroadcast={hostEndBroadcast}
+					onEndBroadcast={requestEndBroadcast}
+					onToggleExpanded={toggleExpanded}
+					onCollapseChat={collapseChat}
 				/>
 				<BroadcastLandscapeTabs
 					{landscapeTab}
@@ -375,7 +397,7 @@
 					onSetSlowMode={hostSetSlowMode}
 					onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
 					onUnmuteUser={hostUnmuteUser}
-					onEndBroadcast={hostEndBroadcast}
+					onEndBroadcast={requestEndBroadcast}
 					onSetAutoStart={hostSetAutoStart}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
@@ -544,6 +566,16 @@
 		confirming={purging}
 		onConfirm={() => void confirmPurgeUser()}
 		onCancel={cancelPurgeUser}
+	/>
+	<ConfirmModal
+		open={endBroadcastConfirmOpen}
+		title={strings.broadcasts.endBroadcastConfirmTitle}
+		description={strings.broadcasts.endBroadcastConfirmDesc}
+		confirmLabel={strings.broadcasts.endBroadcastConfirmLabel}
+		destructive={true}
+		confirming={endingBroadcast}
+		onConfirm={() => void confirmEndBroadcast()}
+		onCancel={cancelEndBroadcast}
 	/>
 	<BookmarkEditorModal
 		bind:open={vm.bookmarkEditOpen}

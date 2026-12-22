@@ -161,19 +161,6 @@
 				</p>
 			</div>
 		</div>
-		<div
-			class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-			role="progressbar"
-			aria-label={strings.broadcasts.infoListenedHeading}
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-valuenow={Math.round(programProgress.percent)}
-		>
-			<div
-				class="h-full rounded-full bg-amber-400 transition-[width] duration-200"
-				style={`width: ${programProgress.percent}%`}
-			></div>
-		</div>
 	</section>
 
 	<div class="mt-3">
