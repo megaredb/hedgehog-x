@@ -1314,6 +1314,7 @@ export const strings = {
 		openImageAria: 'Открыть изображение',
 		zoomInLabel: 'Увеличить',
 		beforeBroadcastStart: 'До начала трансляции',
+		broadcastEndedTitle: 'Трансляция завершилась',
 		startingBroadcastEllipsis: 'Начинаем эфир…',
 		startBroadcastBtn: 'Начать трансляцию',
 		listenBroadcastAria: 'Слушать эфир',

@@ -141,6 +141,13 @@ export function useBroadcastPage(getData: () => PageData) {
 	let editingBookmarkId = $state<string | null>(null);
 	let bookmarkBusy = $state(false);
 	let kind = $state(untrack(() => getData().kind));
+
+	// After a broadcast ends, close its audio player; the ended screen has no playback.
+	$effect(() => {
+		if (kind !== 'ended') return;
+		if (audioStore.currentTrack?.broadcastId !== broadcast.id) return;
+		void audioStore.removeBroadcast(broadcast.id);
+	});
 	let messages = $state<ChatMessage[]>(
 		untrack(() => getData().messages as unknown as ChatMessage[])
 	);
