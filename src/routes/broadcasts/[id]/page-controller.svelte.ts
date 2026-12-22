@@ -235,7 +235,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	let pendingLink = $state<string | null>(null);
 	let attachMenuOpen = $state(false);
 	let attachMenuEl = $state<HTMLDivElement | null>(null);
-	let mentionMode = $state<'users' | 'illustrations' | 'moments' | 'donate' | null>(null);
+	let mentionMode = $state<'users' | 'illustrations' | 'moments' | 'donate' | 'emoji' | null>(null);
 	let mentionQuery = $state('');
 	let mentionActiveIndex = $state(0);
 	let mentionSource = $state<'typing' | 'button' | null>(null);
@@ -304,6 +304,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	let replyToMessage = $state<ChatMessage | null>(null);
+	let editingMessageId = $state<string | null>(null);
 	let pendingPreview = $state<{
 		title: string | null;
 		description: string | null;
@@ -432,6 +433,23 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	function syncInputScroll() {
 		if (chatInputEl && inputMirrorEl) inputMirrorEl.scrollTop = chatInputEl.scrollTop;
+	}
+
+	function insertChatEmoji(emoji: string) {
+		const el = chatInputEl;
+		const start = el?.selectionStart ?? chatText.length;
+		const end = el?.selectionEnd ?? start;
+		chatText = chatText.slice(0, start) + emoji + chatText.slice(end);
+		handleChatInput();
+		void tick().then(() => {
+			el?.focus();
+			const cursor = start + emoji.length;
+			setSelectionRange(el, cursor, cursor);
+		});
+	}
+
+	function setSelectionRange(el: HTMLTextAreaElement | null, start: number, end: number) {
+		el?.setSelectionRange(start, end);
 	}
 
 	function computeLiveOffset(state: BroadcastState, skewMs: number, atMs: number): number {
@@ -1416,6 +1434,34 @@ export function useBroadcastPage(getData: () => PageData) {
 		clearChatError();
 	}
 
+	async function startEditingMessage(message: ChatMessage) {
+		if (message.sticker || message.gif) return;
+		editingMessageId = message.id;
+		replyToMessage = null;
+		pendingLink = null;
+		pendingPreview = null;
+		pendingIllustrations = [];
+		pendingMoments = [];
+		selectedIllustrationIds = [];
+		selectedMomentKeys = [];
+		mentionMode = null;
+		mentionSource = null;
+		mentionQuery = '';
+		attachMenuOpen = false;
+		chatText = message.body;
+		clearChatError();
+		await tick();
+		chatInputEl?.focus();
+		chatInputEl?.setSelectionRange(chatText.length, chatText.length);
+	}
+
+	function cancelEditingMessage() {
+		editingMessageId = null;
+		chatText = '';
+		clearChatError();
+		chatInputEl?.focus();
+	}
+
 	async function loadPendingPreview(link: string) {
 		pendingPreview = null;
 		try {
@@ -1674,6 +1720,11 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function handleChatKeydown(event: KeyboardEvent) {
+		if (editingMessageId && event.key === 'Escape') {
+			event.preventDefault();
+			cancelEditingMessage();
+			return;
+		}
 		if (event.key === 'Backspace' && removeMentionTag('backspace')) {
 			event.preventDefault();
 			return;
@@ -1723,6 +1774,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	function handleChatInput() {
 		clearChatError();
+		if (editingMessageId) return;
 		updateMentionState();
 		if (pendingLink) return;
 		const link = linkFromText(chatText);
@@ -2494,6 +2546,33 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function sendMessage(event: SubmitEvent) {
 		event.preventDefault();
+		if (editingMessageId) {
+			if (sending) return;
+			const editedText = chatText.trim();
+			if (!editedText) {
+				chatError = strings.broadcasts.chatEnterMessage;
+				return;
+			}
+			if ([...editedText].length > MAX_CHAT) {
+				chatError = strings.broadcasts.chatTooLong;
+				return;
+			}
+			sending = true;
+			clearChatError();
+			try {
+				const ok = await editChatMessage(editingMessageId, editedText);
+				if (ok) {
+					editingMessageId = null;
+					chatText = '';
+					mentionMode = null;
+					mentionSource = null;
+					mentionQuery = '';
+				}
+			} finally {
+				sending = false;
+			}
+			return;
+		}
 		if (myMute) return;
 		if (!canManage && slowModeWaitSeconds > 0) {
 			chatError = strings.broadcasts.chatSlowModeWait(slowModeWaitSeconds);
@@ -3456,6 +3535,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		chooseActiveMention,
 		handleChatKeydown,
 		handleChatInput,
+		insertChatEmoji,
 		formatCountdown,
 		finishAutoplayPriming,
 		startListeningWithAutoplay,
@@ -3485,6 +3565,11 @@ export function useBroadcastPage(getData: () => PageData) {
 		deleteChatMessage,
 		deleteChatMessages,
 		editChatMessage,
+		startEditingMessage,
+		cancelEditingMessage,
+		get editingMessageId() {
+			return editingMessageId;
+		},
 		purgeUserMessages,
 		heartbeat,
 		sendMessage,

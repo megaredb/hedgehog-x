@@ -1,12 +1,15 @@
 <script lang="ts">
 	import {
+		Check,
 		Coins,
 		Image as ImageIcon,
 		ListMusic,
 		Paperclip,
+		Pencil,
 		Send,
 		Smile,
-		Users
+		Users,
+		X
 	} from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -17,7 +20,7 @@
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import {
 		recentEmojisFromSentBodies,
-		type BroadcastGif,
+		type BroadcastGifPack,
 		type BroadcastStickerPack
 	} from '$lib/broadcasts/chat-assets';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
@@ -62,9 +65,13 @@
 		onRemoveMoment: (key: string) => void;
 		recentEmojiBodies?: string[];
 		stickerPacks?: BroadcastStickerPack[];
-		gifs?: BroadcastGif[];
+		gifPacks?: BroadcastGifPack[];
 		onSendSticker?: (id: string) => void | Promise<boolean | void>;
 		onSendGif?: (id: string) => void | Promise<boolean | void>;
+		onOpenEmojiPicker: () => void;
+		emojiPickerOpen?: boolean;
+		editing?: boolean;
+		onCancelEdit?: () => void;
 	}
 
 	let {
@@ -105,9 +112,13 @@
 		onRemoveMoment,
 		recentEmojiBodies = [],
 		stickerPacks = [],
-		gifs = [],
+		gifPacks = [],
 		onSendSticker,
-		onSendGif
+		onSendGif,
+		onOpenEmojiPicker,
+		emojiPickerOpen = false,
+		editing = false,
+		onCancelEdit
 	}: Props = $props();
 
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
@@ -137,6 +148,15 @@
 		window.addEventListener('pointerdown', onDown, true);
 		return () => window.removeEventListener('pointerdown', onDown, true);
 	});
+
+	function toggleEmojiPicker() {
+		if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+			emojiOpen = false;
+			onOpenEmojiPicker();
+			return;
+		}
+		emojiOpen = !emojiOpen;
+	}
 
 	function insertEmoji(emoji: string) {
 		const el = chatInputEl;
@@ -168,6 +188,23 @@
 					)}
 		</div>
 	{/if}
+	{#if editing}
+		<div
+			class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-[11px] text-primary"
+			role="status"
+		>
+			<span class="flex min-w-0 items-center gap-1.5">
+				<Pencil class="h-3.5 w-3.5 shrink-0" />
+				<span class="truncate">Редактирование сообщения</span>
+			</span>
+			<button
+				type="button"
+				class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-primary/15"
+				onclick={onCancelEdit}
+				aria-label="Отменить редактирование"><X class="h-3.5 w-3.5" /></button
+			>
+		</div>
+	{/if}
 	<BroadcastComposerAttachments
 		{replyTo}
 		{onClearReply}
@@ -185,7 +222,7 @@
 		<div bind:this={attachMenuEl} class="relative shrink-0">
 			<button
 				type="button"
-				disabled={Boolean(myMute)}
+				disabled={Boolean(myMute) || editing}
 				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
 				onclick={() => (attachMenuOpen = !attachMenuOpen)}
 				aria-label={strings.broadcasts.attachmentsAria}><Paperclip class="h-4 w-4" /></button
@@ -237,11 +274,13 @@
 				rows={1}
 				maxlength={maxLength}
 				disabled={Boolean(myMute)}
-				placeholder={myMute
-					? strings.broadcasts.chatInputMutedPlaceholder
-					: pendingLink
-						? strings.broadcasts.chatInputAddTextPlaceholder
-						: strings.broadcasts.chatInputPlaceholder}
+				placeholder={editing
+					? 'Изменить сообщение…'
+					: myMute
+						? strings.broadcasts.chatInputMutedPlaceholder
+						: pendingLink
+							? strings.broadcasts.chatInputAddTextPlaceholder
+							: strings.broadcasts.chatInputPlaceholder}
 				aria-label={strings.broadcasts.chatInputAria}
 				class="relative max-h-36 min-h-9 resize-none [scrollbar-width:none] bg-transparent py-2 leading-5 text-transparent caret-foreground max-lg:landscape:max-h-24 dark:bg-transparent [&::-webkit-scrollbar]:hidden"
 				oninput={onInput}
@@ -255,9 +294,9 @@
 				type="button"
 				disabled={Boolean(myMute)}
 				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-				onclick={() => (emojiOpen = !emojiOpen)}
+				onclick={toggleEmojiPicker}
 				aria-label="Эмодзи"
-				aria-expanded={emojiOpen}><Smile class="h-4 w-4" /></button
+				aria-expanded={emojiOpen || emojiPickerOpen}><Smile class="h-4 w-4" /></button
 			>
 			{#if emojiOpen}
 				<div class="absolute right-0 bottom-full z-50 mb-2">
@@ -266,7 +305,7 @@
 						onClose={() => (emojiOpen = false)}
 						{recentEmojis}
 						{stickerPacks}
-						{gifs}
+						{gifPacks}
 						{onSendSticker}
 						{onSendGif}
 					/>
@@ -283,7 +322,8 @@
 					!pendingLink &&
 					pendingIllustrations.length === 0 &&
 					pendingMoments.length === 0)}
-			aria-label={strings.broadcasts.sendAria}><Send class="h-4 w-4" /></Button
+			aria-label={editing ? 'Сохранить изменения' : strings.broadcasts.sendAria}
+			>{#if editing}<Check class="h-4 w-4" />{:else}<Send class="h-4 w-4" />{/if}</Button
 		>
 	</div>
 	<div class="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">

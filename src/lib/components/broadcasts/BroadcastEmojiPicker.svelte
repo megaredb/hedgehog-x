@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { ChevronLeft, Clapperboard, Clock, Smile, Sticker, X } from '@lucide/svelte';
+	import { Clapperboard, Clock, Smile, Sticker, X } from '@lucide/svelte';
 	import { onMount } from 'svelte';
-	import type { BroadcastGif, BroadcastStickerPack } from '$lib/broadcasts/chat-assets';
+	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/broadcasts/chat-assets';
 	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
 
 	interface Props {
@@ -9,9 +9,10 @@
 		onClose: () => void;
 		recentEmojis?: string[];
 		stickerPacks?: BroadcastStickerPack[];
-		gifs?: BroadcastGif[];
+		gifPacks?: BroadcastGifPack[];
 		onSendSticker?: (id: string) => void | Promise<boolean | void>;
 		onSendGif?: (id: string) => void | Promise<boolean | void>;
+		inline?: boolean;
 	}
 
 	let {
@@ -19,9 +20,10 @@
 		onClose,
 		recentEmojis = [],
 		stickerPacks = [],
-		gifs = [],
+		gifPacks = [],
 		onSendSticker,
-		onSendGif
+		onSendGif,
+		inline = false
 	}: Props = $props();
 
 	type EmojiEntry = { emoji: string; keywords: string };
@@ -139,12 +141,13 @@
 	let activeGroup = $state('faces');
 	let activeTab = $state<'emoji' | 'stickers' | 'gifs'>('emoji');
 	let activeStickerPackId = $state<string | null>(null);
+	let activeGifPackId = $state<string | null>(null);
 	let sendingAssetId = $state<string | null>(null);
 	let assetError = $state('');
 	let inputEl = $state<HTMLInputElement | null>(null);
-	const activeStickerPack = $derived(
-		stickerPacks.find((pack) => pack.id === activeStickerPackId) ?? null
-	);
+	let emojiListEl = $state<HTMLDivElement | null>(null);
+	let stickerListEl = $state<HTMLDivElement | null>(null);
+	let gifListEl = $state<HTMLDivElement | null>(null);
 
 	const allEntries = $derived(
 		[...new Set(groups.flatMap((group) => group.entries.map((entry) => entry.emoji)))].map(
@@ -158,15 +161,41 @@
 			(entry) => entry.emoji.includes(q) || entry.keywords.toLowerCase().includes(q)
 		);
 	});
-	const visible = $derived(
-		query.trim()
-			? visibleBySearch
-			: (groups.find((group) => group.id === activeGroup)?.entries ?? [])
-	);
 	const showRecents = $derived(!query.trim() && recentEmojis.length > 0);
 
+	function scrollToSection(listEl: HTMLDivElement | null, target: HTMLElement | null) {
+		if (!listEl || !target) return;
+		const top =
+			target.getBoundingClientRect().top - listEl.getBoundingClientRect().top + listEl.scrollTop;
+		listEl.scrollTo({ top: Math.max(0, top - 2), behavior: 'smooth' });
+	}
+
+	function jumpToEmojiCategory(id: string) {
+		activeGroup = id;
+		scrollToSection(
+			emojiListEl,
+			emojiListEl?.querySelector<HTMLElement>(`[data-emoji-category="${id}"]`) ?? null
+		);
+	}
+
+	function jumpToStickerPack(id: string) {
+		activeStickerPackId = id;
+		scrollToSection(
+			stickerListEl,
+			stickerListEl?.querySelector<HTMLElement>(`[data-sticker-pack="${id}"]`) ?? null
+		);
+	}
+
+	function jumpToGifPack(id: string) {
+		activeGifPackId = id;
+		scrollToSection(
+			gifListEl,
+			gifListEl?.querySelector<HTMLElement>(`[data-gif-pack="${id}"]`) ?? null
+		);
+	}
+
 	onMount(() => {
-		void inputEl?.focus();
+		if (!inline) void inputEl?.focus();
 	});
 
 	function pick(emoji: string) {
@@ -177,7 +206,8 @@
 		activeTab = tab;
 		query = '';
 		assetError = '';
-		if (tab !== 'stickers') activeStickerPackId = null;
+		activeStickerPackId = tab === 'stickers' ? (stickerPacks[0]?.id ?? null) : null;
+		activeGifPackId = tab === 'gifs' ? (gifPacks[0]?.id ?? null) : null;
 	}
 
 	async function sendSticker(id: string) {
@@ -208,7 +238,9 @@
 </script>
 
 <div
-	class="w-80 rounded-xl border border-border/70 bg-popover p-2 text-popover-foreground shadow-2xl"
+	class={inline
+		? 'flex min-h-0 flex-1 flex-col p-3 text-popover-foreground'
+		: 'w-80 rounded-xl border border-border/70 bg-popover p-2 text-popover-foreground shadow-2xl'}
 	role="dialog"
 	aria-label={activeTab === 'emoji'
 		? 'Выбор эмодзи'
@@ -250,149 +282,197 @@
 						group.id
 							? 'bg-muted'
 							: 'opacity-60 hover:bg-muted hover:opacity-100'}"
-						onclick={() => (activeGroup = group.id)}
+						onclick={() => jumpToEmojiCategory(group.id)}
 						aria-label={group.label}
 						aria-pressed={activeGroup === group.id}>{group.icon}</button
 					>
 				{/each}
 			</div>
 		{/if}
-		<div class="max-h-64 overflow-y-auto overscroll-contain pr-0.5">
-			{#if showRecents}
-				<p
-					class="mb-1 flex items-center gap-1 px-1 text-[10px] font-semibold text-muted-foreground"
-				>
-					<Clock class="h-3 w-3" /> Недавние
-				</p>
-				<div class="mb-2 grid grid-cols-8 gap-0.5" data-slot="recent-emojis">
-					{#each recentEmojis as emoji (emoji)}
-						<button
-							type="button"
-							class="flex h-8 items-center justify-center rounded-md text-lg transition hover:bg-muted"
-							onclick={() => pick(emoji)}
-							aria-label={emoji}>{emoji}</button
-						>
-					{/each}
-				</div>
-			{/if}
-			{#if query.trim() && visible.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">Ничего не найдено</p>
-			{:else if !query.trim()}
-				<p class="mb-1 px-1 text-[10px] font-semibold text-muted-foreground">
-					{groups.find((group) => group.id === activeGroup)?.label}
-				</p>
-			{/if}
-			<div class="grid grid-cols-8 gap-0.5">
-				{#each visible as entry (entry.emoji)}
-					<button
-						type="button"
-						class="flex h-8 items-center justify-center rounded-md text-lg transition hover:bg-muted"
-						onclick={() => pick(entry.emoji)}
-						aria-label={entry.emoji}>{entry.emoji}</button
-					>
-				{/each}
-			</div>
-		</div>
-	{:else if activeTab === 'stickers'}
-		<div class="max-h-64 overflow-y-auto overscroll-contain pr-0.5">
-			{#if activeStickerPack}
-				<div class="mb-1.5 flex items-center gap-1.5 px-1">
-					<button
-						type="button"
-						class="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-						onclick={() => (activeStickerPackId = null)}
-						aria-label="К списку наборов стикеров"><ChevronLeft class="h-3.5 w-3.5" /></button
-					>
-					<span class="truncate text-[11px] font-semibold">{activeStickerPack.title}</span>
-				</div>
-				{#if activeStickerPack.stickers.length === 0}
-					<p class="py-6 text-center text-xs text-muted-foreground">В наборе пока нет стикеров</p>
+		<div
+			bind:this={emojiListEl}
+			class="overflow-y-auto overscroll-contain pr-0.5 {inline ? 'min-h-0 flex-1' : 'max-h-64'}"
+		>
+			{#if query.trim()}
+				{#if visibleBySearch.length === 0}
+					<p class="py-6 text-center text-xs text-muted-foreground">Ничего не найдено</p>
 				{:else}
-					<div class="grid grid-cols-4 gap-1">
-						{#each activeStickerPack.stickers as sticker (sticker.id)}
+					<div class="grid grid-cols-8 gap-0.5">
+						{#each visibleBySearch as entry (entry.emoji)}
 							<button
 								type="button"
-								class="flex h-16 items-center justify-center rounded-lg transition hover:bg-muted disabled:opacity-50"
-								onclick={() => void sendSticker(sticker.id)}
-								disabled={sendingAssetId !== null}
-								aria-label="Стикер «{activeStickerPack.title}»"
-								><BroadcastStickerMedia
-									mediaUrl={sticker.mediaUrl}
-									mediaType={sticker.mediaType}
-									alt={activeStickerPack.title}
-									class="h-16 w-16 object-contain"
-								/>
-							</button>
+								class="flex h-8 items-center justify-center rounded-md text-lg transition hover:bg-muted"
+								onclick={() => pick(entry.emoji)}
+								aria-label={entry.emoji}>{entry.emoji}</button
+							>
 						{/each}
 					</div>
 				{/if}
-				{#if assetError}<p class="mt-1 px-1 text-[10px] text-destructive" role="alert">
-						{assetError}
-					</p>{/if}
-			{:else if stickerPacks.length === 0}
-				<p class="py-6 text-center text-xs text-muted-foreground">Стикеры пока не настроены</p>
 			{:else}
-				<p class="mb-1.5 px-1 text-[10px] font-semibold text-muted-foreground">Наборы стикеров</p>
-				<div class="grid grid-cols-2 gap-2">
-					{#each stickerPacks as pack (pack.id)}
-						<button
-							type="button"
-							class="rounded-xl border border-border/60 bg-muted/30 p-2 text-left transition hover:bg-muted/70"
-							onclick={() => (activeStickerPackId = pack.id)}
-							aria-label="Открыть набор «{pack.title}»"
-						>
-							<div class="flex h-20 items-center justify-center">
-								{#if pack.stickers[0]}
-									<BroadcastStickerMedia
-										mediaUrl={pack.stickers[0].mediaUrl}
-										mediaType={pack.stickers[0].mediaType}
-										alt={pack.title}
-										class="h-16 w-16 object-contain"
-									/>
-								{:else}<Sticker class="h-8 w-8 text-muted-foreground" />{/if}
-							</div>
-							<p class="mt-1 truncate text-[11px] font-semibold">{pack.title}</p>
-							<p class="text-[9px] text-muted-foreground">{pack.stickers.length} шт.</p>
-						</button>
-					{/each}
-				</div>
+				{#if showRecents}
+					<p
+						class="mb-1 flex items-center gap-1 px-1 text-[10px] font-semibold text-muted-foreground"
+					>
+						<Clock class="h-3 w-3" /> Недавние
+					</p>
+					<div class="mb-2 grid grid-cols-8 gap-0.5" data-slot="recent-emojis">
+						{#each recentEmojis as emoji (emoji)}
+							<button
+								type="button"
+								class="flex h-8 items-center justify-center rounded-md text-lg transition hover:bg-muted"
+								onclick={() => pick(emoji)}
+								aria-label={emoji}>{emoji}</button
+							>
+						{/each}
+					</div>
+				{/if}
+				{#each groups as group (group.id)}
+					<section class="mb-3 last:mb-0" data-emoji-category={group.id}>
+						<p class="mb-1 px-1 text-[10px] font-semibold text-muted-foreground">
+							{group.label}
+						</p>
+						<div class="grid grid-cols-8 gap-0.5">
+							{#each group.entries as entry (entry.emoji)}
+								<button
+									type="button"
+									class="flex h-8 items-center justify-center rounded-md text-lg transition hover:bg-muted"
+									onclick={() => pick(entry.emoji)}
+									aria-label={entry.emoji}>{entry.emoji}</button
+								>
+							{/each}
+						</div>
+					</section>
+				{/each}
 			{/if}
 		</div>
+	{:else if activeTab === 'stickers'}
+		{#if stickerPacks.length > 0}
+			<div class="mb-1.5 flex flex-wrap gap-1">
+				{#each stickerPacks as pack (pack.id)}
+					<button
+						type="button"
+						class="max-w-full truncate rounded-full border px-2 py-1 text-[10px] transition {activeStickerPackId ===
+						pack.id
+							? 'border-primary bg-primary/15 text-primary'
+							: 'border-border/60 text-muted-foreground hover:bg-muted'}"
+						onclick={() => jumpToStickerPack(pack.id)}
+						aria-pressed={activeStickerPackId === pack.id}>{pack.title}</button
+					>
+				{/each}
+			</div>
+		{/if}
+		<div
+			bind:this={stickerListEl}
+			class="overflow-y-auto overscroll-contain pr-0.5 {inline ? 'min-h-0 flex-1' : 'max-h-64'}"
+		>
+			{#if stickerPacks.length === 0}
+				<p class="py-6 text-center text-xs text-muted-foreground">Стикеры пока не настроены</p>
+			{:else}
+				{#each stickerPacks as pack (pack.id)}
+					<section class="mb-4 last:mb-0" data-sticker-pack={pack.id}>
+						<div class="mb-1.5 flex items-center gap-1.5 px-1">
+							<h3 class="truncate text-[11px] font-semibold">{pack.title}</h3>
+							<span class="text-[9px] text-muted-foreground">{pack.stickers.length} шт.</span>
+						</div>
+						{#if pack.stickers.length === 0}
+							<p class="py-3 text-center text-[10px] text-muted-foreground">
+								В наборе пока нет стикеров
+							</p>
+						{:else}
+							<div class="grid grid-cols-4 gap-1">
+								{#each pack.stickers as sticker (sticker.id)}
+									<button
+										type="button"
+										class="flex h-16 items-center justify-center rounded-lg transition hover:bg-muted disabled:opacity-50"
+										onclick={() => void sendSticker(sticker.id)}
+										disabled={sendingAssetId !== null}
+										aria-label="Стикер «{pack.title}»"
+										><BroadcastStickerMedia
+											mediaUrl={sticker.mediaUrl}
+											mediaType={sticker.mediaType}
+											alt={pack.title}
+											class="h-16 w-16 object-contain"
+										/>
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</section>
+				{/each}
+			{/if}
+			{#if assetError}<p class="mt-1 px-1 text-[10px] text-destructive" role="alert">
+					{assetError}
+				</p>{/if}
+		</div>
 	{:else}
-		<div class="max-h-64 overflow-y-auto overscroll-contain pr-0.5">
-			{#if gifs.length === 0}
+		{#if gifPacks.length > 0}
+			<div class="mb-1.5 flex flex-wrap gap-1">
+				{#each gifPacks as pack (pack.id)}
+					<button
+						type="button"
+						class="max-w-full truncate rounded-full border px-2 py-1 text-[10px] transition {activeGifPackId ===
+						pack.id
+							? 'border-primary bg-primary/15 text-primary'
+							: 'border-border/60 text-muted-foreground hover:bg-muted'}"
+						onclick={() => jumpToGifPack(pack.id)}
+						aria-pressed={activeGifPackId === pack.id}>{pack.title}</button
+					>
+				{/each}
+			</div>
+		{/if}
+		<div
+			bind:this={gifListEl}
+			class="overflow-y-auto overscroll-contain pr-0.5 {inline ? 'min-h-0 flex-1' : 'max-h-64'}"
+		>
+			{#if gifPacks.length === 0}
 				<p class="py-6 text-center text-xs text-muted-foreground">GIF пока не настроены</p>
 			{:else}
-				<div class="grid grid-cols-2 gap-1.5">
-					{#each gifs as gif (gif.id)}
-						<button
-							type="button"
-							class="overflow-hidden rounded-lg border border-border/60 text-left transition hover:opacity-85 disabled:opacity-50"
-							onclick={() => void sendGif(gif.id)}
-							disabled={sendingAssetId !== null}
-							aria-label="GIF «{gif.title}»"
-						>
-							<video
-								src={gif.mediaUrl}
-								class="h-24 w-full object-cover"
-								autoplay
-								loop
-								muted
-								playsinline
-							></video>
-							<span class="block truncate px-1.5 py-1 text-[9px] text-muted-foreground"
-								>{gif.title}</span
-							>
-						</button>
-					{/each}
-				</div>
+				{#each gifPacks as pack (pack.id)}
+					<section class="mb-4 last:mb-0" data-gif-pack={pack.id}>
+						<div class="mb-1.5 flex items-center gap-1.5 px-1">
+							<h3 class="truncate text-[11px] font-semibold">{pack.title}</h3>
+							<span class="text-[9px] text-muted-foreground">{pack.gifs.length} шт.</span>
+						</div>
+						{#if pack.gifs.length === 0}
+							<p class="py-3 text-center text-[10px] text-muted-foreground">
+								В наборе пока нет GIF
+							</p>
+						{:else}
+							<div class="grid grid-cols-2 gap-1.5">
+								{#each pack.gifs as gif (gif.id)}
+									<button
+										type="button"
+										class="overflow-hidden rounded-lg border border-border/60 text-left transition hover:opacity-85 disabled:opacity-50"
+										onclick={() => void sendGif(gif.id)}
+										disabled={sendingAssetId !== null}
+										aria-label="GIF «{gif.title}»"
+									>
+										<video
+											src={gif.mediaUrl}
+											class="h-24 w-full object-cover"
+											autoplay
+											loop
+											muted
+											playsinline
+										></video>
+										<span class="block truncate px-1.5 py-1 text-[9px] text-muted-foreground"
+											>{gif.title}</span
+										>
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</section>
+				{/each}
 			{/if}
 			{#if assetError}<p class="mt-1 px-1 text-[10px] text-destructive" role="alert">
 					{assetError}
 				</p>{/if}
 		</div>
 	{/if}
-	<div class="mt-2 flex items-center gap-1 border-t border-border/50 pt-1.5">
+	<div
+		class="mt-2 flex items-center gap-1 border-t border-border/50 pt-1.5 {inline ? 'shrink-0' : ''}"
+	>
 		<button
 			type="button"
 			class="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition {activeTab ===

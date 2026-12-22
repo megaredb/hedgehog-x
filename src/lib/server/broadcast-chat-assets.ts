@@ -1,6 +1,7 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from './db';
 import {
+	broadcastGifPacks,
 	broadcastGifs,
 	broadcastReactionEmojis,
 	broadcastStickerPacks,
@@ -11,7 +12,7 @@ import {
 	type BroadcastChatAssets,
 	type BroadcastChatGif,
 	type BroadcastChatSticker,
-	type BroadcastGif,
+	type BroadcastGifPack,
 	type BroadcastStickerMediaType,
 	type BroadcastStickerPack
 } from '$lib/broadcasts/chat-assets';
@@ -25,13 +26,18 @@ export async function getBroadcastReactionEmojis(): Promise<string[]> {
 	return rows.length > 0 ? rows.map((row) => row.emoji) : [...DEFAULT_REACTION_EMOJIS];
 }
 
+export function broadcastStickerMediaType(value: string): BroadcastStickerMediaType {
+	return value === 'tgs' || value === 'webm' ? value : 'webp';
+}
+
 export async function loadBroadcastChatAssets(
 	options: { includeInactive?: boolean } = {}
 ): Promise<BroadcastChatAssets> {
-	const [reactionEmojis, packs, stickers, gifRows] = await Promise.all([
+	const [reactionEmojis, packs, stickers, gifPackRows, gifRows] = await Promise.all([
 		getBroadcastReactionEmojis(),
 		db.select().from(broadcastStickerPacks).orderBy(asc(broadcastStickerPacks.sortOrder)),
 		db.select().from(broadcastStickers).orderBy(asc(broadcastStickers.sortOrder)),
+		db.select().from(broadcastGifPacks).orderBy(asc(broadcastGifPacks.sortOrder)),
 		db.select().from(broadcastGifs).orderBy(asc(broadcastGifs.sortOrder))
 	]);
 	const includeInactive = Boolean(options.includeInactive);
@@ -43,25 +49,35 @@ export async function loadBroadcastChatAssets(
 			isActive: pack.isActive,
 			sortOrder: pack.sortOrder,
 			stickers: stickers
-				.filter((sticker) => sticker.packId === pack.id)
+				.filter((sticker) => sticker.packId === pack.id && (includeInactive || sticker.isActive))
 				.map((sticker) => ({
 					id: sticker.id,
 					packId: sticker.packId,
 					mediaUrl: sticker.mediaUrl,
-					mediaType: (sticker.mediaType === 'tgs' ? 'tgs' : 'webp') as BroadcastStickerMediaType,
+					mediaType: broadcastStickerMediaType(sticker.mediaType),
+					isActive: sticker.isActive,
 					sortOrder: sticker.sortOrder
 				}))
 		}));
-	const gifs: BroadcastGif[] = gifRows
-		.filter((gif) => includeInactive || gif.isActive)
-		.map((gif) => ({
-			id: gif.id,
-			title: gif.title,
-			mediaUrl: gif.mediaUrl,
-			isActive: gif.isActive,
-			sortOrder: gif.sortOrder
+	const gifPacks: BroadcastGifPack[] = gifPackRows
+		.filter((pack) => includeInactive || pack.isActive)
+		.map((pack) => ({
+			id: pack.id,
+			title: pack.title,
+			isActive: pack.isActive,
+			sortOrder: pack.sortOrder,
+			gifs: gifRows
+				.filter((gif) => gif.packId === pack.id && (includeInactive || gif.isActive))
+				.map((gif) => ({
+					id: gif.id,
+					packId: gif.packId,
+					title: gif.title,
+					mediaUrl: gif.mediaUrl,
+					isActive: gif.isActive,
+					sortOrder: gif.sortOrder
+				}))
 		}));
-	return { reactionEmojis, stickerPacks, gifs };
+	return { reactionEmojis, stickerPacks, gifPacks };
 }
 
 export async function loadBroadcastStickerMap(
@@ -85,7 +101,7 @@ export async function loadBroadcastStickerMap(
 			{
 				id: row.id,
 				mediaUrl: row.mediaUrl,
-				mediaType: (row.mediaType === 'tgs' ? 'tgs' : 'webp') as BroadcastStickerMediaType,
+				mediaType: broadcastStickerMediaType(row.mediaType),
 				packTitle: row.packTitle ?? null
 			}
 		])
@@ -163,13 +179,18 @@ export async function addBroadcastSticker(
 	return true;
 }
 
-export async function createBroadcastGif(title: string, mediaUrl: string): Promise<string> {
+export async function createBroadcastGif(
+	packId: string,
+	title: string,
+	mediaUrl: string
+): Promise<string> {
 	const [row] = await db
 		.select({ max: sql<number>`coalesce(max(${broadcastGifs.sortOrder}), -1)` })
-		.from(broadcastGifs);
+		.from(broadcastGifs)
+		.where(eq(broadcastGifs.packId, packId));
 	const [created] = await db
 		.insert(broadcastGifs)
-		.values({ title, mediaUrl, sortOrder: Number(row?.max ?? -1) + 1 })
+		.values({ packId, title, mediaUrl, sortOrder: Number(row?.max ?? -1) + 1 })
 		.returning({ id: broadcastGifs.id });
 	return created.id;
 }
@@ -180,5 +201,34 @@ export async function setBroadcastGifActive(id: string, isActive: boolean): Prom
 		.set({ isActive })
 		.where(eq(broadcastGifs.id, id))
 		.returning({ id: broadcastGifs.id });
+	return updated.length > 0;
+}
+
+export async function setBroadcastStickerActive(id: string, isActive: boolean): Promise<boolean> {
+	const updated = await db
+		.update(broadcastStickers)
+		.set({ isActive })
+		.where(eq(broadcastStickers.id, id))
+		.returning({ id: broadcastStickers.id });
+	return updated.length > 0;
+}
+
+export async function createBroadcastGifPack(title: string): Promise<string> {
+	const [row] = await db
+		.select({ max: sql<number>`coalesce(max(${broadcastGifPacks.sortOrder}), -1)` })
+		.from(broadcastGifPacks);
+	const [created] = await db
+		.insert(broadcastGifPacks)
+		.values({ title, sortOrder: Number(row?.max ?? -1) + 1 })
+		.returning({ id: broadcastGifPacks.id });
+	return created.id;
+}
+
+export async function setBroadcastGifPackActive(id: string, isActive: boolean): Promise<boolean> {
+	const updated = await db
+		.update(broadcastGifPacks)
+		.set({ isActive })
+		.where(eq(broadcastGifPacks.id, id))
+		.returning({ id: broadcastGifPacks.id });
 	return updated.length > 0;
 }

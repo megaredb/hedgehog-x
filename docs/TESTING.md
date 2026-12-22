@@ -17,7 +17,7 @@ pnpm test:unit
 pnpm test:coverage   # experimental-test-coverage
 ```
 
-100 файлов, 655 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
+100 файлов, 656 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
 
 | Файл                                                  | Тестов | Что проверяет                   |
 | ----------------------------------------------------- | -----: | ------------------------------- |

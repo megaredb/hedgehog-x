@@ -74,7 +74,9 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		const allowedStickerIds = new Set(
 			assets.stickerPacks.flatMap((pack) => pack.stickers.map((sticker) => sticker.id))
 		);
-		const allowedGifIds = new Set(assets.gifs.map((gif) => gif.id));
+		const allowedGifIds = new Set(
+			assets.gifPacks.flatMap((pack) => pack.gifs.map((gif) => gif.id))
+		);
 		if (stickerId && !allowedStickerIds.has(stickerId)) throw error(400, 'Стикер не найден');
 		if (gifId && !allowedGifIds.has(gifId)) throw error(400, 'GIF не найден');
 	}

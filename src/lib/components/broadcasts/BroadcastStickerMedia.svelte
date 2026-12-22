@@ -17,6 +17,8 @@
 
 {#if mediaType === 'tgs'}
 	<TgsSticker src={mediaUrl} class={className} label={alt} />
+{:else if mediaType === 'webm'}
+	<video src={mediaUrl} class={className} autoplay loop muted playsinline aria-label={alt}></video>
 {:else}
 	<img src={mediaUrl} {alt} class={className} loading="lazy" draggable="false" />
 {/if}

@@ -25,6 +25,8 @@
 	import BroadcastLandscapeIllustrations from '$lib/components/broadcasts/BroadcastLandscapeIllustrations.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
+	import BroadcastEmojiPicker from '$lib/components/broadcasts/BroadcastEmojiPicker.svelte';
+	import { recentEmojisFromSentBodies } from '$lib/broadcasts/chat-assets';
 	import type { PageData } from './$types';
 
 	import { useBroadcastPage } from './page-controller.svelte';
@@ -86,6 +88,18 @@
 	const displayedBookmarks = $derived(vm.displayedBookmarks);
 	const forcedImage = $derived(vm.forcedImage);
 	const visibleMessages = $derived(vm.visibleMessages);
+	function toggleEmojiPicker() {
+		if (vm.mentionMode === 'emoji') {
+			vm.mentionMode = null;
+			return;
+		}
+		vm.attachMenuOpen = false;
+		vm.mentionMode = 'emoji';
+	}
+
+	function closeEmojiPicker() {
+		if (vm.mentionMode === 'emoji') vm.mentionMode = null;
+	}
 	const previewImage = $derived(vm.previewImage);
 	const lightboxMedia = $derived(vm.lightboxMedia);
 	const pinnedMessage = $derived(vm.pinnedMessage);
@@ -94,6 +108,12 @@
 	const slowModeWaitSeconds = $derived(vm.slowModeWaitSeconds);
 	const newestMessages = $derived(vm.newestMessages);
 	const currentUserId = $derived(vm.currentUserId);
+	const recentEmojiBodies = $derived(
+		visibleMessages
+			.filter((message) => message.userId === currentUserId)
+			.map((message) => message.body)
+	);
+	const recentEmojis = $derived(recentEmojisFromSentBodies(recentEmojiBodies));
 	const MAX_CHAT = $derived(vm.MAX_CHAT);
 	const setMobileTab = vm.setMobileTab;
 	const setDesktopTab = vm.setDesktopTab;
@@ -444,6 +464,23 @@
 						onConfirm={vm.confirmMomentTags}
 						onToggle={vm.toggleMomentKey}
 					/>
+				{:else if vm.mentionMode === 'emoji'}
+					<div
+						class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden {mobileTab !== 'chat'
+							? 'max-lg:portrait:hidden'
+							: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
+					>
+						<BroadcastEmojiPicker
+							inline
+							{recentEmojis}
+							stickerPacks={data.chatAssets.stickerPacks}
+							gifPacks={data.chatAssets.gifPacks}
+							onPick={vm.insertChatEmoji}
+							onClose={closeEmojiPicker}
+							onSendSticker={(id) => vm.sendChatAsset('sticker', id)}
+							onSendGif={(id) => vm.sendChatAsset('gif', id)}
+						/>
+					</div>
 				{:else if vm.mentionMode === 'donate'}
 					<div
 						class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {mobileTab !==
@@ -475,6 +512,7 @@
 						mutedUserIds={vm.mutedUserIds}
 						chatNotice={vm.chatNotice}
 						{currentUserId}
+						currentUserName={data.user?.name ?? null}
 						{mentionPattern}
 						images={vm.programImages}
 						moments={vm.broadcastMoments}
@@ -501,7 +539,8 @@
 						onReply={(message) => void setReplyTo(message as Parameters<typeof setReplyTo>[0])}
 						onDelete={deleteChatMessage}
 						onDeleteMany={vm.deleteChatMessages}
-						onEditMessage={vm.editChatMessage}
+						onStartEditMessage={(message) =>
+							vm.startEditingMessage(message as Parameters<typeof vm.startEditingMessage>[0])}
 						onPin={(messageId) => void hostPinMessage(messageId)}
 						onPurgeUser={vm.purgeUserMessages}
 						onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
@@ -550,12 +589,14 @@
 						onRemoveIllustration={removePendingIllustration}
 						onRemoveMoment={vm.removePendingMoment}
 						stickerPacks={data.chatAssets.stickerPacks}
-						gifs={data.chatAssets.gifs}
+						gifPacks={data.chatAssets.gifPacks}
 						onSendSticker={(id) => vm.sendChatAsset('sticker', id)}
 						onSendGif={(id) => vm.sendChatAsset('gif', id)}
-						recentEmojiBodies={visibleMessages
-							.filter((message) => message.userId === currentUserId)
-							.map((message) => message.body)}
+						{recentEmojiBodies}
+						editing={Boolean(vm.editingMessageId)}
+						onCancelEdit={vm.cancelEditingMessage}
+						onOpenEmojiPicker={toggleEmojiPicker}
+						emojiPickerOpen={vm.mentionMode === 'emoji'}
 					/>
 				{:else if kind === 'published'}
 					<div

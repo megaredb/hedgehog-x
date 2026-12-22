@@ -1,6 +1,5 @@
 <script lang="ts">
 	/* eslint-disable svelte/no-navigation-without-resolve */
-	import { tick } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import {
 		Bookmark as BookmarkIcon,
@@ -20,7 +19,6 @@
 		ZoomIn
 	} from '@lucide/svelte';
 	import {
-		MAX_CHAT_LENGTH,
 		isProtectedFromMute,
 		type MuteDurationMinutes,
 		type MyBroadcastMute
@@ -40,6 +38,7 @@
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
+	import { emojiOnlyGraphemes } from '$lib/broadcasts/chat-assets';
 
 	type Message = BroadcastChatRowMessage;
 
@@ -71,7 +70,7 @@
 		onReact: (id: string, emoji: string) => void;
 		onReply: (message: Message) => void;
 		onDelete: (id: string) => void;
-		onEditMessage: (id: string, body: string) => Promise<boolean>;
+		onStartEditMessage?: (message: Message) => void;
 		onPin?: (messageId: string | null) => void;
 		onPurgeUser?: (userId: string, name: string) => void | Promise<boolean>;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
@@ -111,7 +110,7 @@
 		onReact,
 		onReply,
 		onDelete,
-		onEditMessage,
+		onStartEditMessage,
 		onPin,
 		onPurgeUser,
 		onMuteUser,
@@ -128,11 +127,6 @@
 	let menuX = $state(0);
 	let menuY = $state(0);
 	let menuEl = $state<HTMLDivElement | null>(null);
-	let editOpen = $state(false);
-	let editText = $state('');
-	let editError = $state('');
-	let editSaving = $state(false);
-	let editInputEl = $state<HTMLTextAreaElement | null>(null);
 	const isPinned = $derived(pinnedMessageId === message.id);
 	const recordedTiming = $derived(
 		kind === 'published' ? resolveChatMessageTiming(message, startedAt, replaySegments) : null
@@ -200,6 +194,20 @@
 	const bodyText = $derived(
 		message.sticker || message.gif ? message.body.trim() : displayBody(message.body)
 	);
+	const emojiOnlyParts = $derived(
+		message.sticker || message.gif ? null : emojiOnlyGraphemes(message.body)
+	);
+	const isBubbleless = $derived(Boolean(message.sticker || message.gif || emojiOnlyParts));
+	const emojiOnlySizeClass = $derived.by(() => {
+		const count = emojiOnlyParts?.length ?? 0;
+		if (count <= 1) return 'text-7xl';
+		if (count <= 3) return 'text-6xl';
+		if (count <= 6) return 'text-5xl';
+		if (count <= 9) return 'text-4xl';
+		if (count <= 14) return 'text-3xl';
+		if (count <= 20) return 'text-2xl';
+		return 'text-xl';
+	});
 	const taggedImages = $derived(
 		images.filter((image) => (message.taggedIllustrationIds ?? []).includes(image.id))
 	);
@@ -264,35 +272,6 @@
 		openContextMenu(rect.left, rect.bottom + 4);
 	}
 
-	function startEdit() {
-		actionsOpen = false;
-		editError = '';
-		editText = message.body;
-		editOpen = true;
-		void tick().then(() => editInputEl?.focus());
-	}
-
-	async function saveEdit() {
-		if (editSaving) return;
-		const next = editText.trim();
-		if (!next) {
-			editError = 'Введите сообщение';
-			return;
-		}
-		editSaving = true;
-		editError = '';
-		try {
-			const ok = await onEditMessage(message.id, next);
-			if (ok) {
-				editOpen = false;
-			} else {
-				editError = 'Не удалось изменить сообщение';
-			}
-		} finally {
-			editSaving = false;
-		}
-	}
-
 	async function copyMessage() {
 		actionsOpen = false;
 		try {
@@ -338,10 +317,19 @@
 	oncontextmenu={handleContextMenu}
 	onclick={handleMessageClick}
 	in:fly={{ y: 8, duration: 180 }}
-	class="chat-message-row group relative flex w-full min-w-0 items-start gap-2 {selectionMode
+	data-context-open={actionsOpen ? 'true' : undefined}
+	class="chat-message-row group relative isolate flex w-full min-w-0 items-start gap-2 {selectionMode
 		? 'cursor-pointer'
-		: ''} {selected ? 'rounded-xl bg-primary/10' : ''}"
+		: ''}"
 >
+	{#if selected || actionsOpen}
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute -inset-x-2 -inset-y-1.5 -z-10 rounded-xl bg-primary/10 {actionsOpen
+				? 'ring-1 ring-primary/30'
+				: ''}"
+		></span>
+	{/if}
 	{#if selectionMode}
 		<button
 			type="button"
@@ -409,17 +397,20 @@
 				title={recordedTimeTitle ?? sentTimeFullLabel}
 				data-slot="broadcast-message-time"
 			>
-				{sentTimeLabel}{#if message.editedAt}
-					· изменено{/if}
+				{sentTimeLabel}{#if message.editedAt}<span class="ml-1">изменено</span>{/if}
 			</span>
 		</div>
 		<div class="mt-0.5 flex max-w-full min-w-0 items-center gap-1">
 			<div
-				class="chat-message-bubble w-fit max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-1.5 transition-colors duration-500 {lifetime
-					? 'border-amber-400/25 bg-amber-500/10'
-					: subscribed
-						? 'border-emerald-400/20 bg-emerald-500/8'
-						: 'border-border/50 bg-muted/50'}"
+				class={isBubbleless
+					? 'w-fit max-w-full min-w-0'
+					: `chat-message-bubble w-fit max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-1.5 transition-colors duration-500 ${
+							lifetime
+								? 'border-amber-400/25 bg-amber-500/10'
+								: subscribed
+									? 'border-emerald-400/20 bg-emerald-500/8'
+									: 'border-border/50 bg-muted/50'
+						}`}
 				style={highlightedMessageId === message.id
 					? 'background-color: color-mix(in oklch, var(--color-primary) 16%, transparent);'
 					: ''}
@@ -438,45 +429,10 @@
 						</p>
 					</button>
 				{/if}
-				{#if editOpen}
-					<div class="mt-1 w-full min-w-[min(100%,280px)]">
-						<textarea
-							bind:this={editInputEl}
-							bind:value={editText}
-							maxlength={MAX_CHAT_LENGTH}
-							rows="2"
-							aria-label="Редактировать сообщение"
-							class="min-h-16 w-full resize-y rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus-visible:border-primary"
-							onkeydown={(event) => {
-								if (event.key === 'Escape') {
-									editOpen = false;
-									editError = '';
-								}
-								if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-									event.preventDefault();
-									void saveEdit();
-								}
-							}}></textarea>
-						<div class="mt-1 flex items-center justify-end gap-1">
-							<button
-								type="button"
-								class="rounded-md px-2 py-1 text-[10px] text-muted-foreground transition hover:bg-muted"
-								onclick={() => {
-									editOpen = false;
-									editError = '';
-								}}>Отмена</button
-							>
-							<button
-								type="button"
-								disabled={editSaving}
-								class="rounded-md bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground disabled:opacity-50"
-								onclick={() => void saveEdit()}>{editSaving ? 'Сохранение…' : 'Сохранить'}</button
-							>
-						</div>
-						{#if editError}
-							<p class="mt-1 text-[10px] text-destructive" role="alert">{editError}</p>
-						{/if}
-					</div>
+				{#if emojiOnlyParts}
+					<p class="leading-none [overflow-wrap:anywhere] whitespace-pre-wrap {emojiOnlySizeClass}">
+						{emojiOnlyParts.join('')}
+					</p>
 				{:else if bodyText}
 					<p
 						class="text-xs leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
@@ -487,20 +443,17 @@
 					</p>
 				{/if}
 				{#if message.sticker}
-					<div class="mt-1.5">
+					<div class={bodyText ? 'mt-1.5' : ''}>
 						<BroadcastStickerMedia
 							mediaUrl={message.sticker.mediaUrl}
 							mediaType={message.sticker.mediaType}
 							alt={message.sticker.packTitle ?? 'Стикер'}
 						/>
-						{#if message.sticker.packTitle}
-							<p class="mt-0.5 text-[9px] text-muted-foreground">{message.sticker.packTitle}</p>
-						{/if}
 					</div>
 				{:else if message.gif}
 					<video
 						src={message.gif.mediaUrl}
-						class="mt-1.5 max-h-60 max-w-[220px] rounded-xl"
+						class="{bodyText ? 'mt-1.5' : ''} max-h-60 max-w-[220px] rounded-xl"
 						autoplay
 						loop
 						muted
@@ -929,7 +882,10 @@
 					type="button"
 					role="menuitem"
 					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
-					onclick={startEdit}><Pencil class="h-3.5 w-3.5" /> Редактировать</button
+					onclick={() => {
+						actionsOpen = false;
+						onStartEditMessage?.(message);
+					}}><Pencil class="h-3.5 w-3.5" /> Редактировать</button
 				>
 			{/if}
 			{#if canManage && onPin}

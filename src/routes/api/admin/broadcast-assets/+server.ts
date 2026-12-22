@@ -8,7 +8,10 @@ import {
 	setBroadcastStickerPackActive,
 	addBroadcastSticker,
 	createBroadcastGif,
-	setBroadcastGifActive
+	setBroadcastGifActive,
+	setBroadcastStickerActive,
+	createBroadcastGifPack,
+	setBroadcastGifPackActive
 } from '$lib/server/broadcast-chat-assets';
 import {
 	MAX_DOCUMENT_BYTES,
@@ -77,26 +80,44 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				throw error(404, 'Набор не найден');
 			const fileName = file.name.toLowerCase();
 			const isTgs = fileName.endsWith('.tgs');
+			const isWebm = fileName.endsWith('.webm');
 			const isImage = /\.(webp|png|jpe?g|gif)$/i.test(fileName);
-			if (!isTgs && !isImage)
-				throw error(400, 'Стикер должен быть изображением (webp/png/jpg) или .tgs');
-			const maxBytes = isTgs ? MAX_DOCUMENT_BYTES : MAX_IMAGE_BYTES;
+			if (!isTgs && !isWebm && !isImage)
+				throw error(400, 'Стикер должен быть изображением (webp/png/jpg), .tgs или .webm');
+			const maxBytes = isTgs ? MAX_DOCUMENT_BYTES : isWebm ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
 			if (file.size > maxBytes) throw error(413, 'Файл стикера слишком большой');
 			const uploaded = await uploadAndCatalogFile({
 				buffer: Buffer.from(await file.arrayBuffer()),
-				type: isTgs ? 'document' : 'image',
+				type: isTgs ? 'document' : isWebm ? 'video' : 'image',
 				originalName: file.name,
 				contentType: file.type,
 				folder: 'broadcasts',
 				maxBytes,
 				uploadedBy: admin.id
 			});
-			await addBroadcastSticker(packId, uploaded.url, isTgs ? 'tgs' : 'webp');
+			await addBroadcastSticker(packId, uploaded.url, isTgs ? 'tgs' : isWebm ? 'webm' : 'webp');
+			return json({ ok: true });
+		}
+		if (action === 'createGifPack') {
+			const title = text(form, 'title');
+			if (!title || title.length > 120) throw error(400, 'Укажите название набора GIF');
+			return json({ ok: true, id: await createBroadcastGifPack(title) });
+		}
+		if (action === 'setGifPackActive') {
+			const id = text(form, 'id');
+			const active = activeFlag(form);
+			if (!id || active === null) throw error(400, 'Некорректный набор GIF');
+			if (!(await setBroadcastGifPackActive(id, active))) throw error(404, 'Набор GIF не найден');
 			return json({ ok: true });
 		}
 		if (action === 'createGif') {
 			const title = text(form, 'title') || 'GIF';
+			const packId = text(form, 'packId');
 			const file = form.get('file');
+			if (!packId) throw error(400, 'Выберите набор GIF');
+			const assets = await loadBroadcastChatAssets({ includeInactive: true });
+			if (!assets.gifPacks.some((pack) => pack.id === packId))
+				throw error(404, 'Набор GIF не найден');
 			if (!(file instanceof File) || file.size === 0) throw error(400, 'Выберите GIF-файл');
 			if (file.size > MAX_VIDEO_BYTES) throw error(413, 'GIF-файл слишком большой');
 			if (!/\.(mp4|webm|mov|m4v)$/i.test(file.name))
@@ -110,13 +131,20 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				maxBytes: MAX_VIDEO_BYTES,
 				uploadedBy: admin.id
 			});
-			return json({ ok: true, id: await createBroadcastGif(title, uploaded.url) });
+			return json({ ok: true, id: await createBroadcastGif(packId, title, uploaded.url) });
 		}
 		if (action === 'setGifActive') {
 			const id = text(form, 'id');
 			const active = activeFlag(form);
 			if (!id || active === null) throw error(400, 'Некорректный GIF');
 			if (!(await setBroadcastGifActive(id, active))) throw error(404, 'GIF не найден');
+			return json({ ok: true });
+		}
+		if (action === 'setStickerActive') {
+			const id = text(form, 'id');
+			const active = activeFlag(form);
+			if (!id || active === null) throw error(400, 'Некорректный стикер');
+			if (!(await setBroadcastStickerActive(id, active))) throw error(404, 'Стикер не найден');
 			return json({ ok: true });
 		}
 		throw error(400, 'Неизвестное действие');

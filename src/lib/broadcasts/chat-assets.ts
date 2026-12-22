@@ -1,10 +1,11 @@
-export type BroadcastStickerMediaType = 'webp' | 'tgs';
+export type BroadcastStickerMediaType = 'webp' | 'tgs' | 'webm';
 
 export interface BroadcastSticker {
 	id: string;
 	packId: string;
 	mediaUrl: string;
 	mediaType: BroadcastStickerMediaType;
+	isActive: boolean;
 	sortOrder: number;
 }
 
@@ -18,16 +19,25 @@ export interface BroadcastStickerPack {
 
 export interface BroadcastGif {
 	id: string;
+	packId: string | null;
 	title: string;
 	mediaUrl: string;
 	isActive: boolean;
 	sortOrder: number;
 }
 
+export interface BroadcastGifPack {
+	id: string;
+	title: string;
+	isActive: boolean;
+	sortOrder: number;
+	gifs: BroadcastGif[];
+}
+
 export interface BroadcastChatAssets {
 	reactionEmojis: string[];
 	stickerPacks: BroadcastStickerPack[];
-	gifs: BroadcastGif[];
+	gifPacks: BroadcastGifPack[];
 }
 
 export interface BroadcastChatSticker {
@@ -74,6 +84,21 @@ export function extractEmojisFromText(text: string): string[] {
 		if (/\p{Extended_Pictographic}/u.test(segment)) result.push(segment);
 	}
 	return result;
+}
+
+/** Grapheme-level emoji parts when the whole message is emoji only. */
+export function emojiOnlyGraphemes(text: string): string[] | null {
+	const trimmed = text.trim();
+	if (!trimmed) return null;
+	const segmenter = new Intl.Segmenter('ru', { granularity: 'grapheme' });
+	const parts = [...segmenter.segment(trimmed)]
+		.map((part) => part.segment)
+		.filter((part) => part.trim().length > 0);
+	if (parts.length === 0) return null;
+	const only = parts.every(
+		(part) => /\p{Extended_Pictographic}/u.test(part) || /\p{Emoji_Presentation}/u.test(part)
+	);
+	return only ? parts : null;
 }
 
 /** Most recently used emojis from the viewer's own sent chat messages. */

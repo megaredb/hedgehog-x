@@ -633,22 +633,40 @@ export const broadcastStickers = pgTable(
 			.notNull(),
 		mediaUrl: text('media_url').notNull(),
 		mediaType: varchar('media_type', { length: 16 }).notNull().default('webp'),
+		isActive: boolean('is_active').notNull().default(true),
 		sortOrder: integer('sort_order').notNull().default(0),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(t) => [index('broadcast_stickers_pack_idx').on(t.packId, t.sortOrder)]
 );
 
-export const broadcastGifs = pgTable('broadcast_gifs', {
+export const broadcastGifPacks = pgTable('broadcast_gif_packs', {
 	id: varchar('id', { length: 36 })
 		.primaryKey()
 		.$defaultFn(() => crypto.randomUUID()),
 	title: varchar('title', { length: 120 }).notNull(),
-	mediaUrl: text('media_url').notNull(),
 	isActive: boolean('is_active').notNull().default(true),
 	sortOrder: integer('sort_order').notNull().default(0),
 	createdAt: timestamp('created_at').defaultNow().notNull()
 });
+
+export const broadcastGifs = pgTable(
+	'broadcast_gifs',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		packId: varchar('pack_id', { length: 36 }).references(() => broadcastGifPacks.id, {
+			onDelete: 'set null'
+		}),
+		title: varchar('title', { length: 120 }).notNull(),
+		mediaUrl: text('media_url').notNull(),
+		isActive: boolean('is_active').notNull().default(true),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_gifs_pack_idx').on(t.packId, t.sortOrder)]
+);
 
 export const broadcastViews = pgTable(
 	'broadcast_views',
