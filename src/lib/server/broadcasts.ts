@@ -32,6 +32,7 @@ export {
 };
 
 export { getBroadcastIllustrations, getChapterIllustrations } from './broadcast-illustrations';
+export { getBroadcastMoments } from './broadcast-moments';
 export {
 	canManageBroadcast,
 	hasBroadcastAccess,

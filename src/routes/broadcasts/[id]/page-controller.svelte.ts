@@ -33,6 +33,10 @@ import {
 	type BroadcastBookmarkItemScope
 } from '$lib/broadcasts/bookmarks';
 import {
+	buildBroadcastProgressMarkers,
+	getBroadcastBookmarkItemIds
+} from '$lib/broadcasts/progress-markers';
+import {
 	filterBroadcastIllustrationsForItem,
 	isBroadcastIllustrationForCurrentItem,
 	isBroadcastIllustrationRevealed,
@@ -98,13 +102,29 @@ export function useBroadcastPage(getData: () => PageData) {
 	};
 
 	let broadcast = $state(untrack(() => getData().broadcast));
+	let programImages = $state(untrack(() => getData().images));
+	let broadcastMoments = $state(untrack(() => getData().moments ?? []));
+	function applyProgramImages(incoming: unknown) {
+		if (!Array.isArray(incoming)) return;
+		const cover = data.images.find((image) => image.isCover);
+		const rows = incoming as typeof programImages;
+		programImages = cover ? [cover, ...rows.filter((image) => !image.isCover)] : rows;
+	}
+
+	const broadcastBookmarkChapterIds = $derived.by(() => {
+		const ids = broadcast.items.map((item) => item.chapterId);
+		return [...new Set(ids.length > 0 ? ids : [broadcast.chapterId])];
+	});
 	const broadcastBookmarksQuery = useDexie(
-		() => db.bookmarks.where('chapterId').equals(broadcast.chapterId).toArray(),
+		() =>
+			broadcastBookmarkChapterIds.length > 0
+				? db.bookmarks.where('chapterId').anyOf(broadcastBookmarkChapterIds).toArray()
+				: Promise.resolve([]),
 		() => [],
-		() => broadcast.chapterId
+		() => broadcastBookmarkChapterIds.join('|')
 	);
 	let liveHostBookmarks = $state(untrack(() => getData().hostBookmarks ?? []));
-	const replayHostBookmarksByItem = $state<Record<string, PageData['hostBookmarks']>>(
+	let replayHostBookmarksByItem = $state<Record<string, PageData['hostBookmarks']>>(
 		untrack(() => getData().hostBookmarksByItem ?? {})
 	);
 	let showBroadcastBookmarks = $state(true);
@@ -469,6 +489,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		)
 	);
 	let replayCompleted = $state(false);
+	let previewProgramTime = $state<number | null>(null);
 	const hostItemResumePositions = new Map<string, number>();
 	const currentReplayTrackMeta = $derived(
 		kind === 'published' && isCurrentBroadcast && !audioStore.currentTrack?.broadcastLive
@@ -476,6 +497,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			: null
 	);
 	const pageTimelineTime = $derived.by(() => {
+		if (previewProgramTime !== null && kind === 'published') return previewProgramTime;
 		if (kind === 'live') {
 			return isHost && isCurrentBroadcast && !audioStore.isLoading ? currentTime : liveOffset;
 		}
@@ -503,7 +525,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (replayCompleted) {
 			return replayTimeline.segments.at(-1)?.itemId ?? broadcast.currentItemId;
 		}
-		if (currentReplayTrackMeta) {
+		if (previewProgramTime === null && currentReplayTrackMeta) {
 			const segment = replayTimeline.segments.find(
 				(candidate) => candidate.id === currentReplayTrackMeta.segmentId
 			);
@@ -524,21 +546,62 @@ export function useBroadcastPage(getData: () => PageData) {
 			versionId: normalizeVersionId(item?.versionId ?? broadcast.versionId)
 		};
 	});
+	const allHostBookmarks = $derived.by(() => {
+		const serverRows = Object.values(replayHostBookmarksByItem).flat();
+		if (!isHost) return serverRows;
+		const localRows = broadcastBookmarksQuery.data ?? [];
+		if (localRows.length === 0) return serverRows;
+		const localIds = new Set(localRows.map((row) => row.id));
+		return [...localRows, ...serverRows.filter((row) => !localIds.has(row.id))];
+	});
+	const markerBar = $derived.by<BroadcastProgramBar | null>(() => {
+		if (kind === 'live') return buildBroadcastLiveProgramBar(broadcast);
+		if (kind === 'published') return buildBroadcastReplayProgramBar(replayTimeline, broadcast.id);
+		return null;
+	});
+	const broadcastProgressMarkers = $derived.by(() => {
+		if (!markerBar) return [];
+		return buildBroadcastProgressMarkers({
+			bar: markerBar,
+			items: broadcast.items,
+			moments: broadcastMoments,
+			bookmarks: allHostBookmarks
+		});
+	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
 	const displayedBookmarks = $derived.by(() => {
-		if (isHost) {
-			if (kind === 'published') {
-				const rows =
-					replayHostBookmarksByItem[currentBookmarkScope.itemId ?? broadcast.currentItemId ?? ''] ??
-					[];
-				return filterBookmarksForBroadcastItem(rows, currentBookmarkScope);
+		const itemById = new Map(broadcast.items.map((item) => [item.id, item]));
+		const earliestProgramTime = new Map<string, number>();
+		for (const marker of broadcastProgressMarkers) {
+			if (marker.kind !== 'bookmark') continue;
+			const previous = earliestProgramTime.get(marker.sourceId);
+			if (previous === undefined || marker.programTimeSeconds < previous) {
+				earliestProgramTime.set(marker.sourceId, marker.programTimeSeconds);
 			}
-			return filterBookmarksForBroadcastItem(
-				broadcastBookmarksQuery.data ?? [],
-				currentBookmarkScope
-			);
 		}
-		return filterBookmarksForBroadcastItem(liveHostBookmarks, currentBookmarkScope);
+		const uniqueRows = [...new Map(allHostBookmarks.map((row) => [row.id, row])).values()];
+		return uniqueRows
+			.map((bookmark) => {
+				const item = getBroadcastBookmarkItemIds(bookmark, broadcast.items)
+					.map((itemId) => itemById.get(itemId))
+					.find(Boolean);
+				if (!item) return null;
+				return {
+					...bookmark,
+					broadcastItemId: bookmark.broadcastItemId ?? item.id,
+					chapterId: bookmark.chapterId || item.chapterId,
+					versionId: bookmark.versionId ?? item.versionId,
+					chapterTitle: item.title,
+					programTimeSeconds: earliestProgramTime.get(bookmark.id) ?? null
+				};
+			})
+			.filter((bookmark): bookmark is NonNullable<typeof bookmark> => bookmark !== null)
+			.sort(
+				(a, b) =>
+					(a.programTimeSeconds ?? Number.POSITIVE_INFINITY) -
+						(b.programTimeSeconds ?? Number.POSITIVE_INFINITY) ||
+					a.timestampSeconds - b.timestampSeconds
+			);
 	});
 
 	$effect(() => {
@@ -574,7 +637,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	const forcedImage = $derived.by(() => {
 		const id = broadcast.activeIllustrationId;
 		if (!id) return null;
-		const matches = data.images.filter((image) => image.id === id);
+		const matches = programImages.filter((image) => image.id === id);
 		return (
 			matches.find(
 				(image) =>
@@ -596,7 +659,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	const currentImage = $derived.by(() => {
 		if (!timingIllustrations) return null;
 		return (
-			data.images
+			programImages
 				.filter(
 					(image) =>
 						isBroadcastIllustrationForCurrentItem(image, illustrationTimingContext) &&
@@ -625,10 +688,10 @@ export function useBroadcastPage(getData: () => PageData) {
 	const previewImage = $derived.by(() => {
 		if (selectedImageId) {
 			return (
-				data.images.find((image) => illustrationUiKey(image) === selectedImageId) ?? currentImage
+				programImages.find((image) => illustrationUiKey(image) === selectedImageId) ?? currentImage
 			);
 		}
-		return currentImage ?? data.images[0] ?? null;
+		return currentImage ?? programImages[0] ?? null;
 	});
 	const lightboxMedia = $derived(
 		customLightboxImage ??
@@ -882,6 +945,28 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 	});
 
+	$effect(() => {
+		const track = audioStore.currentTrack;
+
+		if (!track || track.broadcastId !== broadcast.id) return;
+		const nextMarkers = broadcastProgressMarkers;
+		const nextMoments = broadcastMoments;
+		const nextCommunity = Boolean(broadcast.hostUserId);
+		const patch: {
+			broadcastProgressMarkers?: typeof nextMarkers;
+			broadcastProgramMoments?: typeof nextMoments;
+			broadcastIsCommunity?: boolean;
+		} = {};
+		if (JSON.stringify(track.broadcastProgressMarkers ?? null) !== JSON.stringify(nextMarkers)) {
+			patch.broadcastProgressMarkers = nextMarkers;
+		}
+		if (JSON.stringify(track.broadcastProgramMoments ?? null) !== JSON.stringify(nextMoments)) {
+			patch.broadcastProgramMoments = nextMoments;
+		}
+		if (track.broadcastIsCommunity !== nextCommunity) patch.broadcastIsCommunity = nextCommunity;
+		if (Object.keys(patch).length > 0) audioStore.updateTrackMetadata(patch);
+	});
+
 	let initialLiveSyncedForId: string | null = null;
 	$effect(() => {
 		const broadcastId = broadcast.id;
@@ -974,6 +1059,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	});
 
 	function bookmarkClipKey(bookmark: {
+		chapterId?: string;
 		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
@@ -984,7 +1070,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			durationSeconds: broadcast.durationSeconds
 		});
 		return [
-			broadcast.chapterId,
+			bookmark.chapterId ?? broadcast.chapterId,
 			bookmark.versionId ?? 'default',
 			range.startSeconds,
 			range.endSeconds
@@ -992,12 +1078,13 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function sharedClipLookupKey(clip: {
+		chapterId?: string;
 		versionId?: string;
 		startSeconds: number;
 		endSeconds: number;
 	}): string {
 		return [
-			broadcast.chapterId,
+			clip.chapterId ?? broadcast.chapterId,
 			clip.versionId ?? 'default',
 			clip.startSeconds,
 			clip.endSeconds
@@ -1005,6 +1092,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function sharedClipFor(bookmark: {
+		chapterId?: string;
 		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
@@ -1079,7 +1167,20 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (data.isAuthenticated) void loadSharedClips();
 	});
 
-	function seekBookmark(bookmark: { timestampSeconds: number }) {
+	function seekBookmark(bookmark: {
+		timestampSeconds: number;
+		programTimeSeconds?: number | null;
+	}) {
+		if (kind === 'published' && bookmark.programTimeSeconds != null) {
+			seekReplayProgramTime(bookmark.programTimeSeconds, { play: true });
+			return;
+		}
+		if (kind === 'live' && isHostController && bookmark.programTimeSeconds != null) {
+			void hostSeekLiveProgramTime(bookmark.programTimeSeconds).then((ok) => {
+				if (ok && !audioStore.isPlaying) audioStore.play();
+			});
+			return;
+		}
 		if (!isCurrentBroadcast) {
 			startListening();
 			setTimeout(() => audioStore.seek(bookmark.timestampSeconds), 350);
@@ -1103,6 +1204,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function shareBookmark(bookmark: {
+		chapterId?: string;
 		timestampSeconds: number;
 		versionId?: string;
 		endTimestampSeconds?: number | null;
@@ -1131,7 +1233,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		bookmarkBusy = true;
 		const result = await shareBookmarkClip({
-			chapterId: broadcast.chapterId,
+			chapterId: bookmark.chapterId ?? broadcast.chapterId,
 			versionId: bookmark.versionId,
 			startSeconds: bookmark.timestampSeconds,
 			endSeconds: bookmark.endTimestampSeconds,
@@ -1152,6 +1254,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function toggleBookmarkPublic(bookmark: {
+		chapterId?: string;
 		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
@@ -1177,16 +1280,23 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	function editBookmark(bookmark: {
 		id: string;
+		chapterId?: string;
+		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
 		note?: string | null;
 	}) {
 		editingBookmarkId = bookmark.id;
+		const item = broadcast.items.find(
+			(entry) =>
+				entry.chapterId === bookmark.chapterId &&
+				normalizeVersionId(entry.versionId) === normalizeVersionId(bookmark.versionId)
+		);
 		bookmarkEditTarget = {
 			title: broadcast.title,
-			subtitle: broadcast.chapterTitle,
-			audioUrl: broadcast.audioUrl,
-			durationSeconds: broadcast.durationSeconds,
+			subtitle: item?.title ?? broadcast.chapterTitle,
+			audioUrl: item?.audioUrl ?? broadcast.audioUrl,
+			durationSeconds: item?.durationSeconds ?? broadcast.durationSeconds,
 			initialStart: bookmark.timestampSeconds,
 			initialEnd: bookmark.endTimestampSeconds ?? null,
 			initialNote: bookmark.note ?? ''
@@ -1209,6 +1319,12 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function removeBookmark(bookmark: { id: string }) {
 		await bookmarkService.deleteBookmark(bookmark.id);
+		replayHostBookmarksByItem = Object.fromEntries(
+			Object.entries(replayHostBookmarksByItem).map(([itemId, rows]) => [
+				itemId,
+				rows.filter((row) => row.id !== bookmark.id)
+			])
+		);
 		bookmarkStatus = strings.broadcasts.bookmarkDeleted;
 	}
 
@@ -1473,7 +1589,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function confirmIllustrationTags() {
-		pendingIllustrations = data.images.filter((image) =>
+		pendingIllustrations = programImages.filter((image) =>
 			selectedIllustrationIds.includes(image.id)
 		);
 		mentionMode = null;
@@ -1645,7 +1761,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			chapterId: liveItem?.chapterId ?? broadcast.chapterId,
 			versionId: normalizeVersionId(liveItem?.versionId ?? broadcast.versionId)
 		};
-		const liveImages = filterBroadcastIllustrationsForItem(data.images, liveBookmarkScope);
+		const liveImages = filterBroadcastIllustrationsForItem(programImages, liveBookmarkScope);
 		const liveBookmarks = filterBookmarksForBroadcastItem(liveHostBookmarks, liveBookmarkScope);
 		return {
 			id: broadcast.chapterId,
@@ -1667,6 +1783,9 @@ export function useBroadcastPage(getData: () => PageData) {
 			broadcastCoverUrl: broadcast.coverUrl,
 			broadcastLive: kind === 'live',
 			broadcastHost: isHost,
+			broadcastIsCommunity: Boolean(broadcast.hostUserId),
+			broadcastProgressMarkers,
+			broadcastProgramMoments: broadcastMoments,
 			...(kind === 'live'
 				? {
 						broadcastProgramBar: buildBroadcastLiveProgramBar(broadcast, {
@@ -1696,7 +1815,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				imageUrl: image.imageUrl,
 				showAtSeconds: image.showAtSeconds
 			})),
-			artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp'
+			artwork: broadcast.coverUrl ?? programImages[0]?.imageUrl ?? '/logo.webp'
 		};
 	}
 
@@ -1757,7 +1876,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			chapterId: item.chapterId,
 			versionId: normalizeVersionId(item.versionId)
 		};
-		const itemImages = filterBroadcastIllustrationsForItem(data.images, itemScope);
+		const itemImages = filterBroadcastIllustrationsForItem(programImages, itemScope);
 		const itemBookmarks = filterBookmarksForBroadcastItem(
 			replayHostBookmarksByItem[segment.itemId] ?? liveHostBookmarks,
 			itemScope
@@ -1782,10 +1901,13 @@ export function useBroadcastPage(getData: () => PageData) {
 			broadcastCoverUrl: broadcast.coverUrl,
 			broadcastLive: false,
 			broadcastHost: false,
+			broadcastIsCommunity: Boolean(broadcast.hostUserId),
+			broadcastProgressMarkers,
+			broadcastProgramMoments: broadcastMoments,
 			broadcastBookmarks: itemBookmarks,
 			broadcastBookmarksVisible: true,
 			broadcastSpoilersHidden: timingIllustrations,
-			artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp',
+			artwork: broadcast.coverUrl ?? programImages[0]?.imageUrl ?? '/logo.webp',
 			illustrationTimes: itemImages.map((image) => image.showAtSeconds),
 			illustrations: itemImages.map((image) => ({
 				id: image.id,
@@ -1868,6 +1990,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		options: { play?: boolean } = {}
 	): boolean {
 		if (kind !== 'published') return false;
+		previewProgramTime = null;
 		const play = options.play ?? audioStore.isPlaying;
 		const gap = resolveBroadcastReplayGap(replayTimeline, programSeconds);
 		if (gap && !audioStore.skipReplayPauses) {
@@ -1984,6 +2107,11 @@ export function useBroadcastPage(getData: () => PageData) {
 				broadcast = payload.broadcast;
 			}
 			kind = payload.broadcast.kind;
+			applyProgramImages(payload.images);
+			if (Array.isArray(payload.moments)) broadcastMoments = payload.moments;
+			if (payload.hostBookmarksByItem && typeof payload.hostBookmarksByItem === 'object') {
+				replayHostBookmarksByItem = payload.hostBookmarksByItem;
+			}
 			if (payload.broadcast.kind === 'published') {
 				void downloads.reconcileBroadcastReplayRevision(payload.broadcast);
 			}
@@ -2091,6 +2219,11 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (payload?.broadcast) {
 				broadcast = payload.broadcast;
 				kind = payload.broadcast.kind ?? kind;
+			}
+			applyProgramImages(payload.images);
+			if (Array.isArray(payload.moments)) broadcastMoments = payload.moments;
+			if (payload.hostBookmarksByItem && typeof payload.hostBookmarksByItem === 'object') {
+				replayHostBookmarksByItem = payload.hostBookmarksByItem;
 			}
 			if ('pinnedMessage' in payload) {
 				pinnedMessage = payload.pinnedMessage ?? null;
@@ -2555,6 +2688,23 @@ export function useBroadcastPage(getData: () => PageData) {
 			replayCompleted = Boolean(detail.completed);
 		}
 
+		function onProgramPreview(event: Event) {
+			const detail = (
+				event as CustomEvent<{
+					broadcastId?: string;
+					programTimeSeconds?: number | null;
+				}>
+			).detail;
+			if (!detail || detail.broadcastId !== currentId || broadcast.id !== currentId) return;
+			if (detail.programTimeSeconds === null || detail.programTimeSeconds === undefined) {
+				previewProgramTime = null;
+				return;
+			}
+			const next = Number(detail.programTimeSeconds);
+			if (!Number.isFinite(next) || untrack(() => kind) !== 'published') return;
+			previewProgramTime = Math.max(0, Math.min(next, replayTimeline.programDurationSeconds));
+		}
+
 		function onProgramSeek(event: Event) {
 			const detail = (
 				event as CustomEvent<{
@@ -2566,6 +2716,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (!detail || detail.broadcastId !== currentId || broadcast.id !== currentId) return;
 			const programSeconds = Number(detail.programTimeSeconds);
 			if (!Number.isFinite(programSeconds)) return;
+			previewProgramTime = null;
 			if (detail.mode === 'replay' && untrack(() => kind) === 'published') {
 				seekReplayProgramTime(programSeconds, { play: audioStore.isPlaying });
 			} else if (detail.mode === 'live' && untrack(() => kind) === 'live') {
@@ -2653,6 +2804,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		window.addEventListener('audio:user-seek', onUserSeek);
 		window.addEventListener('broadcast:host-playback', onHostPlayback);
 		window.addEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
+		window.addEventListener('broadcast:program-preview', onProgramPreview);
 		window.addEventListener('broadcast:program-seek', onProgramSeek);
 
 		return () => {
@@ -2665,6 +2817,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			window.removeEventListener('audio:user-seek', onUserSeek);
 			window.removeEventListener('broadcast:host-playback', onHostPlayback);
 			window.removeEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
+			window.removeEventListener('broadcast:program-preview', onProgramPreview);
 			window.removeEventListener('broadcast:program-seek', onProgramSeek);
 			sendLeaveBeacon();
 		};

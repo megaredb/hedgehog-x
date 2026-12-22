@@ -6,6 +6,12 @@
 		getBroadcastProgramBarRuns,
 		type BroadcastProgramBar
 	} from '$lib/broadcasts/program-bar';
+	import {
+		broadcastProgressMarkerKindLabel,
+		findBroadcastProgressMarkersNear,
+		isBroadcastProgressMarkerRevealed,
+		type BroadcastProgressMarker
+	} from '$lib/broadcasts/progress-markers';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -14,10 +20,21 @@
 		bar: BroadcastProgramBar;
 		programTime: number;
 		class?: string;
+		markers?: BroadcastProgressMarker[];
+		spoilersHidden?: boolean;
 		onSeek?: (programSeconds: number) => void;
+		onPreview?: (programSeconds: number | null) => void;
 	}
 
-	let { bar, programTime, class: className = '', onSeek }: Props = $props();
+	let {
+		bar,
+		programTime,
+		class: className = '',
+		markers = [],
+		spoilersHidden = false,
+		onSeek,
+		onPreview
+	}: Props = $props();
 
 	let draftProgramTime = $state<number | null>(null);
 	let hoverTime = $state<number | null>(null);
@@ -48,6 +65,34 @@
 	const hoverProgramTime = $derived(
 		hoverTime === null ? 0 : Math.max(0, Math.min(hoverTime, duration))
 	);
+	const hoveredMarkers = $derived.by(() => {
+		if (hoverTime === null || duration <= 0 || barWidth <= 0) return [];
+		const tolerance = (10 / Math.max(1, barWidth)) * duration;
+		return findBroadcastProgressMarkersNear(markers, hoverProgramTime, tolerance);
+	});
+	const hoveredMarkerIds = $derived(new Set(hoveredMarkers.map((marker) => marker.id)));
+
+	function markerToneClass(kind: BroadcastProgressMarker['kind']): string {
+		if (kind === 'bookmark') return 'bg-amber-500';
+		if (kind === 'illustration') return 'bg-violet-500';
+		return 'bg-emerald-500';
+	}
+
+	function markerDotClass(kind: BroadcastProgressMarker['kind']): string {
+		if (kind === 'bookmark') return 'bg-amber-400';
+		if (kind === 'illustration') return 'bg-violet-400';
+		return 'bg-emerald-400';
+	}
+
+	function markerRevealed(marker: BroadcastProgressMarker): boolean {
+		return isBroadcastProgressMarkerRevealed(marker, safeProgramTime, spoilersHidden);
+	}
+
+	function markerLeft(marker: BroadcastProgressMarker): string {
+		return duration > 0
+			? `${Math.max(0, Math.min(100, (marker.programTimeSeconds / duration) * 100))}%`
+			: '0%';
+	}
 	const tooltipData = $derived.by(() => {
 		const run = hoverRun;
 		if (!run) return null;
@@ -76,23 +121,33 @@
 	$effect(() => {
 		if (barKey !== lastBarKey) {
 			lastBarKey = barKey;
+			const wasHovering = hoverTime !== null;
 			draftProgramTime = null;
 			dragging = false;
 			stopWindowListeners();
-			hoverTime = null;
-			hoverPointerX = 0;
 			tooltipWidth = 0;
+			onPreview?.(null);
+			if (wasHovering && rootEl) {
+				const rect = rootEl.getBoundingClientRect();
+				updateHoverFromClientX(rect.left + Math.min(hoverPointerX, rect.width));
+			} else {
+				hoverTime = null;
+			}
 		}
 	});
 
 	$effect(() => {
 		// Re-measure the tooltip whenever its content changes, so it can be clamped inside the bar.
 		const content = tooltipData;
+		const hovered = hoveredMarkers;
+		void safeProgramTime;
+		void spoilersHidden;
 		const el = tooltipEl;
 		if (!content || !el) {
 			tooltipWidth = 0;
 			return;
 		}
+		void hovered;
 		const width = el.getBoundingClientRect().width;
 		if (width !== tooltipWidth) tooltipWidth = width;
 	});
@@ -115,6 +170,23 @@
 	function handlePointerMove(event: PointerEvent) {
 		if (event.pointerType === 'touch' && !dragging) return;
 		updateHoverFromClientX(event.clientX);
+	}
+
+	function handlePointerEnter(event: PointerEvent) {
+		handlePointerMove(event);
+	}
+
+	function handleRangeInput(event: Event & { currentTarget: HTMLInputElement }) {
+		const next = Number(event.currentTarget.value);
+		draftProgramTime = next;
+		onPreview?.(next);
+	}
+
+	function commitRangeInput(event: Event & { currentTarget: HTMLInputElement }) {
+		const next = Number(event.currentTarget.value);
+		draftProgramTime = null;
+		onSeek?.(next);
+		onPreview?.(null);
 	}
 
 	function handlePointerLeave() {
@@ -187,9 +259,10 @@
 
 <div
 	bind:this={rootEl}
-	class={cn('relative flex h-4 w-full touch-none items-center select-none', className)}
+	class={cn('relative flex h-5 w-full touch-none items-center select-none', className)}
 	role="group"
 	aria-label={strings.broadcasts.programBarAria}
+	onpointerenter={handlePointerEnter}
 	onpointermove={handlePointerMove}
 	onpointerleave={handlePointerLeave}
 	onpointerdown={handlePointerDown}
@@ -209,6 +282,39 @@
 				style={`flex: ${Math.max(0.0001, run.programEndSeconds - run.programStartSeconds)} 1 0;`}
 			></div>
 		{/each}
+		{#if duration > 0 && markers.length > 0}
+			<div class="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
+				{#each markers as marker (marker.id)}
+					{@const hovered = hoveredMarkerIds.has(marker.id)}
+					{@const reached = marker.programTimeSeconds <= safeProgramTime + 0.05}
+					{@const revealed = markerRevealed(marker)}
+					{#if marker.endProgramTimeSeconds && marker.endProgramTimeSeconds > marker.programTimeSeconds}
+						<span
+							class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-amber-400/25"
+							style="left: {markerLeft(marker)}; width: {Math.max(
+								0,
+								((marker.endProgramTimeSeconds - marker.programTimeSeconds) / duration) * 100
+							)}%"
+						></span>
+					{/if}
+					<span
+						data-slot="broadcast-program-marker"
+						data-kind={marker.kind}
+						data-reached={reached ? 'true' : 'false'}
+						data-revealed={revealed ? 'true' : 'false'}
+						class={cn(
+							'pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_1px_var(--color-background)] transition-[height,width,opacity] duration-150',
+							markerToneClass(marker.kind),
+							hovered ? 'z-20 w-[3px]' : 'w-[2px]',
+							reached ? 'h-3 opacity-100' : 'h-2 opacity-65',
+							!revealed && marker.kind !== 'bookmark' ? 'opacity-50 saturate-50' : ''
+						)}
+						style="left: {markerLeft(marker)}"
+					></span>
+				{/each}
+			</div>
+		{/if}
+
 		{#if interactive}
 			<input
 				type="range"
@@ -219,12 +325,8 @@
 				value={Math.floor(displayedTime)}
 				aria-label={strings.broadcasts.programBarAria}
 				aria-valuetext={`${formatDuration(displayedTime)} / ${formatDuration(duration)}`}
-				oninput={(event) => (draftProgramTime = Number(event.currentTarget.value))}
-				onchange={(event) => {
-					const next = Number(event.currentTarget.value);
-					draftProgramTime = null;
-					onSeek?.(next);
-				}}
+				oninput={handleRangeInput}
+				onchange={commitRangeInput}
 			/>
 		{/if}
 	</div>
@@ -278,6 +380,44 @@
 					</span>
 				{/if}
 			</div>
+			{#if hoveredMarkers.length > 0}
+				<div class="mt-2 space-y-1.5 border-t border-border/60 pt-1.5">
+					{#each hoveredMarkers as marker (marker.id)}
+						{@const revealed = markerRevealed(marker)}
+						<div class="flex items-start gap-1.5">
+							<span
+								class={cn('mt-1 h-1.5 w-1.5 shrink-0 rounded-full', markerDotClass(marker.kind))}
+							></span>
+							<div class="min-w-0">
+								<p class="text-[10px] leading-tight font-semibold">
+									{broadcastProgressMarkerKindLabel(
+										marker.kind
+									)}{#if marker.endProgramTimeSeconds}{` · ${formatDuration(marker.programTimeSeconds)}–${formatDuration(marker.endProgramTimeSeconds)}`}{/if}
+								</p>
+								{#if revealed}
+									{#if marker.label}
+										<p class="mt-0.5 text-[11px] leading-snug break-words">
+											{marker.label}
+										</p>
+									{/if}
+									{#if marker.caption && marker.caption !== marker.label}
+										<p class="mt-0.5 text-[10px] leading-snug break-words text-muted-foreground">
+											{marker.caption}
+										</p>
+									{/if}
+								{:else}
+									<p class="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+										Спойлер — откроется при достижении таймкода
+									</p>
+								{/if}
+								<p class="mt-0.5 text-[10px] leading-snug break-words text-muted-foreground">
+									{marker.itemTitle}
+								</p>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	{/if}
 </div>

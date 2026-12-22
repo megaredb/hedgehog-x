@@ -9,9 +9,12 @@ import {
 	isBroadcastChatModerationAction
 } from '$lib/server/broadcast-access';
 import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
+import { listHostBookmarksForBroadcastItems } from '$lib/server/broadcast-bookmarks';
 import {
 	addBroadcastProgramItems,
 	canManageBroadcast,
+	getBroadcastIllustrations,
+	getBroadcastMoments,
 	listActiveBroadcastMutes,
 	loadBroadcastState,
 	loadPinnedBroadcastMessage,
@@ -254,11 +257,16 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	}
 
 	const updated = await loadBroadcastState(state.id);
-	const [pinnedMessage, mutedUsers] = await Promise.all([
+	const [pinnedMessage, mutedUsers, images, moments, hostBookmarksByItem] = await Promise.all([
 		updated
 			? loadPinnedBroadcastMessage(updated.id, updated.pinnedMessageId)
 			: Promise.resolve(null),
-		updated ? listActiveBroadcastMutes(updated.id, updated.endedAt) : Promise.resolve([])
+		updated ? listActiveBroadcastMutes(updated.id, updated.endedAt) : Promise.resolve([]),
+		updated ? getBroadcastIllustrations(updated.id, updated) : Promise.resolve([]),
+		updated ? getBroadcastMoments(updated.id, updated) : Promise.resolve([]),
+		updated && updated.hostUserId
+			? listHostBookmarksForBroadcastItems(updated)
+			: Promise.resolve({})
 	]);
 	return json(
 		{
@@ -266,6 +274,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			broadcast: updated,
 			pinnedMessage,
 			mutedUsers,
+			images,
+			moments,
+			hostBookmarksByItem,
 			...(deletedIds ? { deletedIds } : {})
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } }

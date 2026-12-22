@@ -11,6 +11,7 @@ import {
 	CHAT_PAGE_SIZE,
 	canManageBroadcast,
 	getBroadcastIllustrations,
+	getBroadcastMoments,
 	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
@@ -94,7 +95,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		myMute,
 		mutedUsers,
 		hostBookmarks,
-		hostBookmarksByItem
+		hostBookmarksByItem,
+		broadcastMoments
 	] = await Promise.all([
 		canReadChat
 			? listMessages(state.id, state.startedAt, undefined, currentUser?.id, CHAT_PAGE_SIZE + 1)
@@ -106,9 +108,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			: Promise.resolve(null),
 		canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([]),
 		canWatch && state.hostUserId ? listHostBookmarksForBroadcastItem(state) : Promise.resolve([]),
-		kind === 'published' && canWatch && state.hostUserId
-			? listHostBookmarksForBroadcastItems(state)
-			: Promise.resolve({})
+		canWatch && state.hostUserId ? listHostBookmarksForBroadcastItems(state) : Promise.resolve({}),
+		canRevealImages ? getBroadcastMoments(state.id, state) : Promise.resolve([])
 	]);
 
 	const hasMoreMessages = latestMessages.length > CHAT_PAGE_SIZE;
@@ -167,6 +168,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		listeners,
 		support,
 		images,
+		moments: broadcastMoments,
 		hostBookmarks,
 		hostBookmarksByItem,
 		serverNow: new Date(),

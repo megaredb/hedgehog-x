@@ -7,6 +7,7 @@ import {
 	canManageBroadcast,
 	canReplay,
 	getBroadcastIllustrations,
+	getBroadcastMoments,
 	getMyBroadcastMute,
 	hasBroadcastAccess,
 	isBroadcastChatOpen,
@@ -20,6 +21,7 @@ import {
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
+import { listHostBookmarksForBroadcastItems } from '$lib/server/broadcast-bookmarks';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -61,41 +63,52 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const canReadChat = chatOpen;
 	const mayManage = canManageBroadcast(currentUser, state);
 
-	const [listeners, participants, messages, images, pinnedMessage, myMute, deletedMessageIds] =
-		await Promise.all([
-			kind === 'live' || kind === 'scheduled'
-				? activeListenerCount(state.id, now)
-				: Promise.resolve(0),
-			kind === 'live' || kind === 'scheduled'
-				? activeBroadcastParticipants(state.id, now)
-				: kind === 'published'
-					? broadcastViewerParticipants(state.id)
-					: Promise.resolve([]),
-			canReadChat
-				? listMessages(
-						state.id,
-						state.startedAt,
-						afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
-						currentUser.id,
-						chatLimit,
-						undefined,
-						afterId,
-						undefined,
-						{ reactionsBefore: reactionCutoff ?? undefined }
-					)
+	const [
+		listeners,
+		participants,
+		messages,
+		images,
+		broadcastMoments,
+		hostBookmarksByItem,
+		pinnedMessage,
+		myMute,
+		deletedMessageIds
+	] = await Promise.all([
+		kind === 'live' || kind === 'scheduled'
+			? activeListenerCount(state.id, now)
+			: Promise.resolve(0),
+		kind === 'live' || kind === 'scheduled'
+			? activeBroadcastParticipants(state.id, now)
+			: kind === 'published'
+				? broadcastViewerParticipants(state.id)
 				: Promise.resolve([]),
-			canRevealImages ? getBroadcastIllustrations(state.id, state) : Promise.resolve([]),
-			replayProgramTime !== null
-				? loadPinnedBroadcastMessageAtProgramTime(
-						state.id,
-						state.startedAt,
-						state.pinnedMessageId,
-						replayProgramTime
-					)
-				: loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
-			getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
-			listDeletedMessageIds(state.id)
-		]);
+		canReadChat
+			? listMessages(
+					state.id,
+					state.startedAt,
+					afterDate && !Number.isNaN(afterDate.getTime()) ? afterDate : undefined,
+					currentUser.id,
+					chatLimit,
+					undefined,
+					afterId,
+					undefined,
+					{ reactionsBefore: reactionCutoff ?? undefined }
+				)
+			: Promise.resolve([]),
+		canRevealImages ? getBroadcastIllustrations(state.id, state) : Promise.resolve([]),
+		canRevealImages ? getBroadcastMoments(state.id, state) : Promise.resolve([]),
+		canWatch && state.hostUserId ? listHostBookmarksForBroadcastItems(state) : Promise.resolve({}),
+		replayProgramTime !== null
+			? loadPinnedBroadcastMessageAtProgramTime(
+					state.id,
+					state.startedAt,
+					state.pinnedMessageId,
+					replayProgramTime
+				)
+			: loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
+		getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
+		listDeletedMessageIds(state.id)
+	]);
 	const mutedUsers = mayManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
 	return json(
 		{
@@ -118,6 +131,8 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			myMute,
 			mutedUsers,
 			images,
+			moments: broadcastMoments,
+			hostBookmarksByItem,
 			chatOpen,
 			listeners,
 			participants,

@@ -322,6 +322,7 @@ export const strings = {
 		regularChapterTitle: 'Обычная глава, не трансляция',
 		badgeChapterUpper: 'ГЛАВА',
 		illustrationTitle: 'Иллюстрация',
+		momentFallback: 'Момент',
 		collapsePlayerAria: 'Свернуть плеер',
 		speedAria: (pct: number) => `Скорость ${pct}%`,
 		speedLabel: 'Скорость',
@@ -1232,7 +1233,8 @@ export const strings = {
 		allowedLinksHint: `Ссылки разрешены только на Telegram, Boosty, Discord или ${APP_NAME}.`,
 		showOnProgressBar: 'На полосе',
 		showBookmarksOnTimelineAria: 'Показывать закладки на полосе прогресса',
-		bookmarksPanelDesc: 'Ваши закладки к этой главе. Слушатели видят их на полосе прогресса.',
+		bookmarksPanelDesc:
+			'Ваши закладки ко всем главам программы. Слушатели видят их на полосе прогресса.',
 		jumpToBookmarkTitle: 'Перейти к закладке',
 		noNoteFallback: 'Без заметки',
 		shareTitle: 'Поделиться',

@@ -56,6 +56,11 @@
 							? 'blur-[5px]'
 							: ''}">{image.caption}</span
 					>{/if}
+				{#if image.itemTitle}
+					<span class="block truncate px-2 pb-1 text-[9px] text-muted-foreground">
+						{image.itemTitle}
+					</span>
+				{/if}
 			</button>
 		{/each}
 	</div>

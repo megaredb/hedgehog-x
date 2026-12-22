@@ -48,7 +48,20 @@
 						? 'scale-105 blur-xl'
 						: ''}"
 					loading="lazy"
-				/></button
+				/>
+				<span class="block px-2 py-1">
+					{#if image.caption}
+						<span
+							class="block truncate text-[10px] text-muted-foreground {timingIllustrations &&
+							!isRevealed(image)
+								? 'blur-[5px]'
+								: ''}">{image.caption}</span
+						>
+					{/if}
+					{#if image.itemTitle}
+						<span class="block truncate text-[9px] text-muted-foreground">{image.itemTitle}</span>
+					{/if}
+				</span></button
 			>
 		{/each}
 	</div>

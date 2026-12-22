@@ -20,6 +20,7 @@ export interface BroadcastIllustration {
 	key: string;
 	itemId: string | null;
 	itemIndex: number | null;
+	itemTitle?: string;
 	chapterId: string | null;
 	versionId: string | null;
 	imageUrl: string;
@@ -81,6 +82,7 @@ export function buildBroadcastIllustration(
 		key: broadcastIllustrationKey(itemId, versionId, moment.id, options.ordinal ?? 0),
 		itemId,
 		itemIndex,
+		itemTitle: item.title,
 		chapterId: item.chapterId,
 		versionId,
 		imageUrl: moment.imageUrl,

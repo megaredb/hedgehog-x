@@ -23,6 +23,8 @@
 	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
 	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
 	import { bookmarkMatchesBroadcastItem } from '$lib/broadcasts/bookmarks';
+	import type { BroadcastProgressMarker } from '$lib/broadcasts/progress-markers';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import { broadcastProgramBarTime, readBroadcastProgramBar } from '$lib/broadcasts/program-bar';
 	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
 	import BroadcastReplayPausePrompt from '$lib/components/broadcasts/BroadcastReplayPausePrompt.svelte';
@@ -72,6 +74,15 @@
 	);
 	const programBar = $derived(readBroadcastProgramBar(audioStore.currentTrack));
 	const hasProgramBar = $derived(Boolean(programBar));
+	const programMarkers = $derived.by<BroadcastProgressMarker[]>(() => {
+		const raw = audioStore.currentTrack?.broadcastProgressMarkers;
+		return Array.isArray(raw) ? (raw as BroadcastProgressMarker[]) : [];
+	});
+	const broadcastProgramMoments = $derived.by<BroadcastProgramMoment[]>(() => {
+		const raw = audioStore.currentTrack?.broadcastProgramMoments;
+		return Array.isArray(raw) ? (raw as BroadcastProgramMoment[]) : [];
+	});
+	const isCommunityBroadcast = $derived(audioStore.currentTrack?.broadcastIsCommunity === true);
 	const programTime = $derived.by(() => {
 		const bar = programBar;
 		const track = audioStore.currentTrack;
@@ -112,6 +123,20 @@
 	function toggleTimeDisplay() {
 		if (!hasProgramBar) return;
 		showChapterTime = !showChapterTime;
+	}
+
+	function handleProgramBarPreview(programSeconds: number | null) {
+		const bar = programBar;
+		if (!bar) return;
+		window.dispatchEvent(
+			new CustomEvent('broadcast:program-preview', {
+				detail: {
+					broadcastId: bar.broadcastId,
+					mode: bar.mode,
+					programTimeSeconds: programSeconds
+				}
+			})
+		);
 	}
 
 	function handleProgramBarSeek(programSeconds: number) {
@@ -253,12 +278,17 @@
 	type ScheduledArtwork = { id?: string; imageUrl: string; showAtSeconds: number };
 	type ChapterMomentItem = {
 		id: string;
+		key?: string;
 		chapterId: string;
 		versionId: string;
 		title: string;
 		timestampSeconds: number;
+		programTimeSeconds?: number;
+		itemId?: string;
+		itemTitle?: string;
 		illustrationId?: string | null;
 		imageUrl?: string | null;
+		caption?: string | null;
 	};
 	let fetchedArtworks = $state<ScheduledArtwork[]>([]);
 	let fetchedMoments = $state<ChapterMomentItem[]>([]);
@@ -383,7 +413,29 @@
 		]
 	);
 
+	const broadcastMomentItems = $derived.by<ChapterMomentItem[]>(() =>
+		broadcastProgramMoments
+			.map((moment) => ({
+				id: moment.id,
+				key: moment.key,
+				chapterId: moment.chapterId,
+				versionId: moment.versionId,
+				title: moment.title,
+				timestampSeconds: moment.showAtSeconds,
+				programTimeSeconds: moment.programTimeSeconds,
+				itemId: moment.itemId,
+				itemTitle: moment.itemTitle,
+				illustrationId: moment.illustrationId,
+				imageUrl: moment.imageUrl,
+				caption: moment.caption
+			}))
+			.sort(
+				(a, b) =>
+					(a.programTimeSeconds ?? 0) - (b.programTimeSeconds ?? 0) || a.id.localeCompare(b.id)
+			)
+	);
 	const activeChapterMoments = $derived.by<ChapterMomentItem[]>(() => {
+		if (isBroadcast) return broadcastMomentItems;
 		const chapterId = currentChapterId;
 		const versionId = currentVersionId;
 		if (!chapterId) return [];
@@ -399,23 +451,31 @@
 				: rows.filter((m) => (m.versionId ?? 'default') === 'default');
 		return [...picked].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 	});
+	const hasMomentPanelContent = $derived(activeChapterMoments.length > 0 || isCommunityBroadcast);
+	const momentsPanelTitle = $derived(isBroadcast ? 'Моменты эфира' : 'Моменты главы');
 
 	const replayTrackMeta = $derived(readBroadcastReplayTrackMeta(audioStore.currentTrack));
 	const isChapterCompletedForMoments = $derived(
 		replayTrackMeta ? false : Boolean(activeProgressQuery.data?.isCompleted)
 	);
 	const reachedMomentSeconds = $derived(
-		replayTrackMeta
-			? audioStore.currentTime
-			: Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
+		isBroadcast
+			? programTime
+			: replayTrackMeta
+				? audioStore.currentTime
+				: Math.max(audioStore.currentTime, activeProgressQuery.data?.progressSeconds ?? 0)
 	);
 
 	const currentChapterMoment = $derived.by<ChapterMomentItem | null>(() => {
 		if (!activeChapterMoments.length) return null;
-		const time = audioStore.currentTime;
+		const time = isBroadcast ? programTime : audioStore.currentTime;
 		let current: ChapterMomentItem | null = null;
 		for (const moment of activeChapterMoments) {
-			if (moment.timestampSeconds <= time) {
+			const momentTime =
+				isBroadcast && moment.programTimeSeconds !== undefined
+					? moment.programTimeSeconds
+					: moment.timestampSeconds;
+			if (momentTime <= time) {
 				current = moment;
 			} else {
 				break;
@@ -460,11 +520,30 @@
 
 	function isMomentLocked(moment: ChapterMomentItem): boolean {
 		return isMomentSpoilerLocked({
-			timestampSeconds: moment.timestampSeconds,
+			timestampSeconds:
+				isBroadcast && moment.programTimeSeconds !== undefined
+					? moment.programTimeSeconds
+					: moment.timestampSeconds,
 			reachedSeconds: reachedMomentSeconds,
 			showAllSpoilers: showSpoilerMoments,
 			isChapterCompleted: isChapterCompletedForMoments
 		});
+	}
+
+	function momentDisplaySeconds(moment: ChapterMomentItem): number {
+		return isBroadcast && moment.programTimeSeconds !== undefined
+			? moment.programTimeSeconds
+			: moment.timestampSeconds;
+	}
+
+	function seekToMoment(moment: ChapterMomentItem) {
+		if (isBroadcast && moment.programTimeSeconds !== undefined) {
+			handleProgramBarSeek(moment.programTimeSeconds);
+			if (!isLiveBroadcast && !audioStore.isPlaying) audioStore.play();
+			return;
+		}
+		audioStore.seek(moment.timestampSeconds);
+		if (!audioStore.isPlaying) audioStore.play();
 	}
 
 	let isBookmarkModalOpen = $state(false);
@@ -814,7 +893,10 @@
 				<BroadcastProgramSeekBar
 					bar={programBar}
 					{programTime}
+					markers={programMarkers}
+					spoilersHidden={!showSpoilerMoments}
 					onSeek={handleProgramBarSeek}
+					onPreview={handleProgramBarPreview}
 					class="relative z-80 max-md:pointer-events-none"
 				/>
 			</div>
@@ -893,7 +975,7 @@
 							{strings.player.addBookmark}
 						</Tooltip.Content>
 					</Tooltip.Root>
-					{#if activeChapterMoments.length > 0}
+					{#if hasMomentPanelContent}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -904,7 +986,7 @@
 										size="icon"
 										class="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
 										onclick={() => (isMomentsPanelOpen = !isMomentsPanelOpen)}
-										aria-label={`Моменты главы (${activeChapterMoments.length})`}
+										aria-label={`${momentsPanelTitle} (${activeChapterMoments.length})`}
 										aria-expanded={isMomentsPanelOpen}
 									>
 										<ListMusic class="h-4 w-4" />
@@ -912,11 +994,11 @@
 								{/snippet}
 							</Tooltip.Trigger>
 							<Tooltip.Content sideOffset={6} class="z-110">
-								Моменты главы ({activeChapterMoments.length})
+								{momentsPanelTitle} ({activeChapterMoments.length})
 							</Tooltip.Content>
 						</Tooltip.Root>
 					{/if}
-					{#if canSubmitTimecodes && !isBroadcast}
+					{#if canSubmitTimecodes}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -1050,7 +1132,7 @@
 							</Button>
 
 							<div class="min-w-0 text-center">
-								{#if isMomentsPanelOpen && activeChapterMoments.length > 0}
+								{#if isMomentsPanelOpen && hasMomentPanelContent}
 									<Drawer.Title class="truncate text-sm font-semibold">
 										{audioStore.currentTrack?.title ?? strings.player.chapterFallback}
 									</Drawer.Title>
@@ -1100,7 +1182,7 @@
 							</div>
 
 							<div class="flex items-center justify-end">
-								{#if canSubmitTimecodes && !isBroadcast}
+								{#if canSubmitTimecodes}
 									<Button
 										type="button"
 										variant="ghost"
@@ -1123,11 +1205,11 @@
 							<div
 								class="flex min-h-0 flex-1 flex-col justify-center py-2 max-lg:landscape:h-full max-lg:landscape:py-1"
 							>
-								{#if isMomentsPanelOpen && activeChapterMoments.length > 0}
+								{#if isMomentsPanelOpen && hasMomentPanelContent}
 									<div
 										class="flex min-h-0 flex-1 flex-col rounded-2xl border border-border/60 bg-muted/30 p-3 backdrop-blur-sm"
 										role="region"
-										aria-label="Моменты главы"
+										aria-label={momentsPanelTitle}
 									>
 										{@render momentsPanelContent('min-h-0 flex-1')}
 									</div>
@@ -1181,7 +1263,7 @@
 													{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 												{/if}
 											</p>
-											{#if activeChapterMoments.length > 0}
+											{#if hasMomentPanelContent}
 												{@const activeMomentUnlocked =
 													currentChapterMoment && !isMomentLocked(currentChapterMoment)
 														? currentChapterMoment
@@ -1199,7 +1281,7 @@
 														<span class="truncate">
 															{activeMomentUnlocked
 																? activeMomentUnlocked.title
-																: `Моменты главы (${activeChapterMoments.length})`}
+																: `${momentsPanelTitle} (${activeChapterMoments.length})`}
 														</span>
 													</button>
 												</div>
@@ -1251,6 +1333,9 @@
 											<BroadcastProgramSeekBar
 												bar={programBar}
 												{programTime}
+												markers={programMarkers}
+												spoilersHidden={!showSpoilerMoments}
+												onPreview={handleProgramBarPreview}
 												onSeek={handleProgramBarSeek}
 												class="w-full"
 											/>
@@ -1383,7 +1468,7 @@
 											/>
 										{/if}
 
-										{#if activeChapterMoments.length > 0}
+										{#if hasMomentPanelContent}
 											<Button
 												type="button"
 												variant="ghost"
@@ -1398,7 +1483,7 @@
 													isMomentsPanelOpen = !isMomentsPanelOpen;
 													isSpeedMenuOpen = false;
 												}}
-												aria-label="Моменты главы"
+												aria-label={momentsPanelTitle}
 												aria-expanded={isMomentsPanelOpen}
 											>
 												<ListMusic class="h-4 w-4 shrink-0" />
@@ -1437,7 +1522,7 @@
 
 	{#snippet momentsPanelContent(listClass: string)}
 		<div class="mb-2 flex shrink-0 items-center justify-between gap-2">
-			<p class="text-xs font-semibold">Моменты главы ({activeChapterMoments.length})</p>
+			<p class="text-xs font-semibold">{momentsPanelTitle} ({activeChapterMoments.length})</p>
 			<div class="flex items-center gap-1.5">
 				<button
 					type="button"
@@ -1461,9 +1546,17 @@
 			class="{listClass} space-y-1.5 overflow-y-auto overscroll-contain pr-1"
 			data-vaul-no-drag=""
 		>
-			{#each activeChapterMoments as moment (moment.id)}
+			{#if activeChapterMoments.length === 0}
+				<li
+					class="rounded-xl border border-border/40 px-3 py-4 text-center text-[11px] text-muted-foreground"
+				>
+					Моментов пока нет
+				</li>
+			{/if}
+			{#each activeChapterMoments as moment (moment.key || moment.id)}
 				{@const locked = isMomentLocked(moment)}
-				{@const isCurrent = currentChapterMoment?.id === moment.id}
+				{@const isCurrent =
+					(currentChapterMoment?.key ?? currentChapterMoment?.id) === (moment.key ?? moment.id)}
 				{@const canSeek = !isLiveBroadcast || isBroadcastHost}
 				<li>
 					<button
@@ -1480,12 +1573,11 @@
 						)}
 						onclick={() => {
 							if (!canSeek) return;
-							audioStore.seek(moment.timestampSeconds);
-							if (!audioStore.isPlaying) audioStore.play();
+							seekToMoment(moment);
 						}}
 					>
 						<span class="shrink-0 font-mono text-[11px] font-medium text-primary tabular-nums">
-							{formatDuration(moment.timestampSeconds)}
+							{formatDuration(momentDisplaySeconds(moment))}
 						</span>
 						{#if locked}
 							<span class="flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">
@@ -1493,7 +1585,12 @@
 								<span class="truncate">Спойлер</span>
 							</span>
 						{:else}
-							<span class="min-w-0 flex-1 truncate font-medium">{moment.title}</span>
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="truncate font-medium">{moment.title}</span>
+								{#if isBroadcast && moment.itemTitle}
+									<span class="truncate text-[10px] text-muted-foreground">{moment.itemTitle}</span>
+								{/if}
+							</span>
 						{/if}
 						{#if moment.illustrationId}
 							<span class="h-2 w-2 shrink-0 rounded-full bg-violet-500" title="Иллюстрация"></span>
@@ -1504,14 +1601,14 @@
 		</ul>
 	{/snippet}
 
-	{#if !isDrawerOpen && isMomentsPanelOpen && activeChapterMoments.length > 0}
+	{#if !isDrawerOpen && isMomentsPanelOpen && hasMomentPanelContent}
 		<div
 			class="fixed right-3 z-95 hidden w-[min(92vw,360px)] rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur transition-[bottom] duration-200 md:block {audioStore.undoSeekAvailable &&
 			audioStore.lastSeekFrom !== null
 				? 'bottom-[calc(8.5rem+env(safe-area-inset-bottom))]'
 				: 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'}"
 			role="region"
-			aria-label="Моменты главы"
+			aria-label={momentsPanelTitle}
 		>
 			{@render momentsPanelContent('max-h-60')}
 		</div>
@@ -1567,7 +1664,7 @@
 	}}
 />
 
-{#if canSubmitTimecodes && audioStore.currentTrack && !isBroadcast}
+{#if canSubmitTimecodes && audioStore.currentTrack}
 	<MomentSubmissionModal
 		bind:open={isSubmitMomentModalOpen}
 		chapterId={String(audioStore.currentTrack.id ?? '')}

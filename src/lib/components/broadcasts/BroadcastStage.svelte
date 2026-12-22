@@ -99,6 +99,20 @@
 							? 'scale-105 blur-2xl'
 							: ''}"
 					/>
+					{#if previewImage.caption || previewImage.itemTitle}
+						<span
+							class="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-2xl bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pt-10 pb-3 text-left text-white"
+						>
+							{#if previewImage.caption && (!timingIllustrations || isRevealed(previewImage))}
+								<span class="block text-xs leading-snug">{previewImage.caption}</span>
+							{/if}
+							{#if previewImage.itemTitle}
+								<span class="mt-0.5 block text-[10px] leading-snug text-white/75">
+									{previewImage.itemTitle}
+								</span>
+							{/if}
+						</span>
+					{/if}
 					{#if canZoom}<span
 							class="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"
 							><span
