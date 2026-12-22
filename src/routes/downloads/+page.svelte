@@ -13,6 +13,12 @@
 	import { Empty } from '$lib/components/ui/empty';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import BroadcastReplayOfflinePanel from '$lib/components/broadcasts/BroadcastReplayOfflinePanel.svelte';
+	import {
+		cacheBroadcastReplayPageForOffline,
+		fetchBroadcastReplaySnapshot
+	} from '$lib/client/downloads/broadcastReplayService';
+	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
 	import { resolve } from '$app/paths';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -52,6 +58,103 @@
 		() => [],
 		() => []
 	);
+	const broadcastReplaysQuery = useDexie(
+		() => db.broadcastReplays.toArray(),
+		() => [],
+		() => []
+	);
+	const broadcastReplaysMap = $derived(
+		new SvelteMap(broadcastReplaysQuery.data.map((snapshot) => [snapshot.broadcastId, snapshot]))
+	);
+	const replayDownloads = $derived(manager.replayDownloads);
+	let replayBusyId = $state<string | null>(null);
+	const replayErrors = $state<Record<string, string>>({});
+	function replayErrorMessage(err: unknown, fallback: string): string {
+		if (err instanceof Error) {
+			const message = err.message.trim();
+			if (
+				message &&
+				!/failed to fetch|networkerror|network request failed|load failed/i.test(message)
+			) {
+				return message;
+			}
+		}
+		return fallback;
+	}
+	async function updateReplayOffline(download: OfflineDownload) {
+		const broadcastId = download.broadcastId;
+		if (!broadcastId || replayBusyId) return;
+		replayBusyId = broadcastId;
+		replayErrors[broadcastId] = '';
+		try {
+			const snapshot = await fetchBroadcastReplaySnapshot(broadcastId);
+			await manager.enqueueBroadcastReplayDownload(snapshot);
+			await cacheBroadcastReplayPageForOffline(broadcastId);
+		} catch (err) {
+			replayErrors[broadcastId] = replayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineDownloadFailed
+			);
+		} finally {
+			replayBusyId = null;
+		}
+	}
+	async function resumeReplayOffline(download: OfflineDownload) {
+		const broadcastId = download.broadcastId;
+		if (!broadcastId) return;
+		replayErrors[broadcastId] = '';
+		try {
+			await manager.retryBroadcastReplayDownload(broadcastId);
+		} catch (err) {
+			replayErrors[broadcastId] = replayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineResumeFailed
+			);
+		}
+	}
+	async function cancelReplayOffline(download: OfflineDownload) {
+		const broadcastId = download.broadcastId;
+		if (!broadcastId) return;
+		try {
+			await manager.cancelBroadcastReplayDownload(broadcastId);
+		} catch (err) {
+			replayErrors[broadcastId] = replayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineResumeFailed
+			);
+		}
+	}
+	async function deleteReplayOffline(download: OfflineDownload) {
+		const broadcastId = download.broadcastId;
+		if (!broadcastId || replayBusyId) return;
+		replayBusyId = broadcastId;
+		try {
+			await manager.deleteBroadcastReplayDownload(broadcastId);
+			replayErrors[broadcastId] = '';
+		} catch (err) {
+			replayErrors[broadcastId] = replayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineDeleteFailed
+			);
+		} finally {
+			replayBusyId = null;
+		}
+	}
+	function replayOfflineUi(download: OfflineDownload): BroadcastReplayOfflineUi {
+		const broadcastId = download.broadcastId ?? '';
+		return {
+			snapshot: broadcastReplaysMap.get(broadcastId) ?? null,
+			download,
+			progress: manager.getProgress(download.chapterId),
+			error: replayErrors[broadcastId] ?? '',
+			busy: replayBusyId === broadcastId,
+			onDownload: () => updateReplayOffline(download),
+			onUpdate: () => updateReplayOffline(download),
+			onResume: () => resumeReplayOffline(download),
+			onCancel: () => cancelReplayOffline(download),
+			onDelete: () => deleteReplayOffline(download)
+		};
+	}
 	const broadcastChatChapterIds = $derived(
 		new Set(broadcastChatsQuery.data.map((chat) => chat.chapterId))
 	);
@@ -131,7 +234,12 @@
 	}
 
 	const totalSavedBytes = $derived(
-		downloadedGroups.reduce((sum, group) => sum + groupTotalBytes(group.items), 0)
+		downloadedGroups.reduce((sum, group) => sum + groupTotalBytes(group.items), 0) +
+			replayDownloads.reduce(
+				(sum, download) =>
+					sum + (download.totalBytes || manager.getProgress(download.chapterId).totalBytes || 0),
+				0
+			)
 	);
 
 	let downloadedPage = $state(1);
@@ -394,6 +502,29 @@
 					{/each}
 				</Accordion.Root>
 			{/if}
+		</section>
+	{/if}
+
+	<!-- Offline broadcast replays -->
+	{#if replayDownloads.length > 0}
+		<section class="mb-10">
+			<div class="mb-4 flex items-center gap-2">
+				<Radio class="h-5 w-5 text-primary" />
+				<h2 class="text-xl font-semibold">{strings.broadcasts.replayOfflineHeading}</h2>
+			</div>
+			<div class="grid gap-3">
+				{#each replayDownloads as download (download.chapterId)}
+					<div class="rounded-xl border bg-card p-3 shadow-sm">
+						<a
+							href={`/broadcasts/${download.broadcastId ?? ''}`}
+							class="inline-block max-w-full truncate text-base font-semibold text-foreground hover:text-primary hover:underline"
+						>
+							{download.title ?? strings.broadcasts.replayOfflineHeading}
+						</a>
+						<BroadcastReplayOfflinePanel kind="published" offline={replayOfflineUi(download)} />
+					</div>
+				{/each}
+			</div>
 		</section>
 	{/if}
 

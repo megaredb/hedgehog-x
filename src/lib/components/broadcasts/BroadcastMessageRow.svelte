@@ -31,24 +31,18 @@
 		type ChatMessageTimingSegment
 	} from '$lib/broadcasts/chat-view';
 	import { formatDuration } from '$lib/utils/time';
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 
 	type Message = BroadcastChatRowMessage;
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
 
 	interface Props {
 		message: Message;
 		kind: string;
 		currentUserId: string | null;
 		mentionPattern: RegExp | null;
-		images: Image[];
+		images: BroadcastIllustration[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		startedAt?: Date | string | null;
 		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
@@ -81,7 +75,7 @@
 		mentionPattern,
 		images,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
 		startedAt = null,
 		replaySegments = null,
 		highlightedMessageId,
@@ -156,7 +150,7 @@
 		Boolean(
 			timingIllustrations &&
 			message.userId !== currentUserId &&
-			taggedImages.some((image) => image.showAtSeconds > pageTimelineTime)
+			taggedImages.some((image) => !isRevealed(image))
 		)
 	);
 	const bodySegments = $derived(splitMentions(bodyText ?? '', mentionPattern));
@@ -346,7 +340,7 @@
 							? 'flex'
 							: 'grid max-w-[min(100%,300px)] grid-cols-2 gap-1.5'}"
 					>
-						{#each taggedImages as tagged (tagged.id)}
+						{#each taggedImages as tagged (tagged.key || tagged.id)}
 							<button
 								type="button"
 								disabled={taggedSpoiler}

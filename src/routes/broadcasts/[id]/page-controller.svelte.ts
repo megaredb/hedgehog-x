@@ -11,11 +11,34 @@ import { audioVersionKey, normalizeVersionId } from '$lib/audio-version';
 import { db } from '$lib/client/db';
 import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 import { saveBroadcastChat } from '$lib/client/broadcast-chat';
+import { forceOffline } from '$lib/client/force-offline.svelte';
+import {
+	broadcastReplayDownloadKey,
+	restoreBroadcastReplayMessages,
+	restoreBroadcastReplayState,
+	type BroadcastReplaySnapshot
+} from '$lib/broadcasts/replay-snapshot';
+import {
+	cacheBroadcastReplayPageForOffline,
+	fetchBroadcastReplaySnapshot
+} from '$lib/client/downloads/broadcastReplayService';
+import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
 import { bookmarkService } from '$lib/client/services/bookmarkService';
 import { shareBookmarkClip } from '$lib/client/services/clipShare';
 import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
 import { replayResumeOffset } from '$lib/client/broadcast-player';
 import { resolveClipRangeForBookmark } from '$lib/clips/domain';
+import {
+	filterBookmarksForBroadcastItem,
+	type BroadcastBookmarkItemScope
+} from '$lib/broadcasts/bookmarks';
+import {
+	filterBroadcastIllustrationsForItem,
+	isBroadcastIllustrationForCurrentItem,
+	isBroadcastIllustrationRevealed,
+	type BroadcastIllustration,
+	type BroadcastIllustrationTimingContext
+} from '$lib/broadcasts/illustrations';
 import type {
 	BookmarkEditorTarget,
 	BookmarkSavePayload
@@ -81,6 +104,9 @@ export function useBroadcastPage(getData: () => PageData) {
 		() => broadcast.chapterId
 	);
 	let liveHostBookmarks = $state(untrack(() => getData().hostBookmarks ?? []));
+	const replayHostBookmarksByItem = $state<Record<string, PageData['hostBookmarks']>>(
+		untrack(() => getData().hostBookmarksByItem ?? {})
+	);
 	let showBroadcastBookmarks = $state(true);
 	let bookmarksFetchedAt = 0;
 	let sharedClips = $state<Record<string, { id: string; isPublic: boolean }>>({});
@@ -193,9 +219,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	let mentionTags = $state<string[]>([]);
 	let inputMirrorEl = $state<HTMLDivElement | null>(null);
 	let selectedIllustrationIds = $state<string[]>([]);
-	let pendingIllustrations = $state<
-		Array<{ id: string; imageUrl: string; caption: string | null; showAtSeconds: number }>
-	>([]);
+	let pendingIllustrations = $state<BroadcastIllustration[]>([]);
 	function updateTabQuery(name: 'tab' | 'ltab', value: string) {
 		if (typeof window === 'undefined') return;
 		const url = new URL(page.url);
@@ -334,9 +358,26 @@ export function useBroadcastPage(getData: () => PageData) {
 	let chatNotice = $state('');
 	let chatNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 	let savedChatForDownload = false;
+	let offlineReplayActive = $state(false);
+	let replayOfflineError = $state('');
+	let replayOfflineBusy = $state(false);
 	const downloads = useDownloads();
 	const downloadKey = $derived(
 		audioVersionKey(broadcast.chapterId, broadcast.versionId || 'default')
+	);
+	const replaySnapshotQuery = useDexie(
+		() => db.broadcastReplays.get(broadcast.id),
+		() => undefined,
+		() => broadcast.id
+	);
+	const replaySnapshot = $derived(replaySnapshotQuery.data ?? null);
+	const replayDownload = $derived(
+		downloads.replayDownloads.find((item) => item.broadcastId === broadcast.id) ?? null
+	);
+	const replayDownloadProgress = $derived(
+		replayDownload
+			? downloads.getProgress(replayDownload.chapterId)
+			: { percentage: 0, downloadedBytes: 0, totalBytes: 0 }
 	);
 
 	const filteredParticipants = $derived(
@@ -407,7 +448,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		broadcast.chatEnabled &&
 			(kind === 'live' ||
 				(kind === 'scheduled' && timeUntilStart <= CHAT_EARLY_OPEN_MS) ||
-				(kind === 'published' && data.canWatch && replayChatOpen))
+				(kind === 'published' && (data.canWatch || offlineReplayActive) && replayChatOpen))
 	);
 	const scheduledAtLabel = $derived(
 		formatLocalDateTime(broadcast.scheduledStartAt, {
@@ -472,10 +513,33 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (resolution.status === 'segment') return resolution.segment.itemId;
 		return replayTimeline.segments.at(-1)?.itemId ?? broadcast.currentItemId;
 	});
+	const currentBookmarkScope = $derived.by<BroadcastBookmarkItemScope>(() => {
+		const item =
+			broadcast.items.find((candidate) => candidate.id === currentProgramItemId) ??
+			broadcast.items.find((candidate) => candidate.id === broadcast.currentItemId) ??
+			null;
+		return {
+			itemId: currentProgramItemId ?? item?.id ?? null,
+			chapterId: item?.chapterId ?? broadcast.chapterId,
+			versionId: normalizeVersionId(item?.versionId ?? broadcast.versionId)
+		};
+	});
 	const canZoom = $derived(isCurrentBroadcast && audioStore.isPlaying);
-	const displayedBookmarks = $derived(
-		isHost ? (broadcastBookmarksQuery.data ?? []) : liveHostBookmarks
-	);
+	const displayedBookmarks = $derived.by(() => {
+		if (isHost) {
+			if (kind === 'published') {
+				const rows =
+					replayHostBookmarksByItem[currentBookmarkScope.itemId ?? broadcast.currentItemId ?? ''] ??
+					[];
+				return filterBookmarksForBroadcastItem(rows, currentBookmarkScope);
+			}
+			return filterBookmarksForBroadcastItem(
+				broadcastBookmarksQuery.data ?? [],
+				currentBookmarkScope
+			);
+		}
+		return filterBookmarksForBroadcastItem(liveHostBookmarks, currentBookmarkScope);
+	});
 
 	$effect(() => {
 		const visible = isHost ? showBroadcastBookmarks : true;
@@ -491,11 +555,35 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (trackFlag) selectedImageId = null;
 		}
 	});
-	const forcedImage = $derived(
-		broadcast.activeIllustrationId
-			? (data.images.find((image) => image.id === broadcast.activeIllustrationId) ?? null)
-			: null
-	);
+	const illustrationTimingContext = $derived.by<BroadcastIllustrationTimingContext>(() => {
+		const currentItem =
+			broadcast.items.find((item) => item.id === currentProgramItemId) ??
+			broadcast.items.find((item) => item.id === broadcast.currentItemId) ??
+			null;
+		return {
+			kind,
+			currentItemId: currentProgramItemId,
+			currentChapterId: currentItem?.chapterId ?? broadcast.chapterId,
+			currentVersionId: normalizeVersionId(currentItem?.versionId ?? broadcast.versionId),
+			localTimeSeconds: Math.max(0, pageTimelineTime),
+			programTimeSeconds: pageTimelineTime,
+			items: broadcast.items,
+			replayTimeline: kind === 'published' ? replayTimeline : null
+		};
+	});
+	const forcedImage = $derived.by(() => {
+		const id = broadcast.activeIllustrationId;
+		if (!id) return null;
+		const matches = data.images.filter((image) => image.id === id);
+		return (
+			matches.find(
+				(image) =>
+					!image.isCover && isBroadcastIllustrationForCurrentItem(image, illustrationTimingContext)
+			) ??
+			matches[0] ??
+			null
+		);
+	});
 
 	let listenerWasPlaying = false;
 	$effect(() => {
@@ -505,11 +593,19 @@ export function useBroadcastPage(getData: () => PageData) {
 		}
 		listenerWasPlaying = playing;
 	});
-	const currentImage = $derived(
-		timingIllustrations
-			? [...data.images].reverse().find((image) => image.showAtSeconds <= pageTimelineTime)
-			: null
-	);
+	const currentImage = $derived.by(() => {
+		if (!timingIllustrations) return null;
+		return (
+			data.images
+				.filter(
+					(image) =>
+						isBroadcastIllustrationForCurrentItem(image, illustrationTimingContext) &&
+						isBroadcastIllustrationRevealed(image, illustrationTimingContext)
+				)
+				.sort((a, b) => a.showAtSeconds - b.showAtSeconds)
+				.at(-1) ?? null
+		);
+	});
 	const visibleMessages = $derived(
 		kind !== 'published' || !chatByRecording
 			? messages
@@ -523,9 +619,14 @@ export function useBroadcastPage(getData: () => PageData) {
 			: null;
 	});
 	let selectedImageId = $state<string | null>(null);
+	function illustrationUiKey(image: BroadcastIllustration): string {
+		return image.key || image.id;
+	}
 	const previewImage = $derived.by(() => {
 		if (selectedImageId) {
-			return data.images.find((image) => image.id === selectedImageId) ?? currentImage;
+			return (
+				data.images.find((image) => illustrationUiKey(image) === selectedImageId) ?? currentImage
+			);
 		}
 		return currentImage ?? data.images[0] ?? null;
 	});
@@ -550,8 +651,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		isLightboxOpen = true;
 	}
 
-	function isIllustrationRevealed(image: { showAtSeconds: number }) {
-		return !timingIllustrations || image.showAtSeconds <= pageTimelineTime;
+	function isIllustrationRevealed(image: BroadcastIllustration) {
+		return (
+			!timingIllustrations || isBroadcastIllustrationRevealed(image, illustrationTimingContext)
+		);
 	}
 
 	function selectImage(id: string) {
@@ -572,6 +675,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (
 			kind !== 'published' ||
 			savedChatForDownload ||
+			replayDownload ||
 			!downloads.isDownloaded(downloadKey) ||
 			messages.length === 0
 		)
@@ -587,6 +691,136 @@ export function useBroadcastPage(getData: () => PageData) {
 			href: '/broadcasts/' + broadcast.id,
 			messages
 		});
+	});
+
+	function applyOfflineReplaySnapshot(snapshot: BroadcastReplaySnapshot) {
+		broadcast = restoreBroadcastReplayState(snapshot);
+		kind = 'published';
+		messages = restoreBroadcastReplayMessages(snapshot).map((message) => ({
+			...message,
+			reactions: { ...(message.reactions ?? {}) },
+			myReaction: message.myReaction ?? null,
+			taggedIllustrationIds: message.taggedIllustrationIds ?? []
+		})) as unknown as ChatMessage[];
+		pinnedMessage = snapshot.pinnedMessage ?? null;
+		hasMoreMessages = false;
+		replayCompleted = false;
+		offlineReplayActive = true;
+		savedChatForDownload = true;
+	}
+
+	function isOfflineLike(): boolean {
+		return typeof navigator !== 'undefined' && (!navigator.onLine || forceOffline.enabled);
+	}
+
+	async function activateOfflineReplaySnapshotIfNeeded(force = false) {
+		if (kind !== 'published' || (!force && !isOfflineLike())) return;
+		const broadcastId = broadcast.id;
+		try {
+			const [snapshot, download] = await Promise.all([
+				db.broadcastReplays.get(broadcastId),
+				db.downloads.get(broadcastReplayDownloadKey(broadcastId))
+			]);
+			if (broadcast.id !== broadcastId || kind !== 'published') return;
+			if (!snapshot) return;
+			if (download?.kind === 'broadcast-replay' && download.status !== 'downloaded') return;
+			applyOfflineReplaySnapshot(snapshot);
+		} catch {
+			// Keep the currently rendered state; the snapshot is best-effort.
+		}
+	}
+
+	function offlineReplayErrorMessage(err: unknown, fallback: string): string {
+		if (err instanceof Error) {
+			const message = err.message.trim();
+			if (
+				message &&
+				!/failed to fetch|networkerror|network request failed|load failed/i.test(message)
+			) {
+				return message;
+			}
+		}
+		return fallback;
+	}
+
+	async function prepareReplayOffline() {
+		if (kind !== 'published' || replayOfflineBusy) return;
+		replayOfflineBusy = true;
+		replayOfflineError = '';
+		try {
+			const snapshot = await fetchBroadcastReplaySnapshot(broadcast.id);
+			await downloads.enqueueBroadcastReplayDownload(snapshot);
+			await cacheBroadcastReplayPageForOffline(broadcast.id);
+		} catch (err) {
+			replayOfflineError = offlineReplayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineDownloadFailed
+			);
+		} finally {
+			replayOfflineBusy = false;
+		}
+	}
+
+	async function downloadReplayOffline() {
+		await prepareReplayOffline();
+	}
+
+	async function updateReplayOffline() {
+		await prepareReplayOffline();
+	}
+
+	async function resumeReplayOffline() {
+		replayOfflineError = '';
+		try {
+			await downloads.retryBroadcastReplayDownload(broadcast.id);
+		} catch (err) {
+			replayOfflineError = offlineReplayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineResumeFailed
+			);
+		}
+	}
+
+	async function cancelReplayOffline() {
+		replayOfflineError = '';
+		try {
+			await downloads.cancelBroadcastReplayDownload(broadcast.id);
+		} catch (err) {
+			replayOfflineError = offlineReplayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineResumeFailed
+			);
+		}
+	}
+
+	async function deleteReplayOffline() {
+		if (replayOfflineBusy) return;
+		replayOfflineBusy = true;
+		try {
+			await downloads.deleteBroadcastReplayDownload(broadcast.id);
+			replayOfflineError = '';
+			offlineReplayActive = false;
+		} catch (err) {
+			replayOfflineError = offlineReplayErrorMessage(
+				err,
+				strings.broadcasts.replayOfflineDeleteFailed
+			);
+		} finally {
+			replayOfflineBusy = false;
+		}
+	}
+
+	const replayOffline: BroadcastReplayOfflineUi = $derived({
+		snapshot: replaySnapshot,
+		download: replayDownload,
+		progress: replayDownloadProgress,
+		error: replayOfflineError,
+		busy: replayOfflineBusy,
+		onDownload: downloadReplayOffline,
+		onUpdate: updateReplayOffline,
+		onResume: resumeReplayOffline,
+		onCancel: cancelReplayOffline,
+		onDelete: deleteReplayOffline
 	});
 
 	$effect(() => {
@@ -1402,6 +1636,17 @@ export function useBroadcastPage(getData: () => PageData) {
 		const parsedPlaybackUpdatedAt = broadcast.playbackUpdatedAt
 			? new Date(broadcast.playbackUpdatedAt).getTime()
 			: null;
+		const liveItem =
+			broadcast.items.find((item) => item.id === broadcast.currentItemId) ??
+			broadcast.items[0] ??
+			null;
+		const liveBookmarkScope: BroadcastBookmarkItemScope = {
+			itemId: broadcast.currentItemId ?? null,
+			chapterId: liveItem?.chapterId ?? broadcast.chapterId,
+			versionId: normalizeVersionId(liveItem?.versionId ?? broadcast.versionId)
+		};
+		const liveImages = filterBroadcastIllustrationsForItem(data.images, liveBookmarkScope);
+		const liveBookmarks = filterBookmarksForBroadcastItem(liveHostBookmarks, liveBookmarkScope);
 		return {
 			id: broadcast.chapterId,
 			url: broadcast.audioUrl,
@@ -1429,7 +1674,7 @@ export function useBroadcastPage(getData: () => PageData) {
 						})
 					}
 				: {}),
-			broadcastBookmarks: liveHostBookmarks,
+			broadcastBookmarks: liveBookmarks,
 			broadcastBookmarksVisible: isHost ? showBroadcastBookmarks : true,
 			broadcastSpoilersHidden: timingIllustrations,
 			broadcastStartedAt: broadcast.startedAt ? new Date(broadcast.startedAt).getTime() : undefined,
@@ -1445,8 +1690,8 @@ export function useBroadcastPage(getData: () => PageData) {
 			broadcastPlaybackPlaying: Boolean(broadcast.playbackPlaying),
 			broadcastPlaybackRate: normalizeBroadcastPlaybackRate(broadcast.playbackRate),
 			clockSkewMs: kind === 'live' ? clockSkew : undefined,
-			illustrationTimes: data.images.map((image) => image.showAtSeconds),
-			illustrations: data.images.map((image) => ({
+			illustrationTimes: liveImages.map((image) => image.showAtSeconds),
+			illustrations: liveImages.map((image) => ({
 				id: image.id,
 				imageUrl: image.imageUrl,
 				showAtSeconds: image.showAtSeconds
@@ -1507,6 +1752,16 @@ export function useBroadcastPage(getData: () => PageData) {
 			timeline.segments.length > 1 ||
 			segment.programStartSeconds !== 0 ||
 			segment.audioStartSeconds !== 0;
+		const itemScope: BroadcastBookmarkItemScope = {
+			itemId: item.id || null,
+			chapterId: item.chapterId,
+			versionId: normalizeVersionId(item.versionId)
+		};
+		const itemImages = filterBroadcastIllustrationsForItem(data.images, itemScope);
+		const itemBookmarks = filterBookmarksForBroadcastItem(
+			replayHostBookmarksByItem[segment.itemId] ?? liveHostBookmarks,
+			itemScope
+		);
 		return {
 			id: item.chapterId,
 			url: item.audioUrl,
@@ -1527,8 +1782,16 @@ export function useBroadcastPage(getData: () => PageData) {
 			broadcastCoverUrl: broadcast.coverUrl,
 			broadcastLive: false,
 			broadcastHost: false,
+			broadcastBookmarks: itemBookmarks,
+			broadcastBookmarksVisible: true,
 			broadcastSpoilersHidden: timingIllustrations,
 			artwork: broadcast.coverUrl ?? data.images[0]?.imageUrl ?? '/logo.webp',
+			illustrationTimes: itemImages.map((image) => image.showAtSeconds),
+			illustrations: itemImages.map((image) => ({
+				id: image.id,
+				imageUrl: image.imageUrl,
+				showAtSeconds: image.showAtSeconds
+			})),
 			broadcastProgramBar: buildBroadcastReplayProgramBar(timeline, broadcast.id, {
 				canSeek: true
 			}),
@@ -1674,6 +1937,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	) {
 		const playbackEpoch = hostPlaybackEpoch;
 		const chatRevisionAtStart = chatViewRevision;
+		if (offlineReplayActive && isOfflineLike()) return;
 		try {
 			const replayProgramTime =
 				kind === 'published' && chatByRecording ? Math.floor(pageTimelineTime) : null;
@@ -1703,6 +1967,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			if (signal.aborted || broadcast.id !== broadcastId) return;
 			const chatRevisionUnchanged = chatRevisionAtStart === chatViewRevision;
 			updateClock(payload.serverNow);
+			offlineReplayActive = false;
 			const previousCurrentItemId = broadcast.currentItemId;
 			if (
 				isHost &&
@@ -1719,7 +1984,11 @@ export function useBroadcastPage(getData: () => PageData) {
 				broadcast = payload.broadcast;
 			}
 			kind = payload.broadcast.kind;
+			if (payload.broadcast.kind === 'published') {
+				void downloads.reconcileBroadcastReplayRevision(payload.broadcast);
+			}
 			const switchedLiveItem = syncLiveAudioToCurrentItem();
+			if (switchedLiveItem) bookmarksFetchedAt = 0;
 			listeners = payload.listeners;
 			if (!isHost && kind === 'live' && Date.now() - bookmarksFetchedAt > 8000) {
 				bookmarksFetchedAt = Date.now();
@@ -1732,7 +2001,12 @@ export function useBroadcastPage(getData: () => PageData) {
 						const bmPayload = await bmRes.json();
 						if (Array.isArray(bmPayload.bookmarks)) {
 							liveHostBookmarks = bmPayload.bookmarks;
-							audioStore.updateTrackMetadata({ broadcastBookmarks: liveHostBookmarks });
+							audioStore.updateTrackMetadata({
+								broadcastBookmarks: filterBookmarksForBroadcastItem(
+									bmPayload.bookmarks,
+									currentBookmarkScope
+								)
+							});
 						}
 					}
 				} catch {
@@ -1792,7 +2066,9 @@ export function useBroadcastPage(getData: () => PageData) {
 				if (Math.abs(drift) > 5) audioStore.seek(liveOffset, false);
 			}
 		} catch {
-			// Polling is best-effort.
+			// Polling is best-effort; if the network is gone (or a stale cached page was
+			// served), fall back to the downloaded snapshot instead of stale server data.
+			if (!offlineReplayActive) void activateOfflineReplaySnapshotIfNeeded(true);
 		}
 	}
 
@@ -2118,6 +2394,18 @@ export function useBroadcastPage(getData: () => PageData) {
 	onMount(() => {
 		const previousOverflow = document.body.style.overflow;
 		document.addEventListener('pointerdown', handleAttachOutside);
+		const handleOffline = () => {
+			void activateOfflineReplaySnapshotIfNeeded();
+		};
+		window.addEventListener('offline', handleOffline);
+		const serverNowMs = new Date(data.serverNow).getTime();
+		const cachedPageLooksOld = Number.isFinite(serverNowMs) && Date.now() - serverNowMs > 60_000;
+		void activateOfflineReplaySnapshotIfNeeded(cachedPageLooksOld);
+		if (kind === 'published' && !isOfflineLike()) {
+			if (Number.isFinite(serverNowMs) && Date.now() - serverNowMs < 30_000) {
+				void downloads.reconcileBroadcastReplayRevision(broadcast);
+			}
+		}
 		window.scrollTo(0, 0);
 		document.body.style.overflow = 'hidden';
 		document.body.classList.add('broadcast-page');
@@ -2147,6 +2435,7 @@ export function useBroadcastPage(getData: () => PageData) {
 				audioStore.isMuted = autoplayWasMuted;
 				htmlAudio.setMuted(autoplayWasMuted);
 			}
+			window.removeEventListener('offline', handleOffline);
 			document.removeEventListener('pointerdown', handleAttachOutside);
 			document.body.style.overflow = previousOverflow;
 			document.body.classList.remove('broadcast-expanded');
@@ -2192,6 +2481,9 @@ export function useBroadcastPage(getData: () => PageData) {
 					chatNoticeTimer = null;
 				}
 				savedChatForDownload = false;
+				offlineReplayActive = false;
+				replayOfflineError = '';
+				replayOfflineBusy = false;
 				lastNewestMessageId = null;
 				replyToMessage = null;
 				pendingLink = null;
@@ -2671,6 +2963,23 @@ export function useBroadcastPage(getData: () => PageData) {
 		get downloadKey() {
 			return downloadKey;
 		},
+		get replayOffline() {
+			return replayOffline;
+		},
+		get offlineReplayActive() {
+			return offlineReplayActive;
+		},
+		get replaySnapshot() {
+			return replaySnapshot;
+		},
+		get replayDownload() {
+			return replayDownload;
+		},
+		downloadReplayOffline,
+		updateReplayOffline,
+		resumeReplayOffline,
+		cancelReplayOffline,
+		deleteReplayOffline,
 		get filteredParticipants() {
 			return filteredParticipants;
 		},

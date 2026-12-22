@@ -43,7 +43,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	const illustrationIds: string[] = [
 		...new Set(rawIllustrationIds.filter((id): id is string => typeof id === 'string'))
 	].slice(0, 10);
-	const broadcastImages = await getBroadcastIllustrations(state.id);
+	const broadcastImages = await getBroadcastIllustrations(state.id, state);
 	const allowedIllustrationIds = new Set([
 		...(state.coverUrl ? ['cover'] : []),
 		...broadcastImages.map((image) => image.id)

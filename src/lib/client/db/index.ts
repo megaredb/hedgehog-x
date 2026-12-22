@@ -1,6 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { loadCachedSession } from '$lib/client/auth-storage';
 import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
+import type {
+	BroadcastReplayAudioFile,
+	BroadcastReplaySnapshot
+} from '$lib/broadcasts/replay-snapshot';
 
 export interface OfflineBook {
 	id: string;
@@ -100,6 +104,8 @@ export interface OfflineBookmark {
 	id: string;
 	chapterId: string;
 	broadcastId?: string | null;
+	/** Playlist item of the broadcast; old bookmarks fall back to chapterId + versionId. */
+	broadcastItemId?: string | null;
 	broadcastLive?: boolean;
 	broadcastTitle?: string;
 	broadcastBookTitle?: string;
@@ -145,6 +151,8 @@ export interface OfflineHistoryEntry {
 	broadcastCoverUrl?: string;
 	broadcastHref?: string;
 	broadcastDurationSeconds?: number;
+	broadcastItemId?: string;
+	broadcastItemTitle?: string;
 }
 
 export interface OfflineMeta {
@@ -175,6 +183,10 @@ export interface SyncItem {
 
 export interface OfflineDownload {
 	chapterId: string;
+	/** Legacy/absent means a regular chapter download. */
+	kind?: 'chapter' | 'broadcast-replay';
+	/** Published replay id for kind === 'broadcast-replay'. */
+	broadcastId?: string;
 	baseChapterId?: string;
 	versionId?: string;
 	title?: string;
@@ -184,8 +196,20 @@ export interface OfflineDownload {
 	status: 'queued' | 'downloading' | 'downloaded' | 'error';
 	progress?: number;
 	totalBytes?: number;
+	downloadedBytes?: number;
 	error?: string;
 	createdAt?: number;
+	/** Unique chapter/version audio files of a replay program. */
+	audioFiles?: BroadcastReplayAudioFile[];
+	completedAudioKeys?: string[];
+	completedFiles?: number;
+	totalFiles?: number;
+	currentAudioKey?: string | null;
+	/** Set when a confirmed server revision differs from the saved snapshot. */
+	stale?: boolean;
+	revision?: string;
+	updatedAt?: number;
+	completedAt?: number;
 }
 
 const db = new Dexie('HedgehogDB') as Dexie & {
@@ -205,6 +229,7 @@ const db = new Dexie('HedgehogDB') as Dexie & {
 
 	downloads: EntityTable<OfflineDownload, 'chapterId'>;
 	broadcastChats: EntityTable<OfflineBroadcastChat, 'broadcastId'>;
+	broadcastReplays: EntityTable<BroadcastReplaySnapshot, 'broadcastId'>;
 
 	syncQueue: EntityTable<SyncItem, 'id'>;
 };
@@ -284,6 +309,11 @@ db.version(8).stores({
 // v9: unified chapter moments (timecodes + illustration timings).
 db.version(9).stores({
 	chapterMoments: 'id, chapterId, versionId, [chapterId+versionId], illustrationId'
+});
+
+// v10: complete offline snapshots of published multi-chapter replays.
+db.version(10).stores({
+	broadcastReplays: 'broadcastId, savedAt, revision'
 });
 
 export { db };

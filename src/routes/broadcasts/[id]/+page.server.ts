@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { bookmarks, broadcastProgress } from '$lib/server/db/schema';
+import { broadcastProgress } from '$lib/server/db/schema';
 import {
 	activeBroadcastParticipants,
 	activeListenerCount,
@@ -23,6 +23,10 @@ import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { loadSitePage } from '$lib/server/site-content';
 import { loadBroadcastPickerLibrary } from '$lib/server/broadcast-picker-library';
+import {
+	listHostBookmarksForBroadcastItem,
+	listHostBookmarksForBroadcastItems
+} from '$lib/server/broadcast-bookmarks';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -83,35 +87,29 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const hostLibrary = canManage && kind === 'live' ? await loadBroadcastPickerLibrary() : [];
 	const support = (supportPage.data as { support?: Record<string, unknown> }).support ?? null;
 
-	const [latestMessages, illustrations, pinnedMessage, myMute, mutedUsers, hostBookmarks] =
-		await Promise.all([
-			canReadChat
-				? listMessages(state.id, state.startedAt, undefined, currentUser?.id, CHAT_PAGE_SIZE + 1)
-				: Promise.resolve([]),
-			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
-			canWatch
-				? loadPinnedBroadcastMessage(state.id, state.pinnedMessageId)
-				: Promise.resolve(null),
-			currentUser
-				? getMyBroadcastMute(state.id, currentUser.id, state.endedAt)
-				: Promise.resolve(null),
-			canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([]),
-			canWatch && state.hostUserId
-				? db
-						.select({
-							id: bookmarks.id,
-							versionId: bookmarks.versionId,
-							timestampSeconds: bookmarks.timestampSeconds,
-							endTimestampSeconds: bookmarks.endTimestampSeconds,
-							note: bookmarks.note
-						})
-						.from(bookmarks)
-						.where(
-							and(eq(bookmarks.userId, state.hostUserId), eq(bookmarks.chapterId, state.chapterId))
-						)
-						.orderBy(asc(bookmarks.timestampSeconds))
-				: Promise.resolve([])
-		]);
+	const [
+		latestMessages,
+		illustrations,
+		pinnedMessage,
+		myMute,
+		mutedUsers,
+		hostBookmarks,
+		hostBookmarksByItem
+	] = await Promise.all([
+		canReadChat
+			? listMessages(state.id, state.startedAt, undefined, currentUser?.id, CHAT_PAGE_SIZE + 1)
+			: Promise.resolve([]),
+		canRevealImages ? getBroadcastIllustrations(state.id, state) : Promise.resolve([]),
+		canWatch ? loadPinnedBroadcastMessage(state.id, state.pinnedMessageId) : Promise.resolve(null),
+		currentUser
+			? getMyBroadcastMute(state.id, currentUser.id, state.endedAt)
+			: Promise.resolve(null),
+		canManage ? listActiveBroadcastMutes(state.id, state.endedAt) : Promise.resolve([]),
+		canWatch && state.hostUserId ? listHostBookmarksForBroadcastItem(state) : Promise.resolve([]),
+		kind === 'published' && canWatch && state.hostUserId
+			? listHostBookmarksForBroadcastItems(state)
+			: Promise.resolve({})
+	]);
 
 	const hasMoreMessages = latestMessages.length > CHAT_PAGE_SIZE;
 	const messages = hasMoreMessages ? latestMessages.slice(1) : latestMessages;
@@ -121,10 +119,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					? [
 							{
 								id: 'cover',
+								key: 'cover',
+								itemId: null,
+								itemIndex: null,
+								chapterId: null,
+								versionId: null,
 								imageUrl: state.coverUrl,
 								caption: 'Обложка',
 								showAtSeconds: 0,
-								sortOrder: -1
+								programStartSeconds: 0,
+								programTimeSeconds: 0,
+								sortOrder: -1,
+								isCover: true
 							}
 						]
 					: []),
@@ -162,6 +168,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		support,
 		images,
 		hostBookmarks,
+		hostBookmarksByItem,
 		serverNow: new Date(),
 		user: currentUser ? { id: currentUser.id, name: currentUser.name } : null
 	};

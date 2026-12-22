@@ -10,6 +10,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
+	import BroadcastReplayOfflinePanel from '$lib/components/broadcasts/BroadcastReplayOfflinePanel.svelte';
+	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
 
 	interface Participant {
 		id: string;
@@ -41,6 +43,7 @@
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
 		onSetAutoStart?: (enabled: boolean) => void;
+		replayOffline?: BroadcastReplayOfflineUi | null;
 	}
 
 	let {
@@ -65,7 +68,8 @@
 		onMuteUser,
 		onUnmuteUser,
 		onEndBroadcast,
-		onSetAutoStart
+		onSetAutoStart,
+		replayOffline = null
 	}: Props = $props();
 
 	let mutePickerUserId = $state<string | null>(null);
@@ -190,6 +194,9 @@
 				/>
 			</label>
 		</div>
+		{#if replayOffline}
+			<BroadcastReplayOfflinePanel {kind} offline={replayOffline} />
+		{/if}
 	{/if}
 
 	{#if canManage && mutedUsers.length > 0}

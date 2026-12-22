@@ -1,12 +1,19 @@
 import { db, type OfflineChapter, type OfflineDownload } from '$lib/client/db';
 import { liveQuery } from 'dexie';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { createLogger } from '$lib/logger';
 import { withCrossTabLock } from '$lib/client/web-locks';
 import { getMediaUrlCandidates } from '$lib/utils/mirror';
 import { parseContentLength, hasEnoughDownloadSpace, buildCorsUrl } from './downloadUtils';
 import { audioVersionKey, opfsAudioFileName, splitAudioVersionKey } from '$lib/audio-version';
 import strings from '$lib/constants/strings';
+import type { BroadcastState } from '$lib/broadcasts/domain';
+import {
+	broadcastReplayDownloadKey,
+	isBroadcastReplaySnapshotOutdated,
+	type BroadcastReplayAudioFile,
+	type BroadcastReplaySnapshot
+} from '$lib/broadcasts/replay-snapshot';
 
 const log = createLogger('Downloads');
 
@@ -35,11 +42,114 @@ export interface DownloadStats {
 }
 
 const activeDownloads = new SvelteMap<string, AbortController>();
+const activeJobs = new SvelteMap<string, Promise<void>>();
 let processingQueue = false;
 
 let downloads = $state.raw<OfflineDownload[]>([]);
 let chapters = $state.raw<OfflineChapter[]>([]);
 const progressMap = $state<Record<string, DownloadStats>>({});
+
+interface AudioTransferParams {
+	key: string;
+	baseChapterId: string;
+	versionId: string;
+	audioUrl: string;
+	controller: AbortController;
+	onProgress?: (receivedBytes: number, totalBytes: number) => void | Promise<void>;
+}
+
+async function transferAudioToOpfs(params: AudioTransferParams): Promise<{ totalBytes: number }> {
+	const { key, baseChapterId, versionId, audioUrl, controller, onProgress } = params;
+	const opfsRoot = await navigator.storage.getDirectory();
+	const opfsName = storageFileName(key, baseChapterId, versionId);
+
+	const candidates = getMediaUrlCandidates(audioUrl);
+	const urlsToTry = candidates.length > 0 ? candidates : [audioUrl];
+
+	const fetchWithCors = async (urlStr: string) => {
+		const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+		return fetch(buildCorsUrl(urlStr, baseUrl), { signal: controller.signal });
+	};
+
+	let response: Response | null = null;
+	let lastErr: unknown = null;
+	for (let idx = 0; idx < urlsToTry.length; idx += 1) {
+		const candidateUrl = urlsToTry[idx];
+		try {
+			const res = await fetchWithCors(candidateUrl);
+			if (!res.ok) {
+				throw new Error(`HTTP error! status: ${res.status}`);
+			}
+			response = res;
+			break;
+		} catch (err) {
+			if (controller.signal.aborted) throw err;
+			lastErr = err;
+			if (idx + 1 < urlsToTry.length) {
+				log.warn(
+					`Download of ${baseChapterId} (${versionId}) from ${candidateUrl} failed, trying fallback:`,
+					err
+				);
+			}
+		}
+	}
+	if (!response) {
+		throw lastErr ?? new Error('Download failed');
+	}
+
+	const totalBytes = parseContentLength(response.headers.get('content-length'));
+
+	if (navigator.storage && navigator.storage.estimate && totalBytes > 0) {
+		const estimate = await navigator.storage.estimate();
+		if (estimate.quota && estimate.usage) {
+			const availableBytes = estimate.quota - estimate.usage;
+			if (!hasEnoughDownloadSpace(availableBytes, totalBytes)) {
+				throw new Error('Not enough storage space on device.');
+			}
+		}
+	}
+
+	const reader = response.body?.getReader();
+	let receivedBytes = 0;
+
+	if (!reader) throw new Error('Stream reading not supported');
+
+	// Clean previous cached copy if present
+	try {
+		const cache = await caches.open('audio-cache');
+		for (const candidateUrl of urlsToTry) {
+			await cache.delete(candidateUrl);
+		}
+		await cache.delete(audioUrl);
+	} catch {
+		// ignore
+	}
+
+	const fileHandle = await opfsRoot.getFileHandle(opfsName, { create: true });
+	const writable = await fileHandle.createWritable();
+
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+
+			receivedBytes += value.length;
+			const progressResult = onProgress?.(receivedBytes, totalBytes);
+			if (progressResult) await progressResult;
+			await writable.write(value);
+		}
+		await writable.close();
+		if (totalBytes > 0 && receivedBytes !== totalBytes) {
+			throw new Error(`Incomplete download: ${receivedBytes}/${totalBytes} bytes`);
+		}
+	} catch (e) {
+		await writable.abort().catch(() => {});
+		await opfsRoot.removeEntry(opfsName).catch(() => {});
+		await reader.cancel().catch(() => {});
+		throw e;
+	}
+	return { totalBytes };
+}
 
 if (typeof window !== 'undefined') {
 	liveQuery(async () => {
@@ -78,10 +188,11 @@ async function processQueue() {
 
 			queuedItems.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 			const nextDownload = queuedItems[0];
+			const isReplay = nextDownload.kind === 'broadcast-replay';
 			const baseChapterId = nextDownload.baseChapterId ?? nextDownload.chapterId;
-			const chapterToDownload = chapters.find((c) => c.id === baseChapterId);
+			const chapterToDownload = isReplay ? undefined : chapters.find((c) => c.id === baseChapterId);
 
-			if (!nextDownload.audioUrl && !chapterToDownload) {
+			if (!isReplay && !nextDownload.audioUrl && !chapterToDownload) {
 				await db.downloads.delete(nextDownload.chapterId);
 				didWork = true;
 				return;
@@ -89,7 +200,15 @@ async function processQueue() {
 
 			processingQueue = true;
 			try {
-				await performDownload(nextDownload, chapterToDownload);
+				const job = isReplay
+					? performBroadcastReplayDownload(nextDownload)
+					: performDownload(nextDownload, chapterToDownload);
+				activeJobs.set(nextDownload.chapterId, job);
+				try {
+					await job;
+				} finally {
+					activeJobs.delete(nextDownload.chapterId);
+				}
 				didWork = true;
 			} finally {
 				processingQueue = false;
@@ -139,105 +258,35 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 			createdAt: download.createdAt ?? Date.now()
 		});
 
-		const candidates = getMediaUrlCandidates(audioUrl);
-		const urlsToTry = candidates.length > 0 ? candidates : [audioUrl];
-
-		const fetchWithCors = async (urlStr: string) => {
-			const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
-			return fetch(buildCorsUrl(urlStr, baseUrl), { signal: controller.signal });
-		};
-
-		let response: Response | null = null;
-		let lastErr: unknown = null;
-		for (let idx = 0; idx < urlsToTry.length; idx += 1) {
-			const candidateUrl = urlsToTry[idx];
-			try {
-				const res = await fetchWithCors(candidateUrl);
-				if (!res.ok) {
-					throw new Error(`HTTP error! status: ${res.status}`);
-				}
-				response = res;
-				break;
-			} catch (err) {
-				if (controller.signal.aborted) throw err;
-				lastErr = err;
-				if (idx + 1 < urlsToTry.length) {
-					log.warn(
-						`Download of chapter ${chapter?.id ?? key} from ${candidateUrl} failed, trying fallback:`,
-						err
-					);
-				}
-			}
-		}
-		if (!response) {
-			throw lastErr ?? new Error('Download failed');
-		}
-
-		const totalBytes = parseContentLength(response.headers.get('content-length'));
-
-		if (navigator.storage && navigator.storage.estimate && totalBytes > 0) {
-			const estimate = await navigator.storage.estimate();
-			if (estimate.quota && estimate.usage) {
-				const availableBytes = estimate.quota - estimate.usage;
-				if (!hasEnoughDownloadSpace(availableBytes, totalBytes)) {
-					throw new Error('Not enough storage space on device.');
-				}
-			}
-		}
-
-		const reader = response.body?.getReader();
-		let receivedBytes = 0;
-
-		if (!reader) throw new Error('Stream reading not supported');
-
-		// Clean previous cached copy if present
-		try {
-			const cache = await caches.open('audio-cache');
-			for (const candidateUrl of urlsToTry) {
-				await cache.delete(candidateUrl);
-			}
-			await cache.delete(audioUrl);
-		} catch {
-			// ignore
-		}
-
-		const opfsRoot = await navigator.storage.getDirectory();
-		const opfsName = storageFileName(key, download.baseChapterId, download.versionId);
-		const fileHandle = await opfsRoot.getFileHandle(opfsName, { create: true });
-		const writable = await fileHandle.createWritable();
-
-		try {
-			while (true) {
-				const { done, value } = await reader.read();
-				if (done) break;
-
-				receivedBytes += value.length;
+		const parsedKey = splitAudioVersionKey(key);
+		const baseChapterId = download.baseChapterId ?? parsedKey.chapterId;
+		const versionId = download.versionId ?? parsedKey.versionId;
+		const result = await transferAudioToOpfs({
+			key,
+			baseChapterId,
+			versionId,
+			audioUrl,
+			controller,
+			onProgress: (receivedBytes, totalBytes) => {
 				const pct = totalBytes > 0 ? Math.round((receivedBytes / totalBytes) * 100) : 0;
-
 				progressMap[key] = { percentage: pct, downloadedBytes: receivedBytes, totalBytes };
-				await writable.write(value);
 			}
-			await writable.close();
-			if (totalBytes > 0 && receivedBytes !== totalBytes) {
-				throw new Error(`Incomplete download: ${receivedBytes}/${totalBytes} bytes`);
-			}
-		} catch (e) {
-			await writable.abort().catch(() => {});
-			await opfsRoot.removeEntry(opfsName).catch(() => {});
-			await reader.cancel().catch(() => {});
-			throw e;
-		}
+		});
 
 		await db.downloads.put({
 			...download,
 			chapterId: key,
 			status: 'downloaded',
 			progress: 100,
-			totalBytes,
+			totalBytes: result.totalBytes,
 			createdAt: download.createdAt ?? Date.now()
 		});
 
-		progressMap[key] = { percentage: 100, downloadedBytes: totalBytes, totalBytes };
+		progressMap[key] = {
+			percentage: 100,
+			downloadedBytes: result.totalBytes,
+			totalBytes: result.totalBytes
+		};
 	} catch (err: unknown) {
 		if (err instanceof Error && err.name === 'AbortError') {
 			log.debug(`Download of chapter ${key} was aborted`);
@@ -264,14 +313,362 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 	}
 }
 
+function replayAudioKey(file: BroadcastReplayAudioFile): string {
+	return file.key || audioVersionKey(file.chapterId, file.versionId ?? 'default');
+}
+
+function downloadAudioRefKeys(download: OfflineDownload): string[] {
+	if (download.kind === 'broadcast-replay') {
+		return (download.audioFiles ?? []).map(replayAudioKey);
+	}
+	const parsed = splitAudioVersionKey(download.chapterId);
+	return [
+		audioVersionKey(
+			download.baseChapterId ?? parsed.chapterId,
+			download.versionId ?? parsed.versionId
+		)
+	];
+}
+
+async function removeOpfsAudioByKey(key: string): Promise<void> {
+	const { chapterId, versionId } = splitAudioVersionKey(key);
+	try {
+		const opfsRoot = await navigator.storage.getDirectory();
+		const opfsName = storageFileName(key, chapterId, versionId);
+		await opfsRoot.removeEntry(opfsName).catch((e: unknown) => {
+			if (!(e instanceof Error && e.name === 'NotFoundError')) throw e;
+		});
+		const legacyName = key.replaceAll('::', '__');
+		if (legacyName !== opfsName) await opfsRoot.removeEntry(legacyName).catch(() => {});
+	} catch (e: unknown) {
+		log.warn('Failed to remove audio file from OPFS:', e);
+	}
+}
+
+async function audioKeyReferencedElsewhere(key: string, exceptChapterId: string): Promise<boolean> {
+	const rows = await db.downloads.toArray();
+	return rows.some(
+		(row) => row.chapterId !== exceptChapterId && downloadAudioRefKeys(row).includes(key)
+	);
+}
+
+async function cleanupUnusedReplayAudio(
+	keys: Iterable<string>,
+	exceptChapterId: string
+): Promise<void> {
+	for (const key of new Set(keys)) {
+		if (await audioKeyReferencedElsewhere(key, exceptChapterId)) continue;
+		await removeOpfsAudioByKey(key);
+	}
+}
+
+async function performBroadcastReplayDownload(download: OfflineDownload) {
+	const key = download.chapterId;
+	if (activeDownloads.has(key)) return;
+	const controller = new AbortController();
+	activeDownloads.set(key, controller);
+	if (navigator.storage?.persist) {
+		void navigator.storage.persist().catch(() => {});
+	}
+	progressMap[key] = {
+		percentage: download.progress ?? 0,
+		downloadedBytes: download.downloadedBytes ?? 0,
+		totalBytes: download.totalBytes ?? 0
+	};
+	try {
+		const broadcastId = download.broadcastId;
+		if (!broadcastId) throw new Error(strings.broadcasts.replayOfflineSnapshotMissing);
+		const snapshot = await db.broadcastReplays.get(broadcastId);
+		if (!snapshot) throw new Error(strings.broadcasts.replayOfflineSnapshotMissing);
+		const files = download.audioFiles?.length ? download.audioFiles : snapshot.audioFiles;
+		if (files.length === 0) throw new Error(strings.broadcasts.replayOfflineNoAudio);
+		const fileKeys = new Set(files.map(replayAudioKey));
+		const completed = new SvelteSet(
+			(download.completedAudioKeys ?? []).filter((fileKey) => fileKeys.has(fileKey))
+		);
+		const opfsRoot = await navigator.storage.getDirectory();
+		let committedBytes = 0;
+		for (const fileKey of [...completed]) {
+			const { chapterId, versionId } = splitAudioVersionKey(fileKey);
+			const opfsName = opfsAudioFileName(chapterId, versionId);
+			try {
+				const existingFile = await (await opfsRoot.getFileHandle(opfsName)).getFile();
+				committedBytes += existingFile.size;
+			} catch {
+				completed.delete(fileKey);
+			}
+		}
+		// Reuse an existing OPFS file only when another finished download owns it;
+		// a stray partial file from a crashed tab must never be treated as complete.
+		const trustedKeys = new SvelteSet<string>();
+		for (const row of await db.downloads.toArray()) {
+			if (row.chapterId === key || row.status !== 'downloaded') continue;
+			for (const refKey of downloadAudioRefKeys(row)) trustedKeys.add(refKey);
+		}
+		for (const file of files) {
+			const fileKey = replayAudioKey(file);
+			if (completed.has(fileKey) || !trustedKeys.has(fileKey)) continue;
+			const opfsName = opfsAudioFileName(file.chapterId, file.versionId || 'default');
+			try {
+				const existingFile = await (await opfsRoot.getFileHandle(opfsName)).getFile();
+				if (existingFile.size > 0) {
+					completed.add(fileKey);
+					committedBytes += existingFile.size;
+				}
+			} catch {
+				// The other download's file is unavailable: fetch it below.
+			}
+		}
+		let completedFiles = completed.size;
+		let lastPersistedAt = Date.now();
+		let current: OfflineDownload = {
+			...download,
+			kind: 'broadcast-replay',
+			broadcastId,
+			audioFiles: files,
+			completedAudioKeys: [...completed],
+			completedFiles,
+			totalFiles: files.length,
+			status: 'downloading',
+			progress: Math.round((completedFiles / files.length) * 100),
+			downloadedBytes: committedBytes,
+			totalBytes: committedBytes,
+			error: undefined,
+			updatedAt: Date.now()
+		};
+		await db.downloads.put(current);
+		progressMap[key] = {
+			percentage: current.progress ?? 0,
+			downloadedBytes: committedBytes,
+			totalBytes: committedBytes
+		};
+		for (const file of files) {
+			const fileKey = replayAudioKey(file);
+			if (completed.has(fileKey)) continue;
+			current = { ...current, currentAudioKey: fileKey, updatedAt: Date.now() };
+			await db.downloads.put(current);
+			const saved = await transferAudioToOpfs({
+				key: fileKey,
+				baseChapterId: file.chapterId,
+				versionId: file.versionId || 'default',
+				audioUrl: file.audioUrl,
+				controller,
+				onProgress: async (receivedBytes, fileTotalBytes) => {
+					const fraction = fileTotalBytes > 0 ? Math.min(1, receivedBytes / fileTotalBytes) : 0;
+					const percentage = Math.round(((completedFiles + fraction) / files.length) * 100);
+					progressMap[key] = {
+						percentage,
+						downloadedBytes: committedBytes + receivedBytes,
+						totalBytes: committedBytes + fileTotalBytes
+					};
+					const now = Date.now();
+					if (now - lastPersistedAt >= 1000) {
+						lastPersistedAt = now;
+						current = {
+							...current,
+							status: 'downloading',
+							progress: percentage,
+							downloadedBytes: committedBytes + receivedBytes,
+							totalBytes: committedBytes + fileTotalBytes,
+							updatedAt: now
+						};
+						await db.downloads.put(current);
+					}
+				}
+			});
+			completed.add(fileKey);
+			completedFiles = completed.size;
+			committedBytes += saved.totalBytes;
+			current = {
+				...current,
+				status: 'downloading',
+				completedAudioKeys: [...completed],
+				completedFiles,
+				totalFiles: files.length,
+				progress: Math.round((completedFiles / files.length) * 100),
+				downloadedBytes: committedBytes,
+				totalBytes: committedBytes,
+				updatedAt: Date.now()
+			};
+			await db.downloads.put(current);
+			progressMap[key] = {
+				percentage: current.progress ?? 100,
+				downloadedBytes: committedBytes,
+				totalBytes: committedBytes
+			};
+		}
+		const finalRow: OfflineDownload = {
+			...current,
+			status: 'downloaded',
+			progress: 100,
+			completedFiles: files.length,
+			totalFiles: files.length,
+			completedAudioKeys: [...completed],
+			downloadedBytes: committedBytes,
+			totalBytes: committedBytes,
+			currentAudioKey: null,
+			completedAt: Date.now(),
+			updatedAt: Date.now(),
+			error: undefined
+		};
+		if (await db.downloads.get(key)) await db.downloads.put(finalRow);
+		progressMap[key] = {
+			percentage: 100,
+			downloadedBytes: committedBytes,
+			totalBytes: committedBytes
+		};
+	} catch (err: unknown) {
+		const aborted = err instanceof Error && err.name === 'AbortError';
+		if (aborted) {
+			log.debug(`Download of replay ${key} was aborted`);
+		} else {
+			log.error(`Error downloading replay ${key}:`, err);
+		}
+		const row = await db.downloads.get(key);
+		if (row) {
+			await db.downloads.put({
+				...row,
+				status: 'error',
+				error: aborted
+					? strings.helpers.downloadCancelled
+					: err instanceof Error
+						? err.message
+						: String(err),
+				currentAudioKey: null,
+				updatedAt: Date.now()
+			});
+		}
+	} finally {
+		activeDownloads.delete(key);
+	}
+}
+
+async function enqueueBroadcastReplayDownload(snapshot: BroadcastReplaySnapshot): Promise<void> {
+	const key = broadcastReplayDownloadKey(snapshot.broadcastId);
+	if (activeDownloads.has(key) || activeJobs.has(key)) {
+		throw new Error(strings.broadcasts.replayOfflineBusy);
+	}
+	const existing = await db.downloads.get(key);
+	const previous = existing?.kind === 'broadcast-replay' ? existing : undefined;
+	const audioFiles = snapshot.audioFiles;
+	const newKeys = new Set(audioFiles.map(replayAudioKey));
+	const completed = (previous?.completedAudioKeys ?? []).filter((fileKey) => newKeys.has(fileKey));
+	const oldKeys = previous ? downloadAudioRefKeys(previous) : [];
+	const now = Date.now();
+	const row: OfflineDownload = {
+		...(previous ?? {}),
+		chapterId: key,
+		kind: 'broadcast-replay',
+		broadcastId: snapshot.broadcastId,
+		title: snapshot.broadcast.title,
+		durationSeconds: snapshot.broadcast.programDurationSeconds,
+		audioUrl: audioFiles[0]?.audioUrl,
+		audioFiles,
+		status: 'queued',
+		progress: audioFiles.length > 0 ? Math.round((completed.length / audioFiles.length) * 100) : 0,
+		totalFiles: audioFiles.length,
+		completedFiles: completed.length,
+		completedAudioKeys: completed,
+		currentAudioKey: null,
+		totalBytes: undefined,
+		downloadedBytes: undefined,
+		revision: snapshot.revision,
+		stale: false,
+		error: undefined,
+		createdAt: previous?.createdAt ?? now,
+		updatedAt: now,
+		completedAt: undefined
+	};
+	await db.transaction('rw', [db.broadcastReplays, db.downloads], async () => {
+		await db.broadcastReplays.put(snapshot);
+		await db.downloads.put(row);
+	});
+	if (previous) {
+		const obsolete = oldKeys.filter((oldKey) => !newKeys.has(oldKey));
+		await cleanupUnusedReplayAudio(obsolete, key);
+	}
+	processQueue();
+}
+
+async function retryBroadcastReplayDownload(broadcastId: string): Promise<void> {
+	const key = broadcastReplayDownloadKey(broadcastId);
+	const row = await db.downloads.get(key);
+	if (!row || row.kind !== 'broadcast-replay' || row.status !== 'error') return;
+	await db.downloads.update(key, {
+		status: 'queued',
+		error: undefined,
+		updatedAt: Date.now()
+	});
+	processQueue();
+}
+
+async function cancelBroadcastReplayDownload(broadcastId: string): Promise<void> {
+	const key = broadcastReplayDownloadKey(broadcastId);
+	const controller = activeDownloads.get(key);
+	if (controller) controller.abort();
+	await activeJobs.get(key)?.catch(() => {});
+	const row = await db.downloads.get(key);
+	if (!row || row.status === 'downloaded') return;
+	await db.downloads.put({
+		...row,
+		status: 'error',
+		error: strings.helpers.downloadCancelled,
+		currentAudioKey: null,
+		updatedAt: Date.now()
+	});
+}
+
+async function deleteBroadcastReplayDownload(broadcastId: string): Promise<void> {
+	const key = broadcastReplayDownloadKey(broadcastId);
+	const controller = activeDownloads.get(key);
+	if (controller) controller.abort();
+	await activeJobs.get(key)?.catch(() => {});
+	const [row, snapshot] = await Promise.all([
+		db.downloads.get(key),
+		db.broadcastReplays.get(broadcastId)
+	]);
+	const audioKeys = new Set<string>([
+		...(row?.kind === 'broadcast-replay' ? downloadAudioRefKeys(row) : []),
+		...(snapshot?.audioFiles ?? []).map(replayAudioKey)
+	]);
+	await db.transaction('rw', [db.broadcastReplays, db.downloads], async () => {
+		await db.downloads.delete(key);
+		await db.broadcastReplays.delete(broadcastId);
+	});
+	delete progressMap[key];
+	await cleanupUnusedReplayAudio(audioKeys, key);
+}
+
+async function reconcileBroadcastReplayRevision(state: BroadcastState): Promise<void> {
+	if (!state?.id) return;
+	const key = broadcastReplayDownloadKey(state.id);
+	const [snapshot, row] = await Promise.all([
+		db.broadcastReplays.get(state.id),
+		db.downloads.get(key)
+	]);
+	if (!snapshot || !row || row.kind !== 'broadcast-replay') return;
+	const stale = isBroadcastReplaySnapshotOutdated(snapshot, state);
+	if (Boolean(row.stale) === stale) return;
+	await db.downloads.update(key, { stale, updatedAt: Date.now() });
+}
+
 export function useDownloads() {
+	const replayDownloads = $derived(
+		downloads
+			.filter((d) => d.kind === 'broadcast-replay')
+			.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
+	);
 	const queued = $derived(
 		downloads
-			.filter((d) => d.status === 'queued')
+			.filter((d) => d.kind !== 'broadcast-replay' && d.status === 'queued')
 			.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
 	);
-	const downloading = $derived(downloads.filter((d) => d.status === 'downloading'));
-	const downloaded = $derived(downloads.filter((d) => d.status === 'downloaded'));
+	const downloading = $derived(
+		downloads.filter((d) => d.kind !== 'broadcast-replay' && d.status === 'downloading')
+	);
+	const downloaded = $derived(
+		downloads.filter((d) => d.kind !== 'broadcast-replay' && d.status === 'downloaded')
+	);
 
 	const downloadingChapters = $derived(
 		downloading
@@ -396,7 +793,13 @@ export function useDownloads() {
 
 	async function cancelDownload(key: string, audioUrl?: string) {
 		const download = downloads.find((item) => item.chapterId === key);
-		const baseChapterId = download?.baseChapterId ?? key;
+		if (download?.kind === 'broadcast-replay' && download.broadcastId) {
+			await cancelBroadcastReplayDownload(download.broadcastId);
+			return;
+		}
+		const parsedKey = splitAudioVersionKey(key);
+		const baseChapterId = download?.baseChapterId ?? parsedKey.chapterId;
+		const audioKey = audioVersionKey(baseChapterId, download?.versionId ?? parsedKey.versionId);
 		const controller = activeDownloads.get(key);
 		if (controller) {
 			controller.abort();
@@ -405,13 +808,22 @@ export function useDownloads() {
 
 		delete progressMap[key];
 
+		let shared = false;
+		try {
+			shared = (await db.downloads.toArray()).some(
+				(row) => row.chapterId !== key && downloadAudioRefKeys(row).includes(audioKey)
+			);
+		} catch {
+			// Keep the audio file when references cannot be checked.
+		}
+
 		const targetAudioUrl =
 			audioUrl ||
 			download?.audioUrl ||
 			chapters.find((c) => c.id === baseChapterId)?.audioUrl ||
 			(await db.chapters.get(baseChapterId))?.audioUrl;
 
-		if (targetAudioUrl) {
+		if (!shared && targetAudioUrl) {
 			try {
 				const cache = await caches.open('audio-cache');
 				await cache.delete(targetAudioUrl);
@@ -420,17 +832,19 @@ export function useDownloads() {
 			}
 		}
 
-		try {
-			const opfsRoot = await navigator.storage.getDirectory();
-			const opfsName = storageFileName(key, download?.baseChapterId, download?.versionId);
-			await opfsRoot.removeEntry(opfsName);
-			const legacyName = key.replaceAll('::', '__');
-			if (legacyName !== opfsName) {
-				await opfsRoot.removeEntry(legacyName).catch(() => {});
-			}
-		} catch (e: unknown) {
-			if (e instanceof Error && e.name !== 'NotFoundError') {
-				log.warn('Failed to remove audio file from OPFS:', e);
+		if (!shared) {
+			try {
+				const opfsRoot = await navigator.storage.getDirectory();
+				const opfsName = storageFileName(key, download?.baseChapterId, download?.versionId);
+				await opfsRoot.removeEntry(opfsName);
+				const legacyName = key.replaceAll('::', '__');
+				if (legacyName !== opfsName) {
+					await opfsRoot.removeEntry(legacyName).catch(() => {});
+				}
+			} catch (e: unknown) {
+				if (e instanceof Error && e.name !== 'NotFoundError') {
+					log.warn('Failed to remove audio file from OPFS:', e);
+				}
 			}
 		}
 
@@ -466,7 +880,11 @@ export function useDownloads() {
 	async function cancelAllQueued() {
 		const queuedItems = downloads.filter((d) => d.status === 'queued');
 		for (const item of queuedItems) {
-			await db.downloads.delete(item.chapterId);
+			if (item.kind === 'broadcast-replay' && item.broadcastId) {
+				await cancelBroadcastReplayDownload(item.broadcastId);
+			} else {
+				await db.downloads.delete(item.chapterId);
+			}
 		}
 	}
 
@@ -528,6 +946,9 @@ export function useDownloads() {
 		get downloads() {
 			return downloads;
 		},
+		get replayDownloads() {
+			return replayDownloads;
+		},
 		get downloading() {
 			return downloading;
 		},
@@ -552,6 +973,11 @@ export function useDownloads() {
 		enqueueDownload,
 		enqueueVersionDownload,
 		enqueueVolume,
+		enqueueBroadcastReplayDownload,
+		retryBroadcastReplayDownload,
+		cancelBroadcastReplayDownload,
+		deleteBroadcastReplayDownload,
+		reconcileBroadcastReplayRevision,
 		cancelDownload,
 		deleteDownload,
 		deleteVolume,

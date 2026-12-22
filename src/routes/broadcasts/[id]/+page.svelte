@@ -64,7 +64,6 @@
 	const chatOpen = $derived(vm.chatOpen);
 	const scheduledAtLabel = $derived(vm.scheduledAtLabel);
 	const countdownLabel = $derived(vm.countdownLabel);
-	const pageTimelineTime = $derived(vm.pageTimelineTime);
 	const currentProgramItemId = $derived(vm.currentProgramItemId);
 	const programDurationSeconds = $derived(
 		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
@@ -230,7 +229,7 @@
 
 	{#if !data.isAuthenticated}
 		<BroadcastAccessGate mode="auth" {broadcast} {kind} />
-	{:else if !data.canWatch}
+	{:else if !data.canWatch && !vm.offlineReplayActive}
 		<BroadcastAccessGate mode="subscribe" {broadcast} {kind} />
 	{:else}
 		{#if isChatCollapsed}
@@ -256,7 +255,6 @@
 				images={data.images}
 				{canZoom}
 				timingIllustrations={vm.timingIllustrations}
-				{pageTimelineTime}
 				broadcastTitle={broadcast.title}
 				{kind}
 				{countdownLabel}
@@ -282,7 +280,6 @@
 				<BroadcastMobileIllustrations
 					images={data.images}
 					timingIllustrations={vm.timingIllustrations}
-					{pageTimelineTime}
 					isRevealed={isIllustrationRevealed}
 					onToggleTiming={(checked) => {
 						vm.timingIllustrations = checked;
@@ -336,7 +333,6 @@
 					<BroadcastLandscapeIllustrations
 						images={data.images}
 						timingIllustrations={vm.timingIllustrations}
-						{pageTimelineTime}
 						isRevealed={isIllustrationRevealed}
 						onToggleTiming={(checked) => {
 							vm.timingIllustrations = checked;
@@ -388,6 +384,7 @@
 					bind:chatByRecording={vm.chatByRecording}
 					skipReplayPauses={vm.skipReplayPauses}
 					onSetSkipReplayPauses={vm.setSkipReplayPauses}
+					replayOffline={vm.replayOffline}
 					autoStart={broadcast.autoStart}
 					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${
@@ -431,7 +428,7 @@
 						images={data.images}
 						selectedIds={selectedIllustrationIds}
 						timingIllustrations={vm.timingIllustrations}
-						{pageTimelineTime}
+						isRevealed={isIllustrationRevealed}
 						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
 							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
 						}`}
@@ -473,7 +470,7 @@
 						{mentionPattern}
 						images={data.images}
 						timingIllustrations={vm.timingIllustrations}
-						{pageTimelineTime}
+						isRevealed={isIllustrationRevealed}
 						startedAt={broadcast.startedAt}
 						replaySegments={vm.replaySegments}
 						{highlightedMessageId}
@@ -518,7 +515,7 @@
 						{pendingIllustrations}
 						replyTo={replyToMessage}
 						timingIllustrations={vm.timingIllustrations}
-						{pageTimelineTime}
+						isRevealed={isIllustrationRevealed}
 						{myMute}
 						slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
 						{slowModeWaitSeconds}

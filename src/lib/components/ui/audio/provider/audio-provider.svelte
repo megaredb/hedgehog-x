@@ -258,7 +258,11 @@
 								broadcastHref:
 									typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
 								broadcastDurationSeconds:
-									typeof track.duration === 'number' ? track.duration : undefined
+									replayMeta?.programDurationSeconds ??
+									(typeof track.duration === 'number' ? track.duration : undefined),
+								broadcastItemId:
+									typeof track.broadcastItemId === 'string' ? track.broadcastItemId : undefined,
+								broadcastItemTitle: typeof track.album === 'string' ? track.album : undefined
 							}
 						: {})
 				})
@@ -291,7 +295,11 @@
 								broadcastHref:
 									typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
 								broadcastDurationSeconds:
-									typeof track.duration === 'number' ? track.duration : undefined
+									replayMeta?.programDurationSeconds ??
+									(typeof track.duration === 'number' ? track.duration : undefined),
+								broadcastItemId:
+									typeof track.broadcastItemId === 'string' ? track.broadcastItemId : undefined,
+								broadcastItemTitle: typeof track.album === 'string' ? track.album : undefined
 							}
 						}
 					: {})
@@ -767,6 +775,45 @@
 						})
 					);
 				}
+				void historyService
+					.recordPlayback({
+						chapterId: String(endedReplayTrack.id),
+						versionId: endedVersionId,
+						positionSeconds: Math.floor(completedProgramTime),
+						isCompleted: true,
+						broadcast: {
+							broadcastId: String(endedReplayTrack.broadcastId),
+							broadcastLive: false,
+							broadcastTitle:
+								typeof endedReplayTrack.broadcastTitle === 'string'
+									? endedReplayTrack.broadcastTitle
+									: undefined,
+							broadcastBookTitle:
+								typeof endedReplayTrack.broadcastBookTitle === 'string'
+									? endedReplayTrack.broadcastBookTitle
+									: undefined,
+							broadcastVolumeTitle:
+								typeof endedReplayTrack.broadcastVolumeTitle === 'string'
+									? endedReplayTrack.broadcastVolumeTitle
+									: undefined,
+							broadcastCoverUrl:
+								typeof endedReplayTrack.broadcastCoverUrl === 'string'
+									? endedReplayTrack.broadcastCoverUrl
+									: undefined,
+							broadcastHref:
+								typeof endedReplayTrack.broadcastHref === 'string'
+									? endedReplayTrack.broadcastHref
+									: undefined,
+							broadcastDurationSeconds: Math.floor(completedProgramTime),
+							broadcastItemId:
+								typeof endedReplayTrack.broadcastItemId === 'string'
+									? endedReplayTrack.broadcastItemId
+									: undefined,
+							broadcastItemTitle:
+								typeof endedReplayTrack.album === 'string' ? endedReplayTrack.album : undefined
+						}
+					})
+					.then(() => historyService.flushHistoryQueue());
 				return;
 			}
 			const audioDuration = audio.duration || 0;

@@ -22,6 +22,7 @@
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
 	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
+	import { bookmarkMatchesBroadcastItem } from '$lib/broadcasts/bookmarks';
 	import { broadcastProgramBarTime, readBroadcastProgramBar } from '$lib/broadcasts/program-bar';
 	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
 	import BroadcastReplayPausePrompt from '$lib/components/broadcasts/BroadcastReplayPausePrompt.svelte';
@@ -491,6 +492,9 @@
 		const versionId = audioStore.currentTrack?.versionId ?? 'default';
 		type RawBookmark = {
 			id?: string;
+			chapterId?: string | null;
+			versionId?: string | null;
+			broadcastItemId?: string | null;
 			timestampSeconds: number;
 			endTimestampSeconds?: number | null;
 			note?: string | null;
@@ -505,12 +509,20 @@
 				note: bookmark.note || formatDuration(bookmark.timestampSeconds)
 			};
 		}
+		const trackChapterId = String(audioStore.currentTrack?.id ?? '');
+		const trackItemId =
+			typeof audioStore.currentTrack?.broadcastItemId === 'string' &&
+			audioStore.currentTrack.broadcastItemId
+				? audioStore.currentTrack.broadcastItemId
+				: null;
+		const broadcastScope = { itemId: trackItemId, chapterId: trackChapterId, versionId };
 		const localMarkers = playerBookmarksQuery.data
 			.filter((bookmark) => (bookmark.versionId ?? 'default') === versionId)
+			.filter((bookmark) => !isBroadcast || bookmarkMatchesBroadcastItem(bookmark, broadcastScope))
 			.map(toMarker);
 		if (isBroadcastHost) return localMarkers;
 		const broadcastRaw = audioStore.currentTrack?.broadcastBookmarks;
-		if (isLiveBroadcast && Array.isArray(broadcastRaw)) {
+		if (isBroadcast && Array.isArray(broadcastRaw)) {
 			const rawMarkers = broadcastRaw
 				.filter(
 					(item): item is RawBookmark =>
@@ -518,11 +530,13 @@
 						typeof item === 'object' &&
 						Number.isFinite((item as { timestampSeconds?: number }).timestampSeconds)
 				)
+				.filter((item) =>
+					item.broadcastItemId || item.chapterId
+						? bookmarkMatchesBroadcastItem(item, broadcastScope)
+						: (item.versionId ?? 'default') === versionId
+				)
 				.map(toMarker);
-			if (!isBroadcastHost) return rawMarkers;
-			const merged: Record<string, ReturnType<typeof toMarker>> = {};
-			for (const marker of [...localMarkers, ...rawMarkers]) merged[marker.id] = marker;
-			return Object.values(merged);
+			return rawMarkers;
 		}
 		return localMarkers;
 	});
@@ -579,6 +593,10 @@
 				...(typeof audioStore.currentTrack.broadcastId === 'string'
 					? {
 							broadcastId: audioStore.currentTrack.broadcastId,
+							broadcastItemId:
+								typeof audioStore.currentTrack.broadcastItemId === 'string'
+									? audioStore.currentTrack.broadcastItemId
+									: null,
 							broadcastTitle:
 								typeof audioStore.currentTrack.broadcastTitle === 'string'
 									? audioStore.currentTrack.broadcastTitle

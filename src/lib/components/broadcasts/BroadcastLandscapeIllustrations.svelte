@@ -2,31 +2,17 @@
 	import { Image as ImageIcon } from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 
 	interface Props {
-		images: Image[];
+		images: BroadcastIllustration[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
-		isRevealed: (image: Image) => boolean;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		onToggleTiming: (checked: boolean) => void;
 		onSelect: (id: string) => void;
 	}
 
-	let {
-		images,
-		timingIllustrations,
-		pageTimelineTime,
-		isRevealed,
-		onToggleTiming,
-		onSelect
-	}: Props = $props();
+	let { images, timingIllustrations, isRevealed, onToggleTiming, onSelect }: Props = $props();
 </script>
 
 <div
@@ -45,20 +31,20 @@
 		/>
 	</label>
 	<div class="grid grid-cols-2 gap-2">
-		{#each images as image (image.id)}
+		{#each images as image (image.key || image.id)}
 			<button
 				type="button"
 				class="overflow-hidden rounded-lg border border-border/50 bg-muted/30 text-left transition hover:border-primary/50 disabled:cursor-default"
 				disabled={!isRevealed(image)}
 				onclick={() => {
 					if (!isRevealed(image)) return;
-					onSelect(image.id);
+					onSelect(image.key || image.id);
 				}}
 				><img
 					src={image.imageUrl}
 					alt={image.caption ?? ''}
 					class="aspect-[4/3] w-full object-cover transition {timingIllustrations &&
-					image.showAtSeconds > pageTimelineTime
+					!isRevealed(image)
 						? 'scale-105 blur-xl'
 						: ''}"
 					loading="lazy"

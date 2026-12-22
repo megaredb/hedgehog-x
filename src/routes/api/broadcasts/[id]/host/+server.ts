@@ -190,7 +190,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				typeof payload.messageId === 'string' && payload.messageId.length <= 36
 					? payload.messageId
 					: null;
-			const ok = await setBroadcastPinnedMessage(state.id, messageId);
+			const ok = await setBroadcastPinnedMessage(state.id, messageId, currentUser.id);
 			if (!ok) throw error(404, 'Сообщение для закрепления не найдено');
 			break;
 		}

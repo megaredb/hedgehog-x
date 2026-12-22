@@ -421,6 +421,20 @@
       "when": 1797894994668,
       "tag": "0059_elite_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797945013575,
+      "tag": "0060_broadcast_pin_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797946093454,
+      "tag": "0061_sparkling_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -377,7 +377,7 @@ export async function setBroadcastIllustration(id: string, illustrationId: strin
 	const state = await loadBroadcastState(id);
 	if (!state) return null;
 	if (illustrationId) {
-		const images = await getBroadcastIllustrations(state.id);
+		const images = await getBroadcastIllustrations(state.id, state);
 		if (!images.some((image) => image.id === illustrationId)) return null;
 	}
 	await db

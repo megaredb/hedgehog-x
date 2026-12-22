@@ -4,15 +4,9 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { splitMentions } from '$lib/broadcasts/chat-view';
 	import type { MyBroadcastMute } from '$lib/broadcasts/domain';
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
 	import { strings } from '$lib/constants/strings';
-
-	interface PendingIllustration {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
 
 	interface Props {
 		chatText?: string;
@@ -27,10 +21,10 @@
 		showLinkHint: boolean;
 		pendingLink: string | null;
 		pendingPreview: { image?: string | null } | null;
-		pendingIllustrations: PendingIllustration[];
+		pendingIllustrations: BroadcastIllustration[];
 		replyTo: { name: string; body: string } | null;
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		myMute?: MyBroadcastMute | null;
 		slowModeSeconds?: number;
 		slowModeWaitSeconds?: number;
@@ -65,7 +59,7 @@
 		pendingIllustrations,
 		replyTo,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
 		myMute = null,
 		slowModeSeconds = 0,
 		slowModeWaitSeconds = 0,
@@ -124,7 +118,7 @@
 		{onRemoveLink}
 		{pendingIllustrations}
 		{timingIllustrations}
-		{pageTimelineTime}
+		{isRevealed}
 		{onRemoveIllustration}
 	/>
 	<div class="flex gap-2">

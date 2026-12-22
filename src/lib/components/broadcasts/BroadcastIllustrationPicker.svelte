@@ -2,19 +2,13 @@
 	import { Check, X } from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
 	import { strings } from '$lib/constants/strings';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 
 	interface Props {
-		images: Image[];
+		images: BroadcastIllustration[];
 		selectedIds: string[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		className?: string;
 		onCancel: () => void;
 		onConfirm: () => void;
@@ -25,7 +19,7 @@
 		images,
 		selectedIds,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
 		className = '',
 		onCancel,
 		onConfirm,
@@ -50,7 +44,7 @@
 		>
 	</div>
 	<div class="grid grid-cols-3 gap-2">
-		{#each images as image (image.id)}
+		{#each images as image (image.key || image.id)}
 			<button
 				type="button"
 				class="relative overflow-hidden rounded-lg border-2 transition {selectedIds.includes(
@@ -64,14 +58,15 @@
 				<img
 					src={image.imageUrl}
 					alt={image.caption ?? ''}
-					class="aspect-square w-full object-cover {timingIllustrations &&
-					image.showAtSeconds > pageTimelineTime
+					class="aspect-square w-full object-cover {timingIllustrations && !isRevealed(image)
 						? 'blur-xl'
 						: ''}"
 					loading="lazy"
 				/>
-				<span class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[8px] text-white"
-					>{formatDuration(image.showAtSeconds)}</span
+				<span
+					class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[8px] text-white"
+					title={formatDuration(image.showAtSeconds)}
+					>{formatDuration(image.programTimeSeconds)}</span
 				>
 				{#if selectedIds.includes(image.id)}<span
 						class="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground"

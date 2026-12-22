@@ -22,6 +22,8 @@ export interface RecordHistoryParams {
 		broadcastCoverUrl?: string;
 		broadcastHref?: string;
 		broadcastDurationSeconds?: number;
+		broadcastItemId?: string;
+		broadcastItemTitle?: string;
 	};
 }
 
@@ -39,7 +41,23 @@ class HistoryService {
 		const broadcastId = params.broadcast?.broadcastId;
 
 		let entry = this.activeSession;
-		if (!shouldContinueHistorySession(entry, chapterId, versionId, broadcastId, now)) {
+		if (broadcastId) {
+			// One history record per replay: server broadcast_progress is hydrated under
+			// "broadcast:<id>", so reuse that canonical row instead of creating a duplicate.
+			if (!entry || entry.broadcastId !== broadcastId) {
+				const canonical = await db.history.get('broadcast:' + broadcastId);
+				entry = canonical?.broadcastId === broadcastId ? canonical : null;
+				if (!entry) {
+					const rows = await db.history
+						.filter((item) => item.broadcastId === broadcastId)
+						.toArray();
+					entry = rows.sort((a, b) => b.endedAt - a.endedAt)[0] ?? null;
+				}
+			}
+			if (entry && !shouldContinueHistorySession(entry, chapterId, versionId, broadcastId, now)) {
+				entry = null;
+			}
+		} else if (!shouldContinueHistorySession(entry, chapterId, versionId, broadcastId, now)) {
 			// Check Dexie for the most recent entry (e.g. after a page reload within 30 min).
 			const latest = await db.history.orderBy('endedAt').reverse().first();
 			if (latest && shouldContinueHistorySession(latest, chapterId, versionId, broadcastId, now)) {
@@ -52,14 +70,17 @@ class HistoryService {
 		if (entry) {
 			entry = {
 				...entry,
+				...params.broadcast,
+				...(broadcastId ? { chapterId, versionId } : {}),
 				endedAt: now,
 				endPositionSeconds: positionSeconds,
 				listenedSeconds: entry.listenedSeconds + deltaSeconds,
 				isCompleted: entry.isCompleted || isCompleted
 			};
 		} else {
-			const id =
-				typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+			const id = broadcastId
+				? 'broadcast:' + broadcastId
+				: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
 					? crypto.randomUUID()
 					: `${now}-${Math.random().toString(36).slice(2, 10)}`;
 			entry = {

@@ -11,6 +11,7 @@ import {
 	linkLabel,
 	reactionOptions,
 	resolveChatMessageTiming,
+	resolvePinnedMessageIdAtProgramTime,
 	splitMentions
 } from './chat-view';
 
@@ -151,4 +152,21 @@ test('resolveChatMessageTiming accounts for segment playbackRate', () => {
 		resolveChatMessageTiming({ createdAt: at(5, 500), offsetSeconds: 0 }, startedAt, segments),
 		{ programSeconds: 5, audioSeconds: 10, itemTitle: 'Быстрая глава' }
 	);
+});
+
+test('resolvePinnedMessageIdAtProgramTime picks the latest visible pin action', () => {
+	const startedAt = new Date('2026-01-01T10:00:00.000Z');
+	const events = [
+		{ id: 1, messageId: 'm1', action: 'pin', createdAt: new Date(startedAt.getTime() + 10_000) },
+		{ id: 2, messageId: 'm2', action: 'pin', createdAt: new Date(startedAt.getTime() + 40_000) },
+		{ id: 3, messageId: 'm2', action: 'unpin', createdAt: new Date(startedAt.getTime() + 70_000) }
+	];
+	assert.deepEqual(resolvePinnedMessageIdAtProgramTime(events, startedAt, 5), {
+		hasEvent: false,
+		messageId: null
+	});
+	assert.equal(resolvePinnedMessageIdAtProgramTime(events, startedAt, 20).messageId, 'm1');
+	assert.equal(resolvePinnedMessageIdAtProgramTime(events, startedAt, 60).messageId, 'm2');
+	assert.equal(resolvePinnedMessageIdAtProgramTime(events, startedAt, 80).messageId, null);
+	assert.equal(resolvePinnedMessageIdAtProgramTime(events, startedAt, 80).hasEvent, true);
 });

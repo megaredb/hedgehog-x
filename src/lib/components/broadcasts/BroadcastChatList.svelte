@@ -10,14 +10,8 @@
 		MuteDurationMinutes,
 		MyBroadcastMute
 	} from '$lib/broadcasts/domain';
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import BroadcastMessageRow from './BroadcastMessageRow.svelte';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
 
 	interface Props {
 		messagesEl?: HTMLDivElement | null;
@@ -32,9 +26,9 @@
 		chatNotice?: string | null;
 		currentUserId: string | null;
 		mentionPattern: RegExp | null;
-		images: Image[];
+		images: BroadcastIllustration[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		startedAt?: Date | string | null;
 		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
@@ -75,7 +69,7 @@
 		mentionPattern,
 		images,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
 		startedAt = null,
 		replaySegments = null,
 		highlightedMessageId,
@@ -168,7 +162,7 @@
 						{mentionPattern}
 						{images}
 						{timingIllustrations}
-						{pageTimelineTime}
+						{isRevealed}
 						{startedAt}
 						{replaySegments}
 						{highlightedMessageId}

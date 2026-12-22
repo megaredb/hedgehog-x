@@ -3,6 +3,7 @@ import { db } from '$lib/server/db';
 import {
 	broadcastChatMutes,
 	broadcastMessages,
+	broadcastPinEvents,
 	broadcastReactions,
 	broadcasts
 } from '$lib/server/db/schema';
@@ -26,6 +27,10 @@ import {
 	type MyBroadcastMute
 } from '$lib/broadcasts/domain';
 import { invalidateActiveBroadcastCache } from './broadcast-state';
+import {
+	isChatMessageVisibleAtProgramTime,
+	resolvePinnedMessageIdAtProgramTime
+} from '$lib/broadcasts/chat-view';
 
 export const CHAT_PAGE_SIZE = 30;
 
@@ -295,9 +300,36 @@ export async function loadPinnedBroadcastMessage(
 	};
 }
 
+/** Pinned message as it was at a replay program second (uses the pin/unpin journal). */
+export async function loadPinnedBroadcastMessageAtProgramTime(
+	broadcastId: string,
+	startedAt: Date | string | null | undefined,
+	currentPinnedMessageId: string | null | undefined,
+	programTimeSeconds: number
+): Promise<BroadcastPinnedMessage | null> {
+	const events = await db
+		.select({
+			id: broadcastPinEvents.id,
+			messageId: broadcastPinEvents.messageId,
+			action: broadcastPinEvents.action,
+			createdAt: broadcastPinEvents.createdAt
+		})
+		.from(broadcastPinEvents)
+		.where(eq(broadcastPinEvents.broadcastId, broadcastId));
+	const resolved = resolvePinnedMessageIdAtProgramTime(events, startedAt, programTimeSeconds);
+	if (resolved.hasEvent) {
+		return resolved.messageId ? loadPinnedBroadcastMessage(broadcastId, resolved.messageId) : null;
+	}
+	// Legacy broadcasts predate the journal: keep the old current-pin fallback.
+	const legacy = await loadPinnedBroadcastMessage(broadcastId, currentPinnedMessageId);
+	if (!legacy) return null;
+	return isChatMessageVisibleAtProgramTime(legacy, startedAt, programTimeSeconds) ? legacy : null;
+}
+
 export async function setBroadcastPinnedMessage(
 	broadcastId: string,
-	messageId: string | null
+	messageId: string | null,
+	actorUserId: string | null = null
 ): Promise<boolean> {
 	if (messageId !== null) {
 		const [target] = await db
@@ -313,10 +345,24 @@ export async function setBroadcastPinnedMessage(
 			.limit(1);
 		if (!target) return false;
 	}
-	await db
-		.update(broadcasts)
-		.set({ pinnedMessageId: messageId, updatedAt: new Date() })
-		.where(eq(broadcasts.id, broadcastId));
+	const [previous] = await db
+		.select({ pinnedMessageId: broadcasts.pinnedMessageId })
+		.from(broadcasts)
+		.where(eq(broadcasts.id, broadcastId))
+		.limit(1);
+	if (!previous || previous.pinnedMessageId === messageId) return Boolean(previous);
+	await db.transaction(async (tx) => {
+		await tx
+			.update(broadcasts)
+			.set({ pinnedMessageId: messageId, updatedAt: new Date() })
+			.where(eq(broadcasts.id, broadcastId));
+		await tx.insert(broadcastPinEvents).values({
+			broadcastId,
+			messageId: messageId ?? previous.pinnedMessageId,
+			action: messageId === null ? 'unpin' : 'pin',
+			actorUserId
+		});
+	});
 	invalidateActiveBroadcastCache(broadcastId);
 	return true;
 }

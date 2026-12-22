@@ -13,7 +13,8 @@ import {
 	uniqueIndex,
 	uuid,
 	date,
-	check
+	check,
+	serial
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { user } from './auth.schema';
@@ -257,6 +258,8 @@ export const bookmarks = pgTable(
 			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
 		broadcastId: varchar('broadcast_id', { length: 128 }),
+		/** Playlist item of a multi-chapter broadcast; null for legacy chapter bookmarks. */
+		broadcastItemId: varchar('broadcast_item_id', { length: 36 }),
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		timestampSeconds: integer('timestamp_seconds').notNull(),
 		endTimestampSeconds: integer('end_timestamp_seconds'),
@@ -502,6 +505,23 @@ export const broadcastMessages = pgTable(
 		index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt),
 		index('broadcast_messages_broadcast_active_idx').on(t.broadcastId, t.deletedAt, t.createdAt)
 	]
+);
+
+export const broadcastPinEvents = pgTable(
+	'broadcast_pin_events',
+	{
+		id: serial('id').primaryKey(),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		messageId: varchar('message_id', { length: 36 }).references(() => broadcastMessages.id, {
+			onDelete: 'set null'
+		}),
+		action: varchar('action', { length: 16 }).notNull(),
+		actorUserId: text('actor_user_id').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_pin_events_time_idx').on(t.broadcastId, t.createdAt, t.id)]
 );
 
 export const broadcastChatMutes = pgTable(

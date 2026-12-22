@@ -14,11 +14,12 @@ import {
 	listDeletedMessageIds,
 	listMessages,
 	loadPinnedBroadcastMessage,
+	loadPinnedBroadcastMessageAtProgramTime,
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { isAdminRole } from '$lib/server/admin';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
-import { chatReactionCutoff, isChatMessageVisibleAtProgramTime } from '$lib/broadcasts/chat-view';
+import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals, url }) => {
@@ -83,19 +84,19 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 						{ reactionsBefore: reactionCutoff ?? undefined }
 					)
 				: Promise.resolve([]),
-			canRevealImages ? getBroadcastIllustrations(state.id) : Promise.resolve([]),
-			loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
+			canRevealImages ? getBroadcastIllustrations(state.id, state) : Promise.resolve([]),
+			replayProgramTime !== null
+				? loadPinnedBroadcastMessageAtProgramTime(
+						state.id,
+						state.startedAt,
+						state.pinnedMessageId,
+						replayProgramTime
+					)
+				: loadPinnedBroadcastMessage(state.id, state.pinnedMessageId),
 			getMyBroadcastMute(state.id, currentUser.id, state.endedAt, now),
 			listDeletedMessageIds(state.id)
 		]);
 	const mutedUsers = mayManage ? await listActiveBroadcastMutes(state.id, state.endedAt, now) : [];
-	const effectivePinnedMessage =
-		pinnedMessage && replayProgramTime !== null
-			? isChatMessageVisibleAtProgramTime(pinnedMessage, state.startedAt, replayProgramTime)
-				? pinnedMessage
-				: null
-			: pinnedMessage;
-
 	return json(
 		{
 			broadcast: {
@@ -113,7 +114,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 			},
 			messages,
 			deletedMessageIds,
-			pinnedMessage: effectivePinnedMessage,
+			pinnedMessage,
 			myMute,
 			mutedUsers,
 			images,

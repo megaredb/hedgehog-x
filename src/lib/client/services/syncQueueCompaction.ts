@@ -34,6 +34,7 @@ export interface QueuedBookmarkUpsertPayload {
 	id: string;
 	chapterId: string;
 	broadcastId?: string | null;
+	broadcastItemId?: string | null;
 	versionId?: string;
 	timestampSeconds: number;
 	endTimestampSeconds?: number | null;
@@ -56,6 +57,7 @@ export type ServerBookmarkUpdate =
 			id: string;
 			chapterId: string;
 			broadcastId: string | null;
+			broadcastItemId: string | null;
 			versionId: string;
 			timestampSeconds: number;
 			endTimestampSeconds: number | null;
@@ -270,6 +272,10 @@ export function toServerBookmarkUpdate(item: SyncItem): ServerBookmarkUpdate | n
 			id: payload.id,
 			chapterId: payload.chapterId,
 			broadcastId: payload.broadcastId ?? null,
+			broadcastItemId:
+				typeof payload.broadcastItemId === 'string' && payload.broadcastItemId.trim()
+					? payload.broadcastItemId
+					: null,
 			versionId: normalizeVersionId(payload.versionId),
 			timestampSeconds: start,
 			endTimestampSeconds: end,

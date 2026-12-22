@@ -233,6 +233,7 @@ export async function clearAppCache(
 			try {
 				clearedDownloadsCount = await db.downloads.count();
 				await db.downloads.clear();
+				await db.broadcastReplays.clear();
 			} catch {
 				// Ignore if Dexie table error
 			}

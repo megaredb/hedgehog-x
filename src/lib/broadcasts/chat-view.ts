@@ -132,6 +132,46 @@ export function chatReactionCutoff(
 	return new Date(startedMs + (program + 1) * 1000);
 }
 
+/** Minimal shape of a persisted pin/unpin event used to reconstruct replay pins. */
+export interface ChatPinEventLike {
+	id?: string | number;
+	messageId?: string | null;
+	action: string;
+	createdAt: ChatTimestamp;
+}
+
+/**
+ * Reconstructs which message was pinned at a replay program second from the
+ * pin/unpin journal. Returns `hasEvent: false` when no event is visible yet so
+ * callers can fall back to the legacy current-pin field.
+ */
+export function resolvePinnedMessageIdAtProgramTime(
+	events: readonly ChatPinEventLike[],
+	startedAt: ChatTimestamp | null | undefined,
+	programTimeSeconds: number
+): { hasEvent: boolean; messageId: string | null } {
+	const cutoff = chatReactionCutoff(startedAt, programTimeSeconds);
+	if (!cutoff) return { hasEvent: false, messageId: null };
+	let latest: ChatPinEventLike | null = null;
+	let latestMs = -Infinity;
+	for (const event of events) {
+		const ms = chatTimestampMs(event.createdAt);
+		if (ms === null || ms >= cutoff.getTime()) continue;
+		if (
+			ms > latestMs ||
+			(ms === latestMs && latest && String(event.id ?? '') > String(latest.id ?? ''))
+		) {
+			latest = event;
+			latestMs = ms;
+		}
+	}
+	if (!latest) return { hasEvent: false, messageId: null };
+	return {
+		hasEvent: true,
+		messageId: latest.action === 'unpin' ? null : (latest.messageId ?? null)
+	};
+}
+
 /** Display time for a recorded message: program time, legacy offset as fallback. */
 export function chatMessageProgramSeconds(
 	message: { createdAt: ChatTimestamp; offsetSeconds?: number | null },

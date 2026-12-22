@@ -2,13 +2,7 @@
 	import { Link as LinkIcon, Reply, X } from '@lucide/svelte';
 	import { linkLabel } from '$lib/broadcasts/chat-view';
 	import { strings } from '$lib/constants/strings';
-
-	interface PendingIllustration {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 
 	interface Props {
 		replyTo: { name: string; body: string } | null;
@@ -16,9 +10,9 @@
 		pendingLink: string | null;
 		pendingPreview: { image?: string | null } | null;
 		onRemoveLink: () => void;
-		pendingIllustrations: PendingIllustration[];
+		pendingIllustrations: BroadcastIllustration[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		onRemoveIllustration: (id: string) => void;
 	}
 
@@ -30,7 +24,7 @@
 		onRemoveLink,
 		pendingIllustrations,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
 		onRemoveIllustration
 	}: Props = $props();
 </script>
@@ -84,13 +78,12 @@
 
 {#if pendingIllustrations.length > 0}
 	<div class="mb-2 flex gap-2 overflow-x-auto">
-		{#each pendingIllustrations as image (image.id)}
+		{#each pendingIllustrations as image (image.key || image.id)}
 			<div class="relative shrink-0">
 				<img
 					src={image.imageUrl}
 					alt={image.caption ?? ''}
-					class="h-14 w-20 rounded-lg object-cover {timingIllustrations &&
-					image.showAtSeconds > pageTimelineTime
+					class="h-14 w-20 rounded-lg object-cover {timingIllustrations && !isRevealed(image)
 						? 'blur-md'
 						: ''}"
 					loading="lazy"

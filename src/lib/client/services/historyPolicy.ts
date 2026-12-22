@@ -22,10 +22,15 @@ export function shouldContinueHistorySession(
 	nowMs: number
 ): boolean {
 	if (!prev) return false;
-	if (prev.chapterId !== chapterId) return false;
-	if ((prev.versionId ?? 'default') !== versionId) return false;
-	if ((prev.broadcastId ?? undefined) !== broadcastId) return false;
-	return nowMs - prev.endedAt >= 0 && nowMs - prev.endedAt <= HISTORY_SESSION_MERGE_WINDOW_MS;
+	const recent =
+		nowMs - prev.endedAt >= 0 && nowMs - prev.endedAt <= HISTORY_SESSION_MERGE_WINDOW_MS;
+	if (!recent) return false;
+	// A replay keeps one history record for the whole broadcast while its program time
+	// and current item change; a chapter (non-broadcast) record is still keyed by
+	// chapterId + versionId.
+	if (broadcastId) return prev.broadcastId === broadcastId;
+	if (prev.broadcastId) return false;
+	return prev.chapterId === chapterId && (prev.versionId ?? 'default') === versionId;
 }
 
 /** Formats a day key (`YYYY-MM-DD` in local time) into a Russian date heading. */

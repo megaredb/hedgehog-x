@@ -3,21 +3,14 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 
 	interface Props {
-		previewImage: Image | null | undefined;
+		previewImage: BroadcastIllustration | null | undefined;
 		mobileTab: string;
-		images: Image[];
+		images: BroadcastIllustration[];
 		canZoom: boolean;
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
 		broadcastTitle: string;
 		kind: string;
 		countdownLabel: string;
@@ -29,7 +22,7 @@
 		isPlaying: boolean;
 		hasQueue: boolean;
 		selectedImageId: string | null;
-		isRevealed: (image: Image) => boolean;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		onToggleTiming: (checked: boolean) => void;
 		onOpenLightbox: () => void;
 		onStartListening: () => void;
@@ -43,7 +36,6 @@
 		images,
 		canZoom,
 		timingIllustrations,
-		pageTimelineTime,
 		broadcastTitle,
 		kind,
 		countdownLabel,
@@ -103,7 +95,7 @@
 						src={previewImage.imageUrl}
 						alt={previewImage.caption ?? broadcastTitle}
 						class="h-auto max-h-full w-auto max-w-full rounded-2xl object-contain {timingIllustrations &&
-						previewImage.showAtSeconds > pageTimelineTime
+						!isRevealed(previewImage)
 							? 'scale-105 blur-2xl'
 							: ''}"
 					/>
@@ -162,14 +154,14 @@
 	{#if !timingIllustrations && images.length > 0}
 		<div class="absolute inset-x-4 bottom-2 z-20 max-lg:hidden">
 			<div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-				{#each images as image (image.id)}
+				{#each images as image (image.key || image.id)}
 					<button
 						type="button"
 						class="shrink-0 overflow-hidden rounded-lg border-2 transition {selectedImageId ===
-						image.id
+						(image.key || image.id)
 							? 'border-primary'
 							: 'border-white/20 hover:border-white/50'}"
-						onclick={() => onSelectImage(image.id)}
+						onclick={() => onSelectImage(image.key || image.id)}
 						aria-label={image.caption ?? strings.broadcasts.illustrationFallback}
 					>
 						<img

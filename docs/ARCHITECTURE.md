@@ -230,6 +230,13 @@ sharp ресайзит и кодирует вариант, результат к
 `html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
 и включения зеркал в `/admin/content` автосохраняются (requestSubmit после change),
 а успешная запись сразу применяет `configureMirrors/configureMediaProxy` на клиенте.
+Для опубликованной multi-chapter записи downloadManager сохраняет Dexie
+`broadcastReplays` (state meta, items, segments, чат, revision, savedAt, url, audioFiles)
+и отдельную строку `downloads` с `kind: 'broadcast-replay'`: уникальные аудио
+сегментов (chapterId+versionId) качаются тем же OPFS-путём с прогрессом/докачкой
+по `completedAudioKeys`. При скачивании кэшируется HTML/data страницы replay;
+в offline контроллер поднимает state и чат из снимка. Онлайн-ответ с другой
+revision только помечает запись `stale` (без удаления файлов/снимка).
 
 ### 5.5. Service worker, offline-manifest и page cache
 
@@ -541,8 +548,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   Wallet и крипто-кошельки — как раньше.
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление ловится status-поллингом 5 с.
-- Offline: чат сохраняется в Dexie `broadcastChats`; downloads
-  предупреждает перед удалением главы с сохранённым чатом.
+- Offline: legacy-чат одной главы — Dexie `broadcastChats`; полная запись — снимок
+  `broadcastReplays` (items/segments/чат/revision), строка `downloads`
+  `kind: 'broadcast-replay'` и OPFS-файлы уникальных аудио. Удаление снимает строку,
+  снимок и только неиспользуемые другими загрузками OPFS-файлы; `stale` ставится
+  по подтверждённой сервером revision и не удаляет данные автоматически.
 
 ## 11. Сайт и медиа
 

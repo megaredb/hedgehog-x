@@ -86,6 +86,7 @@ type UserSyncPayload = {
 		id: string;
 		chapterId: string;
 		broadcastId?: string | null;
+		broadcastItemId?: string | null;
 		versionId?: string;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
@@ -176,6 +177,8 @@ async function pushLocalUserData(fetchFn: typeof fetch): Promise<void> {
 				bookmarkUpdates: bookmarks.slice(start, end).map((b) => ({
 					id: b.id,
 					chapterId: b.chapterId,
+					broadcastId: b.broadcastId ?? null,
+					broadcastItemId: b.broadcastItemId ?? null,
 					versionId: b.versionId ?? 'default',
 					timestampSeconds: b.timestampSeconds,
 					endTimestampSeconds: b.endTimestampSeconds ?? null,
@@ -394,6 +397,7 @@ async function hydrateUserSnapshot(
 			id: bookmark.id,
 			chapterId: bookmark.chapterId,
 			broadcastId: bookmark.broadcastId ?? existing?.broadcastId ?? null,
+			broadcastItemId: bookmark.broadcastItemId ?? existing?.broadcastItemId ?? null,
 			versionId: bookmark.versionId ?? 'default',
 			timestampSeconds: bookmark.timestampSeconds,
 			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,

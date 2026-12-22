@@ -54,6 +54,7 @@ export {
 	listDeletedMessageIds,
 	listMessages,
 	loadPinnedBroadcastMessage,
+	loadPinnedBroadcastMessageAtProgramTime,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
 	setBroadcastPinnedMessage,
