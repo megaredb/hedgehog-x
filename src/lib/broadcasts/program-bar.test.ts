@@ -217,7 +217,7 @@ describe('replay program bar', () => {
 		const bar = buildBroadcastReplayProgramBar(timeline, 'b1');
 		assert.equal(bar.mode, 'replay');
 		assert.equal(bar.canSeek, true);
-		assert.equal(bar.programDurationSeconds, 100);
+		assert.equal(bar.programDurationSeconds, 70);
 		assert.equal(bar.segments?.length, 2);
 		assert.equal(bar.segments?.[1].playbackRate, 1.5);
 		const runs = getBroadcastProgramBarRuns(bar);
@@ -231,8 +231,7 @@ describe('replay program bar', () => {
 			[
 				['item', 0, 30, 1],
 				['gap', 30, 40, 1],
-				['item', 40, 70, 1.5],
-				['gap', 70, 100, 1]
+				['item', 40, 70, 1.5]
 			]
 		);
 		assert.equal(findBroadcastProgramBarRun(runs, 35)?.kind, 'gap');
@@ -248,8 +247,7 @@ describe('replay program bar', () => {
 			[
 				['item', 0],
 				['gap', 0],
-				['item', 10],
-				['gap', 0]
+				['item', 10]
 			]
 		);
 		const s2 = runs.find((run) => run.id === 'seg:s2');
@@ -266,13 +264,13 @@ describe('replay program bar', () => {
 	it('maps replay audio time to program time using segment rate', () => {
 		const timeline = buildBroadcastReplayTimeline(state({ segments, programDurationSeconds: 100 }));
 		const bar = buildBroadcastReplayProgramBar(timeline, 'b1');
-		const meta = replayTrackMetaForSegment(timeline.segments[1], 100);
+		const meta = replayTrackMetaForSegment(timeline.segments[1], 70);
 		// s2: program 40..70, audio 10..55, rate 1.5 -> audio 25 = program 50.
 		assert.equal(broadcastProgramBarTime(bar, 25, { replayMeta: meta }), 50);
 		assert.equal(broadcastProgramBarTime(bar, 0, { replayMeta: meta }), 40);
-		// At the last segment's audio end the whole program is completed (including trailing gap).
-		assert.equal(broadcastProgramBarTime(bar, 55, { replayMeta: meta }), 100);
-		assert.equal(broadcastProgramBarTime(bar, 999, { replayMeta: meta }), 100);
+		// At the last segment's audio end the whole recording is completed (no trailing gap).
+		assert.equal(broadcastProgramBarTime(bar, 55, { replayMeta: meta }), 70);
+		assert.equal(broadcastProgramBarTime(bar, 999, { replayMeta: meta }), 70);
 		assert.equal(broadcastProgramBarTime(bar, 20), 20);
 	});
 

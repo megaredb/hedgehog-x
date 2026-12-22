@@ -29,6 +29,7 @@ import {
 	broadcastSearchPattern
 } from '$lib/broadcasts/list';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
+import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
 import type { Actions, PageServerLoad } from './$types';
 
 function text(form: FormData, key: string, maxLength = 5000): string {
@@ -66,23 +67,26 @@ async function loadBroadcastRows(searchQuery: string) {
 		.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.scheduledStartAt))
 		.limit(100);
 	const synced = await Promise.all(
-		rows.map(async (row) => applyBroadcastSyncState(row, await syncBroadcast(row.id)))
+		rows.map(async (row) => {
+			const state = await syncBroadcast(row.id);
+			return { row: applyBroadcastSyncState(row, state), state };
+		})
 	);
 	const now = new Date();
 	const visible = synced
-		.map((row) => {
+		.map(({ row, state }) => {
 			const view = getBroadcastItemsView(row.items, row.currentItemId);
 			const current = view.current;
 			const currentItemId = current?.id ?? row.currentItemId;
-			return {
-				row,
-				view,
-				current,
-				kind: broadcastKind(
-					broadcastListKindState(row, row.items, currentItemId, view.durationSeconds),
-					now
-				)
-			};
+			const kind = broadcastKind(
+				broadcastListKindState(row, row.items, currentItemId, view.durationSeconds),
+				now
+			);
+			const displayDuration =
+				kind === 'published' && state
+					? buildBroadcastReplayTimeline(state).programDurationSeconds
+					: view.durationSeconds;
+			return { row, view, current, kind, displayDuration };
 		})
 		.filter(({ kind }) => kind === 'live' || kind === 'scheduled' || kind === 'published');
 
@@ -111,7 +115,7 @@ async function loadBroadcastRows(searchQuery: string) {
 		}
 	}
 
-	return visible.map(({ row, view, current, kind }) => ({
+	return visible.map(({ row, view, current, kind, displayDuration }) => ({
 		id: row.id,
 		title: row.title,
 		description: row.description,
@@ -126,7 +130,7 @@ async function loadBroadcastRows(searchQuery: string) {
 		hostName: row.hostName,
 		kind,
 		listeners: kind === 'live' || kind === 'scheduled' ? (listenerCounts.get(row.id) ?? 0) : 0,
-		durationSeconds: view.durationSeconds,
+		durationSeconds: displayDuration,
 		itemCount: view.count,
 		itemsPreview: view.preview,
 		itemsHiddenCount: view.hiddenCount,

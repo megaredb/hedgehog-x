@@ -1838,6 +1838,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		await hostAction('start');
 	}
 
+	function setSkipReplayPauses(enabled: boolean): void {
+		audioStore.setSkipReplayPauses(enabled);
+	}
+
 	function rememberHostItemPosition() {
 		if (kind !== 'live' || !isHostController || !broadcast.hostUserId) return;
 		const itemId = broadcast.currentItemId;
@@ -2651,6 +2655,10 @@ export function useBroadcastPage(getData: () => PageData) {
 		get replayCompleted() {
 			return replayCompleted;
 		},
+		get skipReplayPauses() {
+			return audioStore.skipReplayPauses;
+		},
+		setSkipReplayPauses,
 		get replayProgramDurationSeconds() {
 			return replayTimeline.programDurationSeconds;
 		},

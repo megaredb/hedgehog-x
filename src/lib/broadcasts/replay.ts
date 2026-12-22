@@ -141,7 +141,10 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 				source: 'segments',
 				items,
 				segments,
-				programDurationSeconds: Math.max(declaredDuration, maxProgramEnd)
+				// A published recording ends with its last actual audio segment. The declared
+				// playlist duration often includes chapters the host never reached and would
+				// otherwise turn into hours of empty trailing program time.
+				programDurationSeconds: maxProgramEnd
 			};
 		}
 	}

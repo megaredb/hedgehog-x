@@ -41,6 +41,8 @@
 		programCurrentItemId?: string | null;
 		programDurationSeconds?: number;
 		programCanSwitch?: boolean;
+		skipReplayPauses?: boolean;
+		onSetSkipReplayPauses?: (enabled: boolean) => void;
 		autoStart?: boolean;
 		scheduledAtLabel?: string;
 		className?: string;
@@ -74,6 +76,8 @@
 		programCurrentItemId = null,
 		programDurationSeconds = 0,
 		programCanSwitch = false,
+		skipReplayPauses = false,
+		onSetSkipReplayPauses,
 		autoStart = true,
 		scheduledAtLabel = '',
 		className = '',
@@ -212,6 +216,18 @@
 		</Button>
 	{/if}
 	{#if kind === 'published'}
+		{#if onSetSkipReplayPauses}
+			<label
+				class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
+			>
+				<span>{strings.broadcasts.replaySkipPausesLabel}</span>
+				<Switch
+					checked={skipReplayPauses}
+					onCheckedChange={onSetSkipReplayPauses}
+					aria-label={strings.broadcasts.replaySkipPausesLabel}
+				/>
+			</label>
+		{/if}
 		<label
 			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
 		>

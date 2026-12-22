@@ -137,7 +137,7 @@ describe('buildBroadcastReplayTimeline', () => {
 				['s4', 'c', 110, 130, 0, 20]
 			]
 		);
-		assert.equal(timeline.programDurationSeconds, 150);
+		assert.equal(timeline.programDurationSeconds, 130);
 	});
 
 	it('falls back to sequential timeline when segments are empty (multi-item)', () => {
@@ -327,12 +327,12 @@ describe('resolveBroadcastReplayPosition', () => {
 		assert.equal(gap2.jumped, true);
 	});
 
-	it('completes after the last segment (including trailing gaps)', () => {
+	it('completes after the last actual segment and ignores a trailing planned gap', () => {
 		for (const time of [130, 140, 150, 500]) {
 			const resolved = resolveBroadcastReplayPosition(timeline, time);
 			assert.equal(resolved.status, 'completed', 'time ' + time);
 			if (resolved.status === 'completed') {
-				assert.equal(resolved.programTimeSeconds, 150);
+				assert.equal(resolved.programTimeSeconds, 130);
 			}
 		}
 	});

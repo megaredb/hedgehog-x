@@ -342,6 +342,8 @@
 					programCurrentItemId={currentProgramItemId}
 					{programDurationSeconds}
 					{programCanSwitch}
+					skipReplayPauses={vm.skipReplayPauses}
+					onSetSkipReplayPauses={vm.setSkipReplayPauses}
 					autoStart={broadcast.autoStart}
 					{scheduledAtLabel}
 					className={`${desktopTab === 'info' ? 'lg:flex' : 'lg:hidden'} ${

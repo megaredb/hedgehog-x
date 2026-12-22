@@ -24,6 +24,7 @@
 	import { readBroadcastReplayTrackMeta } from '$lib/broadcasts/replay';
 	import { broadcastProgramBarTime, readBroadcastProgramBar } from '$lib/broadcasts/program-bar';
 	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
+	import BroadcastReplayPausePrompt from '$lib/components/broadcasts/BroadcastReplayPausePrompt.svelte';
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
@@ -1532,6 +1533,7 @@
 			</div>
 		</div>
 	{/if}
+	<BroadcastReplayPausePrompt />
 {/if}
 
 <!-- Add Bookmark Dialog with visual timeline -->
