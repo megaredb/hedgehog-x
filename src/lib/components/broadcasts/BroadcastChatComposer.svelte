@@ -64,6 +64,8 @@
 		onRemoveIllustration: (id: string) => void;
 		onRemoveMoment: (key: string) => void;
 		recentEmojiBodies?: string[];
+		recentStickerIds?: string[];
+		recentGifIds?: string[];
 		stickerPacks?: BroadcastStickerPack[];
 		gifPacks?: BroadcastGifPack[];
 		onSendSticker?: (id: string) => void | Promise<boolean | void>;
@@ -111,6 +113,8 @@
 		onRemoveIllustration,
 		onRemoveMoment,
 		recentEmojiBodies = [],
+		recentStickerIds = [],
+		recentGifIds = [],
 		stickerPacks = [],
 		gifPacks = [],
 		onSendSticker,
@@ -304,6 +308,8 @@
 						onPick={(emoji) => insertEmoji(emoji)}
 						onClose={() => (emojiOpen = false)}
 						{recentEmojis}
+						{recentStickerIds}
+						{recentGifIds}
 						{stickerPacks}
 						{gifPacks}
 						{onSendSticker}

@@ -11,7 +11,17 @@ import {
 	setBroadcastGifActive,
 	setBroadcastStickerActive,
 	createBroadcastGifPack,
-	setBroadcastGifPackActive
+	setBroadcastGifPackActive,
+	renameBroadcastStickerPack,
+	setBroadcastStickerPackCover,
+	deleteBroadcastStickerPack,
+	deleteBroadcastSticker,
+	setBroadcastStickerEmoji,
+	renameBroadcastGifPack,
+	setBroadcastGifPackCover,
+	deleteBroadcastGifPack,
+	deleteBroadcastGif,
+	updateBroadcastGifTitle
 } from '$lib/server/broadcast-chat-assets';
 import {
 	MAX_DOCUMENT_BYTES,
@@ -146,6 +156,99 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			if (!id || active === null) throw error(400, 'Некорректный стикер');
 			if (!(await setBroadcastStickerActive(id, active))) throw error(404, 'Стикер не найден');
 			return json({ ok: true });
+		}
+		if (action === 'renameStickerPack' || action === 'renameGifPack') {
+			const id = text(form, 'id');
+			const title = text(form, 'title');
+			if (!id || !title || title.length > 120) throw error(400, 'Укажите название набора');
+			const ok =
+				action === 'renameStickerPack'
+					? await renameBroadcastStickerPack(id, title)
+					: await renameBroadcastGifPack(id, title);
+			if (!ok) throw error(404, 'Набор не найден');
+			return json({ ok: true });
+		}
+		if (action === 'setStickerPackCover' || action === 'setGifPackCover') {
+			const id = text(form, 'id');
+			const coverId = text(form, action === 'setStickerPackCover' ? 'stickerId' : 'gifId') || null;
+			if (!id) throw error(400, 'Не указан набор');
+			const ok =
+				action === 'setStickerPackCover'
+					? await setBroadcastStickerPackCover(id, coverId)
+					: await setBroadcastGifPackCover(id, coverId);
+			if (!ok) throw error(404, 'Набор или иконка не найдены');
+			return json({ ok: true });
+		}
+		if (action === 'deleteStickerPack' || action === 'deleteGifPack') {
+			const id = text(form, 'id');
+			if (!id) throw error(400, 'Не указан набор');
+			const ok =
+				action === 'deleteStickerPack'
+					? await deleteBroadcastStickerPack(id)
+					: await deleteBroadcastGifPack(id);
+			if (!ok) throw error(404, 'Набор не найден');
+			return json({ ok: true });
+		}
+		if (action === 'deleteSticker') {
+			const id = text(form, 'id');
+			if (!id) throw error(400, 'Не указан стикер');
+			if (!(await deleteBroadcastSticker(id))) throw error(404, 'Стикер не найден');
+			return json({ ok: true });
+		}
+		if (action === 'deleteGif') {
+			const id = text(form, 'id');
+			if (!id) throw error(400, 'Не указан GIF');
+			if (!(await deleteBroadcastGif(id))) throw error(404, 'GIF не найден');
+			return json({ ok: true });
+		}
+		if (action === 'setStickerEmoji') {
+			const id = text(form, 'id');
+			const emoji = text(form, 'emoji');
+			if (!id) throw error(400, 'Не указан стикер');
+			if (emoji && ([...emoji].length > 8 || !/\p{Extended_Pictographic}/u.test(emoji)))
+				throw error(400, 'Укажите эмодзи для поиска');
+			if (!(await setBroadcastStickerEmoji(id, emoji || null)))
+				throw error(404, 'Стикер не найден');
+			return json({ ok: true });
+		}
+		if (action === 'renameGif') {
+			const id = text(form, 'id');
+			const title = text(form, 'title');
+			if (!id || !title || title.length > 120) throw error(400, 'Укажите название GIF');
+			if (!(await updateBroadcastGifTitle(id, title))) throw error(404, 'GIF не найден');
+			return json({ ok: true });
+		}
+		if (action === 'attachSticker' || action === 'attachGif') {
+			const packId = text(form, 'packId');
+			const url = text(form, 'url');
+			if (!packId || !url) throw error(400, 'Не указан набор или файл');
+			let pathname = '';
+			try {
+				pathname = new URL(url, 'http://local').pathname.toLowerCase();
+			} catch {
+				throw error(400, 'Некорректный адрес файла');
+			}
+			if (action === 'attachSticker') {
+				const mediaType = pathname.endsWith('.tgs')
+					? 'tgs'
+					: pathname.endsWith('.webm')
+						? 'webm'
+						: /\.(webp|png|jpe?g|gif)$/.test(pathname)
+							? 'webp'
+							: null;
+				if (!mediaType) throw error(400, 'Для стикера подходят webp/png/jpg, .tgs или .webm');
+				if (!(await addBroadcastSticker(packId, url, mediaType)))
+					throw error(404, 'Набор не найден');
+				return json({ ok: true });
+			}
+			if (!/\.(mp4|webm|mov|m4v)$/.test(pathname)) throw error(400, 'Для GIF подходят mp4/webm');
+			const assets = await loadBroadcastChatAssets({ includeInactive: true });
+			if (!assets.gifPacks.some((pack) => pack.id === packId))
+				throw error(404, 'Набор GIF не найден');
+			return json({
+				ok: true,
+				id: await createBroadcastGif(packId, text(form, 'title') || 'GIF', url)
+			});
 		}
 		throw error(400, 'Неизвестное действие');
 	} catch (e) {

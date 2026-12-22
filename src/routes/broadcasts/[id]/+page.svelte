@@ -114,6 +114,22 @@
 			.map((message) => message.body)
 	);
 	const recentEmojis = $derived(recentEmojisFromSentBodies(recentEmojiBodies));
+	const recentStickerIds = $derived.by(() => {
+		const out: string[] = [];
+		for (const message of [...visibleMessages].reverse()) {
+			if (message.userId !== currentUserId || !message.sticker) continue;
+			if (!out.includes(message.sticker.id)) out.push(message.sticker.id);
+		}
+		return out.slice(0, 24);
+	});
+	const recentGifIds = $derived.by(() => {
+		const out: string[] = [];
+		for (const message of [...visibleMessages].reverse()) {
+			if (message.userId !== currentUserId || !message.gif) continue;
+			if (!out.includes(message.gif.id)) out.push(message.gif.id);
+		}
+		return out.slice(0, 24);
+	});
 	const MAX_CHAT = $derived(vm.MAX_CHAT);
 	const setMobileTab = vm.setMobileTab;
 	const setDesktopTab = vm.setDesktopTab;
@@ -473,6 +489,8 @@
 						<BroadcastEmojiPicker
 							inline
 							{recentEmojis}
+							{recentStickerIds}
+							{recentGifIds}
 							stickerPacks={data.chatAssets.stickerPacks}
 							gifPacks={data.chatAssets.gifPacks}
 							onPick={vm.insertChatEmoji}
@@ -593,6 +611,8 @@
 						onSendSticker={(id) => vm.sendChatAsset('sticker', id)}
 						onSendGif={(id) => vm.sendChatAsset('gif', id)}
 						{recentEmojiBodies}
+						{recentStickerIds}
+						{recentGifIds}
 						editing={Boolean(vm.editingMessageId)}
 						onCancelEdit={vm.cancelEditingMessage}
 						onOpenEmojiPicker={toggleEmojiPicker}

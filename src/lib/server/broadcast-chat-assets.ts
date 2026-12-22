@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from './db';
 import {
 	broadcastGifPacks,
@@ -46,6 +46,7 @@ export async function loadBroadcastChatAssets(
 		.map((pack) => ({
 			id: pack.id,
 			title: pack.title,
+			coverStickerId: pack.coverStickerId ?? null,
 			isActive: pack.isActive,
 			sortOrder: pack.sortOrder,
 			stickers: stickers
@@ -55,6 +56,7 @@ export async function loadBroadcastChatAssets(
 					packId: sticker.packId,
 					mediaUrl: sticker.mediaUrl,
 					mediaType: broadcastStickerMediaType(sticker.mediaType),
+					emoji: sticker.emoji ?? null,
 					isActive: sticker.isActive,
 					sortOrder: sticker.sortOrder
 				}))
@@ -64,6 +66,7 @@ export async function loadBroadcastChatAssets(
 		.map((pack) => ({
 			id: pack.id,
 			title: pack.title,
+			coverGifId: pack.coverGifId ?? null,
 			isActive: pack.isActive,
 			sortOrder: pack.sortOrder,
 			gifs: gifRows
@@ -230,5 +233,138 @@ export async function setBroadcastGifPackActive(id: string, isActive: boolean): 
 		.set({ isActive })
 		.where(eq(broadcastGifPacks.id, id))
 		.returning({ id: broadcastGifPacks.id });
+	return updated.length > 0;
+}
+
+export async function renameBroadcastStickerPack(id: string, title: string): Promise<boolean> {
+	const updated = await db
+		.update(broadcastStickerPacks)
+		.set({ title })
+		.where(eq(broadcastStickerPacks.id, id))
+		.returning({ id: broadcastStickerPacks.id });
+	return updated.length > 0;
+}
+
+export async function setBroadcastStickerPackCover(
+	id: string,
+	stickerId: string | null
+): Promise<boolean> {
+	if (stickerId) {
+		const [sticker] = await db
+			.select({ id: broadcastStickers.id })
+			.from(broadcastStickers)
+			.where(and(eq(broadcastStickers.id, stickerId), eq(broadcastStickers.packId, id)))
+			.limit(1);
+		if (!sticker) return false;
+	}
+	const updated = await db
+		.update(broadcastStickerPacks)
+		.set({ coverStickerId: stickerId })
+		.where(eq(broadcastStickerPacks.id, id))
+		.returning({ id: broadcastStickerPacks.id });
+	return updated.length > 0;
+}
+
+export async function deleteBroadcastStickerPack(id: string): Promise<boolean> {
+	const deleted = await db
+		.delete(broadcastStickerPacks)
+		.where(eq(broadcastStickerPacks.id, id))
+		.returning({ id: broadcastStickerPacks.id });
+	return deleted.length > 0;
+}
+
+export async function deleteBroadcastSticker(id: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: broadcastStickers.id, packId: broadcastStickers.packId })
+		.from(broadcastStickers)
+		.where(eq(broadcastStickers.id, id))
+		.limit(1);
+	if (!row) return false;
+	await db.transaction(async (tx) => {
+		await tx.delete(broadcastStickers).where(eq(broadcastStickers.id, id));
+		await tx
+			.update(broadcastStickerPacks)
+			.set({ coverStickerId: null })
+			.where(
+				and(eq(broadcastStickerPacks.id, row.packId), eq(broadcastStickerPacks.coverStickerId, id))
+			);
+	});
+	return true;
+}
+
+export async function setBroadcastStickerEmoji(id: string, emoji: string | null): Promise<boolean> {
+	const updated = await db
+		.update(broadcastStickers)
+		.set({ emoji })
+		.where(eq(broadcastStickers.id, id))
+		.returning({ id: broadcastStickers.id });
+	return updated.length > 0;
+}
+
+export async function renameBroadcastGifPack(id: string, title: string): Promise<boolean> {
+	const updated = await db
+		.update(broadcastGifPacks)
+		.set({ title })
+		.where(eq(broadcastGifPacks.id, id))
+		.returning({ id: broadcastGifPacks.id });
+	return updated.length > 0;
+}
+
+export async function setBroadcastGifPackCover(id: string, gifId: string | null): Promise<boolean> {
+	if (gifId) {
+		const [gif] = await db
+			.select({ id: broadcastGifs.id })
+			.from(broadcastGifs)
+			.where(and(eq(broadcastGifs.id, gifId), eq(broadcastGifs.packId, id)))
+			.limit(1);
+		if (!gif) return false;
+	}
+	const updated = await db
+		.update(broadcastGifPacks)
+		.set({ coverGifId: gifId })
+		.where(eq(broadcastGifPacks.id, id))
+		.returning({ id: broadcastGifPacks.id });
+	return updated.length > 0;
+}
+
+export async function deleteBroadcastGifPack(id: string): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		const [pack] = await tx
+			.select({ id: broadcastGifPacks.id })
+			.from(broadcastGifPacks)
+			.where(eq(broadcastGifPacks.id, id))
+			.limit(1);
+		if (!pack) return false;
+		await tx.delete(broadcastGifs).where(eq(broadcastGifs.packId, id));
+		await tx.delete(broadcastGifPacks).where(eq(broadcastGifPacks.id, id));
+		return true;
+	});
+}
+
+export async function deleteBroadcastGif(id: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: broadcastGifs.id, packId: broadcastGifs.packId })
+		.from(broadcastGifs)
+		.where(eq(broadcastGifs.id, id))
+		.limit(1);
+	if (!row) return false;
+	await db.transaction(async (tx) => {
+		await tx.delete(broadcastGifs).where(eq(broadcastGifs.id, id));
+		if (row.packId) {
+			await tx
+				.update(broadcastGifPacks)
+				.set({ coverGifId: null })
+				.where(and(eq(broadcastGifPacks.id, row.packId), eq(broadcastGifPacks.coverGifId, id)));
+		}
+	});
+	return true;
+}
+
+export async function updateBroadcastGifTitle(id: string, title: string): Promise<boolean> {
+	const updated = await db
+		.update(broadcastGifs)
+		.set({ title })
+		.where(eq(broadcastGifs.id, id))
+		.returning({ id: broadcastGifs.id });
 	return updated.length > 0;
 }

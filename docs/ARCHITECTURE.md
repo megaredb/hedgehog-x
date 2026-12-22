@@ -559,8 +559,12 @@ manual_expires_at > now || telegram.active || discord.active)`.
   Стикеры / GIF», вертикальные ленты категорий и наборов с scroll-to-section;
   на <1024px picker заменяет блок чата, на десктопе — popover. Редактирование —
   через input чата с баннером и подписью «изменено»; есть кнопки к следующему
-  упоминанию и в конец. Sticker/GIF-каталог (включая webm и отдельный is_active),
-  GIF-наборы и список реакций настраиваются в `/admin/broadcasts/assets`, файлы в R2.
+  упоминанию (прочитанные уменьшают счётчик) и в конец; себя в @-подсказках нет.
+  Picker помнит последний таб, у стикеров/GIF есть недавние и поиск, а наборы
+  выбираются иконками-обложками. Sticker/GIF-каталог (webm, отдельный is_active,
+  rename/delete, обложки, emoji поиска), GIF-наборы и реакции настраиваются в
+  `/admin/broadcasts/assets` (редизайн: вкладки, сайдбар наборов, карточки; drag&drop
+  файлов на панель или модальный выбор R2FilePicker с загрузкой), файлы в R2.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские

@@ -617,6 +617,7 @@ export const broadcastStickerPacks = pgTable('broadcast_sticker_packs', {
 		.primaryKey()
 		.$defaultFn(() => crypto.randomUUID()),
 	title: varchar('title', { length: 120 }).notNull(),
+	coverStickerId: varchar('cover_sticker_id', { length: 36 }),
 	isActive: boolean('is_active').notNull().default(true),
 	sortOrder: integer('sort_order').notNull().default(0),
 	createdAt: timestamp('created_at').defaultNow().notNull()
@@ -633,6 +634,7 @@ export const broadcastStickers = pgTable(
 			.notNull(),
 		mediaUrl: text('media_url').notNull(),
 		mediaType: varchar('media_type', { length: 16 }).notNull().default('webp'),
+		emoji: varchar('emoji', { length: 32 }),
 		isActive: boolean('is_active').notNull().default(true),
 		sortOrder: integer('sort_order').notNull().default(0),
 		createdAt: timestamp('created_at').defaultNow().notNull()
@@ -645,6 +647,7 @@ export const broadcastGifPacks = pgTable('broadcast_gif_packs', {
 		.primaryKey()
 		.$defaultFn(() => crypto.randomUUID()),
 	title: varchar('title', { length: 120 }).notNull(),
+	coverGifId: varchar('cover_gif_id', { length: 36 }),
 	isActive: boolean('is_active').notNull().default(true),
 	sortOrder: integer('sort_order').notNull().default(0),
 	createdAt: timestamp('created_at').defaultNow().notNull()

@@ -5,6 +5,7 @@ export interface BroadcastSticker {
 	packId: string;
 	mediaUrl: string;
 	mediaType: BroadcastStickerMediaType;
+	emoji: string | null;
 	isActive: boolean;
 	sortOrder: number;
 }
@@ -12,6 +13,7 @@ export interface BroadcastSticker {
 export interface BroadcastStickerPack {
 	id: string;
 	title: string;
+	coverStickerId: string | null;
 	isActive: boolean;
 	sortOrder: number;
 	stickers: BroadcastSticker[];
@@ -29,6 +31,7 @@ export interface BroadcastGif {
 export interface BroadcastGifPack {
 	id: string;
 	title: string;
+	coverGifId: string | null;
 	isActive: boolean;
 	sortOrder: number;
 	gifs: BroadcastGif[];

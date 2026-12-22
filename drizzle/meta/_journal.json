@@ -456,6 +456,13 @@
       "when": 1797966512341,
       "tag": "0064_certain_enchantress",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797970180796,
+      "tag": "0065_pretty_wither",
+      "breakpoints": true
     }
   ]
 }

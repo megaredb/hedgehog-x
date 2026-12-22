@@ -408,17 +408,22 @@ export function useBroadcastPage(getData: () => PageData) {
 	);
 
 	const filteredParticipants = $derived(
-		participants.filter((participant) =>
-			participant.name.toLowerCase().includes(mentionQuery.trim().toLowerCase())
+		participants.filter(
+			(participant) =>
+				participant.id !== (data.user?.id ?? null) &&
+				participant.name.toLowerCase().includes(mentionQuery.trim().toLowerCase())
 		)
 	);
 	const knownMentionNames = $derived([
 		...new Set(
 			[
-				...participants.map((participant) => participant.name),
+				...participants
+					.filter((participant) => participant.id !== (data.user?.id ?? null))
+					.map((participant) => participant.name),
 				...mentionTags,
-				...messages.map((message) => message.name),
-				data.user?.name
+				...messages
+					.filter((message) => message.userId !== (data.user?.id ?? null))
+					.map((message) => message.name)
 			].filter((name): name is string => Boolean(name))
 		)
 	]);
@@ -1568,6 +1573,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function insertUserMention(name: string) {
+		if (name === data.user?.name) return;
 		const input = chatInputEl;
 		const cursor = input?.selectionStart ?? chatText.length;
 		const before = chatText.slice(0, cursor);

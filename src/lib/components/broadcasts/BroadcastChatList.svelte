@@ -110,9 +110,9 @@
 	let selectedMessageIds = $state<string[]>([]);
 	let deletingSelection = $state(false);
 	let awayFromBottom = $state(false);
-	let mentionCursor = $state(0);
+	let seenMentionIds = $state<string[]>([]);
 
-	const mentionMessageIds = $derived.by(() => {
+	const allMentionMessageIds = $derived.by(() => {
 		const name = currentUserName?.trim();
 		if (!name) return [];
 		const special = '.*+?^$()|[]{}' + String.fromCharCode(92);
@@ -123,6 +123,9 @@
 		const re = new RegExp(`@${escaped}(?=\\s|$|[.,!?;:])`, 'u');
 		return visibleMessages.filter((message) => re.test(message.body)).map((message) => message.id);
 	});
+	const remainingMentionIds = $derived(
+		allMentionMessageIds.filter((id) => !seenMentionIds.includes(id))
+	);
 
 	function enterSelectionMode(messageId: string) {
 		selectionMode = true;
@@ -149,10 +152,10 @@
 	}
 
 	function jumpToNextMention() {
-		if (mentionMessageIds.length === 0) return;
-		const id = mentionMessageIds[mentionCursor % mentionMessageIds.length];
-		mentionCursor = (mentionCursor + 1) % mentionMessageIds.length;
-		if (id) void onScrollToMessage(id);
+		const id = remainingMentionIds[0];
+		if (!id) return;
+		seenMentionIds = [...seenMentionIds, id];
+		void onScrollToMessage(id);
 	}
 
 	function cancelSelection() {
@@ -182,7 +185,7 @@
 	}
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col {className}">
+<div class="relative flex min-h-0 min-w-0 flex-1 flex-col {className}">
 	{#if pinnedMessage}
 		<div
 			class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-3 py-2 text-xs"
@@ -321,7 +324,7 @@
 	{/if}
 	{#if !selectionMode}
 		<div class="pointer-events-none absolute right-3 bottom-3 z-20 flex flex-col gap-2">
-			{#if mentionMessageIds.length > 0}
+			{#if remainingMentionIds.length > 0}
 				<button
 					type="button"
 					class="pointer-events-auto relative flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/95 text-base font-semibold text-foreground shadow-lg backdrop-blur transition hover:bg-muted"
@@ -329,7 +332,7 @@
 					aria-label="Перейти к следующему упоминанию"
 					>@<span
 						class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white"
-						>{mentionMessageIds.length}</span
+						>{remainingMentionIds.length}</span
 					>
 				</button>
 			{/if}
