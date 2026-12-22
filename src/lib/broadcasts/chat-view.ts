@@ -1,5 +1,6 @@
 import strings from '$lib/constants/strings';
 import { normalizeBroadcastPlaybackRate } from './domain';
+import type { BroadcastChatGif, BroadcastChatSticker } from './chat-assets';
 
 export interface BroadcastChatRowMessage {
 	id: string;
@@ -20,6 +21,8 @@ export interface BroadcastChatRowMessage {
 	taggedIllustrationIds?: string[];
 	taggedMomentKeys?: string[];
 	editedAt?: Date | string | null;
+	sticker?: BroadcastChatSticker | null;
+	gif?: BroadcastChatGif | null;
 	subscription?: 'none' | 'active' | 'lifetime';
 	reactions?: Record<string, number>;
 	myReaction?: string | null;

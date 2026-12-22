@@ -92,8 +92,6 @@
 	const myMute = $derived(vm.myMute);
 	const mutedUsers = $derived(vm.mutedUsers);
 	const slowModeWaitSeconds = $derived(vm.slowModeWaitSeconds);
-	const purgeTarget = $derived(vm.purgeTarget);
-	const purging = $derived(vm.purging);
 	const newestMessages = $derived(vm.newestMessages);
 	const currentUserId = $derived(vm.currentUserId);
 	const MAX_CHAT = $derived(vm.MAX_CHAT);
@@ -139,9 +137,6 @@
 	const hostPinMessage = vm.hostPinMessage;
 	const hostMuteUser = vm.hostMuteUser;
 	const hostUnmuteUser = vm.hostUnmuteUser;
-	const requestPurgeUser = vm.requestPurgeUser;
-	const cancelPurgeUser = vm.cancelPurgeUser;
-	const confirmPurgeUser = vm.confirmPurgeUser;
 	const openPreviewLightbox = vm.openPreviewLightbox;
 	const openChatImageLightbox = vm.openChatImageLightbox;
 	const hostStartBroadcast = vm.hostStartBroadcast;
@@ -483,6 +478,7 @@
 						{mentionPattern}
 						images={vm.programImages}
 						moments={vm.broadcastMoments}
+						reactionEmojis={data.chatAssets.reactionEmojis}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}
 						startedAt={broadcast.startedAt}
@@ -504,9 +500,10 @@
 						onReact={react}
 						onReply={(message) => void setReplyTo(message as Parameters<typeof setReplyTo>[0])}
 						onDelete={deleteChatMessage}
+						onDeleteMany={vm.deleteChatMessages}
 						onEditMessage={vm.editChatMessage}
 						onPin={(messageId) => void hostPinMessage(messageId)}
-						onPurgeUser={(userId, name) => requestPurgeUser(userId, name)}
+						onPurgeUser={vm.purgeUserMessages}
 						onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
 						onUnmuteUser={hostUnmuteUser}
 						onOpenImage={openChatImageLightbox}
@@ -552,6 +549,13 @@
 						onRemoveLink={removePendingLink}
 						onRemoveIllustration={removePendingIllustration}
 						onRemoveMoment={vm.removePendingMoment}
+						stickerPacks={data.chatAssets.stickerPacks}
+						gifs={data.chatAssets.gifs}
+						onSendSticker={(id) => vm.sendChatAsset('sticker', id)}
+						onSendGif={(id) => vm.sendChatAsset('gif', id)}
+						recentEmojiBodies={visibleMessages
+							.filter((message) => message.userId === currentUserId)
+							.map((message) => message.body)}
 					/>
 				{:else if kind === 'published'}
 					<div
@@ -572,16 +576,6 @@
 			alt={lightboxMedia.alt}
 			caption={lightboxMedia.caption}
 		/>{/if}
-	<ConfirmModal
-		open={Boolean(purgeTarget)}
-		title={strings.broadcasts.purgeUserTitle}
-		description={purgeTarget ? strings.broadcasts.purgeUserDesc(purgeTarget.name) : ''}
-		confirmLabel={strings.broadcasts.purgeUserConfirm}
-		destructive={true}
-		confirming={purging}
-		onConfirm={() => void confirmPurgeUser()}
-		onCancel={cancelPurgeUser}
-	/>
 	<ConfirmModal
 		open={endBroadcastConfirmOpen}
 		title={strings.broadcasts.endBroadcastConfirmTitle}

@@ -11,9 +11,8 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { getBroadcastReactionEmojis } from '$lib/server/broadcast-chat-assets';
 import type { RequestHandler } from './$types';
-
-const ALLOWED = new Set(['👍', '❤️', '🔥', '😂']);
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const currentUser = locals.user;
@@ -39,7 +38,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const payload = await request.json().catch(() => null);
 	const messageId = typeof payload?.messageId === 'string' ? payload.messageId : '';
 	const emoji = typeof payload?.emoji === 'string' ? payload.emoji : '';
-	if (!messageId || !ALLOWED.has(emoji)) throw error(400, 'Некорректная реакция');
+	const allowedEmojis = new Set(await getBroadcastReactionEmojis());
+	if (!messageId || !allowedEmojis.has(emoji)) throw error(400, 'Некорректная реакция');
 	const [message] = await db
 		.select({ id: broadcastMessages.id, userId: broadcastMessages.userId })
 		.from(broadcastMessages)

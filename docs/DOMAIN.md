@@ -201,16 +201,26 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   заблокирован браузером).
 - **Чат:** live/replay с `chat_enabled`; для scheduled — за 1 час до старта;
   500 символов, 5 сообщений/10 с,
-  ссылки только Telegram/Boosty/Discord/сайт; reply, теги иллюстраций, 4
-  реакции (👍/❤️/🔥/😂), нельзя реагировать на своё; страница 30. У сообщения
+  ссылки только Telegram/Boosty/Discord/сайт; reply, теги иллюстраций, реакции
+  из админского `broadcast_reaction_emojis` (первые 7 — быстрый ряд, остальные —
+  раскрываемый пикер), нельзя реагировать на своё; страница 30. У сообщения
   показывается локальное `createdAt` (время отправки); ПКМ/меню (и три точки на
   touch) открывает Telegram-меню: быстрые реакции, reply, копирование, pin и
   модерация для ведущего, edit/delete своего сообщения до `ended_at`. PATCH
   `.../messages/[messageId]` проверяет владельца и пишет `edited_at`; live-правки
   доставляются poll'ом через `editedAfter`. Вложения: `tagged_illustration_ids`
   и `tagged_moment_keys` (ключи `BroadcastProgramMoment`); карточки показывают
-  том, главу и оба времени. Emoji picker — поиск, категории и недавние. В меню
-  сообщения показаны три времени: отправлено, program time и время в главе.
+  том, главу и оба времени. В меню сообщения показаны три времени: отправлено, program time и время в главе.
+  Меню даёт «Выбрать» и multi-select (нижняя панель: счётчик, копирование,
+  удаление). Мут и удаление — по одной кнопке с подменю; полное удаление
+  сообщений пользователя подтверждается прямо в меню. Emoji picker: поиск,
+  категории, «Недавние» только из фактически отправленных сообщений, нижние
+  табы «Эмодзи / Стикеры / GIF»; наборы стикеров (webp/tgs-Lottie) и GIF (mp4),
+  вложения `sticker_id`/`gif_id`.
+- **Каталог ассетов чата:** `broadcast_reaction_emojis`, `broadcast_sticker_packs`,
+  `broadcast_stickers`, `broadcast_gifs`; админка `/admin/broadcasts/assets`
+  управляет реакциями, наборами (webp/tgs) и GIF (mp4/webm), файлы — в R2.
+  В карточке сообщения стикер показывает название набора, GIF — видео.
 - **Иллюстрации:** по `timestamp_seconds` из `chapter_moments` (с учётом `version_id`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - **Presence:** heartbeat 10 с, активное окно 30 с; views уникальны по

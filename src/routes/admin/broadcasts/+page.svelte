@@ -346,6 +346,9 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
+			<Button size="sm" variant="outline" class="gap-1.5" href={resolve('/admin/broadcasts/assets')}
+				><ImageIcon class="h-4 w-4" /> Реакции, стикеры и GIF</Button
+			>
 			<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}
 				><Plus class="h-4 w-4" /> {adminStrings.broadcastsNewBtn}</Button
 			>

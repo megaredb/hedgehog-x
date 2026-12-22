@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Pin, PinOff } from '@lucide/svelte';
+	import { Copy, Pin, PinOff, Trash2, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 	import type {
 		BroadcastChatRowMessage,
@@ -29,6 +29,7 @@
 		mentionPattern: RegExp | null;
 		images: BroadcastIllustration[];
 		moments: BroadcastProgramMoment[];
+		reactionEmojis: string[];
 		timingIllustrations: boolean;
 		isRevealed: (image: BroadcastIllustration) => boolean;
 		startedAt?: Date | string | null;
@@ -48,9 +49,10 @@
 		onReact: (id: string, emoji: string) => void;
 		onReply: (message: BroadcastChatRowMessage) => void;
 		onDelete: (id: string) => void;
+		onDeleteMany: (ids: string[]) => Promise<boolean>;
 		onEditMessage: (id: string, body: string) => Promise<boolean>;
 		onPin?: (messageId: string | null) => void;
-		onPurgeUser?: (userId: string, name: string) => void;
+		onPurgeUser?: (userId: string, name: string) => void | Promise<boolean>;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onOpenImage?: (media: { src: string; alt: string; caption: string | null }) => void;
@@ -72,6 +74,7 @@
 		mentionPattern,
 		images,
 		moments,
+		reactionEmojis,
 		timingIllustrations,
 		isRevealed,
 		startedAt = null,
@@ -91,6 +94,7 @@
 		onReact,
 		onReply,
 		onDelete,
+		onDeleteMany,
 		onEditMessage,
 		onPin,
 		onPurgeUser,
@@ -99,6 +103,49 @@
 		onOpenImage,
 		onLoadOlder
 	}: Props = $props();
+
+	let selectionMode = $state(false);
+	let selectedMessageIds = $state<string[]>([]);
+	let deletingSelection = $state(false);
+
+	function enterSelectionMode(messageId: string) {
+		selectionMode = true;
+		if (!selectedMessageIds.includes(messageId)) {
+			selectedMessageIds = [...selectedMessageIds, messageId];
+		}
+	}
+
+	function toggleSelected(messageId: string) {
+		selectedMessageIds = selectedMessageIds.includes(messageId)
+			? selectedMessageIds.filter((id) => id !== messageId)
+			: [...selectedMessageIds, messageId];
+	}
+
+	function cancelSelection() {
+		selectionMode = false;
+		selectedMessageIds = [];
+	}
+
+	function copySelected() {
+		const text = visibleMessages
+			.filter((message) => selectedMessageIds.includes(message.id))
+			.map((message) => message.body)
+			.filter(Boolean)
+			.join('\n');
+		if (!text) return;
+		void navigator.clipboard?.writeText(text).catch(() => {});
+	}
+
+	async function deleteSelected() {
+		if (deletingSelection || selectedMessageIds.length === 0) return;
+		deletingSelection = true;
+		try {
+			const ok = await onDeleteMany([...selectedMessageIds]);
+			if (ok) cancelSelection();
+		} finally {
+			deletingSelection = false;
+		}
+	}
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col {className}">
@@ -167,6 +214,7 @@
 						{mentionPattern}
 						{images}
 						{moments}
+						{reactionEmojis}
 						{timingIllustrations}
 						{isRevealed}
 						{startedAt}
@@ -187,6 +235,10 @@
 						{onReact}
 						{onReply}
 						{onDelete}
+						onToggleSelect={toggleSelected}
+						onSelectMessage={enterSelectionMode}
+						{selectionMode}
+						selected={selectedMessageIds.includes(message.id)}
 						{onEditMessage}
 						{onPin}
 						{onPurgeUser}
@@ -208,4 +260,29 @@
 			</div>
 		</div>
 	</div>
+	{#if selectionMode}
+		<div class="flex shrink-0 items-center gap-2 border-t border-border/40 bg-card/95 px-3 py-2">
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+				onclick={cancelSelection}
+				aria-label="Отменить выбор"><X class="h-4 w-4" /></button
+			>
+			<span class="min-w-0 flex-1 text-xs font-medium">Выбрано: {selectedMessageIds.length}</span>
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
+				onclick={copySelected}
+				disabled={selectedMessageIds.length === 0}
+				aria-label="Копировать выбранные сообщения"><Copy class="h-3.5 w-3.5" /></button
+			>
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-destructive transition hover:bg-destructive/10 disabled:opacity-40"
+				onclick={() => void deleteSelected()}
+				disabled={selectedMessageIds.length === 0 || deletingSelection}
+				aria-label="Удалить выбранные сообщения"><Trash2 class="h-3.5 w-3.5" /></button
+			>
+		</div>
+	{/if}
 </div>

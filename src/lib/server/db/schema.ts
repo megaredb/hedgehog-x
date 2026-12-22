@@ -499,6 +499,9 @@ export const broadcastMessages = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
+		/** Sticker/GIF attachment ids; resolved to catalog rows when messages are listed. */
+		stickerId: varchar('sticker_id', { length: 36 }),
+		gifId: varchar('gif_id', { length: 36 }),
 		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
 		offsetSeconds: integer('offset_seconds'),
 		editedAt: timestamp('edited_at'),
@@ -602,6 +605,50 @@ export const broadcastReactions = pgTable(
 	},
 	(t) => [primaryKey({ columns: [t.messageId, t.userId, t.emoji] })]
 );
+
+export const broadcastReactionEmojis = pgTable('broadcast_reaction_emojis', {
+	emoji: varchar('emoji', { length: 32 }).primaryKey(),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export const broadcastStickerPacks = pgTable('broadcast_sticker_packs', {
+	id: varchar('id', { length: 36 })
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	title: varchar('title', { length: 120 }).notNull(),
+	isActive: boolean('is_active').notNull().default(true),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export const broadcastStickers = pgTable(
+	'broadcast_stickers',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		packId: varchar('pack_id', { length: 36 })
+			.references(() => broadcastStickerPacks.id, { onDelete: 'cascade' })
+			.notNull(),
+		mediaUrl: text('media_url').notNull(),
+		mediaType: varchar('media_type', { length: 16 }).notNull().default('webp'),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_stickers_pack_idx').on(t.packId, t.sortOrder)]
+);
+
+export const broadcastGifs = pgTable('broadcast_gifs', {
+	id: varchar('id', { length: 36 })
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	title: varchar('title', { length: 120 }).notNull(),
+	mediaUrl: text('media_url').notNull(),
+	isActive: boolean('is_active').notNull().default(true),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
 
 export const broadcastViews = pgTable(
 	'broadcast_views',

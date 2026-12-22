@@ -27,6 +27,8 @@ import {
 	type MyBroadcastMute
 } from '$lib/broadcasts/domain';
 import { invalidateActiveBroadcastCache } from './broadcast-state';
+import { loadBroadcastGifMap, loadBroadcastStickerMap } from './broadcast-chat-assets';
+import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/broadcasts/chat-assets';
 import {
 	isChatMessageVisibleAtProgramTime,
 	resolvePinnedMessageIdAtProgramTime
@@ -62,6 +64,8 @@ export interface ChatMessage extends BroadcastChatMessage<Date> {
 	taggedIllustrationIds: string[];
 	taggedMomentKeys: string[];
 	editedAt: Date | null;
+	sticker: BroadcastChatSticker | null;
+	gif: BroadcastChatGif | null;
 	reactions: Record<string, number>;
 	myReaction: string | null;
 }
@@ -496,6 +500,8 @@ export async function listMessages(
 			taggedIllustrationIds: broadcastMessages.taggedIllustrationIds,
 			taggedMomentKeys: broadcastMessages.taggedMomentKeys,
 			editedAt: broadcastMessages.editedAt,
+			stickerId: broadcastMessages.stickerId,
+			gifId: broadcastMessages.gifId,
 			offsetSeconds: broadcastMessages.offsetSeconds,
 			createdAt: broadcastMessages.createdAt,
 			name: user.name,
@@ -589,7 +595,13 @@ export async function listMessages(
 	const userIds = [
 		...new Set(rows.map((row) => row.userId).filter((id): id is string => Boolean(id)))
 	];
-	const summaries = await getSubscriptionSummaries(userIds);
+	const [summaries, stickerMap, gifMap] = await Promise.all([
+		getSubscriptionSummaries(userIds),
+		loadBroadcastStickerMap(
+			rows.map((row) => row.stickerId).filter((id): id is string => Boolean(id))
+		),
+		loadBroadcastGifMap(rows.map((row) => row.gifId).filter((id): id is string => Boolean(id)))
+	]);
 	const orderedRows = isForward ? rows : rows.reverse();
 	return orderedRows.map((row) => {
 		const replyTarget = row.replyToId ? replyTargetById.get(row.replyToId) : undefined;
@@ -616,6 +628,8 @@ export async function listMessages(
 			taggedIllustrationIds: row.taggedIllustrationIds ?? [],
 			taggedMomentKeys: row.taggedMomentKeys ?? [],
 			editedAt: row.editedAt,
+			sticker: row.stickerId ? (stickerMap.get(row.stickerId) ?? null) : null,
+			gif: row.gifId ? (gifMap.get(row.gifId) ?? null) : null,
 			offsetSeconds:
 				row.offsetSeconds ??
 				(startedAt
@@ -670,6 +684,8 @@ export async function addMessage(
 		bypassLimits?: boolean;
 		endedAt?: Date | null;
 		taggedMomentKeys?: string[];
+		stickerId?: string | null;
+		gifId?: string | null;
 	} = {}
 ): Promise<AddMessageResult> {
 	if (!options.bypassLimits) {
@@ -754,6 +770,8 @@ export async function addMessage(
 				linkImage: null,
 				taggedIllustrationIds,
 				taggedMomentKeys: options.taggedMomentKeys ?? [],
+				stickerId: options.stickerId ?? null,
+				gifId: options.gifId ?? null,
 				offsetSeconds: Math.max(0, Math.round(offsetSeconds))
 			})
 			.returning({ id: broadcastMessages.id, createdAt: broadcastMessages.createdAt });
@@ -768,6 +786,10 @@ export async function addMessage(
 		return { message: null, error: 'rate_limited' };
 	}
 	const inserted = txResult.row;
+	const [stickerMap, gifMap] = await Promise.all([
+		loadBroadcastStickerMap(options.stickerId ? [options.stickerId] : []),
+		loadBroadcastGifMap(options.gifId ? [options.gifId] : [])
+	]);
 	const [[profile], summary, preview] = await Promise.all([
 		db
 			.select({
@@ -823,6 +845,8 @@ export async function addMessage(
 			taggedIllustrationIds,
 			taggedMomentKeys: options.taggedMomentKeys ?? [],
 			editedAt: null,
+			sticker: options.stickerId ? (stickerMap.get(options.stickerId) ?? null) : null,
+			gif: options.gifId ? (gifMap.get(options.gifId) ?? null) : null,
 			reactions: {},
 			myReaction: null
 		}

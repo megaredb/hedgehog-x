@@ -15,6 +15,11 @@
 	import type { MyBroadcastMute } from '$lib/broadcasts/domain';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+	import {
+		recentEmojisFromSentBodies,
+		type BroadcastGif,
+		type BroadcastStickerPack
+	} from '$lib/broadcasts/chat-assets';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
 	import BroadcastEmojiPicker from './BroadcastEmojiPicker.svelte';
 	import { strings } from '$lib/constants/strings';
@@ -55,6 +60,11 @@
 		onRemoveLink: () => void;
 		onRemoveIllustration: (id: string) => void;
 		onRemoveMoment: (key: string) => void;
+		recentEmojiBodies?: string[];
+		stickerPacks?: BroadcastStickerPack[];
+		gifs?: BroadcastGif[];
+		onSendSticker?: (id: string) => void | Promise<boolean | void>;
+		onSendGif?: (id: string) => void | Promise<boolean | void>;
 	}
 
 	let {
@@ -92,10 +102,16 @@
 		onClearReply,
 		onRemoveLink,
 		onRemoveIllustration,
-		onRemoveMoment
+		onRemoveMoment,
+		recentEmojiBodies = [],
+		stickerPacks = [],
+		gifs = [],
+		onSendSticker,
+		onSendGif
 	}: Props = $props();
 
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
+	const recentEmojis = $derived(recentEmojisFromSentBodies(recentEmojiBodies));
 	let emojiOpen = $state(false);
 	let emojiWrapEl = $state<HTMLDivElement | null>(null);
 
@@ -248,6 +264,11 @@
 					<BroadcastEmojiPicker
 						onPick={(emoji) => insertEmoji(emoji)}
 						onClose={() => (emojiOpen = false)}
+						{recentEmojis}
+						{stickerPacks}
+						{gifs}
+						{onSendSticker}
+						{onSendGif}
 					/>
 				</div>
 			{/if}

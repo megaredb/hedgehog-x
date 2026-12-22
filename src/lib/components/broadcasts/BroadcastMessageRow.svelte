@@ -4,6 +4,9 @@
 	import { fly } from 'svelte/transition';
 	import {
 		Bookmark as BookmarkIcon,
+		Check,
+		ChevronDown,
+		ChevronLeft,
 		Clock,
 		Copy,
 		Pencil,
@@ -29,7 +32,6 @@
 		linkFromText,
 		linkLabel,
 		chatMessageProgramSeconds,
-		reactionOptions,
 		resolveChatMessageTiming,
 		splitMentions,
 		type ChatMessageTimingSegment
@@ -37,6 +39,7 @@
 	import { formatDuration, formatLocalDateTime } from '$lib/utils/time';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
 
 	type Message = BroadcastChatRowMessage;
 
@@ -47,6 +50,7 @@
 		mentionPattern: RegExp | null;
 		images: BroadcastIllustration[];
 		moments: BroadcastProgramMoment[];
+		reactionEmojis: string[];
 		timingIllustrations: boolean;
 		isRevealed: (image: BroadcastIllustration) => boolean;
 		startedAt?: Date | string | null;
@@ -69,10 +73,14 @@
 		onDelete: (id: string) => void;
 		onEditMessage: (id: string, body: string) => Promise<boolean>;
 		onPin?: (messageId: string | null) => void;
-		onPurgeUser?: (userId: string, name: string) => void;
+		onPurgeUser?: (userId: string, name: string) => void | Promise<boolean>;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onOpenImage?: (media: { src: string; alt: string; caption: string | null }) => void;
+		selectionMode?: boolean;
+		selected?: boolean;
+		onToggleSelect?: (id: string) => void;
+		onSelectMessage?: (id: string) => void;
 	}
 
 	let {
@@ -82,6 +90,7 @@
 		mentionPattern,
 		images,
 		moments,
+		reactionEmojis,
 		timingIllustrations,
 		isRevealed,
 		startedAt = null,
@@ -107,10 +116,15 @@
 		onPurgeUser,
 		onMuteUser,
 		onUnmuteUser,
-		onOpenImage
+		onOpenImage,
+		selectionMode = false,
+		selected = false,
+		onToggleSelect,
+		onSelectMessage
 	}: Props = $props();
 
 	let actionsOpen = $state(false);
+	let menuView = $state<'main' | 'react' | 'mute' | 'delete' | 'confirmPurge'>('main');
 	let menuX = $state(0);
 	let menuY = $state(0);
 	let menuEl = $state<HTMLDivElement | null>(null);
@@ -157,13 +171,15 @@
 	const chapterTimeLabel = $derived(
 		chapterTimingSeconds === null ? null : formatDuration(chapterTimingSeconds)
 	);
-	const canEditOwn = $derived(
+	const ownMessage = $derived(
 		Boolean(chatOpen && kind !== 'published' && currentUserId && currentUserId === message.userId)
 	);
-	const canDeleteOwn = $derived(canEditOwn);
+	const canEditOwn = $derived(ownMessage && !message.sticker && !message.gif);
+	const canDeleteOwn = $derived(ownMessage);
 	const canInteract = $derived(chatOpen && kind !== 'published' && !myMute);
 	const canReact = $derived(canInteract && (!currentUserId || currentUserId !== message.userId));
 	const hasToolbar = $derived(canInteract || canManage || canEditOwn);
+	const quickReactionEmojis = $derived(reactionEmojis.slice(0, 7));
 	const activeReactions = $derived(
 		Object.entries(message.reactions ?? {})
 			.filter(([, count]) => count > 0)
@@ -181,7 +197,9 @@
 	const lifetime = $derived(message.subscription === 'lifetime');
 	const subscribed = $derived(lifetime || message.subscription === 'active');
 	const link = $derived(message.linkUrl ?? linkFromText(message.body));
-	const bodyText = $derived(displayBody(message.body));
+	const bodyText = $derived(
+		message.sticker || message.gif ? message.body.trim() : displayBody(message.body)
+	);
 	const taggedImages = $derived(
 		images.filter((image) => (message.taggedIllustrationIds ?? []).includes(image.id))
 	);
@@ -223,12 +241,21 @@
 		if (typeof window === 'undefined') return;
 		menuX = Math.max(8, Math.min(clientX, window.innerWidth - 280));
 		menuY = Math.max(8, Math.min(clientY, window.innerHeight - 430));
+		menuView = 'main';
 		actionsOpen = true;
 	}
 
 	function handleContextMenu(event: MouseEvent) {
 		event.preventDefault();
 		openContextMenu(event.clientX, event.clientY);
+	}
+
+	function handleMessageClick(event: MouseEvent) {
+		if (!selectionMode) return;
+		const target = event.target as Element | null;
+		const interactive = target?.closest('button,a,input,textarea,select,label,[role="button"]');
+		if (interactive && interactive !== event.currentTarget) return;
+		onToggleSelect?.(message.id);
 	}
 
 	function handleMoreClick(event: MouseEvent) {
@@ -306,11 +333,28 @@
 <div
 	id={'broadcast-message-' + message.id}
 	data-message-id={message.id}
-	role="article"
+	role={selectionMode ? 'button' : 'article'}
+	aria-pressed={selectionMode ? selected : undefined}
 	oncontextmenu={handleContextMenu}
+	onclick={handleMessageClick}
 	in:fly={{ y: 8, duration: 180 }}
-	class="chat-message-row group relative flex w-full min-w-0 items-start gap-2"
+	class="chat-message-row group relative flex w-full min-w-0 items-start gap-2 {selectionMode
+		? 'cursor-pointer'
+		: ''} {selected ? 'rounded-xl bg-primary/10' : ''}"
 >
+	{#if selectionMode}
+		<button
+			type="button"
+			class="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition {selected
+				? 'border-primary bg-primary text-primary-foreground'
+				: 'border-border bg-background/60 text-transparent'}"
+			aria-label={selected ? 'Снять выбор с сообщения' : 'Выбрать сообщение'}
+			aria-pressed={selected}
+			onclick={() => onToggleSelect?.(message.id)}
+		>
+			<Check class="h-3 w-3" />
+		</button>
+	{/if}
 	<div class="relative shrink-0 pt-0.5">
 		<div
 			class="rounded-full p-0.5 {lifetime
@@ -441,6 +485,28 @@
 									class="font-semibold text-sky-400">{segment.text}</span
 								>{:else}{segment.text}{/if}{/each}
 					</p>
+				{/if}
+				{#if message.sticker}
+					<div class="mt-1.5">
+						<BroadcastStickerMedia
+							mediaUrl={message.sticker.mediaUrl}
+							mediaType={message.sticker.mediaType}
+							alt={message.sticker.packTitle ?? 'Стикер'}
+						/>
+						{#if message.sticker.packTitle}
+							<p class="mt-0.5 text-[9px] text-muted-foreground">{message.sticker.packTitle}</p>
+						{/if}
+					</div>
+				{:else if message.gif}
+					<video
+						src={message.gif.mediaUrl}
+						class="mt-1.5 max-h-60 max-w-[220px] rounded-xl"
+						autoplay
+						loop
+						muted
+						playsinline
+						aria-label={message.gif.title}
+					></video>
 				{/if}
 				{#if taggedImages.length}
 					<div
@@ -670,18 +736,29 @@
 		use:bodyPortal
 		bind:this={menuEl}
 		role="menu"
-		aria-label="Действия с сообщением"
+		data-menu-view={menuView}
+		aria-label={strings.broadcasts.messageActionsAria}
 		class="fixed z-[200] max-h-[min(75vh,28rem)] w-64 overflow-y-auto rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-2xl"
 		style="left: {menuX}px; top: {menuY}px"
 	>
-		{#if canReact}
+		{#if menuView === 'react'}
 			<div
-				class="mb-1 flex items-center justify-between gap-1 border-b border-border/50 px-1 pt-0.5 pb-1.5"
+				class="flex items-center justify-between px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground"
 			>
-				{#each reactionOptions(message) as emoji (emoji)}
+				<span>Все реакции</span>
+				<button
+					type="button"
+					class="flex h-6 w-6 items-center justify-center rounded-full hover:bg-muted"
+					onclick={() => (menuView = 'main')}
+					aria-label={strings.broadcasts.chatReactionsBack}
+					><ChevronLeft class="h-3.5 w-3.5" /></button
+				>
+			</div>
+			<div class="grid grid-cols-6 gap-1 px-1 pb-1" data-slot="all-reactions">
+				{#each reactionEmojis as emoji (emoji)}
 					<button
 						type="button"
-						class="inline-flex h-8 min-w-8 items-center justify-center rounded-full text-base transition {message.myReaction ===
+						class="inline-flex h-8 w-8 items-center justify-center rounded-full text-base transition {message.myReaction ===
 						emoji
 							? 'bg-primary/20 text-primary'
 							: 'hover:bg-muted'}"
@@ -690,65 +767,14 @@
 							onReact(message.id, emoji);
 						}}
 						aria-label={strings.broadcasts.reactionAria(emoji)}
-						aria-pressed={message.myReaction === emoji}
+						aria-pressed={message.myReaction === emoji}>{emoji}</button
 					>
-						{emoji}
-					</button>
 				{/each}
 			</div>
-		{/if}
-		{#if canInteract}
-			<button
-				type="button"
-				role="menuitem"
-				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
-				onclick={() => {
-					actionsOpen = false;
-					onReply(message);
-				}}
-			>
-				<Reply class="h-3.5 w-3.5" />
-				{strings.broadcasts.replyBtn}
-			</button>
-		{/if}
-		<button
-			type="button"
-			role="menuitem"
-			class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
-			onclick={() => void copyMessage()}
-		>
-			<Copy class="h-3.5 w-3.5" /> Копировать текст
-		</button>
-		{#if canEditOwn}
-			<button
-				type="button"
-				role="menuitem"
-				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
-				onclick={startEdit}
-			>
-				<Pencil class="h-3.5 w-3.5" /> Редактировать
-			</button>
-		{/if}
-		{#if canManage && onPin}
-			<button
-				type="button"
-				role="menuitem"
-				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
-				onclick={() => {
-					actionsOpen = false;
-					onPin(isPinned ? null : message.id);
-				}}
-			>
-				{#if isPinned}<PinOff class="h-3.5 w-3.5" />{:else}<Pin class="h-3.5 w-3.5" />{/if}
-				{isPinned ? strings.broadcasts.unpinAria : strings.broadcasts.pinMessageTitle}
-			</button>
-		{/if}
-		{#if canManage && canMuteAuthor && message.userId}
-			{@const targetId = message.userId}
-			<div
-				class="my-1 border-t border-border/50 px-2 pt-1.5 text-[10px] font-semibold text-muted-foreground"
-			>
-				{strings.broadcasts.moderatorActionsTitle}
+		{:else if menuView === 'mute'}
+			{@const targetId = message.userId ?? ''}
+			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
+				{strings.broadcasts.chatMuteChooseTitle}
 			</div>
 			{#if isAuthorMuted && onUnmuteUser}
 				<button
@@ -758,10 +784,8 @@
 					onclick={() => {
 						actionsOpen = false;
 						onUnmuteUser(targetId);
-					}}
+					}}>{strings.broadcasts.unmuteBtn}</button
 				>
-					{strings.broadcasts.unmuteBtn}
-				</button>
 			{/if}
 			<button
 				type="button"
@@ -770,12 +794,8 @@
 				onclick={() => {
 					actionsOpen = false;
 					onMuteUser?.(targetId, 5, message.name);
-				}}
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.mute5Min}</button
 			>
-				<ShieldBan class="h-3.5 w-3.5" />
-				{strings.broadcasts.mutePrefix}
-				{strings.broadcasts.mute5Min}
-			</button>
 			<button
 				type="button"
 				role="menuitem"
@@ -783,12 +803,8 @@
 				onclick={() => {
 					actionsOpen = false;
 					onMuteUser?.(targetId, 15, message.name);
-				}}
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.mute15Min}</button
 			>
-				<ShieldBan class="h-3.5 w-3.5" />
-				{strings.broadcasts.mutePrefix}
-				{strings.broadcasts.mute15Min}
-			</button>
 			<button
 				type="button"
 				role="menuitem"
@@ -796,27 +812,20 @@
 				onclick={() => {
 					actionsOpen = false;
 					onMuteUser?.(targetId, null, message.name);
-				}}
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.muteUntilEndOfBroadcast}</button
 			>
-				<ShieldBan class="h-3.5 w-3.5" />
-				{strings.broadcasts.muteUntilEnd}
-			</button>
-			{#if onPurgeUser}
-				<button
-					type="button"
-					role="menuitem"
-					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
-					onclick={() => {
-						actionsOpen = false;
-						onPurgeUser(targetId, message.name);
-					}}
-				>
-					<Trash2 class="h-3.5 w-3.5" />
-					{strings.broadcasts.purgeUserConfirm}
-				</button>
-			{/if}
-		{/if}
-		{#if canManage || canDeleteOwn}
+			<div class="my-1 border-t border-border/50"></div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-muted"
+				onclick={() => (menuView = 'main')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
+			>
+		{:else if menuView === 'delete'}
+			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
+				{strings.broadcasts.chatDeleteChooseTitle}
+			</div>
 			<button
 				type="button"
 				role="menuitem"
@@ -824,26 +833,162 @@
 				onclick={() => {
 					actionsOpen = false;
 					onDelete(message.id);
-				}}
+				}}><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatDeleteSelectedOption}</button
 			>
-				<Trash2 class="h-3.5 w-3.5" />
-				{strings.broadcasts.deleteMessageTitle}
-			</button>
+			{#if canManage && canMuteAuthor && onPurgeUser}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+					onclick={() => (menuView = 'confirmPurge')}
+					><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatDeleteAllOption}</button
+				>
+			{/if}
+			<div class="my-1 border-t border-border/50"></div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-muted"
+				onclick={() => (menuView = 'main')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
+			>
+		{:else if menuView === 'confirmPurge'}
+			<div class="px-2 pt-1 pb-2">
+				<p class="text-xs font-semibold">{strings.broadcasts.chatDeleteAllConfirmTitle}</p>
+				<p class="mt-1 text-[11px] leading-snug text-muted-foreground">
+					{strings.broadcasts.chatDeleteAllConfirmBody(message.name)}
+				</p>
+			</div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+				onclick={async () => {
+					await onPurgeUser?.(message.userId ?? '', message.name);
+					actionsOpen = false;
+				}}><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.purgeUserConfirm}</button
+			>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => (menuView = 'delete')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatCancel}</button
+			>
+		{:else}
+			{#if canReact}
+				<div
+					class="mb-1 flex items-center justify-between gap-0.5 border-b border-border/50 px-0.5 pt-0.5 pb-1.5"
+					data-slot="quick-reactions"
+				>
+					{#each quickReactionEmojis as emoji (emoji)}
+						<button
+							type="button"
+							class="inline-flex h-7 min-w-7 items-center justify-center rounded-full text-base transition {message.myReaction ===
+							emoji
+								? 'bg-primary/20 text-primary'
+								: 'hover:bg-muted'}"
+							onclick={() => {
+								actionsOpen = false;
+								onReact(message.id, emoji);
+							}}
+							aria-label={strings.broadcasts.reactionAria(emoji)}
+							aria-pressed={message.myReaction === emoji}>{emoji}</button
+						>
+					{/each}
+					{#if reactionEmojis.length > quickReactionEmojis.length}
+						<button
+							type="button"
+							class="inline-flex h-7 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+							onclick={() => (menuView = 'react')}
+							aria-label={strings.broadcasts.chatReactionsMore}
+							><ChevronDown class="h-4 w-4" /></button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#if canInteract}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onReply(message);
+					}}><Reply class="h-3.5 w-3.5" /> {strings.broadcasts.replyBtn}</button
+				>
+			{/if}
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => void copyMessage()}><Copy class="h-3.5 w-3.5" /> Копировать текст</button
+			>
+			{#if canEditOwn}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={startEdit}><Pencil class="h-3.5 w-3.5" /> Редактировать</button
+				>
+			{/if}
+			{#if canManage && onPin}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onPin(isPinned ? null : message.id);
+					}}
+					>{#if isPinned}<PinOff class="h-3.5 w-3.5" />{:else}<Pin class="h-3.5 w-3.5" />{/if}
+					{isPinned ? strings.broadcasts.unpinAria : strings.broadcasts.pinMessageTitle}</button
+				>
+			{/if}
+			{#if onSelectMessage}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onSelectMessage?.(message.id);
+					}}><Check class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionSelect}</button
+				>
+			{/if}
+			{#if canManage && canMuteAuthor && (onMuteUser || onUnmuteUser)}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => (menuView = 'mute')}
+					><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionMute}</button
+				>
+			{/if}
+			{#if canManage || canDeleteOwn}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+					onclick={() => (menuView = 'delete')}
+					><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionDelete}</button
+				>
+			{/if}
+			<div class="mt-1 border-t border-border/50 px-2 py-1.5 text-[10px] text-muted-foreground">
+				<div class="flex items-center justify-between gap-2">
+					<span>Отправлено</span>
+					<span class="font-mono tabular-nums">{sentTimeFullLabel}</span>
+				</div>
+				<div class="mt-0.5 flex items-center justify-between gap-2">
+					<span>В эфире</span>
+					<span class="font-mono tabular-nums">{programTimeLabel ?? '—'}</span>
+				</div>
+				<div class="mt-0.5 flex items-center justify-between gap-2">
+					<span>В главе</span>
+					<span class="font-mono tabular-nums">{chapterTimeLabel ?? '—'}</span>
+				</div>
+			</div>
 		{/if}
-		<div class="mt-1 border-t border-border/50 px-2 py-1.5 text-[10px] text-muted-foreground">
-			<div class="flex items-center justify-between gap-2">
-				<span>Отправлено</span>
-				<span class="font-mono tabular-nums">{sentTimeFullLabel}</span>
-			</div>
-			<div class="mt-0.5 flex items-center justify-between gap-2">
-				<span>В эфире</span>
-				<span class="font-mono tabular-nums">{programTimeLabel ?? '—'}</span>
-			</div>
-			<div class="mt-0.5 flex items-center justify-between gap-2">
-				<span>В главе</span>
-				<span class="font-mono tabular-nums">{chapterTimeLabel ?? '—'}</span>
-			</div>
-		</div>
 	</div>
 {/if}
 

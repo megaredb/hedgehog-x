@@ -2341,12 +2341,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		if (!purgeTarget || purging) return;
 		purging = true;
 		try {
-			const targetId = purgeTarget.userId;
-			const ok = await hostAction('purgeUser', { targetUserId: targetId });
-			if (ok) {
-				messages = messages.filter((message) => message.userId !== targetId);
-				purgeTarget = null;
-			}
+			if (await purgeUserMessages(purgeTarget.userId)) purgeTarget = null;
 		} finally {
 			purging = false;
 		}
@@ -2445,6 +2440,39 @@ export function useBroadcastPage(getData: () => PageData) {
 			messages = messages.filter((message) => message.id !== messageId);
 			if (pinnedMessage?.id === messageId) pinnedMessage = null;
 		}
+	}
+
+	async function deleteChatMessages(ids: string[]): Promise<boolean> {
+		if (ids.length === 0) return true;
+		const results = await Promise.all(
+			ids.map(async (id) => {
+				try {
+					const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + id, {
+						method: 'DELETE'
+					});
+					return res.ok ? id : null;
+				} catch {
+					return null;
+				}
+			})
+		);
+		const deleted = new Set(results.filter((id): id is string => Boolean(id)));
+		if (deleted.size > 0) {
+			messages = messages.filter((message) => !deleted.has(message.id));
+			if (pinnedMessage && deleted.has(pinnedMessage.id)) pinnedMessage = null;
+		}
+		return deleted.size === ids.length;
+	}
+
+	async function purgeUserMessages(userId: string): Promise<boolean> {
+		const ok = await hostAction('purgeUser', { targetUserId: userId });
+		if (ok) {
+			messages = messages.filter((message) => message.userId !== userId);
+			if (pinnedMessage && messages.every((message) => message.id !== pinnedMessage?.id)) {
+				pinnedMessage = null;
+			}
+		}
+		return ok;
 	}
 
 	async function heartbeat(broadcastId: string, signal: AbortSignal) {
@@ -2564,6 +2592,48 @@ export function useBroadcastPage(getData: () => PageData) {
 		} catch {
 			chatError = strings.broadcasts.chatSendFailed;
 			return false;
+		}
+	}
+
+	async function sendChatAsset(kind: 'sticker' | 'gif', id: string): Promise<boolean> {
+		if (myMute) return false;
+		if (!canManage && slowModeWaitSeconds > 0) {
+			chatError = strings.broadcasts.chatSlowModeWait(slowModeWaitSeconds);
+			return false;
+		}
+		if (sending) return false;
+		clearChatError();
+		sending = true;
+		try {
+			const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					...(kind === 'sticker' ? { stickerId: id } : { gifId: id }),
+					replyToId: replyToMessage?.id ?? null
+				})
+			});
+			const payload = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				if (payload?.error === 'muted' && payload.mute) myMute = payload.mute;
+				if (payload?.error === 'slow_mode' && typeof payload.retryAfterSeconds === 'number') {
+					slowModeWaitSeconds = Math.max(1, Math.ceil(payload.retryAfterSeconds));
+				}
+				chatError = payload?.message ?? strings.broadcasts.chatSendFailed;
+				return false;
+			}
+			slowModeWaitSeconds =
+				!canManage && (broadcast.chatSlowModeSeconds ?? 0) > 0
+					? (broadcast.chatSlowModeSeconds ?? 0)
+					: 0;
+			messages = [...messages, payload.message];
+			replyToMessage = null;
+			return true;
+		} catch {
+			chatError = strings.broadcasts.chatSendFailed;
+			return false;
+		} finally {
+			sending = false;
 		}
 	}
 
@@ -3413,9 +3483,12 @@ export function useBroadcastPage(getData: () => PageData) {
 		hostRemoveProgramItem,
 		hostReorderProgramItems,
 		deleteChatMessage,
+		deleteChatMessages,
 		editChatMessage,
+		purgeUserMessages,
 		heartbeat,
 		sendMessage,
+		sendChatAsset,
 		react,
 		handleExpandedKeydown,
 		toggleExpanded,

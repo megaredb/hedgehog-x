@@ -1,4 +1,5 @@
 import strings from '$lib/constants/strings';
+import type { BroadcastChatGif, BroadcastChatSticker } from './chat-assets';
 
 export const MAX_CHAT_LENGTH = 500;
 export const CHAT_RATE_LIMIT = 5;
@@ -141,6 +142,8 @@ export interface BroadcastChatMessage<TDate = Date | string> {
 	taggedIllustrationIds?: string[];
 	taggedMomentKeys?: string[];
 	editedAt?: TDate | null;
+	sticker?: BroadcastChatSticker | null;
+	gif?: BroadcastChatGif | null;
 	reactions?: Record<string, number>;
 	myReaction?: string | null;
 }

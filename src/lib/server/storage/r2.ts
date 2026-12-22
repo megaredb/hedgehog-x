@@ -41,7 +41,8 @@ const ALLOWED_DOCUMENT_EXTENSIONS = new Set([
 	'.txt',
 	'.csv',
 	'.zip',
-	'.epub'
+	'.epub',
+	'.tgs'
 ]);
 
 const AUDIO_CONTENT_TYPES: Record<string, string> = {
@@ -534,7 +535,8 @@ const DOCUMENT_CONTENT_TYPES: Record<string, string> = {
 	'.txt': 'text/plain; charset=utf-8',
 	'.csv': 'text/csv; charset=utf-8',
 	'.zip': 'application/zip',
-	'.epub': 'application/epub+zip'
+	'.epub': 'application/epub+zip',
+	'.tgs': 'application/x-tgsticker'
 };
 
 const DOCUMENT_EXTENSIONS = new Set([
@@ -548,7 +550,8 @@ const DOCUMENT_EXTENSIONS = new Set([
 	'.txt',
 	'.csv',
 	'.zip',
-	'.epub'
+	'.epub',
+	'.tgs'
 ]);
 
 export function mediaTypeForKey(key: string): MediaType | null {
