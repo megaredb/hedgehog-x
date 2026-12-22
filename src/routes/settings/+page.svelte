@@ -196,7 +196,7 @@
 	);
 	const settingsUser = $derived(page.data.ssrUser ?? null);
 	const settingsUserName = $derived(settingsUser?.customName ?? settingsUser?.name ?? 'Гость');
-	const settingsUserEmail = $derived(settingsUser?.email ?? null);
+	const settingsUserId = $derived(settingsUser?.id ?? null);
 	const settingsUserAvatar = $derived(settingsUser?.customAvatar ?? settingsUser?.image ?? null);
 
 	function settingsSectionHref(section: SettingsSection): string {
@@ -555,8 +555,8 @@
 	<meta name="description" content={strings.settings.metaDescription} />
 </svelte:head>
 
-<div class="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
-	<div class="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+<div class="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+	<div class="grid w-full items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
 		<aside class="min-w-0 space-y-3 lg:sticky lg:top-24">
 			<a
 				href={resolve('/profile')}
@@ -582,7 +582,7 @@
 				<div class="min-w-0">
 					<p class="truncate text-sm font-semibold">{settingsUserName}</p>
 					<p class="truncate text-[11px] text-muted-foreground">
-						{settingsUserEmail ?? 'Гостевой режим'}
+						{settingsUserId ?? 'Гостевой режим'}
 					</p>
 				</div>
 			</div>

@@ -37,9 +37,14 @@
 	}: Props = $props();
 
 	let draftProgramTime = $state<number | null>(null);
+	let pendingProgramTime = $state<number | null>(null);
+	let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 	let hoverTime = $state<number | null>(null);
 	let hoverPointerX = $state(0);
 	let barWidth = $state(0);
+	let barLeft = $state(0);
+	let barTop = $state(0);
+	let viewportWidth = $state(0);
 	let tooltipWidth = $state(0);
 	let dragging = $state(false);
 	let lastPointerClientX = 0;
@@ -55,7 +60,7 @@
 		Math.max(0, Math.min(Number.isFinite(programTime) ? programTime : 0, duration))
 	);
 	const displayedTime = $derived(
-		draftProgramTime === null ? safeProgramTime : Math.max(0, Math.min(draftProgramTime, duration))
+		Math.max(0, Math.min(draftProgramTime ?? pendingProgramTime ?? safeProgramTime, duration))
 	);
 	const runs = $derived(getBroadcastProgramBarRuns(bar));
 	const cursorPercent = $derived(duration > 0 ? (displayedTime / duration) * 100 : 0);
@@ -114,11 +119,22 @@
 			rate: Math.abs(run.playbackRate - 1) > 0.001 ? run.playbackRate : null
 		};
 	});
-	const tooltipLeft = $derived.by(() => {
-		if (tooltipWidth <= 0 || barWidth <= 0) return hoverPointerX;
-		const gutter = Math.min(4, Math.max(0, (barWidth - tooltipWidth) / 2));
-		const max = Math.max(gutter, barWidth - tooltipWidth - gutter);
-		return Math.min(max, Math.max(gutter, hoverPointerX - tooltipWidth / 2));
+	const tooltipViewportLeft = $derived.by(() => {
+		const gutter = 8;
+		const desired = barLeft + hoverPointerX - tooltipWidth / 2;
+		const max = Math.max(gutter, viewportWidth - tooltipWidth - gutter);
+		return Math.min(max, Math.max(gutter, desired));
+	});
+
+	function clearPendingProgramTime() {
+		if (pendingTimer) clearTimeout(pendingTimer);
+		pendingTimer = null;
+		pendingProgramTime = null;
+	}
+
+	$effect(() => {
+		if (pendingProgramTime === null) return;
+		if (Math.abs(safeProgramTime - pendingProgramTime) <= 1.25) clearPendingProgramTime();
 	});
 
 	$effect(() => {
@@ -126,6 +142,7 @@
 			lastBarKey = barKey;
 			const wasHovering = hoverTime !== null;
 			draftProgramTime = null;
+			clearPendingProgramTime();
 			dragging = false;
 			stopWindowListeners();
 			tooltipWidth = 0;
@@ -151,12 +168,22 @@
 			return;
 		}
 		void hovered;
+		// Top-layer popover: escapes overflow/transform clipping in Safari. The
+		// element is display:none before showPopover, so open it before measuring.
+		if (typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
+			try {
+				el.showPopover();
+			} catch {
+				// Older browsers without popover still render the fixed tooltip.
+			}
+		}
 		const width = el.getBoundingClientRect().width;
 		if (width !== tooltipWidth) tooltipWidth = width;
 	});
 
 	$effect(() => () => {
 		stopWindowListeners();
+		if (pendingTimer) clearTimeout(pendingTimer);
 	});
 
 	$effect(() => {
@@ -178,6 +205,9 @@
 		if (rect.width <= 0) return;
 		const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
 		barWidth = rect.width;
+		barLeft = rect.left;
+		barTop = rect.top;
+		viewportWidth = window.innerWidth;
 		hoverPointerX = x;
 		hoverTime = duration > 0 ? (x / rect.width) * duration : 0;
 	}
@@ -198,7 +228,6 @@
 		if (dragging || event.pointerType === 'touch') return;
 		const el = rootEl;
 		if (!el) return;
-		if (getComputedStyle(el).pointerEvents === 'none') return;
 		const rect = el.getBoundingClientRect();
 		const inside =
 			event.clientX >= rect.left - 2 &&
@@ -216,7 +245,6 @@
 		if (dragging || lastPointerType === 'touch') return;
 		const el = rootEl;
 		if (!el) return;
-		if (getComputedStyle(el).pointerEvents === 'none') return;
 		const rect = el.getBoundingClientRect();
 		const inside =
 			lastPointerClientX >= rect.left - 2 &&
@@ -237,8 +265,17 @@
 	}
 
 	function commitRangeInput(event: Event & { currentTarget: HTMLInputElement }) {
-		const next = Number(event.currentTarget.value);
+		const next = Math.max(0, Math.min(Number(event.currentTarget.value), duration));
 		draftProgramTime = null;
+		// Keep the indicator at the committed position until the new programTime
+		// arrives from the host action / media seek. Without this, live community
+		// seek bounces back to the old server/audio time for a network round-trip.
+		pendingProgramTime = next;
+		if (pendingTimer) clearTimeout(pendingTimer);
+		pendingTimer = setTimeout(() => {
+			pendingTimer = null;
+			pendingProgramTime = null;
+		}, 4000);
 		onSeek?.(next);
 		onPreview?.(null);
 	}
@@ -399,8 +436,10 @@
 	{#if tooltipData}
 		<div
 			bind:this={tooltipEl}
-			class="pointer-events-none absolute bottom-full z-[70] mb-2 w-max max-w-full rounded-[7px] border border-border/80 bg-popover px-2 py-1.5 text-left text-popover-foreground shadow-lg"
-			style="left: {tooltipLeft}px"
+			popover="manual"
+			class="pointer-events-none fixed z-[120] m-0 w-max max-w-[calc(100vw-1rem)] rounded-[7px] border border-border/80 bg-popover px-2 py-1.5 text-left text-popover-foreground shadow-lg"
+			style="left: {tooltipViewportLeft}px; top: {barTop -
+				8}px; right: auto; bottom: auto; margin: 0; transform: translateY(-100%);"
 			role="presentation"
 			aria-hidden="true"
 		>

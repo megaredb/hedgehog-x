@@ -206,7 +206,8 @@
 				: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
 		>
 			{strings.notifications.updates}
-			<span class="text-[11px] font-semibold opacity-80">{data.notificationsPage.updatesTotal}</span
+			<span class="text-[11px] font-semibold opacity-80"
+				>{data.notificationsPage.updatesUnread}</span
 			>
 		</a>
 		<a
@@ -219,14 +220,14 @@
 		>
 			{strings.notifications.important}
 			<span class="text-[11px] font-semibold opacity-80"
-				>{data.notificationsPage.importantTotal}</span
+				>{data.notificationsPage.importantUnread}</span
 			>
 		</a>
 	</nav>
 
 	{#if isImportantCategory}
 		<nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="Типы важных уведомлений">
-			{#each [{ id: 'payment' as const, count: data.notificationsPage.paymentTotal }, { id: 'system' as const, count: data.notificationsPage.systemTotal }] as tab (tab.id)}
+			{#each [{ id: 'payment' as const, count: data.notificationsPage.paymentUnread }, { id: 'system' as const, count: data.notificationsPage.systemUnread }] as tab (tab.id)}
 				<a
 					href={categoryHref('important', tab.id)}
 					onclick={() => (selectedIds = [])}
@@ -413,10 +414,7 @@
 									{item.title ?? item.chapterTitle}
 								</span>
 							{:else}
-								<span class="block text-[10px] font-semibold tracking-wide text-primary uppercase"
-									>{notificationKindLabel(item.kind)}</span
-								>
-								<span class="mt-1 block text-sm leading-snug font-medium text-foreground">
+								<span class="block text-sm leading-snug font-medium text-foreground">
 									{item.title ?? notificationKindLabel(item.kind)}
 								</span>
 								{#if item.body}

@@ -21,6 +21,7 @@
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
 	import {
 		Ban,
+		Bell,
 		CalendarDays,
 		Code,
 		Crown,
@@ -997,6 +998,15 @@
 											<DropdownMenu.Item onSelect={() => openAdjust(item)}>
 												<SlidersHorizontal class="h-4 w-4" />
 												{adminStrings.usersAdjustBalanceExpiry}
+											</DropdownMenu.Item>
+											<DropdownMenu.Item
+												onSelect={() =>
+													window.location.assign(
+														resolve('/admin/notifications') + '?user=' + encodeURIComponent(item.id)
+													)}
+											>
+												<Bell class="h-4 w-4" />
+												Отправить уведомление
 											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item

@@ -778,7 +778,10 @@
 			z-index: 70;
 			border: 1px solid var(--border);
 			border-radius: 0.75rem;
-			overflow: hidden;
+			/* The top program bar is centered on the player's top edge. Clipping
+			 * here cuts its 12px markers/cursor and range in half on mobile
+			 * landscape (the desktop in-flow player only clips horizontally). */
+			overflow: visible;
 		}
 	}
 

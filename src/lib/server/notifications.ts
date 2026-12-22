@@ -61,6 +61,10 @@ export interface NotificationPage {
 	importantTotal: number;
 	paymentTotal: number;
 	systemTotal: number;
+	updatesUnread: number;
+	importantUnread: number;
+	paymentUnread: number;
+	systemUnread: number;
 }
 
 export interface NotificationCampaignRow {
@@ -263,17 +267,26 @@ export async function listNotifications(
 			and(eq(notifications.userId, userId), filterCondition, categoryCondition, kindCondition)
 		);
 	const countRows = await db
-		.select({ kind: notifications.kind, count: sql<number>`count(*)::int` })
+		.select({
+			kind: notifications.kind,
+			count: sql<number>`count(*)::int`,
+			unread: sql<number>`count(*) filter (where ${notifications.readAt} is null)::int`
+		})
 		.from(notifications)
 		.where(eq(notifications.userId, userId))
 		.groupBy(notifications.kind);
 	const counts = new Map(countRows.map((row) => [row.kind, Number(row.count)]));
+	const unreadCounts = new Map(countRows.map((row) => [row.kind, Number(row.unread)]));
 	const total = Number(totalRow?.count ?? 0);
 	const updatesTotal = countByKind(counts, 'new_chapter');
 	const paymentTotal = countByKind(counts, 'payment');
 	const systemTotal = countByKind(counts, 'system');
 	const importantTotal = paymentTotal + systemTotal;
 	const allTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
+	const updatesUnread = countByKind(unreadCounts, 'new_chapter');
+	const paymentUnread = countByKind(unreadCounts, 'payment');
+	const systemUnread = countByKind(unreadCounts, 'system');
+	const importantUnread = paymentUnread + systemUnread;
 	const totalPages = Math.max(1, Math.ceil(total / pageSize));
 	const page = Math.max(1, Math.min(totalPages, Math.floor(options.page ?? 1)));
 	const rows = await db
@@ -348,7 +361,11 @@ export async function listNotifications(
 		updatesTotal,
 		importantTotal,
 		paymentTotal,
-		systemTotal
+		systemTotal,
+		updatesUnread,
+		importantUnread,
+		paymentUnread,
+		systemUnread
 	};
 }
 
@@ -460,8 +477,10 @@ async function dispatchChapterPushNotifications(
 				title: chapters.title,
 				bookId: books.id,
 				bookTitle: books.title,
+				bookCoverUrl: books.coverUrl,
 				volumeId: volumes.id,
-				volumeTitle: volumes.title
+				volumeTitle: volumes.title,
+				volumeCoverUrl: volumes.coverUrl
 			})
 			.from(chapters)
 			.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
@@ -478,7 +497,8 @@ async function dispatchChapterPushNotifications(
 					title: 'Новая глава — ' + row.title,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
-					tag: 'chapter-' + pair.chapterId
+					tag: 'chapter-' + pair.chapterId,
+					icon: row.volumeCoverUrl ?? row.bookCoverUrl ?? null
 				}
 			];
 		});
@@ -549,7 +569,8 @@ export async function createNotificationCampaign(
 					title: input.title,
 					body: pushBody,
 					url: input.href ?? '/notifications',
-					tag: input.dedupeKey.slice(0, 120)
+					tag: input.dedupeKey.slice(0, 120),
+					icon: input.imageUrl ?? null
 				}))
 			);
 		} catch (error) {
@@ -691,6 +712,20 @@ export async function deleteNotificationCampaign(dedupeKey: string): Promise<num
 		.where(eq(notifications.dedupeKey, dedupeKey))
 		.returning({ id: notifications.id });
 	return deleted.length;
+}
+
+export interface NotificationUserOption {
+	id: string;
+	name: string;
+	email: string;
+}
+
+export async function listNotificationUserOptions(limit = 5000): Promise<NotificationUserOption[]> {
+	return db
+		.select({ id: user.id, name: user.name, email: user.email })
+		.from(user)
+		.orderBy(user.name)
+		.limit(Math.max(1, Math.min(5000, limit)));
 }
 
 export async function getNotificationAdminCounts(): Promise<{

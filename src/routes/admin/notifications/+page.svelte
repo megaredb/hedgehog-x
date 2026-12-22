@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Bell, Send, Settings2, Sparkles, Trash2, Wallet } from '@lucide/svelte';
 	import {
 		Card,
@@ -21,6 +22,19 @@
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	let target = $state(untrack(() => (data.selectedUserId ? 'specific' : 'all')));
+	let targetUserId = $state(untrack(() => data.selectedUserId ?? ''));
+	let lastPreselectedUserId: string | null = null;
+
+	$effect(() => {
+		const selected = data.selectedUserId;
+		if (selected && selected !== lastPreselectedUserId) {
+			lastPreselectedUserId = selected;
+			target = 'specific';
+			targetUserId = selected;
+		}
+	});
 
 	function formatDate(value: string): string {
 		return formatLocalDateTime(value, { timeZone: 'Europe/Moscow' });
@@ -109,8 +123,8 @@
 						name="kind"
 						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
 					>
-						<option value="payment">Платежи</option>
 						<option value="system">Системное</option>
+						<option value="payment">Платежи</option>
 					</select>
 				</div>
 				<div>
@@ -118,6 +132,7 @@
 					<select
 						id="admin-notification-target"
 						name="target"
+						bind:value={target}
 						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
 					>
 						{#each NOTIFICATION_AUDIENCES as audience (audience)}
@@ -125,7 +140,23 @@
 								>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
 							>
 						{/each}
+						<option value="specific">Конкретному пользователю</option>
 					</select>
+					{#if target === 'specific'}
+						<Label for="admin-notification-user" class="mt-2 block text-[11px]">Пользователь</Label>
+						<select
+							id="admin-notification-user"
+							name="userId"
+							bind:value={targetUserId}
+							required
+							class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							<option value="" disabled>Выберите пользователя</option>
+							{#each data.users as option (option.id)}
+								<option value={option.id}>{option.name} · {option.email}</option>
+							{/each}
+						</select>
+					{/if}
 				</div>
 				<div class="sm:col-span-2 lg:col-span-1">
 					<Label for="admin-notification-title" class="text-xs">Заголовок</Label>
@@ -202,7 +233,7 @@
 				</CardContent>
 			</Card>
 
-			{#each ['payment', 'system'] as const as kind (kind)}
+			{#each ['system', 'payment'] as const as kind (kind)}
 				<Card>
 					<CardHeader>
 						<CardTitle class="flex items-center gap-2 text-sm">

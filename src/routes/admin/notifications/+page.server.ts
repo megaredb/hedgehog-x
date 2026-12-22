@@ -6,6 +6,7 @@ import {
 	getLatestChapterForUpdateExample,
 	getNotificationAdminCounts,
 	getNotificationAudienceCounts,
+	listNotificationUserOptions,
 	resolveNotificationAudience,
 	listNotificationCampaigns,
 	sendImportantNotification,
@@ -31,19 +32,26 @@ function validHref(raw: string): string | null {
 	return sanitizeHttpUrl(raw, { allowTg: true }) || null;
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
-	const [campaigns, counts, audienceCounts, latestChapter] = await Promise.all([
+	const [campaigns, counts, audienceCounts, latestChapter, users] = await Promise.all([
 		listNotificationCampaigns(60),
 		getNotificationAdminCounts(),
 		getNotificationAudienceCounts(),
-		getLatestChapterForUpdateExample()
+		getLatestChapterForUpdateExample(),
+		listNotificationUserOptions()
 	]);
+	const requestedUserId = (url.searchParams.get('user') ?? '').trim();
+	const selectedUser = requestedUserId
+		? (users.find((option) => option.id === requestedUserId) ?? null)
+		: null;
 	return {
 		campaigns,
 		counts,
 		audienceCounts,
 		latestChapter,
+		users,
+		selectedUserId: selectedUser?.id ?? null,
 		examples: IMPORTANT_NOTIFICATION_EXAMPLES
 	};
 };
@@ -71,10 +79,21 @@ export const actions: Actions = {
 			if (!href) return fail(400, { error: 'Ссылка должна быть внутренней или http(s)/tg' });
 		}
 		const target = text(form, 'target');
-		if (!isNotificationAudience(target)) {
-			return fail(400, { error: 'Выберите получателей уведомления' });
+		let recipientIds: string[];
+		if (target === 'specific') {
+			const userId = text(form, 'userId');
+			if (!userId) return fail(400, { error: 'Выберите конкретного пользователя' });
+			const users = await listNotificationUserOptions();
+			if (!users.some((option) => option.id === userId)) {
+				return fail(400, { error: 'Пользователь не найден' });
+			}
+			recipientIds = [userId];
+		} else {
+			if (!isNotificationAudience(target)) {
+				return fail(400, { error: 'Выберите получателей уведомления' });
+			}
+			recipientIds = await resolveNotificationAudience(target, locals.user!.id);
 		}
-		const recipientIds = await resolveNotificationAudience(target, locals.user!.id);
 		if (recipientIds.length === 0) {
 			return fail(400, { error: 'В выбранной аудитории нет пользователей' });
 		}

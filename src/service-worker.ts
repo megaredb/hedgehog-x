@@ -502,8 +502,14 @@ self.addEventListener('push', (event) => {
 			const tag = typeof payload.tag === 'string' ? payload.tag : undefined;
 			const silent = payload.silent === true;
 			const url = pushNotificationTarget(payload.url).href;
-			const icon = typeof payload.icon === 'string' ? payload.icon : '/pwa-192x192.png';
-			const badge = typeof payload.badge === 'string' ? payload.badge : '/pwa-192x192.png';
+			const icon = new URL(
+				typeof payload.icon === 'string' ? payload.icon : '/pwa-192x192.png',
+				self.location.origin
+			).href;
+			const badge = new URL(
+				typeof payload.badge === 'string' ? payload.badge : '/pwa-192x192.png',
+				self.location.origin
+			).href;
 			await self.registration.showNotification(title, {
 				body,
 				icon,
@@ -512,6 +518,14 @@ self.addEventListener('push', (event) => {
 				silent,
 				data: { url }
 			});
+			// Wake open pages: the badge and the notifications list update without a
+			// manual reload, even when the tab/PWA was in the background.
+			try {
+				const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+				for (const client of clients) client.postMessage({ type: 'HEDGEHOG_PUSH' });
+			} catch {
+				// Best-effort only; the counter also refreshes on visibility/polling.
+			}
 		})()
 	);
 });

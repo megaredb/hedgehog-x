@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpRight,
@@ -196,18 +196,38 @@
 			if (typeof collapsed === 'boolean') isCollapsed = collapsed;
 		};
 		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
-		const refreshWhenVisible = () => {
-			if (document.visibilityState === 'visible') {
-				void refreshActiveBroadcast();
-				if (session.user) void notificationBadge.refresh();
-			}
+		const refreshNotifications = () => {
+			if (!session.user) return;
+			void notificationBadge.refresh();
+			if (page.url.pathname === '/notifications') void invalidateAll();
+		};
+		const onServiceWorkerMessage = (event: MessageEvent) => {
+			const type = (event.data as { type?: unknown } | null)?.type;
+			if (type === 'HEDGEHOG_PUSH') refreshNotifications();
+		};
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage);
+		}
+		const onVisibilityChange = () => {
+			if (document.visibilityState !== 'visible') return;
+			void refreshActiveBroadcast();
+			refreshNotifications();
+		};
+		// Notification counters must stay fresh even when the tab/PWA is in the
+		// background; only the broadcast presence request is visibility-gated.
+		const refreshClock = () => {
+			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
+			refreshNotifications();
 		};
 		if (session.user) void notificationBadge.refresh();
-		broadcastTimer = setInterval(refreshWhenVisible, 30_000);
-		document.addEventListener('visibilitychange', refreshWhenVisible);
+		broadcastTimer = setInterval(refreshClock, 30_000);
+		document.addEventListener('visibilitychange', onVisibilityChange);
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
-			document.removeEventListener('visibilitychange', refreshWhenVisible);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			if ('serviceWorker' in navigator) {
+				navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
+			}
 			window.removeEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
@@ -309,7 +329,8 @@
 				{ href: resolve('/broadcasts'), icon: Radio, label: 'Трансляции' },
 				{ href: resolve('/bookmarks'), icon: Bookmark, label: strings.nav.bookmarks },
 				{ href: resolve('/history'), icon: HistoryIcon, label: strings.nav.history },
-				{ href: resolve('/downloads'), icon: Download, label: strings.nav.downloads }
+				{ href: resolve('/downloads'), icon: Download, label: strings.nav.downloads },
+				{ href: resolve('/notifications'), icon: Bell, label: strings.nav.notifications }
 			]
 		},
 		{
@@ -487,7 +508,10 @@
 								title={compact ? link.label : undefined}
 								aria-label={link.label}
 								aria-current={isActive(link.href) ? 'page' : undefined}
-								class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+								data-slot={link.href === resolve('/notifications')
+									? 'notification-nav-link'
+									: undefined}
+								class="group relative flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
 									? 'mx-auto h-10 w-10 justify-center'
 									: 'gap-3 px-3 py-2'}
 							{isActive(link.href)
@@ -500,39 +524,20 @@
 								{#if !compact}
 									<span class="truncate">{link.label}</span>
 								{/if}
+								{#if link.href === resolve('/notifications') && notificationBadge.count > 0}
+									<span
+										data-slot="notification-badge"
+										class={compact
+											? 'absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-bold text-primary-foreground'
+											: 'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground'}
+										>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+									>
+								{/if}
 							</a>
 						</li>
 					{/each}
 				</ul>
 			{/each}
-
-			<a
-				href={resolve('/notifications')}
-				onclick={onLinkClick}
-				title={compact ? strings.nav.notifications : undefined}
-				aria-label={strings.nav.notifications}
-				aria-current={isActive('/notifications') ? 'page' : undefined}
-				data-slot="notification-nav-link"
-				class="group relative mb-1 flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
-					? 'mx-auto h-10 w-10 justify-center'
-					: 'gap-3 px-3 py-2'} {isActive('/notifications')
-					? 'bg-accent font-semibold text-accent-foreground shadow-sm'
-					: 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
-			>
-				<Bell
-					class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-				/>
-				{#if !compact}<span class="truncate">{strings.nav.notifications}</span>{/if}
-				{#if notificationBadge.count > 0}
-					<span
-						data-slot="notification-badge"
-						class={compact
-							? 'absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-bold text-primary-foreground'
-							: 'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground'}
-						>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
-					>
-				{/if}
-			</a>
 
 			<!-- Dedicated Subscription & Settings section -->
 			<div class="my-2 border-t border-border/40"></div>

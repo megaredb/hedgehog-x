@@ -333,7 +333,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   published; части (`parent_chapter_id`) не уведомляют;
   `user_preferences.chapter_notifications` отключает только авто-обновления.
 - `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»/«Важное»
-  со счётчиками, подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
+  со счётчиками только непрочитанных (`updatesUnread`, `importantUnread`,
+  `paymentUnread`, `systemUnread`; total-поля остаются для API), подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
   круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
   чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
   иконкой типа и датой, пагинация. Пункт «К настройкам» ведёт на
@@ -343,8 +344,11 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `/api/notifications/read`, `/api/notifications/delete`,
   `/api/notifications/settings` (объект настроек + legacy `enabled`).
 - `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
-  (`payment|system`), аудитория «все / Premium / вечный Premium / без Premium /
-  только мне» (`resolveNotificationAudience` по `getSubscriptionSummaries`),
+  (`payment|system`, первой категорией идёт «Системное»), аудитория «все / Premium /
+  вечный Premium / без Premium / только мне / конкретный пользователь»
+  (`resolveNotificationAudience` по `getSubscriptionSummaries`; конкретный
+  пользователь приходит из `/admin/users` через пункт «…» →
+  `/admin/notifications?user=<id>` и валидируется по `user`),
   примеры всех трёх типов (`sendExample`), список рассылок по `dedupe_key` с
   удалением. Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
   Ручная важная рассылка уважает `payment_notifications` /
@@ -355,6 +359,12 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `PushManager` в `/settings?section=notifications`; API
   `/api/push/subscribe` (allowlist хостов Apple/Google/Mozilla/Windows,
   переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`.
+  В push payload передаётся `icon` (обложка тома/книги для глав, fallback
+  `/pwa-192x192.png`); SW резолвит URL в абсолютный и шлёт открытым клиентам
+  `HEDGEHOG_PUSH`, после чего AppNavigation обновляет бейдж (и список на
+  `/notifications`) без reload, в том числе у фоновой вкладки; polling 30 с
+  обновляет уведомления независимо от `visibilityState` (broadcast-запросы —
+  только видимые). `notificationBadge` применяет optional Badging API.
   `dispatchPushNotifications` вызывается после вставки новых уведомлений
   (`notifyNewChapters`, `createNotificationCampaign`): шифрование RFC8291
   aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`); заголовок записи
@@ -364,9 +374,12 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
   браузера). Service worker: `push` → `showNotification`, `notificationclick` →
   focus/open вкладки. Push есть; background sync нет.
-- **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль и
-  меню разделов слева, активный `?section=audio|network|storage|sync|notifications`
-  (старый `#sync` маппится в sync) — справа. Гость видит CTA войти в уведомлениях;
+- **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль
+  (показывает id пользователя, не email) и меню разделов слева, активный
+  `?section=audio|network|storage|sync|notifications` (старый `#sync` маппится в
+  sync) — справа. Контейнер/grid имеют `w-full`: ширина контентной колонки не
+  зависит от выбранного раздела (раньше flex-элемент с `mx-auto` сжимался по
+  контенту). Гость видит CTA войти в уведомлениях;
   компонент `NotificationSettings` даёт переключатели push/quiet/новые главы/
   платежи/системное с оптимистичным сохранением и обработкой permission. После
   успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`
@@ -410,6 +423,15 @@ broadcast heartbeat/progress).
   резервируется `env(safe-area-inset-bottom)` (composer и replay-панель над home indicator).
   В маленьком landscape fixed-плеер не вычитается из высоты flow. Проверено CDP
   `Emulation.setSafeAreaInsetsOverride` на 390×844, 820×1180, 844×390 и desktop.
+- Broadcast progress fixes (wave 8): `BroadcastProgramSeekBar` держит optimistic
+  `pendingProgramTime` после commit, пока `programTime` не догонит цель (4 с fallback),
+  поэтому live-перемотка не откатывается на старую позицию; `hostAction` инкрементит
+  `hostPlaybackEpoch`, и устаревший poll не подменяет `currentItemId`/playback после
+  seek. Tooltip вынесен в top-layer `popover="manual"` (`position: fixed`, координаты от
+  `getBoundingClientRect`, viewport-clamp) и больше не зависит от
+  `getComputedStyle.pointerEvents`/overflow предков (Safari). В mobile landscape
+  (≤1023px) fixed `.global-audio-player` получил `overflow: visible`, иначе верхняя
+  граница обрезала маркеры и 12px курсор полосы.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.

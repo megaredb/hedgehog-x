@@ -2214,14 +2214,13 @@ export function useBroadcastPage(getData: () => PageData) {
 			chatPollWatermark = pollStartedAt;
 			updateClock(payload.serverNow);
 			offlineReplayActive = false;
-			const previousCurrentItemId = broadcast.currentItemId;
-			if (
-				isHost &&
-				playbackEpoch !== hostPlaybackEpoch &&
-				payload.broadcast.currentItemId === previousCurrentItemId
-			) {
+			if (isHost && playbackEpoch !== hostPlaybackEpoch) {
+				// A poll that started before a local host action may contain the old
+				// item/position. Ignore those fields until the next fresh poll, so a
+				// live seek cannot be rolled back by an in-flight snapshot.
 				broadcast = {
 					...payload.broadcast,
+					currentItemId: broadcast.currentItemId,
 					playbackPositionSeconds: broadcast.playbackPositionSeconds,
 					playbackUpdatedAt: broadcast.playbackUpdatedAt,
 					playbackPlaying: broadcast.playbackPlaying
@@ -2358,6 +2357,10 @@ export function useBroadcastPage(getData: () => PageData) {
 				const deletedSet = new Set<string>(payload.deletedIds);
 				messages = messages.filter((message) => !deletedSet.has(message.id));
 			}
+			// Invalidate any poll response that was requested before this host
+			// mutation. Without it a seek/switch can flicker back to the previous
+			// item until the next poll (live community seek regression).
+			hostPlaybackEpoch += 1;
 			return true;
 		} catch {
 			return false;

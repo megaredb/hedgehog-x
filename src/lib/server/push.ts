@@ -20,6 +20,7 @@ export interface PushDispatchItem {
 	body: string;
 	url: string;
 	tag: string;
+	icon?: string | null;
 }
 
 export interface PushDispatchResult {
@@ -187,7 +188,7 @@ export async function dispatchPushNotifications(
 						url: item.url,
 						tag: item.tag,
 						silent: Boolean(subscription.quiet),
-						icon: '/pwa-192x192.png',
+						icon: item.icon ?? '/pwa-192x192.png',
 						badge: '/pwa-192x192.png'
 					}),
 					'utf8'
