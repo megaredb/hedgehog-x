@@ -25,39 +25,47 @@
 	let { mobileTab, isHost, isExpanded, onSelect, onToggleExpanded }: Props = $props();
 
 	const tabs = [
-		['overview', strings.broadcasts.tabOverview, ImageIcon],
-		['illustrations', strings.broadcasts.tabIllustrations, ImageIcon],
-		['chat', strings.broadcasts.tabChat, MessageCircle],
-		['program', strings.broadcasts.tabProgram, ListMusic],
-		['info', strings.broadcasts.tabInfo, Info],
-		['donate', strings.broadcasts.tabDonate, Coins]
+		['overview', strings.broadcasts.tabOverview, strings.broadcasts.tabOverview, ImageIcon],
+		[
+			'illustrations',
+			strings.broadcasts.tabIllustrations,
+			strings.broadcasts.tabIllustrationsShort,
+			ImageIcon
+		],
+		['chat', strings.broadcasts.tabChat, strings.broadcasts.tabChat, MessageCircle],
+		['program', strings.broadcasts.tabProgram, strings.broadcasts.tabProgram, ListMusic],
+		['info', strings.broadcasts.tabInfo, strings.broadcasts.tabInfo, Info],
+		['donate', strings.broadcasts.tabDonate, strings.broadcasts.tabDonate, Coins]
 	] as const;
 </script>
 
 <div
-	class="absolute inset-x-2 top-2 z-40 hidden items-center gap-0.5 rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
+	class="absolute inset-x-2 top-2 z-40 hidden min-w-0 items-center gap-0.5 overflow-hidden rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
 >
-	{#each tabs as [key, label, Icon] (key)}
+	{#each tabs as [key, label, shortLabel, Icon] (key)}
 		<button
 			type="button"
-			class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
+			class="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg px-0.5 py-1 text-[7px] leading-none font-semibold transition {mobileTab ===
 			key
 				? 'bg-white/20'
 				: 'text-white/70 hover:bg-white/10'}"
 			onclick={() => onSelect(key)}
-			aria-label={label}><Icon class="h-3 w-3 shrink-0" /> {label}</button
+			aria-label={label}
+			><Icon class="h-3 w-3 shrink-0" /><span class="min-w-0 truncate">{shortLabel}</span></button
 		>
 	{/each}
 	{#if isHost}
 		<button
 			type="button"
-			class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[8px] font-semibold transition {mobileTab ===
+			class="flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg px-0.5 py-1 text-[7px] leading-none font-semibold transition {mobileTab ===
 			'bookmarks'
 				? 'bg-white/20'
 				: 'text-white/70 hover:bg-white/10'}"
 			onclick={() => onSelect('bookmarks')}
 			aria-label={strings.broadcasts.tabBookmarks}
-			><BookmarkIcon class="h-3 w-3 shrink-0" /> {strings.broadcasts.tabBookmarks}</button
+			><BookmarkIcon class="h-3 w-3 shrink-0" /><span class="min-w-0 truncate"
+				>{strings.broadcasts.tabBookmarks}</span
+			></button
 		>
 	{/if}
 	<button

@@ -50,6 +50,7 @@ export {
 	addMessage,
 	chatRateLimitMessage,
 	deleteBroadcastMessage,
+	editBroadcastMessage,
 	getMyBroadcastMute,
 	listActiveBroadcastMutes,
 	listDeletedMessageIds,

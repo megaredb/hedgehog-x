@@ -36,6 +36,7 @@ function moment(overrides: Partial<BroadcastProgramMoment> = {}): BroadcastProgr
 		itemId: 'i1',
 		itemIndex: 0,
 		itemTitle: 'Глава 1. Старт',
+		volumeTitle: 'Том 1',
 		chapterId: 'chapter-i1',
 		versionId: 'default',
 		title: 'Начало',
@@ -115,6 +116,7 @@ describe('broadcast progress markers', () => {
 		assert.equal(image?.label, 'Начало');
 		assert.equal(image?.caption, 'Подпись картинки');
 		assert.equal(image?.itemTitle, 'Глава 1. Старт');
+		assert.equal(image?.volumeTitle, 'Том');
 		assert.equal(image?.chapterBadge, 'Глава 1');
 		const firstBookmark = markers.find((entry) => entry.sourceId === 'b1');
 		assert.equal(firstBookmark?.programTimeSeconds, 15);

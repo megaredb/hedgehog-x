@@ -286,6 +286,8 @@
 		programTimeSeconds?: number;
 		itemId?: string;
 		itemTitle?: string;
+		volumeTitle?: string;
+		bookTitle?: string;
 		illustrationId?: string | null;
 		imageUrl?: string | null;
 		caption?: string | null;
@@ -425,6 +427,8 @@
 				programTimeSeconds: moment.programTimeSeconds,
 				itemId: moment.itemId,
 				itemTitle: moment.itemTitle,
+				volumeTitle: moment.volumeTitle,
+				bookTitle: moment.bookTitle,
 				illustrationId: moment.illustrationId,
 				imageUrl: moment.imageUrl,
 				caption: moment.caption
@@ -1576,22 +1580,34 @@
 							seekToMoment(moment);
 						}}
 					>
-						<span class="shrink-0 font-mono text-[11px] font-medium text-primary tabular-nums">
-							{formatDuration(momentDisplaySeconds(moment))}
+						<span
+							class="flex shrink-0 flex-col items-end gap-0.5 font-mono text-[11px] font-medium text-primary tabular-nums"
+						>
+							<span>{formatDuration(momentDisplaySeconds(moment))}</span>
+							{#if isBroadcast}
+								<span class="font-sans text-[9px] font-normal text-muted-foreground">
+									{formatDuration(moment.timestampSeconds)} в главе
+								</span>
+							{/if}
 						</span>
-						{#if locked}
-							<span class="flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">
-								<Lock class="h-3 w-3 shrink-0" />
-								<span class="truncate">Спойлер</span>
-							</span>
-						{:else}
-							<span class="flex min-w-0 flex-1 flex-col">
+						<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+							{#if locked}
+								<span class="flex items-center gap-1 text-muted-foreground">
+									<Lock class="h-3 w-3 shrink-0" />
+									<span class="truncate">Спойлер</span>
+								</span>
+							{:else}
 								<span class="truncate font-medium">{moment.title}</span>
-								{#if isBroadcast && moment.itemTitle}
-									<span class="truncate text-[10px] text-muted-foreground">{moment.itemTitle}</span>
-								{/if}
-							</span>
-						{/if}
+							{/if}
+							{#if isBroadcast && moment.volumeTitle}
+								<span class="truncate text-[10px] text-muted-foreground">
+									Том «{moment.volumeTitle}»
+								</span>
+							{/if}
+							{#if isBroadcast && moment.itemTitle}
+								<span class="truncate text-[10px] text-muted-foreground">{moment.itemTitle}</span>
+							{/if}
+						</span>
 						{#if moment.illustrationId}
 							<span class="h-2 w-2 shrink-0 rounded-full bg-violet-500" title="Иллюстрация"></span>
 						{/if}

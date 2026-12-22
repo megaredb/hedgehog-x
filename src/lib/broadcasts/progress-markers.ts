@@ -31,6 +31,7 @@ export interface BroadcastProgressMarker {
 	localTimeSeconds: number;
 	itemId: string;
 	itemTitle: string;
+	volumeTitle: string;
 	chapterBadge: string;
 	/** Moment title, illustration caption fallback or bookmark note. */
 	label: string;
@@ -76,6 +77,7 @@ export function buildBroadcastProgressMarkers(
 ): BroadcastProgressMarker[] {
 	const duration = Math.max(0, input.bar.programDurationSeconds);
 	if (duration <= 0) return [];
+	const itemById = new Map(input.items.map((item) => [item.id, item]));
 	const runsByItem = new Map<string, BroadcastProgramBarRun[]>();
 	for (const run of getBroadcastProgramBarRuns(input.bar)) {
 		if (run.kind !== 'item' || !run.itemId) continue;
@@ -126,6 +128,7 @@ export function buildBroadcastProgressMarkers(
 					localTimeSeconds: Math.max(0, localSeconds),
 					itemId,
 					itemTitle: run.title,
+					volumeTitle: itemById.get(itemId)?.volumeTitle ?? '',
 					chapterBadge: broadcastProgramBarBadge(run.title),
 					label,
 					caption

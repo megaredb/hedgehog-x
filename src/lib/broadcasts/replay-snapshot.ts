@@ -101,7 +101,9 @@ function normalizeMessage(
 		reactions: { ...(message.reactions ?? {}) },
 		taggedIllustrationIds: message.taggedIllustrationIds
 			? [...message.taggedIllustrationIds]
-			: undefined
+			: undefined,
+		taggedMomentKeys: message.taggedMomentKeys ? [...message.taggedMomentKeys] : undefined,
+		editedAt: message.editedAt ? toIsoString(message.editedAt) : undefined
 	};
 }
 
@@ -318,7 +320,9 @@ export function restoreBroadcastReplayMessages(
 	return snapshot.messages.map((message) => ({
 		...message,
 		reactions: { ...(message.reactions ?? {}) },
-		taggedIllustrationIds: [...(message.taggedIllustrationIds ?? [])]
+		taggedIllustrationIds: [...(message.taggedIllustrationIds ?? [])],
+		taggedMomentKeys: [...(message.taggedMomentKeys ?? [])],
+		editedAt: message.editedAt ?? null
 	}));
 }
 

@@ -11,6 +11,7 @@
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
+	import BroadcastMomentPicker from '$lib/components/broadcasts/BroadcastMomentPicker.svelte';
 	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
 	import BroadcastProgramTab from '$lib/components/broadcasts/BroadcastProgramTab.svelte';
 	import BroadcastAccessGate from '$lib/components/broadcasts/BroadcastAccessGate.svelte';
@@ -45,6 +46,7 @@
 	const pendingLink = $derived(vm.pendingLink);
 	const selectedIllustrationIds = $derived(vm.selectedIllustrationIds);
 	const pendingIllustrations = $derived(vm.pendingIllustrations);
+	const pendingMoments = $derived(vm.pendingMoments);
 	const replyToMessage = $derived(vm.replyToMessage);
 	const pendingPreview = $derived(vm.pendingPreview);
 	const sending = $derived(vm.sending);
@@ -252,7 +254,7 @@
 			<BroadcastStage
 				{previewImage}
 				{mobileTab}
-				images={data.images}
+				images={vm.programImages}
 				{canZoom}
 				timingIllustrations={vm.timingIllustrations}
 				broadcastTitle={broadcast.title}
@@ -278,7 +280,7 @@
 			/>
 			{#if mobileTab === 'illustrations'}
 				<BroadcastMobileIllustrations
-					images={data.images}
+					images={vm.programImages}
 					timingIllustrations={vm.timingIllustrations}
 					isRevealed={isIllustrationRevealed}
 					onToggleTiming={(checked) => {
@@ -331,7 +333,7 @@
 				/>
 				{#if landscapeTab === 'illustrations'}
 					<BroadcastLandscapeIllustrations
-						images={data.images}
+						images={vm.programImages}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}
 						onToggleTiming={(checked) => {
@@ -425,7 +427,7 @@
 					/>
 				{:else if vm.mentionMode === 'illustrations'}
 					<BroadcastIllustrationPicker
-						images={data.images}
+						images={vm.programImages}
 						selectedIds={selectedIllustrationIds}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}
@@ -435,6 +437,17 @@
 						onCancel={cancelIllustrationPicker}
 						onConfirm={confirmIllustrationTags}
 						onToggle={toggleIllustrationTag}
+					/>
+				{:else if vm.mentionMode === 'moments'}
+					<BroadcastMomentPicker
+						moments={vm.broadcastMoments}
+						selectedKeys={vm.selectedMomentKeys}
+						className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
+							landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
+						}`}
+						onCancel={vm.cancelMomentPicker}
+						onConfirm={vm.confirmMomentTags}
+						onToggle={vm.toggleMomentKey}
 					/>
 				{:else if vm.mentionMode === 'donate'}
 					<div
@@ -468,7 +481,8 @@
 						chatNotice={vm.chatNotice}
 						{currentUserId}
 						{mentionPattern}
-						images={data.images}
+						images={vm.programImages}
+						moments={vm.broadcastMoments}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}
 						startedAt={broadcast.startedAt}
@@ -490,6 +504,7 @@
 						onReact={react}
 						onReply={(message) => void setReplyTo(message as Parameters<typeof setReplyTo>[0])}
 						onDelete={deleteChatMessage}
+						onEditMessage={vm.editChatMessage}
 						onPin={(messageId) => void hostPinMessage(messageId)}
 						onPurgeUser={(userId, name) => requestPurgeUser(userId, name)}
 						onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
@@ -513,6 +528,7 @@
 						{pendingLink}
 						{pendingPreview}
 						{pendingIllustrations}
+						{pendingMoments}
 						replyTo={replyToMessage}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}
@@ -530,10 +546,12 @@
 						onSyncScroll={syncInputScroll}
 						onOpenUserPicker={() => openUserPicker('button')}
 						onOpenIllustrationPicker={openIllustrationPicker}
+						onOpenMomentPicker={vm.openMomentPicker}
 						onOpenDonatePicker={openDonatePicker}
 						onClearReply={clearReplyTo}
 						onRemoveLink={removePendingLink}
 						onRemoveIllustration={removePendingIllustration}
+						onRemoveMoment={vm.removePendingMoment}
 					/>
 				{:else if kind === 'published'}
 					<div

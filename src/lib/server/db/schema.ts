@@ -495,8 +495,13 @@ export const broadcastMessages = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
+		taggedMomentKeys: jsonb('tagged_moment_keys')
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'::jsonb`),
 		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
 		offsetSeconds: integer('offset_seconds'),
+		editedAt: timestamp('edited_at'),
 		deletedAt: timestamp('deleted_at'),
 		deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull()

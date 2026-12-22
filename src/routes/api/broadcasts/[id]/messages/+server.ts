@@ -5,6 +5,7 @@ import {
 	broadcastPlaybackPosition,
 	canManageBroadcast,
 	getBroadcastIllustrations,
+	getBroadcastMoments,
 	isBroadcastChatOpen,
 	CHAT_PAGE_SIZE,
 	hasBroadcastAccess,
@@ -50,6 +51,14 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	]);
 	if (illustrationIds.some((id) => !allowedIllustrationIds.has(id)))
 		throw error(400, 'Иллюстрация не найдена');
+	const rawMomentKeys: unknown[] = Array.isArray(payload?.momentKeys) ? payload.momentKeys : [];
+	const momentKeys: string[] = [
+		...new Set(rawMomentKeys.filter((key): key is string => typeof key === 'string'))
+	].slice(0, 10);
+	const allowedMomentKeys = new Set(
+		(await getBroadcastMoments(state.id, state)).map((moment) => moment.key)
+	);
+	if (momentKeys.some((key) => !allowedMomentKeys.has(key))) throw error(400, 'Момент не найден');
 	const now = new Date();
 	const offsetSeconds =
 		broadcastPlaybackPosition(state, now) ??
@@ -66,7 +75,8 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		{
 			slowModeSeconds: state.chatSlowModeSeconds ?? 0,
 			bypassLimits,
-			endedAt: state.endedAt
+			endedAt: state.endedAt,
+			taggedMomentKeys: momentKeys
 		}
 	);
 	if (!result.message) {

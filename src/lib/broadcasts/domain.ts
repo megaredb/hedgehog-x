@@ -139,6 +139,8 @@ export interface BroadcastChatMessage<TDate = Date | string> {
 	linkDescription?: string | null;
 	linkImage?: string | null;
 	taggedIllustrationIds?: string[];
+	taggedMomentKeys?: string[];
+	editedAt?: TDate | null;
 	reactions?: Record<string, number>;
 	myReaction?: string | null;
 }

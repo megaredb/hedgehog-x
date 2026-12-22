@@ -4,6 +4,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import { formatDuration } from '$lib/utils/time';
 
 	interface Props {
 		previewImage: BroadcastIllustration | null | undefined;
@@ -99,16 +100,28 @@
 							? 'scale-105 blur-2xl'
 							: ''}"
 					/>
-					{#if previewImage.caption || previewImage.itemTitle}
+					{#if previewImage.caption || previewImage.itemTitle || previewImage.volumeTitle}
 						<span
 							class="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-2xl bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pt-10 pb-3 text-left text-white"
 						>
 							{#if previewImage.caption && (!timingIllustrations || isRevealed(previewImage))}
 								<span class="block text-xs leading-snug">{previewImage.caption}</span>
 							{/if}
-							{#if previewImage.itemTitle}
+							{#if previewImage.volumeTitle}
 								<span class="mt-0.5 block text-[10px] leading-snug text-white/75">
+									Том «{previewImage.volumeTitle}»
+								</span>
+							{/if}
+							{#if previewImage.itemTitle}
+								<span class="block text-[10px] leading-snug text-white/75">
 									{previewImage.itemTitle}
+								</span>
+							{/if}
+							{#if !previewImage.isCover}
+								<span class="block text-[10px] leading-snug text-white/65 tabular-nums">
+									{formatDuration(previewImage.programTimeSeconds)} в эфире · {formatDuration(
+										previewImage.showAtSeconds
+									)} в главе
 								</span>
 							{/if}
 						</span>

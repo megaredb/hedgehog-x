@@ -1,11 +1,22 @@
 <script lang="ts">
-	import { Coins, Image as ImageIcon, Paperclip, Send, Users } from '@lucide/svelte';
+	import {
+		Coins,
+		Image as ImageIcon,
+		ListMusic,
+		Paperclip,
+		Send,
+		Smile,
+		Users
+	} from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { splitMentions } from '$lib/broadcasts/chat-view';
 	import type { MyBroadcastMute } from '$lib/broadcasts/domain';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import BroadcastComposerAttachments from './BroadcastComposerAttachments.svelte';
+	import BroadcastEmojiPicker from './BroadcastEmojiPicker.svelte';
 	import { strings } from '$lib/constants/strings';
 
 	interface Props {
@@ -22,6 +33,7 @@
 		pendingLink: string | null;
 		pendingPreview: { image?: string | null } | null;
 		pendingIllustrations: BroadcastIllustration[];
+		pendingMoments: BroadcastProgramMoment[];
 		replyTo: { name: string; body: string } | null;
 		timingIllustrations: boolean;
 		isRevealed: (image: BroadcastIllustration) => boolean;
@@ -37,10 +49,12 @@
 		onSyncScroll: () => void;
 		onOpenUserPicker: () => void;
 		onOpenIllustrationPicker: () => void;
+		onOpenMomentPicker: () => void;
 		onOpenDonatePicker: () => void;
 		onClearReply: () => void;
 		onRemoveLink: () => void;
 		onRemoveIllustration: (id: string) => void;
+		onRemoveMoment: (key: string) => void;
 	}
 
 	let {
@@ -57,6 +71,7 @@
 		pendingLink,
 		pendingPreview,
 		pendingIllustrations,
+		pendingMoments,
 		replyTo,
 		timingIllustrations,
 		isRevealed,
@@ -72,13 +87,17 @@
 		onSyncScroll,
 		onOpenUserPicker,
 		onOpenIllustrationPicker,
+		onOpenMomentPicker,
 		onOpenDonatePicker,
 		onClearReply,
 		onRemoveLink,
-		onRemoveIllustration
+		onRemoveIllustration,
+		onRemoveMoment
 	}: Props = $props();
 
 	const chatTextSegments = $derived(splitMentions(chatText, mentionPattern));
+	let emojiOpen = $state(false);
+	let emojiWrapEl = $state<HTMLDivElement | null>(null);
 
 	$effect(() => {
 		// The native scroll event fires before Svelte has rendered the updated mirror,
@@ -90,8 +109,31 @@
 	$effect(() => {
 		if (myMute) {
 			attachMenuOpen = false;
+			emojiOpen = false;
 		}
 	});
+
+	$effect(() => {
+		if (!emojiOpen || typeof window === 'undefined') return;
+		const onDown = (event: PointerEvent) => {
+			if (emojiWrapEl && !emojiWrapEl.contains(event.target as Node)) emojiOpen = false;
+		};
+		window.addEventListener('pointerdown', onDown, true);
+		return () => window.removeEventListener('pointerdown', onDown, true);
+	});
+
+	function insertEmoji(emoji: string) {
+		const el = chatInputEl;
+		const start = el?.selectionStart ?? chatText.length;
+		const end = el?.selectionEnd ?? start;
+		chatText = chatText.slice(0, start) + emoji + chatText.slice(end);
+		onInput();
+		void tick().then(() => {
+			el?.focus();
+			const cursor = start + emoji.length;
+			el?.setSelectionRange(cursor, cursor);
+		});
+	}
 </script>
 
 <form class="border-t border-border/40 p-3 max-lg:landscape:p-2 {className}" onsubmit={onSend}>
@@ -117,9 +159,11 @@
 		{pendingPreview}
 		{onRemoveLink}
 		{pendingIllustrations}
+		{pendingMoments}
 		{timingIllustrations}
 		{isRevealed}
 		{onRemoveIllustration}
+		{onRemoveMoment}
 	/>
 	<div class="flex gap-2">
 		<div bind:this={attachMenuEl} class="relative shrink-0">
@@ -145,6 +189,12 @@
 						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
 						onclick={onOpenIllustrationPicker}
 						><ImageIcon class="h-3.5 w-3.5" /> {strings.broadcasts.attachIllustrationBtn}</button
+					>
+					<button
+						type="button"
+						class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted"
+						onclick={onOpenMomentPicker}
+						><ListMusic class="h-3.5 w-3.5" /> {strings.broadcasts.attachMomentBtn}</button
 					>
 				</div>
 			{/if}
@@ -184,13 +234,34 @@
 				onscroll={onSyncScroll}
 			/>
 		</div>
+		<div bind:this={emojiWrapEl} class="relative shrink-0">
+			<button
+				type="button"
+				disabled={Boolean(myMute)}
+				class="flex h-9 w-9 items-center justify-center rounded-md border border-input bg-transparent text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+				onclick={() => (emojiOpen = !emojiOpen)}
+				aria-label="Эмодзи"
+				aria-expanded={emojiOpen}><Smile class="h-4 w-4" /></button
+			>
+			{#if emojiOpen}
+				<div class="absolute right-0 bottom-full z-50 mb-2">
+					<BroadcastEmojiPicker
+						onPick={(emoji) => insertEmoji(emoji)}
+						onClose={() => (emojiOpen = false)}
+					/>
+				</div>
+			{/if}
+		</div>
 		<Button
 			type="submit"
 			size="icon"
 			disabled={Boolean(myMute) ||
 				(!canManage && slowModeWaitSeconds > 0) ||
 				sending ||
-				(!chatText.trim() && !pendingLink && pendingIllustrations.length === 0)}
+				(!chatText.trim() &&
+					!pendingLink &&
+					pendingIllustrations.length === 0 &&
+					pendingMoments.length === 0)}
 			aria-label={strings.broadcasts.sendAria}><Send class="h-4 w-4" /></Button
 		>
 	</div>

@@ -42,6 +42,9 @@
 	let barWidth = $state(0);
 	let tooltipWidth = $state(0);
 	let dragging = $state(false);
+	let lastPointerClientX = 0;
+	let lastPointerClientY = 0;
+	let lastPointerType = 'mouse';
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let tooltipEl = $state<HTMLDivElement | null>(null);
 
@@ -156,6 +159,18 @@
 		stopWindowListeners();
 	});
 
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		window.addEventListener('pointermove', handleWindowHoverMove, true);
+		window.addEventListener('scroll', handleWindowLayoutHover, true);
+		window.addEventListener('resize', handleWindowLayoutHover);
+		return () => {
+			window.removeEventListener('pointermove', handleWindowHoverMove, true);
+			window.removeEventListener('scroll', handleWindowLayoutHover, true);
+			window.removeEventListener('resize', handleWindowLayoutHover);
+		};
+	});
+
 	function updateHoverFromClientX(clientX: number) {
 		const el = rootEl;
 		if (!el) return;
@@ -174,6 +189,45 @@
 
 	function handlePointerEnter(event: PointerEvent) {
 		handlePointerMove(event);
+	}
+
+	function handleWindowHoverMove(event: PointerEvent) {
+		lastPointerClientX = event.clientX;
+		lastPointerClientY = event.clientY;
+		lastPointerType = event.pointerType;
+		if (dragging || event.pointerType === 'touch') return;
+		const el = rootEl;
+		if (!el) return;
+		if (getComputedStyle(el).pointerEvents === 'none') return;
+		const rect = el.getBoundingClientRect();
+		const inside =
+			event.clientX >= rect.left - 2 &&
+			event.clientX <= rect.right + 2 &&
+			event.clientY >= rect.top - 4 &&
+			event.clientY <= rect.bottom + 4;
+		if (inside) {
+			updateHoverFromClientX(event.clientX);
+		} else if (hoverTime !== null) {
+			hoverTime = null;
+		}
+	}
+
+	function handleWindowLayoutHover() {
+		if (dragging || lastPointerType === 'touch') return;
+		const el = rootEl;
+		if (!el) return;
+		if (getComputedStyle(el).pointerEvents === 'none') return;
+		const rect = el.getBoundingClientRect();
+		const inside =
+			lastPointerClientX >= rect.left - 2 &&
+			lastPointerClientX <= rect.right + 2 &&
+			lastPointerClientY >= rect.top - 4 &&
+			lastPointerClientY <= rect.bottom + 4;
+		if (inside) {
+			updateHoverFromClientX(lastPointerClientX);
+		} else if (hoverTime !== null) {
+			hoverTime = null;
+		}
 	}
 
 	function handleRangeInput(event: Event & { currentTarget: HTMLInputElement }) {
@@ -411,7 +465,7 @@
 									</p>
 								{/if}
 								<p class="mt-0.5 text-[10px] leading-snug break-words text-muted-foreground">
-									{marker.itemTitle}
+									{marker.volumeTitle ? `Том «${marker.volumeTitle}» · ` : ''}{marker.itemTitle}
 								</p>
 							</div>
 						</div>

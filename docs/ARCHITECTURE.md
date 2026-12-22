@@ -545,7 +545,12 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `ImageLightbox` с учётом спойлеров и zoom OG-картинок), 4 реакции,
   нельзя реагировать на своё; модерация (soft-delete с обновлением у слушателей,
   очистка всех сообщений пользователя, мут 5м/15м/до конца эфира, закрепление
-  сообщений); page 30.
+  сообщений); page 30. Время сообщения — фактическое `createdAt`; ПКМ/меню
+  (и три точки на touch) — реакции, reply, копирование, pin/mute/purge,
+  edit/delete своего сообщения до `ended_at`, три времени (отправлено / эфир /
+  глава). Правка PATCH пишет `edited_at`, live-поллинг догоняет её через
+  `editedAfter`. Вложения-моменты (`tagged_moment_keys`) и иллюстрации
+  показывают том/главу/оба времени; emoji picker — поиск, категории, недавние.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские

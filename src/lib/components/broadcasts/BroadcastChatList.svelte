@@ -11,6 +11,7 @@
 		MyBroadcastMute
 	} from '$lib/broadcasts/domain';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import BroadcastMessageRow from './BroadcastMessageRow.svelte';
 
 	interface Props {
@@ -27,6 +28,7 @@
 		currentUserId: string | null;
 		mentionPattern: RegExp | null;
 		images: BroadcastIllustration[];
+		moments: BroadcastProgramMoment[];
 		timingIllustrations: boolean;
 		isRevealed: (image: BroadcastIllustration) => boolean;
 		startedAt?: Date | string | null;
@@ -46,6 +48,7 @@
 		onReact: (id: string, emoji: string) => void;
 		onReply: (message: BroadcastChatRowMessage) => void;
 		onDelete: (id: string) => void;
+		onEditMessage: (id: string, body: string) => Promise<boolean>;
 		onPin?: (messageId: string | null) => void;
 		onPurgeUser?: (userId: string, name: string) => void;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
@@ -68,6 +71,7 @@
 		currentUserId,
 		mentionPattern,
 		images,
+		moments,
 		timingIllustrations,
 		isRevealed,
 		startedAt = null,
@@ -87,6 +91,7 @@
 		onReact,
 		onReply,
 		onDelete,
+		onEditMessage,
 		onPin,
 		onPurgeUser,
 		onMuteUser,
@@ -161,6 +166,7 @@
 						{currentUserId}
 						{mentionPattern}
 						{images}
+						{moments}
 						{timingIllustrations}
 						{isRevealed}
 						{startedAt}
@@ -181,6 +187,7 @@
 						{onReact}
 						{onReply}
 						{onDelete}
+						{onEditMessage}
 						{onPin}
 						{onPurgeUser}
 						{onMuteUser}

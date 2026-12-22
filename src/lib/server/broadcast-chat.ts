@@ -60,8 +60,75 @@ export interface ChatMessage extends BroadcastChatMessage<Date> {
 	linkDescription: string | null;
 	linkImage: string | null;
 	taggedIllustrationIds: string[];
+	taggedMomentKeys: string[];
+	editedAt: Date | null;
 	reactions: Record<string, number>;
 	myReaction: string | null;
+}
+
+export interface EditedChatMessage {
+	id: string;
+	body: string;
+	editedAt: Date;
+	linkUrl: string | null;
+	linkTitle: string | null;
+	linkDescription: string | null;
+	linkImage: string | null;
+}
+
+/** Edit the author's own chat message until the broadcast ends. */
+export async function editBroadcastMessage(
+	broadcastId: string,
+	messageId: string,
+	authorUserId: string,
+	body: string,
+	currentHost?: string
+): Promise<{ message: EditedChatMessage; error: null } | { message: null; error: 'not_found' }> {
+	const [target] = await db
+		.select({ id: broadcastMessages.id })
+		.from(broadcastMessages)
+		.where(
+			and(
+				eq(broadcastMessages.id, messageId),
+				eq(broadcastMessages.broadcastId, broadcastId),
+				eq(broadcastMessages.userId, authorUserId),
+				isNull(broadcastMessages.deletedAt)
+			)
+		)
+		.limit(1);
+	if (!target) return { message: null, error: 'not_found' };
+	const link = body.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? null;
+	const preview = link ? await fetchLinkPreview(link, currentHost) : null;
+	const editedAt = new Date();
+	const [updated] = await db
+		.update(broadcastMessages)
+		.set({
+			body,
+			linkUrl: link,
+			linkTitle: preview?.title ?? null,
+			linkDescription: preview?.description ?? null,
+			linkImage: preview?.image ?? null,
+			editedAt
+		})
+		.where(
+			and(
+				eq(broadcastMessages.id, messageId),
+				eq(broadcastMessages.broadcastId, broadcastId),
+				eq(broadcastMessages.userId, authorUserId),
+				isNull(broadcastMessages.deletedAt)
+			)
+		)
+		.returning({
+			id: broadcastMessages.id,
+			body: broadcastMessages.body,
+			editedAt: broadcastMessages.editedAt,
+			linkUrl: broadcastMessages.linkUrl,
+			linkTitle: broadcastMessages.linkTitle,
+			linkDescription: broadcastMessages.linkDescription,
+			linkImage: broadcastMessages.linkImage
+		});
+	if (!updated?.editedAt) return { message: null, error: 'not_found' };
+	return { message: { ...updated, editedAt: updated.editedAt }, error: null };
 }
 
 export async function deleteBroadcastMessage(
@@ -370,6 +437,8 @@ export async function setBroadcastPinnedMessage(
 export interface ListMessagesOptions {
 	/** Recorded replay only: count reactions created strictly before this instant. */
 	reactionsBefore?: Date;
+	/** Include messages edited after this instant (for live poll convergence). */
+	editedAfter?: Date;
 }
 
 export async function listMessages(
@@ -391,6 +460,17 @@ export async function listMessages(
 				)
 			: gt(broadcastMessages.createdAt, afterCreatedAt)
 		: undefined;
+	const editedCond = options.editedAfter
+		? and(
+				isNotNull(broadcastMessages.editedAt),
+				gt(broadcastMessages.editedAt, options.editedAfter)
+			)
+		: undefined;
+	const afterOrEdited = editedCond
+		? afterCond
+			? or(afterCond, editedCond)
+			: editedCond
+		: afterCond;
 	const beforeCond = beforeCreatedAt
 		? beforeId
 			? or(
@@ -414,6 +494,8 @@ export async function listMessages(
 			linkDescription: broadcastMessages.linkDescription,
 			linkImage: broadcastMessages.linkImage,
 			taggedIllustrationIds: broadcastMessages.taggedIllustrationIds,
+			taggedMomentKeys: broadcastMessages.taggedMomentKeys,
+			editedAt: broadcastMessages.editedAt,
 			offsetSeconds: broadcastMessages.offsetSeconds,
 			createdAt: broadcastMessages.createdAt,
 			name: user.name,
@@ -430,7 +512,7 @@ export async function listMessages(
 			and(
 				eq(broadcastMessages.broadcastId, broadcastId),
 				isNull(broadcastMessages.deletedAt),
-				afterCond,
+				afterOrEdited,
 				beforeCond
 			)
 		)
@@ -532,6 +614,8 @@ export async function listMessages(
 			linkDescription: row.linkDescription,
 			linkImage: row.linkImage,
 			taggedIllustrationIds: row.taggedIllustrationIds ?? [],
+			taggedMomentKeys: row.taggedMomentKeys ?? [],
+			editedAt: row.editedAt,
 			offsetSeconds:
 				row.offsetSeconds ??
 				(startedAt
@@ -581,7 +665,12 @@ export async function addMessage(
 	replyToId?: string,
 	taggedIllustrationIds: string[] = [],
 	offsetSeconds = 0,
-	options: { slowModeSeconds?: number; bypassLimits?: boolean; endedAt?: Date | null } = {}
+	options: {
+		slowModeSeconds?: number;
+		bypassLimits?: boolean;
+		endedAt?: Date | null;
+		taggedMomentKeys?: string[];
+	} = {}
 ): Promise<AddMessageResult> {
 	if (!options.bypassLimits) {
 		const activeMute = await getMyBroadcastMute(broadcastId, userId, options.endedAt ?? null);
@@ -664,6 +753,7 @@ export async function addMessage(
 				linkDescription: null,
 				linkImage: null,
 				taggedIllustrationIds,
+				taggedMomentKeys: options.taggedMomentKeys ?? [],
 				offsetSeconds: Math.max(0, Math.round(offsetSeconds))
 			})
 			.returning({ id: broadcastMessages.id, createdAt: broadcastMessages.createdAt });
@@ -731,6 +821,8 @@ export async function addMessage(
 			linkDescription: preview?.description ?? null,
 			linkImage: preview?.image ?? null,
 			taggedIllustrationIds,
+			taggedMomentKeys: options.taggedMomentKeys ?? [],
+			editedAt: null,
 			reactions: {},
 			myReaction: null
 		}

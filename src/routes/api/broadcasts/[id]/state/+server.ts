@@ -60,6 +60,10 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const after = url.searchParams.get('after');
 	const afterId = url.searchParams.get('afterId') ?? undefined;
 	const afterDate = after ? new Date(after) : undefined;
+	const editedAfterRaw = url.searchParams.get('editedAfter');
+	const editedAfterDate = editedAfterRaw ? new Date(editedAfterRaw) : undefined;
+	const editedAfter =
+		editedAfterDate && !Number.isNaN(editedAfterDate.getTime()) ? editedAfterDate : undefined;
 	const canReadChat = chatOpen;
 	const mayManage = canManageBroadcast(currentUser, state);
 
@@ -92,7 +96,10 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 					undefined,
 					afterId,
 					undefined,
-					{ reactionsBefore: reactionCutoff ?? undefined }
+					{
+						reactionsBefore: reactionCutoff ?? undefined,
+						editedAfter
+					}
 				)
 			: Promise.resolve([]),
 		canRevealImages ? getBroadcastIllustrations(state.id, state) : Promise.resolve([]),

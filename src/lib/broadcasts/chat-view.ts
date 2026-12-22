@@ -18,6 +18,8 @@ export interface BroadcastChatRowMessage {
 	linkDescription?: string | null;
 	linkImage?: string | null;
 	taggedIllustrationIds?: string[];
+	taggedMomentKeys?: string[];
+	editedAt?: Date | string | null;
 	subscription?: 'none' | 'active' | 'lifetime';
 	reactions?: Record<string, number>;
 	myReaction?: string | null;

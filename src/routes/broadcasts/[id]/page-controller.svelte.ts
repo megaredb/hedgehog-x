@@ -2,7 +2,7 @@
 import { onMount, tick, untrack } from 'svelte';
 import { browser } from '$app/environment';
 import { page } from '$app/state';
-import { formatLocalDateTime } from '$lib/utils/time';
+import { formatDuration, formatLocalDateTime } from '$lib/utils/time';
 import { strings } from '$lib/constants/strings';
 import { audioStore } from '$lib/audio-store.svelte';
 import { htmlAudio, type Track } from '$lib/html-audio.js';
@@ -36,6 +36,7 @@ import {
 	buildBroadcastProgressMarkers,
 	getBroadcastBookmarkItemIds
 } from '$lib/broadcasts/progress-markers';
+import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 import {
 	filterBroadcastIllustrationsForItem,
 	isBroadcastIllustrationForCurrentItem,
@@ -99,6 +100,8 @@ export function useBroadcastPage(getData: () => PageData) {
 		reactions: Record<string, number>;
 		myReaction: string | null;
 		taggedIllustrationIds: string[];
+		taggedMomentKeys: string[];
+		editedAt: Date | string | null;
 	};
 
 	let broadcast = $state(untrack(() => getData().broadcast));
@@ -232,7 +235,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	let pendingLink = $state<string | null>(null);
 	let attachMenuOpen = $state(false);
 	let attachMenuEl = $state<HTMLDivElement | null>(null);
-	let mentionMode = $state<'users' | 'illustrations' | 'donate' | null>(null);
+	let mentionMode = $state<'users' | 'illustrations' | 'moments' | 'donate' | null>(null);
 	let mentionQuery = $state('');
 	let mentionActiveIndex = $state(0);
 	let mentionSource = $state<'typing' | 'button' | null>(null);
@@ -240,6 +243,8 @@ export function useBroadcastPage(getData: () => PageData) {
 	let inputMirrorEl = $state<HTMLDivElement | null>(null);
 	let selectedIllustrationIds = $state<string[]>([]);
 	let pendingIllustrations = $state<BroadcastIllustration[]>([]);
+	let selectedMomentKeys = $state<string[]>([]);
+	let pendingMoments = $state<BroadcastProgramMoment[]>([]);
 	function updateTabQuery(name: 'tab' | 'ltab', value: string) {
 		if (typeof window === 'undefined') return;
 		const url = new URL(page.url);
@@ -253,6 +258,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		mentionSource = null;
 		mentionQuery = '';
 		selectedIllustrationIds = [];
+		selectedMomentKeys = [];
 	}
 
 	function setMobileTab(tab: MobileTab) {
@@ -699,7 +705,20 @@ export function useBroadcastPage(getData: () => PageData) {
 				? {
 						src: previewImage.imageUrl,
 						alt: previewImage.caption ?? broadcast.title,
-						caption: previewImage.caption ?? broadcast.title
+						caption: previewImage.isCover
+							? (previewImage.caption ?? broadcast.title)
+							: [
+									previewImage.caption,
+									[
+										previewImage.volumeTitle ? `Том «${previewImage.volumeTitle}»` : '',
+										previewImage.itemTitle
+									]
+										.filter(Boolean)
+										.join(' · '),
+									`${formatDuration(previewImage.programTimeSeconds)} в эфире · ${formatDuration(previewImage.showAtSeconds)} в главе`
+								]
+									.filter(Boolean)
+									.join(' · ')
 					}
 				: null)
 	);
@@ -763,7 +782,9 @@ export function useBroadcastPage(getData: () => PageData) {
 			...message,
 			reactions: { ...(message.reactions ?? {}) },
 			myReaction: message.myReaction ?? null,
-			taggedIllustrationIds: message.taggedIllustrationIds ?? []
+			taggedIllustrationIds: message.taggedIllustrationIds ?? [],
+			taggedMomentKeys: message.taggedMomentKeys ?? [],
+			editedAt: message.editedAt ?? null
 		})) as unknown as ChatMessage[];
 		pinnedMessage = snapshot.pinnedMessage ?? null;
 		hasMoreMessages = false;
@@ -1602,6 +1623,39 @@ export function useBroadcastPage(getData: () => PageData) {
 		pendingIllustrations = pendingIllustrations.filter((image) => image.id !== id);
 	}
 
+	function openMomentPicker() {
+		mentionMode = 'moments';
+		mentionSource = 'button';
+		mentionQuery = '';
+		selectedMomentKeys = [];
+		attachMenuOpen = false;
+	}
+
+	function toggleMomentKey(key: string) {
+		selectedMomentKeys = selectedMomentKeys.includes(key)
+			? selectedMomentKeys.filter((item) => item !== key)
+			: [...selectedMomentKeys, key];
+	}
+
+	function cancelMomentPicker() {
+		mentionMode = null;
+		mentionSource = null;
+		selectedMomentKeys = [];
+		void tick().then(() => chatInputEl?.focus());
+	}
+
+	function confirmMomentTags() {
+		pendingMoments = broadcastMoments.filter((moment) => selectedMomentKeys.includes(moment.key));
+		mentionMode = null;
+		mentionSource = null;
+		selectedMomentKeys = [];
+		void tick().then(() => chatInputEl?.focus());
+	}
+
+	function removePendingMoment(key: string) {
+		pendingMoments = pendingMoments.filter((moment) => moment.key !== key);
+	}
+
 	function cycleMention(delta: number) {
 		const list = filteredParticipants;
 		if (!list.length) return;
@@ -2052,6 +2106,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	let hostPlaybackEpoch = 0;
 	let replayGapSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	let chatPollWatermark = new Date();
 
 	async function poll(
 		broadcastId: string,
@@ -2060,6 +2115,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	) {
 		const playbackEpoch = hostPlaybackEpoch;
 		const chatRevisionAtStart = chatViewRevision;
+		const pollStartedAt = new Date();
 		if (offlineReplayActive && isOfflineLike()) return;
 		try {
 			const replayProgramTime =
@@ -2074,6 +2130,7 @@ export function useBroadcastPage(getData: () => PageData) {
 					'after=' + encodeURIComponent(new Date(lastMessage.createdAt).toISOString())
 				);
 				if (lastMessage.id) queryParts.push('afterId=' + encodeURIComponent(lastMessage.id));
+				queryParts.push('editedAfter=' + encodeURIComponent(chatPollWatermark.toISOString()));
 			} else if (options.snapshot) {
 				queryParts.push('limit=' + Math.min(Math.max(messages.length, 30), 200));
 			}
@@ -2089,6 +2146,7 @@ export function useBroadcastPage(getData: () => PageData) {
 			const payload = await res.json();
 			if (signal.aborted || broadcast.id !== broadcastId) return;
 			const chatRevisionUnchanged = chatRevisionAtStart === chatViewRevision;
+			chatPollWatermark = pollStartedAt;
 			updateClock(payload.serverNow);
 			offlineReplayActive = false;
 			const previousCurrentItemId = broadcast.currentItemId;
@@ -2416,7 +2474,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		clearChatError();
 		const text = chatText.trim();
 		const body = [text, pendingLink].filter(Boolean).join(' ').trim();
-		if (!body && pendingIllustrations.length === 0) {
+		if (!body && pendingIllustrations.length === 0 && pendingMoments.length === 0) {
 			chatError = strings.broadcasts.chatEnterMessage;
 			return;
 		}
@@ -2424,7 +2482,13 @@ export function useBroadcastPage(getData: () => PageData) {
 			chatError = strings.broadcasts.chatTooLong;
 			return;
 		}
-		const messageBody = body || strings.broadcasts.chatIllustrationsPlaceholderBody;
+		const messageBody =
+			body ||
+			(pendingIllustrations.length > 0 && pendingMoments.length > 0
+				? strings.broadcasts.chatAttachmentsPlaceholderBody
+				: pendingMoments.length > 0
+					? strings.broadcasts.chatMomentsPlaceholderBody
+					: strings.broadcasts.chatIllustrationsPlaceholderBody);
 		const link = linkFromText(messageBody);
 		if (link && !isAllowedLink(link)) {
 			chatError = '';
@@ -2440,7 +2504,8 @@ export function useBroadcastPage(getData: () => PageData) {
 				body: JSON.stringify({
 					body: messageBody,
 					replyToId: replyToMessage?.id ?? null,
-					illustrationIds: pendingIllustrations.map((image) => image.id)
+					illustrationIds: pendingIllustrations.map((image) => image.id),
+					momentKeys: pendingMoments.map((moment) => moment.key)
 				})
 			});
 			const payload = await res.json().catch(() => ({}));
@@ -2463,6 +2528,8 @@ export function useBroadcastPage(getData: () => PageData) {
 			chatText = '';
 			mentionTags = [];
 			pendingIllustrations = [];
+			pendingMoments = [];
+			selectedMomentKeys = [];
 			mentionMode = null;
 			mentionQuery = '';
 			pendingLink = null;
@@ -2472,6 +2539,31 @@ export function useBroadcastPage(getData: () => PageData) {
 			chatError = strings.broadcasts.chatSendFailed;
 		} finally {
 			sending = false;
+		}
+	}
+
+	async function editChatMessage(messageId: string, body: string): Promise<boolean> {
+		try {
+			const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + messageId, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ body })
+			});
+			const payload = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				chatError = payload?.message ?? strings.broadcasts.chatSendFailed;
+				return false;
+			}
+			const updated = payload?.message;
+			if (!updated) return false;
+			messages = messages.map((message) =>
+				message.id === messageId ? { ...message, ...updated } : message
+			);
+			chatError = '';
+			return true;
+		} catch {
+			chatError = strings.broadcasts.chatSendFailed;
+			return false;
 		}
 	}
 
@@ -2864,6 +2956,12 @@ export function useBroadcastPage(getData: () => PageData) {
 		get broadcast() {
 			return broadcast;
 		},
+		get programImages() {
+			return programImages;
+		},
+		get broadcastMoments() {
+			return broadcastMoments;
+		},
 		set broadcast(value) {
 			broadcast = value;
 		},
@@ -3004,6 +3102,12 @@ export function useBroadcastPage(getData: () => PageData) {
 		},
 		get pendingIllustrations() {
 			return pendingIllustrations;
+		},
+		get selectedMomentKeys() {
+			return selectedMomentKeys;
+		},
+		get pendingMoments() {
+			return pendingMoments;
 		},
 		get replyToMessage() {
 			return replyToMessage;
@@ -3273,6 +3377,11 @@ export function useBroadcastPage(getData: () => PageData) {
 		cancelIllustrationPicker,
 		confirmIllustrationTags,
 		removePendingIllustration,
+		openMomentPicker,
+		toggleMomentKey,
+		cancelMomentPicker,
+		confirmMomentTags,
+		removePendingMoment,
 		cycleMention,
 		chooseActiveMention,
 		handleChatKeydown,
@@ -3304,6 +3413,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		hostRemoveProgramItem,
 		hostReorderProgramItems,
 		deleteChatMessage,
+		editChatMessage,
 		heartbeat,
 		sendMessage,
 		react,

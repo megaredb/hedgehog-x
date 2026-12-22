@@ -21,6 +21,8 @@ export interface BroadcastIllustration {
 	itemId: string | null;
 	itemIndex: number | null;
 	itemTitle?: string;
+	volumeTitle?: string;
+	bookTitle?: string;
 	chapterId: string | null;
 	versionId: string | null;
 	imageUrl: string;
@@ -83,6 +85,8 @@ export function buildBroadcastIllustration(
 		itemId,
 		itemIndex,
 		itemTitle: item.title,
+		volumeTitle: item.volumeTitle,
+		bookTitle: item.bookTitle,
 		chapterId: item.chapterId,
 		versionId,
 		imageUrl: moment.imageUrl,

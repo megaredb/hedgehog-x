@@ -3,6 +3,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import { formatDuration } from '$lib/utils/time';
 
 	interface Props {
 		images: BroadcastIllustration[];
@@ -50,17 +51,29 @@
 						: ''}"
 					loading="lazy"
 				/>
-				{#if image.caption}<span
-						class="block truncate px-2 py-1 text-[9px] text-muted-foreground {timingIllustrations &&
-						!isRevealed(image)
-							? 'blur-[5px]'
-							: ''}">{image.caption}</span
-					>{/if}
-				{#if image.itemTitle}
-					<span class="block truncate px-2 pb-1 text-[9px] text-muted-foreground">
-						{image.itemTitle}
-					</span>
-				{/if}
+				<span class="block px-2 py-1">
+					{#if image.caption}<span
+							class="block truncate text-[9px] text-muted-foreground {timingIllustrations &&
+							!isRevealed(image)
+								? 'blur-[5px]'
+								: ''}">{image.caption}</span
+						>{/if}
+					{#if image.volumeTitle}
+						<span class="block text-[9px] leading-snug text-muted-foreground">
+							Том «{image.volumeTitle}»
+						</span>
+					{/if}
+					{#if image.itemTitle}
+						<span class="block truncate text-[9px] text-muted-foreground">{image.itemTitle}</span>
+					{/if}
+					{#if !image.isCover}
+						<span class="block truncate text-[9px] text-muted-foreground tabular-nums">
+							{formatDuration(image.programTimeSeconds)} в эфире · {formatDuration(
+								image.showAtSeconds
+							)} в главе
+						</span>
+					{/if}
+				</span>
 			</button>
 		{/each}
 	</div>

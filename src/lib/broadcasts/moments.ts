@@ -8,6 +8,8 @@ export interface BroadcastProgramMoment {
 	itemId: string;
 	itemIndex: number;
 	itemTitle: string;
+	volumeTitle: string;
+	bookTitle?: string;
 	chapterId: string;
 	versionId: string;
 	title: string;
@@ -62,6 +64,8 @@ export function buildBroadcastProgramMoment(
 		itemId: item.id,
 		itemIndex,
 		itemTitle: item.title,
+		volumeTitle: item.volumeTitle,
+		bookTitle: item.bookTitle,
 		chapterId: moment.chapterId,
 		versionId: moment.versionId || normalizeVersionId(item.versionId),
 		title: moment.title,
