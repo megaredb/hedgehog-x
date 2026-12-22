@@ -357,7 +357,9 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`.
   `dispatchPushNotifications` вызывается после вставки новых уведомлений
   (`notifyNewChapters`, `createNotificationCampaign`): шифрование RFC8291
-  aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`), concurrency 8,
+  aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`); заголовок записи
+  `aes128gcm` не передаётся как AEAD AAD (RFC8188/http_ece), иначе webpushd Safari
+  отбрасывает push с `decryption error`; concurrency 8,
   404/410 удаляют подписку. `user_preferences.push_notifications` — мастер-выключатель,
   `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
   браузера). Service worker: `push` → `showNotification`, `notificationclick` →

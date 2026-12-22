@@ -46,7 +46,6 @@ function decryptBody(
 	const idLength = body.readUInt8(20);
 	assert.equal(idLength, 65);
 	const asPublic = body.subarray(21, 86);
-	const header = body.subarray(0, 86);
 	const ciphertext = body.subarray(86, body.length - 16);
 	const tag = body.subarray(body.length - 16);
 	const shared = ua.computeSecret(asPublic);
@@ -56,7 +55,6 @@ function decryptBody(
 	const cek = hkdfExpand(prk, Buffer.from('Content-Encoding: aes128gcm\0'), 16);
 	const nonce = hkdfExpand(prk, Buffer.from('Content-Encoding: nonce\0'), 12);
 	const decipher = createDecipheriv('aes-128-gcm', cek, nonce);
-	decipher.setAAD(header);
 	decipher.setAuthTag(tag);
 	const padded = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 	assert.equal(padded.at(-1), 2);

@@ -510,8 +510,7 @@ self.addEventListener('push', (event) => {
 				badge,
 				tag,
 				silent,
-				data: { url },
-				...(silent ? {} : { vibrate: [120, 60, 120] })
+				data: { url }
 			});
 		})()
 	);

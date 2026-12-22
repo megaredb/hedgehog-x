@@ -170,7 +170,10 @@ function encryptPayload(
 
 	const padded = Buffer.concat([payload, Buffer.from([0x02])]);
 	const cipher = createCipheriv('aes-128-gcm', cek, nonce);
-	cipher.setAAD(header);
+	// RFC 8188 aes128gcm does not use the record header as AEAD additional
+	// data. The reference http_ece implementation calls setAAD with nothing.
+	// Passing the header here still lets our own test decrypt it, but Safari/
+	// webpushd (and other conforming UA) drop every push with a decryption error.
 	const ciphertext = Buffer.concat([cipher.update(padded), cipher.final()]);
 	const tag = cipher.getAuthTag();
 	return Buffer.concat([header, ciphertext, tag]);
