@@ -260,6 +260,43 @@ export function resolveBroadcastReplayPosition(
 	return { status: 'completed', programTimeSeconds: duration };
 }
 
+/** Position inside a pause between two playable segments, with time left until its end. */
+export interface BroadcastReplayGapResolution {
+	previousSegment: BroadcastReplaySegment;
+	nextSegment: BroadcastReplaySegment;
+	programTimeSeconds: number;
+	gapStartSeconds: number;
+	gapEndSeconds: number;
+	remainingSeconds: number;
+}
+
+/**
+ * Finds the pause gap containing `programSeconds` without jumping to the next segment.
+ * Used by the replay seek bar: seeking into a pause should wait there, not skip it.
+ */
+export function resolveBroadcastReplayGap(
+	timeline: BroadcastReplayTimeline,
+	programSeconds: number
+): BroadcastReplayGapResolution | null {
+	if (!Number.isFinite(programSeconds)) return null;
+	const t = Math.max(0, programSeconds);
+	for (let index = 0; index < timeline.segments.length - 1; index += 1) {
+		const previousSegment = timeline.segments[index];
+		const nextSegment = timeline.segments[index + 1];
+		if (t >= previousSegment.programEndSeconds && t < nextSegment.programStartSeconds) {
+			return {
+				previousSegment,
+				nextSegment,
+				programTimeSeconds: t,
+				gapStartSeconds: previousSegment.programEndSeconds,
+				gapEndSeconds: nextSegment.programStartSeconds,
+				remainingSeconds: nextSegment.programStartSeconds - t
+			};
+		}
+	}
+	return null;
+}
+
 /** Requested URL time wins; otherwise resume unfinished replay progress, clamped to program duration. */
 export function resolveReplayStartProgramTime(
 	progress: SavedBroadcastProgress | null | undefined,

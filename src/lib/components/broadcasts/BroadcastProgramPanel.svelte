@@ -1,5 +1,15 @@
 <script lang="ts">
-	import { ChevronRight, ImageOff, ListMusic, Loader2, Plus, X } from '@lucide/svelte';
+	import {
+		ArrowDown,
+		ArrowUp,
+		ChevronRight,
+		GripVertical,
+		ImageOff,
+		ListMusic,
+		Loader2,
+		Plus,
+		X
+	} from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { sortBroadcastPlaylist, type BroadcastPlaylistItem } from '$lib/broadcasts/domain';
@@ -24,6 +34,7 @@
 		onSwitch?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onAdd?: (chapterIds: string[]) => boolean | void | Promise<boolean | void>;
 		onRemove?: (itemId: string) => boolean | void | Promise<boolean | void>;
+		onReorder?: (itemIds: string[]) => boolean | void | Promise<boolean | void>;
 	}
 
 	let {
@@ -36,12 +47,27 @@
 		canEdit = false,
 		onSwitch,
 		onAdd,
-		onRemove
+		onRemove,
+		onReorder
 	}: Props = $props();
+
+	interface ProgramVolumeGroup {
+		key: string;
+		bookTitle: string;
+		volumeTitle: string;
+		coverUrl: string | null | undefined;
+		volumeDurationSeconds: number | undefined;
+		rows: Array<{ item: BroadcastPlaylistItem; index: number }>;
+	}
 
 	let switchingItemId = $state<string | null>(null);
 	let adding = $state(false);
 	let removingItemId = $state<string | null>(null);
+	let reordering = $state(false);
+	let draggingItemId = $state<string | null>(null);
+	let draggingVolumeKey = $state<string | null>(null);
+	let dragOverItemId = $state<string | null>(null);
+	let dragOverVolumeKey = $state<string | null>(null);
 	let dialogOpen = $state(false);
 	let actionError = $state('');
 	let announcement = $state('');
@@ -50,6 +76,12 @@
 	const activeItemId = $derived(currentItemId ?? ordered[0]?.id ?? null);
 	const remainingSlots = $derived(Math.max(0, MAX_BROADCAST_ITEMS - ordered.length));
 	const canEditProgram = $derived(canEdit && Boolean(onAdd) && library.length > 0);
+	const reorderableCount = $derived(
+		ordered.filter(
+			(item) => item.id !== activeItemId && !(progress.byItemId.get(item.id)?.heard ?? false)
+		).length
+	);
+	const canReorderProgram = $derived(canEdit && Boolean(onReorder) && reorderableCount > 1);
 	const currentBadge = $derived(
 		kind === 'live'
 			? strings.broadcasts.pageProgramBadgeLive
@@ -60,17 +92,7 @@
 					: strings.broadcasts.pageProgramBadgeFinished
 	);
 	const volumeGroups = $derived.by(() => {
-		const groups = new SvelteMap<
-			string,
-			{
-				key: string;
-				bookTitle: string;
-				volumeTitle: string;
-				coverUrl: string | null | undefined;
-				volumeDurationSeconds: number | undefined;
-				rows: Array<{ item: BroadcastPlaylistItem; index: number }>;
-			}
-		>();
+		const groups = new SvelteMap<string, ProgramVolumeGroup>();
 		for (const [index, item] of ordered.entries()) {
 			const key = `${item.bookId}:${item.volumeId}`;
 			let group = groups.get(key);
@@ -192,6 +214,192 @@
 			removingItemId = null;
 		}
 	}
+
+	function volumeGroupForItem(itemId: string): ProgramVolumeGroup | undefined {
+		return volumeGroups.find((group) => group.rows.some((row) => row.item.id === itemId));
+	}
+
+	function isItemReorderable(item: BroadcastPlaylistItem): boolean {
+		const itemProgress = progress.byItemId.get(item.id);
+		return canReorderProgram && item.id !== activeItemId && !(itemProgress?.heard ?? false);
+	}
+
+	function isVolumeReorderable(group: ProgramVolumeGroup): boolean {
+		return (
+			canReorderProgram &&
+			group.rows.length > 0 &&
+			group.rows.every((row) => isItemReorderable(row.item))
+		);
+	}
+
+	function canMoveChapter(itemId: string, delta: -1 | 1): boolean {
+		if (!canReorderProgram) return false;
+		const group = volumeGroupForItem(itemId);
+		if (!group) return false;
+		const index = group.rows.findIndex((row) => row.item.id === itemId);
+		const target = group.rows[index + delta];
+		return Boolean(
+			target && isItemReorderable(group.rows[index].item) && isItemReorderable(target.item)
+		);
+	}
+
+	function canMoveVolume(groupIndex: number, delta: -1 | 1): boolean {
+		const current = volumeGroups[groupIndex];
+		const target = volumeGroups[groupIndex + delta];
+		return Boolean(
+			current && target && isVolumeReorderable(current) && isVolumeReorderable(target)
+		);
+	}
+
+	async function handleReorder(nextIds: string[], message: string) {
+		if (!onReorder || reordering) return;
+		reordering = true;
+		actionError = '';
+		try {
+			const ok = await onReorder(nextIds);
+			if (ok === false) {
+				actionError = strings.broadcasts.programReorderError;
+				return;
+			}
+			announcement = message;
+		} catch {
+			actionError = strings.broadcasts.programReorderError;
+		} finally {
+			reordering = false;
+		}
+	}
+
+	function moveChapter(itemId: string, delta: -1 | 1) {
+		if (reordering || !canMoveChapter(itemId, delta)) return;
+		const group = volumeGroupForItem(itemId);
+		if (!group) return;
+		const ids = group.rows.map((row) => row.item.id);
+		const from = ids.indexOf(itemId);
+		if (from < 0) return;
+		const [moved] = ids.splice(from, 1);
+		if (!moved) return;
+		ids.splice(from + delta, 0, moved);
+		const next = volumeGroups.flatMap((entry) =>
+			entry.key === group.key ? ids : entry.rows.map((row) => row.item.id)
+		);
+		void handleReorder(next, strings.broadcasts.programMoved(next.indexOf(itemId) + 1));
+	}
+
+	function moveVolume(groupIndex: number, delta: -1 | 1) {
+		if (reordering || !canMoveVolume(groupIndex, delta)) return;
+		const blocks = volumeGroups.map((group) => group.rows.map((row) => row.item.id));
+		const [block] = blocks.splice(groupIndex, 1);
+		if (!block) return;
+		const to = groupIndex + delta;
+		blocks.splice(to, 0, block);
+		void handleReorder(blocks.flat(), strings.broadcasts.programVolumeMoved(to + 1));
+	}
+
+	function clearDragState() {
+		draggingItemId = null;
+		draggingVolumeKey = null;
+		dragOverItemId = null;
+		dragOverVolumeKey = null;
+	}
+
+	function startChapterDrag(event: DragEvent, item: BroadcastPlaylistItem) {
+		if (!isItemReorderable(item) || reordering) {
+			event.preventDefault();
+			return;
+		}
+		draggingItemId = item.id;
+		draggingVolumeKey = null;
+		dragOverItemId = null;
+		dragOverVolumeKey = null;
+		if (event.dataTransfer) {
+			event.dataTransfer.effectAllowed = 'move';
+			event.dataTransfer.setData('text/plain', item.id);
+		}
+	}
+
+	function overChapter(event: DragEvent, target: BroadcastPlaylistItem) {
+		if (!draggingItemId || draggingItemId === target.id) return;
+		const source = volumeGroupForItem(draggingItemId);
+		const group = volumeGroupForItem(target.id);
+		if (!source || !group || source.key !== group.key || !isItemReorderable(target)) return;
+		event.preventDefault();
+		dragOverItemId = target.id;
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+	}
+
+	function dropChapter(event: DragEvent, target: BroadcastPlaylistItem) {
+		if (!draggingItemId) return;
+		event.preventDefault();
+		const sourceId = draggingItemId;
+		const source = volumeGroupForItem(sourceId);
+		const group = volumeGroupForItem(target.id);
+		clearDragState();
+		if (!source || !group || source.key !== group.key || sourceId === target.id) return;
+		const ids = source.rows.map((row) => row.item.id);
+		const from = ids.indexOf(sourceId);
+		const to = ids.indexOf(target.id);
+		if (from < 0 || to < 0) return;
+		const [moved] = ids.splice(from, 1);
+		if (!moved) return;
+		ids.splice(to, 0, moved);
+		const next = volumeGroups.flatMap((entry) =>
+			entry.key === source.key ? ids : entry.rows.map((row) => row.item.id)
+		);
+		void handleReorder(next, strings.broadcasts.programMoved(next.indexOf(sourceId) + 1));
+	}
+
+	function startVolumeDrag(event: DragEvent, group: ProgramVolumeGroup) {
+		if (!isVolumeReorderable(group) || reordering) {
+			event.preventDefault();
+			return;
+		}
+		draggingVolumeKey = group.key;
+		draggingItemId = null;
+		dragOverVolumeKey = null;
+		dragOverItemId = null;
+		if (event.dataTransfer) {
+			event.dataTransfer.effectAllowed = 'move';
+			event.dataTransfer.setData('text/plain', group.key);
+		}
+	}
+
+	function overVolume(event: DragEvent, groupIndex: number) {
+		if (!draggingVolumeKey) return;
+		const source = volumeGroups.find((entry) => entry.key === draggingVolumeKey);
+		const target = volumeGroups[groupIndex];
+		if (
+			!source ||
+			!target ||
+			source.key === target.key ||
+			!isVolumeReorderable(source) ||
+			!isVolumeReorderable(target)
+		)
+			return;
+		event.preventDefault();
+		dragOverVolumeKey = target.key;
+		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+	}
+
+	function dropVolume(event: DragEvent, groupIndex: number) {
+		if (!draggingVolumeKey) return;
+		event.preventDefault();
+		const from = volumeGroups.findIndex((entry) => entry.key === draggingVolumeKey);
+		const target = volumeGroups[groupIndex];
+		clearDragState();
+		if (
+			from < 0 ||
+			!target ||
+			from === groupIndex ||
+			!isVolumeReorderable(volumeGroups[from]) ||
+			!isVolumeReorderable(target)
+		)
+			return;
+		const blocks = volumeGroups.map((group) => group.rows.map((row) => row.item.id));
+		const [moved] = blocks.splice(from, 1);
+		if (!moved) return;
+		blocks.splice(groupIndex, 0, moved);
+		void handleReorder(blocks.flat(), strings.broadcasts.programVolumeMoved(groupIndex + 1));
+	}
 </script>
 
 <section
@@ -221,6 +429,11 @@
 			{strings.broadcasts.pageProgramSwitchHint}
 		</p>
 	{/if}
+	{#if canReorderProgram}
+		<p class="px-3 pb-1 text-[10px] text-muted-foreground">
+			{strings.broadcasts.programReorderHint}
+		</p>
+	{/if}
 	{#if actionError}
 		<p
 			class="mx-3 mb-2 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive"
@@ -235,9 +448,37 @@
 		</p>
 	{:else}
 		<div class="space-y-2 px-2 pb-2">
-			{#each volumeGroups as group (group.key)}
-				<div class="overflow-hidden rounded-xl border border-border/60 bg-background/45">
+			{#each volumeGroups as group, groupIndex (group.key)}
+				{@const volumeReorderable = isVolumeReorderable(group)}
+				<div
+					role="group"
+					aria-label={group.volumeTitle}
+					class={cn(
+						'overflow-hidden rounded-xl border border-border/60 bg-background/45',
+						dragOverVolumeKey === group.key && 'ring-2 ring-primary/60'
+					)}
+					ondragover={(event) => overVolume(event, groupIndex)}
+					ondrop={(event) => dropVolume(event, groupIndex)}
+				>
 					<div class="flex items-center gap-2.5 bg-muted/30 px-2.5 py-2">
+						{#if canReorderProgram}
+							{#if volumeReorderable}
+								<button
+									type="button"
+									draggable="true"
+									class="flex w-5 shrink-0 cursor-grab items-center justify-center self-stretch rounded text-muted-foreground/70 transition hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
+									disabled={reordering}
+									aria-label={strings.broadcasts.programVolumeDragAria(group.volumeTitle)}
+									title={strings.broadcasts.programVolumeDragAria(group.volumeTitle)}
+									ondragstart={(event) => startVolumeDrag(event, group)}
+									ondragend={clearDragState}
+								>
+									<GripVertical class="size-4" />
+								</button>
+							{:else}
+								<span class="w-5 shrink-0" aria-hidden="true"></span>
+							{/if}
+						{/if}
 						{#if group.coverUrl}
 							<img
 								src={group.coverUrl}
@@ -276,6 +517,30 @@
 								{/if}
 							</p>
 						</div>
+						{#if canReorderProgram && volumeReorderable}
+							<div class="flex shrink-0 flex-col gap-0.5">
+								<button
+									type="button"
+									class="grid h-4 w-5 place-items-center rounded text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+									disabled={reordering || !canMoveVolume(groupIndex, -1)}
+									onclick={() => moveVolume(groupIndex, -1)}
+									aria-label={strings.broadcasts.programVolumeMoveUpAria(group.volumeTitle)}
+									title={strings.broadcasts.programVolumeMoveUpAria(group.volumeTitle)}
+								>
+									<ArrowUp class="h-3 w-3" />
+								</button>
+								<button
+									type="button"
+									class="grid h-4 w-5 place-items-center rounded text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+									disabled={reordering || !canMoveVolume(groupIndex, 1)}
+									onclick={() => moveVolume(groupIndex, 1)}
+									aria-label={strings.broadcasts.programVolumeMoveDownAria(group.volumeTitle)}
+									title={strings.broadcasts.programVolumeMoveDownAria(group.volumeTitle)}
+								>
+									<ArrowDown class="h-3 w-3" />
+								</button>
+							</div>
+						{/if}
 					</div>
 					<ol class="space-y-1 px-2 py-2" aria-label={strings.broadcasts.pageProgramListAria}>
 						{#each group.rows as row (row.item.id || `${row.item.position}-${row.index}`)}
@@ -286,7 +551,30 @@
 							{@const percent = itemProgress?.percent ?? 0}
 							{@const canRemove = canEdit && Boolean(onRemove) && !isCurrent && !heard}
 							{@const isSwitching = switchingItemId === item.id}
-							<li class="flex items-stretch gap-1">
+							{@const chapterReorderable = isItemReorderable(item)}
+							<li
+								class="flex items-stretch gap-1"
+								ondragover={(event) => overChapter(event, item)}
+								ondrop={(event) => dropChapter(event, item)}
+							>
+								{#if canReorderProgram}
+									{#if chapterReorderable}
+										<button
+											type="button"
+											draggable="true"
+											class="flex w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/60 transition hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
+											disabled={reordering}
+											aria-label={strings.broadcasts.programChapterDragAria(item.title)}
+											title={strings.broadcasts.programChapterDragAria(item.title)}
+											ondragstart={(event) => startChapterDrag(event, item)}
+											ondragend={clearDragState}
+										>
+											<GripVertical class="size-4" />
+										</button>
+									{:else}
+										<span class="w-4 shrink-0" aria-hidden="true"></span>
+									{/if}
+								{/if}
 								<button
 									type="button"
 									class={cn(
@@ -296,7 +584,8 @@
 											: heard
 												? 'border-border/40 bg-background/60'
 												: 'border-dashed border-border/50 bg-muted/15 text-muted-foreground/80',
-										!isCurrent && canSwitch && 'hover:border-border hover:bg-muted/40'
+										!isCurrent && canSwitch && 'hover:border-border hover:bg-muted/40',
+										dragOverItemId === item.id && 'ring-2 ring-primary/60'
 									)}
 									style={!heard
 										? 'background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in oklab, var(--color-foreground) 4%, transparent) 8px 9px)'
@@ -334,22 +623,35 @@
 									{#if !isCurrent}
 										{#if isSwitching}
 											<Loader2 class="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-										{:else if canSwitch}
+										{:else if canSwitch && !canReorderProgram}
 											<ChevronRight class="size-3.5 shrink-0 text-muted-foreground" />
 										{/if}
 									{/if}
-									<span
-										class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-muted/60"
-										aria-hidden="true"
-									>
-										{#if heard}
-											<span
-												class="block h-full rounded-r-full bg-amber-400"
-												style={`width: ${Math.max(0, Math.min(100, percent))}%`}
-											></span>
-										{/if}
-									</span>
 								</button>
+								{#if canReorderProgram && chapterReorderable}
+									<div class="flex w-5 shrink-0 flex-col justify-center gap-0.5">
+										<button
+											type="button"
+											class="grid h-4 w-5 place-items-center rounded text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+											disabled={reordering || !canMoveChapter(item.id, -1)}
+											onclick={() => moveChapter(item.id, -1)}
+											aria-label={strings.broadcasts.programMoveUpAria(item.title)}
+											title={strings.broadcasts.programMoveUpAria(item.title)}
+										>
+											<ArrowUp class="h-3 w-3" />
+										</button>
+										<button
+											type="button"
+											class="grid h-4 w-5 place-items-center rounded text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+											disabled={reordering || !canMoveChapter(item.id, 1)}
+											onclick={() => moveChapter(item.id, 1)}
+											aria-label={strings.broadcasts.programMoveDownAria(item.title)}
+											title={strings.broadcasts.programMoveDownAria(item.title)}
+										>
+											<ArrowDown class="h-3 w-3" />
+										</button>
+									</div>
+								{/if}
 								{#if canRemove}
 									<button
 										type="button"

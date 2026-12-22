@@ -76,6 +76,7 @@ export {
 export {
 	addBroadcastProgramItems,
 	removeBroadcastProgramItem,
+	reorderBroadcastProgramItems,
 	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,

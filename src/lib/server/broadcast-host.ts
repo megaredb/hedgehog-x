@@ -9,12 +9,14 @@ import {
 	volumes
 } from '$lib/server/db/schema';
 import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
+import { resolveBroadcastProgramOrder } from '$lib/broadcasts/program-reorder';
 import { getBroadcastIllustrations } from './broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
 	broadcastProgramTime,
 	normalizeBroadcastPlaybackRate,
 	normalizeSlowModeSeconds,
+	sortBroadcastPlaylist,
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type ChatSlowModeSeconds
@@ -247,6 +249,35 @@ export async function removeBroadcastProgramItem(
 		.returning({ id: broadcastItems.id });
 	if (!deleted) return null;
 	await db.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only: reorder unplayed items without moving heard/current positions. */
+export async function reorderBroadcastProgramItems(
+	id: string,
+	itemIds: string[],
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.startedAt || state.endedAt) return null;
+	const ordered = sortBroadcastPlaylist(state.items);
+	const lockedItemIds = new Set(state.segments.map((segment) => segment.itemId));
+	if (state.currentItemId) lockedItemIds.add(state.currentItemId);
+	const nextOrder = resolveBroadcastProgramOrder(ordered, lockedItemIds, itemIds);
+	if (!nextOrder) return null;
+	if (nextOrder.every((itemId, index) => itemId === ordered[index]?.id)) return state;
+	await db.transaction(async (tx) => {
+		for (const [index, itemId] of nextOrder.entries()) {
+			await tx
+				.update(broadcastItems)
+				.set({ position: index })
+				.where(and(eq(broadcastItems.id, itemId), eq(broadcastItems.broadcastId, id)));
+		}
+		await tx.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	});
 	invalidateActiveBroadcastCache(id);
 	return loadBroadcastState(id);
 }

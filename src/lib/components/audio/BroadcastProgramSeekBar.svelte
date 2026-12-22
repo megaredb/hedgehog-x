@@ -231,18 +231,11 @@
 
 	{#if duration > 0}
 		<span
-			class="pointer-events-none absolute top-1/2 z-30 -translate-x-1/2 -translate-y-1/2"
+			class="pointer-events-none absolute top-1/2 z-30 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-amber-400 shadow-[0_0_0_1px_var(--color-amber-400),0_0_14px_var(--color-amber-400)]"
 			style="left: {cursorPercent}%"
 			aria-hidden="true"
 			data-slot="broadcast-seek-cursor"
-		>
-			<span
-				class="block h-4 w-[2px] rounded-full bg-amber-400 shadow-[0_0_0_1px_var(--color-background),0_0_12px_var(--color-amber-400)]"
-			></span>
-			<span
-				class="absolute top-1/2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-amber-400 shadow-[0_0_0_1px_var(--color-amber-400),0_0_14px_var(--color-amber-400)]"
-			></span>
-		</span>
+		></span>
 	{/if}
 
 	<span class="sr-only">{formatDuration(displayedTime)} / {formatDuration(duration)}</span>

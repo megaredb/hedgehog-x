@@ -12,6 +12,7 @@
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
 	import BroadcastInfoPanel from '$lib/components/broadcasts/BroadcastInfoPanel.svelte';
+	import BroadcastProgramTab from '$lib/components/broadcasts/BroadcastProgramTab.svelte';
 	import BroadcastAccessGate from '$lib/components/broadcasts/BroadcastAccessGate.svelte';
 	import BroadcastMobileTabs from '$lib/components/broadcasts/BroadcastMobileTabs.svelte';
 	import BroadcastLandscapeTabs from '$lib/components/broadcasts/BroadcastLandscapeTabs.svelte';
@@ -331,6 +332,26 @@
 						<BroadcastDonationMethods {support} />
 					</div>
 				{/if}
+				<BroadcastProgramTab
+					{kind}
+					{listeners}
+					programItems={broadcast.items}
+					programSegments={broadcast.segments}
+					programLibrary={data.hostLibrary ?? []}
+					{programCanEdit}
+					programCurrentItemId={currentProgramItemId}
+					{programDurationSeconds}
+					{programElapsedSeconds}
+					{programCurrentAudioSeconds}
+					{programCanSwitch}
+					onSwitchProgramItem={vm.hostSwitchItem}
+					onAddProgramItems={vm.hostAddProgramItems}
+					onRemoveProgramItem={vm.hostRemoveProgramItem}
+					onReorderProgramItems={vm.hostReorderProgramItems}
+					className={`${desktopTab === 'program' ? 'lg:flex' : 'lg:hidden'} ${
+						mobileTab === 'program' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
+					} ${landscapeTab === 'program' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
+				/>
 				<BroadcastInfoPanel
 					{kind}
 					{listeners}
@@ -343,15 +364,6 @@
 					slowModeSeconds={broadcast.chatSlowModeSeconds ?? 0}
 					{mutedUsers}
 					bind:chatByRecording={vm.chatByRecording}
-					programItems={broadcast.items}
-					programSegments={broadcast.segments}
-					programLibrary={data.hostLibrary ?? []}
-					{programCanEdit}
-					programCurrentItemId={currentProgramItemId}
-					{programDurationSeconds}
-					{programElapsedSeconds}
-					{programCurrentAudioSeconds}
-					{programCanSwitch}
 					skipReplayPauses={vm.skipReplayPauses}
 					onSetSkipReplayPauses={vm.setSkipReplayPauses}
 					autoStart={broadcast.autoStart}
@@ -364,9 +376,6 @@
 					onMuteUser={(userId, durationMinutes) => void hostMuteUser(userId, durationMinutes)}
 					onUnmuteUser={hostUnmuteUser}
 					onEndBroadcast={hostEndBroadcast}
-					onSwitchProgramItem={vm.hostSwitchItem}
-					onAddProgramItems={vm.hostAddProgramItems}
-					onRemoveProgramItem={vm.hostRemoveProgramItem}
 					onSetAutoStart={hostSetAutoStart}
 				/>
 				{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}

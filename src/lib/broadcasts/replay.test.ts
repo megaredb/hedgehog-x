@@ -5,6 +5,7 @@ import {
 	broadcastReplayProgramTimeFromAudio,
 	readBroadcastReplayTrackMeta,
 	replayTrackMetaForSegment,
+	resolveBroadcastReplayGap,
 	resolveBroadcastReplayPosition,
 	resolveReplayStartProgramTime,
 	type BroadcastReplaySegment
@@ -271,6 +272,35 @@ describe('replay playbackRate mapping', () => {
 			readBroadcastReplayTrackMeta({ broadcastReplay: { ...meta, playbackRate: 9 } })?.playbackRate,
 			2
 		);
+	});
+});
+
+describe('resolveBroadcastReplayGap', () => {
+	const timeline = buildBroadcastReplayTimeline(
+		makeState({ items: playlist, segments, programDurationSeconds: 150, durationSeconds: 50 })
+	);
+
+	it('returns the gap at the requested program time with remaining seconds', () => {
+		const gap = resolveBroadcastReplayGap(timeline, 35);
+		assert.ok(gap);
+		assert.equal(gap.previousSegment.id, 's1');
+		assert.equal(gap.nextSegment.id, 's2');
+		assert.equal(gap.programTimeSeconds, 35);
+		assert.equal(gap.gapStartSeconds, 30);
+		assert.equal(gap.gapEndSeconds, 40);
+		assert.equal(gap.remainingSeconds, 5);
+	});
+
+	it('includes the gap start boundary but not the next segment start', () => {
+		assert.equal(resolveBroadcastReplayGap(timeline, 30)?.remainingSeconds, 10);
+		assert.equal(resolveBroadcastReplayGap(timeline, 40), null);
+		assert.equal(resolveBroadcastReplayGap(timeline, 100)?.remainingSeconds, 10);
+		assert.equal(resolveBroadcastReplayGap(timeline, 130), null);
+	});
+
+	it('returns null for playable times and invalid values', () => {
+		assert.equal(resolveBroadcastReplayGap(timeline, 15), null);
+		assert.equal(resolveBroadcastReplayGap(timeline, Number.NaN), null);
 	});
 });
 

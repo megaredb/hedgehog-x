@@ -4,13 +4,15 @@
 		Coins,
 		Image as ImageIcon,
 		Info,
+		ListMusic,
 		Maximize2,
 		MessageCircle,
 		Minimize2
 	} from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
+	type MobileTab =
+		'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | 'donate';
 
 	interface Props {
 		mobileTab: MobileTab;
@@ -26,6 +28,7 @@
 		['overview', strings.broadcasts.tabOverview, ImageIcon],
 		['illustrations', strings.broadcasts.tabIllustrations, ImageIcon],
 		['chat', strings.broadcasts.tabChat, MessageCircle],
+		['program', strings.broadcasts.tabProgram, ListMusic],
 		['info', strings.broadcasts.tabInfo, Info],
 		['donate', strings.broadcasts.tabDonate, Coins]
 	] as const;

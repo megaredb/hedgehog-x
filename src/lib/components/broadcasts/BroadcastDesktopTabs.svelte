@@ -3,7 +3,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
 
-	type DesktopTab = 'chat' | 'info' | 'bookmarks';
+	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks';
 
 	interface Props {
 		desktopTab: DesktopTab;
@@ -29,6 +29,7 @@
 
 	const tabs = [
 		['chat', strings.broadcasts.tabChat],
+		['program', strings.broadcasts.tabProgram],
 		['info', strings.broadcasts.tabInfo]
 	] as const;
 </script>

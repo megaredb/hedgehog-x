@@ -1114,6 +1114,8 @@ export const strings = {
 		countdownDays: (days: number, time: string) => `${days} д ${time}`,
 		// Broadcast UI components
 		tabChat: 'Чат',
+		tabProgram: 'Программа',
+		tabProgramShort: 'Прогр.',
 		tabInfo: 'Инфо',
 		tabIllustrationsShort: 'Иллюстр.',
 		tabIllustrations: 'Иллюстрации',
@@ -1369,6 +1371,14 @@ export const strings = {
 		programFirstBadge: 'Первая в эфире',
 		programListAria: 'Порядок глав в эфире',
 		programDragHint: 'Перетаскивайте главы за значок слева или меняйте порядок стрелками.',
+		programReorderHint:
+			'Перетаскивайте непрослушанные тома и главы за значок слева или меняйте порядок стрелками.',
+		programReorderError: 'Не удалось изменить порядок программы.',
+		programVolumeMoveUpAria: (label: string) => `Переместить том выше: ${label}`,
+		programVolumeMoveDownAria: (label: string) => `Переместить том ниже: ${label}`,
+		programVolumeMoved: (position: number) => `Том перемещён на позицию ${position}.`,
+		programChapterDragAria: (label: string) => `Перетащить главу: ${label}`,
+		programVolumeDragAria: (label: string) => `Перетащить том: ${label}`,
 		programMoved: (position: number) => `Глава перемещена на позицию ${position}.`,
 		programAddedMany: (label: string) => `В конец программы добавлено: ${label}.`,
 		programRemoved: (label: string) => `Глава убрана из программы: ${label}`,

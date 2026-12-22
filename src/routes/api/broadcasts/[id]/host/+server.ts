@@ -20,6 +20,7 @@ import {
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
 	removeBroadcastProgramItem,
+	reorderBroadcastProgramItems,
 	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
@@ -55,6 +56,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		rate?: number;
 		playbackRate?: number;
 		chapterIds?: unknown;
+		itemIds?: unknown;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
 	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
@@ -133,6 +135,22 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			if (!itemId || itemId.length > 36) throw error(400, 'Не указана глава');
 			const updated = await removeBroadcastProgramItem(state.id, itemId);
 			if (!updated) throw error(400, 'Можно убрать только ещё не прозвучавшую главу');
+			break;
+		}
+		case 'reorderItems': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			if (!state.startedAt) throw error(400, 'Трансляция ещё не начата');
+			if (!Array.isArray(payload.itemIds)) throw error(400, 'Не указан порядок глав');
+			const itemIds = payload.itemIds
+				.filter((id): id is string => typeof id === 'string')
+				.map((id) => id.trim())
+				.filter(Boolean);
+			if (itemIds.length !== state.items.length || itemIds.length !== payload.itemIds.length) {
+				throw error(400, 'Некорректный порядок программы');
+			}
+			if (itemIds.length > 100) throw error(400, 'Слишком много глав для изменения порядка');
+			const updated = await reorderBroadcastProgramItems(state.id, itemIds);
+			if (!updated) throw error(400, 'Можно менять порядок только непрослушанных глав и томов');
 			break;
 		}
 		case 'setPlaybackRate': {

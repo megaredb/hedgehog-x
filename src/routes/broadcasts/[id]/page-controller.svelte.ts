@@ -51,6 +51,7 @@ import {
 	buildBroadcastReplayTimeline,
 	readBroadcastReplayTrackMeta,
 	replayTrackMetaForSegment,
+	resolveBroadcastReplayGap,
 	resolveBroadcastReplayPosition,
 	resolveReplayStartProgramTime,
 	type BroadcastReplaySegment,
@@ -276,17 +277,26 @@ export function useBroadcastPage(getData: () => PageData) {
 	let slowModeWaitSeconds = $state(0);
 	let purgeTarget = $state<{ userId: string; name: string } | null>(null);
 	let purging = $state(false);
-	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'info' | 'bookmarks' | 'donate';
-	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
+	type MobileTab =
+		'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | 'donate';
+	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
 	const MOBILE_TABS: MobileTab[] = [
 		'overview',
 		'illustrations',
 		'chat',
+		'program',
 		'info',
 		'bookmarks',
 		'donate'
 	];
-	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'illustrations', 'info', 'donate', 'bookmarks'];
+	const LANDSCAPE_TABS: LandscapeTab[] = [
+		'chat',
+		'program',
+		'illustrations',
+		'info',
+		'donate',
+		'bookmarks'
+	];
 	function normalizeMobileTab(value: string | null): MobileTab {
 		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
 	}
@@ -294,12 +304,12 @@ export function useBroadcastPage(getData: () => PageData) {
 		return LANDSCAPE_TABS.includes(value as LandscapeTab) ? (value as LandscapeTab) : 'chat';
 	}
 	function normalizeDesktopTab(value: string | null): DesktopTab {
-		return value === 'info' || value === 'bookmarks' ? value : 'chat';
+		return value === 'program' || value === 'info' || value === 'bookmarks' ? value : 'chat';
 	}
 	const initialMobileTab = untrack(() => page.url.searchParams.get('tab'));
 	const initialLandscapeTab = untrack(() => page.url.searchParams.get('ltab'));
 	const initialIsHost = untrack(() => Boolean(getData().isHost));
-	type DesktopTab = 'chat' | 'info' | 'bookmarks';
+	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks';
 	let desktopTab = $state<DesktopTab>(
 		initialMobileTab === 'bookmarks' && !initialIsHost
 			? 'chat'
@@ -1595,6 +1605,47 @@ export function useBroadcastPage(getData: () => PageData) {
 		options: { play?: boolean } = {}
 	): boolean {
 		if (kind !== 'published') return false;
+		const play = options.play ?? audioStore.isPlaying;
+		const gap = resolveBroadcastReplayGap(replayTimeline, programSeconds);
+		if (gap && !audioStore.skipReplayPauses) {
+			// Seek into a pause: the current track is paused without reloading it (reloading would
+			// autoplay at the previous segment's boundary). After the pause event has fired, start
+			// the same wall-clock countdown as a natural boundary with the requested remainder.
+			replayCompleted = false;
+			if (replayGapSeekTimer) clearTimeout(replayGapSeekTimer);
+			audioStore.pause();
+			const gapState = {
+				broadcastId: broadcast.id,
+				programStartSeconds: gap.gapStartSeconds,
+				programEndSeconds: gap.gapEndSeconds,
+				remainingSeconds: gap.remainingSeconds
+			};
+			const nextTrack = buildReplayTrack(gap.nextSegment, gap.nextSegment.audioStartSeconds);
+			const seekBroadcastId = broadcast.id;
+			replayGapSeekTimer = setTimeout(() => {
+				replayGapSeekTimer = null;
+				if (kind !== 'published' || audioStore.currentTrack?.broadcastId !== seekBroadcastId) {
+					return;
+				}
+				audioStore.beginReplayGap(gapState);
+				if (!play) audioStore.pause();
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('broadcast:replay-gap-start', {
+							detail: { broadcastId: seekBroadcastId, nextTrack }
+						})
+					);
+				}
+			}, 0);
+			broadcastProgressSync.record(
+				broadcast.id,
+				'replay',
+				Math.floor(gap.programTimeSeconds),
+				false,
+				broadcast.title
+			);
+			return true;
+		}
 		const resolution = resolveBroadcastReplayPosition(replayTimeline, programSeconds);
 		if (resolution.status === 'completed') {
 			const lastSegment = replayTimeline.segments.at(-1);
@@ -1602,7 +1653,6 @@ export function useBroadcastPage(getData: () => PageData) {
 			finishReplayPlayback();
 			return true;
 		}
-		const play = options.play ?? audioStore.isPlaying;
 		loadReplaySegment(resolution.segment, resolution.audioPositionSeconds, play);
 		broadcastProgressSync.record(
 			broadcast.id,
@@ -1615,6 +1665,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	let hostPlaybackEpoch = 0;
+	let replayGapSeekTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async function poll(
 		broadcastId: string,
@@ -1912,6 +1963,11 @@ export function useBroadcastPage(getData: () => PageData) {
 		const ok = await hostAction('removeItem', { itemId });
 		if (ok) hostItemResumePositions.delete(itemId);
 		return ok;
+	}
+
+	async function hostReorderProgramItems(itemIds: string[]): Promise<boolean> {
+		if (!canManage || kind !== 'live') return false;
+		return hostAction('reorderItems', { itemIds });
 	}
 
 	async function deleteChatMessage(messageId: string) {
@@ -2784,6 +2840,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		hostSwitchItem,
 		hostAddProgramItems,
 		hostRemoveProgramItem,
+		hostReorderProgramItems,
 		deleteChatMessage,
 		heartbeat,
 		sendMessage,
