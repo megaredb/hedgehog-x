@@ -101,6 +101,9 @@ export interface BroadcastPlaylistItem {
 	bookTitle: string;
 	audioUrl: string;
 	durationSeconds: number;
+	/** Enriched client-side by loadBroadcastState for the program list. */
+	volumeCoverUrl?: string | null;
+	volumeDurationSeconds?: number;
 	createdAt: Date | string;
 }
 

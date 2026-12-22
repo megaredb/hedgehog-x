@@ -21,6 +21,7 @@ export interface PickerVolume {
 	volumeNumber: number | null;
 	displayLabel: string | null;
 	badgeLabel?: string | null;
+	coverUrl?: string | null;
 	chapters: PickerChapter[];
 }
 

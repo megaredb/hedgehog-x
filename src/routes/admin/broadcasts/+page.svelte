@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
 	import ChapterPicker from '$lib/components/broadcasts/ChapterPicker.svelte';
@@ -163,18 +163,6 @@
 			return;
 		}
 		action();
-	}
-
-	function startCreate() {
-		guardDirty(() => {
-			resetForm();
-			formOpen = true;
-			void tick().then(() =>
-				document
-					.getElementById('broadcast-editor')
-					?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-			);
-		});
 	}
 
 	function editBroadcast(row: PageData['broadcasts'][number]) {
@@ -358,7 +346,7 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" class="gap-1.5" onclick={startCreate}
+			<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}
 				><Plus class="h-4 w-4" /> {adminStrings.broadcastsNewBtn}</Button
 			>
 			<Button variant="outline" href="/admin">{strings.common.back}</Button>

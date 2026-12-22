@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, ChevronRight, ListMusic, Loader2, Plus, X } from '@lucide/svelte';
+	import { Check, ChevronRight, ImageOff, ListMusic, Loader2, Plus, X } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		getBroadcastPlayedItemIds,
@@ -239,6 +239,24 @@
 							aria-hidden="true"
 							>{#if isPlayed}<Check class="size-3" />{:else}{index + 1}{/if}</span
 						>
+						{#if item.volumeCoverUrl}
+							<span
+								class="relative mt-0.5 h-11 w-8 shrink-0 overflow-hidden rounded-md border border-border/50 bg-muted"
+							>
+								<img
+									src={item.volumeCoverUrl}
+									alt={item.volumeTitle}
+									class="h-full w-full object-cover"
+									loading="lazy"
+								/>
+							</span>
+						{:else}
+							<span
+								class="mt-0.5 flex h-11 w-8 shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted"
+							>
+								<ImageOff class="h-3.5 w-3.5 text-muted-foreground/50" />
+							</span>
+						{/if}
 						<span class="min-w-0 flex-1">
 							<span class="flex min-w-0 items-baseline gap-1.5">
 								<span class="min-w-0 flex-1 truncate text-xs font-semibold" title={item.title}
@@ -254,6 +272,13 @@
 								<span class="min-w-0 truncate"
 									>{[item.bookTitle, item.volumeTitle].filter(Boolean).join(' · ')}</span
 								>
+								{#if item.volumeDurationSeconds && item.volumeDurationSeconds > 0}
+									<span class="shrink-0 text-[9px] text-muted-foreground/70">
+										{strings.broadcasts.programVolumeTotal(
+											formatDuration(item.volumeDurationSeconds)
+										)}
+									</span>
+								{/if}
 								{#if isCurrent}
 									<span
 										class="ml-auto shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-semibold tracking-wide text-primary uppercase"

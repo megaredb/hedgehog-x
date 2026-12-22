@@ -137,41 +137,6 @@ async function loadBroadcastRows(searchQuery: string) {
 	}));
 }
 
-async function loadMyBroadcastRows(userId: string) {
-	const rows = await db
-		.select({
-			id: broadcasts.id,
-			title: broadcasts.title,
-			scheduledStartAt: broadcasts.scheduledStartAt,
-			startedAt: broadcasts.startedAt,
-			endedAt: broadcasts.endedAt,
-			publishedAt: broadcasts.publishedAt,
-			chatEnabled: broadcasts.chatEnabled,
-			saveRecording: broadcasts.saveRecording,
-			currentItemId: broadcasts.currentItemId,
-			items: broadcastItemSnapshotsSql
-		})
-		.from(broadcasts)
-		.where(eq(broadcasts.hostUserId, userId))
-		.orderBy(desc(broadcasts.scheduledStartAt))
-		.limit(30);
-	return rows.map((row) => {
-		const view = getBroadcastItemsView(row.items, row.currentItemId);
-		return {
-			id: row.id,
-			title: row.title,
-			scheduledStartAt: row.scheduledStartAt,
-			startedAt: row.startedAt,
-			endedAt: row.endedAt,
-			publishedAt: row.publishedAt,
-			chatEnabled: row.chatEnabled,
-			saveRecording: row.saveRecording,
-			chapterTitle: view.current?.title ?? '',
-			durationSeconds: view.durationSeconds
-		};
-	});
-}
-
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const searchQuery = normalizeBroadcastSearch(url.searchParams.get('q'));
 	const currentUser = locals.user;
@@ -182,14 +147,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		currentUser && (await canCreateCommunityBroadcast(currentUser.id, currentUser.role))
 	);
 
-	const [broadcastItems, myRows] = await Promise.all([
-		loadBroadcastRows(searchQuery),
-		currentUser ? loadMyBroadcastRows(currentUser.id) : Promise.resolve([])
-	]);
+	const broadcastItems = await loadBroadcastRows(searchQuery);
 
 	return {
 		broadcasts: broadcastItems,
-		myBroadcasts: myRows,
+		currentUserId: currentUser?.id ?? null,
 		canHost,
 		subscriptionActive,
 		isAuthenticated: Boolean(currentUser),

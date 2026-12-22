@@ -112,7 +112,34 @@ export async function loadBroadcastState(id: string): Promise<BroadcastState | n
 				asc(broadcastTimelineSegments.id)
 			)
 	]);
-	const playlist: BroadcastPlaylistItem[] = sortBroadcastPlaylist(itemRows);
+	const playlistBase: BroadcastPlaylistItem[] = sortBroadcastPlaylist(itemRows);
+	const playlistVolumeIds = [...new Set(playlistBase.map((item) => item.volumeId).filter(Boolean))];
+	const [playlistVolumeRows, playlistChapterRows] =
+		playlistVolumeIds.length > 0
+			? await Promise.all([
+					db
+						.select({ id: volumes.id, coverUrl: volumes.coverUrl })
+						.from(volumes)
+						.where(inArray(volumes.id, playlistVolumeIds)),
+					db
+						.select({ volumeId: chapters.volumeId, durationSeconds: chapters.durationSeconds })
+						.from(chapters)
+						.where(inArray(chapters.volumeId, playlistVolumeIds))
+				])
+			: [[], []];
+	const volumeCoverById = new Map(playlistVolumeRows.map((row) => [row.id, row.coverUrl]));
+	const volumeDurationById = new Map<string, number>();
+	for (const chapter of playlistChapterRows) {
+		volumeDurationById.set(
+			chapter.volumeId,
+			(volumeDurationById.get(chapter.volumeId) ?? 0) + Math.max(0, chapter.durationSeconds ?? 0)
+		);
+	}
+	const playlist = playlistBase.map((item) => ({
+		...item,
+		volumeCoverUrl: volumeCoverById.get(item.volumeId) ?? null,
+		volumeDurationSeconds: volumeDurationById.get(item.volumeId) ?? 0
+	}));
 	const segments: BroadcastTimelineSegment[] = segmentRows;
 	const currentItem = playlist.find((item) => item.id === row.currentItemId) ?? playlist[0] ?? null;
 	let versionTitle = row.versionTitle;

@@ -532,6 +532,9 @@ export const adminStrings = {
 	broadcastsCoverUploadsDesc: 'Разрешать загрузку собственной обложки для community-эфира.',
 	broadcastsSaveAccessBtn: 'Сохранить доступ',
 	broadcastsNewBtn: 'Новая трансляция',
+	broadcastsNewPageDesc:
+		'Соберите программу из нескольких глав, укажите время начала и при необходимости добавьте обложку.',
+	broadcastsBackToList: 'К списку трансляций',
 	broadcastsStatLive: 'Сейчас в эфире',
 	broadcastsStatScheduled: 'Запланировано',
 	broadcastsStatEnded: 'Завершено',
@@ -547,6 +550,7 @@ export const adminStrings = {
 	broadcastsTitleLabel: 'Название',
 	broadcastsStartLabel: 'Начало',
 	broadcastsChapterLabel: 'Глава',
+	broadcastsProgramLabel: 'Программа',
 	broadcastsChapterSelect: 'Выберите главу',
 	broadcastsChapterHiddenSuffix: ' (скрыта)',
 	broadcastsCoverLabel: 'Обложка',

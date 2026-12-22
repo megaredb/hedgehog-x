@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Search, X } from '@lucide/svelte';
+	import { ImageOff, Search, X } from '@lucide/svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
@@ -19,12 +19,23 @@
 	interface Props {
 		open?: boolean;
 		library: PickerBook[];
-		/** How many chapters can still be appended before hitting MAX_BROADCAST_ITEMS. */
+		/** How many chapters the current programme can still accept in append mode. */
 		remaining: number;
+		/** In edit mode these chapters start checked and the confirm applies the whole selection. */
+		initialSelectedIds?: string[];
+		mode?: 'add' | 'edit';
 		onAdd: (chapterIds: string[]) => void;
 	}
 
-	let { open = $bindable(false), library, remaining, onAdd }: Props = $props();
+	let {
+		open = $bindable(false),
+		library,
+		remaining,
+		initialSelectedIds = [],
+		mode = 'add',
+		onAdd
+	}: Props = $props();
+	let wasOpen = false;
 
 	let query = $state('');
 	let selectedIds = $state<string[]>([]);
@@ -34,15 +45,24 @@
 	const selectedSet = $derived(new Set(selectedIds));
 	const selectedCount = $derived(selectedIds.length);
 	const selectedVolumes = $derived(countSelectedVolumes(library, selectedIds));
-	const capacity = $derived(Math.max(0, Math.min(remaining, MAX_BROADCAST_ITEMS)));
+	const capacity = $derived(
+		mode === 'edit' ? MAX_BROADCAST_ITEMS : Math.max(0, Math.min(remaining, MAX_BROADCAST_ITEMS))
+	);
+	const availableSlots = $derived(Math.max(0, capacity - selectedCount));
 	const hasActiveQueryOrSelection = $derived(query.trim().length > 0 || selectedCount > 0);
 
 	$effect(() => {
+		if (open && !wasOpen) {
+			query = '';
+			limitNotice = '';
+			selectedIds = [...new Set(initialSelectedIds)].slice(0, MAX_BROADCAST_ITEMS);
+		}
 		if (!open) {
 			query = '';
 			selectedIds = [];
 			limitNotice = '';
 		}
+		wasOpen = open;
 	});
 
 	function formatChapterCount(count: number): string {
@@ -83,7 +103,7 @@
 	function rejectLimit() {
 		limitNotice = strings.broadcasts.programDialogLimit(
 			MAX_BROADCAST_ITEMS,
-			formatChapterAccCount(capacity)
+			formatChapterAccCount(availableSlots)
 		);
 	}
 
@@ -197,7 +217,12 @@
 						<div class="space-y-2.5">
 							{#each bookGroup.volumes as volumeGroup (volumeGroup.volume.id)}
 								{@const volumeState = getVolumeSelectionState(volumeGroup.volume, selectedSet)}
-								{@const totalChapters = selectableVolumeChapters(volumeGroup.volume).length}
+								{@const volumeChapters = selectableVolumeChapters(volumeGroup.volume)}
+								{@const totalChapters = volumeChapters.length}
+								{@const volumeDuration = volumeChapters.reduce(
+									(sum, chapter) => sum + Math.max(0, chapter.durationSeconds),
+									0
+								)}
 								<div class="overflow-hidden rounded-xl border border-border/60 bg-background/40">
 									<div class="flex items-center bg-muted/40 px-3 py-2.5">
 										<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
@@ -209,12 +234,28 @@
 												)}
 												onchange={(checked) => toggleVolumeGroup(volumeGroup.volume, checked)}
 											/>
+											<span
+												class="relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/50 bg-muted"
+											>
+												{#if volumeGroup.volume.coverUrl}
+													<img
+														src={volumeGroup.volume.coverUrl}
+														alt=""
+														class="h-full w-full object-cover"
+														loading="lazy"
+													/>
+												{:else}
+													<ImageOff class="h-4 w-4 text-muted-foreground/60" />
+												{/if}
+											</span>
 											<span class="min-w-0 flex-1">
 												<span class="block truncate text-xs font-semibold">
 													{volumeGroup.volume.title}
 												</span>
 												<span class="block text-[10px] text-muted-foreground">
-													{volumeLabel(volumeGroup.volume)} · {formatChapterCount(totalChapters)}
+													{volumeLabel(volumeGroup.volume)} · {formatChapterCount(totalChapters)} · {strings.broadcasts.programVolumeTotal(
+														formatDuration(volumeDuration)
+													)}
 												</span>
 											</span>
 										</label>
@@ -260,9 +301,9 @@
 				{/if}
 				{#if limitNotice}
 					<p class="mt-1 text-[11px] text-destructive" role="alert">{limitNotice}</p>
-				{:else if remaining < MAX_BROADCAST_ITEMS}
+				{:else if availableSlots > 0 && (mode === 'edit' || remaining < MAX_BROADCAST_ITEMS)}
 					<p class="mt-1 text-[11px] text-muted-foreground">
-						{strings.broadcasts.programDialogRemaining(formatChapterAccCount(capacity))}
+						{strings.broadcasts.programDialogRemaining(formatChapterAccCount(availableSlots))}
 					</p>
 				{/if}
 			</div>
@@ -271,9 +312,11 @@
 					{strings.common.cancel}
 				</Button>
 				<Button type="button" size="sm" disabled={selectedCount === 0} onclick={confirm}>
-					{selectedCount > 0
-						? strings.broadcasts.programDialogAdd(formatChapterAccCount(selectedCount))
-						: strings.broadcasts.programDialogAddEmpty}
+					{selectedCount === 0
+						? strings.broadcasts.programDialogAddEmpty
+						: mode === 'edit'
+							? strings.broadcasts.programDialogApply(formatChapterAccCount(selectedCount))
+							: strings.broadcasts.programDialogAdd(formatChapterAccCount(selectedCount))}
 				</Button>
 			</div>
 		</div>

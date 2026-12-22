@@ -1,0 +1,55 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { Pencil, Play, Square, Trash2 } from '@lucide/svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { strings } from '$lib/constants/strings';
+
+	interface Props {
+		broadcast: {
+			id: string;
+			startedAt: Date | string | null;
+			endedAt: Date | string | null;
+		};
+	}
+
+	let { broadcast }: Props = $props();
+</script>
+
+<div class="flex flex-wrap items-center justify-end gap-1.5 px-1">
+	{#if !broadcast.startedAt && !broadcast.endedAt}
+		<form method="POST" action="?/startBroadcast">
+			<input type="hidden" name="id" value={broadcast.id} />
+			<Button type="submit" size="sm" class="gap-1.5">
+				<Play class="h-3.5 w-3.5" />
+				{strings.broadcasts.startShortBtn}
+			</Button>
+		</form>
+		<a
+			href="{resolve('/broadcasts/new')}?edit={encodeURIComponent(broadcast.id)}"
+			class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+		>
+			<Pencil class="h-3.5 w-3.5" />
+			{strings.common.edit}
+		</a>
+	{:else if broadcast.startedAt && !broadcast.endedAt}
+		<form method="POST" action="?/endBroadcast">
+			<input type="hidden" name="id" value={broadcast.id} />
+			<Button type="submit" size="sm" variant="destructive" class="gap-1.5">
+				<Square class="h-3.5 w-3.5" />
+				{strings.broadcasts.endBroadcastShort}
+			</Button>
+		</form>
+	{/if}
+	<form method="POST" action="?/deleteBroadcast">
+		<input type="hidden" name="id" value={broadcast.id} />
+		<Button
+			type="submit"
+			size="icon"
+			variant="ghost"
+			class="h-8 w-8 text-muted-foreground hover:text-destructive"
+			aria-label={strings.broadcasts.deleteBroadcastAria}
+		>
+			<Trash2 class="h-4 w-4" />
+		</Button>
+	</form>
+</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowDown, ArrowUp, GripVertical, ListMusic, Plus, X } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, GripVertical, ImageOff, ListMusic, Plus, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 	import { Button } from '$lib/components/ui/button';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -40,6 +40,24 @@
 		}
 		return map;
 	});
+	const volumeInfoByChapterId = $derived.by(() => {
+		const map = new SvelteMap<string, { coverUrl: string | null; totalDurationSeconds: number }>();
+		for (const book of library) {
+			for (const volume of book.volumes) {
+				const totalDurationSeconds = volume.chapters.reduce(
+					(sum, chapter) => sum + Math.max(0, chapter.durationSeconds),
+					0
+				);
+				for (const chapter of volume.chapters) {
+					map.set(chapter.id, {
+						coverUrl: volume.coverUrl ?? null,
+						totalDurationSeconds
+					});
+				}
+			}
+		}
+		return map;
+	});
 
 	function formatDuration(seconds: number): string {
 		const safe = Math.max(0, Math.floor(seconds));
@@ -64,17 +82,25 @@
 		return versionsByChapter.get(chapterId) ?? [];
 	}
 
-	function addChapters(chapterIds: string[]) {
-		const allowed = chapterIds.slice(0, remainingSlots);
-		if (allowed.length === 0) return;
-		const next: BroadcastPlaylistRow[] = allowed.map((chapterId) => ({
+	function applyChapters(chapterIds: string[]) {
+		const selected = new Set(chapterIds);
+		const existingIds = new Set(items.map((item) => item.chapterId));
+		const kept = items.filter((item) => selected.has(item.chapterId));
+		const additions = chapterIds
+			.filter((chapterId) => !existingIds.has(chapterId))
+			.slice(0, Math.max(0, MAX_BROADCAST_ITEMS - kept.length));
+		const added: BroadcastPlaylistRow[] = additions.map((chapterId) => ({
 			key: `new-${++keySeq}`,
 			chapterId,
 			versionId: 'default'
 		}));
-		onChange([...items, ...next]);
-		announcement = strings.broadcasts.programAddedMany(
-			`${allowed.length} ${pluralRu(allowed.length, ...strings.broadcasts.programChapterAccForms)}`
+		const next = [...kept, ...added];
+		if (next.length === items.length && next.every((item, index) => item === items[index])) {
+			return;
+		}
+		onChange(next);
+		announcement = strings.broadcasts.programSelectionApplied(
+			`${next.length} ${pluralRu(next.length, ...strings.broadcasts.programChapterForms)}`
 		);
 	}
 
@@ -163,7 +189,6 @@
 			size="sm"
 			variant="outline"
 			class="gap-1.5"
-			disabled={limitReached}
 			onclick={() => (dialogOpen = true)}
 		>
 			<Plus class="h-3.5 w-3.5" />
@@ -191,6 +216,7 @@
 		<ol class="mt-3 space-y-1.5" aria-label={strings.broadcasts.programListAria}>
 			{#each resolved as row, index (row.key)}
 				{@const versions = versionsFor(row.chapterId)}
+				{@const volumeInfo = volumeInfoByChapterId.get(row.chapterId)}
 				<li
 					class="flex items-start gap-2 rounded-lg border bg-background/70 p-2 transition {dragOverIndex ===
 						index &&
@@ -218,6 +244,20 @@
 					>
 						{index + 1}
 					</span>
+					<span
+						class="relative mt-0.5 flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/50 bg-muted"
+					>
+						{#if volumeInfo?.coverUrl}
+							<img
+								src={volumeInfo.coverUrl}
+								alt={row.volumeTitle ?? ''}
+								class="h-full w-full object-cover"
+								loading="lazy"
+							/>
+						{:else}
+							<ImageOff class="h-4 w-4 text-muted-foreground/50" />
+						{/if}
+					</span>
 					<div class="min-w-0 flex-1">
 						<div class="flex flex-wrap items-center gap-1.5">
 							<p class="min-w-0 truncate text-xs font-medium" title={rowLabel(row)}>
@@ -241,6 +281,14 @@
 						>
 							{#if rowBreadcrumb(row)}
 								<span class="truncate">{rowBreadcrumb(row)}</span>
+								<span aria-hidden="true">·</span>
+							{/if}
+							{#if volumeInfo}
+								<span class="whitespace-nowrap">
+									{strings.broadcasts.programVolumeTotal(
+										formatDuration(volumeInfo.totalDurationSeconds)
+									)}
+								</span>
 								<span aria-hidden="true">·</span>
 							{/if}
 							{#if row.available && versions.length > 0}
@@ -324,6 +372,8 @@
 		bind:open={dialogOpen}
 		{library}
 		remaining={remainingSlots}
-		onAdd={addChapters}
+		mode="edit"
+		initialSelectedIds={items.map((item) => item.chapterId)}
+		onAdd={applyChapters}
 	/>
 </section>

@@ -27,6 +27,7 @@ import {
 	type BroadcastPlaylistParseError
 } from '$lib/broadcasts/playlist';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';
 import type { Actions, PageServerLoad } from './$types';
 
 const MAX_CREATE_PER_DAY = 3;
@@ -270,6 +271,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		const bookTitle = bookTitles.get(volume.bookId);
 		coverMap.set(volume.coverUrl, bookTitle ? `${bookTitle} · ${volume.title}` : volume.title);
 	}
+	const r2CoverOptions = await loadBroadcastImageCoverOptions();
+	for (const option of r2CoverOptions) {
+		if (!coverMap.has(option.url)) coverMap.set(option.url, option.label);
+	}
 	const coverOptions = [...coverMap.entries()].map(([url, label]) => ({ url, label }));
 
 	const editId = url.searchParams.get('edit');
@@ -340,11 +345,13 @@ async function loadAllowedCovers(): Promise<Set<string>> {
 		db.select({ coverUrl: books.coverUrl }).from(books),
 		db.select({ coverUrl: volumes.coverUrl }).from(volumes).where(eq(volumes.published, true))
 	]);
-	return new Set(
+	const allowed = new Set(
 		[...bookRows, ...volumeRows]
 			.map((row) => row.coverUrl)
 			.filter((url): url is string => Boolean(url))
 	);
+	for (const option of await loadBroadcastImageCoverOptions()) allowed.add(option.url);
+	return allowed;
 }
 
 export const actions: Actions = {
