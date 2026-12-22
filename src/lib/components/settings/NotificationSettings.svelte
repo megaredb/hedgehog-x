@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import { Bell, Smartphone, VolumeX, Wallet, Settings2 } from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Button } from '$lib/components/ui/button';
@@ -40,7 +41,7 @@
 	let checkingPush = $state(true);
 	let saving = $state<string | null>(null);
 	let errorMessage = $state('');
-	let subscriptionCount = $state(untrack(() => pushSubscriptionCount));
+	const subscriptionCount = $derived(pushSubscriptionCount);
 
 	const pushEnabledOnThisDevice = $derived(pref.pushNotifications && currentDeviceSubscribed);
 	const pushUnavailableMessage = $derived.by(() => {
@@ -107,12 +108,10 @@
 		}
 		saving = 'push';
 		try {
-			const wasSubscribed = currentDeviceSubscribed;
 			const subscription = await subscribePushOnThisDevice(pushPublicKey);
 			permission = getPushPermission();
 			currentDeviceSubscribed = Boolean(subscription);
-			if (!wasSubscribed) subscriptionCount += 1;
-			await persist({ pushNotifications: true }, 'push');
+			if (await persist({ pushNotifications: true }, 'push')) await invalidateAll();
 		} catch (error) {
 			const code = error instanceof Error ? error.message : '';
 			if (code === 'push-denied') {

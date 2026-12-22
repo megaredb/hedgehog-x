@@ -1136,6 +1136,7 @@ export const pushSubscriptions = pgTable(
 		p256dh: varchar('p256dh', { length: 255 }).notNull(),
 		auth: varchar('auth', { length: 255 }).notNull(),
 		userAgent: varchar('user_agent', { length: 512 }),
+		deviceKey: varchar('device_key', { length: 128 }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
 			.defaultNow()

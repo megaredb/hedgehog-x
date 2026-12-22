@@ -364,7 +364,14 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
   `PushManager` в `/settings?section=notifications`; API
   `/api/push/subscribe` (allowlist хостов Apple/Google/Mozilla/Windows,
-  переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`.
+  переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`. Клиент
+  шлёт стабильный `deviceKey` (SHA-256 fingerprint браузера: UA, platform,
+  language, timezone, screen×DPR, hardwareConcurrency; хранится в
+  `push_subscriptions.device_key`, 0070). При подписке старые строки того же
+  `deviceKey` (и legacy-строки без ключа с тем же UA) удаляются, поэтому сброс
+  кэша/новая endpoint-подписка не добавляет «устройство». Счётчик в настройках и
+  `countPushSubscriptionsForUser` считают уникальные deviceKey (legacy — по UA);
+  dispatch выбирает самый свежий endpoint на устройство.
   В push payload передаётся `icon` (обложка тома/книги для глав, fallback
   `/pwa-192x192.png`); SW резолвит URL в абсолютный и шлёт открытым клиентам
   `HEDGEHOG_PUSH`, после чего AppNavigation обновляет бейдж (и список на

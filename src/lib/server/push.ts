@@ -1,5 +1,5 @@
 import { createLogger } from '$lib/logger';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { db } from './db';
 import { pushSubscriptions, userPreferences } from './db/schema';
 import {
@@ -97,27 +97,60 @@ export function parsePushSubscriptionInput(value: unknown): PushSubscriptionInpu
 export async function savePushSubscription(
 	userId: string,
 	subscription: PushSubscriptionInput,
-	userAgent: string | null
+	userAgent: string | null,
+	deviceKey: string | null = null
 ): Promise<void> {
-	await db
-		.insert(pushSubscriptions)
-		.values({
-			userId,
-			endpoint: subscription.endpoint,
-			p256dh: subscription.p256dh,
-			auth: subscription.auth,
-			userAgent: userAgent?.slice(0, 512) ?? null
-		})
-		.onConflictDoUpdate({
-			target: pushSubscriptions.endpoint,
-			set: {
+	const normalizedAgent = userAgent?.slice(0, 512) ?? null;
+	await db.transaction(async (tx) => {
+		await tx
+			.insert(pushSubscriptions)
+			.values({
 				userId,
+				endpoint: subscription.endpoint,
 				p256dh: subscription.p256dh,
 				auth: subscription.auth,
-				userAgent: userAgent?.slice(0, 512) ?? null,
-				updatedAt: new Date()
-			}
-		});
+				userAgent: normalizedAgent,
+				deviceKey
+			})
+			.onConflictDoUpdate({
+				target: pushSubscriptions.endpoint,
+				set: {
+					userId,
+					p256dh: subscription.p256dh,
+					auth: subscription.auth,
+					userAgent: normalizedAgent,
+					deviceKey,
+					updatedAt: new Date()
+				}
+			});
+		if (!deviceKey) return;
+		// One browser/device can produce a new endpoint after its site data was
+		// cleared. Replace older subscriptions of this device instead of counting
+		// them as new devices forever.
+		await tx
+			.delete(pushSubscriptions)
+			.where(
+				and(
+					eq(pushSubscriptions.userId, userId),
+					eq(pushSubscriptions.deviceKey, deviceKey),
+					ne(pushSubscriptions.endpoint, subscription.endpoint)
+				)
+			);
+		if (normalizedAgent) {
+			// Legacy rows created before deviceKey existed: group them by UA when
+			// the same browser re-subscribes after a cache reset.
+			await tx
+				.delete(pushSubscriptions)
+				.where(
+					and(
+						eq(pushSubscriptions.userId, userId),
+						isNull(pushSubscriptions.deviceKey),
+						eq(pushSubscriptions.userAgent, normalizedAgent),
+						ne(pushSubscriptions.endpoint, subscription.endpoint)
+					)
+				);
+		}
+	});
 }
 
 export async function removePushSubscription(userId: string, endpoint: string): Promise<number> {
@@ -131,10 +164,20 @@ export async function removePushSubscription(userId: string, endpoint: string): 
 
 export async function countPushSubscriptionsForUser(userId: string): Promise<number> {
 	const rows = await db
-		.select({ id: pushSubscriptions.id })
+		.select({
+			endpoint: pushSubscriptions.endpoint,
+			userAgent: pushSubscriptions.userAgent,
+			deviceKey: pushSubscriptions.deviceKey
+		})
 		.from(pushSubscriptions)
 		.where(eq(pushSubscriptions.userId, userId));
-	return rows.length;
+	const devices = new Set<string>();
+	for (const row of rows) {
+		devices.add(
+			row.deviceKey ?? (row.userAgent ? 'legacy-ua:' + row.userAgent : 'endpoint:' + row.endpoint)
+		);
+	}
+	return devices.size;
 }
 
 export async function dispatchPushNotifications(
@@ -155,6 +198,9 @@ export async function dispatchPushNotifications(
 			endpoint: pushSubscriptions.endpoint,
 			p256dh: pushSubscriptions.p256dh,
 			auth: pushSubscriptions.auth,
+			userAgent: pushSubscriptions.userAgent,
+			deviceKey: pushSubscriptions.deviceKey,
+			updatedAt: pushSubscriptions.updatedAt,
 			quiet: userPreferences.pushQuiet
 		})
 		.from(pushSubscriptions)
@@ -166,8 +212,27 @@ export async function dispatchPushNotifications(
 			)
 		);
 	if (subscriptions.length === 0) return result;
-	const byUser = new Map<string, typeof subscriptions>();
+	// During the transition from legacy rows (no deviceKey) group by UA as well,
+	// choosing the newest endpoint per browser/device. This avoids duplicate
+	// deliveries after a cache reset even before the next settings sync.
+	const latestByDevice = new Map<string, (typeof subscriptions)[number]>();
 	for (const subscription of subscriptions) {
+		const key =
+			subscription.deviceKey ??
+			(subscription.userAgent
+				? 'legacy-ua:' + subscription.userAgent
+				: 'endpoint:' + subscription.endpoint);
+		const mapKey = subscription.userId + ':' + key;
+		const previous = latestByDevice.get(mapKey);
+		if (
+			!previous ||
+			new Date(subscription.updatedAt).getTime() > new Date(previous.updatedAt).getTime()
+		) {
+			latestByDevice.set(mapKey, subscription);
+		}
+	}
+	const byUser = new Map<string, typeof subscriptions>();
+	for (const subscription of latestByDevice.values()) {
 		const list = byUser.get(subscription.userId) ?? [];
 		list.push(subscription);
 		byUser.set(subscription.userId, list);
