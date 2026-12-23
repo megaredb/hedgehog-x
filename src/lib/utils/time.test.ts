@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { formatDuration, formatRelativeTime, parseTimecode } from './time';
+import {
+	formatDuration,
+	formatMoscowDateLong,
+	formatMoscowDateTime,
+	formatRelativeTime,
+	parseTimecode
+} from './time';
+
+describe('Moscow display formatters', () => {
+	it('formats dates and datetimes in Europe/Moscow', () => {
+		assert.equal(formatMoscowDateLong('2026-12-23T19:39:00Z'), '23 декабря 2026');
+		assert.equal(formatMoscowDateTime('2026-12-23T19:39:00Z'), '23.12.2026, 22:39');
+	});
+
+	it('accepts numeric timestamps and renders a dash for missing or invalid input', () => {
+		assert.equal(formatMoscowDateTime(Date.UTC(2026, 11, 23, 19, 39)), '23.12.2026, 22:39');
+		assert.equal(formatMoscowDateLong(null), '—');
+		assert.equal(formatMoscowDateLong('invalid'), '—');
+		assert.equal(formatMoscowDateTime(undefined), '—');
+		assert.equal(formatMoscowDateTime('invalid'), '—');
+	});
+});
 
 describe('formatRelativeTime', () => {
 	const now = new Date('2026-12-16T12:00:00Z');

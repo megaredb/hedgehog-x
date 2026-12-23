@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
 	import { pageTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
 	import { goto, replaceState } from '$app/navigation';
@@ -8,22 +7,10 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import {
-		ArrowRight,
-		CalendarDays,
-		Lock,
-		Play,
-		Plus,
-		Radio,
-		Search,
-		Users,
-		X
-	} from '@lucide/svelte';
-	import BroadcastOwnerActions from '$lib/components/broadcasts/BroadcastOwnerActions.svelte';
-	import BroadcastCover from '$lib/components/broadcasts/BroadcastCover.svelte';
-	import { broadcastItemLabel, normalizeBroadcastSearch } from '$lib/broadcasts/list';
+	import { Lock, Plus, Radio, Search, X } from '@lucide/svelte';
+	import BroadcastCard from '$lib/components/broadcasts/BroadcastCard.svelte';
+	import { normalizeBroadcastSearch } from '$lib/broadcasts/list';
 	import { pluralRu } from '$lib/utils/plural';
-	import { formatLocalDateTime } from '$lib/utils/time';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -122,104 +109,12 @@
 				? strings.broadcasts.updatedNotice
 				: null
 	);
-
-	function formatDate(value: Date | string): string {
-		return new Date(value).toLocaleDateString('ru-RU', {
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			...(browser ? {} : { timeZone: 'Europe/Moscow' })
-		});
-	}
-
-	function formatDateTime(value: Date | string): string {
-		return formatLocalDateTime(value, {
-			style: 'long',
-			timeZone: browser ? undefined : 'Europe/Moscow'
-		});
-	}
-
-	function formatDuration(seconds: number): string {
-		const safe = Math.max(0, Math.floor(seconds));
-		const hours = Math.floor(safe / 3600);
-		const minutes = Math.floor((safe % 3600) / 60);
-		return hours > 0
-			? strings.broadcasts.durationHoursMinutes(hours, minutes)
-			: strings.broadcasts.durationMinutes(minutes);
-	}
 </script>
 
 <svelte:head>
 	<title>{pageTitle(strings.broadcasts.pageTitle)}</title>
 	<meta name="description" content={strings.broadcasts.metaDescription} />
 </svelte:head>
-
-{#snippet hostBadge(broadcast: (typeof data.broadcasts)[number])}
-	{#if broadcast.hostUserId}
-		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-		>
-			{strings.broadcasts.communityHostBadge(
-				broadcast.hostName ?? strings.broadcasts.guestHostFallback
-			)}
-		</span>
-	{:else}
-		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-		>
-			{strings.broadcasts.officialBadge}
-		</span>
-	{/if}
-	{#if broadcast.versionId !== 'default' && broadcast.versionTitle}
-		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-		>
-			{strings.broadcasts.voiceVersionLabel(broadcast.versionTitle)}
-		</span>
-	{/if}
-{/snippet}
-
-{#snippet chapterDetails(broadcast: (typeof data.broadcasts)[number])}
-	{#if broadcast.chapterTitle}
-		<div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-			<span class="min-w-0 truncate">
-				{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
-			</span>
-			<span
-				class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap"
-			>
-				{broadcast.itemCount}
-				{pluralRu(broadcast.itemCount, ...strings.broadcasts.programChapterForms)}
-			</span>
-		</div>
-	{/if}
-	{#if broadcast.itemCount > 1 && broadcast.itemsPreview.length > 0}
-		<div class="mt-2 rounded-xl border border-border/50 bg-muted/25 px-2.5 py-2">
-			<ol class="space-y-0.5 text-xs leading-relaxed text-muted-foreground">
-				{#each broadcast.itemsPreview as item (item.id)}
-					<li class="flex min-w-0 items-center gap-1.5">
-						<span class="w-3 shrink-0 text-right tabular-nums opacity-60">
-							{item.position + 1}.
-						</span>
-						<span
-							class="truncate {item.id === broadcast.currentItem?.id
-								? 'font-semibold text-foreground'
-								: ''}"
-							title={broadcastItemLabel(item)}
-						>
-							{item.title}
-						</span>
-					</li>
-				{/each}
-				{#if broadcast.itemsHiddenCount > 0}
-					<li class="pl-4 text-xs font-medium text-muted-foreground/80">
-						{strings.broadcasts.listItemsMore(broadcast.itemsHiddenCount)}
-					</li>
-				{/if}
-			</ol>
-		</div>
-	{/if}
-{/snippet}
 
 <div class="layout-content space-y-8 py-8 md:py-12">
 	<section
@@ -402,53 +297,13 @@
 
 			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each liveBroadcasts as broadcast (broadcast.id)}
-					<div class="flex h-full min-w-0 flex-col gap-2">
-						<a
-							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
-							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-red-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-red-500/60 hover:shadow-xl"
-						>
-							<div class="relative aspect-video overflow-hidden bg-muted">
-								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="live" />
-								<div
-									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
-								></div>
-								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase shadow-lg"
-								>
-									<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>
-									Live
-								</span>
-								<span
-									class="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
-								>
-									<Users class="h-3 w-3" />
-									{broadcast.listeners}
-								</span>
-							</div>
-							<div class="flex flex-1 flex-col p-4">
-								<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
-								{@render hostBadge(broadcast)}
-								{@render chapterDetails(broadcast)}
-								{#if broadcast.description}
-									<p class="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-										{broadcast.description}
-									</p>
-								{/if}
-								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
-								>
-									<span>{formatDuration(broadcast.durationSeconds)}</span>
-									<span
-										class="inline-flex items-center gap-1 font-semibold text-red-500 opacity-0 transition group-hover:opacity-100"
-										>{strings.broadcasts.openAction} <ArrowRight class="h-3 w-3" /></span
-									>
-								</div>
-							</div>
-						</a>
-						{#if scope === 'mine' && data.currentUserId && broadcast.hostUserId === data.currentUserId}
-							<BroadcastOwnerActions {broadcast} />
-						{/if}
-					</div>
+					<BroadcastCard
+						{broadcast}
+						tone="live"
+						showOwnerActions={scope === 'mine' &&
+							Boolean(data.currentUserId) &&
+							broadcast.hostUserId === data.currentUserId}
+					/>
 				{/each}
 			</div>
 		</section>
@@ -470,49 +325,13 @@
 
 			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each scheduledBroadcasts as broadcast (broadcast.id)}
-					<div class="flex h-full min-w-0 flex-col gap-2">
-						<a
-							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
-							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-amber-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-amber-500/60 hover:shadow-xl"
-						>
-							<div class="relative aspect-video overflow-hidden bg-muted">
-								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="scheduled" />
-								<div
-									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
-								></div>
-								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-950 uppercase shadow-lg"
-								>
-									<CalendarDays class="h-3 w-3" />
-									{strings.broadcasts.soonBadge}
-								</span>
-								<span
-									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
-									>{formatDateTime(broadcast.scheduledStartAt)}</span
-								>
-							</div>
-							<div class="flex flex-1 flex-col p-4">
-								<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
-								{@render hostBadge(broadcast)}
-								{@render chapterDetails(broadcast)}
-								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
-								>
-									<span class="inline-flex items-center gap-1"
-										><Users class="h-3 w-3" />
-										{strings.broadcasts.listenersOnPage(broadcast.listeners)}</span
-									>
-									<span
-										class="inline-flex items-center gap-1 font-semibold text-amber-600 opacity-0 transition group-hover:opacity-100 dark:text-amber-400"
-										>{strings.broadcasts.openAction} <ArrowRight class="h-3 w-3" /></span
-									>
-								</div>
-							</div>
-						</a>
-						{#if scope === 'mine' && data.currentUserId && broadcast.hostUserId === data.currentUserId}
-							<BroadcastOwnerActions {broadcast} />
-						{/if}
-					</div>
+					<BroadcastCard
+						{broadcast}
+						tone="scheduled"
+						showOwnerActions={scope === 'mine' &&
+							Boolean(data.currentUserId) &&
+							broadcast.hostUserId === data.currentUserId}
+					/>
 				{/each}
 			</div>
 		</section>
@@ -534,65 +353,13 @@
 
 			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each replays as broadcast (broadcast.id)}
-					<div class="flex h-full min-w-0 flex-col gap-2">
-						<a
-							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
-							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl"
-						>
-							<div class="relative aspect-video overflow-hidden bg-muted">
-								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="replay" />
-								<div
-									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
-								></div>
-								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase backdrop-blur-md"
-								>
-									<Play class="h-3 w-3 fill-current" />
-									{strings.broadcasts.statusReplayShort}
-								</span>
-								<span
-									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
-									>{formatDuration(broadcast.durationSeconds)}</span
-								>
-								<span
-									class="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100"
-								>
-									<span
-										class="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-black shadow-xl"
-									>
-										<Play class="ml-0.5 h-5 w-5 fill-current" />
-									</span>
-								</span>
-							</div>
-							<div class="flex flex-1 flex-col p-4">
-								<h3 class="line-clamp-2 text-sm leading-snug font-bold">{broadcast.title}</h3>
-								{@render hostBadge(broadcast)}
-								{@render chapterDetails(broadcast)}
-								{#if broadcast.description}
-									<p class="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-										{broadcast.description}
-									</p>
-								{/if}
-								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
-								>
-									<span class="inline-flex items-center gap-1"
-										><CalendarDays class="h-3 w-3" />
-										{formatDate(
-											broadcast.publishedAt ?? broadcast.endedAt ?? broadcast.scheduledStartAt
-										)}</span
-									>
-									<span
-										class="inline-flex items-center gap-1 font-semibold text-primary opacity-0 transition group-hover:opacity-100"
-										>{strings.broadcasts.watchAction} <ArrowRight class="h-3 w-3" /></span
-									>
-								</div>
-							</div>
-						</a>
-						{#if scope === 'mine' && data.currentUserId && broadcast.hostUserId === data.currentUserId}
-							<BroadcastOwnerActions {broadcast} />
-						{/if}
-					</div>
+					<BroadcastCard
+						{broadcast}
+						tone="replay"
+						showOwnerActions={scope === 'mine' &&
+							Boolean(data.currentUserId) &&
+							broadcast.hostUserId === data.currentUserId}
+					/>
 				{/each}
 			</div>
 		</section>

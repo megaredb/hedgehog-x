@@ -4,7 +4,11 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { OfflineBook, OfflineBookmark, OfflineChapter, OfflineVolume } from '$lib/client/db';
-	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import {
+		deleteBookmarkWithClip,
+		formatBookmarkDate,
+		saveBookmarkEdit
+	} from '$lib/client/bookmarks';
 	import {
 		SharedClipsController,
 		type BookmarkClipTarget
@@ -18,6 +22,7 @@
 		type BookmarkEditorTarget,
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+	import VersionBadge from '$lib/components/bookmarks/VersionBadge.svelte';
 	import { formatDuration } from '$lib/utils/time';
 	import { strings } from '$lib/constants/strings';
 	import {
@@ -132,15 +137,6 @@
 		chapterVersions.some((version) => version.versionId !== 'default')
 	);
 
-	function formatDate(timestamp: number): string {
-		if (!timestamp) return '';
-		return new Date(timestamp).toLocaleDateString('ru-RU', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
 	async function handlePlayBookmark(bookmark: OfflineBookmark) {
 		const chapter = chapters.find((item) => item.id === bookmark.chapterId);
 		if (!chapter) return;
@@ -194,22 +190,12 @@
 		isSavingEdit = true;
 		try {
 			const edited = bookmarkToEdit;
-			const previousTarget = toClipTarget(edited);
-
-			await bookmarkService.updateBookmark(edited.id, {
-				timestampSeconds: payload.timestampSeconds,
-				endTimestampSeconds: payload.endTimestampSeconds,
-				note: payload.note
+			await saveBookmarkEdit({
+				bookmark: edited,
+				payload,
+				previousTarget: toClipTarget(edited),
+				clips: clipsCtrl
 			});
-
-			if (previousTarget) {
-				await clipsCtrl.syncEdited(previousTarget, {
-					...previousTarget,
-					timestampSeconds: payload.timestampSeconds,
-					endTimestampSeconds: payload.endTimestampSeconds,
-					note: payload.note
-				});
-			}
 
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
@@ -227,11 +213,11 @@
 	async function confirmDelete() {
 		if (!bookmarkToDelete) return;
 		const deleted = bookmarkToDelete;
-		const target = toClipTarget(deleted);
-		await bookmarkService.deleteBookmark(deleted.id);
-
-		// Deleting the bookmark also removes its public shared link.
-		await clipsCtrl.deleteForTarget(target);
+		await deleteBookmarkWithClip({
+			bookmark: deleted,
+			clipTarget: toClipTarget(deleted),
+			clips: clipsCtrl
+		});
 
 		isDeleteModalOpen = false;
 		bookmarkToDelete = null;
@@ -324,19 +310,14 @@
 										</span>
 										{#if bookmark.createdAt}
 											<span class="text-xs text-muted-foreground/70">
-												{formatDate(bookmark.createdAt)}
+												{formatBookmarkDate(bookmark.createdAt)}
 											</span>
 										{/if}
-										{#if (bookmark.versionId ?? 'default') !== 'default' || hasMultipleVersions}
-											<span
-												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {bookmark.versionId ===
-													'default' || !bookmark.versionId
-													? 'border-primary/30 bg-primary/10 text-primary'
-													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
-												>{bookmark.versionId === 'default' || !bookmark.versionId
-													? strings.books.newVersionLabel
-													: strings.books.oldVersionLabel}</span
-											>{/if}
+										<VersionBadge
+											versionId={bookmark.versionId}
+											{hasMultipleVersions}
+											class="text-xxs items-center"
+										/>
 										{#if shared}
 											<span
 												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic

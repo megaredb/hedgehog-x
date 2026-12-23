@@ -1,18 +1,8 @@
 import type { HandleClientError } from '@sveltejs/kit';
+import { isClientOffline } from '$lib/client/device';
 
 const reportedFingerprints = new Set<string>();
 const MAX_REPORTED_PER_SESSION = 25;
-
-function isClientOffline(): boolean {
-	if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-	try {
-		return (
-			typeof localStorage !== 'undefined' && localStorage.getItem('hedgehog:force-offline') === '1'
-		);
-	} catch {
-		return false;
-	}
-}
 
 function reportClientError(payload: {
 	message: string;

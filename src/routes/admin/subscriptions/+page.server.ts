@@ -14,8 +14,8 @@ import {
 import { pluralDays } from '$lib/subscriptions/domain';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	requireFullAdmin(locals);
+export const load: PageServerLoad = async ({ parent }) => {
+	await parent();
 	const [price, newUserGrant] = await Promise.all([
 		getSubscriptionPricePerDay(),
 		getNewUserGrantSettings()

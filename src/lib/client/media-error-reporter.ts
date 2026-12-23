@@ -1,4 +1,5 @@
 import { isKnownMirrorHost } from '$lib/utils/mirror';
+import { isClientOffline } from './device';
 
 export type UnavailableMediaKind = 'image' | 'audio' | 'video' | 'file';
 
@@ -19,17 +20,6 @@ const KIND_LABELS: Record<UnavailableMediaKind, string> = {
 
 const MAX_REPORTS_PER_SESSION = 25;
 const reportedMediaKeys = new Set<string>();
-
-function isClientOffline(): boolean {
-	if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-	try {
-		return (
-			typeof localStorage !== 'undefined' && localStorage.getItem('hedgehog:force-offline') === '1'
-		);
-	} catch {
-		return false;
-	}
-}
 
 /**
  * Checks whether a failing URL belongs to our app or configured media mirrors

@@ -29,6 +29,7 @@ import {
 	mapServerChapterToOfflineChapter,
 	mapServerIllustrationToOfflineIllustration
 } from './mappers';
+import { setBookDetailsSyncHandler } from '$lib/shared/bookDetailsBridge';
 
 const log = createLogger('Sync');
 const MAX_SYNC_BATCH = 100;
@@ -969,3 +970,5 @@ export const syncService = {
 		return promise;
 	}
 };
+
+setBookDetailsSyncHandler((bookId) => syncService.syncBookDetails(bookId));

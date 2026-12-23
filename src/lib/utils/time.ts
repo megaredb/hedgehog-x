@@ -29,7 +29,7 @@ export function formatMoscowLocalDateTimeInput(value: Date | string): string {
 }
 
 /** Formats a date for admin display in Moscow time. */
-export function formatMoscowDateTime(value: Date | string | null): string {
+export function formatMoscowDateTime(value: Date | string | number | null | undefined): string {
 	if (!value) return '—';
 	const date = value instanceof Date ? value : new Date(value);
 	if (Number.isNaN(date.getTime())) return '—';
@@ -41,6 +41,21 @@ export function formatMoscowDateTime(value: Date | string | null): string {
 		minute: '2-digit',
 		timeZone: 'Europe/Moscow'
 	}).format(date);
+}
+
+/** Formats a date for display in Moscow time with a long month name (no trailing «г.»). */
+export function formatMoscowDateLong(value: Date | string | number | null | undefined): string {
+	if (!value) return '—';
+	const date = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(date.getTime())) return '—';
+	return new Intl.DateTimeFormat('ru-RU', {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+		timeZone: 'Europe/Moscow'
+	})
+		.format(date)
+		.replace(/\s*г\.$/, '');
 }
 
 /** Formats a date as YYYY-MM-DDTHH:mm in the user's local timezone (or explicit timeZone). */

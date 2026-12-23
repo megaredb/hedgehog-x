@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import { readUiCookie, UI_THEME_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
+import { publishPreferencesPatch } from '$lib/shared/preferencesBridge';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -54,9 +55,7 @@ export function setTheme(mode: ThemeMode, options: { sync?: boolean } = {}): voi
 	}
 	writeUiCookie(UI_THEME_COOKIE, mode);
 	if (options.sync !== false) {
-		void import('$lib/client/services/preferencesSync').then((mod) =>
-			mod.enqueuePreferencesUpdate({ theme: mode })
-		);
+		publishPreferencesPatch({ theme: mode });
 	}
 	apply(mode);
 }

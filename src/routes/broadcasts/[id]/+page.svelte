@@ -22,8 +22,7 @@
 	import BroadcastCollapsedControls from '$lib/components/broadcasts/BroadcastCollapsedControls.svelte';
 	import BroadcastMentionPicker from '$lib/components/broadcasts/BroadcastMentionPicker.svelte';
 	import BroadcastStage from '$lib/components/broadcasts/BroadcastStage.svelte';
-	import BroadcastMobileIllustrations from '$lib/components/broadcasts/BroadcastMobileIllustrations.svelte';
-	import BroadcastLandscapeIllustrations from '$lib/components/broadcasts/BroadcastLandscapeIllustrations.svelte';
+	import BroadcastIllustrationGrid from '$lib/components/broadcasts/BroadcastIllustrationGrid.svelte';
 	import BroadcastBookmarksPanel from '$lib/components/broadcasts/BroadcastBookmarksPanel.svelte';
 	import BroadcastChatComposer from '$lib/components/broadcasts/BroadcastChatComposer.svelte';
 	import BroadcastEmojiPicker from '$lib/components/broadcasts/BroadcastEmojiPicker.svelte';
@@ -342,7 +341,8 @@
 				onSelectImage={selectImage}
 			/>
 			{#if mobileTab === 'illustrations'}
-				<BroadcastMobileIllustrations
+				<BroadcastIllustrationGrid
+					layout="mobile"
 					images={vm.programImages}
 					timingIllustrations={vm.timingIllustrations}
 					isRevealed={isIllustrationRevealed}
@@ -395,7 +395,8 @@
 					onCollapseChat={collapseChat}
 				/>
 				{#if landscapeTab === 'illustrations'}
-					<BroadcastLandscapeIllustrations
+					<BroadcastIllustrationGrid
+						layout="landscape"
 						images={vm.programImages}
 						timingIllustrations={vm.timingIllustrations}
 						isRevealed={isIllustrationRevealed}

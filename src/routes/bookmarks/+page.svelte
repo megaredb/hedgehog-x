@@ -8,15 +8,15 @@
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import {
-		db,
-		type OfflineBookmark,
-		type OfflineChapter,
-		type OfflineVolume,
-		type OfflineBook
-	} from '$lib/client/db';
+	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { bookmarkService } from '$lib/client/services/bookmarkService';
+	import {
+		bookmarkCoverAlt,
+		deleteBookmarkWithClip,
+		formatBookmarkDate,
+		saveBookmarkEdit
+	} from '$lib/client/bookmarks';
+	import { enrichChapterEntries, type EnrichedBookmark } from '$lib/client/bookmarksEnrichment';
 	import {
 		SharedClipsController,
 		type BookmarkClipTarget
@@ -24,15 +24,16 @@
 	import { useSession } from '$lib/client/session.svelte';
 	import { playChapter } from '$lib/client/services/playChapter';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import BookmarkEditorModal, {
 		type BookmarkEditorTarget,
 		type BookmarkSavePayload
 	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+	import BookmarkRow from '$lib/components/bookmarks/BookmarkRow.svelte';
+	import BookmarkSubtitle from '$lib/components/bookmarks/BookmarkSubtitle.svelte';
+	import VersionBadge from '$lib/components/bookmarks/VersionBadge.svelte';
 	import { PaginationBar } from '$lib/components/ui/pagination';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { strings } from '$lib/constants/strings';
 	import {
 		Bookmark,
@@ -52,50 +53,11 @@
 	} from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
 
-	interface EnrichedBookmark extends OfflineBookmark {
-		chapter?: OfflineChapter;
-		volume?: OfflineVolume;
-		book?: OfflineBook;
-		version?: import('$lib/client/db').OfflineChapterAudioVersion;
-		hasMultipleVersions?: boolean;
-	}
-
 	const bookmarksQuery = useDexie(
 		async () => {
 			const bms = await db.bookmarks.toArray();
 			bms.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-			const versionRows = await db.chapterAudioVersions.toArray();
-			const alternativeChapterIds = [
-				...new Set(
-					versionRows
-						.filter((version) => version.versionId !== 'default')
-						.map((version) => version.chapterId)
-				)
-			];
-			const alternativeChapters = await db.chapters.bulkGet(alternativeChapterIds);
-			const alternativeVolumeIds = new Set(
-				alternativeChapters.filter(Boolean).map((chapter) => chapter!.volumeId)
-			);
-			const enriched: EnrichedBookmark[] = await Promise.all(
-				bms.map(async (bm) => {
-					const chapter = await db.chapters.get(bm.chapterId);
-					const volume = chapter ? await db.volumes.get(chapter.volumeId) : undefined;
-					const book = volume ? await db.books.get(volume.bookId) : undefined;
-					const version = versionRows.find(
-						(v) => v.chapterId === bm.chapterId && v.versionId === (bm.versionId ?? 'default')
-					);
-					return {
-						...bm,
-						chapter,
-						volume,
-						book,
-						version,
-						hasMultipleVersions: volume ? alternativeVolumeIds.has(volume.id) : false
-					};
-				})
-			);
-			return enriched;
+			return enrichChapterEntries(bms);
 		},
 		() => [] as EnrichedBookmark[]
 	);
@@ -228,15 +190,6 @@
 		filteredBookmarks.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 	);
 
-	function formatDate(timestamp: number): string {
-		if (!timestamp) return '';
-		return new Date(timestamp).toLocaleDateString('ru-RU', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
 	async function handlePlayBookmark(item: EnrichedBookmark) {
 		if (item.broadcastHref) {
 			await goto(item.broadcastHref + '?t=' + encodeURIComponent(String(item.timestampSeconds)));
@@ -281,22 +234,12 @@
 		isSavingEdit = true;
 		try {
 			const edited = bookmarkToEdit;
-			const previousTarget = toClipTarget(edited);
-			await bookmarkService.updateBookmark(edited.id, {
-				timestampSeconds: payload.timestampSeconds,
-				endTimestampSeconds: payload.endTimestampSeconds,
-				note: payload.note
+			await saveBookmarkEdit({
+				bookmark: edited,
+				payload,
+				previousTarget: toClipTarget(edited),
+				clips: clipsCtrl
 			});
-
-			// Keep an already shared link in sync with the edited bookmark.
-			if (previousTarget) {
-				await clipsCtrl.syncEdited(previousTarget, {
-					...previousTarget,
-					timestampSeconds: payload.timestampSeconds,
-					endTimestampSeconds: payload.endTimestampSeconds,
-					note: payload.note
-				});
-			}
 
 			isEditModalOpen = false;
 			bookmarkToEdit = null;
@@ -314,11 +257,11 @@
 	async function confirmDelete() {
 		if (!bookmarkToDelete) return;
 		const deleted = bookmarkToDelete;
-		const target = toClipTarget(deleted);
-		await bookmarkService.deleteBookmark(deleted.id);
-
-		// Deleting the bookmark also removes its public shared link.
-		await clipsCtrl.deleteForTarget(target);
+		await deleteBookmarkWithClip({
+			bookmark: deleted,
+			clipTarget: toClipTarget(deleted),
+			clips: clipsCtrl
+		});
 
 		isDeleteModalOpen = false;
 		bookmarkToDelete = null;
@@ -485,125 +428,80 @@
 			<div class="grid gap-3.5">
 				{#each paginatedBookmarks as item, i (item.id)}
 					{@const shared = sharedClipFor(item)}
-					<Card.Root
-						class="group overflow-hidden border-border/60 bg-card/60 transition-all duration-200 hover:border-border hover:shadow-md"
+					<BookmarkRow
+						href={chapterHref(item)}
+						title={item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback}
+						coverSrc={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
+						blurhash={item.volume?.blurhash || item.book?.blurhash}
+						coverAlt={bookmarkCoverAlt(item)}
+						eager={i < 2}
 					>
-						<div class="flex flex-col gap-3.5 p-4 sm:flex-row sm:items-center sm:justify-between">
-							<!-- Book & Chapter info -->
-							<div class="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-4">
-								{#if item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-									<a
-										href={chapterHref(item)}
-										aria-label={strings.bookmarks.goToChapterAria}
-										class="shrink-0"
-									>
-										<BlurhashImage
-											src={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-											blurhash={item.volume?.blurhash || item.book?.blurhash}
-											alt={item.volume?.title || item.chapter?.title
-												? strings.books.coverAlt(item.volume?.title || item.chapter?.title || '')
-												: item.broadcastId
-													? strings.books.coverAltBroadcastFallback
-													: strings.books.coverAltChapterFallback}
-											width={56}
-											height={96}
-											loading={i < 2 ? 'eager' : 'lazy'}
-											class="aspect-7/10 w-14 rounded-lg shadow-sm sm:w-16"
-										/>
-									</a>
-								{:else}
-									<div
-										class="flex aspect-7/10 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:w-16"
-									>
-										<BookOpen class="h-6 w-6" />
-									</div>
-								{/if}
-
-								<div class="min-w-0 flex-1 space-y-1">
-									<div class="flex flex-wrap items-center gap-2">
-										<span
-											class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary"
-										>
-											<Clock class="h-3 w-3" />
-											<span>
-												{formatDuration(item.timestampSeconds)}
-												{#if item.endTimestampSeconds}
-													– {formatDuration(item.endTimestampSeconds)}
-												{/if}
-											</span>
-										</span>
-										{#if item.broadcastId}<span
-												class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-												>{item.broadcastLive
-													? strings.bookmarks.broadcastBadge
-													: strings.bookmarks.replayBadge}</span
-											>{:else}<span
-												class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-												>{strings.bookmarks.chapterBadge}</span
-											>{/if}
-										{#if item.createdAt}
-											<span class="text-xxs text-muted-foreground/70">
-												{formatDate(item.createdAt)}
-											</span>
-										{/if}
-										{#if (item.versionId ?? 'default') !== 'default' || item.hasMultipleVersions}
-											<span
-												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {item.versionId ===
-													'default' || !item.versionId
-													? 'border-primary/30 bg-primary/10 text-primary'
-													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
-												>{item.versionId === 'default' || !item.versionId
-													? strings.books.newVersionLabel
-													: strings.books.oldVersionLabel}</span
-											>{/if}
-										{#if shared}
-											<span
-												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
-													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-													: 'border-border bg-muted text-muted-foreground'}"
-												>{shared.isPublic
-													? strings.bookmarks.linkActiveBadge
-													: strings.bookmarks.linkHiddenBadge}</span
-											>
-										{/if}
-									</div>
-
-									<h3 class="truncate text-base font-semibold text-foreground">
-										<a href={chapterHref(item)} class="hover:underline">
-											{item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback}
-										</a>
-									</h3>
-
-									<p class="truncate text-xs text-muted-foreground">
-										{#if item.broadcastId}<span
-												>{item.broadcastBookTitle ??
-													item.book?.title ??
-													'HEDGEHOG.INC'}{#if item.broadcastVolumeTitle}
-													· {item.broadcastVolumeTitle}{/if}</span
-											>{:else if item.book?.title}<a
-												href={bookHref(item)}
-												class="hover:text-foreground hover:underline">{item.book.title}</a
-											>{#if item.volume?.title}<span> &bull; </span><a
-													href={volumeHref(item)}
-													class="hover:text-foreground hover:underline">{item.volume.title}</a
-												>{/if}{:else if item.volume?.title}<a
-												href={volumeHref(item)}
-												class="hover:text-foreground hover:underline">{item.volume.title}</a
-											>{/if}
-									</p>
-
-									{#if item.note}
-										<div
-											class="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground/90"
-										>
-											<Quote class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-											<span class="wrap-break-word whitespace-pre-wrap italic">{item.note}</span>
-										</div>
+						{#snippet badges()}
+							<span
+								class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary"
+							>
+								<Clock class="h-3 w-3" />
+								<span>
+									{formatDuration(item.timestampSeconds)}
+									{#if item.endTimestampSeconds}
+										– {formatDuration(item.endTimestampSeconds)}
 									{/if}
-								</div>
+								</span>
+							</span>
+							{#if item.broadcastId}
+								<span
+									class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
+									>{item.broadcastLive
+										? strings.bookmarks.broadcastBadge
+										: strings.bookmarks.replayBadge}</span
+								>
+							{:else}
+								<span
+									class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+									>{strings.bookmarks.chapterBadge}</span
+								>
+							{/if}
+							{#if item.createdAt}
+								<span class="text-xxs text-muted-foreground/70">
+									{formatBookmarkDate(item.createdAt)}
+								</span>
+							{/if}
+							<VersionBadge
+								versionId={item.versionId}
+								hasMultipleVersions={item.hasMultipleVersions}
+								class="text-xxs items-center"
+							/>
+							{#if shared}
+								<span
+									class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
+										? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+										: 'border-border bg-muted text-muted-foreground'}"
+									>{shared.isPublic
+										? strings.bookmarks.linkActiveBadge
+										: strings.bookmarks.linkHiddenBadge}</span
+								>
+							{/if}
+						{/snippet}
+						{#snippet subtitle()}
+							<BookmarkSubtitle
+								broadcastId={item.broadcastId}
+								broadcastBookTitle={item.broadcastBookTitle}
+								broadcastVolumeTitle={item.broadcastVolumeTitle}
+								bookTitle={item.book?.title}
+								volumeTitle={item.volume?.title}
+								bookHref={bookHref(item)}
+								volumeHref={volumeHref(item)}
+							/>
+						{/snippet}
+						{#if item.note}
+							<div
+								class="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground/90"
+							>
+								<Quote class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
+								<span class="wrap-break-word whitespace-pre-wrap italic">{item.note}</span>
 							</div>
-
-							<!-- Actions -->
+						{/if}
+						{#snippet actions()}
 							<div class="flex items-center justify-end gap-2 pt-2 sm:pt-0">
 								<Button
 									size="sm"
@@ -684,8 +582,8 @@
 									<Trash2 class="h-4 w-4" />
 								</Button>
 							</div>
-						</div>
-					</Card.Root>
+						{/snippet}
+					</BookmarkRow>
 				{/each}
 			</div>
 

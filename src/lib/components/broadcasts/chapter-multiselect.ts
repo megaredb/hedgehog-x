@@ -1,5 +1,6 @@
 import {
 	normalizePickerText,
+	volumeSearchText,
 	type PickerBook,
 	type PickerChapter,
 	type PickerVolume
@@ -19,12 +20,6 @@ export interface PickerBookGroup {
 /** Published chapters of a volume that the multi-select dialog may list and toggle. */
 export function selectableVolumeChapters(volume: PickerVolume): PickerChapter[] {
 	return volume.chapters.filter((chapter) => chapter.published !== false);
-}
-
-function volumeSearchText(volume: PickerVolume): string {
-	const parts = [volume.title, volume.displayLabel ?? '', volume.badgeLabel ?? ''];
-	if (volume.volumeNumber != null) parts.push(`том ${volume.volumeNumber}`);
-	return parts.join(' ');
 }
 
 /**

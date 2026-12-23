@@ -91,32 +91,107 @@
 		);
 	}
 
-	async function postData(body: FormData): Promise<boolean> {
+	const ASSETS_API = '/api/admin/broadcast-assets';
+
+	interface AssetMutation {
+		action: string;
+		fields?: Record<string, string>;
+		file?: File;
+	}
+
+	interface AssetPayload {
+		message?: string;
+		queued?: boolean;
+	}
+
+	interface AssetResponse {
+		ok: boolean;
+		payload: AssetPayload | null;
+	}
+
+	async function postAssetFormData(body: FormData): Promise<AssetResponse> {
+		const res = await fetch(ASSETS_API, { method: 'POST', body });
+		const payload = (await res.json().catch(() => null)) as AssetPayload | null;
+		return { ok: res.ok, payload };
+	}
+
+	function buildAssetBody({ action, fields = {}, file }: AssetMutation): FormData {
+		const body = new FormData();
+		body.set('action', action);
+		for (const [key, value] of Object.entries(fields)) body.set(key, value);
+		if (file) body.set('file', file);
+		return body;
+	}
+
+	/** One request cycle: FormData -> fetch -> inline status message -> invalidateAll. */
+	async function runAssetRequest(
+		body: FormData,
+		fallbackError: string,
+		successMessage: string | ((payload: AssetPayload | null) => string) = 'Сохранено'
+	): Promise<boolean> {
 		busy = true;
 		errorMessage = '';
 		okMessage = '';
 		try {
-			const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-			const payload = await res.json().catch(() => null);
-			if (!res.ok) {
-				errorMessage = payload?.message ?? 'Не удалось сохранить';
+			const { ok, payload } = await postAssetFormData(body);
+			if (!ok) {
+				errorMessage = payload?.message ?? fallbackError;
 				return false;
 			}
 			await invalidateAll();
-			okMessage = 'Сохранено';
+			okMessage = typeof successMessage === 'function' ? successMessage(payload) : successMessage;
 			return true;
 		} catch {
-			errorMessage = 'Не удалось сохранить';
+			errorMessage = fallbackError;
 			return false;
 		} finally {
 			busy = false;
 		}
 	}
 
+	function runAssetMutation(
+		mutation: AssetMutation,
+		fallbackError = 'Не удалось сохранить'
+	): Promise<boolean> {
+		return runAssetRequest(buildAssetBody(mutation), fallbackError);
+	}
+
+	/** Sequential batch for multi-file upload/attach flows. */
+	async function runAssetBatch(
+		mutations: AssetMutation[],
+		options: { fallbackError: string; successMessage: (added: number) => string }
+	): Promise<void> {
+		busy = true;
+		okMessage = '';
+		let added = 0;
+		try {
+			for (const mutation of mutations) {
+				const { ok, payload } = await postAssetFormData(buildAssetBody(mutation));
+				if (!ok) {
+					errorMessage = payload?.message ?? options.fallbackError;
+					break;
+				}
+				added += 1;
+			}
+			if (added > 0) {
+				await invalidateAll();
+				okMessage = options.successMessage(added);
+			}
+		} catch {
+			errorMessage = options.fallbackError;
+		} finally {
+			busy = false;
+		}
+	}
+
+	function gifTitleFromFileName(name: string): string {
+		return name.replace(/\.[^.]+$/, '').slice(0, 120) || 'GIF';
+	}
+
 	async function handleForm(event: SubmitEvent, reset = true) {
 		event.preventDefault();
 		const form = event.currentTarget as HTMLFormElement;
-		const ok = await postData(new FormData(form));
+		const ok = await runAssetRequest(new FormData(form), 'Не удалось сохранить');
 		if (ok && reset) form.reset();
 	}
 
@@ -137,26 +212,11 @@
 	}
 
 	async function resumeTelegramImport(packId: string) {
-		busy = true;
-		errorMessage = '';
-		okMessage = '';
-		try {
-			const body = new FormData();
-			body.set('action', 'resumeTelegramStickerPack');
-			body.set('id', packId);
-			const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-			const payload = await res.json().catch(() => null);
-			if (!res.ok) {
-				errorMessage = payload?.message ?? 'Не удалось продолжить импорт';
-				return;
-			}
-			okMessage = payload?.queued === false ? 'Импорт уже выполняется' : 'Импорт продолжается';
-			await invalidateAll();
-		} catch {
-			errorMessage = 'Не удалось продолжить импорт';
-		} finally {
-			busy = false;
-		}
+		await runAssetRequest(
+			buildAssetBody({ action: 'resumeTelegramStickerPack', fields: { id: packId } }),
+			'Не удалось продолжить импорт',
+			(payload) => (payload?.queued === false ? 'Импорт уже выполняется' : 'Импорт продолжается')
+		);
 	}
 
 	function isFileDragEvent(event: DragEvent): boolean {
@@ -221,32 +281,13 @@
 			errorMessage = 'Для стикеров подходят webp/png/jpg, .tgs и .webm';
 		}
 		if (allowed.length === 0) return;
-		busy = true;
-		okMessage = '';
-		let added = 0;
-		try {
-			for (const file of allowed) {
-				const body = new FormData();
-				body.set('action', 'uploadSticker');
-				body.set('packId', pack.id);
-				body.set('file', file);
-				const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok) {
-					errorMessage = payload?.message ?? 'Не удалось загрузить стикер';
-					break;
-				}
-				added += 1;
+		await runAssetBatch(
+			allowed.map((file) => ({ action: 'uploadSticker', fields: { packId: pack.id }, file })),
+			{
+				fallbackError: 'Не удалось загрузить стикер',
+				successMessage: (added) => 'Добавлено стикеров: ' + added
 			}
-			if (added > 0) {
-				await invalidateAll();
-				okMessage = 'Добавлено стикеров: ' + added;
-			}
-		} catch {
-			errorMessage = 'Не удалось загрузить стикер';
-		} finally {
-			busy = false;
-		}
+		);
 	}
 
 	async function uploadGifFiles(files: File[]) {
@@ -257,160 +298,90 @@
 			errorMessage = 'Для GIF подходят mp4/webm';
 		}
 		if (allowed.length === 0) return;
-		busy = true;
-		okMessage = '';
-		let added = 0;
-		try {
-			for (const file of allowed) {
-				const body = new FormData();
-				body.set('action', 'createGif');
-				body.set('packId', pack.id);
-				body.set('title', file.name.replace(/\.[^.]+$/, '').slice(0, 120) || 'GIF');
-				body.set('file', file);
-				const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok) {
-					errorMessage = payload?.message ?? 'Не удалось загрузить GIF';
-					break;
-				}
-				added += 1;
+		await runAssetBatch(
+			allowed.map((file) => ({
+				action: 'createGif',
+				fields: { packId: pack.id, title: gifTitleFromFileName(file.name) },
+				file
+			})),
+			{
+				fallbackError: 'Не удалось загрузить GIF',
+				successMessage: (added) => 'Добавлено GIF: ' + added
 			}
-			if (added > 0) {
-				await invalidateAll();
-				okMessage = 'Добавлено GIF: ' + added;
-			}
-		} catch {
-			errorMessage = 'Не удалось загрузить GIF';
-		} finally {
-			busy = false;
-		}
+		);
 	}
 
 	async function attachStickerFiles(files: MediaLibraryFile[]) {
 		const pack = activeStickerPack;
 		if (!pack || files.length === 0) return;
-		busy = true;
-		okMessage = '';
-		let added = 0;
-		try {
-			for (const file of files) {
-				const body = new FormData();
-				body.set('action', 'attachSticker');
-				body.set('packId', pack.id);
-				body.set('url', file.url);
-				const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok) {
-					errorMessage = payload?.message ?? 'Не удалось добавить стикер из R2';
-					break;
-				}
-				added += 1;
+		await runAssetBatch(
+			files.map((file) => ({
+				action: 'attachSticker',
+				fields: { packId: pack.id, url: file.url }
+			})),
+			{
+				fallbackError: 'Не удалось добавить стикер из R2',
+				successMessage: (added) => 'Добавлено стикеров: ' + added
 			}
-			if (added > 0) {
-				await invalidateAll();
-				okMessage = 'Добавлено стикеров: ' + added;
-			}
-		} catch {
-			errorMessage = 'Не удалось добавить стикер из R2';
-		} finally {
-			busy = false;
-		}
+		);
 	}
 
 	async function attachGifFiles(files: MediaLibraryFile[]) {
 		const pack = activeGifPack;
 		if (!pack || files.length === 0) return;
-		busy = true;
-		okMessage = '';
-		let added = 0;
-		try {
-			for (const file of files) {
-				const body = new FormData();
-				body.set('action', 'attachGif');
-				body.set('packId', pack.id);
-				body.set('title', file.name.replace(/\.[^.]+$/, '').slice(0, 120) || 'GIF');
-				body.set('url', file.url);
-				const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-				const payload = await res.json().catch(() => null);
-				if (!res.ok) {
-					errorMessage = payload?.message ?? 'Не удалось добавить GIF из R2';
-					break;
-				}
-				added += 1;
+		await runAssetBatch(
+			files.map((file) => ({
+				action: 'attachGif',
+				fields: { packId: pack.id, title: gifTitleFromFileName(file.name), url: file.url }
+			})),
+			{
+				fallbackError: 'Не удалось добавить GIF из R2',
+				successMessage: (added) => 'Добавлено GIF: ' + added
 			}
-			if (added > 0) {
-				await invalidateAll();
-				okMessage = 'Добавлено GIF: ' + added;
-			}
-		} catch {
-			errorMessage = 'Не удалось добавить GIF из R2';
-		} finally {
-			busy = false;
-		}
+		);
 	}
 
 	async function addEmoji() {
 		const emoji = emojiInput.trim();
 		if (!emoji) return;
-		const body = new FormData();
-		body.set('action', 'addEmoji');
-		body.set('emoji', emoji);
-		if (await postData(body)) emojiInput = '';
+		if (await runAssetMutation({ action: 'addEmoji', fields: { emoji } })) emojiInput = '';
 	}
 
 	async function removeEmoji(emoji: string) {
-		const body = new FormData();
-		body.set('action', 'removeEmoji');
-		body.set('emoji', emoji);
-		await postData(body);
+		await runAssetMutation({ action: 'removeEmoji', fields: { emoji } });
 	}
 
 	async function toggleStickerPack(pack: BroadcastStickerPack) {
-		const body = new FormData();
-		body.set('action', 'setPackActive');
-		body.set('id', pack.id);
-		body.set('active', String(!pack.isActive));
-		await postData(body);
+		await runAssetMutation({
+			action: 'setPackActive',
+			fields: { id: pack.id, active: String(!pack.isActive) }
+		});
 	}
 
 	async function toggleGifPack(pack: BroadcastGifPack) {
-		const body = new FormData();
-		body.set('action', 'setGifPackActive');
-		body.set('id', pack.id);
-		body.set('active', String(!pack.isActive));
-		await postData(body);
+		await runAssetMutation({
+			action: 'setGifPackActive',
+			fields: { id: pack.id, active: String(!pack.isActive) }
+		});
 	}
 
 	async function toggleSticker(id: string, active: boolean) {
-		const body = new FormData();
-		body.set('action', 'setStickerActive');
-		body.set('id', id);
-		body.set('active', String(active));
-		await postData(body);
+		await runAssetMutation({ action: 'setStickerActive', fields: { id, active: String(active) } });
 	}
 
 	async function toggleGif(id: string, active: boolean) {
-		const body = new FormData();
-		body.set('action', 'setGifActive');
-		body.set('id', id);
-		body.set('active', String(active));
-		await postData(body);
+		await runAssetMutation({ action: 'setGifActive', fields: { id, active: String(active) } });
 	}
 
 	async function setStickerCover(packId: string, stickerId: string) {
-		const body = new FormData();
-		body.set('action', 'setStickerPackCover');
-		body.set('id', packId);
-		body.set('stickerId', stickerId);
-		await postData(body);
+		await runAssetMutation({
+			action: 'setStickerPackCover',
+			fields: { id: packId, stickerId }
+		});
 	}
 
 	async function setGifCover(packId: string, gifId: string) {
-		const body = new FormData();
-		body.set('action', 'setGifPackCover');
-		body.set('id', packId);
-		body.set('gifId', gifId);
-		await postData(body);
+		await runAssetMutation({ action: 'setGifPackCover', fields: { id: packId, gifId } });
 	}
 
 	function askDelete(kind: DeleteKind, id: string, title: string) {
@@ -419,10 +390,10 @@
 
 	async function confirmDelete() {
 		if (!deleteTarget) return;
-		const body = new FormData();
-		body.set('action', DELETE_ACTIONS[deleteTarget.kind]);
-		body.set('id', deleteTarget.id);
-		const ok = await postData(body);
+		const ok = await runAssetMutation({
+			action: DELETE_ACTIONS[deleteTarget.kind],
+			fields: { id: deleteTarget.id }
+		});
 		if (ok) {
 			if (deleteTarget.kind === 'stickerPack' && selectedStickerPackId === deleteTarget.id) {
 				selectedStickerPackId = null;

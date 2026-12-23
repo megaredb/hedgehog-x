@@ -5,36 +5,26 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import {
-		db,
-		type OfflineHistoryEntry,
-		type OfflineChapter,
-		type OfflineVolume,
-		type OfflineBook
-	} from '$lib/client/db';
+	import { db, type OfflineHistoryEntry } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { historyService } from '$lib/client/services/historyService.svelte';
 	import { formatHistoryDayHeading } from '$lib/client/services/historyPolicy';
 	import { progressSync } from '$lib/client/services/progressSync.svelte';
 	import { playChapter } from '$lib/client/services/playChapter';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { PaginationBar } from '$lib/components/ui/pagination';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { Progress } from '$lib/components/ui/progress';
 	import { strings } from '$lib/constants/strings';
 	import { History, Play, Trash2, BookOpen, CheckCircle2, Clock } from '@lucide/svelte';
 	import { formatDuration } from '$lib/utils/time';
+	import { bookmarkCoverAlt } from '$lib/client/bookmarks';
+	import { enrichChapterEntries, type EnrichedHistoryEntry } from '$lib/client/bookmarksEnrichment';
+	import BookmarkRow from '$lib/components/bookmarks/BookmarkRow.svelte';
+	import BookmarkSubtitle from '$lib/components/bookmarks/BookmarkSubtitle.svelte';
+	import VersionBadge from '$lib/components/bookmarks/VersionBadge.svelte';
 
-	interface EnrichedHistoryItem extends OfflineHistoryEntry {
-		chapter?: OfflineChapter;
-		volume?: OfflineVolume;
-		book?: OfflineBook;
-		version?: import('$lib/client/db').OfflineChapterAudioVersion;
-		hasMultipleVersions?: boolean;
-		isLegacy?: boolean;
-	}
+	type EnrichedHistoryItem = EnrichedHistoryEntry & { isLegacy?: boolean };
 
 	const historyQuery = useDexie(
 		async () => {
@@ -71,49 +61,7 @@
 					}));
 			}
 
-			const versionRows = await db.chapterAudioVersions.toArray();
-			const alternativeChapterIds = [
-				...new Set(
-					versionRows
-						.filter((version) => version.versionId !== 'default')
-						.map((version) => version.chapterId)
-				)
-			];
-			const alternativeChapters = await db.chapters.bulkGet(alternativeChapterIds);
-			const alternativeVolumeIds = new Set(
-				alternativeChapters.filter(Boolean).map((chapter) => chapter!.volumeId)
-			);
-			const chapterIds = [...new Set(entries.map((entry) => entry.chapterId))];
-			const chapterRows = await db.chapters.bulkGet(chapterIds);
-			const chapterMap = new Map(
-				chapterRows.filter(Boolean).map((chapter) => [chapter!.id, chapter!])
-			);
-			const volumeIds = [
-				...new Set(chapterRows.filter(Boolean).map((chapter) => chapter!.volumeId))
-			];
-			const volumeRows = await db.volumes.bulkGet(volumeIds);
-			const volumeMap = new Map(volumeRows.filter(Boolean).map((volume) => [volume!.id, volume!]));
-			const bookIds = [...new Set(volumeRows.filter(Boolean).map((volume) => volume!.bookId))];
-			const bookRows = await db.books.bulkGet(bookIds);
-			const bookMap = new Map(bookRows.filter(Boolean).map((book) => [book!.id, book!]));
-			const versionMap = new Map(
-				versionRows.map((version) => [version.chapterId + ':' + version.versionId, version])
-			);
-
-			return entries.map((entry) => {
-				const chapter = chapterMap.get(entry.chapterId);
-				const volume = chapter ? volumeMap.get(chapter.volumeId) : undefined;
-				const book = volume ? bookMap.get(volume.bookId) : undefined;
-				const version = versionMap.get(entry.chapterId + ':' + (entry.versionId ?? 'default'));
-				return {
-					...entry,
-					chapter,
-					volume,
-					book,
-					version,
-					hasMultipleVersions: volume ? alternativeVolumeIds.has(volume.id) : false
-				};
-			});
+			return enrichChapterEntries(entries);
 		},
 		() => [] as EnrichedHistoryItem[]
 	);
@@ -317,162 +265,94 @@
 							{@const isFinished = item.isCompleted || progressPct >= 95}
 							{@const deltaLabel = formatListenedDelta(item.listenedSeconds)}
 
-							<Card.Root
-								class="group overflow-hidden border-border/60 bg-card/60 transition-all duration-200 hover:border-border hover:shadow-md"
+							<BookmarkRow
+								variant="history"
+								href={chapterHref(item)}
+								title={item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback}
+								coverSrc={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
+								blurhash={item.volume?.blurhash || item.book?.blurhash}
+								coverAlt={bookmarkCoverAlt(item)}
+								eager={i < 2}
 							>
-								<div class="flex items-start gap-3.5 p-4 sm:gap-4">
-									{#if item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-										<a href={chapterHref(item)} aria-label="Перейти к главе" class="shrink-0">
-											<BlurhashImage
-												src={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-												blurhash={item.volume?.blurhash || item.book?.blurhash}
-												alt={item.volume?.title || item.chapter?.title
-													? strings.books.coverAlt(item.volume?.title || item.chapter?.title || '')
-													: item.broadcastId
-														? strings.books.coverAltBroadcastFallback
-														: strings.books.coverAltChapterFallback}
-												width={56}
-												height={96}
-												loading={i < 2 ? 'eager' : 'lazy'}
-												class="aspect-[7/10] w-14 rounded-lg shadow-sm sm:w-16"
-											/>
-										</a>
-									{:else}
-										<div
-											class="flex aspect-[7/10] w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:w-16"
+								{#snippet badges()}
+									{#if isFinished}
+										<span
+											class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-500"
 										>
-											<BookOpen class="h-6 w-6" />
-										</div>
+											<CheckCircle2 class="h-3 w-3" />
+											<span>{strings.history.completed}</span>
+										</span>
+									{:else}
+										<span
+											class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+										>
+											<Clock class="h-3 w-3" />
+											<span>{progressPct}%</span>
+										</span>
 									{/if}
 
-									<div class="flex min-w-0 flex-1 flex-col gap-2.5">
-										<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-											<div class="min-w-0 flex-1 space-y-1">
-												<div class="flex flex-wrap items-center gap-2">
-													{#if isFinished}
-														<span
-															class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-500"
-														>
-															<CheckCircle2 class="h-3 w-3" />
-															<span>{strings.history.completed}</span>
-														</span>
-													{:else}
-														<span
-															class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-														>
-															<Clock class="h-3 w-3" />
-															<span>{progressPct}%</span>
-														</span>
-													{/if}
-
-													{#if item.broadcastId}
-														<span
-															class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-															>{item.broadcastLive
-																? strings.broadcasts.statusLiveShort
-																: strings.broadcasts.statusReplayShort}</span
-														>
-													{/if}
-													{#if item.endedAt}
-														<span class="font-mono text-xs text-muted-foreground">
-															{formatSessionTime(item.endedAt)}
-														</span>
-													{/if}
-													{#if deltaLabel}
-														<span
-															title={strings.history.listenedHint}
-															class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-														>
-															{deltaLabel}
-														</span>
-													{/if}
-													{#if (item.versionId ?? 'default') !== 'default' || item.hasMultipleVersions}
-														<span
-															class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {item.versionId ===
-																'default' || !item.versionId
-																? 'border-primary/30 bg-primary/10 text-primary'
-																: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
-															>{item.versionId === 'default' || !item.versionId
-																? 'Новая версия'
-																: 'Старая версия'}</span
-														>
-													{/if}
-												</div>
-
-												<div>
-													<h3 class="truncate text-base font-semibold text-foreground">
-														<a href={chapterHref(item)} class="hover:underline">
-															{item.broadcastTitle ??
-																item.chapter?.title ??
-																strings.player.chapterFallback}
-														</a>
-													</h3>
-													<p class="truncate text-xs text-muted-foreground">
-														{#if item.broadcastId}
-															<span
-																>{item.broadcastBookTitle ??
-																	item.book?.title ??
-																	'HEDGEHOG.INC'}{#if item.broadcastVolumeTitle}
-																	· {item.broadcastVolumeTitle}{/if}</span
-															>
-														{:else if item.book?.title}
-															<a
-																href={bookHref(item)}
-																class="hover:text-foreground hover:underline"
-															>
-																{item.book.title}
-															</a>
-															{#if item.volume?.title}
-																<span> &bull; </span>
-																<a
-																	href={volumeHref(item)}
-																	class="hover:text-foreground hover:underline"
-																>
-																	{item.volume.title}
-																</a>
-															{/if}
-														{:else if item.volume?.title}
-															<a
-																href={volumeHref(item)}
-																class="hover:text-foreground hover:underline"
-															>
-																{item.volume.title}
-															</a>
-														{/if}
-													</p>
-												</div>
-											</div>
-
-											<div class="shrink-0 pt-1 sm:pt-0">
-												<Button
-													size="sm"
-													class="gap-1.5 rounded-xl font-medium"
-													onclick={() => handleResume(item)}
-												>
-													<Play class="h-3.5 w-3.5 fill-current" />
-													<span>{strings.history.resume}</span>
-												</Button>
-											</div>
-										</div>
-
-										<div class="w-full space-y-1 pt-0.5">
-											<Progress
-												value={progressPct}
-												aria-label={strings.history.progressAria(
-													item.broadcastTitle ??
-														item.chapter?.title ??
-														strings.player.chapterFallback
-												)}
-												class="h-1.5 w-full"
-											/>
-											<div class="text-xxs flex w-full justify-between text-muted-foreground">
-												<span>{formatDuration(item.endPositionSeconds)}</span>
-												<span>{formatDuration(duration)}</span>
-											</div>
-										</div>
+									{#if item.broadcastId}
+										<span
+											class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
+											>{item.broadcastLive
+												? strings.broadcasts.statusLiveShort
+												: strings.broadcasts.statusReplayShort}</span
+										>
+									{/if}
+									{#if item.endedAt}
+										<span class="font-mono text-xs text-muted-foreground">
+											{formatSessionTime(item.endedAt)}
+										</span>
+									{/if}
+									{#if deltaLabel}
+										<span
+											title={strings.history.listenedHint}
+											class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+										>
+											{deltaLabel}
+										</span>
+									{/if}
+									<VersionBadge
+										versionId={item.versionId}
+										hasMultipleVersions={item.hasMultipleVersions}
+										class="text-xxs items-center"
+									/>
+								{/snippet}
+								{#snippet subtitle()}
+									<BookmarkSubtitle
+										broadcastId={item.broadcastId}
+										broadcastBookTitle={item.broadcastBookTitle}
+										broadcastVolumeTitle={item.broadcastVolumeTitle}
+										bookTitle={item.book?.title}
+										volumeTitle={item.volume?.title}
+										bookHref={bookHref(item)}
+										volumeHref={volumeHref(item)}
+									/>
+								{/snippet}
+								{#snippet actions()}
+									<Button
+										size="sm"
+										class="gap-1.5 rounded-xl font-medium"
+										onclick={() => handleResume(item)}
+									>
+										<Play class="h-3.5 w-3.5 fill-current" />
+										<span>{strings.history.resume}</span>
+									</Button>
+								{/snippet}
+								<div class="w-full space-y-1 pt-0.5">
+									<Progress
+										value={progressPct}
+										aria-label={strings.history.progressAria(
+											item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback
+										)}
+										class="h-1.5 w-full"
+									/>
+									<div class="text-xxs flex w-full justify-between text-muted-foreground">
+										<span>{formatDuration(item.endPositionSeconds)}</span>
+										<span>{formatDuration(duration)}</span>
 									</div>
 								</div>
-							</Card.Root>
+							</BookmarkRow>
 						{/each}
 					</div>
 				</section>

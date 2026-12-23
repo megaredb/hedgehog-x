@@ -1,9 +1,10 @@
+import { DEFAULT_AUDIO_VERSION, MAX_AUDIO_VERSION_LENGTH } from '$lib/audio-version';
+
 /** Hard upper bound for one broadcast program (keeps payload and DB work bounded). */
 export const MAX_BROADCAST_ITEMS = 100;
 export const MAX_BROADCAST_PLAYLIST_RAW_LENGTH = 64 * 1024;
 
 const MAX_CHAPTER_ID_LENGTH = 128;
-const MAX_VERSION_ID_LENGTH = 64;
 
 /** Wire format of one program entry: hidden `items` JSON and broadcast_items row. */
 export interface BroadcastProgramEntry {
@@ -50,12 +51,12 @@ function normalizeChapterId(value: unknown): string | null {
 	return trimmed;
 }
 
-function normalizeVersionId(value: unknown): string | null {
-	if (value === undefined || value === null) return 'default';
+function normalizePlaylistVersionId(value: unknown): string | null {
+	if (value === undefined || value === null) return DEFAULT_AUDIO_VERSION;
 	if (typeof value !== 'string') return null;
 	const trimmed = value.trim();
-	if (!trimmed) return 'default';
-	if (trimmed.length > MAX_VERSION_ID_LENGTH) return null;
+	if (!trimmed) return DEFAULT_AUDIO_VERSION;
+	if (trimmed.length > MAX_AUDIO_VERSION_LENGTH) return null;
 	return trimmed;
 }
 
@@ -104,7 +105,7 @@ export function parseBroadcastPlaylist(
 				const record = entry as Record<string, unknown>;
 				const chapterId = normalizeChapterId(record.chapterId);
 				if (!chapterId) return { ok: false, error: 'invalid' };
-				const versionId = normalizeVersionId(record.versionId);
+				const versionId = normalizePlaylistVersionId(record.versionId);
 				if (!versionId) return { ok: false, error: 'invalid' };
 				items.push({ chapterId, versionId });
 			}
@@ -114,7 +115,7 @@ export function parseBroadcastPlaylist(
 
 	const chapterId = normalizeChapterId(fallback?.chapterId);
 	if (!chapterId) return { ok: false, error: 'empty' };
-	const versionId = normalizeVersionId(fallback?.versionId);
+	const versionId = normalizePlaylistVersionId(fallback?.versionId);
 	if (!versionId) return { ok: false, error: 'invalid' };
 	return { ok: true, items: [{ chapterId, versionId }] };
 }

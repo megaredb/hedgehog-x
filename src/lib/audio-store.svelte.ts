@@ -7,6 +7,8 @@ import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/
 import { resolveLiveBroadcastResumeOffset } from '$lib/broadcasts/domain';
 import type { LastPlayerState } from '$lib/settings/preferences';
 import { strings } from '$lib/constants/strings';
+import { publishPreferencesPatch } from '$lib/shared/preferencesBridge';
+import { requestBookDetailsSync } from '$lib/shared/bookDetailsBridge';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
@@ -211,9 +213,7 @@ class AudioStore {
 			...(track.volumeId ? { volumeId: track.volumeId } : {}),
 			updatedAt: now
 		};
-		void import('$lib/client/services/preferencesSync').then((mod) =>
-			mod.enqueuePreferencesUpdate({ lastPlayerState }, { tier: force ? 'fast' : 'playback' })
-		);
+		publishPreferencesPatch({ lastPlayerState }, { tier: force ? 'fast' : 'playback' });
 	}
 
 	saveToStorage(syncRemote = false): void {
@@ -242,8 +242,7 @@ class AudioStore {
 		const versionId = normalizeVersionId(state.versionId);
 		let chapter = await db.chapters.get(state.chapterId);
 		if (!chapter && state.bookId) {
-			const { syncService } = await import('$lib/client/services/syncService');
-			await syncService.syncBookDetails(state.bookId).catch(() => {});
+			await requestBookDetailsSync(state.bookId);
 			chapter = await db.chapters.get(state.chapterId);
 		}
 		if (this.currentTrack || !chapter) return;
@@ -691,9 +690,7 @@ class AudioStore {
 		this.volume = params.volume;
 		this.isMuted = params.volume === 0;
 		if (canUseDOM() && Number.isFinite(params.volume)) {
-			void import('$lib/client/services/preferencesSync').then((mod) =>
-				mod.enqueuePreferencesUpdate({ volume: params.volume })
-			);
+			publishPreferencesPatch({ volume: params.volume });
 		}
 	}
 
@@ -715,9 +712,7 @@ class AudioStore {
 				/* ignore */
 			}
 			if (isValidPlaybackRate(rate)) {
-				void import('$lib/client/services/preferencesSync').then((mod) =>
-					mod.enqueuePreferencesUpdate({ playbackRate: rate })
-				);
+				publishPreferencesPatch({ playbackRate: rate });
 			}
 		}
 	}
@@ -731,9 +726,7 @@ class AudioStore {
 				} catch {
 					/* ignore */
 				}
-				void import('$lib/client/services/preferencesSync').then((mod) =>
-					mod.enqueuePreferencesUpdate({ seekStep: step as 5 | 10 | 15 | 30 })
-				);
+				publishPreferencesPatch({ seekStep: step as 5 | 10 | 15 | 30 });
 			}
 		}
 	}
@@ -746,9 +739,7 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
-			void import('$lib/client/services/preferencesSync').then((mod) =>
-				mod.enqueuePreferencesUpdate({ autoAdvance: val })
-			);
+			publishPreferencesPatch({ autoAdvance: val });
 		}
 	}
 
@@ -760,9 +751,7 @@ class AudioStore {
 			} catch {
 				/* ignore */
 			}
-			void import('$lib/client/services/preferencesSync').then((mod) =>
-				mod.enqueuePreferencesUpdate({ wakeLock: val })
-			);
+			publishPreferencesPatch({ wakeLock: val });
 		}
 	}
 

@@ -1,4 +1,5 @@
 import { fail, type Actions } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/form';
 import { requireFullAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
 import {
@@ -26,11 +27,6 @@ import {
 } from '$lib/server/telegram-buttons';
 import { getTelegramMirrorOrigins } from '$lib/server/telegram-notifications';
 import type { PageServerLoad } from './$types';
-
-function text(form: FormData, key: string): string {
-	const value = form.get(key);
-	return typeof value === 'string' ? value.trim() : '';
-}
 
 function validHref(raw: string): string | null {
 	if (raw.length > 1024) return null;

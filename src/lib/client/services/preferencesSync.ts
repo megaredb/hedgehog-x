@@ -25,6 +25,7 @@ import {
 import { setStoredReduceMotion } from '$lib/settings/motion';
 import { syncEngine, type SyncFlushTier } from './syncEngine';
 import { nextMonotonicTimestamp } from './syncQueueCompaction';
+import { setPreferencesPatchSink } from '$lib/shared/preferencesBridge';
 
 const log = createLogger('PreferencesSync');
 const PREF_ACTION = 'UPDATE_PREFERENCES' as const;
@@ -336,6 +337,10 @@ export function createPreferencesSync(
 }
 
 const defaultPreferencesSync = createPreferencesSync();
+
+setPreferencesPatchSink((patch, options) =>
+	defaultPreferencesSync.enqueuePreferencesUpdate(patch, options)
+);
 
 export const enqueuePreferencesUpdate = defaultPreferencesSync.enqueuePreferencesUpdate;
 export const flushPreferencesQueue = defaultPreferencesSync.flushPreferencesQueue;

@@ -27,6 +27,8 @@
 	import { env } from '$env/dynamic/public';
 	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
 	import { resolveUmamiHosts } from '$lib/utils/umami';
+	import { formatCacheBytes, formatEta } from '$lib/utils/format';
+	import { subscribePwaStandalone } from '$lib/client/device';
 	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
 	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
 	import {
@@ -226,19 +228,6 @@
 	const hadControllerWhenLoaded =
 		browser && 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller);
 
-	function formatCacheBytes(bytes: number): string {
-		if (!bytes || bytes <= 0) return strings.layout.bytesZeroMb;
-		if (bytes < 1024 * 1024) return strings.layout.bytesKb(Math.max(1, Math.round(bytes / 1024)));
-		return strings.layout.bytesMb((bytes / 1024 / 1024).toFixed(1));
-	}
-
-	function formatEta(seconds: number): string {
-		if (!seconds || seconds <= 0) return strings.layout.etaLessThanMinute;
-		const minutes = Math.floor(seconds / 60);
-		const rest = seconds % 60;
-		return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
-	}
-
 	let probeInFlight: Promise<void> | null = null;
 	let prevForceOffline: boolean | null = null;
 
@@ -306,26 +295,17 @@
 	});
 
 	onMount(() => {
-		const standalone = window.matchMedia('(display-mode: standalone)');
-		const minimalUi = window.matchMedia('(display-mode: minimal-ui)');
+		const stopStandalone = subscribePwaStandalone((standalone) => {
+			isPwaStandalone = standalone;
+		});
 		const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
-		const syncStandalone = () => {
-			isPwaStandalone =
-				standalone.matches ||
-				minimalUi.matches ||
-				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-		};
 		const syncDarkScheme = () => {
 			systemPrefersDark = darkScheme.matches;
 		};
-		syncStandalone();
 		syncDarkScheme();
-		standalone.addEventListener('change', syncStandalone);
-		minimalUi.addEventListener('change', syncStandalone);
 		darkScheme.addEventListener('change', syncDarkScheme);
 		return () => {
-			standalone.removeEventListener('change', syncStandalone);
-			minimalUi.removeEventListener('change', syncStandalone);
+			stopStandalone();
 			darkScheme.removeEventListener('change', syncDarkScheme);
 		};
 	});

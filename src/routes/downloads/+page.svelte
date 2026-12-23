@@ -6,10 +6,10 @@
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Progress } from '$lib/components/ui/progress';
-	import { Trash2, XCircle, HardDriveDownload, Clock, Radio, MessageCircle } from '@lucide/svelte';
+	import { Trash2, XCircle, HardDriveDownload, Radio } from '@lucide/svelte';
 	import * as Accordion from '$lib/components/ui/accordion';
-	import { Item } from '$lib/components/ui/item';
+	import DownloadVolumeGroup from '$lib/components/downloads/DownloadVolumeGroup.svelte';
+	import DownloadChapterRow from '$lib/components/downloads/DownloadChapterRow.svelte';
 	import { Empty } from '$lib/components/ui/empty';
 	import { PaginationBar } from '$lib/components/ui/pagination';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
@@ -19,8 +19,6 @@
 		fetchBroadcastReplaySnapshot
 	} from '$lib/client/downloads/broadcastReplayService';
 	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
-	import { resolve } from '$app/paths';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
 	import { strings } from '$lib/constants/strings';
@@ -307,20 +305,6 @@
 	}
 </script>
 
-{#snippet replayBadge(download: OfflineDownload, hasChat: boolean)}
-	{@const chapterId = download.baseChapterId ?? download.chapterId}
-	{#if replayChapterIds.has(chapterId)}
-		<span
-			class="ml-2 inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-500"
-			title={hasChat ? strings.downloads.replayWithChatTitle : strings.downloads.replayOfflineTitle}
-		>
-			<Radio class="h-3 w-3" />
-			replay
-			{#if hasChat}<MessageCircle class="h-3 w-3" />{/if}
-		</span>
-	{/if}
-{/snippet}
-
 <svelte:head>
 	<title>{pageTitle(strings.downloads.pageTitle)}</title>
 	<meta name="description" content={strings.downloads.metaDescription} />
@@ -377,128 +361,45 @@
 			{:else}
 				<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
 					{#each activeGroups as group (group.volumeId + ':' + group.versionId)}
-						<Accordion.Item value={`${group.volumeId}:${group.versionId}`}>
-							<div class="flex items-center gap-2 px-4 py-3">
-								<div class="flex min-w-0 flex-1 items-center gap-4">
-									{#if group.volume?.coverUrl}
-										<a
-											href={`/books/${group.volume.bookId}/${group.volume.id}`}
-											aria-label={strings.downloads.goToVolumeAria}
-										>
-											<BlurhashImage
-												src={group.volume.coverUrl}
-												blurhash={group.volume.blurhash}
-												alt={strings.downloads.coverAlt}
-												class="aspect-[7/10] w-10 rounded-md shadow-sm"
-											/>
-										</a>
-									{/if}
-									<div class="min-w-0 flex-1 text-left">
-										<a
-											href={group.volume
-												? resolve(`/books/${group.volume.bookId}/${group.volume.id}`)
-												: '#'}
-											class="block w-fit max-w-full truncate text-base font-semibold text-foreground hover:underline"
-											onclick={(e) => e.stopPropagation()}
-										>
-											{group.volume?.title || strings.downloads.volumeFallback(group.volumeId)}
-										</a>
-										{#if group.book}
-											<a
-												href={`/books/${group.book.id}#volumes`}
-												onclick={(e) => e.stopPropagation()}
-												class="mt-0.5 block w-fit max-w-full truncate text-[11px] text-muted-foreground hover:text-foreground hover:underline"
-											>
-												{group.book.title}
-											</a>
-										{/if}
-										<p class="mt-0.5 text-xs text-muted-foreground">
-											{strings.downloads.inQueueCount(group.items.length)}
-											{#if groupTotalBytes(group.items) > 0}
-												· ~{formatBytes(groupTotalBytes(group.items))}
-											{/if}
-										</p>
-										{#if group.versionId !== 'default' || hasMultipleVersions(group.volumeId)}
-											<span
-												class="mt-1 inline-flex w-fit rounded-md border px-2 py-0.5 text-[11px] font-semibold {group.versionId ===
-												'default'
-													? 'border-primary/30 bg-primary/10 text-primary'
-													: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
-											>
-												{group.versionId === 'default'
-													? strings.books.newVersionLabel
-													: strings.books.oldVersionLabel}
-											</span>
-										{/if}
-									</div>
-								</div>
-								<Accordion.Trigger
-									class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-									title={strings.downloads.showChaptersTitle}
-									aria-label={strings.downloads.showChaptersTitle}
+						{@const totalBytes = groupTotalBytes(group.items)}
+						<DownloadVolumeGroup
+							volumeId={group.volumeId}
+							versionId={group.versionId}
+							volume={group.volume}
+							book={group.book}
+							itemCount={group.items.length}
+							{totalBytes}
+							hasMultipleVersions={hasMultipleVersions(group.volumeId)}
+							variant="active"
+						>
+							{#snippet rows()}
+								{#each group.items as { chapter, download } (download.chapterId)}
+									<DownloadChapterRow
+										volumeId={group.volumeId}
+										bookId={group.book?.id ?? group.volume?.bookId}
+										{chapter}
+										{download}
+										stats={manager.getProgress(download.chapterId)}
+										variant="active"
+										{replayChapterIds}
+										{replayChatChapterIds}
+										{broadcastChatChapterIds}
+										onRemove={() => manager.cancelDownload(download.chapterId)}
+									/>
+								{/each}
+							{/snippet}
+							{#snippet footer()}
+								<Button
+									variant="outline"
+									size="sm"
+									class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+									onclick={() => manager.cancelVolumeVersion(group.volumeId, group.versionId)}
 								>
-									<span class="hidden sm:inline">{strings.downloads.chaptersShort}</span>
-								</Accordion.Trigger>
-							</div>
-							<Accordion.Content class="border-t bg-muted/5 p-3 pt-2">
-								<div class="mt-1 flex flex-col gap-2">
-									{#each group.items as { chapter, download } (download.chapterId)}
-										{@const hasBroadcastChat =
-											broadcastChatChapterIds.has(download.chapterId) ||
-											broadcastChatChapterIds.has(download.baseChapterId ?? '')}
-										<Item
-											class="flex items-center justify-between rounded-lg border bg-background p-3 transition-colors hover:bg-muted/10"
-										>
-											<div class="min-w-0 flex-1 pr-4">
-												<a
-													href={`/books/${group.book?.id ?? group.volume?.bookId}/${group.volumeId}?chapter=${encodeURIComponent(download.baseChapterId ?? chapter.id)}&version=${encodeURIComponent(download.versionId ?? 'default')}`}
-													class="inline-block w-fit max-w-full truncate text-sm font-medium hover:text-primary hover:underline"
-													>{download.title || chapter.title}</a
-												>{@render replayBadge(
-													download,
-													hasBroadcastChat ||
-														replayChatChapterIds.has(download.baseChapterId ?? download.chapterId)
-												)}
-												{#if download.status === 'downloading'}
-													{@const stats = manager.getProgress(download.chapterId)}
-													<div class="mt-1.5 flex items-center gap-3">
-														<Progress value={stats.percentage} class="h-1.5 flex-1" />
-														<span class="w-12 text-right font-mono text-xs text-primary">
-															{stats.percentage}%
-														</span>
-													</div>
-												{:else}
-													<p class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-														<Clock class="h-3.5 w-3.5" />
-														{strings.downloads.inQueueStatus}
-													</p>
-												{/if}
-											</div>
-											<Button
-												variant="ghost"
-												size="icon"
-												class="shrink-0 text-muted-foreground hover:text-destructive"
-												title={strings.downloads.cancelChapterTitle}
-												onclick={() => manager.cancelDownload(download.chapterId)}
-											>
-												<XCircle class="h-4.5 w-4.5" />
-											</Button>
-										</Item>
-									{/each}
-								</div>
-								<div class="mt-3 flex justify-end border-t border-border/50 pt-3">
-									<Button
-										variant="outline"
-										size="sm"
-										class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-										onclick={() => manager.cancelVolumeVersion(group.volumeId, group.versionId)}
-									>
-										<XCircle class="h-4 w-4" />
-										{strings.downloads.cancelVolumeBtn}
-									</Button>
-								</div>
-							</Accordion.Content>
-						</Accordion.Item>
+									<XCircle class="h-4 w-4" />
+									{strings.downloads.cancelVolumeBtn}
+								</Button>
+							{/snippet}
+						</DownloadVolumeGroup>
 					{/each}
 				</Accordion.Root>
 			{/if}
@@ -553,141 +454,62 @@
 		{:else}
 			<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
 				{#each paginatedDownloadedGroups as group (group.volumeId + ':' + group.versionId)}
-					<Accordion.Item value={`${group.volumeId}:${group.versionId}`}>
-						<div class="flex items-center gap-2 px-4 py-3">
-							<div class="flex min-w-0 flex-1 items-center gap-4">
-								{#if group.volume?.coverUrl}
-									<a
-										href={`/books/${group.volume.bookId}/${group.volume.id}`}
-										aria-label={strings.downloads.goToVolumeAria}
-									>
-										<BlurhashImage
-											src={group.volume.coverUrl}
-											blurhash={group.volume.blurhash}
-											alt={strings.downloads.coverAlt}
-											class="aspect-[7/10] w-10 rounded-md shadow-sm"
-										/>
-									</a>
-								{/if}
-								<div class="min-w-0 flex-1 text-left">
-									<a
-										href={group.volume
-											? resolve(`/books/${group.volume.bookId}/${group.volume.id}`)
-											: '#'}
-										class="block w-fit max-w-full truncate text-base font-semibold text-foreground hover:underline"
-										onclick={(e) => e.stopPropagation()}
-									>
-										{group.volume?.title || strings.downloads.volumeFallback(group.volumeId)}
-									</a>
-									{#if group.book}
-										<a
-											href={`/books/${group.book.id}#volumes`}
-											onclick={(e) => e.stopPropagation()}
-											class="mt-0.5 block w-fit max-w-full truncate text-[11px] text-muted-foreground hover:text-foreground hover:underline"
-										>
-											{group.book.title}
-										</a>
-									{/if}
-									<p class="mt-0.5 text-xs font-medium text-green-600">
-										{strings.downloads.availableOffline(group.items.length)}
-										{#if groupTotalBytes(group.items) > 0}
-											<span class="font-normal text-muted-foreground">
-												· {formatBytes(groupTotalBytes(group.items))}
-											</span>
-										{/if}
-									</p>
-									{#if group.versionId !== 'default' || hasMultipleVersions(group.volumeId)}
-										<span
-											class="mt-1 inline-flex w-fit rounded-md border px-2 py-0.5 text-[11px] font-semibold {group.versionId ===
-											'default'
-												? 'border-primary/30 bg-primary/10 text-primary'
-												: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'}"
-										>
-											{group.versionId === 'default'
-												? strings.books.newVersionLabel
-												: strings.books.oldVersionLabel}
-										</span>
-									{/if}
-								</div>
-							</div>
-							<Accordion.Trigger
-								class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-								title={strings.downloads.showChaptersTitle}
-								aria-label={strings.downloads.showChaptersTitle}
-							>
-								<span class="hidden sm:inline">{strings.downloads.chaptersShort}</span>
-							</Accordion.Trigger>
-						</div>
-						<Accordion.Content class="border-t bg-muted/5 p-3 pt-2">
-							<div class="mt-1 flex flex-col gap-2">
-								{#each group.items as { chapter, download } (download.chapterId)}
-									{@const stats = manager.getProgress(download.chapterId)}
-									<Item
-										class="flex items-center justify-between rounded-lg border bg-background p-3 transition-colors hover:bg-muted/10"
-									>
-										{@const hasBroadcastChat =
-											broadcastChatChapterIds.has(download.chapterId) ||
-											broadcastChatChapterIds.has(download.baseChapterId ?? '')}
-										<div class="min-w-0 flex-1 pr-4">
-											<a
-												href={`/books/${group.book?.id ?? group.volume?.bookId}/${group.volumeId}?chapter=${encodeURIComponent(download.baseChapterId ?? chapter.id)}&version=${encodeURIComponent(download.versionId ?? 'default')}`}
-												class="inline-block w-fit max-w-full truncate text-sm font-medium hover:text-primary hover:underline"
-												>{download.title || chapter.title}</a
-											>{@render replayBadge(
-												download,
-												hasBroadcastChat ||
-													replayChatChapterIds.has(download.baseChapterId ?? download.chapterId)
-											)}
-											<p class="mt-1 text-xs text-muted-foreground">
-												{strings.downloads.sizeLabel(
-													stats.totalBytes > 0
-														? formatBytes(stats.totalBytes)
-														: strings.downloads.sizeUnknown
-												)}
-											</p>
-										</div>
-										<Button
-											variant="ghost"
-											size="icon"
-											class="shrink-0 text-muted-foreground hover:text-destructive"
-											title={strings.downloads.deleteChapterTitle}
-											onclick={() =>
-												openDeleteDialog(
-													[{ chapterId: download.chapterId, audioUrl: download.audioUrl }],
-													strings.downloads.deleteSingleTitle,
-													strings.downloads.deleteSingleDesc(download.title || chapter.title)
-												)}
-										>
-											<Trash2 class="h-4.5 w-4.5" />
-										</Button>
-									</Item>
-								{/each}
-							</div>
-							<div class="mt-3 flex justify-end border-t border-border/50 pt-3">
-								<Button
-									variant="outline"
-									size="sm"
-									class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-									onclick={() =>
+					{@const totalBytes = groupTotalBytes(group.items)}
+					<DownloadVolumeGroup
+						volumeId={group.volumeId}
+						versionId={group.versionId}
+						volume={group.volume}
+						book={group.book}
+						itemCount={group.items.length}
+						{totalBytes}
+						hasMultipleVersions={hasMultipleVersions(group.volumeId)}
+						variant="downloaded"
+					>
+						{#snippet rows()}
+							{#each group.items as { chapter, download } (download.chapterId)}
+								<DownloadChapterRow
+									volumeId={group.volumeId}
+									bookId={group.book?.id ?? group.volume?.bookId}
+									{chapter}
+									{download}
+									stats={manager.getProgress(download.chapterId)}
+									variant="downloaded"
+									{replayChapterIds}
+									{replayChatChapterIds}
+									{broadcastChatChapterIds}
+									onRemove={() =>
 										openDeleteDialog(
-											group.items.map(({ download }) => ({
-												chapterId: download.chapterId,
-												audioUrl: download.audioUrl
-											})),
-											strings.downloads.deleteVolumeTitle,
-											strings.downloads.deleteVolumeDesc(
-												group.volume?.title ?? formatVolumeLabel(group.volume)
-											)
+											[{ chapterId: download.chapterId, audioUrl: download.audioUrl }],
+											strings.downloads.deleteSingleTitle,
+											strings.downloads.deleteSingleDesc(download.title || chapter.title)
 										)}
-								>
-									<Trash2 class="h-4 w-4" />
-									{downloadedVersionsForVolume(group.volumeId) > 1
-										? strings.downloads.deleteThisVersionBtn
-										: strings.downloads.deleteVolumeBtn}
-								</Button>
-							</div>
-						</Accordion.Content>
-					</Accordion.Item>
+								/>
+							{/each}
+						{/snippet}
+						{#snippet footer()}
+							<Button
+								variant="outline"
+								size="sm"
+								class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+								onclick={() =>
+									openDeleteDialog(
+										group.items.map(({ download }) => ({
+											chapterId: download.chapterId,
+											audioUrl: download.audioUrl
+										})),
+										strings.downloads.deleteVolumeTitle,
+										strings.downloads.deleteVolumeDesc(
+											group.volume?.title ?? formatVolumeLabel(group.volume)
+										)
+									)}
+							>
+								<Trash2 class="h-4 w-4" />
+								{downloadedVersionsForVolume(group.volumeId) > 1
+									? strings.downloads.deleteThisVersionBtn
+									: strings.downloads.deleteVolumeBtn}
+							</Button>
+						{/snippet}
+					</DownloadVolumeGroup>
 				{/each}
 			</Accordion.Root>
 

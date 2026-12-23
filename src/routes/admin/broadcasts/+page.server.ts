@@ -2,17 +2,13 @@ import { fail } from '@sveltejs/kit';
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
-	books,
 	chapterMoments,
 	broadcastItems,
 	broadcastListeners,
 	broadcastMessages,
 	broadcastReactions,
 	broadcastViews,
-	broadcasts,
-	chapters,
-	chapterAudioVersions,
-	volumes
+	broadcasts
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
@@ -44,75 +40,9 @@ import {
 	publishBroadcast,
 	syncBroadcast
 } from '$lib/server/broadcasts';
+import { loadAdminBroadcastLibrary, loadBroadcastItemSnapshot } from '$lib/server/broadcast-admin';
+import { formBool as bool, formText as text } from '$lib/shared/form';
 import type { Actions, PageServerLoad } from './$types';
-
-function text(form: FormData, key: string, max = 2000): string {
-	return String(form.get(key) ?? '')
-		.trim()
-		.slice(0, max);
-}
-
-function bool(form: FormData, key: string, fallback = false): boolean {
-	const value = form.get(key);
-	return value == null ? fallback : String(value) === 'true' || String(value) === 'on';
-}
-
-interface BroadcastItemSnapshotValues {
-	chapterId: string;
-	title: string;
-	chapterNumber: number;
-	volumeId: string;
-	volumeTitle: string;
-	bookId: string;
-	bookTitle: string;
-	audioUrl: string;
-	durationSeconds: number;
-}
-
-/** Loads the chapter snapshot stored in broadcast_items for the admin single-chapter editor. */
-async function loadBroadcastItemSnapshot(
-	chapterId: string,
-	versionId: string
-): Promise<BroadcastItemSnapshotValues | null> {
-	const [row] = await db
-		.select({
-			chapterId: chapters.id,
-			title: chapters.title,
-			chapterNumber: chapters.chapterNumber,
-			volumeId: volumes.id,
-			volumeTitle: volumes.title,
-			bookId: books.id,
-			bookTitle: books.title,
-			chapterAudioUrl: chapters.audioUrl,
-			chapterDurationSeconds: chapters.durationSeconds,
-			versionAudioUrl: chapterAudioVersions.audioUrl,
-			versionDurationSeconds: chapterAudioVersions.durationSeconds
-		})
-		.from(chapters)
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
-		.leftJoin(
-			chapterAudioVersions,
-			and(
-				eq(chapterAudioVersions.chapterId, chapters.id),
-				eq(chapterAudioVersions.versionId, versionId)
-			)
-		)
-		.where(eq(chapters.id, chapterId))
-		.limit(1);
-	if (!row) return null;
-	return {
-		chapterId: row.chapterId,
-		title: row.title,
-		chapterNumber: row.chapterNumber,
-		volumeId: row.volumeId,
-		volumeTitle: row.volumeTitle,
-		bookId: row.bookId,
-		bookTitle: row.bookTitle,
-		audioUrl: row.versionAudioUrl ?? row.chapterAudioUrl,
-		durationSeconds: row.versionDurationSeconds ?? row.chapterDurationSeconds
-	};
-}
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
@@ -320,49 +250,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		};
 	});
 
-	// The admin picker shares the community picker's book → volume → chapter
-	// cascade. Unlike the community page it also lists unpublished chapters
-	// (suffixed in the UI) and has no audio versions to choose from.
-	const [bookRows, volumeRows, chapterRows] = await Promise.all([
-		db
-			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
-			.from(books)
-			.orderBy(asc(books.sortOrder), asc(books.title)),
-		db
-			.select({
-				id: volumes.id,
-				bookId: volumes.bookId,
-				title: volumes.title,
-				volumeNumber: volumes.volumeNumber,
-				coverUrl: volumes.coverUrl,
-				displayLabel: volumes.displayLabel,
-				badgeLabel: volumes.badgeLabel
-			})
-			.from(volumes)
-			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
-		db
-			.select({
-				id: chapters.id,
-				volumeId: chapters.volumeId,
-				title: chapters.title,
-				chapterNumber: chapters.chapterNumber,
-				durationSeconds: chapters.durationSeconds,
-				published: chapters.published
-			})
-			.from(chapters)
-			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
-	]);
-	const library = bookRows.map((book) => ({
-		...book,
-		volumes: volumeRows
-			.filter((volume) => volume.bookId === book.id)
-			.map((volume) => ({
-				...volume,
-				chapters: chapterRows
-					.filter((chapter) => chapter.volumeId === volume.id)
-					.map((chapter) => ({ ...chapter, versions: [] }))
-			}))
-	}));
+	// Admin picker: drafts stay listed and unpublished chapters are suffixed in the UI.
+	const library = await loadAdminBroadcastLibrary({
+		includeUnpublished: true,
+		includePublishedFlag: true
+	});
 
 	return {
 		featureSettings,

@@ -1,5 +1,9 @@
 import strings from '$lib/constants/strings';
 import { decimalHours } from '$lib/utils/format';
+import {
+	MAX_AUDIO_VERSION_LENGTH as MAX_VERSION_ID_LENGTH,
+	normalizeVersionId
+} from '$lib/audio-version';
 import { normalizeListenSegments, type ListeningSegment } from './most-replayed';
 
 /**
@@ -54,15 +58,6 @@ function hashPart(value: string): string {
 		hash = Math.imul(hash, 0x01000193);
 	}
 	return (hash >>> 0).toString(36).padStart(7, '0');
-}
-
-const MAX_VERSION_ID_LENGTH = 64;
-
-function normalizeVersionId(versionId: string | null | undefined): string {
-	if (typeof versionId !== 'string') return 'default';
-	const trimmed = versionId.trim();
-	if (!trimmed) return 'default';
-	return trimmed.slice(0, MAX_VERSION_ID_LENGTH);
 }
 
 /**

@@ -1,4 +1,3 @@
-import { redirect } from '@sveltejs/kit';
 import { env as publicEnv } from '$env/dynamic/public';
 import { env as privateEnv } from '$env/dynamic/private';
 import { db } from '$lib/server/db';
@@ -16,43 +15,11 @@ import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } fro
 import { formatListeningDuration, padDailyBreakdown } from '$lib/analytics/stats';
 import { decimalHours } from '$lib/utils/format';
 import { getRevenueSummary } from '$lib/server/subscriptions/reports';
-import { isAdminRole } from '$lib/server/admin';
 import { resolveUmamiHosts } from '$lib/utils/umami';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, request, url }) => {
-	if (!locals.user) {
-		throw redirect(303, '/auth?from=/admin/analytics');
-	}
-
-	if (!isAdminRole(locals.user.role)) {
-		return {
-			notAdmin: true,
-			summary: {
-				totalHours: 0,
-				totalSeconds: 0,
-				totalSessions: 0,
-				uniqueListeners: 0,
-				likes: 0,
-				formattedTotalTime: formatListeningDuration(0).formatted
-			},
-			dailyBreakdown: [],
-			revenue: {
-				totalRub: 0,
-				donationsCount: 0,
-				donors: 0,
-				lastDonationAt: null,
-				last30Rub: 0,
-				last30Count: 0,
-				recent: []
-			},
-			topBooks: [],
-			topChapters: [],
-			recentSessions: [],
-			isUmamiConfigured: false,
-			umamiHost: ''
-		};
-	}
+export const load: PageServerLoad = async ({ parent, request, url }) => {
+	await parent();
 
 	const excludedAuthorIds = (
 		await db
@@ -253,7 +220,6 @@ export const load: PageServerLoad = async ({ locals, request, url }) => {
 	});
 
 	return {
-		notAdmin: false,
 		summary: {
 			totalHours,
 			totalSeconds,

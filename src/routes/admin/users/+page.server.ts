@@ -45,21 +45,12 @@ import {
 } from '$lib/server/subscriptions/entitlement';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
 import { publicSubscriptionConfig } from '$lib/server/subscriptions/config';
-import {
-	getSubscriptionPricePerDay,
-	setSubscriptionPrice,
-	PriceChangeError
-} from '$lib/server/subscriptions/pricing';
+import { getSubscriptionPricePerDay } from '$lib/server/subscriptions/pricing';
 import { getDonationSummaries } from '$lib/server/subscriptions/reports';
-import {
-	AUTO_GRANT_MAX_DAYS,
-	AUTO_GRANT_MIN_DAYS,
-	getNewUserGrantSettings,
-	saveNewUserGrantSettings
-} from '$lib/server/subscriptions/new-user';
+import { getNewUserGrantSettings } from '$lib/server/subscriptions/new-user';
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
-import { normalizeTimecodeAccess } from '$lib/moments/access';
+import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
 import { getPresenceSummary, getRegisteredPresence } from '$lib/server/presence';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
 import {
@@ -108,8 +99,8 @@ function buildIdentity(userId: string, accounts: AccountIdentity[]): UserIdentit
 	};
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
-	requireFullAdmin(locals);
+export const load: PageServerLoad = async ({ parent, url }) => {
+	const { user: adminUser } = await parent();
 
 	const onlineOnly = url.searchParams.get('online') === '1';
 	const onlineSummary = getPresenceSummary();
@@ -426,8 +417,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		onlineUsers,
 		providers,
 		filters: { q, role, provider, sort, subscription: subscriptionFilter, online: onlineOnly },
-		currentUserId: locals.user?.id ?? '',
-		currentUserRole: locals.user?.role ?? 'user',
+		currentUserId: adminUser.id,
+		currentUserRole: adminUser.role ?? 'user',
 		subscriptionCounts: { active, boosty, expiring, lifetime, blocked },
 		subscriptionConfig: publicSubscriptionConfig(),
 		subscriptionPrice,
@@ -578,38 +569,13 @@ export const actions: Actions = {
 	setTimecodeAccess: async ({ request, locals }) => {
 		requireFullAdmin(locals);
 		const form = await request.formData();
-		const id = parseUserId(form.get('userId'));
-		const access = normalizeTimecodeAccess(form.get('timecodeAccess'));
-		if (!id) return fail(400, { error: 'Не указан пользователь' });
-		if (!(await assertUserExists(id))) return fail(404, { error: 'Пользователь не найден' });
-		await db.update(user).set({ timecodeAccess: access }).where(eq(user.id, id));
-		await sendSystemNotificationToUser({
-			userId: id,
-			title:
-				access === 'whitelist'
-					? 'Вам открыт доступ к предложению таймкодов'
-					: access === 'blacklist'
-						? 'Доступ к предложению таймкодов ограничен'
-						: 'Доступ к предложению таймкодов изменён',
-			body:
-				access === 'whitelist'
-					? 'Теперь вы можете предлагать таймкоды и моменты.'
-					: access === 'blacklist'
-						? 'Отправка предложений таймкодов ограничена администратором.'
-						: 'Применены стандартные правила доступа к предложению таймкодов.',
-			href: '/profile/moments'
+		const result = await setUserTimecodeAccess({
+			userId: String(form.get('userId') ?? ''),
+			timecodeAccess: form.get('timecodeAccess')
 		});
-		return {
-			success: true,
-			message:
-				access === 'whitelist'
-					? 'Пользователь добавлен в белый список таймкодов'
-					: access === 'blacklist'
-						? 'Пользователь добавлен в чёрный список таймкодов'
-						: 'Доступ к таймкодам сброшен на обычный'
-		};
+		if (!result.ok) return fail(result.status, { error: result.error });
+		return { success: true, message: result.message };
 	},
-
 	setAuthor: async ({ request, locals }) => {
 		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
@@ -684,30 +650,6 @@ export const actions: Actions = {
 			success: true,
 			message: include ? 'Автор включён в статистику' : 'Автор исключён из статистики',
 			userId
-		};
-	},
-
-	setNewUserGrant: async ({ request, locals }) => {
-		const admin = requireFullAdmin(locals);
-		const form = await request.formData();
-		const enabled = String(form.get('enabled') ?? '') === 'true';
-		const days = Math.floor(Number(form.get('days') ?? 0));
-		if (!Number.isFinite(days) || days < AUTO_GRANT_MIN_DAYS || days > AUTO_GRANT_MAX_DAYS) {
-			return fail(400, {
-				error: `Количество дней должно быть от ${AUTO_GRANT_MIN_DAYS} до ${AUTO_GRANT_MAX_DAYS}`
-			});
-		}
-		const saved = await saveNewUserGrantSettings({
-			enabled,
-			days,
-			adminUserId: admin.id
-		});
-		return {
-			success: true,
-			message: saved.enabled
-				? `Новым пользователям будет выдаваться ${saved.days} ${pluralDays(saved.days)}`
-				: 'Автоматическая выдача подписки отключена',
-			newUserGrant: saved
 		};
 	},
 
@@ -1007,29 +949,5 @@ export const actions: Actions = {
 			href: '/subscription'
 		});
 		return { success: true, message, userId };
-	},
-
-	setPrice: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
-		const form = await request.formData();
-		const newPrice = Number(form.get('newPrice') ?? 0);
-		const scope = String(form.get('scope') ?? 'new') === 'all' ? 'all' : 'new';
-		try {
-			const result = await setSubscriptionPrice({
-				newPrice,
-				scope,
-				adminUserId: admin.id
-			});
-			const scopeText = result.scope === 'all' ? 'с пересчётом остатка' : 'только для новых';
-			return {
-				success: true,
-				message: `Цена дня: ${result.oldPrice} → ${result.newPrice} ₽ (${scopeText}). Пересчитано: ${result.repricedCount}, уведомлено: ${result.noticedCount}.`
-			};
-		} catch (error) {
-			if (error instanceof PriceChangeError) return fail(400, { error: error.message });
-			throw error;
-		}
 	}
 };

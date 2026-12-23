@@ -33,6 +33,58 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
+ * Byte size for storage estimates: 0 МБ for empty, whole КБ, two decimals for МБ/ГБ/ТБ.
+ * Kept separate from formatBytes so the settings UI copy stays unchanged.
+ */
+export function formatStorageBytes(bytes: number | null | undefined): string {
+	if (bytes === null || bytes === undefined || isNaN(bytes) || bytes <= 0) {
+		return strings.helpers.zeroMb;
+	}
+	const units = strings.helpers.byteUnitsExtended;
+	let value = bytes;
+	let unitIndex = 0;
+	while (value >= 1024 && unitIndex < units.length - 1) {
+		value /= 1024;
+		unitIndex++;
+	}
+	const decimals = unitIndex === 0 ? 0 : unitIndex === 1 ? 0 : 2;
+	return `${value.toFixed(decimals)} ${units[unitIndex]}`;
+}
+
+/** Byte size for offline cache progress: 0 МБ, whole КБ, one-decimal МБ. */
+export function formatCacheBytes(bytes: number): string {
+	if (!bytes || bytes <= 0) return strings.layout.bytesZeroMb;
+	if (bytes < 1024 * 1024) return strings.layout.bytesKb(Math.max(1, Math.round(bytes / 1024)));
+	return strings.layout.bytesMb((bytes / 1024 / 1024).toFixed(1));
+}
+
+/** Estimated remaining time for offline cache progress. */
+export function formatEta(seconds: number): string {
+	if (!seconds || seconds <= 0) return strings.layout.etaLessThanMinute;
+	const minutes = Math.floor(seconds / 60);
+	const rest = seconds % 60;
+	return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
+}
+
+/**
+ * Russian word duration for broadcast programs: «45 сек», «12 мин», «1 ч 5 мин».
+ * When `includeSeconds` is false, sub-minute durations render as «0 мин».
+ */
+export function formatBroadcastDuration(
+	seconds: number,
+	options: { includeSeconds?: boolean } = {}
+): string {
+	const safe = Math.max(0, Math.floor(seconds));
+	if ((options.includeSeconds ?? true) && safe < 60)
+		return strings.broadcasts.durationSecShort(safe);
+	const hours = Math.floor(safe / 3600);
+	const minutes = Math.floor((safe % 3600) / 60);
+	return hours > 0
+		? strings.broadcasts.durationHoursMinutes(hours, minutes)
+		: strings.broadcasts.durationMinutes(minutes);
+}
+
+/**
  * Formats a volume's short label: uses explicit `displayLabel` for non-numbered
  * volumes/extras (e.g. "Спецвыпуск", "Том 2.5") or falls back to `Том N`.
  */

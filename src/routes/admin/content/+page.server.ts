@@ -1,4 +1,5 @@
 import { db } from '$lib/server/db';
+import { formText as text } from '$lib/shared/form';
 import { isUniqueViolation } from '$lib/server/db/errors';
 import {
 	DEFAULT_UPLOAD_SETTINGS,
@@ -865,10 +866,6 @@ function parseInteger(value: FormDataEntryValue | null): number {
 function parseNumber(value: FormDataEntryValue | null): number {
 	const raw = String(value ?? '').trim();
 	return raw ? Number.parseFloat(raw) : Number.NaN;
-}
-
-function text(form: FormData, key: string): string {
-	return String(form.get(key) ?? '').trim();
 }
 
 function positionPercent(form: FormData, key: string): number | null {

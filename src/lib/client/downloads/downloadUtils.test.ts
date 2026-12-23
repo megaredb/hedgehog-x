@@ -13,6 +13,7 @@ test('parseContentLength accepts only positive integers', () => {
 	assert.equal(parseContentLength('1024'), 1024);
 	assert.equal(parseContentLength(null), 0);
 	assert.equal(parseContentLength(''), 0);
+	assert.equal(parseContentLength('0'), 0);
 	assert.equal(parseContentLength('-5'), 0);
 	assert.equal(parseContentLength('garbage'), 0);
 });

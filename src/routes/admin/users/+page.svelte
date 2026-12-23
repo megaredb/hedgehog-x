@@ -48,6 +48,7 @@
 	import { untrack } from 'svelte';
 	import { computeManualExpiry, daysFromAmount, pluralDays } from '$lib/subscriptions/domain';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/utils/time';
 	import { resolveUserAvatarSrc } from '$lib/user-avatar';
 	import type { PresenceAdminResponse, PresenceTrackKind, PresenceUserState } from '$lib/presence';
 	import type { PageData, ActionData } from './$types';
@@ -169,37 +170,11 @@
 	);
 	const grantBlocked = $derived(Boolean(grantUser?.subscription?.blocked));
 
-	function formatDate(value: Date | string | null | undefined): string {
-		if (!value) return '—';
-		const date = value instanceof Date ? value : new Date(value);
-		if (Number.isNaN(date.getTime())) return '—';
-		return date
-			.toLocaleDateString('ru-RU', {
-				day: 'numeric',
-				month: 'long',
-				year: 'numeric',
-				timeZone: 'Europe/Moscow'
-			})
-			.replace(/\s*г\.$/, '');
-	}
-
 	function formatMoney(value: number): string {
 		return Number(value || 0).toLocaleString('ru-RU');
 	}
-
-	function formatDateTime(value: Date | string | null | undefined): string {
-		if (!value) return '—';
-		const date = value instanceof Date ? value : new Date(value);
-		if (Number.isNaN(date.getTime())) return '—';
-		return date.toLocaleString('ru-RU', {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
-		});
-	}
+	const formatDate = formatMoscowDateLong;
+	const formatDateTime = formatMoscowDateTime;
 
 	function submitFilters(event: Event) {
 		const target = event.currentTarget as HTMLInputElement | HTMLSelectElement;

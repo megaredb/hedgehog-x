@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { pluralRu } from '$lib/utils/plural';
+	import { formatBroadcastDuration as formatDuration } from '$lib/utils/format';
 	import {
 		MAX_BROADCAST_ITEMS,
 		resolveBroadcastPlaylist,
@@ -58,16 +59,6 @@
 		}
 		return map;
 	});
-
-	function formatDuration(seconds: number): string {
-		const safe = Math.max(0, Math.floor(seconds));
-		if (safe < 60) return strings.broadcasts.durationSecShort(safe);
-		const hours = Math.floor(safe / 3600);
-		const minutes = Math.floor((safe % 3600) / 60);
-		return hours > 0
-			? strings.broadcasts.durationHoursMinutes(hours, minutes)
-			: strings.broadcasts.durationMinutes(minutes);
-	}
 
 	function rowLabel(row: BroadcastPlaylistResolvedRow): string {
 		const title = row.title || strings.broadcasts.programUnknownChapter;

@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
 	import { pluralRu } from '$lib/utils/plural';
+	import { formatBroadcastDuration as formatDuration } from '$lib/utils/format';
 	import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
 	import type { PickerBook, PickerChapter, PickerVolume } from './chapter-picker-search';
 	import {
@@ -82,16 +83,6 @@
 
 	function formatVolumeCount(count: number): string {
 		return `${count} ${pluralRu(count, ...strings.broadcasts.programVolumeForms)}`;
-	}
-
-	function formatDuration(seconds: number): string {
-		const safe = Math.max(0, Math.floor(seconds));
-		if (safe < 60) return strings.broadcasts.durationSecShort(safe);
-		const hours = Math.floor(safe / 3600);
-		const minutes = Math.floor((safe % 3600) / 60);
-		return hours > 0
-			? strings.broadcasts.durationHoursMinutes(hours, minutes)
-			: strings.broadcasts.durationMinutes(minutes);
 	}
 
 	function volumeLabel(volume: PickerVolume): string {

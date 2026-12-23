@@ -44,6 +44,8 @@
 	} from '@lucide/svelte';
 	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
 	import { formatRelativeTime } from '$lib/utils/time';
+	import { formatCacheBytes, formatEta } from '$lib/utils/format';
+	import { subscribePwaStandalone } from '$lib/client/device';
 	import {
 		SEEK_STEPS,
 		PLAYBACK_RATES,
@@ -211,19 +213,6 @@
 	// ── Feedback toast ───────────────────────────────────────────────────────
 	let toastMessage = $state<string | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-	function formatOfflineEta(seconds: number): string {
-		if (!seconds || seconds <= 0) return strings.layout.etaLessThanMinute;
-		const minutes = Math.floor(seconds / 60);
-		const rest = seconds % 60;
-		return minutes > 0 ? strings.layout.etaMinutes(minutes, rest) : strings.layout.etaSeconds(rest);
-	}
-
-	function formatOfflineBytes(bytes: number): string {
-		if (!bytes || bytes <= 0) return strings.layout.bytesZeroMb;
-		if (bytes < 1024 * 1024) return strings.layout.bytesKb(Math.max(1, Math.round(bytes / 1024)));
-		return strings.layout.bytesMb((bytes / 1024 / 1024).toFixed(1));
-	}
 
 	function showToast(msg: string) {
 		toastMessage = msg;
@@ -491,21 +480,9 @@
 
 	onMount(() => {
 		forceOffline.init();
-		const standalone = window.matchMedia('(display-mode: standalone)');
-		const minimalUi = window.matchMedia('(display-mode: minimal-ui)');
-		const syncStandalone = () => {
-			isPwaStandalone =
-				standalone.matches ||
-				minimalUi.matches ||
-				(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-		};
-		syncStandalone();
-		standalone.addEventListener('change', syncStandalone);
-		minimalUi.addEventListener('change', syncStandalone);
-		return () => {
-			standalone.removeEventListener('change', syncStandalone);
-			minimalUi.removeEventListener('change', syncStandalone);
-		};
+		return subscribePwaStandalone((standalone) => {
+			isPwaStandalone = standalone;
+		});
 	});
 
 	function syncControlsFromStore() {
@@ -988,13 +965,13 @@
 							>
 							{#if offlinePages.state.bytesTotal > 0}
 								<span
-									>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
+									>{formatCacheBytes(offlinePages.state.bytesDone)} / {formatCacheBytes(
 										offlinePages.state.bytesTotal
 									)}</span
 								>
 								<span
 									>{strings.settings.pwaWarmRemaining(
-										formatOfflineEta(offlinePages.state.etaSeconds)
+										formatEta(offlinePages.state.etaSeconds)
 									)}</span
 								>
 							{/if}

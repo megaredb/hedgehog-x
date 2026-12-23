@@ -1,10 +1,11 @@
 import { fail, type Actions } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/form';
 import { asc, eq, inArray, max } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { sitePages, translators } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import type { SiteSocialLink } from '$lib/types/site';
-import { isAdminRole, requireAdmin } from '$lib/server/admin';
+import { requireAdmin } from '$lib/server/admin';
 import {
 	loadFeatureSettings,
 	normalizeDonorsLimit,
@@ -22,8 +23,8 @@ import {
 } from '$lib/server/site-content';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	requireAdmin(locals);
+export const load: PageServerLoad = async ({ parent }) => {
+	await parent();
 	const [pages, translatorRows, featureSettings, adSettings] = await Promise.all([
 		loadSitePages(),
 		loadTranslators(),
@@ -34,16 +35,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		pages,
 		translators: translatorRows,
 		featureSettings,
-		adSettings,
-		isFullAdmin: isAdminRole(locals.user?.role)
+		adSettings
 	};
 };
-
-function text(form: FormData, key: string, maxLength = 5000): string {
-	return String(form.get(key) ?? '')
-		.trim()
-		.slice(0, maxLength);
-}
 
 function linksFromForm(form: FormData): SiteSocialLink[] {
 	try {

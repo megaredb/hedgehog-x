@@ -3,16 +3,16 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { appErrorLogs } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { isAdminRole, requireAdmin } from '$lib/server/admin';
+import { requireAdmin } from '$lib/server/admin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { deleteErrorLog, parseErrorLogId, resolveErrorLog } from '$lib/server/admin-error-logs';
 import type { PageServerLoad } from './$types';
 
 const UNAVAILABLE_PREVIEW_LIMIT = 20;
 
-export const load: PageServerLoad = async ({ locals }) => {
-	const admin = requireAdmin(locals);
-	const fullAdmin = isAdminRole(admin.role);
+export const load: PageServerLoad = async ({ parent }) => {
+	await parent();
 
 	const mediaOpenWhere = and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'media'));
 
@@ -42,7 +42,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	return {
-		isFullAdmin: fullAdmin,
 		hasR2: Boolean(getS3Client()),
 		deleteAllowed: getS3Client() ? isR2DeleteAllowed() : true,
 		unavailableMediaCount: Number(unavailableCountRow?.count ?? 0),
@@ -56,23 +55,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	resolveUnavailable: async ({ request, locals }) => {
 		requireAdmin(locals);
-		const form = await request.formData();
-		const id = String(form.get('id') ?? '').trim();
+		const id = parseErrorLogId(await request.formData());
 		if (!id) return fail(400, { error: 'Не указан идентификатор записи' });
-		await db
-			.update(appErrorLogs)
-			.set({ resolvedAt: new Date() })
-			.where(and(eq(appErrorLogs.id, id), eq(appErrorLogs.source, 'media')));
+		await resolveErrorLog(id, 'media');
 		return { success: true, message: 'Запись отмечена как решённая' };
 	},
 	deleteUnavailable: async ({ request, locals }) => {
 		requireAdmin(locals);
-		const form = await request.formData();
-		const id = String(form.get('id') ?? '').trim();
+		const id = parseErrorLogId(await request.formData());
 		if (!id) return fail(400, { error: 'Не указан идентификатор записи' });
-		await db
-			.delete(appErrorLogs)
-			.where(and(eq(appErrorLogs.id, id), eq(appErrorLogs.source, 'media')));
+		await deleteErrorLog(id, 'media');
 		return { success: true, message: 'Запись удалена' };
 	}
 };

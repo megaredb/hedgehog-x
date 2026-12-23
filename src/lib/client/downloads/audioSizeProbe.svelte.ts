@@ -1,16 +1,11 @@
 import { browser } from '$app/environment';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { getMediaUrlCandidates } from '$lib/utils/mirror';
+import { parseContentLength } from './downloadUtils';
 
 const probedSizes = new SvelteMap<string, number>();
 const inFlight = new SvelteMap<string, Promise<number | null>>();
 const failedUrls = new SvelteSet<string>();
-
-function parseContentLength(header: string | null): number | null {
-	if (!header) return null;
-	const parsed = Number.parseInt(header, 10);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
 
 export function getProbedAudioSize(url: string | null | undefined): number {
 	if (!url) return 0;

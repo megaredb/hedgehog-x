@@ -15,6 +15,8 @@ import {
 } from '$lib/constants/settings';
 import { parseSeekStep, parsePlaybackRate, parseAutoAdvance } from '$lib/settings/values';
 import type { SeekStep, PlaybackRate } from '$lib/settings/values';
+import { formatStorageBytes } from '$lib/utils/format';
+export { formatStorageBytes as formatBytes };
 export { SEEK_STEP_STORAGE_KEY, AUTO_ADVANCE_STORAGE_KEY, PLAYBACK_RATE_STORAGE_KEY };
 
 export {
@@ -87,27 +89,6 @@ export function setStoredAutoAdvance(val: boolean): void {
 	}
 }
 
-/**
- * Formats a byte count into a human-readable Russian string (Б, КБ, МБ, ГБ).
- */
-export function formatBytes(bytes: number | null | undefined): string {
-	if (bytes === null || bytes === undefined || isNaN(bytes) || bytes <= 0) {
-		return strings.helpers.zeroMb;
-	}
-	const units = strings.helpers.byteUnitsExtended;
-	let value = bytes;
-	let unitIndex = 0;
-
-	while (value >= 1024 && unitIndex < units.length - 1) {
-		value /= 1024;
-		unitIndex++;
-	}
-
-	// For bytes, integer only; for others show 1 or 2 decimals
-	const decimals = unitIndex === 0 ? 0 : unitIndex === 1 ? 0 : 2;
-	return `${value.toFixed(decimals)} ${units[unitIndex]}`;
-}
-
 export interface StorageEstimateInfo {
 	usage: number;
 	quota: number;
@@ -127,8 +108,8 @@ export function formatStorageEstimate(
 		validQuota > 0 ? Math.min(100, Math.max(0, (validUsage / validQuota) * 100)) : 0;
 
 	return {
-		usedFormatted: formatBytes(validUsage),
-		quotaFormatted: formatBytes(validQuota),
+		usedFormatted: formatStorageBytes(validUsage),
+		quotaFormatted: formatStorageBytes(validQuota),
 		percentage: Math.round(percentage * 10) / 10
 	};
 }

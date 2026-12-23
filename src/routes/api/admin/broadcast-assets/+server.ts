@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/form';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	loadBroadcastChatAssets,
@@ -36,11 +37,6 @@ import {
 } from '$lib/server/storage/r2';
 import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import type { RequestHandler } from './$types';
-
-function text(form: FormData, key: string): string {
-	const value = form.get(key);
-	return typeof value === 'string' ? value.trim() : '';
-}
 
 function activeFlag(form: FormData): boolean | null {
 	const value = text(form, 'active');

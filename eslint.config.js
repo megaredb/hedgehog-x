@@ -77,5 +77,85 @@ export default defineConfig(
 		rules: {
 			'svelte/button-has-type': 'error'
 		}
+	},
+	{
+		// FSD-05: UI preference producers must not import the sync services that
+		// apply remote preferences back into them. Publish patches through
+		// $lib/shared/preferencesBridge and request book refresh through
+		// $lib/shared/bookDetailsBridge so the module graph stays acyclic.
+		files: ['src/lib/theme.svelte.ts', 'src/lib/audio-store.svelte.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'$lib/client/services/preferencesSync',
+								'$lib/client/services/preferencesSync.*',
+								'**/preferencesSync',
+								'**/preferencesSync.*'
+							],
+							message:
+								'FSD-05: publish preference patches via $lib/shared/preferencesBridge instead of importing preferencesSync.'
+						},
+						{
+							group: [
+								'$lib/client/services/syncService',
+								'$lib/client/services/syncService.*',
+								'**/syncService',
+								'**/syncService.*'
+							],
+							message:
+								'FSD-05: request book sync via $lib/shared/bookDetailsBridge instead of importing syncService.'
+						}
+					]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: 'ImportExpression[source.value=/preferencesSync|syncService/]',
+					message:
+						'FSD-05: dynamic import of preferencesSync/syncService from a UI store restores an import cycle; use the shared bridges.'
+				}
+			]
+		}
+	},
+	{
+		// FSD-05: dialog-content must import primitives directly. Importing the
+		// dialog barrel restores the dialog-content ↔ dialog/index cycle.
+		files: ['src/lib/components/ui/dialog/dialog-content.svelte'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'./index',
+								'./index.*',
+								'$lib/components/ui/dialog',
+								'$lib/components/ui/dialog/index',
+								'$lib/components/ui/dialog/index.*',
+								'**/ui/dialog/index',
+								'**/ui/dialog/index.*'
+							],
+							message:
+								'FSD-05: import dialog primitives directly (e.g. ./dialog-overlay.svelte) instead of the dialog index barrel.'
+						}
+					]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector:
+						'ImportExpression[source.value=/components\\/ui\\/dialog(\\/index)?$|^\\.\\/index(\\.js)?$/]',
+					message:
+						'FSD-05: do not dynamically import the dialog barrel from dialog-content; import primitives directly.'
+				}
+			]
+		}
 	}
 );

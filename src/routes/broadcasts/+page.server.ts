@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/form';
 import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db/schema';
@@ -32,12 +33,6 @@ import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans'
 import { notifyBroadcastCancelled } from '$lib/server/notifications';
 import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
 import type { Actions, PageServerLoad } from './$types';
-
-function text(form: FormData, key: string, maxLength = 5000): string {
-	return String(form.get(key) ?? '')
-		.trim()
-		.slice(0, maxLength);
-}
 
 async function loadBroadcastRows(searchQuery: string) {
 	const pattern = broadcastSearchPattern(searchQuery);

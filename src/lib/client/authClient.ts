@@ -1,16 +1,6 @@
 import { createAuthClient } from 'better-auth/client';
 import { telegramClient } from 'better-auth-telegram/client';
-
-function isClientOffline(): boolean {
-	if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
-	try {
-		return (
-			typeof localStorage !== 'undefined' && localStorage.getItem('hedgehog:force-offline') === '1'
-		);
-	} catch {
-		return false;
-	}
-}
+import { isClientOffline } from './device';
 
 const offlineAwareFetch: typeof fetch = (input, init) => {
 	if (isClientOffline()) {

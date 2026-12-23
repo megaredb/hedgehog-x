@@ -11,8 +11,8 @@ import {
 	momentSubmissions,
 	volumes
 } from '$lib/server/db/schema';
-import { isAdminRole, requireAdmin, requireFullAdmin } from '$lib/server/admin';
-import { normalizeTimecodeAccess } from '$lib/moments/access';
+import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { parseTimecode } from '$lib/utils/time';
 import { createLogger } from '$lib/logger';
@@ -82,8 +82,8 @@ function parseStatus(raw: string | null): SubmissionStatus {
 	return 'pending';
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
-	const admin = requireAdmin(locals);
+export const load: PageServerLoad = async ({ parent, url }) => {
+	await parent();
 	const status = parseStatus(url.searchParams.get('status'));
 
 	const [rows, pendingCount] = await Promise.all([
@@ -132,7 +132,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		status,
 		pendingCount,
-		isFullAdmin: isAdminRole(admin.role),
 		submissions: rows
 	};
 };
@@ -288,19 +287,11 @@ export const actions: Actions = {
 	setTimecodeAccess: async ({ locals, request }) => {
 		requireFullAdmin(locals);
 		const form = await request.formData();
-		const userId = String(form.get('userId') ?? '').trim();
-		const nextAccess = normalizeTimecodeAccess(form.get('timecodeAccess'));
-		if (!userId) return fail(400, { error: 'Не указан пользователь' });
-
-		await db.update(user).set({ timecodeAccess: nextAccess }).where(eq(user.id, userId));
-		return {
-			success: true,
-			message:
-				nextAccess === 'whitelist'
-					? 'Пользователь добавлен в белый список'
-					: nextAccess === 'blacklist'
-						? 'Пользователь добавлен в чёрный список'
-						: 'Доступ пользователя сброшен на стандартный'
-		};
+		const result = await setUserTimecodeAccess({
+			userId: String(form.get('userId') ?? ''),
+			timecodeAccess: form.get('timecodeAccess')
+		});
+		if (!result.ok) return fail(result.status, { error: result.error });
+		return { success: true, message: result.message };
 	}
 };

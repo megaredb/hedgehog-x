@@ -28,38 +28,14 @@
 		ShieldCheck
 	} from '@lucide/svelte';
 	import { pluralDays } from '$lib/subscriptions/domain';
+	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/utils/time';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let checking = $state(false);
 
-	function formatDate(value: Date | string | null | undefined): string {
-		if (!value) return '—';
-		const date = value instanceof Date ? value : new Date(value);
-		if (Number.isNaN(date.getTime())) return '—';
-		return date
-			.toLocaleDateString('ru-RU', {
-				day: 'numeric',
-				month: 'long',
-				year: 'numeric',
-				timeZone: 'Europe/Moscow'
-			})
-			.replace(/\s*г\.$/, '');
-	}
-
-	function formatDateTime(value: Date | string | number | null | undefined): string {
-		if (!value) return '—';
-		const date = value instanceof Date ? value : new Date(value);
-		if (Number.isNaN(date.getTime())) return '—';
-		return date.toLocaleString('ru-RU', {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Europe/Moscow'
-		});
-	}
+	const formatDate = formatMoscowDateLong;
+	const formatDateTime = formatMoscowDateTime;
 
 	function eventLabel(event: (typeof data.events)[number]): string {
 		switch (event.type) {

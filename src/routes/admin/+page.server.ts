@@ -11,32 +11,11 @@ import {
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { count, desc } from 'drizzle-orm';
 import { countActiveSubscribers } from '$lib/server/subscriptions/reports';
-import { isAdminRole } from '$lib/server/admin';
 import { getPresenceSummary } from '$lib/server/presence';
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	if (!locals.user) {
-		throw redirect(303, '/auth?from=/admin');
-	}
-
-	if (!isAdminRole(locals.user.role)) {
-		return {
-			notAdmin: true,
-			counts: {
-				books: 0,
-				volumes: 0,
-				chapters: 0,
-				illustrations: 0,
-				likes: 0,
-				users: 0,
-				subscribers: 0
-			},
-			online: getPresenceSummary(),
-			recentBooks: []
-		};
-	}
+export const load: PageServerLoad = async ({ parent }) => {
+	await parent();
 
 	const [
 		[booksC],
@@ -63,7 +42,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const recentBooks = await db.select().from(books).orderBy(desc(books.updatedAt)).limit(5);
 
 	return {
-		notAdmin: false,
 		counts: {
 			books: booksC?.count ?? 0,
 			volumes: volumesC?.count ?? 0,

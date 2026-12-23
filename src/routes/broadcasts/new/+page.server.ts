@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/form';
 import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
@@ -29,15 +30,10 @@ import {
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
 import { notifyBroadcastRescheduled } from '$lib/server/notifications';
 import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';
+import { loadBroadcastPickerLibrary } from '$lib/server/broadcast-picker-library';
 import type { Actions, PageServerLoad } from './$types';
 
 const MAX_CREATE_PER_DAY = 3;
-
-function text(form: FormData, key: string, maxLength = 5000): string {
-	return String(form.get(key) ?? '')
-		.trim()
-		.slice(0, maxLength);
-}
 
 async function userCanHost(userId: string, role: string | null | undefined): Promise<boolean> {
 	return canCreateCommunityBroadcast(userId, role);
@@ -196,81 +192,23 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		throw redirect(303, '/broadcasts');
 	}
 
-	const [bookRows, volumeRows, chapterRows, versionRows] = await Promise.all([
-		db
-			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
-			.from(books)
-			.orderBy(asc(books.sortOrder), asc(books.title)),
-		db
-			.select({
-				id: volumes.id,
-				bookId: volumes.bookId,
-				title: volumes.title,
-				volumeNumber: volumes.volumeNumber,
-				coverUrl: volumes.coverUrl,
-				displayLabel: volumes.displayLabel,
-				badgeLabel: volumes.badgeLabel
-			})
-			.from(volumes)
-			.where(eq(volumes.published, true))
-			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
-		db
-			.select({
-				id: chapters.id,
-				volumeId: chapters.volumeId,
-				title: chapters.title,
-				chapterNumber: chapters.chapterNumber,
-				durationSeconds: chapters.durationSeconds
-			})
-			.from(chapters)
-			.where(eq(chapters.published, true))
-			.orderBy(asc(chapters.chapterNumber), asc(chapters.title)),
-		db
-			.select({
-				chapterId: chapterAudioVersions.chapterId,
-				versionId: chapterAudioVersions.versionId,
-				title: chapterAudioVersions.title,
-				durationSeconds: chapterAudioVersions.durationSeconds,
-				label: audioVersions.label
-			})
-			.from(chapterAudioVersions)
-			.innerJoin(audioVersions, eq(audioVersions.id, chapterAudioVersions.versionId))
-			.innerJoin(chapters, eq(chapters.id, chapterAudioVersions.chapterId))
-			.where(eq(chapters.published, true))
-			.orderBy(asc(audioVersions.sortOrder), asc(chapterAudioVersions.createdAt))
-	]);
-
-	const library = bookRows.map((book) => ({
-		...book,
-		volumes: volumeRows
-			.filter((volume) => volume.bookId === book.id)
-			.map((volume) => ({
-				...volume,
-				chapters: chapterRows
-					.filter((chapter) => chapter.volumeId === volume.id)
-					.map((chapter) => ({
-						...chapter,
-						versions: versionRows
-							.filter((version) => version.chapterId === chapter.id)
-							.map((version) => ({
-								versionId: version.versionId,
-								title: version.title,
-								label: version.label,
-								durationSeconds: version.durationSeconds
-							}))
-					}))
-			}))
-	}));
-
+	const library = await loadBroadcastPickerLibrary();
 	const featureSettings = await loadFeatureSettings();
 	const uploadSettings = await loadUploadSettings();
 	const coverMap = new Map<string, string>();
-	const bookTitles = new Map(bookRows.map((book) => [book.id, book.title]));
-	for (const book of bookRows) if (book.coverUrl) coverMap.set(book.coverUrl, book.title);
-	for (const volume of volumeRows) {
+	for (const book of library) if (book.coverUrl) coverMap.set(book.coverUrl, book.title);
+	// Keep the old server order (global volume sort, number, title), not book grouping.
+	const orderedVolumes = library
+		.flatMap((book) => book.volumes.map((volume) => ({ book, volume })))
+		.sort(
+			(a, b) =>
+				(a.volume.sortOrder ?? 0) - (b.volume.sortOrder ?? 0) ||
+				(a.volume.volumeNumber ?? 0) - (b.volume.volumeNumber ?? 0) ||
+				a.volume.title.localeCompare(b.volume.title)
+		);
+	for (const { book, volume } of orderedVolumes) {
 		if (!volume.coverUrl) continue;
-		const bookTitle = bookTitles.get(volume.bookId);
-		coverMap.set(volume.coverUrl, bookTitle ? `${bookTitle} · ${volume.title}` : volume.title);
+		coverMap.set(volume.coverUrl, `${book.title} · ${volume.title}`);
 	}
 	const r2CoverOptions = await loadBroadcastImageCoverOptions();
 	for (const option of r2CoverOptions) {

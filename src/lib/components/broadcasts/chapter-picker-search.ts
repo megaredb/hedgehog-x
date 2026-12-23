@@ -19,6 +19,8 @@ export interface PickerVolume {
 	id: string;
 	title: string;
 	volumeNumber: number | null;
+	/** Present in the server picker library; optional for lightweight UI fixtures. */
+	sortOrder?: number;
 	displayLabel: string | null;
 	badgeLabel?: string | null;
 	coverUrl?: string | null;
@@ -51,7 +53,8 @@ export function normalizePickerText(value: string): string {
 	return value.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 }
 
-function volumeSearchText(volume: PickerVolume): string {
+/** Searchable volume title/label/number text shared by the picker and multiselect. */
+export function volumeSearchText(volume: PickerVolume): string {
 	const parts = [volume.title, volume.displayLabel ?? '', volume.badgeLabel ?? ''];
 	if (volume.volumeNumber != null) parts.push(`том ${volume.volumeNumber}`);
 	return parts.join(' ');

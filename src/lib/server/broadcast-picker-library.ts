@@ -22,6 +22,7 @@ export async function loadBroadcastPickerLibrary(): Promise<PickerBook[]> {
 				bookId: volumes.bookId,
 				title: volumes.title,
 				volumeNumber: volumes.volumeNumber,
+				sortOrder: volumes.sortOrder,
 				coverUrl: volumes.coverUrl,
 				displayLabel: volumes.displayLabel,
 				badgeLabel: volumes.badgeLabel

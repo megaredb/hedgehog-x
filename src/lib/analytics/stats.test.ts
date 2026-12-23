@@ -1,6 +1,27 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { padDailyBreakdown } from './stats';
+import { buildDailyStatId, padDailyBreakdown } from './stats';
+
+describe('buildDailyStatId version normalization', () => {
+	it('uses the shared audio-version contract for overlong version ids', () => {
+		const overlong = 'v'.repeat(65);
+		assert.equal(
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', overlong),
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', 'default')
+		);
+		assert.equal(
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', ` ${'v'.repeat(64)} `),
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', 'v'.repeat(64))
+		);
+	});
+
+	it('keeps named versions distinct from default', () => {
+		assert.notEqual(
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', 'old'),
+			buildDailyStatId('2026-01-01', 'book', 'chapter', 'user', 'default')
+		);
+	});
+});
 
 describe('padDailyBreakdown', () => {
 	it('returns empty array when input has no rows', () => {
