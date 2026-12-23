@@ -1,6 +1,7 @@
 import { browser } from '$app/environment';
 import { db } from '$lib/client/db';
 import { hydrate } from '$lib/client/db/hydrate';
+import { loadCachedSession } from '$lib/client/auth-storage';
 import {
 	clearLocalUserData,
 	clearPendingUserActivity,
@@ -18,7 +19,7 @@ import { broadcastProgressSync } from './broadcastProgressSync';
 import { guestAdoption } from './guestAdoption.svelte';
 import { applyRemotePreferences, collectLocalPreferencesSnapshot } from './preferencesSync';
 import { progressSync } from './progressSync.svelte';
-import { syncEngine } from './syncEngine';
+import { syncEngine, createSyncIdentityTracker, type SyncIdentitySnapshot } from './syncEngine';
 import { decideSyncAction, type SyncAction } from './syncPolicy';
 import type { UserPreferencesRecord } from '$lib/settings/preferences';
 import { readSharedSyncCooldown, syncCooldownMs, writeSharedSyncCooldown } from './syncBackoff';
@@ -471,8 +472,10 @@ async function resolveGuestAdoption(
 	payload: UserSyncPayload,
 	userId: string,
 	localCounts: Awaited<ReturnType<typeof countLocalUserData>>,
-	fetchFn: typeof fetch
+	fetchFn: typeof fetch,
+	identity: SyncIdentitySnapshot
 ): Promise<'merge' | 'replace'> {
+	assertIdentityCurrent(identity, userId);
 	const shouldImport =
 		payload.isNewUser === true ||
 		(await guestAdoption.ask({
@@ -480,15 +483,18 @@ async function resolveGuestAdoption(
 			accountName: payload.userName,
 			counts: localCounts
 		})) === 'import';
+	assertIdentityCurrent(identity, userId);
 
 	if (shouldImport) {
 		// Upload the snapshot first; if it fails, keep everything and retry later.
 		await pushLocalUserData(fetchFn);
+		assertIdentityCurrent(identity, userId);
 		// The snapshot already contains the state; queued guest mutations are
 		// now redundant and must not be replayed under this account.
 		await clearPendingUserActivity();
 		return 'merge';
 	}
+	assertIdentityCurrent(identity, userId);
 	await clearLocalUserData();
 	await clearPendingUserActivity();
 	return 'replace';
@@ -510,7 +516,8 @@ type LoadSyncResult =
 	| { kind: 'ok'; state: LoadedSyncState }
 	| { kind: 'not_modified' }
 	| { kind: 'unauthenticated' }
-	| { kind: 'error' };
+	| { kind: 'error' }
+	| { kind: 'stale' };
 
 async function readSyncCounts() {
 	return Promise.all([getSyncOwner(), countLocalUserData(), countPendingUserMutations()]);
@@ -522,7 +529,8 @@ async function readSyncCounts() {
  */
 async function loadSyncState(
 	fetchFn: typeof fetch,
-	options: { forcePull?: boolean } = {}
+	options: { forcePull?: boolean } = {},
+	identity: SyncIdentitySnapshot
 ): Promise<LoadSyncResult> {
 	let flushedBeforePull = false;
 	if (syncEngine.isNetworkAvailable()) {
@@ -543,6 +551,7 @@ async function loadSyncState(
 		return { kind: 'not_modified' };
 	}
 	if (snapshot.kind === 'unauthenticated') {
+		if (!syncIdentity.isCurrent(identity)) return { kind: 'stale' };
 		const owner = await getSyncOwner();
 		if (owner?.userId) await clearSessionLocalState();
 		return { kind: 'unauthenticated' };
@@ -555,12 +564,16 @@ async function loadSyncState(
 	let payload = snapshot.payload;
 	let etag = snapshot.etag;
 	const userId = snapshot.userId;
+	// The response must belong to the still-current session, not to a user who
+	// signed out or switched accounts while the request was in flight.
+	assertIdentityCurrent(identity, userId);
 	let [owner, localCounts, pendingMutations] = await readSyncCounts();
 
 	if (!flushedBeforePull && owner?.userId === userId && pendingMutations > 0) {
 		await flushPendingMutations(fetchFn);
 		const refreshed = await fetchSyncSnapshot(fetchFn, { bypassEtag: true });
 		if (refreshed.kind === 'unauthenticated') {
+			if (!syncIdentity.isCurrent(identity)) return { kind: 'stale' };
 			await clearSessionLocalState();
 			return { kind: 'unauthenticated' };
 		}
@@ -569,20 +582,25 @@ async function loadSyncState(
 			return { kind: 'error' };
 		}
 		if (refreshed.kind === 'ok') {
+			if (refreshed.userId !== userId) return { kind: 'stale' };
 			payload = refreshed.payload;
 			etag = refreshed.etag;
+			assertIdentityCurrent(identity, userId);
 		}
 		[owner, localCounts, pendingMutations] = await readSyncCounts();
 	}
 
+	assertIdentityCurrent(identity, userId);
 	return { kind: 'ok', state: { payload, userId, etag, owner, localCounts, pendingMutations } };
 }
 
 async function decideAndApply(
 	state: LoadedSyncState,
-	fetchFn: typeof fetch
+	fetchFn: typeof fetch,
+	identity: SyncIdentitySnapshot
 ): Promise<'merge' | 'replace' | null> {
 	const { payload, userId, owner, localCounts, pendingMutations } = state;
+	assertIdentityCurrent(identity, userId);
 	const hasLocal = Object.values(localCounts).some((count) => count > 0);
 	let decision = decideSyncAction({
 		serverUserId: userId,
@@ -598,9 +616,10 @@ async function decideAndApply(
 		await clearPendingUserActivity();
 		decision = 'replace';
 	}
+	assertIdentityCurrent(identity, userId);
 	if (decision === 'merge' && (owner?.userId ?? null) === null && hasLocal) {
 		// Guest -> authenticated. Never silently mix guest history into an account.
-		decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn);
+		decision = await resolveGuestAdoption(payload, userId, localCounts, fetchFn, identity);
 	} else if ((owner?.userId ?? null) === null && !hasLocal && pendingMutations > 0) {
 		// Guest changed only preferences/history before signing in: adopt them under userId instead of orphaning.
 		await db.syncQueue
@@ -608,8 +627,13 @@ async function decideAndApply(
 			.modify({ ownerUserId: userId });
 	}
 
+	assertIdentityCurrent(identity, userId);
 	await hydrateUserSnapshot(payload, decision);
+	// Hydration can take a while (Dexie transaction). If the session switched
+	// mid-write, never stamp the new identity's owner over the old payload.
+	assertIdentityCurrent(identity, userId);
 	await setSyncOwner(userId);
+	assertIdentityCurrent(identity, userId);
 	if (state.etag && typeof localStorage !== 'undefined') {
 		try {
 			localStorage.setItem(`${USER_SYNC_ETAG_KEY}:${userId}`, state.etag);
@@ -619,16 +643,21 @@ async function decideAndApply(
 	}
 	// The queue may contain mutations created before login/offline (or just adopted).
 	await flushPendingMutations(fetchFn);
+	assertIdentityCurrent(identity, userId);
 	return decision;
 }
 
 async function performUserDataSync(
 	fetchFn: typeof fetch,
-	options: { forcePull?: boolean } = {}
+	options: { forcePull?: boolean } = {},
+	run: { identity: SyncIdentitySnapshot; controller: AbortController }
 ): Promise<UserSyncResult> {
+	const { identity, controller } = run;
 	try {
-		const loaded = await loadSyncState(fetchFn, options);
+		const loaded = await loadSyncState(fetchFn, options, identity);
+		if (loaded.kind === 'stale') return { status: 'skipped' };
 		if (loaded.kind === 'not_modified') {
+			if (!syncIdentity.isCurrent(identity)) return { status: 'skipped' };
 			if (typeof localStorage !== 'undefined') {
 				try {
 					localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
@@ -641,8 +670,9 @@ async function performUserDataSync(
 		if (loaded.kind === 'unauthenticated') return { status: 'unauthenticated' };
 		if (loaded.kind === 'error') return { status: 'error' };
 
-		const decision = await decideAndApply(loaded.state, fetchFn);
+		const decision = await decideAndApply(loaded.state, fetchFn, identity);
 		if (!decision) return { status: 'error' };
+		if (!syncIdentity.isCurrent(identity, loaded.state.userId)) return { status: 'skipped' };
 		if (typeof localStorage !== 'undefined') {
 			try {
 				localStorage.setItem(LAST_USER_SYNC_STORAGE_KEY, String(Date.now()));
@@ -653,6 +683,14 @@ async function performUserDataSync(
 		log.info(`User data synchronized (${decision}).`);
 		return { status: 'synced', action: decision, userId: loaded.state.userId };
 	} catch (error) {
+		if (
+			error instanceof StaleSyncIdentityError ||
+			controller.signal.aborted ||
+			!syncIdentity.isCurrent(identity)
+		) {
+			log.info('User data sync skipped (session identity changed).');
+			return { status: 'skipped' };
+		}
 		const offline =
 			(typeof navigator !== 'undefined' && !navigator.onLine) || error instanceof TypeError;
 		if (offline) {
@@ -664,23 +702,91 @@ async function performUserDataSync(
 	}
 }
 
-let activeUserSync: Promise<UserSyncResult> | null = null;
+type ActiveUserSync = {
+	epoch: number;
+	controller: AbortController;
+	promise: Promise<UserSyncResult>;
+};
+
+const syncIdentity = createSyncIdentityTracker(loadCachedSession()?.user?.id ?? undefined);
+
+let activeUserSync: ActiveUserSync | null = null;
+let pendingIdentityReset: Promise<void> = Promise.resolve();
 let consecutiveSyncFailures = 0;
 let nextSyncAttemptAt = 0;
 let lastSyncFinishedAt = 0;
 const SYNC_DEDUP_MS = 1000;
 
-function withRequestTimeout(fetchFn: typeof fetch, timeoutMs = 20_000): typeof fetch {
+class StaleSyncIdentityError extends Error {
+	constructor() {
+		super('Sync session identity changed');
+		this.name = 'StaleSyncIdentityError';
+	}
+}
+
+function assertIdentityCurrent(snapshot: SyncIdentitySnapshot, userId: string): void {
+	if (!syncIdentity.isCurrent(snapshot, userId)) throw new StaleSyncIdentityError();
+}
+
+function resetUserSyncBackoff(): void {
+	consecutiveSyncFailures = 0;
+	nextSyncAttemptAt = 0;
+	writeSharedSyncCooldown(0);
+}
+
+/**
+ * A session identity change (login, A→B switch, logout) fences every in-flight
+ * user sync: the active request is aborted, its dedup promise is dropped, and
+ * new syncs wait for the stale run to settle (and for an account switch purge)
+ * before they may load local state. Without this, A's delayed response can
+ * hydrate A's rows and rewrite meta.syncOwner after the session already is B.
+ */
+function handleSessionIdentityChange(userId: string | null): Promise<void> {
+	const previous = syncIdentity.userId;
+	if (syncIdentity.set(userId)) {
+		const stale = activeUserSync;
+		activeUserSync = null;
+		stale?.controller.abort();
+		guestAdoption.cancel();
+		resetUserSyncBackoff();
+		lastSyncFinishedAt = 0;
+		const shouldPurge = typeof previous === 'string' && previous !== userId;
+		pendingIdentityReset = pendingIdentityReset
+			.catch(() => {})
+			.then(async () => {
+				if (stale) await stale.promise.catch(() => {});
+				if (shouldPurge) await clearSessionLocalState().catch(() => {});
+			})
+			.catch(() => {});
+	}
+	return pendingIdentityReset;
+}
+
+function withRequestTimeout(
+	fetchFn: typeof fetch,
+	timeoutMs = 20_000,
+	outerSignal?: AbortSignal
+): typeof fetch {
 	return ((input: RequestInfo | URL, init?: RequestInit) => {
 		const controller = new AbortController();
+		const abortFromOuter = () => controller.abort(outerSignal?.reason);
+		if (outerSignal?.aborted) abortFromOuter();
+		else outerSignal?.addEventListener('abort', abortFromOuter, { once: true });
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		return fetchFn(input, { ...init, signal: controller.signal }).finally(() =>
-			clearTimeout(timer)
-		);
+		const signal =
+			init?.signal && typeof AbortSignal.any === 'function'
+				? AbortSignal.any([controller.signal, init.signal])
+				: controller.signal;
+		return fetchFn(input, { ...init, signal }).finally(() => {
+			clearTimeout(timer);
+			outerSignal?.removeEventListener('abort', abortFromOuter);
+		});
 	}) as typeof fetch;
 }
 
 export const syncService = {
+	/** Must be called when the signed-in session identity changes (see session.svelte.ts). */
+	handleSessionIdentityChange,
 	/**
 	 * Fetches book details with relations (volumes, chapters, illustrations).
 	 * Supports ETag: skips hydration if 304 Not Modified.
@@ -791,11 +897,20 @@ export const syncService = {
 	 */
 	async syncUserData(
 		fetchFn: typeof fetch = fetch,
-		options: { forcePull?: boolean } = {}
+		options: { forcePull?: boolean; expectedUserId?: string } = {}
 	): Promise<UserSyncResult> {
 		if (!browser) return { status: 'skipped' };
+		// The reactive session passes its current user id on every trigger; keep the
+		// identity fence in sync even if the session effect has not run yet.
+		if (options.expectedUserId !== undefined) {
+			handleSessionIdentityChange(options.expectedUserId);
+		}
 		if (!syncEngine.isNetworkAvailable() && fetchFn === fetch) return { status: 'offline' };
-		if (activeUserSync) return activeUserSync;
+		if (activeUserSync) {
+			if (activeUserSync.epoch === syncIdentity.epoch) return activeUserSync.promise;
+			// A run from a previous identity is still settling; never hand it to the new one.
+			activeUserSync = null;
+		}
 
 		const now = Date.now();
 		if (!options.forcePull) {
@@ -808,26 +923,49 @@ export const syncService = {
 			}
 		}
 
-		activeUserSync = withCrossTabLock('hedgehog:user-sync', () =>
-			performUserDataSync(withRequestTimeout(fetchFn), options)
-		)
+		const epoch = syncIdentity.epoch;
+		const controller = new AbortController();
+		const startBarrier = pendingIdentityReset;
+		const entry: ActiveUserSync = {
+			epoch,
+			controller,
+			promise: Promise.resolve({ status: 'skipped' })
+		};
+
+		const promise = (async (): Promise<UserSyncResult> => {
+			await startBarrier.catch(() => {});
+			// The session may have changed while waiting for the previous identity's
+			// cleanup; such a run must not even issue a request for the new session.
+			if (epoch !== syncIdentity.epoch) return { status: 'skipped' };
+			const identity = syncIdentity.capture();
+			return withCrossTabLock('hedgehog:user-sync', () =>
+				performUserDataSync(withRequestTimeout(fetchFn, 20_000, controller.signal), options, {
+					identity,
+					controller
+				})
+			);
+		})()
 			.then((result) => {
-				if (result.status === 'error') {
-					consecutiveSyncFailures += 1;
-					nextSyncAttemptAt = Date.now() + syncCooldownMs(consecutiveSyncFailures);
-					writeSharedSyncCooldown(nextSyncAttemptAt);
-				} else if (result.status === 'synced' || result.status === 'not_modified') {
-					consecutiveSyncFailures = 0;
-					nextSyncAttemptAt = 0;
-					writeSharedSyncCooldown(0);
+				if (epoch === syncIdentity.epoch) {
+					if (result.status === 'error') {
+						consecutiveSyncFailures += 1;
+						nextSyncAttemptAt = Date.now() + syncCooldownMs(consecutiveSyncFailures);
+						writeSharedSyncCooldown(nextSyncAttemptAt);
+					} else if (result.status === 'synced' || result.status === 'not_modified') {
+						consecutiveSyncFailures = 0;
+						nextSyncAttemptAt = 0;
+						writeSharedSyncCooldown(0);
+					}
 				}
 				return result;
 			})
 			.finally(() => {
-				lastSyncFinishedAt = Date.now();
-				activeUserSync = null;
+				if (epoch === syncIdentity.epoch) lastSyncFinishedAt = Date.now();
+				if (activeUserSync === entry) activeUserSync = null;
 			});
 
-		return activeUserSync;
+		entry.promise = promise;
+		activeUserSync = entry;
+		return promise;
 	}
 };

@@ -49,7 +49,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    неопубликованные тома скрыты из публичных API/SSR/каталога/sitemap/офлайн-манифеста,
    прямой URL тома — 404 не-админу.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0079). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0080). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -100,7 +100,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0079                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0080                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -227,7 +227,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ### 7.6. Офлайн/PWA
 
-- downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
+- downloadManager: sequential, резерв 50 МБ, жёсткий лимит 500 МиБ, проверка квоты при usage=0, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
 - SW: pages denylist, audio/image/video CacheFirst (`forceOfflinePlugin`); manual register;
   при `activate` очищаются `pages-cache` и `pages-auth-cache`.

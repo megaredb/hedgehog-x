@@ -47,7 +47,6 @@ import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
 import { createLogger } from '$lib/logger';
 
 const log = createLogger('Notifications');
-const MAX_NOTIFICATION_RECIPIENTS = 5000;
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
@@ -172,7 +171,7 @@ function audienceCategory(
 }
 
 async function getAllUserIds(): Promise<string[]> {
-	const rows = await db.select({ id: user.id }).from(user).limit(MAX_NOTIFICATION_RECIPIENTS);
+	const rows = await db.select({ id: user.id }).from(user).orderBy(asc(user.id));
 	return rows.map((row) => row.id);
 }
 
@@ -532,39 +531,41 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		.select({ userId: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)));
 	if (recipients.length === 0) return 0;
 	let inserted = 0;
-	const insertedPairs: Array<{
-		notificationId: string;
-		userId: string;
-		chapterId: string | null;
-	}> = [];
-	const values = recipients.flatMap((recipient) =>
-		publicChapters.map((chapter) => ({
+	// Work one chapter at a time. Previously recipients × chapters produced up to
+	// 5 million objects in one flatMap; this loop keeps memory bounded regardless
+	// of how many users/chapters are published together.
+	for (const chapter of publicChapters) {
+		const values = recipients.map((recipient) => ({
 			userId: recipient.userId,
 			kind: CHAPTER_NOTIFICATION_KIND,
 			chapterId: chapter.id,
 			dedupeKey: CHAPTER_NOTIFICATION_KIND + ':' + chapter.id
-		}))
-	);
-	for (let i = 0; i < values.length; i += 500) {
-		const batch = values.slice(i, i + 500);
-		const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
-			id: notifications.id,
-			userId: notifications.userId,
-			chapterId: notifications.chapterId
-		});
-		inserted += result.length;
-		for (const row of result)
-			insertedPairs.push({
-				notificationId: row.id,
-				userId: row.userId,
-				chapterId: row.chapterId
+		}));
+		const insertedPairs: Array<{
+			notificationId: string;
+			userId: string;
+			chapterId: string | null;
+		}> = [];
+		for (let i = 0; i < values.length; i += 500) {
+			const batch = values.slice(i, i + 500);
+			const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
+				id: notifications.id,
+				userId: notifications.userId,
+				chapterId: notifications.chapterId
 			});
+			inserted += result.length;
+			for (const row of result)
+				insertedPairs.push({
+					notificationId: row.id,
+					userId: row.userId,
+					chapterId: row.chapterId
+				});
+		}
+		if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	}
-	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return inserted;
 }
 
@@ -674,17 +675,14 @@ function notificationPreferenceCondition(kind: string): SQL | undefined {
 export async function createNotificationCampaign(
 	input: NotificationCampaignInput
 ): Promise<number> {
-	const requestedIds = input.recipientIds
-		? [...new Set(input.recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = input.recipientIds ? [...new Set(input.recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) return 0;
 	const prefAllowed = notificationPreferenceCondition(input.kind);
 	const recipients = await db
 		.select({ id: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined));
 	if (recipients.length === 0) return 0;
 	const normalizedBody = input.body?.trim() ? input.body.trim() : null;
 	const values = recipients.map((recipient) => ({
@@ -833,9 +831,7 @@ export async function sendUpdateNotificationExample(
 ): Promise<NotificationExampleResult> {
 	const chapter = await getLatestChapterForUpdateExample();
 	if (!chapter) return { inserted: 0 };
-	const requestedIds = recipientIds
-		? [...new Set(recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = recipientIds ? [...new Set(recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
@@ -848,8 +844,7 @@ export async function sendUpdateNotificationExample(
 				or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)),
 				requestedIds ? inArray(user.id, requestedIds) : undefined
 			)
-		)
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		);
 	if (recipients.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}

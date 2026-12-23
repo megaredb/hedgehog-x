@@ -4,7 +4,7 @@ import { broadcastListeners, broadcastViews } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { resolveUserAvatarSrc } from '$lib/user-avatar';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
-import { getBroadcastSubscriptionFlags } from './broadcast-access';
+import { getBroadcastSubscriptionFlags, hasBroadcastAccess } from './broadcast-access';
 import { setBoundedCache } from './broadcast-cache';
 
 function mapParticipantRow(
@@ -95,6 +95,28 @@ export async function activeBroadcastParticipants(
 		.limit(100);
 	const premiumByUser = await getBroadcastSubscriptionFlags(rows.map((row) => row.id));
 	return rows.map((row) => mapParticipantRow(row, premiumByUser.get(row.id) ?? false));
+}
+
+type ParticipantViewer = { id: string; role?: string | null };
+
+/**
+ * Participant lists expose account names/avatars, so they follow the same
+ * broadcast access gate as `/api/broadcasts/[id]/state` (hasBroadcastAccess).
+ * Guests and signed-in users without access get an empty list; the aggregate
+ * listener count stays available to everyone.
+ */
+export async function activeBroadcastParticipantsForViewer(
+	currentUser: ParticipantViewer | null | undefined,
+	broadcastId: string,
+	now = new Date(),
+	deps: {
+		hasAccess?: (user: ParticipantViewer) => Promise<boolean>;
+		loadParticipants?: (broadcastId: string, now?: Date) => Promise<BroadcastParticipant[]>;
+	} = {}
+): Promise<BroadcastParticipant[]> {
+	if (!currentUser) return [];
+	if (!(await (deps.hasAccess ?? hasBroadcastAccess)(currentUser))) return [];
+	return (deps.loadParticipants ?? activeBroadcastParticipants)(broadcastId, now);
 }
 
 export async function broadcastViewerParticipants(

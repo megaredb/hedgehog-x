@@ -2,7 +2,6 @@ import { json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { session as sessionTable } from '$lib/server/db/auth.schema';
-import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
 import { building } from '$app/environment';
 import { auth } from '$lib/server/auth';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
@@ -20,28 +19,18 @@ import {
 	normalizeCookiePrefix
 } from '$lib/server/auth-cookies';
 import { env } from '$env/dynamic/private';
+import { isBlockedUser } from '$lib/server/blocked-gate';
+import {
+	exceedsBodyLimit,
+	guardRequestBody,
+	MAX_PROFILE_REQUEST_BYTES,
+	readBoundedBytes,
+	requestBodyLimitForPath,
+	requestWithBody,
+	type GuardedRequestBody
+} from '$lib/server/request-body';
 
 const log = createLogger('App');
-
-// Subscription lookup runs for every authenticated request; a short TTL keeps
-// the blocked-account check without a DB round-trip on each navigation.
-const blockedCache = new Map<string, { blocked: boolean; expiresAt: number }>();
-const BLOCKED_TTL_MS = 10_000;
-
-async function isBlockedUser(userId: string): Promise<boolean> {
-	const now = Date.now();
-	const cached = blockedCache.get(userId);
-	if (cached && cached.expiresAt > now) return cached.blocked;
-	const subscription = await getSubscriptionRecord(userId).catch(() => null);
-	const blocked = Boolean(subscription?.blockedAt);
-	if (blockedCache.size > 5000) {
-		for (const [key, value] of blockedCache) {
-			if (value.expiresAt <= now) blockedCache.delete(key);
-		}
-	}
-	blockedCache.set(userId, { blocked, expiresAt: now + BLOCKED_TTL_MS });
-	return blocked;
-}
 
 export const handleError = ({
 	error,
@@ -73,9 +62,6 @@ export const handleError = ({
 	return { message: 'Внутренняя ошибка сервера' };
 };
 
-const MAX_UPLOAD_REQUEST_BYTES = 520 * 1024 * 1024; // 500 MB audio + form overhead
-const MAX_PROFILE_REQUEST_BYTES = 16 * 1024 * 1024;
-const MAX_STATE_CHANGE_BYTES = 1024 * 1024;
 const UPLOAD_RATE_WINDOW_MS = 60_000;
 const UPLOAD_RATE_MAX = 30;
 const uploadLimiter = createRateLimiter(UPLOAD_RATE_MAX, UPLOAD_RATE_WINDOW_MS, {
@@ -123,17 +109,23 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	// Parse limits: admin uploads are capped separately, profile avatars are
 	// allowed a larger body, everything else (JSON APIs) stays small so an
 	// anonymous request cannot force a multi-hundred-MB JSON parse.
+	// Content-Length is only a fast pre-check: the actual byte count is enforced
+	// below (buffered for small bodies, streaming for admin uploads) because
+	// chunked / HTTP2 requests can omit or spoof the header.
+	let bodyGuard: GuardedRequestBody | null = null;
 	if (!building && stateChanging) {
-		const length = Number(event.request.headers.get('content-length') ?? '0');
-		if (Number.isFinite(length) && length > 0) {
-			const limit =
-				pathname.startsWith('/admin') || pathname.startsWith('/api/admin')
-					? MAX_UPLOAD_REQUEST_BYTES
-					: pathname === '/api/user/profile' || pathname === '/broadcasts/new'
-						? MAX_PROFILE_REQUEST_BYTES
-						: MAX_STATE_CHANGE_BYTES;
-			if (length > limit) {
-				return new Response('Payload Too Large', { status: 413 });
+		const limit = requestBodyLimitForPath(pathname);
+		if (exceedsBodyLimit(event.request, limit)) {
+			return new Response('Payload Too Large', { status: 413 });
+		}
+		if (event.request.body) {
+			if (limit <= MAX_PROFILE_REQUEST_BYTES) {
+				const bounded = await readBoundedBytes(event.request, limit);
+				if (!bounded.ok) return new Response('Payload Too Large', { status: 413 });
+				event.request = requestWithBody(event.request, bounded.bytes);
+			} else {
+				bodyGuard = guardRequestBody(event.request, limit);
+				event.request = bodyGuard.request;
 			}
 		}
 	}
@@ -142,10 +134,6 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		event.request.method === 'POST' &&
 		(pathname.startsWith('/admin') || pathname.startsWith('/api/admin'));
 	if (isUploadRequest) {
-		const length = Number(event.request.headers.get('content-length') ?? '0');
-		if (Number.isFinite(length) && length > MAX_UPLOAD_REQUEST_BYTES) {
-			return new Response('Payload Too Large', { status: 413 });
-		}
 		if (!allowUpload(event)) {
 			return new Response('Too Many Requests', {
 				status: 429,
@@ -188,7 +176,22 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		};
 
 		if (!building) {
-			const blocked = await isBlockedUser(session.user.id);
+			let blocked: boolean;
+			try {
+				blocked = await isBlockedUser(session.user.id);
+			} catch (error) {
+				// Fail closed: an unavailable block gate must never look like an
+				// unblocked account, and the failure is not cached.
+				log.error('Blocked-account check failed', error);
+				const headers = { 'Cache-Control': 'private, no-store', 'Retry-After': '5' };
+				if (event.url.pathname.startsWith('/api/')) {
+					return json(
+						{ error: 'Не удалось проверить доступ. Попробуйте позже' },
+						{ status: 503, headers }
+					);
+				}
+				return new Response('Сервис временно недоступен', { status: 503, headers });
+			}
 			if (blocked) {
 				await db
 					.delete(sessionTable)
@@ -227,12 +230,21 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			}
 		});
 
-	const response = await svelteKitHandler({
-		event,
-		resolve: wrappedResolve,
-		auth,
-		building
-	});
+	let response: Response;
+	try {
+		response = await svelteKitHandler({
+			event,
+			resolve: wrappedResolve,
+			auth,
+			building
+		});
+	} catch (error) {
+		// Oversized streamed bodies make the route's read fail; report them as 413
+		// instead of letting the generic error handler turn it into a 500.
+		if (bodyGuard?.exceeded()) return new Response('Payload Too Large', { status: 413 });
+		throw error;
+	}
+	if (bodyGuard?.exceeded()) return new Response('Payload Too Large', { status: 413 });
 
 	// On sign-out, expire both parent-domain cookies and any legacy host-only
 	// session cookies so stale host-only cookies cannot keep a user signed in

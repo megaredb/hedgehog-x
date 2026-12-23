@@ -1,10 +1,11 @@
-import { and, desc, eq, ilike, inArray, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import {
 	books,
 	broadcastGifPacks,
 	broadcastGifs,
+	broadcastMessages,
 	broadcasts,
 	broadcastStickerPacks,
 	broadcastStickers,
@@ -12,8 +13,11 @@ import {
 	chapters,
 	illustrations,
 	mediaAssets,
+	notifications,
 	sitePages,
 	siteSettings,
+	telegramDeliveries,
+	translators,
 	volumes
 } from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
@@ -390,7 +394,11 @@ async function resolveUsagesForKeys(
 		sitePageRows,
 		siteSettingRows,
 		stickerRows,
-		gifRows
+		gifRows,
+		notificationRows,
+		messageRows,
+		deliveryRows,
+		translatorRows
 	] = await Promise.all([
 		db
 			.select({
@@ -422,7 +430,16 @@ async function resolveUsagesForKeys(
 		db
 			.select({ id: broadcasts.id, title: broadcasts.title, coverUrl: broadcasts.coverUrl })
 			.from(broadcasts),
-		db.select({ id: user.id, name: user.name, customAvatar: user.customAvatar }).from(user),
+		db
+			.select({
+				id: user.id,
+				name: user.name,
+				customAvatar: user.customAvatar,
+				image: user.image,
+				telegramAvatar: user.telegramAvatar,
+				discordAvatar: user.discordAvatar
+			})
+			.from(user),
 		db.select({ key: sitePages.key, data: sitePages.data }).from(sitePages).limit(50),
 		db.select({ key: siteSettings.key, value: siteSettings.value }).from(siteSettings).limit(100),
 		db
@@ -441,7 +458,27 @@ async function resolveUsagesForKeys(
 				title: broadcastGifs.title
 			})
 			.from(broadcastGifs)
-			.leftJoin(broadcastGifPacks, eq(broadcastGifPacks.id, broadcastGifs.packId))
+			.leftJoin(broadcastGifPacks, eq(broadcastGifPacks.id, broadcastGifs.packId)),
+		db
+			.select({ id: notifications.id, imageUrl: notifications.imageUrl })
+			.from(notifications)
+			.where(isNotNull(notifications.imageUrl)),
+		db
+			.select({ id: broadcastMessages.id, linkImage: broadcastMessages.linkImage })
+			.from(broadcastMessages)
+			.where(isNotNull(broadcastMessages.linkImage)),
+		db
+			.select({ id: telegramDeliveries.id, imageUrl: telegramDeliveries.imageUrl })
+			.from(telegramDeliveries)
+			.where(isNotNull(telegramDeliveries.imageUrl)),
+		db
+			.select({
+				id: translators.id,
+				name: translators.name,
+				url: translators.url,
+				links: translators.links
+			})
+			.from(translators)
 	]);
 
 	for (const row of bookRows) {
@@ -477,7 +514,32 @@ async function resolveUsagesForKeys(
 		addUsage(row.coverUrl, { kind: 'broadcast', id: row.id, label: `Трансляция: ${row.title}` });
 	}
 	for (const row of userRows) {
-		addUsage(row.customAvatar, { kind: 'avatar', id: row.id, label: `Аватар: ${row.name}` });
+		for (const avatar of [row.customAvatar, row.image, row.telegramAvatar, row.discordAvatar]) {
+			addUsage(avatar, { kind: 'avatar', id: row.id, label: `Аватар: ${row.name}` });
+		}
+	}
+	for (const row of notificationRows) {
+		addUsage(row.imageUrl, { kind: 'notification', id: row.id, label: 'Изображение уведомления' });
+	}
+	for (const row of messageRows) {
+		addUsage(row.linkImage, {
+			kind: 'broadcast_message',
+			id: row.id,
+			label: 'Изображение ссылки в чате'
+		});
+	}
+	for (const row of deliveryRows) {
+		addUsage(row.imageUrl, {
+			kind: 'telegram_delivery',
+			id: row.id,
+			label: 'Изображение Telegram-отправки'
+		});
+	}
+	for (const row of translatorRows) {
+		addUsage(row.url, { kind: 'translator', id: row.id, label: `Переводчик: ${row.name}` });
+		for (const value of extractStringValues(row.links)) {
+			addUsage(value, { kind: 'translator', id: row.id, label: `Переводчик: ${row.name}` });
+		}
 	}
 	for (const row of sitePageRows) {
 		for (const val of extractStringValues(row.data)) {

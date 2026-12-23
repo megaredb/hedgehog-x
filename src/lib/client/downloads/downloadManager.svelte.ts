@@ -4,7 +4,13 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { createLogger } from '$lib/logger';
 import { withCrossTabLock } from '$lib/client/web-locks';
 import { getMediaUrlCandidates } from '$lib/utils/mirror';
-import { parseContentLength, hasEnoughDownloadSpace, buildCorsUrl } from './downloadUtils';
+import {
+	parseContentLength,
+	hasEnoughQuotaForDownload,
+	exceedsDownloadLimit,
+	MAX_DOWNLOAD_BYTES,
+	buildCorsUrl
+} from './downloadUtils';
 import { audioVersionKey, opfsAudioFileName, splitAudioVersionKey } from '$lib/audio-version';
 import strings from '$lib/constants/strings';
 import type { BroadcastState } from '$lib/broadcasts/domain';
@@ -99,14 +105,22 @@ async function transferAudioToOpfs(params: AudioTransferParams): Promise<{ total
 	}
 
 	const totalBytes = parseContentLength(response.headers.get('content-length'));
+	if (exceedsDownloadLimit(totalBytes)) {
+		await response.body?.cancel().catch(() => {});
+		throw new Error(`Download is too large: ${totalBytes} bytes (max ${MAX_DOWNLOAD_BYTES}).`);
+	}
+	if (totalBytes === 0) {
+		// Unknown size: still enforce the cap while streaming below.
+		log.warn(
+			`Download of ${baseChapterId} (${versionId}) has no Content-Length; enforcing the ${MAX_DOWNLOAD_BYTES}-byte cap while streaming.`
+		);
+	}
 
 	if (navigator.storage && navigator.storage.estimate && totalBytes > 0) {
 		const estimate = await navigator.storage.estimate();
-		if (estimate.quota && estimate.usage) {
-			const availableBytes = estimate.quota - estimate.usage;
-			if (!hasEnoughDownloadSpace(availableBytes, totalBytes)) {
-				throw new Error('Not enough storage space on device.');
-			}
+		if (!hasEnoughQuotaForDownload(estimate, totalBytes)) {
+			await response.body?.cancel().catch(() => {});
+			throw new Error('Not enough storage space on device.');
 		}
 	}
 
@@ -135,6 +149,11 @@ async function transferAudioToOpfs(params: AudioTransferParams): Promise<{ total
 			if (done) break;
 
 			receivedBytes += value.length;
+			// Content-Length may be missing or lie: reject the stream as soon as the
+			// received bytes exceed the hard per-file cap.
+			if (exceedsDownloadLimit(receivedBytes)) {
+				throw new Error(`Download is too large: exceeds ${MAX_DOWNLOAD_BYTES} bytes.`);
+			}
 			const progressResult = onProgress?.(receivedBytes, totalBytes);
 			if (progressResult) await progressResult;
 			await writable.write(value);
@@ -149,7 +168,7 @@ async function transferAudioToOpfs(params: AudioTransferParams): Promise<{ total
 		await reader.cancel().catch(() => {});
 		throw e;
 	}
-	return { totalBytes };
+	return { totalBytes: totalBytes > 0 ? totalBytes : receivedBytes };
 }
 
 async function recoverInterruptedDownloads(): Promise<void> {

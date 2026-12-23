@@ -9,6 +9,7 @@ import {
 } from './auth-storage';
 import { clearSessionLocalState } from './db/syncState';
 import { guestAdoption } from './services/guestAdoption.svelte';
+import { syncService } from './services/syncService';
 
 const log = createLogger('Auth');
 
@@ -30,19 +31,18 @@ async function clearAudioLocalState(): Promise<void> {
 }
 
 async function reconcileSessionIdentity(userId: string | null): Promise<void> {
-	if (userId) {
-		if (knownSessionUserId && knownSessionUserId !== userId) {
-			await clearSessionLocalState();
-			await clearAuthPageCache();
-			await clearAudioLocalState();
-		}
-		knownSessionUserId = userId;
+	const previous = knownSessionUserId;
+	knownSessionUserId = userId;
+	// Bump the sync identity epoch first: an in-flight response for the previous
+	// account is aborted and fenced off, and a new sync cannot load local state
+	// until that stale run settled (plus the switch purge below finished).
+	const reset = syncService.handleSessionIdentityChange(userId);
+	if (previous === userId) {
+		await reset;
 		return;
 	}
-
-	if (knownSessionUserId) {
-		knownSessionUserId = null;
-		await clearSessionLocalState();
+	await reset;
+	if (previous || !userId) {
 		await clearAuthPageCache();
 		await clearAudioLocalState();
 	}
@@ -325,13 +325,14 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 				// another account, even if the server signOut failed offline.
 				const { historyService } = await import('./services/historyService.svelte');
 				historyService.resetActiveSession();
+				knownSessionUserId = null;
+				await syncService.handleSessionIdentityChange(null);
 				await clearSessionLocalState();
 				await clearAudioLocalState();
 				if (typeof caches !== 'undefined') {
 					await caches.delete('pages-cache').catch(() => {});
 					await caches.delete('pages-auth-cache').catch(() => {});
 				}
-				knownSessionUserId = null;
 				clearCachedSession();
 				clearCachedAccounts();
 				data = null;

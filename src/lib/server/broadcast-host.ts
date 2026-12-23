@@ -56,43 +56,58 @@ async function applyHostPlaybackChange(
 	playing: boolean
 ): Promise<BroadcastState | null> {
 	const clamped = clampHostPlaybackPosition(positionSeconds, item.durationSeconds);
-	if (state.startedAt && !state.endedAt) {
-		const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
-		const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
-		if (hasOpenSegment) {
-			const rawPosition =
-				broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
-			const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
-			await db
-				.update(broadcastTimelineSegments)
-				.set({ programEndSeconds: programSeconds, audioEndSeconds })
-				.where(
-					and(
-						eq(broadcastTimelineSegments.broadcastId, state.id),
-						isNull(broadcastTimelineSegments.programEndSeconds)
-					)
-				);
+	const updated = await db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: broadcasts.id })
+			.from(broadcasts)
+			.where(eq(broadcasts.id, state.id))
+			.for('update')
+			.limit(1);
+		if (!locked) return false;
+		const current = (await loadBroadcastState(state.id, tx)) ?? state;
+		if (current.startedAt && !current.endedAt) {
+			const programSeconds = broadcastProgramTime(current.startedAt, now) ?? 0;
+			const hasOpenSegment = current.segments.some((segment) => segment.programEndSeconds === null);
+			if (hasOpenSegment) {
+				const rawPosition =
+					broadcastPlaybackPosition(current, now) ?? current.playbackPositionSeconds ?? 0;
+				const audioEndSeconds = Math.max(0, Math.min(current.durationSeconds, rawPosition));
+				await tx
+					.update(broadcastTimelineSegments)
+					.set({ programEndSeconds: programSeconds, audioEndSeconds })
+					.where(
+						and(
+							eq(broadcastTimelineSegments.broadcastId, current.id),
+							isNull(broadcastTimelineSegments.programEndSeconds)
+						)
+					);
+			}
+			if (playing) {
+				await tx
+					.insert(broadcastTimelineSegments)
+					.values({
+						broadcastId: state.id,
+						itemId: item.id,
+						programStartSeconds: programSeconds,
+						audioStartSeconds: clamped,
+						playbackRate: normalizeBroadcastPlaybackRate(current.playbackRate)
+					})
+					.onConflictDoNothing();
+			}
 		}
-		if (playing) {
-			await db.insert(broadcastTimelineSegments).values({
-				broadcastId: state.id,
-				itemId: item.id,
-				programStartSeconds: programSeconds,
-				audioStartSeconds: clamped,
-				playbackRate: normalizeBroadcastPlaybackRate(state.playbackRate)
-			});
-		}
-	}
-	await db
-		.update(broadcasts)
-		.set({
-			currentItemId: item.id,
-			playbackPositionSeconds: clamped,
-			playbackUpdatedAt: now,
-			playbackPlaying: Boolean(playing),
-			updatedAt: now
-		})
-		.where(eq(broadcasts.id, state.id));
+		await tx
+			.update(broadcasts)
+			.set({
+				currentItemId: item.id,
+				playbackPositionSeconds: clamped,
+				playbackUpdatedAt: now,
+				playbackPlaying: Boolean(playing),
+				updatedAt: now
+			})
+			.where(eq(broadcasts.id, state.id));
+		return true;
+	});
+	if (!updated) return null;
 	invalidateActiveBroadcastCache(state.id);
 	return loadBroadcastState(state.id);
 }
@@ -324,50 +339,70 @@ export async function setBroadcastPlaybackRate(
 	if (Math.abs(normalizeBroadcastPlaybackRate(state.playbackRate) - normalized) < 0.0001) {
 		return state;
 	}
-	const currentItem = state.items.find((item) => item.id === state.currentItemId) ?? state.items[0];
-	if (!currentItem) {
-		await db
+	const updated = await db.transaction(async (tx) => {
+		const [locked] = await tx
+			.select({ id: broadcasts.id })
+			.from(broadcasts)
+			.where(eq(broadcasts.id, id))
+			.for('update')
+			.limit(1);
+		if (!locked) return false;
+		const current = (await loadBroadcastState(id, tx)) ?? state;
+		if (current.endedAt) return false;
+		if (Math.abs(normalizeBroadcastPlaybackRate(current.playbackRate) - normalized) < 0.0001) {
+			return true;
+		}
+		const currentItem =
+			current.items.find((item) => item.id === current.currentItemId) ?? current.items[0];
+		if (!currentItem) {
+			await tx
+				.update(broadcasts)
+				.set({ playbackRate: normalized, updatedAt: now })
+				.where(eq(broadcasts.id, id));
+			return true;
+		}
+		const programSeconds = broadcastProgramTime(current.startedAt, now) ?? 0;
+		const rawPosition =
+			broadcastPlaybackPosition(current, now) ?? current.playbackPositionSeconds ?? 0;
+		const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
+		const hasOpenSegment = current.segments.some((segment) => segment.programEndSeconds === null);
+		if (hasOpenSegment) {
+			const audioEndSeconds = Math.max(0, Math.min(current.durationSeconds, rawPosition));
+			await tx
+				.update(broadcastTimelineSegments)
+				.set({ programEndSeconds: programSeconds, audioEndSeconds })
+				.where(
+					and(
+						eq(broadcastTimelineSegments.broadcastId, id),
+						isNull(broadcastTimelineSegments.programEndSeconds)
+					)
+				);
+		}
+		if (current.playbackPlaying) {
+			await tx
+				.insert(broadcastTimelineSegments)
+				.values({
+					broadcastId: id,
+					itemId: currentItem.id,
+					programStartSeconds: programSeconds,
+					audioStartSeconds: clamped,
+					playbackRate: normalized
+				})
+				.onConflictDoNothing();
+		}
+		await tx
 			.update(broadcasts)
-			.set({ playbackRate: normalized, updatedAt: now })
+			.set({
+				playbackRate: normalized,
+				playbackPositionSeconds: clamped,
+				playbackUpdatedAt: now,
+				playbackPlaying: current.playbackPlaying,
+				updatedAt: now
+			})
 			.where(eq(broadcasts.id, id));
-		invalidateActiveBroadcastCache(id);
-		return loadBroadcastState(id);
-	}
-	const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
-	const rawPosition = broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
-	const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
-	const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
-	if (hasOpenSegment) {
-		const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
-		await db
-			.update(broadcastTimelineSegments)
-			.set({ programEndSeconds: programSeconds, audioEndSeconds })
-			.where(
-				and(
-					eq(broadcastTimelineSegments.broadcastId, id),
-					isNull(broadcastTimelineSegments.programEndSeconds)
-				)
-			);
-	}
-	if (state.playbackPlaying) {
-		await db.insert(broadcastTimelineSegments).values({
-			broadcastId: id,
-			itemId: currentItem.id,
-			programStartSeconds: programSeconds,
-			audioStartSeconds: clamped,
-			playbackRate: normalized
-		});
-	}
-	await db
-		.update(broadcasts)
-		.set({
-			playbackRate: normalized,
-			playbackPositionSeconds: clamped,
-			playbackUpdatedAt: now,
-			playbackPlaying: state.playbackPlaying,
-			updatedAt: now
-		})
-		.where(eq(broadcasts.id, id));
+		return true;
+	});
+	if (!updated) return null;
 	invalidateActiveBroadcastCache(id);
 	return loadBroadcastState(id);
 }

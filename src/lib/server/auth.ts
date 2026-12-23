@@ -8,11 +8,11 @@ import { building } from '$app/environment';
 import { db } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
 import { createLogger } from '$lib/logger';
-import { getSubscriptionRecord } from '$lib/server/subscriptions/entitlement';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
 import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
 import { normalizeCookieDomain, normalizeCookiePrefix } from '$lib/server/auth-cookies';
+import { isBlockedUser } from '$lib/server/blocked-gate';
 
 const log = createLogger('Auth');
 
@@ -157,10 +157,12 @@ export const auth = betterAuth({
 				before: async (session) => {
 					if (building) return;
 					try {
-						const record = await getSubscriptionRecord(session.userId);
-						if (record?.blockedAt) return false;
+						// Always ask the DB (fresh) when creating a session: fail closed
+						// if the blocked gate throws instead of creating the session.
+						if (await isBlockedUser(session.userId, { fresh: true })) return false;
 					} catch (error) {
-						log.warn('Failed to check account block before session create:', error);
+						log.error('Failed to check account block before session create:', error);
+						throw error;
 					}
 				},
 				after: async (session, context) => {

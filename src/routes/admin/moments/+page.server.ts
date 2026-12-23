@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import {
 	books,
+	chapterAudioVersions,
 	chapterMoments,
 	chapters,
 	illustrations,
@@ -14,13 +15,30 @@ import { isAdminRole, requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { parseTimecode } from '$lib/utils/time';
-import { notifyMomentProposalReviewed } from '$lib/server/notifications';
 import { createLogger } from '$lib/logger';
 
 const log = createLogger('AdminMoments');
 import type { Actions, PageServerLoad } from './$types';
 
 type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+class MomentModerationError extends Error {
+	constructor(
+		readonly status: number,
+		message: string
+	) {
+		super(message);
+	}
+}
+
+/** Same clamp rule as content momentSave: never exceed the chapter/version duration. */
+function clampMomentTimestamp(rawTime: number, durationSeconds: number | null | undefined): number {
+	const maxDuration = Number(durationSeconds ?? 0);
+	return Math.max(
+		0,
+		maxDuration > 0 ? Math.min(Math.round(rawTime), Math.ceil(maxDuration)) : Math.round(rawTime)
+	);
+}
 
 async function notifyMomentDecision(id: string, decision: 'approved' | 'rejected'): Promise<void> {
 	try {
@@ -42,6 +60,7 @@ async function notifyMomentDecision(id: string, decision: 'approved' | 'rejected
 			.where(eq(momentSubmissions.id, id))
 			.limit(1);
 		if (!info) return;
+		const { notifyMomentProposalReviewed } = await import('$lib/server/notifications');
 		await notifyMomentProposalReviewed({
 			submissionId: id,
 			userId: info.userId,
@@ -134,65 +153,98 @@ export const actions: Actions = {
 				.trim()
 				.slice(0, 300) || null;
 
-		const outcome = await db.transaction(async (tx) => {
-			const [submission] = await tx
-				.select()
-				.from(momentSubmissions)
-				.where(eq(momentSubmissions.id, id))
-				.for('update')
-				.limit(1);
-			if (!submission) return { status: 404 as const, error: 'Заявка не найдена' };
-			if (submission.status !== 'pending') {
-				return { status: 400 as const, error: 'Заявка уже рассмотрена' };
-			}
+		try {
+			await db.transaction(async (tx) => {
+				const [submission] = await tx
+					.select()
+					.from(momentSubmissions)
+					.where(eq(momentSubmissions.id, id))
+					.for('update')
+					.limit(1);
+				if (!submission) throw new MomentModerationError(404, 'Заявка не найдена');
+				if (submission.status !== 'pending') {
+					throw new MomentModerationError(400, 'Заявка уже рассмотрена');
+				}
 
-			const finalTitle = rawTitle || submission.title;
-			const finalTime =
-				rawTime !== null && rawTime >= 0
-					? Math.round(rawTime)
-					: Math.round(submission.timestampSeconds);
+				const finalTitle = rawTitle || submission.title;
+				const [chapter] = await tx
+					.select({ durationSeconds: chapters.durationSeconds })
+					.from(chapters)
+					.where(eq(chapters.id, submission.chapterId))
+					.limit(1);
+				let maxDuration = chapter?.durationSeconds ?? null;
+				if (submission.versionId !== 'default') {
+					const [version] = await tx
+						.select({ durationSeconds: chapterAudioVersions.durationSeconds })
+						.from(chapterAudioVersions)
+						.where(
+							and(
+								eq(chapterAudioVersions.chapterId, submission.chapterId),
+								eq(chapterAudioVersions.versionId, submission.versionId)
+							)
+						)
+						.limit(1);
+					if (version && version.durationSeconds > 0) maxDuration = version.durationSeconds;
+				}
+				const rawFinalTime =
+					rawTime !== null && rawTime >= 0 ? rawTime : submission.timestampSeconds;
+				const finalTime = clampMomentTimestamp(rawFinalTime, maxDuration);
 
-			if (submission.action === 'update' && submission.targetMomentId) {
-				await tx
-					.update(chapterMoments)
+				// Atomically claim the pending row; a concurrent moderator cannot overwrite it.
+				const [claimed] = await tx
+					.update(momentSubmissions)
 					.set({
+						status: 'approved',
+						title: finalTitle,
+						timestampSeconds: finalTime,
+						reviewedBy: admin.id,
+						reviewedAt: new Date(),
+						reviewComment
+					})
+					.where(and(eq(momentSubmissions.id, id), eq(momentSubmissions.status, 'pending')))
+					.returning({ id: momentSubmissions.id });
+				if (!claimed) throw new MomentModerationError(400, 'Заявка уже рассмотрена');
+
+				if (submission.action === 'update') {
+					if (!submission.targetMomentId) {
+						throw new MomentModerationError(400, 'Исходный таймкод не найден');
+					}
+					const [updatedMoment] = await tx
+						.update(chapterMoments)
+						.set({
+							title: finalTitle,
+							timestampSeconds: finalTime,
+							illustrationId: submission.illustrationId,
+							updatedAt: new Date()
+						})
+						.where(
+							and(
+								eq(chapterMoments.id, submission.targetMomentId),
+								eq(chapterMoments.chapterId, submission.chapterId)
+							)
+						)
+						.returning({ id: chapterMoments.id });
+					if (!updatedMoment) {
+						throw new MomentModerationError(400, 'Исходный таймкод не найден');
+					}
+				} else {
+					await tx.insert(chapterMoments).values({
+						chapterId: submission.chapterId,
+						versionId: submission.versionId,
 						title: finalTitle,
 						timestampSeconds: finalTime,
 						illustrationId: submission.illustrationId,
-						updatedAt: new Date()
-					})
-					.where(
-						and(
-							eq(chapterMoments.id, submission.targetMomentId),
-							eq(chapterMoments.chapterId, submission.chapterId)
-						)
-					);
-			} else {
-				await tx.insert(chapterMoments).values({
-					chapterId: submission.chapterId,
-					versionId: submission.versionId,
-					title: finalTitle,
-					timestampSeconds: finalTime,
-					illustrationId: submission.illustrationId,
-					sortOrder: 0,
-					createdBy: submission.userId
-				});
+						sortOrder: 0,
+						createdBy: submission.userId
+					});
+				}
+			});
+		} catch (error) {
+			if (error instanceof MomentModerationError) {
+				return fail(error.status, { error: error.message });
 			}
-
-			await tx
-				.update(momentSubmissions)
-				.set({
-					status: 'approved',
-					title: finalTitle,
-					timestampSeconds: finalTime,
-					reviewedBy: admin.id,
-					reviewedAt: new Date(),
-					reviewComment
-				})
-				.where(eq(momentSubmissions.id, id));
-			return { status: 200 as const };
-		});
-		if (outcome.status !== 200) return fail(outcome.status, { error: outcome.error });
+			throw error;
+		}
 		await notifyMomentDecision(id, 'approved');
 
 		return { success: true, message: 'Таймкод одобрен и опубликован' };
@@ -208,17 +260,8 @@ export const actions: Actions = {
 				.slice(0, 300) || null;
 		if (!id) return fail(400, { error: 'Не указана заявка' });
 
-		const [submission] = await db
-			.select({ status: momentSubmissions.status })
-			.from(momentSubmissions)
-			.where(eq(momentSubmissions.id, id))
-			.limit(1);
-		if (!submission) return fail(404, { error: 'Заявка не найдена' });
-		if (submission.status !== 'pending') {
-			return fail(400, { error: 'Заявка уже рассмотрена' });
-		}
-
-		await db
+		// Conditional UPDATE ... RETURNING makes reject and approve mutually exclusive.
+		const [updated] = await db
 			.update(momentSubmissions)
 			.set({
 				status: 'rejected',
@@ -226,7 +269,17 @@ export const actions: Actions = {
 				reviewedAt: new Date(),
 				reviewComment
 			})
-			.where(eq(momentSubmissions.id, id));
+			.where(and(eq(momentSubmissions.id, id), eq(momentSubmissions.status, 'pending')))
+			.returning({ id: momentSubmissions.id });
+		if (!updated) {
+			const [submission] = await db
+				.select({ status: momentSubmissions.status })
+				.from(momentSubmissions)
+				.where(eq(momentSubmissions.id, id))
+				.limit(1);
+			if (!submission) return fail(404, { error: 'Заявка не найдена' });
+			return fail(400, { error: 'Заявка уже рассмотрена' });
+		}
 		await notifyMomentDecision(id, 'rejected');
 
 		return { success: true, message: 'Заявка отклонена' };

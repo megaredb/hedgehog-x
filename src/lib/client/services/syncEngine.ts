@@ -136,6 +136,68 @@ function isRetryableStatus(status: number): boolean {
 	return status === 401 || status === 429 || status >= 500;
 }
 
+export interface SyncIdentitySnapshot {
+	/** Monotonic version of the session identity, bumped on every change. */
+	epoch: number;
+	/** Session user id at capture time; undefined = identity not resolved yet. */
+	userId: string | null | undefined;
+}
+
+export interface SyncIdentityTracker {
+	readonly userId: string | null | undefined;
+	readonly epoch: number;
+	/** Records the resolved session identity; returns true when it differs. */
+	set(userId: string | null): boolean;
+	capture(): SyncIdentitySnapshot;
+	/**
+	 * True while a snapshot captured at sync start still belongs to the current
+	 * session. With expectedUserId, also rejects a payload from another account.
+	 */
+	isCurrent(snapshot: SyncIdentitySnapshot, expectedUserId?: string): boolean;
+}
+
+/**
+ * Identity fence shared by session and user sync. A delayed response for user A
+ * must be dropped after the session switches to B (or logs out): the epoch check
+ * catches every transition, including A→B→A, and the user id check catches a
+ * payload issued for another account.
+ */
+export function createSyncIdentityTracker(initialUserId?: string | null): SyncIdentityTracker {
+	let userId: string | null | undefined = initialUserId;
+	let epoch = 0;
+
+	return {
+		get userId() {
+			return userId;
+		},
+		get epoch() {
+			return epoch;
+		},
+		set(nextUserId: string | null): boolean {
+			if (userId === nextUserId) return false;
+			// Resolving the initial "unknown" state to guest (no signed-in user) is
+			// not an account transition and must not invalidate an in-flight guest
+			// sync. A logout from a real user still bumps the epoch.
+			const resolvedGuest = userId === undefined && nextUserId === null;
+			userId = nextUserId;
+			if (resolvedGuest) return false;
+			epoch += 1;
+			return true;
+		},
+		capture(): SyncIdentitySnapshot {
+			return { epoch, userId };
+		},
+		isCurrent(snapshot: SyncIdentitySnapshot, expectedUserId?: string): boolean {
+			if (snapshot.epoch !== epoch) return false;
+			if (expectedUserId === undefined) return true;
+			// No local signed-in identity yet (initial guest state or after logout):
+			// a fresh server response may establish the account (guest adoption).
+			// Any older request is already fenced by the epoch transition above.
+			return userId === undefined || userId === null || userId === expectedUserId;
+		}
+	};
+}
+
 export function createSyncEngine(deps: SyncEngineDeps = {}) {
 	const database = deps.database ?? (db as unknown as SyncEngineDb);
 	const checkOnline = deps.isOnline ?? defaultIsOnline;
@@ -246,12 +308,29 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		nextAttemptAt = now + waitMs;
 		if (useCrossTabLock) writeSharedSyncCooldown(nextAttemptAt);
 
-		if (isNetworkAvailable() && !retryTimer) {
-			retryTimer = setTimeout(() => {
-				retryTimer = null;
-				void flushAll();
-			}, waitMs);
+		// Parallel flushes (user/broadcast/listen) can each extend the cooldown.
+		// Always re-arm the single retry timer so a shorter timer from an earlier
+		// failure is replaced instead of firing inside the new cooldown and giving up.
+		armRetryTimer(activeCooldownUntil());
+	}
+
+	function armRetryTimer(until: number): void {
+		if (retryTimer) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
 		}
+		if (!isNetworkAvailable()) return;
+		const delayMs = Math.max(0, until - nowFn());
+		retryTimer = setTimeout(() => {
+			retryTimer = null;
+			void flushAll();
+		}, delayMs);
+	}
+
+	function scheduleRetryIfCooldownActive(): void {
+		if (retryTimer || !isNetworkAvailable()) return;
+		const cooldownUntil = activeCooldownUntil();
+		if (cooldownUntil > nowFn()) armRetryTimer(cooldownUntil);
 	}
 
 	function scheduleFlush(tier: SyncFlushTier): void {
@@ -260,12 +339,7 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		const now = nowFn();
 		const cooldownUntil = activeCooldownUntil();
 		if (cooldownUntil > now) {
-			if (!retryTimer) {
-				retryTimer = setTimeout(() => {
-					retryTimer = null;
-					void flushAll();
-				}, cooldownUntil - now);
-			}
+			if (!retryTimer) armRetryTimer(cooldownUntil);
 			return;
 		}
 
@@ -1470,6 +1544,9 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		const dropped = results.reduce((sum, r) => sum + r.dropped, 0);
 		const deferred = results.some((r) => r.deferred);
 		const firstStatus = results.find((r) => r.status)?.status;
+		// A deferred flush during an active cooldown must always leave a retry
+		// behind (e.g. the cooldown came from another tab or an earlier timer).
+		if (!options.ignoreBackoff && deferred) scheduleRetryIfCooldownActive();
 		return { synced, dropped, deferred, status: firstStatus };
 	}
 

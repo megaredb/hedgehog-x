@@ -468,7 +468,11 @@ export const broadcastTimelineSegments = pgTable(
 	},
 	(t) => [
 		index('broadcast_timeline_program_idx').on(t.broadcastId, t.programStartSeconds),
-		index('broadcast_timeline_item_idx').on(t.itemId)
+		index('broadcast_timeline_item_idx').on(t.itemId),
+		// At most one open timeline segment per broadcast; concurrent syncs/inserts cannot duplicate it.
+		uniqueIndex('broadcast_timeline_open_segment_idx')
+			.on(t.broadcastId)
+			.where(sql`${t.programEndSeconds} is null`)
 	]
 );
 export type BroadcastItemRow = typeof broadcastItems.$inferSelect;
@@ -963,6 +967,8 @@ export const subscriptionEvents = pgTable(
 			.references(() => user.id, { onDelete: 'cascade' }),
 		type: varchar('type', { length: 32 }).notNull(),
 		source: varchar('source', { length: 16 }).notNull(),
+		/** Client idempotency key scoped by (user, operation/type) for grantManual replays. */
+		idempotencyKey: varchar('idempotency_key', { length: 128 }),
 		days: integer('days'),
 		amountRub: integer('amount_rub'),
 		pricePerDay: integer('price_per_day'),
@@ -978,7 +984,10 @@ export const subscriptionEvents = pgTable(
 	},
 	(table) => [
 		index('subscription_events_user_created_idx').on(table.userId, table.createdAt),
-		index('subscription_events_type_idx').on(table.type)
+		index('subscription_events_type_idx').on(table.type),
+		uniqueIndex('subscription_events_user_operation_idempotency_idx')
+			.on(table.userId, table.type, table.idempotencyKey)
+			.where(sql`${table.idempotencyKey} is not null`)
 	]
 );
 

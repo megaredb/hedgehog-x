@@ -1,10 +1,6 @@
 import { json } from '@sveltejs/kit';
-import {
-	activeBroadcastParticipants,
-	activeListenerCount,
-	broadcastKind,
-	loadActiveBroadcast
-} from '$lib/server/broadcasts';
+import { activeListenerCount, broadcastKind, loadActiveBroadcast } from '$lib/server/broadcasts';
+import { activeBroadcastParticipantsForViewer } from '$lib/server/broadcast-audience';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -18,7 +14,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 	}
 	const [listeners, participants] = await Promise.all([
 		activeListenerCount(state.id, now),
-		locals.user ? activeBroadcastParticipants(state.id, now) : Promise.resolve([])
+		// Participants (names/avatars/premium flags) follow the same access gate
+		// as /api/broadcasts/[id]/state; only the aggregate count is public.
+		activeBroadcastParticipantsForViewer(locals.user, state.id, now)
 	]);
 	return json(
 		{

@@ -16,7 +16,7 @@
 | HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |     58 (54 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |              80 (`0000–0079`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |              81 (`0000–0080`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                      16 (v10) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                            11 | `SyncItem.action`                                                |
 | Unit-файлов                  |                           104 | `find src -name '*.test.ts'`                                     |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
-| `drizzle/`                                                                   | 80 миграций `0000–0079` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `drizzle/`                                                                   | 81 миграция `0000–0080` + `meta/` (`_journal.json`)                                                                                                                                                   |
 | `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
 | `dynamic/`                                                                   | Traefik file-provider dev (`*.hedgehog-inc.localhost`)                                                                                                                                                |
@@ -418,16 +418,16 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 
 ### 8.4. Подписки (8)
 
-| Таблица                      | Назначение                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subscriptions`              | PK user_id; manual_expires_at, is_lifetime, revoked_at/remaining, blocked_at/reason/remaining, updated_by                                           |
-| `subscription_sources`       | PK(user,provider); provider telegram/discord, external_id, active, checked_at, last_error, metadata                                                 |
-| `subscription_events`        | Аудит: type (`grant`, `balance_charge`, ...), source, days, amount_rub, price_per_day, before/after expiry/lifetime, provider/external, admin, note |
-| `donation_ledger`            | id uuid PK, donor_key, user_id SET NULL, amount_rub >0, price_per_day, source, idempotency_key UNIQUE                                               |
-| `subscription_settings`      | id PK (singleton), price_per_day def 7, auto_grant_new_users, auto_grant_days (1–36500), updated_by                                                 |
-| `subscription_price_changes` | old/new price, scope all/new, admin, created_at                                                                                                     |
-| `subscription_price_notices` | user+change unique; old/new, scope, dismissed_at/reason                                                                                             |
-| `user_crypto_wallets`        | user_id FK, network, address/raw address, appName, created_at; raw-address unique                                                                   |
+| Таблица                      | Назначение                                                                                                                                                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subscriptions`              | PK user_id; manual_expires_at, is_lifetime, revoked_at/remaining, blocked_at/reason/remaining, updated_by                                                                                                      |
+| `subscription_sources`       | PK(user,provider); provider telegram/discord, external_id, active, checked_at, last_error, metadata                                                                                                            |
+| `subscription_events`        | Аудит: type (`grant`, `balance_charge`, ...), source, days, amount_rub, price_per_day, before/after expiry/lifetime, provider/external, admin, note; `idempotency_key` для ручной выдачи уникален по user/type |
+| `donation_ledger`            | id uuid PK, donor_key, user_id SET NULL, amount_rub >0, price_per_day, source, idempotency_key UNIQUE                                                                                                          |
+| `subscription_settings`      | id PK (singleton), price_per_day def 7, auto_grant_new_users, auto_grant_days (1–36500), updated_by                                                                                                            |
+| `subscription_price_changes` | old/new price, scope all/new, admin, created_at                                                                                                                                                                |
+| `subscription_price_notices` | user+change unique; old/new, scope, dismissed_at/reason                                                                                                                                                        |
+| `user_crypto_wallets`        | user_id FK, network, address/raw address, appName, created_at; raw-address unique                                                                                                                              |
 
 ### 8.5. Auth (4)
 

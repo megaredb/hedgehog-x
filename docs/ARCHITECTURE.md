@@ -227,7 +227,7 @@ substring), а ранее сохранённые `ru-dev-ru-files...`/`ru-ru-fil
 sharp ресайзит и кодирует вариант, результат кэшируется на диске; главная
 отдаёт `<picture>`/`srcset` и preload только первого кадра.
 
-Загрузка: резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке,
+Загрузка: резерв 50 МБ и жёсткий лимит 500 МиБ по фактически принятым байтам, `content-length`, поток в OPFS, `removeEntry` при ошибке,
 статусы queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
 `html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
@@ -665,12 +665,15 @@ manual_expires_at > now || telegram.active || discord.active)`.
   Ошибка проверки сохраняет прежний active и `last_error`.
 - **Ручная выдача:** 7 ₽ = 1 день по умолчанию; сумма → floor(amount/price);
   продление от `max(now, expiry)`; максимум 36 500 дней/1 000 000 ₽; каждое
-  изменение — `subscription_events`.
+  изменение — `subscription_events`. `idempotencyKey` ручной выдачи хранится
+  в `subscription_events` и уникален в рамках user/type: повтор возвращает
+  исходный результат, чужой ключ его не переиспользует.
 - **Новые пользователи:** `subscription_settings.auto_grant_new_users`;
   после создания user выдаётся `auto_grant_days` (1–36 500) дней. Настройка
   меняется в `/admin/users`, применяется только к новым регистрациям.
 - **Revoke/restore:** остаток замораживается, restore возвращает.
-- **Block:** замораживает остаток, удаляет сессии; login отклоняется.
+- **Block:** замораживает остаток, удаляет сессии; login отклоняется. Ошибка
+  проверки blocked не кешируется и закрывает доступ (503), а не пропускает.
 - **Цена:** `subscription_settings.price_per_day` (после первого изменения;
   до него — env/default 7). Смена `new/all`: для all остаток пересчитывается
   `remainingMs * old / new`, lifetime не меняется; создаются notices.
@@ -973,7 +976,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0079` (80 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Миграции `0000–0080` (81 файл); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы

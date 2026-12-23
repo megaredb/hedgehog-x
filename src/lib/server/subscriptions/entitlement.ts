@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { db } from '$lib/server/db';
 import {
 	donationLedger,
@@ -49,6 +50,37 @@ export async function getSubscriptionRecord(userId: string): Promise<Subscriptio
 		.where(eq(subscriptions.userId, userId))
 		.limit(1);
 	return row ?? null;
+}
+
+/**
+ * True when the user has ever had a subscription: a subscription record, a linked
+ * Telegram/Discord source, or source activation history. `broadcastCreateAll` must only
+ * be a fallback for users with no subscription history at all.
+ */
+export async function hasSubscriptionHistory(userId: string): Promise<boolean> {
+	const [record, source, sourceEvent] = await Promise.all([
+		db
+			.select({ userId: subscriptions.userId })
+			.from(subscriptions)
+			.where(eq(subscriptions.userId, userId))
+			.limit(1),
+		db
+			.select({ userId: subscriptionSources.userId })
+			.from(subscriptionSources)
+			.where(eq(subscriptionSources.userId, userId))
+			.limit(1),
+		db
+			.select({ id: subscriptionEvents.id })
+			.from(subscriptionEvents)
+			.where(
+				and(
+					eq(subscriptionEvents.userId, userId),
+					inArray(subscriptionEvents.type, ['source_activate', 'source_deactivate'])
+				)
+			)
+			.limit(1)
+	]);
+	return record.length > 0 || source.length > 0 || sourceEvent.length > 0;
 }
 
 export async function getSubscriptionSources(userId: string): Promise<SubscriptionSourceRecord[]> {
@@ -183,6 +215,20 @@ function normalizeDays(input: ManualGrantInput, pricePerDay: number): number {
 	throw new SubscriptionError('Укажите дни, сумму или вечную подписку');
 }
 
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
+export function normalizeGrantIdempotencyKey(raw: string | null | undefined): string | null {
+	const trimmed = raw?.trim();
+	if (!trimmed) return null;
+	if (trimmed.length <= MAX_IDEMPOTENCY_KEY_LENGTH) return trimmed;
+	return `sha256:${createHash('sha256').update(trimmed).digest('hex')}`;
+}
+
+/** Ledger keys stay globally unique while the client key is scoped to one user's grant. */
+function manualGrantLedgerKey(userId: string, idempotencyKey: string): string {
+	return `manual-grant:${createHash('sha256').update(`${userId}\u0000${idempotencyKey}`).digest('hex')}`;
+}
+
 export async function grantManual(input: ManualGrantInput) {
 	const now = input.now ?? new Date();
 	const price = Math.max(1, Math.floor(input.pricePerDay));
@@ -195,7 +241,7 @@ export async function grantManual(input: ManualGrantInput) {
 		}
 		amountRub = Math.min(Math.floor(rawAmount), MAX_MANUAL_AMOUNT_RUB);
 	}
-	const idempotencyKey = input.idempotencyKey?.trim() || null;
+	const idempotencyKey = normalizeGrantIdempotencyKey(input.idempotencyKey);
 
 	const result = await db.transaction(async (tx) => {
 		await tx.insert(subscriptions).values({ userId: input.userId }).onConflictDoNothing();
@@ -207,17 +253,29 @@ export async function grantManual(input: ManualGrantInput) {
 		if (!current) throw new SubscriptionError('Не удалось создать запись подписки');
 
 		if (idempotencyKey) {
-			const [existingLedger] = await tx
-				.select({ amountRub: donationLedger.amountRub })
-				.from(donationLedger)
-				.where(eq(donationLedger.idempotencyKey, idempotencyKey))
+			const [existingGrant] = await tx
+				.select({
+					days: subscriptionEvents.days,
+					amountRub: subscriptionEvents.amountRub,
+					afterExpiresAt: subscriptionEvents.afterExpiresAt,
+					afterLifetime: subscriptionEvents.afterLifetime
+				})
+				.from(subscriptionEvents)
+				.where(
+					and(
+						eq(subscriptionEvents.userId, input.userId),
+						eq(subscriptionEvents.type, 'grant'),
+						eq(subscriptionEvents.idempotencyKey, idempotencyKey)
+					)
+				)
 				.limit(1);
-			if (existingLedger) {
+			if (existingGrant) {
 				return {
-					days: current.isLifetime ? null : days,
-					amountRub: existingLedger.amountRub,
-					expiresAt: current.manualExpiresAt,
-					isLifetime: current.isLifetime
+					days: existingGrant.days,
+					amountRub: existingGrant.amountRub,
+					expiresAt: existingGrant.afterExpiresAt,
+					isLifetime: existingGrant.afterLifetime ?? false,
+					replayed: true
 				};
 			}
 		}
@@ -272,6 +330,7 @@ export async function grantManual(input: ManualGrantInput) {
 			userId: input.userId,
 			type: 'grant',
 			source: 'manual',
+			idempotencyKey,
 			days: bookedDays,
 			amountRub,
 			pricePerDay: amountRub != null ? price : null,
@@ -291,7 +350,9 @@ export async function grantManual(input: ManualGrantInput) {
 					createdAt: now,
 					source: 'manual',
 					note: input.note,
-					idempotencyKey: idempotencyKey ?? `grant:${eventId}`
+					idempotencyKey: idempotencyKey
+						? manualGrantLedgerKey(input.userId, idempotencyKey)
+						: `grant:${eventId}`
 				})
 			);
 		}
@@ -300,7 +361,8 @@ export async function grantManual(input: ManualGrantInput) {
 			days: bookedDays,
 			amountRub,
 			expiresAt: manualExpiresAt,
-			isLifetime
+			isLifetime,
+			replayed: false
 		};
 	});
 

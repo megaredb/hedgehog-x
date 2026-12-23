@@ -285,8 +285,9 @@
 		forceOffline.init();
 		syncEngine.init({
 			onReconnect: () => {
-				if (!session.user?.id) return;
-				void syncService.syncUserData().then((result) => {
+				const userId = session.user?.id;
+				if (!userId) return;
+				void syncService.syncUserData(fetch, { expectedUserId: userId }).then((result) => {
 					if (result.status === 'synced' || result.status === 'not_modified') {
 						window.dispatchEvent(new Event('hedgehog:user-data-synced'));
 					}
@@ -593,7 +594,7 @@
 		if (lastSyncedUserId === userId) return;
 
 		lastSyncedUserId = userId;
-		void syncService.syncUserData().then((result) => {
+		void syncService.syncUserData(fetch, { expectedUserId: userId }).then((result) => {
 			if (result.status === 'synced') {
 				window.dispatchEvent(new Event('hedgehog:user-data-synced'));
 			}
@@ -657,8 +658,9 @@
 	$effect(() => {
 		if (!browser) return;
 		const refresh = async () => {
-			if (!syncEngine.isNetworkAvailable() || !session.user?.id) return;
-			const result = await syncService.syncUserData();
+			const userId = session.user?.id;
+			if (!syncEngine.isNetworkAvailable() || !userId) return;
+			const result = await syncService.syncUserData(fetch, { expectedUserId: userId });
 			if (result.status === 'synced' || result.status === 'not_modified') {
 				window.dispatchEvent(new Event('hedgehog:user-data-synced'));
 			}
