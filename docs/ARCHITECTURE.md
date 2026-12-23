@@ -84,16 +84,19 @@ media-proxy.
 ## 3. Слои и границы
 
 ```text
-routes/                 Pages: страницы, API, form actions
-lib/app/                client bootstrap: providers, offline-pages, legacy-cleanup
+routes/                 Pages: тонкие адаптеры (+page.svelte → feature-компонент,
+                        +page.server.ts → реэкспорт $lib/server/*-page.ts), API (+server.ts)
+lib/app/                client bootstrap: root-layout.svelte.ts, legacy-cleanup
 lib/widgets/            audio-player, header, layout
 lib/features/           сценарии: audio-player/model, services, client, offline-db,
-                        downloads, theme, admin, broadcasts/ui, volume/ui, ...
+                        downloads, theme, admin/ui, broadcasts (model/page-controller + ui),
+                        settings, auth, offline-pages, notifications, profile, volume/ui, page-UI
 lib/entities/           доменные модели: broadcast, chat, audio, analytics, moment,
                         notification, subscription, ad, donor, drive, volume, listening
 lib/shared/             shared/ui (generic-примитивы), shared/lib, shared/constants,
                         shared/settings, shared/types
-lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics
+lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics,
+                        *-page.ts (load/actions, вынесенные из route +page.server.ts)
 ```
 
 - Подробная FSD-раскладка, направления импортов и остаточные долги — `docs/FSD.md`.

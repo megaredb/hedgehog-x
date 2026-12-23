@@ -1,21 +1,24 @@
 # FSD-слои hedgehog-x
 
-Актуальная раскладка кода после волн 10–11 (FSD-01/02/04/06/07). Страницы остаются в
-`src/routes` (Pages); серверный backend — в `src/lib/server` (отдельный серверный
-слой вне клиентской иерархии, FSD-03 не входил в эту волну).
+Актуальная раскладка кода после волн 10–12 (FSD-01/02/03/04/06/07). Страницы остаются в
+`src/routes` (Pages) как тонкие адаптеры; серверный backend — в `src/lib/server`
+(отдельный серверный слой вне клиентской иерархии).
 
 ## Слои
 
 ```text
-src/routes/               Pages: страницы, API, form actions (без переноса логики в этой волне)
-src/lib/app/              bootstrap: providers, offline-pages, legacy-cleanup
+src/routes/               Pages: +page.svelte рендерит feature-компонент, +page.server.ts
+                          реэкспортирует load/actions из $lib/server/*-page.ts; API — +server.ts
+src/lib/app/              bootstrap: root-layout.svelte.ts (эффекты root layout), legacy-cleanup
 src/lib/widgets/          audio-player (ui/audio + GlobalPlayer + BroadcastProgramSeekBar),
                           header, layout
 src/lib/features/         пользовательские сценарии: audio-player/model (audio-store),
                           services (sync/bookmarks/history/likes/...), client (session/auth/
                           push/...), analytics (Umami + heartbeat), offline-db (Dexie), downloads/model +
-                          downloads/ui/Download.svelte, theme, admin/ui,
-                          broadcasts/ui, volume/ui, ...
+                          downloads/ui (включая DownloadsPage), theme, admin/ui (page-компоненты
+                          и секции по доменам), broadcasts (model/page-controller + ui),
+                          settings (model/settings-helpers + ui/SettingsPage), auth (ui + providers),
+                          offline-pages, notifications, profile, bookmarks/ui, volume/ui, ...
 src/lib/entities/         доменные модели и правила без UI: broadcast, chat, audio
                           (audio-version/audio-queue/html-audio), analytics, moment,
                           notification, subscription, ad, donor, drive, volume, listening
@@ -35,8 +38,10 @@ src/lib/server/           серверный слой (auth, db, storage, broadc
   `app` → клиентские слои; `routes` → любой клиентский слой + сервер.
 - `server` в runtime импортирует только `shared`, `entities`, `server`; UI-компоненты
   (`shared/ui`, `features/**/ui`, `widgets`, `app`) запрещены и в type-only виде
-  для runtime. Обратное направление: клиентские модули не импортируют сервер
-  даже типами; публичные структуры строк описаны в `shared/types/server-rows.ts`.
+  для runtime. Обратное направление: клиентские модули не импортируют сервер в
+  runtime; type-only импорт серверных типов данных (`*PageData`, DTO) разрешён и
+  используется для пропсов вынесенных page-компонентов. Публичные структуры строк
+  описаны в `shared/types/server-rows.ts`.
 - `server` не импортирует `features/widgets/app` в runtime; чистая
   feature-логика, нужная серверу, лежит в `entities`/`shared`.
 
@@ -82,6 +87,48 @@ Download, BroadcastProgramSeekBar, TimecodeInput) перенесены в `widge
 теперь новые строки сохраняются, а счётчик видит, например, все импорты
 `routes/+layout.svelte`.
 
+## FSD-03: Page = композиция + load-адаптер
+
+Волна 12. Замер (без API и тестов): 38 `+page.svelte` — 22 691 строка → **358**;
+33 `+page.server.ts` — 7 506 → **65**; все не-API route-файлы — 83 файла / 35 793 →
+84 / **1 158**. Все страницы теперь ≤ 35 строк, вся page-логика — в features/widgets,
+серверные операции — в `src/lib/server/*-page.ts` (по границе слоёв `features` не может
+runtime-импортировать `server`, поэтому «feature/server» живёт в server-слое).
+
+- `broadcasts/[id]`: `page-controller.svelte.ts` (3 610) →
+  `features/broadcasts/model/page-controller.svelte.ts`; серверный load (181) →
+  `lib/server/broadcasts-page.ts` (`loadBroadcastPage`, `BroadcastPageData`);
+  `+page.svelte` → `features/broadcasts/ui/BroadcastDetailPage.svelte`.
+- Root layout: скрипт и эффекты (873) → `lib/app/root-layout.svelte.ts` (`createRootLayout`,
+  runes/lifecycle в контексте инициализации layout); `+layout.server.ts` →
+  `lib/server/layout-page.ts`. Route `+layout.svelte` (229) оставляет разметку/импорты и
+  получает состояние через getter-контроллер (данные — через `() => data`, чтобы layout
+  оставался реактивным). `offline-pages` → `features/offline-pages`, `providers` →
+  `features/auth/providers.ts`: фичи не импортируют app (направление слоёв).
+- Settings: `settings-helpers.ts` + тест → `features/settings/model/`; `+page.svelte` →
+  `features/settings/ui/SettingsPage.svelte`; `+page.server.ts` → `lib/server/settings-page.ts`.
+- Admin: page-компоненты `admin/site`, `admin/content`, `admin/users` →
+  `features/admin/ui/{site,content,users}/`, их серверы → `lib/server/admin-{site,content,users}-page.ts`.
+  Также вынесены страницы и/или серверы `admin/{home,broadcasts,broadcasts/new,broadcasts/assets,
+analytics,errors,media,moments,notifications,subscriptions,users/integrations}`.
+- Остальные вынесенные страницы: `showcase` (главная), `about`/`community`, `auth`, `books`/
+  `books/[bookId]`/`[volumeId]`, `broadcasts` (список/new), `bookmarks` (список/clip), `history`,
+  `downloads`, `donors`, `notifications`, `profile/moments`, `subscription` — в
+  `features/**/ui`; их load/actions — в `lib/server/*-page.ts`; route-файлы — 6–9-строчные
+  адаптеры. `features/downloads/index.ts` дополнительно экспортирует `DownloadsPage`
+  (единственное добавление в barrel); внутри слайса страница импортирует model/ui напрямую,
+  без цикла с barrel. `load-side-effects.test.ts` читает новые пути — проверяемые инварианты
+  не менялись.
+- Типы данных страниц: серверные модули экспортируют `*PageData`/`*ActionData`
+  (`AwaitedActions` для action-результатов); клиентские компоненты берут их type-only и
+  пересекают с `LayoutPageData` там, где используются поля родительского layout
+  (`isFullAdmin`, `canSubmitTimecodes`, `ssrUser`, `subscriptionActive`, ...).
+
+Остаётся в routes: API `+server.ts` (вне FSD-03), статические `privacy`/`terms`/`support`
+(≤ 35 строк) и redirect `admin/[legacy]`. Route-страницы больше не содержат бизнес-логики,
+CRUD/SQL/form actions; `+page.svelte` — рендер feature-компонента, `+page.server.ts` —
+реэкспорт `load`/`actions`.
+
 ## FSD-07: автоматическая проверка
 
 - `scripts/check-fsd-boundaries.mjs` — полный AST-скан (включая относительные
@@ -107,7 +154,10 @@ pnpm lint
 
 ## Что не входило / ограничения
 
-- FSD-03 (перенос логики из route-файлов) не трогали — это следующий агент.
+- FSD-03 закрыт в волне 12: route-страницы — адаптеры, логика — в features/app/widgets,
+  серверные операции — в `lib/server/*-page.ts`. Вне волны остались только DRY-пункты
+  (`DRY-*`), API-эндпоинты и `docs/PROJECT_MAP.md` (его таблицы с именами route-файлов
+  не обновлялись в этой волне).
 - FSD-06 закрыт: 11 `typeof import('$lib/server/db/schema')` в
   `features/services/{mappers,syncService}.ts` заменены структурными DTO из
   `shared/types/server-rows.ts`; клиент больше не импортирует `$lib/server`.

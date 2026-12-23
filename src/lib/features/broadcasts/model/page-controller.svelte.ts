@@ -93,9 +93,9 @@ import {
 	resolveBroadcastLiveProgramSeek,
 	type BroadcastProgramBar
 } from '$lib/entities/broadcast';
-import type { PageData } from './$types';
+import type { BroadcastPageData } from '$lib/server/broadcasts-page';
 
-export function useBroadcastPage(getData: () => PageData) {
+export function useBroadcastPage(getData: () => BroadcastPageData) {
 	const data = $derived(getData());
 	type ChatMessage = BroadcastChatMessage<Date | string> & {
 		reactions: Record<string, number>;
@@ -128,7 +128,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		() => broadcastBookmarkChapterIds.join('|')
 	);
 	let liveHostBookmarks = $state(untrack(() => getData().hostBookmarks ?? []));
-	let replayHostBookmarksByItem = $state<Record<string, PageData['hostBookmarks']>>(
+	let replayHostBookmarksByItem = $state<Record<string, BroadcastPageData['hostBookmarks']>>(
 		untrack(() => getData().hostBookmarksByItem ?? {})
 	);
 	let showBroadcastBookmarks = $state(true);

@@ -18,7 +18,7 @@ function loadSection(relativePath: string): string {
 
 describe('GET loads stay read-only (COR-08 / COR-11)', () => {
 	it('clip page load does not insert clip views, bump viewsCount or read IP/UA', () => {
-		const load = loadSection('src/routes/bookmarks/[id]/+page.server.ts');
+		const load = loadSection('src/lib/server/bookmark-clip-page.ts');
 		assert.doesNotMatch(load, /sharedClipViews/);
 		assert.doesNotMatch(load, /\.insert\(/);
 		assert.doesNotMatch(load, /\.update\(/);
@@ -33,12 +33,12 @@ describe('GET loads stay read-only (COR-08 / COR-11)', () => {
 	});
 
 	it('subscription load does not run balance billing', () => {
-		const text = source('src/routes/subscription/+page.server.ts');
-		const load = loadSection('src/routes/subscription/+page.server.ts');
+		const text = source('src/lib/server/subscription-page.ts');
+		const load = loadSection('src/lib/server/subscription-page.ts');
 		assert.doesNotMatch(load, /processBalanceBilling/);
 		assert.match(load, /getBalanceRub/);
 		assert.match(text, /processBalance:\s*async/);
-		const page = source('src/routes/subscription/+page.svelte');
+		const page = source('src/lib/features/subscription/ui/SubscriptionPage.svelte');
 		assert.match(page, /BalanceBillingTrigger/);
 		const trigger = source('src/lib/features/subscription/ui/BalanceBillingTrigger.svelte');
 		assert.match(trigger, /action="\?\/processBalance"/);
@@ -46,15 +46,15 @@ describe('GET loads stay read-only (COR-08 / COR-11)', () => {
 	});
 
 	it('admin broadcasts load does not sync broadcasts and limits the page rows', () => {
-		const text = source('src/routes/admin/broadcasts/+page.server.ts');
-		const load = loadSection('src/routes/admin/broadcasts/+page.server.ts');
+		const text = source('src/lib/server/admin-broadcasts-page.ts');
+		const load = loadSection('src/lib/server/admin-broadcasts-page.ts');
 		assert.doesNotMatch(load, /syncBroadcast\s*\(/);
 		assert.doesNotMatch(load, /applyBroadcastSyncState/);
 		assert.match(load, /\.limit\(PAGE_SIZE\)/);
 		assert.match(load, /\.offset\(/);
 		assert.match(text, /syncDueBroadcasts/);
 		assert.match(text, /syncBroadcasts:\s*async/);
-		const page = source('src/routes/admin/broadcasts/+page.svelte');
+		const page = source('src/lib/features/admin/ui/broadcasts/AdminBroadcastsPage.svelte');
 		assert.match(page, /PaginationBar/);
 		assert.match(page, /\?\/syncBroadcasts/);
 	});

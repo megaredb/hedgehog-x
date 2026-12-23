@@ -7,3 +7,4 @@ export * from './model/replayOfflineUi';
 export { default as Download } from './ui/Download.svelte';
 export { default as DownloadChapterRow } from './ui/DownloadChapterRow.svelte';
 export { default as DownloadVolumeGroup } from './ui/DownloadVolumeGroup.svelte';
+export { default as DownloadsPage } from './ui/DownloadsPage.svelte';
