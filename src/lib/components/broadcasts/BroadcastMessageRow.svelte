@@ -37,6 +37,7 @@
 	import { formatDuration, formatLocalDateTime } from '$lib/utils/time';
 	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
 	import { emojiOnlyGraphemes } from '$lib/broadcasts/chat-assets';
 
@@ -344,31 +345,14 @@
 		</button>
 	{/if}
 	<div class="relative shrink-0 pt-0.5">
-		<div
-			class="rounded-full p-0.5 {lifetime
-				? 'bg-amber-400/20 ring-2 ring-amber-400'
-				: subscribed
-					? 'bg-emerald-400/15 ring-2 ring-emerald-400'
-					: 'ring-1 ring-border'}"
-		>
-			{#if message.avatar}<img
-					src={message.avatar}
-					alt=""
-					class="h-7 w-7 rounded-full object-cover"
-					loading="lazy"
-				/>{:else}<div
-					class="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary"
-				>
-					{message.name.charAt(0).toUpperCase()}
-				</div>{/if}
-		</div>
-		{#if subscribed}<span
-				class="absolute -right-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-card {lifetime
-					? 'bg-amber-400 text-amber-950'
-					: 'bg-emerald-500 text-white'}"
-				title={lifetime ? strings.broadcasts.lifetimeSubTitle : strings.broadcasts.activeSubTitle}
-				>{lifetime ? '∞' : '♛'}</span
-			>{/if}
+		<UserAvatar
+			src={message.avatar}
+			name={message.name}
+			premium={subscribed}
+			size={32}
+			decorative
+			badgeRingClass="ring-card"
+		/>
 	</div>
 	<div class="flex min-w-0 flex-1 flex-col items-start">
 		<div class="flex min-h-6 w-full min-w-0 flex-nowrap items-center">

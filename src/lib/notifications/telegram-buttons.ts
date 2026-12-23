@@ -1,8 +1,10 @@
 export type TelegramMirror = 'primary' | 'ru';
 
 export interface TelegramButtonSettings {
-	primaryEnabled: boolean;
-	ruEnabled: boolean;
+	primaryOpenEnabled: boolean;
+	ruOpenEnabled: boolean;
+	primaryListenEnabled: boolean;
+	ruListenEnabled: boolean;
 	primaryOpenText: string;
 	ruOpenText: string;
 	primaryListenText: string;
@@ -24,8 +26,10 @@ export interface TelegramButtonOrigins {
 export const TELEGRAM_BUTTON_TEXT_MAX_LENGTH = 64;
 
 export const DEFAULT_TELEGRAM_BUTTON_SETTINGS: TelegramButtonSettings = {
-	primaryEnabled: true,
-	ruEnabled: true,
+	primaryOpenEnabled: true,
+	ruOpenEnabled: true,
+	primaryListenEnabled: true,
+	ruListenEnabled: true,
 	primaryOpenText: '🌐 Открыть уведомление',
 	ruOpenText: '🇷🇺 Открыть уведомление',
 	primaryListenText: '🎧 Слушать',
@@ -55,9 +59,17 @@ export function normalizeTelegramButtonSettings(value: unknown): TelegramButtonS
 		value && typeof value === 'object' && !Array.isArray(value)
 			? (value as Record<string, unknown>)
 			: {};
+	const enabled = (key: keyof TelegramButtonSettings, legacyKey: string): boolean => {
+		const current = row[key];
+		if (typeof current === 'boolean') return current;
+		const legacy = row[legacyKey];
+		return typeof legacy === 'boolean' ? legacy : true;
+	};
 	return {
-		primaryEnabled: typeof row.primaryEnabled === 'boolean' ? row.primaryEnabled : true,
-		ruEnabled: typeof row.ruEnabled === 'boolean' ? row.ruEnabled : true,
+		primaryOpenEnabled: enabled('primaryOpenEnabled', 'primaryEnabled'),
+		ruOpenEnabled: enabled('ruOpenEnabled', 'ruEnabled'),
+		primaryListenEnabled: enabled('primaryListenEnabled', 'primaryEnabled'),
+		ruListenEnabled: enabled('ruListenEnabled', 'ruEnabled'),
 		primaryOpenText: textSetting(
 			row.primaryOpenText,
 			DEFAULT_TELEGRAM_BUTTON_SETTINGS.primaryOpenText
@@ -80,12 +92,28 @@ export function validateTelegramButtonSettings(value: unknown): TelegramButtonSe
 		return { ok: false, error: 'Некорректные настройки кнопок' };
 	}
 	const row = value as Record<string, unknown>;
-	if (typeof row.primaryEnabled !== 'boolean' || typeof row.ruEnabled !== 'boolean') {
+	const flag = (key: string, legacyKey: string): boolean | undefined => {
+		if (typeof row[key] === 'boolean') return row[key] as boolean;
+		if (typeof row[legacyKey] === 'boolean') return row[legacyKey] as boolean;
+		return undefined;
+	};
+	const primaryOpenEnabled = flag('primaryOpenEnabled', 'primaryEnabled');
+	const ruOpenEnabled = flag('ruOpenEnabled', 'ruEnabled');
+	const primaryListenEnabled = flag('primaryListenEnabled', 'primaryEnabled');
+	const ruListenEnabled = flag('ruListenEnabled', 'ruEnabled');
+	if (
+		primaryOpenEnabled === undefined ||
+		ruOpenEnabled === undefined ||
+		primaryListenEnabled === undefined ||
+		ruListenEnabled === undefined
+	) {
 		return { ok: false, error: 'Некорректный выбор зеркал для кнопок' };
 	}
 	const settings: TelegramButtonSettings = {
-		primaryEnabled: row.primaryEnabled,
-		ruEnabled: row.ruEnabled,
+		primaryOpenEnabled,
+		ruOpenEnabled,
+		primaryListenEnabled,
+		ruListenEnabled,
 		primaryOpenText: '',
 		ruOpenText: '',
 		primaryListenText: '',
@@ -140,7 +168,6 @@ function buttonUrl(href: string, origin: string | null, internalHosts: Set<strin
  */
 export function buildTelegramButtonRows(input: {
 	kind: string;
-	href: string | null | undefined;
 	listenHref?: string | null;
 	origins: TelegramButtonOrigins;
 	settings?: TelegramButtonSettings | null;
@@ -152,13 +179,15 @@ export function buildTelegramButtonRows(input: {
 		if (host) hosts.add(host);
 	}
 	const rows: TelegramInlineKeyboard = [];
-	const openHref = input.href?.trim() || '/notifications';
+	// Notification deep links point at a chapter (or other in-app page). The open
+	// button must always land on the notifications list, never on that target.
+	const openHref = '/notifications';
 	const openRow: TelegramInlineButton[] = [];
-	if (settings.primaryEnabled) {
+	if (settings.primaryOpenEnabled) {
 		const url = buttonUrl(openHref, input.origins.primary, hosts);
 		if (url) openRow.push({ text: settings.primaryOpenText, url });
 	}
-	if (settings.ruEnabled) {
+	if (settings.ruOpenEnabled) {
 		const url = buttonUrl(openHref, input.origins.ru, hosts);
 		if (url) openRow.push({ text: settings.ruOpenText, url });
 	}
@@ -166,11 +195,11 @@ export function buildTelegramButtonRows(input: {
 
 	if (input.kind === 'new_chapter' && input.listenHref) {
 		const listenRow: TelegramInlineButton[] = [];
-		if (settings.primaryEnabled) {
+		if (settings.primaryListenEnabled) {
 			const url = buttonUrl(input.listenHref, input.origins.primary, hosts);
 			if (url) listenRow.push({ text: settings.primaryListenText, url });
 		}
-		if (settings.ruEnabled) {
+		if (settings.ruListenEnabled) {
 			const url = buttonUrl(input.listenHref, input.origins.ru, hosts);
 			if (url) listenRow.push({ text: settings.ruListenText, url });
 		}

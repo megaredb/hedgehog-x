@@ -30,6 +30,7 @@ import { invalidateActiveBroadcastCache } from './broadcast-state';
 import { loadBroadcastGifMap, loadBroadcastStickerMap } from './broadcast-chat-assets';
 import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/broadcasts/chat-assets';
 import {
+	chatSubscriptionStatus,
 	isChatMessageVisibleAtProgramTime,
 	resolvePinnedMessageIdAtProgramTime
 } from '$lib/broadcasts/chat-view';
@@ -604,6 +605,7 @@ export async function listMessages(
 	]);
 	const orderedRows = isForward ? rows : rows.reverse();
 	return orderedRows.map((row) => {
+		const summary = summaries.get(row.userId ?? '');
 		const replyTarget = row.replyToId ? replyTargetById.get(row.replyToId) : undefined;
 		const resolvedReplyToName = row.replyToId
 			? replyTarget?.userId
@@ -635,11 +637,7 @@ export async function listMessages(
 				(startedAt
 					? Math.max(0, Math.round((row.createdAt.getTime() - startedAt.getTime()) / 1000))
 					: 0),
-			subscription: summaries.get(row.userId ?? '')?.isLifetime
-				? 'lifetime'
-				: summaries.get(row.userId ?? '')?.active
-					? 'active'
-					: 'none',
+			subscription: chatSubscriptionStatus(summary),
 			reactions: reactionsByMessage.get(row.id) ?? {},
 			myReaction: myReactionByMessage.get(row.id) ?? null
 		};
@@ -834,7 +832,7 @@ export async function addMessage(
 			body,
 			createdAt: inserted.createdAt,
 			offsetSeconds: Math.max(0, Math.round(offsetSeconds)),
-			subscription: summary.isLifetime ? 'lifetime' : summary.active ? 'active' : 'none',
+			subscription: chatSubscriptionStatus(summary),
 			replyToId: replyToId ?? null,
 			replyToName,
 			replyToBody,

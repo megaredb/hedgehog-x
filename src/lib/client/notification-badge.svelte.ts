@@ -2,6 +2,7 @@ class NotificationBadgeState {
 	count = $state(0);
 	private inFlight = false;
 	private queued = false;
+	private revision = 0;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 
 	private syncAppBadge(): void {
@@ -25,11 +26,14 @@ class NotificationBadgeState {
 			return;
 		}
 		this.inFlight = true;
+		const revisionAtStart = this.revision;
 		try {
 			const res = await fetch('/api/notifications/unread-count', { cache: 'no-store' });
 			if (!res.ok) return;
 			const payload = (await res.json()) as { unreadCount?: number };
-			if (typeof payload.unreadCount === 'number') {
+			// A read response may land while an older count request is still in flight.
+			// Never let that stale response undo the fresh unreadCount from a mark-read.
+			if (revisionAtStart === this.revision && typeof payload.unreadCount === 'number') {
 				this.count = Math.max(0, payload.unreadCount);
 				this.syncAppBadge();
 			}
@@ -45,6 +49,7 @@ class NotificationBadgeState {
 	}
 
 	setCount(count: number): void {
+		this.revision += 1;
 		this.count = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
 		this.syncAppBadge();
 		if (this.timer) clearTimeout(this.timer);
@@ -55,6 +60,7 @@ class NotificationBadgeState {
 	}
 
 	clear(): void {
+		this.revision += 1;
 		this.count = 0;
 		this.syncAppBadge();
 	}

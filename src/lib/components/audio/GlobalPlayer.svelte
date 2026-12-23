@@ -363,13 +363,6 @@
 			)
 			.sort((a, b) => a.showAtSeconds - b.showAtSeconds);
 	});
-	const broadcastTicks = $derived.by(() => {
-		const duration = audioStore.duration || Number(audioStore.currentTrack?.duration ?? 0);
-		if (duration <= 0) return [];
-		return scheduledArtworks
-			.filter((image) => image.showAtSeconds >= 0 && image.showAtSeconds <= duration)
-			.map((image) => (image.showAtSeconds / duration) * 100);
-	});
 	const activeArtwork = $derived.by(() => {
 		const fallback = audioStore.currentTrack?.artwork ?? audioStore.currentTrack?.images?.[0];
 		if (!scheduledArtworks.length) return fallback;
@@ -927,7 +920,7 @@
 	>
 		{#if audioStore.noticeMessage}
 			<div
-				class="flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300"
+				class="absolute inset-x-0 bottom-full z-50 flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 backdrop-blur dark:text-amber-300"
 				role="status"
 			>
 				<span class="min-w-0 truncate">{audioStore.noticeMessage}</span>
@@ -964,13 +957,6 @@
 						class="h-full bg-primary transition-[width]"
 						style="width: {Math.min(100, audioStore.progress)}%"
 					></div>
-					{#each broadcastTicks as left, index (index)}
-						<span
-							class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
-							style="left: {left}%"
-							title={strings.player.illustrationTitle}
-						></span>
-					{/each}
 					{#each bookmarkMarkers as marker (marker.id)}
 						<span
 							class="absolute top-0 h-full w-0.5 -translate-x-1/2 bg-sky-400"
@@ -989,17 +975,6 @@
 						markers={combinedSeekMarkers}
 						mostReplayed={isBroadcast ? null : mostReplayedBuckets}
 					/>
-					<div
-						class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1 -translate-y-1/2 overflow-hidden"
-					>
-						{#each broadcastTicks as left, index (index)}
-							<span
-								class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
-								style="left: {left}%"
-								title={strings.player.illustrationTitle}
-							></span>
-						{/each}
-					</div>
 				</div>
 			</div>
 		{/if}
@@ -1146,7 +1121,7 @@
 
 				<Drawer.Content
 					hideHandle
-					class="z-120 overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-dvh data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
+					class="z-120 overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:max-h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
 				>
 					{#if activeArtwork}
 						<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -1278,7 +1253,7 @@
 												<a
 													href={resolve(volumeHref as '/')}
 													onclick={() => (isDrawerOpen = false)}
-													class="block aspect-square w-full max-w-[min(78vw,20rem,38dvh)] max-lg:landscape:max-w-[min(100%,11rem,48dvh)]"
+													class="block aspect-square w-full max-w-[min(78vw,20rem,calc(var(--app-height,100dvh)*0.38))] max-lg:landscape:max-w-[min(100%,11rem,calc(var(--app-height,100dvh)*0.48))]"
 												>
 													<BlurhashImage
 														class="h-full w-full rounded-2xl border border-border/40 object-cover shadow-2xl"
@@ -1290,7 +1265,7 @@
 												</a>
 											{:else}
 												<BlurhashImage
-													class="aspect-square w-full max-w-[min(78vw,20rem,38dvh)] rounded-2xl border border-border/40 object-cover shadow-2xl max-lg:landscape:max-w-[min(100%,11rem,48dvh)]"
+													class="aspect-square w-full max-w-[min(78vw,20rem,calc(var(--app-height,100dvh)*0.38))] rounded-2xl border border-border/40 object-cover shadow-2xl max-lg:landscape:max-w-[min(100%,11rem,calc(var(--app-height,100dvh)*0.48))]"
 													src={coverSrc}
 													alt={audioStore.currentTrack?.title ?? strings.volume.illustrationsTab}
 													blurhash={audioStore.currentTrack?.blurhash}
@@ -1318,12 +1293,15 @@
 													{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
 												{/if}
 											</p>
-											{#if hasMomentPanelContent}
-												{@const activeMomentUnlocked =
-													currentChapterMoment && !isMomentLocked(currentChapterMoment)
-														? currentChapterMoment
-														: null}
-												<div class="pt-1.5 max-lg:landscape:flex max-lg:landscape:justify-center">
+											<!-- Fixed-height slot prevents the centered stage from jumping when moments load. -->
+											<div
+												class="min-h-[38px] pt-1.5 max-lg:landscape:flex max-lg:landscape:justify-center"
+											>
+												{#if hasMomentPanelContent}
+													{@const activeMomentUnlocked =
+														currentChapterMoment && !isMomentLocked(currentChapterMoment)
+															? currentChapterMoment
+															: null}
 													<button
 														type="button"
 														class="inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border/60 bg-muted/50 px-3 text-xs font-medium text-foreground transition hover:bg-muted"
@@ -1339,8 +1317,8 @@
 																: `${momentsPanelTitle} (${activeChapterMoments.length})`}
 														</span>
 													</button>
-												</div>
-											{/if}
+												{/if}
+											</div>
 										</div>
 									</div>
 								{/if}
@@ -1401,32 +1379,14 @@
 												class="h-full rounded-full bg-primary transition-[width]"
 												style="width: {Math.min(100, audioStore.progress)}%"
 											></div>
-											{#each broadcastTicks as left, index (index)}
-												<span
-													class="pointer-events-none absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
-													style="left: {left}%"
-													title={strings.player.illustrationTitle}
-												></span>
-											{/each}
 										</div>
 									{:else}
-										<div class="relative">
+										<div class="relative min-h-[54px]">
 											<AudioPlayer.SeekBar
 												class="w-full"
 												markers={combinedSeekMarkers}
 												mostReplayed={isBroadcast ? null : mostReplayedBuckets}
 											/>
-											<div
-												class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1.5 -translate-y-1/2 overflow-hidden"
-											>
-												{#each broadcastTicks as left, index (index)}
-													<span
-														class="absolute top-0 h-full w-0.75 -translate-x-1/2 bg-amber-300"
-														style="left: {left}%"
-														title={strings.player.illustrationTitle}
-													></span>
-												{/each}
-											</div>
 										</div>
 									{/if}
 									<div

@@ -9,6 +9,7 @@
 	} from '$lib/broadcasts/domain';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { strings } from '$lib/constants/strings';
 	import BroadcastReplayOfflinePanel from '$lib/components/broadcasts/BroadcastReplayOfflinePanel.svelte';
 	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
@@ -17,6 +18,7 @@
 		id: string;
 		name: string;
 		image: string | null;
+		premium: boolean;
 		role?: string;
 	}
 
@@ -258,16 +260,13 @@
 			)}
 			<div class="rounded-lg px-2 py-1.5 hover:bg-muted/40">
 				<div class="flex items-center gap-2">
-					<span
-						class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold"
-						>{participant.name.charAt(0).toUpperCase()}{#if participant.image}<img
-								src={participant.image}
-								alt=""
-								class="absolute inset-0 h-full w-full object-cover"
-								loading="lazy"
-								onerror={(event) => event.currentTarget.remove()}
-							/>{/if}</span
-					>
+					<UserAvatar
+						src={participant.image}
+						name={participant.name}
+						premium={participant.premium}
+						size={32}
+						decorative
+					/>
 					<span class="min-w-0 flex-1 truncate text-xs">{participant.name}</span>
 					{#if canManage && isMuted}
 						<span

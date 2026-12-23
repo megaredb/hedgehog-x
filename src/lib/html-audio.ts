@@ -78,6 +78,13 @@ class HtmlAudio {
 		this.isInitialized = true;
 		if (this.isClient()) {
 			this.audio = new Audio();
+			// iOS keeps a detached Audio() alive in the system Now Playing / media
+			// controls even after the PWA window is closed. Keeping the element in
+			// the DOM means WebKit removes it with the document and drops Media Session.
+			this.audio.hidden = true;
+			this.audio.setAttribute('aria-hidden', 'true');
+			this.audio.tabIndex = -1;
+			document.body.appendChild(this.audio);
 			this.setupEventListeners();
 		}
 	}

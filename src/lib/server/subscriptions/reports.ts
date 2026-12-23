@@ -206,9 +206,14 @@ export async function getDonorLeaderboard(
 			userId: donationLedger.userId,
 			userName: user.name,
 			userImage: user.image,
+			userCustomAvatar: user.customAvatar,
+			userTelegramAvatar: user.telegramAvatar,
+			userDiscordAvatar: user.discordAvatar,
 			showInDonorsList: user.showInDonorsList,
 			showDonationAmount: user.showDonationAmount,
 			isLifetime: subscriptions.isLifetime,
+			blockedAt: subscriptions.blockedAt,
+			revokedAt: subscriptions.revokedAt,
 			totalRub: sum(donationLedger.amountRub),
 			donationsCount: count(),
 			lastDonationAt: max(donationLedger.createdAt)
@@ -222,9 +227,14 @@ export async function getDonorLeaderboard(
 			donationLedger.userId,
 			user.name,
 			user.image,
+			user.customAvatar,
+			user.telegramAvatar,
+			user.discordAvatar,
 			user.showInDonorsList,
 			user.showDonationAmount,
-			subscriptions.isLifetime
+			subscriptions.isLifetime,
+			subscriptions.blockedAt,
+			subscriptions.revokedAt
 		)
 		.orderBy(desc(sum(donationLedger.amountRub)))
 		.limit(MAX_DONOR_ROWS);
@@ -235,9 +245,12 @@ export async function getDonorLeaderboard(
 			userId: row.userId,
 			userName: row.userName,
 			userImage: row.userImage,
+			userCustomAvatar: row.userCustomAvatar,
+			userTelegramAvatar: row.userTelegramAvatar,
+			userDiscordAvatar: row.userDiscordAvatar,
 			showInDonorsList: row.showInDonorsList,
 			showDonationAmount: row.showDonationAmount,
-			isLifetime: row.isLifetime,
+			isLifetime: Boolean(row.isLifetime && !row.blockedAt && !row.revokedAt),
 			totalRub: Number(row.totalRub) || 0,
 			donationsCount: Number(row.donationsCount) || 0,
 			lastDonationAt: toDate(row.lastDonationAt)

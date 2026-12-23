@@ -7,6 +7,7 @@
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import { Badge } from '$lib/components/ui/badge';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/clips/domain';
 	import { formatDuration } from '$lib/utils/time';
@@ -25,8 +26,7 @@
 		Pause,
 		Play,
 		Quote,
-		RotateCcw,
-		UserRound
+		RotateCcw
 	} from '@lucide/svelte';
 	import { syncService } from '$lib/client/services/syncService';
 	import type { PageData } from './$types';
@@ -390,15 +390,13 @@
 								class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
 								title={strings.clipPage.openInDonorsTitle}
 							>
-								{#if data.clip.authorImage}
-									<img
-										src={data.clip.authorImage}
-										alt={data.clip.authorName}
-										class="h-4 w-4 rounded-full object-cover"
-									/>
-								{:else}
-									<UserRound class="h-3.5 w-3.5" />
-								{/if}
+								<UserAvatar
+									src={data.clip.authorImage}
+									name={data.clip.authorName}
+									premium={data.clip.authorPremium}
+									size={16}
+									decorative
+								/>
 								<span
 									>{strings.clipPage.sharedByPrefix}
 									<strong class="text-foreground">{data.clip.authorName}</strong></span
@@ -408,15 +406,13 @@
 							<div
 								class="inline-flex items-center gap-2 rounded-full border border-border/50 bg-background/60 px-2.5 py-1 text-xs text-muted-foreground"
 							>
-								{#if data.clip.authorImage}
-									<img
-										src={data.clip.authorImage}
-										alt={data.clip.authorName}
-										class="h-4 w-4 rounded-full object-cover"
-									/>
-								{:else}
-									<UserRound class="h-3.5 w-3.5" />
-								{/if}
+								<UserAvatar
+									src={data.clip.authorImage}
+									name={data.clip.authorName}
+									premium={data.clip.authorPremium}
+									size={16}
+									decorative
+								/>
 								<span
 									>{strings.clipPage.sharedByPrefix}
 									<strong class="text-foreground">{data.clip.authorName}</strong></span

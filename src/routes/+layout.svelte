@@ -919,7 +919,7 @@
 	{/if}
 	<Tooltip.Provider delayDuration={200}>
 		<a class="skip-link" href="#main-content">{strings.layout.skipToContent}</a>
-		<div class="flex min-h-dvh w-full flex-col lg:flex-row">
+		<div class="app-shell flex w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
 			<div class="app-navigation-shell contents">
 				<AppNavigation />

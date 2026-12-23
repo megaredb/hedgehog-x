@@ -17,7 +17,7 @@ pnpm test:unit
 pnpm test:coverage   # experimental-test-coverage
 ```
 
-104 файла, 680 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
+105 файлов, 684 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
 
 | Файл                                                  | Тестов | Что проверяет                         |
 | ----------------------------------------------------- | -----: | ------------------------------------- |
@@ -41,6 +41,7 @@ pnpm test:coverage   # experimental-test-coverage
 | `src/lib/server/storage/r2.test.ts`                   |      5 | WebP/blurhash/upload/delete           |
 | `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims            |
 | `src/lib/notifications/telegram-buttons.test.ts`      |      5 | Inline-кнопки Telegram и зеркала      |
+| `src/lib/user-avatar.test.ts`                         |      4 | Аватар: URL-приоритет и инициал       |
 | `src/lib/settings/preferences.test.ts`                |      2 | Sync notification categories          |
 | `src/lib/admin/content-helpers.test.ts`               |      4 | Хелперы админки/анонсы                |
 | `src/lib/client/services/historyService.test.ts`      |      4 | История/оффлайн-очередь               |

@@ -6,6 +6,7 @@
 	import { page } from '$app/state';
 	import { LogOut } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import { authClient } from '$lib/client/authClient';
 	import { useSession } from '$lib/client/session.svelte';
@@ -125,18 +126,14 @@
 
 		{#if session.user}
 			<div class="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-5 text-center">
-				<div
-					class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary"
-				>
-					{#if session.user.image}
-						<img
-							src={session.user.image}
-							alt={session.user.name}
-							class="h-14 w-14 rounded-full object-cover"
-						/>
-					{:else}
-						<span class="text-lg font-bold">{session.user.name?.charAt(0).toUpperCase()}</span>
-					{/if}
+				<div class="flex justify-center">
+					<UserAvatar
+						src={session.user.image}
+						name={session.user.name}
+						premium={Boolean(page.data.subscriptionActive)}
+						size={56}
+						decorative
+					/>
 				</div>
 				<div>
 					<p class="font-semibold">{session.user.name}</p>

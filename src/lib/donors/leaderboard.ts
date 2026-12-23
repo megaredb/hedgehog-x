@@ -1,3 +1,5 @@
+import { resolveUserAvatarSrc } from '$lib/user-avatar';
+
 export type DonorPeriod = 'all' | 'month';
 
 export interface RawDonorAggregate {
@@ -5,6 +7,9 @@ export interface RawDonorAggregate {
 	userId: string | null;
 	userName: string | null;
 	userImage: string | null;
+	userCustomAvatar?: string | null;
+	userTelegramAvatar?: string | null;
+	userDiscordAvatar?: string | null;
 	showInDonorsList: boolean | null;
 	showDonationAmount: boolean | null;
 	isLifetime: boolean | null;
@@ -77,7 +82,14 @@ export function buildPublicDonorLeaderboard(
 			entryId: `donor-${visible.length + 1}-${row.userId ? row.userId.slice(0, 8) : 'anon'}`,
 			userId: row.userId,
 			displayName: isAnonymous ? 'Анонимный слушатель' : row.userName!.trim(),
-			avatar: isAnonymous ? null : (row.userImage ?? null),
+			avatar: isAnonymous
+				? null
+				: resolveUserAvatarSrc({
+						customAvatar: row.userCustomAvatar,
+						image: row.userImage,
+						telegramAvatar: row.userTelegramAvatar,
+						discordAvatar: row.userDiscordAvatar
+					}),
 			isAnonymous,
 			isLifetime: Boolean(!isAnonymous && row.isLifetime),
 			amountRub: canShowAmount ? Math.round(row.totalRub) : null,

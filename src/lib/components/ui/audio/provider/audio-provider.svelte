@@ -87,25 +87,44 @@
 		}
 	}
 
-	$effect(() => {
+	let pageHidden = false;
+
+	function clearMediaSession(): void {
+		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+		try {
+			navigator.mediaSession.metadata = null;
+			navigator.mediaSession.playbackState = 'none';
+			navigator.mediaSession.setPositionState?.();
+		} catch {
+			/* Older WebKit has no position state reset support. */
+		}
+	}
+
+	function syncMediaSessionMetadata(): void {
 		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
 		const track = audioStore.currentTrack;
-		const isLive = Boolean(track?.broadcastLive) || htmlAudio.isLive(audioStore.duration);
-		if (track) {
-			const artwork = track.artwork
-				? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
-				: [];
-			navigator.mediaSession.metadata = new MediaMetadata({
-				title: track.title || 'Hedgehog X',
-				artist: track.artist || 'HEDGEHOG.INC',
-				album: track.album || '',
-				artwork
-			});
-			untrack(() =>
-				updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive)
-			);
+		if (!track) {
+			clearMediaSession();
+			return;
 		}
+		const isLive = Boolean(track.broadcastLive) || htmlAudio.isLive(audioStore.duration);
+		const artwork = track.artwork
+			? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
+			: [];
+		navigator.mediaSession.metadata = new MediaMetadata({
+			title: track.title || 'Hedgehog X',
+			artist: track.artist || 'HEDGEHOG.INC',
+			album: track.album || '',
+			artwork
+		});
+		untrack(() => updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive));
 		navigator.mediaSession.playbackState = audioStore.isPlaying ? 'playing' : 'paused';
+	}
+
+	$effect(() => {
+		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+		if (pageHidden) return;
+		syncMediaSessionMetadata();
 	});
 
 	$effect(() => {
@@ -642,6 +661,20 @@
 		const ctrl = new AbortController();
 		const { signal } = ctrl;
 
+		const handlePageHide = () => {
+			// Closing/swiping away the iOS PWA must not leave a phantom Now Playing entry.
+			// Do NOT pause on visibilitychange: background listening is intentional.
+			pageHidden = true;
+			audioStore.pause();
+			clearMediaSession();
+		};
+		const handlePageShow = (event: PageTransitionEvent) => {
+			pageHidden = false;
+			if (event.persisted) syncMediaSessionMetadata();
+		};
+		window.addEventListener('pagehide', handlePageHide);
+		window.addEventListener('pageshow', handlePageShow);
+
 		// ── Event handlers ────────────────────────────────────────────────────────
 
 		const handlePlay = () => {
@@ -1122,10 +1155,30 @@
 		})();
 
 		return () => {
+			window.removeEventListener('pagehide', handlePageHide);
+			window.removeEventListener('pageshow', handlePageShow);
 			window.removeEventListener('broadcast:replay-gap-start', onReplayGapStart);
 			loadSeq++;
 			replayBoundaryHandler = null;
 			ctrl.abort();
+			clearMediaSession();
+			if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+				for (const action of [
+					'play',
+					'pause',
+					'previoustrack',
+					'nexttrack',
+					'seekbackward',
+					'seekforward',
+					'seekto'
+				] as MediaSessionAction[]) {
+					try {
+						navigator.mediaSession.setActionHandler(action, null);
+					} catch {
+						/* action unsupported */
+					}
+				}
+			}
 			if (replayGapTimer) {
 				clearTimeout(replayGapTimer);
 				replayGapTimer = null;

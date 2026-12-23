@@ -180,7 +180,6 @@ export async function enqueueTelegramNotifications(
 		const imageUrl = absoluteHref(entry.imageUrl ?? null);
 		const buttons = buildTelegramButtonRows({
 			kind: entry.kind,
-			href: entry.href,
 			listenHref: entry.listenHref,
 			origins,
 			settings: buttonSettings

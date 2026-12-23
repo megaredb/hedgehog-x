@@ -110,6 +110,15 @@
 	let zoomAnchorPercent = $state(0);
 	let zoomOriginX = 0;
 
+	function markerAtPercent(percent: number): SeekMarker | null {
+		return (
+			markers.find((marker) => {
+				const end = marker.endPercent ?? marker.percent;
+				return percent >= marker.percent - 1 && percent <= end + 1;
+			}) ?? null
+		);
+	}
+
 	function endInteraction() {
 		if (!isPointerDown && !isDragging) return;
 		isPointerDown = false;
@@ -155,6 +164,7 @@
 			const percent = seekPercentFromClientX(event.clientX, dragBounds);
 			dragLastPercent = percent;
 			hoverPercent = percent;
+			hoveredMarker = markerAtPercent(percent);
 			onValueChange?.([percent]);
 			return;
 		}
@@ -173,7 +183,7 @@
 		);
 		dragLastPercent = percent;
 		hoverPercent = percent;
-		hoveredMarker = null;
+		hoveredMarker = markerAtPercent(percent);
 		onValueChange?.([percent]);
 	}
 
@@ -195,7 +205,7 @@
 		zoomAnchorPercent = percent;
 		beginInteraction();
 		isDragging = true;
-		hoveredMarker = null;
+		hoveredMarker = markerAtPercent(percent);
 		onValueChange?.([percent]);
 		inputEl?.focus({ preventScroll: true });
 	}
@@ -212,11 +222,7 @@
 		if (typeof window !== 'undefined') viewportWidth = window.innerWidth;
 		const percent = seekPercentFromClientX(event.clientX, rect);
 		hoverPercent = percent;
-		hoveredMarker =
-			markers.find((marker) => {
-				const end = marker.endPercent ?? marker.percent;
-				return percent >= marker.percent - 1 && percent <= end + 1;
-			}) ?? null;
+		hoveredMarker = markerAtPercent(percent);
 	}
 </script>
 
@@ -330,7 +336,7 @@
 			data-slot={isDragging ? 'seek-drag-tooltip' : 'seek-hover-tooltip'}
 			class={cn(
 				'pointer-events-none fixed z-[120] m-0 w-max max-w-[calc(100vw-1rem)] rounded-md border bg-popover px-2.5 py-1 text-left text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
-				hoveredMarker && !isDragging ? 'border-amber-500/40' : 'border-border/60'
+				hoveredMarker ? 'border-amber-500/40' : 'border-border/60'
 			)}
 			style="left: {hoverTooltipLeft}px; top: {hoverAnchorTop -
 				4}px; right: auto; bottom: auto; margin: 0; transform: translateY(-100%);"
@@ -339,7 +345,7 @@
 		>
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="font-mono tabular-nums">
-					{formatDuration(isDragging ? audioStore.currentTime : Math.max(0, hoverTime))}
+					{formatDuration(Math.max(0, hoverTime))}
 				</span>
 				{#if hoveredMostReplayedPeak}
 					<span
@@ -359,7 +365,7 @@
 					</span>
 				{/if}
 			</div>
-			{#if hoveredMarker && !isDragging}
+			{#if hoveredMarker}
 				<div class="mt-1 max-w-[18rem] font-semibold break-words whitespace-normal">
 					{hoveredMarker.note || strings.player.bookmarkFallback}
 				</div>

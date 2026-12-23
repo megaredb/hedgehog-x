@@ -710,7 +710,9 @@
 		/* Extra top offset for absolute controls (mobile tabs, collapsed bar). */
 		--broadcast-top-offset: 0px;
 
-		height: calc(100dvh - var(--broadcast-chrome-top) - var(--broadcast-chrome-bottom));
+		height: calc(
+			var(--app-height, 100dvh) - var(--broadcast-chrome-top) - var(--broadcast-chrome-bottom)
+		);
 		padding-top: var(--broadcast-safe-top-padding);
 		padding-bottom: var(--broadcast-safe-bottom-padding);
 	}

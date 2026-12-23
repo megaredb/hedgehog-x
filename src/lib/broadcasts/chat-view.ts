@@ -1,5 +1,5 @@
 import strings from '$lib/constants/strings';
-import { normalizeBroadcastPlaybackRate } from './domain';
+import { normalizeBroadcastPlaybackRate, type ChatSubscriptionStatus } from './domain';
 import type { BroadcastChatGif, BroadcastChatSticker } from './chat-assets';
 
 export interface BroadcastChatRowMessage {
@@ -26,6 +26,14 @@ export interface BroadcastChatRowMessage {
 	subscription?: 'none' | 'active' | 'lifetime';
 	reactions?: Record<string, number>;
 	myReaction?: string | null;
+}
+
+/** Lifetime is a Premium tier only while the subscription itself is active. */
+export function chatSubscriptionStatus(
+	summary: { active?: boolean; isLifetime?: boolean } | null | undefined
+): ChatSubscriptionStatus {
+	if (!summary?.active) return 'none';
+	return summary.isLifetime ? 'lifetime' : 'active';
 }
 
 export interface ChatMentionSegment {

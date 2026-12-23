@@ -13,19 +13,25 @@ const origins = {
 };
 
 describe('Telegram notification buttons', () => {
-	it('builds two open buttons for a regular notification', () => {
-		assert.deepEqual(buildTelegramButtonRows({ kind: 'system', href: '/subscription', origins }), [
+	it('always opens the notifications page on both mirrors', () => {
+		assert.deepEqual(buildTelegramButtonRows({ kind: 'system', origins }), [
 			[
-				{ text: '🌐 Открыть уведомление', url: 'https://dev.hedgehog-inc.one/subscription' },
-				{ text: '🇷🇺 Открыть уведомление', url: 'https://ru-dev.hedgehog-inc.one/subscription' }
+				{ text: '🌐 Открыть уведомление', url: 'https://dev.hedgehog-inc.one/notifications' },
+				{ text: '🇷🇺 Открыть уведомление', url: 'https://ru-dev.hedgehog-inc.one/notifications' }
 			]
 		]);
+		const newChapter = buildTelegramButtonRows({
+			kind: 'new_chapter',
+			listenHref: '/books/overlord/overlord_vol_12?ch=ch1',
+			origins
+		});
+		assert.equal(newChapter[0][0].url, 'https://dev.hedgehog-inc.one/notifications');
+		assert.equal(newChapter[0][1].url, 'https://ru-dev.hedgehog-inc.one/notifications');
 	});
 
-	it('adds two listen buttons only for a new chapter', () => {
+	it('adds listen buttons only for a new chapter, using the share link', () => {
 		const rows = buildTelegramButtonRows({
 			kind: 'new_chapter',
-			href: '/books/overlord/overlord_vol_12?chapter=ch1&version=default',
 			listenHref: '/books/overlord/overlord_vol_12?ch=ch1',
 			origins
 		});
@@ -41,80 +47,126 @@ describe('Telegram notification buttons', () => {
 			}
 		]);
 		assert.equal(
-			buildTelegramButtonRows({ kind: 'system', href: '/x', listenHref: '/listen', origins })
-				.length,
+			buildTelegramButtonRows({ kind: 'system', listenHref: '/listen', origins }).length,
 			1
 		);
 	});
 
-	it('honours mirror toggles and missing RU origin', () => {
-		const settings = { ...DEFAULT_TELEGRAM_BUTTON_SETTINGS, ruEnabled: false };
-		assert.deepEqual(
-			buildTelegramButtonRows({ kind: 'payment', href: '/subscription', origins, settings }),
-			[[{ text: '🌐 Открыть уведомление', url: 'https://dev.hedgehog-inc.one/subscription' }]]
-		);
-		assert.equal(
-			buildTelegramButtonRows({
-				kind: 'system',
-				href: '/x',
-				origins: { primary: origins.primary, ru: null }
-			})[0].length,
-			1
-		);
+	it('honours four independent button switches', () => {
+		const base = { ...DEFAULT_TELEGRAM_BUTTON_SETTINGS };
 		assert.deepEqual(
 			buildTelegramButtonRows({
 				kind: 'system',
-				href: '/x',
 				origins,
-				settings: { ...DEFAULT_TELEGRAM_BUTTON_SETTINGS, primaryEnabled: false, ruEnabled: false }
+				settings: { ...base, primaryOpenEnabled: false, ruListenEnabled: false }
+			}),
+			[[{ text: '🇷🇺 Открыть уведомление', url: origins.ru + '/notifications' }]]
+		);
+		const chapterSettings = {
+			...base,
+			primaryOpenEnabled: false,
+			ruOpenEnabled: true,
+			primaryListenEnabled: false,
+			ruListenEnabled: true
+		};
+		const rows = buildTelegramButtonRows({
+			kind: 'new_chapter',
+			listenHref: '/books/x?ch=ch1',
+			origins,
+			settings: chapterSettings
+		});
+		assert.equal(rows[0].length, 1);
+		assert.equal(rows[0][0].text, '🇷🇺 Открыть уведомление');
+		assert.equal(rows[1].length, 1);
+		assert.equal(rows[1][0].text, '🇷🇺🎧 Слушать');
+		assert.deepEqual(
+			buildTelegramButtonRows({
+				kind: 'new_chapter',
+				listenHref: '/books/x?ch=ch1',
+				origins,
+				settings: {
+					...base,
+					primaryOpenEnabled: false,
+					ruOpenEnabled: false,
+					primaryListenEnabled: false,
+					ruListenEnabled: false
+				}
 			}),
 			[]
 		);
 	});
 
-	it('rewrites own absolute URLs to each mirror and falls back to /notifications', () => {
-		const rows = buildTelegramButtonRows({
-			kind: 'system',
-			href: 'https://dev.hedgehog-inc.one/subscription?from=bot#top',
-			origins
-		});
-		assert.equal(rows[0][0].url, 'https://dev.hedgehog-inc.one/subscription?from=bot#top');
-		assert.equal(rows[0][1].url, 'https://ru-dev.hedgehog-inc.one/subscription?from=bot#top');
+	it('skips buttons for a missing RU origin and keeps legacy setting migration', () => {
 		assert.equal(
-			buildTelegramButtonRows({ kind: 'system', href: null, origins })[0][0].url,
-			'https://dev.hedgehog-inc.one/notifications'
+			buildTelegramButtonRows({
+				kind: 'system',
+				origins: { primary: origins.primary, ru: null }
+			})[0].length,
+			1
 		);
-	});
-
-	it('normalizes stored settings and validates admin input', () => {
-		const normalized = normalizeTelegramButtonSettings({
-			ruEnabled: false,
+		const legacy = normalizeTelegramButtonSettings({
+			primaryEnabled: false,
+			ruEnabled: true,
 			primaryOpenText: '  Открыть   сейчас ',
 			ruListenText: ''
 		});
-		assert.equal(normalized.primaryOpenText, 'Открыть сейчас');
-		assert.equal(normalized.ruEnabled, false);
-		assert.equal(normalized.ruOpenText, DEFAULT_TELEGRAM_BUTTON_SETTINGS.ruOpenText);
-		assert.equal(normalized.ruListenText, DEFAULT_TELEGRAM_BUTTON_SETTINGS.ruListenText);
+		assert.equal(legacy.primaryOpenEnabled, false);
+		assert.equal(legacy.primaryListenEnabled, false);
+		assert.equal(legacy.ruOpenEnabled, true);
+		assert.equal(legacy.ruListenEnabled, true);
+		assert.equal(legacy.primaryOpenText, 'Открыть сейчас');
+		assert.equal(legacy.ruOpenText, DEFAULT_TELEGRAM_BUTTON_SETTINGS.ruOpenText);
+		assert.equal(legacy.ruListenText, DEFAULT_TELEGRAM_BUTTON_SETTINGS.ruListenText);
 		assert.equal(
-			validateTelegramButtonSettings({
-				primaryEnabled: true,
-				ruEnabled: true,
-				primaryOpenText: 'Открыть',
-				ruOpenText: 'Открыть RU',
-				primaryListenText: 'Слушать',
-				ruListenText: 'Слушать RU'
-			}).ok,
+			normalizeTelegramButtonSettings({ primaryEnabled: false, primaryOpenEnabled: true })
+				.primaryOpenEnabled,
 			true
+		);
+	});
+
+	it('validates new and legacy admin payloads', () => {
+		const texts = {
+			primaryOpenText: 'Открыть',
+			ruOpenText: 'Открыть RU',
+			primaryListenText: 'Слушать',
+			ruListenText: 'Слушать RU'
+		};
+		const current = validateTelegramButtonSettings({
+			primaryOpenEnabled: true,
+			ruOpenEnabled: false,
+			primaryListenEnabled: true,
+			ruListenEnabled: true,
+			...texts
+		});
+		assert.equal(current.ok, true);
+		if (current.ok) {
+			assert.equal(current.settings.ruOpenEnabled, false);
+			assert.equal('primaryEnabled' in current.settings, false);
+		}
+		const legacy = validateTelegramButtonSettings({
+			primaryEnabled: false,
+			ruEnabled: true,
+			...texts
+		});
+		assert.equal(legacy.ok, true);
+		if (legacy.ok) {
+			assert.equal(legacy.settings.primaryOpenEnabled, false);
+			assert.equal(legacy.settings.primaryListenEnabled, false);
+			assert.equal(legacy.settings.ruListenEnabled, true);
+		}
+		assert.equal(
+			validateTelegramButtonSettings({ ...texts, primaryOpenEnabled: true, ruOpenEnabled: true })
+				.ok,
+			false
 		);
 		assert.equal(
 			validateTelegramButtonSettings({
-				primaryEnabled: true,
-				ruEnabled: true,
-				primaryOpenText: 'x'.repeat(65),
-				ruOpenText: 'ok',
-				primaryListenText: 'ok',
-				ruListenText: 'ok'
+				primaryOpenEnabled: true,
+				ruOpenEnabled: true,
+				primaryListenEnabled: true,
+				ruListenEnabled: true,
+				...texts,
+				primaryOpenText: 'x'.repeat(65)
 			}).ok,
 			false
 		);

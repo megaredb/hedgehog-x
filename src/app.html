@@ -42,6 +42,9 @@
 				// Pre-paint script: applies sidebar collapse and theme from cookie/localStorage
 				// before first paint so reloads never flash wrong theme or replay sidebar animation.
 				try {
+					if (window.navigator.standalone === true) {
+						document.documentElement.classList.add('ios-standalone');
+					}
 					var meta = document.querySelector('meta[name="ui-cookie-prefix"]');
 					var rawPrefix = meta ? meta.getAttribute('content') || '' : '';
 					var prefix =
