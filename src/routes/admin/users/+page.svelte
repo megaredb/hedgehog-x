@@ -13,14 +13,14 @@
 	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import OnlineCard from '$lib/components/admin/OnlineCard.svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
-	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
+	import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
+	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import {
 		Ban,
 		Bell,
@@ -278,16 +278,13 @@
 	}
 
 	function goToUsersPage(nextPage: number) {
-		const params = new SvelteURLSearchParams(window.location.search);
-		if (nextPage <= 1) params.delete('page');
-		else params.set('page', String(nextPage));
-		const query = params.toString();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
-		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
+		const keepUser = new URLSearchParams(window.location.search).has('user');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved route with pagination query
+		void goto(buildPaginationHref(resolve('/admin/users'), window.location.href, nextPage), {
 			noScroll: true,
 			keepFocus: true
 		}).then(() => {
-			if (!params.has('user')) scrollToUsersResults();
+			if (!keepUser) scrollToUsersResults();
 		});
 	}
 
@@ -923,13 +920,13 @@
 									{#if item.subscription?.telegramActive}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
-											><TelegramIcon class="h-3 w-3" />Boosty · Telegram</span
+											><TelegramIcon class="h-3 w-3" decorative />Boosty · Telegram</span
 										>
 									{/if}
 									{#if item.subscription?.discordActive}
 										<span
 											class="inline-flex items-center gap-1 rounded border border-violet-500/25 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300"
-											><DiscordIcon class="h-3 w-3" />Boosty · Discord</span
+											><DiscordIcon class="h-3 w-3" decorative />Boosty · Discord</span
 										>
 									{/if}
 									{#if item.subscription?.isLifetime}
@@ -1078,7 +1075,7 @@
 			{#if data.pagination.totalItems > data.pagination.pageSize}
 				<PaginationBar
 					totalItems={data.pagination.totalItems}
-					currentPage={data.pagination.currentPage}
+					page={data.pagination.currentPage}
 					pageSize={data.pagination.pageSize}
 					onPageChange={goToUsersPage}
 				/>
@@ -1326,11 +1323,11 @@
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					{#if selected.subscription?.telegramActive}<Badge
 							variant="outline"
-							class="gap-1 text-[10px]"><TelegramIcon class="h-3 w-3" />Telegram</Badge
+							class="gap-1 text-[10px]"><TelegramIcon class="h-3 w-3" decorative />Telegram</Badge
 						>{/if}
 					{#if selected.subscription?.discordActive}<Badge
 							variant="outline"
-							class="gap-1 text-[10px]"><DiscordIcon class="h-3 w-3" />Discord</Badge
+							class="gap-1 text-[10px]"><DiscordIcon class="h-3 w-3" decorative />Discord</Badge
 						>{/if}
 					{#if selected.subscription?.isLifetime}<Badge variant="outline" class="gap-1 text-[10px]"
 							><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</Badge

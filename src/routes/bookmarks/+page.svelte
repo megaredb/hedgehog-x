@@ -588,7 +588,11 @@
 			</div>
 
 			{#if filteredBookmarks.length > 0}
-				<PaginationBar totalItems={filteredBookmarks.length} bind:currentPage bind:pageSize />
+				<PaginationBar
+					totalItems={filteredBookmarks.length}
+					bind:page={currentPage}
+					bind:pageSize
+				/>
 			{/if}
 		{/if}
 	{/if}

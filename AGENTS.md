@@ -49,7 +49,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    неопубликованные тома скрыты из публичных API/SSR/каталога/sitemap/офлайн-манифеста,
    прямой URL тома — 404 не-админу.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0080). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0082). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -100,7 +100,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0080                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0082                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -356,7 +356,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 11. OPFS-имена версий кодируются; default старый формат.
 12. `role=author` исключён из статистики; управление ролями — только full admin.
 13. Blocked subscription удаляет сессии; restore/revoke замораживает остаток.
-14. Analytics/ listen без транзакции; nullable UNIQUE.
+14. Analytics/listen: запись и кредиты в транзакции, unique логической сессии (NULLS NOT DISTINCT), дневной кредит на listener/chapter/day и атомарная анонимная квота.
 15. Автопереход на следующую главу предзагружает трек за <= 25 с и обновляет MediaSession `setPositionState`.
 16. Media proxy/mirrors из site_settings; admin site управляет.
 17. Удаление аккаунта обезличивает аналитику/донаты, но не удаляет их.

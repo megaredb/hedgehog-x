@@ -11,6 +11,7 @@ import {
 	varchar,
 	index,
 	uniqueIndex,
+	unique,
 	uuid,
 	date,
 	check,
@@ -813,7 +814,13 @@ export const listeningSessions = pgTable(
 	(table) => [
 		index('listening_sessions_user_idx').on(table.userId),
 		index('listening_sessions_chapter_idx').on(table.chapterId),
-		index('listening_sessions_started_at_idx').on(table.startedAt)
+		index('listening_sessions_started_at_idx').on(table.startedAt),
+		// A continuous listen is split into 30s heartbeat chunks sharing the same
+		// (user, chapter, version, startedAt) logical key. Guests have a NULL user,
+		// so NULLS NOT DISTINCT is required for their sessions to dedupe as well.
+		unique('listening_sessions_logical_unique')
+			.on(table.userId, table.chapterId, table.versionId, table.startedAt)
+			.nullsNotDistinct()
 	]
 );
 
@@ -864,6 +871,46 @@ export const listeningHeatmapBuckets = pgTable(
 	(table) => [
 		primaryKey({ columns: [table.chapterId, table.versionId, table.bucket] }),
 		index('listening_heatmap_bucket_chapter_idx').on(table.chapterId, table.versionId)
+	]
+);
+
+/**
+ * Server-side daily credit budget for listening analytics.
+ * Keyed by UTC analytics day (the dateKey attributed to the session), the
+ * listener (signed-in user or a hashed guest identity) and the chapter. It
+ * bounds replay/backfill abuse while still letting a listener finish a chapter
+ * more than once per day. See `computeDailyListenCreditCap`.
+ */
+export const listeningDailyCredits = pgTable(
+	'listening_daily_credits',
+	{
+		date: varchar('date', { length: 10 }).notNull(),
+		listenerKey: text('listener_key').notNull(),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		creditedSeconds: integer('credited_seconds').notNull().default(0),
+		updatedAt: timestamp('updated_at').defaultNow().notNull()
+	},
+	(table) => [primaryKey({ columns: [table.date, table.listenerKey, table.chapterId] })]
+);
+
+/**
+ * Atomic hourly budget for anonymous listening heartbeats. One row per hashed
+ * guest identity and fixed hour window; reserves are single-statement upserts
+ * so concurrent server processes cannot over-spend the same budget.
+ */
+export const anonymousListenQuotas = pgTable(
+	'anonymous_listen_quotas',
+	{
+		quotaKey: text('quota_key').notNull(),
+		windowStart: timestamp('window_start').notNull(),
+		used: integer('used').notNull().default(0),
+		updatedAt: timestamp('updated_at').defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.quotaKey, table.windowStart] }),
+		index('anonymous_listen_quotas_window_idx').on(table.windowStart)
 	]
 );
 

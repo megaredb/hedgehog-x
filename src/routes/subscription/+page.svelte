@@ -9,9 +9,9 @@
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
+	import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
-	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
+	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import BalanceBillingTrigger from '$lib/components/subscription/BalanceBillingTrigger.svelte';
 	import {
 		ArrowUpRight,
@@ -319,7 +319,7 @@
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
-						<DiscordIcon class="h-4 w-4" />
+						<DiscordIcon class="h-4 w-4" decorative />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkDiscordTitle}</p>
 					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -534,10 +534,10 @@
 						</div>
 						<div class="mt-3 flex flex-wrap gap-1.5">
 							{#if data.summary.telegramActive}<Badge variant="outline" class="gap-1 text-xs"
-									><TelegramIcon class="h-3 w-3" />Boosty · Telegram</Badge
+									><TelegramIcon class="h-3 w-3" decorative />Boosty · Telegram</Badge
 								>{/if}
 							{#if data.summary.discordActive}<Badge variant="outline" class="gap-1 text-xs"
-									><DiscordIcon class="h-3 w-3" />Boosty · Discord</Badge
+									><DiscordIcon class="h-3 w-3" decorative />Boosty · Discord</Badge
 								>{/if}
 							{#if data.summary.expiresAt}<Badge variant="outline" class="gap-1 text-xs"
 									><Gift class="h-3 w-3" />{strings.subscription.sourceAdminBadge}</Badge
@@ -647,7 +647,7 @@
 								<div
 									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
-									<TelegramIcon class="h-4 w-4" />
+									<TelegramIcon class="h-4 w-4" decorative />
 								</div>
 								<Badge variant="outline" class="text-xs"
 									>{data.summary.telegramActive
@@ -669,7 +669,7 @@
 								<div
 									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
-									<DiscordIcon class="h-4 w-4" />
+									<DiscordIcon class="h-4 w-4" decorative />
 								</div>
 								<Badge variant="outline" class="text-xs"
 									>{data.summary.discordActive
@@ -883,7 +883,7 @@
 					<CardContent class="space-y-2 text-xs">
 						<div class="flex items-center justify-between gap-2">
 							<span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" />Telegram</span
+								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />Telegram</span
 							>
 							<span class="text-muted-foreground"
 								>{data.telegram
@@ -893,7 +893,7 @@
 						</div>
 						<div class="flex items-center justify-between gap-2">
 							<span class="flex items-center gap-1.5"
-								><DiscordIcon class="h-3.5 w-3.5 text-violet-500" />Discord</span
+								><DiscordIcon class="h-3.5 w-3.5 text-violet-500" decorative />Discord</span
 							>
 							<span class="text-muted-foreground"
 								>{data.discord
@@ -919,7 +919,7 @@
 							target="_blank"
 							rel="noreferrer"
 							><span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" />HEDGEHOG.INC</span
+								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />HEDGEHOG.INC</span
 							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
 						<a
@@ -928,7 +928,7 @@
 							target="_blank"
 							rel="noreferrer"
 							><span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" />Mushoku Tensei</span
+								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />Mushoku Tensei</span
 							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
 						<!-- eslint-disable svelte/no-navigation-without-resolve -->

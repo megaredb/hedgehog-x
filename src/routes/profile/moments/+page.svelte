@@ -17,7 +17,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
 	import {
 		MOMENT_PROPOSAL_PAGE_SIZES,
@@ -92,12 +92,8 @@
 	}
 
 	function goToPage(nextPage: number) {
-		const params = new SvelteURLSearchParams(window.location.search);
-		if (nextPage <= 1) params.delete('page');
-		else params.set('page', String(nextPage));
-		const query = params.toString();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
-		void goto(resolve('/profile/moments') + (query ? '?' + query : ''), {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved route with pagination query
+		void goto(buildPaginationHref(resolve('/profile/moments'), window.location.href, nextPage), {
 			noScroll: true,
 			keepFocus: true
 		});
@@ -448,7 +444,7 @@
 			{#if data.total > data.query.pageSize}
 				<PaginationBar
 					totalItems={data.total}
-					currentPage={data.page}
+					page={data.page}
 					pageSize={data.query.pageSize}
 					onPageChange={goToPage}
 				/>

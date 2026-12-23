@@ -15,7 +15,7 @@
 		CardHeader,
 		CardTitle
 	} from '$lib/components/ui/card';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
@@ -45,6 +45,13 @@
 		}
 		const query = params.toString();
 		void goto(resolve('/admin/errors') + (query ? `?${query}` : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function goToPage(nextPage: number) {
+		void goto(buildPaginationHref(resolve('/admin/errors'), window.location.href, nextPage), {
 			noScroll: true,
 			keepFocus: true
 		});
@@ -328,9 +335,9 @@
 			{#if data.totalItems > data.pageSize}
 				<PaginationBar
 					totalItems={data.totalItems}
-					currentPage={data.currentPage}
+					page={data.currentPage}
 					pageSize={data.pageSize}
-					onPageChange={(nextPage) => updateQuery({ page: String(nextPage) })}
+					onPageChange={goToPage}
 				/>
 			{/if}
 		</CardContent>

@@ -13,6 +13,9 @@
 
 	interface Props {
 		totalItems: number;
+		/** Current page (1-based). Bindable for client-side pagination. */
+		page?: number;
+		/** @deprecated Use `page` instead. Kept for callers not migrated yet. */
 		currentPage?: number;
 		pageSize?: number;
 		showItemCount?: boolean;
@@ -23,7 +26,8 @@
 
 	let {
 		totalItems = 0,
-		currentPage = $bindable(1),
+		page = $bindable(),
+		currentPage = $bindable(),
 		pageSize = $bindable(10),
 		showItemCount = true,
 		siblingCount = 1,
@@ -31,14 +35,15 @@
 		onPageChange
 	}: Props = $props();
 
+	const requestedPage = $derived(page ?? currentPage ?? 1);
 	const totalPages = $derived(calculateTotalPages(totalItems, pageSize));
-	const clampedCurrentPage = $derived(clampPage(currentPage, totalPages));
+	const clampedCurrentPage = $derived(clampPage(requestedPage, totalPages));
 
-	// Keep currentPage synchronized if totalItems or pageSize changes
+	// Keep the bound page synchronized if totalItems or pageSize changes
 	$effect(() => {
-		if (currentPage !== clampedCurrentPage) {
-			currentPage = clampedCurrentPage;
-		}
+		if (clampedCurrentPage === requestedPage) return;
+		if (page !== undefined) page = clampedCurrentPage;
+		if (currentPage !== undefined) currentPage = clampedCurrentPage;
 	});
 
 	const pages = $derived<PaginationItem[]>(
@@ -47,10 +52,11 @@
 
 	const summary = $derived(formatPaginationSummary(totalItems, clampedCurrentPage, pageSize));
 
-	function goToPage(page: number) {
-		const target = clampPage(page, totalPages);
-		if (target === currentPage) return;
-		currentPage = target;
+	function goToPage(nextPage: number) {
+		const target = clampPage(nextPage, totalPages);
+		if (target === clampedCurrentPage) return;
+		if (page !== undefined) page = target;
+		if (currentPage !== undefined) currentPage = target;
 		onPageChange?.(target);
 	}
 </script>

@@ -30,7 +30,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import {
 		NOTIFICATION_KINDS,
 		notificationKindLabel,
@@ -98,11 +98,8 @@
 		if (sort !== 'newest') url.searchParams.set('sort', sort);
 		else url.searchParams.delete('sort');
 		const pageNumber = patch.page ?? 1;
-		if (pageNumber > 1) url.searchParams.set('page', String(pageNumber));
-		else url.searchParams.delete('page');
-		const query = url.searchParams.toString();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query params are appended to the resolved route
-		void goto(resolve('/admin/notifications') + (query ? '?' + query : ''), {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved route with filter and pagination query
+		void goto(buildPaginationHref(resolve('/admin/notifications'), url, pageNumber), {
 			noScroll: true,
 			keepFocus: true
 		});
@@ -932,7 +929,7 @@
 					{#if data.campaigns.total > data.campaigns.pageSize}
 						<PaginationBar
 							totalItems={data.campaigns.total}
-							currentPage={data.campaigns.page}
+							page={data.campaigns.page}
 							pageSize={data.campaigns.pageSize}
 							showItemCount={false}
 							onPageChange={(nextPage) => navigateCampaignFilters({ page: nextPage })}

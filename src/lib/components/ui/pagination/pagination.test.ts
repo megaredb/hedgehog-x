@@ -8,7 +8,8 @@ import {
 	formatPaginationSummary,
 	generatePaginationPages,
 	parsePageQuery,
-	buildPaginationUrl
+	buildPaginationUrl,
+	buildPaginationHref
 } from './pagination';
 
 describe('Pagination Math & Helpers', () => {
@@ -211,6 +212,25 @@ describe('Pagination Math & Helpers', () => {
 			assert.equal(
 				buildPaginationUrl(new URL('https://example.com/books?page=2'), 4),
 				'https://example.com/books?page=4'
+			);
+		});
+
+		it('builds a resolved route href with preserved filters, hash and custom page param', () => {
+			assert.equal(
+				buildPaginationHref('/admin/content', '/admin/content?sort=title&cpage=2#top', 3, 'cpage'),
+				'/admin/content?sort=title&cpage=3#top'
+			);
+			assert.equal(
+				buildPaginationHref(
+					'/admin/users',
+					new URL('https://example.com/admin/users?q=ann&page=2'),
+					1
+				),
+				'/admin/users?q=ann'
+			);
+			assert.equal(
+				buildPaginationHref('/admin/users', '?q=ann&page=2#results', 4),
+				'/admin/users?q=ann&page=4#results'
 			);
 		});
 	});

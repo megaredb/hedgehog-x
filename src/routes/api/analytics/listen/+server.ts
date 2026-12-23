@@ -16,6 +16,7 @@ import {
 	buildListeningSessionKey,
 	type ValidatedListenSession
 } from '$lib/analytics/stats';
+import { computeDailyListenCreditCap, listenCreditScale } from '$lib/analytics/listen-credit';
 import { createLogger } from '$lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { isTrustedRequest } from '$lib/server/request-origin';
@@ -23,22 +24,33 @@ import {
 	addListeningSegmentToBucketWeights,
 	MOST_REPLAYED_BUCKET_COUNT
 } from '$lib/analytics/most-replayed';
+import {
+	ANONYMOUS_LISTEN_QUOTA_LIMIT,
+	buildAnonymousQuotaKey,
+	buildListenListenerKey,
+	reserveAnonymousListenQuota,
+	reserveListeningDailyCredit
+} from '$lib/server/analytics/listen-quota';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AnalyticsAPI');
 const MAX_BATCH = 100;
 const RATE_LIMIT = 60;
 const RATE_WINDOW_MS = 60_000;
-/**
- * A guest has no account to attribute listening to, so one IP could otherwise
- * forge unlimited sessions and inflate public/admin statistics. Each accepted
- * anonymous session costs one token from an hourly per-IP budget.
- */
-const ANON_SESSION_LIMIT = 120;
-const ANON_SESSION_WINDOW_MS = 60 * 60_000;
 
 const requestLimiter = createRateLimiter(RATE_LIMIT, RATE_WINDOW_MS);
-const anonSessionLimiter = createRateLimiter(ANON_SESSION_LIMIT, ANON_SESSION_WINDOW_MS);
+
+interface SessionGroup {
+	key: string;
+	bookId: string;
+	volumeId: string | null;
+	chapterId: string;
+	versionId: string;
+	startedAt: Date;
+	dateKey: string;
+	listenedSeconds: number;
+	segments: ValidatedListenSession['segments'];
+}
 
 export const POST: RequestHandler = async ({ request, locals, getClientAddress, url }) => {
 	if (!isTrustedRequest(request, url)) {
@@ -94,22 +106,6 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		validatedSessions.push(validation.session);
 	}
 
-	if (!userId && validatedSessions.length > 0) {
-		const left = anonSessionLimiter.remaining(rateKey);
-		if (left < validatedSessions.length) {
-			log.warn('Anonymous analytics budget exhausted', {
-				ip,
-				requested: validatedSessions.length,
-				left
-			});
-			return json(
-				{ error: 'Too many anonymous listen sessions', retryAfterSeconds: 3600 },
-				{ status: 429, headers: { 'Retry-After': '3600' } }
-			);
-		}
-		for (let i = 0; i < validatedSessions.length; i++) anonSessionLimiter.allow(rateKey);
-	}
-
 	let accepted = 0;
 	let rejected = rawSessions.length - validatedSessions.length;
 	let recordedSeconds = 0;
@@ -150,52 +146,28 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 			(row) => [row.chapterId + '::' + row.versionId, Number(row.durationSeconds)] as const
 		)
 	);
+	// Cap the daily credit by the longest known narration of the chapter so a
+	// listener cannot switch to a shorter version to get a bigger total budget.
+	const maxDurationByChapter = new Map<string, number>();
+	for (const row of chapterRows) {
+		const duration = Number(row.durationSeconds);
+		if (Number.isFinite(duration) && duration > 0) {
+			maxDurationByChapter.set(row.chapterId, duration);
+		}
+	}
+	for (const row of versionRows) {
+		const duration = Number(row.durationSeconds);
+		if (!Number.isFinite(duration) || duration <= 0) continue;
+		if (duration > (maxDurationByChapter.get(row.chapterId) ?? 0)) {
+			maxDurationByChapter.set(row.chapterId, duration);
+		}
+	}
 
 	// A heartbeat chunk is not a new listening session. The client keeps the
 	// original startedAt for the whole continuous listen; merge chunks by that
 	// logical session key so tab/app switches and 30s pings do not inflate
 	// sessionsCount or the "Последние сессии" list.
-	const startedAtValues = [
-		...new Map(
-			validatedSessions.map((session) => [session.startedAt.getTime(), session.startedAt])
-		).values()
-	];
-	const existingSessionRows =
-		chapterIds.length > 0 && startedAtValues.length > 0
-			? await db
-					.select({
-						id: listeningSessions.id,
-						userId: listeningSessions.userId,
-						chapterId: listeningSessions.chapterId,
-						versionId: listeningSessions.versionId,
-						startedAt: listeningSessions.startedAt
-					})
-					.from(listeningSessions)
-					.where(
-						and(
-							inArray(listeningSessions.chapterId, chapterIds),
-							inArray(listeningSessions.startedAt, startedAtValues)
-						)
-					)
-			: [];
-	const existingBySessionKey = new Map(
-		existingSessionRows.map((row) => [buildListeningSessionKey(row), row.id] as const)
-	);
-
-	const sessionGroups = new Map<
-		string,
-		{
-			existingId: string | null;
-			bookId: string;
-			volumeId: string | null;
-			chapterId: string;
-			versionId: string;
-			startedAt: Date;
-			dateKey: string;
-			listenedSeconds: number;
-			segments: ValidatedListenSession['segments'];
-		}
-	>();
+	const sessionGroups = new Map<string, SessionGroup>();
 
 	for (const session of validatedSessions) {
 		const chapterRow = chapterById.get(session.chapterId);
@@ -207,12 +179,21 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 			continue;
 		}
 
-		// Never trust book/volume ids from an anonymous client: the chapter is
-		// authoritative, so a session cannot credit another book's statistics.
+		// Never trust book/volume ids from a client: the chapter is authoritative,
+		// so a session cannot credit another book's statistics.
 		const resolvedVolumeId = chapterRow.volumeId;
 		const resolvedBookId = chapterRow.bookId;
 		if (!resolvedBookId) {
 			rejected++;
+			continue;
+		}
+
+		const versionKey = session.chapterId + '::' + session.versionId;
+		if (session.versionId !== 'default' && !durationByVersion.has(versionKey)) {
+			rejected++;
+			if (validationErrors.length < 5) {
+				validationErrors.push('Unknown audio version: ' + session.versionId);
+			}
 			continue;
 		}
 
@@ -228,7 +209,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 			if (session.segments.length > 0) group.segments.push(...session.segments);
 		} else {
 			sessionGroups.set(sessionKey, {
-				existingId: existingBySessionKey.get(sessionKey) ?? null,
+				key: sessionKey,
 				bookId: resolvedBookId,
 				volumeId: resolvedVolumeId,
 				chapterId: session.chapterId,
@@ -241,114 +222,160 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		}
 
 		accepted++;
-		recordedSeconds += session.listenedSeconds;
 	}
-
-	const sessionRows: (typeof listeningSessions.$inferInsert)[] = [];
-	const statRows = new Map<
-		string,
-		{
-			id: string;
-			date: string;
-			userId: string | null;
-			bookId: string;
-			chapterId: string;
-			versionId: string;
-			totalSeconds: number;
-			sessionsCount: number;
-			updatedAt: Date;
-		}
-	>();
-	for (const group of sessionGroups.values()) {
-		if (!group.existingId) {
-			sessionRows.push({
-				userId,
-				bookId: group.bookId,
-				volumeId: group.volumeId,
-				chapterId: group.chapterId,
-				versionId: group.versionId,
-				listenedSeconds: group.listenedSeconds,
-				hasHeatmapData: group.segments.length > 0,
-				startedAt: group.startedAt,
-				createdAt: new Date()
-			});
-		}
-
-		const statId = buildDailyStatId(
-			group.dateKey,
-			group.bookId,
-			group.chapterId,
-			userId,
-			group.versionId
-		);
-		const existingStat = statRows.get(statId);
-		if (existingStat) {
-			existingStat.totalSeconds += group.listenedSeconds;
-			if (!group.existingId) existingStat.sessionsCount += 1;
-		} else {
-			statRows.set(statId, {
-				id: statId,
-				date: group.dateKey,
-				userId,
-				bookId: group.bookId,
-				chapterId: group.chapterId,
-				versionId: group.versionId,
-				totalSeconds: group.listenedSeconds,
-				sessionsCount: group.existingId ? 0 : 1,
-				updatedAt: new Date()
-			});
-		}
-	}
-
-	const bucketRowMap = new Map<
-		string,
-		{ chapterId: string; versionId: string; bucket: number; weight: number }
-	>();
-	for (const group of sessionGroups.values()) {
-		if (group.segments.length === 0) continue;
-		const versionDuration = durationByVersion.get(group.chapterId + '::' + group.versionId);
-		const duration =
-			versionDuration && versionDuration > 0
-				? versionDuration
-				: Number(chapterById.get(group.chapterId)?.durationSeconds ?? 0);
-		if (!(duration > 0)) continue;
-		const weights = Array.from({ length: MOST_REPLAYED_BUCKET_COUNT }, () => 0);
-		let added = false;
-		for (const segment of group.segments) {
-			added = addListeningSegmentToBucketWeights(weights, duration, segment) || added;
-		}
-		if (!added) continue;
-		for (let bucket = 0; bucket < MOST_REPLAYED_BUCKET_COUNT; bucket++) {
-			const weight = weights[bucket];
-			if (!(weight > 0)) continue;
-			const key = group.chapterId + '::' + group.versionId + '::' + bucket;
-			const existing = bucketRowMap.get(key);
-			if (existing) existing.weight += weight;
-			else
-				bucketRowMap.set(key, {
-					chapterId: group.chapterId,
-					versionId: group.versionId,
-					bucket,
-					weight
-				});
-		}
-	}
-	const bucketRows = [...bucketRowMap.values()];
 
 	if (sessionGroups.size > 0) {
-		await db.transaction(async (tx) => {
-			for (const group of sessionGroups.values()) {
-				if (group.existingId) {
-					await tx
-						.update(listeningSessions)
-						.set({
-							listenedSeconds: sql`${listeningSessions.listenedSeconds} + ${group.listenedSeconds}`,
-							...(group.segments.length > 0 ? { hasHeatmapData: true } : {})
-						})
-						.where(eq(listeningSessions.id, group.existingId));
+		const now = new Date();
+		const listenerKey = buildListenListenerKey({ userId, ip });
+		const quotaRetryAfterSeconds = await db.transaction(async (tx) => {
+			if (!userId) {
+				const quota = await reserveAnonymousListenQuota(tx, {
+					quotaKey: buildAnonymousQuotaKey(ip),
+					count: accepted,
+					now
+				});
+				if (!quota.ok) return quota.retryAfterSeconds;
+			}
+
+			const planned: Array<{ group: SessionGroup; granted: number }> = [];
+			// Lock credit buckets in a stable order so concurrent multi-chapter
+			// batches cannot deadlock by acquiring the same rows in reverse order.
+			const orderedGroups = [...sessionGroups.values()].sort((a, b) =>
+				a.key < b.key ? -1 : a.key > b.key ? 1 : 0
+			);
+			for (const group of orderedGroups) {
+				const cap = computeDailyListenCreditCap(maxDurationByChapter.get(group.chapterId));
+				const granted = await reserveListeningDailyCredit(tx, {
+					date: group.dateKey,
+					listenerKey,
+					chapterId: group.chapterId,
+					requestedSeconds: group.listenedSeconds,
+					capSeconds: cap,
+					now
+				});
+				if (granted > 0) {
+					planned.push({ group, granted });
+					recordedSeconds += granted;
 				}
 			}
-			if (sessionRows.length > 0) await tx.insert(listeningSessions).values(sessionRows);
+			if (planned.length === 0) return null;
+
+			const insertedRows = await tx
+				.insert(listeningSessions)
+				.values(
+					planned.map(({ group, granted }) => ({
+						userId,
+						bookId: group.bookId,
+						volumeId: group.volumeId,
+						chapterId: group.chapterId,
+						versionId: group.versionId,
+						listenedSeconds: granted,
+						hasHeatmapData: group.segments.length > 0,
+						startedAt: group.startedAt,
+						createdAt: now
+					}))
+				)
+				.onConflictDoUpdate({
+					target: [
+						listeningSessions.userId,
+						listeningSessions.chapterId,
+						listeningSessions.versionId,
+						listeningSessions.startedAt
+					],
+					set: {
+						listenedSeconds: sql`${listeningSessions.listenedSeconds} + excluded.listened_seconds`,
+						hasHeatmapData: sql`${listeningSessions.hasHeatmapData} OR excluded.has_heatmap_data`
+					}
+				})
+				.returning({
+					userId: listeningSessions.userId,
+					chapterId: listeningSessions.chapterId,
+					versionId: listeningSessions.versionId,
+					startedAt: listeningSessions.startedAt,
+					inserted: sql<boolean>`(xmax = 0)`
+				});
+			const insertedByKey = new Map(
+				insertedRows.map((row) => [buildListeningSessionKey(row), row.inserted] as const)
+			);
+
+			const statRows = new Map<
+				string,
+				{
+					id: string;
+					date: string;
+					userId: string | null;
+					bookId: string;
+					chapterId: string;
+					versionId: string;
+					totalSeconds: number;
+					sessionsCount: number;
+					updatedAt: Date;
+				}
+			>();
+			const bucketRowMap = new Map<
+				string,
+				{ chapterId: string; versionId: string; bucket: number; weight: number }
+			>();
+			for (const { group, granted } of planned) {
+				const inserted = insertedByKey.get(group.key) ?? false;
+				const statId = buildDailyStatId(
+					group.dateKey,
+					group.bookId,
+					group.chapterId,
+					userId,
+					group.versionId
+				);
+				const existingStat = statRows.get(statId);
+				if (existingStat) {
+					existingStat.totalSeconds += granted;
+					if (inserted) existingStat.sessionsCount += 1;
+				} else {
+					statRows.set(statId, {
+						id: statId,
+						date: group.dateKey,
+						userId,
+						bookId: group.bookId,
+						chapterId: group.chapterId,
+						versionId: group.versionId,
+						totalSeconds: granted,
+						sessionsCount: inserted ? 1 : 0,
+						updatedAt: now
+					});
+				}
+
+				if (group.segments.length === 0) continue;
+				const versionDuration = durationByVersion.get(group.chapterId + '::' + group.versionId);
+				const duration =
+					versionDuration && versionDuration > 0
+						? versionDuration
+						: Number(chapterById.get(group.chapterId)?.durationSeconds ?? 0);
+				if (!(duration > 0)) continue;
+				const weights = Array.from({ length: MOST_REPLAYED_BUCKET_COUNT }, () => 0);
+				let added = false;
+				for (const segment of group.segments) {
+					added = addListeningSegmentToBucketWeights(weights, duration, segment) || added;
+				}
+				if (!added) continue;
+				// Over-cap chunks must not pump the heatmap either: scale the segment
+				// contribution by the share of the chunk that was actually credited.
+				const scale = listenCreditScale(granted, group.listenedSeconds);
+				if (!(scale > 0)) continue;
+				for (let bucket = 0; bucket < MOST_REPLAYED_BUCKET_COUNT; bucket++) {
+					const weight = weights[bucket] * scale;
+					if (!(weight > 0)) continue;
+					const key = group.chapterId + '::' + group.versionId + '::' + bucket;
+					const existing = bucketRowMap.get(key);
+					if (existing) existing.weight += weight;
+					else
+						bucketRowMap.set(key, {
+							chapterId: group.chapterId,
+							versionId: group.versionId,
+							bucket,
+							weight
+						});
+				}
+			}
+
 			if (statRows.size > 0) {
 				await tx
 					.insert(dailyListeningStats)
@@ -360,11 +387,12 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 							sessionsCount: sql.raw(
 								'daily_listening_stats.sessions_count + excluded.sessions_count'
 							),
-							updatedAt: new Date()
+							updatedAt: now
 						}
 					});
 			}
-			if (bucketRows.length > 0) {
+			if (bucketRowMap.size > 0) {
+				const bucketRows = [...bucketRowMap.values()];
 				for (let i = 0; i < bucketRows.length; i += 500) {
 					await tx
 						.insert(listeningHeatmapBuckets)
@@ -377,12 +405,25 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 							],
 							set: {
 								weight: sql`${listeningHeatmapBuckets.weight} + excluded.weight`,
-								updatedAt: new Date()
+								updatedAt: now
 							}
 						});
 				}
 			}
+			return null;
 		});
+
+		if (quotaRetryAfterSeconds !== null) {
+			log.warn('Anonymous analytics budget exhausted', {
+				ip,
+				requested: accepted,
+				limit: ANONYMOUS_LISTEN_QUOTA_LIMIT
+			});
+			return json(
+				{ error: 'Too many anonymous listen sessions', retryAfterSeconds: quotaRetryAfterSeconds },
+				{ status: 429, headers: { 'Retry-After': String(quotaRetryAfterSeconds) } }
+			);
+		}
 	}
 
 	if (rejected > 0) {

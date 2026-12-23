@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	books,
@@ -13,7 +13,6 @@ import { resolveBroadcastProgramOrder } from '$lib/broadcasts/program-reorder';
 import { getBroadcastIllustrations } from './broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
-	broadcastProgramTime,
 	normalizeBroadcastPlaybackRate,
 	normalizeSlowModeSeconds,
 	sortBroadcastPlaylist,
@@ -22,6 +21,7 @@ import {
 	type ChatSlowModeSeconds
 } from '$lib/broadcasts/domain';
 import {
+	closeOpenBroadcastSegment,
 	invalidateActiveBroadcastCache,
 	loadBroadcastState,
 	syncBroadcast
@@ -66,22 +66,7 @@ async function applyHostPlaybackChange(
 		if (!locked) return false;
 		const current = (await loadBroadcastState(state.id, tx)) ?? state;
 		if (current.startedAt && !current.endedAt) {
-			const programSeconds = broadcastProgramTime(current.startedAt, now) ?? 0;
-			const hasOpenSegment = current.segments.some((segment) => segment.programEndSeconds === null);
-			if (hasOpenSegment) {
-				const rawPosition =
-					broadcastPlaybackPosition(current, now) ?? current.playbackPositionSeconds ?? 0;
-				const audioEndSeconds = Math.max(0, Math.min(current.durationSeconds, rawPosition));
-				await tx
-					.update(broadcastTimelineSegments)
-					.set({ programEndSeconds: programSeconds, audioEndSeconds })
-					.where(
-						and(
-							eq(broadcastTimelineSegments.broadcastId, current.id),
-							isNull(broadcastTimelineSegments.programEndSeconds)
-						)
-					);
-			}
+			const { programSeconds } = await closeOpenBroadcastSegment(current, now, tx);
 			if (playing) {
 				await tx
 					.insert(broadcastTimelineSegments)
@@ -361,23 +346,10 @@ export async function setBroadcastPlaybackRate(
 				.where(eq(broadcasts.id, id));
 			return true;
 		}
-		const programSeconds = broadcastProgramTime(current.startedAt, now) ?? 0;
 		const rawPosition =
 			broadcastPlaybackPosition(current, now) ?? current.playbackPositionSeconds ?? 0;
 		const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
-		const hasOpenSegment = current.segments.some((segment) => segment.programEndSeconds === null);
-		if (hasOpenSegment) {
-			const audioEndSeconds = Math.max(0, Math.min(current.durationSeconds, rawPosition));
-			await tx
-				.update(broadcastTimelineSegments)
-				.set({ programEndSeconds: programSeconds, audioEndSeconds })
-				.where(
-					and(
-						eq(broadcastTimelineSegments.broadcastId, id),
-						isNull(broadcastTimelineSegments.programEndSeconds)
-					)
-				);
-		}
+		const { programSeconds } = await closeOpenBroadcastSegment(current, now, tx);
 		if (current.playbackPlaying) {
 			await tx
 				.insert(broadcastTimelineSegments)

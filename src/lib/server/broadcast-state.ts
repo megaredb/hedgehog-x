@@ -17,6 +17,7 @@ import {
 	advanceHostPlayback,
 	broadcastKind,
 	broadcastPlaybackPosition,
+	broadcastProgramTime,
 	buildBroadcastSequentialTimeline,
 	getBroadcastProgramDuration,
 	normalizeBroadcastPlaybackRate,
@@ -631,17 +632,21 @@ export async function markBroadcastStarted(
 	return synced;
 }
 
-async function closeOpenBroadcastSegment(
+export interface BroadcastSegmentCloseTiming {
+	programSeconds: number;
+	audioEndSeconds: number;
+}
+
+/**
+ * Program/audio position where the currently open timeline segment ends.
+ * Host broadcasts follow the host cursor; official ones follow the sequential
+ * playlist position at `endedAt`.
+ */
+export function resolveBroadcastSegmentClose(
 	state: BroadcastState,
-	endedAt: Date,
-	executor: BroadcastExecutor = db
-): Promise<void> {
-	if (!state.startedAt) return;
-	if (!state.segments.some((segment) => segment.programEndSeconds === null)) return;
-	const programSeconds = Math.max(
-		0,
-		Math.floor((endedAt.getTime() - state.startedAt.getTime()) / 1000)
-	);
+	endedAt: Date
+): BroadcastSegmentCloseTiming {
+	const programSeconds = broadcastProgramTime(state.startedAt, endedAt) ?? 0;
 	let audioEndSeconds: number;
 	if (state.hostUserId) {
 		const position =
@@ -653,15 +658,32 @@ async function closeOpenBroadcastSegment(
 	} else {
 		audioEndSeconds = Math.min(state.durationSeconds, programSeconds);
 	}
+	return { programSeconds, audioEndSeconds };
+}
+
+/**
+ * Single transactional close-open-segment operation shared by broadcast end and
+ * host playback controls. It closes the open segment (at most one thanks to the
+ * partial unique index) using the caller's executor, then returns the timing.
+ */
+export async function closeOpenBroadcastSegment(
+	state: BroadcastState,
+	endedAt: Date,
+	executor: BroadcastExecutor = db
+): Promise<BroadcastSegmentCloseTiming> {
+	const timing = resolveBroadcastSegmentClose(state, endedAt);
+	if (!state.startedAt) return timing;
+	if (!state.segments.some((segment) => segment.programEndSeconds === null)) return timing;
 	await executor
 		.update(broadcastTimelineSegments)
-		.set({ programEndSeconds: programSeconds, audioEndSeconds })
+		.set({ programEndSeconds: timing.programSeconds, audioEndSeconds: timing.audioEndSeconds })
 		.where(
 			and(
 				eq(broadcastTimelineSegments.broadcastId, state.id),
 				isNull(broadcastTimelineSegments.programEndSeconds)
 			)
 		);
+	return timing;
 }
 
 export async function markBroadcastEnded(

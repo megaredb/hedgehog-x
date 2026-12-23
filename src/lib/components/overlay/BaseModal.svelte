@@ -17,6 +17,8 @@
 		children?: import('svelte').Snippet;
 		header?: import('svelte').Snippet;
 		footer?: import('svelte').Snippet;
+		/** Optional trigger (e.g. `Dialog.Trigger` + `Tooltip`) rendered inside the dialog root. */
+		trigger?: import('svelte').Snippet;
 	}
 
 	let {
@@ -30,7 +32,8 @@
 		onClose,
 		children,
 		header,
-		footer
+		footer,
+		trigger
 	}: Props = $props();
 	const defaultBodyClass =
 		'modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1';
@@ -42,6 +45,10 @@
 		if (!o) onClose?.();
 	}}
 >
+	{#if trigger}
+		{@render trigger()}
+	{/if}
+
 	<Dialog.Content
 		data-slot="modal"
 		class={cn(

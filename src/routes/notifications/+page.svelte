@@ -5,7 +5,7 @@
 	import { pageTitle } from '$lib/constants/brand';
 	import { strings } from '$lib/constants/strings';
 	import { Button } from '$lib/components/ui/button';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import { notificationBadge } from '$lib/client/notification-badge.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
@@ -232,11 +232,11 @@
 
 	function goToPage(nextPage: number) {
 		selectedIds = [];
-		const url = new URL(page.url);
-		if (nextPage <= 1) url.searchParams.delete('page');
-		else url.searchParams.set('page', String(nextPage));
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to the current resolved route
-		void goto(url.pathname + url.search, { noScroll: true, keepFocus: true });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved route with pagination query
+		void goto(buildPaginationHref(resolve('/notifications'), page.url, nextPage), {
+			noScroll: true,
+			keepFocus: true
+		});
 	}
 </script>
 
@@ -515,7 +515,7 @@
 		{#if data.notificationsPage.total > data.notificationsPage.pageSize}
 			<PaginationBar
 				totalItems={data.notificationsPage.total}
-				currentPage={data.notificationsPage.page}
+				page={data.notificationsPage.page}
 				pageSize={data.notificationsPage.pageSize}
 				onPageChange={goToPage}
 			/>

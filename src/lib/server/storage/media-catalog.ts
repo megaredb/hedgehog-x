@@ -41,7 +41,7 @@ import {
 	type MediaLibraryFile,
 	type MediaType
 } from './r2';
-import { collectReferencedStorageKeys, extractStringValues } from './r2-orphans';
+import { collectReferencedStorageKeys, escapeSqlLike, extractStringValues } from './r2-orphans';
 import { appendChatMediaAssetUsages } from './chat-media-references';
 
 const log = createLogger('MediaCatalog');
@@ -72,10 +72,6 @@ export interface MediaCatalogResult {
 	needsSync: boolean;
 	folders: string[];
 	source: 'r2' | 'local';
-}
-
-function escapeSqlLike(value: string): string {
-	return value.replace(/[\\%_]/g, (ch) => '\\' + ch);
 }
 
 export function normalizeTags(raw: unknown): string[] {

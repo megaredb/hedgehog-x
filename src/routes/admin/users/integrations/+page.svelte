@@ -10,8 +10,8 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
-	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
+	import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
+	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import {
 		ArrowLeft,
 		CheckCircle2,
@@ -119,7 +119,7 @@
 				<CardTitle class="flex items-center gap-2 text-base">
 					<span
 						class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
-						><TelegramIcon class="h-4 w-4" /></span
+						><TelegramIcon class="h-4 w-4" decorative /></span
 					>
 					Telegram
 					<Badge
@@ -203,7 +203,7 @@
 				<CardTitle class="flex items-center gap-2 text-base">
 					<span
 						class="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
-						><DiscordIcon class="h-4 w-4" /></span
+						><DiscordIcon class="h-4 w-4" decorative /></span
 					>
 					Discord
 					<Badge variant={discord.configured ? 'default' : 'outline'} class="ml-auto text-[10px]">

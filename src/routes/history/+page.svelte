@@ -360,7 +360,7 @@
 		</div>
 
 		{#if historyQuery.data.length > 0}
-			<PaginationBar totalItems={historyQuery.data.length} bind:currentPage bind:pageSize />
+			<PaginationBar totalItems={historyQuery.data.length} bind:page={currentPage} bind:pageSize />
 		{/if}
 	{/if}
 </div>

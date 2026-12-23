@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/constants/brand';
+	import { formatMoscowDateLong } from '$lib/utils/time';
 	import { strings } from '$lib/constants/strings';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -67,20 +68,6 @@
 				]
 			: []
 	);
-
-	function formatRegisteredAt(value: string | null | undefined): string {
-		if (!value) return '—';
-		const date = new Date(value);
-		if (Number.isNaN(date.getTime())) return '—';
-		return date
-			.toLocaleDateString('ru-RU', {
-				day: 'numeric',
-				month: 'long',
-				year: 'numeric',
-				timeZone: 'Europe/Moscow'
-			})
-			.replace(/\s*г\.$/, '');
-	}
 
 	let showInDonorsList = $derived(data.donorPrivacy?.showInDonorsList ?? true);
 	let showDonationAmount = $derived(data.donorPrivacy?.showDonationAmount ?? false);
@@ -396,7 +383,7 @@
 						</dt>
 						<dd class="mt-1 text-foreground">
 							{#if data.registeredAt}
-								<time datetime={data.registeredAt}>{formatRegisteredAt(data.registeredAt)}</time>
+								<time datetime={data.registeredAt}>{formatMoscowDateLong(data.registeredAt)}</time>
 							{:else}
 								—
 							{/if}

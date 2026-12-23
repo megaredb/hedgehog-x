@@ -529,7 +529,7 @@
 			{#if downloadedGroups.length > 0}
 				<PaginationBar
 					totalItems={downloadedGroups.length}
-					bind:currentPage={downloadedPage}
+					bind:page={downloadedPage}
 					bind:pageSize={downloadedPageSize}
 				/>
 			{/if}

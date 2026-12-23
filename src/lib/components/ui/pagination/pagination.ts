@@ -26,6 +26,20 @@ export function buildPaginationUrl(
 	return relative ? `${url.pathname}${url.search}${url.hash}` : url.toString();
 }
 
+/**
+ * Builds a link for the resolved route base while preserving the current filters and hash.
+ * `routeBase` must already be resolved (e.g. with `resolve('/admin/users')`).
+ */
+export function buildPaginationHref(
+	routeBase: string,
+	currentUrl: string | URL,
+	page: number,
+	param: string = DEFAULT_PAGE_PARAM
+): string {
+	const target = new URL(buildPaginationUrl(currentUrl, page, param), 'http://pagination.local');
+	return `${routeBase}${target.search}${target.hash}`;
+}
+
 export interface PaginationRange {
 	startIndex: number;
 	endIndex: number;

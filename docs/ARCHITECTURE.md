@@ -744,11 +744,14 @@ manual_expires_at > now || telegram.active || discord.active)`.
   завершает); offline → `LISTEN_SESSION`; батч.
 - `/api/analytics/listen` объединяет heartbeat-куски по ключу
   (user, chapter, version, startedAt): `listenedSeconds` суммируется в одну
-  строку, `sessionsCount` растёт только для новой логической сессии.
+  строку, `sessionsCount` растёт только для новой логической сессии
+  (`UNIQUE NULLS NOT DISTINCT` + upsert).
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
-  ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
-  только опубликованные главы, окно startedAt, insert session + upsert daily
-  stats и `listening_heatmap_buckets` в одной транзакции.
+  ≤120 анонимных сессий в час на IP (атомарная квота в PostgreSQL), только
+  опубликованные главы и существующий versionId, окно startedAt. Дневной
+  кредит `listening_daily_credits` ограничивает вклад listener/chapter/day;
+  insert session + upsert daily stats и `listening_heatmap_buckets` в одной
+  транзакции.
 - Most Replayed: heartbeat (только обычная глава) передаёт `segments`
   `{startSeconds,endSeconds,weight}` (≤500): `listeningTracker.tick` берёт
   позицию/длительность из audio-provider; forward-прослушивание весит 1,
@@ -1018,7 +1021,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   по digest (`image:tag@sha256:...`). В Dockerfile.test нет
   `dangerously-allow-all-builds`: скрипты сборки зависимостей задаёт `allowBuilds`
   в `pnpm-workspace.yaml`.
-- Миграции `0000–0081` (82 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Миграции `0000–0082` (83 файла); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
@@ -1037,7 +1040,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
    имена версий в OPFS кодируются, старый default сохранён.
 9. Закладка сохраняет клиентский UUID и перегенерируется сервером только при
    конфликте с чужим `user_id` (`bookmarkIdMap`).
-10. analytics/listen без транзакции; nullable UNIQUE не конфликтуют.
+10. analytics/listen пишет в транзакции; логические сессии дедуплицируются unique-ключом, дневной кредит и анонимная квота атомарны.
 11. `progress/clear` и `history/clear` — 10/мин, `delete` — 3/час с проверкой Origin.
 12. R2-удаление только admin content/broadcasts.
 13. Нет UI repeat/shuffle/queue и мобильной громкости; `mediaSession.setPositionState` обновляется при воспроизведении.

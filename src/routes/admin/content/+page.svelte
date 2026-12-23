@@ -47,7 +47,7 @@
 		TableHeader,
 		TableRow
 	} from '$lib/components/ui/table';
-	import { PaginationBar } from '$lib/components/ui/pagination';
+	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
 	import { cn } from '$lib/utils';
 	import { configureMediaProxy, configureMirrors, resolveMediaUrl } from '$lib/utils/mirror';
 	import { formatVolumeLabel } from '$lib/utils/format';
@@ -217,6 +217,14 @@
 		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(resolve('/admin/content') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function goToContentPage(param: 'cpage' | 'ipage', nextPage: number): void {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(buildPaginationHref(resolve('/admin/content'), page.url, nextPage, param), {
 			noScroll: true,
 			keepFocus: true
 		});
@@ -2131,10 +2139,9 @@
 										<div class="border-t border-border/50 px-4 py-1">
 											<PaginationBar
 												totalItems={data.chapterPagination.total}
-												currentPage={data.chapterPagination.page}
+												page={data.chapterPagination.page}
 												pageSize={data.chapterPagination.pageSize}
-												onPageChange={(nextPage) =>
-													updateSortQuery({ cpage: nextPage <= 1 ? null : String(nextPage) })}
+												onPageChange={(nextPage) => goToContentPage('cpage', nextPage)}
 											/>
 										</div>
 									{/if}
@@ -2399,10 +2406,9 @@
 												<div class="mt-4 border-t border-border/50 pt-2">
 													<PaginationBar
 														totalItems={data.illustrationPagination.total}
-														currentPage={data.illustrationPagination.page}
+														page={data.illustrationPagination.page}
 														pageSize={data.illustrationPagination.pageSize}
-														onPageChange={(nextPage) =>
-															updateSortQuery({ ipage: nextPage <= 1 ? null : String(nextPage) })}
+														onPageChange={(nextPage) => goToContentPage('ipage', nextPage)}
 													/>
 												</div>
 											{/if}

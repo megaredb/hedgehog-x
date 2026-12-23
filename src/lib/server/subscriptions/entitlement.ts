@@ -35,21 +35,55 @@ export interface ManualGrantInput {
 	now?: Date;
 }
 
+/** Column projection shared by single and batch subscription reads. */
+const subscriptionRecordFields = {
+	manualExpiresAt: subscriptions.manualExpiresAt,
+	isLifetime: subscriptions.isLifetime,
+	revokedAt: subscriptions.revokedAt,
+	revokedRemainingMs: subscriptions.revokedRemainingMs,
+	blockedAt: subscriptions.blockedAt,
+	blockedReason: subscriptions.blockedReason,
+	blockedRemainingMs: subscriptions.blockedRemainingMs
+} as const;
+
+const subscriptionSourceFields = {
+	provider: subscriptionSources.provider,
+	externalId: subscriptionSources.externalId,
+	active: subscriptionSources.active,
+	checkedAt: subscriptionSources.checkedAt,
+	lastError: subscriptionSources.lastError
+} as const;
+
+/** Single source of the subscription record shape; batch rows also carry `userId`. */
+function toSubscriptionRecord(row: SubscriptionRecord): SubscriptionRecord {
+	return {
+		manualExpiresAt: row.manualExpiresAt,
+		isLifetime: row.isLifetime,
+		revokedAt: row.revokedAt,
+		revokedRemainingMs: row.revokedRemainingMs,
+		blockedAt: row.blockedAt,
+		blockedReason: row.blockedReason,
+		blockedRemainingMs: row.blockedRemainingMs
+	};
+}
+
+function toSubscriptionSourceRecord(row: SubscriptionSourceRecord): SubscriptionSourceRecord {
+	return {
+		provider: row.provider,
+		externalId: row.externalId,
+		active: row.active,
+		checkedAt: row.checkedAt,
+		lastError: row.lastError
+	};
+}
+
 export async function getSubscriptionRecord(userId: string): Promise<SubscriptionRecord | null> {
 	const [row] = await db
-		.select({
-			manualExpiresAt: subscriptions.manualExpiresAt,
-			isLifetime: subscriptions.isLifetime,
-			revokedAt: subscriptions.revokedAt,
-			revokedRemainingMs: subscriptions.revokedRemainingMs,
-			blockedAt: subscriptions.blockedAt,
-			blockedReason: subscriptions.blockedReason,
-			blockedRemainingMs: subscriptions.blockedRemainingMs
-		})
+		.select(subscriptionRecordFields)
 		.from(subscriptions)
 		.where(eq(subscriptions.userId, userId))
 		.limit(1);
-	return row ?? null;
+	return row ? toSubscriptionRecord(row) : null;
 }
 
 /**
@@ -84,16 +118,11 @@ export async function hasSubscriptionHistory(userId: string): Promise<boolean> {
 }
 
 export async function getSubscriptionSources(userId: string): Promise<SubscriptionSourceRecord[]> {
-	return db
-		.select({
-			provider: subscriptionSources.provider,
-			externalId: subscriptionSources.externalId,
-			active: subscriptionSources.active,
-			checkedAt: subscriptionSources.checkedAt,
-			lastError: subscriptionSources.lastError
-		})
+	const rows = await db
+		.select(subscriptionSourceFields)
 		.from(subscriptionSources)
 		.where(eq(subscriptionSources.userId, userId));
+	return rows.map(toSubscriptionSourceRecord);
 }
 
 export async function getLastSubscriptionExpiry(userId: string): Promise<Date | null> {
@@ -129,53 +158,26 @@ export async function getSubscriptionSummaries(
 		db
 			.select({
 				userId: subscriptions.userId,
-				manualExpiresAt: subscriptions.manualExpiresAt,
-				isLifetime: subscriptions.isLifetime,
-				revokedAt: subscriptions.revokedAt,
-				revokedRemainingMs: subscriptions.revokedRemainingMs,
-				blockedAt: subscriptions.blockedAt,
-				blockedReason: subscriptions.blockedReason,
-				blockedRemainingMs: subscriptions.blockedRemainingMs
+				...subscriptionRecordFields
 			})
 			.from(subscriptions)
 			.where(inArray(subscriptions.userId, ids)),
 		db
 			.select({
 				userId: subscriptionSources.userId,
-				provider: subscriptionSources.provider,
-				externalId: subscriptionSources.externalId,
-				active: subscriptionSources.active,
-				checkedAt: subscriptionSources.checkedAt,
-				lastError: subscriptionSources.lastError
+				...subscriptionSourceFields
 			})
 			.from(subscriptionSources)
 			.where(inArray(subscriptionSources.userId, ids))
 	]);
 
 	const subscriptionByUser = new Map(
-		subscriptionRows.map((row) => [
-			row.userId,
-			{
-				manualExpiresAt: row.manualExpiresAt,
-				isLifetime: row.isLifetime,
-				revokedAt: row.revokedAt,
-				revokedRemainingMs: row.revokedRemainingMs,
-				blockedAt: row.blockedAt,
-				blockedReason: row.blockedReason,
-				blockedRemainingMs: row.blockedRemainingMs
-			} satisfies SubscriptionRecord
-		])
+		subscriptionRows.map((row) => [row.userId, toSubscriptionRecord(row)] as const)
 	);
 	const sourcesByUser = new Map<string, SubscriptionSourceRecord[]>();
 	for (const row of sourceRows) {
 		const list = sourcesByUser.get(row.userId) ?? [];
-		list.push({
-			provider: row.provider,
-			externalId: row.externalId,
-			active: row.active,
-			checkedAt: row.checkedAt,
-			lastError: row.lastError
-		});
+		list.push(toSubscriptionSourceRecord(row));
 		sourcesByUser.set(row.userId, list);
 	}
 
