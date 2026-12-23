@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -13,17 +13,17 @@
 		MessageSquare,
 		Search
 	} from '@lucide/svelte';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
-	import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
+	import { BlurhashImage } from '$lib/shared/ui/common';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils';
 	import {
 		MOMENT_PROPOSAL_PAGE_SIZES,
 		hasActiveMomentProposalFilters,
 		isInvalidMomentProposalDateRange
-	} from '$lib/moments/proposals-query';
+	} from '$lib/entities/moment';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

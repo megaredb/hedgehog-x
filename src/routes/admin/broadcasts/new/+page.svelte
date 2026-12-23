@@ -3,35 +3,29 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { adminTitle } from '$lib/constants/brand';
-	import adminStrings from '$lib/constants/strings-admin';
-	import { strings } from '$lib/constants/strings';
+	import { adminTitle } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { ArrowLeft, Radio, Send } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Textarea } from '$lib/components/ui/textarea';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import ImageField from '$lib/components/admin/content/ImageField.svelte';
-	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
-	import BroadcastPlaylistEditor from '$lib/components/broadcasts/BroadcastPlaylistEditor.svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Textarea } from '$lib/shared/ui/textarea';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import ImageField from '$lib/features/admin/ui/content/ImageField.svelte';
+	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
+	import BroadcastPlaylistEditor from '$lib/features/broadcasts/ui/BroadcastPlaylistEditor.svelte';
 	import {
 		buildInitialBroadcastPlaylist,
 		serializeBroadcastPlaylist,
 		type BroadcastPlaylistRow
-	} from '$lib/broadcasts/playlist';
+	} from '$lib/entities/broadcast';
 	import {
 		formatLocalDateTimeInput,
 		getLocalTimeZoneLabel,
 		localDateTimeInputToIso
-	} from '$lib/utils/time';
+	} from '$lib/shared/lib/utils';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

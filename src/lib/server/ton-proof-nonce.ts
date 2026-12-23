@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { eq, lt } from 'drizzle-orm';
-import { db } from './db';
-import { tonProofNonces } from './db/schema';
+import { db } from '$lib/server/db';
+import { tonProofNonces } from '$lib/server/db/schema';
 
 export const TON_PROOF_COOKIE = 'ton_proof_nonce';
 export const TON_PROOF_NONCE_TTL_MS = 5 * 60 * 1000;

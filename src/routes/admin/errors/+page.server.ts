@@ -4,8 +4,8 @@ import { db } from '$lib/server/db';
 import { appErrorLogs } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
-import { clampPage } from '$lib/utils/pagination';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { clampPage } from '$lib/shared/lib/utils/pagination';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
 import {
 	clearErrorLogs,
 	deleteErrorLog,

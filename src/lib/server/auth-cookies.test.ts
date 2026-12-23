@@ -9,7 +9,7 @@ import {
 	normalizeCookiePrefix,
 	prefixedUiCookieName,
 	sessionCookieNames
-} from './auth-cookies';
+} from '$lib/server/auth-cookies';
 
 test('normalizes cookie prefix and domain', () => {
 	assert.equal(normalizeCookiePrefix(undefined), DEFAULT_COOKIE_PREFIX);

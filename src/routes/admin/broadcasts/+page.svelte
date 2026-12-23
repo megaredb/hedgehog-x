@@ -1,38 +1,37 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import strings from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { Badge } from '$lib/components/ui/badge';
-	import ImageField from '$lib/components/admin/content/ImageField.svelte';
-	import ChapterPicker from '$lib/components/broadcasts/ChapterPicker.svelte';
-	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
-	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
-	import { PaginationBar } from '$lib/components/ui/pagination';
-	import { autosave, autosaveEnhance, dirtyForm, type AutosaveStatus } from '$lib/actions/autosave';
-	import { preserveScroll } from '$lib/utils/preserve-scroll';
-	import { getBroadcastItemsView, normalizeBroadcastSearch } from '$lib/broadcasts/list';
-	import { pluralRu } from '$lib/utils/plural';
-	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/shared/ui/badge';
+	import ImageField from '$lib/features/admin/ui/content/ImageField.svelte';
+	import ChapterPicker from '$lib/features/broadcasts/ui/ChapterPicker.svelte';
+	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
+	import AutosaveStatusPill from '$lib/features/admin/ui/AutosaveStatusPill.svelte';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import {
-		Card,
-		CardContent,
-		CardHeader,
-		CardTitle,
-		CardDescription
-	} from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Textarea } from '$lib/components/ui/textarea';
+		autosave,
+		autosaveEnhance,
+		dirtyForm,
+		type AutosaveStatus
+	} from '$lib/shared/lib/actions/autosave';
+	import { preserveScroll } from '$lib/shared/lib/utils';
+	import { getBroadcastItemsView, normalizeBroadcastSearch } from '$lib/entities/broadcast';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import { Button } from '$lib/shared/ui/button';
+	import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '$lib/shared/ui/card';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Textarea } from '$lib/shared/ui/textarea';
 	import {
 		Activity,
 		BarChart3,
@@ -58,7 +57,7 @@
 		formatLocalDateTimeInput,
 		getLocalTimeZoneLabel,
 		localDateTimeInputToIso
-	} from '$lib/utils/time';
+	} from '$lib/shared/lib/utils';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

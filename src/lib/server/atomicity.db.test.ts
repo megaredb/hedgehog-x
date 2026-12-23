@@ -17,7 +17,7 @@ dbTest(
 		const { and, eq, isNull } = await import('drizzle-orm');
 		const schema = await import('$lib/server/db/schema');
 		const { syncBroadcast, markBroadcastStarted, markBroadcastEnded } =
-			await import('./broadcast-state');
+			await import('$lib/server/broadcast-state');
 		const bookId = unique('w2-book');
 		const volumeId = unique('w2-volume');
 		const chapterId = unique('w2-chapter');
@@ -124,7 +124,7 @@ dbTest('broadcast sync: concurrent host sync opens exactly one segment', async (
 	const { db } = await import('$lib/server/db');
 	const { and, eq, isNull } = await import('drizzle-orm');
 	const schema = await import('$lib/server/db/schema');
-	const { syncBroadcast } = await import('./broadcast-state');
+	const { syncBroadcast } = await import('$lib/server/broadcast-state');
 	const hostUserId = unique('w2-host');
 	const bookId = unique('w2-book');
 	const volumeId = unique('w2-volume');
@@ -219,7 +219,8 @@ dbTest(
 		const { db } = await import('$lib/server/db');
 		const { and, eq, isNull } = await import('drizzle-orm');
 		const schema = await import('$lib/server/db/schema');
-		const { setBroadcastPlayback, setBroadcastPlaybackRate } = await import('./broadcast-host');
+		const { setBroadcastPlayback, setBroadcastPlaybackRate } =
+			await import('$lib/server/broadcast-host');
 		const hostUserId = unique('w2-host');
 		const bookId = unique('w2-book');
 		const volumeId = unique('w2-volume');
@@ -785,11 +786,11 @@ dbTest(
 		const { db } = await import('$lib/server/db');
 		const { inArray } = await import('drizzle-orm');
 		const schema = await import('$lib/server/db/schema');
-		const { canCreateCommunityBroadcast } = await import('./subscription-access');
+		const { canCreateCommunityBroadcast } = await import('$lib/server/subscription-access');
 		const { grantManual, recordSourceState, getSubscriptionSummary } =
-			await import('./subscriptions/entitlement');
+			await import('$lib/server/subscriptions/entitlement');
 		const { loadFeatureSettings, saveFeatureSettings, invalidateFeatureSettingsCache } =
-			await import('./site-settings');
+			await import('$lib/server/site-settings');
 		const originalFeatures = await loadFeatureSettings(true);
 		const suffix = randomUUID().slice(0, 8);
 		const ids = {

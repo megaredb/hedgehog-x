@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
-import { syncService } from '$lib/client/services/syncService';
-import { createLogger } from '$lib/logger';
+import { syncService } from '$lib/features/services/syncService';
+import { createLogger } from '$lib/shared/lib/logger';
 import type { LayoutLoad } from './$types';
 
 const log = createLogger('Sync');

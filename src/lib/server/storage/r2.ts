@@ -16,9 +16,9 @@ import { encode } from 'blurhash';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
-import type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
+import type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 
 const dynamicPrivate = await import('$env/dynamic/private').catch(() => ({ env: process.env }));
 const env = dynamicPrivate.env;
@@ -537,7 +537,7 @@ export async function uploadDocument(
 	};
 }
 
-export type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
+export type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.aac']);

@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { formText as text } from '$lib/shared/form';
+import { formText as text } from '$lib/shared/lib/form';
 import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db/schema';
@@ -17,8 +17,8 @@ import {
 	getBroadcastItemsView,
 	normalizeBroadcastSearch,
 	broadcastSearchPattern
-} from '$lib/broadcasts/list';
-import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
+} from '$lib/entities/broadcast/list';
+import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast/replay';
 import {
 	runBroadcastHostCommand,
 	type BroadcastHostCommandResult

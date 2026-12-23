@@ -1,28 +1,28 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
+	import { pageTitle } from '$lib/shared/constants';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { db, type OfflineHistoryEntry } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { historyService } from '$lib/client/services/historyService.svelte';
-	import { formatHistoryDayHeading } from '$lib/client/services/historyPolicy';
-	import { progressSync } from '$lib/client/services/progressSync.svelte';
-	import { playChapter } from '$lib/client/services/playChapter';
-	import { Button } from '$lib/components/ui/button';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import { PaginationBar } from '$lib/components/ui/pagination';
-	import { Progress } from '$lib/components/ui/progress';
-	import { strings } from '$lib/constants/strings';
+	import { db, type OfflineHistoryEntry } from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { historyService } from '$lib/features/services';
+	import { formatHistoryDayHeading } from '$lib/features/services';
+	import { progressSync } from '$lib/features/services';
+	import { playChapter } from '$lib/features/services';
+	import { Button } from '$lib/shared/ui/button';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { Progress } from '$lib/shared/ui/progress';
+	import { strings } from '$lib/shared/constants';
 	import { History, Play, Trash2, BookOpen, CheckCircle2, Clock } from '@lucide/svelte';
-	import { formatDuration } from '$lib/utils/time';
-	import { bookmarkCoverAlt } from '$lib/client/bookmarks';
-	import { enrichChapterEntries, type EnrichedHistoryEntry } from '$lib/client/bookmarksEnrichment';
-	import BookmarkRow from '$lib/components/bookmarks/BookmarkRow.svelte';
-	import BookmarkSubtitle from '$lib/components/bookmarks/BookmarkSubtitle.svelte';
-	import VersionBadge from '$lib/components/bookmarks/VersionBadge.svelte';
+	import { formatDuration } from '$lib/shared/lib/utils';
+	import { bookmarkCoverAlt } from '$lib/features/client';
+	import { enrichChapterEntries, type EnrichedHistoryEntry } from '$lib/features/client';
+	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
+	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
+	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
 
 	type EnrichedHistoryItem = EnrichedHistoryEntry & { isLegacy?: boolean };
 

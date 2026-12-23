@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
+	import { db, type OfflineBook, type OfflineVolume } from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { OpenGraphMeta, formatBookOgTitle } from '$lib/shared/ui/seo';
 	import {
 		ArrowUpDown,
 		BookOpen,
@@ -15,12 +15,12 @@
 		List as ListIcon,
 		Clock
 	} from '@lucide/svelte';
-	import * as Select from '$lib/components/ui/select';
-	import AdSlot from '$lib/components/ads/AdSlot.svelte';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import { formatDecimalHours, formatStatNumber, formatVolumeLabel } from '$lib/utils/format';
-	import { strings } from '$lib/constants/strings';
+	import * as Select from '$lib/shared/ui/select';
+	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import { BlurhashImage } from '$lib/shared/ui/common';
+	import { resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { formatDecimalHours, formatStatNumber, formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { strings } from '$lib/shared/constants';
 
 	let { data } = $props();
 

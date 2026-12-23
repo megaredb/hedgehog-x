@@ -17,14 +17,14 @@
 | Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |     58 (54 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
 | Миграций                     |              83 (`0000–0082`) | `ls drizzle/*.sql`                                               |
-| Dexie stores                 |                      16 (v10) | `src/lib/client/db/index.ts`                                     |
+| Dexie stores                 |                      16 (v10) | `src/lib/features/offline-db/index.ts`                           |
 | Действий очереди             |                            11 | `SyncItem.action`                                                |
 | Unit-файлов                  |                           104 | `find src -name '*.test.ts'`                                     |
 | Unit-тестов                  |                           722 | `node --import tsx --test "src/**/*.test.ts"`                    |
 | E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |                            60 | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
-| UI-каталогов                 |                            28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
-| UI-`.svelte`                 | 160 (28 каталогов, 27 barrel) | `find src/lib/components/ui -name '*.svelte'`                    |
+| UI-каталогов                 |                            30 | `find src/lib/shared/ui -mindepth 1 -maxdepth 1 -type d`         |
+| UI-`.svelte`                 | 155 (30 каталогов, 30 barrel) | `find src/lib/shared/ui -name '*.svelte'`                        |
 | Скриптов `package.json`      |                            27 | `Object.keys(scripts).length`                                    |
 | Переменных в `.env.example`  |                            53 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
 | Файлов в `static/`           |                            27 | `find static -type f`                                            |
@@ -190,8 +190,8 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 `canModerateChat=false`, не показывает pin/unpin, mute/unmute, delete/purge, «Выбрать»
 и selection bar, сбрасывает открытые меню/выделение; pinned-сообщение остаётся
 read-only, удалённые не восстанавливаются. Live-модерация и URL/JSON-контракты не
-меняются. Граница generic chat — `lib/chat/*`, broadcast-адаптер —
-`lib/broadcasts/chat-capabilities.ts` и `lib/server/broadcast-chat-policy.ts`.
+меняются. Граница generic chat — `entities/chat/*`, broadcast-адаптер —
+`entities/broadcast/chat-capabilities.ts` и `lib/server/broadcast-chat-policy.ts`.
 
 ### 4.3. Админ/интеграции
 
@@ -277,33 +277,33 @@ read-only, удалённые не восстанавливаются. Live-мо
 
 ### 6.1. Данные/синхронизация
 
-`client/db/index.ts` (Dexie v10, 16 stores), `hydrate.ts`, `syncState.ts`,
+`features/offline-db/index.ts` (Dexie v10, 16 stores), `hydrate.ts`, `syncState.ts`,
 `useLiveQuery.svelte.ts`; `services/{syncService,syncPolicy,mappers,likeService,
 bookmarkService,bookmarkSync,progressSync,historyService,historyPolicy,
 listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
-`client/ui-cookies.ts` (parent-domain SSR cookies темы/сайдбара),
-`client/legacy-cleanup.ts` (одноразовая очистка остатков Nuxt PWA),
-`client/push-notifications.ts` (PushManager subscribe/unsubscribe, permission, VAPID key).
+`features/client/ui-cookies.ts` (parent-domain SSR cookies темы/сайдбара),
+`app/legacy-cleanup.ts` (одноразовая очистка остатков Nuxt PWA),
+`features/client/push-notifications.ts` (PushManager subscribe/unsubscribe, permission, VAPID key).
 
 ### 6.2. Трансляции
 
-- `client/broadcast-player.ts` — проверка удаления, resume replay.
-- `client/broadcast-chat.ts` — сохранение/чтение чата в Dexie.
-- `client/services/broadcastProgressSync.ts` — батч 15 с, owner-aware, `pagehide` beacon.
+- `entities/broadcast/broadcast-player.ts` — проверка удаления, resume replay.
+- `features/client/broadcast-chat.ts` — сохранение/чтение чата в Dexie.
+- `features/services/broadcastProgressSync.ts` — батч 15 с, owner-aware, `pagehide` beacon.
 - `service-worker.ts` — navigation cache, offline-manifest, Web Push `push`/`notificationclick` (silent/Urgency low учтены в payload); auth-страницы
   network-first, auth redirect пробрасывается в браузер, а не подменяется
   offline-shell; auth-кэш очищается после входа/смены пользователя;
-- `client/page-cache.ts` — единый denylist для SW и `afterNavigate`;
-  `client/offline-pages.svelte.ts` — кэш страниц/медиа, auth-страницы обновляются
+- `shared/lib/page-cache.ts` — единый denylist для SW и `afterNavigate`;
+  `app/offline-pages.svelte.ts` — кэш страниц/медиа, auth-страницы обновляются
   при смене пользователя;
-  `client/wallet-link.ts`, `client/ton-wallet-state.svelte.ts` — привязка TON/Walt;
-  `utils/format.ts` — `formatStatNumber` (до 1 знака, ru-RU).
-- `lib/chat/types.ts`, `lib/chat/domain.ts`, `lib/chat/permissions.ts` — общие типы сообщений/пинов/мутов, лимиты/валидация/муты и `ChatCapabilities` без broadcast-импортов. `lib/broadcasts/chat-capabilities.ts` маппит `kind=published` в read-only и `canModerateChat`; `lib/server/chat/policy.ts` — общий write-gate, `lib/server/broadcast-chat-policy.ts` — broadcast-адаптер.
-- `lib/broadcasts/domain.ts` — kind, canReplay/canJoinLive, broadcast-расширение сообщения и реэкспорт общих chat-правил.
-- `lib/components/chat/ChatPinnedBanner.svelte` — общий read-only/модераторский pinned-баннер; `BroadcastChatList` передаёт ему capability и callback.
-- `lib/broadcasts/moments.ts`, `lib/server/broadcast-moments.ts` — `BroadcastProgramMoment[]` по всем items (локальный `showAtSeconds` + program time, caption, item title).
-- `lib/broadcasts/progress-markers.ts` — чистые program-маркеры закладок/моментов/иллюстраций, диапазоны, near-hit, reached/revealed; тесты `progress-markers.test.ts`.
-- `lib/broadcasts/program-bar.ts` / `BroadcastProgramSeekBar.svelte` — program bar с маркерами, динамическим tooltip (тип/название/глава/caption) и preview при drag (`broadcast:program-preview`).
+  `features/client/wallet-link.ts`, `features/client/ton-wallet-state.svelte.ts` — привязка TON/Walt;
+  `shared/lib/utils/format.ts` — `formatStatNumber` (до 1 знака, ru-RU).
+- `entities/chat/types.ts`, `entities/chat/domain.ts`, `entities/chat/permissions.ts` — общие типы сообщений/пинов/мутов, лимиты/валидация/муты и `ChatCapabilities` без broadcast-импортов. `entities/broadcast/chat-capabilities.ts` маппит `kind=published` в read-only и `canModerateChat`; `lib/server/chat/policy.ts` — общий write-gate, `lib/server/broadcast-chat-policy.ts` — broadcast-адаптер.
+- `entities/broadcast/domain.ts` — kind, canReplay/canJoinLive, broadcast-расширение сообщения и реэкспорт общих chat-правил.
+- `features/chat/ui/ChatPinnedBanner.svelte` — общий read-only/модераторский pinned-баннер; `BroadcastChatList` передаёт ему capability и callback.
+- `entities/broadcast/moments.ts`, `lib/server/broadcast-moments.ts` — `BroadcastProgramMoment[]` по всем items (локальный `showAtSeconds` + program time, caption, item title).
+- `entities/broadcast/progress-markers.ts` — чистые program-маркеры закладок/моментов/иллюстраций, диапазоны, near-hit, reached/revealed; тесты `progress-markers.test.ts`.
+- `entities/broadcast/program-bar.ts` / `BroadcastProgramSeekBar.svelte` — program bar с маркерами, динамическим tooltip (тип/название/глава/caption) и preview при drag (`broadcast:program-preview`).
 
 ### 6.3. Auth/аккаунты/загрузки
 
@@ -313,13 +313,13 @@ listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
 
 ### 6.4. Плеер/медиа/утилиты
 
-`audio-store.svelte.ts`, `html-audio.ts`, `audio-queue.ts`,
-`audio-version.ts` (`opfsAudioFileName`, `broadcastProgressKey`),
-`utils/mirror.ts` (конфигурируемые зеркала), `color.ts`, `telegram.ts`,
+`features/audio-player/model/audio-store.svelte.ts`, `entities/audio/html-audio.ts`, `entities/audio/audio-queue.ts`,
+`entities/audio/audio-version.ts` (`opfsAudioFileName`, `broadcastProgressKey`),
+`shared/lib/utils/mirror.ts` (конфигурируемые зеркала), `color.ts`, `telegram.ts`,
 `safeRedirect.ts`, `time.ts`, `format.ts`, `pagination.ts`, `validation.ts`,
-`slugify.ts`, `volume/illustration-lock.ts`, `delete-confirm.ts`,
-`constants/strings.ts`, `settings/values.ts`, `actions/inview.ts`,
-`client/analytics.ts`, `types/site.ts`, `types/showcase.ts`.
+`slugify.ts`, `entities/volume/illustration-lock.ts`, `shared/lib/delete-confirm.ts`,
+`shared/constants/strings.ts`, `shared/settings/values.ts`, `shared/lib/actions/inview.ts`,
+`features/client/analytics.ts`, `shared/types/site.ts`, `shared/types/showcase.ts`.
 
 ### 6.5. Браузерные хранилища
 
@@ -334,7 +334,7 @@ listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
 
 - Каркас: `header/AppNavigation` (сворачиваемый десктоп-сайдбар; состояние — cookie `sidebar_collapsed`, ширина и компактная разметка применяются до отрисовки) + мобильный Sheet, `ThemeSwitchButton`; `layout/AppBreadcrumbs`.
 - Закладки: `bookmarks/BookmarkEditorModal` (таймкод, конец фрагмента, заметка, превью).
-- Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `ui/audio/provider`; `ui/audio/player/*`.
+- Плеер: `audio/GlobalPlayer`, `Download`, `TimecodeInput`; `widgets/audio-player/ui/provider`; `ui/audio/player/*`.
 - Контент: `volume/Volume*`, `comments/*`, `share/*`, `seo/*`, `showcase/*`.
 - Трансляции/сайт: `broadcasts` внутри страницы; live/scheduled-карточки — в `header/AppNavigation`.
 - Общие: `common/BlurhashImage`, `common/UserAvatar`, `ListFilterBar`, `CryptoIcon`,
@@ -612,22 +612,22 @@ route `/robots.txt`).
 
 ## 16. Где что менять
 
-| Задача         | Файлы                                                                               |
-| -------------- | ----------------------------------------------------------------------------------- |
-| Текст UI       | `constants/strings.ts` + страница                                                   |
-| Поле контента  | `schema.ts` → миграция → admin/content → mappers/Offline* → api/books               |
-| Новый API      | `src/routes/api/.../+server.ts` + тест                                              |
-| Новая страница | `+page.svelte` (+ `+page.server.ts`)                                                |
-| Синхронизация  | `SyncItem.action` → сервис → flush → `/api/user/sync`                               |
-| Трансляции     | `server/broadcasts.ts`, `lib/broadcasts/domain.ts`, broadcast API, admin/broadcasts |
-| Подписки       | `server/subscriptions/*`, `/subscription`, admin/subscriptions, admin/users         |
-| Сайт           | `server/site-content.ts`, `site-settings.ts`, admin/site                            |
-| Плеер          | `audio-store`, `html-audio`, provider, GlobalPlayer                                 |
-| Офлайн-аудио   | downloadManager, html-audio, service-worker                                         |
-| PWA            | vite.config.ts, service-worker.ts, +layout.svelte                                   |
-| Auth           | server/auth.ts, client/*, routes/auth, profile                                      |
-| Админка        | routes/admin/**, components/admin/**, r2.ts                                         |
-| Деплой         | Dockerfile*, compose*.yml, dynamic/, scripts/                                       |
+| Задача         | Файлы                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| Текст UI       | `shared/constants/strings.ts` + страница                                                  |
+| Поле контента  | `schema.ts` → миграция → admin/content → mappers/Offline* → api/books                     |
+| Новый API      | `src/routes/api/.../+server.ts` + тест                                                    |
+| Новая страница | `+page.svelte` (+ `+page.server.ts`)                                                      |
+| Синхронизация  | `SyncItem.action` → сервис → flush → `/api/user/sync`                                     |
+| Трансляции     | `server/broadcasts.ts`, `entities/broadcast/domain.ts`, broadcast API, admin/broadcasts   |
+| Подписки       | `server/subscriptions/*`, `/subscription`, admin/subscriptions, admin/users               |
+| Сайт           | `server/site-content.ts`, `site-settings.ts`, admin/site                                  |
+| Плеер          | `features/audio-player/model/audio-store.svelte.ts`, `html-audio`, provider, GlobalPlayer |
+| Офлайн-аудио   | downloadManager, html-audio, service-worker                                               |
+| PWA            | vite.config.ts, service-worker.ts, +layout.svelte                                         |
+| Auth           | server/auth.ts, features/client/*, routes/auth, profile                                   |
+| Админка        | routes/admin/**, features/admin/ui/**, r2.ts                                              |
+| Деплой         | Dockerfile*, compose*.yml, dynamic/, scripts/                                             |
 
 ## 17. Особенности реализации
 

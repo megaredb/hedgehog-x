@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { formText as text } from '$lib/shared/form';
+import { formText as text } from '$lib/shared/lib/form';
 import { requireAdmin } from '$lib/server/admin';
 import { cacheHeaders } from '$lib/server/http-cache';
 import {

@@ -17,11 +17,11 @@ import {
 	userPreferences,
 	broadcastProgress
 } from '$lib/server/db/schema';
-import { createLogger } from '$lib/logger';
-import { normalizeVersionId } from '$lib/audio-version';
+import { createLogger } from '$lib/shared/lib/logger';
+import { normalizeVersionId } from '$lib/entities/audio/audio-version';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
-import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/settings/preferences';
-import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
+import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/shared/settings/preferences';
+import { boundedText as text, timestampSeconds as time } from '$lib/shared/lib/utils/validation';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
 import { isAdminRole } from '$lib/server/admin';

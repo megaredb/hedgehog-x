@@ -14,8 +14,8 @@ import {
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
-import { parseTimecode } from '$lib/utils/time';
-import { createLogger } from '$lib/logger';
+import { parseTimecode } from '$lib/shared/lib/utils/time';
+import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('AdminMoments');
 import type { Actions, PageServerLoad } from './$types';

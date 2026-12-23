@@ -11,7 +11,7 @@ import {
 	getNewUserGrantSettings,
 	saveNewUserGrantSettings
 } from '$lib/server/subscriptions/new-user';
-import { pluralDays } from '$lib/subscriptions/domain';
+import { pluralDays } from '$lib/entities/subscription/domain';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent }) => {

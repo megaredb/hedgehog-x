@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildClipViewerKey, clipViewDayKey } from './clip-views';
+import { buildClipViewerKey, clipViewDayKey } from '$lib/server/clip-views';
 import { POST } from '../../routes/api/clips/[id]/view/+server';
 
 describe('clip view helpers', () => {

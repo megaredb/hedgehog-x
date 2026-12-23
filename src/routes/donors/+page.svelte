@@ -1,15 +1,15 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
-	import { pluralRu } from '$lib/utils/plural';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { pluralRu } from '$lib/shared/lib/utils';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import { formatRubAmount } from '$lib/donors/leaderboard';
+	import { Button } from '$lib/shared/ui/button';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import * as Card from '$lib/shared/ui/card';
+	import { formatRubAmount } from '$lib/entities/donor';
 	import { Crown, EyeOff, Heart, Lock, Medal, Settings, Trophy } from '@lucide/svelte';
 	import type { PageData } from './$types';
 

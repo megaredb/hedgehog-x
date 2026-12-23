@@ -18,9 +18,9 @@ import {
 	AUTO_ADVANCE_STORAGE_KEY,
 	PLAYBACK_RATE_STORAGE_KEY
 } from './settings-helpers';
-import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
-import { parseReduceMotion } from '$lib/settings/values';
-import { REDUCE_MOTION_STORAGE_KEY } from '$lib/constants/settings';
+import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/shared/settings/motion';
+import { parseReduceMotion } from '$lib/shared/settings/values';
+import { REDUCE_MOTION_STORAGE_KEY } from '$lib/shared/constants/settings';
 import {
 	getMirrorPreference,
 	setMirrorPreference,
@@ -29,7 +29,7 @@ import {
 	MIRROR_STORAGE_KEY,
 	PRIMARY_CDN_HOST,
 	RU_CDN_HOST
-} from '$lib/utils/mirror';
+} from '$lib/shared/lib/utils/mirror';
 
 describe('Settings Center Utilities & Formatters', () => {
 	const originalWindow = globalThis.window;

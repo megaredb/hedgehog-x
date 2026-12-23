@@ -17,7 +17,7 @@ test(
 			revokeManual,
 			restoreSubscription,
 			setBlocked
-		} = await import('./entitlement');
+		} = await import('$lib/server/subscriptions/entitlement');
 
 		const id = 'test-entitlement-' + Date.now();
 		const adminId = id + '-admin';

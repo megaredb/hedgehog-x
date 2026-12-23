@@ -2,13 +2,13 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
-	import { Button } from '$lib/components/ui/button';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
-	import { notificationBadge } from '$lib/client/notification-badge.svelte';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { Button } from '$lib/shared/ui/button';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { notificationBadge } from '$lib/features/client';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { BlurhashImage } from '$lib/shared/ui/common';
 	import {
 		Bell,
 		BookOpen,
@@ -23,9 +23,9 @@
 		Trash2,
 		Wallet
 	} from '@lucide/svelte';
-	import type { UserNotification } from '$lib/types/notifications';
-	import { notificationKindLabel, type NotificationCategory } from '$lib/notifications/kinds';
-	import type { NotificationReadRequest } from '$lib/notifications/read-request';
+	import type { UserNotification } from '$lib/shared/types';
+	import { notificationKindLabel, type NotificationCategory } from '$lib/entities/notification';
+	import type { NotificationReadRequest } from '$lib/entities/notification';
 	import type { PageData } from './$types';
 	import { notificationEmptyCopy } from './empty-state';
 

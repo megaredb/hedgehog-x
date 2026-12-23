@@ -12,7 +12,7 @@ import {
 } from '$lib/server/db/schema';
 import { session } from '$lib/server/db/auth.schema';
 import { env } from '$env/dynamic/private';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	clearSessionCookies,
 	normalizeCookieDomain,

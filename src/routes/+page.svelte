@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
+	import { pageTitle } from '$lib/shared/constants';
 	import { onMount, untrack } from 'svelte';
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { ShowcaseBook } from '$lib/types/showcase';
-	import { strings } from '$lib/constants/strings';
+	import type { ShowcaseBook } from '$lib/shared/types';
+	import { strings } from '$lib/shared/constants';
 
-	import ShowcaseBackground from '$lib/components/showcase/ShowcaseBackground.svelte';
-	import ShowcaseItem from '$lib/components/showcase/ShowcaseItem.svelte';
-	import ShowcaseNav from '$lib/components/showcase/ShowcaseNav.svelte';
+	import ShowcaseBackground from '$lib/features/showcase/ui/ShowcaseBackground.svelte';
+	import ShowcaseItem from '$lib/features/showcase/ui/ShowcaseItem.svelte';
+	import ShowcaseNav from '$lib/features/showcase/ui/ShowcaseNav.svelte';
 	import { resolve } from '$app/paths';
 	import { ChevronUp, ChevronDown } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui/button';
+	import { Button } from '$lib/shared/ui/button';
 	import { fade } from 'svelte/transition';
 
 	let { data }: { data: { books: ShowcaseBook[] } } = $props();

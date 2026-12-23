@@ -1,17 +1,11 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import {
-		Card,
-		CardHeader,
-		CardTitle,
-		CardDescription,
-		CardContent
-	} from '$lib/components/ui/card';
-	import { Button } from '$lib/components/ui/button';
-	import OnlineCard from '$lib/components/admin/OnlineCard.svelte';
-	import { strings } from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '$lib/shared/ui/card';
+	import { Button } from '$lib/shared/ui/button';
+	import OnlineCard from '$lib/features/admin/ui/OnlineCard.svelte';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import {
 		BookOpen,
 		Layers,

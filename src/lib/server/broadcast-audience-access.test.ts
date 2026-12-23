@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	activeBroadcastParticipantsForViewer,
 	type BroadcastParticipant
-} from './broadcast-audience';
+} from '$lib/server/broadcast-audience';
 
 const participant: BroadcastParticipant = {
 	id: 'u-1',

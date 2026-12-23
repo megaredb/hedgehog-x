@@ -3,20 +3,14 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { adminTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		Bug,

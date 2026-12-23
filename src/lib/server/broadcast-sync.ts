@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcasts } from '$lib/server/db/schema';
-import { syncBroadcast } from './broadcast-state';
+import { syncBroadcast } from '$lib/server/broadcast-state';
 
 export const BROADCAST_SYNC_BATCH_LIMIT = 100;
 const MAX_BROADCAST_SYNC_BATCH = 500;

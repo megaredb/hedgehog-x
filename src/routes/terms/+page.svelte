@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 </script>
 
 <svelte:head>

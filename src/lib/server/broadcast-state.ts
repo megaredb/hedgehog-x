@@ -12,7 +12,7 @@ import {
 	volumes
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
 import {
 	advanceHostPlayback,
 	broadcastKind,
@@ -28,9 +28,9 @@ import {
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type BroadcastTimelineSegment
-} from '$lib/broadcasts/domain';
-import { setBoundedCache } from './broadcast-cache';
-import { createLogger } from '$lib/logger';
+} from '$lib/entities/broadcast/domain';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
+import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('BroadcastState');
 const MAX_ACTIVE_BROADCAST_CACHE = 200;
@@ -48,7 +48,7 @@ type BroadcastStartedNotification = {
 /** Loaded lazily so broadcast state can be imported without the notification/env graph. */
 async function notifyBroadcastStartedQuietly(input: BroadcastStartedNotification): Promise<void> {
 	try {
-		const { notifyBroadcastStarted } = await import('./notifications');
+		const { notifyBroadcastStarted } = await import('$lib/server/notifications');
 		await notifyBroadcastStarted(input);
 	} catch (error) {
 		log.warn('Broadcast start notification failed', error);

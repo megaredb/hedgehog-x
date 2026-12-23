@@ -9,7 +9,12 @@ import {
 	verify,
 	type KeyObject
 } from 'node:crypto';
-import { buildPushRequest, deriveVapidPublicKey, hkdf, loadVapidConfig } from './push-crypto';
+import {
+	buildPushRequest,
+	deriveVapidPublicKey,
+	hkdf,
+	loadVapidConfig
+} from '$lib/server/push-crypto';
 
 function fromBase64Url(value: string): Buffer {
 	return Buffer.from(value, 'base64url');

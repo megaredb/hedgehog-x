@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apiErrorBody, jsonError } from './http-json';
+import { apiErrorBody, jsonError } from '$lib/server/http-json';
 
 test('apiErrorBody exposes code, message and the legacy error alias', () => {
 	assert.deepEqual(apiErrorBody('invalid_json', 'Некорректный JSON'), {

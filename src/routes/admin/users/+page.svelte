@@ -1,26 +1,26 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import { pluralRu } from '$lib/utils/plural';
-	import strings from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { deserialize, enhance } from '$app/forms';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
+	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
-	import OnlineCard from '$lib/components/admin/OnlineCard.svelte';
-	import { Switch } from '$lib/components/ui/switch';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
-	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { Input } from '$lib/shared/ui/input';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
+	import OnlineCard from '$lib/features/admin/ui/OnlineCard.svelte';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { BaseModal } from '$lib/shared/ui/overlay';
+	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
+	import * as DropdownMenu from '$lib/shared/ui/dropdown-menu';
+	import { DiscordIcon } from '$lib/shared/ui/brand-icons';
+	import { TelegramIcon } from '$lib/shared/ui/brand-icons';
 	import {
 		Ban,
 		Bell,
@@ -46,11 +46,15 @@
 	} from '@lucide/svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { untrack } from 'svelte';
-	import { computeManualExpiry, daysFromAmount, pluralDays } from '$lib/subscriptions/domain';
-	import { preserveScroll } from '$lib/utils/preserve-scroll';
-	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/utils/time';
-	import { resolveUserAvatarSrc } from '$lib/user-avatar';
-	import type { PresenceAdminResponse, PresenceTrackKind, PresenceUserState } from '$lib/presence';
+	import { computeManualExpiry, daysFromAmount, pluralDays } from '$lib/entities/subscription';
+	import { preserveScroll } from '$lib/shared/lib/utils';
+	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/shared/lib/utils';
+	import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
+	import type {
+		PresenceAdminResponse,
+		PresenceTrackKind,
+		PresenceUserState
+	} from '$lib/shared/lib/presence';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

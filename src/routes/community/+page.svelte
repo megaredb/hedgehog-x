@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { Bell, MessageCircle, Sparkles, ExternalLink } from '@lucide/svelte';
-	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
+	import { SocialIcon } from '$lib/shared/ui/common';
 
 	let { data } = $props();
 

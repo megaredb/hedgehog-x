@@ -3,7 +3,7 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import { loadSitePage, loadTranslators } from '$lib/server/site-content';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import { resolveUserAvatarSrc } from '$lib/user-avatar';
+import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {

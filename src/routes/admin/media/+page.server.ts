@@ -5,7 +5,7 @@ import { appErrorLogs } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
 import { deleteErrorLog, parseErrorLogId, resolveErrorLog } from '$lib/server/admin-error-logs';
 import type { PageServerLoad } from './$types';
 

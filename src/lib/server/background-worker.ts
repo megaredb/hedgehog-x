@@ -2,9 +2,9 @@ import {
 	flushTelegramMessageDeletions,
 	flushTelegramQueue,
 	type TelegramFlushResult
-} from './telegram-notifications';
-import { drainDriveImportQueue } from './drive/import';
-import { resumeStaleTelegramStickerImports } from './broadcast-sticker-imports';
+} from '$lib/server/telegram-notifications';
+import { drainDriveImportQueue } from '$lib/server/drive/import';
+import { resumeStaleTelegramStickerImports } from '$lib/server/broadcast-sticker-imports';
 
 export interface BackgroundWorkerTickOptions {
 	telegramMaxIterations?: number;

@@ -2,59 +2,59 @@
 import { onMount, tick, untrack } from 'svelte';
 import { browser } from '$app/environment';
 import { page } from '$app/state';
-import { formatDuration, formatLocalDateTime } from '$lib/utils/time';
-import { strings } from '$lib/constants/strings';
-import { audioStore } from '$lib/audio-store.svelte';
-import { htmlAudio, type Track } from '$lib/html-audio.js';
-import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
-import { audioVersionKey, normalizeVersionId } from '$lib/audio-version';
-import { db } from '$lib/client/db';
-import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-import { saveBroadcastChat } from '$lib/client/broadcast-chat';
-import { forceOffline } from '$lib/client/force-offline.svelte';
+import { formatDuration, formatLocalDateTime } from '$lib/shared/lib/utils/time';
+import { strings } from '$lib/shared/constants/strings';
+import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+import { htmlAudio, type Track } from '$lib/entities/audio/html-audio.js';
+import { useDownloads } from '$lib/features/downloads/model/downloadManager.svelte';
+import { audioVersionKey, normalizeVersionId } from '$lib/entities/audio/audio-version';
+import { db } from '$lib/features/offline-db';
+import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+import { saveBroadcastChat } from '$lib/features/client/broadcast-chat';
+import { forceOffline } from '$lib/features/client/force-offline.svelte';
 import {
 	broadcastReplayDownloadKey,
 	restoreBroadcastReplayMessages,
 	restoreBroadcastReplayState,
 	type BroadcastReplaySnapshot
-} from '$lib/broadcasts/replay-snapshot';
+} from '$lib/entities/broadcast/replay-snapshot';
 import {
 	cacheBroadcastReplayPageForOffline,
 	fetchBroadcastReplaySnapshot
-} from '$lib/client/downloads/broadcastReplayService';
-import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
-import { bookmarkService } from '$lib/client/services/bookmarkService';
-import { shareBookmarkClip } from '$lib/client/services/clipShare';
-import { broadcastProgressSync } from '$lib/client/services/broadcastProgressSync';
-import { replayResumeOffset } from '$lib/client/broadcast-player';
-import { resolveClipRangeForBookmark } from '$lib/clips/domain';
+} from '$lib/features/downloads/model/broadcastReplayService';
+import type { BroadcastReplayOfflineUi } from '$lib/features/downloads/model/replayOfflineUi';
+import { bookmarkService } from '$lib/features/services/bookmarkService';
+import { shareBookmarkClip } from '$lib/features/services/clipShare';
+import { broadcastProgressSync } from '$lib/features/services/broadcastProgressSync';
+import { replayResumeOffset } from '$lib/entities/broadcast/broadcast-player';
+import { resolveClipRangeForBookmark } from '$lib/entities/clip/domain';
 import {
 	filterBookmarksForBroadcastItem,
 	type BroadcastBookmarkItemScope
-} from '$lib/broadcasts/bookmarks';
+} from '$lib/entities/broadcast/bookmarks';
 import {
 	buildBroadcastProgressMarkers,
 	getBroadcastBookmarkItemIds
-} from '$lib/broadcasts/progress-markers';
-import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+} from '$lib/entities/broadcast/progress-markers';
+import type { BroadcastProgramMoment } from '$lib/entities/broadcast/moments';
 import {
 	filterBroadcastIllustrationsForItem,
 	isBroadcastIllustrationForCurrentItem,
 	isBroadcastIllustrationRevealed,
 	type BroadcastIllustration,
 	type BroadcastIllustrationTimingContext
-} from '$lib/broadcasts/illustrations';
+} from '$lib/entities/broadcast/illustrations';
 import type {
 	BookmarkEditorTarget,
 	BookmarkSavePayload
-} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
+} from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
 import {
 	CRYPTO_NETWORK_COLORS,
 	CRYPTO_NETWORK_LABELS,
 	DEFAULT_SUPPORT_SETTINGS,
 	type CryptoCoin,
 	type SiteSupportSettings
-} from '$lib/types/site';
+} from '$lib/shared/types/site';
 import type {
 	BroadcastChatMessage,
 	BroadcastChatMuteEntry,
@@ -63,21 +63,21 @@ import type {
 	ChatSlowModeSeconds,
 	MuteDurationMinutes,
 	MyBroadcastMute
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/domain';
 import {
 	filterChatMessagesAtProgramTime,
 	isChatMessageVisibleAtProgramTime,
 	linkFromText
-} from '$lib/broadcasts/chat-view';
+} from '$lib/entities/broadcast/chat-view';
 import {
 	isBroadcastChatReadOnly,
 	isBroadcastChatWriteAction
-} from '$lib/broadcasts/chat-capabilities';
+} from '$lib/entities/broadcast/chat-capabilities';
 import {
 	broadcastProgramTime,
 	normalizeBroadcastPlaybackRate,
 	resolveOfficialBroadcastPosition
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/domain';
 import {
 	broadcastReplayProgramTimeFromAudio,
 	buildBroadcastReplayTimeline,
@@ -88,14 +88,14 @@ import {
 	resolveReplayStartProgramTime,
 	type BroadcastReplaySegment,
 	type BroadcastReplayTimeline
-} from '$lib/broadcasts/replay';
+} from '$lib/entities/broadcast/replay';
 import {
 	buildBroadcastLiveProgramBar,
 	buildBroadcastReplayProgramBar,
 	readBroadcastProgramBar,
 	resolveBroadcastLiveProgramSeek,
 	type BroadcastProgramBar
-} from '$lib/broadcasts/program-bar';
+} from '$lib/entities/broadcast/program-bar';
 import type { PageData } from './$types';
 
 export function useBroadcastPage(getData: () => PageData) {
@@ -183,7 +183,7 @@ export function useBroadcastPage(getData: () => PageData) {
 		marqueeRepeat?: number;
 		coins?: CryptoCoin[];
 		centerLogo?: 'gram' | 'network';
-		network?: import('$lib/types/site').CryptoNetwork;
+		network?: import('$lib/shared/types/site').CryptoNetwork;
 	};
 	let supportModalOpen = $state(false);
 	let supportPayment = $state<SupportPayment>({

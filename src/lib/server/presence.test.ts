@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESENCE_TTL_MS, PRESENCE_TITLE_MAX } from '$lib/presence';
+import { PRESENCE_TTL_MS, PRESENCE_TITLE_MAX } from '$lib/shared/lib/presence';
 import {
 	collectRegisteredPresence,
 	normalizePresenceClientId,
@@ -9,7 +9,7 @@ import {
 	presenceKeyOf,
 	summarizePresenceEntries,
 	type PresenceSnapshotEntry
-} from './presence-core';
+} from '$lib/server/presence-core';
 
 function entry(overrides: Partial<PresenceSnapshotEntry>): PresenceSnapshotEntry {
 	return {

@@ -152,8 +152,8 @@ describe('runtime import graph', () => {
 		const files = collectSourceFiles(srcRoot)
 			.map((abs) => path.relative(repoRoot, abs).split(path.sep).join('/'))
 			.sort();
-		assert.ok(files.includes('src/lib/audio-store.svelte.ts'));
-		assert.ok(files.includes('src/lib/components/ui/dialog/dialog-content.svelte'));
+		assert.ok(files.includes('src/lib/features/audio-player/model/audio-store.svelte.ts'));
+		assert.ok(files.includes('src/lib/shared/ui/dialog/dialog-content.svelte'));
 		const adjacency = new Map<string, string[]>();
 		for (const rel of files) {
 			const text = fs.readFileSync(path.join(repoRoot, rel), 'utf8');

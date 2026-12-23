@@ -1,27 +1,21 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
+	import { pageTitle } from '$lib/shared/constants';
 	import { onMount, onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { audioStore } from '$lib/audio-store.svelte';
-	import { db } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import {
-		Card,
-		CardHeader,
-		CardTitle,
-		CardDescription,
-		CardContent
-	} from '$lib/components/ui/card';
-	import { Button } from '$lib/components/ui/button';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Progress } from '$lib/components/ui/progress';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Separator } from '$lib/components/ui/separator';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import NotificationSettings from '$lib/components/settings/NotificationSettings.svelte';
+	import { audioStore } from '$lib/features/audio-player';
+	import { db } from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '$lib/shared/ui/card';
+	import { Button } from '$lib/shared/ui/button';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Progress } from '$lib/shared/ui/progress';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Separator } from '$lib/shared/ui/separator';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import NotificationSettings from '$lib/features/settings/ui/NotificationSettings.svelte';
 	import {
 		SlidersHorizontal,
 		Globe,
@@ -42,10 +36,10 @@
 		UserRound,
 		X
 	} from '@lucide/svelte';
-	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
-	import { formatRelativeTime } from '$lib/utils/time';
-	import { formatCacheBytes, formatEta } from '$lib/utils/format';
-	import { subscribePwaStandalone } from '$lib/client/device';
+	import { syncStatus } from '$lib/features/services';
+	import { formatRelativeTime } from '$lib/shared/lib/utils';
+	import { formatCacheBytes, formatEta } from '$lib/shared/lib/utils';
+	import { subscribePwaStandalone } from '$lib/shared/lib/device';
 	import {
 		SEEK_STEPS,
 		PLAYBACK_RATES,
@@ -61,16 +55,16 @@
 		type SeekStep,
 		type PlaybackRate
 	} from './settings-helpers';
-	import { strings } from '$lib/constants/strings';
-	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/settings/motion';
-	import { enqueuePreferencesUpdate } from '$lib/client/services/preferencesSync';
-	import { getPairedMirrorUrl, isRuHost } from '$lib/utils/mirror';
-	import { pluralRu } from '$lib/utils/plural';
-	import { offlinePages } from '$lib/client/offline-pages.svelte';
-	import { resolveUserAvatarSrc } from '$lib/user-avatar';
-	import { forceOffline } from '$lib/client/force-offline.svelte';
-	import { markPageAppReady } from '$lib/client/page-cache';
-	import type { SiteMirror } from '$lib/types/site';
+	import { strings } from '$lib/shared/constants';
+	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/shared/settings';
+	import { enqueuePreferencesUpdate } from '$lib/features/services';
+	import { getPairedMirrorUrl, isRuHost } from '$lib/shared/lib/utils';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import { offlinePages } from '$lib/app/offline-pages.svelte';
+	import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
+	import { forceOffline } from '$lib/features/client';
+	import { markPageAppReady } from '$lib/shared/lib/page-cache';
+	import type { SiteMirror } from '$lib/shared/types';
 
 	// ── State: Audio & Playback ──────────────────────────────────────────────
 	let currentSeekStep = $state<SeekStep>(10);

@@ -14,7 +14,7 @@ import {
 	syncBroadcast,
 	validateChatBodyDetailed
 } from '$lib/server/broadcasts';
-import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
+import { chatReactionCutoff } from '$lib/entities/broadcast/chat-view';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 import { loadBroadcastChatAssets } from '$lib/server/broadcast-chat-assets';

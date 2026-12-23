@@ -6,14 +6,14 @@ import {
 	normalizeSlowModeSeconds,
 	slowModeRemainingSeconds,
 	validateChatBodyForHosts
-} from '$lib/chat/domain';
+} from '$lib/entities/chat/domain';
 import {
 	broadcastChatCapabilities,
 	canModerateBroadcastChat,
 	isBroadcastChatReadOnly,
 	isBroadcastChatWriteAction
-} from '$lib/broadcasts/chat-capabilities';
-import type { BroadcastState } from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/chat-capabilities';
+import type { BroadcastState } from '$lib/entities/broadcast/domain';
 import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 
 test('normalizes chat slow-mode seconds to supported presets', () => {

@@ -9,7 +9,7 @@ import {
 	deleteUnusedStorageMedia,
 	maybeDeleteUnusedAvatar,
 	maybeDeleteUnusedBroadcastCover
-} from './r2-orphans';
+} from '$lib/server/storage/r2-orphans';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const dbIt = (name: string, fn: () => Promise<void>) =>

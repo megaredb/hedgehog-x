@@ -7,7 +7,7 @@ import { getRequestEvent } from '$app/server';
 import { building } from '$app/environment';
 import { db } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { checkAllSubscriptionSources } from '$lib/server/subscriptions/sources';
 import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';

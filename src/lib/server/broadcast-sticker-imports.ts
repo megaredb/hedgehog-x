@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
-import { db } from './db';
-import { broadcastStickerPacks, broadcastStickers } from './db/schema';
-import { isUniqueViolation } from './db/errors';
-import { createLogger } from '$lib/logger';
+import { db } from '$lib/server/db';
+import { broadcastStickerPacks, broadcastStickers } from '$lib/server/db/schema';
+import { isUniqueViolation } from '$lib/server/db/errors';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	TELEGRAM_STICKER_MAX_BYTES,
 	parseTelegramStickerLink,
@@ -11,16 +11,16 @@ import {
 	telegramStickerFormat,
 	validateTelegramStickerSet,
 	type TelegramStickerPackPreview
-} from '$lib/broadcasts/telegram-stickers';
+} from '$lib/entities/broadcast/telegram-stickers';
 import {
 	downloadTelegramFile,
 	getFile,
 	getStickerSet,
 	TelegramApiError,
 	type TelegramSticker
-} from './telegram/api';
-import { validateTelegramStickerPayload } from './telegram/sticker-files';
-import { uploadAndCatalogFile } from './storage/media-catalog';
+} from '$lib/server/telegram/api';
+import { validateTelegramStickerPayload } from '$lib/server/telegram/sticker-files';
+import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 
 const log = createLogger('BroadcastStickerImport');
 const RETRYABLE_ATTEMPTS = 3;

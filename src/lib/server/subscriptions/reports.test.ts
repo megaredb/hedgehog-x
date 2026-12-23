@@ -13,7 +13,7 @@ import {
 	getRevenueSummary,
 	getUserDonationSummary,
 	isPublicDonor
-} from './reports';
+} from '$lib/server/subscriptions/reports';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const dbIt = (name: string, fn: () => Promise<void>) =>

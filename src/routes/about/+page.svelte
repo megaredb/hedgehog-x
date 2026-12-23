@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { Code, Award, Heart, Languages } from '@lucide/svelte';
-	import PersonCard from '$lib/components/about/PersonCard.svelte';
+	import PersonCard from '$lib/features/about/ui/PersonCard.svelte';
 	import {
 		DEFAULT_ABOUT_SECTION_ORDER,
 		type SiteAboutSection,
 		type SitePerson
-	} from '$lib/types/site';
+	} from '$lib/shared/types';
 
 	let { data } = $props();
 	const sectionOrder = $derived(data.page.data.sectionOrder ?? [...DEFAULT_ABOUT_SECTION_ORDER]);

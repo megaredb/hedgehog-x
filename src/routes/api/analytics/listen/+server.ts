@@ -15,15 +15,18 @@ import {
 	buildDailyStatId,
 	buildListeningSessionKey,
 	type ValidatedListenSession
-} from '$lib/analytics/stats';
-import { computeDailyListenCreditCap, listenCreditScale } from '$lib/analytics/listen-credit';
-import { createLogger } from '$lib/logger';
+} from '$lib/entities/analytics/stats';
+import {
+	computeDailyListenCreditCap,
+	listenCreditScale
+} from '$lib/entities/analytics/listen-credit';
+import { createLogger } from '$lib/shared/lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import {
 	addListeningSegmentToBucketWeights,
 	MOST_REPLAYED_BUCKET_COUNT
-} from '$lib/analytics/most-replayed';
+} from '$lib/entities/analytics/most-replayed';
 import {
 	ANONYMOUS_LISTEN_QUOTA_LIMIT,
 	buildAnonymousQuotaKey,

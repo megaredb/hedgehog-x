@@ -19,7 +19,7 @@ import {
 	restoreSubscription,
 	revokeManual,
 	setBlocked
-} from './entitlement';
+} from '$lib/server/subscriptions/entitlement';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const dbIt = (name: string, fn: () => Promise<void>) =>

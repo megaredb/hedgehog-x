@@ -13,7 +13,7 @@ import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { isPublicDonor } from '$lib/server/subscriptions/reports';
-import { resolveUserAvatarSrc } from '$lib/user-avatar';
+import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {

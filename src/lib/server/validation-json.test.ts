@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { MAX_STATE_CHANGE_BYTES } from './request-body';
-import { parseJsonBody, requireJsonBody } from './validation';
+import { MAX_STATE_CHANGE_BYTES } from '$lib/server/request-body';
+import { parseJsonBody, requireJsonBody } from '$lib/server/validation';
 
 const schema = z.object({ name: z.string().trim().min(1, 'Укажите имя') });
 

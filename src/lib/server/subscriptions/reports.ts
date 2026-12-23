@@ -6,7 +6,7 @@ import {
 	buildPublicDonorLeaderboard,
 	type DonorPeriod,
 	type PublicDonorLeaderboard
-} from '$lib/donors/leaderboard';
+} from '$lib/entities/donor/leaderboard';
 
 export interface DonationSummary {
 	totalRub: number;

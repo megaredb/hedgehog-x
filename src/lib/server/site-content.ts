@@ -15,7 +15,7 @@ import {
 	type SitePerson,
 	type SiteSocialLink,
 	type SocialIconType
-} from '$lib/types/site';
+} from '$lib/shared/types';
 
 export const SITE_PAGE_KEYS = ['about', 'support', 'community'] as const;
 export type SitePageKey = (typeof SITE_PAGE_KEYS)[number];

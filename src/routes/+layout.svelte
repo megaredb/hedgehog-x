@@ -1,17 +1,17 @@
 <script lang="ts">
 	import './layout.css';
-	import AppNavigation from '$lib/components/header/AppNavigation.svelte';
+	import { AppNavigation } from '$lib/widgets/header';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import AppBreadcrumbs from '$lib/components/layout/AppBreadcrumbs.svelte';
-	import { themeState, setTheme } from '$lib/theme.svelte';
+	import { AppBreadcrumbs } from '$lib/widgets/layout';
+	import { themeState, setTheme } from '$lib/features/theme';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
 	import { onMount, onDestroy, untrack, type Component } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
-	import { AudioProvider } from '$lib/components/ui/audio/provider';
+	import { AudioProvider } from '$lib/widgets/audio-player/ui/provider';
 	import { Tooltip } from 'bits-ui';
-	import { Button } from '$lib/components/ui/button';
+	import { Button } from '$lib/shared/ui/button';
 	import { Loader2, Pause } from '@lucide/svelte';
 	// Overlays are not part of the first screen: load them after hydration so
 	// their chunks stay off the critical path (same pattern as GlobalPlayer).
@@ -19,40 +19,43 @@
 		null
 	);
 	let GuestDataAdoptionModal = $state<Component | null>(null);
-	import { audioStore } from '$lib/audio-store.svelte';
-	import { useSession } from '$lib/client/session.svelte';
-	import { syncService } from '$lib/client/services/syncService';
-	import { syncEngine } from '$lib/client/services/syncEngine';
-	import { createLogger } from '$lib/logger';
+	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+	import { useSession } from '$lib/features/client/session.svelte';
+	import { syncService } from '$lib/features/services/syncService';
+	import { syncEngine } from '$lib/features/services/syncEngine';
+	import { createLogger } from '$lib/shared/lib/logger';
 	import { env } from '$env/dynamic/public';
-	import { configureMediaProxy, configureMirrors } from '$lib/utils/mirror';
-	import { resolveUmamiHosts } from '$lib/utils/umami';
-	import { formatCacheBytes, formatEta } from '$lib/utils/format';
-	import { subscribePwaStandalone } from '$lib/client/device';
-	import { reportUnavailableMedia } from '$lib/client/media-error-reporter';
-	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/client/broadcast-player';
+	import { configureMediaProxy, configureMirrors } from '$lib/shared/lib/utils/mirror';
+	import { resolveUmamiHosts } from '$lib/shared/lib/utils/umami';
+	import { formatCacheBytes, formatEta } from '$lib/shared/lib/utils/format';
+	import { subscribePwaStandalone } from '$lib/shared/lib/device';
+	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
+	import {
+		BROADCAST_CHECK_INTERVAL_MS,
+		broadcastWasDeleted
+	} from '$lib/entities/broadcast/broadcast-player';
 	import {
 		startPresenceHeartbeat,
 		type PresenceHeartbeatHandle
-	} from '$lib/client/presence-heartbeat';
+	} from '$lib/features/client/presence-heartbeat';
 	import {
 		AUTH_PAGE_CACHE,
 		cachePage,
 		cachePageData,
 		markPageAppReady
-	} from '$lib/client/page-cache';
-	import { offlinePages } from '$lib/client/offline-pages.svelte';
-	import { strings } from '$lib/constants/strings';
-	import { forceOffline } from '$lib/client/force-offline.svelte';
-	import { APP_NAME, pageTitle } from '$lib/constants/brand';
-	import { initReduceMotion } from '$lib/settings/motion';
-	import { runLegacyBrowserCleanup } from '$lib/client/legacy-cleanup';
-	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
+	} from '$lib/shared/lib/page-cache';
+	import { offlinePages } from '$lib/app/offline-pages.svelte';
+	import { strings } from '$lib/shared/constants/strings';
+	import { forceOffline } from '$lib/features/client/force-offline.svelte';
+	import { APP_NAME, pageTitle } from '$lib/shared/constants/brand';
+	import { initReduceMotion } from '$lib/shared/settings/motion';
+	import { runLegacyBrowserCleanup } from '$lib/app/legacy-cleanup';
+	import { syncStatus } from '$lib/features/services/syncStatus.svelte';
 	import {
 		backfillUiCookies,
 		configureUiCookieDomain,
 		configureUiCookiePrefix
-	} from '$lib/client/ui-cookies';
+	} from '$lib/features/client/ui-cookies';
 
 	const log = createLogger('SW');
 
@@ -68,7 +71,7 @@
 		if (playerImportStarted) return;
 		if (!audioStore.currentTrack && audioStore.queue.length === 0) return;
 		playerImportStarted = true;
-		void import('$lib/components/audio/GlobalPlayer.svelte').then((module) => {
+		void import('$lib/widgets/audio-player/ui/GlobalPlayer.svelte').then((module) => {
 			GlobalPlayer = module.default;
 		});
 	});
@@ -286,10 +289,10 @@
 		});
 		syncStatus.init();
 		initReduceMotion();
-		void import('$lib/components/overlay/ValueChangeOverlay.svelte').then((module) => {
+		void import('$lib/shared/ui/overlay/ValueChangeOverlay.svelte').then((module) => {
 			ValueChangeOverlay = module.default;
 		});
-		void import('$lib/components/overlay/GuestDataAdoptionModal.svelte').then((module) => {
+		void import('$lib/features/auth/ui/GuestDataAdoptionModal.svelte').then((module) => {
 			GuestDataAdoptionModal = module.default;
 		});
 	});

@@ -1,21 +1,21 @@
-import { db } from '$lib/client/db';
-import strings from '$lib/constants/strings';
-import { syncEngine } from '$lib/client/services/syncEngine';
+import { db } from '$lib/features/offline-db';
+import strings from '$lib/shared/constants/strings';
+import { syncEngine } from '$lib/features/services/syncEngine';
 import {
 	getMirrorPreference,
 	setMirrorPreference,
 	getActiveMirrorHost,
 	type MirrorPreference
-} from '$lib/utils/mirror';
+} from '$lib/shared/lib/utils/mirror';
 
 import {
 	SEEK_STEP_STORAGE_KEY,
 	AUTO_ADVANCE_STORAGE_KEY,
 	PLAYBACK_RATE_STORAGE_KEY
-} from '$lib/constants/settings';
-import { parseSeekStep, parsePlaybackRate, parseAutoAdvance } from '$lib/settings/values';
-import type { SeekStep, PlaybackRate } from '$lib/settings/values';
-import { formatStorageBytes } from '$lib/utils/format';
+} from '$lib/shared/constants/settings';
+import { parseSeekStep, parsePlaybackRate, parseAutoAdvance } from '$lib/shared/settings/values';
+import type { SeekStep, PlaybackRate } from '$lib/shared/settings/values';
+import { formatStorageBytes } from '$lib/shared/lib/utils/format';
 export { formatStorageBytes as formatBytes };
 export { SEEK_STEP_STORAGE_KEY, AUTO_ADVANCE_STORAGE_KEY, PLAYBACK_RATE_STORAGE_KEY };
 
@@ -27,7 +27,7 @@ export {
 	isValidPlaybackRate,
 	type SeekStep,
 	type PlaybackRate
-} from '$lib/settings/values';
+} from '$lib/shared/settings/values';
 
 export function getStoredSeekStep(): SeekStep {
 	if (typeof localStorage === 'undefined') return 10;
@@ -276,9 +276,9 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 			try {
 				const [{ progressSync }, { broadcastProgressSync }, { listeningTracker }] =
 					await Promise.all([
-						import('$lib/client/services/progressSync.svelte'),
-						import('$lib/client/services/broadcastProgressSync'),
-						import('$lib/client/services/listeningTracker.svelte')
+						import('$lib/features/services/progressSync.svelte'),
+						import('$lib/features/services/broadcastProgressSync'),
+						import('$lib/features/services/listeningTracker.svelte')
 					]);
 				await listeningTracker.flush().catch(() => {});
 				await Promise.allSettled([

@@ -1,0 +1,105 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+	checkBoundaries,
+	classifyImport,
+	countDeepImports
+} from '../../scripts/check-fsd-boundaries.mjs';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+function write(rootDir: string, rel: string, content: string) {
+	const full = path.join(rootDir, rel);
+	fs.mkdirSync(path.dirname(full), { recursive: true });
+	fs.writeFileSync(full, content);
+}
+
+describe('FSD layer boundaries (FSD-07)', () => {
+	it('keeps the repository free of layer violations', () => {
+		const result = checkBoundaries(repoRoot);
+		assert.equal(
+			result.violations.length,
+			0,
+			result.violations.map((v) => `${v.importer} -> ${v.spec}: ${v.reason}`).join('\n')
+		);
+		assert.ok(result.filesScanned > 500);
+	});
+
+	it('rejects upward imports and allows downward imports', () => {
+		assert.match(
+			classifyImport('src/lib/shared/lib/a.ts', 'src/lib/features/x/model.ts') ?? '',
+			/must not import features/
+		);
+		assert.match(
+			classifyImport('src/lib/features/x/model.ts', 'src/lib/widgets/w/ui.ts') ?? '',
+			/must not import widgets/
+		);
+		assert.match(
+			classifyImport('src/lib/entities/x/model.ts', 'src/lib/features/x/model.ts') ?? '',
+			/must not import features/
+		);
+		assert.equal(classifyImport('src/lib/features/x/model.ts', 'src/lib/shared/lib/a.ts'), null);
+		assert.equal(classifyImport('src/lib/widgets/w/ui.ts', 'src/lib/features/x/model.ts'), null);
+		assert.equal(classifyImport('src/lib/entities/x/model.ts', 'src/lib/shared/lib/a.ts'), null);
+	});
+
+	it('forbids server runtime UI imports but permits type-only DTO imports', () => {
+		assert.match(
+			classifyImport('src/lib/server/x.ts', 'src/lib/shared/ui/button/button.svelte', false) ?? '',
+			/server code must not runtime-import shared\/ui/
+		);
+		assert.match(
+			classifyImport('src/lib/server/x.ts', 'src/lib/features/x/model.ts', false) ?? '',
+			/server code must not runtime-import features/
+		);
+		assert.equal(classifyImport('src/lib/server/x.ts', 'src/lib/features/x/model.ts', true), null);
+		assert.equal(classifyImport('src/lib/server/x.ts', 'src/lib/entities/x/model.ts', true), null);
+		assert.equal(classifyImport('src/lib/server/x.ts', 'src/lib/entities/x/model.ts', false), null);
+		assert.equal(
+			classifyImport('src/lib/features/x/model.ts', 'src/lib/server/db/schema.ts', true),
+			null
+		);
+		assert.match(
+			classifyImport('src/lib/features/x/model.ts', 'src/lib/server/db/schema.ts', false) ?? '',
+			/must not import server/
+		);
+	});
+
+	it('fails on a synthetic violation and counts deep imports', () => {
+		const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hedgehog-fsd-'));
+		try {
+			write(rootDir, 'src/lib/shared/lib/a.ts', 'export const a = 1;\n');
+			write(rootDir, 'src/lib/features/x/model.ts', "export { a } from '$lib/shared/lib/a';\n");
+			write(rootDir, 'src/lib/features/x/index.ts', "export * from './model';\n");
+			write(
+				rootDir,
+				'src/lib/widgets/w/ui.ts',
+				"import { a } from '$lib/features/x/model';\nexport { a };\n"
+			);
+			write(
+				rootDir,
+				'src/lib/shared/ui/bad.svelte',
+				'<script lang="ts">import { a } from \'$lib/features/x/model\';</script>\n{a}\n'
+			);
+			write(rootDir, 'src/lib/server/s.ts', "import '$lib/shared/ui/bad.svelte';\n");
+			const result = checkBoundaries(rootDir);
+			assert.ok(
+				result.violations.some((v) => v.importer === 'src/lib/shared/ui/bad.svelte'),
+				'expected shared/ui -> features violation'
+			);
+			assert.ok(
+				result.violations.some((v) => v.importer === 'src/lib/server/s.ts'),
+				'expected server -> shared/ui runtime violation'
+			);
+			const deep = countDeepImports(rootDir);
+			// widgets and the invalid shared/ui import both bypass the features/x barrel.
+			assert.equal(deep.runtime, 2);
+		} finally {
+			fs.rmSync(rootDir, { recursive: true, force: true });
+		}
+	});
+});

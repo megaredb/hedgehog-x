@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { setBoundedCache } from './broadcast-cache';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
 
 describe('setBoundedCache', () => {
 	it('drops expired entries before evicting live ones', () => {

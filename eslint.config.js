@@ -73,7 +73,7 @@ export default defineConfig(
 	},
 	{
 		files: ['src/**/*.svelte'],
-		ignores: ['src/lib/components/ui/**'],
+		ignores: ['src/lib/shared/ui/**'],
 		rules: {
 			'svelte/button-has-type': 'error'
 		}
@@ -81,9 +81,12 @@ export default defineConfig(
 	{
 		// FSD-05: UI preference producers must not import the sync services that
 		// apply remote preferences back into them. Publish patches through
-		// $lib/shared/preferencesBridge and request book refresh through
-		// $lib/shared/bookDetailsBridge so the module graph stays acyclic.
-		files: ['src/lib/theme.svelte.ts', 'src/lib/audio-store.svelte.ts'],
+		// $lib/shared/lib/preferencesBridge and request book refresh through
+		// $lib/shared/lib/bookDetailsBridge so the module graph stays acyclic.
+		files: [
+			'src/lib/features/theme/theme.svelte.ts',
+			'src/lib/features/audio-player/model/audio-store.svelte.ts'
+		],
 		rules: {
 			'no-restricted-imports': [
 				'error',
@@ -91,23 +94,33 @@ export default defineConfig(
 					patterns: [
 						{
 							group: [
-								'$lib/client/services/preferencesSync',
-								'$lib/client/services/preferencesSync.*',
+								'$lib/features/services/preferencesSync',
+								'$lib/features/services/preferencesSync.*',
 								'**/preferencesSync',
 								'**/preferencesSync.*'
 							],
 							message:
-								'FSD-05: publish preference patches via $lib/shared/preferencesBridge instead of importing preferencesSync.'
+								'FSD-05: publish preference patches via $lib/shared/lib/preferencesBridge instead of importing preferencesSync.'
 						},
 						{
 							group: [
-								'$lib/client/services/syncService',
-								'$lib/client/services/syncService.*',
+								'$lib/features/services/syncService',
+								'$lib/features/services/syncService.*',
 								'**/syncService',
 								'**/syncService.*'
 							],
 							message:
-								'FSD-05: request book sync via $lib/shared/bookDetailsBridge instead of importing syncService.'
+								'FSD-05: request book sync via $lib/shared/lib/bookDetailsBridge instead of importing syncService.'
+						},
+						{
+							group: ['$lib/widgets/**', '$lib/app/**'],
+							message: 'FSD-07: features cannot import upper layers (widgets/app).'
+						},
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message:
+								'FSD-06: features may only type-import server DTOs, never runtime-import server code.'
 						}
 					]
 				}
@@ -125,7 +138,7 @@ export default defineConfig(
 	{
 		// FSD-05: dialog-content must import primitives directly. Importing the
 		// dialog barrel restores the dialog-content ↔ dialog/index cycle.
-		files: ['src/lib/components/ui/dialog/dialog-content.svelte'],
+		files: ['src/lib/shared/ui/dialog/dialog-content.svelte'],
 		rules: {
 			'no-restricted-imports': [
 				'error',
@@ -133,16 +146,36 @@ export default defineConfig(
 					patterns: [
 						{
 							group: [
+								'$lib/entities/**',
+								'$lib/features/**',
+								'$lib/widgets/**',
+								'$lib/app/**',
+								'$lib/server/**'
+							],
+							message: 'FSD-07: shared is the lowest layer and must not know domain/upper layers.'
+						},
+						{
+							group: [
 								'./index',
 								'./index.*',
-								'$lib/components/ui/dialog',
-								'$lib/components/ui/dialog/index',
-								'$lib/components/ui/dialog/index.*',
+								'$lib/shared/ui/dialog/index.*',
 								'**/ui/dialog/index',
 								'**/ui/dialog/index.*'
 							],
 							message:
 								'FSD-05: import dialog primitives directly (e.g. ./dialog-overlay.svelte) instead of the dialog index barrel.'
+						}
+					],
+					paths: [
+						{
+							name: '$lib/shared/ui/dialog',
+							message:
+								'FSD-05: import dialog primitives directly instead of the dialog index barrel.'
+						},
+						{
+							name: '$lib/shared/ui/dialog/index',
+							message:
+								'FSD-05: import dialog primitives directly instead of the dialog index barrel.'
 						}
 					]
 				}
@@ -151,7 +184,7 @@ export default defineConfig(
 				'error',
 				{
 					selector:
-						'ImportExpression[source.value=/components\\/ui\\/dialog(\\/index)?$|^\\.\\/index(\\.js)?$/]',
+						'ImportExpression[source.value=/ui\\/dialog(\\/index)?$|^\\.\\/index(\\.js)?$/]',
 					message:
 						'FSD-05: do not dynamically import the dialog barrel from dialog-content; import primitives directly.'
 				}
@@ -159,9 +192,9 @@ export default defineConfig(
 		}
 	},
 	{
-		// FSD-06: server modules must never import UI components at runtime. DTOs
-		// live in $lib/types and pure helpers in $lib/shared; type-only imports are
-		// still allowed so server code may name a shared DTO, never pull Svelte in.
+		// FSD-06: server modules must never import UI components/features at runtime.
+		// DTOs live in $lib/shared/types and pure helpers in $lib/shared; type-only
+		// imports are still allowed so server code may name a DTO, never pull Svelte in.
 		files: ['src/lib/server/**/*.ts', 'src/**/*.server.ts', 'src/**/+server.ts'],
 		rules: {
 			'no-restricted-imports': [
@@ -172,7 +205,19 @@ export default defineConfig(
 							group: ['$lib/components', '$lib/components/**', '**/components/**'],
 							allowTypeImports: true,
 							message:
-								'FSD-06: server code must not import UI components at runtime; move the DTO to $lib/types or the helper to $lib/shared.'
+								'FSD-06: server code must not import UI components at runtime; move the DTO to $lib/shared/types or the helper to $lib/shared.'
+						},
+						{
+							group: ['$lib/shared/ui', '$lib/shared/ui/**'],
+							allowTypeImports: true,
+							message:
+								'FSD-06: server code must not runtime-import shared/ui components; keep DTOs/pure helpers in shared/lib or shared/types.'
+						},
+						{
+							group: ['$lib/features/**', '$lib/widgets/**', '$lib/app/**'],
+							allowTypeImports: true,
+							message:
+								'FSD-07: server code may only runtime-import shared, entities or server modules.'
 						}
 					]
 				}
@@ -180,9 +225,119 @@ export default defineConfig(
 			'no-restricted-syntax': [
 				'error',
 				{
-					selector: 'ImportExpression[source.value=/(^|\\/)components\\//]',
+					selector:
+						'ImportExpression[source.value=/(^|\\/)(components|shared\\/ui|widgets|app|features)\\//]',
 					message:
-						'FSD-06: server code must not dynamically import UI components; move shared logic to $lib/shared.'
+						'FSD-06: server code must not dynamically import UI/feature modules; move shared logic to $lib/shared.'
+				}
+			]
+		}
+	},
+	{
+		// FSD-07: client layer direction (shared <- entities <- features <- widgets <- app <- routes).
+		// Relative imports are additionally checked by scripts/check-fsd-boundaries.mjs + its unit test.
+		files: ['src/lib/shared/**/*.{ts,svelte}'],
+		ignores: ['src/lib/shared/ui/dialog/dialog-content.svelte'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'$lib/entities/**',
+								'$lib/features/**',
+								'$lib/widgets/**',
+								'$lib/app/**',
+								'$lib/server/**'
+							],
+							message: 'FSD-07: shared is the lowest layer and must not know domain/upper layers.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/entities/**/*.{ts,svelte}'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/features/**', '$lib/widgets/**', '$lib/app/**'],
+							message: 'FSD-07: entities may only import shared/entities.'
+						},
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message: 'FSD-06: entities may only type-import server DTOs.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/features/**/*.{ts,svelte}'],
+		ignores: [
+			'src/lib/features/theme/theme.svelte.ts',
+			'src/lib/features/audio-player/model/audio-store.svelte.ts'
+		],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/widgets/**', '$lib/app/**'],
+							message: 'FSD-07: features may only import shared/entities/features.'
+						},
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message: 'FSD-06: features may only type-import server DTOs.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/widgets/**/*.{ts,svelte}'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/app/**'],
+							message: 'FSD-07: widgets may only import shared/entities/features/widgets.'
+						},
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message: 'FSD-06: widgets may only type-import server DTOs.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/app/**/*.{ts,svelte}'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message: 'FSD-06: app may only type-import server DTOs.'
+						}
+					]
 				}
 			]
 		}

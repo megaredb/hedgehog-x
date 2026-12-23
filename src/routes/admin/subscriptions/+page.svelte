@@ -1,21 +1,15 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Switch } from '$lib/components/ui/switch';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Gift, Settings2, Wallet } from '@lucide/svelte';
 	import type { PageData } from './$types';
 

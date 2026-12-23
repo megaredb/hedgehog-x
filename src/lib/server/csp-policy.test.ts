@@ -6,7 +6,7 @@ import {
 	appendCspSources,
 	configuredUmamiOrigins,
 	mediaConnectOrigins
-} from './csp-policy';
+} from '$lib/server/csp-policy';
 
 describe('CSP allowlists', () => {
 	it('never allows a bare https: or * wildcard in script-src/connect-src', () => {

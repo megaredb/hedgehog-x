@@ -1,5 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit';
-import { isClientOffline } from '$lib/client/device';
+import { isClientOffline } from '$lib/shared/lib/device';
 
 const reportedFingerprints = new Set<string>();
 const MAX_REPORTED_PER_SESSION = 25;

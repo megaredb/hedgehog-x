@@ -84,24 +84,27 @@ media-proxy.
 ## 3. Слои и границы
 
 ```text
-routes/                 страницы, API, form actions
-lib/components/         UI: каркас, плеер, контент, админка, site, 28 каталогов ui/
-lib/components/chat/    базовые UI-элементы чата без broadcast-зависимостей (pinned banner)
-lib/client/             Dexie, sync, broadcast player/chat, сессия, загрузки
-lib/chat/               общие типы/правила/права чата: types, domain, permissions
-lib/broadcasts/         правила эфира и broadcast-адаптер к chat (kind, chat-capabilities)
-lib/subscriptions/      чистые правила подписки (дни, цена, summary)
-lib/server/chat/        generic chat policy/контракт read-only gate
+routes/                 Pages: страницы, API, form actions
+lib/app/                client bootstrap: providers, offline-pages, legacy-cleanup
+lib/widgets/            audio-player, header, layout
+lib/features/           сценарии: audio-player/model, services, client, offline-db,
+                        downloads, theme, admin, broadcasts/ui, volume/ui, ...
+lib/entities/           доменные модели: broadcast, chat, audio, analytics, moment,
+                        notification, subscription, ad, donor, drive, volume, listening
+lib/shared/             shared/ui (generic-примитивы), shared/lib, shared/constants,
+                        shared/settings, shared/types
 lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics
-lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 ```
 
+- Подробная FSD-раскладка, направления импортов и остаточные долги — `docs/FSD.md`.
 - `.svelte.ts` — только клиент/компоненты; не импортировать в server/SW.
 - `lib/server/**` — не импортировать в клиент; типы схемы в клиенте — только
-  через `typeof import(...)`.
-- `lib/utils/**`, `lib/broadcasts/domain.ts`, `lib/subscriptions/domain.ts`,
-  `constants/strings.ts`, `analytics/stats.ts` — SSR/SW-safe.
-- UI-примитивы — `$lib/components/ui/<name>`; корневого barrel нет.
+  через `typeof import(...)` (остаток FSD-06).
+- `shared/lib/utils/**`, `entities/broadcast/domain.ts`, `entities/subscription/domain.ts`,
+  `shared/constants/strings.ts`, `entities/analytics/stats.ts` — SSR/SW-safe.
+- UI-примитивы — `$lib/shared/ui/<name>`; корневого barrel нет.
+- Границы слоёв проверяются `scripts/check-fsd-boundaries.mjs` + unit-тестом и
+  ESLint `no-restricted-imports` (FSD-07).
 - Tailwind-токены — основной способ стилизации; hex — брендовые иконки/поддержка.
 
 ## 4. Данные и контракты

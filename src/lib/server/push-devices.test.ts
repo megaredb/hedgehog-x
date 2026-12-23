@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { countPushDevices } from './push';
+import { countPushDevices } from '$lib/server/push';
 
 describe('countPushDevices', () => {
 	it('groups subscriptions by deviceKey, then legacy user-agent, then endpoint', () => {

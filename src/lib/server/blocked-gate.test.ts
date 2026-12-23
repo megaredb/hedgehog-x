@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearBlockedCache, invalidateBlockedUser, isBlockedUser } from './blocked-gate';
+import { clearBlockedCache, invalidateBlockedUser, isBlockedUser } from '$lib/server/blocked-gate';
 
 const BLOCKED_TTL_MS = 10_000;
 

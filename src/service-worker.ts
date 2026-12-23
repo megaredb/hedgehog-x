@@ -4,8 +4,8 @@ import { registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
-import { createLogger } from './lib/logger';
-import { APP_NAME } from './lib/constants/brand';
+import { createLogger } from '$lib/shared/lib/logger';
+import { APP_NAME } from '$lib/shared/constants';
 import {
 	AUTH_PAGE_CACHE,
 	PUBLIC_PAGE_CACHE,
@@ -24,7 +24,7 @@ import {
 	mergeSvelteKitDataPayload,
 	patchSvelteKitDataWithRootNode,
 	buildRootOnlyDataPayload
-} from './lib/client/page-cache';
+} from '$lib/shared/lib/page-cache';
 
 const log = createLogger('SW');
 

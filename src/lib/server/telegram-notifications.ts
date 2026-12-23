@@ -1,31 +1,31 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, eq, gt, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { createLogger } from '$lib/logger';
-import { db } from './db';
-import { account } from './db/auth.schema';
+import { createLogger } from '$lib/shared/lib/logger';
+import { db } from '$lib/server/db';
+import { account } from '$lib/server/db/auth.schema';
 import {
 	telegramDeliveries,
 	telegramFileCache,
 	telegramMessageDeletions,
 	userPreferences
-} from './db/schema';
+} from '$lib/server/db/schema';
 import {
 	deleteTelegramMessage,
 	TelegramApiError,
 	telegramCall,
 	telegramUploadPhoto,
 	type TelegramMessage
-} from './telegram/api';
-import { loadTelegramButtonSettings } from './telegram-buttons';
+} from '$lib/server/telegram/api';
+import { loadTelegramButtonSettings } from '$lib/server/telegram-buttons';
 import {
 	buildTelegramButtonRows,
 	type TelegramInlineKeyboard
-} from '$lib/notifications/telegram-buttons';
+} from '$lib/entities/notification/telegram-buttons';
 import {
 	telegramDeleteRetryDelayMs,
 	telegramMessageIdFromResult
-} from '$lib/notifications/telegram-message';
+} from '$lib/entities/notification/telegram-message';
 
 const log = createLogger('TelegramNotifications');
 // Prefer SvelteKit's runtime env (it includes .env files in dev); tests and

@@ -130,24 +130,24 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 5. Где что искать
 
-| Нужно          | Файлы                                                                                           |
-| -------------- | ----------------------------------------------------------------------------------------------- |
-| Страница       | `src/routes/**/+page.svelte`, `+page.server.ts`                                                 |
-| API            | `src/routes/api/**/+server.ts`, `feedback/+server.ts`                                           |
-| Схема/миграции | `server/db/schema.ts`, `drizzle/*.sql`                                                          |
-| Auth/роли      | `server/auth.ts`, `server/admin.ts`, `client/session*`                                          |
-| Синхронизация  | `client/services/*`, `client/db/*`                                                              |
-| Трансляции     | `server/broadcasts.ts`, `lib/broadcasts/domain.ts`, `api/broadcasts/**`, `routes/broadcasts/**` |
-| Подписки       | `server/subscriptions/*`, `lib/subscriptions/domain.ts`, `routes/subscription`                  |
-| Сайт           | `server/site-content.ts`, `site-settings.ts`, `routes/admin/site`                               |
-| Плеер          | `audio-store`, `html-audio`, `ui/audio/provider`, `components/audio/*`                          |
-| Загрузки/OPFS  | `client/downloads/*`, `html-audio.ts`                                                           |
-| PWA            | `service-worker.ts`, `client/page-cache.ts`, `vite.config.ts`                                   |
-| R2             | `server/storage/r2.ts`, `server/storage/media-catalog.ts`, `admin/media`, `admin/content`       |
-| Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`             |
-| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`           |
-| Настройки/Sync | `lib/settings/preferences.ts`, `client/ui-cookies.ts`, `client/services/preferencesSync.ts`     |
-| Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                              |
+| Нужно          | Файлы                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Страница       | `src/routes/**/+page.svelte`, `+page.server.ts`                                                                                    |
+| API            | `src/routes/api/**/+server.ts`, `feedback/+server.ts`                                                                              |
+| Схема/миграции | `server/db/schema.ts`, `drizzle/*.sql`                                                                                             |
+| Auth/роли      | `server/auth.ts`, `server/admin.ts`, `features/client/session*`                                                                    |
+| Синхронизация  | `features/services/*`, `features/offline-db/*`                                                                                     |
+| Трансляции     | `server/broadcasts.ts`, `entities/broadcast/domain.ts`, `api/broadcasts/**`, `routes/broadcasts/**`                                |
+| Подписки       | `server/subscriptions/*`, `entities/subscription/domain.ts`, `routes/subscription`                                                 |
+| Сайт           | `server/site-content.ts`, `site-settings.ts`, `routes/admin/site`                                                                  |
+| Плеер          | `features/audio-player/model/audio-store.svelte.ts`, `html-audio`, `widgets/audio-player/ui/provider`, `widgets/audio-player/ui/*` |
+| Загрузки/OPFS  | `features/downloads/model/*`, `entities/audio/html-audio.ts`                                                                       |
+| PWA            | `service-worker.ts`, `shared/lib/page-cache.ts`, `vite.config.ts`                                                                  |
+| R2             | `server/storage/r2.ts`, `server/storage/media-catalog.ts`, `admin/media`, `admin/content`                                          |
+| Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`                                                |
+| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`                                              |
+| Настройки/Sync | `shared/settings/preferences.ts`, `features/client/ui-cookies.ts`, `features/services/preferencesSync.ts`                          |
+| Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                                                                 |
 
 ## 6. Код
 
@@ -155,7 +155,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - Runes; без stores и `$:`. `$derived(expr)`/`$derived.by`.
 - `*.svelte.ts` — runes-модули; не импортировать в server/SW.
-- UI — `$lib/components/ui/<name>`; корневого barrel нет; kbd/popover нет.
+- UI — `$lib/shared/ui/<name>`; корневого barrel нет; kbd/popover нет.
 - Tailwind-токены; hex — брендовые иконки/поддержка; тёмная тема `.dark`.
 - Space уже один; не добавлять дубли.
 
@@ -255,7 +255,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - Media library `/api/admin/r2/files` (`/admin/media`, каталог `media_assets`, SHA-256 дедупликация); очистка осиротевших объектов старше 24 ч (все папки R2) — `/api/admin/r2/orphans` (`requireFullAdmin`).
 - Удаление объектов в R2 управляется `R2_ALLOW_DELETE` (`false` по умолчанию вне production для защиты общих бакетов, `true` в production).
 - Замена/удаление обложек трансляций, пользовательских аватаров и медиа контента в `admin/content` — только с проверкой нормализованного ключа по всем таблицам БД (`deleteUnusedStorageMedia` / `maybeDeleteUnusedBroadcastCover` / `maybeDeleteUnusedAvatar`); прямой `deleteFromStorage` — только для отката свежезагруженного файла при ошибке валидации/БД.
-- Сохранение в админке: сложные формы и модалки используют явное сохранение (`AdminFormSaveBar` + `Ctrl/Cmd+S` + dirty guard); для свитчей и inline-настроек используется `$lib/actions/autosave`, где структурные правки (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`. `update()` в модалке — через `preserveScroll`.
+- Сохранение в админке: сложные формы и модалки используют явное сохранение (`AdminFormSaveBar` + `Ctrl/Cmd+S` + dirty guard); для свитчей и inline-настроек используется `$lib/shared/lib/actions/autosave`, где структурные правки (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
 - Не размещать не-пагинируемые админ-списки: `admin/users` — SQL-пагинация по 25,
   `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.

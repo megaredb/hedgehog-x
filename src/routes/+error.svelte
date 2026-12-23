@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { OFFLINE_DATA_ERROR_MESSAGE } from '$lib/client/page-cache';
-	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { OFFLINE_DATA_ERROR_MESSAGE } from '$lib/shared/lib/page-cache';
+	import { forceOffline } from '$lib/features/client';
 	import { WifiOff } from '@lucide/svelte';
 
 	const isOfflineError = $derived(

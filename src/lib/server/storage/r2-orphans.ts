@@ -25,8 +25,8 @@ import {
 	isUserUploadKey,
 	listObjectsByPrefix,
 	type ListedStorageObject
-} from './r2';
-import { appendChatMediaReferenceUrls } from './chat-media-references';
+} from '$lib/server/storage/r2';
+import { appendChatMediaReferenceUrls } from '$lib/server/storage/chat-media-references';
 
 export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adminAuthPath, requireAdminLayout } from './admin-access';
+import { adminAuthPath, requireAdminLayout } from '$lib/server/admin-access';
 
 function localsWithRole(role?: 'user' | 'admin' | 'author') {
 	return { user: role ? { id: 'u1', role } : undefined } as unknown as App.Locals;

@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { formText as text } from '$lib/shared/form';
+import { formText as text } from '$lib/shared/lib/form';
 import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
@@ -19,14 +19,14 @@ import { loadFeatureSettings, loadUploadSettings } from '$lib/server/site-settin
 import {
 	MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS,
 	validateBroadcastScheduledStart
-} from '$lib/broadcasts/domain';
-import { parseBroadcastStartDateTime } from '$lib/utils/time';
+} from '$lib/entities/broadcast/domain';
+import { parseBroadcastStartDateTime } from '$lib/shared/lib/utils/time';
 import {
 	MAX_BROADCAST_ITEMS,
 	parseBroadcastPlaylist,
 	type BroadcastProgramEntry,
 	type BroadcastPlaylistParseError
-} from '$lib/broadcasts/playlist';
+} from '$lib/entities/broadcast/playlist';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
 import { notifyBroadcastRescheduled } from '$lib/server/notifications';
 import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';

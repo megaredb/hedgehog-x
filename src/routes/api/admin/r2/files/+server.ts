@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { cacheHeaders } from '$lib/server/http-cache';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';

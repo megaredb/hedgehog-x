@@ -7,7 +7,7 @@ import { auth } from '$lib/server/auth';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
 import { recordAppError } from '$lib/server/error-logs';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { startCryptoDonationScanner } from '$lib/server/crypto-donations';
 import { isTrustedRequest } from '$lib/server/request-origin';

@@ -5,7 +5,7 @@ import {
 	MOST_REPLAYED_BUCKET_COUNT,
 	MOST_REPLAYED_MIN_SESSIONS,
 	normalizeMostReplayedScores
-} from '$lib/analytics/most-replayed';
+} from '$lib/entities/analytics/most-replayed';
 
 export interface MostReplayedResult {
 	buckets: number[] | null;

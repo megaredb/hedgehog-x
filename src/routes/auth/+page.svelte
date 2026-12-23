@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { LogOut } from '@lucide/svelte';
-	import { Button } from '$lib/components/ui/button';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import { authClient } from '$lib/client/authClient';
-	import { useSession } from '$lib/client/session.svelte';
-	import { AUTH_PROVIDERS, type AuthProvider } from '$lib/client/providers';
-	import { safeInternalPath } from '$lib/utils/safeRedirect';
+	import { Button } from '$lib/shared/ui/button';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { authClient } from '$lib/features/client';
+	import { useSession } from '$lib/features/client';
+	import { AUTH_PROVIDERS, type AuthProvider } from '$lib/app/providers';
+	import { safeInternalPath } from '$lib/shared/lib/utils';
 
 	const session = useSession(() => page.data.ssrUser);
 

@@ -1,8 +1,8 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import strings from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -14,34 +14,28 @@
 		dirtyForm,
 		notifyAutosave,
 		type AutosaveStatus
-	} from '$lib/actions/autosave';
-	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
-	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
-	import { preserveScroll } from '$lib/utils/preserve-scroll';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Label } from '$lib/components/ui/label';
-	import { Textarea } from '$lib/components/ui/textarea';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import SocialLinksEditor from '$lib/components/admin/site/SocialLinksEditor.svelte';
-	import SocialIconSelect from '$lib/components/admin/site/SocialIconSelect.svelte';
-	import BenefitIconSelect from '$lib/components/admin/site/BenefitIconSelect.svelte';
-	import CryptoNetworkSelect from '$lib/components/admin/site/CryptoNetworkSelect.svelte';
-	import CryptoCoinSelect from '$lib/components/admin/site/CryptoCoinSelect.svelte';
-	import BoostyIcon from '$lib/components/ui/brand-icons/BoostyIcon.svelte';
-	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
-	import TelegramWalletCard from '$lib/components/support/TelegramWalletCard.svelte';
-	import CryptoWalletCard from '$lib/components/support/CryptoWalletCard.svelte';
-	import BoostySupportModal from '$lib/components/support/BoostySupportModal.svelte';
-	import SupportCardModal from '$lib/components/support/SupportCardModal.svelte';
+	} from '$lib/shared/lib/actions/autosave';
+	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
+	import AutosaveStatusPill from '$lib/features/admin/ui/AutosaveStatusPill.svelte';
+	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
+	import { preserveScroll } from '$lib/shared/lib/utils';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Label } from '$lib/shared/ui/label';
+	import { Textarea } from '$lib/shared/ui/textarea';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import SocialLinksEditor from '$lib/features/admin/ui/site/SocialLinksEditor.svelte';
+	import SocialIconSelect from '$lib/features/admin/ui/site/SocialIconSelect.svelte';
+	import BenefitIconSelect from '$lib/features/admin/ui/site/BenefitIconSelect.svelte';
+	import CryptoNetworkSelect from '$lib/features/admin/ui/site/CryptoNetworkSelect.svelte';
+	import CryptoCoinSelect from '$lib/features/admin/ui/site/CryptoCoinSelect.svelte';
+	import { BoostyIcon } from '$lib/shared/ui/brand-icons';
+	import { TelegramIcon } from '$lib/shared/ui/brand-icons';
+	import TelegramWalletCard from '$lib/features/support/ui/TelegramWalletCard.svelte';
+	import CryptoWalletCard from '$lib/features/support/ui/CryptoWalletCard.svelte';
+	import BoostySupportModal from '$lib/features/support/ui/BoostySupportModal.svelte';
+	import SupportCardModal from '$lib/features/support/ui/SupportCardModal.svelte';
 	import {
 		ArrowUpRight,
 		Bell,
@@ -71,22 +65,22 @@
 		Users,
 		Wallet
 	} from '@lucide/svelte';
-	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/ads/types';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import SocialIcon from '$lib/components/common/SocialIcon.svelte';
-	import AdBannerEditor from '$lib/components/admin/ads/AdBannerEditor.svelte';
-	import AdScheduleEditor from '$lib/components/admin/ads/AdScheduleEditor.svelte';
-	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import R2OrphanCleanupCard from '$lib/components/admin/media/R2OrphanCleanupCard.svelte';
-	import type { MediaLibraryFile } from '$lib/types/media-library';
+	import { AD_PLACEMENT_IDS, AD_PLACEMENT_META, type AdSettings } from '$lib/entities/ad';
+	import { resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { SocialIcon } from '$lib/shared/ui/common';
+	import AdBannerEditor from '$lib/features/admin/ui/ads/AdBannerEditor.svelte';
+	import AdScheduleEditor from '$lib/features/admin/ui/ads/AdScheduleEditor.svelte';
+	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import R2OrphanCleanupCard from '$lib/features/admin/ui/media/R2OrphanCleanupCard.svelte';
+	import type { MediaLibraryFile } from '$lib/shared/types';
 	import {
 		DEFAULT_ABOUT_SECTION_ORDER,
 		CRYPTO_NETWORK_COINS,
 		CRYPTO_NETWORK_COLORS,
 		formatCardNumber,
 		type CryptoCoin
-	} from '$lib/types/site';
+	} from '$lib/shared/types';
 	import type {
 		SiteAboutSection,
 		SiteBenefit,
@@ -94,7 +88,7 @@
 		SitePerson,
 		SiteSocialLink,
 		SiteSupportSettings
-	} from '$lib/types/site';
+	} from '$lib/shared/types';
 	import type { PageData, SubmitFunction } from './$types';
 
 	type PageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
@@ -204,7 +198,7 @@
 		marqueeRepeat?: number;
 		coins?: CryptoCoin[];
 		centerLogo?: 'gram' | 'network';
-		network?: import('$lib/types/site').CryptoNetwork;
+		network?: import('$lib/shared/types').CryptoNetwork;
 	};
 	let previewOpen = $state(false);
 	let boostyPreviewOpen = $state(false);
@@ -769,10 +763,10 @@
 
 	function updateWalletNetwork(
 		wallet: {
-			network: import('$lib/types/site').CryptoNetwork;
-			coins: import('$lib/types/site').CryptoCoin[];
+			network: import('$lib/shared/types/site').CryptoNetwork;
+			coins: import('$lib/shared/types/site').CryptoCoin[];
 		},
-		network: import('$lib/types/site').CryptoNetwork
+		network: import('$lib/shared/types/site').CryptoNetwork
 	) {
 		const allowed = CRYPTO_NETWORK_COINS[network];
 		const coins = wallet.coins.filter((coin) => allowed.includes(coin));

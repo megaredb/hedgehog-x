@@ -1,23 +1,17 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import strings from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
-	import {
-		Card,
-		CardHeader,
-		CardTitle,
-		CardDescription,
-		CardContent
-	} from '$lib/components/ui/card';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
-	import { pluralRu } from '$lib/utils/plural';
-	import { formatListeningDuration } from '$lib/analytics/stats';
-	import { formatDecimalHours, formatStatNumber } from '$lib/utils/format';
-	import { formatMoscowDateTime } from '$lib/utils/time';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
+	import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '$lib/shared/ui/card';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { ListFilterBar } from '$lib/shared/ui/common';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import { formatListeningDuration } from '$lib/entities/analytics';
+	import { formatDecimalHours, formatStatNumber } from '$lib/shared/lib/utils';
+	import { formatMoscowDateTime } from '$lib/shared/lib/utils';
 	import {
 		Clock,
 		Headphones,

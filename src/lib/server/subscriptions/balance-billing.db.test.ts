@@ -13,9 +13,10 @@ dbTest('balance billing never charges an idle gap and activates paid days from n
 	const { donationLedger, subscriptionEvents, subscriptions } =
 		await import('$lib/server/db/schema');
 	const { and, eq } = await import('drizzle-orm');
-	const { getSubscriptionPricePerDay } = await import('./pricing');
-	const { getBalanceRub, processBalanceBilling } = await import('./balance-billing');
-	const { getSubscriptionSummary } = await import('./entitlement');
+	const { getSubscriptionPricePerDay } = await import('$lib/server/subscriptions/pricing');
+	const { getBalanceRub, processBalanceBilling } =
+		await import('$lib/server/subscriptions/balance-billing');
+	const { getSubscriptionSummary } = await import('$lib/server/subscriptions/entitlement');
 	const price = await getSubscriptionPricePerDay();
 	const now = new Date('2026-09-01T12:00:00.000Z');
 	const gaps = [

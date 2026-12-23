@@ -12,7 +12,7 @@ dbTest(
 		const { db } = await import('$lib/server/db');
 		const schema = await import('$lib/server/db/schema');
 		const { and, eq } = await import('drizzle-orm');
-		const { recordClipView } = await import('./clip-views');
+		const { recordClipView } = await import('$lib/server/clip-views');
 		const suffix = randomUUID().slice(0, 8);
 		const bookId = 'cv-book-' + suffix;
 		const volumeId = 'cv-vol-' + suffix;

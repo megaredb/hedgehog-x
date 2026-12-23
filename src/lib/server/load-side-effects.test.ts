@@ -40,7 +40,7 @@ describe('GET loads stay read-only (COR-08 / COR-11)', () => {
 		assert.match(text, /processBalance:\s*async/);
 		const page = source('src/routes/subscription/+page.svelte');
 		assert.match(page, /BalanceBillingTrigger/);
-		const trigger = source('src/lib/components/subscription/BalanceBillingTrigger.svelte');
+		const trigger = source('src/lib/features/subscription/ui/BalanceBillingTrigger.svelte');
 		assert.match(trigger, /action="\?\/processBalance"/);
 		assert.match(trigger, /requestSubmit\(\)/);
 	});

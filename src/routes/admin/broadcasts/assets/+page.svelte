@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { invalidateAll } from '$app/navigation';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import BroadcastStickerMedia from '$lib/components/broadcasts/BroadcastStickerMedia.svelte';
-	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
-	import TelegramStickerImportDialog from '$lib/components/admin/broadcasts/TelegramStickerImportDialog.svelte';
-	import type { MediaLibraryFile } from '$lib/types/media-library';
-	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/broadcasts/chat-assets';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import BroadcastStickerMedia from '$lib/features/broadcasts/ui/BroadcastStickerMedia.svelte';
+	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
+	import TelegramStickerImportDialog from '$lib/features/admin/ui/broadcasts/TelegramStickerImportDialog.svelte';
+	import type { MediaLibraryFile } from '$lib/shared/types';
+	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/entities/broadcast';
 	import { Clapperboard, Plus, Star, Sticker, Trash2, UploadCloud } from '@lucide/svelte';
 	import type { PageData } from './$types';
 

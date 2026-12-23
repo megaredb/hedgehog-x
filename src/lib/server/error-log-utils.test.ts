@@ -5,7 +5,7 @@ import {
 	normalizeErrorLogInput,
 	scrubErrorUrl,
 	scrubSensitiveText
-} from './error-log-utils';
+} from '$lib/server/error-log-utils';
 
 test('scrubs secrets, bearer tokens, cookies, and db URLs from error logs', () => {
 	const raw =

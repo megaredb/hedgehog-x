@@ -1,24 +1,18 @@
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import TimecodeInput from '$lib/components/audio/TimecodeInput.svelte';
-	import { formatDuration, formatRelativeTime } from '$lib/utils/time';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { BlurhashImage } from '$lib/shared/ui/common';
+	import TimecodeInput from '$lib/shared/ui/TimecodeInput.svelte';
+	import { formatDuration, formatRelativeTime } from '$lib/shared/lib/utils';
 	import { Check, Clock, Play, ShieldBan, ShieldCheck, X } from '@lucide/svelte';
 
 	let { data } = $props();

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSettingsCache } from './settings-cache';
+import { createSettingsCache } from '$lib/server/settings-cache';
 
 describe('createSettingsCache', () => {
 	it('loads the fallback, serves cached clones until the TTL expires, and reloads on force/invalidate', async () => {

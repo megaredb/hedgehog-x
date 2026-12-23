@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { isAdminRole } from './admin';
+import { isAdminRole } from '$lib/server/admin';
 
 export interface AdminCapabilities {
 	admin: boolean;

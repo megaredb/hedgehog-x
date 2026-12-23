@@ -3,13 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import AdminToastHost from '$lib/components/admin/AdminToastHost.svelte';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
-	import { Button } from '$lib/components/ui/button';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import { Badge } from '$lib/components/ui/badge';
-	import adminStrings from '$lib/constants/strings-admin';
-	import { adminTitle } from '$lib/constants/brand';
+	import AdminToastHost from '$lib/features/admin/ui/AdminToastHost.svelte';
+	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import * as DropdownMenu from '$lib/shared/ui/dropdown-menu';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { adminStrings } from '$lib/shared/constants';
+	import { adminTitle } from '$lib/shared/constants';
 	import {
 		Bell,
 		BookOpen,

@@ -4,7 +4,7 @@ import {
 	type PresenceSummary,
 	type PresenceTrack,
 	type PresenceUserState
-} from '$lib/presence';
+} from '$lib/shared/lib/presence';
 
 export const PRESENCE_MAX_ENTRIES = 5_000;
 export const PRESENCE_MAX_CLIENT_ID_LENGTH = 64;

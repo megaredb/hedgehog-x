@@ -17,8 +17,8 @@ import {
 	translators,
 	volumes
 } from '$lib/server/db/schema';
-import { extractStringValues } from './r2-orphans';
-import { extractStorageKey, getAllowedMediaOrigins } from './r2';
+import { extractStringValues } from '$lib/server/storage/r2-orphans';
+import { extractStorageKey, getAllowedMediaOrigins } from '$lib/server/storage/r2';
 
 /** How long a process caches the public-reference snapshot (ms). */
 export const PUBLIC_MEDIA_KEYS_TTL_MS = 15_000;

@@ -8,9 +8,9 @@ test(
 	{ skip: hasDatabase ? false : 'DATABASE_URL is not set' },
 	async () => {
 		const { acquireTelegramStickerImportLease, TELEGRAM_STICKER_IMPORT_LEASE_MS } =
-			await import('./broadcast-sticker-imports');
-		const { db } = await import('./db');
-		const { broadcastStickerPacks } = await import('./db/schema');
+			await import('$lib/server/broadcast-sticker-imports');
+		const { db } = await import('$lib/server/db');
+		const { broadcastStickerPacks } = await import('$lib/server/db/schema');
 		const { eq } = await import('drizzle-orm');
 		const packId = 'test-sticker-pack-' + Date.now();
 		const now = new Date();
@@ -66,6 +66,6 @@ test(
 
 after(async () => {
 	if (!hasDatabase) return;
-	const { closeDatabase } = await import('./db');
+	const { closeDatabase } = await import('$lib/server/db');
 	await closeDatabase();
 });

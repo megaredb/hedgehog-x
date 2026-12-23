@@ -1,4 +1,4 @@
-import { extractStorageKey } from './r2';
+import { extractStorageKey } from '$lib/server/storage/r2';
 
 export interface ChatMediaUsage {
 	kind: string;

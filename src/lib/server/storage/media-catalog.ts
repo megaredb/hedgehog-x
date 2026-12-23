@@ -20,7 +20,7 @@ import {
 	translators,
 	volumes
 } from '$lib/server/db/schema';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	computeContentHash,
 	deleteFromStorage,
@@ -40,9 +40,13 @@ import {
 	uploadVideo,
 	type MediaLibraryFile,
 	type MediaType
-} from './r2';
-import { collectReferencedStorageKeys, escapeSqlLike, extractStringValues } from './r2-orphans';
-import { appendChatMediaAssetUsages } from './chat-media-references';
+} from '$lib/server/storage/r2';
+import {
+	collectReferencedStorageKeys,
+	escapeSqlLike,
+	extractStringValues
+} from '$lib/server/storage/r2-orphans';
+import { appendChatMediaAssetUsages } from '$lib/server/storage/chat-media-references';
 
 const log = createLogger('MediaCatalog');
 

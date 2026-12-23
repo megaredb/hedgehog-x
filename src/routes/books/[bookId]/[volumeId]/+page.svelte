@@ -3,26 +3,26 @@
 	import { afterNavigate, goto, replaceState as replaceShallowState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { audioStore } from '$lib/audio-store.svelte';
+	import { audioStore } from '$lib/features/audio-player';
 	import {
 		db,
 		type OfflineBook,
 		type OfflineBookmark,
 		type OfflineChapter,
 		type OfflineVolume
-	} from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { parseShareParams } from '$lib/components/share/share.js';
-	import { playChapter } from '$lib/client/services/playChapter';
-	import * as Tabs from '$lib/components/ui/tabs';
-	import VolumeHeader from '$lib/components/volume/VolumeHeader.svelte';
-	import VolumeChaptersTab from '$lib/components/volume/VolumeChaptersTab.svelte';
-	import VolumeIllustrationsTab from '$lib/components/volume/VolumeIllustrationsTab.svelte';
-	import VolumeBookmarksTab from '$lib/components/volume/VolumeBookmarksTab.svelte';
-	import TelegramComments from '$lib/components/comments/TelegramComments.svelte';
-	import AdSlot from '$lib/components/ads/AdSlot.svelte';
-	import VolumeCompletionModal from '$lib/components/volume/VolumeCompletionModal.svelte';
-	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/components/seo';
+	} from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { parseShareParams } from '$lib/shared/lib/share.js';
+	import { playChapter } from '$lib/features/services';
+	import * as Tabs from '$lib/shared/ui/tabs';
+	import VolumeHeader from '$lib/features/volume/ui/VolumeHeader.svelte';
+	import VolumeChaptersTab from '$lib/features/volume/ui/VolumeChaptersTab.svelte';
+	import VolumeIllustrationsTab from '$lib/features/volume/ui/VolumeIllustrationsTab.svelte';
+	import VolumeBookmarksTab from '$lib/features/volume/ui/VolumeBookmarksTab.svelte';
+	import TelegramComments from '$lib/features/comments/ui/TelegramComments.svelte';
+	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import VolumeCompletionModal from '$lib/features/volume/ui/VolumeCompletionModal.svelte';
+	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/shared/ui/seo';
 	import {
 		Bookmark as BookmarkIcon,
 		Headphones,
@@ -30,8 +30,8 @@
 		MessageSquare
 	} from '@lucide/svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { strings } from '$lib/constants/strings';
-	import { extractTelegramDiscussion } from '$lib/utils/telegram';
+	import { strings } from '$lib/shared/constants';
+	import { extractTelegramDiscussion } from '$lib/shared/lib/utils';
 
 	let { data } = $props();
 

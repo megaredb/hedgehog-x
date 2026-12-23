@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectPublicMediaKeysFromUrls, createPublicMediaKeyChecker } from './media-access';
+import {
+	collectPublicMediaKeysFromUrls,
+	createPublicMediaKeyChecker
+} from '$lib/server/storage/media-access';
 
 describe('collectPublicMediaKeysFromUrls', () => {
 	it('normalizes canonical, encoded, upload and allowed CDN URLs into keys', () => {

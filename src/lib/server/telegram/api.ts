@@ -1,10 +1,10 @@
 import http from 'node:http';
 import https from 'node:https';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import type {
 	TelegramStickerMeta,
 	TelegramStickerSetMeta
-} from '$lib/broadcasts/telegram-stickers';
+} from '$lib/entities/broadcast/telegram-stickers';
 
 const log = createLogger('TelegramApi');
 let env: Record<string, string | undefined> = process.env;

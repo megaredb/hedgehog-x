@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { z } from 'zod';
-import { apiErrorBody, jsonError, type ApiErrorCode } from './http-json';
-import { MAX_STATE_CHANGE_BYTES, readBoundedBytes } from './request-body';
+import { apiErrorBody, jsonError, type ApiErrorCode } from '$lib/server/http-json';
+import { MAX_STATE_CHANGE_BYTES, readBoundedBytes } from '$lib/server/request-body';
 
 export interface ParseJsonOptions {
 	/** Hard body-size cap in bytes (actual bytes, not Content-Length). */

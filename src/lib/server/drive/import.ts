@@ -1,14 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, lte, lt, or, sql } from 'drizzle-orm';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	DRIVE_IMPORT_MAX_FILES,
 	DRIVE_IMPORT_MAX_CHAPTER_NUMBER,
 	DRIVE_IMPORT_MAX_TOTAL_BYTES,
 	DRIVE_IMPORT_TITLE_MAX
-} from '$lib/drive/limits';
-import { isDriveAudioFile } from '$lib/drive/mapping';
-import { buildDriveDownloadUrl, isValidDriveId, parseDriveFolderReference } from '$lib/drive/urls';
+} from '$lib/entities/drive/limits';
+import { isDriveAudioFile } from '$lib/entities/drive/mapping';
+import {
+	buildDriveDownloadUrl,
+	isValidDriveId,
+	parseDriveFolderReference
+} from '$lib/entities/drive/urls';
 import { db } from '$lib/server/db';
 import { isUniqueViolation } from '$lib/server/db/errors';
 import { chapters, driveImportJobs, mediaAssets, volumes } from '$lib/server/db/schema';
@@ -23,15 +27,15 @@ import {
 	uploadMultipartPart
 } from '$lib/server/storage/r2';
 import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
-import { fetchAllowedDrive } from './http';
-import { fetchDriveFolderListing, type DriveFolderListing } from './listing';
+import { fetchAllowedDrive } from '$lib/server/drive/http';
+import { fetchDriveFolderListing, type DriveFolderListing } from '$lib/server/drive/listing';
 import type {
 	DriveImportAction,
 	DriveImportItemState,
 	DriveImportJobItem,
 	DriveImportJobSnapshot,
 	DriveImportJobState
-} from './job-types';
+} from '$lib/server/drive/job-types';
 
 export type {
 	DriveImportAction,
@@ -39,7 +43,7 @@ export type {
 	DriveImportJobItem,
 	DriveImportJobSnapshot,
 	DriveImportJobState
-} from './job-types';
+} from '$lib/server/drive/job-types';
 
 const log = createLogger('DriveImport');
 

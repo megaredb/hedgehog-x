@@ -1,4 +1,4 @@
-import { isAllowedDriveHost } from '$lib/drive/urls';
+import { isAllowedDriveHost } from '$lib/entities/drive/urls';
 
 const MAX_DRIVE_REDIRECTS = 3;
 const DRIVE_USER_AGENT = 'HedgehogX-DriveImport/1.0 (+https://hedgehog-inc.one)';

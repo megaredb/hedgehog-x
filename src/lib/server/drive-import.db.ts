@@ -7,10 +7,10 @@ test(
 	'drive imports: queued jobs and expired leases are claimed atomically by one worker',
 	{ skip: hasDatabase ? false : 'DATABASE_URL is not set' },
 	async () => {
-		const { claimNextDriveImportJob } = await import('./drive/import');
-		const { db } = await import('./db');
-		const { user } = await import('./db/auth.schema');
-		const { driveImportJobs } = await import('./db/schema');
+		const { claimNextDriveImportJob } = await import('$lib/server/drive/import');
+		const { db } = await import('$lib/server/db');
+		const { user } = await import('$lib/server/db/auth.schema');
+		const { driveImportJobs } = await import('$lib/server/db/schema');
 		const { inArray } = await import('drizzle-orm');
 		const prefix = 'test-drive-' + Date.now();
 		const userA = prefix + '-a';
@@ -100,6 +100,6 @@ test(
 
 after(async () => {
 	if (!hasDatabase) return;
-	const { closeDatabase } = await import('./db');
+	const { closeDatabase } = await import('$lib/server/db');
 	await closeDatabase();
 });

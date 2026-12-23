@@ -105,7 +105,7 @@ src/
   routes/                страницы, /api, /admin, /health, /sitemap.xml
   lib/server/            auth, db, broadcasts, subscriptions, site, storage, metrics
   lib/client/            Dexie, sync, broadcast player/chat, session, downloads
-  lib/broadcasts/        правила эфира
+  entities/broadcast/    правила эфира
   lib/subscriptions/     правила подписки
   lib/components/        UI, плеер, контент, админка, site, 28 каталогов ui/
   lib/audio-store*.ts    состояние плеера

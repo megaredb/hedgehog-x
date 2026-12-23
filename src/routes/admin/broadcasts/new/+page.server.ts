@@ -3,16 +3,16 @@ import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastItems, broadcasts } from '$lib/server/db/schema';
 import { requireAdmin } from '$lib/server/admin';
-import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
-import { parseBroadcastPlaylist } from '$lib/broadcasts/playlist';
-import { parseBroadcastStartDateTime } from '$lib/utils/time';
+import { validateBroadcastScheduledStart } from '$lib/entities/broadcast/domain';
+import { parseBroadcastPlaylist } from '$lib/entities/broadcast/playlist';
+import { parseBroadcastStartDateTime } from '$lib/shared/lib/utils/time';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
 import {
 	loadAdminBroadcastLibrary,
 	loadBroadcastItemSnapshot,
 	type BroadcastItemSnapshotValues
 } from '$lib/server/broadcast-admin';
-import { formBool as bool, formText as text } from '$lib/shared/form';
+import { formBool as bool, formText as text } from '$lib/shared/lib/form';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

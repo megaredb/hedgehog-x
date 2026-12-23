@@ -12,7 +12,7 @@ import {
 	getActivePriceNotices,
 	getSubscriptionPricePerDay,
 	setSubscriptionPrice
-} from './pricing';
+} from '$lib/server/subscriptions/pricing';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const dbIt = (name: string, fn: () => Promise<void>) =>

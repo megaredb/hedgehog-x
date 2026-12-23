@@ -4,7 +4,7 @@ import { donationLedger, userCryptoWallets } from '$lib/server/db/schema';
 import { donationLedgerValues } from '$lib/server/subscriptions/ledger';
 import { loadSitePage } from '$lib/server/site-content';
 import { normalizeTonAddress } from '$lib/server/ton-address';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	captureDonorRankSnapshot,
 	notifyDonorRankChanges

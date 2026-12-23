@@ -10,7 +10,7 @@ import {
 	PRESENCE_TITLE_MAX,
 	type PresenceAdminResponse,
 	type PresenceHeartbeatResponse
-} from '$lib/presence';
+} from '$lib/shared/lib/presence';
 import type { RequestHandler } from './$types';
 
 const MAX_HEARTBEAT_BODY_CHARS = 4096;

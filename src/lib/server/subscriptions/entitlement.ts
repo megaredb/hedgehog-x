@@ -17,9 +17,9 @@ import {
 	type SubscriptionRecord,
 	type SubscriptionSourceRecord,
 	type SubscriptionSummary
-} from '$lib/subscriptions/domain';
-import { dismissNoticesForUser } from './pricing';
-import { donationLedgerValues } from './ledger';
+} from '$lib/entities/subscription/domain';
+import { dismissNoticesForUser } from '$lib/server/subscriptions/pricing';
+import { donationLedgerValues } from '$lib/server/subscriptions/ledger';
 
 export class SubscriptionError extends Error {}
 

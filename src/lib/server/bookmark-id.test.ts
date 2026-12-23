@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveBookmarkId } from './bookmark-id';
+import { resolveBookmarkId } from '$lib/server/bookmark-id';
 
 test('preserves new client bookmark id when there is no conflict', () => {
 	assert.equal(

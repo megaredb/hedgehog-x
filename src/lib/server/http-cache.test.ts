@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CACHE_CONTROL, cacheHeaders } from './http-cache';
+import { CACHE_CONTROL, cacheHeaders } from '$lib/server/http-cache';
 
 describe('cacheHeaders', () => {
 	it('uses the private, no-store policy for auth-scoped responses', () => {

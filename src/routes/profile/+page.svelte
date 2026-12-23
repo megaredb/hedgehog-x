@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { formatMoscowDateLong } from '$lib/utils/time';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { formatMoscowDateLong } from '$lib/shared/lib/utils';
+	import { strings } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
@@ -20,30 +20,30 @@
 		Trophy
 	} from '@lucide/svelte';
 	import { online } from 'svelte/reactivity/window';
-	import { Button } from '$lib/components/ui/button';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Switch } from '$lib/components/ui/switch';
-	import { useSession } from '$lib/client/session.svelte';
-	import { useAccounts } from '$lib/client/accounts.svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { useSession } from '$lib/features/client';
+	import { useAccounts } from '$lib/features/client';
 	import {
 		AUTH_PROVIDERS,
 		providerAvatar,
 		providerUsername,
 		providerDisplayName,
 		providerLabel
-	} from '$lib/client/providers';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
+	} from '$lib/app/providers';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { BaseModal } from '$lib/shared/ui/overlay';
 	import {
 		DELETE_CONFIRM_TEXTS,
 		computeDeleteButtons,
 		nextDeleteConfirmPos
-	} from '$lib/delete-confirm';
+	} from '$lib/shared/lib/delete-confirm';
 	import type { PageData } from './$types';
-	import { pluralRu } from '$lib/utils/plural';
-	import { formatStreakPeriod } from '$lib/streaks';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import { formatStreakPeriod } from '$lib/entities/listening';
 
 	let { data }: { data: PageData } = $props();
 

@@ -1,44 +1,38 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { adminTitle } from '$lib/constants/brand';
-	import strings from '$lib/constants/strings';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { deserialize, enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { page } from '$app/state';
-	import { adminToast } from '$lib/components/admin/toast.svelte';
+	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import type { SubmitFunction } from './$types';
-	import BookDialog from '$lib/components/admin/content/BookDialog.svelte';
-	import ChapterDialog from '$lib/components/admin/content/ChapterDialog.svelte';
-	import DriveImportDialog from '$lib/components/admin/content/DriveImportDialog.svelte';
-	import IllustrationDialog from '$lib/components/admin/content/IllustrationDialog.svelte';
-	import ChapterTimelineStudio from '$lib/components/admin/content/ChapterTimelineStudio.svelte';
+	import BookDialog from '$lib/features/admin/ui/content/BookDialog.svelte';
+	import ChapterDialog from '$lib/features/admin/ui/content/ChapterDialog.svelte';
+	import DriveImportDialog from '$lib/features/admin/ui/content/DriveImportDialog.svelte';
+	import IllustrationDialog from '$lib/features/admin/ui/content/IllustrationDialog.svelte';
+	import ChapterTimelineStudio from '$lib/features/admin/ui/content/ChapterTimelineStudio.svelte';
 
 	let illustrationSubTab = $state<'gallery' | 'timeline'>('gallery');
-	import MediaLightbox from '$lib/components/admin/content/MediaLightbox.svelte';
-	import VolumeCreateDialog from '$lib/components/admin/content/VolumeCreateDialog.svelte';
-	import VolumeForm from '$lib/components/admin/content/VolumeForm.svelte';
-	import ConfirmDeleteForm from '$lib/components/admin/ConfirmDeleteForm.svelte';
-	import { preserveScroll } from '$lib/utils/preserve-scroll';
-	import { pluralRu } from '$lib/utils/plural';
-	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
-	import { Switch } from '$lib/components/ui/switch';
-	import { Textarea } from '$lib/components/ui/textarea';
-	import type { SiteMirror } from '$lib/types/site';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
+	import MediaLightbox from '$lib/features/admin/ui/content/MediaLightbox.svelte';
+	import VolumeCreateDialog from '$lib/features/admin/ui/content/VolumeCreateDialog.svelte';
+	import VolumeForm from '$lib/features/admin/ui/content/VolumeForm.svelte';
+	import ConfirmDeleteForm from '$lib/features/admin/ui/ConfirmDeleteForm.svelte';
+	import { preserveScroll } from '$lib/shared/lib/utils';
+	import { pluralRu } from '$lib/shared/lib/utils';
+	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
+	import { Switch } from '$lib/shared/ui/switch';
+	import { Textarea } from '$lib/shared/ui/textarea';
+	import type { SiteMirror } from '$lib/shared/types';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import {
 		Table,
 		TableBody,
@@ -46,13 +40,13 @@
 		TableHead,
 		TableHeader,
 		TableRow
-	} from '$lib/components/ui/table';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
-	import { cn } from '$lib/utils';
-	import { configureMediaProxy, configureMirrors, resolveMediaUrl } from '$lib/utils/mirror';
-	import { formatVolumeLabel } from '$lib/utils/format';
-	import { formatDuration } from '$lib/utils/time';
-	import { audioStore } from '$lib/audio-store.svelte';
+	} from '$lib/shared/ui/table';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { cn } from '$lib/shared/lib/utils';
+	import { configureMediaProxy, configureMirrors, resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { formatDuration } from '$lib/shared/lib/utils';
+	import { audioStore } from '$lib/features/audio-player';
 	import {
 		Archive,
 		ArrowDown,
@@ -84,7 +78,7 @@
 		AdminIllustration,
 		ContentIntent,
 		ContentTab
-	} from '$lib/components/admin/content/types';
+	} from '$lib/features/admin/ui/content/types';
 
 	let { data } = $props();
 

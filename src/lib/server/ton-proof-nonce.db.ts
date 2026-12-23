@@ -7,9 +7,10 @@ test(
 	'TON proof nonce persists, is single-use and bound to the user',
 	{ skip: hasDatabase ? false : 'DATABASE_URL is not set' },
 	async () => {
-		const { consumeTonProofNonce, issueTonProofNonce } = await import('./ton-proof-nonce');
-		const { db } = await import('./db');
-		const { tonProofNonces } = await import('./db/schema');
+		const { consumeTonProofNonce, issueTonProofNonce } =
+			await import('$lib/server/ton-proof-nonce');
+		const { db } = await import('$lib/server/db');
+		const { tonProofNonces } = await import('$lib/server/db/schema');
 		const { eq } = await import('drizzle-orm');
 		const userA = 'test-ton-nonce-a-' + Date.now();
 		const userB = 'test-ton-nonce-b-' + Date.now();
@@ -38,6 +39,6 @@ test(
 
 after(async () => {
 	if (!hasDatabase) return;
-	const { closeDatabase } = await import('./db');
+	const { closeDatabase } = await import('$lib/server/db');
 	await closeDatabase();
 });

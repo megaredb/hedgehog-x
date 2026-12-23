@@ -11,8 +11,8 @@ import {
 	normalizeMirrors,
 	normalizeUploadSettings,
 	DEFAULT_UPLOAD_SETTINGS
-} from './site-settings';
-import { DEFAULT_SITE_MIRRORS } from '$lib/types/site';
+} from '$lib/server/site-settings';
+import { DEFAULT_SITE_MIRRORS } from '$lib/shared/types/site';
 
 describe('site settings normalization', () => {
 	it('normalizes media proxy settings and direct base URL', () => {

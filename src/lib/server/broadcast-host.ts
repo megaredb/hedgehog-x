@@ -8,9 +8,9 @@ import {
 	chapters,
 	volumes
 } from '$lib/server/db/schema';
-import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
-import { resolveBroadcastProgramOrder } from '$lib/broadcasts/program-reorder';
-import { getBroadcastIllustrations } from './broadcast-illustrations';
+import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast/playlist';
+import { resolveBroadcastProgramOrder } from '$lib/entities/broadcast/program-reorder';
+import { getBroadcastIllustrations } from '$lib/server/broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
 	normalizeBroadcastPlaybackRate,
@@ -19,13 +19,13 @@ import {
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type ChatSlowModeSeconds
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/domain';
 import {
 	closeOpenBroadcastSegment,
 	invalidateActiveBroadcastCache,
 	loadBroadcastState,
 	syncBroadcast
-} from './broadcast-state';
+} from '$lib/server/broadcast-state';
 
 export async function setBroadcastSlowMode(id: string, seconds: ChatSlowModeSeconds | number) {
 	const normalized = normalizeSlowModeSeconds(seconds);

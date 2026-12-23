@@ -2,19 +2,13 @@
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { adminTitle } from '$lib/constants/brand';
-	import adminStrings from '$lib/constants/strings-admin';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import MediaLibraryBrowser from '$lib/components/admin/media/MediaLibraryBrowser.svelte';
-	import R2OrphanCleanupCard from '$lib/components/admin/media/R2OrphanCleanupCard.svelte';
+	import { adminTitle } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import MediaLibraryBrowser from '$lib/features/admin/ui/media/MediaLibraryBrowser.svelte';
+	import R2OrphanCleanupCard from '$lib/features/admin/ui/media/R2OrphanCleanupCard.svelte';
 	import { CheckCircle2, ExternalLink, ImageOff, Trash2 } from '@lucide/svelte';
 
 	let { data } = $props();

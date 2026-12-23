@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { telegramUserIdFromClaims } from './telegram-id';
+import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
 
 test('extracts Telegram id from a numeric string claim', () => {
 	assert.equal(telegramUserIdFromClaims({ id: '1249750628' }), '1249750628');

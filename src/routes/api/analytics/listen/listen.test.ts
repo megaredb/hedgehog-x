@@ -85,7 +85,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 		const { userId, userTable } = await makeUser(suffix);
 		const ip = 'w8-ip-' + suffix;
 		const { POST } = await import('./+server');
-		const { formatDateKey } = await import('$lib/analytics/stats');
+		const { formatDateKey } = await import('$lib/entities/analytics/stats');
 		try {
 			const startedAt = new Date(Date.now() - 60_000);
 			const dateKey = formatDateKey(startedAt);
@@ -154,7 +154,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 		const { userId, userTable } = await makeUser(suffix);
 		const ip = 'w8-ip-' + suffix;
 		const { POST } = await import('./+server');
-		const { formatDateKey } = await import('$lib/analytics/stats');
+		const { formatDateKey } = await import('$lib/entities/analytics/stats');
 		const versionId = 'w8alt' + suffix;
 		const { audioVersions } = schema;
 		try {
@@ -215,7 +215,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 			const { userId, userTable } = await makeUser(suffix);
 			const ip = 'w8-ip-' + suffix;
 			const { POST } = await import('./+server');
-			const { formatDateKey } = await import('$lib/analytics/stats');
+			const { formatDateKey } = await import('$lib/entities/analytics/stats');
 			try {
 				const startedAt = new Date(Date.now() - 120_000);
 				const dateKey = formatDateKey(startedAt);
@@ -305,7 +305,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 			const { userId, userTable } = await makeUser(suffix);
 			const ip = 'w8-ip-' + suffix;
 			const { POST } = await import('./+server');
-			const { formatDateKey } = await import('$lib/analytics/stats');
+			const { formatDateKey } = await import('$lib/entities/analytics/stats');
 			try {
 				const startedAt = new Date(Date.now() - 60_000);
 				const dateKey = formatDateKey(startedAt);
@@ -351,7 +351,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 		const { userId, userTable } = await makeUser(suffix);
 		const ip = 'w8-ip-' + suffix;
 		const { POST } = await import('./+server');
-		const { formatDateKey } = await import('$lib/analytics/stats');
+		const { formatDateKey } = await import('$lib/entities/analytics/stats');
 		try {
 			const base = Date.now() - 300_000;
 			const dateKey = formatDateKey(new Date(base));
@@ -394,7 +394,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 		const { db, eq, schema, suffix, bookId, chapterId } = await makeFixture(600);
 		const ip = 'w8-guest-' + suffix;
 		const { POST } = await import('./+server');
-		const { formatDateKey } = await import('$lib/analytics/stats');
+		const { formatDateKey } = await import('$lib/entities/analytics/stats');
 		const { buildAnonymousQuotaKey } = await import('$lib/server/analytics/listen-quota');
 		try {
 			const now = Date.now();
@@ -452,7 +452,7 @@ describe('POST /api/analytics/listen trust boundaries (real route handler + Post
 			const { db, eq, schema, suffix, bookId, chapterId } = await makeFixture(600);
 			const ip = 'w8-guest-' + suffix;
 			const { POST } = await import('./+server');
-			const { formatDateKey } = await import('$lib/analytics/stats');
+			const { formatDateKey } = await import('$lib/entities/analytics/stats');
 			const { buildAnonymousQuotaKey } = await import('$lib/server/analytics/listen-quota');
 			try {
 				const startedAt = new Date(Date.now() - 60_000);

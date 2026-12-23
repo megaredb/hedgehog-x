@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTrustedRequest } from './request-origin';
+import { isTrustedRequest } from '$lib/server/request-origin';
 
 const url = new URL('https://example.com/api/user/sync');
 

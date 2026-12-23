@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db, closeDatabase } from '$lib/server/db';
 import { siteSettings } from '$lib/server/db/schema';
-import { createSettingsCache } from './settings-cache';
+import { createSettingsCache } from '$lib/server/settings-cache';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 const dbIt = (name: string, fn: () => Promise<void>) =>

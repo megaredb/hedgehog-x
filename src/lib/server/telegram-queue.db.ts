@@ -8,10 +8,10 @@ test(
 	{ skip: hasDatabase ? false : 'DATABASE_URL is not set' },
 	async () => {
 		const { claimTelegramDelivery, TELEGRAM_DELIVERY_LEASE_MS } =
-			await import('./telegram-notifications');
-		const { db } = await import('./db');
-		const { user } = await import('./db/auth.schema');
-		const { notifications, telegramDeliveries } = await import('./db/schema');
+			await import('$lib/server/telegram-notifications');
+		const { db } = await import('$lib/server/db');
+		const { user } = await import('$lib/server/db/auth.schema');
+		const { notifications, telegramDeliveries } = await import('$lib/server/db/schema');
 		const { eq } = await import('drizzle-orm');
 		const prefix = 'test-tg-' + Date.now();
 		const userId = prefix + '-user';
@@ -113,11 +113,11 @@ test(
 	'telegram queue: 429 backoff pauses all pending rows and a later tick sends them',
 	{ skip: hasDatabase ? false : 'DATABASE_URL is not set' },
 	async () => {
-		const { flushTelegramQueue } = await import('./telegram-notifications');
-		const { TelegramApiError } = await import('./telegram/api');
-		const { db } = await import('./db');
-		const { user } = await import('./db/auth.schema');
-		const { notifications, telegramDeliveries } = await import('./db/schema');
+		const { flushTelegramQueue } = await import('$lib/server/telegram-notifications');
+		const { TelegramApiError } = await import('$lib/server/telegram/api');
+		const { db } = await import('$lib/server/db');
+		const { user } = await import('$lib/server/db/auth.schema');
+		const { notifications, telegramDeliveries } = await import('$lib/server/db/schema');
 		const { eq, inArray } = await import('drizzle-orm');
 		const prefix = 'test-tg429-' + Date.now();
 		const userId = prefix + '-user';
@@ -222,6 +222,6 @@ test(
 
 after(async () => {
 	if (!hasDatabase) return;
-	const { closeDatabase } = await import('./db');
+	const { closeDatabase } = await import('$lib/server/db');
 	await closeDatabase();
 });

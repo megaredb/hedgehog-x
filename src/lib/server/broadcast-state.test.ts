@@ -4,12 +4,12 @@ import type {
 	BroadcastPlaylistItem,
 	BroadcastState,
 	BroadcastTimelineSegment
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/domain';
 import {
 	closeOpenBroadcastSegment,
 	resolveBroadcastSegmentClose,
 	type BroadcastExecutor
-} from './broadcast-state';
+} from '$lib/server/broadcast-state';
 
 const startedAt = new Date('2026-01-01T10:00:00Z');
 

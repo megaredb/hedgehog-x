@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { db } from '$lib/server/db';
 import { books, volumes } from '$lib/server/db/schema';

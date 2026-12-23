@@ -1,8 +1,8 @@
 import { error, json } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { createRateLimiter } from '$lib/server/rate-limit';
-import { parseDriveFolderReference } from '$lib/drive/urls';
+import { parseDriveFolderReference } from '$lib/entities/drive/urls';
 import { fetchDriveFolderListing } from '$lib/server/drive/listing';
 import type { RequestHandler } from './$types';
 

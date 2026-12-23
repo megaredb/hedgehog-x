@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { buildTonProofDigest, verifyTonProofSignature } from './ton-proof';
+import { buildTonProofDigest, verifyTonProofSignature } from '$lib/server/ton-proof';
 
 function keypair(): { privateKey: KeyObject; publicKey: Buffer } {
 	const { privateKey, publicKey } = generateKeyPairSync('ed25519');

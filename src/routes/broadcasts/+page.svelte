@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
 	import { Lock, Plus, Radio, Search, X } from '@lucide/svelte';
-	import BroadcastCard from '$lib/components/broadcasts/BroadcastCard.svelte';
-	import { normalizeBroadcastSearch } from '$lib/broadcasts/list';
-	import { pluralRu } from '$lib/utils/plural';
+	import BroadcastCard from '$lib/features/broadcasts/ui/BroadcastCard.svelte';
+	import { normalizeBroadcastSearch } from '$lib/entities/broadcast';
+	import { pluralRu } from '$lib/shared/lib/utils';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

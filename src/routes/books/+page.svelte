@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
+	import { pageTitle } from '$lib/shared/constants';
 	import type { PageData } from './$types';
 	import { resolve } from '$app/paths';
 	import { BookOpen, Layers } from '@lucide/svelte';
-	import AdSlot from '$lib/components/ads/AdSlot.svelte';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import { strings } from '$lib/constants/strings';
-	import { pluralRu } from '$lib/utils/plural';
+	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import { BlurhashImage } from '$lib/shared/ui/common';
+	import { resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { strings } from '$lib/shared/constants';
+	import { pluralRu } from '$lib/shared/lib/utils';
 
 	let { data }: { data: PageData } = $props();
 </script>

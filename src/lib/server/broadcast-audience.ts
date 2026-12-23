@@ -2,10 +2,10 @@ import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastListeners, broadcastViews } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { resolveUserAvatarSrc } from '$lib/user-avatar';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
-import { getBroadcastSubscriptionFlags, hasBroadcastAccess } from './broadcast-access';
-import { setBoundedCache } from './broadcast-cache';
+import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
+import { getBroadcastSubscriptionFlags, hasBroadcastAccess } from '$lib/server/broadcast-access';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
 
 function mapParticipantRow(
 	row: {

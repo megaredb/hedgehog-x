@@ -4,7 +4,7 @@ import {
 	getSubscriptionSummaries,
 	getSubscriptionSummary
 } from '$lib/server/subscriptions/entitlement';
-import { setBoundedCache } from './broadcast-cache';
+import { setBoundedCache } from '$lib/server/broadcast-cache';
 
 const MAX_SUBSCRIPTION_CACHE = 2000;
 const subscriptionCache = new Map<string, { active: boolean; expiresAt: number }>();

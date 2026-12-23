@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
-	import { adminTitle } from '$lib/constants/brand';
-	import adminStrings from '$lib/constants/strings-admin';
+	import { adminTitle } from '$lib/shared/constants';
+	import { adminStrings } from '$lib/shared/constants';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as currentPage } from '$app/state';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import {
 		Bell,
 		ListFilter,
@@ -19,29 +19,23 @@
 		Wallet,
 		X
 	} from '@lucide/svelte';
-	import {
-		Card,
-		CardContent,
-		CardDescription,
-		CardHeader,
-		CardTitle
-	} from '$lib/components/ui/card';
-	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { PaginationBar, buildPaginationHref } from '$lib/components/ui/pagination';
+	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { Button } from '$lib/shared/ui/button';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
 	import {
 		NOTIFICATION_KINDS,
 		notificationKindLabel,
 		type NotificationKind
-	} from '$lib/notifications/kinds';
+	} from '$lib/entities/notification';
 	import {
 		NOTIFICATION_AUDIENCES,
 		notificationAudienceLabel,
 		type NotificationAudience
-	} from '$lib/notifications/audiences';
-	import { formatLocalDateTime } from '$lib/utils/time';
+	} from '$lib/entities/notification';
+	import { formatLocalDateTime } from '$lib/shared/lib/utils';
 	import type { NotificationCampaignSort } from '$lib/server/notifications';
 	import type { PageData } from './$types';
 

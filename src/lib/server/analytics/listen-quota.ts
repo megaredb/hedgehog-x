@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { anonymousListenQuotas, listeningDailyCredits } from '$lib/server/db/schema';
-import { planListenCredit } from '$lib/analytics/listen-credit';
+import { planListenCredit } from '$lib/entities/analytics/listen-credit';
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

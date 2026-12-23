@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAdminRole, requireAdmin, requireFullAdmin } from './admin';
+import { isAdminRole, requireAdmin, requireFullAdmin } from '$lib/server/admin';
 
 function localsWithRole(role: 'user' | 'admin' | 'author') {
 	return { user: { id: 'u1', role } } as unknown as App.Locals;

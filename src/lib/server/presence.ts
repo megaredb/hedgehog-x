@@ -4,9 +4,9 @@ import {
 	type PresenceSummary,
 	type PresenceTrack,
 	type PresenceUserState
-} from '$lib/presence';
-import { db } from './db';
-import { presenceEntries } from './db/schema';
+} from '$lib/shared/lib/presence';
+import { db } from '$lib/server/db';
+import { presenceEntries } from '$lib/server/db/schema';
 import {
 	collectRegisteredPresence,
 	normalizePresenceClientId,
@@ -16,7 +16,7 @@ import {
 	presenceKeyOf,
 	summarizePresenceEntries,
 	type PresenceSnapshotEntry
-} from './presence-core';
+} from '$lib/server/presence-core';
 
 export interface PresenceTouchInput {
 	userId?: string | null;

@@ -1,29 +1,29 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
+	import { pageTitle } from '$lib/shared/constants';
 	/* eslint-disable svelte/no-navigation-without-resolve */
-	import { useDownloads } from '$lib/client/downloads/downloadManager.svelte';
-	import { db } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import { useDownloads } from '$lib/features/downloads';
+	import { db } from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { Button } from '$lib/shared/ui/button';
 	import { Trash2, XCircle, HardDriveDownload, Radio, BookOpen } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
-	import * as Accordion from '$lib/components/ui/accordion';
-	import DownloadVolumeGroup from '$lib/components/downloads/DownloadVolumeGroup.svelte';
-	import DownloadChapterRow from '$lib/components/downloads/DownloadChapterRow.svelte';
-	import { Empty } from '$lib/components/ui/empty';
-	import { PaginationBar } from '$lib/components/ui/pagination';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
-	import BroadcastReplayOfflinePanel from '$lib/components/broadcasts/BroadcastReplayOfflinePanel.svelte';
+	import * as Accordion from '$lib/shared/ui/accordion';
+	import DownloadVolumeGroup from '$lib/features/downloads/ui/DownloadVolumeGroup.svelte';
+	import DownloadChapterRow from '$lib/features/downloads/ui/DownloadChapterRow.svelte';
+	import { Empty } from '$lib/shared/ui/empty';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
 	import {
 		cacheBroadcastReplayPageForOffline,
 		fetchBroadcastReplaySnapshot
-	} from '$lib/client/downloads/broadcastReplayService';
-	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
+	} from '$lib/features/downloads';
+	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { formatBytes, formatVolumeLabel } from '$lib/utils/format';
-	import { strings } from '$lib/constants/strings';
-	import type { OfflineDownload } from '$lib/client/db';
+	import { formatBytes, formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { strings } from '$lib/shared/constants';
+	import type { OfflineDownload } from '$lib/features/offline-db';
 
 	let { data } = $props();
 	const manager = useDownloads();

@@ -2,7 +2,7 @@
 /**
  * Reports leaf keys of the UI string dictionaries that no production source
  * references (COPY-42). Run directly (`node scripts/check-unused-strings.mjs`)
- * or through `src/lib/constants/strings-unused.test.ts`.
+ * or through `src/lib/shared/constants/strings-unused.test.ts`.
  *
  * Usage is resolved over TypeScript ASTs (not plain substring search), so
  * comments, types and namespace aliases are handled. Any dynamic lookup
@@ -17,10 +17,10 @@ import ts from 'typescript';
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const DICTIONARIES = [
-	{ rootName: 'strings', file: 'src/lib/constants/strings.ts', exportName: 'strings' },
+	{ rootName: 'strings', file: 'src/lib/shared/constants/strings.ts', exportName: 'strings' },
 	{
 		rootName: 'adminStrings',
-		file: 'src/lib/constants/strings-admin.ts',
+		file: 'src/lib/shared/constants/strings-admin.ts',
 		exportName: 'adminStrings'
 	}
 ];
@@ -149,6 +149,8 @@ export function analyzeUnusedStrings(rootDir = DEFAULT_ROOT) {
 		const clean = specifier.replace(/\.js$/, '');
 		if (/constants\/strings-admin$/.test(clean)) return 'adminStrings';
 		if (/constants\/strings$/.test(clean)) return 'strings';
+		// Public slice barrel: the dictionary is selected by the named import.
+		if (/constants$/.test(clean)) return 'barrel';
 		if (clean === './strings-admin' || clean === '../strings-admin') return 'adminStrings';
 		if (clean === './strings' || clean === '../strings') {
 			return /constants$/.test(fileDir)
@@ -174,6 +176,17 @@ export function analyzeUnusedStrings(rootDir = DEFAULT_ROOT) {
 			if (!rootName) return;
 			const clause = node.importClause;
 			if (!clause) return;
+			if (rootName === 'barrel') {
+				const bindings = clause.namedBindings;
+				if (bindings && ts.isNamedImports(bindings)) {
+					for (const spec of bindings.elements) {
+						const imported = spec.propertyName ? spec.propertyName.text : spec.name.text;
+						if (imported === 'strings' || imported === 'adminStrings')
+							roots.set(spec.name.text, imported);
+					}
+				}
+				return;
+			}
 			if (clause.name) roots.set(clause.name.text, rootName);
 			const bindings = clause.namedBindings;
 			if (!bindings) return;

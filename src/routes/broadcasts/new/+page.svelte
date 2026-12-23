@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { ArrowLeft, Radio } from '@lucide/svelte';
-	import BroadcastForm from '$lib/components/broadcasts/BroadcastForm.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import BroadcastForm from '$lib/features/broadcasts/ui/BroadcastForm.svelte';
+	import { Button } from '$lib/shared/ui/button';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

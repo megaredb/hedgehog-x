@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { isAdminRole } from '$lib/server/admin';
-import { canUserSubmitTimecodes } from '$lib/moments/access';
+import { canUserSubmitTimecodes } from '$lib/entities/moment/access';
 import {
 	cookieDomainAppliesToHost,
 	normalizeCookieDomain,
@@ -15,7 +15,7 @@ import {
 	configureMediaProxy,
 	configureMirrors,
 	setServerMirrorHostnameResolver
-} from '$lib/utils/mirror';
+} from '$lib/shared/lib/utils/mirror';
 import { getRequestEvent } from '$app/server';
 import type { LayoutServerLoad } from './$types';
 

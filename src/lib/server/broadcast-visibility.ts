@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { broadcastKind, canReplay, type BroadcastState } from '$lib/broadcasts/domain';
+import { broadcastKind, canReplay, type BroadcastState } from '$lib/entities/broadcast/domain';
 import { isAdminRole } from '$lib/server/admin';
 
 /**

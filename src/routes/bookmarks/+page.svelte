@@ -1,40 +1,37 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import ShareIcon from '$lib/components/share/ShareIcon.svelte';
-	import { pageTitle } from '$lib/constants/brand';
+	import ShareIcon from '$lib/features/share/ui/ShareIcon.svelte';
+	import { pageTitle } from '$lib/shared/constants';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { db } from '$lib/client/db';
-	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
+	import { db } from '$lib/features/offline-db';
+	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
 	import {
 		bookmarkCoverAlt,
 		deleteBookmarkWithClip,
 		formatBookmarkDate,
 		saveBookmarkEdit
-	} from '$lib/client/bookmarks';
-	import { enrichChapterEntries, type EnrichedBookmark } from '$lib/client/bookmarksEnrichment';
-	import {
-		SharedClipsController,
-		type BookmarkClipTarget
-	} from '$lib/client/services/clipService.svelte';
-	import { useSession } from '$lib/client/session.svelte';
-	import { playChapter } from '$lib/client/services/playChapter';
-	import { Button } from '$lib/components/ui/button';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	} from '$lib/features/client';
+	import { enrichChapterEntries, type EnrichedBookmark } from '$lib/features/client';
+	import { SharedClipsController, type BookmarkClipTarget } from '$lib/features/services';
+	import { useSession } from '$lib/features/client';
+	import { playChapter } from '$lib/features/services';
+	import { Button } from '$lib/shared/ui/button';
+	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import BookmarkEditorModal, {
 		type BookmarkEditorTarget,
 		type BookmarkSavePayload
-	} from '$lib/components/bookmarks/BookmarkEditorModal.svelte';
-	import BookmarkRow from '$lib/components/bookmarks/BookmarkRow.svelte';
-	import BookmarkSubtitle from '$lib/components/bookmarks/BookmarkSubtitle.svelte';
-	import VersionBadge from '$lib/components/bookmarks/VersionBadge.svelte';
-	import { PaginationBar } from '$lib/components/ui/pagination';
-	import { strings } from '$lib/constants/strings';
+	} from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
+	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
+	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
+	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { strings } from '$lib/shared/constants';
 	import {
 		Bookmark,
 		Check,
@@ -51,7 +48,7 @@
 		Search,
 		X
 	} from '@lucide/svelte';
-	import { formatDuration } from '$lib/utils/time';
+	import { formatDuration } from '$lib/shared/lib/utils';
 
 	const bookmarksQuery = useDexie(
 		async () => {

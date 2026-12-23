@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import SupportBlock from '$lib/components/support/SupportBlock.svelte';
+	import { pageTitle } from '$lib/shared/constants';
+	import SupportBlock from '$lib/features/support/ui/SupportBlock.svelte';
 
 	let { data } = $props();
 </script>

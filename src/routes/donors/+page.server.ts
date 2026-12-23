@@ -6,7 +6,7 @@ import { isAdminRole } from '$lib/server/admin';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import { getDonorLeaderboard } from '$lib/server/subscriptions/reports';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import type { DonorPeriod } from '$lib/donors/leaderboard';
+import type { DonorPeriod } from '$lib/entities/donor/leaderboard';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

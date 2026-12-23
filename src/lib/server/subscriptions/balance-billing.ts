@@ -6,7 +6,7 @@ import {
 	subscriptionSources,
 	subscriptions
 } from '$lib/server/db/schema';
-import { getSubscriptionPricePerDay } from './pricing';
+import { getSubscriptionPricePerDay } from '$lib/server/subscriptions/pricing';
 
 const DAY_MS = 86_400_000;
 

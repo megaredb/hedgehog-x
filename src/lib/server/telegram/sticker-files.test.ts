@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { MAX_TGS_DECOMPRESSED_BYTES, validateTelegramStickerPayload } from './sticker-files';
+import {
+	MAX_TGS_DECOMPRESSED_BYTES,
+	validateTelegramStickerPayload
+} from '$lib/server/telegram/sticker-files';
 
 test('validateTelegramStickerPayload accepts gzipped Lottie JSON for TGS', () => {
 	const payload = gzipSync(Buffer.from(JSON.stringify({ v: '5.5.0', layers: [] })));

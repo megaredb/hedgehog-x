@@ -13,8 +13,8 @@ test(
 			presenceEntryCount,
 			resetPresence,
 			touchPresence
-		} = await import('./presence');
-		const { PRESENCE_TTL_MS } = await import('$lib/presence');
+		} = await import('$lib/server/presence');
+		const { PRESENCE_TTL_MS } = await import('$lib/shared/lib/presence');
 		const now = Date.now();
 		try {
 			await resetPresence();
@@ -66,6 +66,6 @@ test(
 
 after(async () => {
 	if (!hasDatabase) return;
-	const { closeDatabase } = await import('./db');
+	const { closeDatabase } = await import('$lib/server/db');
 	await closeDatabase();
 });

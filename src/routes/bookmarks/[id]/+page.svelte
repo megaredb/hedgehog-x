@@ -1,22 +1,22 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { onDestroy } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
-	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
-	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
-	import ClipViews from '$lib/components/bookmarks/ClipViews.svelte';
-	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/clips/domain';
-	import { formatDuration } from '$lib/utils/time';
-	import { formatVolumeLabel } from '$lib/utils/format';
-	import { buildShareUrl } from '$lib/components/share/share.js';
-	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import { audioStore } from '$lib/audio-store.svelte';
-	import { trackEvent } from '$lib/client/analytics';
+	import { Button } from '$lib/shared/ui/button';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { BlurhashImage } from '$lib/shared/ui/common';
+	import ClipViews from '$lib/features/bookmarks/ui/ClipViews.svelte';
+	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/entities/clip';
+	import { formatDuration } from '$lib/shared/lib/utils';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { buildShareUrl } from '$lib/shared/lib/share.js';
+	import { resolveMediaUrl } from '$lib/shared/lib/utils';
+	import { audioStore } from '$lib/features/audio-player';
+	import { trackEvent } from '$lib/features/client';
 	import {
 		BookOpen,
 		Bookmark as BookmarkIcon,
@@ -30,7 +30,7 @@
 		Quote,
 		RotateCcw
 	} from '@lucide/svelte';
-	import { syncService } from '$lib/client/services/syncService';
+	import { syncService } from '$lib/features/services';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

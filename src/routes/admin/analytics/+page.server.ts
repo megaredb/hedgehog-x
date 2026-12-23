@@ -12,10 +12,10 @@ import {
 } from '$lib/server/db/schema';
 import { user as userTable } from '$lib/server/db/auth.schema';
 import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
-import { formatListeningDuration, padDailyBreakdown } from '$lib/analytics/stats';
-import { decimalHours } from '$lib/utils/format';
+import { formatListeningDuration, padDailyBreakdown } from '$lib/entities/analytics/stats';
+import { decimalHours } from '$lib/shared/lib/utils/format';
 import { getRevenueSummary } from '$lib/server/subscriptions/reports';
-import { resolveUmamiHosts } from '$lib/utils/umami';
+import { resolveUmamiHosts } from '$lib/shared/lib/utils/umami';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, request, url }) => {

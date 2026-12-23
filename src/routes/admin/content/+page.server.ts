@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { formText as text } from '$lib/shared/form';
+import { formText as text } from '$lib/shared/lib/form';
 import { isUniqueViolation } from '$lib/server/db/errors';
 import {
 	DEFAULT_UPLOAD_SETTINGS,
@@ -25,7 +25,7 @@ import {
 	volumes
 } from '$lib/server/db/schema';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, max, or, sql } from 'drizzle-orm';
-import { clampPage } from '$lib/utils/pagination';
+import { clampPage } from '$lib/shared/lib/utils/pagination';
 import { requireAdmin } from '$lib/server/admin';
 import { notifyNewChapters, notifyNewChaptersInVolume } from '$lib/server/notifications';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
@@ -36,12 +36,12 @@ import {
 } from '$lib/server/storage/media-catalog';
 import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
 import { fail, type Actions } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { randomUUID } from 'node:crypto';
-import { slugify } from '$lib/utils/slugify';
-import { collectUniqueMediaUrls } from '$lib/admin/content-helpers';
-import { isValidContentStatus, isValidThemeColor } from '$lib/utils/validation';
-import { normalizeVersionId } from '$lib/audio-version';
+import { slugify } from '$lib/shared/lib/utils/slugify';
+import { collectUniqueMediaUrls } from '$lib/shared/lib/admin-content-helpers';
+import { isValidContentStatus, isValidThemeColor } from '$lib/shared/lib/utils/validation';
+import { normalizeVersionId } from '$lib/entities/audio/audio-version';
 import type { PageServerLoad } from './$types';
 
 const log = createLogger('AdminContent');
@@ -56,7 +56,7 @@ import type {
 	AdminVolume,
 	ContentIntent,
 	ContentTab
-} from '$lib/components/admin/content/types';
+} from '$lib/features/admin/ui/content/types';
 
 const VERSION_ID_PATTERN = /^[a-z0-9_-]{1,64}$/i;
 const BOOK_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;

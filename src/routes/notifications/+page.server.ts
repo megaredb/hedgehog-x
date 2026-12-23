@@ -4,7 +4,7 @@ import {
 	isNotificationCategory,
 	type ImportantNotificationKind,
 	type NotificationCategory
-} from '$lib/notifications/kinds';
+} from '$lib/entities/notification/kinds';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

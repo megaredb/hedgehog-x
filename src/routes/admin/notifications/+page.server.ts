@@ -1,5 +1,5 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { formText as text } from '$lib/shared/form';
+import { formText as text } from '$lib/shared/lib/form';
 import { requireFullAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
 import {
@@ -18,9 +18,9 @@ import {
 import {
 	IMPORTANT_NOTIFICATION_EXAMPLES,
 	getImportantNotificationExample
-} from '$lib/notifications/examples';
-import { isImportantNotificationKind, isNotificationKind } from '$lib/notifications/kinds';
-import { isNotificationAudience } from '$lib/notifications/audiences';
+} from '$lib/entities/notification/examples';
+import { isImportantNotificationKind, isNotificationKind } from '$lib/entities/notification/kinds';
+import { isNotificationAudience } from '$lib/entities/notification/audiences';
 import {
 	loadTelegramButtonSettings,
 	saveTelegramButtonSettings

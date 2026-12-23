@@ -18,11 +18,11 @@ import {
 	serial
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
-import { user } from './auth.schema';
-import type { SitePageData, SiteSocialLink } from '$lib/types/site';
-import type { LastPlayerState } from '$lib/settings/preferences';
-import type { TelegramInlineKeyboard } from '$lib/notifications/telegram-buttons';
-import type { DriveImportJobItem } from '../drive/job-types';
+import { user } from '$lib/server/db/auth.schema';
+import type { SitePageData, SiteSocialLink } from '$lib/shared/types';
+import type { LastPlayerState } from '$lib/shared/settings';
+import type { TelegramInlineKeyboard } from '$lib/entities/notification/telegram-buttons';
+import type { DriveImportJobItem } from '$lib/server/drive/job-types';
 
 export const books = pgTable(
 	'books',
@@ -1571,4 +1571,4 @@ export const momentSubmissions = pgTable(
 	]
 );
 
-export * from './auth.schema';
+export * from '$lib/server/db/auth.schema';

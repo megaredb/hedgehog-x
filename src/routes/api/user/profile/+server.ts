@@ -5,7 +5,7 @@ import { user } from '$lib/server/db/auth.schema';
 import { StorageValidationError, deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
 import { maybeDeleteUnusedAvatar } from '$lib/server/storage/r2-orphans';
 import { loadUploadSettings } from '$lib/server/site-settings';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 

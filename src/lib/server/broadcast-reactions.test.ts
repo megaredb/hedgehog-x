@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS } from '$lib/chat/domain';
-import { allowReactionMutation, resolveReactionToggle } from './broadcast-reactions';
+import { CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS } from '$lib/entities/chat/domain';
+import { allowReactionMutation, resolveReactionToggle } from '$lib/server/broadcast-reactions';
 
 describe('broadcast chat reactions', () => {
 	it('toggles one reaction per user/message idempotently', () => {

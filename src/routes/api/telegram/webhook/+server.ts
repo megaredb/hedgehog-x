@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { subscriptionConfig } from '$lib/server/subscriptions/config';
 import { handleTelegramChatMemberUpdate } from '$lib/server/subscriptions/sources';
 

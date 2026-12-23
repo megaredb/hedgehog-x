@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private';
-import { DEFAULT_BOOSTY_URL } from '$lib/types/site';
+import { DEFAULT_BOOSTY_URL } from '$lib/shared/types';
 
 function trim(value: string | undefined): string {
 	return value?.trim() ?? '';

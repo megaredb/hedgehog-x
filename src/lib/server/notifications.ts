@@ -12,7 +12,7 @@ import {
 	sql,
 	type SQL
 } from 'drizzle-orm';
-import { db } from './db';
+import { db } from '$lib/server/db';
 import {
 	books,
 	chapters,
@@ -21,7 +21,7 @@ import {
 	user,
 	userPreferences,
 	volumes
-} from './db/schema';
+} from '$lib/server/db/schema';
 import {
 	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
@@ -32,21 +32,24 @@ import {
 	type ImportantNotificationKind,
 	type NotificationCategory,
 	type NotificationKind
-} from '$lib/notifications/kinds';
-import { getImportantNotificationExample } from '$lib/notifications/examples';
-import { stripChapterNumberPrefix } from '$lib/utils/chapter-title';
-import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
+} from '$lib/entities/notification/kinds';
+import { getImportantNotificationExample } from '$lib/entities/notification/examples';
+import { stripChapterNumberPrefix } from '$lib/shared/lib/utils/chapter-title';
+import {
+	isNotificationAudience,
+	type NotificationAudience
+} from '$lib/entities/notification/audiences';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import { dispatchPushNotifications } from './push';
+import { dispatchPushNotifications } from '$lib/server/push';
 import {
 	enqueueTelegramNotifications,
 	scheduleTelegramMessageDeletions,
 	type TelegramMessageDeletionTarget,
 	type TelegramNotificationInput
-} from './telegram-notifications';
-import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
-import { createLogger } from '$lib/logger';
-import type { NotificationPreferences, UserNotification } from '$lib/types/notifications';
+} from '$lib/server/telegram-notifications';
+import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils/time';
+import { createLogger } from '$lib/shared/lib/logger';
+import type { NotificationPreferences, UserNotification } from '$lib/shared/types';
 
 const log = createLogger('Notifications');
 
@@ -55,7 +58,7 @@ export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export type NotificationFilter = 'all' | 'unread' | 'read';
 
-export type { UserNotification } from '$lib/types/notifications';
+export type { UserNotification } from '$lib/shared/types';
 
 /** @deprecated use UserNotification */
 export type ChapterNotification = UserNotification;
@@ -114,7 +117,7 @@ export interface NotificationExampleResult {
 	chapterTitle?: string;
 }
 
-export type { NotificationPreferences } from '$lib/types/notifications';
+export type { NotificationPreferences } from '$lib/shared/types';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,

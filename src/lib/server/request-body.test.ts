@@ -12,7 +12,7 @@ import {
 	readBoundedText,
 	requestBodyLimitForPath,
 	requestWithBody
-} from './request-body';
+} from '$lib/server/request-body';
 
 /** POST request with a streaming body and no Content-Length header. */
 function streamedRequest(

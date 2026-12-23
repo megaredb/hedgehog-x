@@ -18,15 +18,15 @@ import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-setti
 import { deleteFromStorage } from '$lib/server/storage/r2';
 import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
-import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
-import { parseBroadcastStartDateTime } from '$lib/utils/time';
+import { validateBroadcastScheduledStart } from '$lib/entities/broadcast/domain';
+import { parseBroadcastStartDateTime } from '$lib/shared/lib/utils/time';
 import { notifyBroadcastCancelled, notifyBroadcastRescheduled } from '$lib/server/notifications';
 import {
 	getBroadcastItemsView,
 	normalizeBroadcastSearch,
 	broadcastSearchPattern,
 	resolveBroadcastItem
-} from '$lib/broadcasts/list';
+} from '$lib/entities/broadcast/list';
 import {
 	broadcastItemSnapshotsSql,
 	broadcastListKindState,
@@ -43,8 +43,8 @@ import {
 } from '$lib/server/broadcasts';
 import { loadAdminBroadcastLibrary, loadBroadcastItemSnapshot } from '$lib/server/broadcast-admin';
 import { syncDueBroadcasts } from '$lib/server/broadcast-sync';
-import { clampPage, pageCount } from '$lib/utils/pagination';
-import { formBool as bool, formText as text } from '$lib/shared/form';
+import { clampPage, pageCount } from '$lib/shared/lib/utils/pagination';
+import { formBool as bool, formText as text } from '$lib/shared/lib/form';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE_SIZE = 25;

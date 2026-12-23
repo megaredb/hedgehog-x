@@ -1,18 +1,18 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/constants/brand';
-	import { strings } from '$lib/constants/strings';
+	import { pageTitle } from '$lib/shared/constants';
+	import { strings } from '$lib/shared/constants';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
-	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
-	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import DiscordIcon from '$lib/components/ui/brand-icons/DiscordIcon.svelte';
-	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
-	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
-	import BalanceBillingTrigger from '$lib/components/subscription/BalanceBillingTrigger.svelte';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { ListFilterBar } from '$lib/shared/ui/common';
+	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { DiscordIcon } from '$lib/shared/ui/brand-icons';
+	import { CryptoIcon } from '$lib/shared/ui/common';
+	import { TelegramIcon } from '$lib/shared/ui/brand-icons';
+	import BalanceBillingTrigger from '$lib/features/subscription/ui/BalanceBillingTrigger.svelte';
 	import {
 		ArrowUpRight,
 		Bell,
@@ -28,8 +28,8 @@
 		RefreshCw,
 		ShieldCheck
 	} from '@lucide/svelte';
-	import { pluralDays } from '$lib/subscriptions/domain';
-	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/utils/time';
+	import { pluralDays } from '$lib/entities/subscription';
+	import { formatMoscowDateLong, formatMoscowDateTime } from '$lib/shared/lib/utils';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

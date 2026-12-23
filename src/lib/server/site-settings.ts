@@ -1,5 +1,5 @@
-import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/types/site';
-import { createSettingsCache } from './settings-cache';
+import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/shared/types';
+import { createSettingsCache } from '$lib/server/settings-cache';
 
 export interface MediaSettings {
 	mediaProxyEnabled: boolean;
