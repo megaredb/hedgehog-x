@@ -22,7 +22,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		user: locals.user,
 		isAdmin,
-		isFullAdmin: locals.user.role === 'admin',
+		isFullAdmin: isAdmin,
 		pendingMomentsCount,
 		r2Configured: Boolean(getS3Client())
 	};

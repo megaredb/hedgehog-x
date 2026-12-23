@@ -4,7 +4,7 @@ import { db } from '$lib/server/db';
 import { sitePages, translators } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import type { SiteSocialLink } from '$lib/types/site';
-import { requireAdmin } from '$lib/server/admin';
+import { isAdminRole, requireAdmin } from '$lib/server/admin';
 import {
 	loadFeatureSettings,
 	normalizeDonorsLimit,
@@ -35,7 +35,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		translators: translatorRows,
 		featureSettings,
 		adSettings,
-		isFullAdmin: locals.user?.role === 'admin'
+		isFullAdmin: isAdminRole(locals.user?.role)
 	};
 };
 

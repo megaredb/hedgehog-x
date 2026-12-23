@@ -426,7 +426,7 @@
 		}
 		offlinePages.forceStart(
 			Boolean(page.data.userId),
-			page.data.userRole === 'admin',
+			page.data.userRole === 'admin' || page.data.userRole === 'author',
 			(page.data.userId as string | null | undefined) ?? null
 		);
 	}
@@ -439,7 +439,7 @@
 			pendingManualWarm = false;
 			offlinePages.forceStart(
 				Boolean(page.data.userId),
-				page.data.userRole === 'admin',
+				page.data.userRole === 'admin' || page.data.userRole === 'author',
 				(page.data.userId as string | null | undefined) ?? null
 			);
 		} else {

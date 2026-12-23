@@ -3,7 +3,7 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { appErrorLogs } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { requireAdmin } from '$lib/server/admin';
+import { isAdminRole, requireAdmin } from '$lib/server/admin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { PageServerLoad } from './$types';
@@ -12,7 +12,7 @@ const UNAVAILABLE_PREVIEW_LIMIT = 20;
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const admin = requireAdmin(locals);
-	const fullAdmin = admin.role === 'admin';
+	const fullAdmin = isAdminRole(admin.role);
 
 	const mediaOpenWhere = and(isNull(appErrorLogs.resolvedAt), eq(appErrorLogs.source, 'media'));
 

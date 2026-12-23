@@ -638,15 +638,14 @@ user/account/session → cookie → `locals` → `useSession` cache. `from`
 ### 7.3. Роли
 
 - `user` — обычный.
-- `admin` — полный доступ, включая роли/автора/цену.
-- `author` — доступ к контенту/аналитике/сайту/медиа/трансляциям через
-  `isAdminRole`/`requireAdmin`; без `/admin/users`, `/admin/subscriptions`
-  и `/admin/notifications` (доступы, финансы, блокировки, рассылки) и без
-  `setRole`/`setAuthor`; `includeInStats=false`, его статистика исключается из
+- `admin` — полный доступ.
+- `author` — те же права, что у admin, включая `/admin/users`,
+  `/admin/subscriptions`, `/admin/notifications`, роли/автора, финансы, блокировки,
+  рассылки и R2; `includeInStats=false`, его статистика исключается из
   админ-аналитики.
 - `/admin` layout: нет user → 303 `/auth?from=/admin`; не admin/author → 403
   (кроме dev `/admin` для self-promote).
-- `requireAdmin` — admin/author; `requireFullAdmin` — только admin.
+- `requireAdmin` и `requireFullAdmin` — admin/author.
 
 ### 7.4. Аккаунты
 

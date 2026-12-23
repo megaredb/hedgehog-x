@@ -54,10 +54,11 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
 9. **Токен.** `session.token` не хранить в localStorage.
-10. **Роли.** `user|admin|author`; `requireAdmin` = admin/author,
-    `requireFullAdmin` = admin. Управление ролями/автором, пользователями,
-    подписками, финансами, блокировками и массовыми рассылками — только full admin;
-    последнего админа снять нельзя.
+10. **Роли.** `user|admin|author`; `requireAdmin` и `requireFullAdmin` = admin/author.
+    На проекте один author, его права полностью совпадают с admin: контент, сайт,
+    пользователи, подписки, финансы, блокировки, рассылки, роли/автор, R2 и метрики.
+    Не вводить ограничений только для admin; последнего администратора снять нельзя;
+    статистика author по-прежнему исключается из админ-аналитики.
 11. **Подписка.** Не гейтить книги; она нужна для трансляций/чата/сообщества.
     `hasBroadcastAccess` = admin/author, active subscription или
     `featureSettings.broadcastViewAll`. Не отключать проверку `blocked`/сессий.

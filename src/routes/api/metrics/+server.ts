@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from './$types';
 import { renderPrometheus } from '$lib/server/metrics';
+import { isAdminRole } from '$lib/server/admin';
 
 const startedAt = Date.now();
 
@@ -12,13 +13,13 @@ function matchesBearerToken(headerValue: string | null, expectedToken: string): 
 }
 
 /**
- * Minimal internal metrics endpoint. Full admin session or METRICS_TOKEN is required;
+ * Minimal internal metrics endpoint. Admin/author session or METRICS_TOKEN is required;
  * no user content or identifiers are exposed.
  */
 export const GET: RequestHandler = async ({ locals, request }) => {
 	const token = process.env.METRICS_TOKEN;
 	const authorized =
-		locals.user?.role === 'admin' ||
+		isAdminRole(locals.user?.role) ||
 		(!!token && matchesBearerToken(request.headers.get('authorization'), token));
 	if (!authorized) return new Response('Forbidden', { status: 403 });
 

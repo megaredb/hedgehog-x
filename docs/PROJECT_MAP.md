@@ -237,7 +237,7 @@ read-only, удалённые не восстанавливаются. Live-мо
 | `src/lib/server/bookmark-id.ts`     | Проверка и безопасная перегенерация конфликтующих ID закладок при синхронизации                                                                              |
 | `src/lib/server/robots.ts`          | Генерация `/robots.txt` с учётом `DISALLOW_INDEXING`                                                                                                         |
 | `src/lib/server/error-logs.ts`      | Дедуплицированная запись серверных и клиентских ошибок в `app_error_logs` (`error-log-utils.ts` для чистых правил)                                           |
-| `src/lib/server/admin.ts`           | `isAdminRole` (admin/author), `requireAdmin`, `requireFullAdmin`                                                                                             |
+| `src/lib/server/admin.ts`           | `isAdminRole`; `requireAdmin` и `requireFullAdmin` — admin/author (права author равны admin)                                                                 |
 | `db/index.ts`                       | postgres-js + Drizzle, shutdown                                                                                                                              |
 | `db/schema.ts`                      | 37 доменных таблиц + relations                                                                                                                               |
 | `db/auth.schema.ts`                 | 4 auth-таблицы; роль, `includeInStats`                                                                                                                       |
@@ -649,10 +649,9 @@ route `/robots.txt`).
     и `X-Robots-Tag` (при `DISALLOW_INDEXING=true`); CSRF — `Origin`/`Sec-Fetch-Site`
     в hooks, токенов нет.
 11. R2-удаление — только в admin/content и admin/broadcasts.
-12. `role=author` — доступ к контенту/аналитике/сайту/медиа/трансляциям, но не к
-    /admin/users, /admin/subscriptions, /admin/notifications, ролям/автору,
-    финансам, блокировкам и массовым рассылкам; его статистика исключается из
-    админ-аналитики.
+12. `role=author` — те же права и доступ, что у admin, включая /admin/users,
+    /admin/subscriptions, /admin/notifications, роли/автора, финансы, блокировки,
+    массовые рассылки и R2; его статистика исключается из админ-аналитики.
 13. `/api/user/delete` обезличивает аналитику/донаты, удаляя сессии и ссылки
     администратора.
 14. Блокировка подписки удаляет сессии и редиректит на `/auth?blocked=1`.

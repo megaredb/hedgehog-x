@@ -639,7 +639,11 @@
 				return;
 			}
 			lastPrefetchedUserId = userId;
-			offlinePages.start(Boolean(userId), data.userRole === 'admin', userId);
+			offlinePages.start(
+				Boolean(userId),
+				data.userRole === 'admin' || data.userRole === 'author',
+				userId
+			);
 		};
 		timer = setTimeout(start, 3000);
 		return () => {
@@ -691,7 +695,8 @@
 			if (offlineWarmAllowed) {
 				offlinePages.start(
 					Boolean(session.user?.id),
-					(session.user as { role?: string } | undefined)?.role === 'admin',
+					(session.user as { role?: string } | undefined)?.role === 'admin' ||
+						(session.user as { role?: string } | undefined)?.role === 'author',
 					session.user?.id ?? null
 				);
 			}

@@ -10,7 +10,7 @@ import {
 	momentSubmissions,
 	volumes
 } from '$lib/server/db/schema';
-import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { isAdminRole, requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { parseTimecode } from '$lib/utils/time';
@@ -113,7 +113,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		status,
 		pendingCount,
-		isFullAdmin: admin.role === 'admin',
+		isFullAdmin: isAdminRole(admin.role),
 		submissions: rows
 	};
 };

@@ -1008,7 +1008,7 @@
 													? adminStrings.usersMakeUser
 													: adminStrings.usersMakeAdmin}
 											</DropdownMenu.Item>
-											{#if data.currentUserRole === 'admin'}
+											{#if data.currentUserRole === 'admin' || data.currentUserRole === 'author'}
 												<DropdownMenu.Item onSelect={() => openAuthorConfirm(item)}>
 													<Crown class="h-4 w-4" />
 													{adminStrings.usersMakeAuthor}
@@ -1032,7 +1032,7 @@
 													? adminStrings.usersRemoveTranslator
 													: adminStrings.usersMarkTranslator}
 											</DropdownMenu.Item>
-											{#if data.currentUserRole === 'admin'}
+											{#if data.currentUserRole === 'admin' || data.currentUserRole === 'author'}
 												<DropdownMenu.Separator />
 												<DropdownMenu.Item
 													onSelect={() =>

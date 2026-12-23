@@ -3,7 +3,7 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { appErrorLogs } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { isAdminRole, requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { clampPage } from '$lib/utils/pagination';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
 import type { PageServerLoad } from './$types';
@@ -103,7 +103,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			mediaOpen: Number(mediaOpenRow?.count ?? 0),
 			resolved: Number(resolvedRow?.count ?? 0)
 		},
-		isFullAdmin: locals.user?.role === 'admin'
+		isFullAdmin: isAdminRole(locals.user?.role)
 	};
 };
 

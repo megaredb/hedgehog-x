@@ -14,12 +14,10 @@ export function requireAdmin(locals: App.Locals) {
 	return locals.user;
 }
 
+/**
+ * On hedgehog-x the single author has the same rights as an admin.
+ * Kept as a named guard for call sites that need elevated access.
+ */
 export function requireFullAdmin(locals: App.Locals) {
-	if (!locals.user) {
-		throw error(401, 'Требуется авторизация');
-	}
-	if (locals.user.role !== 'admin') {
-		throw error(403, 'Доступно только администратору');
-	}
-	return locals.user;
+	return requireAdmin(locals);
 }

@@ -2,11 +2,12 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { isUniqueViolation } from '$lib/server/db/errors';
+import { isAdminRole } from '$lib/server/admin';
 import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db/schema';
 import { normalizeClipNote, validateClipRange } from '$lib/clips/domain';
 
 /**
- * Owner (or full admin) updates the shared link:
+ * Owner (or admin/author) updates the shared link:
  * - isPublic toggles access while preserving views;
  * - startSeconds/endSeconds/note keep the link in sync with an edited bookmark.
  */
@@ -64,7 +65,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	if (!clip) {
 		return json({ error: 'Фрагмент не найден' }, { status: 404 });
 	}
-	if (clip.userId !== locals.user.id && locals.user.role !== 'admin') {
+	if (clip.userId !== locals.user.id && !isAdminRole(locals.user.role)) {
 		return json({ error: 'Недостаточно прав' }, { status: 403 });
 	}
 
@@ -157,7 +158,7 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 		return json({ error: 'Фрагмент не найден' }, { status: 404 });
 	}
 
-	if (clip.userId !== locals.user.id && locals.user.role !== 'admin') {
+	if (clip.userId !== locals.user.id && !isAdminRole(locals.user.role)) {
 		return json({ error: 'Недостаточно прав' }, { status: 403 });
 	}
 
