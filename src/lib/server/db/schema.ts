@@ -1146,6 +1146,16 @@ export const pushSubscriptions = pgTable(
 	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
 );
 
+export const telegramFileCache = pgTable('telegram_file_cache', {
+	cacheKey: varchar('cache_key', { length: 64 }).primaryKey(),
+	fileId: text('file_id').notNull(),
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	updatedAt: timestamp('updated_at')
+		.defaultNow()
+		.notNull()
+		.$onUpdate(() => new Date())
+});
+
 export const telegramDeliveries = pgTable(
 	'telegram_deliveries',
 	{
@@ -1161,6 +1171,7 @@ export const telegramDeliveries = pgTable(
 		chatId: varchar('chat_id', { length: 64 }).notNull(),
 		text: text('text').notNull(),
 		buttonUrl: varchar('button_url', { length: 2048 }),
+		imageUrl: varchar('image_url', { length: 2048 }),
 		disableNotification: boolean('disable_notification').notNull().default(false),
 		status: varchar('status', { length: 16 }).notNull().default('pending'),
 		attempts: integer('attempts').notNull().default(0),

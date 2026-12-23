@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { and, asc, eq, inArray, lt, lte } from 'drizzle-orm';
 import { createLogger } from '$lib/logger';
 import { db } from './db';
 import { account } from './db/auth.schema';
-import { telegramDeliveries, userPreferences } from './db/schema';
-import { TelegramApiError, telegramCall } from './telegram/api';
+import { telegramDeliveries, telegramFileCache, userPreferences } from './db/schema';
+import { TelegramApiError, telegramCall, telegramUploadPhoto } from './telegram/api';
 
 const log = createLogger('TelegramNotifications');
 const GLOBAL_GAP_MS = 45;
@@ -18,6 +19,7 @@ export interface TelegramNotificationInput {
 	title: string | null;
 	body: string | null;
 	href: string | null;
+	imageUrl?: string | null;
 }
 
 function siteOrigin(): string {
@@ -28,12 +30,16 @@ function siteOrigin(): string {
 	return '';
 }
 
+function telegramLinkOrigin(): string {
+	return env.TELEGRAM_PUBLIC_ORIGIN?.trim().replace(/\/$/, '') || siteOrigin();
+}
+
 function absoluteHref(href: string | null): string | null {
 	if (!href) return null;
 	const value = href.trim();
 	if (!value) return null;
 	if (/^(https?:|tg:)/i.test(value)) return value;
-	const origin = siteOrigin();
+	const origin = telegramLinkOrigin();
 	if (value.startsWith('/') && origin) return origin + value;
 	return value;
 }
@@ -52,12 +58,15 @@ function telegramEmoji(kind: string | undefined, title: string): string {
 	return '🔔';
 }
 
-export function buildTelegramNotificationText(input: {
-	kind?: string;
-	title: string | null;
-	body: string | null;
-	href: string | null;
-}): string {
+export function buildTelegramNotificationText(
+	input: {
+		kind?: string;
+		title: string | null;
+		body: string | null;
+		href: string | null;
+	},
+	maxLength = 4000
+): string {
 	const rawTitle = input.title?.trim() || 'Новое уведомление';
 	const title = rawTitle.slice(0, 255);
 	const render = (bodyText: string): string => {
@@ -67,11 +76,11 @@ export function buildTelegramNotificationText(input: {
 	};
 	let bodyText = input.body?.trim() ?? '';
 	let text = render(bodyText);
-	while (text.length > 4000 && bodyText.length > 0) {
+	while (text.length > maxLength && bodyText.length > 0) {
 		bodyText = bodyText.slice(0, Math.max(0, Math.floor(bodyText.length * 0.8))).trimEnd();
 		text = render(bodyText ? bodyText + '…' : '');
 	}
-	if (text.length > 4000) text = text.slice(0, 3999) + '…';
+	if (text.length > maxLength) text = text.slice(0, maxLength - 1) + '…';
 	return text;
 }
 
@@ -139,13 +148,15 @@ export async function enqueueTelegramNotifications(
 	const rows = eligible.flatMap((entry) => {
 		const chatId = chatByUser.get(entry.userId);
 		if (!chatId) return [];
+		const imageUrl = absoluteHref(entry.imageUrl ?? null);
 		return [
 			{
 				notificationId: entry.notificationId,
 				userId: entry.userId,
 				chatId,
-				text: buildTelegramNotificationText(entry),
+				text: buildTelegramNotificationText(entry, imageUrl ? 1024 : 4000),
 				buttonUrl: absoluteHref(entry.href),
+				imageUrl,
 				disableNotification: enabled.get(entry.userId) === true
 			}
 		];
@@ -212,6 +223,130 @@ async function delayChatPending(chatId: string, until: Date): Promise<void> {
 		);
 }
 
+type TelegramDeliveryRow = typeof telegramDeliveries.$inferSelect;
+
+function replyMarkupFor(buttonUrl: string | null) {
+	return buttonUrl
+		? { inline_keyboard: [[{ text: 'Открыть уведомление →', url: buttonUrl }]] }
+		: undefined;
+}
+
+async function sendTelegramText(row: TelegramDeliveryRow): Promise<void> {
+	const replyMarkup = replyMarkupFor(row.buttonUrl);
+	await telegramCall('sendMessage', {
+		chat_id: row.chatId,
+		text: row.text,
+		parse_mode: 'HTML',
+		disable_notification: row.disableNotification,
+		link_preview_options: { is_disabled: true },
+		...(replyMarkup ? { reply_markup: replyMarkup } : {})
+	});
+}
+
+async function fetchNotificationPhoto(
+	imageUrl: string
+): Promise<{ blob: Blob; fileName: string } | null> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 15_000);
+	try {
+		const response = await fetch(imageUrl, { signal: controller.signal, redirect: 'follow' });
+		if (!response.ok) {
+			log.warn('Telegram photo download failed', response.status, imageUrl);
+			return null;
+		}
+		const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+		if (!contentType.startsWith('image/')) {
+			log.warn('Telegram photo has non-image content type', contentType, imageUrl);
+			return null;
+		}
+		const buffer = await response.arrayBuffer();
+		if (buffer.byteLength === 0 || buffer.byteLength > 10 * 1024 * 1024) {
+			log.warn('Telegram photo has invalid size', buffer.byteLength, imageUrl);
+			return null;
+		}
+		const extension = contentType.includes('png')
+			? 'png'
+			: contentType.includes('webp')
+				? 'webp'
+				: contentType.includes('gif')
+					? 'gif'
+					: 'jpg';
+		return {
+			blob: new Blob([buffer], { type: contentType }),
+			fileName: 'notification.' + extension
+		};
+	} catch (error) {
+		log.warn('Telegram photo download error', error);
+		return null;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Promise<void> {
+	const cacheKey = createHash('sha256').update(imageUrl).digest('hex');
+	const replyMarkup = replyMarkupFor(row.buttonUrl);
+	const [cached] = await db
+		.select({ fileId: telegramFileCache.fileId })
+		.from(telegramFileCache)
+		.where(eq(telegramFileCache.cacheKey, cacheKey))
+		.limit(1);
+	if (cached) {
+		try {
+			await telegramCall('sendPhoto', {
+				chat_id: row.chatId,
+				photo: cached.fileId,
+				caption: row.text,
+				parse_mode: 'HTML',
+				disable_notification: row.disableNotification,
+				...(replyMarkup ? { reply_markup: replyMarkup } : {})
+			});
+			log.info('Reused cached Telegram photo file_id', cacheKey.slice(0, 8));
+			return;
+		} catch (error) {
+			if (!(error instanceof TelegramApiError && error.status === 400)) throw error;
+			log.warn('Cached Telegram photo file_id rejected; re-uploading', error.description);
+			await db.delete(telegramFileCache).where(eq(telegramFileCache.cacheKey, cacheKey));
+		}
+	}
+	const photo = await fetchNotificationPhoto(imageUrl);
+	if (!photo) {
+		log.warn('Telegram photo unavailable; sending text-only fallback');
+		await sendTelegramText(row);
+		return;
+	}
+	try {
+		const sizes = await telegramUploadPhoto({
+			chatId: row.chatId,
+			photo: photo.blob,
+			fileName: photo.fileName,
+			caption: row.text,
+			parseMode: 'HTML',
+			disableNotification: row.disableNotification,
+			replyMarkup
+		});
+		const fileId = sizes
+			.map((size) => size.file_id)
+			.filter(Boolean)
+			.at(-1);
+		if (!fileId) throw new TelegramApiError(0, 'Telegram не вернул file_id фотографии');
+		await db
+			.insert(telegramFileCache)
+			.values({ cacheKey, fileId })
+			.onConflictDoUpdate({
+				target: telegramFileCache.cacheKey,
+				set: { fileId, updatedAt: new Date() }
+			});
+	} catch (error) {
+		if (error instanceof TelegramApiError && error.status === 400) {
+			log.warn('Telegram photo send rejected; sending text-only fallback', error.description);
+			await sendTelegramText(row);
+			return;
+		}
+		throw error;
+	}
+}
+
 async function drainDueTelegramDeliveries(): Promise<void> {
 	if (!isTelegramNotificationsConfigured()) {
 		log.warn('TELEGRAM_BOT_TOKEN is not configured; Telegram queue is waiting');
@@ -231,13 +366,8 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 			.limit(1);
 		if (!row) break;
 		try {
-			await telegramCall('sendMessage', {
-				chat_id: row.chatId,
-				text: row.text,
-				parse_mode: 'HTML',
-				disable_notification: row.disableNotification,
-				link_preview_options: { is_disabled: true }
-			});
+			if (row.imageUrl) await sendTelegramPhoto(row, row.imageUrl);
+			else await sendTelegramText(row);
 			await db
 				.update(telegramDeliveries)
 				.set({

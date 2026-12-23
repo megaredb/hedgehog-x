@@ -22,6 +22,7 @@ import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
 import { parseBroadcastStartDateTime } from '$lib/utils/time';
+import { notifyBroadcastCancelled, notifyBroadcastRescheduled } from '$lib/server/notifications';
 import {
 	getBroadcastItemsView,
 	normalizeBroadcastSearch,
@@ -436,6 +437,7 @@ export const actions: Actions = {
 		}
 		let existingCoverUrl: string | null = null;
 		let existingStartedAt: Date | null = null;
+		let existingScheduledStartAt: Date | null = null;
 		let existingVersionId = 'default';
 		let existingCurrentItemId: string | null = null;
 		let firstItem: { id: string; chapterId: string; versionId: string } | null = null;
@@ -445,6 +447,7 @@ export const actions: Actions = {
 					coverUrl: broadcasts.coverUrl,
 					coverBlurhash: broadcasts.coverBlurhash,
 					startedAt: broadcasts.startedAt,
+					scheduledStartAt: broadcasts.scheduledStartAt,
 					versionId: broadcasts.versionId,
 					currentItemId: broadcasts.currentItemId
 				})
@@ -457,6 +460,7 @@ export const actions: Actions = {
 			}
 			existingCoverUrl = existing.coverUrl ?? null;
 			existingStartedAt = existing.startedAt ?? null;
+			existingScheduledStartAt = existing.scheduledStartAt ?? null;
 			existingVersionId = existing.versionId ?? 'default';
 			existingCurrentItemId = existing.currentItemId ?? null;
 			if (!coverBlurhash) coverBlurhash = existing.coverBlurhash ?? null;
@@ -584,6 +588,26 @@ export const actions: Actions = {
 			throw err;
 		}
 		invalidateActiveBroadcastCache(id || undefined);
+		if (
+			id &&
+			!existingStartedAt &&
+			existingScheduledStartAt &&
+			existingScheduledStartAt.getTime() !== scheduledStartAt.getTime()
+		) {
+			try {
+				await notifyBroadcastRescheduled({
+					broadcastId: id,
+					title,
+					hostUserId: null,
+					description,
+					coverUrl,
+					previousStartAt: existingScheduledStartAt,
+					scheduledStartAt
+				});
+			} catch {
+				// The save must succeed even if the auxiliary notification fails.
+			}
+		}
 		return { success: true, message: 'Трансляция сохранена' };
 	},
 	startBroadcast: async ({ request, locals }) => {
@@ -612,7 +636,15 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const id = text(await request.formData(), 'id', 36);
 		const [existing] = await db
-			.select({ coverUrl: broadcasts.coverUrl })
+			.select({
+				id: broadcasts.id,
+				title: broadcasts.title,
+				description: broadcasts.description,
+				hostUserId: broadcasts.hostUserId,
+				coverUrl: broadcasts.coverUrl,
+				startedAt: broadcasts.startedAt,
+				endedAt: broadcasts.endedAt
+			})
 			.from(broadcasts)
 			.where(eq(broadcasts.id, id))
 			.limit(1);
@@ -621,6 +653,19 @@ export const actions: Actions = {
 			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
 		}
 		invalidateActiveBroadcastCache(id);
+		if (existing && !existing.endedAt) {
+			try {
+				await notifyBroadcastCancelled({
+					broadcastId: existing.id,
+					title: existing.title,
+					hostUserId: existing.hostUserId,
+					description: existing.description,
+					coverUrl: existing.coverUrl
+				});
+			} catch {
+				// Best effort: the broadcast is already deleted.
+			}
+		}
 		return { success: true, message: 'Трансляция удалена' };
 	}
 };

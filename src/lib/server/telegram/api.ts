@@ -208,3 +208,65 @@ export function isActiveMember(member: TelegramChatMember): boolean {
 	if (isActiveMemberStatus(member.status)) return true;
 	return member.status === 'restricted' && member.is_member === true;
 }
+
+export interface TelegramPhotoSize {
+	file_id: string;
+	file_unique_id?: string;
+	width?: number;
+	height?: number;
+	file_size?: number;
+}
+
+/** Upload a real photo file (multipart/form-data) once; Telegram returns reusable file_id values. */
+export async function telegramUploadPhoto(params: {
+	chatId: string;
+	photo: Blob;
+	fileName?: string;
+	caption?: string;
+	parseMode?: 'HTML';
+	disableNotification?: boolean;
+	replyMarkup?: unknown;
+}): Promise<TelegramPhotoSize[]> {
+	if (!TOKEN) throw new TelegramApiError(0, 'TELEGRAM_BOT_TOKEN не настроен');
+	const form = new FormData();
+	form.set('chat_id', params.chatId);
+	form.set('caption', params.caption ?? '');
+	form.set('parse_mode', params.parseMode ?? 'HTML');
+	if (params.disableNotification) form.set('disable_notification', 'true');
+	if (params.replyMarkup !== undefined) {
+		form.set('reply_markup', JSON.stringify(params.replyMarkup));
+	}
+	form.set('photo', params.photo, params.fileName ?? 'notification-photo.jpg');
+
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+	try {
+		const response = await fetch(`${API_BASE}/bot${TOKEN}/sendPhoto`, {
+			method: 'POST',
+			body: form,
+			signal: controller.signal
+		});
+		const raw = await response.text();
+		let data: TelegramResponse<{ photo?: TelegramPhotoSize[] }> | null;
+		try {
+			data = JSON.parse(raw) as TelegramResponse<{ photo?: TelegramPhotoSize[] }>;
+		} catch {
+			data = null;
+		}
+		if (!response.ok || !data?.ok) {
+			throw new TelegramApiError(
+				data?.error_code ?? response.status,
+				data?.description || `HTTP ${response.status}`,
+				data?.parameters?.retry_after ?? null,
+				data?.parameters?.migrate_to_chat_id ?? null
+			);
+		}
+		return data.result?.photo ?? [];
+	} catch (error) {
+		if (error instanceof TelegramApiError) throw error;
+		const message = error instanceof Error ? error.message : 'network error';
+		throw new TelegramApiError(0, `Telegram недоступен: ${message}`);
+	} finally {
+		clearTimeout(timer);
+	}
+}

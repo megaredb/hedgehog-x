@@ -1,5 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	ilike,
+	inArray,
+	isNotNull,
+	isNull,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import { db } from './db';
 import { books, chapters, notifications, user, userPreferences, volumes } from './db/schema';
 import {
@@ -7,6 +19,7 @@ import {
 	IMPORTANT_NOTIFICATION_KINDS,
 	PROPOSAL_NOTIFICATION_KIND,
 	isImportantNotificationKind,
+	isNotificationKind,
 	notificationKindLabel,
 	type ImportantNotificationKind,
 	type NotificationCategory,
@@ -20,7 +33,7 @@ import {
 	enqueueTelegramNotifications,
 	type TelegramNotificationInput
 } from './telegram-notifications';
-import { formatDuration } from '$lib/utils/time';
+import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
 import { createLogger } from '$lib/logger';
 
 const log = createLogger('Notifications');
@@ -573,7 +586,8 @@ async function dispatchChapterPushNotifications(
 					kind: CHAPTER_NOTIFICATION_KIND,
 					title: 'Новая глава — ' + row.title,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
-					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications'
+					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
+					imageUrl: row.volumeCoverUrl ?? row.bookCoverUrl ?? null
 				}
 			];
 		});
@@ -684,7 +698,8 @@ export async function createNotificationCampaign(
 					kind: input.kind,
 					title: input.title,
 					body: normalizedBody,
-					href: input.href
+					href: input.href,
+					imageUrl: input.imageUrl
 				}))
 			);
 		} catch (error) {
@@ -706,6 +721,28 @@ export async function sendImportantNotification(input: {
 		...input,
 		dedupeKey: input.dedupeKey ?? 'manual:' + randomUUID()
 	});
+}
+
+export async function sendSystemNotificationToUser(input: {
+	userId: string;
+	title: string;
+	body?: string | null;
+	href?: string | null;
+}): Promise<number> {
+	try {
+		return await createNotificationCampaign({
+			kind: 'system',
+			title: input.title.slice(0, 255),
+			body: (input.body ?? null)?.slice(0, 2000) ?? null,
+			href: input.href ?? '/notifications',
+			imageUrl: null,
+			dedupeKey: 'admin-action:' + randomUUID(),
+			recipientIds: [input.userId]
+		});
+	} catch (error) {
+		log.warn('Admin action system notification failed', error);
+		return 0;
+	}
 }
 
 export async function sendImportantNotificationExample(input: {
@@ -821,7 +858,7 @@ export async function notifyMomentProposalReviewed(input: {
 	chapterTitle: string;
 	timestampSeconds: number;
 	reviewComment?: string | null;
-	coverUrl?: string | null;
+	imageUrl?: string | null;
 }): Promise<number> {
 	const approved = input.decision === 'approved';
 	const title = approved ? 'Предложение таймкода одобрено' : 'Предложение таймкода отклонено';
@@ -843,7 +880,7 @@ export async function notifyMomentProposalReviewed(input: {
 		title,
 		body,
 		href: '/profile/moments?status=' + input.decision,
-		imageUrl: input.coverUrl ?? null,
+		imageUrl: input.imageUrl ?? null,
 		dedupeKey: 'moment-proposal:' + input.submissionId + ':' + input.decision,
 		recipientIds: [input.userId]
 	});
@@ -877,37 +914,190 @@ export async function notifyBroadcastStarted(input: {
 	});
 }
 
-export async function listNotificationCampaigns(limit = 50): Promise<NotificationCampaignRow[]> {
-	const rows = await db
+export async function notifyBroadcastRescheduled(input: {
+	broadcastId: string;
+	title: string;
+	hostUserId: string | null;
+	hostName?: string | null;
+	description?: string | null;
+	coverUrl?: string | null;
+	previousStartAt: Date | string;
+	scheduledStartAt: Date | string;
+}): Promise<number> {
+	const community = Boolean(input.hostUserId);
+	const kind = community ? 'broadcast_community' : 'broadcast_official';
+	const title = community
+		? 'Трансляция сообщества перенесена — ' + input.title
+		: 'Официальная трансляция перенесена — ' + input.title;
+	const body =
+		'Было: ' +
+		formatMoscowDateTime(input.previousStartAt) +
+		'\nСтало: ' +
+		formatMoscowDateTime(input.scheduledStartAt);
+	return createNotificationCampaign({
+		kind,
+		title: title.slice(0, 255),
+		body,
+		href: '/broadcasts/' + encodeURIComponent(input.broadcastId),
+		imageUrl: input.coverUrl ?? null,
+		dedupeKey:
+			'broadcast_rescheduled:' +
+			input.broadcastId +
+			':' +
+			new Date(input.scheduledStartAt).toISOString()
+	});
+}
+
+export async function notifyBroadcastCancelled(input: {
+	broadcastId: string;
+	title: string;
+	hostUserId: string | null;
+	hostName?: string | null;
+	description?: string | null;
+	coverUrl?: string | null;
+}): Promise<number> {
+	const community = Boolean(input.hostUserId);
+	const kind = community ? 'broadcast_community' : 'broadcast_official';
+	const title = community
+		? 'Трансляция сообщества отменена — ' + input.title
+		: 'Официальная трансляция отменена — ' + input.title;
+	return createNotificationCampaign({
+		kind,
+		title: title.slice(0, 255),
+		body: 'Эфир был отменён. Следите за новыми трансляциями в разделе «Трансляции».',
+		href: '/broadcasts',
+		imageUrl: input.coverUrl ?? null,
+		dedupeKey: 'broadcast_cancelled:' + input.broadcastId
+	});
+}
+
+export const NOTIFICATION_CAMPAIGN_SORTS = [
+	'newest',
+	'oldest',
+	'most_read',
+	'least_read',
+	'largest',
+	'smallest',
+	'title'
+] as const;
+export type NotificationCampaignSort = (typeof NOTIFICATION_CAMPAIGN_SORTS)[number];
+
+export interface NotificationCampaignQuery {
+	q?: string;
+	kind?: NotificationKind | 'all';
+	sort?: NotificationCampaignSort;
+	page?: number;
+	pageSize?: number;
+}
+
+export interface NotificationCampaignPage {
+	items: NotificationCampaignRow[];
+	total: number;
+	page: number;
+	pageSize: number;
+	totalPages: number;
+	q: string;
+	kind: NotificationKind | 'all';
+	sort: NotificationCampaignSort;
+}
+
+export function normalizeNotificationCampaignSort(value: unknown): NotificationCampaignSort {
+	return typeof value === 'string' &&
+		(NOTIFICATION_CAMPAIGN_SORTS as readonly string[]).includes(value)
+		? (value as NotificationCampaignSort)
+		: 'newest';
+}
+
+export async function listNotificationCampaigns(
+	query: NotificationCampaignQuery = {}
+): Promise<NotificationCampaignPage> {
+	const q = (query.q ?? '').trim().slice(0, 120);
+	const kind: NotificationKind | 'all' = isNotificationKind(query.kind) ? query.kind : 'all';
+	const sort = normalizeNotificationCampaignSort(query.sort);
+	const pageSize = Math.max(5, Math.min(50, Math.floor(query.pageSize ?? 15)));
+	const campaigns = db
 		.select({
 			dedupeKey: notifications.dedupeKey,
 			kind: notifications.kind,
-			title: sql<string | null>`max(${notifications.title})`,
-			chapterTitle: sql<string | null>`max(${chapters.title})`,
-			body: sql<string | null>`max(${notifications.body})`,
-			href: sql<string | null>`max(${notifications.href})`,
-			imageUrl: sql<string | null>`max(${notifications.imageUrl})`,
-			createdAt: sql<Date | string>`min(${notifications.createdAt})`,
-			total: sql<number>`count(*)::int`,
-			read: sql<number>`count(*) filter (where ${notifications.readAt} is not null)::int`
+			title: sql<string | null>`max(${notifications.title})`.as('title'),
+			chapterTitle: sql<string | null>`max(${chapters.title})`.as('chapterTitle'),
+			body: sql<string | null>`max(${notifications.body})`.as('body'),
+			href: sql<string | null>`max(${notifications.href})`.as('href'),
+			imageUrl: sql<string | null>`max(${notifications.imageUrl})`.as('imageUrl'),
+			createdAt: sql<Date | string>`min(${notifications.createdAt})`.as('createdAt'),
+			total: sql<number>`count(*)::int`.as('total'),
+			read: sql<number>`count(*) filter (where ${notifications.readAt} is not null)::int`.as('read')
 		})
 		.from(notifications)
 		.leftJoin(chapters, eq(notifications.chapterId, chapters.id))
 		.groupBy(notifications.dedupeKey, notifications.kind)
-		.orderBy(desc(sql`min(${notifications.createdAt})`))
-		.limit(Math.max(1, Math.min(100, limit)));
-	return rows.map((row) => ({
-		dedupeKey: row.dedupeKey,
-		kind: row.kind,
-		kindLabel: notificationKindLabel(row.kind),
-		title: row.title ?? row.chapterTitle ?? notificationKindLabel(row.kind),
-		body: row.body,
-		href: row.href,
-		imageUrl: row.imageUrl,
-		total: Number(row.total),
-		read: Number(row.read),
-		createdAt: new Date(row.createdAt).toISOString()
-	}));
+		.as('campaigns');
+
+	const conditions: SQL[] = [];
+	if (kind !== 'all') conditions.push(eq(campaigns.kind, kind));
+	if (q) {
+		const pattern = '%' + q + '%';
+		const search = or(
+			ilike(campaigns.title, pattern),
+			ilike(campaigns.chapterTitle, pattern),
+			ilike(campaigns.dedupeKey, pattern),
+			ilike(sql<string>`coalesce(${campaigns.body}, '')`, pattern)
+		);
+		if (search) conditions.push(search);
+	}
+	const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
+	const orderBy =
+		sort === 'oldest'
+			? [asc(campaigns.createdAt), asc(campaigns.dedupeKey)]
+			: sort === 'most_read'
+				? [desc(campaigns.read), desc(campaigns.createdAt)]
+				: sort === 'least_read'
+					? [asc(campaigns.read), desc(campaigns.createdAt)]
+					: sort === 'largest'
+						? [desc(campaigns.total), desc(campaigns.createdAt)]
+						: sort === 'smallest'
+							? [asc(campaigns.total), desc(campaigns.createdAt)]
+							: sort === 'title'
+								? [
+										asc(sql<string>`coalesce(${campaigns.title}, ${campaigns.chapterTitle}, '')`),
+										desc(campaigns.createdAt)
+									]
+								: [desc(campaigns.createdAt), desc(campaigns.dedupeKey)];
+	const [totalRow] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(campaigns)
+		.where(whereCondition);
+	const total = Number(totalRow?.count ?? 0);
+	const totalPages = Math.max(1, Math.ceil(total / pageSize));
+	const page = Math.max(1, Math.min(totalPages, Math.floor(query.page ?? 1)));
+	const rows = await db
+		.select()
+		.from(campaigns)
+		.where(whereCondition)
+		.orderBy(...orderBy)
+		.limit(pageSize)
+		.offset((page - 1) * pageSize);
+	return {
+		items: rows.map((row) => ({
+			dedupeKey: row.dedupeKey,
+			kind: row.kind,
+			kindLabel: notificationKindLabel(row.kind),
+			title: row.title ?? row.chapterTitle ?? notificationKindLabel(row.kind),
+			body: row.body,
+			href: row.href,
+			imageUrl: row.imageUrl,
+			total: Number(row.total),
+			read: Number(row.read),
+			createdAt: new Date(row.createdAt).toISOString()
+		})),
+		total,
+		page,
+		pageSize,
+		totalPages,
+		q,
+		kind,
+		sort
+	};
 }
 
 export async function deleteNotificationCampaign(dedupeKey: string): Promise<number> {

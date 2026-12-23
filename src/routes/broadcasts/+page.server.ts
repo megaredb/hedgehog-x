@@ -29,6 +29,7 @@ import {
 	broadcastSearchPattern
 } from '$lib/broadcasts/list';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
+import { notifyBroadcastCancelled } from '$lib/server/notifications';
 import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -207,6 +208,8 @@ export const actions: Actions = {
 		const [existing] = await db
 			.select({
 				id: broadcasts.id,
+				title: broadcasts.title,
+				description: broadcasts.description,
 				hostUserId: broadcasts.hostUserId,
 				coverUrl: broadcasts.coverUrl,
 				startedAt: broadcasts.startedAt,
@@ -225,6 +228,19 @@ export const actions: Actions = {
 		await db.delete(broadcasts).where(eq(broadcasts.id, id));
 		if (existing.coverUrl) {
 			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
+		}
+		if (!existing.startedAt) {
+			try {
+				await notifyBroadcastCancelled({
+					broadcastId: existing.id,
+					title: existing.title,
+					hostUserId: existing.hostUserId,
+					description: existing.description,
+					coverUrl: existing.coverUrl
+				});
+			} catch {
+				// Best effort after the broadcast has already been deleted.
+			}
 		}
 		return { success: true, message: 'Трансляция удалена' };
 	}

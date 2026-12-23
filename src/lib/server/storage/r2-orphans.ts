@@ -8,6 +8,7 @@ import {
 	chapters,
 	illustrations,
 	mediaAssets,
+	notifications,
 	sitePages,
 	siteSettings,
 	volumes
@@ -168,6 +169,7 @@ async function isStorageKeyReferenced(
 		illustrationRows,
 		broadcastRows,
 		avatarRows,
+		notificationRows,
 		sitePageRows,
 		siteSettingRows
 	] = await Promise.all([
@@ -226,6 +228,11 @@ async function isStorageKeyReferenced(
 				)
 			)
 			.limit(LIMIT),
+		db
+			.select({ imageUrl: notifications.imageUrl })
+			.from(notifications)
+			.where(matchesKey(notifications.imageUrl))
+			.limit(LIMIT),
 		db.select({ data: sitePages.data }).from(sitePages).limit(20),
 		db.select({ value: siteSettings.value }).from(siteSettings).limit(50)
 	]);
@@ -237,7 +244,8 @@ async function isStorageKeyReferenced(
 		versionRows.length >= LIMIT ||
 		illustrationRows.length >= LIMIT ||
 		broadcastRows.length >= LIMIT ||
-		avatarRows.length >= LIMIT
+		avatarRows.length >= LIMIT ||
+		notificationRows.length >= LIMIT
 	) {
 		return true;
 	}
@@ -254,6 +262,7 @@ async function isStorageKeyReferenced(
 	for (const row of illustrationRows) if (row.imageUrl) values.add(row.imageUrl);
 	for (const row of broadcastRows) if (row.coverUrl) values.add(row.coverUrl);
 	for (const row of avatarRows) if (row.customAvatar) values.add(row.customAvatar);
+	for (const row of notificationRows) if (row.imageUrl) values.add(row.imageUrl);
 	for (const row of sitePageRows) extractStringValues(row.data, values);
 	for (const row of siteSettingRows) extractStringValues(row.value, values);
 
@@ -351,6 +360,7 @@ export async function collectReferencedStorageKeys(): Promise<{
 		chapterRows,
 		versionRows,
 		illustrationRows,
+		notificationRows,
 		sitePageRows,
 		siteSettingRows
 	] = await Promise.all([
@@ -374,6 +384,10 @@ export async function collectReferencedStorageKeys(): Promise<{
 			.select({ url: illustrations.imageUrl })
 			.from(illustrations)
 			.where(isNotNull(illustrations.imageUrl)),
+		db
+			.select({ url: notifications.imageUrl })
+			.from(notifications)
+			.where(isNotNull(notifications.imageUrl)),
 		db.select({ data: sitePages.data }).from(sitePages).limit(50),
 		db.select({ value: siteSettings.value }).from(siteSettings).limit(100)
 	]);
@@ -390,7 +404,8 @@ export async function collectReferencedStorageKeys(): Promise<{
 		...volumeRows,
 		...chapterRows,
 		...versionRows,
-		...illustrationRows
+		...illustrationRows,
+		...notificationRows
 	]) {
 		const url = row.url?.trim();
 		if (url) referencedUrls.add(url);

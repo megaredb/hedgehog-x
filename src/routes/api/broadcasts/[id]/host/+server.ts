@@ -34,6 +34,7 @@ import {
 	switchBroadcastItem,
 	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
+import { sendSystemNotificationToUser } from '$lib/server/notifications';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
@@ -243,13 +244,35 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				if (res.error === 'not_found') throw error(404, 'Пользователь не найден');
 				throw error(403, 'Нельзя ограничить ведущего или администратора');
 			}
+			const reason =
+				typeof payload.reason === 'string' && payload.reason.trim()
+					? payload.reason.trim().slice(0, 240)
+					: null;
+			await sendSystemNotificationToUser({
+				userId: targetUserId,
+				title: 'Вы ограничены в чате трансляции',
+				body:
+					state.title +
+					'\nОграничение чата: ' +
+					(duration === null ? 'до конца трансляции' : 'на ' + duration + ' минут') +
+					(reason ? '\nПричина: ' + reason : ''),
+				href: '/broadcasts/' + encodeURIComponent(state.id)
+			});
 			break;
 		}
 		case 'unmute': {
 			const targetUserId =
 				typeof payload.targetUserId === 'string' ? payload.targetUserId.trim() : '';
 			if (!targetUserId) throw error(400, 'Не указан пользователь');
-			await unmuteBroadcastUser(state.id, targetUserId);
+			const unmuted = await unmuteBroadcastUser(state.id, targetUserId);
+			if (unmuted) {
+				await sendSystemNotificationToUser({
+					userId: targetUserId,
+					title: 'Ограничение чата снято',
+					body: state.title + '\nВы снова можете писать в чат трансляции.',
+					href: '/broadcasts/' + encodeURIComponent(state.id)
+				});
+			}
 			break;
 		}
 		default:

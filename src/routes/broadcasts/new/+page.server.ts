@@ -27,6 +27,7 @@ import {
 	type BroadcastPlaylistParseError
 } from '$lib/broadcasts/playlist';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { notifyBroadcastRescheduled } from '$lib/server/notifications';
 import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -699,6 +700,22 @@ export const actions: Actions = {
 		invalidateActiveBroadcastCache(id);
 		if (existing.coverUrl && existing.coverUrl !== coverUrl) {
 			await maybeDeleteUnusedBroadcastCover(existing.coverUrl, id);
+		}
+		if (existing.scheduledStartAt.getTime() !== scheduled.getTime()) {
+			try {
+				await notifyBroadcastRescheduled({
+					broadcastId: id,
+					title,
+					hostUserId: existing.hostUserId,
+					hostName: currentUser.name,
+					description: description || null,
+					coverUrl,
+					previousStartAt: existing.scheduledStartAt,
+					scheduledStartAt: scheduled
+				});
+			} catch {
+				// The broadcast save must not fail if an auxiliary notification cannot be stored.
+			}
 		}
 		throw redirect(303, '/broadcasts?updated=1');
 	}

@@ -367,6 +367,11 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `dedupeKey` (`example:<key>:<uuid>` / `example-chapter:<id>:<uuid>`), а старый
   `unique(user_id,kind,chapter_id)` снят в 0069; реальные авто-уведомления
   по-прежнему дедуплицируются `dedupeKey = new_chapter:<chapterId>`.
+  Страница теперь на вкладках «Рассылка / Примеры / Последние рассылки»;
+  рассылки — `NotificationCampaignPage`: серверные поиск q (title/body/
+  chapterTitle/dedupeKey), фильтр kind (включая новые виды), сортировки
+  newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
+  прогресс прочтения и удаление.
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
   user_agent); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
@@ -414,7 +419,17 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
   🎙️ community), экранированные body; `link_preview_options.is_disabled`.
   Ссылка — inline-кнопка `reply_markup.inline_keyboard` «Открыть уведомление →»
-  (`telegram_deliveries.button_url`, 0073, absolute URL из `ORIGIN`/`href`).
+  (`telegram_deliveries.button_url`, 0073, absolute URL из `TELEGRAM_PUBLIC_ORIGIN`
+  (если задан, иначе `ORIGIN`)/`href`; в local preview явно
+  `http://hedgehog-inc.localhost:5173`, потому что Telegram не принимает localhost-кнопки).
+  Вложения: `telegram_deliveries.image_url` (0074); первая отправка качает
+  изображение (16 КБ..10 МБ) и загружает multipart-ом через `sendPhoto`
+  (caption ≤1024, HTML), полученный Telegram `file_id` хранится в
+  `telegram_file_cache` по sha256 URL; следующие отправки этого изображения идут
+  `sendPhoto` с `file_id` без повторной загрузки. При 400 от фото — text-only
+  fallback, при 400 невалидном cached file_id — очистка и повторная загрузка.
+  Картинки: обложка тома/книги для new_chapter, cover трансляции для
+  start/reschedule/cancel, illustration submission для proposal.
   В настройках — переключатели Telegram +
   тихой доставки и официальная Telegram-иконка из auth-провайдера; без
   привязанного Telegram аккаунта переключатель disabled, а API отклоняет
@@ -427,6 +442,22 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `syncBroadcast`) создаётся `broadcast_community`/`broadcast_official`
   уведомление (dedupe `broadcast_started:<broadcastId>`) с ссылкой на эфир.
   Оба вида проходят через `createNotificationCampaign` → in-app + push + Telegram.
+  При переносе (`scheduledStartAt` изменён в admin saveBroadcast/community
+  updateBroadcast) — `broadcast_*` уведомление с dedupe
+  `broadcast_rescheduled:<id>:<iso>`; при удалении ещё не начатой/незавершённой
+  трансляции — `broadcast_cancelled:<id>` со ссылкой на `/broadcasts` (обложка
+  остаётся referenced в R2, т.к. notifications.image_url учитывается в
+  r2-orphans).
+- **Системные события админов/сообщества.** `sendSystemNotificationToUser`
+  создаёт system-уведомление (уважает `system_notifications`, идёт в push/TG)
+  после действий админки пользователю: роли/автор/разработчик/переводчик,
+  whitelist/blacklist таймкодов, выдача/корректировка срока/баланса/дата,
+  отзыв/восстановление/блокировка/разблокировка, проверка источников,
+  удаление доната. Мут/размут в host API — system-уведомление цели с причиной и
+  сроком. После изменений donation ledger (grant amount, admin adjust/delete,
+  TON scanner) сравниваются снимки донорского топа (с учётом leaderboard
+  limit); всем изменившим позицию/вошедшим/вышедшим отправляется system
+  уведомление (донорский helper в try/catch).
 - **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль
   (показывает id пользователя, не email) и меню разделов слева, активный
   `?section=audio|network|storage|sync|notifications` (старый `#sync` маппится в

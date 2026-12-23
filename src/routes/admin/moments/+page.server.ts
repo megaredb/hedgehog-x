@@ -32,12 +32,13 @@ async function notifyMomentDecision(id: string, decision: 'approved' | 'rejected
 				reviewComment: momentSubmissions.reviewComment,
 				chapterTitle: chapters.title,
 				bookTitle: books.title,
-				coverUrl: volumes.coverUrl
+				illustrationUrl: illustrations.imageUrl
 			})
 			.from(momentSubmissions)
 			.innerJoin(chapters, eq(chapters.id, momentSubmissions.chapterId))
 			.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
 			.innerJoin(books, eq(books.id, volumes.bookId))
+			.leftJoin(illustrations, eq(illustrations.id, momentSubmissions.illustrationId))
 			.where(eq(momentSubmissions.id, id))
 			.limit(1);
 		if (!info) return;
@@ -50,7 +51,7 @@ async function notifyMomentDecision(id: string, decision: 'approved' | 'rejected
 			chapterTitle: info.chapterTitle,
 			timestampSeconds: info.timestampSeconds,
 			reviewComment: info.reviewComment,
-			coverUrl: info.coverUrl
+			imageUrl: info.illustrationUrl ?? null
 		});
 	} catch (error) {
 		log.warn('Moment decision notification failed', error);

@@ -1,3 +1,11 @@
+export const NOTIFICATION_KINDS = [
+	'new_chapter',
+	'payment',
+	'system',
+	'proposal',
+	'broadcast_official',
+	'broadcast_community'
+] as const;
 export type NotificationKind =
 	'new_chapter' | 'payment' | 'system' | 'proposal' | 'broadcast_official' | 'broadcast_community';
 export type ImportantNotificationKind = 'payment' | 'system';
@@ -7,6 +15,10 @@ export const IMPORTANT_NOTIFICATION_KINDS = ['payment', 'system'] as const;
 export const BROADCAST_NOTIFICATION_KINDS = ['broadcast_official', 'broadcast_community'] as const;
 export const PROPOSAL_NOTIFICATION_KIND = 'proposal' as const;
 export const NOTIFICATION_CATEGORIES = ['updates', 'broadcasts', 'proposals', 'important'] as const;
+
+export function isNotificationKind(value: unknown): value is NotificationKind {
+	return typeof value === 'string' && (NOTIFICATION_KINDS as readonly string[]).includes(value);
+}
 
 export function isImportantNotificationKind(value: unknown): value is ImportantNotificationKind {
 	return value === 'payment' || value === 'system';

@@ -9,6 +9,7 @@ import {
 	listNotificationUserOptions,
 	resolveNotificationAudience,
 	listNotificationCampaigns,
+	normalizeNotificationCampaignSort,
 	sendImportantNotification,
 	sendImportantNotificationExample,
 	sendUpdateNotificationExample
@@ -17,7 +18,7 @@ import {
 	IMPORTANT_NOTIFICATION_EXAMPLES,
 	getImportantNotificationExample
 } from '$lib/notifications/examples';
-import { isImportantNotificationKind } from '$lib/notifications/kinds';
+import { isImportantNotificationKind, isNotificationKind } from '$lib/notifications/kinds';
 import { isNotificationAudience } from '$lib/notifications/audiences';
 import type { PageServerLoad } from './$types';
 
@@ -34,8 +35,19 @@ function validHref(raw: string): string | null {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
+	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
+	const rawKind = url.searchParams.get('kind');
+	const campaignKind = isNotificationKind(rawKind) ? rawKind : 'all';
+	const campaignSort = normalizeNotificationCampaignSort(url.searchParams.get('sort'));
+	const rawCampaignPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
 	const [campaigns, counts, audienceCounts, latestChapter, users] = await Promise.all([
-		listNotificationCampaigns(60),
+		listNotificationCampaigns({
+			q,
+			kind: campaignKind,
+			sort: campaignSort,
+			page: Number.isFinite(rawCampaignPage) && rawCampaignPage > 0 ? rawCampaignPage : 1,
+			pageSize: 15
+		}),
 		getNotificationAdminCounts(),
 		getNotificationAudienceCounts(),
 		getLatestChapterForUpdateExample(),

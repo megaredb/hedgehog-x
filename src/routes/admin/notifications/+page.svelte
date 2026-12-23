@@ -1,7 +1,20 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { Bell, Send, Settings2, Sparkles, Trash2, Wallet } from '@lucide/svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page as currentPage } from '$app/state';
+	import {
+		Bell,
+		ListFilter,
+		Search,
+		Send,
+		Settings2,
+		Sparkles,
+		Trash2,
+		Wallet,
+		X
+	} from '@lucide/svelte';
 	import {
 		Card,
 		CardContent,
@@ -13,16 +26,112 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { notificationKindLabel } from '$lib/notifications/kinds';
+	import { PaginationBar } from '$lib/components/ui/pagination';
+	import {
+		NOTIFICATION_KINDS,
+		notificationKindLabel,
+		type NotificationKind
+	} from '$lib/notifications/kinds';
 	import {
 		NOTIFICATION_AUDIENCES,
 		notificationAudienceLabel,
 		type NotificationAudience
 	} from '$lib/notifications/audiences';
 	import { formatLocalDateTime } from '$lib/utils/time';
+	import type { NotificationCampaignSort } from '$lib/server/notifications';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	type AdminNotificationsTab = 'send' | 'examples' | 'campaigns';
+	const initialUrl = untrack(() => currentPage.url);
+	let activeTab = $state<AdminNotificationsTab>(
+		initialUrl.searchParams.has('q') ||
+			initialUrl.searchParams.has('kind') ||
+			initialUrl.searchParams.has('sort') ||
+			initialUrl.searchParams.has('page')
+			? 'campaigns'
+			: 'send'
+	);
+	let campaignSearch = $state(untrack(() => data.campaigns.q));
+	let campaignKind = $state<NotificationKind | 'all'>(untrack(() => data.campaigns.kind));
+	let campaignSort = $state(untrack(() => data.campaigns.sort));
+
+	$effect(() => {
+		campaignSearch = data.campaigns.q;
+		campaignKind = data.campaigns.kind;
+		campaignSort = data.campaigns.sort;
+	});
+
+	const campaignKindFilters: Array<{ value: NotificationKind | 'all'; label: string }> = [
+		{ value: 'all', label: 'Все виды' },
+		...NOTIFICATION_KINDS.map((kind) => ({ value: kind, label: notificationKindLabel(kind) }))
+	];
+	const campaignSortOptions = [
+		{ value: 'newest', label: 'Сначала новые' },
+		{ value: 'oldest', label: 'Сначала старые' },
+		{ value: 'most_read', label: 'Больше прочитанных' },
+		{ value: 'least_read', label: 'Меньше прочитанных' },
+		{ value: 'largest', label: 'Большие рассылки' },
+		{ value: 'smallest', label: 'Маленькие рассылки' },
+		{ value: 'title', label: 'По заголовку' }
+	] as const;
+
+	function navigateCampaignFilters(patch: {
+		q?: string;
+		kind?: NotificationKind | 'all';
+		sort?: NotificationCampaignSort;
+		page?: number;
+	}) {
+		const q = patch.q ?? campaignSearch;
+		const kind = patch.kind ?? campaignKind;
+		const sort = patch.sort ?? campaignSort;
+		const url = new URL(currentPage.url);
+		if (q.trim()) url.searchParams.set('q', q.trim());
+		else url.searchParams.delete('q');
+		if (kind !== 'all') url.searchParams.set('kind', kind);
+		else url.searchParams.delete('kind');
+		if (sort !== 'newest') url.searchParams.set('sort', sort);
+		else url.searchParams.delete('sort');
+		const pageNumber = patch.page ?? 1;
+		if (pageNumber > 1) url.searchParams.set('page', String(pageNumber));
+		else url.searchParams.delete('page');
+		const query = url.searchParams.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query params are appended to the resolved route
+		void goto(resolve('/admin/notifications') + (query ? '?' + query : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function submitCampaignFilters(event: SubmitEvent) {
+		event.preventDefault();
+		const form = new FormData(event.currentTarget as HTMLFormElement);
+		campaignSearch = String(form.get('q') ?? '').trim();
+		campaignKind = String(form.get('kind') ?? 'all') as NotificationKind | 'all';
+		campaignSort = String(form.get('sort') ?? 'newest') as NotificationCampaignSort;
+		navigateCampaignFilters({ q: campaignSearch, kind: campaignKind, sort: campaignSort, page: 1 });
+	}
+
+	const campaignFiltersActive = $derived(
+		Boolean(
+			data.campaigns.q ||
+			data.campaigns.kind !== 'all' ||
+			data.campaigns.sort !== 'newest' ||
+			data.campaigns.page > 1
+		)
+	);
+
+	function campaignReadPercent(read: number, total: number): number {
+		return total > 0 ? Math.round((read / total) * 100) : 0;
+	}
+
+	function resetCampaignFilters() {
+		campaignSearch = '';
+		campaignKind = 'all';
+		campaignSort = 'newest';
+		navigateCampaignFilters({ q: '', kind: 'all', sort: 'newest', page: 1 });
+	}
 
 	let target = $state(untrack(() => (data.selectedUserId ? 'specific' : 'all')));
 	let targetUserId = $state(untrack(() => data.selectedUserId ?? ''));
@@ -103,224 +212,366 @@
 		>
 	</div>
 
-	<Card>
-		<CardHeader>
-			<CardTitle class="flex items-center gap-2 text-base">
-				<Send class="h-4 w-4" /> Отправить важное уведомление
-			</CardTitle>
-			<CardDescription>
-				Пользователи увидят его во вкладке «Важное» — «Платежи» или «Системное».
-			</CardDescription>
-		</CardHeader>
-		<CardContent>
-			<form
-				method="POST"
-				action="?/sendImportant"
-				use:enhance={() => {
-					sendingImportant = true;
-					return async ({ update }) => {
-						try {
-							// Keep target/user/title/body after a successful send (no reload and
-							// no silent reset to the first/«all» target after a specific send).
-							await update({ reset: false });
-						} finally {
-							sendingImportant = false;
-						}
-					};
-				}}
-				class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_170px_minmax(0,1fr)]"
+	<div class="flex flex-wrap gap-1.5 rounded-xl border border-border/60 bg-muted/30 p-1">
+		<button
+			type="button"
+			onclick={() => (activeTab = 'send')}
+			aria-pressed={activeTab === 'send'}
+			class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition {activeTab ===
+			'send'
+				? 'bg-background text-foreground shadow-sm'
+				: 'text-muted-foreground hover:bg-background/50 hover:text-foreground'}"
+		>
+			<Send class="h-4 w-4" /> Рассылка
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'examples')}
+			aria-pressed={activeTab === 'examples'}
+			class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition {activeTab ===
+			'examples'
+				? 'bg-background text-foreground shadow-sm'
+				: 'text-muted-foreground hover:bg-background/50 hover:text-foreground'}"
+		>
+			<Sparkles class="h-4 w-4" /> Примеры
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'campaigns')}
+			aria-pressed={activeTab === 'campaigns'}
+			class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition {activeTab ===
+			'campaigns'
+				? 'bg-background text-foreground shadow-sm'
+				: 'text-muted-foreground hover:bg-background/50 hover:text-foreground'}"
+		>
+			<ListFilter class="h-4 w-4" /> Последние рассылки
+			<span class="rounded-full bg-muted px-1.5 text-[11px] tabular-nums"
+				>{data.campaigns.total}</span
 			>
-				<div>
-					<Label for="admin-notification-kind" class="text-xs">Категория</Label>
-					<select
-						id="admin-notification-kind"
-						name="kind"
-						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-					>
-						<option value="system">Системное</option>
-						<option value="payment">Платежи</option>
-					</select>
-				</div>
-				<div>
-					<Label for="admin-notification-target" class="text-xs">Кому</Label>
-					<select
-						id="admin-notification-target"
-						name="target"
-						bind:value={target}
-						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-					>
-						{#each NOTIFICATION_AUDIENCES as audience (audience)}
-							<option value={audience}
-								>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
-							>
-						{/each}
-						<option value="specific">Конкретному пользователю</option>
-					</select>
-					{#if target === 'specific'}
-						<Label for="admin-notification-user" class="mt-2 block text-[11px]">Пользователь</Label>
+		</button>
+	</div>
+
+	{#if activeTab === 'send'}
+		<Card>
+			<CardHeader>
+				<CardTitle class="flex items-center gap-2 text-base">
+					<Send class="h-4 w-4" /> Отправить важное уведомление
+				</CardTitle>
+				<CardDescription>
+					Пользователи увидят его во вкладке «Важное» — «Платежи» или «Системное».
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				<form
+					method="POST"
+					action="?/sendImportant"
+					use:enhance={() => {
+						sendingImportant = true;
+						return async ({ update }) => {
+							try {
+								// Keep target/user/title/body after a successful send (no reload and
+								// no silent reset to the first/«all» target after a specific send).
+								await update({ reset: false });
+							} finally {
+								sendingImportant = false;
+							}
+						};
+					}}
+					class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_170px_minmax(0,1fr)]"
+				>
+					<div>
+						<Label for="admin-notification-kind" class="text-xs">Категория</Label>
 						<select
-							id="admin-notification-user"
-							name="userId"
-							bind:value={targetUserId}
-							required
+							id="admin-notification-kind"
+							name="kind"
 							class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
 						>
-							<option value="" disabled>Выберите пользователя</option>
-							{#each data.users as option (option.id)}
-								<option value={option.id}>{option.name} · {option.email}</option>
-							{/each}
+							<option value="system">Системное</option>
+							<option value="payment">Платежи</option>
 						</select>
-					{/if}
-				</div>
-				<div class="sm:col-span-2 lg:col-span-1">
-					<Label for="admin-notification-title" class="text-xs">Заголовок</Label>
-					<Input
-						id="admin-notification-title"
-						name="title"
-						class="mt-1"
-						required
-						maxlength={255}
-						placeholder="Например: Премиум подписка успешно продлена"
-					/>
-				</div>
-				<div class="sm:col-span-2 lg:col-span-3">
-					<Label for="admin-notification-body" class="text-xs">Текст (необязательно)</Label>
-					<textarea
-						id="admin-notification-body"
-						name="body"
-						rows="2"
-						maxlength="2000"
-						class="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-						placeholder="Короткое понятное уведомление для пользователя"></textarea>
-				</div>
-				<div class="sm:col-span-2 lg:col-span-2">
-					<Label for="admin-notification-href" class="text-xs">Ссылка (необязательно)</Label>
-					<Input
-						id="admin-notification-href"
-						name="href"
-						class="mt-1"
-						maxlength={1024}
-						placeholder="/subscription или https://..."
-					/>
-				</div>
-				<div class="flex items-end sm:col-span-2 lg:col-span-1 lg:justify-end">
-					<Button type="submit" class="gap-2" disabled={sendingImportant}>
-						<Send class="h-4 w-4" />
-						{sendingImportant ? 'Отправляем…' : 'Отправить'}
-					</Button>
-				</div>
-			</form>
-		</CardContent>
-	</Card>
-
-	<section class="space-y-3">
-		<div>
-			<h2 class="text-lg font-semibold">Примеры уведомлений</h2>
-			<p class="text-xs text-muted-foreground">
-				Отправляются всем пользователям. Каждый клик создаёт новую отправку — можно нажимать сколько
-				угодно раз.
-			</p>
-		</div>
-		<div class="grid gap-3 lg:grid-cols-3">
-			<Card>
-				<CardHeader>
-					<CardTitle class="flex items-center gap-2 text-sm">
-						<Bell class="h-4 w-4 text-primary" /> Обновления
-					</CardTitle>
-				</CardHeader>
-				<CardContent class="space-y-3">
-					{#if data.latestChapter}
-						<div class="rounded-lg border border-border/50 bg-muted/20 p-3">
-							<p class="text-xs font-medium">{data.latestChapter.title}</p>
-							<p class="mt-1 text-[11px] text-muted-foreground">
-								{data.latestChapter.bookTitle} · {data.latestChapter.volumeTitle}
-							</p>
-						</div>
-						<form method="POST" action="?/sendExample" use:enhance>
-							<input type="hidden" name="exampleKey" value="update" />
-							<Button type="submit" size="sm" variant="outline" class="gap-2">
-								<Sparkles class="h-3.5 w-3.5" /> Отправить пример
-							</Button>
-						</form>
-					{:else}
-						<p class="text-xs text-muted-foreground">Нет опубликованных глав для примера.</p>
-					{/if}
-				</CardContent>
-			</Card>
-
-			{#each ['system', 'payment'] as const as kind (kind)}
+					</div>
+					<div>
+						<Label for="admin-notification-target" class="text-xs">Кому</Label>
+						<select
+							id="admin-notification-target"
+							name="target"
+							bind:value={target}
+							class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							{#each NOTIFICATION_AUDIENCES as audience (audience)}
+								<option value={audience}
+									>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
+								>
+							{/each}
+							<option value="specific">Конкретному пользователю</option>
+						</select>
+						{#if target === 'specific'}
+							<Label for="admin-notification-user" class="mt-2 block text-[11px]"
+								>Пользователь</Label
+							>
+							<select
+								id="admin-notification-user"
+								name="userId"
+								bind:value={targetUserId}
+								required
+								class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+							>
+								<option value="" disabled>Выберите пользователя</option>
+								{#each data.users as option (option.id)}
+									<option value={option.id}>{option.name} · {option.email}</option>
+								{/each}
+							</select>
+						{/if}
+					</div>
+					<div class="sm:col-span-2 lg:col-span-1">
+						<Label for="admin-notification-title" class="text-xs">Заголовок</Label>
+						<Input
+							id="admin-notification-title"
+							name="title"
+							class="mt-1"
+							required
+							maxlength={255}
+							placeholder="Например: Премиум подписка успешно продлена"
+						/>
+					</div>
+					<div class="sm:col-span-2 lg:col-span-3">
+						<Label for="admin-notification-body" class="text-xs">Текст (необязательно)</Label>
+						<textarea
+							id="admin-notification-body"
+							name="body"
+							rows="2"
+							maxlength="2000"
+							class="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+							placeholder="Короткое понятное уведомление для пользователя"></textarea>
+					</div>
+					<div class="sm:col-span-2 lg:col-span-2">
+						<Label for="admin-notification-href" class="text-xs">Ссылка (необязательно)</Label>
+						<Input
+							id="admin-notification-href"
+							name="href"
+							class="mt-1"
+							maxlength={1024}
+							placeholder="/subscription или https://..."
+						/>
+					</div>
+					<div class="flex items-end sm:col-span-2 lg:col-span-1 lg:justify-end">
+						<Button type="submit" class="gap-2" disabled={sendingImportant}>
+							<Send class="h-4 w-4" />
+							{sendingImportant ? 'Отправляем…' : 'Отправить'}
+						</Button>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+	{:else if activeTab === 'examples'}
+		<section class="space-y-3">
+			<div>
+				<h2 class="text-lg font-semibold">Примеры уведомлений</h2>
+				<p class="text-xs text-muted-foreground">
+					Отправляются всем пользователям. Каждый клик создаёт новую отправку — можно нажимать
+					сколько угодно раз.
+				</p>
+			</div>
+			<div class="grid gap-3 lg:grid-cols-3">
 				<Card>
 					<CardHeader>
 						<CardTitle class="flex items-center gap-2 text-sm">
-							{#if kind === 'payment'}
-								<Wallet class="h-4 w-4 text-amber-500" />
-							{:else}
-								<Settings2 class="h-4 w-4 text-primary" />
-							{/if}
-							{notificationKindLabel(kind)}
+							<Bell class="h-4 w-4 text-primary" /> Обновления
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3">
-						{#each data.examples.filter((example) => example.kind === kind) as example (example.key)}
+						{#if data.latestChapter}
 							<div class="rounded-lg border border-border/50 bg-muted/20 p-3">
-								<p class="text-xs font-medium">{example.title}</p>
-								<p class="mt-1 text-[11px] text-muted-foreground">{example.body}</p>
+								<p class="text-xs font-medium">{data.latestChapter.title}</p>
+								<p class="mt-1 text-[11px] text-muted-foreground">
+									{data.latestChapter.bookTitle} · {data.latestChapter.volumeTitle}
+								</p>
 							</div>
 							<form method="POST" action="?/sendExample" use:enhance>
-								<input type="hidden" name="exampleKey" value={example.key} />
+								<input type="hidden" name="exampleKey" value="update" />
 								<Button type="submit" size="sm" variant="outline" class="gap-2">
 									<Sparkles class="h-3.5 w-3.5" /> Отправить пример
 								</Button>
 							</form>
+						{:else}
+							<p class="text-xs text-muted-foreground">Нет опубликованных глав для примера.</p>
+						{/if}
+					</CardContent>
+				</Card>
+
+				{#each ['system', 'payment'] as const as kind (kind)}
+					<Card>
+						<CardHeader>
+							<CardTitle class="flex items-center gap-2 text-sm">
+								{#if kind === 'payment'}
+									<Wallet class="h-4 w-4 text-amber-500" />
+								{:else}
+									<Settings2 class="h-4 w-4 text-primary" />
+								{/if}
+								{notificationKindLabel(kind)}
+							</CardTitle>
+						</CardHeader>
+						<CardContent class="space-y-3">
+							{#each data.examples.filter((example) => example.kind === kind) as example (example.key)}
+								<div class="rounded-lg border border-border/50 bg-muted/20 p-3">
+									<p class="text-xs font-medium">{example.title}</p>
+									<p class="mt-1 text-[11px] text-muted-foreground">{example.body}</p>
+								</div>
+								<form method="POST" action="?/sendExample" use:enhance>
+									<input type="hidden" name="exampleKey" value={example.key} />
+									<Button type="submit" size="sm" variant="outline" class="gap-2">
+										<Sparkles class="h-3.5 w-3.5" /> Отправить пример
+									</Button>
+								</form>
+							{/each}
+						</CardContent>
+					</Card>
+				{/each}
+			</div>
+		</section>
+	{:else}
+		<section class="space-y-3">
+			<div class="flex flex-wrap items-end justify-between gap-3">
+				<div>
+					<h2 class="text-lg font-semibold">Последние рассылки</h2>
+					<p class="text-xs text-muted-foreground">
+						Сгруппировано по запускам: одна рассылка — одна строка, даже если получателей много.
+					</p>
+				</div>
+				{#if campaignFiltersActive}
+					<Button
+						type="button"
+						size="sm"
+						variant="ghost"
+						class="gap-1.5"
+						onclick={resetCampaignFilters}
+					>
+						<X class="h-3.5 w-3.5" /> Сбросить фильтры
+					</Button>
+				{/if}
+			</div>
+
+			<Card>
+				<CardContent class="p-3 sm:p-4">
+					<form
+						method="GET"
+						action={resolve('/admin/notifications')}
+						onsubmit={submitCampaignFilters}
+						class="grid gap-2 md:grid-cols-[minmax(0,1fr)_180px_190px_auto]"
+					>
+						<label class="relative block">
+							<span class="sr-only">Поиск по рассылкам</span>
+							<Search
+								class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+							/>
+							<input
+								name="q"
+								type="search"
+								bind:value={campaignSearch}
+								maxlength="120"
+								placeholder="Заголовок, текст или ключ рассылки…"
+								class="h-9 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm"
+							/>
+						</label>
+						<select
+							name="kind"
+							aria-label="Тип рассылки"
+							bind:value={campaignKind}
+							class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							{#each campaignKindFilters as option (option.value)}
+								<option value={option.value}>{option.label}</option>
+							{/each}
+						</select>
+						<select
+							name="sort"
+							aria-label="Сортировка рассылок"
+							bind:value={campaignSort}
+							class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							{#each campaignSortOptions as option (option.value)}
+								<option value={option.value}>{option.label}</option>
+							{/each}
+						</select>
+						<Button type="submit" class="gap-2"><Search class="h-4 w-4" /> Найти</Button>
+					</form>
+				</CardContent>
+			</Card>
+
+			{#if data.campaigns.items.length === 0}
+				<Card>
+					<CardContent class="py-10 text-center text-sm text-muted-foreground">
+						{#if campaignFiltersActive}
+							Ничего не найдено. Измените запрос, тип или сортировку.
+						{:else}
+							Рассылок пока нет. Создайте первую выше или опубликуйте главу.
+						{/if}
+					</CardContent>
+				</Card>
+			{:else}
+				<Card>
+					<CardContent class="divide-y divide-border/50 p-0">
+						{#each data.campaigns.items as campaign (campaign.dedupeKey)}
+							<div class="flex flex-wrap items-center gap-3 px-4 py-3.5">
+								<div class="min-w-0 flex-1">
+									<div class="flex flex-wrap items-center gap-2">
+										<Badge variant="outline">{campaign.kindLabel}</Badge>
+										<span class="text-[11px] text-muted-foreground tabular-nums">
+											{formatDate(campaign.createdAt)}
+										</span>
+									</div>
+									<p class="mt-1 truncate text-sm font-medium">{campaign.title}</p>
+									{#if campaign.body}
+										<p class="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{campaign.body}</p>
+									{/if}
+								</div>
+								<div class="w-36 shrink-0">
+									<div
+										class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
+									>
+										<span>Прочитано</span>
+										<span class="tabular-nums">{campaign.read} / {campaign.total}</span>
+									</div>
+									<div class="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+										<div
+											class="h-full rounded-full bg-primary"
+											style="width: {campaignReadPercent(campaign.read, campaign.total)}%"
+										></div>
+									</div>
+								</div>
+								<form method="POST" action="?/deleteCampaign" use:enhance>
+									<input type="hidden" name="dedupeKey" value={campaign.dedupeKey} />
+									<Button
+										type="submit"
+										size="icon"
+										variant="ghost"
+										class="text-muted-foreground hover:text-destructive"
+										aria-label="Удалить рассылку"
+										title="Удалить рассылку"
+									>
+										<Trash2 class="h-4 w-4" />
+									</Button>
+								</form>
+							</div>
 						{/each}
 					</CardContent>
 				</Card>
-			{/each}
-		</div>
-	</section>
-
-	<section class="space-y-3">
-		<div>
-			<h2 class="text-lg font-semibold">Последние рассылки</h2>
-			<p class="text-xs text-muted-foreground">
-				Сгруппировано по запускам: одна рассылка — одна строка, даже если получателей много.
-			</p>
-		</div>
-		{#if data.campaigns.length === 0}
-			<Card
-				><CardContent class="py-8 text-center text-sm text-muted-foreground">
-					Рассылок пока нет. Создайте первую выше или опубликуйте главу.
-				</CardContent></Card
-			>
-		{:else}
-			<Card>
-				<CardContent class="divide-y divide-border/50 p-0">
-					{#each data.campaigns as campaign (campaign.dedupeKey)}
-						<div class="flex flex-wrap items-center gap-3 px-4 py-3">
-							<Badge variant="outline">{campaign.kindLabel}</Badge>
-							<div class="min-w-0 flex-1">
-								<p class="truncate text-sm font-medium">{campaign.title}</p>
-								<p class="text-[11px] text-muted-foreground">
-									{formatDate(campaign.createdAt)} · прочитали {campaign.read} из {campaign.total}
-								</p>
-							</div>
-							<form method="POST" action="?/deleteCampaign" use:enhance>
-								<input type="hidden" name="dedupeKey" value={campaign.dedupeKey} />
-								<Button
-									type="submit"
-									size="icon"
-									variant="ghost"
-									class="text-muted-foreground hover:text-destructive"
-									aria-label="Удалить рассылку"
-									title="Удалить рассылку"
-								>
-									<Trash2 class="h-4 w-4" />
-								</Button>
-							</form>
-						</div>
-					{/each}
-				</CardContent>
-			</Card>
-		{/if}
-	</section>
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p class="text-xs text-muted-foreground">
+						Показано {data.campaigns.items.length} из {data.campaigns.total} · страница {data
+							.campaigns.page} из {data.campaigns.totalPages}
+					</p>
+					{#if data.campaigns.total > data.campaigns.pageSize}
+						<PaginationBar
+							totalItems={data.campaigns.total}
+							currentPage={data.campaigns.page}
+							pageSize={data.campaigns.pageSize}
+							showItemCount={false}
+							onPageChange={(nextPage) => navigateCampaignFilters({ page: nextPage })}
+						/>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	{/if}
 </div>

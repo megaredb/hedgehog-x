@@ -8,7 +8,9 @@
 		ArrowUpDown,
 		BookOpen,
 		Bookmark,
+		Clapperboard,
 		Heart,
+		Image as ImageIcon,
 		LayoutGrid,
 		List as ListIcon,
 		Clock
@@ -340,20 +342,32 @@
 					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
 				>
 					<Heart class="h-3.5 w-3.5 text-rose-400" />
-					{formatStatNumber(hoveredVolumeStats.likesCount)}
+					Лайков: {formatStatNumber(hoveredVolumeStats.likesCount)}
 				</span>
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
 				>
 					<Bookmark class="h-3.5 w-3.5 text-amber-400" />
-					{formatStatNumber(hoveredVolumeStats.bookmarksCount)}
+					Закладок: {formatStatNumber(hoveredVolumeStats.bookmarksCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<ImageIcon class="h-3.5 w-3.5 text-fuchsia-400" />
+					Иллюстраций: {formatStatNumber(hoveredVolumeStats.illustrationsCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<Clapperboard class="h-3.5 w-3.5 text-teal-400" />
+					Моментов: {formatStatNumber(hoveredVolumeStats.momentsCount)}
 				</span>
 				{#if volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
 					<span
 						class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
 					>
 						<Clock class="h-3.5 w-3.5 text-sky-400" />
-						{volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
+						Длительность: {volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
 					</span>
 				{/if}
 				{#if hoveredVolume.status && VOLUME_STATUS_LABELS[hoveredVolume.status]}
