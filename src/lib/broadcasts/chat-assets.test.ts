@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
 	DEFAULT_REACTION_EMOJIS,
+	activeReactionsSelectedFirst,
 	emojiOnlyGraphemes,
 	extractEmojisFromText,
+	reactionEmojisSelectedFirst,
 	recentEmojisFromSentBodies
 } from './chat-assets';
 
@@ -30,4 +32,26 @@ test('emojiOnlyGraphemes detects only-emoji messages and permits whitespace betw
 	assert.equal(emojiOnlyGraphemes('привет 😀'), null);
 	assert.equal(emojiOnlyGraphemes('обычное сообщение'), null);
 	assert.equal(emojiOnlyGraphemes(''), null);
+});
+
+test('selected reaction moves first and keeps admin order for the rest', () => {
+	const source = ['🔥', '👌', '🤣', '🤯'];
+	assert.deepEqual(reactionEmojisSelectedFirst(source, '🤯'), ['🤯', '🔥', '👌', '🤣']);
+	assert.deepEqual(reactionEmojisSelectedFirst(source, '🔥'), source);
+	assert.deepEqual(reactionEmojisSelectedFirst(source, null), source);
+	assert.deepEqual(reactionEmojisSelectedFirst(source, 'missing'), source);
+	assert.deepEqual(source, ['🔥', '👌', '🤣', '🤯']);
+});
+
+test('active reactions put my chosen emoji first, then sort by count', () => {
+	assert.deepEqual(activeReactionsSelectedFirst({ '🔥': 3, '👌': 2, '🤯': 1 }, '🤯'), [
+		['🤯', 1],
+		['🔥', 3],
+		['👌', 2]
+	]);
+	assert.deepEqual(activeReactionsSelectedFirst({ '🔥': 3, '👌': 2 }, null), [
+		['🔥', 3],
+		['👌', 2]
+	]);
+	assert.deepEqual(activeReactionsSelectedFirst({ '🔥': 0 }, '🔥'), []);
 });

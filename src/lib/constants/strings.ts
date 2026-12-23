@@ -1139,7 +1139,6 @@ export const strings = {
 		infoDurationLive: 'идёт эфир',
 		infoDurationPlan: 'план эфира',
 		infoDurationReplay: 'эфир',
-		infoAllChapters: 'все главы программы',
 		infoListenedHeading: 'Прослушано',
 		infoHeardChapters: (listened: number, total: number) => `${listened} из ${total} глав`,
 		programAheadCount: (count: number) => `впереди ${count}`,

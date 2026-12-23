@@ -91,6 +91,25 @@ export const DEFAULT_REACTION_EMOJIS: string[] = [
 	'🎉'
 ];
 
+/** Selected reaction goes first; the rest keep their admin order. */
+export function reactionEmojisSelectedFirst(
+	emojis: readonly string[],
+	selected: string | null | undefined
+): string[] {
+	if (!selected || !emojis.includes(selected)) return [...emojis];
+	return [selected, ...emojis.filter((emoji) => emoji !== selected)];
+}
+
+/** Reaction chips: the user's selected reaction first, remaining by count. */
+export function activeReactionsSelectedFirst(
+	reactions: Record<string, number> | null | undefined,
+	selected: string | null | undefined
+): Array<[string, number]> {
+	return Object.entries(reactions ?? {})
+		.filter(([, count]) => count > 0)
+		.sort((a, b) => Number(b[0] === selected) - Number(a[0] === selected) || b[1] - a[1]);
+}
+
 export function isBroadcastStickerVisibleInChat(
 	sticker: { isActive: boolean; sourceRemovedAt: string | Date | null },
 	includeInactive = false

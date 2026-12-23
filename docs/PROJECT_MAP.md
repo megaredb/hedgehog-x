@@ -16,11 +16,11 @@
 | HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |     58 (54 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |              79 (`0000–0078`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |              80 (`0000–0079`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                      16 (v10) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                            11 | `SyncItem.action`                                                |
 | Unit-файлов                  |                           104 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                           720 | `node --import tsx --test "src/**/*.test.ts"`                    |
+| Unit-тестов                  |                           722 | `node --import tsx --test "src/**/*.test.ts"`                    |
 | E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
 | E2E-тестов                   |                            60 | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                            28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
-| `drizzle/`                                                                   | 79 миграций `0000–0078` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `drizzle/`                                                                   | 80 миграций `0000–0079` + `meta/` (`_journal.json`)                                                                                                                                                   |
 | `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
 | `dynamic/`                                                                   | Traefik file-provider dev (`*.hedgehog-inc.localhost`)                                                                                                                                                |
@@ -498,6 +498,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0076`   | per-device `push_subscriptions.quiet` (из `user_preferences.push_quiet`); удалены глобальные `push_notifications`/`push_quiet`; `telegram_deliveries.buttons` — snapshot inline-кнопок                                                                                                                                                        |
 | `0077`   | `telegram_deliveries.telegram_message_id` — nullable id сообщения Telegram для best-effort `deleteMessage` при удалении рассылки                                                                                                                                                                                                              |
 | `0078`   | `broadcast_sticker_packs` Telegram-импорт (`source`, `telegram_set_name`, `telegram_sticker_type`, `import_state/total/done/error`, `last_synced_at`); `broadcast_stickers` (`telegram_file_id`, `telegram_file_unique_id`, `width/height/file_size`, `source_removed_at`); unique `telegram_set_name` и `(pack_id, telegram_file_unique_id)` |
+| `0079`   | Data-only backfill legacy broadcast program: `broadcast_items` из `broadcasts.chapter_id` + closed `broadcast_timeline_segments` для завершённых официальных эфиров без сегментов; выполняется автоматически при миграции (в т.ч. на test).                                                                                                   |
 
 ### 8.7. Seed
 
@@ -599,7 +600,7 @@ route `/robots.txt`).
 
 ## 15. Тесты и CI
 
-- Unit: 113 файлов, 720 тестов; см. TESTING.
+- Unit: 113 файлов, 722 тестов; см. TESTING.
 - E2E: 10 файлов, 60 прогонов; preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
