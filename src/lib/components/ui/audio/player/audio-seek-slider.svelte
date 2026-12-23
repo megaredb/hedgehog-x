@@ -308,7 +308,7 @@
 			<div
 				data-slot="most-replayed-wave-wrap"
 				class="pointer-events-none absolute left-0 z-[1] h-5 w-full"
-				style="position: absolute; bottom: 100%; left: 0; width: 100%; pointer-events: none; opacity: {isHovering ||
+				style="position: absolute; bottom: calc(100% + 4px); left: 0; width: 100%; pointer-events: none; opacity: {isHovering ||
 				isDragging
 					? 1
 					: 0}; transform: scaleY({isHovering || isDragging

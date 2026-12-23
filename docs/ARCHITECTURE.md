@@ -488,7 +488,8 @@ broadcast heartbeat/progress).
   Most Replayed: для обычной главы (не broadcast live/replay) над полосой
   рисуется SVG `viewBox 0 0 1000 100` (`preserveAspectRatio=none`) с 100 точками,
   кубическими `C`-сегментами (без `L`) и линейным белым градиентом; путь замкнут
-  по `y=100`, обёртка absolute `bottom:100%` с `pointer-events:none`.
+  по `y=100`, обёртка absolute `bottom:calc(100% + 4px)` (отступ 4px от
+  полосы) с `pointer-events:none`.
   В покое график скрыт (`opacity:0`, scaleY0.6); только при наведении на
   таймлайн появляется opacity1 + scaleY1. Hover-тултип — top-layer
   `popover="manual"` fixed (не клипается overflow/transform в Safari),
