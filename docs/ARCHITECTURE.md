@@ -412,8 +412,10 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
   Текст отправляется `parse_mode: HTML`: жирный заголовок с эмодзи по типу
   (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
-  🎙️ community), экранированные body, ссылка «Открыть уведомление →»;
-  `link_preview_options.is_disabled`. В настройках — переключатели Telegram +
+  🎙️ community), экранированные body; `link_preview_options.is_disabled`.
+  Ссылка — inline-кнопка `reply_markup.inline_keyboard` «Открыть уведомление →»
+  (`telegram_deliveries.button_url`, 0073, absolute URL из `ORIGIN`/`href`).
+  В настройках — переключатели Telegram +
   тихой доставки и официальная Telegram-иконка из auth-провайдера; без
   привязанного Telegram аккаунта переключатель disabled, а API отклоняет
   включение с 400.

@@ -42,10 +42,6 @@ function escapeTelegramHtml(value: string): string {
 	return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function escapeTelegramAttr(value: string): string {
-	return escapeTelegramHtml(value).replace(/"/g, '&quot;');
-}
-
 function telegramEmoji(kind: string | undefined, title: string): string {
 	if (kind === 'new_chapter') return '📖';
 	if (kind === 'payment') return '💳';
@@ -64,12 +60,9 @@ export function buildTelegramNotificationText(input: {
 }): string {
 	const rawTitle = input.title?.trim() || 'Новое уведомление';
 	const title = rawTitle.slice(0, 255);
-	const href = absoluteHref(input.href);
-	const link = href ? `<a href="${escapeTelegramAttr(href)}">Открыть уведомление →</a>` : null;
 	const render = (bodyText: string): string => {
 		const parts = [`${telegramEmoji(input.kind, title)} <b>${escapeTelegramHtml(title)}</b>`];
 		if (bodyText) parts.push(escapeTelegramHtml(bodyText));
-		if (link) parts.push(link);
 		return parts.join('\n\n');
 	};
 	let bodyText = input.body?.trim() ?? '';
@@ -152,6 +145,7 @@ export async function enqueueTelegramNotifications(
 				userId: entry.userId,
 				chatId,
 				text: buildTelegramNotificationText(entry),
+				buttonUrl: absoluteHref(entry.href),
 				disableNotification: enabled.get(entry.userId) === true
 			}
 		];

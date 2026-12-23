@@ -468,6 +468,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0070`   | `push_subscriptions.device_key`; стабильный ключ браузера, дедупликация устройств после сброса кэша                                                                                                |
 | `0071`   | `telegram_deliveries` outbox (rate-limit/retry), prefs `proposal_notifications`, `broadcast_notifications`, `telegram_notifications`, `telegram_quiet`                                             |
 | `0072`   | split `broadcast_notifications` → `broadcast_official_notifications`, `broadcast_community_notifications` (backfill)                                                                               |
+| `0073`   | `telegram_deliveries.button_url` для inline-кнопки Telegram                                                                                                                                        |
 
 ### 8.7. Seed
 

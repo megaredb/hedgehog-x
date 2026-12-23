@@ -1160,6 +1160,7 @@ export const telegramDeliveries = pgTable(
 			.references(() => user.id, { onDelete: 'cascade' }),
 		chatId: varchar('chat_id', { length: 64 }).notNull(),
 		text: text('text').notNull(),
+		buttonUrl: varchar('button_url', { length: 2048 }),
 		disableNotification: boolean('disable_notification').notNull().default(false),
 		status: varchar('status', { length: 16 }).notNull().default('pending'),
 		attempts: integer('attempts').notNull().default(0),
@@ -1193,8 +1194,12 @@ export const userPreferences = pgTable('user_preferences', {
 	pushNotifications: boolean('push_notifications').notNull().default(true),
 	pushQuiet: boolean('push_quiet').notNull().default(false),
 	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
-	broadcastOfficialNotifications: boolean('broadcast_official_notifications').notNull().default(true),
-	broadcastCommunityNotifications: boolean('broadcast_community_notifications').notNull().default(true),
+	broadcastOfficialNotifications: boolean('broadcast_official_notifications')
+		.notNull()
+		.default(true),
+	broadcastCommunityNotifications: boolean('broadcast_community_notifications')
+		.notNull()
+		.default(true),
 	/** @deprecated split into official/community prefs in 0072 */
 	broadcastNotifications: boolean('broadcast_notifications').notNull().default(true),
 	telegramNotifications: boolean('telegram_notifications').notNull().default(false),

@@ -1,0 +1,1 @@
+ALTER TABLE "telegram_deliveries" ADD COLUMN "button_url" varchar(2048);
