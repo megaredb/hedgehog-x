@@ -151,7 +151,11 @@ Env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`,
 
 `pnpm test:coverage:check` — unit-набор с порогом покрытия (линии 78%, ветви 70%,
 функции 65%); этот же шаг входит в CI quality gate. Отчёт без порога —
-`pnpm test:coverage`.
+`pnpm test:coverage`. Из знаменателя исключены только type-only модули
+(`shared/types/{auth,broadcast-picker,index,media-library,notifications,server-rows,showcase}.ts`,
+`entities/chat/types.ts`, `features/admin/ui/content/types.ts`) и dev-скрипты
+`scripts/**`; runtime-модули с типами (`shared/types/site.ts`, `entities/ad/types.ts`)
+остаются в покрытии.
 
 Покрыто: аналитика/даты, OG/share, пагинация, настройки, зеркала, sync policy,
 likes, auth-storage, download utils, safe redirect, validation, seed, R2,
