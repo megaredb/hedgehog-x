@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 
-const ADMIN_NOT_FOUND_MESSAGE = 'Не найдено';
+const ADMIN_NOT_FOUND_MESSAGE = 'Страница не найдена';
 
 export function isAdminRole(role: string | null | undefined): boolean {
 	return role === 'admin' || role === 'author';

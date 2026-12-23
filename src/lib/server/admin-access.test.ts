@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAdminSurface, requireAdminLayout } from '$lib/server/admin-access';
+import { isAdminApiSurface, isAdminSurface, requireAdminLayout } from '$lib/server/admin-access';
 
 function localsWithRole(role?: 'user' | 'admin' | 'author') {
 	return { user: role ? { id: 'u1', role } : undefined } as unknown as App.Locals;
@@ -18,6 +18,15 @@ test('all admin pages and admin APIs are treated as the hidden admin surface', (
 		'/api/user/sync'
 	]) {
 		assert.equal(isAdminSurface(pathname), false, pathname);
+	}
+});
+
+test('only /api/admin/** uses the hook-level JSON 404 gate', () => {
+	for (const pathname of ['/api/admin', '/api/admin/r2/files']) {
+		assert.equal(isAdminApiSurface(pathname), true, pathname);
+	}
+	for (const pathname of ['/admin', '/admin/users', '/api/admin-stat', '/api/books']) {
+		assert.equal(isAdminApiSurface(pathname), false, pathname);
 	}
 });
 

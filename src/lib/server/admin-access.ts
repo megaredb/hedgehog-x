@@ -6,14 +6,13 @@ export interface AdminCapabilities {
 	fullAdmin: boolean;
 }
 
+export function isAdminApiSurface(pathname: string): boolean {
+	return pathname === '/api/admin' || pathname.startsWith('/api/admin/');
+}
+
 /** Admin pages and admin-only APIs are hidden from guests and regular users. */
 export function isAdminSurface(pathname: string): boolean {
-	return (
-		pathname === '/admin' ||
-		pathname.startsWith('/admin/') ||
-		pathname === '/api/admin' ||
-		pathname.startsWith('/api/admin/')
-	);
+	return pathname === '/admin' || pathname.startsWith('/admin/') || isAdminApiSurface(pathname);
 }
 
 /**
@@ -25,6 +24,6 @@ export function requireAdminLayout(locals: App.Locals): {
 	capabilities: AdminCapabilities;
 } {
 	const admin = isAdminRole(locals.user?.role);
-	if (!locals.user || !admin) throw error(404, 'Не найдено');
+	if (!locals.user || !admin) throw error(404, 'Страница не найдена');
 	return { user: locals.user, capabilities: { admin, fullAdmin: admin } };
 }

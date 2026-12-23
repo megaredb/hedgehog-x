@@ -663,8 +663,10 @@ user/account/session → cookie → `locals` → `useSession` cache. `from`
   рассылки и R2; `includeInStats=false`, его статистика исключается из
   админ-аналитики.
 - `/admin/**` и `/api/admin/**`: гость и обычный `user` получают 404 (без
-  redirect, 401 или 403); `admin`/`author` — доступ. `requireAdminLayout`
-  и hooks используют единый `isAdminSurface`.
+  redirect, 401 или 403); `admin`/`author` — доступ. `/admin/**` отдаёт
+  `requireAdminLayout` → существующий `+error.svelte` (тот же 404-экран, что
+  для неизвестного URL); `/api/admin/**` скрывает hook-level JSON 404 по
+  `isAdminApiSurface`.
 - Admin-gated `/api/presence` GET, `/api/metrics` и `/api/cron/worker` без
   admin-сессии и без валидного Bearer-токена также отвечают 404.
 - `requireAdmin` и `requireFullAdmin` — только admin/author; иначе 404.

@@ -83,6 +83,10 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 		const adminPage = await page.goto('/admin');
 		expect(adminPage?.status()).toBe(404);
 		await expect(page).toHaveURL(/\/admin$/);
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Страница не найдена' })
+		).toBeVisible();
+		expect(await page.title()).toContain('Страница не найдена');
 
 		for (const path of [
 			'/api/admin/r2/files',
