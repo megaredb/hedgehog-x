@@ -249,7 +249,7 @@ read-only, удалённые не восстанавливаются. Live-мо
 | `subscriptions/config.ts`           | Цена, Telegram/Discord/Boosty-конфиг                                                                                                                         |
 | `subscriptions/domain` (client lib) | Дни/цена, стекинг, lifetime, block/revoke, summary                                                                                                           |
 | `subscriptions/entitlement.ts`      | Grant/revoke/restore/block, source state, события, summary                                                                                                   |
-| `subscriptions/balance-billing.ts`  | Ленивое списание полных дней с донат-баланса, история `balance_charge`                                                                                       |
+| `subscriptions/balance-billing.ts`  | Конвертация донат-баланса в дни вперёд от `now` (без оплаты простоя), история `balance_charge`                                                               |
 | `subscriptions/pricing.ts`          | Цена, пересчёт остатка, уведомления                                                                                                                          |
 | `subscriptions/reports.ts`          | Донаты, доход, активные подписчики                                                                                                                           |
 | `subscriptions/sources.ts`          | Проверка Telegram-группы/Discord-роли, webhook                                                                                                               |
