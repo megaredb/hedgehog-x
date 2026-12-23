@@ -22,6 +22,7 @@
 	import type { BroadcastReplayOfflineUi } from '../model/replayOfflineUi';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { formatBytes, formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { nonNetworkErrorMessage } from '$lib/shared/lib/errors';
 	import { strings } from '$lib/shared/constants';
 	import type { OfflineDownload } from '$lib/features/offline-db';
 	import type { DownloadsPageData } from '$lib/server/downloads-page';
@@ -69,18 +70,6 @@
 	const replayDownloads = $derived(manager.replayDownloads);
 	let replayBusyId = $state<string | null>(null);
 	const replayErrors = $state<Record<string, string>>({});
-	function replayErrorMessage(err: unknown, fallback: string): string {
-		if (err instanceof Error) {
-			const message = err.message.trim();
-			if (
-				message &&
-				!/failed to fetch|networkerror|network request failed|load failed/i.test(message)
-			) {
-				return message;
-			}
-		}
-		return fallback;
-	}
 	async function updateReplayOffline(download: OfflineDownload) {
 		const broadcastId = download.broadcastId;
 		if (!broadcastId || replayBusyId) return;
@@ -91,7 +80,7 @@
 			await manager.enqueueBroadcastReplayDownload(snapshot);
 			await cacheBroadcastReplayPageForOffline(broadcastId);
 		} catch (err) {
-			replayErrors[broadcastId] = replayErrorMessage(
+			replayErrors[broadcastId] = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineDownloadFailed
 			);
@@ -106,7 +95,7 @@
 		try {
 			await manager.retryBroadcastReplayDownload(broadcastId);
 		} catch (err) {
-			replayErrors[broadcastId] = replayErrorMessage(
+			replayErrors[broadcastId] = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineResumeFailed
 			);
@@ -118,7 +107,7 @@
 		try {
 			await manager.cancelBroadcastReplayDownload(broadcastId);
 		} catch (err) {
-			replayErrors[broadcastId] = replayErrorMessage(
+			replayErrors[broadcastId] = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineResumeFailed
 			);
@@ -132,7 +121,7 @@
 			await manager.deleteBroadcastReplayDownload(broadcastId);
 			replayErrors[broadcastId] = '';
 		} catch (err) {
-			replayErrors[broadcastId] = replayErrorMessage(
+			replayErrors[broadcastId] = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineDeleteFailed
 			);

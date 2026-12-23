@@ -7,6 +7,7 @@
 	import { pluralRu } from '$lib/shared/lib/utils';
 	import { formatBroadcastDuration as formatDuration } from '$lib/shared/lib/utils';
 	import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
+	import { formatPickerVolumeLabel as volumeLabel } from '$lib/features/broadcasts/ui/chapter-picker-search';
 	import type {
 		PickerBook,
 		PickerChapter,
@@ -88,15 +89,6 @@
 
 	function formatVolumeCount(count: number): string {
 		return `${count} ${pluralRu(count, ...strings.broadcasts.programVolumeForms)}`;
-	}
-
-	function volumeLabel(volume: PickerVolume): string {
-		return (
-			volume.displayLabel?.trim() ||
-			(volume.volumeNumber != null
-				? strings.broadcasts.volumeNumberLabel(volume.volumeNumber)
-				: strings.broadcasts.noNumberLabel)
-		);
 	}
 
 	function chapterLabel(chapter: PickerChapter): string {

@@ -8,6 +8,7 @@ import {
 	compactUserQueueItems,
 	nextMonotonicTimestamp
 } from '$lib/features/services/syncQueueCompaction';
+import { isOwnedChapterLike, isOwnedVolumeLike } from './likeSyncMatch';
 
 const log = createLogger('LikeService');
 
@@ -44,11 +45,7 @@ export function createLikeService(database = db) {
 		const now = Date.now();
 		const existing = (
 			await database.syncQueue.where('action').anyOf(['LIKE_VOLUME', 'UNLIKE_VOLUME']).toArray()
-		).filter((item) => {
-			if (!isMutationOwnedBy(item, ownerUserId)) return false;
-			const p = (item.payload || {}) as { volumeId?: string; id?: string };
-			return (p.volumeId || p.id) === volumeId;
-		});
+		).filter((item) => isOwnedVolumeLike(item, ownerUserId, volumeId));
 		const [first, ...rest] = existing;
 		if (first?.id !== undefined) {
 			await database.syncQueue.update(first.id, {
@@ -81,17 +78,7 @@ export function createLikeService(database = db) {
 		const now = Date.now();
 		const existing = (
 			await database.syncQueue.where('action').anyOf(['LIKE_CHAPTER', 'UNLIKE_CHAPTER']).toArray()
-		).filter((item) => {
-			if (!isMutationOwnedBy(item, ownerUserId)) return false;
-			const p = (item.payload || {}) as {
-				chapterId?: string;
-				id?: string;
-				versionId?: string;
-			};
-			const cId = p.chapterId || p.id;
-			if (!cId) return false;
-			return audioVersionKey(cId, normalizeVersionId(p.versionId)) === key;
-		});
+		).filter((item) => isOwnedChapterLike(item, ownerUserId, key));
 		const [first, ...rest] = existing;
 		if (first?.id !== undefined) {
 			await database.syncQueue.update(first.id, {

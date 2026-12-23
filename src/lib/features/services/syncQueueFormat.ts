@@ -9,6 +9,14 @@ export type SyncStateStatus = 'idle' | 'syncing' | 'error' | 'offline';
  */
 export const HEADER_BADGE_DELAY_MS = 35_000;
 
+/** Stable chronological order for sync queue entries (timestamp, then id). */
+export function compareSyncQueueOrder(
+	a: Pick<SyncItem, 'timestamp' | 'id'>,
+	b: Pick<SyncItem, 'timestamp' | 'id'>
+): number {
+	return (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0);
+}
+
 export function shouldShowHeaderBadge(input: {
 	status: SyncStateStatus;
 	isSyncing: boolean;

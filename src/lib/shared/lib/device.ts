@@ -8,6 +8,18 @@ export function isClientOffline(): boolean {
 	return readStorage(FORCE_OFFLINE_KEY) === '1';
 }
 
+/** True when a drag event carries files (including the Firefox file drag MIME type). */
+export function isFileDragEvent(event: DragEvent): boolean {
+	const dataTransfer = event.dataTransfer;
+	if (!dataTransfer) return false;
+	const types = Array.from(dataTransfer.types);
+	return (
+		types.includes('Files') ||
+		types.includes('application/x-moz-file') ||
+		dataTransfer.files.length > 0
+	);
+}
+
 /** Reads the current PWA display mode (standalone or minimal-ui). Returns false outside the browser. */
 export function isPwaStandalone(): boolean {
 	if (typeof window === 'undefined') return false;

@@ -5,8 +5,12 @@ import { appErrorLogs } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { requireAdmin } from '$lib/server/admin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
-import { sanitizeDisplayName } from '$lib/shared/lib/utils';
-import { deleteErrorLog, parseErrorLogId, resolveErrorLog } from '$lib/server/admin-error-logs';
+import {
+	deleteErrorLog,
+	parseErrorLogId,
+	resolveErrorLog,
+	withSanitizedErrorLogUserName
+} from '$lib/server/admin-error-logs';
 
 // The media page stays focused on the library: only the latest few broken
 // files are expanded inline, the full journal lives at /admin/errors.
@@ -46,10 +50,7 @@ export const load = async ({ parent }: ServerLoadEvent) => {
 		hasR2: Boolean(getS3Client()),
 		deleteAllowed: getS3Client() ? isR2DeleteAllowed() : true,
 		unavailableMediaCount: Number(unavailableCountRow?.count ?? 0),
-		unavailableMedia: unavailableRows.map((row) => ({
-			...row,
-			userName: row.userId ? sanitizeDisplayName(row.userCustomName?.trim() || row.userName) : null
-		}))
+		unavailableMedia: unavailableRows.map(withSanitizedErrorLogUserName)
 	};
 };
 

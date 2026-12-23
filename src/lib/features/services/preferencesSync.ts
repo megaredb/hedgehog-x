@@ -25,6 +25,7 @@ import {
 import { setStoredReduceMotion } from '$lib/shared/settings';
 import { syncEngine, type SyncFlushTier } from '$lib/features/services/syncEngine';
 import { nextMonotonicTimestamp } from '$lib/features/services/syncQueueCompaction';
+import { compareSyncQueueOrder } from './syncQueueFormat';
 import { setPreferencesPatchSink } from '$lib/shared/lib/preferencesBridge';
 
 const log = createLogger('PreferencesSync');
@@ -90,7 +91,7 @@ export function createPreferencesSync(
 
 		const items = (await database.syncQueue.where('action').equals(PREF_ACTION).toArray())
 			.filter((item) => isMutationOwnedBy(item, ownerUserId))
-			.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+			.sort(compareSyncQueueOrder);
 
 		if (items.length === 0) return 0;
 
@@ -175,7 +176,7 @@ export function createPreferencesSync(
 			if (typeof database.syncQueue.update === 'function') {
 				const owned = (await database.syncQueue.where('action').equals(PREF_ACTION).toArray())
 					.filter((item) => isMutationOwnedBy(item, ownerUserId))
-					.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+					.sort(compareSyncQueueOrder);
 				const existingPatches = owned
 					.map((item) => normalizePreferencesPatch(item.payload, item.timestamp))
 					.filter((p): p is UserPreferencesPatch => p !== null);

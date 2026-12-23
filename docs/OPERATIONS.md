@@ -278,6 +278,11 @@ docker compose -f compose.yaml -f compose.prod.yml up -d --build
 - App подключён к `hedgehog-deploy_default` с алиасом
   `hedgehog-frontend-svelte-dev`; nginx старого стека уже проксирует dev-домен
   на этот алиас.
+- `deploy/nginx/nginx.conf` — legacy-копия этого ручного edge-конфига: не
+  разворачивается CI и не применяется к новому prod (прод — `deploy/paas` +
+  Traefik). Мёртвые `/api/v2/` и `/back-api/` на несуществующий
+  `hedgehog-backend*:8081` удалены: `hedgehog-x` — единое приложение на `:3000`,
+  которое само отдаёт `/api/*`. Для RU-files зеркал `proxy_ssl_verify on`.
 - В dev-блоке nginx увеличены `proxy_buffer_size`, `proxy_buffers`,
   `proxy_busy_buffers_size` и передаётся `X-Forwarded-Proto: https`
   (иначе better-auth строит OAuth redirect на `http://`). Бэкапы конфига —
@@ -305,6 +310,19 @@ Playwright сам поднимает preview на 4173; без секрета we
 (`TEST_DATABASE_URL` приоритетнее `DATABASE_URL`).
 Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml` (pull_request/push в
 dev/test/main + workflow_dispatch; quality.yml также gate для deploy-воркфлоу).
+
+Admin e2e (`e2e/admin-a11y.e2e.ts`, `e2e/admin-mobile.e2e.ts`) используют
+реальную серверную admin-сессию из локальной/тестовой БД (`DATABASE_URL` или
+`TEST_DATABASE_URL`, `BETTER_AUTH_SECRET`). Без них, без активной admin-сессии,
+для не-localhost/test-db БД или при `NODE_ENV=production` тесты корректно
+пропускаются. Только GET-навигация, без мутаций. Мобильный smoke — 390px
+Chromium (основной проект) и опционально WebKit отдельным конфигом
+(CI ставит только Chromium):
+
+```bash
+pnpm exec playwright install webkit
+pnpm exec playwright test --config playwright.webkit.config.ts
+```
 
 ### 7.1. Фоновый worker (durable-очереди)
 

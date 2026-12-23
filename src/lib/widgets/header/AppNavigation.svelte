@@ -55,6 +55,21 @@
 	const authHref = $derived(
 		`${resolve('/auth')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`
 	);
+	const notificationBadgeText = $derived(
+		notificationBadge.count > 99 ? '99+' : String(notificationBadge.count)
+	);
+	// The visible counter is part of the link text, so it must also be part of
+	// the accessible name (axe label-content-name-mismatch).
+	const notificationsAriaLabel = $derived(
+		notificationBadge.count > 0
+			? `${strings.nav.notifications} ${notificationBadgeText}`
+			: strings.nav.notifications
+	);
+	const syncQueueAriaLabel = $derived(
+		syncStatus.headerBadgeCount > 0
+			? `Очередь синхронизации ${syncStatus.headerBadgeCount}`
+			: 'Очередь синхронизации'
+	);
 	const subscriptionActive = $derived(
 		Boolean(session.user) && Boolean(page.data.subscriptionActive)
 	);
@@ -522,7 +537,9 @@
 								href={resolve(link.href as '/')}
 								onclick={onLinkClick}
 								title={compact ? link.label : undefined}
-								aria-label={link.label}
+								aria-label={link.href === resolve('/notifications')
+									? notificationsAriaLabel
+									: link.label}
 								aria-current={isActive(link.href) ? 'page' : undefined}
 								data-slot={link.href === resolve('/notifications')
 									? 'notification-nav-link'
@@ -546,7 +563,7 @@
 										class={compact
 											? 'absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-bold text-primary-foreground'
 											: 'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground'}
-										>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+										>{notificationBadgeText}</span
 									>
 								{/if}
 							</a>
@@ -713,7 +730,9 @@
 							href={resolve('/settings')}
 							onclick={onLinkClick}
 							title={compact ? strings.nav.settings : undefined}
-							aria-label={strings.nav.settings}
+							aria-label={syncStatus.showHeaderBadge && syncStatus.headerBadgeCount > 0
+								? `${strings.nav.settings} ${syncStatus.headerBadgeCount}`
+								: strings.nav.settings}
 							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 max-sm:min-h-11 {compact
 								? 'mx-auto h-10 w-10 justify-center'
 								: 'gap-3 px-3 py-2'}
@@ -1045,14 +1064,14 @@
 			<a
 				href={resolve('/notifications')}
 				data-slot="notification-bell"
-				aria-label={strings.nav.notifications}
+				aria-label={notificationsAriaLabel}
 				class="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground max-sm:size-11"
 			>
 				<Bell class="h-5 w-5" />
 				{#if notificationBadge.count > 0}
 					<span
 						class="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
-						>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+						>{notificationBadgeText}</span
 					>
 				{/if}
 			</a>
@@ -1061,7 +1080,7 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
 				href={`${resolve('/settings')}?section=sync`}
-				aria-label="Очередь синхронизации"
+				aria-label={syncQueueAriaLabel}
 				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold max-sm:min-h-11 {syncStatus.status ===
 				'error'
 					? 'border-destructive/30 bg-destructive/10 text-destructive'

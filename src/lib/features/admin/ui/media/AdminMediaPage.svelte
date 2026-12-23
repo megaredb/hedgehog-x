@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { adminTitle } from '$lib/shared/constants';
 	import { adminStrings } from '$lib/shared/constants';
+	import { isOpenableUrl } from '$lib/shared/lib/utils';
 	import { Badge } from '$lib/shared/ui/badge';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
@@ -26,15 +27,6 @@
 			hour: '2-digit',
 			minute: '2-digit'
 		}).format(date);
-	}
-
-	function isOpenableUrl(raw: string | null): boolean {
-		if (!raw) return false;
-		return (
-			(raw.startsWith('/') && !raw.startsWith('//')) ||
-			raw.startsWith('https://') ||
-			raw.startsWith('http://')
-		);
 	}
 </script>
 

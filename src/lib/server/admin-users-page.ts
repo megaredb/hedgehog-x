@@ -43,7 +43,7 @@ import { getDonationSummaries } from '$lib/server/subscriptions/reports';
 import { getNewUserGrantSettings } from '$lib/server/subscriptions/new-user';
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/entities/subscription';
-import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
+import { runSetTimecodeAccessAction } from '$lib/server/admin-timecode-action';
 import { getPresenceSummary, getRegisteredPresence } from '$lib/server/presence';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
 import {
@@ -559,16 +559,7 @@ export const actions: Actions = {
 		return { success: true, message: 'Роль обновлена' };
 	},
 
-	setTimecodeAccess: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const form = await request.formData();
-		const result = await setUserTimecodeAccess({
-			userId: String(form.get('userId') ?? ''),
-			timecodeAccess: form.get('timecodeAccess')
-		});
-		if (!result.ok) return fail(result.status, { error: result.error });
-		return { success: true, message: result.message };
-	},
+	setTimecodeAccess: ({ locals, request }) => runSetTimecodeAccessAction(locals, request),
 	setAuthor: async ({ request, locals }) => {
 		const admin = requireFullAdmin(locals);
 		const form = await request.formData();

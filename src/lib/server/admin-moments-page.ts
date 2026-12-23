@@ -11,8 +11,8 @@ import {
 	momentSubmissions,
 	volumes
 } from '$lib/server/db';
-import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
-import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
+import { requireAdmin } from '$lib/server/admin';
+import { runSetTimecodeAccessAction } from '$lib/server/admin-timecode-action';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { parseTimecode } from '$lib/shared/lib/utils';
 import { createLogger } from '$lib/shared/lib/logger';
@@ -283,16 +283,7 @@ export const actions = {
 		return { success: true, message: 'Предложение отклонено' };
 	},
 
-	setTimecodeAccess: async ({ locals, request }) => {
-		requireFullAdmin(locals);
-		const form = await request.formData();
-		const result = await setUserTimecodeAccess({
-			userId: String(form.get('userId') ?? ''),
-			timecodeAccess: form.get('timecodeAccess')
-		});
-		if (!result.ok) return fail(result.status, { error: result.error });
-		return { success: true, message: result.message };
-	}
+	setTimecodeAccess: ({ locals, request }) => runSetTimecodeAccessAction(locals, request)
 } satisfies Actions;
 
 export type AdminMomentsPageData = Awaited<ReturnType<typeof load>>;

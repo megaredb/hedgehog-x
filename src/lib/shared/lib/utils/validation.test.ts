@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	boundedText,
+	isOpenableUrl,
 	isValidContentStatus,
 	isValidThemeColor,
 	timestampSeconds
@@ -36,4 +37,14 @@ test('isValidContentStatus and isValidThemeColor enforce DB check constraints', 
 	assert.equal(isValidThemeColor('FF00AA'), true);
 	assert.equal(isValidThemeColor('#ff00aa'), false);
 	assert.equal(isValidThemeColor('zzz'), false);
+});
+
+test('isOpenableUrl allows only site paths and http(s) URLs', () => {
+	assert.equal(isOpenableUrl('/admin/errors'), true);
+	assert.equal(isOpenableUrl('//evil.example'), false);
+	assert.equal(isOpenableUrl('https://example.com/x'), true);
+	assert.equal(isOpenableUrl('http://example.com'), true);
+	assert.equal(isOpenableUrl('javascript:alert(1)'), false);
+	assert.equal(isOpenableUrl(''), false);
+	assert.equal(isOpenableUrl(null), false);
 });

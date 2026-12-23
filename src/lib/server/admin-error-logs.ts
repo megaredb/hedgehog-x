@@ -1,8 +1,19 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { appErrorLogs } from '$lib/server/db';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 
 export type ErrorLogSource = 'server' | 'client' | 'media';
+
+/** Maps a joined error-log row to a display name safe for the admin UI. */
+export function withSanitizedErrorLogUserName<
+	T extends { userId: string | null; userName: string | null; userCustomName: string | null }
+>(row: T): Omit<T, 'userName'> & { userName: string | null } {
+	return {
+		...row,
+		userName: row.userId ? sanitizeDisplayName(row.userCustomName?.trim() || row.userName) : null
+	};
+}
 
 export function parseErrorLogId(form: FormData): string {
 	return String(form.get('id') ?? '').trim();

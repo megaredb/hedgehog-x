@@ -5,6 +5,7 @@
 	import {
 		PICKER_SEARCH_LIMIT,
 		searchPickerChapters,
+		formatPickerVolumeLabel as volumeLabel,
 		type PickerBook,
 		type PickerChapter,
 		type PickerChapterMatch,
@@ -22,15 +23,6 @@
 	}
 
 	let { books, selected, selectedVersion, onSelect, hideInputs = false }: Props = $props();
-
-	function volumeLabel(volume: PickerVolume): string {
-		return (
-			volume.displayLabel?.trim() ||
-			(volume.volumeNumber != null
-				? strings.broadcasts.volumeNumberLabel(volume.volumeNumber)
-				: strings.broadcasts.noNumberLabel)
-		);
-	}
 
 	function findBook(chapterId: string | null): PickerBook | null {
 		if (!chapterId) return null;

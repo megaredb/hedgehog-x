@@ -7,6 +7,7 @@ import {
 } from '$lib/shared/settings';
 import type { ListenHeartbeatPayload } from '$lib/features/analytics';
 import { normalizeListenSegments } from '$lib/entities/analytics';
+import { compareSyncQueueOrder } from './syncQueueFormat';
 
 export const MAX_SYNC_BATCH = 100;
 export const MAX_LISTEN_CHUNK_SECONDS = 300;
@@ -336,9 +337,7 @@ export function normalizeListenSession(raw: unknown): ListenHeartbeatPayload | n
  * Also handles legacy multi-item UPDATE_PROGRESS arrays and ADD+REMOVE bookmark cancellation.
  */
 export function compactUserQueueItems(items: ReadonlyArray<SyncItem>): CompactedUserQueue {
-	const sorted = [...items].sort(
-		(a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0)
-	);
+	const sorted = [...items].sort(compareSyncQueueOrder);
 
 	const progressMap = new Map<string, { update: QueuedProgressUpdate; refs: SnapshotRef[] }>();
 	const historyMap = new Map<string, { update: QueuedHistoryUpdate; refs: SnapshotRef[] }>();

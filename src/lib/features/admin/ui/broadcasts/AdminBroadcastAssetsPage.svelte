@@ -10,7 +10,13 @@
 	import R2FilePicker from '$lib/features/admin/ui/content/R2FilePicker.svelte';
 	import TelegramStickerImportDialog from '$lib/features/admin/ui/broadcasts/TelegramStickerImportDialog.svelte';
 	import type { MediaLibraryFile } from '$lib/shared/types';
-	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/entities/broadcast';
+	import {
+		gifPackCover as gifCover,
+		stickerPackCover as stickerCover,
+		type BroadcastGifPack,
+		type BroadcastStickerPack
+	} from '$lib/entities/broadcast';
+	import { isFileDragEvent } from '$lib/shared/lib/device';
 	import { Clapperboard, Plus, Star, Sticker, Trash2, UploadCloud } from '@lucide/svelte';
 	import type { AdminBroadcastAssetsPageData } from '$lib/server/admin-broadcast-assets-page';
 
@@ -72,24 +78,6 @@
 		}, 1000);
 		return () => clearInterval(timer);
 	});
-
-	function stickerCover(pack: BroadcastStickerPack) {
-		return (
-			pack.stickers.find((sticker) => sticker.id === pack.coverStickerId) ??
-			pack.stickers.find((sticker) => sticker.isActive) ??
-			pack.stickers[0] ??
-			null
-		);
-	}
-
-	function gifCover(pack: BroadcastGifPack) {
-		return (
-			pack.gifs.find((gif) => gif.id === pack.coverGifId) ??
-			pack.gifs.find((gif) => gif.isActive) ??
-			pack.gifs[0] ??
-			null
-		);
-	}
 
 	const ASSETS_API = '/api/admin/broadcast-assets';
 
@@ -216,17 +204,6 @@
 			buildAssetBody({ action: 'resumeTelegramStickerPack', fields: { id: packId } }),
 			'Не удалось продолжить импорт',
 			(payload) => (payload?.queued === false ? 'Импорт уже выполняется' : 'Импорт продолжается')
-		);
-	}
-
-	function isFileDragEvent(event: DragEvent): boolean {
-		const dataTransfer = event.dataTransfer;
-		if (!dataTransfer) return false;
-		const types = Array.from(dataTransfer.types);
-		return (
-			types.includes('Files') ||
-			types.includes('application/x-moz-file') ||
-			dataTransfer.files.length > 0
 		);
 	}
 

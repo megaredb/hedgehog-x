@@ -4,6 +4,7 @@ import { browser } from '$app/environment';
 import { page } from '$app/state';
 import { formatDuration, formatLocalDateTime } from '$lib/shared/lib/utils';
 import { strings } from '$lib/shared/constants';
+import { nonNetworkErrorMessage } from '$lib/shared/lib/errors';
 import { audioStore } from '$lib/features/audio-player';
 import { htmlAudio, type Track } from '$lib/entities/audio';
 import { useDownloads } from '$lib/features/downloads';
@@ -851,19 +852,6 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		}
 	}
 
-	function offlineReplayErrorMessage(err: unknown, fallback: string): string {
-		if (err instanceof Error) {
-			const message = err.message.trim();
-			if (
-				message &&
-				!/failed to fetch|networkerror|network request failed|load failed/i.test(message)
-			) {
-				return message;
-			}
-		}
-		return fallback;
-	}
-
 	async function prepareReplayOffline() {
 		if (kind !== 'published' || replayOfflineBusy) return;
 		replayOfflineBusy = true;
@@ -873,7 +861,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			await downloads.enqueueBroadcastReplayDownload(snapshot);
 			await cacheBroadcastReplayPageForOffline(broadcast.id);
 		} catch (err) {
-			replayOfflineError = offlineReplayErrorMessage(
+			replayOfflineError = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineDownloadFailed
 			);
@@ -895,7 +883,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		try {
 			await downloads.retryBroadcastReplayDownload(broadcast.id);
 		} catch (err) {
-			replayOfflineError = offlineReplayErrorMessage(
+			replayOfflineError = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineResumeFailed
 			);
@@ -907,7 +895,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		try {
 			await downloads.cancelBroadcastReplayDownload(broadcast.id);
 		} catch (err) {
-			replayOfflineError = offlineReplayErrorMessage(
+			replayOfflineError = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineResumeFailed
 			);
@@ -922,7 +910,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			replayOfflineError = '';
 			offlineReplayActive = false;
 		} catch (err) {
-			replayOfflineError = offlineReplayErrorMessage(
+			replayOfflineError = nonNetworkErrorMessage(
 				err,
 				strings.broadcasts.replayOfflineDeleteFailed
 			);

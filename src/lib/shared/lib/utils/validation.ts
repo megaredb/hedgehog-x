@@ -22,3 +22,13 @@ export function isValidContentStatus(value: string): value is ContentStatus {
 export function isValidThemeColor(value: string): boolean {
 	return /^[0-9a-fA-F]{6}$/.test(value);
 }
+
+/** True for a site-relative path or an http(s) URL safe to open in a new tab. */
+export function isOpenableUrl(raw: string | null): boolean {
+	if (!raw) return false;
+	return (
+		(raw.startsWith('/') && !raw.startsWith('//')) ||
+		raw.startsWith('https://') ||
+		raw.startsWith('http://')
+	);
+}

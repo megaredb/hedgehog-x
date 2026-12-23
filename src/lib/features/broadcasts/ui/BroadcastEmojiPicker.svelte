@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { Clapperboard, Clock, Smile, Sticker, X } from '@lucide/svelte';
 	import { onMount } from 'svelte';
-	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/entities/broadcast';
+	import {
+		gifPackCover,
+		stickerPackCover,
+		type BroadcastGifPack,
+		type BroadcastStickerPack
+	} from '$lib/entities/broadcast';
 	import BroadcastStickerMedia from '$lib/features/broadcasts/ui/BroadcastStickerMedia.svelte';
 
 	interface Props {
@@ -203,24 +208,6 @@
 			({ pack, gif }) => pack.title.toLowerCase().includes(q) || gif.title.toLowerCase().includes(q)
 		);
 	});
-
-	function stickerPackCover(pack: BroadcastStickerPack) {
-		return (
-			pack.stickers.find((sticker) => sticker.id === pack.coverStickerId) ??
-			pack.stickers.find((sticker) => sticker.isActive) ??
-			pack.stickers[0] ??
-			null
-		);
-	}
-
-	function gifPackCover(pack: BroadcastGifPack) {
-		return (
-			pack.gifs.find((gif) => gif.id === pack.coverGifId) ??
-			pack.gifs.find((gif) => gif.isActive) ??
-			pack.gifs[0] ??
-			null
-		);
-	}
 
 	function scrollToSection(listEl: HTMLDivElement | null, target: HTMLElement | null) {
 		if (!listEl || !target) return;

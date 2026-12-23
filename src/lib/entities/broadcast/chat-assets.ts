@@ -117,6 +117,26 @@ export function isBroadcastStickerVisibleInChat(
 	return includeInactive || (sticker.isActive && !sticker.sourceRemovedAt);
 }
 
+/** Pack cover: explicit cover id, then the first active item, then the first item. */
+export function stickerPackCover(pack: BroadcastStickerPack): BroadcastSticker | null {
+	return (
+		pack.stickers.find((sticker) => sticker.id === pack.coverStickerId) ??
+		pack.stickers.find((sticker) => sticker.isActive) ??
+		pack.stickers[0] ??
+		null
+	);
+}
+
+/** Pack cover: explicit cover id, then the first active item, then the first item. */
+export function gifPackCover(pack: BroadcastGifPack): BroadcastGif | null {
+	return (
+		pack.gifs.find((gif) => gif.id === pack.coverGifId) ??
+		pack.gifs.find((gif) => gif.isActive) ??
+		pack.gifs[0] ??
+		null
+	);
+}
+
 /** Extract grapheme-level emoji sequences from a sent message body. */
 export function extractEmojisFromText(text: string): string[] {
 	const segmenter = new Intl.Segmenter('ru', { granularity: 'grapheme' });

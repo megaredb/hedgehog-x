@@ -1,5 +1,6 @@
 import { normalizeVersionId } from '$lib/entities/audio';
 import type { BroadcastPlaylistItem } from '$lib/entities/broadcast/domain';
+import { broadcastIllustrationKey } from '$lib/entities/broadcast/illustrations';
 
 /** One chapter moment/timecode tied to a broadcast program item (local audio offset). */
 export interface BroadcastProgramMoment {
@@ -25,14 +26,8 @@ export interface BroadcastProgramMoment {
 	sortOrder: number;
 }
 
-export function broadcastProgramMomentKey(
-	itemId: string,
-	versionId: string | null | undefined,
-	momentId: string,
-	ordinal = 0
-): string {
-	return `${itemId || 'legacy'}:${normalizeVersionId(versionId)}:${momentId}:${ordinal}`;
-}
+/** Program moments share the item/version/moment key shape with broadcast illustrations. */
+export const broadcastProgramMomentKey = broadcastIllustrationKey;
 
 export interface BroadcastProgramMomentSource {
 	id: string;

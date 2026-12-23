@@ -23,6 +23,10 @@
 	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
 	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
 	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
+	import {
+		bookmarkBookHref,
+		bookmarkVolumeHref
+	} from '$lib/features/bookmarks/model/bookmark-links';
 
 	type EnrichedHistoryItem = EnrichedHistoryEntry & { isLegacy?: boolean };
 
@@ -156,14 +160,6 @@
 			resolve(`/books/${item.book.id}/${item.volume.id}`) +
 			`?chapter=${encodeURIComponent(item.chapter.id)}&version=${encodeURIComponent(item.versionId ?? 'default')}`
 		);
-	}
-
-	function volumeHref(item: EnrichedHistoryItem): string {
-		return item.book && item.volume ? resolve(`/books/${item.book.id}/${item.volume.id}`) : '#';
-	}
-
-	function bookHref(item: EnrichedHistoryItem): string {
-		return item.book ? resolve(`/books/${item.book.id}`) + '#volumes' : '#';
 	}
 
 	async function confirmClearHistory() {
@@ -325,8 +321,8 @@
 										broadcastVolumeTitle={item.broadcastVolumeTitle}
 										bookTitle={item.book?.title}
 										volumeTitle={item.volume?.title}
-										bookHref={bookHref(item)}
-										volumeHref={volumeHref(item)}
+										bookHref={bookmarkBookHref(item)}
+										volumeHref={bookmarkVolumeHref(item)}
 									/>
 								{/snippet}
 								{#snippet actions()}

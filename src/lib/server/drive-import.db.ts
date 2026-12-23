@@ -1,5 +1,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import { closeTestDatabase } from '$lib/server/db/test-close';
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 
@@ -98,8 +99,4 @@ test(
 	}
 );
 
-after(async () => {
-	if (!hasDatabase) return;
-	const { closeDatabase } = await import('$lib/server/db');
-	await closeDatabase();
-});
+after(closeTestDatabase);

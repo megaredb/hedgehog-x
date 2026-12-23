@@ -9,21 +9,15 @@
 		OfflineChapter,
 		OfflineVolume
 	} from '$lib/features/offline-db';
-	import {
-		deleteBookmarkWithClip,
-		formatBookmarkDate,
-		saveBookmarkEdit
-	} from '$lib/features/client';
+	import { formatBookmarkDate } from '$lib/features/client';
 	import { SharedClipsController, type BookmarkClipTarget } from '$lib/features/services';
+	import { BookmarkModals } from '$lib/features/bookmarks/model/bookmark-modals.svelte';
 	import { playChapter } from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { BaseModal } from '$lib/shared/ui/overlay';
-	import BookmarkEditorModal, {
-		type BookmarkEditorTarget,
-		type BookmarkSavePayload
-	} from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
+	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
 	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
@@ -61,14 +55,9 @@
 
 	let { bookmarks, chapters, volume, book, chapterVersions = [] }: Props = $props();
 
-	let bookmarkToDelete = $state<OfflineBookmark | null>(null);
-	let isDeleteModalOpen = $state(false);
-	let bookmarkToEdit = $state<OfflineBookmark | null>(null);
-	let editTarget = $state<BookmarkEditorTarget | null>(null);
-	let isEditModalOpen = $state(false);
-	let isSavingEdit = $state(false);
 	const clipsCtrl = new SharedClipsController();
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+	const modals = new BookmarkModals<OfflineBookmark>(clipsCtrl, toClipTarget);
 
 	function toClipTarget(bookmark: OfflineBookmark): BookmarkClipTarget | null {
 		const chapter = chapters.find((ch) => ch.id === bookmark.chapterId);
@@ -174,8 +163,8 @@
 						(v) => v.chapterId === bookmark.chapterId && v.versionId === versionId
 					)
 				: undefined;
-		bookmarkToEdit = bookmark;
-		editTarget = {
+		modals.bookmarkToEdit = bookmark;
+		modals.editTarget = {
 			title: altVersion?.title || chapter?.title || 'Глава',
 			subtitle: volume?.title ?? null,
 			audioUrl: altVersion?.audioUrl || chapter?.audioUrl || null,
@@ -184,45 +173,7 @@
 			initialEnd: bookmark.endTimestampSeconds ?? null,
 			initialNote: bookmark.note ?? ''
 		};
-		isEditModalOpen = true;
-	}
-
-	async function saveEdit(payload: BookmarkSavePayload) {
-		if (!bookmarkToEdit || isSavingEdit) return;
-		isSavingEdit = true;
-		try {
-			const edited = bookmarkToEdit;
-			await saveBookmarkEdit({
-				bookmark: edited,
-				payload,
-				previousTarget: toClipTarget(edited),
-				clips: clipsCtrl
-			});
-
-			isEditModalOpen = false;
-			bookmarkToEdit = null;
-			editTarget = null;
-		} finally {
-			isSavingEdit = false;
-		}
-	}
-
-	function openDeleteModal(bookmark: OfflineBookmark) {
-		bookmarkToDelete = bookmark;
-		isDeleteModalOpen = true;
-	}
-
-	async function confirmDelete() {
-		if (!bookmarkToDelete) return;
-		const deleted = bookmarkToDelete;
-		await deleteBookmarkWithClip({
-			bookmark: deleted,
-			clipTarget: toClipTarget(deleted),
-			clips: clipsCtrl
-		});
-
-		isDeleteModalOpen = false;
-		bookmarkToDelete = null;
+		modals.isEditModalOpen = true;
 	}
 </script>
 
@@ -424,7 +375,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-									onclick={() => openDeleteModal(bookmark)}
+									onclick={() => modals.openDelete(bookmark)}
 									title={strings.bookmarks.deleteBookmark}
 									aria-label={strings.bookmarks.deleteBookmark}
 								>
@@ -440,28 +391,22 @@
 </div>
 
 <BookmarkEditorModal
-	bind:open={isEditModalOpen}
+	bind:open={modals.isEditModalOpen}
 	mode="edit"
-	target={editTarget}
-	saving={isSavingEdit}
-	onSave={saveEdit}
-	onClose={() => {
-		bookmarkToEdit = null;
-		editTarget = null;
-	}}
+	target={modals.editTarget}
+	saving={modals.isSavingEdit}
+	onSave={modals.saveEdit}
+	onClose={() => modals.closeEdit()}
 />
 
 <ConfirmModal
-	bind:open={isDeleteModalOpen}
+	bind:open={modals.isDeleteModalOpen}
 	title={strings.bookmarks.deleteConfirmTitle}
 	description={strings.volume.deleteBookmarkLocalSyncDesc}
 	confirmLabel={strings.common.delete}
 	destructive
-	onCancel={() => {
-		isDeleteModalOpen = false;
-		bookmarkToDelete = null;
-	}}
-	onConfirm={confirmDelete}
+	onCancel={() => modals.closeDelete()}
+	onConfirm={modals.confirmDelete}
 />
 
 <BaseModal

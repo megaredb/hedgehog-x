@@ -45,6 +45,8 @@ import {
 	type QueuedProgressUpdate,
 	type SnapshotRef
 } from '$lib/features/services/syncQueueCompaction';
+import { isOwnedChapterLike, isOwnedVolumeLike } from './likeSyncMatch';
+import { compareSyncQueueOrder } from './syncQueueFormat';
 
 const log = createLogger('SyncEngine');
 
@@ -514,11 +516,9 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		const payload = { id: volumeId, volumeId };
 
 		await withQueueWriteLock(async () => {
-			const owned = (await queryActions(['LIKE_VOLUME', 'UNLIKE_VOLUME'])).filter((item) => {
-				if (!isMutationOwnedBy(item, ownerUserId)) return false;
-				const p = (item.payload || {}) as { volumeId?: string; id?: string };
-				return (p.volumeId || p.id) === volumeId;
-			});
+			const owned = (await queryActions(['LIKE_VOLUME', 'UNLIKE_VOLUME'])).filter((item) =>
+				isOwnedVolumeLike(item, ownerUserId, volumeId)
+			);
 
 			const [first, ...rest] = owned;
 			if (first?.id !== undefined) {
@@ -553,17 +553,9 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		const payload = { id: key, chapterId, versionId: normalizedVersion };
 
 		await withQueueWriteLock(async () => {
-			const owned = (await queryActions(['LIKE_CHAPTER', 'UNLIKE_CHAPTER'])).filter((item) => {
-				if (!isMutationOwnedBy(item, ownerUserId)) return false;
-				const p = (item.payload || {}) as {
-					chapterId?: string;
-					id?: string;
-					versionId?: string;
-				};
-				const cId = p.chapterId || p.id;
-				if (!cId) return false;
-				return audioVersionKey(cId, normalizeVersionId(p.versionId)) === key;
-			});
+			const owned = (await queryActions(['LIKE_CHAPTER', 'UNLIKE_CHAPTER'])).filter((item) =>
+				isOwnedChapterLike(item, ownerUserId, key)
+			);
 
 			const [first, ...rest] = owned;
 			if (first?.id !== undefined) {
@@ -691,7 +683,7 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		await withQueueWriteLock(async () => {
 			const owned = (await queryActions(['UPDATE_PREFERENCES']))
 				.filter((item) => isMutationOwnedBy(item, ownerUserId))
-				.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+				.sort(compareSyncQueueOrder);
 
 			const patches: UserPreferencesPatch[] = [];
 			for (const item of owned) {
@@ -801,7 +793,7 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		await withQueueWriteLock(async () => {
 			const owned = (await queryActions(['LISTEN_SESSION']))
 				.filter((item) => isMutationOwnedBy(item, ownerUserId))
-				.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+				.sort(compareSyncQueueOrder);
 
 			let remaining = session.listenedSeconds;
 
@@ -1420,7 +1412,7 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 
 		const queued = (await queryActions(['LISTEN_SESSION']))
 			.filter((item) => isMutationOwnedBy(item, ownerUserId))
-			.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0) || (a.id ?? 0) - (b.id ?? 0));
+			.sort(compareSyncQueueOrder);
 		if (queued.length === 0) return { synced: 0, dropped: 0, deferred: false };
 
 		const valid: Array<{ id?: number; timestamp: number; session: ListenHeartbeatPayload }> = [];

@@ -100,14 +100,21 @@ export function getMirrorOptions(): Array<{
 			label: 'Автоматически',
 			description: 'Автоматически: выбор зеркала по домену и резервного источника при сбоях'
 		},
-		...configuredMirrors
-			.filter((mirror) => mirror.enabled)
-			.map((mirror) => ({
-				value: mirror.id,
-				label: mirror.label,
-				description: mirror.description || mirror.host
-			}))
+		...configuredMirrors.filter((mirror) => mirror.enabled).map(mirrorOption)
 	];
+}
+
+/** Maps a configured mirror to a select option (shared by getMirrorOptions and /settings). */
+export function mirrorOption(mirror: SiteMirror): {
+	value: string;
+	label: string;
+	description: string;
+} {
+	return {
+		value: mirror.id,
+		label: mirror.label,
+		description: mirror.description || mirror.host
+	};
 }
 
 /**

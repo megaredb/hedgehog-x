@@ -4,6 +4,13 @@
 > входит в `deploy/paas/compose.yaml`; для новых окружений используйте
 > `deploy/paas/files-proxy.nginx.conf.template`. Правки ниже применяются только
 > вручную по инструкции «Применение».
+>
+> Устаревшие `location /api/v2/` и `/back-api/` удалены: отдельного
+> Go-бэкенда (`hedgehog-backend*:8081`) в hedgehog-x нет — единое приложение
+> на `:3000` само отдаёт `/api/*`. Не возвращайте проксирование на второй
+> backend. Конфиг не применять к новому prod (там `deploy/paas/compose.yaml`
+> и Traefik); блоки `ru.hedgehog-inc.one` / `ru-files.hedgehog-inc.one` —
+> историческая копия старого edge-сервера.
 
 Рабочая копия `/home/deployer/hedgehog-deploy/nginx/nginx.conf` на сервере
 (монтируется в контейнер `hedgehog-deploy-nginx-1` как

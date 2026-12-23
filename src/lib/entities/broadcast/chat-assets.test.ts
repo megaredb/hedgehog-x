@@ -5,8 +5,12 @@ import {
 	activeReactionsSelectedFirst,
 	emojiOnlyGraphemes,
 	extractEmojisFromText,
+	gifPackCover,
 	reactionEmojisSelectedFirst,
-	recentEmojisFromSentBodies
+	recentEmojisFromSentBodies,
+	stickerPackCover,
+	type BroadcastGifPack,
+	type BroadcastStickerPack
 } from '$lib/entities/broadcast/chat-assets';
 
 test('extractEmojisFromText keeps joined and variation-selector emoji as one grapheme', () => {
@@ -54,4 +58,30 @@ test('active reactions put my chosen emoji first, then sort by count', () => {
 		['👌', 2]
 	]);
 	assert.deepEqual(activeReactionsSelectedFirst({ '🔥': 0 }, '🔥'), []);
+});
+
+test('pack covers prefer explicit cover, then active item, then first item', () => {
+	const sticker = (id: string, isActive: boolean) =>
+		({ id, isActive }) as unknown as BroadcastStickerPack['stickers'][number];
+	const stickers = (items: BroadcastStickerPack['stickers'], coverStickerId: string | null) =>
+		({ stickers: items, coverStickerId }) as BroadcastStickerPack;
+	assert.equal(stickerPackCover(stickers([sticker('a', true), sticker('b', true)], 'b'))?.id, 'b');
+	assert.equal(
+		stickerPackCover(stickers([sticker('a', false), sticker('b', true)], 'missing'))?.id,
+		'b'
+	);
+	assert.equal(
+		stickerPackCover(stickers([sticker('a', false), sticker('b', false)], null))?.id,
+		'a'
+	);
+	assert.equal(stickerPackCover(stickers([], null)), null);
+
+	const gif = (id: string, isActive: boolean) =>
+		({ id, isActive }) as unknown as BroadcastGifPack['gifs'][number];
+	const gifs = (items: BroadcastGifPack['gifs'], coverGifId: string | null) =>
+		({ gifs: items, coverGifId }) as BroadcastGifPack;
+	assert.equal(gifPackCover(gifs([gif('a', true), gif('b', true)], 'b'))?.id, 'b');
+	assert.equal(gifPackCover(gifs([gif('a', false), gif('b', true)], null))?.id, 'b');
+	assert.equal(gifPackCover(gifs([gif('a', false)], null))?.id, 'a');
+	assert.equal(gifPackCover(gifs([], null)), null);
 });

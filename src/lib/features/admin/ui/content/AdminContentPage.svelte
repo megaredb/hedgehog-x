@@ -47,6 +47,7 @@
 	import { configureMediaProxy, configureMirrors, resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { formatVolumeLabel } from '$lib/shared/lib/utils';
 	import { formatDuration } from '$lib/shared/lib/utils';
+	import { isFileDragEvent as isIllustrationFileDrag } from '$lib/shared/lib/device';
 	import { audioStore } from '$lib/features/audio-player';
 	import {
 		Archive,
@@ -421,17 +422,6 @@
 		const target = Math.max(0, Math.min(ids.length, from < insertAt ? insertAt - 1 : insertAt));
 		ids.splice(target, 0, sourceId);
 		await submitIllustrationOrder(ids);
-	}
-
-	function isIllustrationFileDrag(event: DragEvent): boolean {
-		const dataTransfer = event.dataTransfer;
-		if (!dataTransfer) return false;
-		const types = Array.from(dataTransfer.types);
-		return (
-			types.includes('Files') ||
-			types.includes('application/x-moz-file') ||
-			dataTransfer.files.length > 0
-		);
 	}
 
 	function resetIllustrationFileDrag() {

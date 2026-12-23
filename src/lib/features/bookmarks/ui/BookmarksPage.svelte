@@ -10,23 +10,20 @@
 	import { page } from '$app/state';
 	import { db } from '$lib/features/offline-db';
 	import { useDexie } from '$lib/features/offline-db';
-	import {
-		bookmarkCoverAlt,
-		deleteBookmarkWithClip,
-		formatBookmarkDate,
-		saveBookmarkEdit
-	} from '$lib/features/client';
+	import { bookmarkCoverAlt, formatBookmarkDate } from '$lib/features/client';
 	import { enrichChapterEntries, type EnrichedBookmark } from '$lib/features/client';
+	import { BookmarkModals } from '$lib/features/bookmarks/model/bookmark-modals.svelte';
+	import {
+		bookmarkBookHref,
+		bookmarkVolumeHref
+	} from '$lib/features/bookmarks/model/bookmark-links';
 	import { SharedClipsController, type BookmarkClipTarget } from '$lib/features/services';
 	import { useSession } from '$lib/features/client';
 	import { playChapter } from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import BookmarkEditorModal, {
-		type BookmarkEditorTarget,
-		type BookmarkSavePayload
-	} from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
+	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
 	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
 	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
 	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
@@ -59,15 +56,10 @@
 		() => [] as EnrichedBookmark[]
 	);
 
-	let bookmarkToDelete = $state<EnrichedBookmark | null>(null);
-	let isDeleteModalOpen = $state(false);
-	let bookmarkToEdit = $state<EnrichedBookmark | null>(null);
-	let editTarget = $state<BookmarkEditorTarget | null>(null);
-	let isEditModalOpen = $state(false);
-	let isSavingEdit = $state(false);
 	const session = useSession(() => page.data.ssrUser);
 	const clipsCtrl = new SharedClipsController();
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
+	const modals = new BookmarkModals<EnrichedBookmark>(clipsCtrl, toClipTarget);
 
 	function toClipTarget(item: EnrichedBookmark): BookmarkClipTarget | null {
 		if (item.broadcastId || !item.chapter) return null;
@@ -209,8 +201,8 @@
 		});
 	}
 	function openEditModal(item: EnrichedBookmark) {
-		bookmarkToEdit = item;
-		editTarget = {
+		modals.bookmarkToEdit = item;
+		modals.editTarget = {
 			title:
 				item.broadcastTitle ??
 				item.version?.title ??
@@ -223,45 +215,7 @@
 			initialEnd: item.endTimestampSeconds ?? null,
 			initialNote: item.note ?? ''
 		};
-		isEditModalOpen = true;
-	}
-
-	async function saveEdit(payload: BookmarkSavePayload) {
-		if (!bookmarkToEdit || isSavingEdit) return;
-		isSavingEdit = true;
-		try {
-			const edited = bookmarkToEdit;
-			await saveBookmarkEdit({
-				bookmark: edited,
-				payload,
-				previousTarget: toClipTarget(edited),
-				clips: clipsCtrl
-			});
-
-			isEditModalOpen = false;
-			bookmarkToEdit = null;
-			editTarget = null;
-		} finally {
-			isSavingEdit = false;
-		}
-	}
-
-	function openDeleteModal(item: EnrichedBookmark) {
-		bookmarkToDelete = item;
-		isDeleteModalOpen = true;
-	}
-
-	async function confirmDelete() {
-		if (!bookmarkToDelete) return;
-		const deleted = bookmarkToDelete;
-		await deleteBookmarkWithClip({
-			bookmark: deleted,
-			clipTarget: toClipTarget(deleted),
-			clips: clipsCtrl
-		});
-
-		isDeleteModalOpen = false;
-		bookmarkToDelete = null;
+		modals.isEditModalOpen = true;
 	}
 
 	function chapterHref(item: EnrichedBookmark): string {
@@ -271,14 +225,6 @@
 			resolve(`/books/${item.book.id}/${item.volume.id}`) +
 			`?chapter=${encodeURIComponent(item.chapter.id)}&version=${encodeURIComponent(item.versionId ?? 'default')}`
 		);
-	}
-
-	function volumeHref(item: EnrichedBookmark): string {
-		return item.book && item.volume ? resolve(`/books/${item.book.id}/${item.volume.id}`) : '#';
-	}
-
-	function bookHref(item: EnrichedBookmark): string {
-		return item.book ? resolve(`/books/${item.book.id}`) + '#volumes' : '#';
 	}
 </script>
 
@@ -486,8 +432,8 @@
 								broadcastVolumeTitle={item.broadcastVolumeTitle}
 								bookTitle={item.book?.title}
 								volumeTitle={item.volume?.title}
-								bookHref={bookHref(item)}
-								volumeHref={volumeHref(item)}
+								bookHref={bookmarkBookHref(item)}
+								volumeHref={bookmarkVolumeHref(item)}
 							/>
 						{/snippet}
 						{#if item.note}
@@ -572,7 +518,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-									onclick={() => openDeleteModal(item)}
+									onclick={() => modals.openDelete(item)}
 									title={strings.bookmarks.deleteBookmark}
 									aria-label={strings.bookmarks.deleteBookmark}
 								>
@@ -597,27 +543,24 @@
 
 <!-- Edit Bookmark Dialog with visual timeline -->
 <BookmarkEditorModal
-	bind:open={isEditModalOpen}
+	bind:open={modals.isEditModalOpen}
 	mode="edit"
-	target={editTarget}
-	saving={isSavingEdit}
-	onSave={saveEdit}
-	onClose={() => {
-		bookmarkToEdit = null;
-		editTarget = null;
-	}}
+	target={modals.editTarget}
+	saving={modals.isSavingEdit}
+	onSave={modals.saveEdit}
+	onClose={() => modals.closeEdit()}
 />
 
 <!-- Delete Bookmark Confirm Dialog -->
 <ConfirmModal
-	bind:open={isDeleteModalOpen}
+	bind:open={modals.isDeleteModalOpen}
 	title={strings.bookmarks.deleteConfirmTitle}
 	description={strings.bookmarks.deleteConfirmDescription}
 	confirmLabel={strings.common.delete}
 	cancelLabel={strings.common.cancel}
 	destructive
-	onConfirm={confirmDelete}
-	onCancel={() => (isDeleteModalOpen = false)}
+	onConfirm={modals.confirmDelete}
+	onCancel={() => modals.closeDelete()}
 />
 
 <BaseModal

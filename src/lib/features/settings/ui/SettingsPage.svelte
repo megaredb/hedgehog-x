@@ -58,7 +58,7 @@
 	import { strings } from '$lib/shared/constants';
 	import { getStoredReduceMotion, setStoredReduceMotion } from '$lib/shared/settings';
 	import { enqueuePreferencesUpdate } from '$lib/features/services';
-	import { getPairedMirrorUrl, isRuHost } from '$lib/shared/lib/utils';
+	import { getPairedMirrorUrl, isRuHost, mirrorOption } from '$lib/shared/lib/utils';
 	import { pluralRu } from '$lib/shared/lib/utils';
 	import { offlinePages } from '$lib/features/offline-pages/offline-pages.svelte';
 	import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
@@ -107,11 +107,7 @@
 		},
 		...((page.data.mirrors as SiteMirror[] | undefined) ?? [])
 			.filter((mirror) => mirror.enabled)
-			.map((mirror) => ({
-				value: mirror.id,
-				label: mirror.label,
-				description: mirror.description || mirror.host
-			}))
+			.map(mirrorOption)
 	]);
 	let activeHost = $derived(getActiveMirrorHost(mirrorPref));
 

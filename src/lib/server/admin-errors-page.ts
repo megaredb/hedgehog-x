@@ -5,14 +5,14 @@ import { appErrorLogs } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { clampPage } from '$lib/shared/lib/utils';
-import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import {
 	clearErrorLogs,
 	deleteErrorLog,
 	deleteResolvedErrorLogs,
 	parseErrorLogId,
 	reopenErrorLog,
-	resolveErrorLog
+	resolveErrorLog,
+	withSanitizedErrorLogUserName
 } from '$lib/server/admin-error-logs';
 
 const PAGE_SIZE = 25;
@@ -95,10 +95,7 @@ export const load = async ({ parent, url }: ServerLoadEvent) => {
 		.offset(offset);
 
 	return {
-		logs: rows.map((row) => ({
-			...row,
-			userName: row.userId ? sanitizeDisplayName(row.userCustomName?.trim() || row.userName) : null
-		})),
+		logs: rows.map(withSanitizedErrorLogUserName),
 		totalItems,
 		currentPage,
 		pageSize: PAGE_SIZE,

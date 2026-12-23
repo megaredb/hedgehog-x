@@ -4,6 +4,7 @@ import type {
 	PickerSearchResult,
 	PickerVolume
 } from '$lib/shared/types';
+import { strings } from '$lib/shared/constants';
 
 export type {
 	PickerBook,
@@ -26,6 +27,16 @@ export function volumeSearchText(volume: PickerVolume): string {
 	const parts = [volume.title, volume.displayLabel ?? '', volume.badgeLabel ?? ''];
 	if (volume.volumeNumber != null) parts.push(`том ${volume.volumeNumber}`);
 	return parts.join(' ');
+}
+
+/** Label shown for a volume in the broadcast chapter pickers. */
+export function formatPickerVolumeLabel(volume: PickerVolume): string {
+	return (
+		volume.displayLabel?.trim() ||
+		(volume.volumeNumber != null
+			? strings.broadcasts.volumeNumberLabel(volume.volumeNumber)
+			: strings.broadcasts.noNumberLabel)
+	);
 }
 
 /**
