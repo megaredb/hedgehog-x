@@ -300,7 +300,10 @@ telegram.active || discord.active)`.
     массовые read/delete, меню «Прочитать все / К настройкам» →
     `/settings?section=notifications`; bell badge в навигации. Категории можно
     выключить в настройках: `chapter_notifications` (новые главы),
-    `payment_notifications`, `system_notifications`. Push-подписки — Web Push
+    `proposal_notifications` (мои предложения), `broadcast_notifications`
+    (трансляции), `payment_notifications`, `system_notifications`. Каналы:
+    `push_notifications` + `push_quiet` (Web Push) и `telegram_notifications` +
+    `telegram_quiet` (бот, `disable_notification`). Push-подписки — Web Push
     (VAPID), `push_notifications` master-выключатель и `push_quiet` (silent,
     Urgency low); push несёт иконку главы, а счётчики обновляются по SW-сообщению
     и фоновым polling без перезагрузки. Устройство для счётчика — стабильный

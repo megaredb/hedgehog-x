@@ -70,8 +70,8 @@ export const actions: Actions = {
 		if (!title || title.length > 255) {
 			return fail(400, { error: 'Укажите заголовок уведомления до 255 символов' });
 		}
-		if (!body || body.length > 2000) {
-			return fail(400, { error: 'Укажите текст уведомления до 2000 символов' });
+		if (body.length > 2000) {
+			return fail(400, { error: 'Текст уведомления не должен превышать 2000 символов' });
 		}
 		let href: string | null = null;
 		if (rawHref) {
@@ -100,7 +100,7 @@ export const actions: Actions = {
 		const inserted = await sendImportantNotification({
 			kind,
 			title,
-			body,
+			body: body || null,
 			href,
 			imageUrl: null,
 			recipientIds

@@ -1684,6 +1684,8 @@ export const strings = {
 		title: 'Уведомления',
 		description: 'Новые главы и другие события библиотеки в одном месте.',
 		updates: 'Обновления',
+		broadcasts: 'Трансляции',
+		proposals: 'Мои предложения',
 		important: 'Важное',
 		newFilter: 'Новое',
 		readFilter: 'Прочитанные',

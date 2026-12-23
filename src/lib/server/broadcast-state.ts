@@ -29,7 +29,10 @@ import {
 	type BroadcastTimelineSegment
 } from '$lib/broadcasts/domain';
 import { setBoundedCache } from './broadcast-cache';
+import { notifyBroadcastStarted } from './notifications';
+import { createLogger } from '$lib/logger';
 
+const log = createLogger('BroadcastState');
 const MAX_ACTIVE_BROADCAST_CACHE = 200;
 const activeBroadcastCache = new Map<string, { value: BroadcastState; expiresAt: number }>();
 
@@ -323,6 +326,7 @@ async function ensureHostOpenSegment(
 export async function syncBroadcast(id: string, now = new Date()): Promise<BroadcastState | null> {
 	const state = await loadBroadcastState(id);
 	if (!state) return null;
+	const wasStarted = Boolean(state.startedAt);
 	const playlist = state.items;
 	let startedAt = state.startedAt;
 	let endedAt = state.endedAt;
@@ -474,6 +478,20 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 			.where(eq(broadcasts.id, id));
 		invalidateActiveBroadcastCache(id);
 		const refreshed = await loadBroadcastState(id);
+		if (!wasStarted && startedAt && refreshed) {
+			try {
+				await notifyBroadcastStarted({
+					broadcastId: refreshed.id,
+					title: refreshed.title,
+					hostUserId: refreshed.hostUserId,
+					hostName: refreshed.hostName,
+					description: refreshed.description,
+					coverUrl: refreshed.coverUrl
+				});
+			} catch (error) {
+				log.warn('Broadcast start notification failed', error);
+			}
+		}
 		if (refreshed) return refreshed;
 		return {
 			...state,
@@ -516,7 +534,22 @@ export async function markBroadcastStarted(
 		await publishChaptersAtBroadcastStart(state.items, state.chapterId);
 	}
 	invalidateActiveBroadcastCache(id);
-	return (await syncBroadcast(id, now)) ?? state;
+	const synced = (await syncBroadcast(id, now)) ?? state;
+	if (!state.startedAt && synced.startedAt) {
+		try {
+			await notifyBroadcastStarted({
+				broadcastId: synced.id,
+				title: synced.title,
+				hostUserId: synced.hostUserId,
+				hostName: synced.hostName,
+				description: synced.description,
+				coverUrl: synced.coverUrl
+			});
+		} catch (error) {
+			log.warn('Broadcast start notification failed', error);
+		}
+	}
+	return synced;
 }
 
 async function closeOpenBroadcastSegment(state: BroadcastState, endedAt: Date): Promise<void> {

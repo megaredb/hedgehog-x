@@ -15,8 +15,10 @@
 		Check,
 		CheckCheck,
 		ChevronDown,
+		Clock,
 		EllipsisVertical,
 		LoaderCircle,
+		Radio,
 		Settings2,
 		Trash2,
 		Wallet
@@ -40,8 +42,31 @@
 		if (category === 'important') {
 			return resolve('/notifications') + '?category=important&kind=' + (kind ?? 'payment');
 		}
-		return resolve('/notifications');
+		if (category === 'updates') return resolve('/notifications');
+		return resolve('/notifications') + '?category=' + category;
 	}
+	const categoryTabs = $derived([
+		{
+			id: 'updates' as const,
+			label: strings.notifications.updates,
+			count: data.notificationsPage.updatesUnread
+		},
+		{
+			id: 'broadcasts' as const,
+			label: strings.notifications.broadcasts,
+			count: data.notificationsPage.broadcastsUnread
+		},
+		{
+			id: 'proposals' as const,
+			label: strings.notifications.proposals,
+			count: data.notificationsPage.proposalsUnread
+		},
+		{
+			id: 'important' as const,
+			label: strings.notifications.important,
+			count: data.notificationsPage.importantUnread
+		}
+	]);
 	const allSelected = $derived(
 		data.notificationsPage.items.length > 0 &&
 			data.notificationsPage.items.every((item) => selectedIds.includes(item.id))
@@ -197,32 +222,20 @@
 
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- query params are appended to the resolved route -->
 	<nav class="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Категории уведомлений">
-		<a
-			href={categoryHref('updates')}
-			onclick={() => (selectedIds = [])}
-			aria-current={!isImportantCategory ? 'page' : undefined}
-			class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition {!isImportantCategory
-				? 'bg-primary text-primary-foreground'
-				: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
-		>
-			{strings.notifications.updates}
-			<span class="text-[11px] font-semibold opacity-80"
-				>{data.notificationsPage.updatesUnread}</span
+		{#each categoryTabs as tab (tab.id)}
+			<a
+				href={categoryHref(tab.id)}
+				onclick={() => (selectedIds = [])}
+				aria-current={data.notificationsPage.category === tab.id ? 'page' : undefined}
+				class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition {data
+					.notificationsPage.category === tab.id
+					? 'bg-primary text-primary-foreground'
+					: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
 			>
-		</a>
-		<a
-			href={categoryHref('important')}
-			onclick={() => (selectedIds = [])}
-			aria-current={isImportantCategory ? 'page' : undefined}
-			class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition {isImportantCategory
-				? 'bg-primary text-primary-foreground'
-				: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
-		>
-			{strings.notifications.important}
-			<span class="text-[11px] font-semibold opacity-80"
-				>{data.notificationsPage.importantUnread}</span
-			>
-		</a>
+				{tab.label}
+				<span class="text-[11px] font-semibold opacity-80">{tab.count}</span>
+			</a>
+		{/each}
 	</nav>
 
 	{#if isImportantCategory}
@@ -391,6 +404,18 @@
 								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
 							>
 								<Bell class="h-6 w-6" />
+							</span>
+						{:else if item.kind === 'proposal'}
+							<span
+								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+							>
+								<Clock class="h-6 w-6" />
+							</span>
+						{:else if item.kind === 'broadcast_official' || item.kind === 'broadcast_community'}
+							<span
+								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-500"
+							>
+								<Radio class="h-6 w-6" />
 							</span>
 						{:else}
 							<span

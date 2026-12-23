@@ -1,6 +1,10 @@
 import { error, json } from '@sveltejs/kit';
 import { listNotifications, type NotificationFilter } from '$lib/server/notifications';
-import { isImportantNotificationKind, type NotificationCategory } from '$lib/notifications/kinds';
+import {
+	isImportantNotificationKind,
+	isNotificationCategory,
+	type NotificationCategory
+} from '$lib/notifications/kinds';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals, url }) => {
@@ -11,8 +15,9 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	const filter: NotificationFilter =
 		filterParam === 'unread' || filterParam === 'read' ? filterParam : 'all';
 	const categoryParam = url.searchParams.get('category');
-	const category: NotificationCategory | undefined =
-		categoryParam === 'updates' || categoryParam === 'important' ? categoryParam : undefined;
+	const category: NotificationCategory | undefined = isNotificationCategory(categoryParam)
+		? categoryParam
+		: undefined;
 	const kindParam = url.searchParams.get('kind');
 	const importantKind =
 		category === 'important' && isImportantNotificationKind(kindParam) ? kindParam : undefined;

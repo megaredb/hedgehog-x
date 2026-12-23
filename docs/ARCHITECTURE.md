@@ -327,24 +327,29 @@ revision только помечает запись `stale` (без удален
 
 - `notifications` — персональные записи `(user_id, kind, chapter_id, title, body,
 href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
-  «Обновления»; `payment` / `system` → вкладка «Важное» (подвкладки «Платежи» /
-  «Системное»). `dedupe_key` уникален для `(user_id, dedupe_key)`, повторная
+  «Обновления»; `proposal` → «Мои предложения»; `broadcast_official` /
+  `broadcast_community` → «Трансляции»; `payment` / `system` → вкладка «Важное»
+  (подвкладки «Платежи» / «Системное»). `body` необязателен (nullable) —
+  ручная форма админки умеет отправлять только заголовок. `dedupe_key` уникален для `(user_id, dedupe_key)`, повторная
   публикация идемпотентна. Fan-out `new_chapter` — при переходе главы/тома в
   published; части (`parent_chapter_id`) не уведомляют;
   `user_preferences.chapter_notifications` отключает только авто-обновления.
-- `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»/«Важное»
-  со счётчиками только непрочитанных (`updatesUnread`, `importantUnread`,
+- `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»,
+  «Трансляции», «Мои предложения», «Важное» со счётчиками только непрочитанных
+  (`updatesUnread`, `broadcastsUnread`, `proposalsUnread`, `importantUnread`,
   `paymentUnread`, `systemUnread`; total-поля остаются для API), подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
   круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
   чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
   иконкой типа и датой, пагинация. Пункт «К настройкам» ведёт на
   `/settings?section=notifications`. Badge в AppNavigation опрашивает
   `/api/notifications/unread-count`; API — `/api/notifications`
-  (`filter=unread|read|all`, `category=updates|important`, `kind=payment|system`),
+  (`filter=unread|read|all`, `category=updates|broadcasts|proposals|important`,
+  `kind=payment|system`),
   `/api/notifications/read`, `/api/notifications/delete`,
   `/api/notifications/settings` (объект настроек + legacy `enabled`).
 - `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
-  (`payment|system`, первой категорией идёт «Системное»), аудитория «все / Premium /
+  (`payment|system`, первой категорией идёт «Системное»; `body` необязателен),
+  аудитория «все / Premium /
   вечный Premium / без Premium / только мне / конкретный пользователь»
   (`resolveNotificationAudience` по `getSubscriptionSummaries`; конкретный
   пользователь приходит из `/admin/users` через пункт «…» →
@@ -386,15 +391,40 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   404/410 удаляют подписку. `user_preferences.push_notifications` — мастер-выключатель,
   `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
   браузера). Service worker: `push` → `showNotification`, `notificationclick` →
-  focus/open вкладки. Push есть; background sync нет.
+  focus/open вкладки. В обычной вкладке macOS Safari и на iOS OS игнорирует
+  `showNotification({icon})` и рисует системную/иконку приложения (WebKit bug
+  280162); кастомная иконка HEDGEHOG.INC возможна только в установленном Safari
+  web app (Add to Dock / Home Screen), поэтому в настройках есть подсказка.
+  Push есть; background sync нет.
+- **Telegram-уведомления.** Те же уведомления, что создаются в in-app, дублируются
+  ботом через таблицу-очередь `telegram_deliveries` (notification_id unique,
+  chat_id, text, disable_notification, status, attempts, next_attempt_at, last_error,
+  sent_at). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
+  (chat_id = account_id), но только при `user_preferences.telegram_notifications`
+  (по умолчанию false) и с учётом категорийных предпочтений. `telegram_quiet`
+  передаётся как `disable_notification`. Фоновая очередь: глобальный интервал 45 мс
+  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`
+  и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
+  попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
+  диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
+  В настройках — переключатели Telegram + тихой доставки.
+- **Новые события.** При approve/reject заявки таймкода (admin moments) автору
+  создаётся `proposal`-уведомление с результатом/комментарием и ссылкой
+  `/profile/moments?status=approved|rejected` (dedupe
+  `moment-proposal:<submissionId>:<decision>`). При фактическом старте
+  трансляции (ручной `markBroadcastStarted` или lazy auto-start в
+  `syncBroadcast`) создаётся `broadcast_community`/`broadcast_official`
+  уведомление (dedupe `broadcast_started:<broadcastId>`) с ссылкой на эфир.
+  Оба вида проходят через `createNotificationCampaign` → in-app + push + Telegram.
 - **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль
   (показывает id пользователя, не email) и меню разделов слева, активный
   `?section=audio|network|storage|sync|notifications` (старый `#sync` маппится в
   sync) — справа. Контейнер/grid имеют `w-full`: ширина контентной колонки не
   зависит от выбранного раздела (раньше flex-элемент с `mx-auto` сжимался по
   контенту). Гость видит CTA войти в уведомлениях;
-  компонент `NotificationSettings` даёт переключатели push/quiet/новые главы/
-  платежи/системное с оптимистичным сохранением и обработкой permission. После
+  компонент `NotificationSettings` даёт переключатели push/quiet, Telegram/quiet,
+  новые главы/предложения/трансляции и платежи/системное с оптимистичным
+  сохранением и обработкой permission. После
   успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`
   ждётся только в браузере.
 

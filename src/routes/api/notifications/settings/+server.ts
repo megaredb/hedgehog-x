@@ -10,8 +10,12 @@ const PREFERENCE_KEYS = [
 	'chapterNotifications',
 	'paymentNotifications',
 	'systemNotifications',
+	'proposalNotifications',
+	'broadcastNotifications',
 	'pushNotifications',
-	'pushQuiet'
+	'pushQuiet',
+	'telegramNotifications',
+	'telegramQuiet'
 ] as const;
 
 export const GET: RequestHandler = async ({ locals }) => {

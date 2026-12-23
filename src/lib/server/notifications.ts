@@ -1,18 +1,26 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from './db';
 import { books, chapters, notifications, user, userPreferences, volumes } from './db/schema';
 import {
+	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
+	PROPOSAL_NOTIFICATION_KIND,
 	isImportantNotificationKind,
 	notificationKindLabel,
 	type ImportantNotificationKind,
-	type NotificationCategory
+	type NotificationCategory,
+	type NotificationKind
 } from '$lib/notifications/kinds';
 import { getImportantNotificationExample } from '$lib/notifications/examples';
 import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
 import { dispatchPushNotifications } from './push';
+import {
+	enqueueTelegramNotifications,
+	type TelegramNotificationInput
+} from './telegram-notifications';
+import { formatDuration } from '$lib/utils/time';
 import { createLogger } from '$lib/logger';
 
 const log = createLogger('Notifications');
@@ -65,6 +73,10 @@ export interface NotificationPage {
 	importantUnread: number;
 	paymentUnread: number;
 	systemUnread: number;
+	proposalsTotal: number;
+	broadcastsTotal: number;
+	proposalsUnread: number;
+	broadcastsUnread: number;
 }
 
 export interface NotificationCampaignRow {
@@ -81,9 +93,9 @@ export interface NotificationCampaignRow {
 }
 
 export interface NotificationCampaignInput {
-	kind: ImportantNotificationKind;
+	kind: NotificationKind;
 	title: string;
-	body: string;
+	body: string | null;
 	href: string | null;
 	imageUrl: string | null;
 	dedupeKey: string;
@@ -100,16 +112,24 @@ export interface NotificationPreferences {
 	chapterNotifications: boolean;
 	paymentNotifications: boolean;
 	systemNotifications: boolean;
+	proposalNotifications: boolean;
+	broadcastNotifications: boolean;
 	pushNotifications: boolean;
 	pushQuiet: boolean;
+	telegramNotifications: boolean;
+	telegramQuiet: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
 	paymentNotifications: true,
 	systemNotifications: true,
+	proposalNotifications: true,
+	broadcastNotifications: true,
 	pushNotifications: true,
-	pushQuiet: false
+	pushQuiet: false,
+	telegramNotifications: false,
+	telegramQuiet: false
 };
 
 export type NotificationPreferencesPatch = Partial<NotificationPreferences>;
@@ -169,8 +189,12 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 			chapterNotifications: userPreferences.chapterNotifications,
 			paymentNotifications: userPreferences.paymentNotifications,
 			systemNotifications: userPreferences.systemNotifications,
+			proposalNotifications: userPreferences.proposalNotifications,
+			broadcastNotifications: userPreferences.broadcastNotifications,
 			pushNotifications: userPreferences.pushNotifications,
-			pushQuiet: userPreferences.pushQuiet
+			pushQuiet: userPreferences.pushQuiet,
+			telegramNotifications: userPreferences.telegramNotifications,
+			telegramQuiet: userPreferences.telegramQuiet
 		})
 		.from(userPreferences)
 		.where(eq(userPreferences.userId, userId))
@@ -239,7 +263,12 @@ export async function listNotifications(
 	const filter: NotificationFilter =
 		options.filter === 'unread' || options.filter === 'read' ? options.filter : 'all';
 	const category: NotificationCategory | null =
-		options.category === 'updates' || options.category === 'important' ? options.category : null;
+		options.category === 'updates' ||
+		options.category === 'broadcasts' ||
+		options.category === 'proposals' ||
+		options.category === 'important'
+			? options.category
+			: null;
 	const importantKind: ImportantNotificationKind | null =
 		category === 'important' && isImportantNotificationKind(options.importantKind)
 			? options.importantKind
@@ -255,9 +284,13 @@ export async function listNotifications(
 	const categoryCondition =
 		category === 'updates'
 			? eq(notifications.kind, CHAPTER_NOTIFICATION_KIND)
-			: category === 'important'
-				? inArray(notifications.kind, [...IMPORTANT_NOTIFICATION_KINDS])
-				: undefined;
+			: category === 'broadcasts'
+				? inArray(notifications.kind, [...BROADCAST_NOTIFICATION_KINDS])
+				: category === 'proposals'
+					? eq(notifications.kind, PROPOSAL_NOTIFICATION_KIND)
+					: category === 'important'
+						? inArray(notifications.kind, [...IMPORTANT_NOTIFICATION_KINDS])
+						: undefined;
 	const kindCondition = importantKind ? eq(notifications.kind, importantKind) : undefined;
 
 	const [totalRow] = await db
@@ -282,11 +315,21 @@ export async function listNotifications(
 	const paymentTotal = countByKind(counts, 'payment');
 	const systemTotal = countByKind(counts, 'system');
 	const importantTotal = paymentTotal + systemTotal;
+	const proposalsTotal = countByKind(counts, PROPOSAL_NOTIFICATION_KIND);
+	const broadcastsTotal = BROADCAST_NOTIFICATION_KINDS.reduce(
+		(sum, kind) => sum + countByKind(counts, kind),
+		0
+	);
 	const allTotal = [...counts.values()].reduce((sum, count) => sum + count, 0);
 	const updatesUnread = countByKind(unreadCounts, 'new_chapter');
 	const paymentUnread = countByKind(unreadCounts, 'payment');
 	const systemUnread = countByKind(unreadCounts, 'system');
 	const importantUnread = paymentUnread + systemUnread;
+	const proposalsUnread = countByKind(unreadCounts, PROPOSAL_NOTIFICATION_KIND);
+	const broadcastsUnread = BROADCAST_NOTIFICATION_KINDS.reduce(
+		(sum, kind) => sum + countByKind(unreadCounts, kind),
+		0
+	);
 	const totalPages = Math.max(1, Math.ceil(total / pageSize));
 	const page = Math.max(1, Math.min(totalPages, Math.floor(options.page ?? 1)));
 	const rows = await db
@@ -365,7 +408,11 @@ export async function listNotifications(
 		updatesUnread,
 		importantUnread,
 		paymentUnread,
-		systemUnread
+		systemUnread,
+		proposalsTotal,
+		broadcastsTotal,
+		proposalsUnread,
+		broadcastsUnread
 	};
 }
 
@@ -440,7 +487,11 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		.limit(MAX_NOTIFICATION_RECIPIENTS);
 	if (recipients.length === 0) return 0;
 	let inserted = 0;
-	const insertedPairs: Array<{ userId: string; chapterId: string | null }> = [];
+	const insertedPairs: Array<{
+		notificationId: string;
+		userId: string;
+		chapterId: string | null;
+	}> = [];
 	const values = recipients.flatMap((recipient) =>
 		publicChapters.map((chapter) => ({
 			userId: recipient.userId,
@@ -457,18 +508,24 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 			chapterId: notifications.chapterId
 		});
 		inserted += result.length;
-		for (const row of result) insertedPairs.push({ userId: row.userId, chapterId: row.chapterId });
+		for (const row of result)
+			insertedPairs.push({
+				notificationId: row.id,
+				userId: row.userId,
+				chapterId: row.chapterId
+			});
 	}
 	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return inserted;
 }
 
 async function dispatchChapterPushNotifications(
-	pairs: Array<{ userId: string; chapterId: string | null }>
+	pairs: Array<{ notificationId: string; userId: string; chapterId: string | null }>
 ): Promise<void> {
 	try {
-		const validPairs = pairs.filter((pair): pair is { userId: string; chapterId: string } =>
-			Boolean(pair.chapterId)
+		const validPairs = pairs.filter(
+			(pair): pair is { notificationId: string; userId: string; chapterId: string } =>
+				Boolean(pair.chapterId)
 		);
 		if (validPairs.length === 0) return;
 		const infoRows = await db
@@ -503,8 +560,23 @@ async function dispatchChapterPushNotifications(
 			];
 		});
 		if (items.length > 0) await dispatchPushNotifications(items);
+		const telegramItems: TelegramNotificationInput[] = validPairs.flatMap((pair) => {
+			const row = byId.get(pair.chapterId);
+			if (!row) return [];
+			return [
+				{
+					notificationId: pair.notificationId,
+					userId: pair.userId,
+					kind: CHAPTER_NOTIFICATION_KIND,
+					title: 'Новая глава — ' + row.title,
+					body: row.bookTitle + ' · ' + row.volumeTitle,
+					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications'
+				}
+			];
+		});
+		if (telegramItems.length > 0) await enqueueTelegramNotifications(telegramItems);
 	} catch (error) {
-		log.warn('Chapter push delivery failed', error);
+		log.warn('Chapter notification delivery failed', error);
 	}
 }
 export async function notifyNewChaptersInVolume(volumeId: string): Promise<number> {
@@ -522,6 +594,24 @@ export async function notifyNewChaptersInVolume(volumeId: string): Promise<numbe
 	return notifyNewChapters(rows.map((row) => row.id));
 }
 
+function notificationPreferenceCondition(kind: string): SQL | undefined {
+	switch (kind) {
+		case 'payment':
+			return or(isNull(userPreferences.userId), eq(userPreferences.paymentNotifications, true));
+		case 'system':
+			return or(isNull(userPreferences.userId), eq(userPreferences.systemNotifications, true));
+		case 'new_chapter':
+			return or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true));
+		case PROPOSAL_NOTIFICATION_KIND:
+			return or(isNull(userPreferences.userId), eq(userPreferences.proposalNotifications, true));
+		case 'broadcast_official':
+		case 'broadcast_community':
+			return or(isNull(userPreferences.userId), eq(userPreferences.broadcastNotifications, true));
+		default:
+			return undefined;
+	}
+}
+
 export async function createNotificationCampaign(
 	input: NotificationCampaignInput
 ): Promise<number> {
@@ -529,10 +619,7 @@ export async function createNotificationCampaign(
 		? [...new Set(input.recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
 		: null;
 	if (requestedIds && requestedIds.length === 0) return 0;
-	const prefAllowed =
-		input.kind === 'payment'
-			? or(isNull(userPreferences.userId), eq(userPreferences.paymentNotifications, true))
-			: or(isNull(userPreferences.userId), eq(userPreferences.systemNotifications, true));
+	const prefAllowed = notificationPreferenceCondition(input.kind);
 	const recipients = await db
 		.select({ id: user.id })
 		.from(user)
@@ -540,17 +627,18 @@ export async function createNotificationCampaign(
 		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined))
 		.limit(MAX_NOTIFICATION_RECIPIENTS);
 	if (recipients.length === 0) return 0;
+	const normalizedBody = input.body?.trim() ? input.body.trim() : null;
 	const values = recipients.map((recipient) => ({
 		userId: recipient.id,
 		kind: input.kind,
 		title: input.title,
-		body: input.body,
+		body: normalizedBody,
 		href: input.href,
 		imageUrl: input.imageUrl,
 		dedupeKey: input.dedupeKey
 	}));
 	let inserted = 0;
-	const insertedUserIds: string[] = [];
+	const insertedRows: Array<{ id: string; userId: string }> = [];
 	for (let i = 0; i < values.length; i += 500) {
 		const result = await db
 			.insert(notifications)
@@ -558,14 +646,16 @@ export async function createNotificationCampaign(
 			.onConflictDoNothing()
 			.returning({ id: notifications.id, userId: notifications.userId });
 		inserted += result.length;
-		for (const row of result) insertedUserIds.push(row.userId);
+		insertedRows.push(...result);
 	}
-	if (insertedUserIds.length > 0) {
+	if (insertedRows.length > 0) {
 		try {
-			const pushBody = input.body.length > 500 ? input.body.slice(0, 499) + '…' : input.body;
+			const pushBodySource = normalizedBody ?? '';
+			const pushBody =
+				pushBodySource.length > 500 ? pushBodySource.slice(0, 499) + '…' : pushBodySource;
 			await dispatchPushNotifications(
-				insertedUserIds.map((userId) => ({
-					userId,
+				insertedRows.map((row) => ({
+					userId: row.userId,
 					title: input.title,
 					body: pushBody,
 					url: input.href ?? '/notifications',
@@ -574,7 +664,21 @@ export async function createNotificationCampaign(
 				}))
 			);
 		} catch (error) {
-			log.warn('Important notification push delivery failed', error);
+			log.warn('Notification push delivery failed', error);
+		}
+		try {
+			await enqueueTelegramNotifications(
+				insertedRows.map((row) => ({
+					notificationId: row.id,
+					userId: row.userId,
+					kind: input.kind,
+					title: input.title,
+					body: normalizedBody,
+					href: input.href
+				}))
+			);
+		} catch (error) {
+			log.warn('Notification Telegram enqueue failed', error);
 		}
 	}
 	return inserted;
@@ -582,7 +686,7 @@ export async function createNotificationCampaign(
 export async function sendImportantNotification(input: {
 	kind: ImportantNotificationKind;
 	title: string;
-	body: string;
+	body: string | null;
 	href: string | null;
 	imageUrl: string | null;
 	recipientIds?: string[];
@@ -676,7 +780,11 @@ export async function sendUpdateNotificationExample(
 		dedupeKey
 	}));
 	let inserted = 0;
-	const insertedPairs: Array<{ userId: string; chapterId: string | null }> = [];
+	const insertedPairs: Array<{
+		notificationId: string;
+		userId: string;
+		chapterId: string | null;
+	}> = [];
 	for (let i = 0; i < values.length; i += 500) {
 		const result = await db
 			.insert(notifications)
@@ -684,11 +792,81 @@ export async function sendUpdateNotificationExample(
 			.onConflictDoNothing()
 			.returning({ id: notifications.id, userId: notifications.userId });
 		inserted += result.length;
-		for (const row of result) insertedPairs.push({ userId: row.userId, chapterId: chapter.id });
+		for (const row of result)
+			insertedPairs.push({
+				notificationId: row.id,
+				userId: row.userId,
+				chapterId: chapter.id
+			});
 	}
 	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return { inserted, chapterId: chapter.id, chapterTitle: chapter.title };
 }
+export async function notifyMomentProposalReviewed(input: {
+	submissionId: string;
+	userId: string;
+	decision: 'approved' | 'rejected';
+	title: string;
+	bookTitle: string;
+	chapterTitle: string;
+	timestampSeconds: number;
+	reviewComment?: string | null;
+	coverUrl?: string | null;
+}): Promise<number> {
+	const approved = input.decision === 'approved';
+	const title = approved ? 'Предложение таймкода одобрено' : 'Предложение таймкода отклонено';
+	const context = [
+		input.title,
+		[input.bookTitle, input.chapterTitle].filter(Boolean).join(' · '),
+		formatDuration(Math.max(0, Math.round(input.timestampSeconds)))
+	]
+		.filter(Boolean)
+		.join('\n');
+	const body = [
+		context,
+		input.reviewComment?.trim() ? 'Комментарий: ' + input.reviewComment.trim() : ''
+	]
+		.filter(Boolean)
+		.join('\n');
+	return createNotificationCampaign({
+		kind: PROPOSAL_NOTIFICATION_KIND,
+		title,
+		body,
+		href: '/profile/moments?status=' + input.decision,
+		imageUrl: input.coverUrl ?? null,
+		dedupeKey: 'moment-proposal:' + input.submissionId + ':' + input.decision,
+		recipientIds: [input.userId]
+	});
+}
+
+export async function notifyBroadcastStarted(input: {
+	broadcastId: string;
+	title: string;
+	hostUserId: string | null;
+	hostName?: string | null;
+	description?: string | null;
+	coverUrl?: string | null;
+}): Promise<number> {
+	const community = Boolean(input.hostUserId);
+	const kind = community ? 'broadcast_community' : 'broadcast_official';
+	const title = community
+		? 'Началась трансляция сообщества — ' + input.title
+		: 'Началась официальная трансляция — ' + input.title;
+	const body = community
+		? input.hostName
+			? 'Ведёт: ' + input.hostName
+			: 'Трансляция сообщества уже в эфире'
+		: input.description?.trim() || 'Официальная трансляция уже в эфире';
+	return createNotificationCampaign({
+		kind,
+		title: title.slice(0, 255),
+		body,
+		href: '/broadcasts/' + encodeURIComponent(input.broadcastId),
+		imageUrl: input.coverUrl ?? null,
+		dedupeKey: 'broadcast_started:' + input.broadcastId
+	});
+}
+
 export async function listNotificationCampaigns(limit = 50): Promise<NotificationCampaignRow[]> {
 	const rows = await db
 		.select({

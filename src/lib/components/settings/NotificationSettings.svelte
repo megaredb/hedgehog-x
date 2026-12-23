@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { Bell, Smartphone, VolumeX, Wallet, Settings2 } from '@lucide/svelte';
+	import { Bell, Clock, Radio, Send, Smartphone, VolumeX, Wallet, Settings2 } from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -19,19 +19,32 @@
 		pushPublicKey: string | null;
 		pushConfigured: boolean;
 		pushSubscriptionCount: number;
+		telegramLinked: boolean;
+		telegramConfigured: boolean;
 		isSignedIn: boolean;
 	}
 
-	let { preferences, pushPublicKey, pushConfigured, pushSubscriptionCount, isSignedIn }: Props =
-		$props();
+	let {
+		preferences,
+		pushPublicKey,
+		pushConfigured,
+		pushSubscriptionCount,
+		telegramLinked,
+		telegramConfigured,
+		isSignedIn
+	}: Props = $props();
 
 	let pref = $state<NotificationPreferences>(
 		untrack(() => ({
 			chapterNotifications: true,
 			paymentNotifications: true,
 			systemNotifications: true,
+			proposalNotifications: true,
+			broadcastNotifications: true,
 			pushNotifications: true,
 			pushQuiet: false,
+			telegramNotifications: false,
+			telegramQuiet: false,
 			...(preferences ?? {})
 		}))
 	);
@@ -127,7 +140,15 @@
 	}
 
 	async function toggleSimple(
-		key: 'chapterNotifications' | 'paymentNotifications' | 'systemNotifications' | 'pushQuiet',
+		key:
+			| 'chapterNotifications'
+			| 'paymentNotifications'
+			| 'systemNotifications'
+			| 'proposalNotifications'
+			| 'broadcastNotifications'
+			| 'pushQuiet'
+			| 'telegramNotifications'
+			| 'telegramQuiet',
 		next: boolean
 	) {
 		if (saving) return;
@@ -228,6 +249,77 @@
 					/>
 				</div>
 			</div>
+			<p
+				class="border-t border-border/50 px-5 py-3 text-[11px] leading-relaxed text-muted-foreground sm:px-6"
+			>
+				Safari в обычной вкладке всегда показывает системную иконку Safari — это ограничение macOS.
+				Иконка HEDGEHOG.INC появится, если установить сайт как веб-приложение (Add to Dock на Mac
+				или «На экран „Домой“» на iPhone) и включить уведомления уже в нём.
+			</p>
+		</section>
+
+		<section class="overflow-hidden rounded-2xl border border-border/60 bg-card/60">
+			<div class="border-b border-border/50 px-5 py-4 sm:px-6">
+				<h2 class="text-base font-semibold">Telegram</h2>
+			</div>
+			<div class="divide-y divide-border/50">
+				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<div
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500"
+						>
+							<Send class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<label for="settings-telegram-notifications" class="text-sm font-medium"
+								>Уведомления в Telegram</label
+							>
+							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+								{#if !telegramLinked}
+									Telegram не привязан. Войдите через Telegram, чтобы получать уведомления бота в
+									личных сообщениях.
+								{:else if !telegramConfigured}
+									Бот для уведомлений пока не настроен.
+								{:else}
+									Дублировать уведомления с сайта в личные сообщения бота. Если Telegram ещё не
+									писал вам, отправьте боту /start.
+								{/if}
+							</p>
+						</div>
+					</div>
+					<Switch
+						id="settings-telegram-notifications"
+						checked={pref.telegramNotifications}
+						disabled={!telegramLinked || !telegramConfigured || saving === 'telegramNotifications'}
+						onCheckedChange={(checked) => void toggleSimple('telegramNotifications', checked)}
+						aria-label="Уведомления в Telegram"
+					/>
+				</div>
+				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<div
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground"
+						>
+							<VolumeX class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<label for="settings-telegram-quiet" class="text-sm font-medium"
+								>Тихая доставка в Telegram</label
+							>
+							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+								Отправлять сообщения бота без звука и всплывающего уведомления.
+							</p>
+						</div>
+					</div>
+					<Switch
+						id="settings-telegram-quiet"
+						checked={pref.telegramQuiet}
+						disabled={saving === 'telegramQuiet' || !pref.telegramNotifications}
+						onCheckedChange={(checked) => void toggleSimple('telegramQuiet', checked)}
+						aria-label="Тихая доставка в Telegram"
+					/>
+				</div>
+			</div>
 		</section>
 
 		<section class="overflow-hidden rounded-2xl border border-border/60 bg-card/60">
@@ -257,6 +349,62 @@
 					onCheckedChange={(checked) => void toggleSimple('chapterNotifications', checked)}
 					aria-label="Уведомления о новых главах"
 				/>
+			</div>
+		</section>
+
+		<section class="overflow-hidden rounded-2xl border border-border/60 bg-card/60">
+			<div class="border-b border-border/50 px-5 py-4 sm:px-6">
+				<h2 class="text-base font-semibold">События</h2>
+			</div>
+			<div class="divide-y divide-border/50">
+				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<div
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+						>
+							<Clock class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<label for="settings-proposal-notifications" class="text-sm font-medium"
+								>Мои предложения</label
+							>
+							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+								Когда предложенный вами таймкод принимают или отклоняют.
+							</p>
+						</div>
+					</div>
+					<Switch
+						id="settings-proposal-notifications"
+						checked={pref.proposalNotifications}
+						disabled={saving === 'proposalNotifications'}
+						onCheckedChange={(checked) => void toggleSimple('proposalNotifications', checked)}
+						aria-label="Уведомления о моих предложениях"
+					/>
+				</div>
+				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<div
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-500"
+						>
+							<Radio class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<label for="settings-broadcast-notifications" class="text-sm font-medium"
+								>Трансляции</label
+							>
+							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+								Старт официальных трансляций и трансляций сообщества.
+							</p>
+						</div>
+					</div>
+					<Switch
+						id="settings-broadcast-notifications"
+						checked={pref.broadcastNotifications}
+						disabled={saving === 'broadcastNotifications'}
+						onCheckedChange={(checked) => void toggleSimple('broadcastNotifications', checked)}
+						aria-label="Уведомления о трансляциях"
+					/>
+				</div>
 			</div>
 		</section>
 

@@ -184,12 +184,11 @@
 					/>
 				</div>
 				<div class="sm:col-span-2 lg:col-span-3">
-					<Label for="admin-notification-body" class="text-xs">Текст</Label>
+					<Label for="admin-notification-body" class="text-xs">Текст (необязательно)</Label>
 					<textarea
 						id="admin-notification-body"
 						name="body"
 						rows="2"
-						required
 						maxlength="2000"
 						class="mt-1 min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
 						placeholder="Короткое понятное уведомление для пользователя"></textarea>

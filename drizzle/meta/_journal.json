@@ -498,6 +498,13 @@
       "when": 1797983249627,
       "tag": "0070_many_sunset_bain",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797983926406,
+      "tag": "0071_aspiring_vanisher",
+      "breakpoints": true
     }
   ]
 }

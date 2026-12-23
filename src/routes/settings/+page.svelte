@@ -1241,6 +1241,8 @@
 					pushPublicKey={page.data.pushPublicKey}
 					pushConfigured={page.data.pushConfigured}
 					pushSubscriptionCount={page.data.pushSubscriptionCount}
+					telegramLinked={page.data.telegramLinked}
+					telegramConfigured={page.data.telegramConfigured}
 					{isSignedIn}
 				/>
 			</div>

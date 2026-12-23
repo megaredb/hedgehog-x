@@ -1146,6 +1146,35 @@ export const pushSubscriptions = pgTable(
 	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
 );
 
+export const telegramDeliveries = pgTable(
+	'telegram_deliveries',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		notificationId: varchar('notification_id', { length: 36 })
+			.notNull()
+			.references(() => notifications.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		chatId: varchar('chat_id', { length: 64 }).notNull(),
+		text: text('text').notNull(),
+		disableNotification: boolean('disable_notification').notNull().default(false),
+		status: varchar('status', { length: 16 }).notNull().default('pending'),
+		attempts: integer('attempts').notNull().default(0),
+		nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
+		lastError: text('last_error'),
+		sentAt: timestamp('sent_at'),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('telegram_deliveries_notification_unique').on(t.notificationId),
+		index('telegram_deliveries_queue_idx').on(t.status, t.nextAttemptAt),
+		index('telegram_deliveries_chat_idx').on(t.chatId, t.sentAt)
+	]
+);
+
 export const userPreferences = pgTable('user_preferences', {
 	userId: text('user_id')
 		.primaryKey()
@@ -1163,6 +1192,10 @@ export const userPreferences = pgTable('user_preferences', {
 	systemNotifications: boolean('system_notifications').notNull().default(true),
 	pushNotifications: boolean('push_notifications').notNull().default(true),
 	pushQuiet: boolean('push_quiet').notNull().default(false),
+	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
+	broadcastNotifications: boolean('broadcast_notifications').notNull().default(true),
+	telegramNotifications: boolean('telegram_notifications').notNull().default(false),
+	telegramQuiet: boolean('telegram_quiet').notNull().default(false),
 	lastPlayerState: jsonb('last_player_state').$type<LastPlayerState | null>(),
 	fieldTimestamps: jsonb('field_timestamps').$type<Record<string, number>>().notNull().default({}),
 	updatedAt: timestamp('updated_at')
