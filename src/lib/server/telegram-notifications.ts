@@ -6,6 +6,11 @@ import { db } from './db';
 import { account } from './db/auth.schema';
 import { telegramDeliveries, telegramFileCache, userPreferences } from './db/schema';
 import { TelegramApiError, telegramCall, telegramUploadPhoto } from './telegram/api';
+import { loadTelegramButtonSettings } from './telegram-buttons';
+import {
+	buildTelegramButtonRows,
+	type TelegramInlineKeyboard
+} from '$lib/notifications/telegram-buttons';
 
 const log = createLogger('TelegramNotifications');
 const GLOBAL_GAP_MS = 45;
@@ -20,6 +25,7 @@ export interface TelegramNotificationInput {
 	body: string | null;
 	href: string | null;
 	imageUrl?: string | null;
+	listenHref?: string | null;
 }
 
 function siteOrigin(): string {
@@ -32,6 +38,27 @@ function siteOrigin(): string {
 
 function telegramLinkOrigin(): string {
 	return env.TELEGRAM_PUBLIC_ORIGIN?.trim().replace(/\/$/, '') || siteOrigin();
+}
+
+function httpOrigin(value: string | undefined): string | null {
+	const trimmed = value?.trim();
+	if (!trimmed) return null;
+	try {
+		const url = new URL(trimmed.includes('://') ? trimmed : 'https://' + trimmed);
+		if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+		return url.origin;
+	} catch {
+		return null;
+	}
+}
+
+/** Public web mirrors for links opened from Telegram; hosts come from the deploy env. */
+export function getTelegramMirrorOrigins(): { primary: string | null; ru: string | null } {
+	return {
+		primary:
+			httpOrigin(env.TELEGRAM_PUBLIC_ORIGIN) ?? httpOrigin(env.ORIGIN) ?? httpOrigin(env.APP_HOST),
+		ru: httpOrigin(env.TELEGRAM_PUBLIC_ORIGIN_RU) ?? httpOrigin(env.APP_HOST_RU)
+	};
 }
 
 function absoluteHref(href: string | null): string | null {
@@ -145,10 +172,19 @@ export async function enqueueTelegramNotifications(
 			chatByUser.set(row.userId, row.chatId);
 		}
 	}
+	const buttonSettings = await loadTelegramButtonSettings();
+	const origins = getTelegramMirrorOrigins();
 	const rows = eligible.flatMap((entry) => {
 		const chatId = chatByUser.get(entry.userId);
 		if (!chatId) return [];
 		const imageUrl = absoluteHref(entry.imageUrl ?? null);
+		const buttons = buildTelegramButtonRows({
+			kind: entry.kind,
+			href: entry.href,
+			listenHref: entry.listenHref,
+			origins,
+			settings: buttonSettings
+		});
 		return [
 			{
 				notificationId: entry.notificationId,
@@ -156,6 +192,7 @@ export async function enqueueTelegramNotifications(
 				chatId,
 				text: buildTelegramNotificationText(entry, imageUrl ? 1024 : 4000),
 				buttonUrl: absoluteHref(entry.href),
+				buttons,
 				imageUrl,
 				disableNotification: enabled.get(entry.userId) === true
 			}
@@ -225,14 +262,23 @@ async function delayChatPending(chatId: string, until: Date): Promise<void> {
 
 type TelegramDeliveryRow = typeof telegramDeliveries.$inferSelect;
 
-function replyMarkupFor(buttonUrl: string | null) {
-	return buttonUrl
-		? { inline_keyboard: [[{ text: 'Открыть уведомление →', url: buttonUrl }]] }
+function replyMarkupFor(
+	row: TelegramDeliveryRow
+): { inline_keyboard: TelegramInlineKeyboard } | undefined {
+	// New rows always store an array (possibly empty); null means a legacy row
+	// created before configurable mirror buttons and falls back to button_url.
+	if (Array.isArray(row.buttons)) {
+		return row.buttons.length > 0 ? { inline_keyboard: row.buttons } : undefined;
+	}
+	return row.buttonUrl
+		? {
+				inline_keyboard: [[{ text: 'Открыть уведомление →', url: row.buttonUrl }]]
+			}
 		: undefined;
 }
 
 async function sendTelegramText(row: TelegramDeliveryRow): Promise<void> {
-	const replyMarkup = replyMarkupFor(row.buttonUrl);
+	const replyMarkup = replyMarkupFor(row);
 	await telegramCall('sendMessage', {
 		chat_id: row.chatId,
 		text: row.text,
@@ -285,7 +331,7 @@ async function fetchNotificationPhoto(
 
 async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Promise<void> {
 	const cacheKey = createHash('sha256').update(imageUrl).digest('hex');
-	const replyMarkup = replyMarkupFor(row.buttonUrl);
+	const replyMarkup = replyMarkupFor(row);
 	const [cached] = await db
 		.select({ fileId: telegramFileCache.fileId })
 		.from(telegramFileCache)

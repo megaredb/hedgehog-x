@@ -128,8 +128,6 @@ export interface NotificationPreferences {
 	proposalNotifications: boolean;
 	broadcastOfficialNotifications: boolean;
 	broadcastCommunityNotifications: boolean;
-	pushNotifications: boolean;
-	pushQuiet: boolean;
 	telegramNotifications: boolean;
 	telegramQuiet: boolean;
 }
@@ -141,8 +139,6 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
 	broadcastCommunityNotifications: true,
-	pushNotifications: true,
-	pushQuiet: false,
 	telegramNotifications: false,
 	telegramQuiet: false
 };
@@ -207,8 +203,6 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 			proposalNotifications: userPreferences.proposalNotifications,
 			broadcastOfficialNotifications: userPreferences.broadcastOfficialNotifications,
 			broadcastCommunityNotifications: userPreferences.broadcastCommunityNotifications,
-			pushNotifications: userPreferences.pushNotifications,
-			pushQuiet: userPreferences.pushQuiet,
 			telegramNotifications: userPreferences.telegramNotifications,
 			telegramQuiet: userPreferences.telegramQuiet
 		})
@@ -222,18 +216,28 @@ export async function setNotificationPreferences(
 	userId: string,
 	patch: NotificationPreferencesPatch
 ): Promise<NotificationPreferences> {
+	const [existing] = await db
+		.select({ fieldTimestamps: userPreferences.fieldTimestamps })
+		.from(userPreferences)
+		.where(eq(userPreferences.userId, userId))
+		.limit(1);
+	const now = Date.now();
+	const fieldTimestamps: Record<string, number> = { ...(existing?.fieldTimestamps ?? {}) };
+	for (const key of Object.keys(patch) as Array<keyof NotificationPreferences>) {
+		if (typeof patch[key] === 'boolean') fieldTimestamps[key] = now;
+	}
 	const next = { ...(await getNotificationPreferences(userId)), ...patch };
 	await db
 		.insert(userPreferences)
-		.values({ userId, ...next })
+		.values({ userId, ...next, fieldTimestamps })
 		.onConflictDoUpdate({
 			target: userPreferences.userId,
-			set: { ...next, updatedAt: new Date() }
+			set: { ...next, fieldTimestamps, updatedAt: new Date(now) }
 		});
 	return next;
 }
 
-function notificationHref(row: {
+export function notificationHref(row: {
 	bookId: string | null;
 	volumeId: string | null;
 	chapterId: string | null;
@@ -247,6 +251,23 @@ function notificationHref(row: {
 		'?chapter=' +
 		encodeURIComponent(row.chapterId) +
 		'&version=default'
+	);
+}
+
+/** Share-style `?ch=` link: opens the needed chapter and starts playback. */
+export function notificationListenHref(row: {
+	bookId: string | null;
+	volumeId: string | null;
+	chapterId: string | null;
+}): string | null {
+	if (!row.bookId || !row.volumeId || !row.chapterId) return null;
+	return (
+		'/books/' +
+		encodeURIComponent(row.bookId) +
+		'/' +
+		encodeURIComponent(row.volumeId) +
+		'?ch=' +
+		encodeURIComponent(row.chapterId)
 	);
 }
 
@@ -587,6 +608,7 @@ async function dispatchChapterPushNotifications(
 					title: 'Новая глава — ' + row.title,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
+					listenHref: notificationListenHref({ ...row, chapterId: pair.chapterId }),
 					imageUrl: row.volumeCoverUrl ?? row.bookCoverUrl ?? null
 				}
 			];

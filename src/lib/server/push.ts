@@ -1,7 +1,7 @@
 import { createLogger } from '$lib/logger';
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db } from './db';
-import { pushSubscriptions, userPreferences } from './db/schema';
+import { pushSubscriptions } from './db/schema';
 import {
 	buildPushRequest,
 	loadVapidConfig,
@@ -98,10 +98,11 @@ export async function savePushSubscription(
 	userId: string,
 	subscription: PushSubscriptionInput,
 	userAgent: string | null,
-	deviceKey: string | null = null
-): Promise<void> {
+	deviceKey: string | null = null,
+	quiet?: boolean
+): Promise<boolean> {
 	const normalizedAgent = userAgent?.slice(0, 512) ?? null;
-	await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		await tx
 			.insert(pushSubscriptions)
 			.values({
@@ -110,7 +111,8 @@ export async function savePushSubscription(
 				p256dh: subscription.p256dh,
 				auth: subscription.auth,
 				userAgent: normalizedAgent,
-				deviceKey
+				deviceKey,
+				quiet: quiet === true
 			})
 			.onConflictDoUpdate({
 				target: pushSubscriptions.endpoint,
@@ -120,10 +122,18 @@ export async function savePushSubscription(
 					auth: subscription.auth,
 					userAgent: normalizedAgent,
 					deviceKey,
+					...(quiet === undefined ? {} : { quiet }),
 					updatedAt: new Date()
 				}
 			});
-		if (!deviceKey) return;
+		if (!deviceKey) {
+			const [row] = await tx
+				.select({ quiet: pushSubscriptions.quiet })
+				.from(pushSubscriptions)
+				.where(eq(pushSubscriptions.endpoint, subscription.endpoint))
+				.limit(1);
+			return row?.quiet ?? false;
+		}
 		// One browser/device can produce a new endpoint after its site data was
 		// cleared. Replace older subscriptions of this device instead of counting
 		// them as new devices forever.
@@ -150,6 +160,12 @@ export async function savePushSubscription(
 					)
 				);
 		}
+		const [row] = await tx
+			.select({ quiet: pushSubscriptions.quiet })
+			.from(pushSubscriptions)
+			.where(eq(pushSubscriptions.endpoint, subscription.endpoint))
+			.limit(1);
+		return row?.quiet ?? false;
 	});
 }
 
@@ -201,16 +217,10 @@ export async function dispatchPushNotifications(
 			userAgent: pushSubscriptions.userAgent,
 			deviceKey: pushSubscriptions.deviceKey,
 			updatedAt: pushSubscriptions.updatedAt,
-			quiet: userPreferences.pushQuiet
+			quiet: pushSubscriptions.quiet
 		})
 		.from(pushSubscriptions)
-		.leftJoin(userPreferences, eq(userPreferences.userId, pushSubscriptions.userId))
-		.where(
-			and(
-				inArray(pushSubscriptions.userId, userIds),
-				or(isNull(userPreferences.userId), eq(userPreferences.pushNotifications, true))
-			)
-		);
+		.where(inArray(pushSubscriptions.userId, userIds));
 	if (subscriptions.length === 0) return result;
 	// During the transition from legacy rows (no deviceKey) group by UA as well,
 	// choosing the newest endpoint per browser/device. This avoids duplicate

@@ -50,7 +50,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_HOST_RU`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_HOST_RU`, `UMAMI_WEBSITE_ID`                                                                                                                                                                                   |
 | Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                                                                                                                                                              |
 | Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT`                                                                                                                                            |
-| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`                                                                                                                                                                               |
+| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`; `TELEGRAM_PUBLIC_ORIGIN` / `TELEGRAM_PUBLIC_ORIGIN_RU` — опциональные origin для inline-кнопок Telegram (по умолчанию `https://APP_HOST` / `https://APP_HOST_RU`)            |
 
 `PUBLIC_SITE_URL` читается для trusted-host в link-preview, но в
 `.env.example` отсутствует. `UMAMI_WEBSITE_ID` тоже читается, но не описан.
@@ -61,6 +61,10 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 Push endpoints принимаются только для известных push-сервисов (Apple/Google/Mozilla/Windows);
 `PUSH_ENDPOINT_ALLOWLIST` — аварийное расширение списка. На iOS Safari push работает только
 для установленного на домашний экран PWA.
+Push-включение и тихая доставка push — per-device (`push_subscriptions.quiet`); остальные
+категории уведомлений, включая Telegram, синхронизируются между устройствами через
+`POST /api/user/sync`. Подписи и зеркала inline-кнопок Telegram настраиваются в
+`/admin/notifications` → «Кнопки Telegram».
 
 ### 2.3. Провайдеры входа
 
@@ -139,7 +143,7 @@ Push endpoints принимаются только для известных pus
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0075
+pnpm db:migrate      # 0000–0076
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -180,7 +184,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 76 миграций `0000–0075`; `0005` — no-op.
+- 77 миграций `0000–0076`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -192,7 +196,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0075                   |
+| `pnpm db:migrate`  | Применяет 0000–0076                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |

@@ -14,8 +14,6 @@ const PREFERENCE_KEYS = [
 	'proposalNotifications',
 	'broadcastOfficialNotifications',
 	'broadcastCommunityNotifications',
-	'pushNotifications',
-	'pushQuiet',
 	'telegramNotifications',
 	'telegramQuiet'
 ] as const;

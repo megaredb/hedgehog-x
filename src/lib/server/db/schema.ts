@@ -20,6 +20,7 @@ import { relations, sql } from 'drizzle-orm';
 import { user } from './auth.schema';
 import type { SitePageData, SiteSocialLink } from '$lib/types/site';
 import type { LastPlayerState } from '$lib/settings/preferences';
+import type { TelegramInlineKeyboard } from '$lib/notifications/telegram-buttons';
 
 export const books = pgTable(
 	'books',
@@ -1155,6 +1156,8 @@ export const pushSubscriptions = pgTable(
 		auth: varchar('auth', { length: 255 }).notNull(),
 		userAgent: varchar('user_agent', { length: 512 }),
 		deviceKey: varchar('device_key', { length: 128 }),
+		/** Per-device delivery setting; the quiet switch must not sync across devices. */
+		quiet: boolean('quiet').notNull().default(false),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
 			.defaultNow()
@@ -1189,6 +1192,8 @@ export const telegramDeliveries = pgTable(
 		chatId: varchar('chat_id', { length: 64 }).notNull(),
 		text: text('text').notNull(),
 		buttonUrl: varchar('button_url', { length: 2048 }),
+		/** Snapshot of `reply_markup.inline_keyboard`; null = legacy row using button_url. */
+		buttons: jsonb('buttons').$type<TelegramInlineKeyboard | null>(),
 		imageUrl: varchar('image_url', { length: 2048 }),
 		disableNotification: boolean('disable_notification').notNull().default(false),
 		status: varchar('status', { length: 16 }).notNull().default('pending'),
@@ -1220,8 +1225,6 @@ export const userPreferences = pgTable('user_preferences', {
 	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
 	paymentNotifications: boolean('payment_notifications').notNull().default(true),
 	systemNotifications: boolean('system_notifications').notNull().default(true),
-	pushNotifications: boolean('push_notifications').notNull().default(true),
-	pushQuiet: boolean('push_quiet').notNull().default(false),
 	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
 	broadcastOfficialNotifications: boolean('broadcast_official_notifications')
 		.notNull()

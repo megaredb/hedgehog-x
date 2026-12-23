@@ -91,17 +91,33 @@ export async function getPushDeviceKey(): Promise<string> {
 	return sha256Hex(parts.join('|'));
 }
 
-async function sendSubscriptionToServer(subscription: PushSubscription): Promise<void> {
+export interface PushServerSubscriptionState {
+	quiet: boolean;
+}
+
+async function sendSubscriptionToServer(
+	subscription: PushSubscription,
+	quiet?: boolean
+): Promise<PushServerSubscriptionState> {
 	const deviceKey = await getPushDeviceKey();
 	const response = await fetch('/api/push/subscribe', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ subscription: subscription.toJSON(), deviceKey })
+		body: JSON.stringify({
+			subscription: subscription.toJSON(),
+			deviceKey,
+			...(quiet === undefined ? {} : { quiet })
+		})
 	});
 	if (!response.ok) throw new Error('push-subscribe-failed');
+	const data = (await response.json().catch(() => null)) as { quiet?: unknown } | null;
+	return { quiet: data?.quiet === true };
 }
 
-export async function subscribePushOnThisDevice(publicKey: string): Promise<PushSubscription> {
+export async function subscribePushOnThisDevice(
+	publicKey: string,
+	quiet?: boolean
+): Promise<{ subscription: PushSubscription; quiet: boolean }> {
 	if (!isPushSupported() || !publicKey) throw new Error('push-unavailable');
 	if (Notification.permission === 'denied') throw new Error('push-denied');
 	if (Notification.permission === 'default') {
@@ -119,26 +135,35 @@ export async function subscribePushOnThisDevice(publicKey: string): Promise<Push
 			applicationServerKey: urlBase64ToUint8Array(publicKey)
 		});
 	}
-	await sendSubscriptionToServer(subscription);
-	return subscription;
+	const saved = await sendSubscriptionToServer(subscription, quiet);
+	return { subscription, quiet: saved.quiet };
 }
 
-export async function syncPushSubscriptionWithServer(): Promise<boolean> {
+export async function syncPushSubscriptionWithServer(
+	quiet?: boolean
+): Promise<PushServerSubscriptionState | null> {
 	const subscription = await getCurrentPushSubscription();
-	if (!subscription) return false;
+	if (!subscription) return null;
 	try {
-		await sendSubscriptionToServer(subscription);
-		return true;
+		return await sendSubscriptionToServer(subscription, quiet);
 	} catch {
-		return false;
+		return null;
 	}
 }
 
 export async function removePushSubscriptionFromServer(endpoint: string): Promise<void> {
 	if (!endpoint) return;
-	await fetch('/api/push/unsubscribe', {
+	const response = await fetch('/api/push/unsubscribe', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ endpoint })
 	});
+	if (!response.ok) throw new Error('push-unsubscribe-failed');
+}
+
+export async function unsubscribePushOnThisDevice(): Promise<void> {
+	const subscription = await getCurrentPushSubscription();
+	if (!subscription) return;
+	await removePushSubscriptionFromServer(subscription.endpoint);
+	await subscription.unsubscribe();
 }

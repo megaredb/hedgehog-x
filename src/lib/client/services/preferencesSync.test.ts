@@ -189,4 +189,22 @@ describe('preferencesSync service', () => {
 		assert.deepEqual(restored, [{ chapterId: 'ch-2', versionId: 'default', currentTime: 456 }]);
 		svc.clearPendingTimer();
 	});
+
+	it('applies remote notification categories for cross-device sync', async () => {
+		const mock = createMockDb('user-1');
+		const applied: Array<Record<string, boolean>> = [];
+		const svc = createPreferencesSync(mock.db, {
+			applyNotificationPreferences: (prefs) => {
+				applied.push({ ...prefs });
+			}
+		});
+		await svc.applyRemotePreferences({
+			chapterNotifications: false,
+			paymentNotifications: true,
+			telegramQuiet: true
+		});
+		assert.deepEqual(applied, [
+			{ chapterNotifications: false, paymentNotifications: true, telegramQuiet: true }
+		]);
+	});
 });

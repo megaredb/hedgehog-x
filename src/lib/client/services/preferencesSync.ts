@@ -7,7 +7,9 @@ import {
 	mergePreferencesPatches,
 	normalizeLastPlayerState,
 	normalizePreferencesPatch,
+	NOTIFICATION_PREFERENCE_FIELD_KEYS,
 	type LastPlayerState,
+	type NotificationPreferenceFieldKey,
 	type UserPreferencesPatch,
 	type UserPreferencesRecord
 } from '$lib/settings/preferences';
@@ -51,6 +53,9 @@ export interface PreferencesAppliers {
 	applyReduceMotion?: (enabled: boolean) => void | Promise<void>;
 	applyAudioPreferences?: (prefs: Partial<UserPreferencesRecord>) => void | Promise<void>;
 	applyLastPlayerState?: (state: LastPlayerState) => void | Promise<void>;
+	applyNotificationPreferences?: (
+		prefs: Partial<Record<NotificationPreferenceFieldKey, boolean>>
+	) => void | Promise<void>;
 }
 
 function canSyncNetwork(): boolean {
@@ -286,6 +291,23 @@ export function createPreferencesSync(
 			} else if (typeof window !== 'undefined') {
 				const { audioStore } = await import('$lib/audio-store.svelte');
 				audioStore.applySyncedPreferences(audioPatch);
+			}
+		}
+
+		const notificationPatch: Partial<Record<NotificationPreferenceFieldKey, boolean>> = {};
+		for (const key of NOTIFICATION_PREFERENCE_FIELD_KEYS) {
+			const value = remote[key];
+			if (typeof value === 'boolean') notificationPatch[key] = value;
+		}
+		if (Object.keys(notificationPatch).length > 0) {
+			if (appliers?.applyNotificationPreferences) {
+				await appliers.applyNotificationPreferences(notificationPatch);
+			} else if (typeof window !== 'undefined') {
+				window.dispatchEvent(
+					new CustomEvent('hedgehog:notification-preferences-synced', {
+						detail: notificationPatch
+					})
+				);
 			}
 		}
 
