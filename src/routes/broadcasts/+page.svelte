@@ -379,9 +379,9 @@
 				<Badge variant="outline">{liveBroadcasts.length}</Badge>
 			</div>
 
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each liveBroadcasts as broadcast (broadcast.id)}
-					<div class="flex h-full flex-col gap-2">
+					<div class="flex h-full min-w-0 flex-col gap-2">
 						<a
 							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-red-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-red-500/60 hover:shadow-xl"
@@ -460,9 +460,9 @@
 				<Badge variant="outline">{scheduledBroadcasts.length}</Badge>
 			</div>
 
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each scheduledBroadcasts as broadcast (broadcast.id)}
-					<div class="flex h-full flex-col gap-2">
+					<div class="flex h-full min-w-0 flex-col gap-2">
 						<a
 							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-amber-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-amber-500/60 hover:shadow-xl"
@@ -537,9 +537,9 @@
 				<Badge variant="outline">{replays.length}</Badge>
 			</div>
 
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+			<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each replays as broadcast (broadcast.id)}
-					<div class="flex h-full flex-col gap-2">
+					<div class="flex h-full min-w-0 flex-col gap-2">
 						<a
 							href={resolve('/broadcasts/[id]', { id: broadcast.id })}
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { HardDrive, Loader2, Trash2 } from '@lucide/svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -20,7 +21,7 @@
 
 	let { defaultScope = 'all', allowScopeSwitch = true }: Props = $props();
 
-	let scope = $derived<'all' | 'user_uploads'>(defaultScope);
+	let scope = $state<'all' | 'user_uploads'>(untrack(() => defaultScope));
 	let scanning = $state(false);
 	let cleaning = $state(false);
 	let confirmCleanupOpen = $state(false);
@@ -38,12 +39,32 @@
 		sampleKeys: Array<{ key: string; size: number; lastModified: string | null }>;
 	} | null>(null);
 
+	function scopeLabel(value: string): string {
+		return value === 'user_uploads' ? 'только avatars/ и broadcasts/' : 'все папки бакета';
+	}
+
+	function changeScope(next: 'all' | 'user_uploads') {
+		if (next === scope) return;
+		scope = next;
+		scanResult = null;
+		confirmCleanupOpen = false;
+	}
+
+	function handleScopeChange(event: Event) {
+		const next = (event.currentTarget as HTMLSelectElement).value;
+		if (next === 'all' || next === 'user_uploads') changeScope(next);
+	}
+
 	async function runOrphanScan() {
+		const requestedScope = scope;
 		scanning = true;
 		try {
-			const res = await fetch(`/api/admin/r2/orphans?scope=${scope}`, { cache: 'no-store' });
+			const res = await fetch(`/api/admin/r2/orphans?scope=${requestedScope}`, {
+				cache: 'no-store'
+			});
 			const payload = await res.json().catch(() => null);
 			if (!res.ok) throw new Error(payload?.message ?? 'Не удалось выполнить проверку');
+			if (requestedScope !== scope) return;
 			scanResult = payload;
 		} catch (e) {
 			adminToast.error(e instanceof Error ? e.message : 'Ошибка проверки осиротевших файлов');
@@ -53,6 +74,11 @@
 	}
 
 	async function runOrphanCleanup() {
+		if (!scanResult || scanResult.scope !== scope) {
+			confirmCleanupOpen = false;
+			adminToast.error('Область сканирования изменилась. Запустите поиск заново.');
+			return;
+		}
 		cleaning = true;
 		confirmCleanupOpen = false;
 		try {
@@ -88,7 +114,9 @@
 				<select
 					class="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
 					aria-label="Область сканирования R2"
-					bind:value={scope}
+					value={scope}
+					disabled={scanning || cleaning}
+					onchange={handleScopeChange}
 				>
 					<option value="all">Все папки бакета</option>
 					<option value="user_uploads">Только avatars/ и broadcasts/</option>
@@ -173,7 +201,7 @@
 <ConfirmModal
 	bind:open={confirmCleanupOpen}
 	title="Удалить неиспользуемые файлы?"
-	description={`Будет удалено файлов старше ${scanResult?.minAgeHours ?? 24} ч: ${scanResult?.totalCount ?? 0} (${formatBytes(scanResult?.totalBytes ?? 0)}).`}
+	description={`Область: ${scopeLabel(scanResult?.scope ?? scope)}. Будет удалено файлов старше ${scanResult?.minAgeHours ?? 24} ч: ${scanResult?.totalCount ?? 0} (${formatBytes(scanResult?.totalBytes ?? 0)}).`}
 	confirmLabel="Удалить"
 	cancelLabel="Отмена"
 	destructive={true}

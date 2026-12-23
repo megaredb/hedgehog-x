@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
@@ -71,6 +71,8 @@
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let clientError = $state('');
+	let errorEl: HTMLParagraphElement | null = $state(null);
+	let lastServerError = '';
 	let playlist = $state<BroadcastPlaylistRow[]>(
 		untrack(() => buildInitialBroadcastPlaylist(editing))
 	);
@@ -103,6 +105,19 @@
 		clientError = '';
 	}
 
+	async function revealError() {
+		await tick();
+		errorEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		errorEl?.focus({ preventScroll: true });
+	}
+
+	$effect(() => {
+		const message = page.form?.error?.trim();
+		if (!message || message === lastServerError) return;
+		lastServerError = message;
+		void revealError();
+	});
+
 	function handleSubmit(event: SubmitEvent) {
 		const parsed = scheduledStartAtIso
 			? new Date(scheduledStartAtIso)
@@ -113,30 +128,24 @@
 		if (scheduleError) {
 			event.preventDefault();
 			clientError = scheduleError;
+			void revealError();
 			return;
 		}
 		if (resolvedPlaylist.length === 0) {
 			event.preventDefault();
 			clientError = strings.broadcasts.programEmptyError;
+			void revealError();
 			return;
 		}
 		if (resolvedPlaylist.some((row) => !row.available)) {
 			event.preventDefault();
 			clientError = strings.broadcasts.programUnavailableError;
+			void revealError();
 			return;
 		}
 		clientError = '';
 	}
 </script>
-
-{#if clientError || page.form?.error}
-	<p
-		class="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-		role="alert"
-	>
-		{clientError || page.form?.error}
-	</p>
-{/if}
 
 <form
 	method="POST"
@@ -253,6 +262,17 @@
 			{strings.broadcasts.formSaveRecording}
 		</label>
 	</div>
+
+	{#if clientError || page.form?.error}
+		<p
+			bind:this={errorEl}
+			tabindex="-1"
+			class="scroll-mt-24 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive outline-none"
+			role="alert"
+		>
+			{clientError || page.form?.error}
+		</p>
+	{/if}
 
 	<div class="flex flex-wrap items-center gap-3">
 		<Button type="submit" class="gap-1.5">

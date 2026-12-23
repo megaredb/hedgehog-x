@@ -1,5 +1,5 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/admin';
+import { requireFullAdmin } from '$lib/server/admin';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
 import {
 	deleteNotificationCampaign,
@@ -65,7 +65,7 @@ async function resolveAdminRecipients(
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireAdmin(locals);
+	requireFullAdmin(locals);
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
 	const rawKind = url.searchParams.get('kind');
 	const campaignKind = isNotificationKind(rawKind) ? rawKind : 'all';
@@ -105,7 +105,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 export const actions: Actions = {
 	sendImportant: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const kind = text(form, 'kind');
 		const title = text(form, 'title');
@@ -146,7 +146,7 @@ export const actions: Actions = {
 	},
 
 	sendExample: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const key = text(form, 'exampleKey');
 		if (key !== 'update' && !getImportantNotificationExample(key)) {
@@ -172,7 +172,7 @@ export const actions: Actions = {
 	},
 
 	saveTelegramButtons: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const raw = {
 			primaryOpenEnabled: form.has('primaryOpenEnabled'),
@@ -195,7 +195,7 @@ export const actions: Actions = {
 	},
 
 	deleteCampaign: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const dedupeKey = text(form, 'dedupeKey');
 		if (!dedupeKey) return fail(400, { error: 'Не указана рассылка' });

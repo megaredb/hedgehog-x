@@ -24,7 +24,7 @@ import {
 	sql,
 	type SQL
 } from 'drizzle-orm';
-import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
+import { requireFullAdmin } from '$lib/server/admin';
 import { clampPage } from '$lib/utils/pagination';
 import { fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -109,7 +109,7 @@ function buildIdentity(userId: string, accounts: AccountIdentity[]): UserIdentit
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireAdmin(locals);
+	requireFullAdmin(locals);
 
 	const onlineOnly = url.searchParams.get('online') === '1';
 	const onlineSummary = getPresenceSummary();
@@ -437,7 +437,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 export const actions: Actions = {
 	markDeveloper: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		const remove = String(form.get('remove') ?? '') === 'true';
@@ -486,7 +486,7 @@ export const actions: Actions = {
 		};
 	},
 	markTranslator: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		const remove = String(form.get('remove') ?? '') === 'true';
@@ -668,7 +668,7 @@ export const actions: Actions = {
 	},
 
 	authorStats: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -688,7 +688,7 @@ export const actions: Actions = {
 	},
 
 	setNewUserGrant: async ({ request, locals }) => {
-		const admin = requireAdmin(locals);
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const enabled = String(form.get('enabled') ?? '') === 'true';
 		const days = Math.floor(Number(form.get('days') ?? 0));
@@ -712,7 +712,7 @@ export const actions: Actions = {
 	},
 
 	grant: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -764,7 +764,7 @@ export const actions: Actions = {
 	},
 
 	adjustSubscription: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -838,7 +838,7 @@ export const actions: Actions = {
 	},
 
 	adjustDonations: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -872,7 +872,7 @@ export const actions: Actions = {
 	},
 
 	deleteDonation: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -905,7 +905,7 @@ export const actions: Actions = {
 	},
 
 	revoke: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -940,7 +940,7 @@ export const actions: Actions = {
 	},
 
 	restore: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();
@@ -975,7 +975,7 @@ export const actions: Actions = {
 	},
 
 	block: async ({ request, locals }) => {
-		const admin = requireAdmin(locals);
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!userId) return fail(404, { error: 'Пользователь не найден' });
@@ -1012,7 +1012,7 @@ export const actions: Actions = {
 	},
 
 	check: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -1029,7 +1029,7 @@ export const actions: Actions = {
 	},
 
 	setPrice: async ({ request, locals }) => {
-		requireAdmin(locals);
+		requireFullAdmin(locals);
 		const admin = locals.user;
 		if (!admin) return fail(401, { error: 'Требуется авторизация' });
 		const form = await request.formData();

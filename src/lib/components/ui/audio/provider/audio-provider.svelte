@@ -18,6 +18,7 @@
 		type BroadcastReplayTrackMeta
 	} from '$lib/broadcasts/replay';
 	import { normalizeBroadcastPlaybackRate } from '$lib/broadcasts/domain';
+	import { strings } from '$lib/constants/strings';
 
 	interface Props {
 		tracks?: Track[];
@@ -710,19 +711,19 @@
 			if (audio.error) {
 				const { code } = audio.error;
 				if (code === MediaError.MEDIA_ERR_ABORTED) {
-					message = 'Playback cancelled';
+					message = strings.player.audioErrorCancelled;
 					recoverable = true;
 				} else if (code === MediaError.MEDIA_ERR_NETWORK) {
-					message = 'Network error';
+					message = strings.player.audioErrorNetwork;
 					recoverable = true;
 				} else if (code === MediaError.MEDIA_ERR_DECODE) {
-					message = 'Audio file decoding error';
+					message = strings.player.audioErrorDecode;
 					recoverable = false;
 				} else if (code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
-					message = 'File/network loading error (Code 4)';
+					message = strings.player.audioErrorUnsupported;
 					recoverable = true;
 				} else {
-					message = `Unknown error (${code})`;
+					message = strings.player.audioErrorUnknown(code);
 					recoverable = true;
 				}
 			} else if (e instanceof ErrorEvent) {
@@ -740,7 +741,7 @@
 			audioStore.isError = true;
 			audioStore.errorMessage =
 				recoverable && errorRetryCount >= MAX_ERROR_RETRIES
-					? `Failed after ${MAX_ERROR_RETRIES} attempts: ${message}`
+					? strings.player.audioErrorAfterAttempts(MAX_ERROR_RETRIES, message)
 					: message;
 		};
 
@@ -920,7 +921,7 @@
 
 			if (audioStore.currentTrack && isLiveStream) {
 				audioStore.isError = true;
-				audioStore.errorMessage = 'Live stream connection lost';
+				audioStore.errorMessage = strings.player.audioErrorLiveLost;
 				return;
 			}
 
@@ -1050,7 +1051,9 @@
 					if (err instanceof DOMException && err.name === 'NotAllowedError') {
 						audioStore.setNotice('Нажмите «Воспроизвести», чтобы продолжить следующую главу');
 					} else {
-						audioStore.setError(err instanceof Error ? err.message : 'Playback failed');
+						audioStore.setError(
+							err instanceof Error ? err.message : strings.player.audioErrorPlayback
+						);
 					}
 				});
 				return;
@@ -1101,6 +1104,36 @@
 			}
 		};
 
+		const handleManualAudioRetry = () => {
+			const track = audioStore.currentTrack;
+			if (!track) return;
+			errorRetryCount = 0;
+			const seq = ++loadSeq;
+			const isLive =
+				Boolean(track.broadcastLive) ||
+				htmlAudio.isLive(audio.duration || audioStore.duration || 0);
+			audioStore.setError(null);
+			audioStore.isLoading = true;
+			audioStore.isBuffering = false;
+			void htmlAudio
+				.load({
+					url: track.url,
+					id: track.id,
+					versionId: track.versionId,
+					startTime: isLive ? 0 : Math.max(0, audio.currentTime || audioStore.currentTime),
+					isLiveStream: isLive
+				})
+				.then(() => {
+					if (seq !== loadSeq) return;
+					audioStore.isLoading = false;
+					audioStore.play();
+				})
+				.catch(() => {
+					if (seq !== loadSeq) return;
+					audioStore.setError(strings.player.audioErrorLoad);
+				});
+		};
+
 		// ── Register ──────────────────────────────────────────────────────────────
 		audio.addEventListener('play', handlePlay, { signal });
 		audio.addEventListener('pause', handlePause, { signal });
@@ -1117,6 +1150,7 @@
 		audio.addEventListener('error', handleError, { signal });
 		htmlAudio.addEventListener('bufferUpdate', handleBufferUpdate);
 		window.addEventListener('broadcast:replay-gap-start', onReplayGapStart);
+		window.addEventListener('hedgehog:audio-retry', handleManualAudioRetry);
 
 		// ── Restore persisted state ───────────────────────────────────────────────
 		(async () => {
@@ -1147,7 +1181,7 @@
 			} catch {
 				if (seq !== loadSeq) return;
 				audioStore.isError = true;
-				audioStore.errorMessage = 'Error restoring audio state';
+				audioStore.errorMessage = strings.player.audioErrorRestore;
 				audioStore.isPlaying = false;
 				audioStore.isLoading = false;
 				audioStore.isBuffering = false;
@@ -1158,6 +1192,7 @@
 			window.removeEventListener('pagehide', handlePageHide);
 			window.removeEventListener('pageshow', handlePageShow);
 			window.removeEventListener('broadcast:replay-gap-start', onReplayGapStart);
+			window.removeEventListener('hedgehog:audio-retry', handleManualAudioRetry);
 			loadSeq++;
 			replayBoundaryHandler = null;
 			ctrl.abort();
@@ -1250,7 +1285,7 @@
 			.catch(() => {
 				if (seq !== loadSeq) return;
 				audioStore.isLoading = false;
-				audioStore.setError('Error loading track');
+				audioStore.setError(strings.player.audioErrorLoad);
 			});
 	});
 

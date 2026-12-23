@@ -439,7 +439,9 @@
 			</div>
 		{:else if form?.success}
 			<div
-				class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+				class={form.warning
+					? 'rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100'
+					: 'rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300'}
 				role="status"
 			>
 				{form.message ?? strings.subscription.doneFallback}

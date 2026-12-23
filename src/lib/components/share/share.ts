@@ -9,6 +9,7 @@ export interface BuildShareUrlParams {
 	volumeId: string;
 	chapterId?: string | null;
 	timestamp?: number | null;
+	versionId?: string | null;
 }
 
 export interface BuildShareTextParams {
@@ -64,6 +65,8 @@ export function buildShareUrl(params: BuildShareUrlParams): string {
 			searchParams.set('t', Math.floor(params.timestamp).toString());
 		}
 	}
+	const versionId = params.versionId?.trim();
+	if (versionId && versionId !== 'default') searchParams.set('version', versionId);
 
 	const query = searchParams.toString();
 	if (query) {

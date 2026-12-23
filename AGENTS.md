@@ -55,7 +55,8 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
 9. **Токен.** `session.token` не хранить в localStorage.
 10. **Роли.** `user|admin|author`; `requireAdmin` = admin/author,
-    `requireFullAdmin` = admin. Управление ролями/автором — только full admin;
+    `requireFullAdmin` = admin. Управление ролями/автором, пользователями,
+    подписками, финансами, блокировками и массовыми рассылками — только full admin;
     последнего админа снять нельзя.
 11. **Подписка.** Не гейтить книги; она нужна для трансляций/чата/сообщества.
     `hasBroadcastAccess` = admin/author, active subscription или

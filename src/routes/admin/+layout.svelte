@@ -61,6 +61,14 @@
 		{ href: '/admin/errors', label: adminStrings.navErrors, icon: Bug },
 		{ href: '/admin/site', label: adminStrings.navSite, icon: Globe }
 	] as const;
+	const fullAdminOnlyHrefs = new Set([
+		'/admin/subscriptions',
+		'/admin/users',
+		'/admin/notifications'
+	]);
+	const visibleNavItems = $derived(
+		data.isFullAdmin ? navItems : navItems.filter((item) => !fullAdminOnlyHrefs.has(item.href))
+	);
 
 	let navEl = $state<HTMLElement | null>(null);
 	let canScrollLeft = $state(false);
@@ -180,7 +188,7 @@
 						onscroll={updateNavOverflow}
 						class="flex items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5"
 					>
-						{#each navItems as item (item.href)}
+						{#each visibleNavItems as item (item.href)}
 							{@const isActive = isNavActive(item.href)}
 							{@const Icon = item.icon}
 							<Button
@@ -225,7 +233,7 @@
 							<ChevronDown class="h-3.5 w-3.5" />
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content align="end" class="w-48">
-							{#each navItems as item (item.href)}
+							{#each visibleNavItems as item (item.href)}
 								{@const isActive = isNavActive(item.href)}
 								{@const Icon = item.icon}
 								<DropdownMenu.Item

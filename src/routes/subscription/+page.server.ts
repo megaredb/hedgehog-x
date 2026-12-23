@@ -137,10 +137,16 @@ export const actions: Actions = {
 		}
 		lastChecks.set(locals.user.id, now);
 		const result = await checkAllSubscriptionSources(locals.user.id);
-		const messages = [result.telegram.message, result.discord.message].filter(Boolean);
+		const sourceResults = [result.telegram, result.discord];
+		const hasWarnings = sourceResults.some((source) =>
+			['not_configured', 'error', 'reauth'].includes(source.status)
+		);
+		const messages = sourceResults.map((source) => source.message).filter(Boolean);
+		const details = messages.length ? messages.join(' · ') : 'Источники проверены';
 		return {
 			success: true,
-			message: messages.length ? messages.join(' · ') : 'Источники проверены'
+			warning: hasWarnings,
+			message: hasWarnings ? `Не всё проверено: ${details}` : details
 		};
 	},
 	dismissNotice: async ({ request, locals }) => {

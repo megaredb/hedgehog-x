@@ -6,6 +6,7 @@ import { db } from '$lib/client/db';
 import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/audio-version';
 import { resolveLiveBroadcastResumeOffset } from '$lib/broadcasts/domain';
 import type { LastPlayerState } from '$lib/settings/preferences';
+import { strings } from '$lib/constants/strings';
 
 export type { RepeatMode } from '$lib/audio-queue.js';
 export { calculateNextIndex, calculatePreviousIndex } from '$lib/audio-queue.js';
@@ -426,7 +427,7 @@ class AudioStore {
 				this.setNotice('Нажмите «Воспроизвести», чтобы продолжить');
 				return;
 			}
-			this.setError(error instanceof Error ? error.message : 'Playback failed');
+			this.setError(error instanceof Error ? error.message : strings.player.audioErrorPlayback);
 		});
 	}
 

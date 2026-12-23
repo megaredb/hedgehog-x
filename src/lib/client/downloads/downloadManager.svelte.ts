@@ -44,6 +44,7 @@ export interface DownloadStats {
 const activeDownloads = new SvelteMap<string, AbortController>();
 const activeJobs = new SvelteMap<string, Promise<void>>();
 let processingQueue = false;
+let recoveryPromise: Promise<void> | null = null;
 
 let downloads = $state.raw<OfflineDownload[]>([]);
 let chapters = $state.raw<OfflineChapter[]>([]);
@@ -151,6 +152,34 @@ async function transferAudioToOpfs(params: AudioTransferParams): Promise<{ total
 	return { totalBytes };
 }
 
+async function recoverInterruptedDownloads(): Promise<void> {
+	if (typeof navigator === 'undefined') return;
+	await withCrossTabLock(
+		'hedgehog:download-queue',
+		async () => {
+			if (activeDownloads.size > 0 || activeJobs.size > 0) return;
+			const interrupted = await db.downloads.where('status').equals('downloading').toArray();
+			if (interrupted.length === 0) return;
+			const now = Date.now();
+			await db.transaction('rw', db.downloads, async () => {
+				for (const row of interrupted) {
+					// The tab that owned these jobs is gone. Put the interrupted rows back
+					// into the queue instead of leaving a permanent "downloading" block.
+					await db.downloads.put({
+						...row,
+						status: 'queued',
+						error: undefined,
+						currentAudioKey: null,
+						updatedAt: now
+					});
+				}
+			});
+			log.info(`Recovered ${interrupted.length} interrupted download(s)`);
+		},
+		{ ifAvailable: true, onBusy: () => undefined }
+	);
+}
+
 if (typeof window !== 'undefined') {
 	liveQuery(async () => {
 		const downloadsList = await db.downloads.toArray();
@@ -161,9 +190,16 @@ if (typeof window !== 'undefined') {
 			downloads = data.downloadsList;
 			chapters = data.chaptersList;
 
-			if (!processingQueue && downloads.some((d) => d.status === 'queued')) {
-				processQueue();
+			if (!recoveryPromise) {
+				recoveryPromise = recoverInterruptedDownloads().catch((err) => {
+					log.error('Downloads recovery error:', err);
+				});
 			}
+			void recoveryPromise.then(() => {
+				if (!processingQueue && downloads.some((d) => d.status === 'queued')) {
+					processQueue();
+				}
+			});
 		},
 		error: (err) => {
 			log.error('Downloads liveQuery subscription error:', err);

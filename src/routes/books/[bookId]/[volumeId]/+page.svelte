@@ -1,10 +1,9 @@
 <script lang="ts">
 	/* eslint-disable svelte/no-navigation-without-resolve */
-	import { goto, replaceState as replaceShallowState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState as replaceShallowState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
-	import { normalizeVersionId } from '$lib/audio-version';
 	import {
 		db,
 		type OfflineBook,
@@ -13,8 +12,8 @@
 		type OfflineVolume
 	} from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import type { Track } from '$lib/html-audio.js';
 	import { parseShareParams } from '$lib/components/share/share.js';
+	import { playChapter } from '$lib/client/services/playChapter';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import VolumeHeader from '$lib/components/volume/VolumeHeader.svelte';
 	import VolumeChaptersTab from '$lib/components/volume/VolumeChaptersTab.svelte';
@@ -144,8 +143,17 @@
 	});
 
 	let lastWrittenUrl = $state(page.url.pathname + page.url.search + page.url.hash);
+	let urlSyncReady = $state(false);
+
+	// Wait until SvelteKit has completed the initial navigation before calling
+	// replaceState. Calling it from the first effect on a fresh deep link such as
+	// ?chapter=...&version=default crashes in the client router (G.$set).
+	afterNavigate(() => {
+		urlSyncReady = true;
+	});
 
 	$effect(() => {
+		if (!urlSyncReady) return;
 		const current = new URL(window.location.href);
 		const next = new URL(current);
 		if (activeTab === 'chapters') next.searchParams.delete('tab');
@@ -199,33 +207,22 @@
 		handledUrlParamsForVolumeId = data.volumeId;
 		const targetChapter = chapters[targetIndex];
 		const seekTime = timestamp && timestamp > 0 ? timestamp : 0;
+		const requestedVersion = page.url.searchParams.get('version');
+		const targetVersionId =
+			requestedVersion && versionOptions.some((version) => version.id === requestedVersion)
+				? requestedVersion
+				: selectedVersionId;
+		activeTab = 'chapters';
 
-		const tracks: Track[] = chapters.map((c) => ({
-			id: c.id,
-			url: c.audioUrl,
-			title: c.title,
-			duration: c.durationSeconds,
-			versionId: 'default',
-			artwork: volume.coverUrl,
-			blurhash: volume.blurhash,
-			album: volume.title,
-			volumeId: volume.id,
-			bookId: data.bookId,
-			...(c.id === targetChapter.id ? { startTime: seekTime } : {})
-		}));
-
-		if (
-			audioStore.currentTrack?.id === targetChapter.id &&
-			!audioStore.currentTrack.broadcastId &&
-			normalizeVersionId(audioStore.currentTrack.versionId) === 'default'
-		) {
-			if (seekTime > 0) {
-				audioStore.seek(seekTime, false);
-			}
-			return;
-		}
-
-		audioStore.setQueueAndPlay(tracks, targetIndex);
+		void playChapter({
+			chapterId: targetChapter.id,
+			versionId: targetVersionId,
+			position: seekTime,
+			chapter: targetChapter,
+			chapters,
+			volume,
+			book
+		});
 	});
 
 	// Next volume in this book series

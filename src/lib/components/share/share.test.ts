@@ -91,6 +91,26 @@ describe('Share URL generation (buildShareUrl)', () => {
 		assert.strictEqual(url, 'https://hedgehog-x.app/books/mushoku_tensei/vol-1');
 	});
 
+	it('includes a non-default version and omits version=default', () => {
+		const withVersion = buildShareUrl({
+			bookId: 'overlord',
+			volumeId: 'vol-12',
+			chapterId: 'chapter-7',
+			timestamp: 1005,
+			versionId: 'old'
+		});
+		assert.strictEqual(withVersion, '/books/overlord/vol-12?ch=chapter-7&t=1005&version=old');
+
+		const defaultVersion = buildShareUrl({
+			bookId: 'overlord',
+			volumeId: 'vol-12',
+			chapterId: 'chapter-7',
+			timestamp: 1005,
+			versionId: 'default'
+		});
+		assert.strictEqual(defaultVersion, '/books/overlord/vol-12?ch=chapter-7&t=1005');
+	});
+
 	it('safely escapes special characters in identifiers', () => {
 		const url = buildShareUrl({
 			origin: 'https://hedgehog-x.app',

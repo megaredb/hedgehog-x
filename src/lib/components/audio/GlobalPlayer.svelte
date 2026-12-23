@@ -918,9 +918,31 @@
 	<AudioPlayer.Root
 		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-0 bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40 md:border"
 	>
-		{#if audioStore.noticeMessage}
+		{#if audioStore.isError && audioStore.errorMessage}
 			<div
-				class="absolute inset-x-0 bottom-full z-50 flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 backdrop-blur dark:text-amber-300"
+				class="absolute inset-x-0 bottom-full z-[100] flex items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-1.5 text-xs text-destructive backdrop-blur"
+				role="alert"
+			>
+				<span class="min-w-0 flex-1 text-left">{audioStore.errorMessage}</span>
+				<button
+					type="button"
+					class="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold underline underline-offset-2 hover:bg-destructive/10"
+					onclick={() => window.dispatchEvent(new CustomEvent('hedgehog:audio-retry'))}
+				>
+					{strings.player.audioErrorRetry}
+				</button>
+				<button
+					type="button"
+					class="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+					aria-label={strings.player.audioErrorDismiss}
+					onclick={() => audioStore.setError(null)}
+				>
+					<X class="size-3.5" />
+				</button>
+			</div>
+		{:else if audioStore.noticeMessage}
+			<div
+				class="absolute inset-x-0 bottom-full z-[100] flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 backdrop-blur dark:text-amber-300"
 				role="status"
 			>
 				<span class="min-w-0 truncate">{audioStore.noticeMessage}</span>

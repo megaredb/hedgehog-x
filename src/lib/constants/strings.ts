@@ -345,6 +345,21 @@ export const strings = {
 		rewind: 'Перемотать назад',
 		play: 'Играть',
 		pause: 'Пауза',
+		audioErrorRetry: 'Повторить',
+		audioErrorDismiss: 'Скрыть сообщение об ошибке',
+		audioErrorPlayback: 'Не удалось начать воспроизведение. Попробуйте ещё раз.',
+		audioErrorCancelled: 'Воспроизведение отменено.',
+		audioErrorNetwork: 'Ошибка сети. Проверьте подключение и попробуйте ещё раз.',
+		audioErrorDecode: 'Не удалось декодировать аудиофайл.',
+		audioErrorUnsupported:
+			'Не удалось загрузить аудиофайл. Проверьте подключение и попробуйте ещё раз.',
+		audioErrorUnknown: (code: number) => `Неизвестная ошибка аудио (код ${code}).`,
+		audioErrorAfterAttempts: (attempts: number, message: string) =>
+			`Не удалось воспроизвести после ${attempts} попыток: ${message}`,
+		audioErrorLiveLost: 'Прямой эфир прервался. Попробуйте подключиться снова.',
+		audioErrorRestore: 'Не удалось восстановить воспроизведение. Попробуйте ещё раз.',
+		audioErrorLoad: 'Не удалось загрузить аудио. Попробуйте ещё раз.',
+
 		sleepTimer: 'Таймер сна',
 		sleepTimerTooltip: (label: string) => `Таймер сна: ${label}`,
 		sleepTimerDesc: 'Воспроизведение автоматически остановится по истечении выбранного времени.',

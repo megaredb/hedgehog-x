@@ -1,5 +1,5 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/admin';
+import { requireFullAdmin } from '$lib/server/admin';
 import {
 	getSubscriptionPricePerDay,
 	setSubscriptionPrice,
@@ -15,7 +15,7 @@ import { pluralDays } from '$lib/subscriptions/domain';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireAdmin(locals);
+	requireFullAdmin(locals);
 	const [price, newUserGrant] = await Promise.all([
 		getSubscriptionPricePerDay(),
 		getNewUserGrantSettings()
@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	setPrice: async ({ request, locals }) => {
-		const admin = requireAdmin(locals);
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const newPrice = Number(form.get('newPrice') ?? 0);
 		const scope = String(form.get('scope') ?? 'new') === 'all' ? 'all' : 'new';
@@ -58,7 +58,7 @@ export const actions: Actions = {
 	},
 
 	setNewUserGrant: async ({ request, locals }) => {
-		const admin = requireAdmin(locals);
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const enabled = String(form.get('enabled') ?? '') === 'true';
 		const days = Math.floor(Number(form.get('days') ?? 0));

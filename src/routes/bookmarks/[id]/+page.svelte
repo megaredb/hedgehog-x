@@ -12,6 +12,7 @@
 	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/clips/domain';
 	import { formatDuration } from '$lib/utils/time';
 	import { formatVolumeLabel } from '$lib/utils/format';
+	import { buildShareUrl } from '$lib/components/share/share.js';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
 	import { trackEvent } from '$lib/client/analytics';
 	import {
@@ -40,7 +41,13 @@
 	const waveformBars = $derived(buildClipWaveformBars(data.clip.id, 44));
 
 	const fullChapterHref = $derived(
-		`${resolve(`/books/${data.book.id}/${data.volume.id}`)}?chapter=${encodeURIComponent(data.chapter.id)}&t=${data.clip.startSeconds}${data.clip.versionId !== 'default' ? `&version=${encodeURIComponent(data.clip.versionId)}` : ''}`
+		buildShareUrl({
+			bookId: data.book.id,
+			volumeId: data.volume.id,
+			chapterId: data.chapter.id,
+			timestamp: data.clip.startSeconds,
+			versionId: data.clip.versionId
+		})
 	);
 
 	const ogTitle = $derived(
