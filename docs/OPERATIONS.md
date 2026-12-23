@@ -231,6 +231,11 @@ pnpm admin:grant user@example.com   # role=admin
 
 `scripts/backfill-donation-ledger.ts` — заполнение ledger историческими
 донатами; запускать после проверки данных.
+`scripts/backfill-activity-days.ts` — идемпотентно добавляет исторические дни
+активности в `user_visit_days` (регистрация, сессии, прослушивания, лайки,
+закладки, донаты, трансляции, чтение уведомлений, настройки, push); дни до
+регистрации аккаунта игнорируются. Запуск:
+`DATABASE_URL=… node --import tsx scripts/backfill-activity-days.ts`.
 
 ## 5. Сборка и preview
 
