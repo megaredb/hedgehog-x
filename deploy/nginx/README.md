@@ -1,5 +1,10 @@
 # Edge nginx
 
+> **Legacy / вручную.** Этот каталог не разворачивается GitHub Actions и не
+> входит в `deploy/paas/compose.yaml`; для новых окружений используйте
+> `deploy/paas/files-proxy.nginx.conf.template`. Правки ниже применяются только
+> вручную по инструкции «Применение».
+
 Рабочая копия `/home/deployer/hedgehog-deploy/nginx/nginx.conf` на сервере
 (монтируется в контейнер `hedgehog-deploy-nginx-1` как
 `/etc/nginx/nginx.conf`).

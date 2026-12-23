@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { requireFullAdmin } from '$lib/server/admin';
 import { getIntegrationStatus } from '$lib/server/integrations/status';
+import { cacheHeaders } from '$lib/server/http-cache';
 import type { RequestHandler } from './$types';
 
 const CACHE_TTL_MS = 10_000;
@@ -14,8 +15,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 	const user = requireFullAdmin(locals);
 	const now = Date.now();
 	const cached = statusCache.get(user.id);
+	const headers = cacheHeaders('privateNoStore');
 	if (cached && cached.expiresAt > now) {
-		return json(cached.value);
+		return json(cached.value, { headers });
 	}
 
 	const status = await getIntegrationStatus(user.id);
@@ -30,5 +32,5 @@ export const GET: RequestHandler = async ({ locals }) => {
 		}
 	}
 	statusCache.set(user.id, { value: status, expiresAt: now + CACHE_TTL_MS });
-	return json(status);
+	return json(status, { headers });
 };

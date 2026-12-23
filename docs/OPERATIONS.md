@@ -299,7 +299,12 @@ pnpm exec playwright test --workers=1
 ```
 
 Playwright сам поднимает preview на 4173; без секрета webServer падает.
-Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml`.
+`pnpm test:e2e` сам собирает build и ставит только Chromium (`pretest:e2e`),
+аргументы после `--` тоже работают. Интеграционный `delete-account` пишет в БД
+только на localhost / `test-db` (compose.test.yml) или при `E2E_ALLOW_DB_WRITES=1`
+(`TEST_DATABASE_URL` приоритетнее `DATABASE_URL`).
+Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml` (pull_request/push в
+dev/test/main + workflow_dispatch; quality.yml также gate для deploy-воркфлоу).
 
 ## 8. Наблюдаемость
 

@@ -11,6 +11,40 @@ import {
 
 const log = createLogger('Push');
 const PUSH_CONCURRENCY = 8;
+/** Upper bound of browsers/devices a single account can register for push. */
+export const MAX_PUSH_DEVICES_PER_USER = 10;
+
+export class PushSubscriptionOwnershipError extends Error {
+	constructor() {
+		super('Push subscription endpoint belongs to another user');
+		this.name = 'PushSubscriptionOwnershipError';
+	}
+}
+
+export class PushDeviceLimitError extends Error {
+	readonly limit: number;
+
+	constructor(limit: number) {
+		super(`Push device limit reached (${limit})`);
+		this.name = 'PushDeviceLimitError';
+		this.limit = limit;
+	}
+}
+
+type PushDeviceRow = { endpoint: string; userAgent: string | null; deviceKey: string | null };
+
+function pushDeviceIdentity(row: PushDeviceRow): string {
+	return (
+		row.deviceKey ?? (row.userAgent ? 'legacy-ua:' + row.userAgent : 'endpoint:' + row.endpoint)
+	);
+}
+
+/** Counts distinct browsers/devices using the same grouping as delivery. */
+export function countPushDevices(rows: PushDeviceRow[]): number {
+	const devices = new Set<string>();
+	for (const row of rows) devices.add(pushDeviceIdentity(row));
+	return devices.size;
+}
 
 export type PushSubscriptionInput = PushSubscriptionKeys;
 
@@ -105,7 +139,9 @@ export async function savePushSubscription(
 ): Promise<boolean> {
 	const normalizedAgent = userAgent?.slice(0, 512) ?? null;
 	return db.transaction(async (tx) => {
-		await tx
+		// Ownership is enforced in the upsert itself: an endpoint already owned by
+		// another account is never re-bound (zero returned rows -> 409 at the route).
+		const [saved] = await tx
 			.insert(pushSubscriptions)
 			.values({
 				userId,
@@ -126,48 +162,51 @@ export async function savePushSubscription(
 					deviceKey,
 					...(quiet === undefined ? {} : { quiet }),
 					updatedAt: new Date()
-				}
-			});
-		if (!deviceKey) {
-			const [row] = await tx
-				.select({ quiet: pushSubscriptions.quiet })
-				.from(pushSubscriptions)
-				.where(eq(pushSubscriptions.endpoint, subscription.endpoint))
-				.limit(1);
-			return row?.quiet ?? false;
-		}
-		// One browser/device can produce a new endpoint after its site data was
-		// cleared. Replace older subscriptions of this device instead of counting
-		// them as new devices forever.
-		await tx
-			.delete(pushSubscriptions)
-			.where(
-				and(
-					eq(pushSubscriptions.userId, userId),
-					eq(pushSubscriptions.deviceKey, deviceKey),
-					ne(pushSubscriptions.endpoint, subscription.endpoint)
-				)
-			);
-		if (normalizedAgent) {
-			// Legacy rows created before deviceKey existed: group them by UA when
-			// the same browser re-subscribes after a cache reset.
+				},
+				setWhere: eq(pushSubscriptions.userId, userId)
+			})
+			.returning({ quiet: pushSubscriptions.quiet });
+		if (!saved) throw new PushSubscriptionOwnershipError();
+		if (deviceKey) {
+			// One browser/device can produce a new endpoint after its site data was
+			// cleared. Replace older subscriptions of this device instead of counting
+			// them as new devices forever.
 			await tx
 				.delete(pushSubscriptions)
 				.where(
 					and(
 						eq(pushSubscriptions.userId, userId),
-						isNull(pushSubscriptions.deviceKey),
-						eq(pushSubscriptions.userAgent, normalizedAgent),
+						eq(pushSubscriptions.deviceKey, deviceKey),
 						ne(pushSubscriptions.endpoint, subscription.endpoint)
 					)
 				);
+			if (normalizedAgent) {
+				// Legacy rows created before deviceKey existed: group them by UA when
+				// the same browser re-subscribes after a cache reset.
+				await tx
+					.delete(pushSubscriptions)
+					.where(
+						and(
+							eq(pushSubscriptions.userId, userId),
+							isNull(pushSubscriptions.deviceKey),
+							eq(pushSubscriptions.userAgent, normalizedAgent),
+							ne(pushSubscriptions.endpoint, subscription.endpoint)
+						)
+					);
+			}
 		}
-		const [row] = await tx
-			.select({ quiet: pushSubscriptions.quiet })
+		const rows = await tx
+			.select({
+				endpoint: pushSubscriptions.endpoint,
+				userAgent: pushSubscriptions.userAgent,
+				deviceKey: pushSubscriptions.deviceKey
+			})
 			.from(pushSubscriptions)
-			.where(eq(pushSubscriptions.endpoint, subscription.endpoint))
-			.limit(1);
-		return row?.quiet ?? false;
+			.where(eq(pushSubscriptions.userId, userId));
+		if (countPushDevices(rows) > MAX_PUSH_DEVICES_PER_USER) {
+			throw new PushDeviceLimitError(MAX_PUSH_DEVICES_PER_USER);
+		}
+		return saved.quiet;
 	});
 }
 
@@ -189,13 +228,7 @@ export async function countPushSubscriptionsForUser(userId: string): Promise<num
 		})
 		.from(pushSubscriptions)
 		.where(eq(pushSubscriptions.userId, userId));
-	const devices = new Set<string>();
-	for (const row of rows) {
-		devices.add(
-			row.deviceKey ?? (row.userAgent ? 'legacy-ua:' + row.userAgent : 'endpoint:' + row.endpoint)
-		);
-	}
-	return devices.size;
+	return countPushDevices(rows);
 }
 
 export async function dispatchPushNotifications(
@@ -229,11 +262,7 @@ export async function dispatchPushNotifications(
 	// deliveries after a cache reset even before the next settings sync.
 	const latestByDevice = new Map<string, (typeof subscriptions)[number]>();
 	for (const subscription of subscriptions) {
-		const key =
-			subscription.deviceKey ??
-			(subscription.userAgent
-				? 'legacy-ua:' + subscription.userAgent
-				: 'endpoint:' + subscription.endpoint);
+		const key = pushDeviceIdentity(subscription);
 		const mapKey = subscription.userId + ':' + key;
 		const previous = latestByDevice.get(mapKey);
 		if (

@@ -17,46 +17,10 @@ import { isBlockedUser } from '$lib/server/blocked-gate';
 const log = createLogger('Auth');
 
 // Node's outbound TLS to Telegram occasionally gets ECONNRESET on the first
-// connection (especially through a local proxy). Prefer IPv4 and retry
-// transient transport failures during OAuth code exchange. Do not retry HTTP
-// responses: only thrown network errors.
+// connection (especially through a local proxy). Prefer IPv4. Retries are not
+// installed globally: mutating globalThis.fetch would retry non-idempotent
+// Telegram Bot API calls (sendPhoto/sendMessage) and duplicate notifications.
 dns.setDefaultResultOrder('ipv4first');
-type GlobalWithTelegramRetry = typeof globalThis & {
-	__hedgehogTelegramFetchRetry?: boolean;
-};
-if (!(globalThis as GlobalWithTelegramRetry).__hedgehogTelegramFetchRetry) {
-	const nativeFetch = globalThis.fetch.bind(globalThis);
-	const patchedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-		const url =
-			typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-		let isTelegramHost = false;
-		try {
-			const hostname = new URL(url).hostname.toLowerCase();
-			isTelegramHost = hostname === 'telegram.org' || hostname.endsWith('.telegram.org');
-		} catch {
-			// Invalid URL; leave isTelegramHost false.
-		}
-		if (!isTelegramHost) return nativeFetch(input, init);
-
-		let lastError: unknown;
-		for (let attempt = 0; attempt < 3; attempt += 1) {
-			try {
-				return await nativeFetch(input instanceof Request ? input.clone() : input, init);
-			} catch (error) {
-				lastError = error;
-				const message = error instanceof Error ? error.message : 'network error';
-				log.warn(`Telegram OAuth request failed (attempt ${attempt + 1}/3): ${message}`);
-				if (attempt < 2) {
-					await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-				}
-			}
-		}
-		throw lastError;
-	};
-	globalThis.fetch = patchedFetch as typeof fetch;
-	(globalThis as GlobalWithTelegramRetry).__hedgehogTelegramFetchRetry = true;
-}
-
 // Dynamic baseURL configuration based on allowed hosts from environment
 const allowedHosts = env.BETTER_AUTH_ALLOWED_HOSTS
 	? env.BETTER_AUTH_ALLOWED_HOSTS.split(',')

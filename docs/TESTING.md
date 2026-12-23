@@ -84,8 +84,20 @@ BETTER_AUTH_FALLBACK_URL='http://localhost:4173' \
 pnpm exec playwright test --workers=1
 ```
 
-`playwright.config.ts`: `pnpm preview` 4173, chromium,
-`testMatch **/*.e2e.{ts,js}`, `reuseExistingServer:!CI`.
+Или `pnpm test:e2e`: `pretest:e2e` собирает build и ставит только Chromium, затем
+Playwright сам поднимает `vite preview` на 4173 (`reuseExistingServer:false`).
+Аргументы работают в обоих видах: `pnpm test:e2e --grep ...` и
+`pnpm test:e2e -- --grep ...`. Для CI по-прежнему используется прямой
+`pnpm exec playwright test --workers=1` после отдельного build.
+
+`delete-account.integration.e2e.ts` пишет в БД только при loopback-хосте
+(`localhost`/`127.0.0.1`/`::1`) или сервисе `test-db` из `compose.test.yml`
+(БД `*_test`). Для удалённой/иной БД нужен явный `E2E_ALLOW_DB_WRITES=1`;
+`TEST_DATABASE_URL` имеет приоритет над `DATABASE_URL`.
+
+`playwright.config.ts`: `pnpm exec vite preview` на 4173, chromium, `timeout: 60s`,
+`expect.timeout: 10s`, `outputDir: test-results`, `testMatch **/*.e2e.{ts,js}`,
+`reuseExistingServer:false`.
 
 10 файлов, 60 прогонов:
 
@@ -121,16 +133,25 @@ Postgres 18 tmpfs + Playwright; `db:migrate` → `db:seed` → `build` → test.
   `pnpm lint` → `pnpm check` → `pnpm test:unit` (с `PRECOMMIT_BUILD=1` также `pnpm build`);
   для коммитов только с документацией/CI проверяет Prettier по staged-файлам.
   Полный локальный прогон: `pnpm quality`.
-- `.github/workflows/ci.yml`: запускается вручную (`workflow_dispatch`) для полной
-  проверки с Postgres 18, Node 26, pnpm 11.7.0:
-  `install --frozen-lockfile` → `lint` → `check` → `test:unit` →
+- `.github/workflows/quality.yml` — переиспользуемый quality gate (`workflow_call`):
+  `install --frozen-lockfile` → `lint` → `check` → `test:coverage:check` → `build`.
+- `.github/workflows/ci.yml`: на `pull_request`/`push` в `dev`, `test`, `main` и
+  вручную (`workflow_dispatch`): job `quality` (вызов quality.yml) → job `e2e`
+  с Postgres 18, Node 26, pnpm 11.7.0:
   `db:migrate` → `db:generate` → `git diff --exit-code -- drizzle` → `db:seed` →
-  `test:db` → `build` → `playwright install` → `playwright test --workers=1`.
+  `test:db` → `build` → `playwright install chromium` → `playwright test --workers=1`.
+- `deploy-dev.yml` / `deploy-test.yml` / `deploy-prod.yml`: job `quality`
+  (тот же quality.yml) → `image` → `deploy`; при `workflow_dispatch` с
+  `skip_build=true` quality/image пропускаются, webhook `deploy` выполняется.
 
 Env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`,
 `BETTER_AUTH_FALLBACK_URL`, `ORIGIN`.
 
 ## 6. Покрытие
+
+`pnpm test:coverage:check` — unit-набор с порогом покрытия (линии 78%, ветви 70%,
+функции 65%); этот же шаг входит в CI quality gate. Отчёт без порога —
+`pnpm test:coverage`.
 
 Покрыто: аналитика/даты, OG/share, пагинация, настройки, зеркала, sync policy,
 likes, auth-storage, download utils, safe redirect, validation, seed, R2,

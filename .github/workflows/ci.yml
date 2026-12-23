@@ -1,9 +1,18 @@
 name: CI
 
-# Quality checks (lint, check, test:unit) run locally in .githooks/pre-commit
-# to save GitHub Actions minutes. Keep this workflow for manual full-stack
-# verification (Postgres migrations + seed + DB tests + build + Playwright E2E).
+# Full verification on pull requests and pushes to the deployed branches:
+# fast quality gate (reusable quality.yml) + Postgres migrations, seed, DB
+# tests and Playwright E2E. Deploy workflows call the same quality.yml and wait
+# for it before building an image.
 on:
+  pull_request:
+    branches: [dev, test, main]
+  push:
+    branches: [dev, test, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - '*.md'
   workflow_dispatch:
 
 concurrency:
@@ -12,6 +21,11 @@ concurrency:
 
 jobs:
   quality:
+    uses: ./.github/workflows/quality.yml
+
+  e2e:
+    name: DB migrations, seed and Playwright E2E
+    needs: quality
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -46,9 +60,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm check
-      - run: pnpm test:unit
       - run: pnpm db:migrate
       - run: pnpm db:generate
       - run: git diff --exit-code -- drizzle

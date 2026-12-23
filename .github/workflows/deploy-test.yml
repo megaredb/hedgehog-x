@@ -24,9 +24,15 @@ permissions:
   packages: write
 
 jobs:
+  quality:
+    name: Quality gate
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_build != true }}
+    uses: ./.github/workflows/quality.yml
+
   image:
     name: Build and push image
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_build != true }}
+    needs: quality
+    if: ${{ !cancelled() && needs.quality.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.skip_build != true) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +61,8 @@ jobs:
 
   deploy:
     name: Trigger Dokploy deploy (test)
-    needs: image
-    if: ${{ always() && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
+    needs: [quality, image]
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Dokploy webhook

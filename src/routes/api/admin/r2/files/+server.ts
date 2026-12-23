@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { createLogger } from '$lib/logger';
 import { requireAdmin } from '$lib/server/admin';
+import { cacheHeaders } from '$lib/server/http-cache';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import { StorageValidationError, type MediaType } from '$lib/server/storage/r2';
 import {
@@ -52,11 +53,14 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 	]);
 
 	const mapLimits = limitsFor(limits);
-	return json({
-		...result,
-		nextCursor: result.hasMore ? String(result.page + 1) : null,
-		maxBytes: type === 'all' ? mapLimits.image : mapLimits[type]
-	});
+	return json(
+		{
+			...result,
+			nextCursor: result.hasMore ? String(result.page + 1) : null,
+			maxBytes: type === 'all' ? mapLimits.image : mapLimits[type]
+		},
+		{ headers: cacheHeaders('privateNoStore') }
+	);
 };
 
 export const POST: RequestHandler = async ({ locals, request }) => {

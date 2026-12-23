@@ -8,6 +8,7 @@ import { scanTonDonations } from '$lib/server/crypto-donations';
 import { consumeTonProofNonce, TON_PROOF_COOKIE } from '$lib/server/ton-proof-nonce';
 import { verifyTonProof, type TonProof } from '$lib/server/ton-proof';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { cacheHeaders } from '$lib/server/http-cache';
 import type { RequestHandler } from './$types';
 
 const walletRateLimiter = createRateLimiter(10, 60 * 60 * 1000, { maxEntries: 2_000 });
@@ -31,7 +32,12 @@ function isTonProof(value: unknown): value is TonProof {
 }
 
 export const GET: RequestHandler = async ({ locals }) => {
-	if (!locals.user) return json({ error: 'Unauthorized' }, { status: 401 });
+	if (!locals.user) {
+		return json(
+			{ error: 'Unauthorized' },
+			{ status: 401, headers: cacheHeaders('privateNoStore') }
+		);
+	}
 	const rows = await db
 		.select({
 			address: userCryptoWallets.address,
@@ -41,7 +47,10 @@ export const GET: RequestHandler = async ({ locals }) => {
 		})
 		.from(userCryptoWallets)
 		.where(eq(userCryptoWallets.userId, locals.user.id));
-	return json({ wallets: rows.map((row) => ({ ...row, verified: Boolean(row.verifiedAt) })) });
+	return json(
+		{ wallets: rows.map((row) => ({ ...row, verified: Boolean(row.verifiedAt) })) },
+		{ headers: cacheHeaders('privateNoStore') }
+	);
 };
 
 export const POST: RequestHandler = async ({ request, locals, cookies, url }) => {
@@ -129,6 +138,6 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url }) =>
 	void scanTonDonations().catch(() => {});
 	return json(
 		{ ok: true, linked: true, verified: true },
-		{ headers: { 'Cache-Control': 'private, no-store' } }
+		{ headers: cacheHeaders('privateNoStore') }
 	);
 };

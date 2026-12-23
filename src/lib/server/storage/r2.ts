@@ -7,7 +7,8 @@ import {
 	CreateMultipartUploadCommand,
 	UploadPartCommand,
 	CompleteMultipartUploadCommand,
-	AbortMultipartUploadCommand
+	AbortMultipartUploadCommand,
+	HeadObjectCommand
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import sharp from 'sharp';
@@ -803,6 +804,25 @@ export async function completeMultipartUpload(params: {
 	);
 	const url = await publicMediaUrl(r2.publicUrl, params.key);
 	return { url, key: params.key };
+}
+
+/** Reads the actual stored object size after an upload instead of trusting the client. */
+export async function getMediaObjectSize(key: string): Promise<number> {
+	if (!isSafeMultipartKey(key)) {
+		throw new StorageValidationError('Некорректный ключ файла');
+	}
+	const r2 = getS3Client();
+	if (!r2) {
+		throw new Error('R2 is not configured; multipart uploads are unavailable');
+	}
+	const head = await r2.client.send(new HeadObjectCommand({ Bucket: r2.bucket, Key: key }), {
+		abortSignal: AbortSignal.timeout(R2_CONTROL_TIMEOUT_MS)
+	});
+	const size = Number(head.ContentLength);
+	if (!Number.isFinite(size) || size < 0) {
+		throw new Error('R2 did not return the stored object size');
+	}
+	return size;
 }
 
 export async function abortMultipartUpload(params: {
