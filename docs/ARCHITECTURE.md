@@ -692,8 +692,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Umami опционален.
 - Стрики в профиле: посещения — distinct `user_visit_days` (layout пишет день
   захода авторизованного пользователя по Москве, idempotent upsert); главы —
-  distinct `date` из `daily_listening_stats`. Текущий стрик жив, если последний
-  активный день сегодня/вчера; хранится самый длинный стрик и его период.
+  union дат из `daily_listening_stats`, `listening_sessions.started_at` и
+  `listening_history.started_at/ended_at`, чтобы старые/офлайн-прослушивания не
+  терялись. Для исторических данных есть идемпотентный backfill дней активности
+  (`scripts/backfill-activity-days.ts`): регистрация, сессии, прослушивания,
+  лайки/закладки, донаты, трансляции, чтение уведомлений, настройки, push и т.п.;
+  дни раньше регистрации аккаунта и future отфильтрованы. Текущий стрик жив, если
+  последний активный день сегодня/вчера; хранится самый длинный стрик и его период.
 - Онлайн: in-memory presence (TTL 30с, heartbeat 20с с страницы/плеера,
   poll админки 15с). Идентификатор — `locals.user.id` или HttpOnly-cookie
   `hedgehog_presence_id` + clientId вкладки; трек `{title,kind,isPlaying}`.

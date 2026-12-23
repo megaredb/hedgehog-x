@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { dailyListeningStats, userVisitDays } from '$lib/server/db/schema';
+import {
+	dailyListeningStats,
+	listeningHistory,
+	listeningSessions,
+	userVisitDays
+} from '$lib/server/db/schema';
 import { createLogger } from '$lib/logger';
 import { calculateStreak, moscowDateKey, type StreakSummary } from '$lib/streaks';
 
@@ -43,7 +48,7 @@ export async function loadUserStreaks(
 	userId: string,
 	now: Date = new Date()
 ): Promise<UserStreaks> {
-	const [visitRows, listeningRows] = await Promise.all([
+	const [visitRows, dailyRows, sessionRows, historyRows] = await Promise.all([
 		db
 			.select({ date: userVisitDays.date })
 			.from(userVisitDays)
@@ -51,17 +56,31 @@ export async function loadUserStreaks(
 		db
 			.selectDistinct({ date: dailyListeningStats.date })
 			.from(dailyListeningStats)
-			.where(eq(dailyListeningStats.userId, userId))
+			.where(eq(dailyListeningStats.userId, userId)),
+		db
+			.selectDistinct({ startedAt: listeningSessions.startedAt })
+			.from(listeningSessions)
+			.where(eq(listeningSessions.userId, userId)),
+		db
+			.select({ startedAt: listeningHistory.startedAt, endedAt: listeningHistory.endedAt })
+			.from(listeningHistory)
+			.where(eq(listeningHistory.userId, userId))
 	]);
+	// Daily stats are the canonical aggregate, but older/offline listens can be
+	// present only in the raw session/history tables. Union both sources so the
+	// historical listening streak does not lose those days after a feature deploy.
+	const listeningDates = new Set(dailyRows.map((row) => row.date));
+	for (const row of sessionRows) listeningDates.add(moscowDateKey(row.startedAt));
+	for (const row of historyRows) {
+		listeningDates.add(moscowDateKey(row.startedAt));
+		listeningDates.add(moscowDateKey(row.endedAt));
+	}
 	const today = moscowDateKey(now);
 	return {
 		visits: calculateStreak(
 			visitRows.map((row) => row.date),
 			today
 		),
-		listening: calculateStreak(
-			listeningRows.map((row) => row.date),
-			today
-		)
+		listening: calculateStreak(listeningDates, today)
 	};
 }

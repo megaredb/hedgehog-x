@@ -365,7 +365,11 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
   `ON DELETE SET NULL` (статистика сохраняется после удаления пользователя).
 - `user_visit_days`: PK `(user_id, date)` — календарь заходов для стрика
   посещений (дата по Москве); миграция 0057 заполняет его днями из
-  `daily_listening_stats`. Стрик глав считается по distinct датам daily-статистики.
+  `daily_listening_stats`, а `scripts/backfill-activity-days.ts` — всеми
+  историческими сигналами активности после регистрации (сессии, прослушивания,
+  лайки, закладки, донаты, трансляции, чтение уведомлений, настройки, push).
+  Стрик глав — union дат `daily_listening_stats`, `listening_sessions.started_at`
+  и `listening_history.started_at/ended_at`.
 
 ### 8.2. Сайт (3)
 
