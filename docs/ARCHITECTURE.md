@@ -357,8 +357,12 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   (`resolveNotificationAudience` по `getSubscriptionSummaries`; конкретный
   пользователь приходит из `/admin/users` через пункт «…» →
   `/admin/notifications?user=<id>` и валидируется по `user`),
-  примеры всех трёх типов (`sendExample`), список рассылок по `dedupe_key` с
-  удалением. Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
+  примеры всех трёх типов (`sendExample`) с тем же выбором получателей
+  (`resolveAdminRecipients`, пуск в `sendImportant`/`sendExample`), список рассылок
+  по `dedupe_key` с удалением. Вкладка «Кнопки Telegram» хранит в
+  `site_settings['telegram-buttons']` подписи четырёх слотов (open primary/RU,
+  listen primary/RU) и два флага зеркал (`primaryEnabled`/`ruEnabled`).
+  Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
   Ручная важная рассылка уважает `payment_notifications` /
   `system_notifications`; аудитория и настройка применяются вместе. Формы
   отправки/примеров/удаления используют `use:enhance` — без перезагрузки страницы;
@@ -373,7 +377,7 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
   прогресс прочтения и удаление.
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
-  user_agent); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
+  user_agent, per-device `quiet` — 0076); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
   `PushManager` в `/settings?section=notifications`; API
   `/api/push/subscribe` (allowlist хостов Apple/Google/Mozilla/Windows,
@@ -396,9 +400,18 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`); заголовок записи
   `aes128gcm` не передаётся как AEAD AAD (RFC8188/http_ece), иначе webpushd Safari
   отбрасывает push с `decryption error`; concurrency 8,
-  404/410 удаляют подписку. `user_preferences.push_notifications` — мастер-выключатель,
-  `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
-  браузера). Service worker: `push` → `showNotification`, `notificationclick` →
+  404/410 удаляют подписку. Настройки Push не синхронизируются между устройствами: включённый push — это
+  наличие браузерной `PushSubscription` и строки в `push_subscriptions` (выключение
+  удаляет строку и вызывает `PushSubscription.unsubscribe()`), а `quiet` хранится
+  в `push_subscriptions.quiet` → payload `silent:true` и `Urgency: low`
+  (best-effort на стороне браузера). Глобальные `user_preferences.pushNotifications` /
+  `push_quiet` удалены в 0076; при миграции старые значения перенесены в
+  `quiet`/подписки, а отключённые глобально подписки удалены. Остальные категории
+  уведомлений (включая `telegramNotifications`/`telegramQuiet`) входят в общий
+  `PREFERENCE_FIELD_KEYS` и синхронизируются через `UPDATE_PREFERENCES`,
+  `field_timestamps`, GET `/api/user/sync` и событие
+  `hedgehog:notification-preferences-synced` в открытой странице настроек.
+  Service worker: `push` → `showNotification`, `notificationclick` →
   focus/open вкладки. В обычной вкладке macOS Safari и на iOS OS игнорирует
   `showNotification({icon})` и рисует системную/иконку приложения (WebKit bug
   280162); кастомная иконка HEDGEHOG.INC возможна только в установленном Safari
@@ -418,10 +431,18 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   Текст отправляется `parse_mode: HTML`: жирный заголовок с эмодзи по типу
   (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
   🎙️ community), экранированные body; `link_preview_options.is_disabled`.
-  Ссылка — inline-кнопка `reply_markup.inline_keyboard` «Открыть уведомление →»
-  (`telegram_deliveries.button_url`, 0073, absolute URL из `TELEGRAM_PUBLIC_ORIGIN`
-  (если задан, иначе `ORIGIN`)/`href`; в local preview явно
-  `http://hedgehog-inc.localhost:5173`, потому что Telegram не принимает localhost-кнопки).
+  Inline-кнопки строятся на enqueue и хранятся снимком в
+  `telegram_deliveries.buttons` (0076): для каждого включённого зеркала —
+  «Открыть уведомление» (primary/RU); для `new_chapter` ещё строка «Слушать» со
+  ссылкой `?ch=<chapterId>` (share-ссылка открывает нужную главу и запускает
+  очередь). Подписи и флаги зеркал — в `site_settings['telegram-buttons']`, дефолты
+  «🌐 Открыть уведомление» / «🇷🇺 Открыть уведомление» / «🎧 Слушать» /
+  «🇷🇺🎧 Слушать». Основной origin — `TELEGRAM_PUBLIC_ORIGIN` → `ORIGIN` →
+  `https://APP_HOST`, RU — `TELEGRAM_PUBLIC_ORIGIN_RU` → `https://APP_HOST_RU`
+  (dev: `ru-dev.hedgehog-inc.one`, test: `ru-test.hedgehog-inc.one`, prod:
+  `ru.hedgehog-inc.one`); override нужен для local HTTP. Внешние/tg-ссылки не
+  переписываются. Для строк, созданных до 0076 (`buttons IS NULL`), остаётся
+  legacy fallback на `telegram_deliveries.button_url` (0073).
   Вложения: `telegram_deliveries.image_url` (0074); первая отправка качает
   изображение (16 КБ..10 МБ) и загружает multipart-ом через `sendPhoto`
   (caption ≤1024, HTML), полученный Telegram `file_id` хранится в
@@ -847,8 +868,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0075` (76 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 672 unit-теста, 10 e2e-файлов / 60 прогонов.
+- Миграции `0000–0076` (77 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 680 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 

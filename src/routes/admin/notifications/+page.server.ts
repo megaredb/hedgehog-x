@@ -20,6 +20,11 @@ import {
 } from '$lib/notifications/examples';
 import { isImportantNotificationKind, isNotificationKind } from '$lib/notifications/kinds';
 import { isNotificationAudience } from '$lib/notifications/audiences';
+import {
+	loadTelegramButtonSettings,
+	saveTelegramButtonSettings
+} from '$lib/server/telegram-buttons';
+import { getTelegramMirrorOrigins } from '$lib/server/telegram-notifications';
 import type { PageServerLoad } from './$types';
 
 function text(form: FormData, key: string): string {
@@ -33,6 +38,32 @@ function validHref(raw: string): string | null {
 	return sanitizeHttpUrl(raw, { allowTg: true }) || null;
 }
 
+type RecipientResolution = { ok: true; recipientIds: string[] } | { ok: false; error: string };
+
+async function resolveAdminRecipients(
+	form: FormData,
+	adminId: string
+): Promise<RecipientResolution> {
+	const target = text(form, 'target');
+	if (target === 'specific') {
+		const userId = text(form, 'userId');
+		if (!userId) return { ok: false, error: 'Выберите конкретного пользователя' };
+		const users = await listNotificationUserOptions();
+		if (!users.some((option) => option.id === userId)) {
+			return { ok: false, error: 'Пользователь не найден' };
+		}
+		return { ok: true, recipientIds: [userId] };
+	}
+	if (!isNotificationAudience(target)) {
+		return { ok: false, error: 'Выберите получателей уведомления' };
+	}
+	const recipientIds = await resolveNotificationAudience(target, adminId);
+	if (recipientIds.length === 0) {
+		return { ok: false, error: 'В выбранной аудитории нет пользователей' };
+	}
+	return { ok: true, recipientIds };
+}
+
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
@@ -40,19 +71,21 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const campaignKind = isNotificationKind(rawKind) ? rawKind : 'all';
 	const campaignSort = normalizeNotificationCampaignSort(url.searchParams.get('sort'));
 	const rawCampaignPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
-	const [campaigns, counts, audienceCounts, latestChapter, users] = await Promise.all([
-		listNotificationCampaigns({
-			q,
-			kind: campaignKind,
-			sort: campaignSort,
-			page: Number.isFinite(rawCampaignPage) && rawCampaignPage > 0 ? rawCampaignPage : 1,
-			pageSize: 15
-		}),
-		getNotificationAdminCounts(),
-		getNotificationAudienceCounts(),
-		getLatestChapterForUpdateExample(),
-		listNotificationUserOptions()
-	]);
+	const [campaigns, counts, audienceCounts, latestChapter, users, telegramButtons] =
+		await Promise.all([
+			listNotificationCampaigns({
+				q,
+				kind: campaignKind,
+				sort: campaignSort,
+				page: Number.isFinite(rawCampaignPage) && rawCampaignPage > 0 ? rawCampaignPage : 1,
+				pageSize: 15
+			}),
+			getNotificationAdminCounts(),
+			getNotificationAudienceCounts(),
+			getLatestChapterForUpdateExample(),
+			listNotificationUserOptions(),
+			loadTelegramButtonSettings()
+		]);
 	const requestedUserId = (url.searchParams.get('user') ?? '').trim();
 	const selectedUser = requestedUserId
 		? (users.find((option) => option.id === requestedUserId) ?? null)
@@ -64,7 +97,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		latestChapter,
 		users,
 		selectedUserId: selectedUser?.id ?? null,
-		examples: IMPORTANT_NOTIFICATION_EXAMPLES
+		examples: IMPORTANT_NOTIFICATION_EXAMPLES,
+		telegramButtons,
+		telegramButtonOrigins: getTelegramMirrorOrigins()
 	};
 };
 
@@ -90,25 +125,9 @@ export const actions: Actions = {
 			href = validHref(rawHref);
 			if (!href) return fail(400, { error: 'Ссылка должна быть внутренней или http(s)/tg' });
 		}
-		const target = text(form, 'target');
-		let recipientIds: string[];
-		if (target === 'specific') {
-			const userId = text(form, 'userId');
-			if (!userId) return fail(400, { error: 'Выберите конкретного пользователя' });
-			const users = await listNotificationUserOptions();
-			if (!users.some((option) => option.id === userId)) {
-				return fail(400, { error: 'Пользователь не найден' });
-			}
-			recipientIds = [userId];
-		} else {
-			if (!isNotificationAudience(target)) {
-				return fail(400, { error: 'Выберите получателей уведомления' });
-			}
-			recipientIds = await resolveNotificationAudience(target, locals.user!.id);
-		}
-		if (recipientIds.length === 0) {
-			return fail(400, { error: 'В выбранной аудитории нет пользователей' });
-		}
+		const resolved = await resolveAdminRecipients(form, locals.user!.id);
+		if (!resolved.ok) return fail(400, { error: resolved.error });
+		const recipientIds = resolved.recipientIds;
 		const inserted = await sendImportantNotification({
 			kind,
 			title,
@@ -130,17 +149,47 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const form = await request.formData();
 		const key = text(form, 'exampleKey');
+		if (key !== 'update' && !getImportantNotificationExample(key)) {
+			return fail(400, { error: 'Пример не найден' });
+		}
+		const resolved = await resolveAdminRecipients(form, locals.user!.id);
+		if (!resolved.ok) return fail(400, { error: resolved.error });
+		const recipientIds = resolved.recipientIds;
 		if (key === 'update') {
-			const result = await sendUpdateNotificationExample();
+			const result = await sendUpdateNotificationExample(recipientIds);
 			if (result.inserted === 0) {
-				return fail(400, { error: 'Нет получателей для примера «Обновления»' });
+				return fail(400, {
+					error: result.chapterId
+						? 'Нет получателей для примера «Обновления»'
+						: 'Нет опубликованных глав для примера «Обновления»'
+				});
 			}
 			return { success: true, message: `Отправлен пример «Обновления»: ${result.inserted}` };
 		}
-		if (!getImportantNotificationExample(key)) return fail(400, { error: 'Пример не найден' });
-		const inserted = await sendImportantNotificationExample({ exampleKey: key });
+		const inserted = await sendImportantNotificationExample({ exampleKey: key, recipientIds });
 		if (inserted === 0) return fail(400, { error: 'Нет получателей для этого примера' });
 		return { success: true, message: `Отправлен пример: ${inserted}` };
+	},
+
+	saveTelegramButtons: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const raw = {
+			primaryEnabled: form.has('primaryEnabled'),
+			ruEnabled: form.has('ruEnabled'),
+			primaryOpenText: text(form, 'primaryOpenText'),
+			ruOpenText: text(form, 'ruOpenText'),
+			primaryListenText: text(form, 'primaryListenText'),
+			ruListenText: text(form, 'ruListenText')
+		};
+		try {
+			const settings = await saveTelegramButtonSettings(raw);
+			return { success: true, message: 'Настройки кнопок Telegram сохранены', settings };
+		} catch (error) {
+			return fail(400, {
+				error: error instanceof Error ? error.message : 'Не удалось сохранить настройки кнопок'
+			});
+		}
 	},
 
 	deleteCampaign: async ({ request, locals }) => {

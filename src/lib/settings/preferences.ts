@@ -2,6 +2,20 @@ import { isValidPlaybackRate, isValidSeekStep, type PlaybackRate, type SeekStep 
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+/** Account-wide notification categories (push/quiet are per device and excluded). */
+export const NOTIFICATION_PREFERENCE_FIELD_KEYS = [
+	'chapterNotifications',
+	'paymentNotifications',
+	'systemNotifications',
+	'proposalNotifications',
+	'broadcastOfficialNotifications',
+	'broadcastCommunityNotifications',
+	'telegramNotifications',
+	'telegramQuiet'
+] as const;
+
+export type NotificationPreferenceFieldKey = (typeof NOTIFICATION_PREFERENCE_FIELD_KEYS)[number];
+
 export const PREFERENCE_FIELD_KEYS = [
 	'theme',
 	'sidebarCollapsed',
@@ -11,7 +25,8 @@ export const PREFERENCE_FIELD_KEYS = [
 	'wakeLock',
 	'reduceMotion',
 	'volume',
-	'lastPlayerState'
+	'lastPlayerState',
+	...NOTIFICATION_PREFERENCE_FIELD_KEYS
 ] as const;
 
 export type PreferenceFieldKey = (typeof PREFERENCE_FIELD_KEYS)[number];
@@ -37,6 +52,14 @@ export interface UserPreferencesPatch {
 	reduceMotion?: boolean;
 	volume?: number;
 	lastPlayerState?: LastPlayerState | null;
+	chapterNotifications?: boolean;
+	paymentNotifications?: boolean;
+	systemNotifications?: boolean;
+	proposalNotifications?: boolean;
+	broadcastOfficialNotifications?: boolean;
+	broadcastCommunityNotifications?: boolean;
+	telegramNotifications?: boolean;
+	telegramQuiet?: boolean;
 	updatedAt?: number;
 	fieldTimestamps?: Partial<Record<PreferenceFieldKey, number>>;
 }
@@ -51,6 +74,14 @@ export interface UserPreferencesRecord {
 	reduceMotion: boolean | null;
 	volume: number | null;
 	lastPlayerState: LastPlayerState | null;
+	chapterNotifications: boolean | null;
+	paymentNotifications: boolean | null;
+	systemNotifications: boolean | null;
+	proposalNotifications: boolean | null;
+	broadcastOfficialNotifications: boolean | null;
+	broadcastCommunityNotifications: boolean | null;
+	telegramNotifications: boolean | null;
+	telegramQuiet: boolean | null;
 	updatedAt: number;
 }
 
@@ -164,6 +195,12 @@ export function normalizePreferencesPatch(
 				out.lastPlayerState = normalizedState;
 				hasField = true;
 			}
+		}
+	}
+	for (const key of NOTIFICATION_PREFERENCE_FIELD_KEYS) {
+		if (typeof row[key] === 'boolean') {
+			out[key] = row[key];
+			hasField = true;
 		}
 	}
 

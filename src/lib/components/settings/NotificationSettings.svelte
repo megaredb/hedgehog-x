@@ -19,8 +19,14 @@
 		isPushSupported,
 		subscribePushOnThisDevice,
 		syncPushSubscriptionWithServer,
+		unsubscribePushOnThisDevice,
 		type PushPermissionState
 	} from '$lib/client/push-notifications';
+	import { enqueuePreferencesUpdate } from '$lib/client/services/preferencesSync';
+	import {
+		NOTIFICATION_PREFERENCE_FIELD_KEYS,
+		type NotificationPreferenceFieldKey
+	} from '$lib/settings/preferences';
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import type { NotificationPreferences } from '$lib/server/notifications';
 
@@ -52,8 +58,6 @@
 			proposalNotifications: true,
 			broadcastOfficialNotifications: true,
 			broadcastCommunityNotifications: true,
-			pushNotifications: true,
-			pushQuiet: false,
 			telegramNotifications: false,
 			telegramQuiet: false,
 			...(preferences ?? {})
@@ -62,12 +66,13 @@
 	let pushSupported = $state(false);
 	let permission = $state<PushPermissionState>('unsupported');
 	let currentDeviceSubscribed = $state(false);
+	let pushQuiet = $state(false);
 	let checkingPush = $state(true);
 	let saving = $state<string | null>(null);
 	let errorMessage = $state('');
 	const subscriptionCount = $derived(pushSubscriptionCount);
 
-	const pushEnabledOnThisDevice = $derived(pref.pushNotifications && currentDeviceSubscribed);
+	const pushEnabledOnThisDevice = $derived(currentDeviceSubscribed);
 	const pushUnavailableMessage = $derived.by(() => {
 		if (!pushSupported) {
 			return 'Этот браузер не поддерживает Web Push. На iPhone установите сайт на экран «Домой».';
@@ -87,39 +92,44 @@
 		}
 		const subscription = await getCurrentPushSubscription();
 		currentDeviceSubscribed = Boolean(subscription);
-		if (subscription && pref.pushNotifications) await syncPushSubscriptionWithServer();
+		if (subscription) {
+			const state = await syncPushSubscriptionWithServer();
+			if (state) pushQuiet = state.quiet;
+		}
 		permission = getPushPermission();
 		checkingPush = false;
 	});
 
-	async function persist(patch: Partial<NotificationPreferences>, key: string): Promise<boolean> {
-		if (saving && saving !== key) return false;
-		const previous = { ...pref };
-		pref = { ...pref, ...patch };
-		saving = key;
-		errorMessage = '';
-		try {
-			const response = await fetch('/api/notifications/settings', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(patch)
-			});
-			if (!response.ok) throw new Error('save-failed');
-			return true;
-		} catch {
-			pref = previous;
-			errorMessage = 'Не удалось сохранить настройки уведомлений. Попробуйте ещё раз.';
-			return false;
-		} finally {
-			saving = null;
-		}
-	}
+	onMount(() => {
+		const onSynced = (event: Event) => {
+			const detail = (event as CustomEvent<Partial<NotificationPreferences>>).detail;
+			if (!detail || typeof detail !== 'object') return;
+			const next = { ...pref };
+			for (const key of NOTIFICATION_PREFERENCE_FIELD_KEYS) {
+				const value = detail[key];
+				if (typeof value === 'boolean') next[key] = value;
+			}
+			pref = next;
+		};
+		window.addEventListener('hedgehog:notification-preferences-synced', onSynced);
+		return () => window.removeEventListener('hedgehog:notification-preferences-synced', onSynced);
+	});
 
 	async function handlePushToggle(next: boolean) {
 		if (checkingPush || saving) return;
 		errorMessage = '';
 		if (!next) {
-			await persist({ pushNotifications: false }, 'push');
+			saving = 'push';
+			try {
+				await unsubscribePushOnThisDevice();
+				currentDeviceSubscribed = false;
+				permission = getPushPermission();
+				await invalidateAll();
+			} catch {
+				errorMessage = 'Не удалось отключить push-уведомления на этом устройстве.';
+			} finally {
+				saving = null;
+			}
 			return;
 		}
 		if (!pushSupported) {
@@ -132,10 +142,11 @@
 		}
 		saving = 'push';
 		try {
-			const subscription = await subscribePushOnThisDevice(pushPublicKey);
+			const result = await subscribePushOnThisDevice(pushPublicKey, pushQuiet);
 			permission = getPushPermission();
-			currentDeviceSubscribed = Boolean(subscription);
-			if (await persist({ pushNotifications: true }, 'push')) await invalidateAll();
+			currentDeviceSubscribed = Boolean(result.subscription);
+			pushQuiet = result.quiet;
+			await invalidateAll();
 		} catch (error) {
 			const code = error instanceof Error ? error.message : '';
 			if (code === 'push-denied') {
@@ -150,22 +161,42 @@
 		}
 	}
 
-	async function toggleSimple(
-		key:
-			| 'chapterNotifications'
-			| 'paymentNotifications'
-			| 'systemNotifications'
-			| 'proposalNotifications'
-			| 'broadcastOfficialNotifications'
-			| 'broadcastCommunityNotifications'
-			| 'pushQuiet'
-			| 'telegramNotifications'
-			| 'telegramQuiet',
-		next: boolean
-	) {
+	async function toggleSimple(key: NotificationPreferenceFieldKey, next: boolean) {
 		if (saving) return;
-		if (key === 'pushQuiet' && !pushSupported) return;
-		await persist({ [key]: next }, key);
+		const previous = pref[key];
+		pref = { ...pref, [key]: next };
+		saving = key;
+		errorMessage = '';
+		try {
+			const queued = await enqueuePreferencesUpdate(
+				{ [key]: next, updatedAt: Date.now() },
+				{ immediate: true }
+			);
+			if (!queued) throw new Error('preferences-queue-failed');
+		} catch {
+			pref = { ...pref, [key]: previous };
+			errorMessage = 'Не удалось сохранить настройки уведомлений. Попробуйте ещё раз.';
+		} finally {
+			saving = null;
+		}
+	}
+
+	async function togglePushQuiet(next: boolean) {
+		if (saving) return;
+		const previous = pushQuiet;
+		pushQuiet = next;
+		saving = 'pushQuiet';
+		errorMessage = '';
+		try {
+			const state = await syncPushSubscriptionWithServer(next);
+			if (!state) throw new Error('push-sync-failed');
+			pushQuiet = state.quiet;
+		} catch {
+			pushQuiet = previous;
+			errorMessage = 'Не удалось сохранить настройки push на этом устройстве.';
+		} finally {
+			saving = null;
+		}
 	}
 </script>
 
@@ -254,9 +285,9 @@
 					</div>
 					<Switch
 						id="settings-push-quiet"
-						checked={pref.pushQuiet}
-						disabled={!pushSupported || saving === 'pushQuiet' || !pref.pushNotifications}
-						onCheckedChange={(checked) => void toggleSimple('pushQuiet', checked)}
+						checked={pushQuiet}
+						disabled={!pushSupported || saving === 'pushQuiet' || !currentDeviceSubscribed}
+						onCheckedChange={(checked) => void togglePushQuiet(checked)}
 						aria-label="Тихая доставка push-уведомлений"
 					/>
 				</div>

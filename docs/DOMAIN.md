@@ -303,14 +303,17 @@ telegram.active || discord.active)`.
     `proposal_notifications` (мои предложения), раздельные
     `broadcast_official_notifications` и `broadcast_community_notifications`
     (трансляции), `payment_notifications`, `system_notifications`. Каналы:
-    `push_notifications` + `push_quiet` (Web Push) и `telegram_notifications` +
-    `telegram_quiet` (бот, `disable_notification`). Системные уведомления также
-    приходят после действий админа с пользователем, мута в чате трансляции и
-    смены позиции в топе донаторов; Telegram шлёт фото-карточку (кэш file_id) и
-    inline-кнопку ссылки. Push-подписки — Web Push
-    (VAPID), `push_notifications` master-выключатель и `push_quiet` (silent,
-    Urgency low); push несёт иконку главы, а счётчики обновляются по SW-сообщению
-    и фоновым polling без перезагрузки. Устройство для счётчика — стабильный
+    account-wide категории (все, кроме Push) синхронизируются между устройствами
+    через общий preferences sync; `telegram_notifications` + `telegram_quiet` —
+    бот и `disable_notification`. Web Push per-device: включение — это подписка
+    браузера, silent-режим — `push_subscriptions.quiet` (Urgency low). Системные
+    уведомления также приходят после действий админа с пользователем, мута в чате
+    трансляции и смены позиции в топе донаторов; Telegram шлёт фото-карточку (кэш
+    file_id) и inline-кнопки: «Открыть уведомление» для основного и RU-зеркала,
+    для новой главы ещё «Слушать» для обоих зеркал (`?ch=` запускает главу).
+    Подписи и выбор зеркал настраиваются в `/admin/notifications` → «Кнопки
+    Telegram». Push несёт иконку главы, счётчики обновляются по SW-сообщению и
+    фоновым polling без перезагрузки. Устройство для счётчика — стабильный
     `deviceKey` браузера; новая push-подписка того же browser-а заменяет старые,
     а не увеличивает число устройств. Отдельной фоновой синхронизации нет.
 12. **Точная перемотка.** На обычной seek-шкале вертикальный drag вверх >14 px

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as currentPage } from '$app/state';
@@ -43,7 +44,7 @@
 
 	let { data }: { data: PageData } = $props();
 
-	type AdminNotificationsTab = 'send' | 'examples' | 'campaigns';
+	type AdminNotificationsTab = 'send' | 'examples' | 'campaigns' | 'buttons';
 	const initialUrl = untrack(() => currentPage.url);
 	let activeTab = $state<AdminNotificationsTab>(
 		initialUrl.searchParams.has('q') ||
@@ -137,6 +138,15 @@
 	let targetUserId = $state(untrack(() => data.selectedUserId ?? ''));
 	let lastPreselectedUserId: string | null = null;
 	let sendingImportant = $state(false);
+	let exampleTarget = $state<NotificationAudience | 'specific'>('all');
+	let exampleUserId = $state('');
+	const exampleTargetReady = $derived(exampleTarget !== 'specific' || Boolean(exampleUserId));
+	let savingTelegramButtons = $state(false);
+	const keepExampleForm: SubmitFunction =
+		() =>
+		async ({ update }) => {
+			await update({ reset: false });
+		};
 
 	$effect(() => {
 		const selected = data.selectedUserId;
@@ -234,6 +244,17 @@
 				: 'text-muted-foreground hover:bg-background/50 hover:text-foreground'}"
 		>
 			<Sparkles class="h-4 w-4" /> Примеры
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeTab = 'buttons')}
+			aria-pressed={activeTab === 'buttons'}
+			class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition {activeTab ===
+			'buttons'
+				? 'bg-background text-foreground shadow-sm'
+				: 'text-muted-foreground hover:bg-background/50 hover:text-foreground'}"
+		>
+			<Settings2 class="h-4 w-4" /> Кнопки Telegram
 		</button>
 		<button
 			type="button"
@@ -368,10 +389,44 @@
 			<div>
 				<h2 class="text-lg font-semibold">Примеры уведомлений</h2>
 				<p class="text-xs text-muted-foreground">
-					Отправляются всем пользователям. Каждый клик создаёт новую отправку — можно нажимать
-					сколько угодно раз.
+					Выберите получателей ниже. Каждый клик создаёт новую отправку — можно нажимать сколько
+					угодно раз. Учитываются настройки категории у получателя.
 				</p>
 			</div>
+			<Card>
+				<CardContent class="grid gap-3 p-4 sm:grid-cols-2 lg:max-w-2xl">
+					<div>
+						<Label for="admin-example-target" class="text-xs">Кому отправить пример</Label>
+						<select
+							id="admin-example-target"
+							bind:value={exampleTarget}
+							class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+						>
+							{#each NOTIFICATION_AUDIENCES as audience (audience)}
+								<option value={audience}
+									>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
+								>
+							{/each}
+							<option value="specific">Конкретному пользователю</option>
+						</select>
+					</div>
+					{#if exampleTarget === 'specific'}
+						<div>
+							<Label for="admin-example-user" class="text-xs">Пользователь</Label>
+							<select
+								id="admin-example-user"
+								bind:value={exampleUserId}
+								class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+							>
+								<option value="" disabled>Выберите пользователя</option>
+								{#each data.users as option (option.id)}
+									<option value={option.id}>{option.name} · {option.email}</option>
+								{/each}
+							</select>
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
 			<div class="grid gap-3 lg:grid-cols-3">
 				<Card>
 					<CardHeader>
@@ -387,9 +442,19 @@
 									{data.latestChapter.bookTitle} · {data.latestChapter.volumeTitle}
 								</p>
 							</div>
-							<form method="POST" action="?/sendExample" use:enhance>
+							<form method="POST" action="?/sendExample" use:enhance={keepExampleForm}>
 								<input type="hidden" name="exampleKey" value="update" />
-								<Button type="submit" size="sm" variant="outline" class="gap-2">
+								<input type="hidden" name="target" value={exampleTarget} />
+								{#if exampleTarget === 'specific'}
+									<input type="hidden" name="userId" value={exampleUserId} />
+								{/if}
+								<Button
+									type="submit"
+									size="sm"
+									variant="outline"
+									class="gap-2"
+									disabled={!exampleTargetReady}
+								>
 									<Sparkles class="h-3.5 w-3.5" /> Отправить пример
 								</Button>
 							</form>
@@ -417,9 +482,19 @@
 									<p class="text-xs font-medium">{example.title}</p>
 									<p class="mt-1 text-[11px] text-muted-foreground">{example.body}</p>
 								</div>
-								<form method="POST" action="?/sendExample" use:enhance>
+								<form method="POST" action="?/sendExample" use:enhance={keepExampleForm}>
 									<input type="hidden" name="exampleKey" value={example.key} />
-									<Button type="submit" size="sm" variant="outline" class="gap-2">
+									<input type="hidden" name="target" value={exampleTarget} />
+									{#if exampleTarget === 'specific'}
+										<input type="hidden" name="userId" value={exampleUserId} />
+									{/if}
+									<Button
+										type="submit"
+										size="sm"
+										variant="outline"
+										class="gap-2"
+										disabled={!exampleTargetReady}
+									>
 										<Sparkles class="h-3.5 w-3.5" /> Отправить пример
 									</Button>
 								</form>
@@ -428,6 +503,133 @@
 					</Card>
 				{/each}
 			</div>
+		</section>
+	{:else if activeTab === 'buttons'}
+		<section class="space-y-3">
+			<div>
+				<h2 class="text-lg font-semibold">Кнопки Telegram</h2>
+				<p class="text-xs text-muted-foreground">
+					Подписи и зеркала для inline-кнопок в уведомлениях бота. Для новой главы дополнительно
+					появляются кнопки «Слушать» со ссылкой на запуск главы. Ссылки строятся из APP_HOST /
+					APP_HOST_RU окружения.
+				</p>
+			</div>
+			<Card>
+				<CardContent class="p-4 sm:p-5">
+					<form
+						method="POST"
+						action="?/saveTelegramButtons"
+						use:enhance={() => {
+							savingTelegramButtons = true;
+							return async ({ update }) => {
+								try {
+									await update({ reset: false });
+								} finally {
+									savingTelegramButtons = false;
+								}
+							};
+						}}
+						class="space-y-5"
+					>
+						<fieldset>
+							<legend class="text-sm font-semibold">Для каких зеркал показывать кнопки</legend>
+							<div class="mt-2 grid gap-2 sm:grid-cols-2">
+								<label
+									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+								>
+									<input
+										type="checkbox"
+										name="primaryEnabled"
+										class="mt-1"
+										checked={data.telegramButtons.primaryEnabled}
+									/>
+									<span>
+										<span class="block text-sm font-medium">Основное зеркало</span>
+										<span class="mt-0.5 block text-xs text-muted-foreground"
+											>{data.telegramButtonOrigins.primary ?? 'Не задано в окружении'}</span
+										>
+									</span>
+								</label>
+								<label
+									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+								>
+									<input
+										type="checkbox"
+										name="ruEnabled"
+										class="mt-1"
+										checked={data.telegramButtons.ruEnabled}
+									/>
+									<span>
+										<span class="block text-sm font-medium">RU-зеркало</span>
+										<span class="mt-0.5 block text-xs text-muted-foreground"
+											>{data.telegramButtonOrigins.ru ?? 'Не задано в окружении'}</span
+										>
+									</span>
+								</label>
+							</div>
+						</fieldset>
+						<div class="grid gap-3 sm:grid-cols-2">
+							<div>
+								<Label for="telegram-button-primary-open" class="text-xs"
+									>Подпись «Открыть уведомление» — основное</Label
+								>
+								<Input
+									id="telegram-button-primary-open"
+									name="primaryOpenText"
+									value={data.telegramButtons.primaryOpenText}
+									maxlength={64}
+									required
+								/>
+							</div>
+							<div>
+								<Label for="telegram-button-ru-open" class="text-xs">
+									Подпись «Открыть уведомление» — RU
+								</Label>
+								<Input
+									id="telegram-button-ru-open"
+									name="ruOpenText"
+									value={data.telegramButtons.ruOpenText}
+									maxlength={64}
+									required
+								/>
+							</div>
+							<div>
+								<Label for="telegram-button-primary-listen" class="text-xs"
+									>Подпись «Слушать» — основное</Label
+								>
+								<Input
+									id="telegram-button-primary-listen"
+									name="primaryListenText"
+									value={data.telegramButtons.primaryListenText}
+									maxlength={64}
+									required
+								/>
+							</div>
+							<div>
+								<Label for="telegram-button-ru-listen" class="text-xs">
+									Подпись «Слушать» — RU
+								</Label>
+								<Input
+									id="telegram-button-ru-listen"
+									name="ruListenText"
+									value={data.telegramButtons.ruListenText}
+									maxlength={64}
+									required
+								/>
+							</div>
+						</div>
+						<p class="text-xs text-muted-foreground">
+							До 64 символов на подпись. Изменения применяются к новым отправкам; уже созданные
+							элементы очереди сохраняют свой снимок кнопок.
+						</p>
+						<div class="flex justify-end">
+							<Button type="submit" disabled={savingTelegramButtons}>
+								{savingTelegramButtons ? 'Сохраняем…' : 'Сохранить настройки кнопок'}
+							</Button>
+						</div>
+					</form>
+				</CardContent>
+			</Card>
 		</section>
 	{:else}
 		<section class="space-y-3">

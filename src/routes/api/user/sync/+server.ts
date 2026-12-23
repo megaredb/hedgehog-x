@@ -23,6 +23,7 @@ import { resolveBookmarkId } from '$lib/server/bookmark-id';
 import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/settings/preferences';
 import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('UserSyncAPI');
@@ -202,6 +203,14 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					reduceMotion: pref.reduceMotion,
 					volume: pref.volume,
 					lastPlayerState: pref.lastPlayerState ?? null,
+					chapterNotifications: pref.chapterNotifications,
+					paymentNotifications: pref.paymentNotifications,
+					systemNotifications: pref.systemNotifications,
+					proposalNotifications: pref.proposalNotifications,
+					broadcastOfficialNotifications: pref.broadcastOfficialNotifications,
+					broadcastCommunityNotifications: pref.broadcastCommunityNotifications,
+					telegramNotifications: pref.telegramNotifications,
+					telegramQuiet: pref.telegramQuiet,
 					updatedAt: pref.updatedAt?.getTime() || 0
 				}
 			: null
@@ -280,6 +289,21 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'preferencesUpdate must be a JSON object' }, { status: 400 });
 	}
 	const preferencesUpdate = normalizePreferencesPatch(rawPrefs);
+	if (
+		preferencesUpdate &&
+		(preferencesUpdate.telegramNotifications === true ||
+			preferencesUpdate.telegramQuiet === true) &&
+		!(await hasLinkedTelegramAccount(user.id))
+	) {
+		// Same rule as the legacy notification settings endpoint: Telegram delivery
+		// switches cannot be enabled for an account without a linked Telegram.
+		delete preferencesUpdate.telegramNotifications;
+		delete preferencesUpdate.telegramQuiet;
+		if (preferencesUpdate.fieldTimestamps) {
+			delete preferencesUpdate.fieldTimestamps.telegramNotifications;
+			delete preferencesUpdate.fieldTimestamps.telegramQuiet;
+		}
+	}
 
 	const errors: string[] = [];
 	const progress: Array<{

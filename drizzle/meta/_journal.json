@@ -533,6 +533,13 @@
       "when": 1797989980807,
       "tag": "0075_special_zzzax",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798013801635,
+      "tag": "0076_clear_boom_boom",
+      "breakpoints": true
     }
   ]
 }
