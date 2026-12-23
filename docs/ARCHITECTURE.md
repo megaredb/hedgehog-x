@@ -847,8 +847,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0055` (56 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 399 unit-тестов, 10 e2e-файлов / 49 прогонов.
+- Миграции `0000–0075` (76 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 672 unit-теста, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 

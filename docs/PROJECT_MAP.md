@@ -16,13 +16,13 @@
 | HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
 | Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
 | Таблиц БД                    |     44 (40 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |              56 (`0000–0055`) | `ls drizzle/*.sql`                                               |
+| Миграций                     |              76 (`0000–0075`) | `ls drizzle/*.sql`                                               |
 | Dexie stores                 |                      16 (v10) | `src/lib/client/db/index.ts`                                     |
 | Действий очереди             |                            11 | `SyncItem.action`                                                |
-| Unit-файлов                  |                            66 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                           399 | `node --import tsx --test "src/**/*.test.ts"`                    |
+| Unit-файлов                  |                           102 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                           672 | `node --import tsx --test "src/**/*.test.ts"`                    |
 | E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
-| E2E-тестов                   |     46 (+1 skip; 49 прогонов) | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
+| E2E-тестов                   |                            60 | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
 | UI-каталогов                 |                            28 | `find src/lib/components/ui -maxdepth 1 -type d`                 |
 | UI-`.svelte`                 | 160 (28 каталогов, 27 barrel) | `find src/lib/components/ui -name '*.svelte'`                    |
 | Скриптов `package.json`      |                            27 | `Object.keys(scripts).length`                                    |
@@ -34,7 +34,7 @@
 | Путь                                                                         | Назначение                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/`                                                                       | SvelteKit-приложение                                                                                                                                                                                  |
-| `drizzle/`                                                                   | 56 миграций `0000–0055` + `meta/` (`_journal.json`)                                                                                                                                                   |
+| `drizzle/`                                                                   | 76 миграций `0000–0075` + `meta/` (`_journal.json`)                                                                                                                                                   |
 | `e2e/`                                                                       | Playwright: 10 файлов                                                                                                                                                                                 |
 | `scripts/`                                                                   | 11 файлов: migrate, entrypoint, grant-admin, auth-schema, normalize-storage, setup-local-tls, backfill-donation-ledger, backfill-audio-sizes, load-test-broadcast, serveo-webhook, generate-app-icons |
 | `dynamic/`                                                                   | Traefik file-provider dev (`*.hedgehog-inc.localhost`)                                                                                                                                                |
@@ -573,8 +573,8 @@ route `/robots.txt`).
 
 ## 15. Тесты и CI
 
-- Unit: 68 файлов, 399 тестов; см. TESTING.
-- E2E: 10 файлов, 49 прогонов (+1 условный skip интеграционного); preview 4173.
+- Unit: 102 файла, 672 теста; см. TESTING.
+- E2E: 10 файлов, 60 прогонов; preview 4173.
 - CI: Postgres 18, Node 26, pnpm 11.7.0; `lint`, `check`, `test:unit`,
   `db:migrate`, `db:generate`, drift-check, `seed`, `build`, Playwright
   `--workers=1`.
