@@ -90,6 +90,8 @@ export const CSP_FRAME_SOURCES = [
 export const CSP_EXTERNAL_MEDIA_SOURCES = ['self', 'data:', 'blob:', 'https:'] as const;
 
 export type CspRuntimeEnv = {
+	/** Runtime env objects (e.g. `$env/dynamic/*`) expose arbitrary keys. */
+	[key: string]: string | null | undefined;
 	PUBLIC_UMAMI_HOST?: string | null;
 	PUBLIC_UMAMI_HOST_RU?: string | null;
 	R2_ACCOUNT_ID?: string | null;
