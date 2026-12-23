@@ -505,6 +505,13 @@
       "when": 1797983926406,
       "tag": "0071_aspiring_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797985595737,
+      "tag": "0072_gigantic_quasimodo",
+      "breakpoints": true
     }
   ]
 }

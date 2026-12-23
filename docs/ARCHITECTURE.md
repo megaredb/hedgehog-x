@@ -328,7 +328,10 @@ revision только помечает запись `stale` (без удален
 - `notifications` — персональные записи `(user_id, kind, chapter_id, title, body,
 href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   «Обновления»; `proposal` → «Мои предложения»; `broadcast_official` /
-  `broadcast_community` → «Трансляции»; `payment` / `system` → вкладка «Важное»
+  `broadcast_community` → «Трансляции»; категорийные prefs для трансляций —
+  раздельные `broadcast_official_notifications` /
+  `broadcast_community_notifications` (0072, legacy `broadcast_notifications`
+  остаётся неиспользуемым); `payment` / `system` → вкладка «Важное»
   (подвкладки «Платежи» / «Системное»). `body` необязателен (nullable) —
   ручная форма админки умеет отправлять только заголовок. `dedupe_key` уникален для `(user_id, dedupe_key)`, повторная
   публикация идемпотентна. Fan-out `new_chapter` — при переходе главы/тома в
@@ -407,8 +410,13 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
   попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
-  В настройках — переключатели Telegram + тихой доставки; без привязанного
-  Telegram аккаунта переключатель disabled, а API отклоняет включение с 400.
+  Текст отправляется `parse_mode: HTML`: жирный заголовок с эмодзи по типу
+  (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
+  🎙️ community), экранированные body, ссылка «Открыть уведомление →»;
+  `link_preview_options.is_disabled`. В настройках — переключатели Telegram +
+  тихой доставки и официальная Telegram-иконка из auth-провайдера; без
+  привязанного Telegram аккаунта переключатель disabled, а API отклоняет
+  включение с 400.
 - **Новые события.** При approve/reject заявки таймкода (admin moments) автору
   создаётся `proposal`-уведомление с результатом/комментарием и ссылкой
   `/profile/moments?status=approved|rejected` (dedupe
@@ -424,8 +432,10 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   зависит от выбранного раздела (раньше flex-элемент с `mx-auto` сжимался по
   контенту). Гость видит CTA войти в уведомлениях;
   компонент `NotificationSettings` даёт переключатели push/quiet, Telegram/quiet,
-  новые главы/предложения/трансляции и платежи/системное с оптимистичным
-  сохранением и обработкой permission. После
+  новые главы, мои предложения, отдельно официальные/community трансляции и
+  платежи/системное с оптимистичным сохранением и обработкой permission.
+  Для Telegram используется `TelegramIcon` из `ui/brand-icons` (тот же, что в
+  кнопке входа). После
   успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`
   ждётся только в браузере.
 

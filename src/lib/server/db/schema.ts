@@ -1193,6 +1193,9 @@ export const userPreferences = pgTable('user_preferences', {
 	pushNotifications: boolean('push_notifications').notNull().default(true),
 	pushQuiet: boolean('push_quiet').notNull().default(false),
 	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
+	broadcastOfficialNotifications: boolean('broadcast_official_notifications').notNull().default(true),
+	broadcastCommunityNotifications: boolean('broadcast_community_notifications').notNull().default(true),
+	/** @deprecated split into official/community prefs in 0072 */
 	broadcastNotifications: boolean('broadcast_notifications').notNull().default(true),
 	telegramNotifications: boolean('telegram_notifications').notNull().default(false),
 	telegramQuiet: boolean('telegram_quiet').notNull().default(false),

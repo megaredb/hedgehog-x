@@ -1,7 +1,16 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { Bell, Clock, Radio, Send, Smartphone, VolumeX, Wallet, Settings2 } from '@lucide/svelte';
+	import {
+		Bell,
+		Clock,
+		Radio,
+		Smartphone,
+		Users,
+		VolumeX,
+		Wallet,
+		Settings2
+	} from '@lucide/svelte';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -12,6 +21,7 @@
 		syncPushSubscriptionWithServer,
 		type PushPermissionState
 	} from '$lib/client/push-notifications';
+	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
 	import type { NotificationPreferences } from '$lib/server/notifications';
 
 	interface Props {
@@ -40,7 +50,8 @@
 			paymentNotifications: true,
 			systemNotifications: true,
 			proposalNotifications: true,
-			broadcastNotifications: true,
+			broadcastOfficialNotifications: true,
+			broadcastCommunityNotifications: true,
 			pushNotifications: true,
 			pushQuiet: false,
 			telegramNotifications: false,
@@ -145,7 +156,8 @@
 			| 'paymentNotifications'
 			| 'systemNotifications'
 			| 'proposalNotifications'
-			| 'broadcastNotifications'
+			| 'broadcastOfficialNotifications'
+			| 'broadcastCommunityNotifications'
 			| 'pushQuiet'
 			| 'telegramNotifications'
 			| 'telegramQuiet',
@@ -268,7 +280,7 @@
 						<div
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500"
 						>
-							<Send class="h-4 w-4" />
+							<TelegramIcon size={20} />
 						</div>
 						<div class="min-w-0">
 							<label for="settings-telegram-notifications" class="text-sm font-medium"
@@ -389,20 +401,46 @@
 							<Radio class="h-4 w-4" />
 						</div>
 						<div class="min-w-0">
-							<label for="settings-broadcast-notifications" class="text-sm font-medium"
-								>Трансляции</label
+							<label for="settings-broadcast-official-notifications" class="text-sm font-medium"
+								>Официальные трансляции</label
 							>
 							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-								Старт официальных трансляций и трансляций сообщества.
+								Старт официальных трансляций HEDGEHOG.INC.
 							</p>
 						</div>
 					</div>
 					<Switch
-						id="settings-broadcast-notifications"
-						checked={pref.broadcastNotifications}
-						disabled={saving === 'broadcastNotifications'}
-						onCheckedChange={(checked) => void toggleSimple('broadcastNotifications', checked)}
-						aria-label="Уведомления о трансляциях"
+						id="settings-broadcast-official-notifications"
+						checked={pref.broadcastOfficialNotifications}
+						disabled={saving === 'broadcastOfficialNotifications'}
+						onCheckedChange={(checked) =>
+							void toggleSimple('broadcastOfficialNotifications', checked)}
+						aria-label="Уведомления об официальных трансляциях"
+					/>
+				</div>
+				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
+					<div class="flex min-w-0 items-start gap-3">
+						<div
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400"
+						>
+							<Users class="h-4 w-4" />
+						</div>
+						<div class="min-w-0">
+							<label for="settings-broadcast-community-notifications" class="text-sm font-medium"
+								>Трансляции сообщества</label
+							>
+							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+								Старт трансляций, которые ведут пользователи сообщества.
+							</p>
+						</div>
+					</div>
+					<Switch
+						id="settings-broadcast-community-notifications"
+						checked={pref.broadcastCommunityNotifications}
+						disabled={saving === 'broadcastCommunityNotifications'}
+						onCheckedChange={(checked) =>
+							void toggleSimple('broadcastCommunityNotifications', checked)}
+						aria-label="Уведомления о трансляциях сообщества"
 					/>
 				</div>
 			</div>

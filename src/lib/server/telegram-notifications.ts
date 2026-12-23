@@ -38,20 +38,48 @@ function absoluteHref(href: string | null): string | null {
 	return value;
 }
 
+function escapeTelegramHtml(value: string): string {
+	return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeTelegramAttr(value: string): string {
+	return escapeTelegramHtml(value).replace(/"/g, '&quot;');
+}
+
+function telegramEmoji(kind: string | undefined, title: string): string {
+	if (kind === 'new_chapter') return '📖';
+	if (kind === 'payment') return '💳';
+	if (kind === 'system') return '⚙️';
+	if (kind === 'proposal') return /отклон/i.test(title) ? '❌' : '✅';
+	if (kind === 'broadcast_official') return '📡';
+	if (kind === 'broadcast_community') return '🎙️';
+	return '🔔';
+}
+
 export function buildTelegramNotificationText(input: {
+	kind?: string;
 	title: string | null;
 	body: string | null;
 	href: string | null;
 }): string {
-	const parts: string[] = [];
-	const title = input.title?.trim();
-	if (title) parts.push(title);
-	const body = input.body?.trim();
-	if (body) parts.push(body);
+	const rawTitle = input.title?.trim() || 'Новое уведомление';
+	const title = rawTitle.slice(0, 255);
 	const href = absoluteHref(input.href);
-	if (href) parts.push(href);
-	const text = parts.join('\n\n') || 'Новое уведомление';
-	return text.length > 4000 ? text.slice(0, 3999) + '…' : text;
+	const link = href ? `<a href="${escapeTelegramAttr(href)}">Открыть уведомление →</a>` : null;
+	const render = (bodyText: string): string => {
+		const parts = [`${telegramEmoji(input.kind, title)} <b>${escapeTelegramHtml(title)}</b>`];
+		if (bodyText) parts.push(escapeTelegramHtml(bodyText));
+		if (link) parts.push(link);
+		return parts.join('\n\n');
+	};
+	let bodyText = input.body?.trim() ?? '';
+	let text = render(bodyText);
+	while (text.length > 4000 && bodyText.length > 0) {
+		bodyText = bodyText.slice(0, Math.max(0, Math.floor(bodyText.length * 0.8))).trimEnd();
+		text = render(bodyText ? bodyText + '…' : '');
+	}
+	if (text.length > 4000) text = text.slice(0, 3999) + '…';
+	return text;
 }
 
 export async function hasLinkedTelegramAccount(userId: string): Promise<boolean> {
@@ -212,6 +240,7 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 			await telegramCall('sendMessage', {
 				chat_id: row.chatId,
 				text: row.text,
+				parse_mode: 'HTML',
 				disable_notification: row.disableNotification,
 				link_preview_options: { is_disabled: true }
 			});

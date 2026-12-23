@@ -113,7 +113,8 @@ export interface NotificationPreferences {
 	paymentNotifications: boolean;
 	systemNotifications: boolean;
 	proposalNotifications: boolean;
-	broadcastNotifications: boolean;
+	broadcastOfficialNotifications: boolean;
+	broadcastCommunityNotifications: boolean;
 	pushNotifications: boolean;
 	pushQuiet: boolean;
 	telegramNotifications: boolean;
@@ -125,7 +126,8 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	paymentNotifications: true,
 	systemNotifications: true,
 	proposalNotifications: true,
-	broadcastNotifications: true,
+	broadcastOfficialNotifications: true,
+	broadcastCommunityNotifications: true,
 	pushNotifications: true,
 	pushQuiet: false,
 	telegramNotifications: false,
@@ -190,7 +192,8 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 			paymentNotifications: userPreferences.paymentNotifications,
 			systemNotifications: userPreferences.systemNotifications,
 			proposalNotifications: userPreferences.proposalNotifications,
-			broadcastNotifications: userPreferences.broadcastNotifications,
+			broadcastOfficialNotifications: userPreferences.broadcastOfficialNotifications,
+			broadcastCommunityNotifications: userPreferences.broadcastCommunityNotifications,
 			pushNotifications: userPreferences.pushNotifications,
 			pushQuiet: userPreferences.pushQuiet,
 			telegramNotifications: userPreferences.telegramNotifications,
@@ -605,8 +608,15 @@ function notificationPreferenceCondition(kind: string): SQL | undefined {
 		case PROPOSAL_NOTIFICATION_KIND:
 			return or(isNull(userPreferences.userId), eq(userPreferences.proposalNotifications, true));
 		case 'broadcast_official':
+			return or(
+				isNull(userPreferences.userId),
+				eq(userPreferences.broadcastOfficialNotifications, true)
+			);
 		case 'broadcast_community':
-			return or(isNull(userPreferences.userId), eq(userPreferences.broadcastNotifications, true));
+			return or(
+				isNull(userPreferences.userId),
+				eq(userPreferences.broadcastCommunityNotifications, true)
+			);
 		default:
 			return undefined;
 	}
