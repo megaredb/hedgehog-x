@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import {
 	countPushSubscriptionsForUser,
 	parsePushSubscriptionInput,
@@ -8,7 +9,14 @@ import {
 } from '$lib/server/push';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { cacheHeaders } from '$lib/server/http-cache';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const subscribeBodySchema = z.looseObject({
+	subscription: z.unknown().optional(),
+	deviceKey: z.unknown().optional(),
+	quiet: z.unknown().optional()
+});
 
 const pushSubscribeLimiter = createRateLimiter(30, 60_000, { maxEntries: 2_000 });
 
@@ -23,16 +31,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			}
 		);
 	}
-	let payload: { subscription?: unknown; deviceKey?: unknown; quiet?: unknown };
-	try {
-		payload = (await request.json()) as {
-			subscription?: unknown;
-			deviceKey?: unknown;
-			quiet?: unknown;
-		};
-	} catch {
-		throw error(400, 'Ожидается JSON');
-	}
+	const payload = await requireJsonBody(request, subscribeBodySchema);
 	const subscription = parsePushSubscriptionInput(payload.subscription);
 	if (!subscription) throw error(400, 'Некорректная push-подписка');
 	let deviceKey: string | null = null;

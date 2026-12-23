@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import {
 	addMessage,
 	broadcastKind,
@@ -17,7 +18,18 @@ import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 import { loadBroadcastChatAssets } from '$lib/server/broadcast-chat-assets';
+import { jsonError } from '$lib/server/http-json';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const messageBodySchema = z.looseObject({
+	body: z.unknown().optional(),
+	stickerId: z.unknown().optional(),
+	gifId: z.unknown().optional(),
+	replyToId: z.unknown().optional(),
+	illustrationIds: z.unknown().optional(),
+	momentKeys: z.unknown().optional()
+});
 
 export const POST: RequestHandler = async ({ params, locals, request, url }) => {
 	const currentUser = locals.user;
@@ -29,17 +41,17 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	assertBroadcastChatWritable(state);
 	if (!state.chatEnabled) throw error(403, 'Чат отключён');
 	if (!isBroadcastChatOpen(state)) throw error(409, 'Чат откроется за час до начала трансляции');
-	const payload = await request.json().catch(() => null);
+	const payload = await requireJsonBody(request, messageBodySchema);
 	const stickerId =
-		typeof payload?.stickerId === 'string' && payload.stickerId.trim().length <= 36
+		typeof payload.stickerId === 'string' && payload.stickerId.trim().length <= 36
 			? payload.stickerId.trim() || null
 			: null;
 	const gifId =
-		typeof payload?.gifId === 'string' && payload.gifId.trim().length <= 36
+		typeof payload.gifId === 'string' && payload.gifId.trim().length <= 36
 			? payload.gifId.trim() || null
 			: null;
 	if (stickerId && gifId) throw error(400, 'Можно прикрепить только стикер или GIF');
-	const validation = validateChatBodyDetailed(payload?.body, url.hostname);
+	const validation = validateChatBodyDetailed(payload.body, url.hostname);
 	if (validation.error === 'empty' && !stickerId && !gifId) throw error(400, 'Введите сообщение');
 	if (validation.error === 'too_long')
 		throw error(400, 'Сообщение слишком длинное: максимум 500 символов');
@@ -47,10 +59,10 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		throw error(400, 'Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC');
 	const body = validation.error === 'empty' ? '' : validation.text;
 	const replyToId =
-		typeof payload?.replyToId === 'string' && payload.replyToId.length <= 36
+		typeof payload.replyToId === 'string' && payload.replyToId.length <= 36
 			? payload.replyToId
 			: undefined;
-	const rawIllustrationIds: unknown[] = Array.isArray(payload?.illustrationIds)
+	const rawIllustrationIds: unknown[] = Array.isArray(payload.illustrationIds)
 		? payload.illustrationIds
 		: [];
 	const illustrationIds: string[] = [
@@ -63,7 +75,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	]);
 	if (illustrationIds.some((id) => !allowedIllustrationIds.has(id)))
 		throw error(400, 'Иллюстрация не найдена');
-	const rawMomentKeys: unknown[] = Array.isArray(payload?.momentKeys) ? payload.momentKeys : [];
+	const rawMomentKeys: unknown[] = Array.isArray(payload.momentKeys) ? payload.momentKeys : [];
 	const momentKeys: string[] = [
 		...new Set(rawMomentKeys.filter((key): key is string => typeof key === 'string'))
 	].slice(0, 10);
@@ -110,24 +122,20 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 			const msg = result.mute.untilEnd
 				? 'Вы ограничены в чате этой трансляции'
 				: `Вы ограничены в чате до ${new Date(result.mute.expiresAt!).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`;
-			return json(
-				{ message: msg, error: 'muted', mute: result.mute },
-				{ status: 403, headers: { 'Cache-Control': 'private, no-store' } }
-			);
+			return jsonError(403, 'muted', msg, {
+				legacyError: 'muted',
+				extra: { mute: result.mute }
+			});
 		}
 		if (result.error === 'slow_mode') {
-			return json(
+			return jsonError(
+				429,
+				'slow_mode',
+				`Медленный режим: подождите ${result.retryAfterSeconds} с`,
 				{
-					message: `Медленный режим: подождите ${result.retryAfterSeconds} с`,
-					error: 'slow_mode',
-					retryAfterSeconds: result.retryAfterSeconds
-				},
-				{
-					status: 429,
-					headers: {
-						'Retry-After': String(result.retryAfterSeconds),
-						'Cache-Control': 'private, no-store'
-					}
+					legacyError: 'slow_mode',
+					extra: { retryAfterSeconds: result.retryAfterSeconds },
+					headers: { 'Retry-After': String(result.retryAfterSeconds) }
 				}
 			);
 		}

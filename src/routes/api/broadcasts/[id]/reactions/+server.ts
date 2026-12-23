@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '$lib/server/db';
 import { broadcastMessages } from '$lib/server/db/schema';
 import {
@@ -14,7 +15,14 @@ import {
 import { toggleBroadcastReaction } from '$lib/server/broadcast-reactions';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
 import { getBroadcastReactionEmojis } from '$lib/server/broadcast-chat-assets';
+import { jsonError } from '$lib/server/http-json';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const reactionBodySchema = z.looseObject({
+	messageId: z.unknown().optional(),
+	emoji: z.unknown().optional()
+});
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const currentUser = locals.user;
@@ -32,15 +40,15 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!mayManage) {
 		const activeMute = await getMyBroadcastMute(state.id, currentUser.id, state.endedAt);
 		if (activeMute) {
-			return json(
-				{ message: 'Вы ограничены в чате этой трансляции', error: 'muted', mute: activeMute },
-				{ status: 403, headers: { 'Cache-Control': 'private, no-store' } }
-			);
+			return jsonError(403, 'muted', 'Вы ограничены в чате этой трансляции', {
+				legacyError: 'muted',
+				extra: { mute: activeMute }
+			});
 		}
 	}
-	const payload = await request.json().catch(() => null);
-	const messageId = typeof payload?.messageId === 'string' ? payload.messageId : '';
-	const emoji = typeof payload?.emoji === 'string' ? payload.emoji : '';
+	const payload = await requireJsonBody(request, reactionBodySchema);
+	const messageId = typeof payload.messageId === 'string' ? payload.messageId : '';
+	const emoji = typeof payload.emoji === 'string' ? payload.emoji : '';
 	const allowedEmojis = new Set(await getBroadcastReactionEmojis());
 	if (!messageId || !allowedEmojis.has(emoji)) throw error(400, 'Некорректная реакция');
 	const [message] = await db
@@ -62,16 +70,10 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		bypassLimits: mayManage
 	});
 	if (!result.ok) {
-		return json(
-			{ message: 'Слишком много реакций, подождите немного', error: 'rate_limited' },
-			{
-				status: 429,
-				headers: {
-					'Cache-Control': 'private, no-store',
-					'Retry-After': String(Math.ceil(CHAT_RATE_WINDOW_MS / 1000))
-				}
-			}
-		);
+		return jsonError(429, 'rate_limited', 'Слишком много реакций, подождите немного', {
+			legacyError: 'rate_limited',
+			headers: { 'Retry-After': String(Math.ceil(CHAT_RATE_WINDOW_MS / 1000)) }
+		});
 	}
 	return json(
 		{ reactions: result.reactions, myReaction: result.myReaction },

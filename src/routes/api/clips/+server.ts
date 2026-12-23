@@ -1,5 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { chapterAudioVersions, chapters, sharedClips, volumes } from '$lib/server/db/schema';
@@ -8,6 +9,19 @@ import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { normalizeVersionId } from '$lib/audio-version';
 import { normalizeClipNote, validateClipRange } from '$lib/clips/domain';
 import { createRateLimiter } from '$lib/server/rate-limit';
+import { jsonError } from '$lib/server/http-json';
+import { parseJsonBody } from '$lib/server/validation';
+
+const clipBodySchema = z.looseObject(
+	{
+		chapterId: z.unknown().optional(),
+		versionId: z.unknown().optional(),
+		startSeconds: z.unknown().optional(),
+		endSeconds: z.unknown().optional(),
+		note: z.unknown().optional()
+	},
+	{ error: 'Некорректный запрос' }
+);
 
 const clipRateLimiter = createRateLimiter(20, 10 * 60 * 1000, {
 	mode: 'sliding',
@@ -27,7 +41,7 @@ function generateClipId(): string {
 
 export const GET: RequestHandler = async ({ locals }) => {
 	if (!locals.user) {
-		return json({ error: 'Требуется авторизация' }, { status: 401 });
+		return jsonError(401, 'unauthorized', 'Требуется авторизация');
 	}
 
 	const rows = await db
@@ -47,44 +61,29 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!locals.user) {
-		return json({ error: 'Требуется авторизация' }, { status: 401 });
+		return jsonError(401, 'unauthorized', 'Требуется авторизация');
 	}
 
 	const isAdmin = isAdminRole(locals.user.role);
 	if (!isAdmin) {
 		const subscription = await getSubscriptionSummary(locals.user.id);
 		if (!subscription.active) {
-			return json(
-				{
-					error: 'Создание ссылок на фрагменты доступно подписчикам.',
-					requiresSubscription: true
-				},
-				{ status: 403 }
+			return jsonError(
+				403,
+				'subscription_required',
+				'Создание ссылок на фрагменты доступно подписчикам.',
+				{ extra: { requiresSubscription: true } }
 			);
 		}
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return json({ error: 'Некорректный JSON' }, { status: 400 });
-	}
-	if (!body || typeof body !== 'object') {
-		return json({ error: 'Некорректный запрос' }, { status: 400 });
-	}
-
-	const payload = body as {
-		chapterId?: unknown;
-		versionId?: unknown;
-		startSeconds?: unknown;
-		endSeconds?: unknown;
-		note?: unknown;
-	};
+	const parsed = await parseJsonBody(request, clipBodySchema, 'Некорректный запрос');
+	if (!parsed.ok) return parsed.response;
+	const payload = parsed.data;
 
 	const chapterId = typeof payload.chapterId === 'string' ? payload.chapterId.trim() : '';
 	if (!chapterId || chapterId.length > 128) {
-		return json({ error: 'Не указана глава' }, { status: 400 });
+		return jsonError(400, 'invalid_chapter', 'Не указана глава');
 	}
 
 	const versionId = normalizeVersionId(
@@ -104,7 +103,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		.limit(1);
 
 	if (!chapter || (!isAdmin && (!chapter.published || !chapter.volumePublished))) {
-		return json({ error: 'Глава не найдена' }, { status: 404 });
+		return jsonError(404, 'chapter_not_found', 'Глава не найдена');
 	}
 
 	let trackDuration = chapter.durationSeconds;
@@ -120,14 +119,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			)
 			.limit(1);
 		if (!versionRow) {
-			return json({ error: 'Выбранная версия озвучки не найдена' }, { status: 404 });
+			return jsonError(404, 'version_not_found', 'Выбранная версия озвучки не найдена');
 		}
 		trackDuration = versionRow.durationSeconds;
 	}
 
 	const validated = validateClipRange(payload.startSeconds, payload.endSeconds, trackDuration);
 	if (!validated.ok) {
-		return json({ error: validated.error }, { status: 400 });
+		return jsonError(400, 'invalid_range', validated.error);
 	}
 
 	const note = normalizeClipNote(payload.note);
@@ -167,9 +166,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	if (!checkClipRateLimit(locals.user.id)) {
-		return json(
-			{ error: 'Слишком много созданных фрагментов. Попробуйте чуть позже.' },
-			{ status: 429 }
+		return jsonError(
+			429,
+			'rate_limited',
+			'Слишком много созданных фрагментов. Попробуйте чуть позже.'
 		);
 	}
 

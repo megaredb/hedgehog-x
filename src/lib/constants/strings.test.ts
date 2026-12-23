@@ -31,6 +31,9 @@ test('strings: contains valid translation namespaces and keys', () => {
 	assert.ok(strings.share.directLink);
 	assert.ok(strings.settings.title);
 	assert.ok(strings.settings.audioSection);
-	assert.equal(strings.support.cardQrAriaLabel, 'QR-код карты');
-	assert.equal(strings.support.tonQrAriaLabel, 'QR-код GRAM');
+	assert.equal(strings.support.copyCardLabel, 'Копировать номер карты');
+	assert.equal(
+		strings.support.tonOfflineMessage,
+		'Для подключения кошелька нужно подключение к интернету.'
+	);
 });

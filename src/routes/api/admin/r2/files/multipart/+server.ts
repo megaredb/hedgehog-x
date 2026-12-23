@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { createLogger } from '$lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { db } from '$lib/server/db';
@@ -18,7 +19,25 @@ import {
 	type MediaType
 } from '$lib/server/storage/r2';
 import { normalizeTags, registerMediaAsset } from '$lib/server/storage/media-catalog';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const multipartBodySchema = z.looseObject({
+	action: z.unknown().optional(),
+	type: z.unknown().optional(),
+	originalName: z.unknown().optional(),
+	totalSize: z.unknown().optional(),
+	headBase64: z.unknown().optional(),
+	folder: z.unknown().optional(),
+	uploadId: z.unknown().optional(),
+	key: z.unknown().optional(),
+	contentType: z.unknown().optional(),
+	bookId: z.unknown().optional(),
+	volumeId: z.unknown().optional(),
+	alt: z.unknown().optional(),
+	tags: z.unknown().optional(),
+	parts: z.unknown().optional()
+});
 
 const log = createLogger('AdminR2Multipart');
 
@@ -102,12 +121,7 @@ async function resolveMultipartParents(
 export const POST: RequestHandler = async ({ locals, request }) => {
 	requireAdmin(locals);
 
-	let body: Record<string, unknown>;
-	try {
-		body = (await request.json()) as Record<string, unknown>;
-	} catch {
-		throw error(400, 'Некорректный JSON');
-	}
+	const body = await requireJsonBody(request, multipartBodySchema);
 
 	const action = typeof body.action === 'string' ? body.action : '';
 

@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
 import { db } from '$lib/server/db';
 import { broadcastMessages } from '$lib/server/db/schema';
 import {
@@ -11,7 +12,10 @@ import {
 	validateChatBodyDetailed
 } from '$lib/server/broadcasts';
 import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const messageEditSchema = z.looseObject({ body: z.unknown().optional() });
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
 	const currentUser = locals.user;
@@ -54,8 +58,8 @@ export const PATCH: RequestHandler = async ({ params, locals, request, url }) =>
 	assertBroadcastChatWritable(state);
 	if (state.endedAt)
 		throw error(409, 'Сообщение можно редактировать только до завершения трансляции');
-	const payload = await request.json().catch(() => null);
-	const validation = validateChatBodyDetailed(payload?.body, url.hostname);
+	const payload = await requireJsonBody(request, messageEditSchema);
+	const validation = validateChatBodyDetailed(payload.body, url.hostname);
 	if (validation.error === 'empty') throw error(400, 'Введите сообщение');
 	if (validation.error === 'too_long')
 		throw error(400, 'Сообщение слишком длинное: максимум 500 символов');
