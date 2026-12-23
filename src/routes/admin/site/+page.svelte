@@ -50,6 +50,7 @@
 		Code,
 		CreditCard,
 		ExternalLink,
+		Eye,
 		Globe,
 		GripVertical,
 		Image as ImageIcon,
@@ -909,10 +910,10 @@
 				<div class="space-y-6">
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="flex items-center gap-2 text-base">
+							<h2 class="flex items-center gap-2 text-base leading-normal font-medium">
 								<Megaphone class="h-4 w-4 text-primary" />
 								{adminStrings.siteAdsModuleTitle}
-							</CardTitle>
+							</h2>
 							<CardDescription class="mt-1 text-xs">
 								{adminStrings.siteAdsModuleDesc}
 							</CardDescription>
@@ -951,7 +952,9 @@
 
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">{adminStrings.siteAdsBlocksTitle}</CardTitle>
+							<h2 class="text-base leading-normal font-medium">
+								{adminStrings.siteAdsBlocksTitle}
+							</h2>
 							<CardDescription class="mt-1 text-xs">
 								{adminStrings.siteAdsBlocksDesc}
 							</CardDescription>
@@ -977,8 +980,11 @@
 
 									<div class="grid gap-3 sm:grid-cols-3">
 										<div class="space-y-1">
-											<Label class="text-xs">{adminStrings.siteAdsProviderLabel}</Label>
+											<Label for="ad-provider-{placementId}" class="text-xs"
+												>{adminStrings.siteAdsProviderLabel}</Label
+											>
 											<select
+												id="ad-provider-{placementId}"
 												bind:value={slot.provider}
 												class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 											>
@@ -989,8 +995,11 @@
 											</select>
 										</div>
 										<div class="space-y-1">
-											<Label class="text-xs">{adminStrings.siteAdsBlockHeightLabel}</Label>
+											<Label for="ad-height-{placementId}" class="text-xs"
+												>{adminStrings.siteAdsBlockHeightLabel}</Label
+											>
 											<Input
+												id="ad-height-{placementId}"
 												type="number"
 												min={60}
 												max={420}
@@ -1000,8 +1009,11 @@
 										</div>
 										{#if slot.provider === 'yandex_rtb'}
 											<div class="space-y-1">
-												<Label class="text-xs">{adminStrings.siteAdsRtbBlockIdLabel}</Label>
+												<Label for="ad-yandex-{placementId}" class="text-xs"
+													>{adminStrings.siteAdsRtbBlockIdLabel}</Label
+												>
 												<Input
+													id="ad-yandex-{placementId}"
 													bind:value={slot.yandexBlockId}
 													placeholder="R-A-123456-1"
 													maxlength={64}
@@ -1010,8 +1022,11 @@
 											</div>
 										{:else if slot.provider === 'external_iframe'}
 											<div class="space-y-1">
-												<Label class="text-xs">{adminStrings.siteAdsIframeUrlLabel}</Label>
+												<Label for="ad-iframe-{placementId}" class="text-xs"
+													>{adminStrings.siteAdsIframeUrlLabel}</Label
+												>
 												<Input
+													id="ad-iframe-{placementId}"
 													bind:value={slot.iframeUrl}
 													placeholder="https://partner.example.com/banner"
 													maxlength={1024}
@@ -1037,9 +1052,9 @@
 					<Card class="border-border/60">
 						<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 							<div>
-								<CardTitle class="text-base"
-									>{adminStrings.siteAdsCustomBannersTitle} ({adSettings.banners.length})</CardTitle
-								>
+								<h2 class="text-base leading-normal font-medium">
+									{adminStrings.siteAdsCustomBannersTitle} ({adSettings.banners.length})
+								</h2>
 								<CardDescription class="mt-1 text-xs">
 									{adminStrings.siteAdsCustomBannersDesc}
 								</CardDescription>
@@ -1141,7 +1156,9 @@
 				<aside class="space-y-3 xl:sticky xl:top-4 xl:self-start">
 					<Card class="border-border/60">
 						<CardHeader class="pb-3">
-							<CardTitle class="text-base">{adminStrings.siteAdsBannerEditorTitle}</CardTitle>
+							<h2 class="text-base leading-normal font-medium">
+								{adminStrings.siteAdsBannerEditorTitle}
+							</h2>
 							<CardDescription class="mt-1 text-xs">
 								{adminStrings.siteAdsBannerEditorDesc}
 							</CardDescription>
@@ -1394,13 +1411,14 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">Доступ участников</p>
+							<p id="timecode-access-mode-label" class="text-sm font-semibold">Доступ участников</p>
 							<p class="text-xs text-muted-foreground">
 								«Все авторизованные» — кроме чёрного списка. «Белый список» — только выбранные
 								пользователи и админы.
 							</p>
 						</div>
 						<select
+							aria-labelledby="timecode-access-mode-label"
 							class="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
 							bind:value={timecodeSubmissionsAccessMode}
 						>
@@ -1487,12 +1505,15 @@
 						class="flex flex-col gap-3 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
 					>
 						<div>
-							<p class="text-sm font-semibold">{adminStrings.siteDonorsLimitLabel}</p>
+							<p id="donors-limit-label" class="text-sm font-semibold">
+								{adminStrings.siteDonorsLimitLabel}
+							</p>
 							<p class="text-xs text-muted-foreground">
 								{adminStrings.siteDonorsLimitDesc}
 							</p>
 						</div>
 						<Input
+							aria-labelledby="donors-limit-label"
 							type="number"
 							name="donorsLeaderboardLimit"
 							min="1"
@@ -1718,10 +1739,10 @@
 												<GripVertical class="h-4 w-4" />
 											</span>
 											<div>
-												<h3 class="flex items-center gap-1.5 text-sm font-semibold">
+												<h2 class="flex items-center gap-1.5 text-sm font-semibold">
 													<Code class="h-4 w-4 text-primary" />
 													{adminStrings.siteDevelopersTitle}
-												</h3>
+												</h2>
 												<p class="text-xs text-muted-foreground">
 													{adminStrings.siteDevelopersDesc}
 												</p>
@@ -1880,10 +1901,10 @@
 												<GripVertical class="h-4 w-4" />
 											</span>
 											<div>
-												<h3 class="flex items-center gap-1.5 text-sm font-semibold">
+												<h2 class="flex items-center gap-1.5 text-sm font-semibold">
 													<Heart class="h-4 w-4 text-primary" />
 													{adminStrings.siteCreditsTitle}
-												</h3>
+												</h2>
 												<p class="text-xs text-muted-foreground">{adminStrings.siteCreditsDesc}</p>
 											</div>
 										</div>
@@ -2015,7 +2036,9 @@
 							{:else if activePage === 'support'}
 								<div class="space-y-4">
 									<div class="rounded-2xl border bg-card p-4">
-										<div class="mb-4 flex items-start justify-between gap-3">
+										<div
+											class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+										>
 											<div class="flex min-w-0 items-start gap-2">
 												<span
 													class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-orange-500"
@@ -2027,7 +2050,9 @@
 													<p class="text-xs text-muted-foreground">{adminStrings.siteBoostyDesc}</p>
 												</div>
 											</div>
-											<div class="flex shrink-0 flex-wrap items-center justify-end gap-3">
+											<div
+												class="flex flex-col items-start gap-2 sm:shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-x-4"
+											>
 												<label class="flex items-center gap-2 text-xs text-muted-foreground">
 													{adminStrings.siteShowLabel}
 													<Switch
@@ -2047,22 +2072,8 @@
 										<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
 											<div>
 												<div
-													class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_55%_75%,#ffd18c_0%,transparent_46%),radial-gradient(ellipse_at_15%_10%,#ff9d4c,transparent_55%),linear-gradient(135deg,#f15f2c,#ff8240_62%,#e94a20)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
-													role="button"
-													tabindex="0"
-													onclick={(event) => {
-														if (!(event.target as HTMLElement).closest('input, textarea'))
-															openBoostyPreview();
-													}}
-													onkeydown={(event) => {
-														if (event.target !== event.currentTarget) return;
-														if (event.key === 'Enter' || event.key === ' ') {
-															event.preventDefault();
-															openBoostyPreview();
-														}
-													}}
+													class="relative aspect-[1.586/1] w-full max-w-[20rem] overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_55%_75%,#ffd18c_0%,transparent_46%),radial-gradient(ellipse_at_15%_10%,#ff9d4c,transparent_55%),linear-gradient(135deg,#f15f2c,#ff8240_62%,#e94a20)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] sm:p-5"
 												>
-													<span class="sr-only">{adminStrings.siteOpenBoostyPreviewAria}</span>
 													<div
 														class="pointer-events-none absolute inset-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:48px_48px] opacity-20"
 													></div>
@@ -2109,9 +2120,22 @@
 														></textarea>
 													</div>
 												</div>
-												<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
-													{adminStrings.siteBoostyCardEditHint}
-												</p>
+												<div class="mt-2 flex max-w-[20rem] flex-col items-center gap-2">
+													<p class="text-center text-[11px] text-muted-foreground">
+														{adminStrings.siteBoostyCardEditHint}
+													</p>
+													<Button
+														type="button"
+														variant="outline"
+														size="sm"
+														class="gap-1.5"
+														onclick={openBoostyPreview}
+													>
+														<Eye class="h-3.5 w-3.5" />
+														{adminStrings.previewBtn}
+														<span class="sr-only"> Boosty</span>
+													</Button>
+												</div>
 											</div>
 											<div class="space-y-3">
 												<div class="space-y-1.5">
@@ -2154,9 +2178,9 @@
 													type="button"
 													class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 													onclick={openTelegramPreview}
-													aria-label={adminStrings.siteOpenTgPreviewAria}
 												>
 													<TelegramWalletCard />
+													<span class="sr-only">{adminStrings.siteOpenTgPreviewAria}</span>
 												</button>
 												<p class="mt-2 max-w-[20rem] text-center text-[11px] text-muted-foreground">
 													{adminStrings.siteClickCardPreviewHint}
@@ -2256,9 +2280,9 @@
 															type="button"
 															class="block w-full max-w-[20rem] text-left transition hover:brightness-105"
 															onclick={() => openCryptoPreview(wallet)}
-															aria-label={adminStrings.siteOpenWalletPreviewAria}
 														>
 															<CryptoWalletCard {wallet} />
+															<span class="sr-only">{adminStrings.siteOpenWalletPreviewAria}</span>
 														</button>
 													</div>
 													<div class="space-y-3">
@@ -2423,20 +2447,8 @@
 												<div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
 													<div>
 														<div
-															class="relative aspect-[1.586/1] w-full max-w-[20rem] cursor-pointer overflow-hidden rounded-2xl p-5 text-white shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+															class="relative aspect-[1.586/1] w-full max-w-[20rem] overflow-hidden rounded-2xl p-5 text-white shadow-lg"
 															style={`background: linear-gradient(135deg, ${card.colorFrom || '#0f172a'}, ${card.colorMid || card.colorTo || '#1e3a8a'} 55%, ${card.colorTo || '#312e81'})`}
-															role="button"
-															tabindex="0"
-															onclick={(event) => {
-																if ((event.target as HTMLElement).tagName !== 'INPUT')
-																	openBankPreview(card);
-															}}
-															onkeydown={(event) => {
-																if (event.key === 'Enter' || event.key === ' ') {
-																	event.preventDefault();
-																	openBankPreview(card);
-																}
-															}}
 														>
 															<div class="relative flex items-start justify-between gap-3">
 																<input
@@ -2469,6 +2481,19 @@
 																	class="mt-1 w-full bg-transparent font-mono text-lg tracking-[0.12em] text-white outline-none placeholder:text-white/35 sm:text-xl"
 																/>
 															</div>
+														</div>
+														<div class="mt-2 flex max-w-[20rem] justify-center">
+															<Button
+																type="button"
+																variant="outline"
+																size="sm"
+																class="gap-1.5"
+																onclick={() => openBankPreview(card)}
+															>
+																<Eye class="h-3.5 w-3.5" />
+																{adminStrings.previewBtn}
+																<span class="sr-only"> {adminStrings.siteBankCardTitle}</span>
+															</Button>
 														</div>
 													</div>
 													<div class="space-y-3">
@@ -2552,9 +2577,9 @@
 								<div class="space-y-3">
 									<div class="flex flex-wrap items-end justify-between gap-3">
 										<div>
-											<h3 class="text-xl font-bold tracking-tight">
+											<h2 class="text-xl font-bold tracking-tight">
 												{adminStrings.siteChannelsTitle}
-											</h3>
+											</h2>
 											<p class="mt-1 text-xs text-muted-foreground">
 												{adminStrings.siteChannelsDesc}
 											</p>
@@ -2656,9 +2681,9 @@
 								<div class="rounded-2xl border border-border/60 bg-muted/20 p-6">
 									<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
 										<div>
-											<h3 class="text-xl font-bold tracking-tight">
+											<h2 class="text-xl font-bold tracking-tight">
 												{adminStrings.siteWhySubscribeTitle}
-											</h3>
+											</h2>
 											<p class="mt-1 text-xs text-muted-foreground">
 												{adminStrings.siteWhySubscribeDesc}
 											</p>
@@ -2788,10 +2813,10 @@
 											<GripVertical class="h-4 w-4" />
 										</span>
 										<div>
-											<h3 class="flex items-center gap-1.5 text-sm font-semibold">
+											<h2 class="flex items-center gap-1.5 text-sm font-semibold">
 												<Languages class="h-4 w-4 text-primary" />
 												{adminStrings.siteTranslatorsTitle}
-											</h3>
+											</h2>
 											<p class="text-xs text-muted-foreground">
 												{adminStrings.siteTranslatorsDesc}
 											</p>

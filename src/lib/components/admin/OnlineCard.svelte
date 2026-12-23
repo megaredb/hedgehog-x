@@ -75,27 +75,33 @@
 					<p class="text-[11px] text-muted-foreground">{adminStrings.onlineCardHint}</p>
 				</div>
 			</div>
-			<dl class="grid grid-cols-3 gap-4 sm:gap-8">
+			<dl
+				class="grid w-full grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2 sm:w-auto sm:grid-cols-3 sm:gap-8"
+			>
 				<div class="min-w-0">
-					<dt class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+					<dt class="flex min-w-0 items-center gap-1 text-[10px] font-medium text-muted-foreground">
 						<Users class="h-3 w-3 shrink-0" />
-						{adminStrings.onlineTotalLabel}
+						<span class="min-w-0 leading-tight break-words">{adminStrings.onlineTotalLabel}</span>
 					</dt>
 					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">{summary.total}</dd>
 				</div>
 				<div class="min-w-0">
-					<dt class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+					<dt class="flex min-w-0 items-center gap-1 text-[10px] font-medium text-muted-foreground">
 						<UserCheck class="h-3 w-3 shrink-0" />
-						{adminStrings.onlineRegisteredLabel}
+						<span class="min-w-0 leading-tight break-words"
+							>{adminStrings.onlineRegisteredLabel}</span
+						>
 					</dt>
 					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">
 						{summary.registered}
 					</dd>
 				</div>
 				<div class="min-w-0">
-					<dt class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+					<dt class="flex min-w-0 items-center gap-1 text-[10px] font-medium text-muted-foreground">
 						<Headphones class="h-3 w-3 shrink-0" />
-						{adminStrings.onlineListeningLabel}
+						<span class="min-w-0 leading-tight break-words"
+							>{adminStrings.onlineListeningLabel}</span
+						>
 					</dt>
 					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">
 						{summary.listening}

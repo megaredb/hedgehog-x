@@ -150,7 +150,8 @@
 				scrollToIndex(currentIndex);
 			}}
 			class="showcase-scroll-indicator pointer-events-auto absolute top-4 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:top-16"
-			title="Previous"
+			title={strings.home.prevBookAria}
+			aria-label={strings.home.prevBookAria}
 		>
 			<ChevronUp class="h-8 w-8" />
 		</button>
@@ -174,7 +175,8 @@
 				scrollToIndex(currentIndex);
 			}}
 			class="showcase-scroll-indicator pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:bottom-8"
-			title="Next"
+			title={strings.home.nextBookAria}
+			aria-label={strings.home.nextBookAria}
 		>
 			<ChevronDown class="h-8 w-8" />
 		</button>

@@ -10,7 +10,7 @@
 {#if toast}
 	<div
 		class={cn(
-			'fixed right-4 bottom-4 z-[80] flex max-w-sm items-start gap-2 rounded-xl border bg-background p-3 text-sm shadow-lg',
+			'fixed right-4 bottom-4 z-[160] flex max-w-sm items-start gap-2 rounded-xl border bg-background p-3 text-sm shadow-lg',
 			toast.kind === 'error'
 				? 'border-destructive/30 text-destructive'
 				: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400'

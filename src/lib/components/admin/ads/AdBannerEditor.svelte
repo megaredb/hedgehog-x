@@ -15,6 +15,12 @@
 
 	const COLORS = ['', '#10b981', '#f59e0b', '#6366f1', '#0ea5e9', '#f43f5e'];
 
+	const selectedColorLabel = $derived(
+		banner.accentColor
+			? adminStrings.adBannerAccentColorPrefix + banner.accentColor
+			: adminStrings.adBannerNoAccent
+	);
+
 	function editableText(node: HTMLElement, value: string) {
 		node.textContent = value;
 		return {
@@ -191,27 +197,41 @@
 				</span>
 			</div>
 
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 				<span class="text-[11px] text-muted-foreground">{adminStrings.adBannerBackgroundLabel}</span
 				>
-				{#each COLORS as color (color)}
-					<button
-						type="button"
-						class="h-5 w-5 rounded-full border transition {banner.accentColor === color
-							? 'ring-2 ring-primary ring-offset-1 ring-offset-card'
-							: 'border-border'}"
-						style={color
-							? `background: ${color}; border-color: ${color};`
-							: 'background: transparent;'}
-						aria-label={color
-							? adminStrings.adBannerAccentColorPrefix + color
-							: adminStrings.adBannerNoAccent}
-						onclick={(event) => {
-							banner.accentColor = color;
-							notifyAutosave(event.currentTarget);
-						}}
-					></button>
-				{/each}
+				<div class="flex flex-wrap items-center gap-1">
+					{#each COLORS as color (color)}
+						{@const isSelected = banner.accentColor === color}
+						<button
+							type="button"
+							class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							aria-label={color
+								? adminStrings.adBannerAccentColorPrefix + color
+								: adminStrings.adBannerNoAccent}
+							aria-pressed={isSelected}
+							title={color
+								? adminStrings.adBannerAccentColorPrefix + color
+								: adminStrings.adBannerNoAccent}
+							onclick={(event) => {
+								banner.accentColor = color;
+								notifyAutosave(event.currentTarget);
+							}}
+						>
+							<span
+								class="h-5 w-5 rounded-full border transition {isSelected
+									? 'ring-2 ring-primary ring-offset-2 ring-offset-card'
+									: 'border-border'}"
+								style={color
+									? `background: ${color}; border-color: ${color};`
+									: 'background: transparent;'}
+							></span>
+						</button>
+					{/each}
+				</div>
+				<span class="text-[11px] font-medium text-foreground" aria-live="polite"
+					>{selectedColorLabel}</span
+				>
 			</div>
 		</div>
 	</div>

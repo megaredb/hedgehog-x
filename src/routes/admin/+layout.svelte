@@ -144,7 +144,9 @@
 	{:else}
 		<!-- Admin Header -->
 		<header class="border-b border-border/40 bg-background/95">
-			<div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+			<div
+				class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1.5 sm:px-6 sm:py-2"
+			>
 				<div class="flex min-w-0 items-center gap-2">
 					<span class="truncate text-sm font-bold tracking-tight sm:text-base">Hedgehog Admin</span>
 					{#if data.r2Configured}
@@ -172,7 +174,7 @@
 		<div
 			class="border-b border-border/40 bg-background/95 backdrop-blur-md lg:sticky lg:top-0 lg:z-30"
 		>
-			<div class="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-1.5 sm:px-6">
+			<div class="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-1 sm:px-6 sm:py-1.5">
 				<div class="relative min-w-0 flex-1">
 					<nav
 						bind:this={navEl}
@@ -219,7 +221,7 @@
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger
 							class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
-							aria-label={adminStrings.allSectionsAria}
+							aria-label={`${adminStrings.moreBtn}: ${adminStrings.allSectionsAria}`}
 						>
 							<span>{adminStrings.moreBtn}</span>
 							<ChevronDown class="h-3.5 w-3.5" />
@@ -243,9 +245,9 @@
 		</div>
 
 		<!-- Admin Content -->
-		<main class="mx-auto max-w-7xl p-4 sm:p-6">
+		<div class="mx-auto max-w-7xl p-4 sm:p-6">
 			{@render children()}
-		</main>
+		</div>
 	{/if}
 	<AdminToastHost />
 </div>

@@ -245,6 +245,10 @@
 	/>
 	<div class="pointer-events-none absolute inset-0 bg-black/35"></div>
 
+	{#if data.isAuthenticated && (data.canWatch || vm.offlineReplayActive)}
+		<h1 class="sr-only">{broadcast.title}</h1>
+	{/if}
+
 	{#if forcedImage}
 		<div
 			class="absolute bottom-3 left-3 z-50 w-44 overflow-hidden rounded-xl border border-white/25 bg-black/70 shadow-2xl backdrop-blur-md"
@@ -308,7 +312,7 @@
 			onToggleExpanded={toggleExpanded}
 		/>
 		<div
-			class="relative z-10 flex h-full min-h-0 flex-col gap-2 p-2 pt-14 sm:gap-3 sm:p-3 lg:flex-row lg:pr-3 landscape:flex-row landscape:pt-2"
+			class="relative z-10 flex h-full min-h-0 flex-col gap-2 p-2 pt-16 sm:gap-3 sm:p-3 sm:pt-16 lg:flex-row lg:pt-3 lg:pr-3 landscape:flex-row landscape:pt-2"
 		>
 			<BroadcastStage
 				{previewImage}

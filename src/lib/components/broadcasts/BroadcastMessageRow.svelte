@@ -321,11 +321,17 @@
 	});
 </script>
 
+<!--
+	Pointer-only selection shortcut. Keyboard/AT users toggle the real checkbox
+	button inside the row; a button role here would nest that button inside
+	another interactive element (axe: nested-interactive).
+-->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	id={'broadcast-message-' + message.id}
 	data-message-id={message.id}
-	role={selectionMode ? 'button' : 'article'}
-	aria-pressed={selectionMode ? selected : undefined}
+	role="article"
 	oncontextmenu={handleContextMenu}
 	onclick={handleMessageClick}
 	in:fly={{ y: 8, duration: 180 }}

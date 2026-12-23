@@ -28,6 +28,35 @@ test.describe('UI regressions из объединённого ревью', () =>
 			);
 			expect(overflow).toBeLessThanOrEqual(0);
 		});
+
+		test('/broadcasts сообщает выбранную область и переключает её', async ({ page }) => {
+			await page.goto('/broadcasts', { waitUntil: 'domcontentloaded' });
+			const group = page.getByRole('group', { name: 'Область трансляций' });
+			await expect(group).toBeVisible({ timeout: 15000 });
+			const all = group.getByRole('button', { name: /^Все/ });
+			const official = group.getByRole('button', { name: /^Официальные/ });
+			await expect(all).toHaveAttribute('aria-pressed', 'true');
+			await expect(official).toHaveAttribute('aria-pressed', 'false');
+			await official.click();
+			await expect(official).toHaveAttribute('aria-pressed', 'true');
+			await expect(all).toHaveAttribute('aria-pressed', 'false');
+			await expect(page).toHaveURL(/[?&]scope=official(?:&|$)/);
+		});
+
+		test('/books/overlord: Сетка/Список >=44px и сообщают состояние', async ({ page }) => {
+			await page.goto('/books/overlord', { waitUntil: 'domcontentloaded' });
+			const grid = page.getByRole('button', { name: 'Сетка', exact: true });
+			const list = page.getByRole('button', { name: 'Список', exact: true });
+			await expect(grid).toBeVisible({ timeout: 15000 });
+			await expect(grid).toHaveAttribute('aria-pressed', 'true');
+			await expect(list).toHaveAttribute('aria-pressed', 'false');
+			const box = await grid.boundingBox();
+			expect(box?.width).toBeGreaterThanOrEqual(44);
+			expect(box?.height).toBeGreaterThanOrEqual(44);
+			await list.click();
+			await expect(list).toHaveAttribute('aria-pressed', 'true');
+			await expect(grid).toHaveAttribute('aria-pressed', 'false');
+		});
 	});
 
 	test('прерванная загрузка после reload перестаёт блокировать очередь', async ({ page }) => {

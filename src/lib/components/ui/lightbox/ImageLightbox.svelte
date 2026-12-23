@@ -65,12 +65,30 @@
 	let dialogEl = $state<HTMLDivElement | null>(null);
 	let stageEl = $state<HTMLDivElement | null>(null);
 	let previousFocus: HTMLElement | null = null;
+	let wasOpen = false;
 
+	// Single owner of focus: remember the opener while the lightbox is open and
+	// restore it on every close path (close(), Escape, parent setting open=false,
+	// or unmount), not only when close() is called from inside.
 	$effect(() => {
-		if (open) {
-			previousFocus = document.activeElement as HTMLElement | null;
-			queueMicrotask(() => dialogEl?.focus());
+		if (typeof document === 'undefined') return;
+		if (!open) {
+			resetZoom();
+			return;
 		}
+		wasOpen = true;
+		previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		queueMicrotask(() => {
+			if (wasOpen) dialogEl?.focus();
+		});
+		return () => {
+			wasOpen = false;
+			const target = previousFocus;
+			previousFocus = null;
+			queueMicrotask(() => {
+				if (!wasOpen && target?.isConnected) target.focus();
+			});
+		};
 	});
 
 	function resetZoom() {
@@ -81,8 +99,6 @@
 
 	function close() {
 		open = false;
-		resetZoom();
-		queueMicrotask(() => previousFocus?.focus());
 	}
 
 	/** Zooms toward a viewport coordinate (clientX, clientY), keeping that image pixel under the pointer. */
@@ -250,6 +266,7 @@
 			bind:this={dialogEl}
 			role="dialog"
 			aria-modal="true"
+			aria-label={caption || alt || strings.ui.imageViewerAria}
 			tabindex="-1"
 			class="fixed inset-0 z-[100] touch-none overscroll-contain bg-black/92 backdrop-blur-md select-none"
 			transition:fade={{ duration: 200 }}

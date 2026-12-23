@@ -84,7 +84,9 @@ export const strings = {
 		metaDescription: `Аудиокниги ${APP_NAME}: «Повелитель», «Реинкарнация безработного» и другие книги.`,
 		emptyTitle: 'Скоро здесь появятся книги',
 		emptyDescription: 'Добавьте книги и видеофон в панели управления контентом.',
-		goToCatalog: 'Перейти в каталог'
+		goToCatalog: 'Перейти в каталог',
+		prevBookAria: 'Предыдущая книга',
+		nextBookAria: 'Следующая книга'
 	},
 	books: {
 		catalogTitle: 'Каталог',
@@ -327,6 +329,9 @@ export const strings = {
 		badgeChapterUpper: 'ГЛАВА',
 		illustrationTitle: 'Иллюстрация',
 		momentFallback: 'Момент',
+		openPlayerAria: 'Открыть плеер',
+		seekAria: 'Позиция воспроизведения',
+		seekValueText: (current: string, total: string) => `${current} из ${total}`,
 		collapsePlayerAria: 'Свернуть плеер',
 		speedAria: (pct: number) => `Скорость ${pct}%`,
 		speedLabel: 'Скорость',
@@ -612,7 +617,8 @@ export const strings = {
 		clearHistory: 'Очистить историю',
 		clearConfirmTitle: 'Очистить историю?',
 		clearConfirmDescription: 'Вы уверены, что хотите очистить всю локальную историю прослушиваний?',
-		yesterday: 'Вчера'
+		yesterday: 'Вчера',
+		progressAria: (title: string) => `Прогресс прослушивания: ${title}`
 	},
 	volume: {
 		chaptersTab: 'Главы',
@@ -1064,6 +1070,7 @@ export const strings = {
 		scopeOfficial: 'Официальные',
 		scopeCommunity: 'Сообщество',
 		scopeMine: 'Мои',
+		scopeGroupAria: 'Область трансляций',
 		liveSectionTitle: 'Сейчас в эфире',
 		openAction: 'Открыть',
 		scheduledSectionTitle: 'Запланированные',

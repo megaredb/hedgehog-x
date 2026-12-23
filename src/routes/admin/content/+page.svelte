@@ -1502,65 +1502,56 @@
 								draggedBookId === book.id && 'opacity-50'
 							)}
 						>
-							<button
-								type="button"
-								class="flex w-full items-start gap-2.5 text-left"
-								onclick={() => selectBook(book.id)}
-							>
-								<div
-									class="h-16 w-11 shrink-0 overflow-hidden rounded border border-border/40 bg-muted"
-								>
-									{#if book.coverUrl}
-										<span
-											role="button"
-											tabindex="0"
-											title={adminStrings.contentOpenCoverTitle}
-											class="block h-full w-full cursor-zoom-in"
-											onclick={(event) => {
-												event.stopPropagation();
-												openMedia(book.coverUrl, book.title);
-											}}
-											onkeydown={(event) => {
-												if (event.key === 'Enter' || event.key === ' ') {
-													event.preventDefault();
-													event.stopPropagation();
-													openMedia(book.coverUrl, book.title);
-												}
-											}}
-										>
-											<BlurhashImage
-												src={book.coverUrl}
-												alt={book.title}
-												class="h-full w-full object-cover"
-												blurhash={book.blurhash}
-											/>
-										</span>
-									{:else}
-										<div class="flex h-full w-full items-center justify-center">
-											<BookOpen class="h-4 w-4 text-muted-foreground" />
-										</div>
-									{/if}
-								</div>
-								<div class="min-w-0 flex-1">
-									<span class="line-clamp-2 text-sm leading-tight font-semibold">{book.title}</span>
-									<p class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
-										{book.id}
-									</p>
-									<div class="mt-1 flex flex-wrap gap-1">
-										<Badge variant={statusVariant(book.status)} class="text-[10px]">
-											{statusLabel(book.status)}
-										</Badge>
-										<Badge variant="outline" class="text-[10px]"
-											>{adminStrings.contentVolumesCountPrefix}{book.volumeCount}</Badge
-										>
-										{#if book.homeVideoUrl || book.homeImageUrl}
-											<Badge variant="secondary" class="text-[10px]"
-												>{adminStrings.contentHomeBadge}</Badge
-											>
-										{/if}
+							<div class="flex w-full items-start gap-2.5">
+								{#if book.coverUrl}
+									<button
+										type="button"
+										title={adminStrings.contentOpenCoverTitle}
+										class="block h-16 w-11 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
+										onclick={() => openMedia(book.coverUrl, book.title)}
+									>
+										<BlurhashImage
+											src={book.coverUrl}
+											alt={book.title}
+											class="h-full w-full object-cover"
+											blurhash={book.blurhash}
+										/>
+									</button>
+								{:else}
+									<div
+										class="flex h-16 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
+									>
+										<BookOpen class="h-4 w-4 text-muted-foreground" />
 									</div>
-								</div>
-							</button>
+								{/if}
+								<button
+									type="button"
+									class="min-w-0 flex-1 text-left"
+									onclick={() => selectBook(book.id)}
+								>
+									<div class="min-w-0 flex-1">
+										<span class="line-clamp-2 text-sm leading-tight font-semibold"
+											>{book.title}</span
+										>
+										<p class="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+											{book.id}
+										</p>
+										<div class="mt-1 flex flex-wrap gap-1">
+											<Badge variant={statusVariant(book.status)} class="text-[10px]">
+												{statusLabel(book.status)}
+											</Badge>
+											<Badge variant="outline" class="text-[10px]"
+												>{adminStrings.contentVolumesCountPrefix}{book.volumeCount}</Badge
+											>
+											{#if book.homeVideoUrl || book.homeImageUrl}
+												<Badge variant="secondary" class="text-[10px]"
+													>{adminStrings.contentHomeBadge}</Badge
+												>
+											{/if}
+										</div>
+									</div>
+								</button>
+							</div>
 							<div class="mt-2 flex items-center justify-between border-t border-border/40 pt-1">
 								<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
 									<GripVertical class="h-3 w-3" />
@@ -1603,14 +1594,16 @@
 							</div>
 						</div>
 					{/each}
-					<button
-						type="button"
-						class="flex w-35 shrink-0 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
-						onclick={() => (bookDialog = { book: null })}
-					>
-						<Plus class="h-4 w-4" />
-						{adminStrings.bookNewTitle}
-					</button>
+					<div role="listitem" class="flex shrink-0">
+						<button
+							type="button"
+							class="flex w-35 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/70 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+							onclick={() => (bookDialog = { book: null })}
+						>
+							<Plus class="h-4 w-4" />
+							{adminStrings.bookNewTitle}
+						</button>
+					</div>
 				</div>
 			</section>
 
@@ -1685,8 +1678,7 @@
 						>
 							{#each sortedVolumes as volume (volume.id)}
 								{@const selected = selectedVolume?.id === volume.id}
-								<button
-									type="button"
+								<div
 									data-volume-id={volume.id}
 									class={cn(
 										'flex w-55 shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
@@ -1694,42 +1686,28 @@
 											? 'border-primary bg-primary/5 ring-1 ring-primary/25'
 											: 'border-border/50 bg-card hover:border-primary/30'
 									)}
-									onclick={() => selectVolume(volume.id)}
 								>
-									<div
-										class="h-14 w-10 shrink-0 overflow-hidden rounded border border-border/40 bg-muted"
-									>
-										{#if volume.coverUrl}
-											<span
-												role="button"
-												tabindex="0"
-												title={adminStrings.contentOpenCoverTitle}
-												class="block h-full w-full cursor-zoom-in"
-												onclick={(event) => {
-													event.stopPropagation();
-													openMedia(volume.coverUrl, volume.title);
-												}}
-												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') {
-														event.preventDefault();
-														event.stopPropagation();
-														openMedia(volume.coverUrl, volume.title);
-													}
-												}}
-											>
-												<BlurhashImage
-													src={volume.coverUrl}
-													alt={volume.title}
-													class="h-full w-full object-cover"
-													blurhash={volume.blurhash}
-												/>
-											</span>
-										{:else}
-											<div class="flex h-full w-full items-center justify-center">
-												<Layers class="h-4 w-4 text-muted-foreground" />
-											</div>
-										{/if}
-									</div>
+									{#if volume.coverUrl}
+										<button
+											type="button"
+											title={adminStrings.contentOpenCoverTitle}
+											class="block h-14 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
+											onclick={() => openMedia(volume.coverUrl, volume.title)}
+										>
+											<BlurhashImage
+												src={volume.coverUrl}
+												alt={volume.title}
+												class="h-full w-full object-cover"
+												blurhash={volume.blurhash}
+											/>
+										</button>
+									{:else}
+										<div
+											class="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
+										>
+											<Layers class="h-4 w-4 text-muted-foreground" />
+										</div>
+									{/if}
 									<div class="min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
@@ -1739,21 +1717,36 @@
 												{statusLabel(volume.status)}
 											</Badge>
 										</div>
-										<a
-											href={selectedBook
-												? resolve(`/books/${selectedBook.id}/${volume.id}` as '/')
-												: undefined}
-											target="_blank"
-											rel="noreferrer"
-											title={adminStrings.contentOpenVolumeOnSiteTitle}
-											class="mt-0.5 block w-fit max-w-full truncate text-xs font-semibold hover:underline"
-											onclick={(event) => event.stopPropagation()}>{volume.title}</a
-										>
+										<div class="mt-0.5 flex min-w-0 items-center gap-0.5">
+											<button
+												type="button"
+												class="block min-w-0 truncate text-left text-xs font-semibold hover:underline"
+												onclick={() => selectVolume(volume.id)}
+											>
+												{volume.title}
+											</button>
+											{#if selectedBook}
+												<Button
+													href={resolve(`/books/${selectedBook.id}/${volume.id}` as '/')}
+													target="_blank"
+													rel="noreferrer"
+													variant="ghost"
+													size="icon-xs"
+													class="shrink-0 text-muted-foreground"
+													title={adminStrings.contentOpenVolumeOnSiteTitle}
+													aria-label={adminStrings.contentOpenVolumeOnSiteTitle +
+														': ' +
+														volume.title}
+												>
+													<ExternalLink class="h-3 w-3" />
+												</Button>
+											{/if}
+										</div>
 										<p class="mt-1 text-[10px] text-muted-foreground">
 											{volume.chapterCount}{adminStrings.contentChapterShortSuffix} · {volume.illustrationCount}{adminStrings.contentIllShortSuffix}
 										</p>
 									</div>
-								</button>
+								</div>
 							{/each}
 						</div>
 					{/if}
@@ -2003,7 +1996,7 @@
 										</Button>
 									</div>
 								{:else}
-									<Table>
+									<Table class="table-fixed">
 										<TableHeader>
 											<TableRow>
 												<TableHead class="w-14">{adminStrings.contentColNumber}</TableHead>
@@ -2017,7 +2010,7 @@
 												<TableHead class="hidden w-24 sm:table-cell"
 													>{adminStrings.contentColVersions}</TableHead
 												>
-												<TableHead class="w-28 text-right"
+												<TableHead class="w-38 text-right sm:w-30"
 													>{adminStrings.contentColActions}</TableHead
 												>
 											</TableRow>
@@ -2027,30 +2020,40 @@
 												{@const chapterTracks = tracksByChapter[chapter.id] ?? []}
 												<TableRow>
 													<TableCell class="font-mono text-xs">{chapter.chapterNumber}</TableCell>
-													<TableCell>
-														<button
-															type="button"
-															class="block max-w-80 text-left"
-															onclick={() => (chapterDialogId = chapter.id)}
-														>
-															<a
-																href={selectedBook && selectedVolume
-																	? resolve(
+													<TableCell class="min-w-0">
+														<div class="flex max-w-80 min-w-0 flex-col">
+															<button
+																type="button"
+																class="block w-full truncate text-left text-sm font-medium hover:underline"
+																onclick={() => (chapterDialogId = chapter.id)}
+															>
+																{chapter.title}
+															</button>
+															<div class="flex max-w-full min-w-0 items-center gap-1">
+																<span
+																	title={chapter.id}
+																	class="min-w-0 truncate font-mono text-[10px] text-muted-foreground"
+																>
+																	{chapter.id}
+																</span>
+																{#if selectedBook && selectedVolume}
+																	<Button
+																		href={resolve(
 																			`/books/${selectedBook.id}/${selectedVolume.id}?chapter=${chapter.id}` as '/'
-																		)
-																	: undefined}
-																target="_blank"
-																rel="noreferrer"
-																title={adminStrings.contentOpenChapterOnSiteTitle}
-																class="block truncate text-sm font-medium hover:underline"
-																onclick={(event) => event.stopPropagation()}>{chapter.title}</a
-															>
-															<span
-																class="block truncate font-mono text-[10px] text-muted-foreground"
-															>
-																{chapter.id}
-															</span>
-														</button>
+																		)}
+																		target="_blank"
+																		rel="noreferrer"
+																		variant="ghost"
+																		size="icon-xs"
+																		class="shrink-0 text-muted-foreground"
+																		title={adminStrings.contentOpenChapterOnSiteTitle}
+																		aria-label={`${adminStrings.contentOpenChapterOnSiteTitle}: ${chapter.title}`}
+																	>
+																		<ExternalLink class="h-3 w-3" />
+																	</Button>
+																{/if}
+															</div>
+														</div>
 													</TableCell>
 													<TableCell class="hidden font-mono text-xs sm:table-cell">
 														{formatDuration(chapter.durationSeconds)}

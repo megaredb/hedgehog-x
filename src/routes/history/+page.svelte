@@ -450,7 +450,15 @@
 										</div>
 
 										<div class="w-full space-y-1 pt-0.5">
-											<Progress value={progressPct} class="h-1.5 w-full" />
+											<Progress
+												value={progressPct}
+												aria-label={strings.history.progressAria(
+													item.broadcastTitle ??
+														item.chapter?.title ??
+														strings.player.chapterFallback
+												)}
+												class="h-1.5 w-full"
+											/>
 											<div class="text-xxs flex w-full justify-between text-muted-foreground">
 												<span>{formatDuration(item.endPositionSeconds)}</span>
 												<span>{formatDuration(duration)}</span>

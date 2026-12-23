@@ -211,20 +211,24 @@
 			<div class="flex items-center gap-1 rounded-lg border border-border/50 bg-muted/50 p-1">
 				<button
 					type="button"
-					class="rounded-md p-2 transition-colors {viewMode === 'grid'
+					class="flex h-11 w-11 items-center justify-center rounded-md transition-colors {viewMode ===
+					'grid'
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'grid')}
+					aria-pressed={viewMode === 'grid'}
 					aria-label={strings.books.viewGridAria}
 				>
 					<LayoutGrid class="h-5 w-5" />
 				</button>
 				<button
 					type="button"
-					class="rounded-md p-2 transition-colors {viewMode === 'list'
+					class="flex h-11 w-11 items-center justify-center rounded-md transition-colors {viewMode ===
+					'list'
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 					onclick={() => (viewMode = 'list')}
+					aria-pressed={viewMode === 'list'}
 					aria-label={strings.books.viewListAria}
 				>
 					<ListIcon class="h-5 w-5" />

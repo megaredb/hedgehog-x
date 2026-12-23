@@ -109,44 +109,46 @@
 		{/if}
 	</header>
 
-	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-		<Card>
-			<CardHeader class="pb-1">
-				<CardDescription>{adminStrings.openErrorsCard}</CardDescription>
-				<CardTitle class="text-2xl">{data.counts.open}</CardTitle>
+	<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+		<Card size="sm">
+			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
+				<CardDescription class="text-xs sm:text-sm">{adminStrings.openErrorsCard}</CardDescription>
+				<CardTitle class="text-xl sm:text-2xl">{data.counts.open}</CardTitle>
 			</CardHeader>
 		</Card>
-		<Card>
-			<CardHeader class="pb-1">
-				<CardDescription>{adminStrings.serverOpenCard}</CardDescription>
-				<CardTitle class="flex items-center gap-2 text-2xl">
+		<Card size="sm">
+			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
+				<CardDescription class="text-xs sm:text-sm">{adminStrings.serverOpenCard}</CardDescription>
+				<CardTitle class="flex items-center gap-2 text-xl sm:text-2xl">
 					<Server class="h-4 w-4 text-primary" />
 					{data.counts.serverOpen}
 				</CardTitle>
 			</CardHeader>
 		</Card>
-		<Card>
-			<CardHeader class="pb-1">
-				<CardDescription>{adminStrings.clientOpenCard}</CardDescription>
-				<CardTitle class="flex items-center gap-2 text-2xl">
+		<Card size="sm">
+			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
+				<CardDescription class="text-xs sm:text-sm">{adminStrings.clientOpenCard}</CardDescription>
+				<CardTitle class="flex items-center gap-2 text-xl sm:text-2xl">
 					<Smartphone class="h-4 w-4 text-amber-500" />
 					{data.counts.clientOpen}
 				</CardTitle>
 			</CardHeader>
 		</Card>
-		<Card>
-			<CardHeader class="pb-1">
-				<CardDescription>{adminStrings.mediaOpenCard}</CardDescription>
-				<CardTitle class="flex items-center gap-2 text-2xl">
+		<Card size="sm">
+			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
+				<CardDescription class="text-xs sm:text-sm">{adminStrings.mediaOpenCard}</CardDescription>
+				<CardTitle class="flex items-center gap-2 text-xl sm:text-2xl">
 					<ImageOff class="h-4 w-4 text-rose-500" />
 					{data.counts.mediaOpen}
 				</CardTitle>
 			</CardHeader>
 		</Card>
-		<Card>
-			<CardHeader class="pb-1">
-				<CardDescription>{adminStrings.resolvedErrorsCard}</CardDescription>
-				<CardTitle class="text-2xl text-emerald-600 dark:text-emerald-400">
+		<Card size="sm">
+			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
+				<CardDescription class="text-xs sm:text-sm"
+					>{adminStrings.resolvedErrorsCard}</CardDescription
+				>
+				<CardTitle class="text-xl text-emerald-600 sm:text-2xl dark:text-emerald-400">
 					{data.counts.resolved}
 				</CardTitle>
 			</CardHeader>

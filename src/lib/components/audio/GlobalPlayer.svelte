@@ -1094,52 +1094,52 @@
 				shouldScaleBackground={false}
 				onOpenChange={handleDrawerOpenChange}
 			>
-				<Drawer.Trigger class="w-full">
-					{#snippet child({ props })}
-						<!-- Mini-bar: cover + title (tappable → opens drawer) | play button -->
-						<div
-							{...props}
-							class={cn(
-								'flex w-full items-center gap-3 px-3 py-2 transition-colors active:bg-muted/50',
-								props?.class || ''
-							)}
-						>
-							<!-- Cover art -->
-							<BlurhashImage
-								class="h-12 w-12 shrink-0 rounded-md border border-border/40 object-cover shadow-sm"
-								src={audioStore.currentTrack?.artwork ??
-									audioStore.currentTrack?.images?.[0] ??
-									'/logo.webp'}
-								alt={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-								blurhash={audioStore.currentTrack?.blurhash}
-								loading="eager"
-							/>
-
-							<!-- Track info — takes remaining space, truncates -->
-							<div class="flex min-w-0 flex-1 flex-col text-left">
-								<p class="flex min-w-0 items-center gap-1.5 text-base leading-tight font-medium">
-									<MarqueeText
-										class="min-w-0"
-										text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
-									/>
-									{@render sourceBadge()}
-								</p>
-								<p class="truncate text-sm leading-tight text-muted-foreground">
-									{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
-								</p>
-							</div>
-
-							<!-- Only Play button in the mini-bar to prevent overflow -->
-							<div
-								class="shrink-0"
-								role="presentation"
-								onclick={(e: MouseEvent) => e.stopPropagation()}
+				<div class="flex w-full items-center gap-3 px-3 py-2 transition-colors">
+					<Drawer.Trigger class="min-w-0 flex-1">
+						{#snippet child({ props })}
+							<!-- Mini-bar trigger: cover + title open the drawer; Play stays a sibling. -->
+							<button
+								{...props}
+								type="button"
+								class={cn(
+									'flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/50',
+									props?.class || ''
+								)}
 							>
-								<AudioPlayer.Play />
-							</div>
-						</div>
-					{/snippet}
-				</Drawer.Trigger>
+								<span class="sr-only">{strings.player.openPlayerAria}</span>
+								<!-- Cover art -->
+								<BlurhashImage
+									class="h-12 w-12 shrink-0 rounded-md border border-border/40 object-cover shadow-sm"
+									src={audioStore.currentTrack?.artwork ??
+										audioStore.currentTrack?.images?.[0] ??
+										'/logo.webp'}
+									alt={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+									blurhash={audioStore.currentTrack?.blurhash}
+									loading="eager"
+								/>
+
+								<!-- Track info — takes remaining space, truncates -->
+								<div class="flex min-w-0 flex-1 flex-col text-left">
+									<p class="flex min-w-0 items-center gap-1.5 text-base leading-tight font-medium">
+										<MarqueeText
+											class="min-w-0"
+											text={audioStore.currentTrack?.title ?? strings.player.chapterFallback}
+										/>
+										{@render sourceBadge()}
+									</p>
+									<p class="truncate text-sm leading-tight text-muted-foreground">
+										{audioStore.currentTrack?.album ?? strings.player.volumeFallback}
+									</p>
+								</div>
+							</button>
+						{/snippet}
+					</Drawer.Trigger>
+
+					<!-- Only Play button in the mini-bar to prevent overflow -->
+					<div class="shrink-0">
+						<AudioPlayer.Play />
+					</div>
+				</div>
 
 				<Drawer.Content
 					hideHandle

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, tick } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -51,7 +51,7 @@
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
-	const session = useSession();
+	const session = useSession(() => page.data.ssrUser);
 	const authHref = $derived(
 		`${resolve('/auth')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`
 	);
@@ -128,6 +128,7 @@
 	let logoutModalOpen = $state(false);
 	let isSigningOut = $state(false);
 	let desktopAsideEl = $state<HTMLElement | null>(null);
+	let menuTriggerEl = $state<HTMLElement | null>(null);
 
 	function toggleCollapsed() {
 		isCollapsed = !isCollapsed;
@@ -370,59 +371,77 @@
 <svelte:window bind:scrollY={y} />
 
 {#snippet profileLink(onLinkClick: () => void, compact: boolean)}
-	<a
-		href={session.user ? resolve('/profile') : resolve('/auth')}
-		onclick={(event) => {
-			onLinkClick();
-			if (!session.user) {
-				event.preventDefault();
-				window.location.assign(authHref);
-			}
-		}}
-		title={session.user ? session.user.name : `${strings.common.guest} — ${strings.common.signIn}`}
-		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring {compact
-			? 'justify-center p-1'
-			: 'gap-3 p-1.5'}"
-	>
-		{#if session.user}
-			<UserAvatar
-				src={session.user.image}
-				name={session.user.name}
-				premium={subscriptionActive}
-				size={subscriptionActive ? 40 : 36}
-				loading="eager"
-				fetchpriority="high"
-				decorative={!compact}
-				title={subscriptionActive ? 'Подписка активна' : undefined}
-			/>
+	{#if session.isPending}
+		<div
+			class="flex min-w-0 flex-1 items-center {compact ? 'justify-center p-1' : 'gap-3 p-1.5'}"
+			aria-hidden="true"
+		>
+			<span class="h-9 w-9 shrink-0 animate-pulse rounded-full bg-muted"></span>
 			{#if !compact}
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-sm leading-snug font-semibold text-foreground">
-						{session.user.name}
-					</p>
-				</div>
+				<span class="flex min-w-0 flex-1 flex-col gap-1.5">
+					<span class="h-3.5 w-24 max-w-full animate-pulse rounded bg-muted"></span>
+					<span class="h-3 w-16 animate-pulse rounded bg-muted"></span>
+				</span>
 			{/if}
-		{:else}
-			<div class="flex items-center {compact ? 'justify-center' : 'gap-3'}">
-				<Avatar.Root class="h-9 w-9 border border-border/80 shadow-sm">
-					<Avatar.Image src="/logo.webp" alt={strings.common.guest} />
-					<Avatar.Fallback class="bg-primary/5 text-xs font-semibold text-primary"
-						>Г</Avatar.Fallback
-					>
-				</Avatar.Root>
+		</div>
+		<span class="sr-only">{strings.common.loading}</span>
+	{:else}
+		<a
+			href={session.user ? resolve('/profile') : resolve('/auth')}
+			onclick={(event) => {
+				onLinkClick();
+				if (!session.user) {
+					event.preventDefault();
+					window.location.assign(authHref);
+				}
+			}}
+			title={session.user
+				? session.user.name
+				: `${strings.common.guest} — ${strings.common.signIn}`}
+			class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring {compact
+				? 'justify-center p-1'
+				: 'gap-3 p-1.5'}"
+		>
+			{#if session.user}
+				<UserAvatar
+					src={session.user.image}
+					name={session.user.name}
+					premium={subscriptionActive}
+					size={subscriptionActive ? 40 : 36}
+					loading="eager"
+					fetchpriority="high"
+					decorative={!compact}
+					title={subscriptionActive ? 'Подписка активна' : undefined}
+				/>
 				{#if !compact}
 					<div class="min-w-0 flex-1">
 						<p class="truncate text-sm leading-snug font-semibold text-foreground">
-							{strings.common.guest}
-						</p>
-						<p class="truncate text-xs leading-normal text-muted-foreground">
-							{strings.common.signIn}
+							{session.user.name}
 						</p>
 					</div>
 				{/if}
-			</div>
-		{/if}
-	</a>
+			{:else}
+				<div class="flex items-center {compact ? 'justify-center' : 'gap-3'}">
+					<Avatar.Root class="h-9 w-9 border border-border/80 shadow-sm">
+						<Avatar.Image src="/logo.webp" alt={strings.common.guest} />
+						<Avatar.Fallback class="bg-primary/5 text-xs font-semibold text-primary"
+							>Г</Avatar.Fallback
+						>
+					</Avatar.Root>
+					{#if !compact}
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-sm leading-snug font-semibold text-foreground">
+								{strings.common.guest}
+							</p>
+							<p class="truncate text-xs leading-normal text-muted-foreground">
+								{strings.common.signIn}
+							</p>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</a>
+	{/if}
 {/snippet}
 
 {#snippet broadcastAvatars(broadcast: BroadcastInfo, live: boolean)}
@@ -508,7 +527,7 @@
 								data-slot={link.href === resolve('/notifications')
 									? 'notification-nav-link'
 									: undefined}
-								class="group relative flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+								class="group relative flex items-center rounded-lg text-sm font-medium transition-all duration-200 max-sm:min-h-11 {compact
 									? 'mx-auto h-10 w-10 justify-center'
 									: 'gap-3 px-3 py-2'}
 							{isActive(link.href)
@@ -539,7 +558,19 @@
 			<!-- Dedicated Subscription & Settings section -->
 			<div class="my-2 border-t border-border/40"></div>
 
-			{#if compact}
+			{#if session.isPending}
+				{#if compact}
+					<div
+						class="mx-auto mb-1 h-10 w-10 shrink-0 animate-pulse rounded-xl bg-muted/70"
+						aria-hidden="true"
+					></div>
+				{:else}
+					<div
+						class="mb-1.5 h-9 w-full shrink-0 animate-pulse rounded-lg bg-muted/70"
+						aria-hidden="true"
+					></div>
+				{/if}
+			{:else if compact}
 				<a
 					href={resolve('/subscription')}
 					onclick={onLinkClick}
@@ -557,7 +588,7 @@
 				<a
 					href={resolve('/subscription')}
 					onclick={onLinkClick}
-					class="group relative mb-1.5 flex h-9 shrink-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 {subscriptionLifetime
+					class="group relative mb-1.5 flex h-9 shrink-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 max-sm:min-h-11 {subscriptionLifetime
 						? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
 						: 'bg-emerald-700 text-white'}"
 					title={premiumUntil}
@@ -664,7 +695,7 @@
 			{:else}
 				<button
 					type="button"
-					class="flex w-full shrink-0 items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground"
+					class="flex w-full shrink-0 items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted/40 hover:text-foreground max-sm:min-h-11"
 					aria-expanded={otherOpen}
 					onclick={() => (otherOpen = !otherOpen)}
 				>
@@ -683,7 +714,7 @@
 							onclick={onLinkClick}
 							title={compact ? strings.nav.settings : undefined}
 							aria-label={strings.nav.settings}
-							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+							class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 max-sm:min-h-11 {compact
 								? 'mx-auto h-10 w-10 justify-center'
 								: 'gap-3 px-3 py-2'}
 						{isActive('/settings')
@@ -759,7 +790,7 @@
 								onclick={onLinkClick}
 								title={compact ? strings.nav.feedback : undefined}
 								aria-label={strings.nav.feedback}
-								class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground {compact
+								class="group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground max-sm:min-h-11 {compact
 									? 'mx-auto h-10 w-10 justify-center'
 									: 'gap-3 px-3 py-2'}"
 							>
@@ -907,7 +938,7 @@
 						onclick={onLinkClick}
 						title={compact ? strings.nav.adminPanel : undefined}
 						aria-label={strings.nav.adminPanel}
-						class="flex items-center rounded-lg border border-primary/15 bg-primary/5 text-sm font-medium transition hover:bg-primary/10 hover:text-foreground {compact
+						class="flex items-center rounded-lg border border-primary/15 bg-primary/5 text-sm font-medium transition hover:bg-primary/10 hover:text-foreground max-sm:min-h-11 {compact
 							? 'mx-auto h-10 w-10 justify-center'
 							: 'gap-3 px-3 py-2'} {isActive('/admin')
 							? 'border-primary/40 bg-primary/10 font-semibold text-foreground'
@@ -993,7 +1024,10 @@
 		: 'border-transparent'}"
 	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem); padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right));"
 >
-	<a href={resolve('/')} class="flex items-center gap-2 select-none">
+	<a
+		href={resolve('/')}
+		class="flex items-center gap-2 select-none max-sm:-my-1.5 max-sm:min-h-11 max-sm:py-1.5"
+	>
 		<div
 			class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-primary/20 bg-primary/10 shadow-sm"
 		>
@@ -1012,7 +1046,7 @@
 				href={resolve('/notifications')}
 				data-slot="notification-bell"
 				aria-label={strings.nav.notifications}
-				class="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+				class="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground max-sm:size-11"
 			>
 				<Bell class="h-5 w-5" />
 				{#if notificationBadge.count > 0}
@@ -1028,7 +1062,7 @@
 			<a
 				href={`${resolve('/settings')}?section=sync`}
 				aria-label="Очередь синхронизации"
-				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold {syncStatus.status ===
+				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold max-sm:min-h-11 {syncStatus.status ===
 				'error'
 					? 'border-destructive/30 bg-destructive/10 text-destructive'
 					: 'border-primary/30 bg-primary/10 text-primary'}"
@@ -1048,9 +1082,10 @@
 				{#snippet child({ props })}
 					<Button
 						{...props}
+						bind:ref={menuTriggerEl}
 						variant="ghost"
 						size="icon"
-						class="h-9 w-9 text-muted-foreground hover:text-foreground"
+						class="text-muted-foreground hover:text-foreground"
 					>
 						<Menu class="h-5 w-5" />
 						<span class="sr-only">{strings.nav.openMenuSr}</span>
@@ -1062,6 +1097,12 @@
 				aria-label={strings.nav.menuAria}
 				class="flex h-full w-[min(88vw,340px)] flex-col overflow-hidden bg-background/95 p-6 backdrop-blur-md"
 				style="padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);"
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					// WebKit does not focus a button on pointer click, so restore to our own
+					// trigger instead of relying on the previously focused element.
+					void tick().then(() => menuTriggerEl?.focus({ preventScroll: true }));
+				}}
 			>
 				{@render navContent(() => (isMobileMenuOpen = false), false, false)}
 			</Sheet.Content>

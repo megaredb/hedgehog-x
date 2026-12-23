@@ -70,7 +70,9 @@
 		<div></div>
 	{/if}
 
-	<div class="flex items-center gap-1 sm:gap-1.5" role="navigation">
+	<div
+		class="flex max-w-full flex-wrap items-center justify-center gap-1 sm:flex-nowrap sm:gap-1.5"
+	>
 		<!-- Previous Page Button -->
 		<Button
 			variant="outline"
@@ -78,7 +80,7 @@
 			class="h-8 gap-1 px-2.5 text-xs"
 			disabled={clampedCurrentPage <= 1}
 			onclick={() => goToPage(clampedCurrentPage - 1)}
-			aria-label={strings.ui.prevPageAria}
+			aria-label={`${strings.ui.prevPageLabel}: ${strings.ui.prevPageAria}`}
 		>
 			<ChevronLeft class="h-4 w-4" />
 			<span class="hidden sm:inline">{strings.ui.prevPageLabel}</span>
@@ -117,7 +119,7 @@
 			class="h-8 gap-1 px-2.5 text-xs"
 			disabled={clampedCurrentPage >= totalPages}
 			onclick={() => goToPage(clampedCurrentPage + 1)}
-			aria-label={strings.ui.nextPageAria}
+			aria-label={`${strings.ui.nextPageLabel}: ${strings.ui.nextPageAria}`}
 		>
 			<span class="hidden sm:inline">{strings.ui.nextPageLabel}</span>
 			<ChevronRight class="h-4 w-4" />

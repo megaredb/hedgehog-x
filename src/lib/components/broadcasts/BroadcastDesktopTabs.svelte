@@ -47,6 +47,7 @@
 					? 'bg-muted text-foreground'
 					: 'text-muted-foreground hover:bg-muted/60'}"
 				onclick={() => onSelect(key)}
+				aria-pressed={desktopTab === key}
 			>
 				{label}
 			</button>
@@ -58,6 +59,7 @@
 					? 'bg-muted text-foreground'
 					: 'text-muted-foreground hover:bg-muted/60'}"
 				onclick={() => onSelect('bookmarks')}
+				aria-pressed={desktopTab === 'bookmarks'}
 			>
 				{strings.broadcasts.tabBookmarks}
 			</button>

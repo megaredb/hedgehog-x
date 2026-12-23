@@ -45,7 +45,8 @@
 			key
 				? 'bg-muted text-foreground'
 				: 'text-muted-foreground hover:bg-muted/50'}"
-			onclick={() => onSelect(key)}><Icon class="h-3.5 w-3.5" /> {label}</button
+			onclick={() => onSelect(key)}
+			aria-pressed={landscapeTab === key}><Icon class="h-3.5 w-3.5" /> {label}</button
 		>
 	{/each}
 	{#if isHost}
@@ -56,7 +57,7 @@
 				? 'bg-muted text-foreground'
 				: 'text-muted-foreground hover:bg-muted/50'}"
 			onclick={() => onSelect('bookmarks')}
-			aria-label={strings.broadcasts.tabBookmarks}
+			aria-pressed={landscapeTab === 'bookmarks'}
 			><BookmarkIcon class="h-3 w-3" /> {strings.broadcasts.tabBookmarksShort}</button
 		>
 	{/if}

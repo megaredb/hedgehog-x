@@ -90,7 +90,6 @@
 						if (canZoom && isRevealed(previewImage)) onOpenLightbox();
 					}}
 					aria-disabled={!canZoom}
-					aria-label={strings.broadcasts.openImageAria}
 				>
 					<img
 						src={previewImage.imageUrl}

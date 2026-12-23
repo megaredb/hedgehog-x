@@ -76,6 +76,10 @@
 	const hoverTime = $derived(
 		(Math.max(0, Math.min(100, hoverPercent)) / 100) * audioStore.duration
 	);
+	const currentTime = $derived((Math.max(0, Math.min(100, value)) / 100) * audioStore.duration);
+	const seekValueText = $derived(
+		strings.player.seekValueText(formatDuration(currentTime), formatDuration(audioStore.duration))
+	);
 	const hoverTooltipLeft = $derived.by(() => {
 		const width = hoverTooltipWidth || 240;
 		const max = Math.max(8, viewportWidth - width - 8);
@@ -391,6 +395,9 @@
 		step="0.1"
 		{value}
 		{disabled}
+		aria-label={strings.player.seekAria}
+		aria-valuetext={seekValueText}
+		aria-orientation="horizontal"
 		aria-valuenow={value}
 		class="seek-range-input pointer-events-none absolute inset-0 z-20 h-full w-full opacity-0"
 		oninput={handleInput}

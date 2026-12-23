@@ -306,7 +306,11 @@
 	{/if}
 
 	<div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-		<div class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1">
+		<div
+			class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1"
+			role="group"
+			aria-label={strings.broadcasts.scopeGroupAria}
+		>
 			{#each scopeOptions as option (option.key)}
 				<button
 					type="button"
@@ -314,6 +318,7 @@
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:text-foreground'}"
 					onclick={() => setScope(option.key)}
+					aria-pressed={scope === option.key}
 				>
 					{option.label}
 					<span class="ml-1 text-[10px] text-muted-foreground">{option.count}</span>
