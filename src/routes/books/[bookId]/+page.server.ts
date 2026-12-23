@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { bookmarks, books, chapters, volumeLikes, volumes } from '$lib/server/db/schema';
+import { bookmarks, books, chapterLikes, chapters, volumes } from '$lib/server/db/schema';
 import { filterVisibleVolumes } from '$lib/server/volume-visibility';
 import type { PageServerLoad } from './$types';
 
@@ -17,7 +17,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const volumeIds = visibleVolumes.map((volume) => volume.id);
 	const volumeStats: Record<
 		string,
-		{ chapterCount: number; likesCount: number; bookmarksCount: number; durationSeconds: number }
+		{
+			chapterCount: number;
+			likesCount: number;
+			bookmarksCount: number;
+			durationSeconds: number;
+			startYear: number | null;
+		}
 	> = {};
 	if (volumeIds.length > 0) {
 		const [chapterRows, likeRows, bookmarkRows] = await Promise.all([
@@ -32,12 +38,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				.groupBy(chapters.volumeId),
 			db
 				.select({
-					volumeId: volumeLikes.volumeId,
+					volumeId: chapters.volumeId,
 					likesCount: sql<number>`count(*)::int`
 				})
-				.from(volumeLikes)
-				.where(inArray(volumeLikes.volumeId, volumeIds))
-				.groupBy(volumeLikes.volumeId),
+				.from(chapterLikes)
+				.innerJoin(chapters, eq(chapterLikes.chapterId, chapters.id))
+				.where(inArray(chapters.volumeId, volumeIds))
+				.groupBy(chapters.volumeId),
 			db
 				.select({
 					volumeId: chapters.volumeId,
@@ -49,11 +56,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				.groupBy(chapters.volumeId)
 		]);
 		for (const volume of visibleVolumes) {
+			const created = volume.createdAt ? new Date(volume.createdAt) : null;
 			volumeStats[volume.id] = {
 				chapterCount: 0,
 				likesCount: 0,
 				bookmarksCount: 0,
-				durationSeconds: 0
+				durationSeconds: 0,
+				startYear: created && Number.isFinite(created.getTime()) ? created.getFullYear() : null
 			};
 		}
 		for (const row of chapterRows) {

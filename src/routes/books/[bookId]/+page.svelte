@@ -6,7 +6,6 @@
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
 	import {
 		ArrowUpDown,
-		ArrowUpRight,
 		BookOpen,
 		Bookmark,
 		Heart,
@@ -324,6 +323,9 @@
 				class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
 			>
 				<span>{formatVolumeLabel(hoveredVolume) || 'Том'}</span>
+				{#if hoveredVolumeStats.startYear}
+					<span class="tracking-normal normal-case">· {hoveredVolumeStats.startYear}</span>
+				{/if}
 				{#if book?.title}<span class="tracking-normal normal-case">· {book.title}</span>{/if}
 			</div>
 			<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{hoveredVolume.title}</h2>
@@ -367,12 +369,6 @@
 					{hoveredVolume.description}
 				</p>
 			{/if}
-			<div
-				class="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary"
-			>
-				<span>Открыть том</span>
-				<ArrowUpRight class="h-4 w-4" />
-			</div>
 		</div>
 	{/if}
 	<div class="mt-8">
