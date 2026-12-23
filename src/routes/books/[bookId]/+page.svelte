@@ -184,7 +184,7 @@
 <div class="layout-content py-4 md:py-8">
 	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 		<div>
-			<h1 class="text-4xl font-extrabold tracking-tight">
+			<h1 class="type-page-title">
 				{book?.title || strings.common.loading}
 			</h1>
 		</div>
@@ -236,6 +236,8 @@
 			</div>
 		</div>
 	</div>
+
+	<h2 class="type-section-title mb-3">{strings.books.volumesHeading}</h2>
 
 	{#if volumes.length === 0}
 		<div class="rounded-2xl border-2 border-dashed border-border/50 bg-muted/30 p-8 text-center">

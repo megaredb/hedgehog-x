@@ -1362,7 +1362,7 @@
 		<Card class="border-border/60">
 			<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
 				<div>
-					<CardTitle class="text-base">Таймкоды сообщества (тестовая среда)</CardTitle>
+					<CardTitle class="text-base">Таймкоды сообщества</CardTitle>
 					<CardDescription class="mt-1 text-xs">
 						Позволяет участникам предлагать таймкоды сцен и привязки иллюстраций на модерацию.
 					</CardDescription>

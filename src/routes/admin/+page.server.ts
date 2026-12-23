@@ -67,7 +67,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		counts: {
 			books: booksC?.count ?? 0,
 			volumes: volumesC?.count ?? 0,
-			// «Аудио глав» = каждая озвучка: текущая глава + её архивные версии.
+			// «Аудиоглавы» = каждая озвучка: текущая глава + её архивные версии.
 			chapters: Number(chaptersC?.count ?? 0) + Number(chapterVersionsC?.count ?? 0),
 			illustrations: illustrationsC?.count ?? 0,
 			likes: Number(chapterLikesC?.count ?? 0) + Number(volumeLikesC?.count ?? 0),

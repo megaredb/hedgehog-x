@@ -98,7 +98,7 @@ export function getMirrorOptions(): Array<{
 		{
 			value: 'auto',
 			label: 'Автоматически',
-			description: 'Определение по домену + авто-fallback при сбоях'
+			description: 'Автоматически: выбор зеркала по домену и резервного источника при сбоях'
 		},
 		...configuredMirrors
 			.filter((mirror) => mirror.enabled)

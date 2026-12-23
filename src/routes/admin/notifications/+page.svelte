@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { adminTitle } from '$lib/constants/brand';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { goto } from '$app/navigation';
@@ -168,7 +170,7 @@
 </script>
 
 <svelte:head>
-	<title>Уведомления пользователям | Админ-панель</title>
+	<title>{adminTitle(adminStrings.notificationsTitle)}</title>
 </svelte:head>
 
 <div class="space-y-5">
@@ -352,7 +354,7 @@
 							class="mt-1"
 							required
 							maxlength={255}
-							placeholder="Например: Премиум подписка успешно продлена"
+							placeholder="Например: Подписка Premium успешно продлена"
 						/>
 					</div>
 					<div class="sm:col-span-2 lg:col-span-3">
@@ -509,8 +511,8 @@
 			<div>
 				<h2 class="text-lg font-semibold">Кнопки Telegram</h2>
 				<p class="text-xs text-muted-foreground">
-					Подписи и видимость inline-кнопок в Telegram-уведомлениях. Изменения применяются к новым
-					отправкам; уже поставленные в очередь сообщения сохраняют свой снимок кнопок.
+					Подписи и видимость встроенных кнопок в Telegram-уведомлениях. Изменения применяются к
+					новым отправкам; уже поставленные в очередь сообщения сохраняют свой снимок кнопок.
 				</p>
 			</div>
 			<Card>
@@ -697,8 +699,8 @@
 					<h2 class="text-lg font-semibold">Последние рассылки</h2>
 					<p class="text-xs text-muted-foreground">
 						Сгруппировано по запускам: одна рассылка — одна строка, даже если получателей много. При
-						удалении уведомления удаляются сразу, а сообщения Telegram — best-effort, если для них
-						сохранён message_id.
+						удалении уведомления удаляются сразу, а сообщения в Telegram — по возможности, если для
+						них сохранён идентификатор.
 					</p>
 				</div>
 				{#if campaignFiltersActive}

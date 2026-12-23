@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { invalidateAll } from '$app/navigation';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -445,7 +447,7 @@
 </script>
 
 <svelte:head>
-	<title>Реакции, стикеры и GIF | Админ-панель</title>
+	<title>{adminTitle(adminStrings.broadcastsAssetsTitle)}</title>
 </svelte:head>
 
 <div class="space-y-5">

@@ -270,7 +270,7 @@
 		await goto(resolve(`/books/${data.bookId}/${nextVolume.id}`));
 	}
 
-	const ogTitle = $derived(formatVolumeOgTitle(volume?.title, book?.title, 'Hedgehog X'));
+	const ogTitle = $derived(formatVolumeOgTitle(volume?.title, book?.title, strings.common.appName));
 
 	const audioOgUrl = $derived.by(() => {
 		if (audioStore.currentTrack?.volumeId === volume?.id && audioStore.currentTrack?.url) {

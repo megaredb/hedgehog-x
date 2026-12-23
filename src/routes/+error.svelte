@@ -16,7 +16,15 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(isOfflineError ? strings.errors.offlineTitle : String(page.status))}</title>
+	<title
+		>{pageTitle(
+			isOfflineError
+				? strings.errors.offlineTitle
+				: page.status === 404
+					? strings.errors.notFoundTitle
+					: String(page.status)
+		)}</title
+	>
 </svelte:head>
 
 <div

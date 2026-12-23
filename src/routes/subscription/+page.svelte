@@ -250,6 +250,7 @@
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
+	<meta name="description" content={strings.subscription.metaDescription} />
 	<title
 		>{pageTitle(
 			data.isGuest ? strings.subscription.guestTitle : strings.subscription.myTitle
@@ -264,7 +265,7 @@
 				<Crown class="h-3.5 w-3.5" />
 				{strings.subscription.premiumBadge}
 			</Badge>
-			<h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+			<h1 class="type-page-title">
 				{strings.subscription.guestTitle}
 			</h1>
 			<p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
@@ -281,13 +282,14 @@
 						<span
 							class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
 						>
-							<Crown class="h-4 w-4" /> Premium
+							<Crown class="h-4 w-4" />
+							{strings.subscription.premiumBadge}
 						</span>
-						<Badge variant="outline" class="text-[10px]"
+						<Badge variant="outline" class="text-xs"
 							>{strings.subscription.pricePerDay(data.price)}</Badge
 						>
 					</div>
-					<h2 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">
+					<h2 class="type-section-title mt-2">
 						{strings.subscription.guestHeroTitle}
 					</h2>
 					<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
@@ -319,68 +321,66 @@
 		<section>
 			<div class="mb-3 flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-lg font-bold tracking-tight">
+					<h2 class="type-section-title">
 						{strings.subscription.whatsIncludedTitle}
 					</h2>
 					<p class="text-xs text-muted-foreground">{strings.subscription.whatsIncludedDesc}</p>
 				</div>
-				<span class="text-[10px] text-muted-foreground"
-					>{strings.subscription.whatsIncludedCount}</span
-				>
+				<span class="text-xs text-muted-foreground">{strings.subscription.whatsIncludedCount}</span>
 			</div>
-			<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-				<div class="rounded-xl border border-sky-500/20 bg-sky-500/4 p-4">
+			<div class="flex flex-wrap gap-3">
+				<div class="grow basis-48 rounded-xl border border-sky-500/20 bg-sky-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
 					>
 						<MessageCircle class="h-4 w-4" />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkTelegramTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.perkTelegramDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-violet-500/20 bg-violet-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-violet-500/20 bg-violet-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
 					>
 						<DiscordIcon class="h-4 w-4" />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkDiscordTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.perkDiscordDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-amber-500/20 bg-amber-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-amber-500/20 bg-amber-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
 					>
 						<Crown class="h-4 w-4" />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBadgeTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.perkBadgeDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 					>
 						<Radio class="h-4 w-4" />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBroadcastsTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.perkBroadcastsDesc}
 					</p>
 				</div>
-				<div class="rounded-xl border border-rose-500/20 bg-rose-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-rose-500/20 bg-rose-500/4 p-4">
 					<div
 						class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
 					>
 						<Bookmark class="h-4 w-4" />
 					</div>
 					<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBookmarksTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.perkBookmarksDesc}
 					</p>
 				</div>
@@ -408,7 +408,7 @@
 				</div>
 				<div class="rounded-xl border border-border/50 bg-muted/20 p-4">
 					<p class="text-xs font-semibold">{strings.subscription.oneTimeDonationTitle}</p>
-					<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+					<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 						{strings.subscription.oneTimeDonationGuestDesc(data.price)}
 					</p>
 					<Button href={resolve('/support')} variant="outline" size="sm" class="mt-3 gap-1">
@@ -424,7 +424,7 @@
 		</p>
 	{:else}
 		<header>
-			<h1 class="text-2xl font-bold tracking-tight">{strings.subscription.myTitle}</h1>
+			<h1 class="type-page-title">{strings.subscription.myTitle}</h1>
 			<p class="mt-1 text-sm text-muted-foreground">
 				{strings.subscription.mySubtitle}
 			</p>
@@ -492,13 +492,13 @@
 		{/if}
 
 		<Card
-			class="overflow-hidden border-emerald-500/20 bg-linear-to-br from-emerald-500/10 via-background to-amber-500/10"
+			class="overflow-hidden border-emerald-500/20 bg-linear-to-br from-emerald-500/10 via-background to-amber-500/10 py-0"
 		>
-			<CardContent class="p-5 sm:p-6">
-				<div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+			<CardContent class="p-4 sm:p-6">
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
 					<div class="min-w-0">
 						<div
-							class="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase"
+							class="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase"
 						>
 							<span
 								class="h-1.5 w-1.5 rounded-full {data.summary.active
@@ -506,10 +506,21 @@
 									: 'bg-muted-foreground'}"
 							></span>
 							{strings.subscription.statusLabel}
+							<span
+								class="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold tracking-normal text-foreground normal-case sm:hidden"
+							>
+								{#if data.summary.blocked || data.summary.revoked}<Lock
+										class="h-4 w-4 text-muted-foreground"
+									/>
+								{:else if data.summary.isLifetime}<InfinityIcon class="h-4 w-4 text-amber-500" />
+								{:else if data.summary.active}<CheckCircle2 class="h-4 w-4 text-emerald-500" />
+								{:else}<Lock class="h-4 w-4 text-muted-foreground" />{/if}
+								{#if data.summary.daysLeft != null}
+									<span>{data.summary.daysLeft} {pluralDays(data.summary.daysLeft)}</span>
+								{/if}
+							</span>
 						</div>
-						<h2
-							class="mt-2 flex flex-wrap items-center gap-2 text-2xl font-extrabold tracking-tight sm:text-3xl"
-						>
+						<h2 class="type-section-title mt-2 flex flex-wrap items-center gap-2">
 							{statusTitle}
 							{#if data.summary.isLifetime && !data.summary.blocked && !data.summary.revoked}<InfinityIcon
 									class="h-6 w-6 text-amber-500"
@@ -525,7 +536,7 @@
 								<strong>{(data.price - data.balanceRub).toLocaleString('ru-RU')} ₽</strong>.
 							</div>
 						{/if}
-						<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+						<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 							<span
 								>{strings.subscription.balanceLabel}
 								<strong class="text-foreground">{data.balanceRub.toLocaleString('ru-RU')} ₽</strong
@@ -549,25 +560,25 @@
 								>{/if}
 						</div>
 						<div class="mt-3 flex flex-wrap gap-1.5">
-							{#if data.summary.telegramActive}<Badge variant="outline" class="gap-1 text-[10px]"
+							{#if data.summary.telegramActive}<Badge variant="outline" class="gap-1 text-xs"
 									><TelegramIcon class="h-3 w-3" />Boosty · Telegram</Badge
 								>{/if}
-							{#if data.summary.discordActive}<Badge variant="outline" class="gap-1 text-[10px]"
+							{#if data.summary.discordActive}<Badge variant="outline" class="gap-1 text-xs"
 									><DiscordIcon class="h-3 w-3" />Boosty · Discord</Badge
 								>{/if}
-							{#if data.summary.expiresAt}<Badge variant="outline" class="gap-1 text-[10px]"
+							{#if data.summary.expiresAt}<Badge variant="outline" class="gap-1 text-xs"
 									><Gift class="h-3 w-3" />{strings.subscription.sourceAdminBadge}</Badge
 								>{/if}
-							{#if data.summary.isLifetime}<Badge variant="outline" class="gap-1 text-[10px]"
+							{#if data.summary.isLifetime}<Badge variant="outline" class="gap-1 text-xs"
 									><InfinityIcon class="h-3 w-3" />{strings.subscription.sourceLifetimeBadge}</Badge
 								>{/if}
 							{#if !data.summary.boostyActive && !data.summary.expiresAt && !data.summary.isLifetime}<Badge
 									variant="outline"
-									class="gap-1 text-[10px]">{strings.subscription.noActiveSourcesBadge}</Badge
+									class="gap-1 text-xs">{strings.subscription.noActiveSourcesBadge}</Badge
 								>{/if}
 						</div>
 					</div>
-					<div class="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+					<div class="hidden shrink-0 flex-col items-start gap-2 sm:flex sm:items-end">
 						<div
 							class="flex h-20 w-20 items-center justify-center rounded-full border bg-background/70 shadow-xs"
 						>
@@ -584,7 +595,9 @@
 					</div>
 				</div>
 
-				<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-border/50 pt-4">
+				<div
+					class="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3 sm:mt-4 sm:pt-4"
+				>
 					<form
 						method="POST"
 						action="?/check"
@@ -596,7 +609,13 @@
 							};
 						}}
 					>
-						<Button type="submit" variant="outline" size="sm" disabled={checking} class="gap-1">
+						<Button
+							type="submit"
+							variant="outline"
+							size="sm"
+							disabled={checking}
+							class="gap-1 max-sm:px-2 max-sm:text-xs"
+						>
 							<RefreshCw class="h-3.5 w-3.5 {checking ? 'animate-spin' : ''}" />
 							{checking
 								? strings.subscription.checkingEllipsis
@@ -608,14 +627,18 @@
 						target="_blank"
 						rel="noreferrer"
 						size="sm"
-						class="gap-1"
+						class="gap-1 max-sm:px-2 max-sm:text-xs"
 					>
 						{strings.subscription.subscribeBoostyBtn}<ArrowUpRight class="h-3.5 w-3.5" />
 					</Button>
-					<Button href={resolve('/support')} variant="ghost" size="sm" class="gap-1"
+					<Button
+						href={resolve('/support')}
+						variant="ghost"
+						size="sm"
+						class="gap-1 max-sm:px-2 max-sm:text-xs"
 						>{strings.subscription.supportProjectBtn}<Heart class="h-3.5 w-3.5" /></Button
 					>
-					<span class="ml-auto text-[10px] text-muted-foreground">
+					<span class="ml-auto text-xs text-muted-foreground">
 						{checkedAt
 							? strings.subscription.checkedAtLabel(formatDateTime(checkedAt))
 							: strings.subscription.neverCheckedLabel}
@@ -638,16 +661,16 @@
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
 								<CardTitle class="text-base">{strings.subscription.whatSubGivesTitle}</CardTitle>
-								<Badge variant="outline" class="text-[9px]">Premium</Badge>
+								<Badge variant="outline" class="text-xs">{strings.subscription.premiumBadge}</Badge>
 							</div>
 							<p class="mt-1 text-xs text-muted-foreground">
 								{strings.subscription.whatSubGivesDesc}
 							</p>
 						</div>
 					</CardHeader>
-					<CardContent class="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
+					<CardContent class="flex flex-wrap gap-3 pt-4">
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -655,7 +678,7 @@
 								>
 									<TelegramIcon class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]"
+								<Badge variant="outline" class="text-xs"
 									>{data.summary.telegramActive
 										? strings.subscription.statusConnected
 										: data.telegram
@@ -664,12 +687,12 @@
 								>
 							</div>
 							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkTelegramTitle}</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 								{strings.subscription.perkTelegramDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -677,7 +700,7 @@
 								>
 									<DiscordIcon class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]"
+								<Badge variant="outline" class="text-xs"
 									>{data.summary.discordActive
 										? strings.subscription.statusConnected
 										: data.discord
@@ -686,12 +709,12 @@
 								>
 							</div>
 							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkDiscordTitle}</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 								{strings.subscription.perkDiscordDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -699,15 +722,15 @@
 								>
 									<Crown class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]">{strings.subscription.badgeTag}</Badge>
+								<Badge variant="outline" class="text-xs">{strings.subscription.badgeTag}</Badge>
 							</div>
 							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBadgeTitle}</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 								{strings.subscription.perkBadgeDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -715,17 +738,16 @@
 								>
 									<Radio class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]"
-									>{strings.subscription.broadcastsTag}</Badge
+								<Badge variant="outline" class="text-xs">{strings.subscription.broadcastsTag}</Badge
 								>
 							</div>
 							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBroadcastsTitle}</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 								{strings.subscription.perkBroadcastsDesc}
 							</p>
 						</div>
 						<div
-							class="rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/3"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
@@ -733,12 +755,10 @@
 								>
 									<Bookmark class="h-4 w-4" />
 								</div>
-								<Badge variant="outline" class="text-[9px]"
-									>{strings.subscription.bookmarksTag}</Badge
-								>
+								<Badge variant="outline" class="text-xs">{strings.subscription.bookmarksTag}</Badge>
 							</div>
 							<p class="mt-3 text-sm font-semibold">{strings.subscription.perkBookmarksTitle}</p>
-							<p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 								{strings.subscription.perkBookmarksDesc}
 							</p>
 						</div>
@@ -756,19 +776,19 @@
 					<CardContent class="grid gap-3 sm:grid-cols-2">
 						<div class="rounded-lg border bg-background p-3">
 							<p class="text-xs font-semibold">Boosty</p>
-							<p class="mt-1 text-[11px] text-muted-foreground">
+							<p class="mt-1 text-xs text-muted-foreground">
 								{strings.subscription.boostyCardDesc}
 							</p>
-							<p class="mt-2 text-[11px] text-muted-foreground">
+							<p class="mt-2 text-xs text-muted-foreground">
 								{strings.subscription.boostyCardHint}
 							</p>
 						</div>
 						<div class="rounded-lg border bg-background p-3">
 							<p class="text-xs font-semibold">{strings.subscription.oneTimeDonationTitle}</p>
-							<p class="mt-1 text-[11px] text-muted-foreground">
+							<p class="mt-1 text-xs text-muted-foreground">
 								{strings.subscription.oneTimeDonationUserDesc(data.price)}
 							</p>
-							<p class="mt-2 text-[11px] text-muted-foreground">
+							<p class="mt-2 text-xs text-muted-foreground">
 								{strings.subscription.oneTimeCardHint}
 							</p>
 						</div>
@@ -817,18 +837,18 @@
 													>
 												{/if}
 											</p>
-											<p class="truncate text-[10px] text-muted-foreground">
+											<p class="truncate text-xs text-muted-foreground">
 												{event.note || strings.subscription.donationFromAdminFallback}
 											</p>
 										</div>
 										<time
-											class="shrink-0 text-[10px] text-muted-foreground"
+											class="shrink-0 text-xs text-muted-foreground"
 											datetime={String(event.createdAt)}>{formatDateTime(event.createdAt)}</time
 										>
 									</div>
 								{/each}
 							</div>
-							<p class="mt-2 text-[10px] text-muted-foreground">
+							<p class="mt-2 text-xs text-muted-foreground">
 								{strings.subscription.donationPriceFootnote}
 							</p>
 						{/if}
@@ -862,7 +882,7 @@
 												{/if}
 												{eventLabel(event)}
 											</p>
-											<p class="truncate text-[10px] text-muted-foreground">
+											<p class="truncate text-xs text-muted-foreground">
 												{event.note ||
 													(event.source === 'manual'
 														? strings.subscription.sourceAdminBadge
@@ -870,7 +890,7 @@
 											</p>
 										</div>
 										<time
-											class="shrink-0 text-[10px] text-muted-foreground"
+											class="shrink-0 text-xs text-muted-foreground"
 											datetime={String(event.createdAt)}>{formatDateTime(event.createdAt)}</time
 										>
 									</div>
@@ -973,7 +993,7 @@
 					</CardContent>
 				</Card>
 
-				<p class="text-[10px] leading-relaxed text-muted-foreground">
+				<p class="text-xs leading-relaxed text-muted-foreground">
 					{strings.subscription.accountBindingUserFootnote}
 				</p>
 			</aside>
@@ -1009,12 +1029,12 @@
 									{/if}
 									{event.amountRub?.toLocaleString('ru-RU')} ₽
 								</p>
-								<p class="truncate text-[10px] text-muted-foreground">
+								<p class="truncate text-xs text-muted-foreground">
 									{event.note || strings.subscription.donationFallback}
 								</p>
 							</div>
 							<time
-								class="shrink-0 text-[10px] text-muted-foreground"
+								class="shrink-0 text-xs text-muted-foreground"
 								datetime={String(event.createdAt)}>{formatDateTime(event.createdAt)}</time
 							>
 						</div>
@@ -1060,7 +1080,7 @@
 									{/if}
 									{eventLabel(event)}
 								</p>
-								<p class="truncate text-[10px] text-muted-foreground">
+								<p class="truncate text-xs text-muted-foreground">
 									{event.note ||
 										(event.source === 'manual'
 											? strings.subscription.sourceAdminBadge
@@ -1068,7 +1088,7 @@
 								</p>
 							</div>
 							<time
-								class="shrink-0 text-[10px] text-muted-foreground"
+								class="shrink-0 text-xs text-muted-foreground"
 								datetime={String(event.createdAt)}>{formatDateTime(event.createdAt)}</time
 							>
 						</div>

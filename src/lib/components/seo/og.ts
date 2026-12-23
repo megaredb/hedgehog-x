@@ -123,7 +123,7 @@ export function formatBookOgTitle(
 	fallback: string = strings.seo.bookFallback
 ): string {
 	const title = bookTitle?.trim() || fallback;
-	return joinTitle([title, strings.seo.volumesSuffix]);
+	return joinTitle([title, strings.seo.volumesSuffix, APP_NAME]);
 }
 
 /**

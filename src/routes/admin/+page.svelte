@@ -90,7 +90,7 @@
 
 <div class="space-y-8">
 	<div>
-		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.overviewHeading}</h1>
+		<h1 class="type-page-title">{adminStrings.overviewHeading}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
 			{adminStrings.overviewSubtitle}
 		</p>
@@ -99,24 +99,24 @@
 	<OnlineCard initial={data.online} />
 
 	<!-- Stats Grid -->
-	<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+	<div class="flex flex-wrap gap-3">
 		{#each stats as stat (stat.label)}
 			{@const Icon = stat.icon}
 			<Button
 				href={stat.href}
 				variant="ghost"
-				class="block h-auto w-full min-w-0 p-0 text-left hover:bg-transparent"
+				class="block h-auto min-w-0 grow basis-36 p-0 text-left hover:bg-transparent sm:basis-56"
 			>
 				<Card class="h-full border-border/50 transition hover:border-primary/40">
 					<CardContent class="p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="truncate text-[11px] font-medium text-muted-foreground">{stat.label}</p>
+							<p class="truncate text-xs font-medium text-muted-foreground">{stat.label}</p>
 							<div class="shrink-0 rounded-lg bg-muted/60 p-1.5 {stat.color}">
 								<Icon class="h-3.5 w-3.5" />
 							</div>
 						</div>
 						<p class="mt-1.5 text-xl font-bold tracking-tight">{stat.count}</p>
-						<p class="mt-0.5 truncate text-[11px] text-muted-foreground">{stat.subtext}</p>
+						<p class="mt-0.5 truncate text-xs text-muted-foreground">{stat.subtext}</p>
 					</CardContent>
 				</Card>
 			</Button>
@@ -210,8 +210,8 @@
 			{:else}
 				<div class="divide-y divide-border/40">
 					{#each data.recentBooks as book (book.id)}
-						<div class="flex items-center justify-between py-3">
-							<div class="flex min-w-0 items-center gap-3">
+						<div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+							<div class="flex w-full min-w-0 items-center gap-3 sm:w-auto">
 								{#if book.coverUrl}
 									<img
 										src={book.coverUrl}
@@ -224,13 +224,15 @@
 									</div>
 								{/if}
 								<div class="min-w-0">
-									<p class="truncate text-sm font-medium">{book.title}</p>
+									<p class="line-clamp-2 text-sm leading-snug font-medium">{book.title}</p>
 									<p class="truncate text-xs text-muted-foreground">
 										{book.description || adminStrings.noDescription}
 									</p>
 								</div>
 							</div>
-							<div class="flex shrink-0 items-center gap-2">
+							<div
+								class="flex flex-wrap items-center gap-2 self-start pl-12 sm:shrink-0 sm:self-auto sm:pl-0"
+							>
 								<Button href={'/admin/content?edit=' + book.id} variant="outline" size="sm">
 									{strings.common.edit}
 								</Button>

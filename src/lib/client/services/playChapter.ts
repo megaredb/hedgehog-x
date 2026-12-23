@@ -31,7 +31,7 @@ function metadata(input: ChapterPlaybackInput) {
 	const album = input.volume?.title || formatVolumeLabel(input.volume ?? null);
 	return {
 		album: album || strings.helpers.untitledAlbum,
-		artist: input.book?.title || 'Hedgehog X',
+		artist: input.book?.title || strings.common.appName,
 		artwork: input.volume?.coverUrl || input.book?.coverUrl || undefined,
 		blurhash: input.volume?.blurhash || input.book?.blurhash || undefined,
 		volumeId: input.volume?.id,

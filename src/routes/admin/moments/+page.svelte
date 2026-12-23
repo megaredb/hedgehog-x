@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { adminTitle } from '$lib/constants/brand';
+	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -66,15 +68,15 @@
 </script>
 
 <svelte:head>
-	<title>Модерация таймкодов | Админ-панель</title>
+	<title>{adminTitle(adminStrings.momentsTitle)}</title>
 </svelte:head>
 
 <div class="space-y-6">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight">Модерация таймкодов</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.momentsTitle}</h1>
 			<p class="text-sm text-muted-foreground">
-				Проверка предложенных пользователями моментов и привязок иллюстраций перед публикацией.
+				Проверка предложений таймкодов и привязок иллюстраций от пользователей перед публикацией.
 			</p>
 		</div>
 		<div class="flex items-center gap-1.5 rounded-lg bg-muted p-1">
@@ -115,7 +117,7 @@
 		<Card>
 			<CardContent class="flex flex-col items-center gap-2 py-14 text-center">
 				<Clock class="h-8 w-8 text-muted-foreground/60" />
-				<p class="text-sm font-medium">Заявок в этом разделе нет</p>
+				<p class="text-sm font-medium">Предложений в этом разделе нет</p>
 				<p class="text-xs text-muted-foreground">
 					Включите приём таймкодов в разделе «Сайт → Настройки», чтобы участники могли отправлять
 					предложения.

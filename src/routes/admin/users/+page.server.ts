@@ -747,11 +747,11 @@ export const actions: Actions = {
 				pricePerDay: await getSubscriptionPricePerDay()
 			});
 			const message = result.isLifetime
-				? 'Выдана вечная подписка'
+				? 'Выдана бессрочная подписка'
 				: `Выдано ${result.days ?? 0} ${pluralDays(result.days ?? 0)}`;
 			await sendSystemNotificationToUser({
 				userId,
-				title: result.isLifetime ? 'Вам выдана вечная подписка' : 'Вам выдана подписка',
+				title: result.isLifetime ? 'Вам выдана бессрочная подписка' : 'Вам выдана подписка',
 				body: message,
 				href: '/subscription'
 			});
@@ -825,10 +825,10 @@ export const actions: Actions = {
 				await sendSystemNotificationToUser({
 					userId,
 					title: 'Ручная подписка отменена',
-					body: 'Администратор сбросил ручную/вечную подписку.',
+					body: 'Администратор сбросил ручную/бессрочную подписку.',
 					href: '/subscription'
 				});
-				return { success: true, message: 'Ручная/вечная подписка сброшена', userId };
+				return { success: true, message: 'Ручная/бессрочная подписка сброшена', userId };
 			}
 			return fail(400, { error: 'Неизвестный режим корректировки', userId });
 		} catch (error) {

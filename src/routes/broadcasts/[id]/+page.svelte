@@ -214,7 +214,7 @@
 	<title>{pageTitle(`${broadcast.title} — ${strings.broadcasts.detailTitleSuffix}`)}</title>
 	<meta name="description" content={broadcast.description ?? strings.broadcasts.liveMetaFallback} />
 	<meta property="og:type" content="website" />
-	<meta property="og:title" content={broadcast.title + ' — Hedgehog X'} />
+	<meta property="og:title" content={pageTitle(broadcast.title)} />
 	<meta
 		property="og:description"
 		content={broadcast.description ?? strings.broadcasts.liveMetaFallback}
@@ -225,7 +225,7 @@
 	/>
 	<meta property="og:url" content={page.url.href} />
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content={broadcast.title + ' — Hedgehog X'} />
+	<meta name="twitter:title" content={pageTitle(broadcast.title)} />
 	<meta
 		name="twitter:image"
 		content={new URL(broadcast.coverUrl ?? '/logo.webp', page.url.origin).href}

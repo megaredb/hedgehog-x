@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle } from '$lib/constants/brand';
+	import { pluralRu } from '$lib/utils/plural';
 	import strings from '$lib/constants/strings';
 	import adminStrings from '$lib/constants/strings-admin';
 	import { deserialize, enhance } from '$app/forms';
@@ -606,8 +607,8 @@
 					</div>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.active}</strong
-						>{adminStrings.usersActiveCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.active}</strong>
+						{pluralRu(data.subscriptionCounts.active, ...adminStrings.usersActiveCountForms)}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
@@ -616,13 +617,13 @@
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong
-						>{adminStrings.usersExpiringCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong>
+						{pluralRu(data.subscriptionCounts.expiring, ...adminStrings.usersExpiringCountForms)}
 					</span>
 					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<span class="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong
-						>{adminStrings.usersLifetimeCountSuffix}
+						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong>
+						{pluralRu(data.subscriptionCounts.lifetime, ...adminStrings.usersLifetimeCountForms)}
 					</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-2 text-xs">

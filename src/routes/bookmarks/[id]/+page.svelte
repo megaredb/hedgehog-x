@@ -308,7 +308,7 @@
 <svelte:head>
 	<title>{ogTitle}</title>
 	<meta name="description" content={ogDescription} />
-	<meta property="og:site_name" content="Hedgehog X" />
+	<meta property="og:site_name" content={strings.common.appName} />
 	<meta property="og:type" content="music.song" />
 	<meta property="og:title" content={ogTitle} />
 	<meta property="og:description" content={ogDescription} />

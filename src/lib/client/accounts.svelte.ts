@@ -1,4 +1,5 @@
 import { authClient } from './authClient';
+import { strings } from '$lib/constants/strings';
 import {
 	loadCachedAccounts,
 	saveCachedAccounts,
@@ -52,7 +53,8 @@ export function useAccounts() {
 					if (cached.length > 0) {
 						accounts = cached;
 					} else {
-						error = res.error.message ?? 'Failed to load sign-in methods';
+						console.warn('[accounts] Failed to load sign-in methods:', res.error.message);
+						error = strings.profile.loadErrorFallback;
 					}
 				}
 				return;
@@ -66,7 +68,8 @@ export function useAccounts() {
 			if (cached.length > 0) {
 				accounts = cached;
 			} else {
-				error = e instanceof Error ? e.message : 'Failed to load sign-in methods';
+				console.warn('[accounts] Failed to load sign-in methods:', e);
+				error = strings.profile.loadErrorFallback;
 			}
 		} finally {
 			isLoading = false;
@@ -76,7 +79,7 @@ export function useAccounts() {
 	/** Link OAuth provider to current user */
 	async function link(providerId: string, callbackURL = '/'): Promise<string | null> {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) {
-			error = 'Linking accounts is unavailable offline';
+			error = strings.profile.linkOffline;
 			return null;
 		}
 
@@ -92,12 +95,14 @@ export function useAccounts() {
 				error?: { message?: string } | null;
 			};
 			if (result.error || !result.data) {
-				error = result.error?.message ?? 'Failed to link account';
+				console.warn('[accounts] Failed to link account:', result.error?.message);
+				error = strings.profile.linkErrorFallback;
 				return null;
 			}
 			return result.data.url ?? null;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to link account';
+			console.warn('[accounts] Failed to link account:', e);
+			error = strings.profile.linkErrorFallback;
 			return null;
 		} finally {
 			isPending = null;
@@ -107,12 +112,12 @@ export function useAccounts() {
 	/** Unlink OAuth provider from current user */
 	async function unlink(providerId: string): Promise<boolean> {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) {
-			error = 'Unlinking accounts is unavailable offline';
+			error = strings.profile.unlinkOffline;
 			return false;
 		}
 
 		if (accounts.length <= 1) {
-			error = 'Cannot unlink last sign-in method';
+			error = strings.profile.cannotUnlinkLast;
 			return false;
 		}
 		const target = accounts.find((a) => a.providerId === providerId);
@@ -124,14 +129,16 @@ export function useAccounts() {
 				accountId: target?.accountId
 			});
 			if (res.error) {
-				error = res.error.message ?? 'Failed to unlink account';
+				console.warn('[accounts] Failed to unlink account:', res.error.message);
+				error = strings.profile.unlinkErrorFallback;
 				return false;
 			}
 			accounts = accounts.filter((a) => a.providerId !== providerId);
 			saveCachedAccounts(accounts);
 			return true;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to unlink account';
+			console.warn('[accounts] Failed to unlink account:', e);
+			error = strings.profile.unlinkErrorFallback;
 			return false;
 		} finally {
 			isPending = null;
@@ -141,7 +148,7 @@ export function useAccounts() {
 	/** Permanently delete account and all user data */
 	async function deleteAccount(): Promise<boolean> {
 		if (typeof navigator !== 'undefined' && !navigator.onLine) {
-			error = 'Account deletion is unavailable offline';
+			error = strings.profile.deleteOffline;
 			return false;
 		}
 
@@ -150,7 +157,8 @@ export function useAccounts() {
 		try {
 			const res = await fetch('/api/user/delete', { method: 'POST' });
 			if (!res.ok) {
-				error = 'Failed to delete account';
+				console.warn('[accounts] Failed to delete account:', res.status);
+				error = strings.profile.deleteErrorFallback;
 				return false;
 			}
 			accounts = [];
@@ -158,7 +166,8 @@ export function useAccounts() {
 			clearCachedSession();
 			return true;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Failed to delete account';
+			console.warn('[accounts] Failed to delete account:', e);
+			error = strings.profile.deleteErrorFallback;
 			return false;
 		} finally {
 			isPending = null;

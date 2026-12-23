@@ -970,7 +970,7 @@
 			/>
 			<Input
 				class="h-8 pl-8 text-xs"
-				placeholder="Поиск по имени, тегам, alt или ключу..."
+				placeholder="Поиск по имени, тегам, alt или ключу…"
 				bind:value={search}
 				oninput={scheduleSearchReload}
 			/>
@@ -1049,7 +1049,7 @@
 				title="Проиндексировать объекты R2 в базу данных"
 			>
 				<RefreshCw class={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
-				<span class="hidden sm:inline">{syncing ? 'Синхронизация...' : 'Синхронизировать R2'}</span>
+				<span class="hidden sm:inline">{syncing ? 'Синхронизация…' : 'Синхронизировать R2'}</span>
 			</Button>
 		{/if}
 	</div>
@@ -1544,7 +1544,7 @@
 			<div class="flex justify-end gap-2 pt-2">
 				<Button type="button" variant="outline" onclick={() => (editOpen = false)}>Отмена</Button>
 				<Button type="submit" disabled={editSaving}>
-					{editSaving ? 'Сохранение...' : 'Сохранить'}
+					{editSaving ? 'Сохранение…' : 'Сохранить'}
 				</Button>
 			</div>
 		</form>
@@ -1557,7 +1557,7 @@
 	description={deletingFile
 		? `Файл «${deletingFile.name}» (${deletingFile.key}) будет удалён без возможности восстановления.`
 		: ''}
-	confirmLabel={deletePending ? 'Удаление...' : 'Удалить'}
+	confirmLabel={deletePending ? 'Удаление…' : 'Удалить'}
 	cancelLabel="Отмена"
 	destructive={true}
 	onConfirm={confirmDelete}

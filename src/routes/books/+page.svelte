@@ -25,9 +25,9 @@
 	{/if}
 </svelte:head>
 
-<div class="layout-content mx-auto max-w-6xl px-4 py-8">
+<div class="layout-content py-8">
 	<div class="mb-8">
-		<h1 class="text-3xl font-bold tracking-tight">{strings.nav.catalog}</h1>
+		<h1 class="type-page-title">{strings.nav.catalog}</h1>
 	</div>
 
 	{#if data.books.length === 0}
@@ -41,7 +41,7 @@
 		<div class="mb-6">
 			<AdSlot placement="catalog_top" />
 		</div>
-		<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
 			{#each data.books as book, i (book.id)}
 				<a
 					href={resolve(`/books/${encodeURIComponent(book.id)}` as '/')}

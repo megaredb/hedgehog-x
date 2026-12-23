@@ -15,6 +15,7 @@
 	import { strings } from '$lib/constants/strings';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
+	import { formatPlaybackRate } from '$lib/settings/values';
 
 	interface Props {
 		bar: BroadcastProgramBar;
@@ -344,7 +345,7 @@
 	}
 
 	function rateLabel(rate: number): string {
-		return `${String(Math.round(rate * 100) / 100).replace('.', ',')}×`;
+		return formatPlaybackRate(rate);
 	}
 </script>
 

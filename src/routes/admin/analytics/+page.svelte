@@ -321,7 +321,9 @@
 								</p>
 								<p class="truncate text-[10px] text-muted-foreground">
 									{donation.note ||
-										(donation.days != null ? donation.days + adminStrings.analyticsDaysSuffix : '')}
+										(donation.days != null
+											? `${donation.days} ${pluralRu(donation.days, ...adminStrings.analyticsDayForms)}`
+											: '')}
 								</p>
 							</div>
 							<span class="hidden font-semibold sm:block">{formatMoney(donation.amountRub)} ₽</span>
@@ -397,7 +399,7 @@
 							<button
 								type="button"
 								class="group flex h-full min-w-5 flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-								aria-label={`${day.date}: ${formatStatNumber(day.value)} ${chartUnit}, ${day.sessionsCount}${adminStrings.analyticsChartDayAriaSessionsSuffix}`}
+								aria-label={`${day.date}: ${formatStatNumber(day.value)} ${chartUnit}, ${day.sessionsCount} ${pluralRu(day.sessionsCount, ...adminStrings.analyticsSessionForms)}`}
 								onmouseenter={() => (hoveredDayDate = day.date)}
 								onfocus={() => (hoveredDayDate = day.date)}
 								onclick={() => (hoveredDayDate = day.date)}
@@ -475,7 +477,8 @@
 									<div>
 										<p class="text-sm leading-none font-medium">{book.title}</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{book.sessionsCount}{adminStrings.analyticsListensSuffix}
+											{book.sessionsCount}
+											{pluralRu(book.sessionsCount, ...adminStrings.analyticsListenForms)}
 										</p>
 									</div>
 								</div>
@@ -520,7 +523,8 @@
 											{ch.chapterTitle}
 										</p>
 										<p class="mt-1 text-xs text-muted-foreground">
-											{ch.bookTitle ?? ''} • {ch.sessionsCount}{adminStrings.analyticsListensSuffix} •
+											{ch.bookTitle ?? ''} • {ch.sessionsCount}
+											{pluralRu(ch.sessionsCount, ...adminStrings.analyticsListenForms)} •
 											{ch.versionId === 'default'
 												? adminStrings.analyticsVersionNew
 												: adminStrings.analyticsVersionOld}

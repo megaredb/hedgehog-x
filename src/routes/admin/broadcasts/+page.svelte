@@ -409,7 +409,8 @@
 					</p>
 					<p class="text-xl font-bold">{totalViewers} / {totalViews}</p>
 					<p class="text-[10px] text-muted-foreground">
-						{totalMessages}{adminStrings.broadcastsStatMessagesSuffix}
+						{totalMessages}
+						{pluralRu(totalMessages, ...adminStrings.broadcastsMessageForms)}
 					</p>
 				</div>
 			</CardContent>
@@ -668,7 +669,7 @@
 												{pluralRu(itemsView.count, ...strings.broadcasts.programChapterForms)}
 											</Badge>
 										{/if}
-										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
+										{#if row.publishedAt}<Badge variant="secondary">Запись эфира</Badge>{/if}
 										{#if row.hostUserId}<Badge variant="secondary"
 												>{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
 													adminStrings.broadcastsGuestFallback}</Badge

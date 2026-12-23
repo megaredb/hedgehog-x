@@ -1,5 +1,6 @@
 import strings from '$lib/constants/strings';
 import { formatDuration } from '$lib/utils/time';
+import { stripChapterNumberPrefix } from '$lib/utils/chapter-title';
 
 /**
  * Deduplicates and trims candidate media URLs, discarding null/empty values.
@@ -54,9 +55,11 @@ export function buildTelegramAnnouncement(params: TelegramAnnouncementParams): s
 	const book = params.bookTitle?.trim();
 	const volumeLabel = params.volumeLabel?.trim();
 	const volumeTitle = params.volumeTitle?.trim();
-	const chapterTitle =
+	const chapterTitle = stripChapterNumberPrefix(
 		params.chapterTitle.trim() ||
-		`${strings.helpers.announcementChapterPrefix}${params.chapterNumber}`;
+			`${strings.helpers.announcementChapterPrefix}${params.chapterNumber}`,
+		params.chapterNumber
+	);
 
 	const headerParts: string[] = [];
 	if (book) headerParts.push(book);
@@ -71,9 +74,8 @@ export function buildTelegramAnnouncement(params: TelegramAnnouncementParams): s
 	if (headerParts.length > 0) {
 		lines.push(`🎧 ${headerParts.join(' · ')}`);
 	}
-	lines.push(
-		`${strings.helpers.announcementNewChapterPrefix}${params.chapterNumber} — ${chapterTitle}`
-	);
+	const chapterLine = `${strings.helpers.announcementNewChapterPrefix}${params.chapterNumber}`;
+	lines.push(chapterTitle ? `${chapterLine} — ${chapterTitle}` : chapterLine);
 
 	const duration = Number(params.durationSeconds ?? 0);
 	if (Number.isFinite(duration) && duration > 0) {

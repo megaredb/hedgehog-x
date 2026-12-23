@@ -265,7 +265,7 @@ class AudioStore {
 		const album = volume?.title || (volume?.volumeNumber ? `Том ${volume.volumeNumber}` : '');
 		const artwork = volume?.coverUrl || book?.coverUrl || undefined;
 		const blurhash = volume?.blurhash || book?.blurhash || undefined;
-		const artist = book?.title || 'Hedgehog X';
+		const artist = book?.title || strings.common.appName;
 
 		let queue: Track[];
 		if (versionId !== 'default') {

@@ -29,7 +29,7 @@
 >
 	<div class="showcase-content max-w-2xl space-y-5 md:space-y-6">
 		{#if index === 0}
-			<h1 class="text-4xl font-extrabold tracking-tight text-foreground drop-shadow-md md:text-6xl">
+			<h1 class="type-display text-foreground drop-shadow-md">
 				{book.title}
 			</h1>
 		{:else}

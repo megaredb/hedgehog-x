@@ -31,13 +31,13 @@ export async function notifyDonorRankChanges(before: DonorRankSnapshot): Promise
 			let body: string;
 			if (previous === undefined) {
 				title = 'Вы вошли в топ донаторов';
-				body = 'Ваша позиция в топе: #' + rank + '.';
+				body = 'Ваше место в топе: ' + rank + '-е.';
 			} else if (rank < previous) {
 				title = 'Вы поднялись в топе донаторов';
-				body = 'Ваша новая позиция: #' + rank + ' (было #' + previous + ').';
+				body = 'Теперь вы на ' + rank + '-м месте (было ' + previous + '-е).';
 			} else {
 				title = 'Позиция в топе донаторов изменилась';
-				body = 'Теперь вы на #' + rank + ' месте (было #' + previous + ').';
+				body = 'Теперь вы на ' + rank + '-м месте (было ' + previous + '-е).';
 			}
 			await sendSystemNotificationToUser({ userId, title, body, href: '/donors' });
 		}
@@ -46,7 +46,7 @@ export async function notifyDonorRankChanges(before: DonorRankSnapshot): Promise
 			await sendSystemNotificationToUser({
 				userId,
 				title: 'Вы вышли из топа донаторов',
-				body: 'Ваша прежняя позиция #' + rank + ' больше не входит в топ.',
+				body: 'Ваше прежнее место (' + rank + '-е) больше не входит в топ.',
 				href: '/donors'
 			});
 		}

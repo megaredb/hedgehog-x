@@ -20,6 +20,7 @@ export { SEEK_STEP_STORAGE_KEY, AUTO_ADVANCE_STORAGE_KEY, PLAYBACK_RATE_STORAGE_
 export {
 	SEEK_STEPS,
 	PLAYBACK_RATES,
+	formatPlaybackRate,
 	isValidSeekStep,
 	isValidPlaybackRate,
 	type SeekStep,

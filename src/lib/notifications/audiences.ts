@@ -21,11 +21,11 @@ export function isNotificationAudience(value: unknown): value is NotificationAud
 export function notificationAudienceLabel(audience: NotificationAudience): string {
 	switch (audience) {
 		case 'premium':
-			return 'С Premium';
+			return 'С подпиской Premium';
 		case 'lifetime':
-			return 'С вечным Premium';
+			return 'С бессрочной подпиской';
 		case 'none':
-			return 'Без Premium';
+			return 'Без подписки';
 		case 'self':
 			return 'Только мне';
 		default:

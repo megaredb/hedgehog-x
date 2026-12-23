@@ -500,7 +500,11 @@
 										<BlurhashImage
 											src={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
 											blurhash={item.volume?.blurhash || item.book?.blurhash}
-											alt={item.volume?.title || item.chapter?.title || 'Cover'}
+											alt={item.volume?.title || item.chapter?.title
+												? strings.books.coverAlt(item.volume?.title || item.chapter?.title || '')
+												: item.broadcastId
+													? strings.books.coverAltBroadcastFallback
+													: strings.books.coverAltChapterFallback}
 											width={56}
 											height={96}
 											loading={i < 2 ? 'eager' : 'lazy'}

@@ -15,7 +15,7 @@
 		>{data.editing
 			? pageTitle(strings.broadcasts.editPageTitle)
 			: pageTitle(strings.broadcasts.newPageTitle)}</title
-	></svelte:head
+	><meta name="description" content={strings.broadcasts.newPageMetaDescription} /></svelte:head
 >
 
 <div class="layout-content max-w-3xl space-y-6 py-8 md:py-12">

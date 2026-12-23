@@ -60,4 +60,14 @@ describe('content-helpers', () => {
 		assert.match(post, /Повелитель · Спешл\n/);
 		assert.ok(!post.includes('Спешл — Спешл'));
 	});
+
+	it('does not repeat the chapter number when the title already starts with Глава N', () => {
+		const post = buildTelegramAnnouncement({
+			bookTitle: 'Повелитель',
+			chapterNumber: 11,
+			chapterTitle: 'Глава 11: Поддержка'
+		});
+		assert.match(post, /Новая глава: Глава 11 — Поддержка/);
+		assert.ok(!post.includes('Глава 11 — Глава 11'));
+	});
 });

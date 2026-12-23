@@ -79,7 +79,10 @@
 	{title}
 >
 	<span
-		class="relative flex size-full items-center justify-center overflow-hidden rounded-full bg-primary/10 font-bold text-primary select-none"
+		class={cn(
+			'relative flex size-full items-center justify-center overflow-hidden rounded-full font-bold select-none',
+			premium ? 'bg-transparent text-amber-950' : 'bg-primary/10 text-primary'
+		)}
 		style={`font-size: ${fallbackFontSize}px;`}
 	>
 		<span aria-hidden="true">{initial}</span>

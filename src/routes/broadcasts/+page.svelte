@@ -20,6 +20,7 @@
 		X
 	} from '@lucide/svelte';
 	import BroadcastOwnerActions from '$lib/components/broadcasts/BroadcastOwnerActions.svelte';
+	import BroadcastCover from '$lib/components/broadcasts/BroadcastCover.svelte';
 	import { broadcastItemLabel, normalizeBroadcastSearch } from '$lib/broadcasts/list';
 	import { pluralRu } from '$lib/utils/plural';
 	import { formatLocalDateTime } from '$lib/utils/time';
@@ -148,12 +149,15 @@
 	}
 </script>
 
-<svelte:head><title>{pageTitle(strings.broadcasts.pageTitle)}</title></svelte:head>
+<svelte:head>
+	<title>{pageTitle(strings.broadcasts.pageTitle)}</title>
+	<meta name="description" content={strings.broadcasts.metaDescription} />
+</svelte:head>
 
 {#snippet hostBadge(broadcast: (typeof data.broadcasts)[number])}
 	{#if broadcast.hostUserId}
 		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
 		>
 			{strings.broadcasts.communityHostBadge(
 				broadcast.hostName ?? strings.broadcasts.guestHostFallback
@@ -161,14 +165,14 @@
 		</span>
 	{:else}
 		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
 		>
 			{strings.broadcasts.officialBadge}
 		</span>
 	{/if}
 	{#if broadcast.versionId !== 'default' && broadcast.versionTitle}
 		<span
-			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+			class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
 		>
 			{strings.broadcasts.voiceVersionLabel(broadcast.versionTitle)}
 		</span>
@@ -177,12 +181,12 @@
 
 {#snippet chapterDetails(broadcast: (typeof data.broadcasts)[number])}
 	{#if broadcast.chapterTitle}
-		<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+		<div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
 			<span class="min-w-0 truncate">
 				{broadcast.bookTitle} · {broadcast.volumeTitle} · {broadcast.chapterTitle}
 			</span>
 			<span
-				class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold whitespace-nowrap"
+				class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap"
 			>
 				{broadcast.itemCount}
 				{pluralRu(broadcast.itemCount, ...strings.broadcasts.programChapterForms)}
@@ -191,7 +195,7 @@
 	{/if}
 	{#if broadcast.itemCount > 1 && broadcast.itemsPreview.length > 0}
 		<div class="mt-2 rounded-xl border border-border/50 bg-muted/25 px-2.5 py-2">
-			<ol class="space-y-0.5 text-[10px] leading-relaxed text-muted-foreground">
+			<ol class="space-y-0.5 text-xs leading-relaxed text-muted-foreground">
 				{#each broadcast.itemsPreview as item (item.id)}
 					<li class="flex min-w-0 items-center gap-1.5">
 						<span class="w-3 shrink-0 text-right tabular-nums opacity-60">
@@ -208,7 +212,7 @@
 					</li>
 				{/each}
 				{#if broadcast.itemsHiddenCount > 0}
-					<li class="pl-4 text-[10px] font-medium text-muted-foreground/80">
+					<li class="pl-4 text-xs font-medium text-muted-foreground/80">
 						{strings.broadcasts.listItemsMore(broadcast.itemsHiddenCount)}
 					</li>
 				{/if}
@@ -223,12 +227,12 @@
 	>
 		<div class="relative z-10 max-w-2xl">
 			<div
-				class="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-bold tracking-wide text-red-500 uppercase"
+				class="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-bold tracking-wide text-red-500 uppercase"
 			>
 				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span>
 				{strings.broadcasts.heroBadge}
 			</div>
-			<h1 class="mt-4 text-3xl font-extrabold tracking-tight md:text-5xl">
+			<h1 class="type-page-title mt-4">
 				{strings.broadcasts.pageTitle}
 			</h1>
 			<p class="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground md:text-base">
@@ -307,28 +311,31 @@
 
 	<div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
 		<div
-			class="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-muted/30 p-1"
+			class="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-xl border bg-muted/30 p-1 sm:w-fit sm:flex-wrap sm:overflow-visible"
 			role="group"
 			aria-label={strings.broadcasts.scopeGroupAria}
 		>
 			{#each scopeOptions as option (option.key)}
 				<button
 					type="button"
-					class="rounded-lg px-3 py-1.5 text-xs font-medium transition {scope === option.key
+					class="h-9 shrink-0 rounded-lg px-2 text-xs font-medium whitespace-nowrap transition sm:px-3 {scope ===
+					option.key
 						? 'bg-background text-foreground shadow-sm'
 						: 'text-muted-foreground hover:text-foreground'}"
 					onclick={() => setScope(option.key)}
 					aria-pressed={scope === option.key}
 				>
 					{option.label}
-					<span class="ml-1 text-[10px] text-muted-foreground">{option.count}</span>
+					<span class="ml-1 text-xs text-muted-foreground">{option.count}</span>
 				</button>
 			{/each}
 		</div>
 
-		<div class="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+		<div
+			class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto xl:justify-end"
+		>
 			<form
-				class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none"
+				class="flex w-full min-w-0 flex-1 flex-wrap items-center gap-2 sm:w-auto"
 				method="GET"
 				role="search"
 				onsubmit={submitSearch}
@@ -341,17 +348,23 @@
 						type="search"
 						name="q"
 						value={data.searchQuery}
-						placeholder={strings.broadcasts.listSearchPlaceholder}
+						placeholder={strings.broadcasts.listSearchPlaceholderShort}
 						aria-label={strings.broadcasts.listSearchAria}
 						class="pl-8"
 						maxlength={80}
 					/>
 				</div>
-				<Button type="submit" variant="outline" size="sm"
+				<Button type="submit" variant="outline" size="sm" class="h-9 shrink-0"
 					>{strings.broadcasts.listSearchSubmit}</Button
 				>
 				{#if hasQuery}
-					<Button type="button" variant="ghost" size="sm" onclick={clearSearch} class="gap-1.5">
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onclick={clearSearch}
+						class="h-9 shrink-0 gap-1.5"
+					>
 						<X class="h-3.5 w-3.5" />
 						{strings.broadcasts.listSearchReset}
 					</Button>
@@ -360,12 +373,15 @@
 			</form>
 			{#if data.isAuthenticated}
 				{#if data.canHost}
-					<Button href={resolve('/broadcasts/new')} class="gap-1.5">
+					<Button href={resolve('/broadcasts/new')} class="w-full justify-center gap-1.5 sm:w-auto">
 						<Plus class="h-4 w-4" />
 						{strings.broadcasts.createTitle}
 					</Button>
 				{:else}
-					<Button class="gap-1.5" onclick={() => (showSubscriptionPrompt = true)}>
+					<Button
+						class="w-full justify-center gap-1.5 sm:w-auto"
+						onclick={() => (showSubscriptionPrompt = true)}
+					>
 						<Lock class="h-4 w-4" />
 						{strings.broadcasts.createTitle}
 					</Button>
@@ -392,31 +408,18 @@
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-red-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-red-500/60 hover:shadow-xl"
 						>
 							<div class="relative aspect-video overflow-hidden bg-muted">
-								{#if broadcast.coverUrl}
-									<img
-										src={broadcast.coverUrl}
-										alt={broadcast.title}
-										class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-										loading="lazy"
-									/>
-								{:else}
-									<div
-										class="flex h-full items-center justify-center bg-linear-to-br from-red-500/20 to-background"
-									>
-										<Radio class="h-12 w-12 text-red-500/60" />
-									</div>
-								{/if}
+								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="live" />
 								<div
 									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
 								></div>
 								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-[9px] font-bold tracking-wide text-white uppercase shadow-lg"
+									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase shadow-lg"
 								>
 									<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>
 									Live
 								</span>
 								<span
-									class="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-md"
+									class="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
 								>
 									<Users class="h-3 w-3" />
 									{broadcast.listeners}
@@ -432,7 +435,7 @@
 									</p>
 								{/if}
 								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-[10px] text-muted-foreground"
+									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
 								>
 									<span>{formatDuration(broadcast.durationSeconds)}</span>
 									<span
@@ -455,7 +458,7 @@
 		<section class="space-y-4">
 			<div class="flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-xl font-bold tracking-tight">
+					<h2 class="type-section-title">
 						{strings.broadcasts.scheduledSectionTitle}
 					</h2>
 					<p class="mt-1 text-xs text-muted-foreground">
@@ -473,31 +476,18 @@
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-amber-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-amber-500/60 hover:shadow-xl"
 						>
 							<div class="relative aspect-video overflow-hidden bg-muted">
-								{#if broadcast.coverUrl}
-									<img
-										src={broadcast.coverUrl}
-										alt={broadcast.title}
-										class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-										loading="lazy"
-									/>
-								{:else}
-									<div
-										class="flex h-full items-center justify-center bg-linear-to-br from-amber-500/20 to-background"
-									>
-										<CalendarDays class="h-12 w-12 text-amber-500/60" />
-									</div>
-								{/if}
+								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="scheduled" />
 								<div
 									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
 								></div>
 								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-[9px] font-bold tracking-wide text-amber-950 uppercase shadow-lg"
+									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-950 uppercase shadow-lg"
 								>
 									<CalendarDays class="h-3 w-3" />
 									{strings.broadcasts.soonBadge}
 								</span>
 								<span
-									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-md"
+									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
 									>{formatDateTime(broadcast.scheduledStartAt)}</span
 								>
 							</div>
@@ -506,7 +496,7 @@
 								{@render hostBadge(broadcast)}
 								{@render chapterDetails(broadcast)}
 								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-[10px] text-muted-foreground"
+									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
 								>
 									<span class="inline-flex items-center gap-1"
 										><Users class="h-3 w-3" />
@@ -532,7 +522,7 @@
 		<section class="space-y-4">
 			<div class="flex flex-wrap items-end justify-between gap-2">
 				<div>
-					<h2 class="text-xl font-bold tracking-tight">
+					<h2 class="type-section-title">
 						{strings.broadcasts.replaysSectionTitle}
 					</h2>
 					<p class="mt-1 text-xs text-muted-foreground">
@@ -550,30 +540,18 @@
 							class="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl"
 						>
 							<div class="relative aspect-video overflow-hidden bg-muted">
-								{#if broadcast.coverUrl}
-									<img
-										src={broadcast.coverUrl}
-										alt={broadcast.title}
-										class="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-										loading="lazy"
-									/>
-								{:else}
-									<div
-										class="flex h-full items-center justify-center bg-linear-to-br from-primary/15 to-background"
-									>
-										<Radio class="h-12 w-12 text-primary/50" />
-									</div>
-								{/if}
+								<BroadcastCover src={broadcast.coverUrl} alt={broadcast.title} tone="replay" />
 								<div
 									class="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
 								></div>
 								<span
-									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-[9px] font-bold tracking-wide text-white uppercase backdrop-blur-md"
+									class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold tracking-wide text-white uppercase backdrop-blur-md"
 								>
-									<Play class="h-3 w-3 fill-current" /> Replay
+									<Play class="h-3 w-3 fill-current" />
+									{strings.broadcasts.statusReplayShort}
 								</span>
 								<span
-									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-[10px] font-semibold text-white backdrop-blur-md"
+									class="absolute right-3 bottom-3 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
 									>{formatDuration(broadcast.durationSeconds)}</span
 								>
 								<span
@@ -596,7 +574,7 @@
 									</p>
 								{/if}
 								<div
-									class="mt-auto flex items-center justify-between gap-2 pt-4 text-[10px] text-muted-foreground"
+									class="mt-auto flex items-center justify-between gap-2 pt-4 text-xs text-muted-foreground"
 								>
 									<span class="inline-flex items-center gap-1"
 										><CalendarDays class="h-3 w-3" />

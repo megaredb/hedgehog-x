@@ -75,7 +75,7 @@
 	const pushEnabledOnThisDevice = $derived(currentDeviceSubscribed);
 	const pushUnavailableMessage = $derived.by(() => {
 		if (!pushSupported) {
-			return 'Этот браузер не поддерживает Web Push. На iPhone установите сайт на экран «Домой».';
+			return 'Этот браузер не поддерживает push-уведомления. На iPhone установите сайт на экран «Домой».';
 		}
 		if (!pushConfigured || !pushPublicKey) return 'Push-уведомления пока не настроены на сервере.';
 		if (permission === 'denied')
@@ -193,7 +193,7 @@
 			pushQuiet = state.quiet;
 		} catch {
 			pushQuiet = previous;
-			errorMessage = 'Не удалось сохранить настройки push на этом устройстве.';
+			errorMessage = 'Не удалось сохранить настройки push-уведомлений на этом устройстве.';
 		} finally {
 			saving = null;
 		}
@@ -225,8 +225,8 @@
 			<div class="border-b border-border/50 px-5 py-4 sm:px-6">
 				<h2 class="text-base font-semibold">Способы получения уведомлений</h2>
 				<p class="mt-1 text-xs text-muted-foreground">
-					Push приходят, даже когда сайт закрыт. Внутри сайта уведомления всегда доступны в
-					колокольчике.
+					Push-уведомления приходят, даже когда сайт закрыт. Внутри сайта уведомления всегда
+					доступны в колокольчике.
 				</p>
 			</div>
 			<div class="divide-y divide-border/50">
@@ -246,7 +246,7 @@
 								{:else if pushUnavailableMessage}
 									{pushUnavailableMessage}
 								{:else if pushEnabledOnThisDevice}
-									Push включены на этом устройстве{subscriptionCount > 0
+									Push-уведомления включены на этом устройстве{subscriptionCount > 0
 										? ' · устройств: ' + subscriptionCount
 										: ''}.
 								{:else}
@@ -279,7 +279,7 @@
 							>
 							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
 								Без звука и вибрации — уведомление появится только на экране. Работает на
-								устройствах, где браузер поддерживает silent-уведомления.
+								устройствах, где браузер поддерживает тихие уведомления.
 							</p>
 						</div>
 					</div>
@@ -293,11 +293,11 @@
 				</div>
 			</div>
 			<p
-				class="border-t border-border/50 px-5 py-3 text-[11px] leading-relaxed text-muted-foreground sm:px-6"
+				class="border-t border-border/50 px-5 py-3 text-xs leading-relaxed text-muted-foreground sm:px-6"
 			>
-				Safari в обычной вкладке всегда показывает системную иконку Safari — это ограничение macOS.
-				Иконка HEDGEHOG.INC появится, если установить сайт как веб-приложение (Add to Dock на Mac
-				или «На экран „Домой“» на iPhone) и включить уведомления уже в нём.
+				В обычной вкладке Safari показывается системная иконка браузера — это ограничение macOS.
+				Иконка HEDGEHOG.INC появится, если установить сайт как веб-приложение («Добавить в Dock» на
+				Mac или «На экран „Домой“» на iPhone) и включить уведомления уже в нём.
 			</p>
 		</section>
 
@@ -493,7 +493,7 @@
 							<label for="settings-payment-notifications" class="text-sm font-medium">Платежи</label
 							>
 							<p class="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-								Продление Premium, списания и другие события подписки.
+								Продление подписки, списания и другие события подписки.
 							</p>
 						</div>
 					</div>

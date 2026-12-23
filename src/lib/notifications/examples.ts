@@ -12,14 +12,14 @@ export const IMPORTANT_NOTIFICATION_EXAMPLES: ImportantNotificationExample[] = [
 	{
 		key: 'payment-premium-renewed',
 		kind: 'payment',
-		title: 'Премиум подписка успешно продлена до 31.01.2027!',
-		body: 'Оплата получена. Premium активен — приятного прослушивания аудиокниг.',
+		title: 'Подписка Premium успешно продлена до 31.01.2027!',
+		body: 'Оплата получена. Подписка Premium активна — приятного прослушивания аудиокниг.',
 		href: '/subscription'
 	},
 	{
 		key: 'payment-renewal-tomorrow',
 		kind: 'payment',
-		title: 'Завтра ваша премиум подписка будет продлена.',
+		title: 'Завтра ваша подписка Premium будет продлена.',
 		body: 'Проверьте баланс, чтобы продление прошло без перерывов.',
 		href: '/subscription'
 	},

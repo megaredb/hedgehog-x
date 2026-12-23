@@ -12,7 +12,7 @@
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
 	import { Button } from '$lib/components/ui/button';
-	import { Loader2 } from '@lucide/svelte';
+	import { Loader2, Pause } from '@lucide/svelte';
 	// Overlays are not part of the first screen: load them after hydration so
 	// their chunks stay off the critical path (same pattern as GlobalPlayer).
 	let ValueChangeOverlay = $state<Component<{ supervisedValues: (string | number)[] }> | null>(
@@ -955,7 +955,8 @@
 						type="button"
 						class="flex h-8 w-8 items-center justify-center rounded-full text-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
 						onclick={() => offlinePages.pause()}
-						aria-label={strings.layout.offlineSavingPauseAria}>×</button
+						aria-label={strings.layout.offlineSavingPauseAria}
+						><Pause class="h-4 w-4" aria-hidden="true" /></button
 					>
 				</div>
 			</div>

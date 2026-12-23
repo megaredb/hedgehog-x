@@ -47,6 +47,7 @@
 	import {
 		SEEK_STEPS,
 		PLAYBACK_RATES,
+		formatPlaybackRate,
 		fetchStorageEstimate,
 		clearAppCache,
 		performManualSync,
@@ -168,13 +169,13 @@
 		{
 			id: 'sync',
 			label: 'Синхронизация',
-			description: 'Очередь изменений и статус sync',
+			description: 'Очередь изменений и синхронизация',
 			icon: ArrowUpDown
 		},
 		{
 			id: 'notifications',
 			label: 'Уведомления',
-			description: 'Push, тихая доставка и категории событий',
+			description: 'Push-уведомления, тихая доставка и категории событий',
 			icon: Bell
 		}
 	] as const;
@@ -557,7 +558,7 @@
 	<meta name="description" content={strings.settings.metaDescription} />
 </svelte:head>
 
-<div class="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+<div class="layout-content py-4 md:py-8">
 	<div class="grid w-full items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
 		<aside class="min-w-0 space-y-3 lg:sticky lg:top-24">
 			<a
@@ -585,7 +586,7 @@
 				{/if}
 				<div class="min-w-0">
 					<p class="truncate text-sm font-semibold">{settingsUserName}</p>
-					<p class="truncate text-[11px] text-muted-foreground">
+					<p class="truncate text-xs text-muted-foreground">
 						{settingsUserId ?? 'Гостевой режим'}
 					</p>
 				</div>
@@ -593,19 +594,21 @@
 
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- query section builds resolved settings URL -->
 			<nav
-				class="flex max-w-full gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+				class="grid grid-cols-2 gap-1 pb-1 lg:flex lg:flex-col lg:pb-0"
 				aria-label="Разделы настроек"
 			>
 				<a
 					href={resolve('/profile')}
-					class="flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground lg:w-full"
+					class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground sm:gap-3 sm:px-3 lg:w-full"
 				>
-					<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50">
+					<span
+						class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/50 sm:h-9 sm:w-9"
+					>
 						<UserRound class="h-4 w-4" />
 					</span>
-					<span class="text-left">
-						<span class="block text-sm font-medium">Профиль</span>
-						<span class="hidden text-[11px] text-muted-foreground lg:block">
+					<span class="min-w-0 text-left">
+						<span class="block text-sm font-medium break-words">Профиль</span>
+						<span class="hidden text-xs text-muted-foreground lg:block">
 							Имя, аватар и аккаунт
 						</span>
 					</span>
@@ -615,22 +618,22 @@
 					<a
 						href={settingsSectionHref(section.id)}
 						aria-current={activeSection === section.id ? 'page' : undefined}
-						class="flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 transition lg:w-full {activeSection ===
+						class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2.5 transition sm:gap-3 sm:px-3 lg:w-full {activeSection ===
 						section.id
 							? 'bg-muted text-foreground shadow-xs'
 							: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
 					>
 						<span
-							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {activeSection ===
+							class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 {activeSection ===
 							section.id
 								? 'bg-primary/15 text-primary'
 								: 'bg-muted/50'}"
 						>
 							<Icon class="h-4 w-4" />
 						</span>
-						<span class="text-left">
-							<span class="block text-sm font-medium">{section.label}</span>
-							<span class="hidden text-[11px] text-muted-foreground lg:block">
+						<span class="min-w-0 text-left">
+							<span class="block text-sm font-medium break-words">{section.label}</span>
+							<span class="hidden text-xs text-muted-foreground lg:block">
 								{section.description}
 							</span>
 						</span>
@@ -642,7 +645,7 @@
 
 		<div class="min-w-0 space-y-5">
 			<div class="space-y-1">
-				<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{activeSectionMeta.label}</h1>
+				<h1 class="type-page-title">{activeSectionMeta.label}</h1>
 				<p class="text-sm text-muted-foreground">{activeSectionMeta.description}</p>
 			</div>
 
@@ -707,7 +710,7 @@
 									class="h-10 font-mono text-sm font-medium transition"
 									onclick={() => handlePlaybackRateSelect(rate)}
 								>
-									{rate}x
+									{formatPlaybackRate(rate)}
 								</Button>
 							{/each}
 						</div>
@@ -976,7 +979,7 @@
 							aria-label={strings.settings.pwaWarmProgressAria}
 							class="h-2"
 						/>
-						<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+						<div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
 							<span
 								>{strings.layout.offlineSavingObjects(
 									offlinePages.state.completed,
@@ -1177,7 +1180,7 @@
 										>
 											<div class="min-w-0">
 												<p class="truncate font-medium text-foreground">{item.label}</p>
-												<p class="truncate text-[11px] text-muted-foreground">
+												<p class="truncate text-xs text-muted-foreground">
 													{item.detail} · {formatRelativeTime(new Date(item.timestamp))}
 												</p>
 											</div>

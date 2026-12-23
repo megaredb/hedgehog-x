@@ -203,7 +203,7 @@ export const actions: Actions = {
 		if (result.deleted === 0) return fail(404, { error: 'Рассылка не найдена' });
 		const telegram =
 			result.telegramMessages > 0
-				? ` Сообщений Telegram к удалению: ${result.telegramMessages} (best-effort).`
+				? ` Сообщений Telegram к удалению: ${result.telegramMessages}.`
 				: '';
 		return { success: true, message: `Удалено уведомлений: ${result.deleted}.${telegram}` };
 	}

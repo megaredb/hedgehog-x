@@ -238,7 +238,7 @@
 
 <svelte:head>
 	<title>{pageTitle(strings.history.title)}</title>
-	<meta name="description" content="Журнал сессий прослушивания аудиокниг." />
+	<meta name="description" content={strings.history.metaDescription} />
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
@@ -254,7 +254,7 @@
 					{strings.history.title}
 				</h1>
 				<p class="text-xs text-muted-foreground sm:text-sm">
-					Журнал прослушивания по сессиям. Каждое возвращение к главе сохраняется отдельной записью.
+					{strings.history.subtitle}
 				</p>
 			</div>
 		</div>
@@ -326,7 +326,11 @@
 											<BlurhashImage
 												src={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
 												blurhash={item.volume?.blurhash || item.book?.blurhash}
-												alt={item.volume?.title || item.chapter?.title || 'Cover'}
+												alt={item.volume?.title || item.chapter?.title
+													? strings.books.coverAlt(item.volume?.title || item.chapter?.title || '')
+													: item.broadcastId
+														? strings.books.coverAltBroadcastFallback
+														: strings.books.coverAltChapterFallback}
 												width={56}
 												height={96}
 												loading={i < 2 ? 'eager' : 'lazy'}
@@ -364,7 +368,9 @@
 													{#if item.broadcastId}
 														<span
 															class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-															>{item.broadcastLive ? 'Трансляция' : 'Replay'}</span
+															>{item.broadcastLive
+																? strings.broadcasts.statusLiveShort
+																: strings.broadcasts.statusReplayShort}</span
 														>
 													{/if}
 													{#if item.endedAt}

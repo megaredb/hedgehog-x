@@ -16,6 +16,9 @@
 
 	let { data }: { data: { books: ShowcaseBook[] } } = $props();
 	const showcaseBooks = $derived(data.books);
+	const isAdmin = $derived(
+		['admin', 'author'].includes((page.data as { userRole?: string | null }).userRole ?? '')
+	);
 
 	// Initialize start index at declaration to avoid hydration mismatch
 	let initialIndex = 0;
@@ -119,9 +122,9 @@
 	{#if showcaseBooks.length === 0}
 		<div class="relative z-10 flex flex-1 items-center justify-center px-6 text-center">
 			<div class="max-w-md space-y-3">
-				<h1 class="text-3xl font-extrabold tracking-tight">{strings.home.emptyTitle}</h1>
+				<h1 class="type-page-title">{strings.home.emptyTitle}</h1>
 				<p class="text-sm text-muted-foreground">
-					{strings.home.emptyDescription}
+					{isAdmin ? strings.home.emptyDescriptionAdmin : strings.home.emptyDescription}
 				</p>
 				<Button href={resolve('/books')} variant="outline">{strings.home.goToCatalog}</Button>
 			</div>

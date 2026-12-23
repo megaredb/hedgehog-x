@@ -14,7 +14,7 @@
 <nav
 	bind:this={ref}
 	data-slot="breadcrumb"
-	aria-label="breadcrumb"
+	aria-label="Навигационная цепочка"
 	class={cn('cn-breadcrumb', className)}
 	{...restProps}
 >

@@ -187,13 +187,16 @@ describe('OpenGraph & SEO Helpers (og.ts)', () => {
 	describe('Title Formatting Helpers', () => {
 		describe('formatBookOgTitle', () => {
 			it('formats book title with the canonical separator', () => {
-				assert.equal(formatBookOgTitle('Гарри Поттер'), 'Гарри Поттер — Тома');
+				assert.equal(formatBookOgTitle('Гарри Поттер'), 'Гарри Поттер — Тома — HEDGEHOG.INC');
 			});
 
 			it('uses fallback when book title is empty or null', () => {
-				assert.equal(formatBookOgTitle(null), 'Книга — Тома');
-				assert.equal(formatBookOgTitle('   '), 'Книга — Тома');
-				assert.equal(formatBookOgTitle(undefined, 'Аудиокнига'), 'Аудиокнига — Тома');
+				assert.equal(formatBookOgTitle(null), 'Книга — Тома — HEDGEHOG.INC');
+				assert.equal(formatBookOgTitle('   '), 'Книга — Тома — HEDGEHOG.INC');
+				assert.equal(
+					formatBookOgTitle(undefined, 'Аудиокнига'),
+					'Аудиокнига — Тома — HEDGEHOG.INC'
+				);
 			});
 		});
 

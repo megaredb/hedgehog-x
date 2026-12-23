@@ -461,7 +461,7 @@
 						onpointermove={(e) => handleChapterPointerMove(e, chapter)}
 						onpointerup={(e) => handleChapterPointerUp(e, chapter)}
 						onpointercancel={(e) => handleChapterPointerUp(e, chapter)}
-						class="group relative flex touch-pan-y items-center justify-between p-3.5 transition-colors select-none {isCurrent
+						class="group relative flex touch-pan-y flex-col gap-1 p-3.5 transition-colors select-none sm:flex-row sm:items-center sm:justify-between {isCurrent
 							? 'bg-primary/5'
 							: isPlayable
 								? 'cursor-pointer hover:bg-muted/30'
@@ -516,7 +516,7 @@
 							<!-- Chapter title and progress status -->
 							<div class="min-w-0 flex-1 pr-2">
 								<h2
-									class="truncate text-sm font-medium transition-colors {isCurrent
+									class="line-clamp-2 text-sm leading-snug font-medium transition-colors {isCurrent
 										? 'font-bold text-primary'
 										: 'text-foreground'}"
 								>
@@ -569,7 +569,9 @@
 						</div>
 
 						<!-- Right section: likes, comments, downloads -->
-						<div class="relative z-10 flex shrink-0 items-center gap-1 pl-2 sm:gap-2">
+						<div
+							class="relative z-10 flex items-center gap-1 self-end pl-14 sm:shrink-0 sm:gap-2 sm:self-auto sm:pl-2"
+						>
 							<!-- Chapter like button -->
 							<Button
 								variant="ghost"

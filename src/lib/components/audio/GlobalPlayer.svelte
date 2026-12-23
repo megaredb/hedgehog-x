@@ -29,6 +29,7 @@
 	import BroadcastProgramSeekBar from '$lib/components/audio/BroadcastProgramSeekBar.svelte';
 	import BroadcastReplayPausePrompt from '$lib/components/broadcasts/BroadcastReplayPausePrompt.svelte';
 	import { strings } from '$lib/constants/strings';
+	import { formatPlaybackRate } from '$lib/settings/values';
 	import { cn } from '$lib/utils';
 	import { formatDuration } from '$lib/utils/time';
 	import {
@@ -562,7 +563,7 @@
 	}
 
 	function formatRateLabel(rate: number): string {
-		return `${Number(rate.toFixed(2))}×`;
+		return formatPlaybackRate(rate);
 	}
 
 	function isMomentLocked(moment: ChapterMomentItem): boolean {
@@ -780,7 +781,7 @@
 {#snippet sourceBadge()}
 	{#if showSourceBadge}
 		<span
-			class="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[8px] font-bold tracking-wide {playbackSource ===
+			class="inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-xs font-bold tracking-wide {playbackSource ===
 			'live'
 				? 'bg-red-500/15 text-red-500'
 				: playbackSource === 'replay'
@@ -790,7 +791,7 @@
 			>{playbackSource === 'live'
 				? 'LIVE'
 				: playbackSource === 'replay'
-					? 'REPLAY'
+					? strings.broadcasts.badgeReplayUpper
 					: strings.player.badgeChapterUpper}</span
 		>
 	{/if}

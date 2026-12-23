@@ -185,13 +185,13 @@
 			});
 			const payload = await res.json().catch(() => null);
 			if (!res.ok) {
-				throw new Error(payload?.message ?? 'Не удалось отправить заявку');
+				throw new Error(payload?.message ?? 'Не удалось отправить предложение');
 			}
 			submitted = true;
 			title = '';
 			note = '';
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Ошибка отправки заявки';
+			error = e instanceof Error ? e.message : 'Ошибка отправки предложения';
 		} finally {
 			submitting = false;
 		}
@@ -201,14 +201,14 @@
 <BaseModal
 	bind:open
 	title="Предложить таймкод"
-	description="Заявка попадёт на модерацию администратору перед публикацией."
+	description="Предложение таймкода будет отправлено на проверку администратору перед публикацией."
 	widthClass="sm:max-w-lg"
 >
 	{#if submitted}
 		<div class="flex flex-col items-center gap-3 py-6 text-center">
 			<CheckCircle2 class="h-10 w-10 text-emerald-500" />
 			<div>
-				<p class="text-sm font-semibold">Заявка отправлена</p>
+				<p class="text-sm font-semibold">Предложение отправлено</p>
 				<p class="mt-1 text-xs text-muted-foreground">
 					Спасибо! После проверки администратором таймкод появится в плеере.
 				</p>

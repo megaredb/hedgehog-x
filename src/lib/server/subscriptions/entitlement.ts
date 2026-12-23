@@ -212,7 +212,7 @@ function normalizeDays(input: ManualGrantInput, pricePerDay: number): number {
 		if (days < 1) throw new SubscriptionError('Сумма меньше стоимости одного дня');
 		return Math.min(days, MAX_MANUAL_DAYS);
 	}
-	throw new SubscriptionError('Укажите дни, сумму или вечную подписку');
+	throw new SubscriptionError('Укажите дни, сумму или бессрочную подписку');
 }
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
@@ -286,7 +286,7 @@ export async function grantManual(input: ManualGrantInput) {
 			throw new SubscriptionError('Подписка отозвана. Сначала восстановите её');
 		}
 		if (current.isLifetime && !input.lifetime) {
-			throw new SubscriptionError('У пользователя уже вечная подписка');
+			throw new SubscriptionError('У пользователя уже бессрочная подписка');
 		}
 
 		const MAX_MANUAL_MS = MAX_MANUAL_DAYS * 86_400_000;
@@ -533,7 +533,7 @@ export async function adjustManualDays(input: {
 		if (!current) throw new SubscriptionError('Не удалось загрузить запись подписки');
 		if (current.isLifetime) {
 			throw new SubscriptionError(
-				'У пользователя вечная подписка — для изменения задайте точную дату окончания или сбросьте её'
+				'У пользователя бессрочная подписка — для изменения задайте точную дату окончания или сбросьте её'
 			);
 		}
 

@@ -146,7 +146,7 @@ export const actions: Actions = {
 			.trim()
 			.slice(0, 255);
 		const rawTime = parseTimecode(String(form.get('timestampSeconds') ?? ''));
-		if (!id) return fail(400, { error: 'Не указана заявка' });
+		if (!id) return fail(400, { error: 'Не указано предложение' });
 
 		const reviewComment =
 			String(form.get('reviewComment') ?? '')
@@ -161,9 +161,9 @@ export const actions: Actions = {
 					.where(eq(momentSubmissions.id, id))
 					.for('update')
 					.limit(1);
-				if (!submission) throw new MomentModerationError(404, 'Заявка не найдена');
+				if (!submission) throw new MomentModerationError(404, 'Предложение не найдено');
 				if (submission.status !== 'pending') {
-					throw new MomentModerationError(400, 'Заявка уже рассмотрена');
+					throw new MomentModerationError(400, 'Предложение уже рассмотрено');
 				}
 
 				const finalTitle = rawTitle || submission.title;
@@ -203,7 +203,7 @@ export const actions: Actions = {
 					})
 					.where(and(eq(momentSubmissions.id, id), eq(momentSubmissions.status, 'pending')))
 					.returning({ id: momentSubmissions.id });
-				if (!claimed) throw new MomentModerationError(400, 'Заявка уже рассмотрена');
+				if (!claimed) throw new MomentModerationError(400, 'Предложение уже рассмотрено');
 
 				if (submission.action === 'update') {
 					if (!submission.targetMomentId) {
@@ -258,7 +258,7 @@ export const actions: Actions = {
 			String(form.get('reviewComment') ?? '')
 				.trim()
 				.slice(0, 300) || null;
-		if (!id) return fail(400, { error: 'Не указана заявка' });
+		if (!id) return fail(400, { error: 'Не указано предложение' });
 
 		// Conditional UPDATE ... RETURNING makes reject and approve mutually exclusive.
 		const [updated] = await db
@@ -277,12 +277,12 @@ export const actions: Actions = {
 				.from(momentSubmissions)
 				.where(eq(momentSubmissions.id, id))
 				.limit(1);
-			if (!submission) return fail(404, { error: 'Заявка не найдена' });
-			return fail(400, { error: 'Заявка уже рассмотрена' });
+			if (!submission) return fail(404, { error: 'Предложение не найдено' });
+			return fail(400, { error: 'Предложение уже рассмотрено' });
 		}
 		await notifyMomentDecision(id, 'rejected');
 
-		return { success: true, message: 'Заявка отклонена' };
+		return { success: true, message: 'Предложение отклонено' };
 	},
 
 	setTimecodeAccess: async ({ locals, request }) => {

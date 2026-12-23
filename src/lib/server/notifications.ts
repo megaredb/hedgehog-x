@@ -34,6 +34,7 @@ import {
 	type NotificationKind
 } from '$lib/notifications/kinds';
 import { getImportantNotificationExample } from '$lib/notifications/examples';
+import { stripChapterNumberPrefix } from '$lib/utils/chapter-title';
 import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
 import { dispatchPushNotifications } from './push';
@@ -582,6 +583,7 @@ async function dispatchChapterPushNotifications(
 			.select({
 				id: chapters.id,
 				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
 				bookId: books.id,
 				bookTitle: books.title,
 				bookCoverUrl: books.coverUrl,
@@ -598,11 +600,14 @@ async function dispatchChapterPushNotifications(
 		const items = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					userId: pair.userId,
 					notificationId: pair.notificationId,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					tag: 'chapter-' + pair.chapterId,
@@ -614,12 +619,15 @@ async function dispatchChapterPushNotifications(
 		const telegramItems: TelegramNotificationInput[] = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					notificationId: pair.notificationId,
 					userId: pair.userId,
 					kind: CHAPTER_NOTIFICATION_KIND,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					listenHref: notificationListenHref({ ...row, chapterId: pair.chapterId }),

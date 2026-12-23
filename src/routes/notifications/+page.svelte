@@ -519,7 +519,7 @@
 
 <ConfirmModal
 	open={deleteConfirmOpen}
-	title={strings.notifications.deleteConfirmTitle}
+	title={strings.notifications.deleteConfirmTitle(selectedIds.length)}
 	description={strings.notifications.deleteConfirmDescription(selectedIds.length)}
 	confirmLabel={strings.notifications.deleteSelected}
 	destructive={true}

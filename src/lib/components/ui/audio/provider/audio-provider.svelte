@@ -113,7 +113,7 @@
 			? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
 			: [];
 		navigator.mediaSession.metadata = new MediaMetadata({
-			title: track.title || 'Hedgehog X',
+			title: track.title || strings.common.appName,
 			artist: track.artist || 'HEDGEHOG.INC',
 			album: track.album || '',
 			artwork

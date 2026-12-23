@@ -483,7 +483,7 @@
 					{/if}
 				</div>
 
-				<h1 class="text-2xl font-black tracking-tight text-foreground sm:text-3xl md:text-4xl">
+				<h1 class="type-page-title text-foreground">
 					{volume?.title || strings.common.loading}
 				</h1>
 

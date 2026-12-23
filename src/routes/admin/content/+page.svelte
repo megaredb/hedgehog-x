@@ -981,7 +981,7 @@
 <div class="space-y-5">
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.contentTitle}</h1>
+			<h1 class="type-page-title">{adminStrings.contentTitle}</h1>
 			<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
 				{adminStrings.contentSubtitle}
 			</p>
@@ -1300,7 +1300,7 @@
 											<p class="truncate text-sm font-medium">{hit.title}</p>
 											<p class="truncate font-mono text-[10px] text-muted-foreground">{hit.id}</p>
 										</div>
-										<Badge variant={statusVariant(hit.status)} class="text-[10px]">
+										<Badge variant={statusVariant(hit.status)} class="text-xs">
 											{statusLabel(hit.status)}
 										</Badge>
 									</button>
@@ -1539,14 +1539,14 @@
 											{book.id}
 										</p>
 										<div class="mt-1 flex flex-wrap gap-1">
-											<Badge variant={statusVariant(book.status)} class="text-[10px]">
+											<Badge variant={statusVariant(book.status)} class="text-xs">
 												{statusLabel(book.status)}
 											</Badge>
-											<Badge variant="outline" class="text-[10px]"
+											<Badge variant="outline" class="text-xs"
 												>{adminStrings.contentVolumesCountPrefix}{book.volumeCount}</Badge
 											>
 											{#if book.homeVideoUrl || book.homeImageUrl}
-												<Badge variant="secondary" class="text-[10px]"
+												<Badge variant="secondary" class="text-xs"
 													>{adminStrings.contentHomeBadge}</Badge
 												>
 											{/if}
@@ -1721,7 +1721,7 @@
 											<span class="font-mono text-[10px] text-muted-foreground">
 												{adminStrings.contentVolumePrefix}{volume.volumeNumber ?? '—'}
 											</span>
-											<Badge variant={statusVariant(volume.status)} class="text-[9px]">
+											<Badge variant={statusVariant(volume.status)} class="text-xs">
 												{statusLabel(volume.status)}
 											</Badge>
 										</div>
@@ -2178,12 +2178,12 @@
 								{#if illustrationSubTab === 'gallery'}
 									<div class="flex flex-wrap items-center justify-end gap-2">
 										{#if illustrationBulkSaving}
-											<span class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+											<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
 												<Loader2 class="h-3 w-3 animate-spin" />
 												{adminStrings.contentIllustrationUploading}
 											</span>
 										{:else}
-											<p class="text-[11px] text-muted-foreground">
+											<p class="text-xs text-muted-foreground">
 												{adminStrings.contentIllustrationDropHintSmall}
 											</p>
 										{/if}
@@ -2310,7 +2310,7 @@
 																	<GripVertical class="h-3.5 w-3.5" />
 																</span>
 															{:else}
-																<span class="text-[10px] text-muted-foreground"
+																<span class="text-xs text-muted-foreground"
 																	>{adminStrings.contentAutoByTiming}</span
 																>
 															{/if}
@@ -2363,13 +2363,11 @@
 																		timing.showAtSeconds
 																	)}
 																</p>
-																<p class="text-[9px] text-muted-foreground">
+																<p class="text-xs text-muted-foreground">
 																	{adminStrings.contentAutoByTiming}
 																</p>
 															{:else}
-																<p
-																	class="flex items-center gap-1 text-[10px] text-muted-foreground"
-																>
+																<p class="flex items-center gap-1 text-xs text-muted-foreground">
 																	<GripVertical class="h-3 w-3" />
 																	{adminStrings.contentNoTimecodeDrag}
 																</p>

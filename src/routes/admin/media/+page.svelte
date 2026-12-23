@@ -2,6 +2,7 @@
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { adminTitle } from '$lib/constants/brand';
 	import adminStrings from '$lib/constants/strings-admin';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -41,7 +42,7 @@
 </script>
 
 <svelte:head>
-	<title>Медиатека R2 | Админ-панель</title>
+	<title>{adminTitle(adminStrings.mediaTitle)}</title>
 </svelte:head>
 
 <div class="space-y-6">

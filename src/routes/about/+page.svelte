@@ -13,7 +13,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(`${data.page.title} — ${strings.about.titleSuffix}`)}</title>
+	<title>{pageTitle(data.page.title)}</title>
 	<meta name="description" content={data.page.intro} />
 </svelte:head>
 

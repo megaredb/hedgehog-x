@@ -491,7 +491,7 @@
 				<div
 					class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/20 bg-primary/10 shadow-sm"
 				>
-					<img alt="logo" src="/logo.webp" class="h-7 w-7 rounded-full object-cover" />
+					<img alt="" src="/logo.webp" class="h-7 w-7 rounded-full object-cover" />
 				</div>
 				{#if !compact}
 					<span
@@ -1031,7 +1031,7 @@
 		<div
 			class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-primary/20 bg-primary/10 shadow-sm"
 		>
-			<img alt="logo" src="/logo.webp" class="h-6.5 w-6.5 rounded-full object-cover" />
+			<img alt="" src="/logo.webp" class="h-6.5 w-6.5 rounded-full object-cover" />
 		</div>
 		<span
 			class="text-md bg-linear-to-r from-foreground to-foreground/80 bg-clip-text font-extrabold tracking-tight text-transparent"
