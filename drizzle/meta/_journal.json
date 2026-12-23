@@ -526,6 +526,13 @@
       "when": 1797988241186,
       "tag": "0074_real_professor_monster",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797989980807,
+      "tag": "0075_special_zzzax",
+      "breakpoints": true
     }
   ]
 }

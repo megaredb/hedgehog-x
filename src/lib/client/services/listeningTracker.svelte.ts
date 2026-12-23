@@ -8,12 +8,17 @@ import {
 import { createLogger } from '$lib/logger';
 import { formatLocalDateKey } from '$lib/analytics/stats';
 import { syncEngine } from './syncEngine';
+import type { ListeningSegment } from '$lib/analytics/most-replayed';
 
 const log = createLogger('ListeningTracker');
 
 const HEARTBEAT_INTERVAL_MS = 30000; // Emit listening heartbeat every 30s of active playback
 const MIN_FLUSH_SECONDS = 2; // Minimum threshold to record a session on pause/track change
 const MAX_SINGLE_SESSION_SECONDS = 300; // Endpoint constraint: max 300s per ping
+const MAX_FORWARD_STEP_SECONDS = 5;
+const REWIND_THRESHOLD_SECONDS = 1.5;
+const REWIND_WEIGHT = 3;
+const REWIND_BOOST_SECONDS = 3;
 
 interface ActiveSession {
 	chapterId: string;
@@ -23,6 +28,10 @@ interface ActiveSession {
 	startedAt: number;
 	accumulatedMs: number;
 	lastTick: number;
+	lastPosition: number | null;
+	durationSeconds: number | null;
+	heardRanges: Array<{ startSeconds: number; endSeconds: number }>;
+	pendingSegments: ListeningSegment[];
 }
 
 export class ListeningTrackerService {
@@ -54,8 +63,25 @@ export class ListeningTrackerService {
 	 * Ticks listening playback progress during active playback.
 	 * Automatically rotates and emits when HEARTBEAT_INTERVAL_MS is reached.
 	 */
-	tick(chapterId: string, bookId?: string, volumeId?: string, versionId = 'default') {
+	tick(
+		chapterId: string,
+		bookId?: string,
+		volumeId?: string,
+		versionId = 'default',
+		positionSeconds?: number,
+		durationSeconds?: number
+	) {
 		const now = Date.now();
+		const position =
+			typeof positionSeconds === 'number' &&
+			Number.isFinite(positionSeconds) &&
+			positionSeconds >= 0
+				? positionSeconds
+				: null;
+		const duration =
+			typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds > 0
+				? durationSeconds
+				: null;
 
 		if (
 			!this.currentSession ||
@@ -71,7 +97,11 @@ export class ListeningTrackerService {
 				volumeId,
 				startedAt: now,
 				accumulatedMs: 0,
-				lastTick: now
+				lastTick: now,
+				lastPosition: position,
+				durationSeconds: duration,
+				heardRanges: [],
+				pendingSegments: []
 			};
 			return;
 		}
@@ -79,6 +109,8 @@ export class ListeningTrackerService {
 		// Keep bookId/volumeId up to date if resolved later
 		if (!this.currentSession.bookId && bookId) this.currentSession.bookId = bookId;
 		if (!this.currentSession.volumeId && volumeId) this.currentSession.volumeId = volumeId;
+		if (duration !== null) this.currentSession.durationSeconds = duration;
+		this.capturePosition(this.currentSession, position);
 
 		const delta = Math.min(Math.max(0, now - this.currentSession.lastTick), 2000);
 		this.currentSession.accumulatedMs += delta;
@@ -97,9 +129,85 @@ export class ListeningTrackerService {
 				startedAt: new SvelteDate(this.currentSession.startedAt).toISOString(),
 				dateKey: formatLocalDateKey(this.currentSession.startedAt)
 			};
+			const segments = this.takePendingSegments(this.currentSession);
+			if (segments) payload.segments = segments;
 
 			void this.dispatchSession(payload);
 		}
+	}
+
+	/**
+	 * Turns forward playback between two timeupdate ticks into a weighted listening
+	 * range. A range already heard in this continuous session gets a 2x/3x weight;
+	 * a backward seek adds a boost at its destination so rewound areas become peaks.
+	 */
+	private capturePosition(session: ActiveSession, position: number | null): void {
+		const duration = session.durationSeconds;
+		if (position === null) return;
+		const previous = session.lastPosition;
+		session.lastPosition = position;
+		if (previous === null || !duration || duration <= 0) return;
+		const delta = position - previous;
+		if (delta > 0.05 && delta <= MAX_FORWARD_STEP_SECONDS) {
+			const start = Math.max(0, Math.min(duration, previous));
+			const end = Math.max(0, Math.min(duration, position));
+			if (end - start < 0.05) return;
+			const overlapCount = session.heardRanges.filter(
+				(range) => range.endSeconds > start + 0.05 && range.startSeconds < end - 0.05
+			).length;
+			const weight = Math.min(3, 1 + overlapCount);
+			this.appendPendingSegment(session, { startSeconds: start, endSeconds: end, weight });
+			this.rememberHeardRange(session, start, end);
+			return;
+		}
+		if (delta <= -REWIND_THRESHOLD_SECONDS && position < duration) {
+			const end = Math.min(duration, position + Math.min(REWIND_BOOST_SECONDS, duration / 100));
+			if (end - position >= 0.05) {
+				this.appendPendingSegment(session, {
+					startSeconds: position,
+					endSeconds: end,
+					weight: REWIND_WEIGHT
+				});
+			}
+		}
+	}
+
+	private appendPendingSegment(session: ActiveSession, segment: ListeningSegment): void {
+		const previous = session.pendingSegments.at(-1);
+		if (
+			previous &&
+			previous.weight === segment.weight &&
+			segment.startSeconds <= previous.endSeconds + 0.25
+		) {
+			previous.endSeconds = Math.max(previous.endSeconds, segment.endSeconds);
+			return;
+		}
+		session.pendingSegments.push(segment);
+	}
+
+	private rememberHeardRange(
+		session: ActiveSession,
+		startSeconds: number,
+		endSeconds: number
+	): void {
+		const merged: Array<{ startSeconds: number; endSeconds: number }> = [];
+		const ranges = [...session.heardRanges, { startSeconds, endSeconds }].sort(
+			(a, b) => a.startSeconds - b.startSeconds
+		);
+		for (const range of ranges) {
+			const last = merged.at(-1);
+			if (last && range.startSeconds <= last.endSeconds + 0.25) {
+				last.endSeconds = Math.max(last.endSeconds, range.endSeconds);
+			} else {
+				merged.push({ ...range });
+			}
+		}
+		session.heardRanges = merged;
+	}
+
+	private takePendingSegments(session: ActiveSession): ListeningSegment[] | null {
+		if (session.pendingSegments.length === 0) return null;
+		return session.pendingSegments.splice(0, session.pendingSegments.length);
 	}
 
 	/**
@@ -114,6 +222,7 @@ export class ListeningTrackerService {
 		const bookId = this.currentSession.bookId;
 		const volumeId = this.currentSession.volumeId;
 		const startedAt = new SvelteDate(this.currentSession.startedAt).toISOString();
+		const segments = this.takePendingSegments(this.currentSession);
 
 		this.currentSession = null;
 
@@ -127,6 +236,7 @@ export class ListeningTrackerService {
 				startedAt,
 				dateKey: formatLocalDateKey(startedAt)
 			};
+			if (segments) payload.segments = segments;
 			await this.dispatchSession(payload);
 		}
 	}

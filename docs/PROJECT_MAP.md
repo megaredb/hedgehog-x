@@ -186,21 +186,22 @@ live/replay с `chatEnabled`, а для scheduled открывается за 1 
 
 ### 4.3. Админ/интеграции
 
-| Метод и путь                              | Auth                                 | Назначение                                                                                                 |
-| ----------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `GET /api/admin/integrations`             | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                          |
-| `POST/GET /api/admin/broadcast-assets`    | `requireAdmin`                       | Эмодзи реакций, наборы стикеров (webp/tgs/webm), GIF-наборы (mp4/webm); скрытие отдельных стикеров/GIF; R2 |
-| `GET /api/admin/r2/files`                 | `requireAdmin`                       | Каталог `media_assets`: `type`, `folder`, `q`, `unusedOnly`, `page`, `limit`, `maxBytes`                   |
-| `POST /api/admin/r2/files`                | `requireAdmin`                       | Загрузка в смысловые папки с SHA-256 дедупликацией; лимиты из `site_settings.uploads`                      |
-| `POST /PUT /api/admin/r2/files/multipart` | `requireAdmin`                       | Чанковая S3 multipart-загрузка (16 МБ/часть) для крупных аудио/видео/документов (обход 100 МБ CF)          |
-| `PATCH /DELETE /api/admin/r2/files/[id]`  | `requireAdmin` / `requireFullAdmin`  | Обновление `originalName`/`alt`/`tags` или безопасное удаление неиспользуемого файла                       |
-| `POST /api/admin/r2/sync`                 | `requireFullAdmin`                   | Индексация существующего бакета R2 в `media_assets` (in-place без переноса ключей)                         |
-| `GET /api/admin/r2/orphans`               | `requireFullAdmin`                   | Превью неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч) в R2/локальном хранилище             |
-| `POST /api/admin/r2/orphans`              | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч); CSRF `isTrustedRequest`           |
-| `POST /api/telegram/webhook`              | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                            |
-| `POST /api/link-preview`                  | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                                |
-| `GET /api/chapters/[id]/illustrations`    | нет (admin видит и неопубликованные) | Тайминги иллюстраций и моменты главы (`?versionId=`)                                                       |
-| `GET/POST /api/moments/submissions`       | auth (`canUserSubmitTimecodes`)      | Мои заявки / отправка предложения таймкода на модерацию (20/час, Origin-проверка)                          |
+| Метод и путь                              | Auth                                 | Назначение                                                                                                    |
+| ----------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/integrations`             | `requireFullAdmin`                   | Статус Telegram/Discord, кэш 10 с                                                                             |
+| `POST/GET /api/admin/broadcast-assets`    | `requireAdmin`                       | Эмодзи реакций, наборы стикеров (webp/tgs/webm), GIF-наборы (mp4/webm); скрытие отдельных стикеров/GIF; R2    |
+| `GET /api/admin/r2/files`                 | `requireAdmin`                       | Каталог `media_assets`: `type`, `folder`, `q`, `unusedOnly`, `page`, `limit`, `maxBytes`                      |
+| `POST /api/admin/r2/files`                | `requireAdmin`                       | Загрузка в смысловые папки с SHA-256 дедупликацией; лимиты из `site_settings.uploads`                         |
+| `POST /PUT /api/admin/r2/files/multipart` | `requireAdmin`                       | Чанковая S3 multipart-загрузка (16 МБ/часть) для крупных аудио/видео/документов (обход 100 МБ CF)             |
+| `PATCH /DELETE /api/admin/r2/files/[id]`  | `requireAdmin` / `requireFullAdmin`  | Обновление `originalName`/`alt`/`tags` или безопасное удаление неиспользуемого файла                          |
+| `POST /api/admin/r2/sync`                 | `requireFullAdmin`                   | Индексация существующего бакета R2 в `media_assets` (in-place без переноса ключей)                            |
+| `GET /api/admin/r2/orphans`               | `requireFullAdmin`                   | Превью неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч) в R2/локальном хранилище                |
+| `POST /api/admin/r2/orphans`              | `requireFullAdmin`                   | Удаление неиспользуемых файлов (`scope=user_uploads\|all`, старше 24 ч); CSRF `isTrustedRequest`              |
+| `POST /api/telegram/webhook`              | secret header                        | chat_member; 64 КиБ; дедуп 24 ч                                                                               |
+| `POST /api/link-preview`                  | user + admin/подписка                | OG-превью; 20/мин; allowlist хостов, проверка DNS/IP, ≤3 редиректа, 512 КиБ                                   |
+| `GET /api/chapters/[id]/illustrations`    | нет (admin видит и неопубликованные) | Тайминги иллюстраций и моменты главы (`?versionId=`)                                                          |
+| `GET /api/chapters/[id]/most-replayed`    | нет (admin видит и неопубликованные) | `?versionId=`; 100 нормализованных buckets или `null` при <5 сессий; `{buckets,sessionCount}` (Most Replayed) |
+| `GET/POST /api/moments/submissions`       | auth (`canUserSubmitTimecodes`)      | Мои заявки / отправка предложения таймкода на модерацию (20/час, Origin-проверка)                             |
 
 ### 4.1. Публичные ссылки на фрагменты (clips)
 
@@ -339,7 +340,7 @@ CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEd
 `chapter_audio_versions`, `illustrations`, `chapter_illustrations` (legacy),
 `chapter_moments`, `moment_submissions`, `media_assets`,
 `listening_progress`, `listening_history`, `volume_likes`, `chapter_likes`,
-`bookmarks`, `listening_sessions`, `daily_listening_stats`, `user_preferences` (+ `chapter_notifications`, `payment_notifications`, `system_notifications`, `push_notifications`, `push_quiet`),
+`bookmarks`, `listening_sessions` (+`has_heatmap_data`), `listening_heatmap_buckets`, `daily_listening_stats`, `user_preferences` (+ `chapter_notifications`, `payment_notifications`, `system_notifications`, `push_notifications`, `push_quiet`),
 `app_error_logs`, `notifications` (уведомления: new_chapter/payment/system/proposal/broadcast_official/broadcast_community, title/body/href/image_url/dedupe_key), `push_subscriptions` (Web Push endpoints), `telegram_deliveries` (Telegram-очередь доставки), `telegram_file_cache` (file_id фото).
 
 Ключевые изменения:
@@ -470,6 +471,7 @@ analytics, версии озвучки, видео/порядок/главная
 | `0072`   | split `broadcast_notifications` → `broadcast_official_notifications`, `broadcast_community_notifications` (backfill)                                                                               |
 | `0073`   | `telegram_deliveries.button_url` для inline-кнопки Telegram                                                                                                                                        |
 | `0074`   | `telegram_deliveries.image_url` + `telegram_file_cache` (sha256 URL → Telegram file_id)                                                                                                            |
+| `0075`   | `listening_heatmap_buckets` (100 взвешенных bucket'ов chapter+version) + `listening_sessions.has_heatmap_data`                                                                                     |
 
 ### 8.7. Seed
 

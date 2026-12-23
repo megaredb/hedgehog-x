@@ -13,9 +13,10 @@
 			note?: string;
 			kind?: 'bookmark' | 'illustration' | 'moment';
 		}>;
+		mostReplayed?: number[] | null;
 	}
 
-	let { class: className = '', markers = [] }: Props = $props();
+	let { class: className = '', markers = [], mostReplayed = null }: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 
@@ -44,5 +45,6 @@
 	value={progress()}
 	bufferValue={bufferedProgress()}
 	{markers}
+	{mostReplayed}
 	onValueChange={handleValueChange}
 />

@@ -17,7 +17,7 @@
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
-	import { audioVersionKey, broadcastProgressKey } from '$lib/audio-version';
+	import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/audio-version';
 	import { bookmarkService } from '$lib/client/services/bookmarkService';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { isMomentSpoilerLocked } from '$lib/moments/spoilers';
@@ -69,6 +69,56 @@
 	});
 	const isLiveBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastLive));
 	const isBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastId));
+	let mostReplayedBuckets = $state<number[] | null>(null);
+	const mostReplayedChapterKey = $derived.by(() => {
+		const track = audioStore.currentTrack;
+		if (
+			!track ||
+			track.broadcastId ||
+			track.broadcastLive ||
+			typeof track.id !== 'string' ||
+			!track.id
+		) {
+			return null;
+		}
+		return track.id + '::' + normalizeVersionId(track.versionId);
+	});
+
+	$effect(() => {
+		const key = mostReplayedChapterKey;
+		if (!key) {
+			mostReplayedBuckets = null;
+			return;
+		}
+		const separator = key.lastIndexOf('::');
+		const chapterId = key.slice(0, separator);
+		const versionId = key.slice(separator + 2);
+		const controller = new AbortController();
+		mostReplayedBuckets = null;
+		void fetch(
+			'/api/chapters/' +
+				encodeURIComponent(chapterId) +
+				'/most-replayed?versionId=' +
+				encodeURIComponent(versionId),
+			{ signal: controller.signal }
+		)
+			.then(async (response) => {
+				if (!response.ok) return null;
+				return (await response.json()) as { buckets?: unknown };
+			})
+			.then((payload) => {
+				if (controller.signal.aborted) return;
+				const buckets = payload?.buckets;
+				mostReplayedBuckets =
+					Array.isArray(buckets) &&
+					buckets.length === 100 &&
+					buckets.every((value) => typeof value === 'number' && Number.isFinite(value))
+						? (buckets as number[])
+						: null;
+			})
+			.catch(() => {});
+		return () => controller.abort();
+	});
 	const isBroadcastHost = $derived(
 		isLiveBroadcast && Boolean(audioStore.currentTrack?.broadcastHost)
 	);
@@ -937,6 +987,7 @@
 					<AudioPlayer.SeekBar
 						class="relative z-80 max-md:pointer-events-none"
 						markers={combinedSeekMarkers}
+						mostReplayed={isBroadcast ? null : mostReplayedBuckets}
 					/>
 					<div
 						class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1 -translate-y-1/2 overflow-hidden"
@@ -1360,7 +1411,11 @@
 										</div>
 									{:else}
 										<div class="relative">
-											<AudioPlayer.SeekBar class="w-full" markers={combinedSeekMarkers} />
+											<AudioPlayer.SeekBar
+												class="w-full"
+												markers={combinedSeekMarkers}
+												mostReplayed={isBroadcast ? null : mostReplayedBuckets}
+											/>
 											<div
 												class="pointer-events-none absolute inset-x-0 top-1/2 z-90 h-1.5 -translate-y-1/2 overflow-hidden"
 											>

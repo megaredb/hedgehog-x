@@ -335,11 +335,18 @@
 			!audio.paused
 		) {
 			const track = audioStore.currentTrack;
+			const chapterDuration = audio.duration > 0 ? audio.duration : audioStore.duration;
+			const trackIsBroadcast =
+				Boolean(track.broadcastId) ||
+				Boolean(track.broadcastLive) ||
+				htmlAudio.isLive(chapterDuration);
 			listeningTracker.tick(
 				String(track.id),
 				typeof track.bookId === 'string' ? track.bookId : undefined,
 				typeof track.volumeId === 'string' ? track.volumeId : undefined,
-				typeof track.versionId === 'string' ? track.versionId : 'default'
+				typeof track.versionId === 'string' ? track.versionId : 'default',
+				trackIsBroadcast ? undefined : audio.currentTime,
+				trackIsBroadcast ? undefined : chapterDuration
 			);
 			if (now - lastMediaSessionUpdate >= 2000) {
 				lastMediaSessionUpdate = now;

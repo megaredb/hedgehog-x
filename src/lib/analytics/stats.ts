@@ -1,5 +1,6 @@
 import strings from '$lib/constants/strings';
 import { decimalHours } from '$lib/utils/format';
+import { normalizeListenSegments, type ListeningSegment } from './most-replayed';
 
 /**
  * Analytics math, date utilities, and validation helpers.
@@ -13,6 +14,7 @@ export interface RawListenSession {
 	listenedSeconds: number;
 	startedAt?: string | Date | null;
 	dateKey?: string | null;
+	segments?: ListeningSegment[];
 }
 
 export interface ValidatedListenSession {
@@ -23,6 +25,7 @@ export interface ValidatedListenSession {
 	listenedSeconds: number;
 	startedAt: Date;
 	dateKey: string;
+	segments: ListeningSegment[];
 }
 
 /**
@@ -166,7 +169,8 @@ export function validateListenSession(input: unknown): {
 			volumeId: typeof data.volumeId === 'string' ? data.volumeId.trim() : null,
 			listenedSeconds: seconds,
 			startedAt,
-			dateKey
+			dateKey,
+			segments: normalizeListenSegments(data.segments)
 		}
 	};
 }

@@ -3,6 +3,8 @@
 	import { cn } from '$lib/utils.js';
 	import { strings } from '$lib/constants/strings';
 	import { formatDuration } from '$lib/utils/time';
+	import { isMostReplayedPeak, mostReplayedBucketAtPercent } from '$lib/analytics/most-replayed';
+	import MostReplayedWave from './most-replayed-wave.svelte';
 	import {
 		SEEK_THUMB_SIZE_PX,
 		seekLeftStyle,
@@ -24,6 +26,7 @@
 		value?: number; // 0–100
 		bufferValue?: number; // 0–100
 		markers?: SeekMarker[];
+		mostReplayed?: number[] | null;
 		disabled?: boolean;
 		class?: string;
 		onValueChange?: (values: number[]) => void;
@@ -34,6 +37,7 @@
 		value = 0,
 		bufferValue = 0,
 		markers = [],
+		mostReplayed = null,
 		disabled = false,
 		class: className = '',
 		onValueChange,
@@ -41,7 +45,6 @@
 	}: Props = $props();
 
 	const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
-
 	function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
 		// Keyboard / assistive-technology path. Pointer drags are handled below so
 		// the same gesture can be switched to precise (zoomed) seeking mid-drag.
@@ -57,6 +60,17 @@
 	let isZoomed = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let inputEl = $state<HTMLInputElement | null>(null);
+
+	const hasMostReplayed = $derived(Array.isArray(mostReplayed) && mostReplayed.length === 100);
+	const hoveredMostReplayedScore = $derived(
+		mostReplayed?.[mostReplayedBucketAtPercent(hoverPercent)] ?? 0
+	);
+	const hoveredMostReplayedPeak = $derived(
+		hasMostReplayed && isMostReplayedPeak(hoveredMostReplayedScore)
+	);
+	const hoverTime = $derived(
+		(Math.max(0, Math.min(100, hoverPercent)) / 100) * audioStore.duration
+	);
 
 	let dragPointerId: number | null = null;
 	let dragStartY = 0;
@@ -157,7 +171,8 @@
 		// only react near the actual track. Otherwise moving over the player
 		// buttons just above the bar triggers the progress-bar hover.
 		const distanceFromTrack = Math.abs(event.clientY - (rect.top + rect.height / 2));
-		const interactive = isDragging || isPointerDown || distanceFromTrack <= 12;
+		const hoverBand = hasMostReplayed ? 32 : 12;
+		const interactive = isDragging || isPointerDown || distanceFromTrack <= hoverBand;
 		isHovering = interactive;
 		if (!interactive) {
 			hoveredMarker = null;
@@ -197,7 +212,7 @@
 >
 	<div
 		class={cn(
-			'relative w-full overflow-hidden rounded-full bg-muted/60 transition-all duration-200',
+			'relative w-full rounded-full bg-muted/60 transition-all duration-200',
 			isDragging || isHovering ? 'h-2' : 'h-1'
 		)}
 	>
@@ -258,14 +273,44 @@
 				></span>
 			{/if}
 		{/each}
+
+		{#if hasMostReplayed && mostReplayed}
+			<div
+				data-slot="most-replayed-wave-wrap"
+				class="pointer-events-none absolute left-0 z-[1] h-5 w-full"
+				style="position: absolute; bottom: 100%; left: 0; width: 100%; pointer-events: none; transform: scaleY({isHovering ||
+				isDragging
+					? 1
+					: 0.6}); transform-origin: bottom; transition: transform 180ms ease;"
+			>
+				<MostReplayedWave buckets={mostReplayed} />
+			</div>
+		{/if}
 	</div>
 
-	{#if hoveredMarker && !isDragging}
+	{#if isHovering && !isDragging}
 		<div
-			class="pointer-events-none absolute bottom-full left-0 z-[100] mb-1 w-max max-w-[16rem] -translate-x-1/2 rounded-md border border-amber-500/40 bg-popover px-2.5 py-1 text-left text-[11px] font-semibold break-words whitespace-normal text-popover-foreground shadow-lg"
-			style="left: clamp(8rem, {pct(hoverPercent)}, calc(100% - 8rem))"
+			data-slot="seek-hover-tooltip"
+			class={cn(
+				'pointer-events-none absolute bottom-full left-0 z-[100] mb-1 flex max-w-[18rem] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-md border bg-popover px-2.5 py-1 text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
+				hoveredMarker ? 'border-amber-500/40' : 'border-border/60'
+			)}
+			style="left: clamp(9rem, {pct(hoverPercent)}, calc(100% - 9rem))"
 		>
-			{hoveredMarker.note || strings.player.bookmarkFallback}
+			<span class="font-mono tabular-nums">{formatDuration(Math.max(0, hoverTime))}</span>
+			{#if hoveredMostReplayedPeak}
+				<span
+					data-slot="most-replayed-label"
+					class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+				>
+					{strings.player.mostReplayedPeak}
+				</span>
+			{/if}
+			{#if hoveredMarker}
+				<span class="basis-full font-semibold break-words whitespace-normal">
+					{hoveredMarker.note || strings.player.bookmarkFallback}
+				</span>
+			{/if}
 		</div>
 	{/if}
 
@@ -276,6 +321,14 @@
 			style="left: clamp(5rem, {pct(hoverPercent)}, calc(100% - 5rem))"
 		>
 			<span>{formatDuration(audioStore.currentTime)}</span>
+			{#if hoveredMostReplayedPeak}
+				<span
+					data-slot="most-replayed-label"
+					class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] font-medium text-primary"
+				>
+					{strings.player.mostReplayedPeak}
+				</span>
+			{/if}
 			{#if zoomFactor > 1}
 				<span
 					class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"

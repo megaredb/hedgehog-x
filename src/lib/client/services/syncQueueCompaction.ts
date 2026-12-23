@@ -6,6 +6,7 @@ import {
 	type UserPreferencesPatch
 } from '$lib/settings/preferences';
 import type { ListenHeartbeatPayload } from '$lib/client/analytics';
+import { normalizeListenSegments } from '$lib/analytics/most-replayed';
 
 export const MAX_SYNC_BATCH = 100;
 export const MAX_LISTEN_CHUNK_SECONDS = 300;
@@ -316,6 +317,7 @@ export function normalizeListenSession(raw: unknown): ListenHeartbeatPayload | n
 			? Math.floor(row.listenedSeconds)
 			: 0;
 	if (!chapterId || !startedAt || listenedSeconds <= 0) return null;
+	const segments = normalizeListenSegments(row.segments);
 	return {
 		chapterId,
 		versionId: normalizeVersionId(row.versionId),
@@ -323,7 +325,8 @@ export function normalizeListenSession(raw: unknown): ListenHeartbeatPayload | n
 		...(typeof row.volumeId === 'string' && row.volumeId ? { volumeId: row.volumeId } : {}),
 		listenedSeconds: Math.min(MAX_LISTEN_CHUNK_SECONDS, listenedSeconds),
 		startedAt,
-		...(typeof row.dateKey === 'string' && row.dateKey ? { dateKey: row.dateKey } : {})
+		...(typeof row.dateKey === 'string' && row.dateKey ? { dateKey: row.dateKey } : {}),
+		...(segments.length > 0 ? { segments } : {})
 	};
 }
 

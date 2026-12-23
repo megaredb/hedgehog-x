@@ -28,6 +28,8 @@ export function trackEvent(eventName: string, eventData?: Record<string, unknown
 	}
 }
 
+import type { ListeningSegment } from '$lib/analytics/most-replayed';
+
 export interface ListenHeartbeatPayload {
 	chapterId: string;
 	versionId?: string;
@@ -36,6 +38,8 @@ export interface ListenHeartbeatPayload {
 	listenedSeconds: number;
 	startedAt?: string;
 	dateKey?: string;
+	/** Weighted playback ranges (seconds within the chapter audio) for Most Replayed. */
+	segments?: ListeningSegment[];
 }
 
 export interface ListenHeartbeatBatchPayload {

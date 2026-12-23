@@ -711,6 +711,9 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 		const session = normalizeListenSession(rawSession);
 		if (!session) return;
 		const key = listenSessionMergeKey(session);
+		const pendingSegments = session.segments ? [...session.segments] : [];
+		const sessionBase = { ...session };
+		delete sessionBase.segments;
 
 		await withQueueWriteLock(async () => {
 			const owned = (await queryActions(['LISTEN_SESSION']))
@@ -730,26 +733,33 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 
 				const addSeconds = Math.min(headroom, remaining);
 				remaining -= addSeconds;
+				const mergedSegments =
+					pendingSegments.length > 0 ? [...(existing.segments ?? []), ...pendingSegments] : [];
 				await database.syncQueue.update(item.id, {
 					payload: {
 						...existing,
 						bookId: existing.bookId ?? session.bookId,
 						volumeId: existing.volumeId ?? session.volumeId,
-						listenedSeconds: existing.listenedSeconds + addSeconds
+						listenedSeconds: existing.listenedSeconds + addSeconds,
+						...(mergedSegments.length > 0 ? { segments: mergedSegments } : {})
 					},
 					timestamp: nextMonotonicTimestamp(now, item.timestamp)
 				});
+				if (pendingSegments.length > 0) pendingSegments.length = 0;
 			}
 
 			while (remaining > 0) {
 				const chunkSeconds = Math.min(MAX_LISTEN_CHUNK_SECONDS, remaining);
 				remaining -= chunkSeconds;
+				const chunkPayload = { ...sessionBase, listenedSeconds: chunkSeconds };
+				if (pendingSegments.length > 0) chunkPayload.segments = [...pendingSegments];
 				await database.syncQueue.add({
 					action: 'LISTEN_SESSION',
-					payload: { ...session, listenedSeconds: chunkSeconds },
+					payload: chunkPayload,
 					timestamp: now,
 					ownerUserId
 				});
+				if (pendingSegments.length > 0) pendingSegments.length = 0;
 			}
 		});
 
@@ -924,6 +934,12 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 							existing.template.bookId = parsed.bookId;
 						if (!existing.template.volumeId && parsed.volumeId)
 							existing.template.volumeId = parsed.volumeId;
+						if (parsed.segments?.length) {
+							existing.template.segments = [
+								...(existing.template.segments ?? []),
+								...parsed.segments
+							];
+						}
 					} else {
 						grouped.set(key, {
 							template: parsed,
@@ -1372,8 +1388,16 @@ export function createSyncEngine(deps: SyncEngineDeps = {}) {
 						if (remaining <= 0) {
 							await database.syncQueue.delete(entry.id);
 						} else if (currentSession) {
+							const nextPayload = { ...currentSession, listenedSeconds: remaining };
+							const sentSegments = entry.session.segments ?? [];
+							if (sentSegments.length > 0) {
+								const currentSegments = currentSession.segments ?? [];
+								const nextSegments = currentSegments.slice(sentSegments.length);
+								if (nextSegments.length > 0) nextPayload.segments = nextSegments;
+								else delete nextPayload.segments;
+							}
 							await database.syncQueue.update(entry.id, {
-								payload: { ...currentSession, listenedSeconds: remaining },
+								payload: nextPayload,
 								timestamp: nextMonotonicTimestamp(nowFn(), current.timestamp)
 							});
 						}

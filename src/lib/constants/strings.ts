@@ -318,6 +318,7 @@ export const strings = {
 		undoSeekTo: 'К',
 		addBookmark: 'Добавить закладку',
 		preciseSeek: 'Точная перемотка',
+		mostReplayedPeak: 'Самый прослушиваемый момент',
 		bookmarkSaved: 'Закладка сохранена',
 		bookmarkNotePlaceholder: 'Заметка (необязательно)...',
 		chapterFallback: 'Глава...',

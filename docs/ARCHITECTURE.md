@@ -485,6 +485,14 @@ broadcast heartbeat/progress).
   при движении вверх больше 14 px включается точная перемотка (zoom до ×16),
   X-смещение делится на zoom, tooltip показывает время и ×N, на треке — окно
   диапазона. Работает на desktop и touch/mobile; отпускание завершает seek.
+  Most Replayed: для обычной главы (не broadcast live/replay) над полосой
+  рисуется SVG `viewBox 0 0 1000 100` (`preserveAspectRatio=none`) с 100 точками,
+  кубическими `C`-сегментами (без `L`) и линейным белым градиентом; путь замкнут
+  по `y=100`, обёртка absolute `bottom:100%` с `pointer-events:none`.
+  В покое `scaleY(0.6)`, при hover таймлайна — `scaleY(1)`; hover-тултип
+  показывает таймкод, маркер-пик «Самый прослушиваемый момент» при score≥0.85.
+  `GlobalPlayer` запрашивает `/api/chapters/[id]/most-replayed?versionId=...`
+  (только не-broadcast track) и прокидывает `mostReplayed` в оба SeekBar.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
   `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
@@ -633,7 +641,19 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
   ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
   только опубликованные главы, окно startedAt, insert session + upsert daily
-  stats; без транзакции.
+  stats и `listening_heatmap_buckets` в одной транзакции.
+- Most Replayed: heartbeat (только обычная глава) передаёт `segments`
+  `{startSeconds,endSeconds,weight}` (≤500): `listeningTracker.tick` берёт
+  позицию/длительность из audio-provider; forward-прослушивание весит 1,
+  попадание в уже услышанный диапазон — 2/3×, перемотка назад даёт
+  boost-отрезок 3× в точке возврата. Offline queue/compaction/кас сохраняют
+  segments. Сервер делит duration версии (fallback `chapters.duration_seconds`)
+  на 100 равных bucket 0..99, считает `weight = overlapSeconds × weight` и
+  атомарно upsert'ит в PK (chapter,version,bucket). `has_heatmap_data`
+  отмечает сессии с позиционными данными; порог — 5 таких сессий, иначе API
+  отдаёт `buckets:null`. Нормализация min-max в 0..1 (плоский график → 0).
+  `GET /api/chapters/[id]/most-replayed?versionId=` отдаёт `{buckets,sessionCount}`
+  с проверкой published/volume visibility.
 - `buildDailyStatId` — 34 символа для default (4 части), 42 для именованной
   (5 частей); не хардкодить длину.
 - Админ-аналитика: прослушивания, 30 дней, top-5, 10 сессий, unique listeners

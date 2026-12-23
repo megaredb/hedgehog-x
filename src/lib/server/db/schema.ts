@@ -775,6 +775,7 @@ export const listeningSessions = pgTable(
 			.notNull(),
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		listenedSeconds: integer('listened_seconds').notNull(),
+		hasHeatmapData: boolean('has_heatmap_data').notNull().default(false),
 		startedAt: timestamp('started_at').defaultNow().notNull(),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
@@ -815,6 +816,23 @@ export const dailyListeningStats = pgTable(
 			table.userId
 		),
 		index('daily_stats_version_idx').on(table.versionId)
+	]
+);
+
+export const listeningHeatmapBuckets = pgTable(
+	'listening_heatmap_buckets',
+	{
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		bucket: integer('bucket').notNull(),
+		weight: doublePrecision('weight').notNull().default(0),
+		updatedAt: timestamp('updated_at').defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.chapterId, table.versionId, table.bucket] }),
+		index('listening_heatmap_bucket_chapter_idx').on(table.chapterId, table.versionId)
 	]
 );
 
