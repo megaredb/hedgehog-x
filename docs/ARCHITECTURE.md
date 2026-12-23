@@ -489,8 +489,12 @@ broadcast heartbeat/progress).
   рисуется SVG `viewBox 0 0 1000 100` (`preserveAspectRatio=none`) с 100 точками,
   кубическими `C`-сегментами (без `L`) и линейным белым градиентом; путь замкнут
   по `y=100`, обёртка absolute `bottom:100%` с `pointer-events:none`.
-  В покое `scaleY(0.6)`, при hover таймлайна — `scaleY(1)`; hover-тултип
+  В покое график скрыт (`opacity:0`, scaleY0.6); только при наведении на
+  таймлайн появляется opacity1 + scaleY1. Hover-тултип — top-layer
+  `popover="manual"` fixed (не клипается overflow/transform в Safari),
   показывает таймкод, маркер-пик «Самый прослушиваемый момент» при score≥0.85.
+  Hover-состояние держится на mouseenter/mousemove/mouseleave без
+  геометрического threshold, поэтому рост полосы не вызывает Safari-дрожание.
   `GlobalPlayer` запрашивает `/api/chapters/[id]/most-replayed?versionId=...`
   (только не-broadcast track) и прокидывает `mostReplayed` в оба SeekBar.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,

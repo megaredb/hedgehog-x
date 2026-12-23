@@ -60,6 +60,11 @@
 	let isZoomed = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
 	let inputEl = $state<HTMLInputElement | null>(null);
+	let hoverClientX = $state(0);
+	let hoverAnchorTop = $state(0);
+	let viewportWidth = $state(0);
+	let hoverTooltipEl = $state<HTMLDivElement | null>(null);
+	let hoverTooltipWidth = $state(0);
 
 	const hasMostReplayed = $derived(Array.isArray(mostReplayed) && mostReplayed.length === 100);
 	const hoveredMostReplayedScore = $derived(
@@ -71,11 +76,35 @@
 	const hoverTime = $derived(
 		(Math.max(0, Math.min(100, hoverPercent)) / 100) * audioStore.duration
 	);
+	const hoverTooltipLeft = $derived.by(() => {
+		const width = hoverTooltipWidth || 240;
+		const max = Math.max(8, viewportWidth - width - 8);
+		return Math.min(max, Math.max(8, hoverClientX - width / 2));
+	});
+
+	$effect(() => {
+		if (!isHovering && !isDragging) return;
+		void hoveredMarker;
+		void hoveredMostReplayedPeak;
+		void zoomFactor;
+		const el = hoverTooltipEl;
+		if (!el) return;
+		// Top-layer popover escapes the player's overflow/transform clipping in Safari.
+		if (typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
+			try {
+				el.showPopover();
+			} catch {
+				// Older browsers without Popover still render the fixed tooltip.
+			}
+		}
+		const width = el.getBoundingClientRect().width;
+		if (width !== hoverTooltipWidth) hoverTooltipWidth = width;
+	});
 
 	let dragPointerId: number | null = null;
 	let dragStartY = 0;
 	let dragLastPercent = 0;
-	let dragBounds = { left: 0, width: 0 };
+	let dragBounds = { left: 0, width: 0, top: 0 };
 	let zoomAnchorPercent = $state(0);
 	let zoomOriginX = 0;
 
@@ -118,6 +147,7 @@
 	function handleDragMove(event: PointerEvent) {
 		if (!isPointerDown) return;
 		if (dragPointerId !== null && event.pointerId !== dragPointerId) return;
+		hoverClientX = event.clientX;
 		const factor = seekZoomFactorFromDrag(dragStartY, event.clientY);
 		if (!isZoomed && factor <= 1) {
 			const percent = seekPercentFromClientX(event.clientX, dragBounds);
@@ -152,6 +182,9 @@
 		dragPointerId = event.pointerId;
 		dragStartY = event.clientY;
 		dragBounds = rootEl.getBoundingClientRect();
+		hoverClientX = event.clientX;
+		hoverAnchorTop = dragBounds.top;
+		if (typeof window !== 'undefined') viewportWidth = window.innerWidth;
 		const percent = seekPercentFromClientX(event.clientX, dragBounds);
 		dragLastPercent = percent;
 		hoverPercent = percent;
@@ -167,17 +200,14 @@
 
 	function handleHover(event: MouseEvent) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-		// The wrapper keeps a generous touch target, but hover/active styling may
-		// only react near the actual track. Otherwise moving over the player
-		// buttons just above the bar triggers the progress-bar hover.
-		const distanceFromTrack = Math.abs(event.clientY - (rect.top + rect.height / 2));
-		const hoverBand = hasMostReplayed ? 32 : 12;
-		const interactive = isDragging || isPointerDown || distanceFromTrack <= hoverBand;
-		isHovering = interactive;
-		if (!interactive) {
-			hoveredMarker = null;
-			return;
-		}
+		// Do not derive hover from a distance threshold: the bar grows by 4 px on
+		// hover, and Safari can re-dispatch hover while that geometry shifts,
+		// producing an endless h-1 ↔ h-2 oscillation. Pointer enter/leave on the
+		// whole hit area is stable and matches the clickable timeline zone.
+		isHovering = true;
+		hoverClientX = event.clientX;
+		hoverAnchorTop = rect.top;
+		if (typeof window !== 'undefined') viewportWidth = window.innerWidth;
 		const percent = seekPercentFromClientX(event.clientX, rect);
 		hoverPercent = percent;
 		hoveredMarker =
@@ -197,6 +227,9 @@
 	)}
 	role="presentation"
 	onpointerdown={handlePointerDown}
+	onmouseenter={(event) => {
+		if (!isPointerDown) handleHover(event);
+	}}
 	onmousemove={(event) => {
 		if (!isPointerDown) handleHover(event);
 		onMouseMove?.(event);
@@ -204,9 +237,6 @@
 	onmouseleave={() => {
 		hoveredMarker = null;
 		isHovering = false;
-	}}
-	onpointermove={(event) => {
-		if (!isPointerDown) handleHover(event);
 	}}
 	data-zoom={isZoomed ? zoomFactor : undefined}
 >
@@ -278,65 +308,58 @@
 			<div
 				data-slot="most-replayed-wave-wrap"
 				class="pointer-events-none absolute left-0 z-[1] h-5 w-full"
-				style="position: absolute; bottom: 100%; left: 0; width: 100%; pointer-events: none; transform: scaleY({isHovering ||
+				style="position: absolute; bottom: 100%; left: 0; width: 100%; pointer-events: none; opacity: {isHovering ||
 				isDragging
 					? 1
-					: 0.6}); transform-origin: bottom; transition: transform 180ms ease;"
+					: 0}; transform: scaleY({isHovering || isDragging
+					? 1
+					: 0.6}); transform-origin: bottom; transition: transform 180ms ease, opacity 150ms ease;"
 			>
 				<MostReplayedWave buckets={mostReplayed} />
 			</div>
 		{/if}
 	</div>
 
-	{#if isHovering && !isDragging}
+	{#if isHovering || isDragging}
 		<div
-			data-slot="seek-hover-tooltip"
+			bind:this={hoverTooltipEl}
+			popover="manual"
+			data-slot={isDragging ? 'seek-drag-tooltip' : 'seek-hover-tooltip'}
 			class={cn(
-				'pointer-events-none absolute bottom-full left-0 z-[100] mb-1 flex max-w-[18rem] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-md border bg-popover px-2.5 py-1 text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
-				hoveredMarker ? 'border-amber-500/40' : 'border-border/60'
+				'pointer-events-none fixed z-[120] m-0 w-max max-w-[calc(100vw-1rem)] rounded-md border bg-popover px-2.5 py-1 text-left text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
+				hoveredMarker && !isDragging ? 'border-amber-500/40' : 'border-border/60'
 			)}
-			style="left: clamp(9rem, {pct(hoverPercent)}, calc(100% - 9rem))"
+			style="left: {hoverTooltipLeft}px; top: {hoverAnchorTop -
+				4}px; right: auto; bottom: auto; margin: 0; transform: translateY(-100%);"
+			role="presentation"
+			aria-hidden="true"
 		>
-			<span class="font-mono tabular-nums">{formatDuration(Math.max(0, hoverTime))}</span>
-			{#if hoveredMostReplayedPeak}
-				<span
-					data-slot="most-replayed-label"
-					class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-				>
-					{strings.player.mostReplayedPeak}
+			<div class="flex flex-wrap items-center gap-1.5">
+				<span class="font-mono tabular-nums">
+					{formatDuration(isDragging ? audioStore.currentTime : Math.max(0, hoverTime))}
 				</span>
-			{/if}
-			{#if hoveredMarker}
-				<span class="basis-full font-semibold break-words whitespace-normal">
+				{#if hoveredMostReplayedPeak}
+					<span
+						data-slot="most-replayed-label"
+						class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+					>
+						{strings.player.mostReplayedPeak}
+					</span>
+				{/if}
+				{#if isDragging && zoomFactor > 1}
+					<span
+						class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"
+						data-slot="seek-zoom-factor">×{zoomFactor.toFixed(1).replace('.0', '')}</span
+					>
+					<span class="font-sans text-[10px] text-muted-foreground">
+						{strings.player.preciseSeek}
+					</span>
+				{/if}
+			</div>
+			{#if hoveredMarker && !isDragging}
+				<div class="mt-1 max-w-[18rem] font-semibold break-words whitespace-normal">
 					{hoveredMarker.note || strings.player.bookmarkFallback}
-				</span>
-			{/if}
-		</div>
-	{/if}
-
-	{#if isDragging}
-		<div
-			data-slot="seek-drag-tooltip"
-			class="pointer-events-none absolute bottom-full left-0 z-[101] mb-2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg border border-border/60 bg-popover px-2.5 py-1 font-mono text-[11px] font-semibold text-popover-foreground shadow-lg"
-			style="left: clamp(5rem, {pct(hoverPercent)}, calc(100% - 5rem))"
-		>
-			<span>{formatDuration(audioStore.currentTime)}</span>
-			{#if hoveredMostReplayedPeak}
-				<span
-					data-slot="most-replayed-label"
-					class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] font-medium text-primary"
-				>
-					{strings.player.mostReplayedPeak}
-				</span>
-			{/if}
-			{#if zoomFactor > 1}
-				<span
-					class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"
-					data-slot="seek-zoom-factor">×{zoomFactor.toFixed(1).replace('.0', '')}</span
-				>
-				<span class="font-sans text-[10px] text-muted-foreground">
-					{strings.player.preciseSeek}
-				</span>
+				</div>
 			{/if}
 		</div>
 	{/if}
