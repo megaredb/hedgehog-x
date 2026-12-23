@@ -594,6 +594,8 @@ broadcast heartbeat/progress).
   `getComputedStyle.pointerEvents`/overflow предков (Safari). В mobile landscape
   (≤1023px) fixed `.global-audio-player` получил `overflow: visible`, иначе верхняя
   граница обрезала маркеры и 12px курсор полосы.
+- Broadcast program (legacy + mobile): `broadcast_items`/`broadcast_timeline_segments` — источник программы. Миграция 0079 автоматически создаёт item из legacy `broadcasts.chapter_id` (с учётом version audio) и закрытые segments для завершённых официальных эфиров без segments; `current_item_id` заполняется при null. Это чинит восстановленные снапшоты, где 0058 уже «применена», но item отсутствовал. Верхняя карточка программы не дублирует «все главы программы» (остаются elapsed KPI и `Прослушано X из Y`).
+- Pointer/touch reorder программы: ручки глав/томов имеют `touch-action:none`; touch/pen начинают pointer-drag (capture + elementFromPoint по `data-program-item-id` / `data-program-volume-key`), mouse остаётся на HTML5 DnD. Допустимость (current/heard/чужой том) та же; стрелки остаются fallback. Реакции: выбранная `myReaction` показывается первой и в пикере (`reactionEmojisSelectedFirst`), и среди активных плашек (`activeReactionsSelectedFirst`), остальные — в админском порядке/по count.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет. `mediaSession.setPositionState`
@@ -970,8 +972,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0078` (79 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 720 unit-тестов, 10 e2e-файлов / 60 прогонов.
+- Миграции `0000–0079` (80 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 

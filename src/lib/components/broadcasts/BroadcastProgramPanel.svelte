@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import {
 		ArrowDown,
 		ArrowUp,
@@ -71,6 +72,15 @@
 	let dialogOpen = $state(false);
 	let actionError = $state('');
 	let announcement = $state('');
+	type PointerDragState = {
+		kind: 'chapter' | 'volume';
+		pointerId: number;
+		startX: number;
+		startY: number;
+		moved: boolean;
+		captureTarget: HTMLElement | null;
+	};
+	let pointerDrag: PointerDragState | null = null;
 
 	const ordered = $derived(sortBroadcastPlaylist(items));
 	const activeItemId = $derived(currentItemId ?? ordered[0]?.id ?? null);
@@ -302,7 +312,176 @@
 		dragOverVolumeKey = null;
 	}
 
+	function reorderChapterDrop(sourceId: string, targetId: string): boolean {
+		const source = volumeGroupForItem(sourceId);
+		const group = volumeGroupForItem(targetId);
+		if (!source || !group || source.key !== group.key || sourceId === targetId) return false;
+		const sourceItem = source.rows.find((row) => row.item.id === sourceId)?.item;
+		const targetItem = group.rows.find((row) => row.item.id === targetId)?.item;
+		if (
+			!sourceItem ||
+			!targetItem ||
+			!isItemReorderable(sourceItem) ||
+			!isItemReorderable(targetItem)
+		)
+			return false;
+		const ids = source.rows.map((row) => row.item.id);
+		const from = ids.indexOf(sourceId);
+		const to = ids.indexOf(targetId);
+		if (from < 0 || to < 0) return false;
+		const [moved] = ids.splice(from, 1);
+		if (!moved) return false;
+		ids.splice(to, 0, moved);
+		const next = volumeGroups.flatMap((entry) =>
+			entry.key === source.key ? ids : entry.rows.map((row) => row.item.id)
+		);
+		void handleReorder(next, strings.broadcasts.programMoved(next.indexOf(sourceId) + 1));
+		return true;
+	}
+
+	function reorderVolumeDrop(sourceKey: string, targetKey: string): boolean {
+		const from = volumeGroups.findIndex((entry) => entry.key === sourceKey);
+		const to = volumeGroups.findIndex((entry) => entry.key === targetKey);
+		if (from < 0 || to < 0 || from === to) return false;
+		if (!isVolumeReorderable(volumeGroups[from]) || !isVolumeReorderable(volumeGroups[to]))
+			return false;
+		const blocks = volumeGroups.map((group) => group.rows.map((row) => row.item.id));
+		const [block] = blocks.splice(from, 1);
+		if (!block) return false;
+		blocks.splice(to, 0, block);
+		void handleReorder(blocks.flat(), strings.broadcasts.programVolumeMoved(to + 1));
+		return true;
+	}
+
+	function resetPointerDrag() {
+		const drag = pointerDrag;
+		pointerDrag = null;
+		if (typeof window === 'undefined') return;
+		if (drag?.captureTarget) {
+			try {
+				drag.captureTarget.releasePointerCapture(drag.pointerId);
+			} catch {
+				/* pointer capture already released */
+			}
+		}
+		window.removeEventListener('pointermove', handlePointerDragMove);
+		window.removeEventListener('pointerup', handlePointerDragEnd, true);
+		window.removeEventListener('pointercancel', handlePointerDragCancel, true);
+	}
+
+	function beginPointerDrag(event: PointerEvent, kind: PointerDragState['kind']) {
+		const captureTarget = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+		try {
+			captureTarget?.setPointerCapture(event.pointerId);
+		} catch {
+			/* capture is best-effort; window listeners still work */
+		}
+		pointerDrag = {
+			kind,
+			pointerId: event.pointerId,
+			startX: event.clientX,
+			startY: event.clientY,
+			moved: false,
+			captureTarget
+		};
+		window.addEventListener('pointermove', handlePointerDragMove, { passive: false });
+		window.addEventListener('pointerup', handlePointerDragEnd, true);
+		window.addEventListener('pointercancel', handlePointerDragCancel, true);
+	}
+
+	function startChapterPointerDrag(event: PointerEvent, item: BroadcastPlaylistItem) {
+		if (event.pointerType === 'mouse' || event.button !== 0) return;
+		if (!isItemReorderable(item) || reordering) return;
+		if (event.cancelable) event.preventDefault();
+		draggingItemId = item.id;
+		draggingVolumeKey = null;
+		dragOverItemId = null;
+		dragOverVolumeKey = null;
+		beginPointerDrag(event, 'chapter');
+	}
+
+	function startVolumePointerDrag(event: PointerEvent, group: ProgramVolumeGroup) {
+		if (event.pointerType === 'mouse' || event.button !== 0) return;
+		if (!isVolumeReorderable(group) || reordering) return;
+		if (event.cancelable) event.preventDefault();
+		draggingVolumeKey = group.key;
+		draggingItemId = null;
+		dragOverVolumeKey = null;
+		dragOverItemId = null;
+		beginPointerDrag(event, 'volume');
+	}
+
+	function handlePointerDragMove(event: PointerEvent) {
+		const drag = pointerDrag;
+		if (!drag || event.pointerId !== drag.pointerId) return;
+		if (!drag.moved) {
+			if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+			drag.moved = true;
+		}
+		if (event.cancelable) event.preventDefault();
+		const hit = document.elementFromPoint(event.clientX, event.clientY);
+		if (drag.kind === 'chapter') {
+			if (!draggingItemId) return;
+			const source = volumeGroupForItem(draggingItemId);
+			const targetId =
+				hit?.closest<HTMLElement>('[data-program-item-id]')?.dataset.programItemId ?? null;
+			const targetItem = targetId ? ordered.find((item) => item.id === targetId) : null;
+			const targetGroup = targetId ? volumeGroupForItem(targetId) : undefined;
+			dragOverItemId =
+				source &&
+				targetItem &&
+				targetGroup?.key === source.key &&
+				targetId !== draggingItemId &&
+				isItemReorderable(targetItem)
+					? targetId
+					: null;
+			return;
+		}
+		if (!draggingVolumeKey) return;
+		const targetKey =
+			hit?.closest<HTMLElement>('[data-program-volume-key]')?.dataset.programVolumeKey ?? null;
+		const source = volumeGroups.find((group) => group.key === draggingVolumeKey);
+		const target = volumeGroups.find((group) => group.key === targetKey);
+		dragOverVolumeKey =
+			source &&
+			target &&
+			target.key !== source.key &&
+			isVolumeReorderable(source) &&
+			isVolumeReorderable(target)
+				? target.key
+				: null;
+	}
+
+	function handlePointerDragEnd(event: PointerEvent) {
+		const drag = pointerDrag;
+		if (!drag || event.pointerId !== drag.pointerId) return;
+		const moved = drag.moved;
+		const sourceItem = draggingItemId;
+		const targetItem = dragOverItemId;
+		const sourceVolume = draggingVolumeKey;
+		const targetVolume = dragOverVolumeKey;
+		resetPointerDrag();
+		clearDragState();
+		if (!moved) return;
+		if (drag.kind === 'chapter' && sourceItem && targetItem)
+			reorderChapterDrop(sourceItem, targetItem);
+		if (drag.kind === 'volume' && sourceVolume && targetVolume)
+			reorderVolumeDrop(sourceVolume, targetVolume);
+	}
+
+	function handlePointerDragCancel(event: PointerEvent) {
+		if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+		resetPointerDrag();
+		clearDragState();
+	}
+
+	onDestroy(resetPointerDrag);
+
 	function startChapterDrag(event: DragEvent, item: BroadcastPlaylistItem) {
+		if (pointerDrag) {
+			event.preventDefault();
+			return;
+		}
 		if (!isItemReorderable(item) || reordering) {
 			event.preventDefault();
 			return;
@@ -349,6 +528,10 @@
 	}
 
 	function startVolumeDrag(event: DragEvent, group: ProgramVolumeGroup) {
+		if (pointerDrag) {
+			event.preventDefault();
+			return;
+		}
 		if (!isVolumeReorderable(group) || reordering) {
 			event.preventDefault();
 			return;
@@ -452,6 +635,7 @@
 				{@const volumeReorderable = isVolumeReorderable(group)}
 				<div
 					role="group"
+					data-program-volume-key={group.key}
 					aria-label={group.volumeTitle}
 					class={cn(
 						'overflow-hidden rounded-xl border border-border/60 bg-background/45',
@@ -466,10 +650,11 @@
 								<button
 									type="button"
 									draggable="true"
-									class="flex w-5 shrink-0 cursor-grab items-center justify-center self-stretch rounded text-muted-foreground/70 transition hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
+									class="flex w-5 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded text-muted-foreground/70 transition select-none hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
 									disabled={reordering}
 									aria-label={strings.broadcasts.programVolumeDragAria(group.volumeTitle)}
 									title={strings.broadcasts.programVolumeDragAria(group.volumeTitle)}
+									onpointerdown={(event) => startVolumePointerDrag(event, group)}
 									ondragstart={(event) => startVolumeDrag(event, group)}
 									ondragend={clearDragState}
 								>
@@ -553,6 +738,7 @@
 							{@const isSwitching = switchingItemId === item.id}
 							{@const chapterReorderable = isItemReorderable(item)}
 							<li
+								data-program-item-id={item.id}
 								class="flex items-stretch gap-1"
 								ondragover={(event) => overChapter(event, item)}
 								ondrop={(event) => dropChapter(event, item)}
@@ -562,10 +748,11 @@
 										<button
 											type="button"
 											draggable="true"
-											class="flex w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/60 transition hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
+											class="flex w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 transition select-none hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-30"
 											disabled={reordering}
 											aria-label={strings.broadcasts.programChapterDragAria(item.title)}
 											title={strings.broadcasts.programChapterDragAria(item.title)}
+											onpointerdown={(event) => startChapterPointerDrag(event, item)}
 											ondragstart={(event) => startChapterDrag(event, item)}
 											ondragend={clearDragState}
 										>

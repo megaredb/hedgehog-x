@@ -37,7 +37,11 @@
 	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
-	import { emojiOnlyGraphemes } from '$lib/broadcasts/chat-assets';
+	import {
+		activeReactionsSelectedFirst,
+		emojiOnlyGraphemes,
+		reactionEmojisSelectedFirst
+	} from '$lib/broadcasts/chat-assets';
 
 	type Message = BroadcastChatRowMessage;
 
@@ -173,11 +177,12 @@
 	const canInteract = $derived(chatOpen && !readOnly && !myMute);
 	const canReact = $derived(canInteract && (!currentUserId || currentUserId !== message.userId));
 	const hasToolbar = $derived(canInteract || canModerateChat || canEditOwn);
-	const quickReactionEmojis = $derived(reactionEmojis.slice(0, 7));
+	const orderedReactionEmojis = $derived(
+		reactionEmojisSelectedFirst(reactionEmojis, message.myReaction)
+	);
+	const quickReactionEmojis = $derived(orderedReactionEmojis.slice(0, 7));
 	const activeReactions = $derived(
-		Object.entries(message.reactions ?? {})
-			.filter(([, count]) => count > 0)
-			.sort((a, b) => b[1] - a[1])
+		activeReactionsSelectedFirst(message.reactions, message.myReaction)
 	);
 	const canMuteAuthor = $derived(
 		Boolean(
@@ -698,7 +703,7 @@
 				>
 			</div>
 			<div class="grid grid-cols-6 gap-1 px-1 pb-1" data-slot="all-reactions">
-				{#each reactionEmojis as emoji (emoji)}
+				{#each orderedReactionEmojis as emoji (emoji)}
 					<button
 						type="button"
 						class="inline-flex h-8 w-8 items-center justify-center rounded-full text-base transition {message.myReaction ===

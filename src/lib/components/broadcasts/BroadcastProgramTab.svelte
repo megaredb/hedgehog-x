@@ -127,20 +127,11 @@
 			<p class="text-[9px] font-bold tracking-widest text-muted-foreground uppercase">
 				{strings.broadcasts.infoTotalDuration}
 			</p>
-			<div class="mt-1.5 grid grid-cols-[1fr_1px_1fr] items-center gap-3">
-				<div>
-					<p class="text-[26px] leading-none font-extrabold tracking-tight tabular-nums">
-						{formatDuration(broadcastDurationSeconds)}
-					</p>
-					<p class="mt-1 text-[10px] text-muted-foreground">{durationLabel}</p>
-				</div>
-				<div class="h-8 bg-border"></div>
-				<div>
-					<p class="text-[26px] leading-none font-extrabold tracking-tight tabular-nums">
-						{formatDuration(programProgress.totalSeconds)}
-					</p>
-					<p class="mt-1 text-[10px] text-muted-foreground">{strings.broadcasts.infoAllChapters}</p>
-				</div>
+			<div class="mt-1.5">
+				<p class="text-[26px] leading-none font-extrabold tracking-tight tabular-nums">
+					{formatDuration(broadcastDurationSeconds)}
+				</p>
+				<p class="mt-1 text-[10px] text-muted-foreground">{durationLabel}</p>
 			</div>
 		</div>
 		<div class="mt-3 flex items-center gap-3 border-t border-border/50 pt-3">
