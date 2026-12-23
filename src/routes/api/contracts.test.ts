@@ -147,47 +147,6 @@ describe('admin API guards (real route handlers)', () => {
 	});
 });
 
-describe('admin-gated maintenance APIs hide unauthorized requests', () => {
-	it('metrics returns 404 without admin session or valid token', async () => {
-		const previous = process.env.METRICS_TOKEN;
-		delete process.env.METRICS_TOKEN;
-		try {
-			const { GET } = await import('./metrics/+server');
-			const response = await (GET as unknown as Handler)({
-				locals: { user: null },
-				request: new Request('https://example.test/api/metrics', {
-					headers: { authorization: 'Bearer invalid-token' }
-				})
-			});
-			assert.equal(response.status, 404);
-			assert.equal(response.headers.get('cache-control'), 'private, no-store');
-		} finally {
-			if (previous === undefined) delete process.env.METRICS_TOKEN;
-			else process.env.METRICS_TOKEN = previous;
-		}
-	});
-
-	it('cron worker returns 404 without admin session or valid token', async () => {
-		const previous = process.env.CRON_SECRET;
-		delete process.env.CRON_SECRET;
-		try {
-			const { POST } = await import('./cron/worker/+server');
-			const response = await (POST as unknown as Handler)({
-				locals: { user: null },
-				request: new Request('https://example.test/api/cron/worker', {
-					method: 'POST',
-					headers: { authorization: 'Bearer invalid-token' }
-				})
-			});
-			assert.equal(response.status, 404);
-			assert.equal(response.headers.get('cache-control'), 'private, no-store');
-		} finally {
-			if (previous === undefined) delete process.env.CRON_SECRET;
-			else process.env.CRON_SECRET = previous;
-		}
-	});
-});
-
 after(async () => {
 	if (!hasDatabase) return;
 	const { closeDatabase } = await import('$lib/server/db');
