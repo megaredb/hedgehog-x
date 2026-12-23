@@ -589,7 +589,6 @@ broadcast heartbeat/progress).
   `min-h-[54px]` у drawer-SeekBar и резерв под кнопку «Моменты» не дают stage
   дёргаться после асинхронной загрузки; notice-баннер позиционируется absolute.
 
-
 ## 7. Авторизация, роли, подписки
 
 ### 7.1. better-auth
