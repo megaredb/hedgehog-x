@@ -1,10 +1,15 @@
-import { createHash } from 'node:crypto';
-import { env } from '$env/dynamic/private';
-import { and, asc, eq, inArray, lt, lte } from 'drizzle-orm';
+import { createHash, randomUUID } from 'node:crypto';
+import { and, asc, eq, gt, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { createLogger } from '$lib/logger';
 import { db } from './db';
 import { account } from './db/auth.schema';
-import { telegramDeliveries, telegramFileCache, userPreferences } from './db/schema';
+import {
+	telegramDeliveries,
+	telegramFileCache,
+	telegramMessageDeletions,
+	userPreferences
+} from './db/schema';
 import {
 	deleteTelegramMessage,
 	TelegramApiError,
@@ -23,9 +28,21 @@ import {
 } from '$lib/notifications/telegram-message';
 
 const log = createLogger('TelegramNotifications');
+// Prefer SvelteKit's runtime env (it includes .env files in dev); tests and
+// standalone scripts fall back to process.env when the virtual module is absent.
+let env: Record<string, string | undefined> = process.env;
+try {
+	const dynamicPrivate = await import('$env/dynamic/private');
+	if (dynamicPrivate?.env) env = dynamicPrivate.env as Record<string, string | undefined>;
+} catch {
+	// Standalone tsx/worker context.
+}
 const GLOBAL_GAP_MS = 45;
 const CHAT_GAP_MS = 1100;
 const MAX_ATTEMPTS = 5;
+/** A claimed delivery stays leased until this deadline; a crashed worker's row is re-claimable after it. */
+export const TELEGRAM_DELIVERY_LEASE_MS = 2 * 60 * 1000;
+const DELETION_CLAIM_MS = 60 * 1000;
 
 export interface TelegramNotificationInput {
 	notificationId: string;
@@ -214,42 +231,70 @@ export async function enqueueTelegramNotifications(
 			.values(rows.slice(i, i + 500))
 			.onConflictDoNothing();
 	}
-	scheduleTelegramFlush(0);
+	kickTelegramFlush();
 }
 
-let activeFlush: Promise<void> | null = null;
+export interface TelegramFlushResult {
+	sent: number;
+	failed: number;
+	retried: number;
+	claimed: number;
+	rateLimited: boolean;
+}
+
+export interface TelegramFlushOptions {
+	maxIterations?: number;
+	/** Test/worker hook: replaces the Telegram transport for a single drain. */
+	send?: (row: TelegramDeliveryRow) => Promise<number | null>;
+}
+
+let activeFlush: Promise<TelegramFlushResult> | null = null;
 let rerunRequested = false;
-let wakeupTimer: ReturnType<typeof setTimeout> | null = null;
 
-export function scheduleTelegramFlush(delayMs = 0): void {
-	if (wakeupTimer) clearTimeout(wakeupTimer);
-	wakeupTimer = setTimeout(
-		() => {
-			wakeupTimer = null;
-			void flushTelegramQueue();
-		},
-		Math.max(0, delayMs)
-	);
-	wakeupTimer.unref?.();
+function emptyFlushResult(): TelegramFlushResult {
+	return { sent: 0, failed: 0, retried: 0, claimed: 0, rateLimited: false };
 }
 
-export async function flushTelegramQueue(): Promise<void> {
+function addFlushResult(target: TelegramFlushResult, part: TelegramFlushResult): void {
+	target.sent += part.sent;
+	target.failed += part.failed;
+	target.retried += part.retried;
+	target.claimed += part.claimed;
+	target.rateLimited ||= part.rateLimited;
+}
+
+function kickTelegramFlush(): void {
+	void flushTelegramQueue().catch((error) => log.error('Telegram queue flush crashed', error));
+}
+
+/**
+ * Drains due Telegram deliveries with an atomic DB claim. Safe to call from
+ * several processes/cron ticks at once: rows are leased with SKIP LOCKED and a
+ * per-chat ordering guard, so two drains cannot send the same delivery.
+ */
+export async function flushTelegramQueue(
+	options: TelegramFlushOptions = {}
+): Promise<TelegramFlushResult> {
 	if (activeFlush) {
 		rerunRequested = true;
 		return activeFlush;
 	}
-	activeFlush = (async () => {
+	const run = (async () => {
+		const total = emptyFlushResult();
 		try {
 			do {
 				rerunRequested = false;
-				await drainDueTelegramDeliveries();
-			} while (rerunRequested);
+				const part = await drainDueTelegramDeliveries(options);
+				addFlushResult(total, part);
+			} while (rerunRequested && !total.rateLimited);
+			return total;
 		} finally {
 			activeFlush = null;
-			if (rerunRequested) scheduleTelegramFlush(0);
+			if (rerunRequested && !total.rateLimited) kickTelegramFlush();
 		}
 	})();
-	return activeFlush;
+	activeFlush = run;
+	return run;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -269,7 +314,7 @@ async function delayChatPending(chatId: string, until: Date): Promise<void> {
 		);
 }
 
-type TelegramDeliveryRow = typeof telegramDeliveries.$inferSelect;
+export type TelegramDeliveryRow = typeof telegramDeliveries.$inferSelect;
 
 function replyMarkupFor(
 	row: TelegramDeliveryRow
@@ -414,28 +459,108 @@ async function sendTelegramPhoto(
 	}
 }
 
-async function drainDueTelegramDeliveries(): Promise<void> {
-	if (!isTelegramNotificationsConfigured()) {
-		log.warn('TELEGRAM_BOT_TOKEN is not configured; Telegram queue is waiting');
-		return;
-	}
-	while (true) {
-		const [row] = await db
-			.select()
+/** Atomically leases the next due delivery; exported for DB concurrency tests. */
+export async function claimTelegramDelivery(
+	leaseOwner: string,
+	now: Date
+): Promise<TelegramDeliveryRow | null> {
+	return db.transaction(async (tx) => {
+		const active = alias(telegramDeliveries, 'active');
+		const earlier = alias(telegramDeliveries, 'earlier');
+		const [candidate] = await tx
+			.select({ id: telegramDeliveries.id })
 			.from(telegramDeliveries)
 			.where(
 				and(
-					eq(telegramDeliveries.status, 'pending'),
-					lte(telegramDeliveries.nextAttemptAt, new Date())
+					or(
+						and(
+							eq(telegramDeliveries.status, 'pending'),
+							lte(telegramDeliveries.nextAttemptAt, now)
+						),
+						and(
+							eq(telegramDeliveries.status, 'sending'),
+							lte(telegramDeliveries.leaseExpiresAt, now)
+						)
+					),
+					notExists(
+						tx
+							.select({ one: sql`1` })
+							.from(active)
+							.where(
+								and(
+									eq(active.chatId, telegramDeliveries.chatId),
+									eq(active.status, 'sending'),
+									gt(active.leaseExpiresAt, now),
+									ne(active.id, telegramDeliveries.id)
+								)
+							)
+					),
+					notExists(
+						tx
+							.select({ one: sql`1` })
+							.from(earlier)
+							.where(
+								and(
+									eq(earlier.chatId, telegramDeliveries.chatId),
+									inArray(earlier.status, ['pending', 'sending']),
+									ne(earlier.id, telegramDeliveries.id),
+									or(
+										lt(earlier.createdAt, telegramDeliveries.createdAt),
+										and(
+											eq(earlier.createdAt, telegramDeliveries.createdAt),
+											lt(earlier.id, telegramDeliveries.id)
+										)
+									)
+								)
+							)
+					)
 				)
 			)
 			.orderBy(asc(telegramDeliveries.createdAt), asc(telegramDeliveries.id))
-			.limit(1);
+			.limit(1)
+			.for('update', { skipLocked: true });
+		if (!candidate) return null;
+		const [claimed] = await tx
+			.update(telegramDeliveries)
+			.set({
+				status: 'sending',
+				leaseOwner,
+				leaseExpiresAt: new Date(now.getTime() + TELEGRAM_DELIVERY_LEASE_MS),
+				attempts: sql`${telegramDeliveries.attempts} + 1`
+			})
+			.where(eq(telegramDeliveries.id, candidate.id))
+			.returning();
+		return claimed ?? null;
+	});
+}
+
+async function sendDefaultTelegramDelivery(row: TelegramDeliveryRow): Promise<number | null> {
+	return row.imageUrl ? sendTelegramPhoto(row, row.imageUrl) : sendTelegramText(row);
+}
+
+async function drainDueTelegramDeliveries(
+	options: TelegramFlushOptions = {}
+): Promise<TelegramFlushResult> {
+	const result = emptyFlushResult();
+	if (!isTelegramNotificationsConfigured() && !options.send) {
+		log.warn('TELEGRAM_BOT_TOKEN is not configured; Telegram queue is waiting');
+		return result;
+	}
+	const maxIterations = Math.max(1, Math.min(1000, options.maxIterations ?? 25));
+	const sendRow = options.send ?? sendDefaultTelegramDelivery;
+	for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+		const now = new Date();
+		const leaseOwner = 'telegram-' + process.pid + '-' + randomUUID().slice(0, 12);
+		const row = await claimTelegramDelivery(leaseOwner, now);
 		if (!row) break;
+		result.claimed += 1;
+		const leaseWhere = and(
+			eq(telegramDeliveries.id, row.id),
+			eq(telegramDeliveries.status, 'sending'),
+			eq(telegramDeliveries.leaseOwner, leaseOwner)
+		);
 		try {
-			const messageId = row.imageUrl
-				? await sendTelegramPhoto(row, row.imageUrl)
-				: await sendTelegramText(row);
+			const messageId = await sendRow(row);
 			if (messageId === null) {
 				log.warn('Telegram send succeeded without message_id; deletion unavailable', row.id);
 			}
@@ -444,37 +569,65 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 				.set({
 					status: 'sent',
 					sentAt: new Date(),
-					attempts: row.attempts + 1,
 					lastError: null,
-					telegramMessageId: messageId
+					telegramMessageId: messageId,
+					leaseOwner: null,
+					leaseExpiresAt: null
 				})
-				.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')))
+				.where(leaseWhere)
 				.returning({ id: telegramDeliveries.id });
 			if (updated.length === 0) {
-				// The campaign was deleted while Telegram was sending. The delivery row
-				// is gone (or cancelled), so remove the just-sent message as well.
-				if (messageId !== null) {
+				// The campaign was deleted (or cancelled) while Telegram was sending.
+				// Rows cascade-delete with the notification; only delete the message
+				// when the delivery is gone or explicitly cancelled — not when the
+				// lease was merely lost to another active worker.
+				const [still] = await db
+					.select({ status: telegramDeliveries.status })
+					.from(telegramDeliveries)
+					.where(eq(telegramDeliveries.id, row.id))
+					.limit(1);
+				if (messageId !== null && (!still || still.status === 'cancelled')) {
 					log.info('Telegram delivery cancelled during send; deleting message', messageId);
-					scheduleTelegramMessageDeletions([{ chatId: row.chatId, messageId }]);
+					await scheduleTelegramMessageDeletions([{ chatId: row.chatId, messageId }]);
 				}
 				await sleep(GLOBAL_GAP_MS);
 				continue;
 			}
+			result.sent += 1;
 			await delayChatPending(row.chatId, new Date(Date.now() + CHAT_GAP_MS));
 			await sleep(GLOBAL_GAP_MS);
 		} catch (error) {
-			const attempts = row.attempts + 1;
+			const attempts = row.attempts;
 			const description = error instanceof Error ? error.message : String(error);
 			if (error instanceof TelegramApiError && error.status === 429) {
 				const waitMs = Math.max(1, error.retryAfter ?? 5) * 1000 + 100;
 				const until = new Date(Date.now() + waitMs);
 				await db
 					.update(telegramDeliveries)
-					.set({ attempts, nextAttemptAt: until, lastError: description })
-					.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')));
-				await delayChatPending(row.chatId, until);
+					.set({
+						status: 'pending',
+						attempts,
+						nextAttemptAt: until,
+						lastError: description,
+						leaseOwner: null,
+						leaseExpiresAt: null
+					})
+					.where(leaseWhere);
+				// A 429 is a global Telegram limit: pause every pending row until
+				// the retry-after deadline, not just the current chat.
+				await db
+					.update(telegramDeliveries)
+					.set({ nextAttemptAt: until })
+					.where(
+						and(
+							eq(telegramDeliveries.status, 'pending'),
+							lt(telegramDeliveries.nextAttemptAt, until)
+						)
+					);
+				result.retried += 1;
+				result.rateLimited = true;
 				log.warn('Telegram rate limit; retry scheduled', error.retryAfter);
-				continue;
+				break;
 			}
 			const terminal =
 				(error instanceof TelegramApiError && (error.status === 400 || error.status === 403)) ||
@@ -486,22 +639,18 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 					status: terminal ? 'failed' : 'pending',
 					nextAttemptAt: terminal
 						? row.nextAttemptAt
-						: new Date(Date.now() + Math.min(300_000, 5000 * 2 ** (attempts - 1))),
-					lastError: description
+						: new Date(Date.now() + Math.min(300_000, 5000 * 2 ** Math.max(0, attempts - 1))),
+					lastError: description,
+					leaseOwner: null,
+					leaseExpiresAt: null
 				})
-				.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')));
+				.where(leaseWhere);
+			if (terminal) result.failed += 1;
+			else result.retried += 1;
 			log.warn('Telegram send failed', description);
 		}
 	}
-	const [next] = await db
-		.select({ nextAttemptAt: telegramDeliveries.nextAttemptAt })
-		.from(telegramDeliveries)
-		.where(eq(telegramDeliveries.status, 'pending'))
-		.orderBy(asc(telegramDeliveries.nextAttemptAt))
-		.limit(1);
-	if (next) {
-		scheduleTelegramFlush(Math.max(0, next.nextAttemptAt.getTime() - Date.now()));
-	}
+	return result;
 }
 
 export interface TelegramMessageDeletionTarget {
@@ -509,102 +658,107 @@ export interface TelegramMessageDeletionTarget {
 	messageId: number;
 }
 
-const pendingTelegramDeletions: TelegramMessageDeletionTarget[] = [];
-const pendingTelegramDeletionKeys = new Set<string>();
-let telegramDeletionTimer: ReturnType<typeof setTimeout> | null = null;
 let activeDeletionFlush: Promise<void> | null = null;
+let rerunDeletionRequested = false;
 
-function telegramDeletionKey(target: TelegramMessageDeletionTarget): string {
-	return target.chatId + ':' + target.messageId;
-}
-
-function scheduleTelegramDeletionFlush(delayMs = 0): void {
-	if (activeDeletionFlush || telegramDeletionTimer) return;
-	telegramDeletionTimer = setTimeout(
-		() => {
-			telegramDeletionTimer = null;
-			void flushTelegramMessageDeletions();
-		},
-		Math.max(0, delayMs)
+function kickTelegramDeletionFlush(): void {
+	void flushTelegramMessageDeletions().catch((error) =>
+		log.error('Telegram deletion queue flush crashed', error)
 	);
-	telegramDeletionTimer.unref?.();
 }
 
-/** Queue best-effort Telegram deleteMessage calls after the DB transaction committed. */
-export function scheduleTelegramMessageDeletions(
+/** Persist Telegram deleteMessage targets after the DB transaction committed. */
+export async function scheduleTelegramMessageDeletions(
 	targets: readonly TelegramMessageDeletionTarget[]
-): void {
-	for (const target of targets) {
+): Promise<void> {
+	const rows = targets.flatMap((target) => {
 		if (!target.chatId.trim() || !Number.isSafeInteger(target.messageId) || target.messageId <= 0) {
-			continue;
+			return [];
 		}
-		const key = telegramDeletionKey(target);
-		if (pendingTelegramDeletionKeys.has(key)) continue;
-		pendingTelegramDeletionKeys.add(key);
-		pendingTelegramDeletions.push({ chatId: target.chatId, messageId: target.messageId });
-	}
-	if (pendingTelegramDeletions.length > 0) scheduleTelegramDeletionFlush(0);
+		return [{ chatId: target.chatId, messageId: target.messageId }];
+	});
+	if (rows.length === 0) return;
+	await db.insert(telegramMessageDeletions).values(rows).onConflictDoNothing();
+	kickTelegramDeletionFlush();
 }
 
-export async function flushTelegramMessageDeletions(): Promise<void> {
-	if (activeDeletionFlush) return activeDeletionFlush;
-	activeDeletionFlush = (async () => {
+export async function flushTelegramMessageDeletions(
+	options: { maxIterations?: number } = {}
+): Promise<void> {
+	if (activeDeletionFlush) {
+		rerunDeletionRequested = true;
+		return activeDeletionFlush;
+	}
+	const run = (async () => {
 		try {
-			await drainPendingTelegramDeletions();
+			do {
+				rerunDeletionRequested = false;
+				await drainPendingTelegramDeletions(options.maxIterations ?? 25);
+			} while (rerunDeletionRequested);
 		} finally {
 			activeDeletionFlush = null;
-			if (pendingTelegramDeletions.length > 0) scheduleTelegramDeletionFlush(0);
+			if (rerunDeletionRequested) kickTelegramDeletionFlush();
 		}
 	})();
-	return activeDeletionFlush;
+	activeDeletionFlush = run;
+	return run;
 }
 
-async function drainPendingTelegramDeletions(): Promise<void> {
+async function drainPendingTelegramDeletions(maxIterations: number): Promise<void> {
 	if (!isTelegramNotificationsConfigured()) {
-		if (pendingTelegramDeletions.length > 0) {
-			log.warn(
-				'TELEGRAM_BOT_TOKEN is not configured; Telegram message deletion skipped',
-				pendingTelegramDeletions.length
-			);
-		}
-		pendingTelegramDeletions.length = 0;
-		pendingTelegramDeletionKeys.clear();
+		log.warn('TELEGRAM_BOT_TOKEN is not configured; Telegram message deletions are waiting');
 		return;
 	}
-	while (pendingTelegramDeletions.length > 0) {
-		const target = pendingTelegramDeletions.shift();
-		if (!target) break;
-		const key = telegramDeletionKey(target);
-		let failedAttempts = 0;
+	for (let iteration = 0; iteration < maxIterations; iteration += 1) {
+		const now = new Date();
+		const [due] = await db
+			.select()
+			.from(telegramMessageDeletions)
+			.where(lte(telegramMessageDeletions.nextAttemptAt, now))
+			.orderBy(asc(telegramMessageDeletions.nextAttemptAt), asc(telegramMessageDeletions.createdAt))
+			.limit(1);
+		if (!due) break;
+		// Optimistic claim: push nextAttemptAt forward so a parallel drain skips it.
+		const [target] = await db
+			.update(telegramMessageDeletions)
+			.set({ nextAttemptAt: new Date(now.getTime() + DELETION_CLAIM_MS) })
+			.where(
+				and(
+					eq(telegramMessageDeletions.id, due.id),
+					lte(telegramMessageDeletions.nextAttemptAt, now)
+				)
+			)
+			.returning();
+		if (!target) continue;
 		try {
-			while (true) {
-				try {
-					const deleted = await deleteTelegramMessage(target.chatId, target.messageId);
-					if (!deleted) {
-						log.warn('Telegram deleteMessage returned false', target.messageId);
-					}
-					break;
-				} catch (error) {
-					failedAttempts += 1;
-					const delayMs = telegramDeleteRetryDelayMs({
-						status: error instanceof TelegramApiError ? error.status : 0,
-						retryAfterSeconds: error instanceof TelegramApiError ? error.retryAfter : null,
-						failedAttempts
-					});
-					if (delayMs === null) {
-						log.warn(
-							'Telegram deleteMessage skipped',
-							target.messageId,
-							error instanceof Error ? error.message : String(error)
-						);
-						break;
-					}
-					await sleep(delayMs);
-				}
+			const deleted = await deleteTelegramMessage(target.chatId, target.messageId);
+			if (!deleted) log.warn('Telegram deleteMessage returned false', target.messageId);
+			await db.delete(telegramMessageDeletions).where(eq(telegramMessageDeletions.id, target.id));
+		} catch (error) {
+			const failedAttempts = target.attempts + 1;
+			const delayMs = telegramDeleteRetryDelayMs({
+				status: error instanceof TelegramApiError ? error.status : 0,
+				retryAfterSeconds: error instanceof TelegramApiError ? error.retryAfter : null,
+				failedAttempts
+			});
+			if (delayMs === null) {
+				log.warn(
+					'Telegram deleteMessage skipped',
+					target.messageId,
+					error instanceof Error ? error.message : String(error)
+				);
+				await db.delete(telegramMessageDeletions).where(eq(telegramMessageDeletions.id, target.id));
+			} else {
+				await db
+					.update(telegramMessageDeletions)
+					.set({
+						attempts: failedAttempts,
+						nextAttemptAt: new Date(Date.now() + delayMs),
+						lastError: error instanceof Error ? error.message : String(error)
+					})
+					.where(eq(telegramMessageDeletions.id, target.id));
 			}
-		} finally {
-			pendingTelegramDeletionKeys.delete(key);
 		}
-		if (pendingTelegramDeletions.length > 0) await sleep(GLOBAL_GAP_MS);
+		await sleep(GLOBAL_GAP_MS);
 	}
 }

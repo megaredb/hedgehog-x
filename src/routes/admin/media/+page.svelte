@@ -18,6 +18,7 @@
 	import { CheckCircle2, ExternalLink, ImageOff, Trash2 } from '@lucide/svelte';
 
 	let { data } = $props();
+	let showUnavailable = $state(false);
 
 	function formatDateTime(value: Date | string | null): string {
 		if (!value) return '—';
@@ -65,9 +66,9 @@
 	</div>
 
 	<Card class={data.unavailableMediaCount > 0 ? 'border-rose-500/40' : 'border-border/60'}>
-		<CardHeader class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-			<div>
-				<CardTitle class="flex items-center gap-2 text-base">
+		<CardHeader class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+			<div class="min-w-0">
+				<CardTitle class="flex flex-wrap items-center gap-2 text-sm">
 					<ImageOff
 						class="h-4 w-4 {data.unavailableMediaCount > 0
 							? 'text-rose-500'
@@ -78,23 +79,37 @@
 						{data.unavailableMediaCount}
 					</Badge>
 				</CardTitle>
-				<CardDescription class="mt-1">
+				<CardDescription class="mt-0.5 text-xs">
 					{adminStrings.mediaUnavailableDesc}
 				</CardDescription>
 			</div>
-			<Button
-				href="{resolve('/admin/errors')}?source=media&status=open"
-				variant="outline"
-				size="sm"
-				class="shrink-0"
-			>
-				{adminStrings.mediaUnavailableAllLink}
-			</Button>
+			<div class="flex shrink-0 flex-wrap items-center gap-1.5">
+				{#if data.unavailableMedia.length > 0}
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						aria-expanded={showUnavailable}
+						aria-controls={showUnavailable ? 'media-unavailable-list' : undefined}
+						onclick={() => (showUnavailable = !showUnavailable)}
+					>
+						{showUnavailable
+							? adminStrings.mediaUnavailableHide
+							: adminStrings.mediaUnavailableShow}
+					</Button>
+				{/if}
+				<Button
+					href="{resolve('/admin/errors')}?source=media&status=open"
+					variant="ghost"
+					size="sm"
+					class="shrink-0"
+				>
+					{adminStrings.mediaUnavailableAllLink}
+				</Button>
+			</div>
 		</CardHeader>
-		<CardContent class="space-y-2.5">
-			{#if data.unavailableMedia.length === 0}
-				<p class="text-xs text-muted-foreground">{adminStrings.mediaUnavailableEmpty}</p>
-			{:else}
+		{#if showUnavailable && data.unavailableMedia.length > 0}
+			<CardContent id="media-unavailable-list" class="space-y-2.5 border-t border-border/50 pt-3">
 				{#each data.unavailableMedia as entry (entry.id)}
 					<div class="space-y-2 rounded-lg border border-border/70 p-3">
 						<div class="flex flex-wrap items-start justify-between gap-2">
@@ -175,8 +190,20 @@
 						{/if}
 					</div>
 				{/each}
-			{/if}
-		</CardContent>
+				{#if data.unavailableMediaCount > data.unavailableMedia.length}
+					<p class="text-xs text-muted-foreground">
+						{adminStrings.mediaUnavailableMore(
+							data.unavailableMedia.length,
+							data.unavailableMediaCount
+						)}
+					</p>
+				{/if}
+			</CardContent>
+		{:else if data.unavailableMedia.length === 0}
+			<CardContent class="pt-0">
+				<p class="text-xs text-muted-foreground">{adminStrings.mediaUnavailableEmpty}</p>
+			</CardContent>
+		{/if}
 	</Card>
 
 	<Card>

@@ -379,7 +379,10 @@
 					<h2 class="truncate text-sm font-semibold">{strings.support.tonCryptoHeading}</h2>
 				</div>
 				<p class="mt-0.5 truncate text-xs text-muted-foreground">
-					{strings.support.tonConnectHint}
+					<span aria-live="polite">
+						{#if status === 'loading'}Загружаем TON Connect…{:else if status === 'opening'}Открываем
+							кошелёк…{:else}{strings.support.tonConnectHint}{/if}
+					</span>
 				</p>
 			</div>
 

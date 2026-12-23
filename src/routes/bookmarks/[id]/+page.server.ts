@@ -1,13 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { createHash } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	bookmarks,
 	books,
 	chapterAudioVersions,
 	chapters,
-	sharedClipViews,
 	sharedClips,
 	volumes
 } from '$lib/server/db/schema';
@@ -18,18 +16,7 @@ import { isPublicDonor } from '$lib/server/subscriptions/reports';
 import { resolveUserAvatarSrc } from '$lib/user-avatar';
 import type { PageServerLoad } from './$types';
 
-function dayKey(now = new Date()): string {
-	return now.toISOString().slice(0, 10);
-}
-
-/** One view per viewer per day: signed-in id, otherwise a short hash of IP + UA. */
-function buildViewerKey(userId: string | null | undefined, ip: string, ua: string): string {
-	if (userId) return `u:${userId}`.slice(0, 80);
-	const digest = createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 40);
-	return `a:${digest}`;
-}
-
-export const load: PageServerLoad = async ({ params, locals, request, getClientAddress }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
 	const id = params.id?.trim();
 	if (!id || id.length > 16) {
 		throw error(404, 'Закладка не найдена');
@@ -89,84 +76,46 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 		throw error(404, 'Закладка не найдена');
 	}
 
-	let clientAddress = 'unknown';
-	try {
-		clientAddress = getClientAddress();
-	} catch {
-		// Ignore when unavailable in test contexts.
-	}
-
-	const [
-		versionRows,
-		viewInserted,
-		authorIsPublicDonor,
-		subscription,
-		savedRows,
-		authorSubscription
-	] = await Promise.all([
-		row.versionId !== 'default'
-			? db
-					.select({
-						audioUrl: chapterAudioVersions.audioUrl,
-						title: chapterAudioVersions.title
-					})
-					.from(chapterAudioVersions)
-					.where(
-						and(
-							eq(chapterAudioVersions.chapterId, row.chapterId),
-							eq(chapterAudioVersions.versionId, row.versionId)
+	const [versionRows, authorIsPublicDonor, subscription, savedRows, authorSubscription] =
+		await Promise.all([
+			row.versionId !== 'default'
+				? db
+						.select({
+							audioUrl: chapterAudioVersions.audioUrl,
+							title: chapterAudioVersions.title
+						})
+						.from(chapterAudioVersions)
+						.where(
+							and(
+								eq(chapterAudioVersions.chapterId, row.chapterId),
+								eq(chapterAudioVersions.versionId, row.versionId)
+							)
 						)
-					)
-					.limit(1)
-			: Promise.resolve([]),
-		row.isPublic && !isOwner
-			? db
-					.insert(sharedClipViews)
-					.values({
-						clipId: row.id,
-						viewerKey: buildViewerKey(
-							locals.user?.id,
-							clientAddress,
-							request.headers.get('user-agent') ?? ''
-						),
-						viewedOn: dayKey()
-					})
-					.onConflictDoNothing()
-					.returning({ clipId: sharedClipViews.clipId })
-			: Promise.resolve([]),
-		isPublicDonor(row.userId),
-		locals.user && !isAdmin ? getSubscriptionSummary(locals.user.id) : Promise.resolve(null),
-		locals.user && !isOwner
-			? db
-					.select({ id: bookmarks.id })
-					.from(bookmarks)
-					.where(
-						and(
-							eq(bookmarks.userId, locals.user.id),
-							eq(bookmarks.chapterId, row.chapterId),
-							eq(bookmarks.versionId, row.versionId),
-							eq(bookmarks.timestampSeconds, row.startSeconds),
-							eq(bookmarks.endTimestampSeconds, row.endSeconds)
+						.limit(1)
+				: Promise.resolve([]),
+			isPublicDonor(row.userId),
+			locals.user && !isAdmin ? getSubscriptionSummary(locals.user.id) : Promise.resolve(null),
+			locals.user && !isOwner
+				? db
+						.select({ id: bookmarks.id })
+						.from(bookmarks)
+						.where(
+							and(
+								eq(bookmarks.userId, locals.user.id),
+								eq(bookmarks.chapterId, row.chapterId),
+								eq(bookmarks.versionId, row.versionId),
+								eq(bookmarks.timestampSeconds, row.startSeconds),
+								eq(bookmarks.endTimestampSeconds, row.endSeconds)
+							)
 						)
-					)
-					.limit(1)
-			: Promise.resolve([]),
-		row.userId ? getSubscriptionSummary(row.userId) : Promise.resolve(null)
-	]);
+						.limit(1)
+				: Promise.resolve([]),
+			row.userId ? getSubscriptionSummary(row.userId) : Promise.resolve(null)
+		]);
 
 	const versionRow = versionRows[0];
 	const audioUrl = versionRow ? versionRow.audioUrl : row.chapterAudioUrl;
 	const trackTitle = versionRow?.title || row.chapterTitle;
-
-	let viewsCount = row.viewsCount;
-	if (viewInserted.length > 0) {
-		viewsCount += 1;
-		void db
-			.update(sharedClips)
-			.set({ viewsCount: sql`${sharedClips.viewsCount} + 1` })
-			.where(eq(sharedClips.id, row.id))
-			.catch(() => {});
-	}
 
 	const canSave = locals.user ? (isAdmin ? true : Boolean(subscription?.active)) : false;
 	const alreadySaved = Boolean(savedRows[0]);
@@ -193,7 +142,7 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 			startSeconds: row.startSeconds,
 			endSeconds: row.endSeconds,
 			note: row.note,
-			viewsCount,
+			viewsCount: row.viewsCount,
 			createdAt: row.createdAt.toISOString(),
 			authorName: row.authorName ?? null,
 			authorImage: authorAvatar,

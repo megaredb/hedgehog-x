@@ -1,7 +1,7 @@
 <script lang="ts">
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import MediaLibraryBrowser from '$lib/components/admin/media/MediaLibraryBrowser.svelte';
-	import type { MediaLibraryFile, MediaType } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
 	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {

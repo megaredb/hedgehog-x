@@ -12,6 +12,7 @@
 	import DiscordIcon from '$lib/components/icons/DiscordIcon.svelte';
 	import CryptoIcon from '$lib/components/common/CryptoIcon.svelte';
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
+	import BalanceBillingTrigger from '$lib/components/subscription/BalanceBillingTrigger.svelte';
 	import {
 		ArrowUpRight,
 		Bell,
@@ -249,14 +250,12 @@
 			</p>
 		</header>
 
-		<Card
-			class="overflow-hidden border-amber-500/20 bg-linear-to-br from-amber-500/10 via-card to-card"
-		>
+		<Card class="overflow-hidden border-border/60">
 			<CardContent class="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
 				<div>
 					<div class="flex flex-wrap items-center gap-2">
 						<span
-							class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
+							class="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-primary uppercase"
 						>
 							<Crown class="h-4 w-4" />
 							{strings.subscription.premiumBadge}
@@ -305,9 +304,9 @@
 				<span class="text-xs text-muted-foreground">{strings.subscription.whatsIncludedCount}</span>
 			</div>
 			<div class="flex flex-wrap gap-3">
-				<div class="grow basis-48 rounded-xl border border-sky-500/20 bg-sky-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4">
 					<div
-						class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
 						<MessageCircle class="h-4 w-4" />
 					</div>
@@ -316,9 +315,9 @@
 						{strings.subscription.perkTelegramDesc}
 					</p>
 				</div>
-				<div class="grow basis-48 rounded-xl border border-violet-500/20 bg-violet-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4">
 					<div
-						class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
 						<DiscordIcon class="h-4 w-4" />
 					</div>
@@ -327,9 +326,9 @@
 						{strings.subscription.perkDiscordDesc}
 					</p>
 				</div>
-				<div class="grow basis-48 rounded-xl border border-amber-500/20 bg-amber-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4">
 					<div
-						class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
 						<Crown class="h-4 w-4" />
 					</div>
@@ -338,9 +337,9 @@
 						{strings.subscription.perkBadgeDesc}
 					</p>
 				</div>
-				<div class="grow basis-48 rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4">
 					<div
-						class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
 						<Radio class="h-4 w-4" />
 					</div>
@@ -349,9 +348,9 @@
 						{strings.subscription.perkBroadcastsDesc}
 					</p>
 				</div>
-				<div class="grow basis-48 rounded-xl border border-rose-500/20 bg-rose-500/4 p-4">
+				<div class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4">
 					<div
-						class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
+						class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 					>
 						<Bookmark class="h-4 w-4" />
 					</div>
@@ -467,9 +466,7 @@
 			</div>
 		{/if}
 
-		<Card
-			class="overflow-hidden border-emerald-500/20 bg-linear-to-br from-emerald-500/10 via-background to-amber-500/10 py-0"
-		>
+		<Card class="overflow-hidden border-border/60 py-0">
 			<CardContent class="p-4 sm:p-6">
 				<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
 					<div class="min-w-0">
@@ -626,11 +623,9 @@
 		<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 			<div class="min-w-0 space-y-4">
 				<Card class="overflow-hidden border-border/60 pt-0">
-					<CardHeader
-						class="flex flex-row items-center gap-4 border-b border-border/50 bg-linear-to-r from-amber-500/10 via-card to-card p-5 sm:p-6"
-					>
+					<CardHeader class="flex flex-row items-center gap-4 border-b border-border/50 p-5 sm:p-6">
 						<div
-							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-400"
+							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
 						>
 							<Crown class="h-5 w-5" />
 						</div>
@@ -646,11 +641,11 @@
 					</CardHeader>
 					<CardContent class="flex flex-wrap gap-3 pt-4">
 						<div
-							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-sky-500/30 hover:bg-sky-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-primary/30"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
 									<TelegramIcon class="h-4 w-4" />
 								</div>
@@ -668,11 +663,11 @@
 							</p>
 						</div>
 						<div
-							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-violet-500/30 hover:bg-violet-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-primary/30"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
 									<DiscordIcon class="h-4 w-4" />
 								</div>
@@ -690,11 +685,11 @@
 							</p>
 						</div>
 						<div
-							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-amber-500/30 hover:bg-amber-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-primary/30"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
 									<Crown class="h-4 w-4" />
 								</div>
@@ -706,11 +701,11 @@
 							</p>
 						</div>
 						<div
-							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-emerald-500/30 hover:bg-emerald-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-primary/30"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
 									<Radio class="h-4 w-4" />
 								</div>
@@ -723,11 +718,11 @@
 							</p>
 						</div>
 						<div
-							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-rose-500/30 hover:bg-rose-500/3"
+							class="grow basis-48 rounded-xl border border-border/50 bg-muted/10 p-4 transition hover:border-primary/30"
 						>
 							<div class="flex items-start justify-between gap-3">
 								<div
-									class="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400"
+									class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
 								>
 									<Bookmark class="h-4 w-4" />
 								</div>
@@ -950,10 +945,10 @@
 					</CardContent>
 				</Card>
 
-				<Card class="border-border/60 bg-linear-to-br from-emerald-500/5 to-background">
+				<Card class="border-border/60">
 					<CardContent class="space-y-2 p-4 text-xs">
 						<p class="flex items-center gap-1.5 font-semibold">
-							<MessageCircle class="h-4 w-4 text-emerald-500" />{strings.subscription.needHelpTitle}
+							<MessageCircle class="h-4 w-4 text-primary" />{strings.subscription.needHelpTitle}
 						</p>
 						<p class="text-muted-foreground">
 							{strings.subscription.needHelpDesc}
@@ -1081,3 +1076,5 @@
 		</BaseModal>
 	{/if}
 </div>
+
+<BalanceBillingTrigger enabled={!data.isGuest} />

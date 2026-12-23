@@ -68,7 +68,7 @@
 	let editTarget = $state<BookmarkEditorTarget | null>(null);
 	let isEditModalOpen = $state(false);
 	let isSavingEdit = $state(false);
-	const session = useSession();
+	const session = useSession(() => page.data.ssrUser);
 	const clipsCtrl = new SharedClipsController();
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
 

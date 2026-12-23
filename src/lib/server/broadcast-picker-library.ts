@@ -7,7 +7,7 @@ import {
 	chapters,
 	volumes
 } from '$lib/server/db/schema';
-import type { PickerBook } from '$lib/components/broadcasts/chapter-picker-search';
+import type { PickerBook } from '$lib/types/broadcast-picker';
 
 /** Published catalog for the chapter multi-select dialog (same shape as the pre-start editor). */
 export async function loadBroadcastPickerLibrary(): Promise<PickerBook[]> {

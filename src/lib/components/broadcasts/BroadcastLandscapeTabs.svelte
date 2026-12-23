@@ -10,6 +10,7 @@
 		Minimize2,
 		X
 	} from '@lucide/svelte';
+	import { TabBar, type TabBarItem } from '$lib/components/ui/tabs';
 	import { strings } from '$lib/constants/strings';
 
 	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
@@ -26,41 +27,32 @@
 	let { landscapeTab, isHost, isExpanded, onSelect, onToggleExpanded, onCollapseChat }: Props =
 		$props();
 
-	const tabs = [
-		['chat', strings.broadcasts.tabChat, MessageCircle],
-		['program', strings.broadcasts.tabProgramShort, ListMusic],
-		['info', strings.broadcasts.tabInfo, Info],
-		['illustrations', strings.broadcasts.tabIllustrationsShort, ImageIcon],
-		['donate', strings.broadcasts.tabDonate, Coins]
-	] as const;
+	const baseTabs: TabBarItem<LandscapeTab>[] = [
+		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
+		{ value: 'program', label: strings.broadcasts.tabProgramShort, icon: ListMusic },
+		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
+		{ value: 'illustrations', label: strings.broadcasts.tabIllustrationsShort, icon: ImageIcon },
+		{ value: 'donate', label: strings.broadcasts.tabDonate, icon: Coins }
+	];
+	const tabs = $derived<TabBarItem<LandscapeTab>[]>(
+		isHost
+			? [
+					...baseTabs,
+					{
+						value: 'bookmarks',
+						label: strings.broadcasts.tabBookmarksShort,
+						icon: BookmarkIcon,
+						iconClass: 'h-3 w-3'
+					}
+				]
+			: baseTabs
+	);
 </script>
 
 <div
 	class="hidden shrink-0 items-center gap-0.5 border-b border-border/40 bg-card/95 p-1 max-lg:landscape:flex"
 >
-	{#each tabs as [key, label, Icon] (key)}
-		<button
-			type="button"
-			class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-			key
-				? 'bg-muted text-foreground'
-				: 'text-muted-foreground hover:bg-muted/50'}"
-			onclick={() => onSelect(key)}
-			aria-pressed={landscapeTab === key}><Icon class="h-3.5 w-3.5" /> {label}</button
-		>
-	{/each}
-	{#if isHost}
-		<button
-			type="button"
-			class="flex flex-1 items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[8px] font-semibold transition {landscapeTab ===
-			'bookmarks'
-				? 'bg-muted text-foreground'
-				: 'text-muted-foreground hover:bg-muted/50'}"
-			onclick={() => onSelect('bookmarks')}
-			aria-pressed={landscapeTab === 'bookmarks'}
-			><BookmarkIcon class="h-3 w-3" /> {strings.broadcasts.tabBookmarksShort}</button
-		>
-	{/if}
+	<TabBar items={tabs} value={landscapeTab} {onSelect} variant="landscape" />
 	<button
 		type="button"
 		class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"

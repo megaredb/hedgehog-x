@@ -62,7 +62,7 @@ const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
 const SUBSCRIPTION_FILTERS = ['all', 'active', 'expiring', 'lifetime', 'none', 'blocked'] as const;
 const ALLOWED_PAGE_SIZES = [25, 50, 100] as const;
-const DEFAULT_PAGE_SIZE = 50;
+const DEFAULT_PAGE_SIZE = 25;
 
 function parseUserId(value: FormDataEntryValue | null): string {
 	return String(value ?? '').trim();
@@ -103,8 +103,8 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 	const { user: adminUser } = await parent();
 
 	const onlineOnly = url.searchParams.get('online') === '1';
-	const onlineSummary = getPresenceSummary();
-	const onlineUsers = getRegisteredPresence();
+	const onlineSummary = await getPresenceSummary();
+	const onlineUsers = await getRegisteredPresence();
 	const onlineUserIds = Object.keys(onlineUsers);
 
 	const q = (url.searchParams.get('q') ?? '').trim();

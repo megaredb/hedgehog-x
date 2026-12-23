@@ -568,6 +568,13 @@
       "when": 1798043074861,
       "tag": "0080_woozy_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798058562678,
+      "tag": "0081_common_skin",
+      "breakpoints": true
     }
   ]
 }

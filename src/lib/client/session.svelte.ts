@@ -10,6 +10,7 @@ import {
 import { clearSessionLocalState } from './db/syncState';
 import { guestAdoption } from './services/guestAdoption.svelte';
 import { syncService } from './services/syncService';
+import { shouldClearAuthPageCache, shouldClearAudioLocalState } from './session-policy';
 
 const log = createLogger('Auth');
 
@@ -42,10 +43,8 @@ async function reconcileSessionIdentity(userId: string | null): Promise<void> {
 		return;
 	}
 	await reset;
-	if (previous || !userId) {
-		await clearAuthPageCache();
-		await clearAudioLocalState();
-	}
+	if (shouldClearAuthPageCache(previous, userId)) await clearAuthPageCache();
+	if (shouldClearAudioLocalState(previous, userId)) await clearAudioLocalState();
 }
 
 export type { SessionData };

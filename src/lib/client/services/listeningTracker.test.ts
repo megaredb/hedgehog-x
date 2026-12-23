@@ -7,7 +7,7 @@ describe('ListeningTrackerService Unit Tests', () => {
 	let tracker: ListeningTrackerService;
 	let originalFetch: typeof globalThis.fetch;
 	let originalWindow: typeof globalThis.window;
-	let fetchCalls: Array<{ url: string; body: unknown }> = [];
+	let fetchCalls: Array<{ url: string; body: unknown; keepalive?: boolean }> = [];
 
 	beforeEach(async () => {
 		fetchCalls = [];
@@ -38,7 +38,7 @@ describe('ListeningTrackerService Unit Tests', () => {
 		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = String(input);
 			const body = init?.body ? JSON.parse(String(init.body)) : null;
-			fetchCalls.push({ url, body });
+			fetchCalls.push({ url, body, keepalive: init?.keepalive });
 			return {
 				ok: true,
 				status: 200,
@@ -152,6 +152,20 @@ describe('ListeningTrackerService Unit Tests', () => {
 		} catch {
 			// IndexedDB might not be present in pure node test without mock, pass gracefully
 		}
+	});
+
+	it('flushes with keepalive when the page is unloading', async () => {
+		tracker.tick('ch_unload', 'book_1');
+		const session = (tracker as unknown as { currentSession: { accumulatedMs: number } })
+			.currentSession;
+		assert.ok(session);
+		session.accumulatedMs = 8000;
+
+		await tracker.flush({ keepalive: true });
+
+		assert.equal(fetchCalls.length, 1);
+		assert.equal(fetchCalls[0].keepalive, true);
+		assert.equal((fetchCalls[0].body as { listenedSeconds: number }).listenedSeconds, 8);
 	});
 
 	it('keeps the same session across heartbeat chunks', async () => {

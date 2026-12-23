@@ -23,10 +23,11 @@
 		Trash2,
 		Wallet
 	} from '@lucide/svelte';
-	import type { UserNotification } from '$lib/server/notifications';
+	import type { UserNotification } from '$lib/types/notifications';
 	import { notificationKindLabel, type NotificationCategory } from '$lib/notifications/kinds';
 	import type { NotificationReadRequest } from '$lib/notifications/read-request';
 	import type { PageData } from './$types';
+	import { notificationEmptyCopy } from './empty-state';
 
 	let { data }: { data: PageData } = $props();
 	let selectedIds = $state<string[]>([]);
@@ -38,6 +39,13 @@
 
 	const isReadFilter = $derived(data.notificationsPage.filter === 'read');
 	const isImportantCategory = $derived(data.notificationsPage.category === 'important');
+	const emptyCopy = $derived(
+		notificationEmptyCopy(
+			data.notificationsPage.category,
+			isReadFilter,
+			data.notificationsPage.importantKind
+		)
+	);
 
 	function categoryHref(category: NotificationCategory, kind?: 'payment' | 'system'): string {
 		if (category === 'important') {
@@ -378,11 +386,9 @@
 			>
 				<Bell class="h-8 w-8" />
 			</div>
-			<h2 class="text-lg font-semibold">
-				{isReadFilter ? strings.notifications.emptyReadTitle : strings.notifications.emptyNewTitle}
-			</h2>
+			<h2 class="text-lg font-semibold">{emptyCopy.title}</h2>
 			<p class="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
-				{strings.notifications.emptyDescription}
+				{emptyCopy.description}
 			</p>
 			{#if isReadFilter}
 				<Button class="mt-6 gap-2" onclick={showUnreadInCurrentCategory}>

@@ -6,8 +6,11 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { getMediaObject, getPresignedMediaUrl } from '$lib/server/storage/r2';
+import { isPublicMediaKey } from '$lib/server/storage/media-access';
 import { directMediaUrl, loadMediaSettings } from '$lib/server/site-settings';
 import { recordAppError } from '$lib/server/error-logs';
+import { auth } from '$lib/server/auth';
+import { isAdminRole } from '$lib/server/admin';
 
 const CACHE_DIR = process.env.MEDIA_CACHE_DIR ?? '/tmp/hedgehog-media';
 const MAX_CACHE_FILE_BYTES = 10 * 1024 * 1024;
@@ -454,9 +457,25 @@ async function serveImageVariant(
 	}
 }
 
+/**
+ * /api/media is a public proxy for content referenced by published pages:
+ * covers, illustrations, audio, avatars, site content, broadcast assets.
+ * Keys that are NOT publicly referenced (drafts, unpublished volumes/chapters,
+ * hidden recordings, unreferenced media-library uploads, admin documents) are
+ * served only to admins/authors for preview, and look like 404 to everyone else.
+ * /api/media/* skips the global session lookup in hooks, so the rare
+ * non-public path resolves the session lazily here.
+ */
+async function assertMediaAccess(key: string, request: Request): Promise<void> {
+	if (await isPublicMediaKey(key)) return;
+	const session = await auth.api.getSession({ headers: request.headers }).catch(() => null);
+	if (!session || !isAdminRole(session.user.role)) throw error(404, 'Not found');
+}
+
 export const GET: RequestHandler = async ({ params, request, locals }) => {
 	const key = params.key?.trim();
 	if (!key || !isAllowedMediaKey(key)) throw error(404, 'Not found');
+	await assertMediaAccess(key, request);
 
 	const rangeHeader = request.headers.get('range');
 	if (rangeHeader && !parseByteRangeSyntax(rangeHeader)) {

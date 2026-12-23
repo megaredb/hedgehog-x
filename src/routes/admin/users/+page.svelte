@@ -126,6 +126,16 @@
 	const useProviderTabs = $derived(providerOptions.length < 3);
 
 	const filteredUsers = $derived(data.users);
+	const filtersActive = $derived(
+		Boolean(
+			data.filters.q ||
+			data.filters.role !== 'all' ||
+			data.filters.provider !== 'all' ||
+			data.filters.subscription !== 'all' ||
+			data.filters.online ||
+			data.pagination.currentPage > 1
+		)
+	);
 
 	const filterTabs = $derived<Array<{ value: SubscriptionFilter; label: string; count: number }>>([
 		{ value: 'all', label: adminStrings.usersFilterAll, count: data.baseCount },
@@ -181,6 +191,15 @@
 		target.form?.requestSubmit();
 	}
 
+	function scrollToUsersResults() {
+		const target = document.getElementById('users-results');
+		if (!target) return;
+		const reduceMotion =
+			typeof window.matchMedia === 'function' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		target.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+	}
+
 	function handleFiltersSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		const formEl = event.currentTarget as HTMLFormElement;
@@ -190,7 +209,7 @@
 				params.set(key, value);
 			}
 		}
-		if (data.pagination.pageSize !== 50) {
+		if (data.pagination.pageSize !== 25) {
 			params.set('pageSize', String(data.pagination.pageSize));
 		}
 		const query = params.toString();
@@ -198,6 +217,8 @@
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
 			keepFocus: true
+		}).then(() => {
+			if (!params.has('user')) scrollToUsersResults();
 		});
 	}
 
@@ -211,6 +232,8 @@
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
 			keepFocus: true
+		}).then(() => {
+			if (!params.has('user')) scrollToUsersResults();
 		});
 	}
 
@@ -249,6 +272,8 @@
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
 			keepFocus: true
+		}).then(() => {
+			if (!params.has('user')) scrollToUsersResults();
 		});
 	}
 
@@ -261,6 +286,8 @@
 		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
 			noScroll: true,
 			keepFocus: true
+		}).then(() => {
+			if (!params.has('user')) scrollToUsersResults();
 		});
 	}
 
@@ -568,67 +595,71 @@
 		</div>
 	</header>
 
-	<OnlineCard initial={data.online} onUpdate={handlePresenceSnapshot} />
+	<div class={filtersActive ? 'hidden' : ''}>
+		<OnlineCard initial={data.online} onUpdate={handlePresenceSnapshot} />
+	</div>
 
-	<Card
-		class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
-	>
-		<CardContent class="py-3">
-			<div class="flex w-full flex-wrap items-center justify-between gap-3">
-				<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-					<div class="flex items-center gap-2 text-sm font-semibold">
-						<Gift class="h-4 w-4 text-emerald-500" />
-						{adminStrings.usersSubscriptionsTitle}
+	{#if !filtersActive}
+		<Card
+			class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
+		>
+			<CardContent class="py-3">
+				<div class="flex w-full flex-wrap items-center justify-between gap-3">
+					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+						<div class="flex items-center gap-2 text-sm font-semibold">
+							<Gift class="h-4 w-4 text-emerald-500" />
+							{adminStrings.usersSubscriptionsTitle}
+						</div>
+						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+							<strong class="text-foreground">{data.subscriptionCounts.active}</strong>
+							{pluralRu(data.subscriptionCounts.active, ...adminStrings.usersActiveCountForms)}
+						</span>
+						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
+							<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong
+							>{adminStrings.usersViaBoostySuffix}
+						</span>
+						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+							<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong>
+							{pluralRu(data.subscriptionCounts.expiring, ...adminStrings.usersExpiringCountForms)}
+						</span>
+						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
+							<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong>
+							{pluralRu(data.subscriptionCounts.lifetime, ...adminStrings.usersLifetimeCountForms)}
+						</span>
 					</div>
-					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.active}</strong>
-						{pluralRu(data.subscriptionCounts.active, ...adminStrings.usersActiveCountForms)}
-					</span>
-					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.boosty}</strong
-						>{adminStrings.usersViaBoostySuffix}
-					</span>
-					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong>
-						{pluralRu(data.subscriptionCounts.expiring, ...adminStrings.usersExpiringCountForms)}
-					</span>
-					<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="h-1.5 w-1.5 rounded-full bg-yellow-500"></span>
-						<strong class="text-foreground">{data.subscriptionCounts.lifetime}</strong>
-						{pluralRu(data.subscriptionCounts.lifetime, ...adminStrings.usersLifetimeCountForms)}
-					</span>
+					<div class="flex flex-wrap items-center gap-2 text-xs">
+						<span class="text-muted-foreground">{adminStrings.usersSourcesLabel}</span>
+						<span
+							class={data.subscriptionConfig.telegramConfigured
+								? 'text-emerald-600 dark:text-emerald-400'
+								: 'text-muted-foreground'}
+						>
+							Telegram
+						</span>
+						<span
+							class={data.subscriptionConfig.discordConfigured
+								? 'text-emerald-600 dark:text-emerald-400'
+								: 'text-muted-foreground'}
+						>
+							Discord
+						</span>
+						<Button
+							href={resolve('/admin/users/integrations')}
+							variant="link"
+							size="sm"
+							class="h-auto px-1 text-xs"
+						>
+							{adminStrings.usersConfigureLink}
+						</Button>
+					</div>
 				</div>
-				<div class="flex flex-wrap items-center gap-2 text-xs">
-					<span class="text-muted-foreground">{adminStrings.usersSourcesLabel}</span>
-					<span
-						class={data.subscriptionConfig.telegramConfigured
-							? 'text-emerald-600 dark:text-emerald-400'
-							: 'text-muted-foreground'}
-					>
-						Telegram
-					</span>
-					<span
-						class={data.subscriptionConfig.discordConfigured
-							? 'text-emerald-600 dark:text-emerald-400'
-							: 'text-muted-foreground'}
-					>
-						Discord
-					</span>
-					<Button
-						href={resolve('/admin/users/integrations')}
-						variant="link"
-						size="sm"
-						class="h-auto px-1 text-xs"
-					>
-						{adminStrings.usersConfigureLink}
-					</Button>
-				</div>
-			</div>
-		</CardContent>
-	</Card>
+			</CardContent>
+		</Card>
+	{/if}
 
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
@@ -760,7 +791,7 @@
 		</CardContent>
 	</Card>
 
-	<Card class="border-border/60">
+	<Card id="users-results" class="scroll-mt-24 border-border/60">
 		<CardHeader class="pb-3">
 			<CardTitle class="text-base">{adminStrings.usersTitle} ({data.filteredTotalCount})</CardTitle>
 		</CardHeader>

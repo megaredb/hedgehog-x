@@ -92,6 +92,10 @@ export const adminStrings = {
 		'Файлы, которые не загрузились у пользователей по всем зеркалам или вернули 404 на сервере.',
 	mediaUnavailableEmpty: 'Недоступных файлов не зафиксировано.',
 	mediaUnavailableAllLink: 'Открыть журнал ошибок',
+	mediaUnavailableShow: 'Показать список',
+	mediaUnavailableHide: 'Свернуть список',
+	mediaUnavailableMore: (shown: number, total: number) =>
+		`Показаны последние ${shown} из ${total}. Остальные — в журнале ошибок.`,
 	openFileLink: 'Открыть',
 	entriesCount: (count: number) => `Записи (${count})`,
 	noErrorsForFilters: 'По выбранным фильтрам ошибок нет.',

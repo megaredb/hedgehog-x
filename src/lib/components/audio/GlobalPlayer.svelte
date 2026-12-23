@@ -70,6 +70,12 @@
 	});
 	const isLiveBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastLive));
 	const isBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastId));
+	// Shared clips drive the page's own mini-player; do not stack the full global
+	// bar over it. Leaving the clip page brings the bar back for the same track.
+	const hideClipPreviewBar = $derived(
+		audioStore.currentTrack?.clipPreview === true &&
+			/^\/bookmarks\/[^/]+\/?$/.test(page.url.pathname)
+	);
 	let mostReplayedBuckets = $state<number[] | null>(null);
 	const mostReplayedChapterKey = $derived.by(() => {
 		const track = audioStore.currentTrack;
@@ -915,7 +921,7 @@
 	</AudioPlayer.ControlGroup>
 {/snippet}
 
-{#if audioStore.queue.length > 0}
+{#if audioStore.queue.length > 0 && !hideClipPreviewBar}
 	<AudioPlayer.Root
 		class="global-audio-player sticky bottom-0 z-40 w-full overflow-x-clip rounded-none border-0 bg-background p-0 shadow-[0_0px_6px_0px] shadow-muted/40 md:border"
 	>

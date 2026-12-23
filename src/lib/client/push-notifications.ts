@@ -1,12 +1,48 @@
+import { isPwaStandalone } from './device';
+
 export type PushPermissionState = NotificationPermission | 'unsupported';
 
+/** WebKit with no foreign engine token: Safari, iOS Safari and WebKit-based browsers. */
+export function isWebKitBrowser(userAgent: string): boolean {
+	if (!/AppleWebKit/i.test(userAgent)) return false;
+	return !/(?:Chrome|Chromium|CriOS|Android|Edg|OPR|Firefox|FxiOS)/i.test(userAgent);
+}
+
+/**
+ * Safari/WebKit exposes Web Push only for installed web apps. Calling
+ * `PushManager.getSubscription()` from a regular tab while the service worker
+ * controls the page hangs the WebKit renderer and freezes /settings (RESP-04).
+ * Keep the capability check independent from globals so it is unit-testable.
+ */
+export function supportsPushInContext(input: {
+	hasWindow: boolean;
+	hasNotification: boolean;
+	hasServiceWorker: boolean;
+	hasPushManager: boolean;
+	userAgent: string;
+	standalone: boolean;
+}): boolean {
+	if (
+		!input.hasWindow ||
+		!input.hasNotification ||
+		!input.hasServiceWorker ||
+		!input.hasPushManager
+	) {
+		return false;
+	}
+	if (isWebKitBrowser(input.userAgent) && !input.standalone) return false;
+	return true;
+}
+
 export function isPushSupported(): boolean {
-	return (
-		typeof window !== 'undefined' &&
-		'Notification' in window &&
-		'serviceWorker' in navigator &&
-		'PushManager' in window
-	);
+	return supportsPushInContext({
+		hasWindow: typeof window !== 'undefined',
+		hasNotification: typeof window !== 'undefined' && 'Notification' in window,
+		hasServiceWorker: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+		hasPushManager: typeof window !== 'undefined' && 'PushManager' in window,
+		userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+		standalone: isPwaStandalone()
+	});
 }
 
 export function getPushPermission(): PushPermissionState {

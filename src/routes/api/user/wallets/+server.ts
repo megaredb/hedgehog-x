@@ -83,7 +83,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url }) =>
 	}
 	// Single-use nonce: burn it before verification so a failed attempt cannot
 	// be replayed, and a successful one cannot be used twice.
-	const nonceValid = consumeTonProofNonce(nonce, locals.user.id);
+	const nonceValid = await consumeTonProofNonce(nonce, locals.user.id);
 	cookies.delete(TON_PROOF_COOKIE, { path: '/api/user/wallets' });
 	if (!nonceValid) {
 		return json(

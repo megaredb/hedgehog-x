@@ -346,22 +346,27 @@ async function performDownload(download: OfflineDownload, chapter?: OfflineChapt
 		if (err instanceof Error && err.name === 'AbortError') {
 			log.debug(`Download of chapter ${key} was aborted`);
 			// Do not leave the row in "downloading": it would block the queue.
-			await db.downloads.put({
-				...download,
-				chapterId: key,
-				status: 'error',
-				error: strings.helpers.downloadCancelled,
-				createdAt: download.createdAt ?? Date.now()
-			});
+			// A cancelled download has already removed its row: never resurrect it.
+			if (await db.downloads.get(key)) {
+				await db.downloads.put({
+					...download,
+					chapterId: key,
+					status: 'error',
+					error: strings.helpers.downloadCancelled,
+					createdAt: download.createdAt ?? Date.now()
+				});
+			}
 		} else {
 			log.error(`Error downloading chapter ${key}:`, err);
-			await db.downloads.put({
-				...download,
-				chapterId: key,
-				status: 'error',
-				error: err instanceof Error ? err.message : String(err),
-				createdAt: download.createdAt ?? Date.now()
-			});
+			if (await db.downloads.get(key)) {
+				await db.downloads.put({
+					...download,
+					chapterId: key,
+					status: 'error',
+					error: err instanceof Error ? err.message : String(err),
+					createdAt: download.createdAt ?? Date.now()
+				});
+			}
 		}
 	} finally {
 		activeDownloads.delete(key);
@@ -860,6 +865,10 @@ export function useDownloads() {
 			controller.abort();
 			activeDownloads.delete(key);
 		}
+		// Wait for the running job to settle before removing its row and files.
+		// Otherwise its catch can write an "error" row back after the delete and
+		// OPFS cleanup races the still-running transfer.
+		await activeJobs.get(key)?.catch(() => {});
 
 		delete progressMap[key];
 

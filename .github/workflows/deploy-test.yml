@@ -1,5 +1,6 @@
 name: Deploy test
 
+# Trigger + concurrency only; the shared pipeline lives in deploy.yml.
 on:
   push:
     branches: [test]
@@ -24,71 +25,14 @@ permissions:
   packages: write
 
 jobs:
-  quality:
-    name: Quality gate
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_build != true }}
-    uses: ./.github/workflows/quality.yml
-
-  image:
-    name: Build and push image
-    needs: quality
-    if: ${{ !cancelled() && needs.quality.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.skip_build != true) }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: |
-            ghcr.io/megaredb/hedgehog-x:test-latest
-            ghcr.io/megaredb/hedgehog-x:test
-            ghcr.io/megaredb/hedgehog-x:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
   deploy:
-    name: Trigger Dokploy deploy (test)
-    needs: [quality, image]
-    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Dokploy webhook
-        env:
-          DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_TEST || vars.DOKPLOY_WEBHOOK_TEST }}
-        run: |
-          if [ -z "$DOKPLOY_WEBHOOK_URL" ]; then
-            echo "DOKPLOY_WEBHOOK_TEST is not set; skipping webhook trigger."
-            exit 0
-          fi
-          WEBHOOK_TOKEN="${DOKPLOY_WEBHOOK_URL##*/}"
-          if [ -n "$WEBHOOK_TOKEN" ]; then
-            echo "::add-mask::$WEBHOOK_TOKEN"
-          fi
-          HTTP_STATUS=$(curl -sS -o /tmp/dokploy-resp.txt -w "%{http_code}" -X POST "$DOKPLOY_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -H "X-GitHub-Event: push" \
-            -d '{"ref": "refs/heads/test"}')
-          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
-            echo "Dokploy webhook failed with HTTP $HTTP_STATUS"
-            if grep -qiE "challenges\.cloudflare\.com|Just a moment" /tmp/dokploy-resp.txt; then
-              echo "Blocked by Cloudflare challenge/WAF — set dokploy DNS record to DNS-only or bypass WAF for /api/deploy/*"
-            else
-              head -c 500 /tmp/dokploy-resp.txt
-              echo ""
-            fi
-            exit 1
-          fi
-          echo "Dokploy deploy triggered (HTTP $HTTP_STATUS)."
+    name: Deploy test
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment_name: test
+      branch: undefined
+      image_tag_prefix: test
+      include_env_alias: true
+      skip_build: ${{ inputs.skip_build == true }}
+    secrets:
+      DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_TEST || vars.DOKPLOY_WEBHOOK_TEST }}

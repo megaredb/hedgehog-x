@@ -59,9 +59,7 @@
 	});
 </script>
 
-<Card
-	class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
->
+<Card class="border-border/60">
 	<CardContent class="py-3">
 		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 			<div class="flex items-center gap-2">

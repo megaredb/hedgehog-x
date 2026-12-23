@@ -28,7 +28,7 @@
 		X
 	} from '@lucide/svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
-	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile } from '$lib/types/media-library';
 	import { formatDuration } from '$lib/utils/time';
 	import { formatBytes } from '$lib/utils/format';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';

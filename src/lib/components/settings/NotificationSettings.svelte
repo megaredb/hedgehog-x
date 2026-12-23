@@ -28,7 +28,7 @@
 		type NotificationPreferenceFieldKey
 	} from '$lib/settings/preferences';
 	import TelegramIcon from '$lib/components/ui/brand-icons/TelegramIcon.svelte';
-	import type { NotificationPreferences } from '$lib/server/notifications';
+	import type { NotificationPreferences } from '$lib/types/notifications';
 
 	interface Props {
 		preferences: NotificationPreferences | null;

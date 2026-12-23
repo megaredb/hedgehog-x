@@ -4,20 +4,9 @@ import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
-import {
-	ACTIVE_LISTENER_WINDOW_MS,
-	broadcastKind,
-	canManageBroadcast,
-	loadBroadcastState,
-	markBroadcastEnded,
-	markBroadcastStarted,
-	syncBroadcast
-} from '$lib/server/broadcasts';
+import { ACTIVE_LISTENER_WINDOW_MS, broadcastKind, syncBroadcast } from '$lib/server/broadcasts';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
-import {
-	canCreateCommunityBroadcast,
-	canManageCommunityBroadcast
-} from '$lib/server/subscription-access';
+import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
 import {
 	applyBroadcastSyncState,
 	broadcastItemSnapshotsSql,
@@ -29,9 +18,11 @@ import {
 	normalizeBroadcastSearch,
 	broadcastSearchPattern
 } from '$lib/broadcasts/list';
-import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
-import { notifyBroadcastCancelled } from '$lib/server/notifications';
 import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
+import {
+	runBroadcastHostCommand,
+	type BroadcastHostCommandResult
+} from '$lib/server/broadcast-host-command';
 import type { Actions, PageServerLoad } from './$types';
 
 async function loadBroadcastRows(searchQuery: string) {
@@ -159,84 +150,24 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	};
 };
 
+function commandResult(result: BroadcastHostCommandResult) {
+	if (!result.ok) return fail(result.status, { error: result.error });
+	return { success: true, message: result.message };
+}
+
 export const actions: Actions = {
 	startBroadcast: async ({ request, locals }) => {
-		const currentUser = locals.user;
-		if (!currentUser) return fail(401, { error: 'Требуется вход' });
-		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
-			return fail(403, { error: 'Нужна активная подписка' });
-		}
 		const id = text(await request.formData(), 'id', 36);
-		const state = await loadBroadcastState(id);
-		if (!state) return fail(404, { error: 'Трансляция не найдена' });
-		if (!canManageBroadcast(currentUser, state)) {
-			return fail(403, { error: 'Недостаточно прав' });
-		}
-		if (state.endedAt) return fail(400, { error: 'Трансляция уже завершена' });
-		await markBroadcastStarted(id);
-		return { success: true, message: 'Трансляция начата' };
+		return commandResult(await runBroadcastHostCommand(locals.user, 'start', id));
 	},
 
 	endBroadcast: async ({ request, locals }) => {
-		const currentUser = locals.user;
-		if (!currentUser) return fail(401, { error: 'Требуется вход' });
-		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
-			return fail(403, { error: 'Нужна активная подписка' });
-		}
 		const id = text(await request.formData(), 'id', 36);
-		const state = await loadBroadcastState(id);
-		if (!state) return fail(404, { error: 'Трансляция не найдена' });
-		if (!canManageBroadcast(currentUser, state)) {
-			return fail(403, { error: 'Недостаточно прав' });
-		}
-		await markBroadcastEnded(id);
-		return { success: true, message: 'Трансляция завершена' };
+		return commandResult(await runBroadcastHostCommand(locals.user, 'end', id));
 	},
 
 	deleteBroadcast: async ({ request, locals }) => {
-		const currentUser = locals.user;
-		if (!currentUser) return fail(401, { error: 'Требуется вход' });
-		if (!(await canManageCommunityBroadcast(currentUser.id, currentUser.role))) {
-			return fail(403, { error: 'Нужна активная подписка' });
-		}
 		const id = text(await request.formData(), 'id', 36);
-		const [existing] = await db
-			.select({
-				id: broadcasts.id,
-				title: broadcasts.title,
-				description: broadcasts.description,
-				hostUserId: broadcasts.hostUserId,
-				coverUrl: broadcasts.coverUrl,
-				startedAt: broadcasts.startedAt,
-				endedAt: broadcasts.endedAt
-			})
-			.from(broadcasts)
-			.where(eq(broadcasts.id, id))
-			.limit(1);
-		if (!existing) return fail(404, { error: 'Трансляция не найдена' });
-		if (!canManageBroadcast(currentUser, existing)) {
-			return fail(403, { error: 'Недостаточно прав' });
-		}
-		if (existing.startedAt && !existing.endedAt) {
-			return fail(400, { error: 'Сначала завершите трансляцию' });
-		}
-		await db.delete(broadcasts).where(eq(broadcasts.id, id));
-		if (existing.coverUrl) {
-			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
-		}
-		if (!existing.startedAt) {
-			try {
-				await notifyBroadcastCancelled({
-					broadcastId: existing.id,
-					title: existing.title,
-					hostUserId: existing.hostUserId,
-					description: existing.description,
-					coverUrl: existing.coverUrl
-				});
-			} catch {
-				// Best effort after the broadcast has already been deleted.
-			}
-		}
-		return { success: true, message: 'Трансляция удалена' };
+		return commandResult(await runBroadcastHostCommand(locals.user, 'delete', id));
 	}
 };

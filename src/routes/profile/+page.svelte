@@ -46,7 +46,7 @@
 
 	let { data }: { data: PageData } = $props();
 
-	const session = useSession();
+	const session = useSession(() => data.ssrUser);
 	const accounts = useAccounts();
 	const isOnline = $derived(online.current ?? true);
 	const streakCards = $derived(

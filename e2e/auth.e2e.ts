@@ -122,7 +122,7 @@ test.describe('Авторизация через внешние провайде
 		await page.goto('/auth');
 
 		// Имя пользователя видно на странице /auth (в профильном блоке) и в шапке
-		await expect(page.getByRole('main').getByText('Еж Тестовый')).toBeVisible();
+		await expect(page.getByRole('main').getByText('Еж Тестовый', { exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
 		// Regression: syncState used to read and write the same session state in
 		// an $effect, producing effect_update_depth_exceeded after login.

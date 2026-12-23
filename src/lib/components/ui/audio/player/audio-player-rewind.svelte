@@ -2,10 +2,9 @@
 	import { Rewind } from '@lucide/svelte';
 	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { htmlAudio } from '$lib/html-audio.js';
-	import { cn } from '$lib/utils.js';
-	import * as Tooltip from '$lib/components/ui/tooltip';
-	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import type { ButtonSize, ButtonVariant } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
+	import AudioPlayerButton from './audio-player-button.svelte';
 
 	interface Props {
 		class?: string;
@@ -15,7 +14,13 @@
 		[key: string]: unknown;
 	}
 
-	let { class: className = '', size = 'icon', variant = 'ghost', ...rest }: Props = $props();
+	let {
+		class: className = '',
+		size = 'icon',
+		variant = 'ghost',
+		onclick,
+		...rest
+	}: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 	const isDisabled = $derived(
@@ -24,34 +29,22 @@
 	const tooltipLabel = $derived(
 		isLiveStream ? strings.player.unavailableInLive : strings.player.rewind
 	);
+</script>
 
-	function handleClick() {
+<AudioPlayerButton
+	class={className}
+	dataSlot="audio-rewind-button"
+	label={tooltipLabel}
+	disabled={isDisabled}
+	{size}
+	{variant}
+	{...rest}
+	onclick={(e) => {
+		onclick?.(e);
 		if (!isLiveStream) {
 			audioStore.seek(Math.max(audioStore.currentTime - (audioStore.seekStep || 10), 0));
 		}
-	}
-</script>
-
-<Tooltip.Root>
-	<Tooltip.Trigger>
-		{#snippet child({ props })}
-			<Button
-				class={cn(className)}
-				data-slot="audio-rewind-button"
-				aria-label={tooltipLabel}
-				disabled={isDisabled}
-				{size}
-				{variant}
-				{...rest}
-				{...props}
-				onclick={(e) => {
-					(props as { onclick?: (e: MouseEvent) => void }).onclick?.(e);
-					handleClick();
-				}}
-			>
-				<Rewind fill="currentColor" />
-			</Button>
-		{/snippet}
-	</Tooltip.Trigger>
-	<Tooltip.Content sideOffset={4}>{tooltipLabel}</Tooltip.Content>
-</Tooltip.Root>
+	}}
+>
+	<Rewind fill="currentColor" />
+</AudioPlayerButton>

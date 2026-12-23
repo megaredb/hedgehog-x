@@ -22,6 +22,8 @@ export type Track = {
 	/** Optional bookmark fragment start/end in seconds. */
 	clipStart?: number | null;
 	clipEnd?: number | null;
+	/** Share-clip mini-player track: no listening-progress persistence, hidden global bar. */
+	clipPreview?: boolean;
 	/** Server-vs-client clock skew in ms (Date.now() - serverNow) for live broadcasts. */
 	clockSkewMs?: number;
 	/** Host-controlled live playback anchor position in seconds. */

@@ -6,7 +6,9 @@ import {
 	calculateSliceIndices,
 	calculateItemRange,
 	formatPaginationSummary,
-	generatePaginationPages
+	generatePaginationPages,
+	parsePageQuery,
+	buildPaginationUrl
 } from './pagination';
 
 describe('Pagination Math & Helpers', () => {
@@ -169,6 +171,47 @@ describe('Pagination Math & Helpers', () => {
 			// leftSibling = 6, rightSibling = 10
 			const pages = generatePaginationPages(8, 15, 2);
 			assert.deepEqual(pages, [1, 'ellipsis', 6, 7, 8, 9, 10, 'ellipsis', 15]);
+		});
+	});
+
+	describe('URL pagination helpers', () => {
+		it('parses page query values and falls back to page 1', () => {
+			assert.equal(parsePageQuery('1'), 1);
+			assert.equal(parsePageQuery('4'), 4);
+			assert.equal(parsePageQuery('0'), 1);
+			assert.equal(parsePageQuery('-3'), 1);
+			assert.equal(parsePageQuery('abc'), 1);
+			assert.equal(parsePageQuery(null), 1);
+			assert.equal(parsePageQuery(undefined), 1);
+		});
+
+		it('sets the page parameter and keeps filters and hash', () => {
+			assert.equal(
+				buildPaginationUrl('/admin/users?q=ann&page=3#top', 2),
+				'/admin/users?q=ann&page=2#top'
+			);
+			assert.equal(buildPaginationUrl('/history?page=3', 5), '/history?page=5');
+		});
+
+		it('removes the page parameter on page 1 and keeps other params', () => {
+			assert.equal(
+				buildPaginationUrl('/admin/users?q=ann&page=3#top', 1),
+				'/admin/users?q=ann#top'
+			);
+			assert.equal(buildPaginationUrl('/history', 1), '/history');
+			assert.equal(buildPaginationUrl('/history?page=2', 0), '/history');
+			assert.equal(buildPaginationUrl('/history?page=2', Number.NaN), '/history');
+		});
+
+		it('supports custom parameter names and absolute URLs', () => {
+			assert.equal(
+				buildPaginationUrl('/admin/content?cpage=2&sort=title', 3, 'cpage'),
+				'/admin/content?cpage=3&sort=title'
+			);
+			assert.equal(
+				buildPaginationUrl(new URL('https://example.com/books?page=2'), 4),
+				'https://example.com/books?page=4'
+			);
 		});
 	});
 });

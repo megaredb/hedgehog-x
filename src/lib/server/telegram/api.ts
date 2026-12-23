@@ -1,4 +1,3 @@
-import { env } from '$env/dynamic/private';
 import http from 'node:http';
 import https from 'node:https';
 import { createLogger } from '$lib/logger';
@@ -8,6 +7,13 @@ import type {
 } from '$lib/broadcasts/telegram-stickers';
 
 const log = createLogger('TelegramApi');
+let env: Record<string, string | undefined> = process.env;
+try {
+	const dynamicPrivate = await import('$env/dynamic/private');
+	if (dynamicPrivate?.env) env = dynamicPrivate.env as Record<string, string | undefined>;
+} catch {
+	// Standalone tsx/worker context.
+}
 const API_BASE = (env.TELEGRAM_API_BASE_URL?.trim() || 'https://api.telegram.org').replace(
 	/\/$/,
 	''

@@ -7,6 +7,7 @@
 	import { tonWalletState, tonWalletBrand } from '$lib/client/ton-wallet-state.svelte';
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/types/site';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import QRCode from 'qrcode';
 	import { strings } from '$lib/constants/strings';
 
@@ -269,142 +270,142 @@
 	}
 </script>
 
-<Dialog.Root bind:open>
-	<Dialog.Content
-		showCloseButton={false}
-		class="max-h-[94dvh] w-[calc(100%-1rem)] max-w-[400px] overflow-hidden border-0 bg-transparent p-0 shadow-none ring-0"
+<BaseModal
+	bind:open
+	showCloseButton={false}
+	contentClass="max-h-[94dvh] sm:max-h-[94dvh] w-[calc(100%-1rem)] sm:w-[calc(100%-1rem)] max-w-[400px] gap-0 sm:gap-0 overflow-hidden border-0 bg-transparent p-0 sm:p-0 shadow-none ring-0"
+	bodyClass="contents"
+>
+	<div
+		class="relative max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[32px] px-4 pt-14 pb-5 shadow-2xl {light
+			? 'text-slate-900'
+			: 'text-white'}"
+		style={`background: ${sheetBackground}`}
 	>
-		<div
-			class="relative max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[32px] px-4 pt-14 pb-5 shadow-2xl {light
-				? 'text-slate-900'
-				: 'text-white'}"
-			style={`background: ${sheetBackground}`}
+		<Dialog.Close
+			class="absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border shadow-md transition {light
+				? 'border-slate-900/20 bg-white/45 text-slate-900 hover:bg-white/70'
+				: 'border-white/30 bg-black/15 text-white hover:bg-black/25'}"
 		>
-			<Dialog.Close
-				class="absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border shadow-md transition {light
-					? 'border-slate-900/20 bg-white/45 text-slate-900 hover:bg-white/70'
-					: 'border-white/30 bg-black/15 text-white hover:bg-black/25'}"
-			>
-				<X class="h-5 w-5" />
-			</Dialog.Close>
-			<Dialog.Title class="sr-only">{title}</Dialog.Title>
-			<Dialog.Description class="sr-only">{hint}</Dialog.Description>
+			<X class="h-5 w-5" />
+		</Dialog.Close>
+		<Dialog.Title class="sr-only">{title}</Dialog.Title>
+		<Dialog.Description class="sr-only">{hint}</Dialog.Description>
 
-			<div class="support-card-stage relative mx-auto w-[320px] max-w-full">
-				<div class="relative mx-auto h-[355px] w-[320px] max-w-full">
-					<canvas bind:this={marqueeCanvas} class="support-card-marquee-canvas" aria-hidden="true"
-					></canvas>
+		<div class="support-card-stage relative mx-auto w-[320px] max-w-full">
+			<div class="relative mx-auto h-[355px] w-[320px] max-w-full">
+				<canvas bind:this={marqueeCanvas} class="support-card-marquee-canvas" aria-hidden="true"
+				></canvas>
 
-					<div class="support-card-flip-container absolute top-1/2 left-1/2">
-						<div class="support-card-flip-inner" style={`transform: rotateY(${rotation}deg)`}>
-							<div class="support-card-face support-card-face-front">
-								<div class="relative flex items-center justify-center">
-									{#if qr}
-										<img
-											src={qr}
-											alt={strings.broadcasts.qrTitle}
-											class="h-[262px] w-[262px] rounded-[18px] object-contain"
-										/>
-									{:else}
-										<div
-											class="flex h-[262px] w-[262px] items-center justify-center rounded-[18px] bg-slate-50 text-xs text-slate-400"
-										>
-											{strings.broadcasts.qrTitle}
-										</div>
-									{/if}
-									{#if centerLogo}
-										<div
-											class="pointer-events-none absolute flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-white"
-										>
-											{#if centerLogo === 'gram'}
-												<GramIcon size={32} />
-											{:else if network}
-												<CryptoIcon symbol={network} size={30} kind="network" />
-											{/if}
-										</div>
-									{/if}
-								</div>
-								{#if copyValue}
+				<div class="support-card-flip-container absolute top-1/2 left-1/2">
+					<div class="support-card-flip-inner" style={`transform: rotateY(${rotation}deg)`}>
+						<div class="support-card-face support-card-face-front">
+							<div class="relative flex items-center justify-center">
+								{#if qr}
+									<img
+										src={qr}
+										alt={strings.broadcasts.qrTitle}
+										class="h-[262px] w-[262px] rounded-[18px] object-contain"
+									/>
+								{:else}
 									<div
-										class="support-card-actions flex shrink-0 flex-nowrap items-center justify-center gap-1"
+										class="flex h-[262px] w-[262px] items-center justify-center rounded-[18px] bg-slate-50 text-xs text-slate-400"
 									>
-										<button
-											type="button"
-											class="rounded-full bg-[#e9f3ff] px-2.5 py-1.5 text-[12px] font-semibold text-[#0878e2] sm:text-[13px]"
-											onclick={copyValueToClipboard}
-										>
-											<Copy class="mr-1 inline h-3.5 w-3.5" />
-											{copyLabel}
-										</button>
-										{#if walletAction}
-											<button
-												type="button"
-												class="inline-flex items-center gap-1 rounded-full bg-[#0878e2] px-2.5 py-1.5 text-[12px] font-semibold text-white transition hover:bg-[#076fce] sm:text-[13px]"
-												onclick={openWalletApp}
-											>
-												{#if walletAction.label === 'Telegram'}
-													<TelegramIcon size={14} />
-												{:else}
-													<WaltIcon size={14} />
-												{/if}
-												{walletAction.label}
-											</button>
+										{strings.broadcasts.qrTitle}
+									</div>
+								{/if}
+								{#if centerLogo}
+									<div
+										class="pointer-events-none absolute flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-white"
+									>
+										{#if centerLogo === 'gram'}
+											<GramIcon size={32} />
+										{:else if network}
+											<CryptoIcon symbol={network} size={30} kind="network" />
 										{/if}
 									</div>
 								{/if}
 							</div>
-
-							<div class="support-card-face support-card-face-back">
-								<div class="flex min-h-0 flex-1 flex-col items-center justify-center">
-									<div
-										class="grid w-full grid-cols-3 gap-x-2 gap-y-2 px-5 text-center font-mono text-[16px] font-bold text-slate-800"
-									>
-										{#each groups as group, index (index)}
-											<span class={index % 2 === 1 ? 'text-slate-400' : ''}>{group}</span>
-										{/each}
-									</div>
-									<p class="mt-4 text-center text-[13px] font-semibold text-[#0878dc]">
-										{strings.support.copiedCheck}
-									</p>
-								</div>
-								<button
-									type="button"
-									class="shrink-0 rounded-full bg-[#e9f3ff] px-4 py-1.5 text-[13px] font-semibold text-[#0878e2]"
-									onclick={() => (rotation += 180)}
+							{#if copyValue}
+								<div
+									class="support-card-actions flex shrink-0 flex-nowrap items-center justify-center gap-1"
 								>
-									{strings.support.showQrBtn}
-								</button>
+									<button
+										type="button"
+										class="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#e9f3ff] px-4 py-2 text-[12px] font-semibold text-[#0878e2] sm:text-[13px]"
+										onclick={copyValueToClipboard}
+									>
+										<Copy class="h-4 w-4 shrink-0" />
+										{copyLabel}
+									</button>
+									{#if walletAction}
+										<button
+											type="button"
+											class="inline-flex min-h-11 items-center justify-center gap-1 rounded-full bg-[#0878e2] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[#076fce] sm:text-[13px]"
+											onclick={openWalletApp}
+										>
+											{#if walletAction.label === 'Telegram'}
+												<TelegramIcon size={14} />
+											{:else}
+												<WaltIcon size={14} />
+											{/if}
+											{walletAction.label}
+										</button>
+									{/if}
+								</div>
+							{/if}
+						</div>
+
+						<div class="support-card-face support-card-face-back">
+							<div class="flex min-h-0 flex-1 flex-col items-center justify-center">
+								<div
+									class="grid w-full grid-cols-3 gap-x-2 gap-y-2 px-5 text-center font-mono text-[16px] font-bold text-slate-800"
+								>
+									{#each groups as group, index (index)}
+										<span class={index % 2 === 1 ? 'text-slate-400' : ''}>{group}</span>
+									{/each}
+								</div>
+								<p class="mt-4 text-center text-[13px] font-semibold text-[#0878dc]">
+									{strings.support.copiedCheck}
+								</p>
 							</div>
+							<button
+								type="button"
+								class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#e9f3ff] px-5 py-2 text-[13px] font-semibold text-[#0878e2]"
+								onclick={() => (rotation += 180)}
+							>
+								{strings.support.showQrBtn}
+							</button>
 						</div>
 					</div>
 				</div>
-
-				{#if coins.length > 0}
-					<div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-						{#each coins as coin (coin)}
-							<span
-								class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold {light
-									? 'border-slate-900/15 bg-white/40 text-slate-900'
-									: 'border-white/25 bg-black/15 text-white'}"
-							>
-								<CryptoIcon symbol={coin} size={13} />
-								{CRYPTO_COIN_LABELS[coin]}
-							</span>
-						{/each}
-					</div>
-				{/if}
-
-				<p
-					class="mx-auto mt-2 max-w-[340px] text-center text-sm leading-5 {light
-						? 'text-slate-800'
-						: 'text-white'}"
-				>
-					{hint}
-				</p>
 			</div>
+
+			{#if coins.length > 0}
+				<div class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+					{#each coins as coin (coin)}
+						<span
+							class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold {light
+								? 'border-slate-900/15 bg-white/40 text-slate-900'
+								: 'border-white/25 bg-black/15 text-white'}"
+						>
+							<CryptoIcon symbol={coin} size={13} />
+							{CRYPTO_COIN_LABELS[coin]}
+						</span>
+					{/each}
+				</div>
+			{/if}
+
+			<p
+				class="mx-auto mt-2 max-w-[340px] text-center text-sm leading-5 {light
+					? 'text-slate-800'
+					: 'text-white'}"
+			>
+				{hint}
+			</p>
 		</div>
-	</Dialog.Content>
-</Dialog.Root>
+	</div>
+</BaseModal>
 
 <style>
 	.support-card-flip-container {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { adminTitle } from '$lib/constants/brand';
 	import adminStrings from '$lib/constants/strings-admin';
 	import { enhance } from '$app/forms';
@@ -7,6 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as currentPage } from '$app/state';
+	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import {
 		Bell,
 		ListFilter,
@@ -140,15 +141,107 @@
 	let targetUserId = $state(untrack(() => data.selectedUserId ?? ''));
 	let lastPreselectedUserId: string | null = null;
 	let sendingImportant = $state(false);
-	let exampleTarget = $state<NotificationAudience | 'specific'>('all');
+	// Examples default to the current admin only: one accidental click must
+	// never message every user. Broadcast audiences always go through a confirm.
+	let exampleTarget = $state<NotificationAudience | 'specific'>('self');
 	let exampleUserId = $state('');
 	const exampleTargetReady = $derived(exampleTarget !== 'specific' || Boolean(exampleUserId));
 	let savingTelegramButtons = $state(false);
-	const keepExampleForm: SubmitFunction =
-		() =>
-		async ({ update }) => {
-			await update({ reset: false });
+	let exampleConfirmOpen = $state(false);
+	let exampleSending = $state(false);
+	let exampleCooldown = $state(false);
+	let cooldownTimer: ReturnType<typeof setTimeout> | undefined;
+	type PendingExample = {
+		form: HTMLFormElement;
+		title: string;
+		body: string;
+		recipientCount: number;
+		recipientLabel: string;
+	};
+	let pendingExample = $state<PendingExample | null>(null);
+	onDestroy(() => clearTimeout(cooldownTimer));
+
+	function exampleSummary(key: string): { title: string; body: string } {
+		if (key === 'update') {
+			const chapter = data.latestChapter;
+			if (!chapter) return { title: 'Обновления', body: '' };
+			return {
+				title: 'Обновления: ' + chapter.title,
+				body: chapter.bookTitle + ' · ' + chapter.volumeTitle
+			};
+		}
+		const example = data.examples.find((item) => item.key === key);
+		return {
+			title: example?.title ?? 'Пример уведомления',
+			body: example?.body ?? ''
 		};
+	}
+
+	function exampleRecipientInfo(): { count: number; label: string } {
+		if (exampleTarget === 'specific') {
+			const selected = data.users.find((option) => option.id === exampleUserId);
+			return {
+				count: exampleUserId ? 1 : 0,
+				label: selected ? selected.name + ' · ' + selected.email : 'Конкретному пользователю'
+			};
+		}
+		return {
+			count: audienceCount(exampleTarget),
+			label: notificationAudienceLabel(exampleTarget)
+		};
+	}
+
+	function startExampleCooldown() {
+		exampleCooldown = true;
+		clearTimeout(cooldownTimer);
+		cooldownTimer = setTimeout(() => {
+			exampleCooldown = false;
+		}, 4000);
+	}
+
+	function confirmExampleSend() {
+		const pending = pendingExample;
+		exampleConfirmOpen = false;
+		pendingExample = null;
+		if (!pending) return;
+		pending.form.dataset.exampleConfirmed = '1';
+		pending.form.requestSubmit();
+	}
+
+	const exampleEnhance: SubmitFunction = ({ formElement, formData, cancel }) => {
+		if (!formElement.dataset.exampleConfirmed) {
+			const target = String(formData.get('target') ?? '');
+			if (target !== 'self') {
+				cancel();
+				const summary = exampleSummary(String(formData.get('exampleKey') ?? ''));
+				const recipients = exampleRecipientInfo();
+				pendingExample = {
+					form: formElement,
+					title: summary.title,
+					body: summary.body,
+					recipientCount: recipients.count,
+					recipientLabel: recipients.label
+				};
+				exampleConfirmOpen = true;
+				return;
+			}
+		} else {
+			delete formElement.dataset.exampleConfirmed;
+		}
+		if (exampleCooldown) {
+			cancel();
+			return;
+		}
+		exampleSending = true;
+		return async ({ result, update }) => {
+			try {
+				await update({ reset: false });
+			} finally {
+				exampleSending = false;
+			}
+			if (result.type === 'success') startExampleCooldown();
+		};
+	};
 
 	$effect(() => {
 		const selected = data.selectedUserId;
@@ -391,8 +484,9 @@
 			<div>
 				<h2 class="text-lg font-semibold">Примеры уведомлений</h2>
 				<p class="text-xs text-muted-foreground">
-					Выберите получателей ниже. Каждый клик создаёт новую отправку — можно нажимать сколько
-					угодно раз. Учитываются настройки категории у получателя.
+					Выберите получателей ниже. По умолчанию пример уходит только вам. Отправка другим
+					получателям — после подтверждения с числом получателей и текстом примера. После отправки
+					кнопки ненадолго блокируются. Учитываются настройки категории у получателя.
 				</p>
 			</div>
 			<Card>
@@ -444,7 +538,7 @@
 									{data.latestChapter.bookTitle} · {data.latestChapter.volumeTitle}
 								</p>
 							</div>
-							<form method="POST" action="?/sendExample" use:enhance={keepExampleForm}>
+							<form method="POST" action="?/sendExample" use:enhance={exampleEnhance}>
 								<input type="hidden" name="exampleKey" value="update" />
 								<input type="hidden" name="target" value={exampleTarget} />
 								{#if exampleTarget === 'specific'}
@@ -455,7 +549,7 @@
 									size="sm"
 									variant="outline"
 									class="gap-2"
-									disabled={!exampleTargetReady}
+									disabled={!exampleTargetReady || exampleSending || exampleCooldown}
 								>
 									<Sparkles class="h-3.5 w-3.5" /> Отправить пример
 								</Button>
@@ -484,7 +578,7 @@
 									<p class="text-xs font-medium">{example.title}</p>
 									<p class="mt-1 text-[11px] text-muted-foreground">{example.body}</p>
 								</div>
-								<form method="POST" action="?/sendExample" use:enhance={keepExampleForm}>
+								<form method="POST" action="?/sendExample" use:enhance={exampleEnhance}>
 									<input type="hidden" name="exampleKey" value={example.key} />
 									<input type="hidden" name="target" value={exampleTarget} />
 									{#if exampleTarget === 'specific'}
@@ -495,7 +589,7 @@
 										size="sm"
 										variant="outline"
 										class="gap-2"
-										disabled={!exampleTargetReady}
+										disabled={!exampleTargetReady || exampleSending || exampleCooldown}
 									>
 										<Sparkles class="h-3.5 w-3.5" /> Отправить пример
 									</Button>
@@ -505,6 +599,15 @@
 					</Card>
 				{/each}
 			</div>
+			<p class="text-xs text-muted-foreground" aria-live="polite">
+				{#if exampleCooldown}
+					Пример отправлен. Повторная отправка будет доступна через несколько секунд.
+				{:else if exampleTarget === 'self'}
+					Сейчас выбран получатель «Только мне» — отправка не затронет других пользователей.
+				{:else}
+					Отправка выбранной аудитории потребует подтверждения.
+				{/if}
+			</p>
 		</section>
 	{:else if activeTab === 'buttons'}
 		<section class="space-y-3">
@@ -840,3 +943,35 @@
 		</section>
 	{/if}
 </div>
+
+<ConfirmModal
+	bind:open={exampleConfirmOpen}
+	title="Отправить пример уведомления?"
+	confirmLabel={pendingExample && pendingExample.recipientCount > 0
+		? `Отправить получателям: ${pendingExample.recipientCount}`
+		: 'Отправить'}
+	onConfirm={confirmExampleSend}
+	onCancel={() => {
+		exampleConfirmOpen = false;
+		pendingExample = null;
+	}}
+>
+	{#if pendingExample}
+		<div class="space-y-3 text-sm">
+			<p>
+				Аудитория: <strong>{pendingExample.recipientLabel}</strong> · получателей:
+				<strong>{pendingExample.recipientCount}</strong>
+			</p>
+			<div class="rounded-lg border border-border/60 bg-muted/30 p-3">
+				<p class="text-xs font-semibold">{pendingExample.title}</p>
+				{#if pendingExample.body}
+					<p class="mt-1 text-xs break-words text-muted-foreground">{pendingExample.body}</p>
+				{/if}
+			</div>
+			<p class="text-xs text-muted-foreground">
+				Это реальная отправка: уведомления появятся у получателей, и отменить её после подтверждения
+				нельзя.
+			</p>
+		</div>
+	{/if}
+</ConfirmModal>

@@ -9,7 +9,9 @@ import { sanitizeDisplayName } from '$lib/utils/display-name';
 import { deleteErrorLog, parseErrorLogId, resolveErrorLog } from '$lib/server/admin-error-logs';
 import type { PageServerLoad } from './$types';
 
-const UNAVAILABLE_PREVIEW_LIMIT = 20;
+// The media page stays focused on the library: only the latest few broken
+// files are expanded inline, the full journal lives at /admin/errors.
+const UNAVAILABLE_PREVIEW_LIMIT = 3;
 
 export const load: PageServerLoad = async ({ parent }) => {
 	await parent();

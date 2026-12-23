@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Maximize2, Minimize2, X } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { TabBar, type TabBarItem } from '$lib/components/ui/tabs';
 	import { strings } from '$lib/constants/strings';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks';
@@ -29,42 +30,22 @@
 		onCollapseChat
 	}: Props = $props();
 
-	const tabs = [
-		['chat', strings.broadcasts.tabChat],
-		['program', strings.broadcasts.tabProgram],
-		['info', strings.broadcasts.tabInfo]
-	] as const;
+	const baseTabs: TabBarItem<DesktopTab>[] = [
+		{ value: 'chat', label: strings.broadcasts.tabChat },
+		{ value: 'program', label: strings.broadcasts.tabProgram },
+		{ value: 'info', label: strings.broadcasts.tabInfo }
+	];
+	const tabs = $derived<TabBarItem<DesktopTab>[]>(
+		isHost
+			? [...baseTabs, { value: 'bookmarks', label: strings.broadcasts.tabBookmarks }]
+			: baseTabs
+	);
 </script>
 
 <header
 	class="hidden shrink-0 items-center justify-between gap-1 border-b border-border/40 px-2 py-2 lg:flex"
 >
-	<div class="flex min-w-0 items-center gap-0.5">
-		{#each tabs as [key, label] (key)}
-			<button
-				type="button"
-				class="rounded-lg px-2 py-1.5 text-[11px] font-medium transition {desktopTab === key
-					? 'bg-muted text-foreground'
-					: 'text-muted-foreground hover:bg-muted/60'}"
-				onclick={() => onSelect(key)}
-				aria-pressed={desktopTab === key}
-			>
-				{label}
-			</button>
-		{/each}
-		{#if isHost}
-			<button
-				type="button"
-				class="rounded-lg px-2 py-1.5 text-[11px] font-medium transition {desktopTab === 'bookmarks'
-					? 'bg-muted text-foreground'
-					: 'text-muted-foreground hover:bg-muted/60'}"
-				onclick={() => onSelect('bookmarks')}
-				aria-pressed={desktopTab === 'bookmarks'}
-			>
-				{strings.broadcasts.tabBookmarks}
-			</button>
-		{/if}
-	</div>
+	<TabBar items={tabs} value={desktopTab} {onSelect} variant="desktop" />
 	<div class="flex shrink-0 items-center gap-0.5">
 		{#if canManage && kind === 'live'}
 			<Button size="sm" variant="destructive" class="h-7 px-2 text-[11px]" onclick={onEndBroadcast}

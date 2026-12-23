@@ -1,12 +1,12 @@
-FROM mcr.microsoft.com/playwright:v1.64.1-noble
+FROM mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
 
 WORKDIR /app
 
 # Install pnpm
 RUN npm install -g pnpm@11.7.0
 
-# Allow builds in pnpm
-RUN pnpm config set dangerously-allow-all-builds true
+# Dependency build scripts are scoped by pnpm-workspace.yaml (allowBuilds);
+# never enable dangerously-allow-all-builds for the test image.
 
 # Copy package manifests
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./

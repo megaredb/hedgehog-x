@@ -115,17 +115,20 @@ class AudioStore {
 				if (d && typeof d === 'object') {
 					const isTrack = (value: unknown): value is Track =>
 						!!value && typeof value === 'object' && typeof (value as Track).url === 'string';
-					if (isTrack(d.currentTrack)) {
+					if (isTrack(d.currentTrack) && d.currentTrack.clipPreview !== true) {
 						this.currentTrack = {
 							...d.currentTrack,
 							broadcastHost: false
 						};
 					}
 					if (Array.isArray(d.queue)) {
-						this.queue = d.queue.filter(isTrack).map((t: Track) => ({
-							...t,
-							broadcastHost: false
-						}));
+						this.queue = d.queue
+							.filter(isTrack)
+							.filter((t: Track) => t.clipPreview !== true)
+							.map((t: Track) => ({
+								...t,
+								broadcastHost: false
+							}));
 					}
 					if (d.volume !== undefined) this.volume = d.volume;
 					if (d.isMuted !== undefined) this.isMuted = d.isMuted;
@@ -194,6 +197,8 @@ class AudioStore {
 		if (!canUseDOM()) return;
 		const track = this.currentTrack;
 		if (!track || track.broadcastId || !track.id) return;
+		// A shared-clip preview is not "continue listening" state for the account.
+		if (track.clipPreview === true) return;
 		const chapterId = String(track.id);
 		const versionId = normalizeVersionId(track.versionId);
 		const key = `${chapterId}::${versionId}`;
@@ -218,6 +223,8 @@ class AudioStore {
 
 	saveToStorage(syncRemote = false): void {
 		if (!canUseDOM()) return;
+		// Never persist a clip preview over the real listening state.
+		if (this.currentTrack?.clipPreview === true) return;
 		try {
 			localStorage.setItem(
 				STORAGE_KEY,
@@ -363,6 +370,22 @@ class AudioStore {
 		this.sleepTimerEndsAt = null;
 		this.sleepTimerEndOnTrack = false;
 		this.sleepTimerRemainingSec = 0;
+		// Drop transient player UI/timers and fence off any pending async switch
+		// so a previous user's track cannot load after logout.
+		this.playRequestSeq += 1;
+		this.replayGap = null;
+		this.lastSeekFrom = null;
+		this.undoSeekAvailable = false;
+		this.isSeeking = false;
+		this.seekAnchor = null;
+		this.lastCompletedTrackId = null;
+		this.lastCompletedTrackAt = 0;
+		this.lastSyncedPlayerKey = '';
+		this.lastSyncedPlayerAt = 0;
+		if (this.undoTimer) {
+			clearTimeout(this.undoTimer);
+			this.undoTimer = null;
+		}
 		if (canUseDOM()) {
 			try {
 				localStorage.removeItem(STORAGE_KEY);
@@ -570,6 +593,7 @@ class AudioStore {
 	}
 
 	next(): void {
+		const reqSeq = ++this.playRequestSeq;
 		const idx = calculateNextIndex({
 			queue: this.queue,
 			currentQueueIndex: this.currentQueueIndex,
@@ -583,10 +607,14 @@ class AudioStore {
 			this.isBuffering = false;
 			return;
 		}
-		void this.withSavedStart(track).then((resolved) => this.loadAndPlayTrack(resolved, idx));
+		void this.withSavedStart(track).then((resolved) => {
+			if (reqSeq !== this.playRequestSeq) return;
+			this.loadAndPlayTrack(resolved, idx);
+		});
 	}
 
 	previous(): void {
+		const reqSeq = ++this.playRequestSeq;
 		const idx = calculatePreviousIndex({
 			queue: this.queue,
 			currentQueueIndex: this.currentQueueIndex,
@@ -604,7 +632,10 @@ class AudioStore {
 			this.isBuffering = false;
 			return;
 		}
-		void this.withSavedStart(track).then((resolved) => this.loadAndPlayTrack(resolved, idx));
+		void this.withSavedStart(track).then((resolved) => {
+			if (reqSeq !== this.playRequestSeq) return;
+			this.loadAndPlayTrack(resolved, idx);
+		});
 	}
 
 	setQueueAndPlay(songs: Track[], startIndex: number): void {
@@ -625,6 +656,7 @@ class AudioStore {
 			currentVersion === targetVersion &&
 			(this.currentTrack?.broadcastId ?? null) === (target.broadcastId ?? null) &&
 			Boolean(this.currentTrack?.broadcastLive) === Boolean(target.broadcastLive) &&
+			Boolean(this.currentTrack?.clipPreview) === Boolean(target.clipPreview) &&
 			Boolean(htmlAudio.getAudioElement()?.src);
 		if (wasSameTrack) {
 			this.setQueue(songs, startIndex);

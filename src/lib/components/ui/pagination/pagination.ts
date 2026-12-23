@@ -1,5 +1,31 @@
 export type PaginationItem = number | 'ellipsis';
 
+export const DEFAULT_PAGE_PARAM = 'page';
+
+/** Parses a `?page=` query value into a 1-based page number; invalid or non-positive values mean page 1. */
+export function parsePageQuery(value: string | null | undefined): number {
+	const page = Number.parseInt(value ?? '', 10);
+	return Number.isFinite(page) && page > 1 ? page : 1;
+}
+
+/**
+ * Returns `href` with the page query parameter updated. Page 1 removes the parameter,
+ * other query parameters and the hash are preserved. Relative paths stay relative.
+ */
+export function buildPaginationUrl(
+	href: string | URL,
+	page: number,
+	param: string = DEFAULT_PAGE_PARAM
+): string {
+	const raw = href.toString();
+	const relative = raw.startsWith('/') && !raw.startsWith('//');
+	const url = new URL(raw, 'http://pagination.local');
+	const safePage = Math.max(1, Math.floor(page) || 1);
+	if (safePage <= 1) url.searchParams.delete(param);
+	else url.searchParams.set(param, String(safePage));
+	return relative ? `${url.pathname}${url.search}${url.hash}` : url.toString();
+}
+
 export interface PaginationRange {
 	startIndex: number;
 	endIndex: number;

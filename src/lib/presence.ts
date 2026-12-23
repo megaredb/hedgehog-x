@@ -1,6 +1,7 @@
 /**
  * Shared presence constants and types. SSR-safe: no window/document/svelte imports.
- * Online presence is ephemeral and kept in server memory only.
+ * Online presence is ephemeral and stored in PostgreSQL with a short TTL
+ * (server/presence.ts), so it is shared across app instances.
  */
 export const PRESENCE_TTL_MS = 30_000;
 export const PRESENCE_HEARTBEAT_MS = 20_000;

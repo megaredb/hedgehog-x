@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { books, chapterAudioVersions, chapters, volumes } from '$lib/server/db/schema';
-import type { PickerBook } from '$lib/components/broadcasts/chapter-picker-search';
+import type { PickerBook, PickerChapter, PickerVolume } from '$lib/types/broadcast-picker';
 
 /** Chapter snapshot stored in broadcast_items for the admin single-chapter editor. */
 export interface BroadcastItemSnapshotValues {
@@ -80,54 +80,87 @@ export async function loadAdminBroadcastLibrary(
 ): Promise<PickerBook[]> {
 	const includeUnpublished = options.includeUnpublished ?? true;
 	const includePublishedFlag = options.includePublishedFlag ?? false;
-	const [bookRows, volumeRows, chapterRows] = await Promise.all([
-		db
-			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
-			.from(books)
-			.orderBy(asc(books.sortOrder), asc(books.title)),
-		db
-			.select({
-				id: volumes.id,
-				bookId: volumes.bookId,
-				title: volumes.title,
-				volumeNumber: volumes.volumeNumber,
-				coverUrl: volumes.coverUrl,
-				displayLabel: volumes.displayLabel,
-				badgeLabel: volumes.badgeLabel
-			})
-			.from(volumes)
-			.where(includeUnpublished ? undefined : eq(volumes.published, true))
-			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
-		db
-			.select({
-				id: chapters.id,
-				volumeId: chapters.volumeId,
-				title: chapters.title,
-				chapterNumber: chapters.chapterNumber,
-				durationSeconds: chapters.durationSeconds,
-				published: chapters.published
-			})
-			.from(chapters)
-			.where(includeUnpublished ? undefined : eq(chapters.published, true))
-			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
-	]);
-	return bookRows.map((book) => ({
-		...book,
-		volumes: volumeRows
-			.filter((volume) => volume.bookId === book.id)
-			.map((volume) => ({
-				...volume,
-				chapters: chapterRows
-					.filter((chapter) => chapter.volumeId === volume.id)
-					.map((chapter) => ({
-						id: chapter.id,
-						volumeId: chapter.volumeId,
-						title: chapter.title,
-						chapterNumber: chapter.chapterNumber,
-						durationSeconds: chapter.durationSeconds,
-						...(includePublishedFlag ? { published: chapter.published } : {}),
-						versions: []
-					}))
-			}))
-	}));
+	// One joined query plus Map grouping (O(rows)) instead of three full-table reads with
+	// nested O(books × volumes × chapters) filter passes on every admin broadcasts load.
+	const rows = await db
+		.select({
+			bookId: books.id,
+			bookTitle: books.title,
+			bookCoverUrl: books.coverUrl,
+			volumeId: volumes.id,
+			volumeTitle: volumes.title,
+			volumeNumber: volumes.volumeNumber,
+			volumeSortOrder: volumes.sortOrder,
+			volumeCoverUrl: volumes.coverUrl,
+			volumeDisplayLabel: volumes.displayLabel,
+			volumeBadgeLabel: volumes.badgeLabel,
+			chapterId: chapters.id,
+			chapterTitle: chapters.title,
+			chapterNumber: chapters.chapterNumber,
+			chapterDurationSeconds: chapters.durationSeconds,
+			chapterPublished: chapters.published
+		})
+		.from(books)
+		.leftJoin(
+			volumes,
+			includeUnpublished
+				? eq(volumes.bookId, books.id)
+				: and(eq(volumes.bookId, books.id), eq(volumes.published, true))
+		)
+		.leftJoin(
+			chapters,
+			includeUnpublished
+				? eq(chapters.volumeId, volumes.id)
+				: and(eq(chapters.volumeId, volumes.id), eq(chapters.published, true))
+		)
+		.orderBy(
+			asc(books.sortOrder),
+			asc(books.title),
+			asc(volumes.sortOrder),
+			asc(volumes.volumeNumber),
+			asc(volumes.title),
+			asc(chapters.chapterNumber),
+			asc(chapters.title)
+		);
+	const booksById = new Map<string, PickerBook>();
+	const volumesById = new Map<string, PickerVolume>();
+	const chaptersById = new Map<string, PickerChapter>();
+	for (const row of rows) {
+		let book = booksById.get(row.bookId);
+		if (!book) {
+			book = { id: row.bookId, title: row.bookTitle, coverUrl: row.bookCoverUrl, volumes: [] };
+			booksById.set(row.bookId, book);
+		}
+		if (!row.volumeId) continue;
+		let volume = volumesById.get(row.volumeId);
+		if (!volume) {
+			volume = {
+				id: row.volumeId,
+				title: row.volumeTitle ?? '',
+				volumeNumber: row.volumeNumber,
+				sortOrder: row.volumeSortOrder ?? undefined,
+				displayLabel: row.volumeDisplayLabel,
+				badgeLabel: row.volumeBadgeLabel,
+				coverUrl: row.volumeCoverUrl,
+				chapters: []
+			};
+			volumesById.set(row.volumeId, volume);
+			book.volumes.push(volume);
+		}
+		if (!row.chapterId) continue;
+		let chapter = chaptersById.get(row.chapterId);
+		if (!chapter) {
+			chapter = {
+				id: row.chapterId,
+				title: row.chapterTitle ?? '',
+				chapterNumber: row.chapterNumber ?? 0,
+				durationSeconds: row.chapterDurationSeconds ?? 0,
+				versions: [],
+				...(includePublishedFlag ? { published: row.chapterPublished ?? false } : {})
+			};
+			chaptersById.set(row.chapterId, chapter);
+			volume.chapters.push(chapter);
+		}
+	}
+	return [...booksById.values()];
 }

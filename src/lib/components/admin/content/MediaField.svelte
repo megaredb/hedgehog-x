@@ -7,7 +7,7 @@
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import MediaLightbox from './MediaLightbox.svelte';
 	import R2FilePicker from './R2FilePicker.svelte';
-	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile } from '$lib/types/media-library';
 	import adminStrings from '$lib/constants/strings-admin';
 	import type { Snippet } from 'svelte';
 

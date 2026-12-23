@@ -13,7 +13,7 @@
 	import { AUTH_PROVIDERS, type AuthProvider } from '$lib/client/providers';
 	import { safeInternalPath } from '$lib/utils/safeRedirect';
 
-	const session = useSession();
+	const session = useSession(() => page.data.ssrUser);
 
 	let isSubmitting = $state<string | null>(null);
 	let loginRedirected = $state(false);
@@ -111,16 +111,27 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(strings.auth.pageTitle)}</title>
-	<meta name="description" content={strings.auth.metaDescription} />
+	<title>{pageTitle(session.user ? strings.auth.loggedInHeading : strings.auth.pageTitle)}</title>
+	<meta
+		name="description"
+		content={session.user
+			? strings.auth.loggedInSubtitle(session.user.name)
+			: strings.auth.metaDescription}
+	/>
 </svelte:head>
 
 <div class="flex min-h-full items-center justify-center p-6">
 	<div class="w-full max-w-sm space-y-6">
 		<div class="space-y-2 text-center">
-			<h1 class="text-2xl font-bold tracking-tight">{strings.auth.heading}</h1>
+			<h1 class="text-2xl font-bold tracking-tight">
+				{session.user ? strings.auth.loggedInHeading : strings.auth.heading}
+			</h1>
 			<p class="text-sm text-muted-foreground">
-				{strings.auth.subtitle}
+				{#if session.user}
+					{strings.auth.loggedInSubtitle(session.user.name)}
+				{:else}
+					{strings.auth.subtitle}
+				{/if}
 			</p>
 		</div>
 

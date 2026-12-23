@@ -52,7 +52,8 @@ export interface ListenHeartbeatBatchPayload {
  * Returns true if accepted, false on network or validation errors.
  */
 export async function sendListenHeartbeat(
-	payload: ListenHeartbeatPayload | ListenHeartbeatBatchPayload
+	payload: ListenHeartbeatPayload | ListenHeartbeatBatchPayload,
+	options: { keepalive?: boolean } = {}
 ): Promise<boolean> {
 	if (typeof window === 'undefined') return false;
 
@@ -60,7 +61,8 @@ export async function sendListenHeartbeat(
 		const response = await fetch('/api/analytics/listen', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
+			body: JSON.stringify(payload),
+			...(options.keepalive ? { keepalive: true } : {})
 		});
 		return response.ok;
 	} catch {

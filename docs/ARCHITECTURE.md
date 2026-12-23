@@ -125,6 +125,9 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
   `donation_ledger`, `subscription_settings`, `subscription_price_changes`,
   `subscription_price_notices`, `user_crypto_wallets`.
 - Auth: `user/session/account/verification`; роли `user|admin|author`.
+- Durable server state (0081): `telegram_deliveries.lease_owner/lease_expires_at`,
+  `telegram_message_deletions`, `drive_import_jobs`, lease-поля
+  `broadcast_sticker_packs`, `ton_proof_nonces`, `presence_entries`.
 - `chapters.published` — публичная видимость; по умолчанию false, seed и старт
   эфира выставляют true. API/SSR отдают только опубликованные.
 - `volumes.published` — видимость тома; по умолчанию true (миграция 0057),
@@ -140,7 +143,7 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 - Auth — `locals.user`; гостю user/sync 401; broadcast media/chat — подписка.
 - Кэш: book ETag, media 302/immutable/кэш, sitemap 1 час, health/user sync/
   broadcast progress — `no-store`.
-- CSRF-токенов нет; у delete — Origin/Sec-Fetch-Site, у остальных — cookie.
+- CSRF-токенов нет; Origin сравнивается с `url.host`/Host (X-Forwarded-Host — только при `HOST_HEADER=x-forwarded-host`), fallback Sec-Fetch-Site — только `same-origin`/`none` (`same-site` отклоняется из-за cookie на родительском домене).
 - Rate limit — in-memory Map на процесс (см. §16).
 
 ### 4.3. ETag и 304
@@ -387,7 +390,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
   прогресс прочтения и удаление. Удаление рассылки в транзакции отменяет
   pending-доставки Telegram, собирает `telegram_message_id` до каскадного
-  удаления уведомлений и после commit запускает best-effort `deleteMessage`.
+  удаления уведомлений и после commit пишет цели в durable
+  `telegram_message_deletions` (их разбирает worker через `deleteMessage`).
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
   user_agent, per-device `quiet` — 0076); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
@@ -441,19 +445,28 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   sent_at, telegram_message_id). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
   (chat_id = account_id), но только при `user_preferences.telegram_notifications`
   (по умолчанию false) и с учётом категорийных предпочтений. `telegram_quiet`
-  передаётся как `disable_notification`. Фоновая очередь: глобальный интервал 45 мс
-  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`
-  и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
-  попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
+  передаётся как `disable_notification`. Очередь durable: `claimTelegramDelivery`
+  в транзакции `FOR UPDATE SKIP LOCKED` переводит `pending`→`sending` с
+  `lease_owner`, `lease_expires_at` (2 мин) и `attempts + 1`; строки того же чата
+  ждут предыдущую `pending`/`sending`, а просроченный lease после падения воркера
+  переиспользуется. Drain запускается enqueue-kick'ом, внешним
+  `POST /api/cron/worker` и `scripts/worker.mjs` (OPERATIONS §7.1), без
+  process-local таймеров. Глобальный интервал 45 мс
+  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`,
+  возвращает строку в pending и глобально откладывает все pending-строки до
+  `until`; 400/403 — terminal failed, сетевые ошибки — до 5 попыток с
+  экспоненциальным backoff. Ошибочные/успешные строки хранятся для
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
   `telegram_message_id` (0077) заполняется из ответа `sendMessage`/`sendPhoto`
   (включая multipart-загрузку); успешный статус `sent` пишется условным UPDATE
-  только для `pending`. Если рассылку удалили во время отправки и UPDATE не
-  затронул строку, только что отправленное сообщение сразу ставится в очередь
-  удаления. Удаление рассылки в админке (`deleteNotificationCampaign`) в
+  только для `sending` с тем же `lease_owner`. Если рассылку удалили во время
+  отправки и строка исчезла (или стала `cancelled`), только что отправленное
+  сообщение сразу ставится в durable-очередь удаления. Удаление рассылки в админке (`deleteNotificationCampaign`) в
   транзакции переводит pending в `cancelled`, снимает `chat_id` и
-  `telegram_message_id` до `DELETE notifications` (FK cascade), затем фоново
-  best-effort вызывает `deleteMessage`: 4xx (кроме 429: уже удалено/старше 48 ч/бот
+  `telegram_message_id` до `DELETE notifications` (FK cascade), затем пишет цели в
+  `telegram_message_deletions` (unique `chat_id,message_id`) и будит drain;
+  ошибки/отложенные 429 переживают рестарт, повторный воркер её не дублирует.
+  `deleteMessage`: 4xx (кроме 429: уже удалено/старше 48 ч/бот
   заблокирован) пропускаются, 429 ждёт `retry_after`, сеть/5xx — одна короткая
   повторная попытка. Старые строки без id и сообщения старше 48 ч не удаляются;
   результат Telegram не откатывает удаление уведомлений. Пользовательский
@@ -696,7 +709,9 @@ manual_expires_at > now || telegram.active || discord.active)`.
   донатов, если его не хватает на день.
 - **Баланс и дни:** доступный баланс = донаты − ручные amount-гранты −
   `balance_charge`; `/subscription` превращает баланс в целые дни вперёд
-  от текущего момента по текущей цене. Старый срок и простой не оплачиваются:
+  от текущего момента по текущей цене. Конвертацию запускает POST-action
+  `?/processBalance`, который клиент вызывает после открытия страницы
+  (GET-load и hover-предзагрузка в БД не пишут). Старый срок и простой не оплачиваются:
   период начинается с `now`. Остаток меньше дня сохраняется. При блокировке
   или отзыве списания не создаются, баланс остаётся; после разблокировки
   отсчёт начинается с текущего момента.
@@ -762,12 +777,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
   лайки/закладки, донаты, трансляции, чтение уведомлений, настройки, push и т.п.;
   дни раньше регистрации аккаунта и future отфильтрованы. Текущий стрик жив, если
   последний активный день сегодня/вчера; хранится самый длинный стрик и его период.
-- Онлайн: in-memory presence (TTL 30с, heartbeat 20с с страницы/плеера,
-  poll админки 15с). Идентификатор — `locals.user.id` или HttpOnly-cookie
-  `hedgehog_presence_id` + clientId вкладки; трек `{title,kind,isPlaying}`.
-  `GET /api/presence` только admin/author: summary и зарегистрированные online;
-  админ-фильтр `?online=1`; присутствие не переживает рестарт/неделится между
-  инстансами.
+- Онлайн: `presence_entries` в PostgreSQL (TTL 30с, heartbeat 20с с страницы/плеера,
+  poll админки 15с; строки старше TTL удаляются, таблица ограничена 5000 записей).
+  Идентификатор — `locals.user.id` или HttpOnly-cookie `hedgehog_presence_id` +
+  clientId вкладки; трек `{title,kind,isPlaying}`. Вход пользователя удаляет
+  свежие анонимные записи того же cookie. `GET /api/presence` только
+  admin/author: summary и зарегистрированные online; админ-фильтр `?online=1`.
+  Присутствие общее для рестартов и инстансов.
 
 ## 9. Админка
 
@@ -789,8 +805,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   (части 8 МиБ) идут в R2 через `createMultipartUpload`/`uploadMultipartPart`/
   `completeMultipartUpload` без буфера всего файла; новые главы создаются
   `published=false` (`durationSeconds=0`), существующие обновляются только по
-  явному выбору и только аудиополя. Job-статус — in-memory Map + poll
-  `/api/admin/drive/import/[jobId]`; при ошибке multipart обрывается, свежий
+  явному выбору и только аудиополя. Job-статус — durable `drive_import_jobs`
+  (items JSONB, lease 2 мин с heartbeat 30с, один queued/running на владельца
+  partial unique index) + poll `/api/admin/drive/import/[jobId]`; после рестарта
+  queued или просроченный running забирает worker, незавершённые downloading/saving
+  пункты возвращаются в pending, done сохраняются; при ошибке multipart обрывается, свежий
   R2-объект/строка медиатеки откатываются, старое аудио удаляется только
   через `deleteUnusedStorageMedia`. Один Drive-листинг = до 50 элементов
   (`truncated` предупреждает); текущие папки укладываются в одну страницу.
@@ -802,6 +821,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `saveRecording/publishAfterEnd/chatEnabled`, старт (публикует главу),
   конец (автопубликация), publish, delete, статистика. Эфиры сообщества
   (`host_user_id`) видны здесь же; админ может завершить/удалить любой.
+  Список пагинируется на сервере (25 на страницу, `?page=`), поиск и фильтр
+  статуса применяются до пагинации, счётчики считает SQL по всему результату.
+  GET-load не вызывает `syncBroadcast`: ленивые переходы статусов запускает
+  явный POST-action `?/syncBroadcasts` (или cron через `syncDueBroadcasts()`);
+  библиотека глав для пикера собирается одним join-запросом.
 - `/admin/users` — роли, автор, includeInStats, подписка (grant/revoke/
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
@@ -871,13 +895,16 @@ manual_expires_at > now || telegram.active || discord.active)`.
   полном preview. Файлы в R2.
 - **Telegram-импорт стикеров:** форма в админке (`TelegramStickerImportDialog`) делает
   `previewTelegramStickerPack` → `getStickerSet` (без записи в БД), затем
-  `importTelegramStickerPack` создаёт/обновляет pack и запускает in-process worker
-  (`broadcast-sticker-imports.ts`). Worker получает `getFile`, скачивает файл через
+  `importTelegramStickerPack` создаёт/обновляет pack и запускает worker
+  (`broadcast-sticker-imports.ts`) под DB-lease (`import_lease_owner`/
+  `import_lease_expires_at`, heartbeat 30с; unique lease не даёт двум инстансам
+  импортировать один pack). Worker получает `getFile`, скачивает файл через
   `downloadTelegramFile` (тот же `TELEGRAM_API_BASE_URL`, токен не уходит в браузер и не
   логируется), проверяет magic/лимиты и TGS gzip, кладёт файл в R2 через
   `uploadAndCatalogFile` (`preserveImage` для WebP) и пишет `broadcast_stickers`.
-  `importDone/importTotal` обновляются в БД, UI поллит load; после рестарта pending
-  продолжается кнопкой «Продолжить». Sync не удаляет стикеры: отсутствующие получают
+  `importDone/importTotal` обновляются в БД, UI поллит load; после рестарта
+  `importing` с просроченным lease автоматически продолжает cron/worker (кнопка
+  «Продолжить» остаётся ручным путём). Sync не удаляет стикеры: отсутствующие получают
   `source_removed_at`, старые сообщения используют `loadBroadcastStickerMap` без
   фильтра видимости, а новый стикер в наборе появляется только после загрузки в R2.
   R2 orphan/usage учитывают `broadcast_stickers` и `broadcast_gifs`, иначе импортные
@@ -937,6 +964,14 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `/api/media/...`; режим проксирования решает, отдать файл сайтом или 302 на
   direct-base. В direct-режиме route делает HEAD к CDN; если объекта там нет,
   отдаёт 302 на signed R2 URL (6 ч, no-store), чтобы не было 404.
+- Доступ к `/api/media/<key>`: публично отдаются только ключи, на которые
+  ссылается опубликованный контент (обложки книг/опубликованных томов,
+  аудио опубликованных глав/версий и видимых эфиров, иллюстрации, аватары,
+  site_pages/settings, enabled-переводчики, публичные ассеты чата). Снимок
+  ссылок кэшируется на 15 с (`storage/media-access.ts`); черновики,
+  неопубликованные тома/главы, скрытые записи, заявки моментов и
+  неиспользуемая медиатека отдают 404. Для предпросмотра в админке
+  (несохранённые загрузки) ключ доступен admin/author по сессии; остальным — 404.
 
 ## 12. UI, роутинг, темы, PWA, SEO
 
@@ -977,13 +1012,20 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0080` (81 файл); `0005` no-op; `db:push` — dev-shortcut.
+- Деплой: один reusable `.github/workflows/deploy.yml` (workflow_call) для
+  dev/test/prod; caller-файлы задают только триггер, concurrency и входы.
+  Сторонние actions закреплены по commit SHA, образы в compose/Dockerfile.test —
+  по digest (`image:tag@sha256:...`). В Dockerfile.test нет
+  `dangerously-allow-all-builds`: скрипты сборки зависимостей задаёт `allowBuilds`
+  в `pnpm-workspace.yaml`.
+- Миграции `0000–0081` (82 файла); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 
-1. In-memory rate limit'ы и кэши на процесс; multi-replica не делит.
-2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS и `X-Robots-Tag`; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
+1. In-memory rate limit'ы и broadcast-кэши на процесс; multi-replica не делит.
+   Durable-очереди (Telegram, Drive, импорт стикеров) и presence — в PostgreSQL, см. §5.8/§9.
+2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; в `script-src`/`connect-src` только явный allowlist (`csp-policy.ts`: Umami, Telegram, Yandex RTB, TonConnect-бриджи, зеркала), без `https:`; runtime-хосты Umami/медиа добавляет `hooks.server.ts`. HSTS и `X-Robots-Tag`; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
 4. `buildDailyStatId` — 34 символа для default, 42 для именованной версии.
 5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.

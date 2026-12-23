@@ -3,6 +3,13 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { SvelteKitPWA } from '@vite-pwa/sveltekit';
+import {
+	CSP_CONNECT_SOURCES,
+	CSP_EXTERNAL_MEDIA_SOURCES,
+	CSP_FRAME_SOURCES,
+	CSP_SCRIPT_SOURCES,
+	CSP_STYLE_SOURCES
+} from './src/lib/server/csp-policy';
 
 export default defineConfig({
 	define: {
@@ -32,11 +39,12 @@ export default defineConfig({
 			},
 			csp: {
 				mode: 'auto',
+				// Explicit allowlists live in src/lib/server/csp-policy.ts. SvelteKit keeps
+				// nonce-protected inline scripts; hooks.server.ts adds env-configured
+				// Umami hosts and media/R2 origins to script-src/connect-src at runtime.
 				directives: {
 					'default-src': ['self'],
-					// Inline scripts are nonce-protected. External https: stays for
-					// Umami, Telegram and ad widgets until they get explicit hosts.
-					'script-src': ['self', 'https:'],
+					'script-src': [...CSP_SCRIPT_SOURCES],
 					// Svelte 5 emits fixed onload/onerror hydration handlers;
 					// @tonconnect/ui sets empty ontouchstart="" on <body> for iOS :active styles.
 					'script-src-attr': [
@@ -44,18 +52,12 @@ export default defineConfig({
 						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=',
 						'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='
 					],
-					'style-src': ['self', 'unsafe-inline'],
-					'img-src': ['self', 'data:', 'blob:', 'https:'],
-					'media-src': ['self', 'blob:', 'https:'],
-					'connect-src': ['self', 'https:'],
+					'style-src': [...CSP_STYLE_SOURCES],
+					'img-src': [...CSP_EXTERNAL_MEDIA_SOURCES],
+					'media-src': [...CSP_EXTERNAL_MEDIA_SOURCES],
+					'connect-src': [...CSP_CONNECT_SOURCES],
 					'font-src': ['self', 'data:'],
-					'frame-src': [
-						'self',
-						'https://t.me',
-						'https://telegram.org',
-						'https://oauth.telegram.org',
-						'https://comments.app'
-					],
+					'frame-src': [...CSP_FRAME_SOURCES],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self', 'https://t.me', 'https://oauth.telegram.org'],

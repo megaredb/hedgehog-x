@@ -7,6 +7,10 @@
 		title?: string;
 		description?: string;
 		widthClass?: string;
+		/** Extra classes merged into the dialog content after the defaults (can override paddings/sizes). */
+		contentClass?: string;
+		/** Replaces the default scrollable body wrapper classes. Pass `contents` for a custom layout. */
+		bodyClass?: string;
 		/** Whether to show close button. Defaults to true. */
 		showCloseButton?: boolean;
 		onClose?: () => void;
@@ -20,12 +24,16 @@
 		title,
 		description,
 		widthClass = 'sm:max-w-md',
+		contentClass,
+		bodyClass,
 		showCloseButton = true,
 		onClose,
 		children,
 		header,
 		footer
 	}: Props = $props();
+	const defaultBodyClass =
+		'modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1';
 </script>
 
 <Dialog.Root
@@ -38,7 +46,8 @@
 		data-slot="modal"
 		class={cn(
 			'flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:gap-6 sm:p-6',
-			widthClass
+			widthClass,
+			contentClass
 		)}
 		{showCloseButton}
 	>
@@ -54,7 +63,7 @@
 		{/if}
 
 		{#if children}
-			<div class="modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+			<div class={bodyClass ?? defaultBodyClass}>
 				{@render children()}
 			</div>
 		{/if}

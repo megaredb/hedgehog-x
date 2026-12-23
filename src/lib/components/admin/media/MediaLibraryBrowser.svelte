@@ -31,7 +31,7 @@
 	import { mediaThumbUrl } from '$lib/client/showcase-image';
 	import { adminToast } from '$lib/components/admin/toast.svelte';
 	import { cn } from '$lib/utils';
-	import type { MediaLibraryFile, MediaType } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
 	import adminStrings from '$lib/constants/strings-admin';
 
 	interface Props {
@@ -979,6 +979,7 @@
 		{#if !lockedType}
 			<select
 				class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+				aria-label="Фильтр по типу файла"
 				bind:value={activeType}
 				onchange={() => {
 					if (activeType !== 'all' && activeType !== 'image') viewMode = 'list';
@@ -993,6 +994,7 @@
 
 		<select
 			class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+			aria-label="Фильтр по папке"
 			bind:value={activeFolder}
 			onchange={() => void loadFiles(true)}
 		>

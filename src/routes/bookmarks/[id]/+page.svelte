@@ -9,11 +9,13 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
+	import ClipViews from '$lib/components/bookmarks/ClipViews.svelte';
 	import { buildClipWaveformBars, clipSegmentProgress } from '$lib/clips/domain';
 	import { formatDuration } from '$lib/utils/time';
 	import { formatVolumeLabel } from '$lib/utils/format';
 	import { buildShareUrl } from '$lib/components/share/share.js';
-	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/utils/mirror';
+	import { resolveMediaUrl } from '$lib/utils/mirror';
+	import { audioStore } from '$lib/audio-store.svelte';
 	import { trackEvent } from '$lib/client/analytics';
 	import {
 		BookOpen,
@@ -22,7 +24,6 @@
 		Clock,
 		Copy,
 		Crown,
-		Eye,
 		Loader2,
 		Pause,
 		Play,
@@ -75,16 +76,35 @@
 		}
 	});
 
-	let audioEl: HTMLAudioElement | null = null;
-	let isPlaying = $state(false);
-	let isLoading = $state(false);
-	let loadError = $state('');
-	let currentTime = $derived(data.clip.startSeconds);
-	let candidateIndex = 0;
 	let copied = $state(false);
 	let hasTrackedPlay = false;
+	let pendingTime = $state<number | null>(null);
 	let saveState = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
 	let saveError = $state('');
+
+	const isClipCurrent = $derived.by(() => {
+		const track = audioStore.currentTrack;
+		return (
+			track?.clipPreview === true &&
+			String(track.id) === data.chapter.id &&
+			(track.versionId ?? 'default') === data.clip.versionId &&
+			track.clipStart === data.clip.startSeconds &&
+			track.clipEnd === data.clip.endSeconds
+		);
+	});
+	const isPlaying = $derived(isClipCurrent && audioStore.isPlaying);
+	const isLoading = $derived(isClipCurrent && audioStore.isLoading);
+	const loadError = $derived(
+		isClipCurrent && audioStore.isError
+			? (audioStore.errorMessage ?? strings.clipPage.loadAudioError)
+			: ''
+	);
+	const currentTime = $derived(
+		pendingTime ??
+			(isClipCurrent
+				? Math.max(data.clip.startSeconds, Math.min(data.clip.endSeconds, audioStore.currentTime))
+				: data.clip.startSeconds)
+	);
 
 	const authHref = $derived(`${resolve('/auth')}?from=${encodeURIComponent(page.url.pathname)}`);
 	const bookmarksHref = $derived(resolve('/bookmarks'));
@@ -118,123 +138,91 @@
 		clipSegmentProgress(currentTime, data.clip.startSeconds, data.clip.endSeconds)
 	);
 
-	function ensureAudio(): HTMLAudioElement {
-		if (audioEl) return audioEl;
-		const audio = new Audio();
-		audio.preload = 'metadata';
-
-		audio.addEventListener('timeupdate', () => {
-			if (audio.currentTime >= data.clip.endSeconds) {
-				audio.pause();
-				audio.currentTime = data.clip.startSeconds;
-				currentTime = data.clip.startSeconds;
-				isPlaying = false;
-				return;
-			}
-			currentTime = Math.max(data.clip.startSeconds, audio.currentTime);
-		});
-
-		audio.addEventListener('playing', () => {
-			isLoading = false;
-			isPlaying = true;
-			loadError = '';
-		});
-
-		audio.addEventListener('pause', () => {
-			isPlaying = false;
-		});
-
-		audio.addEventListener('ended', () => {
-			isPlaying = false;
-			currentTime = data.clip.startSeconds;
-		});
-
-		audio.addEventListener('error', () => {
-			const candidates = getMediaUrlCandidates(data.audioUrl);
-			if (candidateIndex + 1 < candidates.length) {
-				candidateIndex += 1;
-				audio.src = candidates[candidateIndex];
-				audio.load();
-				void playFrom(currentTime);
-			} else {
-				isLoading = false;
-				isPlaying = false;
-				loadError = strings.clipPage.loadAudioError;
-			}
-		});
-
-		audioEl = audio;
-		return audio;
+	function clampToClip(seconds: number): number {
+		const max = Math.max(data.clip.startSeconds, data.clip.endSeconds - 0.25);
+		return Math.max(data.clip.startSeconds, Math.min(max, seconds));
 	}
 
-	async function playFrom(targetSeconds: number) {
-		const audio = ensureAudio();
-		const clamped = Math.max(
-			data.clip.startSeconds,
-			Math.min(data.clip.endSeconds - 0.25, targetSeconds)
-		);
-		loadError = '';
-		isLoading = true;
-
-		const candidates = getMediaUrlCandidates(data.audioUrl);
-		if (!audio.src && candidates.length > 0) {
-			candidateIndex = 0;
-			audio.src = candidates[0];
-		}
-
-		const seekAndPlay = async () => {
-			try {
-				audio.currentTime = clamped;
-				currentTime = clamped;
-				await audio.play();
-				if (!hasTrackedPlay) {
-					hasTrackedPlay = true;
-					trackEvent('clip_play', { clipId: data.clip.id, chapterId: data.chapter.id });
-				}
-			} catch {
-				isLoading = false;
-				isPlaying = false;
-			}
+	function buildClipTrack(startTime: number) {
+		return {
+			id: data.chapter.id,
+			url: data.audioUrl,
+			title: data.chapter.title,
+			duration: data.chapter.durationSeconds,
+			versionId: data.clip.versionId,
+			album: data.volume.title,
+			artist: data.book.title,
+			artwork: coverUrl,
+			blurhash: coverBlurhash,
+			volumeId: data.volume.id,
+			bookId: data.book.id,
+			startTime,
+			clipStart: data.clip.startSeconds,
+			clipEnd: data.clip.endSeconds,
+			clipPreview: true
 		};
-
-		if (audio.readyState >= 1) {
-			await seekAndPlay();
-		} else {
-			const onReady = () => {
-				audio.removeEventListener('loadedmetadata', onReady);
-				void seekAndPlay();
-			};
-			audio.addEventListener('loadedmetadata', onReady);
-			audio.load();
-		}
 	}
+
+	/**
+	 * Playback goes through the shared audioStore/htmlAudio pipeline (source
+	 * fallbacks, retries, MediaSession). The track is flagged as a clip preview
+	 * so it is not saved as listening progress and the full global bar stays
+	 * hidden on this page.
+	 */
+	function startClip(targetSeconds: number) {
+		pendingTime = null;
+		audioStore.setQueueAndPlay([buildClipTrack(clampToClip(targetSeconds))], 0);
+	}
+
+	// Analytics fire only once the shared player actually reports playback.
+	$effect(() => {
+		if (!isPlaying || hasTrackedPlay) return;
+		hasTrackedPlay = true;
+		trackEvent('clip_play', { clipId: data.clip.id, chapterId: data.chapter.id });
+	});
 
 	function togglePlay() {
-		if (isPlaying && audioEl) {
-			audioEl.pause();
+		if (!isClipCurrent) {
+			startClip(pendingTime ?? data.clip.startSeconds);
 			return;
 		}
-		const resumeAt =
-			currentTime >= data.clip.endSeconds - 0.5 || currentTime < data.clip.startSeconds
-				? data.clip.startSeconds
-				: currentTime;
-		void playFrom(resumeAt);
+		if (isLoading) return;
+		if (audioStore.isError) {
+			window.dispatchEvent(new CustomEvent('hedgehog:audio-retry'));
+			return;
+		}
+		if (audioStore.isPlaying) {
+			audioStore.pause();
+			return;
+		}
+		const resumeAt = pendingTime ?? audioStore.currentTime;
+		const fromStart = resumeAt >= data.clip.endSeconds - 0.5 || resumeAt < data.clip.startSeconds;
+		startClip(fromStart ? data.clip.startSeconds : resumeAt);
 	}
 
 	function replayFromStart() {
-		void playFrom(data.clip.startSeconds);
+		startClip(data.clip.startSeconds);
 	}
 
 	function seekToPercent(percent: number) {
 		const ratio = Math.max(0, Math.min(1, percent));
 		const target = data.clip.startSeconds + ratio * clipDuration;
-		currentTime = target;
-		if (audioEl && audioEl.readyState >= 1) {
-			audioEl.currentTime = target;
-		} else if (isPlaying) {
-			void playFrom(target);
+		if (isClipCurrent && !audioStore.isLoading) {
+			pendingTime = null;
+			audioStore.seek(target);
+		} else {
+			pendingTime = target;
 		}
 	}
+
+	// A seek chosen while the shared player is still loading is applied once
+	// metadata is ready (htmlAudio ignores setCurrentTime before HAVE_METADATA).
+	$effect(() => {
+		const target = pendingTime;
+		if (target === null || !isClipCurrent || audioStore.isLoading) return;
+		pendingTime = null;
+		audioStore.seek(target);
+	});
 
 	// Hold/drag anywhere on the waveform to preview the seek target first.
 	let previewPercent = $state<number | null>(null);
@@ -297,11 +285,7 @@
 	}
 
 	onDestroy(() => {
-		if (audioEl) {
-			audioEl.pause();
-			audioEl.src = '';
-			audioEl = null;
-		}
+		if (audioStore.currentTrack?.clipPreview === true) audioStore.pause();
 	});
 </script>
 
@@ -354,10 +338,11 @@
 					>
 				</span>
 				<div class="flex items-center gap-3 text-xs text-muted-foreground">
-					<span class="inline-flex items-center gap-1" title={strings.clipPage.viewsTitle}>
-						<Eye class="h-3.5 w-3.5" />
-						{data.clip.viewsCount}
-					</span>
+					<ClipViews
+						clipId={data.clip.id}
+						initialCount={data.clip.viewsCount}
+						track={!data.viewer.isOwner}
+					/>
 					{#if !data.isPublic}
 						<Badge variant="outline" class="rounded-full">{strings.clipPage.linkHiddenBadge}</Badge>
 					{/if}

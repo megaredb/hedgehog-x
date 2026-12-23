@@ -18,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createLogger } from '$lib/logger';
 import { loadMediaSettings, loadMirrors } from '$lib/server/site-settings';
+import type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
 
 const dynamicPrivate = await import('$env/dynamic/private').catch(() => ({ env: process.env }));
 const env = dynamicPrivate.env;
@@ -536,30 +537,7 @@ export async function uploadDocument(
 	};
 }
 
-export type MediaType = 'image' | 'audio' | 'video' | 'document';
-
-export interface MediaLibraryFile {
-	id?: string;
-	key: string;
-	url: string;
-	name: string;
-	size: number;
-	lastModified: string | null;
-	type: MediaType;
-	folder?: string;
-	mimeType?: string | null;
-	width?: number | null;
-	height?: number | null;
-	blurhash?: string | null;
-	themeColor?: string | null;
-	durationSeconds?: number | null;
-	alt?: string | null;
-	tags?: string[];
-	bookId?: string | null;
-	volumeId?: string | null;
-	usedIn?: Array<{ kind: string; id: string; label: string }>;
-	deduplicated?: boolean;
-}
+export type { MediaLibraryFile, MediaType } from '$lib/types/media-library';
 
 const IMAGE_EXTENSIONS = new Set(['.webp', '.jpg', '.jpeg', '.png', '.gif', '.avif']);
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.ogg', '.opus', '.wav', '.aac']);

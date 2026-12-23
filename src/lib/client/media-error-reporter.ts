@@ -106,7 +106,6 @@ export function reportUnavailableMedia(
 	if (reportedMediaKeys.has(dedupKey) || reportedMediaKeys.size >= MAX_REPORTS_PER_SESSION) {
 		return false;
 	}
-	reportedMediaKeys.add(dedupKey);
 
 	const uniqueAttempts = [...new Set(rawCandidates.length > 0 ? rawCandidates : [rawPrimary])];
 	const detailLines = [
@@ -130,13 +129,26 @@ export function reportUnavailableMedia(
 
 	const fetchFn = deps?.fetchImpl ?? (typeof fetch !== 'undefined' ? fetch : undefined);
 	if (!fetchFn) return false;
+	reportedMediaKeys.add(dedupKey);
 
-	void fetchFn('/api/client-errors', {
+	const request = fetchFn('/api/client-errors', {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body,
 		keepalive: true
-	}).catch(() => {});
+	});
+	void request.then(
+		(response) => {
+			// A transient failure must not permanently suppress the report: release
+			// the dedup reservation so a later failure of the same URL can retry.
+			if (!response?.ok && (response.status === 429 || response.status >= 500)) {
+				reportedMediaKeys.delete(dedupKey);
+			}
+		},
+		() => {
+			reportedMediaKeys.delete(dedupKey);
+		}
+	);
 
 	return true;
 }

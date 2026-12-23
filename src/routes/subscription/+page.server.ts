@@ -63,7 +63,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	}
 
-	await processBalanceBilling(locals.user.id);
 	const balanceRub = await getBalanceRub(locals.user.id);
 	const [
 		summary,
@@ -125,6 +124,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+	// Balance-to-days billing is a side effect, so it must not run from the GET load
+	// (hover preloads and link prefetches would bill too). The page fires this action
+	// after opening; it is idempotent — an already-paid period or empty balance is a no-op.
+	processBalance: async ({ locals }) => {
+		if (!locals.user) return fail(401, { error: 'Требуется авторизация' });
+		await processBalanceBilling(locals.user.id);
+		return { balanceBilled: true };
+	},
 	check: async ({ locals }) => {
 		if (!locals.user) return fail(401, { error: 'Требуется авторизация' });
 		const now = Date.now();

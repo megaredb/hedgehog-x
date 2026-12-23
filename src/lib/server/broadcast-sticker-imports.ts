@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import { broadcastStickerPacks, broadcastStickers } from './db/schema';
 import { isUniqueViolation } from './db/errors';
@@ -34,7 +35,7 @@ export type StartTelegramStickerImportResult =
 export type ResumeTelegramStickerImportResult =
 	{ ok: true; packId: string; queued: boolean } | { ok: false; error: string };
 
-const activeImports = new Map<string, Promise<void>>();
+const activeRuns = new Map<string, Promise<void>>();
 
 function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -127,19 +128,55 @@ export async function previewTelegramStickerPack(
 		}
 	};
 }
+export const TELEGRAM_STICKER_IMPORT_LEASE_MS = 2 * 60 * 1000;
+const STICKER_IMPORT_HEARTBEAT_MS = 30 * 1000;
 
-async function setPackImporting(packId: string, total: number, stickerType: string): Promise<void> {
-	await db
+interface StickerImportLease {
+	packId: string;
+	leaseOwner: string;
+	uploadedBy: string | null;
+}
+
+function newStickerLeaseOwner(): string {
+	return 'sticker-' + process.pid + '-' + randomUUID().slice(0, 12);
+}
+
+function stickerLeaseWhere(packId: string, leaseOwner: string) {
+	return and(
+		eq(broadcastStickerPacks.id, packId),
+		eq(broadcastStickerPacks.importLeaseOwner, leaseOwner)
+	);
+}
+
+export async function acquireTelegramStickerImportLease(
+	packId: string,
+	uploadedBy: string | null,
+	now = new Date()
+): Promise<StickerImportLease | null> {
+	const leaseOwner = newStickerLeaseOwner();
+	const [row] = await db
 		.update(broadcastStickerPacks)
 		.set({
-			source: 'telegram',
-			telegramStickerType: stickerType,
 			importState: 'importing',
-			importTotal: total,
-			importDone: 0,
-			importError: null
+			importError: null,
+			importLeaseOwner: leaseOwner,
+			importLeaseExpiresAt: new Date(now.getTime() + TELEGRAM_STICKER_IMPORT_LEASE_MS),
+			...(uploadedBy ? { importUploadedBy: uploadedBy } : {})
 		})
-		.where(eq(broadcastStickerPacks.id, packId));
+		.where(
+			and(
+				eq(broadcastStickerPacks.id, packId),
+				eq(broadcastStickerPacks.source, 'telegram'),
+				or(
+					ne(broadcastStickerPacks.importState, 'importing'),
+					isNull(broadcastStickerPacks.importLeaseExpiresAt),
+					lte(broadcastStickerPacks.importLeaseExpiresAt, now)
+				)
+			)
+		)
+		.returning({ importUploadedBy: broadcastStickerPacks.importUploadedBy });
+	if (!row) return null;
+	return { packId, leaseOwner, uploadedBy: uploadedBy ?? row.importUploadedBy ?? null };
 }
 
 export async function startTelegramStickerImport(input: {
@@ -166,16 +203,17 @@ export async function startTelegramStickerImport(input: {
 	const existing = await findPackBySetName(set.name);
 	let packId: string;
 	let created = false;
+	let lease: StickerImportLease;
 	if (existing) {
 		packId = existing.id;
-		if (activeImports.has(packId)) {
-			return { ok: true, packId, created: false, alreadyImporting: true };
-		}
-		await setPackImporting(packId, validation.summary.count, validation.summary.stickerType);
+		const existingLease = await acquireTelegramStickerImportLease(packId, input.uploadedBy ?? null);
+		if (!existingLease) return { ok: true, packId, created: false, alreadyImporting: true };
+		lease = existingLease;
 	} else {
 		const [maxRow] = await db
 			.select({ max: sql<number>`coalesce(max(${broadcastStickerPacks.sortOrder}), -1)` })
 			.from(broadcastStickerPacks);
+		const leaseOwner = newStickerLeaseOwner();
 		try {
 			const [createdPack] = await db
 				.insert(broadcastStickerPacks)
@@ -191,24 +229,28 @@ export async function startTelegramStickerImport(input: {
 					importState: 'importing',
 					importTotal: validation.summary.count,
 					importDone: 0,
+					importLeaseOwner: leaseOwner,
+					importLeaseExpiresAt: new Date(Date.now() + TELEGRAM_STICKER_IMPORT_LEASE_MS),
+					importUploadedBy: input.uploadedBy ?? null,
 					isActive: false,
 					sortOrder: Number(maxRow?.max ?? -1) + 1
 				})
 				.returning({ id: broadcastStickerPacks.id });
 			packId = createdPack.id;
 			created = true;
+			lease = { packId, leaseOwner, uploadedBy: input.uploadedBy ?? null };
 		} catch (error) {
 			if (!isUniqueViolation(error)) throw error;
 			const raced = await findPackBySetName(set.name);
 			if (!raced) throw error;
 			packId = raced.id;
-			if (!activeImports.has(packId)) {
-				await setPackImporting(packId, validation.summary.count, validation.summary.stickerType);
-			}
+			const racedLease = await acquireTelegramStickerImportLease(packId, input.uploadedBy ?? null);
+			if (!racedLease) return { ok: true, packId, created: false, alreadyImporting: true };
+			lease = racedLease;
 		}
 	}
 
-	queueTelegramStickerImport(packId, input.uploadedBy ?? null);
+	queueTelegramStickerImport(packId, lease.leaseOwner, lease.uploadedBy);
 	return { ok: true, packId, created, alreadyImporting: false };
 }
 
@@ -225,31 +267,74 @@ export async function resumeTelegramStickerImport(
 	if (pack.source !== 'telegram') {
 		return { ok: false, error: 'Этот набор не импортирован из Telegram.' };
 	}
-	if (activeImports.has(packId)) return { ok: true, packId, queued: false };
-	await db
-		.update(broadcastStickerPacks)
-		.set({ importState: 'importing', importError: null })
-		.where(eq(broadcastStickerPacks.id, packId));
-	queueTelegramStickerImport(packId, uploadedBy ?? null);
+	const lease = await acquireTelegramStickerImportLease(packId, uploadedBy ?? null);
+	if (!lease) return { ok: true, packId, queued: false };
+	queueTelegramStickerImport(packId, lease.leaseOwner, lease.uploadedBy);
 	return { ok: true, packId, queued: true };
 }
 
-function queueTelegramStickerImport(packId: string, uploadedBy: string | null): void {
-	if (activeImports.has(packId)) return;
-	const tested = runTelegramStickerImport(packId, uploadedBy).catch((error) => {
+function queueTelegramStickerImport(
+	packId: string,
+	leaseOwner: string,
+	uploadedBy: string | null
+): void {
+	if (activeRuns.has(packId)) return;
+	const tested = runTelegramStickerImport(packId, leaseOwner, uploadedBy).catch((error) => {
 		log.error(
 			'Telegram sticker import crashed',
 			error instanceof Error ? error.message : String(error)
 		);
 	});
 	const tracked = tested.finally(() => {
-		activeImports.delete(packId);
+		activeRuns.delete(packId);
 	});
-	activeImports.set(packId, tracked);
+	activeRuns.set(packId, tracked);
 }
 
 export function waitForTelegramStickerImport(packId: string): Promise<void> {
-	return activeImports.get(packId) ?? Promise.resolve();
+	return activeRuns.get(packId) ?? Promise.resolve();
+}
+
+/**
+ * Resumes imports whose worker died (expired lease) or whose state was left
+ * 'importing' by a previous process. Safe to call from several workers: the
+ * DB lease decides who runs each pack.
+ */
+export async function resumeStaleTelegramStickerImports(
+	options: { maxPacks?: number } = {}
+): Promise<number> {
+	const now = new Date();
+	const limit = Math.max(1, Math.min(50, options.maxPacks ?? 5));
+	const rows = await db
+		.select({ id: broadcastStickerPacks.id })
+		.from(broadcastStickerPacks)
+		.where(
+			and(
+				eq(broadcastStickerPacks.source, 'telegram'),
+				eq(broadcastStickerPacks.importState, 'importing'),
+				or(
+					isNull(broadcastStickerPacks.importLeaseExpiresAt),
+					lte(broadcastStickerPacks.importLeaseExpiresAt, now)
+				)
+			)
+		)
+		.orderBy(asc(broadcastStickerPacks.createdAt))
+		.limit(limit);
+	let started = 0;
+	for (const row of rows) {
+		if (activeRuns.has(row.id)) continue;
+		const lease = await acquireTelegramStickerImportLease(row.id, null);
+		if (!lease) continue;
+		queueTelegramStickerImport(row.id, lease.leaseOwner, lease.uploadedBy);
+		started += 1;
+	}
+	return started;
+}
+
+export async function waitForAllTelegramStickerImports(): Promise<void> {
+	while (activeRuns.size > 0) {
+		await Promise.allSettled([...activeRuns.values()]);
+	}
 }
 
 async function importStickerFile(
@@ -299,13 +384,31 @@ async function importStickerFile(
 	});
 }
 
-async function runTelegramStickerImport(packId: string, uploadedBy: string | null): Promise<void> {
+async function runTelegramStickerImport(
+	packId: string,
+	leaseOwner: string,
+	uploadedBy: string | null
+): Promise<void> {
 	const [pack] = await db
 		.select()
 		.from(broadcastStickerPacks)
 		.where(eq(broadcastStickerPacks.id, packId))
 		.limit(1);
 	if (!pack || pack.source !== 'telegram' || !pack.telegramSetName) return;
+	if (pack.importLeaseOwner !== leaseOwner) return;
+	let leaseLost = false;
+	const heartbeat = setInterval(() => {
+		void db
+			.update(broadcastStickerPacks)
+			.set({ importLeaseExpiresAt: new Date(Date.now() + TELEGRAM_STICKER_IMPORT_LEASE_MS) })
+			.where(stickerLeaseWhere(packId, leaseOwner))
+			.returning({ id: broadcastStickerPacks.id })
+			.then((rows) => {
+				if (rows.length === 0) leaseLost = true;
+			})
+			.catch((error) => log.warn('Sticker import lease heartbeat failed', error));
+	}, STICKER_IMPORT_HEARTBEAT_MS);
+	heartbeat.unref?.();
 
 	try {
 		const set = await withTelegramRetry(() => getStickerSet(pack.telegramSetName ?? ''));
@@ -321,7 +424,7 @@ async function runTelegramStickerImport(packId: string, uploadedBy: string | nul
 				importDone: 0,
 				importError: null
 			})
-			.where(eq(broadcastStickerPacks.id, packId));
+			.where(stickerLeaseWhere(packId, leaseOwner));
 
 		const existingRows = await db
 			.select()
@@ -348,6 +451,10 @@ async function runTelegramStickerImport(packId: string, uploadedBy: string | nul
 		let done = 0;
 		const failures: string[] = [];
 		for (let index = 0; index < plan.incomingUniqueIds.length; index += 1) {
+			if (leaseLost) {
+				log.warn('Sticker import stopped after losing its lease', packId);
+				return;
+			}
 			const uniqueId = plan.incomingUniqueIds[index];
 			const sticker = uniqueId ? stickersByUniqueId.get(uniqueId) : undefined;
 			if (!sticker) continue;
@@ -376,7 +483,7 @@ async function runTelegramStickerImport(packId: string, uploadedBy: string | nul
 				await db
 					.update(broadcastStickerPacks)
 					.set({ importDone: done })
-					.where(eq(broadcastStickerPacks.id, packId));
+					.where(stickerLeaseWhere(packId, leaseOwner));
 			} catch (error) {
 				const message = friendlyTelegramError(error);
 				failures.push(message);
@@ -396,11 +503,20 @@ async function runTelegramStickerImport(packId: string, uploadedBy: string | nul
 						),
 					importDone: done
 				})
-				.where(eq(broadcastStickerPacks.id, packId));
+				.where(stickerLeaseWhere(packId, leaseOwner));
 			return;
 		}
 
 		await db.transaction(async (tx) => {
+			const [leaseRow] = await tx
+				.select({ id: broadcastStickerPacks.id })
+				.from(broadcastStickerPacks)
+				.where(stickerLeaseWhere(packId, leaseOwner))
+				.limit(1);
+			if (!leaseRow) {
+				leaseLost = true;
+				return;
+			}
 			if (plan.missingIds.length > 0) {
 				await tx
 					.update(broadcastStickers)
@@ -450,14 +566,23 @@ async function runTelegramStickerImport(packId: string, uploadedBy: string | nul
 					...(firstSuccessfulImport ? { isActive: true } : {}),
 					...(coverId !== fresh?.coverStickerId ? { coverStickerId: coverId } : {})
 				})
-				.where(eq(broadcastStickerPacks.id, packId));
+				.where(stickerLeaseWhere(packId, leaseOwner));
 		});
 	} catch (error) {
 		const message = friendlyTelegramError(error);
 		log.warn('Telegram sticker import failed', message);
+		if (!leaseLost) {
+			await db
+				.update(broadcastStickerPacks)
+				.set({ importState: 'failed', importError: message })
+				.where(stickerLeaseWhere(packId, leaseOwner));
+		}
+	} finally {
+		clearInterval(heartbeat);
 		await db
 			.update(broadcastStickerPacks)
-			.set({ importState: 'failed', importError: message })
-			.where(eq(broadcastStickerPacks.id, packId));
+			.set({ importLeaseOwner: null, importLeaseExpiresAt: null })
+			.where(stickerLeaseWhere(packId, leaseOwner))
+			.catch((error) => log.warn('Failed to release sticker import lease', error));
 	}
 }

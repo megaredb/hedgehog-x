@@ -252,11 +252,15 @@
 	}
 
 	$effect(() => {
-		if (volume?.coverUrl) {
-			extractAverageColor(resolveMediaUrl(volume.coverUrl)).then((c) => {
-				accentColor = c.rgbString;
-			});
-		}
+		const coverUrl = volume?.coverUrl;
+		if (!coverUrl) return;
+		let cancelled = false;
+		extractAverageColor(resolveMediaUrl(coverUrl)).then((c) => {
+			if (!cancelled) accentColor = c.rgbString;
+		});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const progressQuery = useDexie(

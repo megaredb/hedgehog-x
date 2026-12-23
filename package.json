@@ -38,7 +38,7 @@
 		"test:coverage:check": "node --import tsx --test --experimental-test-coverage --test-coverage-lines=78 --test-coverage-branches=70 --test-coverage-functions=65 \"src/**/*.test.ts\"",
 		"admin:grant": "node scripts/grant-admin.mjs",
 		"icons:generate": "node --import tsx scripts/generate-app-icons.ts",
-		"test:db": "node --import tsx --test src/lib/server/subscriptions/entitlement.db.ts"
+		"test:db": "node --import tsx --test \"src/**/*.db.ts\""
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.0",

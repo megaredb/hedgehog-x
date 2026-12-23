@@ -130,4 +130,44 @@ describe('media-error-reporter', () => {
 			String(calls[0].body.stack).includes('https://files.hedgehog-inc.one/library/missing.webp')
 		);
 	});
+
+	it('releases the dedup reservation when the report request fails transiently', async () => {
+		let attempts = 0;
+		const flakyFetch = (async () => {
+			attempts += 1;
+			if (attempts === 1) throw new Error('network down');
+			return new Response(JSON.stringify({ ok: true }), { status: 200 });
+		}) as typeof fetch;
+		const deps = {
+			fetchImpl: flakyFetch,
+			origin: 'https://hedgehog-inc.one',
+			pathname: '/books/1',
+			offline: false
+		};
+
+		assert.equal(
+			reportUnavailableMedia(
+				{ kind: 'audio', originalUrl: '/api/media/library/chapter.mp3' },
+				deps
+			),
+			true
+		);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		assert.equal(
+			reportUnavailableMedia(
+				{ kind: 'audio', originalUrl: '/api/media/library/chapter.mp3' },
+				deps
+			),
+			true
+		);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		assert.equal(attempts, 2);
+		assert.equal(
+			reportUnavailableMedia(
+				{ kind: 'audio', originalUrl: '/api/media/library/chapter.mp3' },
+				deps
+			),
+			false
+		);
+	});
 });

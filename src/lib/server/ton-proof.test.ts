@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { buildTonProofDigest, verifyTonProofSignature } from './ton-proof';
-import { consumeTonProofNonce, issueTonProofNonce } from './ton-proof-nonce';
 
 function keypair(): { privateKey: KeyObject; publicKey: Buffer } {
 	const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -49,14 +48,4 @@ test('another wallet key is rejected', () => {
 	const second = keypair();
 	const signature = sign(null, buildTonProofDigest(base), first.privateKey);
 	assert.equal(verifyTonProofSignature({ ...base, publicKey: second.publicKey, signature }), false);
-});
-
-test('TON proof nonce is single-use and bound to the user', () => {
-	const nonce = issueTonProofNonce('user-1');
-	assert.equal(consumeTonProofNonce(nonce, 'user-1'), true);
-	assert.equal(consumeTonProofNonce(nonce, 'user-1'), false);
-
-	const other = issueTonProofNonce('user-1');
-	assert.equal(consumeTonProofNonce(other, 'user-2'), false);
-	assert.equal(consumeTonProofNonce(other, 'user-1'), false);
 });

@@ -118,11 +118,11 @@
 
 <div class="layout-content space-y-8 py-8 md:py-12">
 	<section
-		class="relative overflow-hidden rounded-[2rem] border border-border/60 bg-[radial-gradient(circle_at_15%_20%,rgba(211,95,92,0.18),transparent_38%),radial-gradient(circle_at_85%_90%,rgba(16,185,129,0.13),transparent_35%)] p-6 md:p-10"
+		class="relative overflow-hidden rounded-[2rem] border border-border/60 bg-card p-6 md:p-10"
 	>
 		<div class="relative z-10 max-w-2xl">
 			<div
-				class="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-bold tracking-wide text-red-500 uppercase"
+				class="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-xs font-bold tracking-wide text-red-700 uppercase dark:text-red-400"
 			>
 				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span>
 				{strings.broadcasts.heroBadge}

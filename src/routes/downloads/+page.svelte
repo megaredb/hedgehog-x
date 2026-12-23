@@ -6,7 +6,8 @@
 	import { db } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Trash2, XCircle, HardDriveDownload, Radio } from '@lucide/svelte';
+	import { Trash2, XCircle, HardDriveDownload, Radio, BookOpen } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
 	import * as Accordion from '$lib/components/ui/accordion';
 	import DownloadVolumeGroup from '$lib/components/downloads/DownloadVolumeGroup.svelte';
 	import DownloadChapterRow from '$lib/components/downloads/DownloadChapterRow.svelte';
@@ -448,8 +449,20 @@
 
 		{#if downloadedGroups.length === 0}
 			<Empty class="border">
+				<div
+					class="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
+				>
+					<HardDriveDownload class="h-7 w-7" />
+				</div>
 				<h3 class="text-lg font-semibold">{strings.downloads.noDownloadsTitle}</h3>
 				<p class="mt-2 text-sm text-muted-foreground">{strings.downloads.noDownloadsDesc}</p>
+				<p class="max-w-md text-xs text-muted-foreground">
+					{strings.downloads.noDownloadsHint}
+				</p>
+				<Button href={resolve('/books')} class="mt-2 gap-2">
+					<BookOpen class="h-4 w-4" />
+					{strings.downloads.goToCatalogBtn}
+				</Button>
 			</Empty>
 		{:else}
 			<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">

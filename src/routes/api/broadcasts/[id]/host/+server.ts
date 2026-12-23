@@ -22,8 +22,6 @@ import {
 	listActiveBroadcastMutes,
 	loadBroadcastState,
 	loadPinnedBroadcastMessage,
-	markBroadcastEnded,
-	markBroadcastStarted,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
 	removeBroadcastProgramItem,
@@ -39,6 +37,7 @@ import {
 	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
+import { runBroadcastHostCommand } from '$lib/server/broadcast-host-command';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
@@ -80,14 +79,11 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	let deletedIds: string[] | undefined;
 
 	switch (payload.action) {
-		case 'start': {
-			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			await markBroadcastStarted(state.id);
-			break;
-		}
+		case 'start':
 		case 'end': {
-			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			await markBroadcastEnded(state.id);
+			// Same server command as the /broadcasts form actions.
+			const result = await runBroadcastHostCommand(currentUser, payload.action, state.id);
+			if (!result.ok) throw error(result.status, result.error);
 			break;
 		}
 		case 'seek': {

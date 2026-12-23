@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	chapterMoments,
@@ -8,7 +8,9 @@ import {
 	broadcastMessages,
 	broadcastReactions,
 	broadcastViews,
-	broadcasts
+	broadcasts,
+	chapterAudioVersions,
+	chapters
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
 import { requireAdmin } from '$lib/server/admin';
@@ -26,7 +28,6 @@ import {
 	resolveBroadcastItem
 } from '$lib/broadcasts/list';
 import {
-	applyBroadcastSyncState,
 	broadcastItemSnapshotsSql,
 	broadcastListKindState,
 	broadcastSearchCondition
@@ -41,13 +42,95 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { loadAdminBroadcastLibrary, loadBroadcastItemSnapshot } from '$lib/server/broadcast-admin';
+import { syncDueBroadcasts } from '$lib/server/broadcast-sync';
+import { clampPage, pageCount } from '$lib/utils/pagination';
 import { formBool as bool, formText as text } from '$lib/shared/form';
 import type { Actions, PageServerLoad } from './$types';
+
+const PAGE_SIZE = 25;
+type BroadcastFilter = 'all' | 'live' | 'scheduled' | 'ended';
+const VALID_FILTERS = new Set<string>(['live', 'scheduled', 'ended']);
+
+/**
+ * Program duration used by broadcastKind(): the playlist sum when items exist,
+ * otherwise the selected voice version (or chapter) duration.
+ */
+const broadcastProgramDurationSql = sql<number>`coalesce(
+	(select sum(${broadcastItems.durationSeconds}) from ${broadcastItems} where ${broadcastItems.broadcastId} = ${broadcasts.id}),
+	(select coalesce(${chapterAudioVersions.durationSeconds}, ${chapters.durationSeconds})
+		from ${chapters}
+		left join ${chapterAudioVersions}
+			on ${chapterAudioVersions.chapterId} = ${chapters.id}
+			and ${chapterAudioVersions.versionId} = ${broadcasts.versionId}
+		where ${chapters.id} = ${broadcasts.chapterId}
+		limit 1),
+	0
+)`;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
 	const searchQuery = normalizeBroadcastSearch(url.searchParams.get('q'));
 	const pattern = broadcastSearchPattern(searchQuery);
+	const rawFilter = url.searchParams.get('filter') ?? '';
+	const filter: BroadcastFilter = VALID_FILTERS.has(rawFilter)
+		? (rawFilter as BroadcastFilter)
+		: 'all';
+
+	const searchWhere = pattern ? broadcastSearchCondition(pattern) : undefined;
+	const officialEndedCondition = and(
+		isNotNull(broadcasts.startedAt),
+		isNull(broadcasts.hostUserId),
+		sql`${broadcasts.startedAt} + (${broadcastProgramDurationSql}::double precision * interval '1 second') <= now()`
+	)!;
+	// Mirrors broadcastKind(): official broadcasts end when startedAt + program duration elapses.
+	const liveCondition = and(
+		isNotNull(broadcasts.startedAt),
+		isNull(broadcasts.endedAt),
+		or(
+			isNotNull(broadcasts.hostUserId),
+			sql`${broadcasts.startedAt} + (${broadcastProgramDurationSql}::double precision * interval '1 second') > now()`
+		)
+	)!;
+	const scheduledCondition = and(isNull(broadcasts.startedAt), isNull(broadcasts.endedAt))!;
+	const endedCondition = or(isNotNull(broadcasts.endedAt), officialEndedCondition)!;
+	const filterWhere =
+		filter === 'live'
+			? liveCondition
+			: filter === 'scheduled'
+				? scheduledCondition
+				: filter === 'ended'
+					? endedCondition
+					: undefined;
+	const where = and(searchWhere, filterWhere);
+
+	const [[countRow], [statusStats], [viewTotals], [messageTotals]] = await Promise.all([
+		db.select({ total: count() }).from(broadcasts).where(where),
+		// Status-card counts cover the whole search result, not just the current page.
+		db
+			.select({
+				live: sql<number>`count(*) filter (where ${liveCondition})`,
+				scheduled: sql<number>`count(*) filter (where ${scheduledCondition})`,
+				ended: sql<number>`count(*) filter (where ${endedCondition})`
+			})
+			.from(broadcasts)
+			.where(searchWhere),
+		db
+			.select({
+				views: count(),
+				uniqueViewers: sql<number>`count(distinct (${broadcastViews.broadcastId}, ${broadcastViews.userId}))`
+			})
+			.from(broadcastViews)
+			.innerJoin(broadcasts, eq(broadcasts.id, broadcastViews.broadcastId))
+			.where(searchWhere),
+		db
+			.select({ messages: count() })
+			.from(broadcastMessages)
+			.innerJoin(broadcasts, eq(broadcasts.id, broadcastMessages.broadcastId))
+			.where(searchWhere)
+	]);
+	const total = Number(countRow?.total ?? 0);
+	const currentPage = clampPage(Number(url.searchParams.get('page') ?? 1), total, PAGE_SIZE);
+
 	const rows = await db
 		.select({
 			id: broadcasts.id,
@@ -73,19 +156,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		})
 		.from(broadcasts)
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
-		.where(pattern ? broadcastSearchCondition(pattern) : undefined)
-		.orderBy(desc(broadcasts.scheduledStartAt));
+		.where(where)
+		.orderBy(desc(broadcasts.scheduledStartAt), desc(broadcasts.id))
+		.limit(PAGE_SIZE)
+		.offset((currentPage - 1) * PAGE_SIZE);
 
 	const featureSettings = await loadFeatureSettings(true);
-	const synced = await Promise.all(
-		rows.map(async (row) => applyBroadcastSyncState(row, await syncBroadcast(row.id)))
-	);
 	const now = new Date();
 	const since = new Date(now.getTime() - ACTIVE_LISTENER_WINDOW_MS);
-	const broadcastIds = synced.map((row) => row.id);
+	const broadcastIds = rows.map((row) => row.id);
 	const chapterIds = [
 		...new Set(
-			synced.flatMap((row) =>
+			rows.flatMap((row) =>
 				row.items.length > 0 ? row.items.map((item) => item.chapterId) : [row.legacyChapterId]
 			)
 		)
@@ -193,7 +275,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		peopleByBroadcast.set(row.broadcastId, list);
 	}
 
-	const broadcastRows = synced.map((row) => {
+	const broadcastRows = rows.map((row) => {
 		const itemsView = getBroadcastItemsView(row.items, row.currentItemId);
 		const current = itemsView.current;
 		const firstItem = resolveBroadcastItem(row.items, null);
@@ -259,12 +341,39 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		featureSettings,
 		broadcasts: broadcastRows,
+		stats: {
+			total:
+				Number(statusStats?.live ?? 0) +
+				Number(statusStats?.scheduled ?? 0) +
+				Number(statusStats?.ended ?? 0),
+			live: Number(statusStats?.live ?? 0),
+			scheduled: Number(statusStats?.scheduled ?? 0),
+			ended: Number(statusStats?.ended ?? 0),
+			views: Number(viewTotals?.views ?? 0),
+			uniqueViewers: Number(viewTotals?.uniqueViewers ?? 0),
+			messages: Number(messageTotals?.messages ?? 0)
+		},
 		library,
-		searchQuery
+		searchQuery,
+		filter,
+		pagination: {
+			page: currentPage,
+			pageSize: PAGE_SIZE,
+			total,
+			totalPages: pageCount(total, PAGE_SIZE)
+		}
 	};
 };
 
 export const actions: Actions = {
+	// Explicit manual/batch lazy-state sync: the GET load no longer starts/ends
+	// broadcasts or writes timeline segments. A cron can call syncDueBroadcasts() too.
+	syncBroadcasts: async ({ locals }) => {
+		requireAdmin(locals);
+		const result = await syncDueBroadcasts();
+		invalidateActiveBroadcastCache();
+		return { success: true, message: `Статусы обновлены: ${result.synced}` };
+	},
 	saveAccess: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const form = await request.formData();

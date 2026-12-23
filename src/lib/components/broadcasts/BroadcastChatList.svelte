@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { ChevronDown, Copy, Trash2, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 	import ChatPinnedBanner from '$lib/components/chat/ChatPinnedBanner.svelte';
@@ -109,6 +110,14 @@
 	}: Props = $props();
 
 	let selectionMode = $state(false);
+	// Messages are present in SSR HTML, but the browser can paint before the stream
+	// finishes and then shift the viewport when they arrive. Keep the server-rendered
+	// rows layout-stable (invisible with a reserved skeleton) until hydration, then
+	// reveal them without changing geometry — removes RESP-05 CLS at 1024px.
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 	let selectedMessageIds = $state<string[]>([]);
 	let deletingSelection = $state(false);
 	let awayFromBottom = $state(false);
@@ -221,9 +230,22 @@
 		aria-relevant="additions"
 		aria-label={strings.broadcasts.chatMessagesAria}
 		onscroll={handleChatScrollEvent}
-		class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3"
+		class="chat-scroll relative flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3"
 	>
-		<div class="contents">
+		{#if !hydrated}
+			<div
+				class="pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 px-3 py-3"
+				aria-hidden="true"
+			>
+				{#each [72, 56, 84, 64, 48] as width, index (index)}
+					<div class="flex items-start gap-2">
+						<div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-muted"></div>
+						<div class="h-12 animate-pulse rounded-2xl bg-muted" style={`width: ${width}%`}></div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+		<div class="contents {hydrated ? '' : 'invisible'}">
 			<div class="contents">
 				{#if visibleMessages.length === 0}<p
 						class="py-10 text-center text-xs text-muted-foreground"

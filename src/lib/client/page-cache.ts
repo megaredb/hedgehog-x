@@ -253,7 +253,7 @@ export async function clearAppReady(): Promise<void> {
 	}
 }
 
-async function cacheAppAssets(html: string): Promise<void> {
+async function cacheAppAssets(html: string, isCancelled?: () => boolean): Promise<void> {
 	const assetCache = await caches.open(APP_ASSET_CACHE);
 	const urls = new Set<string>();
 	for (const match of html.matchAll(/["'](\/_app\/immutable\/[^"']+)["']/g)) {
@@ -261,8 +261,10 @@ async function cacheAppAssets(html: string): Promise<void> {
 	}
 	for (const url of urls) {
 		try {
+			if (isCancelled?.()) return;
 			if (await assetCache.match(url)) continue;
 			const response = await fetch(url, { credentials: 'same-origin' });
+			if (isCancelled?.()) return;
 			if (response.ok) await assetCache.put(url, response);
 		} catch {
 			// An asset can disappear between builds; the next page cache pass retries.
@@ -270,21 +272,29 @@ async function cacheAppAssets(html: string): Promise<void> {
 	}
 }
 
-async function putPageData(cacheName: string, pathname: string): Promise<boolean> {
+async function putPageData(
+	cacheName: string,
+	pathname: string,
+	isCancelled?: () => boolean
+): Promise<boolean> {
 	const normalizedPath = normalizePagePathname(pathname);
 	const dataPath = dataPathForPage(normalizedPath);
 	const response = await fetch(dataPath, {
 		credentials: 'same-origin',
 		headers: { accept: 'application/json' }
 	});
+	if (isCancelled?.()) return false;
 	if (response.redirected || !response.ok) return false;
 	if (!(response.headers.get('content-type') ?? '').includes('application/json')) return false;
 	const incomingText = await response.text();
+	if (isCancelled?.()) return false;
 	const cache = await caches.open(cacheName);
 	const existing = await cache.match(dataPath);
 	const existingText = existing ? await existing.text() : null;
+	if (isCancelled?.()) return false;
 	const result = mergeSvelteKitDataPayload(existingText, incomingText);
 	if (!result) return false;
+	if (isCancelled?.()) return false;
 	await cache.put(
 		dataPath,
 		new Response(result.merged, {
@@ -293,7 +303,9 @@ async function putPageData(cacheName: string, pathname: string): Promise<boolean
 		})
 	);
 	if (result.rootNode) {
+		if (isCancelled?.()) return false;
 		const authCache = await caches.open(AUTH_PAGE_CACHE);
+		if (isCancelled?.()) return false;
 		await authCache.put(
 			ROOT_LAYOUT_DATA_KEY,
 			new Response(JSON.stringify(result.rootNode), {
@@ -305,41 +317,57 @@ async function putPageData(cacheName: string, pathname: string): Promise<boolean
 	return true;
 }
 
-async function putPage(cacheName: string, pathname: string): Promise<boolean> {
+async function putPage(
+	cacheName: string,
+	pathname: string,
+	isCancelled?: () => boolean
+): Promise<boolean> {
 	const normalizedPath = normalizePagePathname(pathname);
 	const cache = await caches.open(cacheName);
 	const response = await fetch(normalizedPath, {
 		credentials: 'same-origin',
 		headers: { accept: 'text/html' }
 	});
+	if (isCancelled?.()) return false;
 	if (response.redirected) return false;
 	if (response.ok && (response.headers.get('content-type') ?? '').includes('text/html')) {
 		const html = await response.clone().text();
+		if (isCancelled?.()) return false;
 		await cache.put(normalizedPath, response);
-		await cacheAppAssets(html);
-		await putPageData(cacheName, normalizedPath).catch(() => false);
+		if (isCancelled?.()) return true;
+		await cacheAppAssets(html, isCancelled);
+		if (isCancelled?.()) return true;
+		await putPageData(cacheName, normalizedPath, isCancelled).catch(() => false);
 		return true;
 	}
 	return false;
 }
 
-export async function cachePageData(pathname: string, authenticated: boolean): Promise<boolean> {
+export async function cachePageData(
+	pathname: string,
+	authenticated: boolean,
+	isCancelled?: () => boolean
+): Promise<boolean> {
 	const normalizedPath = normalizePagePathname(pathname);
 	if (typeof caches === 'undefined' || !isNavigationCacheable(normalizedPath)) return false;
 	if (isProtectedAuthPage(normalizedPath) && !authenticated) return false;
 	try {
-		return await putPageData(pageCacheName(normalizedPath), normalizedPath);
+		return await putPageData(pageCacheName(normalizedPath), normalizedPath, isCancelled);
 	} catch {
 		return false;
 	}
 }
 
-export async function cachePage(pathname: string, authenticated: boolean): Promise<boolean> {
+export async function cachePage(
+	pathname: string,
+	authenticated: boolean,
+	isCancelled?: () => boolean
+): Promise<boolean> {
 	const normalizedPath = pathname.split('?')[0] || '/';
 	if (typeof caches === 'undefined' || !isNavigationCacheable(normalizedPath)) return false;
 	if (isProtectedAuthPage(normalizedPath) && !authenticated) return false;
 	try {
-		return await putPage(pageCacheName(normalizedPath), normalizedPath);
+		return await putPage(pageCacheName(normalizedPath), normalizedPath, isCancelled);
 	} catch {
 		// Background caching must never break navigation.
 		return false;

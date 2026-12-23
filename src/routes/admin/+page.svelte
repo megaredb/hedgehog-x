@@ -32,56 +32,49 @@
 			count: data.counts.books,
 			subtext: adminStrings.statBooksSub,
 			icon: BookOpen,
-			href: '/admin/content',
-			color: 'text-blue-500'
+			href: '/admin/content'
 		},
 		{
 			label: adminStrings.statVolumes,
 			count: data.counts.volumes,
 			subtext: adminStrings.statVolumesSub,
 			icon: Layers,
-			href: '/admin/content?tab=volume',
-			color: 'text-amber-500'
+			href: '/admin/content?tab=volume'
 		},
 		{
 			label: adminStrings.statChapters,
 			count: data.counts.chapters,
 			subtext: adminStrings.statChaptersSub,
 			icon: Disc3,
-			href: '/admin/content?tab=chapters',
-			color: 'text-purple-500'
+			href: '/admin/content?tab=chapters'
 		},
 		{
 			label: adminStrings.statIllustrations,
 			count: data.counts.illustrations,
 			subtext: adminStrings.statIllustrationsSub,
 			icon: ImageIcon,
-			href: '/admin/media',
-			color: 'text-emerald-500'
+			href: '/admin/media'
 		},
 		{
 			label: adminStrings.statLikes,
 			count: data.counts.likes,
 			subtext: adminStrings.statLikesSub,
 			icon: Heart,
-			href: '/admin/analytics',
-			color: 'text-rose-500'
+			href: '/admin/analytics'
 		},
 		{
 			label: adminStrings.statListeners,
 			count: data.counts.users,
 			subtext: adminStrings.statListenersSub,
 			icon: Users,
-			href: '/admin/users',
-			color: 'text-rose-500'
+			href: '/admin/users'
 		},
 		{
 			label: adminStrings.statSubscribers,
 			count: data.counts.subscribers,
 			subtext: adminStrings.statSubscribersSub,
 			icon: Crown,
-			href: '/admin/users',
-			color: 'text-emerald-500'
+			href: '/admin/users'
 		}
 	]);
 </script>
@@ -111,7 +104,7 @@
 					<CardContent class="p-3">
 						<div class="flex items-center justify-between gap-2">
 							<p class="truncate text-xs font-medium text-muted-foreground">{stat.label}</p>
-							<div class="shrink-0 rounded-lg bg-muted/60 p-1.5 {stat.color}">
+							<div class="shrink-0 rounded-lg bg-primary/10 p-1.5 text-primary">
 								<Icon class="h-3.5 w-3.5" />
 							</div>
 						</div>
@@ -128,7 +121,7 @@
 		<Card class="border-border/50 bg-card/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<BookOpen class="h-4 w-4 text-blue-500" />
+					<BookOpen class="h-4 w-4 text-primary" />
 					{adminStrings.addBookTitle}
 				</CardTitle>
 				<CardDescription class="text-xs">{adminStrings.addBookDesc}</CardDescription>
@@ -144,7 +137,7 @@
 		<Card class="border-border/50 bg-card/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<Layers class="h-4 w-4 text-amber-500" />
+					<Layers class="h-4 w-4 text-primary" />
 					{adminStrings.addVolumeTitle}
 				</CardTitle>
 				<CardDescription class="text-xs">{adminStrings.addVolumeDesc}</CardDescription>
@@ -160,7 +153,7 @@
 		<Card class="border-border/50 bg-card/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<Disc3 class="h-4 w-4 text-purple-500" />
+					<Disc3 class="h-4 w-4 text-primary" />
 					{adminStrings.uploadChapterTitle}
 				</CardTitle>
 				<CardDescription class="text-xs">{adminStrings.uploadChapterDesc}</CardDescription>
@@ -176,7 +169,7 @@
 		<Card class="border-border/50 bg-card/60">
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
-					<ImageIcon class="h-4 w-4 text-emerald-500" />
+					<ImageIcon class="h-4 w-4 text-primary" />
 					{adminStrings.illustrationTitle}
 				</CardTitle>
 				<CardDescription class="text-xs">{adminStrings.illustrationDesc}</CardDescription>

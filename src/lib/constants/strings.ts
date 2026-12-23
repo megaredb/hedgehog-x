@@ -69,6 +69,9 @@ export const strings = {
 		heading: 'Вход в аккаунт',
 		subtitle:
 			'Войдите через Telegram или Discord, чтобы синхронизировать прогресс прослушивания, закладки и настройки между устройствами.',
+		loggedInHeading: 'Вы вошли в аккаунт',
+		loggedInSubtitle: (name: string) =>
+			`Вы вошли как ${name}. Управлять способами входа можно в профиле или выйти из аккаунта ниже.`,
 		manageProvidersPrefix: 'Управлять способами входа можно на',
 		manageProvidersLink: 'странице профиля',
 		connecting: 'Подключение…',
@@ -225,6 +228,9 @@ export const strings = {
 		deleteAllBtn: 'Удалить все',
 		noDownloadsTitle: 'Нет загрузок',
 		noDownloadsDesc: 'У вас пока нет полностью скачанных глав.',
+		noDownloadsHint:
+			'Откройте том в каталоге и нажмите «Скачать», чтобы слушать главу без интернета.',
+		goToCatalogBtn: 'Перейти в каталог',
 		availableOffline: (count: number) =>
 			`Доступно офлайн: ${count} ${pluralRu(count, 'глава', 'главы', 'глав')}`,
 		sizeLabel: (size: string) => `Размер: ${size}`,

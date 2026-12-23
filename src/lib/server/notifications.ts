@@ -46,6 +46,7 @@ import {
 } from './telegram-notifications';
 import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
 import { createLogger } from '$lib/logger';
+import type { NotificationPreferences, UserNotification } from '$lib/types/notifications';
 
 const log = createLogger('Notifications');
 
@@ -54,25 +55,7 @@ export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export type NotificationFilter = 'all' | 'unread' | 'read';
 
-export interface UserNotification {
-	id: string;
-	kind: string;
-	chapterId: string | null;
-	chapterTitle: string | null;
-	chapterNumber: number | null;
-	volumeId: string | null;
-	volumeTitle: string | null;
-	bookId: string | null;
-	bookTitle: string | null;
-	title: string | null;
-	body: string | null;
-	href: string | null;
-	imageUrl: string | null;
-	coverUrl: string | null;
-	coverBlurhash: string | null;
-	createdAt: string;
-	readAt: string | null;
-}
+export type { UserNotification } from '$lib/types/notifications';
 
 /** @deprecated use UserNotification */
 export type ChapterNotification = UserNotification;
@@ -131,16 +114,7 @@ export interface NotificationExampleResult {
 	chapterTitle?: string;
 }
 
-export interface NotificationPreferences {
-	chapterNotifications: boolean;
-	paymentNotifications: boolean;
-	systemNotifications: boolean;
-	proposalNotifications: boolean;
-	broadcastOfficialNotifications: boolean;
-	broadcastCommunityNotifications: boolean;
-	telegramNotifications: boolean;
-	telegramQuiet: boolean;
-}
+export type { NotificationPreferences } from '$lib/types/notifications';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
@@ -1191,7 +1165,7 @@ export async function deleteNotificationCampaign(
 		);
 		return { deleted: deleted.length, targets };
 	});
-	if (result.targets.length > 0) scheduleTelegramMessageDeletions(result.targets);
+	if (result.targets.length > 0) await scheduleTelegramMessageDeletions(result.targets);
 	return { deleted: result.deleted, telegramMessages: result.targets.length };
 }
 

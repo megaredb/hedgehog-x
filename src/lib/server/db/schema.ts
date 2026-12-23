@@ -21,6 +21,7 @@ import { user } from './auth.schema';
 import type { SitePageData, SiteSocialLink } from '$lib/types/site';
 import type { LastPlayerState } from '$lib/settings/preferences';
 import type { TelegramInlineKeyboard } from '$lib/notifications/telegram-buttons';
+import type { DriveImportJobItem } from '../drive/job-types';
 
 export const books = pgTable(
 	'books',
@@ -634,6 +635,10 @@ export const broadcastStickerPacks = pgTable(
 		importTotal: integer('import_total').notNull().default(0),
 		importDone: integer('import_done').notNull().default(0),
 		importError: text('import_error'),
+		/** Cross-process lease for the Telegram sticker import worker. */
+		importLeaseOwner: varchar('import_lease_owner', { length: 64 }),
+		importLeaseExpiresAt: timestamp('import_lease_expires_at'),
+		importUploadedBy: text('import_uploaded_by'),
 		lastSyncedAt: timestamp('last_synced_at'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
@@ -1233,12 +1238,104 @@ export const telegramDeliveries = pgTable(
 		sentAt: timestamp('sent_at'),
 		/** Telegram message_id returned by sendMessage/sendPhoto; null for legacy or unsent rows. */
 		telegramMessageId: bigint('telegram_message_id', { mode: 'number' }),
+		/** Durable worker lease: rows claimed for sending carry owner + expiry. */
+		leaseOwner: varchar('lease_owner', { length: 64 }),
+		leaseExpiresAt: timestamp('lease_expires_at'),
 		createdAt: timestamp('created_at').notNull().defaultNow()
 	},
 	(t) => [
 		uniqueIndex('telegram_deliveries_notification_unique').on(t.notificationId),
 		index('telegram_deliveries_queue_idx').on(t.status, t.nextAttemptAt),
+		index('telegram_deliveries_lease_idx').on(t.status, t.leaseExpiresAt),
 		index('telegram_deliveries_chat_idx').on(t.chatId, t.sentAt)
+	]
+);
+
+export const telegramMessageDeletions = pgTable(
+	'telegram_message_deletions',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		chatId: varchar('chat_id', { length: 64 }).notNull(),
+		messageId: bigint('message_id', { mode: 'number' }).notNull(),
+		attempts: integer('attempts').notNull().default(0),
+		nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
+		lastError: text('last_error'),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('telegram_message_deletions_target_unique').on(t.chatId, t.messageId),
+		index('telegram_message_deletions_queue_idx').on(t.nextAttemptAt)
+	]
+);
+
+export const tonProofNonces = pgTable(
+	'ton_proof_nonces',
+	{
+		nonce: varchar('nonce', { length: 128 }).primaryKey(),
+		userId: text('user_id').notNull(),
+		expiresAt: timestamp('expires_at').notNull(),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [index('ton_proof_nonces_expires_idx').on(t.expiresAt)]
+);
+
+export const presenceEntries = pgTable(
+	'presence_entries',
+	{
+		key: varchar('key', { length: 200 }).primaryKey(),
+		userId: text('user_id'),
+		anonymousId: varchar('anonymous_id', { length: 64 }),
+		clientId: varchar('client_id', { length: 64 }).notNull(),
+		lastSeenAt: timestamp('last_seen_at').notNull(),
+		track: jsonb('track').$type<{
+			title: string;
+			kind: 'chapter' | 'broadcast' | 'clip';
+			isPlaying: boolean;
+		} | null>(),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [
+		index('presence_entries_last_seen_idx').on(t.lastSeenAt),
+		index('presence_entries_user_idx').on(t.userId),
+		index('presence_entries_anonymous_idx').on(t.anonymousId)
+	]
+);
+
+export const driveImportJobs = pgTable(
+	'drive_import_jobs',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		ownerId: text('owner_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		folderId: varchar('folder_id', { length: 128 }).notNull(),
+		volumeId: varchar('volume_id', { length: 128 }).notNull(),
+		bookId: varchar('book_id', { length: 128 }).notNull(),
+		status: varchar('status', { length: 16 }).notNull().default('queued'),
+		error: text('error'),
+		maxBytes: bigint('max_bytes', { mode: 'number' }).notNull(),
+		items: jsonb('items').$type<DriveImportJobItem[]>().notNull(),
+		leaseOwner: varchar('lease_owner', { length: 64 }),
+		leaseExpiresAt: timestamp('lease_expires_at'),
+		createdAt: timestamp('created_at').notNull().defaultNow(),
+		startedAt: timestamp('started_at'),
+		finishedAt: timestamp('finished_at'),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date())
+	},
+	(t) => [
+		index('drive_import_jobs_queue_idx').on(t.status, t.createdAt),
+		index('drive_import_jobs_owner_idx').on(t.ownerId),
+		// At most one queued/running import per owner; concurrent starts race on this index.
+		uniqueIndex('drive_import_jobs_active_owner_idx')
+			.on(t.ownerId)
+			.where(sql`${t.status} in ('queued', 'running')`)
 	]
 );
 

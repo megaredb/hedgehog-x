@@ -225,17 +225,23 @@ async function probeBytes(url: string): Promise<number> {
 	}
 }
 
-async function cacheImage(url: string): Promise<number> {
-	const bytes = await cacheOfflineMedia(url, 'image-cache');
+async function cacheImage(url: string, isCurrent: () => boolean): Promise<number> {
+	const bytes = await cacheOfflineMedia(url, 'image-cache', isCurrent);
+	if (!isCurrent()) return 0;
 	for (const target of offlineCacheTargets(url)) markImageReady(target);
 	return bytes;
 }
 
-async function cacheOfflineMedia(url: string, cacheName: string): Promise<number> {
+async function cacheOfflineMedia(
+	url: string,
+	cacheName: string,
+	isCurrent: () => boolean
+): Promise<number> {
 	const cache = await caches.open(cacheName);
 	const targets = offlineCacheTargets(url);
 	let existing: Response | undefined;
 	for (const target of targets) {
+		if (!isCurrent()) return 0;
 		existing = await cache.match(target);
 		if (existing) break;
 	}
@@ -243,10 +249,12 @@ async function cacheOfflineMedia(url: string, cacheName: string): Promise<number
 		return Number(existing.headers.get('content-length') ?? 0) || 0;
 	}
 	if (existing) {
+		if (!isCurrent()) return 0;
 		for (const target of targets) await cache.delete(target);
 	}
 	const target = offlineMediaFetchUrl(url);
 	const response = await fetch(target, { mode: offlineFetchMode(target) });
+	if (!isCurrent()) return 0;
 	if (!response.ok || response.type === 'opaque') return 0;
 	const bytes = Number(response.headers.get('content-length') ?? 0) || 0;
 	// Store only the resolved URL the renderer asks for; aliases would duplicate
@@ -255,24 +263,31 @@ async function cacheOfflineMedia(url: string, cacheName: string): Promise<number
 	return bytes;
 }
 
-async function cacheVideo(url: string): Promise<number> {
-	return cacheOfflineMedia(url, 'video-cache-v2');
+async function cacheVideo(url: string, isCurrent: () => boolean): Promise<number> {
+	return cacheOfflineMedia(url, 'video-cache-v2', isCurrent);
 }
 
-async function cacheAudio(url: string): Promise<number> {
-	return cacheOfflineMedia(url, AUDIO_CACHE);
+async function cacheAudio(url: string, isCurrent: () => boolean): Promise<number> {
+	return cacheOfflineMedia(url, AUDIO_CACHE, isCurrent);
 }
 
-async function execute(task: Task): Promise<number> {
+async function execute(
+	task: Task,
+	isCurrent: () => boolean,
+	authenticatedNow: boolean
+): Promise<number> {
+	if (!isCurrent()) return 0;
 	switch (task.kind) {
 		case 'page': {
-			const stored = await cachePage(task.url, authenticated);
+			const stored = await cachePage(task.url, authenticatedNow, isCurrent);
+			if (!isCurrent()) return 0;
 			// HTML alone is not enough: SvelteKit lazy-loads the route's node chunks.
 			// Preloading the data makes the browser fetch those chunks, and the
 			// service worker caches them under /_app/immutable/ for offline use.
 			if (stored && typeof navigator !== 'undefined' && navigator.onLine) {
 				try {
 					await preloadData(task.url);
+					if (!isCurrent()) return 0;
 					await markPageAppReady(new URL(task.url, location.origin).pathname);
 				} catch {
 					// A page can be unavailable for this user; other pages still warm.
@@ -281,11 +296,11 @@ async function execute(task: Task): Promise<number> {
 			return task.bytes;
 		}
 		case 'image':
-			return cacheImage(task.url);
+			return cacheImage(task.url, isCurrent);
 		case 'video':
-			return cacheVideo(task.url);
+			return cacheVideo(task.url, isCurrent);
 		case 'audio':
-			return cacheAudio(task.url);
+			return cacheAudio(task.url, isCurrent);
 		case 'meta':
 			return task.bytes;
 	}
@@ -295,6 +310,8 @@ async function run(): Promise<void> {
 	if (running || paused || tasks.length === 0) return;
 	running = true;
 	const token = generation;
+	const authenticatedNow = authenticated;
+	const isCurrent = () => token === generation;
 	startedAt = Date.now();
 	state.status = 'running';
 
@@ -304,7 +321,7 @@ async function run(): Promise<void> {
 		state.currentLabel = task.label;
 		let succeeded = false;
 		try {
-			const bytes = await execute(task);
+			const bytes = await execute(task, isCurrent, authenticatedNow);
 			succeeded = true;
 			if (token === generation) {
 				if (!task.bytes && bytes > 0) state.bytesTotal += bytes;
@@ -327,8 +344,8 @@ async function run(): Promise<void> {
 		}
 	}
 
-	running = false;
 	if (token !== generation) return;
+	running = false;
 	if (tasks.length === 0) {
 		state.status = 'done';
 		state.currentPath = null;
@@ -348,11 +365,13 @@ async function prepare(
 	state.status = 'preparing';
 	try {
 		await purgeOpaqueMediaCache();
+		if (token !== generation) return;
 		const response = await fetch('/api/offline/manifest', {
 			cache: 'no-store',
 			credentials: 'same-origin',
 			signal: AbortSignal.timeout(6000)
 		});
+		if (token !== generation) return;
 		if (!response.ok) throw new Error('manifest');
 		const manifestResponse = response.clone();
 		const manifest = (await response.json()) as {
@@ -361,8 +380,11 @@ async function prepare(
 			videos?: string[];
 			audio?: string[];
 		};
+		if (token !== generation) return;
 		const metaCache = await caches.open(META_CACHE);
+		if (token !== generation) return;
 		await metaCache.put('/api/offline/manifest', manifestResponse);
+		if (token !== generation) return;
 		const pageList = [...new Set(['/settings', ...(manifest.pages ?? [])])];
 		const pageTasks: Task[] = pageList.map((url) => ({
 			kind: 'page',
@@ -393,10 +415,12 @@ async function prepare(
 		const allTasks = [...pageTasks, ...imageTasks, ...videoTasks, ...audioTasks];
 		// Settings must be available offline even if the user pauses everything else:
 		// it is where the warm-up can be resumed. Preload its route chunks too.
-		const storedSettings = await cachePage('/settings', true);
+		const storedSettings = await cachePage('/settings', true, () => token === generation);
+		if (token !== generation) return;
 		if (storedSettings) {
 			try {
 				await preloadData('/settings');
+				if (token !== generation) return;
 				await markPageAppReady('/settings');
 			} catch {
 				// Still offer the page; offline navigation will fall back if chunks are missing.
@@ -412,13 +436,16 @@ async function prepare(
 				return cached && ready && (!isAuthPage(task.url) || fresh) ? task : null;
 			})
 		);
+		if (token !== generation) return;
 		const cachedPages = new Set(pageCached.filter(Boolean).map((task) => task!.url));
 		const pendingPages = pageTasks.filter((task) => !cachedPages.has(task.url));
 		const mediaTasks = [...imageTasks, ...videoTasks, ...audioTasks];
 		const cachedMedia = new SvelteSet<Task>();
 		loadSizes();
 		await mapLimit(mediaTasks, 4, async (task) => {
+			if (token !== generation) return;
 			const cachedBytes = await cachedMediaBytes(task.kind, task.url);
+			if (token !== generation) return;
 			if (cachedBytes !== null) {
 				cachedMedia.add(task);
 				task.bytes = cachedBytes || sizeCache.get(task.url) || 0;
@@ -467,6 +494,10 @@ function begin(authenticatedNow: boolean, isAdmin: boolean, userId: string | nul
 		return;
 	}
 	generation += 1;
+	// A stale run() may still be unwinding its awaited task; it returns before
+	// touching `running` once the token is obsolete, so the new generation owns
+	// the flag and can start immediately.
+	running = false;
 	contextKey = nextKey;
 	authenticated = authenticatedNow;
 	paused = loadPaused();

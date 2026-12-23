@@ -79,7 +79,7 @@
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import R2OrphanCleanupCard from '$lib/components/admin/media/R2OrphanCleanupCard.svelte';
-	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile } from '$lib/types/media-library';
 	import {
 		DEFAULT_ABOUT_SECTION_ORDER,
 		CRYPTO_NETWORK_COINS,

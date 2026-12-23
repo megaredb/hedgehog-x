@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { SkipForward } from '@lucide/svelte';
 	import { audioStore } from '$lib/audio-store.svelte.js';
-	import { cn } from '$lib/utils.js';
-	import * as Tooltip from '$lib/components/ui/tooltip';
-	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import type { ButtonSize, ButtonVariant } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
+	import AudioPlayerButton from './audio-player-button.svelte';
 
 	interface Props {
 		class?: string;
@@ -14,7 +13,13 @@
 		[key: string]: unknown;
 	}
 
-	let { class: className = '', size = 'icon', variant = 'ghost', ...rest }: Props = $props();
+	let {
+		class: className = '',
+		size = 'icon',
+		variant = 'ghost',
+		onclick,
+		...rest
+	}: Props = $props();
 
 	const isDisabled = $derived(
 		!audioStore.currentTrack ||
@@ -23,26 +28,18 @@
 	);
 </script>
 
-<Tooltip.Root>
-	<Tooltip.Trigger>
-		{#snippet child({ props })}
-			<Button
-				aria-label={strings.player.nextTrack}
-				class={cn(className)}
-				data-slot="audio-skip-forward-button"
-				disabled={isDisabled}
-				{size}
-				{variant}
-				{...rest}
-				{...props}
-				onclick={(e) => {
-					(props as { onclick?: (e: MouseEvent) => void }).onclick?.(e);
-					audioStore.next();
-				}}
-			>
-				<SkipForward fill="currentColor" />
-			</Button>
-		{/snippet}
-	</Tooltip.Trigger>
-	<Tooltip.Content sideOffset={4}>{strings.player.nextTrack}</Tooltip.Content>
-</Tooltip.Root>
+<AudioPlayerButton
+	class={className}
+	dataSlot="audio-skip-forward-button"
+	label={strings.player.nextTrack}
+	disabled={isDisabled}
+	{size}
+	{variant}
+	{...rest}
+	onclick={(e) => {
+		onclick?.(e);
+		audioStore.next();
+	}}
+>
+	<SkipForward fill="currentColor" />
+</AudioPlayerButton>

@@ -60,7 +60,9 @@
 		if (!track) return null;
 		const version = typeof track.versionId === 'string' ? track.versionId : 'default';
 		const broadcast = typeof track.broadcastId === 'string' ? track.broadcastId : '';
-		return `${track.id ?? ''}::${version}::${broadcast}`;
+		const clip =
+			track.clipPreview === true ? `::clip:${track.clipStart ?? ''}:${track.clipEnd ?? ''}` : '';
+		return `${track.id ?? ''}::${version}::${broadcast}${clip}`;
 	}
 
 	function clearPreparedNext(revokeBlob = true) {
@@ -232,6 +234,7 @@
 		// Save progress to Dexie every PROGRESS_SAVE_INTERVAL ms
 		if (
 			audioStore.currentTrack?.id &&
+			audioStore.currentTrack?.clipPreview !== true &&
 			!audioStore.currentTrack.broadcastLive &&
 			!audioStore.isSeeking &&
 			audio.currentTime > 0 &&
@@ -706,6 +709,10 @@
 
 		const handleError = async (e: Event) => {
 			if (htmlAudio.getIsSwitching()) return;
+			// A retry may outlive the track it started for: remember what failed so
+			// a late failure never paints an error on the next track.
+			const errorSeq = loadSeq;
+			const errorTrackKey = buildTrackKey(audioStore.currentTrack);
 			let message = 'Unknown audio error';
 			let recoverable = false;
 			if (audio.error) {
@@ -733,6 +740,10 @@
 
 			if (recoverable && errorRetryCount < MAX_ERROR_RETRIES) {
 				if (await retryPlayback(audio)) return;
+				// retryPlayback bumps loadSeq once for its own retry; any other bump
+				// or a different current track means the failure is stale.
+				if (loadSeq !== errorSeq + 1) return;
+				if (buildTrackKey(audioStore.currentTrack) !== errorTrackKey) return;
 			}
 
 			audioStore.isPlaying = false;
@@ -750,6 +761,13 @@
 			audioStore.isBuffering = false;
 			listeningTracker.flush();
 			const endedReplayTrack = audioStore.currentTrack;
+			if (endedReplayTrack?.clipPreview === true) {
+				// A shared-clip preview never completes the chapter or auto-advances.
+				clearPreparedNext(true);
+				audioStore.clearClipRange();
+				audioStore.seek(endedReplayTrack.clipStart ?? 0, false);
+				return;
+			}
 			const endedReplayMeta = readBroadcastReplayTrackMeta(endedReplayTrack);
 			if (endedReplayMeta && endedReplayTrack?.broadcastId) {
 				const rawReplayQueue = endedReplayTrack.broadcastReplayQueue;

@@ -39,7 +39,11 @@ export class ListeningTrackerService {
 
 	constructor() {
 		if (typeof window !== 'undefined') {
-			window.addEventListener('beforeunload', () => void this.flush());
+			// The page may be torn down before an awaited queue write or a regular
+			// fetch completes: use a keepalive request that survives unload.
+			const flushOnUnload = () => void this.flush({ keepalive: true });
+			window.addEventListener('beforeunload', flushOnUnload);
+			window.addEventListener('pagehide', flushOnUnload);
 
 			if (typeof document !== 'undefined') {
 				document.addEventListener('visibilitychange', () => {
@@ -213,7 +217,7 @@ export class ListeningTrackerService {
 	/**
 	 * Flushes any remaining accumulated listening seconds (on pause, ended, or unload).
 	 */
-	async flush(): Promise<void> {
+	async flush(options: { keepalive?: boolean } = {}): Promise<void> {
 		if (!this.currentSession) return;
 
 		const seconds = Math.floor(this.currentSession.accumulatedMs / 1000);
@@ -237,7 +241,7 @@ export class ListeningTrackerService {
 				dateKey: formatLocalDateKey(startedAt)
 			};
 			if (segments) payload.segments = segments;
-			await this.dispatchSession(payload);
+			await this.dispatchSession(payload, options);
 		}
 	}
 
@@ -250,14 +254,34 @@ export class ListeningTrackerService {
 	 * Dispatches a listening session to the server, or queues it locally (coalesced
 	 * up to 300s per chunk) if offline/force-offline/failed.
 	 */
-	async dispatchSession(session: ListenHeartbeatPayload) {
+	async dispatchSession(session: ListenHeartbeatPayload, options: { keepalive?: boolean } = {}) {
+		if (options.keepalive) {
+			// Dispatch the keepalive request synchronously (before the first await)
+			// so it is issued while the unload handler is still running.
+			await this.dispatchDirect(session, { keepalive: true });
+			return;
+		}
+		if (typeof indexedDB !== 'undefined') {
+			// Write the session to the durable queue before attempting the network:
+			// a crash or a cancelled request must not lose already-listened seconds.
+			await this.enqueueOffline(session);
+			if (syncEngine.isNetworkAvailable()) await this.flushOfflineQueue();
+			return;
+		}
+		await this.dispatchDirect(session);
+	}
+
+	private async dispatchDirect(
+		session: ListenHeartbeatPayload,
+		options: { keepalive?: boolean } = {}
+	) {
 		if (!syncEngine.isNetworkAvailable()) {
 			await this.enqueueOffline(session);
 			return;
 		}
 
 		try {
-			const ok = await sendListenHeartbeat(session);
+			const ok = await sendListenHeartbeat(session, options);
 			if (ok) {
 				trackEvent('audio_listen', {
 					chapterId: session.chapterId,

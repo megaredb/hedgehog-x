@@ -199,6 +199,32 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const selectedVolume =
 		volumeList.find((volume) => volume.id === requestedVolumeId) ?? volumeList[0] ?? null;
 
+	// Volumes are sorted on the server by the same URL params the client used to
+	// sort in memory: back/forward and reloads must match what the URL says.
+	const volumeSortParam = url.searchParams.get('vsort');
+	const volumeSort =
+		volumeSortParam === 'title' || volumeSortParam === 'updated' || volumeSortParam === 'chapters'
+			? volumeSortParam
+			: 'number';
+	const volumeDirection = url.searchParams.get('vdir') === 'desc' ? -1 : 1;
+	const sortedVolumeList = [...volumeList].sort((a, b) => {
+		let difference: number;
+		switch (volumeSort) {
+			case 'title':
+				difference = a.title.localeCompare(b.title, 'ru');
+				break;
+			case 'updated':
+				difference = new Date(a.updatedAt ?? 0).getTime() - new Date(b.updatedAt ?? 0).getTime();
+				break;
+			case 'chapters':
+				difference = a.chapterCount - b.chapterCount;
+				break;
+			default:
+				difference = a.sortOrder - b.sortOrder || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0);
+		}
+		return difference * volumeDirection;
+	});
+
 	const CONTENT_PAGE_SIZE = 50;
 	const CONTENT_PAGINATION_THRESHOLD = 100;
 
@@ -651,7 +677,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		mediaSettings,
 		mirrors,
 		books: bookList,
-		volumes: volumeList,
+		volumes: sortedVolumeList,
 		selectedBook,
 		selectedVolume,
 		chapters: chapterList,

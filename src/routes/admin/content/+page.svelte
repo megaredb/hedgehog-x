@@ -159,7 +159,6 @@
 	let illustrationDialog = $state<{ illustration: AdminIllustration | null } | null>(null);
 	let illustrationBulkPickerOpen = $state(false);
 	let illustrationBulkSaving = $state(false);
-	let didInit = false;
 	let reorderForm = $state<HTMLFormElement | null>(null);
 	let pendingBookOrder = $state('');
 	let draggedBookId = $state<string | null>(null);
@@ -169,14 +168,16 @@
 		const value = page.url.searchParams.get(key);
 		return allowed.includes(value as T) ? (value as T) : fallback;
 	}
-	let searchValue = $state(untrack(() => data.q ?? ''));
+	// Sort state is read from the URL, so browser back/forward and reloads always
+	// match the server query that ordered and paginated the rows.
+	const volumeSort = $derived(queryChoice('vsort', VOLUME_SORTS, 'number'));
+	const volumeDirection = $derived(queryChoice('vdir', ['asc', 'desc'] as const, 'asc'));
+	const chapterSort = $derived(queryChoice('csort', CHAPTER_SORTS, 'number'));
+	const chapterDirection = $derived(queryChoice('cdir', ['asc', 'desc'] as const, 'asc'));
+	// Writable derived: typing updates the input immediately (debounced before the
+	// URL update), while back/forward or reload re-syncs it from page.url.
+	let searchValue = $derived(data.q ?? '');
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	let volumeSort = $state(untrack(() => queryChoice('vsort', VOLUME_SORTS, 'number')));
-	let volumeDirection = $state(untrack(() => queryChoice('vdir', ['asc', 'desc'] as const, 'asc')));
-	let chapterSort = $state(untrack(() => queryChoice('csort', CHAPTER_SORTS, 'number')));
-	let chapterDirection = $state(
-		untrack(() => queryChoice('cdir', ['asc', 'desc'] as const, 'asc'))
-	);
 	let mediaOpen = $state(false);
 	let mediaSrc = $state<string | null>(null);
 	let mediaTitle = $state<string>(adminStrings.mediaLightboxTitle);
@@ -463,51 +464,10 @@
 		if (files.length) void uploadIllustrationImageFiles(files);
 	}
 
-	const sortedVolumes = $derived.by(() => {
-		const rows = [...data.volumes];
-		const direction = volumeDirection === 'asc' ? 1 : -1;
-		rows.sort((a, b) => {
-			let difference: number;
-			switch (volumeSort) {
-				case 'title':
-					difference = a.title.localeCompare(b.title, 'ru');
-					break;
-				case 'updated':
-					difference = new Date(a.updatedAt ?? 0).getTime() - new Date(b.updatedAt ?? 0).getTime();
-					break;
-				case 'chapters':
-					difference = a.chapterCount - b.chapterCount;
-					break;
-				default:
-					difference = a.sortOrder - b.sortOrder || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0);
-			}
-			return difference * direction;
-		});
-		return rows;
-	});
-
-	const sortedChapters = $derived.by(() => {
-		const rows = [...data.chapters];
-		const direction = chapterDirection === 'asc' ? 1 : -1;
-		rows.sort((a, b) => {
-			let difference: number;
-			switch (chapterSort) {
-				case 'title':
-					difference = a.title.localeCompare(b.title, 'ru');
-					break;
-				case 'duration':
-					difference = a.durationSeconds - b.durationSeconds;
-					break;
-				case 'updated':
-					difference = new Date(a.updatedAt ?? 0).getTime() - new Date(b.updatedAt ?? 0).getTime();
-					break;
-				default:
-					difference = a.chapterNumber - b.chapterNumber;
-			}
-			return difference * direction;
-		});
-		return rows;
-	});
+	// Server order is authoritative: chapters are sorted before pagination and
+	// volumes by the same vsort/vdir params (see +page.server.ts).
+	const sortedVolumes = $derived(data.volumes);
+	const sortedChapters = $derived(data.chapters);
 
 	const statusLabels: Record<string, string> = {
 		ongoing: adminStrings.contentStatusOngoing,
@@ -516,26 +476,65 @@
 		dropped: adminStrings.contentStatusDropped
 	};
 
+	// URL-driven dialogs react to the id in page data, not to the first mount:
+	// browser back/forward between ?edit=/?chapter=/?new= entries must re-open
+	// (or clear) them. A handled marker keeps invalidateAll after an autosave
+	// from re-opening a dialog the admin just closed.
+	let handledEditBookId: string | null = null;
+	let handledOpenChapterId: string | null = null;
+	let handledEditIllustrationId: string | null = null;
+	let handledIntent: ContentIntent | null = null;
+
 	$effect(() => {
-		if (didInit) return;
-		didInit = true;
-		if (data.editBookId) {
-			bookDialog = {
-				book: data.books.find((book) => book.id === data.editBookId) ?? null
-			};
+		const id = data.editBookId;
+		if (!id) {
+			handledEditBookId = null;
+			return;
 		}
-		if (data.openChapterId) chapterDialogId = data.openChapterId;
-		if (data.editIllustrationId) {
-			illustrationDialog = {
-				illustration:
-					data.illustrations.find((illustration) => illustration.id === data.editIllustrationId) ??
-					null
-			};
+		if (handledEditBookId === id) return;
+		handledEditBookId = id;
+		bookDialog = {
+			book: untrack(() => data.books.find((book) => book.id === id) ?? null)
+		};
+	});
+
+	$effect(() => {
+		const id = data.openChapterId;
+		if (!id) {
+			handledOpenChapterId = null;
+			return;
 		}
-		if (data.intent === 'book') bookDialog = { book: null };
-		else if (data.intent === 'volume' && data.selectedBook) volumeDialogOpen = true;
-		else if (data.intent === 'chapter' && data.selectedVolume) chapterDialogId = 'new';
-		else if (data.intent === 'illustration' && data.selectedVolume) {
+		if (handledOpenChapterId === id) return;
+		handledOpenChapterId = id;
+		chapterDialogId = id;
+	});
+
+	$effect(() => {
+		const id = data.editIllustrationId;
+		if (!id) {
+			handledEditIllustrationId = null;
+			return;
+		}
+		if (handledEditIllustrationId === id) return;
+		handledEditIllustrationId = id;
+		illustrationDialog = {
+			illustration:
+				untrack(() => data.illustrations.find((illustration) => illustration.id === id)) ?? null
+		};
+	});
+
+	$effect(() => {
+		const intent = data.intent;
+		if (!intent) {
+			handledIntent = null;
+			return;
+		}
+		if (handledIntent === intent) return;
+		handledIntent = intent;
+		if (intent === 'book') bookDialog = { book: null };
+		else if (intent === 'volume' && untrack(() => data.selectedBook)) volumeDialogOpen = true;
+		else if (intent === 'chapter' && untrack(() => data.selectedVolume)) chapterDialogId = 'new';
+		else if (intent === 'illustration' && untrack(() => data.selectedVolume)) {
 			illustrationBulkPickerOpen = true;
 		}
 	});
@@ -723,12 +722,7 @@
 		if (params.edit) url.searchParams.set('edit', params.edit);
 		if (params.chapter) url.searchParams.set('chapter', params.chapter);
 		if (params.new) url.searchParams.set('new', params.new);
-		if (params.q !== undefined) {
-			if (params.q) url.searchParams.set('q', params.q);
-			searchValue = params.q ?? '';
-		} else {
-			searchValue = '';
-		}
+		if (params.q) url.searchParams.set('q', params.q);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(resolve('/admin/content') + url.search + url.hash, {
 			noScroll: true,
@@ -1619,8 +1613,9 @@
 						</h2>
 						<div class="flex flex-wrap items-center justify-end gap-1.5">
 							<select
-								bind:value={volumeSort}
-								onchange={() => updateSortQuery({ vsort: volumeSort })}
+								value={volumeSort}
+								onchange={(event) =>
+									updateSortQuery({ vsort: (event.currentTarget as HTMLSelectElement).value })}
 								aria-label={adminStrings.contentSortVolumesAria}
 								class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 							>
@@ -1638,8 +1633,7 @@
 									? adminStrings.contentVolumesAsc
 									: adminStrings.contentVolumesDesc}
 								onclick={() => {
-									volumeDirection = volumeDirection === 'asc' ? 'desc' : 'asc';
-									updateSortQuery({ vdir: volumeDirection });
+									updateSortQuery({ vdir: volumeDirection === 'asc' ? 'desc' : 'asc' });
 								}}
 							>
 								{#if volumeDirection === 'asc'}
@@ -1933,8 +1927,12 @@
 								</div>
 								<div class="flex flex-wrap items-center justify-end gap-1.5">
 									<select
-										bind:value={chapterSort}
-										onchange={() => updateSortQuery({ csort: chapterSort, cpage: null })}
+										value={chapterSort}
+										onchange={(event) =>
+											updateSortQuery({
+												csort: (event.currentTarget as HTMLSelectElement).value,
+												cpage: null
+											})}
 										aria-label={adminStrings.contentSortChaptersAria}
 										class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
 									>
@@ -1952,8 +1950,10 @@
 											? adminStrings.contentChaptersAsc
 											: adminStrings.contentChaptersDesc}
 										onclick={() => {
-											chapterDirection = chapterDirection === 'asc' ? 'desc' : 'asc';
-											updateSortQuery({ cdir: chapterDirection, cpage: null });
+											updateSortQuery({
+												cdir: chapterDirection === 'asc' ? 'desc' : 'asc',
+												cpage: null
+											});
 										}}
 									>
 										{#if chapterDirection === 'asc'}

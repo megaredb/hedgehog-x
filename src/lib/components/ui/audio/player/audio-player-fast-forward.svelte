@@ -2,10 +2,9 @@
 	import { FastForward } from '@lucide/svelte';
 	import { audioStore } from '$lib/audio-store.svelte.js';
 	import { htmlAudio } from '$lib/html-audio.js';
-	import { cn } from '$lib/utils.js';
-	import * as Tooltip from '$lib/components/ui/tooltip';
-	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
+	import type { ButtonSize, ButtonVariant } from '$lib/components/ui/button';
 	import { strings } from '$lib/constants/strings';
+	import AudioPlayerButton from './audio-player-button.svelte';
 
 	interface Props {
 		class?: string;
@@ -15,7 +14,13 @@
 		[key: string]: unknown;
 	}
 
-	let { class: className = '', size = 'icon', variant = 'ghost', ...rest }: Props = $props();
+	let {
+		class: className = '',
+		size = 'icon',
+		variant = 'ghost',
+		onclick,
+		...rest
+	}: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 	const isDisabled = $derived.by(() => {
@@ -69,31 +74,23 @@
 	$effect(() => () => endHold());
 </script>
 
-<Tooltip.Root>
-	<Tooltip.Trigger>
-		{#snippet child({ props })}
-			<Button
-				class={cn(className)}
-				data-slot="audio-fast-forward-button"
-				aria-label={tooltipLabel}
-				disabled={isDisabled}
-				{size}
-				{variant}
-				{...rest}
-				{...props}
-				onclick={(e) => {
-					(props as { onclick?: (e: MouseEvent) => void }).onclick?.(e);
-					handleClick();
-				}}
-				onpointerdown={startHold}
-				onpointerup={endHold}
-				onpointercancel={endHold}
-				onpointerleave={endHold}
-				oncontextmenu={(e) => e.preventDefault()}
-			>
-				<FastForward fill="currentColor" />
-			</Button>
-		{/snippet}
-	</Tooltip.Trigger>
-	<Tooltip.Content sideOffset={4}>{tooltipLabel}</Tooltip.Content>
-</Tooltip.Root>
+<AudioPlayerButton
+	class={className}
+	dataSlot="audio-fast-forward-button"
+	label={tooltipLabel}
+	disabled={isDisabled}
+	{size}
+	{variant}
+	{...rest}
+	onclick={(e) => {
+		onclick?.(e);
+		handleClick();
+	}}
+	onpointerdown={startHold}
+	onpointerup={endHold}
+	onpointercancel={endHold}
+	onpointerleave={endHold}
+	oncontextmenu={(e: MouseEvent) => e.preventDefault()}
+>
+	<FastForward fill="currentColor" />
+</AudioPlayerButton>

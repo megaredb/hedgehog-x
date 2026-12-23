@@ -157,5 +157,34 @@ export default defineConfig(
 				}
 			]
 		}
+	},
+	{
+		// FSD-06: server modules must never import UI components at runtime. DTOs
+		// live in $lib/types and pure helpers in $lib/shared; type-only imports are
+		// still allowed so server code may name a shared DTO, never pull Svelte in.
+		files: ['src/lib/server/**/*.ts', 'src/**/*.server.ts', 'src/**/+server.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/components', '$lib/components/**', '**/components/**'],
+							allowTypeImports: true,
+							message:
+								'FSD-06: server code must not import UI components at runtime; move the DTO to $lib/types or the helper to $lib/shared.'
+						}
+					]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: 'ImportExpression[source.value=/(^|\\/)components\\//]',
+					message:
+						'FSD-06: server code must not dynamically import UI components; move shared logic to $lib/shared.'
+				}
+			]
+		}
 	}
 );

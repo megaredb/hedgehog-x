@@ -9,7 +9,7 @@
 	import BroadcastStickerMedia from '$lib/components/broadcasts/BroadcastStickerMedia.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
 	import TelegramStickerImportDialog from '$lib/components/admin/broadcasts/TelegramStickerImportDialog.svelte';
-	import type { MediaLibraryFile } from '$lib/server/storage/r2';
+	import type { MediaLibraryFile } from '$lib/types/media-library';
 	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/broadcasts/chat-assets';
 	import { Clapperboard, Plus, Star, Sticker, Trash2, UploadCloud } from '@lucide/svelte';
 	import type { PageData } from './$types';

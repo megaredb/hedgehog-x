@@ -16,6 +16,7 @@
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
+	import { PaginationBar } from '$lib/components/ui/pagination';
 	import { autosave, autosaveEnhance, dirtyForm, type AutosaveStatus } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
 	import { getBroadcastItemsView, normalizeBroadcastSearch } from '$lib/broadcasts/list';
@@ -45,6 +46,7 @@
 		Play,
 		Plus,
 		Radio,
+		RefreshCw,
 		Search,
 		Send,
 		Square,
@@ -99,6 +101,7 @@
 		const url = new URL(page.url);
 		if (value === 'all') url.searchParams.delete('filter');
 		else url.searchParams.set('filter', value);
+		url.searchParams.delete('page');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
 			noScroll: true,
@@ -111,6 +114,7 @@
 		const url = new URL(page.url);
 		if (q) url.searchParams.set('q', q);
 		else url.searchParams.delete('q');
+		url.searchParams.delete('page');
 		url.searchParams.delete('created');
 		url.searchParams.delete('updated');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
@@ -125,6 +129,17 @@
 		const form = event.currentTarget as HTMLFormElement;
 		const value = new FormData(form).get('q');
 		setBroadcastSearch(typeof value === 'string' ? value : '');
+	}
+
+	function setBroadcastPage(nextPage: number) {
+		const url = new URL(page.url);
+		if (nextPage <= 1) url.searchParams.delete('page');
+		else url.searchParams.set('page', String(nextPage));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
 	}
 
 	function clearBroadcastSearch() {
@@ -200,27 +215,21 @@
 			: `${m} ${adminStrings.analyticsChartMinUnit}`;
 	}
 
-	const liveCount = $derived(data.broadcasts.filter((row) => row.kind === 'live').length);
-	const scheduledCount = $derived(data.broadcasts.filter((row) => row.kind === 'scheduled').length);
-	const endedCount = $derived(
-		data.broadcasts.filter((row) => row.kind === 'ended' || row.kind === 'published').length
-	);
-	const totalViews = $derived(data.broadcasts.reduce((sum, row) => sum + row.views, 0));
-	const totalViewers = $derived(data.broadcasts.reduce((sum, row) => sum + row.uniqueViewers, 0));
-	const totalMessages = $derived(data.broadcasts.reduce((sum, row) => sum + row.messageCount, 0));
+	// Круговые счётчики считаются SQL по всему результату поиска, а не по текущей странице.
+	const liveCount = $derived(data.stats.live);
+	const scheduledCount = $derived(data.stats.scheduled);
+	const endedCount = $derived(data.stats.ended);
+	const totalViews = $derived(data.stats.views);
+	const totalViewers = $derived(data.stats.uniqueViewers);
+	const totalMessages = $derived(data.stats.messages);
 	const formError = $derived.by(() => {
 		const form = page.form;
 		if (!form || typeof form !== 'object' || !('error' in form)) return '';
 		const error = form.error;
 		return typeof error === 'string' ? error : '';
 	});
-	const filteredBroadcasts = $derived(
-		data.broadcasts.filter((row) => {
-			if (activeFilter === 'all') return true;
-			if (activeFilter === 'ended') return row.kind === 'ended' || row.kind === 'published';
-			return row.kind === activeFilter;
-		})
-	);
+	// Фильтр статуса применяется на сервере до пагинации; клиент показывает страницу как есть.
+	const filteredBroadcasts = $derived(data.broadcasts);
 
 	function viewerNames(row: PageData['broadcasts'][number]): string {
 		const names = row.viewers.map((viewer) => viewer.name);
@@ -239,7 +248,8 @@
 
 	function statusClass(kind: string): string {
 		if (kind === 'live') return 'border-red-500/30 bg-red-500/10 text-red-600';
-		if (kind === 'published') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600';
+		if (kind === 'published')
+			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 		if (kind === 'ended') return 'border-amber-500/30 bg-amber-500/10 text-amber-600';
 		return 'border-sky-500/30 bg-sky-500/10 text-sky-600';
 	}
@@ -257,86 +267,8 @@
 <svelte:head><title>{adminTitle(adminStrings.broadcastsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
-	<Card class="border-border/60">
-		<CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
-			<div>
-				<CardTitle class="flex items-center gap-2 text-base">
-					<Eye class="h-4 w-4 text-primary" />
-					{adminStrings.broadcastsAccessTitle}
-				</CardTitle>
-				<CardDescription>
-					{adminStrings.broadcastsAccessDesc}
-				</CardDescription>
-			</div>
-			<AutosaveStatusPill status={accessStatus} />
-		</CardHeader>
-		<CardContent>
-			<form
-				method="POST"
-				action="?/saveAccess"
-				use:enhance={autosaveEnhance()}
-				use:autosave={{
-					delay: 600,
-					onStatusChange: (status) => {
-						accessStatus = status;
-					}
-				}}
-				class="space-y-4"
-			>
-				<input type="hidden" name="broadcastViewAll" value={broadcastViewAll ? 'true' : 'false'} />
-				<input
-					type="hidden"
-					name="broadcastCreateAll"
-					value={broadcastCreateAll ? 'true' : 'false'}
-				/>
-				<input
-					type="hidden"
-					name="broadcastCoverUploads"
-					value={broadcastCoverUploads ? 'true' : 'false'}
-				/>
-				<label class="flex items-start justify-between gap-4">
-					<span>
-						<span class="block text-sm font-medium">{adminStrings.broadcastsViewAllLabel}</span>
-						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{adminStrings.broadcastsViewAllDesc}</span
-						>
-					</span>
-					<Switch
-						bind:checked={broadcastViewAll}
-						aria-label={adminStrings.broadcastsViewAllLabel}
-					/>
-				</label>
-				<label class="flex items-start justify-between gap-4">
-					<span>
-						<span class="block text-sm font-medium">{adminStrings.broadcastsCreateAllLabel}</span>
-						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{adminStrings.broadcastsCreateAllDesc}</span
-						>
-					</span>
-					<Switch
-						bind:checked={broadcastCreateAll}
-						aria-label={adminStrings.broadcastsCreateAllLabel}
-					/>
-				</label>
-				<label class="flex items-start justify-between gap-4">
-					<span>
-						<span class="block text-sm font-medium">{adminStrings.broadcastsCoverUploadsLabel}</span
-						>
-						<span class="mt-0.5 block text-xs text-muted-foreground"
-							>{adminStrings.broadcastsCoverUploadsDesc}</span
-						>
-					</span>
-					<Switch
-						bind:checked={broadcastCoverUploads}
-						aria-label={adminStrings.broadcastsCoverUploadsLabel}
-					/>
-				</label>
-			</form>
-		</CardContent>
-	</Card>
-
-	<header class="flex flex-wrap items-end justify-between gap-3">
-		<div>
+	<header class="flex flex-wrap items-end justify-between gap-3 xl:flex-nowrap">
+		<div class="min-w-0">
 			<div class="flex items-center gap-2">
 				<Radio class="h-5 w-5 text-primary" />
 				<h1 class="text-2xl font-bold tracking-tight">{adminStrings.broadcastsTitle}</h1>
@@ -346,13 +278,17 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
+			<form method="POST" action="?/syncBroadcasts" use:enhance>
+				<Button type="submit" size="sm" variant="outline" class="gap-1.5">
+					<RefreshCw class="h-4 w-4" /> Обновить статусы
+				</Button>
+			</form>
 			<Button size="sm" variant="outline" class="gap-1.5" href={resolve('/admin/broadcasts/assets')}
 				><ImageIcon class="h-4 w-4" /> Реакции, стикеры и GIF</Button
 			>
 			<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}
 				><Plus class="h-4 w-4" /> {adminStrings.broadcastsNewBtn}</Button
 			>
-			<Button variant="outline" href="/admin">{strings.common.back}</Button>
 		</div>
 	</header>
 
@@ -447,7 +383,7 @@
 		{/if}
 	</form>
 	<div class="flex flex-wrap items-center gap-2">
-		{#each [['all', adminStrings.broadcastsFilterAll, data.broadcasts.length], ['live', adminStrings.broadcastsFilterLive, liveCount], ['scheduled', adminStrings.broadcastsFilterScheduled, scheduledCount], ['ended', adminStrings.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
+		{#each [['all', adminStrings.broadcastsFilterAll, data.stats.total], ['live', adminStrings.broadcastsFilterLive, liveCount], ['scheduled', adminStrings.broadcastsFilterScheduled, scheduledCount], ['ended', adminStrings.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
 			<button
 				type="button"
 				class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition {activeFilter ===
@@ -857,8 +793,99 @@
 					</div>
 				</article>
 			{/each}
+			{#if data.pagination.total > data.pagination.pageSize}
+				<PaginationBar
+					totalItems={data.pagination.total}
+					currentPage={data.pagination.page}
+					pageSize={data.pagination.pageSize}
+					onPageChange={setBroadcastPage}
+				/>
+			{/if}
 		</CardContent>
 	</Card>
+
+	<details
+		id="broadcast-access"
+		class="group rounded-xl border border-border/60 bg-card text-sm shadow-xs ring-1 ring-foreground/10"
+	>
+		<summary
+			class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-3 select-none"
+		>
+			<span class="flex items-center gap-2 font-semibold">
+				<Eye class="h-4 w-4 text-primary" />
+				{adminStrings.broadcastsAccessTitle}
+			</span>
+			<span class="text-xs text-muted-foreground group-open:hidden">Показать настройки</span>
+			<span class="hidden text-xs text-muted-foreground group-open:inline">Свернуть</span>
+		</summary>
+		<div class="space-y-3 border-t border-border/50 px-4 py-4">
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<p class="text-xs text-muted-foreground">{adminStrings.broadcastsAccessDesc}</p>
+				<AutosaveStatusPill status={accessStatus} />
+			</div>
+			<form
+				method="POST"
+				action="?/saveAccess"
+				use:enhance={autosaveEnhance()}
+				use:autosave={{
+					delay: 600,
+					onStatusChange: (status) => {
+						accessStatus = status;
+					}
+				}}
+				class="space-y-4"
+			>
+				<input type="hidden" name="broadcastViewAll" value={broadcastViewAll ? 'true' : 'false'} />
+				<input
+					type="hidden"
+					name="broadcastCreateAll"
+					value={broadcastCreateAll ? 'true' : 'false'}
+				/>
+				<input
+					type="hidden"
+					name="broadcastCoverUploads"
+					value={broadcastCoverUploads ? 'true' : 'false'}
+				/>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">{adminStrings.broadcastsViewAllLabel}</span>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>{adminStrings.broadcastsViewAllDesc}</span
+						>
+					</span>
+					<Switch
+						bind:checked={broadcastViewAll}
+						aria-label={adminStrings.broadcastsViewAllLabel}
+					/>
+				</label>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">{adminStrings.broadcastsCreateAllLabel}</span>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>{adminStrings.broadcastsCreateAllDesc}</span
+						>
+					</span>
+					<Switch
+						bind:checked={broadcastCreateAll}
+						aria-label={adminStrings.broadcastsCreateAllLabel}
+					/>
+				</label>
+				<label class="flex items-start justify-between gap-4">
+					<span>
+						<span class="block text-sm font-medium">{adminStrings.broadcastsCoverUploadsLabel}</span
+						>
+						<span class="mt-0.5 block text-xs text-muted-foreground"
+							>{adminStrings.broadcastsCoverUploadsDesc}</span
+						>
+					</span>
+					<Switch
+						bind:checked={broadcastCoverUploads}
+						aria-label={adminStrings.broadcastsCoverUploadsLabel}
+					/>
+				</label>
+			</form>
+		</div>
+	</details>
 </div>
 
 <form bind:this={deleteFormEl} method="POST" action="?/deleteBroadcast" use:enhance class="hidden">

@@ -52,7 +52,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 			users: usersC?.count ?? 0,
 			subscribers
 		},
-		online: getPresenceSummary(),
+		online: await getPresenceSummary(),
 		recentBooks
 	};
 };
