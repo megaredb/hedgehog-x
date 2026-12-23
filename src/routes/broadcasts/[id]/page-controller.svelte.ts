@@ -70,6 +70,10 @@ import {
 	linkFromText
 } from '$lib/broadcasts/chat-view';
 import {
+	isBroadcastChatReadOnly,
+	isBroadcastChatWriteAction
+} from '$lib/broadcasts/chat-capabilities';
+import {
 	broadcastProgramTime,
 	normalizeBroadcastPlaybackRate,
 	resolveOfficialBroadcastPosition
@@ -2330,6 +2334,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function hostAction(action: string, extra: Record<string, unknown> = {}): Promise<boolean> {
 		if (!canManage) return false;
+		if (isBroadcastChatReadOnly(kind) && isBroadcastChatWriteAction(action)) return false;
 		try {
 			const res = await fetch('/api/broadcasts/' + broadcast.id + '/host', {
 				method: 'POST',
@@ -2402,7 +2407,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	function requestPurgeUser(userId: string, name: string) {
-		if (!canManage) return;
+		if (!canManage || isBroadcastChatReadOnly(kind)) return;
 		purgeTarget = { userId, name };
 	}
 
@@ -2507,6 +2512,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function deleteChatMessage(messageId: string) {
+		if (isBroadcastChatReadOnly(kind)) return;
 		const res = await fetch('/api/broadcasts/' + broadcast.id + '/messages/' + messageId, {
 			method: 'DELETE'
 		});
@@ -2518,6 +2524,7 @@ export function useBroadcastPage(getData: () => PageData) {
 
 	async function deleteChatMessages(ids: string[]): Promise<boolean> {
 		if (ids.length === 0) return true;
+		if (isBroadcastChatReadOnly(kind)) return false;
 		const results = await Promise.all(
 			ids.map(async (id) => {
 				try {
@@ -2539,6 +2546,7 @@ export function useBroadcastPage(getData: () => PageData) {
 	}
 
 	async function purgeUserMessages(userId: string): Promise<boolean> {
+		if (isBroadcastChatReadOnly(kind)) return false;
 		const ok = await hostAction('purgeUser', { targetUserId: userId });
 		if (ok) {
 			messages = messages.filter((message) => message.userId !== userId);

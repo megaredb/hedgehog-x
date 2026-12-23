@@ -20,12 +20,10 @@ import {
 	isMuteActive,
 	isProtectedFromMute,
 	slowModeRemainingSeconds,
-	type BroadcastChatMessage,
-	type BroadcastChatMuteEntry,
-	type BroadcastPinnedMessage,
-	type MuteDurationMinutes,
-	type MyBroadcastMute
-} from '$lib/broadcasts/domain';
+	type MuteDurationMinutes
+} from '$lib/chat/domain';
+import type { ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/chat/types';
+import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
 import { invalidateActiveBroadcastCache } from './broadcast-state';
 import { loadBroadcastGifMap, loadBroadcastStickerMap } from './broadcast-chat-assets';
 import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/broadcasts/chat-assets';
@@ -226,7 +224,7 @@ export async function getMyBroadcastMute(
 	userId: string,
 	endedAt: Date | null,
 	now = new Date()
-): Promise<MyBroadcastMute | null> {
+): Promise<MyChatMute | null> {
 	const [row] = await db
 		.select({
 			expiresAt: broadcastChatMutes.expiresAt,
@@ -248,7 +246,7 @@ export async function listActiveBroadcastMutes(
 	broadcastId: string,
 	endedAt: Date | null,
 	now = new Date()
-): Promise<BroadcastChatMuteEntry[]> {
+): Promise<ChatMuteEntry[]> {
 	const rows = await db
 		.select({
 			userId: broadcastChatMutes.userId,
@@ -341,7 +339,7 @@ export async function unmuteBroadcastUser(
 export async function loadPinnedBroadcastMessage(
 	broadcastId: string,
 	pinnedMessageId: string | null | undefined
-): Promise<BroadcastPinnedMessage | null> {
+): Promise<ChatPinnedMessage | null> {
 	if (!pinnedMessageId) return null;
 	const [row] = await db
 		.select({
@@ -378,7 +376,7 @@ export async function loadPinnedBroadcastMessageAtProgramTime(
 	startedAt: Date | string | null | undefined,
 	currentPinnedMessageId: string | null | undefined,
 	programTimeSeconds: number
-): Promise<BroadcastPinnedMessage | null> {
+): Promise<ChatPinnedMessage | null> {
 	const events = await db
 		.select({
 			id: broadcastPinEvents.id,
@@ -666,7 +664,7 @@ export async function chatRateLimitMessage(
 export type AddMessageResult =
 	| { message: ChatMessage; error: null }
 	| { message: null; error: 'rate_limited' | 'reply_not_found' }
-	| { message: null; error: 'muted'; mute: MyBroadcastMute }
+	| { message: null; error: 'muted'; mute: MyChatMute }
 	| { message: null; error: 'slow_mode'; retryAfterSeconds: number };
 
 export async function addMessage(

@@ -3,7 +3,9 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import {
 	books,
+	broadcastGifs,
 	broadcasts,
+	broadcastStickers,
 	chapterAudioVersions,
 	chapters,
 	illustrations,
@@ -21,6 +23,7 @@ import {
 	listObjectsByPrefix,
 	type ListedStorageObject
 } from './r2';
+import { appendChatMediaReferenceUrls } from './chat-media-references';
 
 export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -171,7 +174,9 @@ async function isStorageKeyReferenced(
 		avatarRows,
 		notificationRows,
 		sitePageRows,
-		siteSettingRows
+		siteSettingRows,
+		stickerRows,
+		gifRows
 	] = await Promise.all([
 		db
 			.select({
@@ -234,7 +239,17 @@ async function isStorageKeyReferenced(
 			.where(matchesKey(notifications.imageUrl))
 			.limit(LIMIT),
 		db.select({ data: sitePages.data }).from(sitePages).limit(20),
-		db.select({ value: siteSettings.value }).from(siteSettings).limit(50)
+		db.select({ value: siteSettings.value }).from(siteSettings).limit(50),
+		db
+			.select({ mediaUrl: broadcastStickers.mediaUrl })
+			.from(broadcastStickers)
+			.where(matchesKey(broadcastStickers.mediaUrl))
+			.limit(LIMIT),
+		db
+			.select({ mediaUrl: broadcastGifs.mediaUrl })
+			.from(broadcastGifs)
+			.where(matchesKey(broadcastGifs.mediaUrl))
+			.limit(LIMIT)
 	]);
 
 	if (
@@ -245,7 +260,9 @@ async function isStorageKeyReferenced(
 		illustrationRows.length >= LIMIT ||
 		broadcastRows.length >= LIMIT ||
 		avatarRows.length >= LIMIT ||
-		notificationRows.length >= LIMIT
+		notificationRows.length >= LIMIT ||
+		stickerRows.length >= LIMIT ||
+		gifRows.length >= LIMIT
 	) {
 		return true;
 	}
@@ -265,6 +282,7 @@ async function isStorageKeyReferenced(
 	for (const row of notificationRows) if (row.imageUrl) values.add(row.imageUrl);
 	for (const row of sitePageRows) extractStringValues(row.data, values);
 	for (const row of siteSettingRows) extractStringValues(row.value, values);
+	appendChatMediaReferenceUrls(values, stickerRows, gifRows);
 
 	return hasMatchingNormalizedKey(values, key, allowedOrigins);
 }
@@ -362,7 +380,9 @@ export async function collectReferencedStorageKeys(): Promise<{
 		illustrationRows,
 		notificationRows,
 		sitePageRows,
-		siteSettingRows
+		siteSettingRows,
+		stickerRows,
+		gifRows
 	] = await Promise.all([
 		getAllowedMediaOrigins(),
 		db.select({ url: user.customAvatar }).from(user).where(isNotNull(user.customAvatar)),
@@ -389,7 +409,15 @@ export async function collectReferencedStorageKeys(): Promise<{
 			.from(notifications)
 			.where(isNotNull(notifications.imageUrl)),
 		db.select({ data: sitePages.data }).from(sitePages).limit(50),
-		db.select({ value: siteSettings.value }).from(siteSettings).limit(100)
+		db.select({ value: siteSettings.value }).from(siteSettings).limit(100),
+		db
+			.select({ mediaUrl: broadcastStickers.mediaUrl })
+			.from(broadcastStickers)
+			.where(isNotNull(broadcastStickers.mediaUrl)),
+		db
+			.select({ mediaUrl: broadcastGifs.mediaUrl })
+			.from(broadcastGifs)
+			.where(isNotNull(broadcastGifs.mediaUrl))
 	]);
 
 	const referencedUrls = new Set<string>();
@@ -412,6 +440,7 @@ export async function collectReferencedStorageKeys(): Promise<{
 	}
 	for (const row of sitePageRows) extractStringValues(row.data, referencedUrls);
 	for (const row of siteSettingRows) extractStringValues(row.value, referencedUrls);
+	appendChatMediaReferenceUrls(referencedUrls, stickerRows, gifRows);
 
 	const referencedKeys = new Set<string>();
 	for (const url of referencedUrls) {

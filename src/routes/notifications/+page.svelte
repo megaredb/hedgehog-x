@@ -25,6 +25,7 @@
 	} from '@lucide/svelte';
 	import type { UserNotification } from '$lib/server/notifications';
 	import { notificationKindLabel, type NotificationCategory } from '$lib/notifications/kinds';
+	import type { NotificationReadRequest } from '$lib/notifications/read-request';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -71,11 +72,14 @@
 		data.notificationsPage.items.length > 0 &&
 			data.notificationsPage.items.every((item) => selectedIds.includes(item.id))
 	);
-	const markTargetLabel = $derived(
-		selectedIds.length > 0
-			? strings.notifications.markSelectedRead
-			: strings.notifications.markAllRead
-	);
+	$effect(() => {
+		const visibleIds = new Set(data.notificationsPage.items.map((item) => item.id));
+		if (selectedIds.some((id) => !visibleIds.has(id))) {
+			selectedIds = selectedIds.filter((id) => visibleIds.has(id));
+		}
+	});
+
+	const markTargetLabel = $derived(strings.notifications.markSelectedRead);
 
 	function formatNotificationDate(value: string): string {
 		const date = new Date(value);
@@ -118,17 +122,17 @@
 		selectedIds = checked ? data.notificationsPage.items.map((item) => item.id) : [];
 	}
 
-	async function markAsRead(ids?: string[]) {
+	async function markAsRead(selection: NotificationReadRequest) {
 		if (marking) return;
-		const hasIds = Boolean(ids && ids.length > 0);
-		if (!hasIds && data.notificationsPage.unreadCount === 0) return;
+		if ('ids' in selection ? selection.ids.length === 0 : data.notificationsPage.unreadCount === 0)
+			return;
 		marking = true;
 		actionError = '';
 		try {
 			const res = await fetch('/api/notifications/read', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(hasIds ? { ids } : {})
+				body: JSON.stringify(selection)
 			});
 			if (!res.ok) throw new Error('read');
 			const payload = (await res.json()) as { unreadCount?: number };
@@ -304,8 +308,10 @@
 				class="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 disabled:opacity-40"
 				aria-label={markTargetLabel}
 				title={markTargetLabel}
-				onclick={() => void markAsRead(selectedIds.length > 0 ? selectedIds : undefined)}
-				disabled={marking || (selectedIds.length === 0 && data.notificationsPage.unreadCount === 0)}
+				onclick={() => {
+					if (selectedIds.length > 0) void markAsRead({ ids: selectedIds });
+				}}
+				disabled={marking || selectedIds.length === 0}
 			>
 				{#if marking}
 					<LoaderCircle class="h-4 w-4 animate-spin" />
@@ -339,7 +345,7 @@
 						class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted disabled:opacity-40"
 						onclick={() => {
 							closeActionsMenu();
-							void markAsRead();
+							void markAsRead({ all: true });
 						}}
 						disabled={marking || data.notificationsPage.unreadCount === 0}
 					>

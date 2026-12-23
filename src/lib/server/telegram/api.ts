@@ -2,6 +2,10 @@ import { env } from '$env/dynamic/private';
 import http from 'node:http';
 import https from 'node:https';
 import { createLogger } from '$lib/logger';
+import type {
+	TelegramStickerMeta,
+	TelegramStickerSetMeta
+} from '$lib/broadcasts/telegram-stickers';
 
 const log = createLogger('TelegramApi');
 const API_BASE = (env.TELEGRAM_API_BASE_URL?.trim() || 'https://api.telegram.org').replace(
@@ -217,6 +221,14 @@ export interface TelegramPhotoSize {
 	file_size?: number;
 }
 
+export interface TelegramMessage {
+	message_id: number;
+	date?: number;
+	text?: string;
+	caption?: string;
+	photo?: TelegramPhotoSize[];
+}
+
 /** Upload a real photo file (multipart/form-data) once; Telegram returns reusable file_id values. */
 export async function telegramUploadPhoto(params: {
 	chatId: string;
@@ -226,7 +238,7 @@ export async function telegramUploadPhoto(params: {
 	parseMode?: 'HTML';
 	disableNotification?: boolean;
 	replyMarkup?: unknown;
-}): Promise<TelegramPhotoSize[]> {
+}): Promise<TelegramMessage | null> {
 	if (!TOKEN) throw new TelegramApiError(0, 'TELEGRAM_BOT_TOKEN не настроен');
 	const form = new FormData();
 	form.set('chat_id', params.chatId);
@@ -247,9 +259,9 @@ export async function telegramUploadPhoto(params: {
 			signal: controller.signal
 		});
 		const raw = await response.text();
-		let data: TelegramResponse<{ photo?: TelegramPhotoSize[] }> | null;
+		let data: TelegramResponse<TelegramMessage> | null;
 		try {
-			data = JSON.parse(raw) as TelegramResponse<{ photo?: TelegramPhotoSize[] }>;
+			data = JSON.parse(raw) as TelegramResponse<TelegramMessage>;
 		} catch {
 			data = null;
 		}
@@ -261,10 +273,143 @@ export async function telegramUploadPhoto(params: {
 				data?.parameters?.migrate_to_chat_id ?? null
 			);
 		}
-		return data.result?.photo ?? [];
+		return data.result ?? null;
 	} catch (error) {
 		if (error instanceof TelegramApiError) throw error;
 		const message = error instanceof Error ? error.message : 'network error';
+		throw new TelegramApiError(0, `Telegram недоступен: ${message}`);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+/** Best-effort delete of a message previously sent by the bot. */
+export function deleteTelegramMessage(chatId: string, messageId: number): Promise<boolean> {
+	return telegramCall<boolean>('deleteMessage', {
+		chat_id: chatId,
+		message_id: messageId
+	});
+}
+
+export interface TelegramSticker extends TelegramStickerMeta {
+	thumbnail?: TelegramPhotoSize;
+	set_name?: string;
+	premium_animation?: TelegramFile;
+	mask_position?: unknown;
+	custom_emoji_id?: string;
+	needs_repainting?: boolean;
+}
+
+export interface TelegramStickerSet extends TelegramStickerSetMeta {
+	stickers: TelegramSticker[];
+	thumbnail?: TelegramPhotoSize;
+}
+
+export interface TelegramFile {
+	file_id: string;
+	file_unique_id?: string;
+	file_size?: number;
+	file_path?: string;
+}
+
+export function getStickerSet(name: string): Promise<TelegramStickerSet> {
+	return telegramCall<TelegramStickerSet>('getStickerSet', { name });
+}
+
+export function getFile(fileId: string): Promise<TelegramFile> {
+	return telegramCall<TelegramFile>('getFile', { file_id: fileId });
+}
+
+function parseTelegramFilePath(filePath: string): string[] | null {
+	if (!filePath || filePath.startsWith('/') || filePath.includes('\\') || filePath.includes('\0')) {
+		return null;
+	}
+	const parts = filePath.split('/');
+	if (
+		parts.some((part) => !part || part === '.' || part === '..' || !/^[A-Za-z0-9._-]+$/.test(part))
+	) {
+		return null;
+	}
+	return parts;
+}
+
+/** Download a getFile result server-side; never expose the tokenised URL. */
+export async function downloadTelegramFile(filePath: string, maxBytes: number): Promise<Buffer> {
+	if (!TOKEN) throw new TelegramApiError(0, 'TELEGRAM_BOT_TOKEN не настроен');
+	const parts = parseTelegramFilePath(filePath);
+	if (!parts || !Number.isFinite(maxBytes) || maxBytes <= 0) {
+		throw new TelegramApiError(0, 'Telegram вернул некорректный путь к файлу');
+	}
+
+	let endpoint: URL;
+	try {
+		endpoint = new URL(
+			`${API_BASE}/file/bot${TOKEN}/${parts.map((part) => encodeURIComponent(part)).join('/')}`
+		);
+	} catch {
+		throw new TelegramApiError(0, 'Некорректная конфигурация Telegram API');
+	}
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+	try {
+		const response = await fetch(endpoint, { method: 'GET', signal: controller.signal });
+		if (!response.ok) {
+			let data: TelegramResponse<unknown> | null = null;
+			try {
+				data = JSON.parse(await response.text()) as TelegramResponse<unknown>;
+			} catch {
+				data = null;
+			}
+			throw new TelegramApiError(
+				data?.error_code ?? response.status,
+				data?.description || `HTTP ${response.status}`,
+				data?.parameters?.retry_after ?? null,
+				data?.parameters?.migrate_to_chat_id ?? null
+			);
+		}
+		const contentLength = Number(response.headers.get('content-length') ?? '');
+		if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+			await response.body?.cancel();
+			throw new TelegramApiError(0, 'Файл стикера превышает допустимый размер.');
+		}
+		if (!response.body) {
+			const data = new Uint8Array(await response.arrayBuffer());
+			if (data.byteLength > maxBytes) {
+				throw new TelegramApiError(0, 'Файл стикера превышает допустимый размер.');
+			}
+			return Buffer.from(data);
+		}
+
+		const reader = response.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		try {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (!value) continue;
+				total += value.byteLength;
+				if (total > maxBytes) {
+					await reader.cancel().catch(() => undefined);
+					throw new TelegramApiError(0, 'Файл стикера превышает допустимый размер.');
+				}
+				chunks.push(value);
+			}
+		} finally {
+			reader.releaseLock();
+		}
+		return Buffer.concat(
+			chunks.map((chunk) => Buffer.from(chunk)),
+			total
+		);
+	} catch (error) {
+		if (error instanceof TelegramApiError) throw error;
+		const message =
+			error instanceof Error && error.name === 'AbortError'
+				? 'timeout'
+				: error instanceof Error
+					? error.message
+					: 'network error';
 		throw new TelegramApiError(0, `Telegram недоступен: ${message}`);
 	} finally {
 		clearTimeout(timer);

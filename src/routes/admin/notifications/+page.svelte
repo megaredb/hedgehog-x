@@ -509,9 +509,8 @@
 			<div>
 				<h2 class="text-lg font-semibold">Кнопки Telegram</h2>
 				<p class="text-xs text-muted-foreground">
-					Подписи и переключатели inline-кнопок в уведомлениях бота. «Открыть уведомление» всегда
-					ведёт на /notifications; «Слушать» появляются только у уведомления о новой главе. Ссылки
-					строятся из APP_HOST / APP_HOST_RU окружения.
+					Подписи и видимость inline-кнопок в Telegram-уведомлениях. Изменения применяются к новым
+					отправкам; уже поставленные в очередь сообщения сохраняют свой снимок кнопок.
 				</p>
 			</div>
 			<Card>
@@ -529,142 +528,160 @@
 								}
 							};
 						}}
-						class="space-y-5"
+						class="space-y-4"
 					>
-						<fieldset>
-							<legend class="text-sm font-semibold">
-								«Открыть уведомление» — всегда ведёт на /notifications
-							</legend>
-							<div class="mt-2 grid gap-2 sm:grid-cols-2">
-								<label
-									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+						<div
+							class="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+						>
+							<span>
+								Основное зеркало:
+								<span class="font-medium break-all text-foreground"
+									>{data.telegramButtonOrigins.primary ?? 'не задано'}</span
 								>
-									<input
-										type="checkbox"
-										name="primaryOpenEnabled"
-										class="mt-1"
-										checked={data.telegramButtons.primaryOpenEnabled}
-									/>
-									<span
-										><span class="block text-sm font-medium">Основное зеркало</span><span
-											class="mt-0.5 block text-xs text-muted-foreground"
-											>{data.telegramButtonOrigins.primary ?? 'Не задано в окружении'}</span
-										></span
-									>
-								</label>
-								<label
-									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+							</span>
+							<span>
+								RU-зеркало:
+								<span class="font-medium break-all text-foreground"
+									>{data.telegramButtonOrigins.ru ?? 'не задано'}</span
 								>
-									<input
-										type="checkbox"
-										name="ruOpenEnabled"
-										class="mt-1"
-										checked={data.telegramButtons.ruOpenEnabled}
-									/>
-									<span
-										><span class="block text-sm font-medium">RU-зеркало</span><span
-											class="mt-0.5 block text-xs text-muted-foreground"
-											>{data.telegramButtonOrigins.ru ?? 'Не задано в окружении'}</span
-										></span
-									>
-								</label>
-							</div>
-						</fieldset>
-						<fieldset>
-							<legend class="text-sm font-semibold"
-								>«Слушать» — только у уведомления о новой главе</legend
-							>
-							<div class="mt-2 grid gap-2 sm:grid-cols-2">
-								<label
-									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+							</span>
+							{#if !data.telegramButtonOrigins.primary || !data.telegramButtonOrigins.ru}
+								<span class="text-amber-600 dark:text-amber-400"
+									>Без адреса зеркала его кнопка не отправляется.</span
 								>
-									<input
-										type="checkbox"
-										name="primaryListenEnabled"
-										class="mt-1"
-										checked={data.telegramButtons.primaryListenEnabled}
-									/>
-									<span
-										><span class="block text-sm font-medium">Основное зеркало</span><span
-											class="mt-0.5 block text-xs text-muted-foreground"
-											>{data.telegramButtonOrigins.primary ?? 'Не задано в окружении'}</span
-										></span
-									>
-								</label>
-								<label
-									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
-								>
-									<input
-										type="checkbox"
-										name="ruListenEnabled"
-										class="mt-1"
-										checked={data.telegramButtons.ruListenEnabled}
-									/>
-									<span
-										><span class="block text-sm font-medium">RU-зеркало</span><span
-											class="mt-0.5 block text-xs text-muted-foreground"
-											>{data.telegramButtonOrigins.ru ?? 'Не задано в окружении'}</span
-										></span
-									>
-								</label>
-							</div>
-						</fieldset>
-						<div class="grid gap-3 sm:grid-cols-2">
-							<div>
-								<Label for="telegram-button-primary-open" class="text-xs"
-									>Подпись «Открыть уведомление» — основное</Label
-								>
-								<Input
-									id="telegram-button-primary-open"
-									name="primaryOpenText"
-									value={data.telegramButtons.primaryOpenText}
-									maxlength={64}
-									required
-								/>
-							</div>
-							<div>
-								<Label for="telegram-button-ru-open" class="text-xs">
-									Подпись «Открыть уведомление» — RU
-								</Label>
-								<Input
-									id="telegram-button-ru-open"
-									name="ruOpenText"
-									value={data.telegramButtons.ruOpenText}
-									maxlength={64}
-									required
-								/>
-							</div>
-							<div>
-								<Label for="telegram-button-primary-listen" class="text-xs"
-									>Подпись «Слушать» — основное</Label
-								>
-								<Input
-									id="telegram-button-primary-listen"
-									name="primaryListenText"
-									value={data.telegramButtons.primaryListenText}
-									maxlength={64}
-									required
-								/>
-							</div>
-							<div>
-								<Label for="telegram-button-ru-listen" class="text-xs">
-									Подпись «Слушать» — RU
-								</Label>
-								<Input
-									id="telegram-button-ru-listen"
-									name="ruListenText"
-									value={data.telegramButtons.ruListenText}
-									maxlength={64}
-									required
-								/>
-							</div>
+							{/if}
 						</div>
-						<p class="text-xs text-muted-foreground">
-							До 64 символов на подпись. Каждую из четырёх кнопок можно включить или выключить
-							отдельно. Изменения применяются к новым отправкам; уже созданные элементы очереди
-							сохраняют свой снимок кнопок.
-						</p>
-						<div class="flex justify-end">
+
+						<div class="grid gap-3 lg:grid-cols-2">
+							<fieldset class="min-w-0 rounded-xl border border-border/60 p-3">
+								<legend class="px-1 text-sm font-semibold">Открыть уведомление</legend>
+								<p class="text-xs text-muted-foreground">Всегда ведёт на /notifications.</p>
+								<div class="mt-3 space-y-2">
+									<div class="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-end">
+										<label
+											class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5"
+										>
+											<input
+												type="checkbox"
+												name="primaryOpenEnabled"
+												class="h-4 w-4 accent-primary"
+												checked={data.telegramButtons.primaryOpenEnabled}
+												aria-label="Показывать кнопку «Открыть уведомление» — основное зеркало"
+											/>
+											<span class="text-xs font-medium">Основное зеркало</span>
+										</label>
+										<div>
+											<Label
+												for="telegram-button-primary-open"
+												class="text-[11px] text-muted-foreground">Подпись кнопки</Label
+											>
+											<Input
+												id="telegram-button-primary-open"
+												name="primaryOpenText"
+												value={data.telegramButtons.primaryOpenText}
+												maxlength={64}
+												required
+												aria-label="Подпись кнопки «Открыть уведомление» — основное зеркало"
+											/>
+										</div>
+									</div>
+									<div class="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-end">
+										<label
+											class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5"
+										>
+											<input
+												type="checkbox"
+												name="ruOpenEnabled"
+												class="h-4 w-4 accent-primary"
+												checked={data.telegramButtons.ruOpenEnabled}
+												aria-label="Показывать кнопку «Открыть уведомление» — RU-зеркало"
+											/>
+											<span class="text-xs font-medium">RU-зеркало</span>
+										</label>
+										<div>
+											<Label for="telegram-button-ru-open" class="text-[11px] text-muted-foreground"
+												>Подпись кнопки</Label
+											>
+											<Input
+												id="telegram-button-ru-open"
+												name="ruOpenText"
+												value={data.telegramButtons.ruOpenText}
+												maxlength={64}
+												required
+												aria-label="Подпись кнопки «Открыть уведомление» — RU-зеркало"
+											/>
+										</div>
+									</div>
+								</div>
+							</fieldset>
+							<fieldset class="min-w-0 rounded-xl border border-border/60 p-3">
+								<legend class="px-1 text-sm font-semibold">Слушать</legend>
+								<p class="text-xs text-muted-foreground">Только у уведомления о новой главе.</p>
+								<div class="mt-3 space-y-2">
+									<div class="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-end">
+										<label
+											class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5"
+										>
+											<input
+												type="checkbox"
+												name="primaryListenEnabled"
+												class="h-4 w-4 accent-primary"
+												checked={data.telegramButtons.primaryListenEnabled}
+												aria-label="Показывать кнопку «Слушать» — основное зеркало"
+											/>
+											<span class="text-xs font-medium">Основное зеркало</span>
+										</label>
+										<div>
+											<Label
+												for="telegram-button-primary-listen"
+												class="text-[11px] text-muted-foreground">Подпись кнопки</Label
+											>
+											<Input
+												id="telegram-button-primary-listen"
+												name="primaryListenText"
+												value={data.telegramButtons.primaryListenText}
+												maxlength={64}
+												required
+												aria-label="Подпись кнопки «Слушать» — основное зеркало"
+											/>
+										</div>
+									</div>
+									<div class="grid gap-2 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)] sm:items-end">
+										<label
+											class="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2.5"
+										>
+											<input
+												type="checkbox"
+												name="ruListenEnabled"
+												class="h-4 w-4 accent-primary"
+												checked={data.telegramButtons.ruListenEnabled}
+												aria-label="Показывать кнопку «Слушать» — RU-зеркало"
+											/>
+											<span class="text-xs font-medium">RU-зеркало</span>
+										</label>
+										<div>
+											<Label
+												for="telegram-button-ru-listen"
+												class="text-[11px] text-muted-foreground">Подпись кнопки</Label
+											>
+											<Input
+												id="telegram-button-ru-listen"
+												name="ruListenText"
+												value={data.telegramButtons.ruListenText}
+												maxlength={64}
+												required
+												aria-label="Подпись кнопки «Слушать» — RU-зеркало"
+											/>
+										</div>
+									</div>
+								</div>
+							</fieldset>
+						</div>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<p class="max-w-xl text-xs text-muted-foreground">
+								До 64 символов на подпись. Каждая из четырёх кнопок включается отдельно; подпись
+								выключенной кнопки всё равно должна быть заполнена.
+							</p>
 							<Button type="submit" disabled={savingTelegramButtons}>
 								{savingTelegramButtons ? 'Сохраняем…' : 'Сохранить настройки кнопок'}
 							</Button>
@@ -679,7 +696,9 @@
 				<div>
 					<h2 class="text-lg font-semibold">Последние рассылки</h2>
 					<p class="text-xs text-muted-foreground">
-						Сгруппировано по запускам: одна рассылка — одна строка, даже если получателей много.
+						Сгруппировано по запускам: одна рассылка — одна строка, даже если получателей много. При
+						удалении уведомления удаляются сразу, а сообщения Telegram — best-effort, если для них
+						сохранён message_id.
 					</p>
 				</div>
 				{#if campaignFiltersActive}
@@ -791,7 +810,7 @@
 										variant="ghost"
 										class="text-muted-foreground hover:text-destructive"
 										aria-label="Удалить рассылку"
-										title="Удалить рассылку"
+										title="Удалить рассылку и попытаться удалить её сообщения Telegram"
 									>
 										<Trash2 class="h-4 w-4" />
 									</Button>

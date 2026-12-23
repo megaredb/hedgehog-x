@@ -540,6 +540,20 @@
       "when": 1798013801635,
       "tag": "0076_clear_boom_boom",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798026739540,
+      "tag": "0077_telegram_message_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798026915724,
+      "tag": "0078_telegram_sticker_import",
+      "breakpoints": true
     }
   ]
 }

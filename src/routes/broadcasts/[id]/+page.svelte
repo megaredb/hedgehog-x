@@ -9,6 +9,7 @@
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import { X } from '@lucide/svelte';
 	import BroadcastChatList from '$lib/components/broadcasts/BroadcastChatList.svelte';
+	import { broadcastChatCapabilities } from '$lib/broadcasts/chat-capabilities';
 	import BroadcastDonationMethods from '$lib/components/broadcasts/BroadcastDonationMethods.svelte';
 	import BroadcastIllustrationPicker from '$lib/components/broadcasts/BroadcastIllustrationPicker.svelte';
 	import BroadcastMomentPicker from '$lib/components/broadcasts/BroadcastMomentPicker.svelte';
@@ -104,6 +105,10 @@
 	const lightboxMedia = $derived(vm.lightboxMedia);
 	const pinnedMessage = $derived(vm.pinnedMessage);
 	const myMute = $derived(vm.myMute);
+	const chatCapabilities = $derived(
+		broadcastChatCapabilities({ kind, chatOpen, muted: Boolean(myMute), canManage })
+	);
+	const canModerateChat = $derived(chatCapabilities.canModerate);
 	const mutedUsers = $derived(vm.mutedUsers);
 	const slowModeWaitSeconds = $derived(vm.slowModeWaitSeconds);
 	const newestMessages = $derived(vm.newestMessages);
@@ -432,6 +437,7 @@
 					viewersCount={data.viewersCount}
 					{participants}
 					{canManage}
+					{canModerateChat}
 					{currentUserId}
 					hostUserId={broadcast.hostUserId}
 					chatEnabled={broadcast.chatEnabled}
@@ -563,7 +569,7 @@
 						startedAt={broadcast.startedAt}
 						replaySegments={vm.replaySegments}
 						{highlightedMessageId}
-						{canManage}
+						{canModerateChat}
 						canSaveClips={data.subscribed || data.isAdmin}
 						{clipSaveStatus}
 						{hasMoreMessages}

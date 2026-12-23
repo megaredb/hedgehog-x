@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { ChevronDown, Copy, Pin, PinOff, Trash2, X } from '@lucide/svelte';
+	import { ChevronDown, Copy, Trash2, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
+	import ChatPinnedBanner from '$lib/components/chat/ChatPinnedBanner.svelte';
+	import { isBroadcastChatReadOnly } from '$lib/broadcasts/chat-capabilities';
 	import type {
 		BroadcastChatRowMessage,
 		ChatMessageTimingSegment
@@ -36,7 +38,7 @@
 		startedAt?: Date | string | null;
 		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
-		canManage: boolean;
+		canModerateChat: boolean;
 		canSaveClips: boolean;
 		clipSaveStatus: Record<string, string>;
 		hasMoreMessages: boolean;
@@ -82,7 +84,7 @@
 		startedAt = null,
 		replaySegments = null,
 		highlightedMessageId,
-		canManage,
+		canModerateChat,
 		canSaveClips,
 		clipSaveStatus,
 		hasMoreMessages,
@@ -111,6 +113,13 @@
 	let deletingSelection = $state(false);
 	let awayFromBottom = $state(false);
 	let seenMentionIds = $state<string[]>([]);
+	const readOnly = $derived(isBroadcastChatReadOnly(kind));
+
+	$effect(() => {
+		if (!readOnly) return;
+		if (selectionMode) selectionMode = false;
+		if (selectedMessageIds.length > 0) selectedMessageIds = [];
+	});
 
 	const allMentionMessageIds = $derived.by(() => {
 		const name = currentUserName?.trim();
@@ -128,6 +137,7 @@
 	);
 
 	function enterSelectionMode(messageId: string) {
+		if (readOnly) return;
 		selectionMode = true;
 		if (!selectedMessageIds.includes(messageId)) {
 			selectedMessageIds = [...selectedMessageIds, messageId];
@@ -174,7 +184,7 @@
 	}
 
 	async function deleteSelected() {
-		if (deletingSelection || selectedMessageIds.length === 0) return;
+		if (readOnly || deletingSelection || selectedMessageIds.length === 0) return;
 		deletingSelection = true;
 		try {
 			const ok = await onDeleteMany([...selectedMessageIds]);
@@ -186,36 +196,15 @@
 </script>
 
 <div class="relative flex min-h-0 min-w-0 flex-1 flex-col {className}">
-	{#if pinnedMessage}
-		<div
-			class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-3 py-2 text-xs"
-		>
-			<Pin class="h-3.5 w-3.5 shrink-0 text-primary" />
-			<button
-				type="button"
-				class="min-w-0 flex-1 text-left transition hover:opacity-85"
-				onclick={() => onScrollToMessage(pinnedMessage.id)}
-			>
-				<span class="block truncate text-[10px] font-bold text-primary">
-					{strings.broadcasts.pinnedBy(pinnedMessage.name)}
-				</span>
-				<span class="block truncate text-[11px] text-foreground">
-					{pinnedMessage.body}
-				</span>
-			</button>
-			{#if canManage && onPin}
-				<button
-					type="button"
-					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-					onclick={() => onPin(null)}
-					title={strings.broadcasts.unpinTitle}
-					aria-label={strings.broadcasts.unpinAria}
-				>
-					<PinOff class="h-3.5 w-3.5" />
-				</button>
-			{/if}
-		</div>
-	{/if}
+	<ChatPinnedBanner
+		{pinnedMessage}
+		{canModerateChat}
+		pinnedBy={strings.broadcasts.pinnedBy}
+		unpinTitle={strings.broadcasts.unpinTitle}
+		unpinAria={strings.broadcasts.unpinAria}
+		onJump={onScrollToMessage}
+		onUnpin={onPin ? () => onPin(null) : undefined}
+	/>
 	{#if chatNotice}
 		<div
 			class="shrink-0 border-b border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300"
@@ -262,7 +251,7 @@
 						{chatOpen}
 						{myMute}
 						isAuthorMuted={Boolean(message.userId && mutedUserIds?.has(message.userId))}
-						{canManage}
+						{canModerateChat}
 						{canSaveClips}
 						{clipSaveStatus}
 						{onScrollToMessage}
@@ -297,7 +286,7 @@
 			</div>
 		</div>
 	</div>
-	{#if selectionMode}
+	{#if selectionMode && !readOnly}
 		<div class="flex shrink-0 items-center gap-2 border-t border-border/40 bg-card/95 px-3 py-2">
 			<button
 				type="button"

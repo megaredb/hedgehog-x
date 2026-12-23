@@ -199,8 +199,12 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const dedupeKey = text(form, 'dedupeKey');
 		if (!dedupeKey) return fail(400, { error: 'Не указана рассылка' });
-		const deleted = await deleteNotificationCampaign(dedupeKey);
-		if (deleted === 0) return fail(404, { error: 'Рассылка не найдена' });
-		return { success: true, message: `Удалено уведомлений: ${deleted}` };
+		const result = await deleteNotificationCampaign(dedupeKey);
+		if (result.deleted === 0) return fail(404, { error: 'Рассылка не найдена' });
+		const telegram =
+			result.telegramMessages > 0
+				? ` Сообщений Telegram к удалению: ${result.telegramMessages} (best-effort).`
+				: '';
+		return { success: true, message: `Удалено уведомлений: ${result.deleted}.${telegram}` };
 	}
 };

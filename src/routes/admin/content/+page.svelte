@@ -14,6 +14,7 @@
 	import type { SubmitFunction } from './$types';
 	import BookDialog from '$lib/components/admin/content/BookDialog.svelte';
 	import ChapterDialog from '$lib/components/admin/content/ChapterDialog.svelte';
+	import DriveImportDialog from '$lib/components/admin/content/DriveImportDialog.svelte';
 	import IllustrationDialog from '$lib/components/admin/content/IllustrationDialog.svelte';
 	import ChapterTimelineStudio from '$lib/components/admin/content/ChapterTimelineStudio.svelte';
 
@@ -154,6 +155,7 @@
 	let bookDialog = $state<{ book: AdminBook | null } | null>(null);
 	let volumeDialogOpen = $state(false);
 	let chapterDialogId = $state<string | 'new' | null>(null);
+	let driveImportOpen = $state(false);
 	let illustrationDialog = $state<{ illustration: AdminIllustration | null } | null>(null);
 	let illustrationBulkPickerOpen = $state(false);
 	let illustrationBulkSaving = $state(false);
@@ -1971,6 +1973,16 @@
 										<Plus class="h-3.5 w-3.5" />
 										{adminStrings.contentAddChapterBtn}
 									</Button>
+									<Button
+										size="sm"
+										variant="outline"
+										class="gap-1.5"
+										onclick={() => (driveImportOpen = true)}
+										disabled={!selectedVolume}
+									>
+										<Upload class="h-3.5 w-3.5" />
+										{adminStrings.driveImportButton}
+									</Button>
 								</div>
 							</CardHeader>
 							<CardContent class="p-0">
@@ -2476,6 +2488,20 @@
 			onToast={notify}
 		/>
 	{/if}
+{/if}
+
+{#if driveImportOpen && selectedVolume}
+	<DriveImportDialog
+		volumeId={selectedVolume.id}
+		volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolume.title}
+		existingChapters={data.chapterOptions}
+		audioMaxBytes={data.uploadSettings.audioMaxBytes}
+		onClose={() => (driveImportOpen = false)}
+		onImported={async () => {
+			await invalidateAll();
+		}}
+		onToast={notify}
+	/>
 {/if}
 
 {#if illustrationDialog && selectedVolume}

@@ -3,10 +3,10 @@
 	import {
 		CHAT_SLOW_MODE_OPTIONS,
 		isProtectedFromMute,
-		type BroadcastChatMuteEntry,
 		type ChatSlowModeSeconds,
 		type MuteDurationMinutes
-	} from '$lib/broadcasts/domain';
+	} from '$lib/chat/domain';
+	import type { ChatMuteEntry } from '$lib/chat/types';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
@@ -28,11 +28,12 @@
 		viewersCount: number;
 		participants: Participant[];
 		canManage?: boolean;
+		canModerateChat?: boolean;
 		currentUserId?: string | null;
 		hostUserId?: string | null;
 		chatEnabled: boolean;
 		slowModeSeconds?: number;
-		mutedUsers?: BroadcastChatMuteEntry[];
+		mutedUsers?: ChatMuteEntry[];
 		chatByRecording?: boolean;
 		skipReplayPauses?: boolean;
 		onSetSkipReplayPauses?: (enabled: boolean) => void;
@@ -54,6 +55,7 @@
 		viewersCount,
 		participants,
 		canManage = false,
+		canModerateChat = false,
 		currentUserId = null,
 		hostUserId = null,
 		chatEnabled,
@@ -122,7 +124,7 @@
 		</div>
 	{/if}
 
-	{#if canManage && kind !== 'published'}
+	{#if canModerateChat && kind !== 'published'}
 		<label
 			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/20 px-3 py-2 text-xs"
 		>
@@ -201,7 +203,7 @@
 		{/if}
 	{/if}
 
-	{#if canManage && mutedUsers.length > 0}
+	{#if canModerateChat && mutedUsers.length > 0}
 		<div class="mt-4">
 			<div class="flex items-center justify-between gap-2">
 				<h3 class="text-xs font-bold">{strings.broadcasts.mutedInChatHeading}</h3>
@@ -253,7 +255,7 @@
 		{#each participants as participant (participant.id)}
 			{@const isMuted = mutedUserIds.has(participant.id)}
 			{@const canMuteParticipant = Boolean(
-				canManage &&
+				canModerateChat &&
 				onMuteUser &&
 				participant.id !== currentUserId &&
 				!isProtectedFromMute(participant.id, participant.role, hostUserId)
@@ -268,7 +270,7 @@
 						decorative
 					/>
 					<span class="min-w-0 flex-1 truncate text-xs">{participant.name}</span>
-					{#if canManage && isMuted}
+					{#if canModerateChat && isMuted}
 						<span
 							class="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600 dark:text-amber-300"
 						>

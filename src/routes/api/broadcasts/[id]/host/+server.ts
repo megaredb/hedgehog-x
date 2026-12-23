@@ -3,11 +3,15 @@ import {
 	CHAT_SLOW_MODE_OPTIONS,
 	MUTE_DURATIONS_MINUTES,
 	type MuteDurationMinutes
-} from '$lib/broadcasts/domain';
+} from '$lib/chat/domain';
 import {
 	canPerformBroadcastHostAction,
 	isBroadcastChatModerationAction
 } from '$lib/server/broadcast-access';
+import {
+	assertBroadcastChatWritable,
+	isBroadcastChatWriteAction
+} from '$lib/server/broadcast-chat-policy';
 import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
 import { listHostBookmarksForBroadcastItems } from '$lib/server/broadcast-bookmarks';
 import {
@@ -63,6 +67,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		itemIds?: unknown;
 	} | null;
 	if (!payload?.action) throw error(400, 'Не указано действие');
+	if (isBroadcastChatWriteAction(payload.action)) {
+		assertBroadcastChatWritable(state);
+	}
 	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
 		? false
 		: await canManageCommunityBroadcast(currentUser.id, currentUser.role);

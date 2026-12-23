@@ -18,11 +18,9 @@
 		Trash2,
 		ZoomIn
 	} from '@lucide/svelte';
-	import {
-		isProtectedFromMute,
-		type MuteDurationMinutes,
-		type MyBroadcastMute
-	} from '$lib/broadcasts/domain';
+	import { isProtectedFromMute, type MuteDurationMinutes } from '$lib/chat/domain';
+	import type { MyChatMute } from '$lib/chat/types';
+	import { isBroadcastChatReadOnly } from '$lib/broadcasts/chat-capabilities';
 	import { strings } from '$lib/constants/strings';
 	import {
 		type BroadcastChatRowMessage,
@@ -59,9 +57,9 @@
 		pinnedMessageId?: string | null;
 		hostUserId?: string | null;
 		chatOpen: boolean;
-		myMute?: MyBroadcastMute | null;
+		myMute?: MyChatMute | null;
 		isAuthorMuted?: boolean;
-		canManage: boolean;
+		canModerateChat: boolean;
 		canSaveClips: boolean;
 		clipSaveStatus: Record<string, string>;
 		onScrollToMessage: (id: string | null) => void;
@@ -101,7 +99,7 @@
 		chatOpen,
 		myMute = null,
 		isAuthorMuted = false,
-		canManage,
+		canModerateChat,
 		canSaveClips,
 		clipSaveStatus,
 		onScrollToMessage,
@@ -166,14 +164,15 @@
 	const chapterTimeLabel = $derived(
 		chapterTimingSeconds === null ? null : formatDuration(chapterTimingSeconds)
 	);
+	const readOnly = $derived(isBroadcastChatReadOnly(kind));
 	const ownMessage = $derived(
-		Boolean(chatOpen && kind !== 'published' && currentUserId && currentUserId === message.userId)
+		Boolean(chatOpen && !readOnly && currentUserId && currentUserId === message.userId)
 	);
 	const canEditOwn = $derived(ownMessage && !message.sticker && !message.gif);
 	const canDeleteOwn = $derived(ownMessage);
-	const canInteract = $derived(chatOpen && kind !== 'published' && !myMute);
+	const canInteract = $derived(chatOpen && !readOnly && !myMute);
 	const canReact = $derived(canInteract && (!currentUserId || currentUserId !== message.userId));
-	const hasToolbar = $derived(canInteract || canManage || canEditOwn);
+	const hasToolbar = $derived(canInteract || canModerateChat || canEditOwn);
 	const quickReactionEmojis = $derived(reactionEmojis.slice(0, 7));
 	const activeReactions = $derived(
 		Object.entries(message.reactions ?? {})
@@ -182,7 +181,7 @@
 	);
 	const canMuteAuthor = $derived(
 		Boolean(
-			canManage &&
+			canModerateChat &&
 			message.userId &&
 			message.userId !== currentUserId &&
 			!isProtectedFromMute(message.userId, message.role, hostUserId)
@@ -255,12 +254,13 @@
 	}
 
 	function handleContextMenu(event: MouseEvent) {
+		if (readOnly) return;
 		event.preventDefault();
 		openContextMenu(event.clientX, event.clientY);
 	}
 
 	function handleMessageClick(event: MouseEvent) {
-		if (!selectionMode) return;
+		if (!selectionMode || readOnly) return;
 		const target = event.target as Element | null;
 		const interactive = target?.closest('button,a,input,textarea,select,label,[role="button"]');
 		if (interactive && interactive !== event.currentTarget) return;
@@ -281,6 +281,12 @@
 			// Clipboard is best-effort.
 		}
 	}
+
+	$effect(() => {
+		if (!readOnly) return;
+		actionsOpen = false;
+		menuView = 'main';
+	});
 
 	$effect(() => {
 		if (!actionsOpen || !menuEl || typeof window === 'undefined') return;
@@ -369,7 +375,7 @@
 						>{strings.broadcasts.authorBadge}</span
 					>
 				{/if}
-				{#if canManage && isAuthorMuted}
+				{#if canModerateChat && isAuthorMuted}
 					<span
 						class="shrink-0 rounded-full border border-amber-500/25 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 dark:text-amber-300"
 						>{strings.broadcasts.mutedBadge}</span
@@ -708,7 +714,7 @@
 					>
 				{/each}
 			</div>
-		{:else if menuView === 'mute'}
+		{:else if menuView === 'mute' && canModerateChat}
 			{@const targetId = message.userId ?? ''}
 			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
 				{strings.broadcasts.chatMuteChooseTitle}
@@ -759,7 +765,7 @@
 				onclick={() => (menuView = 'main')}
 				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
 			>
-		{:else if menuView === 'delete'}
+		{:else if menuView === 'delete' && (canModerateChat || canDeleteOwn)}
 			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
 				{strings.broadcasts.chatDeleteChooseTitle}
 			</div>
@@ -772,7 +778,7 @@
 					onDelete(message.id);
 				}}><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatDeleteSelectedOption}</button
 			>
-			{#if canManage && canMuteAuthor && onPurgeUser}
+			{#if canModerateChat && canMuteAuthor && onPurgeUser}
 				<button
 					type="button"
 					role="menuitem"
@@ -789,7 +795,7 @@
 				onclick={() => (menuView = 'main')}
 				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
 			>
-		{:else if menuView === 'confirmPurge'}
+		{:else if menuView === 'confirmPurge' && canModerateChat}
 			<div class="px-2 pt-1 pb-2">
 				<p class="text-xs font-semibold">{strings.broadcasts.chatDeleteAllConfirmTitle}</p>
 				<p class="mt-1 text-[11px] leading-snug text-muted-foreground">
@@ -872,7 +878,7 @@
 					}}><Pencil class="h-3.5 w-3.5" /> Редактировать</button
 				>
 			{/if}
-			{#if canManage && onPin}
+			{#if canModerateChat && onPin}
 				<button
 					type="button"
 					role="menuitem"
@@ -885,7 +891,7 @@
 					{isPinned ? strings.broadcasts.unpinAria : strings.broadcasts.pinMessageTitle}</button
 				>
 			{/if}
-			{#if onSelectMessage}
+			{#if !readOnly && onSelectMessage}
 				<button
 					type="button"
 					role="menuitem"
@@ -896,7 +902,7 @@
 					}}><Check class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionSelect}</button
 				>
 			{/if}
-			{#if canManage && canMuteAuthor && (onMuteUser || onUnmuteUser)}
+			{#if canModerateChat && canMuteAuthor && (onMuteUser || onUnmuteUser)}
 				<button
 					type="button"
 					role="menuitem"
@@ -905,7 +911,7 @@
 					><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionMute}</button
 				>
 			{/if}
-			{#if canManage || canDeleteOwn}
+			{#if canModerateChat || canDeleteOwn}
 				<button
 					type="button"
 					role="menuitem"

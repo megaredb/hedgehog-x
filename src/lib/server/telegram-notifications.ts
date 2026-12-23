@@ -5,12 +5,22 @@ import { createLogger } from '$lib/logger';
 import { db } from './db';
 import { account } from './db/auth.schema';
 import { telegramDeliveries, telegramFileCache, userPreferences } from './db/schema';
-import { TelegramApiError, telegramCall, telegramUploadPhoto } from './telegram/api';
+import {
+	deleteTelegramMessage,
+	TelegramApiError,
+	telegramCall,
+	telegramUploadPhoto,
+	type TelegramMessage
+} from './telegram/api';
 import { loadTelegramButtonSettings } from './telegram-buttons';
 import {
 	buildTelegramButtonRows,
 	type TelegramInlineKeyboard
 } from '$lib/notifications/telegram-buttons';
+import {
+	telegramDeleteRetryDelayMs,
+	telegramMessageIdFromResult
+} from '$lib/notifications/telegram-message';
 
 const log = createLogger('TelegramNotifications');
 const GLOBAL_GAP_MS = 45;
@@ -276,9 +286,9 @@ function replyMarkupFor(
 		: undefined;
 }
 
-async function sendTelegramText(row: TelegramDeliveryRow): Promise<void> {
+async function sendTelegramText(row: TelegramDeliveryRow): Promise<number | null> {
 	const replyMarkup = replyMarkupFor(row);
-	await telegramCall('sendMessage', {
+	const sent = await telegramCall<TelegramMessage>('sendMessage', {
 		chat_id: row.chatId,
 		text: row.text,
 		parse_mode: 'HTML',
@@ -286,6 +296,7 @@ async function sendTelegramText(row: TelegramDeliveryRow): Promise<void> {
 		link_preview_options: { is_disabled: true },
 		...(replyMarkup ? { reply_markup: replyMarkup } : {})
 	});
+	return telegramMessageIdFromResult(sent);
 }
 
 async function fetchNotificationPhoto(
@@ -328,7 +339,10 @@ async function fetchNotificationPhoto(
 	}
 }
 
-async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Promise<void> {
+async function sendTelegramPhoto(
+	row: TelegramDeliveryRow,
+	imageUrl: string
+): Promise<number | null> {
 	const cacheKey = createHash('sha256').update(imageUrl).digest('hex');
 	const replyMarkup = replyMarkupFor(row);
 	const [cached] = await db
@@ -338,7 +352,7 @@ async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Pr
 		.limit(1);
 	if (cached) {
 		try {
-			await telegramCall('sendPhoto', {
+			const sent = await telegramCall<TelegramMessage>('sendPhoto', {
 				chat_id: row.chatId,
 				photo: cached.fileId,
 				caption: row.text,
@@ -347,7 +361,7 @@ async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Pr
 				...(replyMarkup ? { reply_markup: replyMarkup } : {})
 			});
 			log.info('Reused cached Telegram photo file_id', cacheKey.slice(0, 8));
-			return;
+			return telegramMessageIdFromResult(sent);
 		} catch (error) {
 			if (!(error instanceof TelegramApiError && error.status === 400)) throw error;
 			log.warn('Cached Telegram photo file_id rejected; re-uploading', error.description);
@@ -357,11 +371,10 @@ async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Pr
 	const photo = await fetchNotificationPhoto(imageUrl);
 	if (!photo) {
 		log.warn('Telegram photo unavailable; sending text-only fallback');
-		await sendTelegramText(row);
-		return;
+		return sendTelegramText(row);
 	}
 	try {
-		const sizes = await telegramUploadPhoto({
+		const sent = await telegramUploadPhoto({
 			chatId: row.chatId,
 			photo: photo.blob,
 			fileName: photo.fileName,
@@ -370,23 +383,32 @@ async function sendTelegramPhoto(row: TelegramDeliveryRow, imageUrl: string): Pr
 			disableNotification: row.disableNotification,
 			replyMarkup
 		});
-		const fileId = sizes
+		const fileId = (sent?.photo ?? [])
 			.map((size) => size.file_id)
 			.filter(Boolean)
 			.at(-1);
-		if (!fileId) throw new TelegramApiError(0, 'Telegram не вернул file_id фотографии');
-		await db
-			.insert(telegramFileCache)
-			.values({ cacheKey, fileId })
-			.onConflictDoUpdate({
-				target: telegramFileCache.cacheKey,
-				set: { fileId, updatedAt: new Date() }
-			});
+		if (fileId) {
+			try {
+				await db
+					.insert(telegramFileCache)
+					.values({ cacheKey, fileId })
+					.onConflictDoUpdate({
+						target: telegramFileCache.cacheKey,
+						set: { fileId, updatedAt: new Date() }
+					});
+			} catch (error) {
+				// The message is already sent; a cache write failure must not mark
+				// the delivery as failed and trigger a duplicate send.
+				log.warn('Telegram photo cache write failed after send', error);
+			}
+		} else {
+			log.warn('Telegram did not return a photo file_id; message sent without cache');
+		}
+		return telegramMessageIdFromResult(sent);
 	} catch (error) {
 		if (error instanceof TelegramApiError && error.status === 400) {
 			log.warn('Telegram photo send rejected; sending text-only fallback', error.description);
-			await sendTelegramText(row);
-			return;
+			return sendTelegramText(row);
 		}
 		throw error;
 	}
@@ -411,17 +433,33 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 			.limit(1);
 		if (!row) break;
 		try {
-			if (row.imageUrl) await sendTelegramPhoto(row, row.imageUrl);
-			else await sendTelegramText(row);
-			await db
+			const messageId = row.imageUrl
+				? await sendTelegramPhoto(row, row.imageUrl)
+				: await sendTelegramText(row);
+			if (messageId === null) {
+				log.warn('Telegram send succeeded without message_id; deletion unavailable', row.id);
+			}
+			const updated = await db
 				.update(telegramDeliveries)
 				.set({
 					status: 'sent',
 					sentAt: new Date(),
 					attempts: row.attempts + 1,
-					lastError: null
+					lastError: null,
+					telegramMessageId: messageId
 				})
-				.where(eq(telegramDeliveries.id, row.id));
+				.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')))
+				.returning({ id: telegramDeliveries.id });
+			if (updated.length === 0) {
+				// The campaign was deleted while Telegram was sending. The delivery row
+				// is gone (or cancelled), so remove the just-sent message as well.
+				if (messageId !== null) {
+					log.info('Telegram delivery cancelled during send; deleting message', messageId);
+					scheduleTelegramMessageDeletions([{ chatId: row.chatId, messageId }]);
+				}
+				await sleep(GLOBAL_GAP_MS);
+				continue;
+			}
 			await delayChatPending(row.chatId, new Date(Date.now() + CHAT_GAP_MS));
 			await sleep(GLOBAL_GAP_MS);
 		} catch (error) {
@@ -433,7 +471,7 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 				await db
 					.update(telegramDeliveries)
 					.set({ attempts, nextAttemptAt: until, lastError: description })
-					.where(eq(telegramDeliveries.id, row.id));
+					.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')));
 				await delayChatPending(row.chatId, until);
 				log.warn('Telegram rate limit; retry scheduled', error.retryAfter);
 				continue;
@@ -451,7 +489,7 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 						: new Date(Date.now() + Math.min(300_000, 5000 * 2 ** (attempts - 1))),
 					lastError: description
 				})
-				.where(eq(telegramDeliveries.id, row.id));
+				.where(and(eq(telegramDeliveries.id, row.id), eq(telegramDeliveries.status, 'pending')));
 			log.warn('Telegram send failed', description);
 		}
 	}
@@ -463,5 +501,110 @@ async function drainDueTelegramDeliveries(): Promise<void> {
 		.limit(1);
 	if (next) {
 		scheduleTelegramFlush(Math.max(0, next.nextAttemptAt.getTime() - Date.now()));
+	}
+}
+
+export interface TelegramMessageDeletionTarget {
+	chatId: string;
+	messageId: number;
+}
+
+const pendingTelegramDeletions: TelegramMessageDeletionTarget[] = [];
+const pendingTelegramDeletionKeys = new Set<string>();
+let telegramDeletionTimer: ReturnType<typeof setTimeout> | null = null;
+let activeDeletionFlush: Promise<void> | null = null;
+
+function telegramDeletionKey(target: TelegramMessageDeletionTarget): string {
+	return target.chatId + ':' + target.messageId;
+}
+
+function scheduleTelegramDeletionFlush(delayMs = 0): void {
+	if (activeDeletionFlush || telegramDeletionTimer) return;
+	telegramDeletionTimer = setTimeout(
+		() => {
+			telegramDeletionTimer = null;
+			void flushTelegramMessageDeletions();
+		},
+		Math.max(0, delayMs)
+	);
+	telegramDeletionTimer.unref?.();
+}
+
+/** Queue best-effort Telegram deleteMessage calls after the DB transaction committed. */
+export function scheduleTelegramMessageDeletions(
+	targets: readonly TelegramMessageDeletionTarget[]
+): void {
+	for (const target of targets) {
+		if (!target.chatId.trim() || !Number.isSafeInteger(target.messageId) || target.messageId <= 0) {
+			continue;
+		}
+		const key = telegramDeletionKey(target);
+		if (pendingTelegramDeletionKeys.has(key)) continue;
+		pendingTelegramDeletionKeys.add(key);
+		pendingTelegramDeletions.push({ chatId: target.chatId, messageId: target.messageId });
+	}
+	if (pendingTelegramDeletions.length > 0) scheduleTelegramDeletionFlush(0);
+}
+
+export async function flushTelegramMessageDeletions(): Promise<void> {
+	if (activeDeletionFlush) return activeDeletionFlush;
+	activeDeletionFlush = (async () => {
+		try {
+			await drainPendingTelegramDeletions();
+		} finally {
+			activeDeletionFlush = null;
+			if (pendingTelegramDeletions.length > 0) scheduleTelegramDeletionFlush(0);
+		}
+	})();
+	return activeDeletionFlush;
+}
+
+async function drainPendingTelegramDeletions(): Promise<void> {
+	if (!isTelegramNotificationsConfigured()) {
+		if (pendingTelegramDeletions.length > 0) {
+			log.warn(
+				'TELEGRAM_BOT_TOKEN is not configured; Telegram message deletion skipped',
+				pendingTelegramDeletions.length
+			);
+		}
+		pendingTelegramDeletions.length = 0;
+		pendingTelegramDeletionKeys.clear();
+		return;
+	}
+	while (pendingTelegramDeletions.length > 0) {
+		const target = pendingTelegramDeletions.shift();
+		if (!target) break;
+		const key = telegramDeletionKey(target);
+		let failedAttempts = 0;
+		try {
+			while (true) {
+				try {
+					const deleted = await deleteTelegramMessage(target.chatId, target.messageId);
+					if (!deleted) {
+						log.warn('Telegram deleteMessage returned false', target.messageId);
+					}
+					break;
+				} catch (error) {
+					failedAttempts += 1;
+					const delayMs = telegramDeleteRetryDelayMs({
+						status: error instanceof TelegramApiError ? error.status : 0,
+						retryAfterSeconds: error instanceof TelegramApiError ? error.retryAfter : null,
+						failedAttempts
+					});
+					if (delayMs === null) {
+						log.warn(
+							'Telegram deleteMessage skipped',
+							target.messageId,
+							error instanceof Error ? error.message : String(error)
+						);
+						break;
+					}
+					await sleep(delayMs);
+				}
+			}
+		} finally {
+			pendingTelegramDeletionKeys.delete(key);
+		}
+		if (pendingTelegramDeletions.length > 0) await sleep(GLOBAL_GAP_MS);
 	}
 }

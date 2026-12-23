@@ -15,6 +15,7 @@ import {
 } from '$lib/server/broadcasts';
 import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 import { loadBroadcastChatAssets } from '$lib/server/broadcast-chat-assets';
 import type { RequestHandler } from './$types';
 
@@ -25,6 +26,7 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	const state = await syncBroadcast(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
 	assertBroadcastVisible(currentUser, state);
+	assertBroadcastChatWritable(state);
 	if (!state.chatEnabled) throw error(403, 'Чат отключён');
 	if (!isBroadcastChatOpen(state)) throw error(409, 'Чат откроется за час до начала трансляции');
 	const payload = await request.json().catch(() => null);
