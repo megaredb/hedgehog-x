@@ -219,4 +219,54 @@ describe('ListeningTrackerService Unit Tests', () => {
 			});
 		}
 	});
+	it('collects weighted forward listening segments from audio positions', async () => {
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 10, 100);
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 12, 100);
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 14, 100);
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 16, 100);
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 18, 100);
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 20, 100);
+		const session = (tracker as unknown as { currentSession: { accumulatedMs: number } })
+			.currentSession;
+		assert.ok(session);
+		session.accumulatedMs = 30000;
+		tracker.tick('ch_heat', 'book_1', 'vol_1', 'default', 20, 100);
+		await new Promise((r) => setTimeout(r, 10));
+
+		const body = fetchCalls[0].body as {
+			segments?: Array<{ startSeconds: number; endSeconds: number; weight: number }>;
+		};
+		assert.equal(body.segments?.length, 1);
+		assert.equal(body.segments?.[0].startSeconds, 10);
+		assert.equal(body.segments?.[0].endSeconds, 20);
+		assert.equal(body.segments?.[0].weight, 1);
+	});
+
+	it('boosts re-listened ranges and backward seeks above linear listening', async () => {
+		tracker.tick('ch_repeat', 'book_1', 'vol_1', 'default', 10, 100);
+		tracker.tick('ch_repeat', 'book_1', 'vol_1', 'default', 14, 100);
+		tracker.tick('ch_repeat', 'book_1', 'vol_1', 'default', 10, 100);
+		tracker.tick('ch_repeat', 'book_1', 'vol_1', 'default', 14, 100);
+		const session = (tracker as unknown as { currentSession: { accumulatedMs: number } })
+			.currentSession;
+		assert.ok(session);
+		session.accumulatedMs = 30000;
+		tracker.tick('ch_repeat', 'book_1', 'vol_1', 'default', 20, 100);
+		await new Promise((r) => setTimeout(r, 10));
+
+		const segments = (
+			fetchCalls[0].body as {
+				segments?: Array<{ startSeconds: number; endSeconds: number; weight: number }>;
+			}
+		).segments;
+		assert.ok(segments);
+		assert.ok(
+			segments.some((segment) => segment.weight === 3),
+			'rewind boost'
+		);
+		assert.ok(
+			segments.some((segment) => segment.weight === 2),
+			're-listened range gets 2x'
+		);
+	});
 });

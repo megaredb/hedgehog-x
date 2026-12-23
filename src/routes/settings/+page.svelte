@@ -2,6 +2,7 @@
 	import { pageTitle } from '$lib/constants/brand';
 	import { onMount, onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/audio-store.svelte';
 	import { db } from '$lib/client/db';
@@ -19,11 +20,13 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { Separator } from '$lib/components/ui/separator';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
+	import NotificationSettings from '$lib/components/settings/NotificationSettings.svelte';
 	import {
 		SlidersHorizontal,
 		Globe,
 		HardDrive,
 		ArrowUpDown,
+		Bell,
 		Check,
 		CheckCircle2,
 		Trash2,
@@ -34,6 +37,8 @@
 		Gauge,
 		Layers,
 		ChevronDown,
+		ChevronLeft,
+		UserRound,
 		X
 	} from '@lucide/svelte';
 	import { syncStatus } from '$lib/client/services/syncStatus.svelte';
@@ -138,6 +143,67 @@
 	let isOnline = $state(true);
 	let isSyncing = $state(false);
 	const isSignedIn = $derived(Boolean(page.data.userId));
+
+	const settingsSections = [
+		{
+			id: 'audio',
+			label: 'Аудио и плеер',
+			description: 'Перемотка, скорость и поведение плеера',
+			icon: SlidersHorizontal
+		},
+		{
+			id: 'network',
+			label: 'Сеть и зеркала',
+			description: 'Домены, зеркала и активный хост',
+			icon: Globe
+		},
+		{
+			id: 'storage',
+			label: 'Хранилище и офлайн',
+			description: 'Кэш, загрузки и автономный режим',
+			icon: HardDrive
+		},
+		{
+			id: 'sync',
+			label: 'Синхронизация',
+			description: 'Очередь изменений и статус sync',
+			icon: ArrowUpDown
+		},
+		{
+			id: 'notifications',
+			label: 'Уведомления',
+			description: 'Push, тихая доставка и категории событий',
+			icon: Bell
+		}
+	] as const;
+
+	type SettingsSection = (typeof settingsSections)[number]['id'];
+
+	function isSettingsSection(value: string | null | undefined): value is SettingsSection {
+		return Boolean(value && settingsSections.some((section) => section.id === value));
+	}
+
+	const activeSection = $derived.by<SettingsSection>(() => {
+		const query = page.url.searchParams.get('section');
+		if (isSettingsSection(query)) return query;
+		const hash = page.url.hash.replace(/^#/, '');
+		if (isSettingsSection(hash)) return hash;
+		if (hash === 'sync') return 'sync';
+		return 'audio';
+	});
+	const activeSectionMeta = $derived(
+		settingsSections.find((section) => section.id === activeSection) ?? settingsSections[0]
+	);
+	const settingsUser = $derived(page.data.ssrUser ?? null);
+	const settingsUserName = $derived(settingsUser?.customName ?? settingsUser?.name ?? 'Гость');
+	const settingsUserId = $derived(settingsUser?.id ?? null);
+	const settingsUserAvatar = $derived(settingsUser?.customAvatar ?? settingsUser?.image ?? null);
+
+	function settingsSectionHref(section: SettingsSection): string {
+		return section === 'audio'
+			? resolve('/settings')
+			: resolve('/settings') + '?section=' + section;
+	}
 
 	// ── Feedback toast ───────────────────────────────────────────────────────
 	let toastMessage = $state<string | null>(null);
@@ -489,605 +555,698 @@
 	<meta name="description" content={strings.settings.metaDescription} />
 </svelte:head>
 
-<div class="mx-auto max-w-4xl space-y-8 p-4 sm:p-6 lg:p-8">
-	<!-- Page Header -->
-	<div class="space-y-1">
-		<h1 class="text-3xl font-bold tracking-tight">{strings.settings.title}</h1>
-		<p class="text-sm text-muted-foreground sm:text-base">
-			{strings.settings.subtitle}
-		</p>
-	</div>
-
-	<div class="grid grid-cols-1 gap-6">
-		<!-- ─── CARD 1: Audio & Playback ────────────────────────────────────────── -->
-		<Card class="border-border/60 shadow-xs">
-			<CardHeader class="pb-4">
-				<div class="flex items-center gap-2.5">
-					<div class="rounded-lg bg-primary/10 p-2 text-primary">
-						<SlidersHorizontal class="size-5" />
-					</div>
-					<div>
-						<CardTitle class="text-lg">{strings.settings.audioSection}</CardTitle>
-						<CardDescription>
-							{strings.settings.seekStepDesc}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent class="space-y-6 pt-2">
-				<!-- Seek Step -->
-				<div class="space-y-2.5">
-					<div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
-						<span id="seek-step-label" class="text-sm font-medium">{strings.settings.seekStep}</span
-						>
-						<span class="text-xs text-muted-foreground">{strings.settings.seekStepDesc}</span>
-					</div>
+<div class="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+	<div class="grid w-full items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+		<aside class="min-w-0 space-y-3 lg:sticky lg:top-24">
+			<a
+				href={resolve('/profile')}
+				class="inline-flex items-center gap-1.5 px-1 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
+			>
+				<ChevronLeft class="h-4 w-4" />
+				{settingsUserName}
+			</a>
+			<div class="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/60 p-3">
+				{#if settingsUserAvatar}
+					<img
+						src={settingsUserAvatar}
+						alt={settingsUserName}
+						class="h-12 w-12 shrink-0 rounded-xl object-cover"
+					/>
+				{:else}
 					<div
-						role="group"
-						aria-labelledby="seek-step-label"
-						class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
 					>
-						{#each SEEK_STEPS as step (step)}
-							<Button
-								type="button"
-								variant={currentSeekStep === step ? 'default' : 'outline'}
-								class="h-10 text-sm font-medium transition"
-								onclick={() => handleSeekStepSelect(step)}
-							>
-								{strings.settings.seekStepSec(step)}
-							</Button>
-						{/each}
+						<UserRound class="h-6 w-6" />
 					</div>
+				{/if}
+				<div class="min-w-0">
+					<p class="truncate text-sm font-semibold">{settingsUserName}</p>
+					<p class="truncate text-[11px] text-muted-foreground">
+						{settingsUserId ?? 'Гостевой режим'}
+					</p>
 				</div>
+			</div>
 
-				<Separator />
-
-				<!-- Default playback rate -->
-				<div class="space-y-2.5">
-					<div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
-						<div class="flex items-center gap-1.5">
-							<Gauge class="size-4 text-muted-foreground" />
-							<span class="text-sm font-medium">{strings.settings.playbackRate}</span>
-						</div>
-						<span class="text-xs text-muted-foreground">{strings.settings.playbackRateDesc}</span>
-					</div>
-					<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
-						{#each PLAYBACK_RATES as rate (rate)}
-							<Button
-								type="button"
-								variant={currentPlaybackRate === rate ? 'default' : 'outline'}
-								class="h-10 font-mono text-sm font-medium transition"
-								onclick={() => handlePlaybackRateSelect(rate)}
-							>
-								{rate}x
-							</Button>
-						{/each}
-					</div>
-				</div>
-
-				<Separator />
-
-				<!-- Auto advance -->
-				<div class="flex items-center justify-between gap-4">
-					<div class="space-y-0.5">
-						<label for="auto-advance-toggle" class="cursor-pointer text-sm font-medium">
-							{strings.settings.autoAdvance}
-						</label>
-						<p class="text-xs text-muted-foreground">
-							{strings.settings.autoAdvanceDesc}
-						</p>
-					</div>
-					<Switch
-						id="auto-advance-toggle"
-						checked={autoAdvance}
-						onCheckedChange={handleAutoAdvanceChange}
-						aria-label={strings.settings.autoAdvance}
-					/>
-				</div>
-
-				<Separator />
-
-				<!-- Keep screen awake -->
-				<div class="flex items-center justify-between gap-4">
-					<div class="space-y-0.5">
-						<label for="wake-lock-toggle" class="cursor-pointer text-sm font-medium">
-							{strings.settings.wakeLock}
-						</label>
-						<p class="text-xs text-muted-foreground">
-							{wakeLockSupported
-								? strings.settings.wakeLockDesc
-								: strings.settings.wakeLockUnsupported}
-						</p>
-					</div>
-					<Switch
-						id="wake-lock-toggle"
-						checked={wakeLockEnabled}
-						disabled={!wakeLockSupported}
-						onCheckedChange={handleWakeLockChange}
-						aria-label={strings.settings.wakeLock}
-					/>
-				</div>
-
-				<Separator />
-
-				<!-- Reduce motion (WCAG 2.2.2) -->
-				<div class="flex items-center justify-between gap-4">
-					<div class="space-y-0.5">
-						<label for="reduce-motion-toggle" class="cursor-pointer text-sm font-medium">
-							{strings.settings.reduceMotion}
-						</label>
-						<p class="text-xs text-muted-foreground">
-							{strings.settings.reduceMotionDesc}
-						</p>
-					</div>
-					<Switch
-						id="reduce-motion-toggle"
-						checked={reduceMotion}
-						onCheckedChange={handleReduceMotionChange}
-						aria-label={strings.settings.reduceMotion}
-					/>
-				</div>
-			</CardContent>
-		</Card>
-
-		<!-- ─── CARD 2: Network & CDN mirrors ──────────────────────────────────── -->
-		<Card class="border-border/60 shadow-xs">
-			<CardHeader class="pb-4">
-				<div class="flex items-center gap-2.5">
-					<div class="rounded-lg bg-primary/10 p-2 text-primary">
-						<Globe class="size-5" />
-					</div>
-					<div>
-						<CardTitle class="text-lg">{strings.settings.networkSection}</CardTitle>
-						<CardDescription>
-							{strings.settings.mirrorPreferenceDesc}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent class="space-y-4 pt-2">
-				<div
-					class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
-					role="radiogroup"
-					aria-label={strings.settings.mirrorGroupAria}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- query section builds resolved settings URL -->
+			<nav
+				class="flex max-w-full gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+				aria-label="Разделы настроек"
+			>
+				<a
+					href={resolve('/profile')}
+					class="flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground lg:w-full"
 				>
-					{#each mirrorOptions as opt (opt.value)}
-						{@const isSelected = mirrorPref === opt.value}
-						<button
-							type="button"
-							role="radio"
-							aria-checked={isSelected}
-							tabindex={isSelected ? 0 : -1}
-							onkeydown={handleMirrorKeydown}
-							class="flex flex-col justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden {isSelected
-								? 'border-primary bg-primary/5 shadow-xs'
-								: 'border-border/60 bg-card'}"
-							onclick={() => handleMirrorSelect(opt.value)}
+					<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50">
+						<UserRound class="h-4 w-4" />
+					</span>
+					<span class="text-left">
+						<span class="block text-sm font-medium">Профиль</span>
+						<span class="hidden text-[11px] text-muted-foreground lg:block">
+							Имя, аватар и аккаунт
+						</span>
+					</span>
+				</a>
+				{#each settingsSections as section (section.id)}
+					{@const Icon = section.icon}
+					<a
+						href={settingsSectionHref(section.id)}
+						aria-current={activeSection === section.id ? 'page' : undefined}
+						class="flex min-w-max items-center gap-3 rounded-xl px-3 py-2.5 transition lg:w-full {activeSection ===
+						section.id
+							? 'bg-muted text-foreground shadow-xs'
+							: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
+					>
+						<span
+							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {activeSection ===
+							section.id
+								? 'bg-primary/15 text-primary'
+								: 'bg-muted/50'}"
+						>
+							<Icon class="h-4 w-4" />
+						</span>
+						<span class="text-left">
+							<span class="block text-sm font-medium">{section.label}</span>
+							<span class="hidden text-[11px] text-muted-foreground lg:block">
+								{section.description}
+							</span>
+						</span>
+					</a>
+				{/each}
+			</nav>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</aside>
+
+		<div class="min-w-0 space-y-5">
+			<div class="space-y-1">
+				<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{activeSectionMeta.label}</h1>
+				<p class="text-sm text-muted-foreground">{activeSectionMeta.description}</p>
+			</div>
+
+			<!-- ─── CARD 1: Audio & Playback ────────────────────────────────────────── -->
+			<Card class="border-border/60 shadow-xs {activeSection !== 'audio' ? 'hidden' : ''}">
+				<CardHeader class="pb-4">
+					<div class="flex items-center gap-2.5">
+						<div class="rounded-lg bg-primary/10 p-2 text-primary">
+							<SlidersHorizontal class="size-5" />
+						</div>
+						<div>
+							<CardTitle class="text-lg">{strings.settings.audioSection}</CardTitle>
+							<CardDescription>
+								{strings.settings.seekStepDesc}
+							</CardDescription>
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent class="space-y-6 pt-2">
+					<!-- Seek Step -->
+					<div class="space-y-2.5">
+						<div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+							<span id="seek-step-label" class="text-sm font-medium"
+								>{strings.settings.seekStep}</span
+							>
+							<span class="text-xs text-muted-foreground">{strings.settings.seekStepDesc}</span>
+						</div>
+						<div
+							role="group"
+							aria-labelledby="seek-step-label"
+							class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+						>
+							{#each SEEK_STEPS as step (step)}
+								<Button
+									type="button"
+									variant={currentSeekStep === step ? 'default' : 'outline'}
+									class="h-10 text-sm font-medium transition"
+									onclick={() => handleSeekStepSelect(step)}
+								>
+									{strings.settings.seekStepSec(step)}
+								</Button>
+							{/each}
+						</div>
+					</div>
+
+					<Separator />
+
+					<!-- Default playback rate -->
+					<div class="space-y-2.5">
+						<div class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between">
+							<div class="flex items-center gap-1.5">
+								<Gauge class="size-4 text-muted-foreground" />
+								<span class="text-sm font-medium">{strings.settings.playbackRate}</span>
+							</div>
+							<span class="text-xs text-muted-foreground">{strings.settings.playbackRateDesc}</span>
+						</div>
+						<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+							{#each PLAYBACK_RATES as rate (rate)}
+								<Button
+									type="button"
+									variant={currentPlaybackRate === rate ? 'default' : 'outline'}
+									class="h-10 font-mono text-sm font-medium transition"
+									onclick={() => handlePlaybackRateSelect(rate)}
+								>
+									{rate}x
+								</Button>
+							{/each}
+						</div>
+					</div>
+
+					<Separator />
+
+					<!-- Auto advance -->
+					<div class="flex items-center justify-between gap-4">
+						<div class="space-y-0.5">
+							<label for="auto-advance-toggle" class="cursor-pointer text-sm font-medium">
+								{strings.settings.autoAdvance}
+							</label>
+							<p class="text-xs text-muted-foreground">
+								{strings.settings.autoAdvanceDesc}
+							</p>
+						</div>
+						<Switch
+							id="auto-advance-toggle"
+							checked={autoAdvance}
+							onCheckedChange={handleAutoAdvanceChange}
+							aria-label={strings.settings.autoAdvance}
+						/>
+					</div>
+
+					<Separator />
+
+					<!-- Keep screen awake -->
+					<div class="flex items-center justify-between gap-4">
+						<div class="space-y-0.5">
+							<label for="wake-lock-toggle" class="cursor-pointer text-sm font-medium">
+								{strings.settings.wakeLock}
+							</label>
+							<p class="text-xs text-muted-foreground">
+								{wakeLockSupported
+									? strings.settings.wakeLockDesc
+									: strings.settings.wakeLockUnsupported}
+							</p>
+						</div>
+						<Switch
+							id="wake-lock-toggle"
+							checked={wakeLockEnabled}
+							disabled={!wakeLockSupported}
+							onCheckedChange={handleWakeLockChange}
+							aria-label={strings.settings.wakeLock}
+						/>
+					</div>
+
+					<Separator />
+
+					<!-- Reduce motion (WCAG 2.2.2) -->
+					<div class="flex items-center justify-between gap-4">
+						<div class="space-y-0.5">
+							<label for="reduce-motion-toggle" class="cursor-pointer text-sm font-medium">
+								{strings.settings.reduceMotion}
+							</label>
+							<p class="text-xs text-muted-foreground">
+								{strings.settings.reduceMotionDesc}
+							</p>
+						</div>
+						<Switch
+							id="reduce-motion-toggle"
+							checked={reduceMotion}
+							onCheckedChange={handleReduceMotionChange}
+							aria-label={strings.settings.reduceMotion}
+						/>
+					</div>
+				</CardContent>
+			</Card>
+
+			<!-- ─── CARD 2: Network & CDN mirrors ──────────────────────────────────── -->
+			<Card class="border-border/60 shadow-xs {activeSection !== 'network' ? 'hidden' : ''}">
+				<CardHeader class="pb-4">
+					<div class="flex items-center gap-2.5">
+						<div class="rounded-lg bg-primary/10 p-2 text-primary">
+							<Globe class="size-5" />
+						</div>
+						<div>
+							<CardTitle class="text-lg">{strings.settings.networkSection}</CardTitle>
+							<CardDescription>
+								{strings.settings.mirrorPreferenceDesc}
+							</CardDescription>
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent class="space-y-4 pt-2">
+					<div
+						class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+						role="radiogroup"
+						aria-label={strings.settings.mirrorGroupAria}
+					>
+						{#each mirrorOptions as opt (opt.value)}
+							{@const isSelected = mirrorPref === opt.value}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={isSelected}
+								tabindex={isSelected ? 0 : -1}
+								onkeydown={handleMirrorKeydown}
+								class="flex flex-col justify-between rounded-xl border p-4 text-left transition hover:border-primary/50 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden {isSelected
+									? 'border-primary bg-primary/5 shadow-xs'
+									: 'border-border/60 bg-card'}"
+								onclick={() => handleMirrorSelect(opt.value)}
+							>
+								<div class="space-y-1">
+									<div class="flex items-center justify-between">
+										<span
+											class="text-sm font-semibold {isSelected
+												? 'text-primary'
+												: 'text-foreground'}"
+										>
+											{opt.label}
+										</span>
+										{#if isSelected}
+											<div
+												class="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
+											>
+												<Check class="size-3 stroke-3" />
+											</div>
+										{/if}
+									</div>
+									<p class="text-xs leading-relaxed text-muted-foreground">
+										{opt.description}
+									</p>
+								</div>
+							</button>
+						{/each}
+					</div>
+
+					<!-- Active host badge -->
+					<div
+						class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 p-3 sm:px-4"
+					>
+						<div class="flex items-center gap-2 text-xs text-muted-foreground">
+							<Server class="size-4 text-primary" />
+							<span>{strings.settings.activeHostLabel}</span>
+						</div>
+						<Badge variant="outline" class="font-mono text-xs font-medium">
+							{activeHost}
+						</Badge>
+					</div>
+
+					{#if pairedMirrorUrl}
+						<div
+							class="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
 						>
 							<div class="space-y-1">
-								<div class="flex items-center justify-between">
-									<span
-										class="text-sm font-semibold {isSelected ? 'text-primary' : 'text-foreground'}"
-									>
-										{opt.label}
-									</span>
-									{#if isSelected}
-										<div
-											class="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
-										>
-											<Check class="size-3 stroke-3" />
-										</div>
-									{/if}
-								</div>
-								<p class="text-xs leading-relaxed text-muted-foreground">
-									{opt.description}
+								<p class="text-sm font-medium">
+									{currentHostIsRu
+										? strings.settings.domainMainLabel
+										: strings.settings.domainRuLabel}
+								</p>
+								<p class="text-xs text-muted-foreground">
+									{strings.settings.domainSwitchDesc}
 								</p>
 							</div>
-						</button>
-					{/each}
-				</div>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								class="shrink-0"
+								disabled={isSwitchingMirror}
+								onclick={handleSwitchWebMirror}
+							>
+								<ArrowUpDown class="mr-2 size-4" />
+								{isSwitchingMirror
+									? strings.settings.switchingMirror
+									: currentHostIsRu
+										? strings.settings.switchToMainDomain
+										: strings.settings.switchToRuMirror}
+							</Button>
+						</div>
+					{/if}
+				</CardContent>
+			</Card>
 
-				<!-- Active host badge -->
-				<div
-					class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 p-3 sm:px-4"
-				>
-					<div class="flex items-center gap-2 text-xs text-muted-foreground">
-						<Server class="size-4 text-primary" />
-						<span>{strings.settings.activeHostLabel}</span>
+			<!-- ─── CARD 3: Storage & Cache ──────────────────────────────────────── -->
+			<Card class="border-border/60 shadow-xs {activeSection !== 'storage' ? 'hidden' : ''}">
+				<CardHeader class="pb-4">
+					<div class="flex items-center gap-2.5">
+						<div class="rounded-lg bg-primary/10 p-2 text-primary">
+							<HardDrive class="size-5" />
+						</div>
+						<div>
+							<CardTitle class="text-lg">{strings.settings.storageSection}</CardTitle>
+							<CardDescription>
+								{strings.settings.storageUsage}
+							</CardDescription>
+						</div>
 					</div>
-					<Badge variant="outline" class="font-mono text-xs font-medium">
-						{activeHost}
-					</Badge>
-				</div>
+				</CardHeader>
+				<CardContent class="space-y-6 pt-2">
+					<!-- Storage estimate -->
+					<div class="space-y-2">
+						<div class="flex items-center justify-between text-sm">
+							<span class="font-medium">{strings.settings.storageUsage}</span>
+							<span class="font-mono text-xs text-muted-foreground">
+								{strings.settings.storageUsedSummary(
+									storageInfo.formattedUsage,
+									storageInfo.formattedQuota,
+									storageInfo.percentage
+								)}
+							</span>
+						</div>
+						<Progress
+							value={storageInfo.percentage}
+							aria-label={strings.settings.storageUsage}
+							class="h-2"
+						/>
+					</div>
 
-				{#if pairedMirrorUrl}
-					<div
-						class="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div class="space-y-1">
-							<p class="text-sm font-medium">
-								{currentHostIsRu
-									? strings.settings.domainMainLabel
-									: strings.settings.domainRuLabel}
-							</p>
+					<Separator />
+
+					{#if isPwaStandalone}
+						<div class="flex items-center justify-between gap-4">
+							<div class="space-y-0.5">
+								<label for="force-offline-toggle" class="cursor-pointer text-sm font-medium">
+									{strings.settings.forceOfflineTitle}
+								</label>
+								<p class="text-xs text-muted-foreground">
+									{strings.settings.forceOfflineDesc}
+								</p>
+							</div>
+							<Switch
+								id="force-offline-toggle"
+								checked={forceOffline.enabled}
+								disabled={isForceOfflinePending}
+								onCheckedChange={handleForceOfflineChange}
+								aria-label={strings.settings.forceOfflineTitle}
+							/>
+						</div>
+
+						<Separator />
+					{/if}
+
+					<!-- PWA page prefetch progress -->
+					<div class="space-y-3">
+						<div class="flex items-center justify-between gap-3">
+							<div class="space-y-0.5">
+								<span class="text-sm font-medium">{strings.settings.pwaWarmTitle}</span>
+								<p class="text-xs text-muted-foreground">
+									{offlinePages.state.status === 'done'
+										? strings.settings.pwaWarmDone
+										: offlinePages.state.paused
+											? strings.settings.pwaWarmPaused
+											: offlinePages.state.status === 'running'
+												? strings.settings.pwaWarmRunning(offlinePages.label)
+												: offlinePages.state.status === 'preparing'
+													? strings.settings.pwaWarmPreparing
+													: strings.settings.pwaWarmIdle}
+								</p>
+							</div>
+							<Badge variant="secondary" class="shrink-0 font-mono text-xs">
+								{offlinePages.state.completed}/{offlinePages.state.total}
+							</Badge>
+						</div>
+						<Progress
+							value={Math.min(
+								100,
+								offlinePages.state.bytesTotal
+									? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
+									: offlinePages.state.total
+										? (offlinePages.state.completed / offlinePages.state.total) * 100
+										: 0
+							)}
+							aria-label={strings.settings.pwaWarmProgressAria}
+							class="h-2"
+						/>
+						<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+							<span
+								>{strings.layout.offlineSavingObjects(
+									offlinePages.state.completed,
+									offlinePages.state.total
+								)}</span
+							>
+							{#if offlinePages.state.bytesTotal > 0}
+								<span
+									>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
+										offlinePages.state.bytesTotal
+									)}</span
+								>
+								<span
+									>{strings.settings.pwaWarmRemaining(
+										formatOfflineEta(offlinePages.state.etaSeconds)
+									)}</span
+								>
+							{/if}
+						</div>
+						<div class="flex flex-wrap items-center gap-2">
+							{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onclick={() =>
+										offlinePages.state.paused ? handleResumeOfflineCache() : offlinePages.pause()}
+								>
+									{offlinePages.state.paused
+										? strings.settings.pwaWarmResumeBtn
+										: strings.settings.pwaWarmPauseBtn}
+								</Button>
+							{/if}
+							{#if isOnline && (!offlineWarmAllowed || offlinePages.state.status === 'idle' || offlinePages.state.status === 'done')}
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={offlinePages.state.status === 'preparing' ||
+										offlinePages.state.status === 'running'}
+									onclick={handleManualOfflineWarm}
+								>
+									{offlinePages.state.status === 'done'
+										? strings.settings.pwaWarmRefreshBtn
+										: strings.settings.pwaWarmStartBtn}
+								</Button>
+							{/if}
+						</div>
+					</div>
+
+					<Separator />
+
+					<!-- Downloaded offline chapters -->
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="space-y-0.5">
+							<div class="flex items-center gap-2">
+								<Layers class="size-4 text-muted-foreground" />
+								<span class="text-sm font-medium">{strings.settings.offlineChaptersTitle}</span>
+							</div>
 							<p class="text-xs text-muted-foreground">
-								{strings.settings.domainSwitchDesc}
+								{strings.settings.offlineChaptersDesc(page.url.hostname)}
+							</p>
+						</div>
+						<Badge variant="secondary" class="w-fit font-mono text-xs">
+							{downloadsCountQuery.data}
+							{pluralRu(downloadsCountQuery.data, ...strings.books.chapterForms)}
+						</Badge>
+					</div>
+
+					<Separator />
+
+					<!-- Clear Cache Button -->
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium text-destructive"
+								>{strings.settings.clearCacheBtn}</span
+							>
+							<p class="text-xs text-muted-foreground">
+								{strings.settings.clearCacheDesc}
+							</p>
+						</div>
+						<Button
+							type="button"
+							variant="destructive"
+							size="sm"
+							onclick={() => (isClearModalOpen = true)}
+						>
+							<Trash2 class="mr-1.5 size-4" />
+							{strings.settings.clearCacheBtn}
+						</Button>
+					</div>
+				</CardContent>
+			</Card>
+
+			<!-- ─── CARD 4: Sync & Offline ─────────────────────────────────────────── -->
+			<Card id="sync" class="border-border/60 shadow-xs {activeSection !== 'sync' ? 'hidden' : ''}">
+				<CardHeader class="pb-4">
+					<div class="flex items-center justify-between gap-2">
+						<div class="flex items-center gap-2.5">
+							<div class="rounded-lg bg-primary/10 p-2 text-primary">
+								<ArrowUpDown class="size-5" />
+							</div>
+							<div>
+								<CardTitle class="text-lg">{strings.settings.syncSection}</CardTitle>
+								<CardDescription>
+									{strings.settings.syncStatus}
+								</CardDescription>
+							</div>
+						</div>
+						{#if isSignedIn && syncStatus.lastSyncedAt}
+							<span class="text-xs text-muted-foreground">
+								Обновлено: {formatRelativeTime(new Date(syncStatus.lastSyncedAt))}
+							</span>
+						{/if}
+					</div>
+				</CardHeader>
+				<CardContent class="space-y-6 pt-2">
+					<!-- Online status -->
+					<div class="flex items-center justify-between">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium">{strings.settings.connectionStatusTitle}</span>
+							<p class="text-xs text-muted-foreground">{strings.settings.connectionStatusDesc}</p>
+						</div>
+						{#if isOnline}
+							<div
+								class="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+							>
+								<span class="relative flex size-2">
+									<span
+										class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
+									></span>
+									<span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+								</span>
+								<Wifi class="size-3.5" />
+								<span>{strings.settings.statusOnline}</span>
+							</div>
+						{:else}
+							<div
+								class="flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+							>
+								<span class="size-2 rounded-full bg-amber-500"></span>
+								<WifiOff class="size-3.5" />
+								<span>{strings.settings.statusOffline}</span>
+							</div>
+						{/if}
+					</div>
+
+					<Separator />
+
+					<!-- Sync queue count & inspector -->
+					<div class="space-y-3">
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+							<div class="space-y-0.5">
+								<span class="text-sm font-medium">{strings.settings.queueCount}</span>
+								<p class="text-xs text-muted-foreground">
+									{strings.settings.queueCountDesc}
+								</p>
+							</div>
+							<div class="flex items-center gap-2">
+								<Badge
+									variant={syncStatus.pendingCount > 0 ? 'default' : 'secondary'}
+									class="w-fit font-mono text-xs"
+								>
+									{syncStatus.pendingCount}
+									{pluralRu(syncStatus.pendingCount, ...strings.settings.operationForms)}
+								</Badge>
+								{#if syncStatus.pendingCount > 0}
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										class="h-7 gap-1 px-2 text-xs"
+										onclick={() => (queueExpanded = !queueExpanded)}
+									>
+										<span>{queueExpanded ? 'Скрыть' : 'Показать'}</span>
+										<ChevronDown
+											class="size-3.5 transition-transform {queueExpanded ? 'rotate-180' : ''}"
+										/>
+									</Button>
+								{/if}
+							</div>
+						</div>
+
+						{#if syncStatus.lastError}
+							<p
+								class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+							>
+								Последняя ошибка: {syncStatus.lastError}
+							</p>
+						{/if}
+
+						{#if queueExpanded && syncStatus.pendingItems.length > 0}
+							<div class="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3">
+								<ul class="max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+									{#each syncStatus.pendingItems as item (item.id)}
+										<li
+											class="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/80 px-2.5 py-2 text-xs"
+										>
+											<div class="min-w-0">
+												<p class="truncate font-medium text-foreground">{item.label}</p>
+												<p class="truncate text-[11px] text-muted-foreground">
+													{item.detail} · {formatRelativeTime(new Date(item.timestamp))}
+												</p>
+											</div>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+												title="Удалить из очереди"
+												aria-label="Удалить действие из очереди"
+												onclick={() => void syncStatus.removeQueueItem(item.id)}
+											>
+												<X class="size-3.5" />
+											</Button>
+										</li>
+									{/each}
+								</ul>
+								<div class="flex justify-end">
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										class="h-7 text-xs text-muted-foreground hover:text-destructive"
+										onclick={() => (isClearQueueModalOpen = true)}
+									>
+										<Trash2 class="mr-1 size-3.5" />
+										Очистить очередь
+									</Button>
+								</div>
+							</div>
+						{/if}
+					</div>
+
+					<Separator />
+
+					<!-- Manual sync trigger -->
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="space-y-0.5">
+							<span class="text-sm font-medium">{strings.settings.syncNowBtn}</span>
+							<p class="text-xs text-muted-foreground">
+								{#if isSignedIn}
+									Отправить локальные изменения и получить обновления с сервера
+								{:else}
+									Войдите в аккаунт для двухсторонней синхронизации между устройствами
+								{/if}
 							</p>
 						</div>
 						<Button
 							type="button"
 							variant="outline"
 							size="sm"
-							class="shrink-0"
-							disabled={isSwitchingMirror}
-							onclick={handleSwitchWebMirror}
+							disabled={!isOnline || isSyncing || !isSignedIn}
+							onclick={handleManualSync}
 						>
-							<ArrowUpDown class="mr-2 size-4" />
-							{isSwitchingMirror
-								? strings.settings.switchingMirror
-								: currentHostIsRu
-									? strings.settings.switchToMainDomain
-									: strings.settings.switchToRuMirror}
+							<RefreshCw class="mr-1.5 size-4 {isSyncing ? 'animate-spin' : ''}" />
+							{isSyncing ? strings.settings.syncingEllipsis : strings.settings.syncNowBtn}
 						</Button>
 					</div>
-				{/if}
-			</CardContent>
-		</Card>
+				</CardContent>
+			</Card>
 
-		<!-- ─── CARD 3: Storage & Cache ──────────────────────────────────────── -->
-		<Card class="border-border/60 shadow-xs">
-			<CardHeader class="pb-4">
-				<div class="flex items-center gap-2.5">
-					<div class="rounded-lg bg-primary/10 p-2 text-primary">
-						<HardDrive class="size-5" />
-					</div>
-					<div>
-						<CardTitle class="text-lg">{strings.settings.storageSection}</CardTitle>
-						<CardDescription>
-							{strings.settings.storageUsage}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent class="space-y-6 pt-2">
-				<!-- Storage estimate -->
-				<div class="space-y-2">
-					<div class="flex items-center justify-between text-sm">
-						<span class="font-medium">{strings.settings.storageUsage}</span>
-						<span class="font-mono text-xs text-muted-foreground">
-							{strings.settings.storageUsedSummary(
-								storageInfo.formattedUsage,
-								storageInfo.formattedQuota,
-								storageInfo.percentage
-							)}
-						</span>
-					</div>
-					<Progress
-						value={storageInfo.percentage}
-						aria-label={strings.settings.storageUsage}
-						class="h-2"
-					/>
-				</div>
-
-				<Separator />
-
-				{#if isPwaStandalone}
-					<div class="flex items-center justify-between gap-4">
-						<div class="space-y-0.5">
-							<label for="force-offline-toggle" class="cursor-pointer text-sm font-medium">
-								{strings.settings.forceOfflineTitle}
-							</label>
-							<p class="text-xs text-muted-foreground">
-								{strings.settings.forceOfflineDesc}
-							</p>
-						</div>
-						<Switch
-							id="force-offline-toggle"
-							checked={forceOffline.enabled}
-							disabled={isForceOfflinePending}
-							onCheckedChange={handleForceOfflineChange}
-							aria-label={strings.settings.forceOfflineTitle}
-						/>
-					</div>
-
-					<Separator />
-				{/if}
-
-				<!-- PWA page prefetch progress -->
-				<div class="space-y-3">
-					<div class="flex items-center justify-between gap-3">
-						<div class="space-y-0.5">
-							<span class="text-sm font-medium">{strings.settings.pwaWarmTitle}</span>
-							<p class="text-xs text-muted-foreground">
-								{offlinePages.state.status === 'done'
-									? strings.settings.pwaWarmDone
-									: offlinePages.state.paused
-										? strings.settings.pwaWarmPaused
-										: offlinePages.state.status === 'running'
-											? strings.settings.pwaWarmRunning(offlinePages.label)
-											: offlinePages.state.status === 'preparing'
-												? strings.settings.pwaWarmPreparing
-												: strings.settings.pwaWarmIdle}
-							</p>
-						</div>
-						<Badge variant="secondary" class="shrink-0 font-mono text-xs">
-							{offlinePages.state.completed}/{offlinePages.state.total}
-						</Badge>
-					</div>
-					<Progress
-						value={Math.min(
-							100,
-							offlinePages.state.bytesTotal
-								? (offlinePages.state.bytesDone / offlinePages.state.bytesTotal) * 100
-								: offlinePages.state.total
-									? (offlinePages.state.completed / offlinePages.state.total) * 100
-									: 0
-						)}
-						aria-label={strings.settings.pwaWarmProgressAria}
-						class="h-2"
-					/>
-					<div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-						<span
-							>{strings.layout.offlineSavingObjects(
-								offlinePages.state.completed,
-								offlinePages.state.total
-							)}</span
-						>
-						{#if offlinePages.state.bytesTotal > 0}
-							<span
-								>{formatOfflineBytes(offlinePages.state.bytesDone)} / {formatOfflineBytes(
-									offlinePages.state.bytesTotal
-								)}</span
-							>
-							<span
-								>{strings.settings.pwaWarmRemaining(
-									formatOfflineEta(offlinePages.state.etaSeconds)
-								)}</span
-							>
-						{/if}
-					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						{#if offlinePages.state.status === 'running' || offlinePages.state.paused}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onclick={() =>
-									offlinePages.state.paused ? handleResumeOfflineCache() : offlinePages.pause()}
-							>
-								{offlinePages.state.paused
-									? strings.settings.pwaWarmResumeBtn
-									: strings.settings.pwaWarmPauseBtn}
-							</Button>
-						{/if}
-						{#if isOnline && (!offlineWarmAllowed || offlinePages.state.status === 'idle' || offlinePages.state.status === 'done')}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								disabled={offlinePages.state.status === 'preparing' ||
-									offlinePages.state.status === 'running'}
-								onclick={handleManualOfflineWarm}
-							>
-								{offlinePages.state.status === 'done'
-									? strings.settings.pwaWarmRefreshBtn
-									: strings.settings.pwaWarmStartBtn}
-							</Button>
-						{/if}
-					</div>
-				</div>
-
-				<Separator />
-
-				<!-- Downloaded offline chapters -->
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div class="space-y-0.5">
-						<div class="flex items-center gap-2">
-							<Layers class="size-4 text-muted-foreground" />
-							<span class="text-sm font-medium">{strings.settings.offlineChaptersTitle}</span>
-						</div>
-						<p class="text-xs text-muted-foreground">
-							{strings.settings.offlineChaptersDesc(page.url.hostname)}
-						</p>
-					</div>
-					<Badge variant="secondary" class="w-fit font-mono text-xs">
-						{downloadsCountQuery.data}
-						{pluralRu(downloadsCountQuery.data, ...strings.books.chapterForms)}
-					</Badge>
-				</div>
-
-				<Separator />
-
-				<!-- Clear Cache Button -->
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div class="space-y-0.5">
-						<span class="text-sm font-medium text-destructive"
-							>{strings.settings.clearCacheBtn}</span
-						>
-						<p class="text-xs text-muted-foreground">
-							{strings.settings.clearCacheDesc}
-						</p>
-					</div>
-					<Button
-						type="button"
-						variant="destructive"
-						size="sm"
-						onclick={() => (isClearModalOpen = true)}
-					>
-						<Trash2 class="mr-1.5 size-4" />
-						{strings.settings.clearCacheBtn}
-					</Button>
-				</div>
-			</CardContent>
-		</Card>
-
-		<!-- ─── CARD 4: Sync & Offline ─────────────────────────────────────────── -->
-		<Card id="sync" class="border-border/60 shadow-xs">
-			<CardHeader class="pb-4">
-				<div class="flex items-center justify-between gap-2">
-					<div class="flex items-center gap-2.5">
-						<div class="rounded-lg bg-primary/10 p-2 text-primary">
-							<ArrowUpDown class="size-5" />
-						</div>
-						<div>
-							<CardTitle class="text-lg">{strings.settings.syncSection}</CardTitle>
-							<CardDescription>
-								{strings.settings.syncStatus}
-							</CardDescription>
-						</div>
-					</div>
-					{#if isSignedIn && syncStatus.lastSyncedAt}
-						<span class="text-xs text-muted-foreground">
-							Обновлено: {formatRelativeTime(new Date(syncStatus.lastSyncedAt))}
-						</span>
-					{/if}
-				</div>
-			</CardHeader>
-			<CardContent class="space-y-6 pt-2">
-				<!-- Online status -->
-				<div class="flex items-center justify-between">
-					<div class="space-y-0.5">
-						<span class="text-sm font-medium">{strings.settings.connectionStatusTitle}</span>
-						<p class="text-xs text-muted-foreground">{strings.settings.connectionStatusDesc}</p>
-					</div>
-					{#if isOnline}
-						<div
-							class="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-						>
-							<span class="relative flex size-2">
-								<span
-									class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
-								></span>
-								<span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
-							</span>
-							<Wifi class="size-3.5" />
-							<span>{strings.settings.statusOnline}</span>
-						</div>
-					{:else}
-						<div
-							class="flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-400"
-						>
-							<span class="size-2 rounded-full bg-amber-500"></span>
-							<WifiOff class="size-3.5" />
-							<span>{strings.settings.statusOffline}</span>
-						</div>
-					{/if}
-				</div>
-
-				<Separator />
-
-				<!-- Sync queue count & inspector -->
-				<div class="space-y-3">
-					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-						<div class="space-y-0.5">
-							<span class="text-sm font-medium">{strings.settings.queueCount}</span>
-							<p class="text-xs text-muted-foreground">
-								{strings.settings.queueCountDesc}
-							</p>
-						</div>
-						<div class="flex items-center gap-2">
-							<Badge
-								variant={syncStatus.pendingCount > 0 ? 'default' : 'secondary'}
-								class="w-fit font-mono text-xs"
-							>
-								{syncStatus.pendingCount}
-								{pluralRu(syncStatus.pendingCount, ...strings.settings.operationForms)}
-							</Badge>
-							{#if syncStatus.pendingCount > 0}
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									class="h-7 gap-1 px-2 text-xs"
-									onclick={() => (queueExpanded = !queueExpanded)}
-								>
-									<span>{queueExpanded ? 'Скрыть' : 'Показать'}</span>
-									<ChevronDown
-										class="size-3.5 transition-transform {queueExpanded ? 'rotate-180' : ''}"
-									/>
-								</Button>
-							{/if}
-						</div>
-					</div>
-
-					{#if syncStatus.lastError}
-						<p
-							class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-						>
-							Последняя ошибка: {syncStatus.lastError}
-						</p>
-					{/if}
-
-					{#if queueExpanded && syncStatus.pendingItems.length > 0}
-						<div class="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3">
-							<ul class="max-h-60 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
-								{#each syncStatus.pendingItems as item (item.id)}
-									<li
-										class="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/80 px-2.5 py-2 text-xs"
-									>
-										<div class="min-w-0">
-											<p class="truncate font-medium text-foreground">{item.label}</p>
-											<p class="truncate text-[11px] text-muted-foreground">
-												{item.detail} · {formatRelativeTime(new Date(item.timestamp))}
-											</p>
-										</div>
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-											title="Удалить из очереди"
-											aria-label="Удалить действие из очереди"
-											onclick={() => void syncStatus.removeQueueItem(item.id)}
-										>
-											<X class="size-3.5" />
-										</Button>
-									</li>
-								{/each}
-							</ul>
-							<div class="flex justify-end">
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									class="h-7 text-xs text-muted-foreground hover:text-destructive"
-									onclick={() => (isClearQueueModalOpen = true)}
-								>
-									<Trash2 class="mr-1 size-3.5" />
-									Очистить очередь
-								</Button>
-							</div>
-						</div>
-					{/if}
-				</div>
-
-				<Separator />
-
-				<!-- Manual sync trigger -->
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div class="space-y-0.5">
-						<span class="text-sm font-medium">{strings.settings.syncNowBtn}</span>
-						<p class="text-xs text-muted-foreground">
-							{#if isSignedIn}
-								Отправить локальные изменения и получить обновления с сервера
-							{:else}
-								Войдите в аккаунт для двухсторонней синхронизации между устройствами
-							{/if}
-						</p>
-					</div>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={!isOnline || isSyncing || !isSignedIn}
-						onclick={handleManualSync}
-					>
-						<RefreshCw class="mr-1.5 size-4 {isSyncing ? 'animate-spin' : ''}" />
-						{isSyncing ? strings.settings.syncingEllipsis : strings.settings.syncNowBtn}
-					</Button>
-				</div>
-			</CardContent>
-		</Card>
+			<div class={activeSection === 'notifications' ? '' : 'hidden'}>
+				<NotificationSettings
+					preferences={page.data.notificationPreferences}
+					pushPublicKey={page.data.pushPublicKey}
+					pushConfigured={page.data.pushConfigured}
+					pushSubscriptionCount={page.data.pushSubscriptionCount}
+					telegramLinked={page.data.telegramLinked}
+					telegramConfigured={page.data.telegramConfigured}
+					{isSignedIn}
+				/>
+			</div>
+		</div>
 	</div>
 </div>
 

@@ -34,26 +34,33 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 
 ### 2.2. Все группы
 
-| Группа          | Переменные                                                                                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| БД              | `DATABASE_URL`                                                                                                                                                   |
-| CI secrets      | `DEV_SSH_KEY`, `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KNOWN_HOSTS` (pinned host key, предпочтительно)                                                          |
-| Dev media       | `MEDIA_DIRECT_BASE_URL=''` — dev-R2 без публичного домена отдаётся через `/api/media`; переключатель «Через сайт» работает                                       |
-| Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`, `BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_COOKIE_PREFIX`, `BETTER_AUTH_URL`       |
-| SEO/Индексация  | `DISALLOW_INDEXING` (`true` на dev/test/legacy — отдаёт `X-Robots-Tag: noindex, nofollow` и `Disallow: /` в `/robots.txt`)                                       |
-| Вход            | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`                                                                               |
-| Подписка        | `TELEGRAM_SUBSCRIPTION_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`; цена — в `/admin/users`      |
-| R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PRIMARY_FILES_HOST`, `RU_FILES_HOST`, `MEDIA_DIRECT_BASE_URL`   |
-| Крипто-донаты   | `TON_RUB_RATE` (опционально), `TONCENTER_API_KEY`, `CRYPTO_DONATIONS_POLL_MS`                                                                                    |
-| Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                    |
-| Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_HOST_RU`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_HOST_RU`, `UMAMI_WEBSITE_ID`                                        |
-| Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                   |
-| Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT` |
-| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`                                    |
+| Группа          | Переменные                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| БД              | `DATABASE_URL`                                                                                                                                                                                   |
+| CI secrets      | `DEV_SSH_KEY`, `DEV_SSH_HOST`, `DEV_SSH_USER`, `DEV_SSH_KNOWN_HOSTS` (pinned host key, предпочтительно)                                                                                          |
+| Dev media       | `MEDIA_DIRECT_BASE_URL=''` — dev-R2 без публичного домена отдаётся через `/api/media`; переключатель «Через сайт» работает                                                                       |
+| Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`, `BETTER_AUTH_FALLBACK_URL`, `BETTER_AUTH_COOKIE_DOMAIN`, `BETTER_AUTH_COOKIE_PREFIX`, `BETTER_AUTH_URL`                                       |
+| SEO/Индексация  | `DISALLOW_INDEXING` (`true` на dev/test/legacy — отдаёт `X-Robots-Tag: noindex, nofollow` и `Disallow: /` в `/robots.txt`)                                                                       |
+| Вход            | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`                                                                                                               |
+| Подписка        | `TELEGRAM_SUBSCRIPTION_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `DISCORD_SUBSCRIBER_ROLE_IDS`; цена — в `/admin/users`                                      |
+| R2              | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `PRIMARY_FILES_HOST`, `RU_FILES_HOST`, `MEDIA_DIRECT_BASE_URL`                                   |
+| Крипто-донаты   | `TON_RUB_RATE` (опционально), `TONCENTER_API_KEY`, `CRYPTO_DONATIONS_POLL_MS`                                                                                                                    |
+| Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                                                    |
+| Push            | `VAPID_PRIVATE_KEY` (base64url P-256 scalar), `VAPID_SUBJECT` (mailto/https), опц. `PUSH_ENDPOINT_ALLOWLIST` (suffixes через запятую) — без ключей push недоступен, UI показывает «не настроено» |
+| Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_HOST_RU`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_HOST_RU`, `UMAMI_WEBSITE_ID`                                                                        |
+| Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                                                   |
+| Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT`                                 |
+| Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`                                                                    |
 
 `PUBLIC_SITE_URL` читается для trusted-host в link-preview, но в
 `.env.example` отсутствует. `UMAMI_WEBSITE_ID` тоже читается, но не описан.
 `BETTER_AUTH_URL` теперь используется как fallback host в link-preview.
+
+Для Web Push задайте `VAPID_PRIVATE_KEY` и `VAPID_SUBJECT` в окружении приложения (см. `.env.example`).
+Публичный VAPID-ключ выводится из приватного; клиент получает его из SSR `/settings`.
+Push endpoints принимаются только для известных push-сервисов (Apple/Google/Mozilla/Windows);
+`PUSH_ENDPOINT_ALLOWLIST` — аварийное расширение списка. На iOS Safari push работает только
+для установленного на домашний экран PWA.
 
 ### 2.3. Провайдеры входа
 
@@ -132,7 +139,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0055
+pnpm db:migrate      # 0000–0075
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -173,7 +180,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 56 миграций `0000–0055`; `0005` — no-op.
+- 76 миграций `0000–0075`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -185,7 +192,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0055                   |
+| `pnpm db:migrate`  | Применяет 0000–0075                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |

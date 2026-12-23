@@ -13,9 +13,10 @@
 			note?: string;
 			kind?: 'bookmark' | 'illustration' | 'moment';
 		}>;
+		mostReplayed?: number[] | null;
 	}
 
-	let { class: className = '', markers = [] }: Props = $props();
+	let { class: className = '', markers = [], mostReplayed = null }: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 
@@ -31,26 +32,6 @@
 		return (audioStore.bufferedTime / audioStore.duration) * 100;
 	});
 
-	function seekFromEvent(e: MouseEvent | TouchEvent) {
-		if (isLiveStream || !audioStore.duration) return;
-		const target = e.currentTarget as HTMLElement;
-		const clientX = 'touches' in e ? (e.touches[0]?.clientX ?? 0) : e.clientX;
-		const rect = target.getBoundingClientRect();
-		const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-		audioStore.seek(pos * audioStore.duration);
-	}
-
-	function handleTouchStart(e: TouchEvent) {
-		if (!isLiveStream) seekFromEvent(e);
-	}
-
-	function handleTouchMove(e: TouchEvent) {
-		if (!isLiveStream) {
-			e.preventDefault();
-			seekFromEvent(e);
-		}
-	}
-
 	function handleValueChange(values: number[]) {
 		if (!isLiveStream && values[0] !== undefined && audioStore.duration > 0) {
 			audioStore.seek((values[0] / 100) * audioStore.duration);
@@ -64,7 +45,6 @@
 	value={progress()}
 	bufferValue={bufferedProgress()}
 	{markers}
+	{mostReplayed}
 	onValueChange={handleValueChange}
-	onTouchStart={handleTouchStart}
-	onTouchMove={handleTouchMove}
 />

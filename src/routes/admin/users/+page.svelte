@@ -12,6 +12,8 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
 	import { PaginationBar } from '$lib/components/ui/pagination';
+	import OnlineCard from '$lib/components/admin/OnlineCard.svelte';
+	import { Switch } from '$lib/components/ui/switch';
 	import BaseModal from '$lib/components/overlay/BaseModal.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -19,10 +21,13 @@
 	import TelegramIcon from '$lib/components/icons/TelegramIcon.svelte';
 	import {
 		Ban,
+		Bell,
+		CalendarDays,
 		Code,
 		Crown,
 		ExternalLink,
 		Gift,
+		Headphones,
 		History,
 		Infinity as InfinityIcon,
 		Languages,
@@ -38,7 +43,10 @@
 		Wallet
 	} from '@lucide/svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { untrack } from 'svelte';
 	import { computeManualExpiry, daysFromAmount, pluralDays } from '$lib/subscriptions/domain';
+	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import type { PresenceAdminResponse, PresenceTrackKind, PresenceUserState } from '$lib/presence';
 	import type { PageData, ActionData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -66,6 +74,7 @@
 	let adjustDonationSubmitting = $state(false);
 	let detailsOpen = $derived(Boolean(data.selectedUser));
 	const subscriptionFilter = $derived((data.filters.subscription as SubscriptionFilter) ?? 'all');
+	const onlineOnly = $derived(Boolean(data.filters.online));
 	let roleDrafts = $state<Record<string, string>>({});
 	let roleModalOpen = $state(false);
 	let roleTarget = $state<UserRow | null>(null);
@@ -74,6 +83,15 @@
 	let authorModalOpen = $state(false);
 	let authorSubmitting = $state(false);
 	let roleSubmitting = $state(false);
+	let liveUsers = $state<Record<string, PresenceUserState>>(
+		untrack(() => ({ ...data.onlineUsers }))
+	);
+	let onlineFilterKey = untrack(() => onlineSignature(data.onlineUsers));
+
+	$effect(() => {
+		liveUsers = { ...data.onlineUsers };
+		onlineFilterKey = onlineSignature(data.onlineUsers);
+	});
 
 	const roleLabels: Record<string, string> = {
 		all: adminStrings.usersRoleAll,
@@ -209,6 +227,44 @@
 		const params = new SvelteURLSearchParams(window.location.search);
 		if (value === 'all') params.delete('subscription');
 		else params.set('subscription', value);
+		params.delete('page');
+		const query = params.toString();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
+		void goto(resolve('/admin/users') + (query ? '?' + query : ''), {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function onlineSignature(users: Record<string, PresenceUserState>): string {
+		return Object.keys(users).sort().join('|');
+	}
+
+	function presenceFor(item: UserRow): PresenceUserState | null {
+		return liveUsers[item.id] ?? null;
+	}
+
+	function presenceKindLabel(kind: PresenceTrackKind): string {
+		if (kind === 'broadcast') return adminStrings.presenceKindBroadcast;
+		if (kind === 'clip') return adminStrings.presenceKindClip;
+		return adminStrings.presenceKindChapter;
+	}
+
+	function handlePresenceSnapshot(payload: PresenceAdminResponse) {
+		liveUsers = payload.users;
+		if (!onlineOnly) return;
+		const nextKey = onlineSignature(payload.users);
+		if (nextKey === onlineFilterKey) return;
+		onlineFilterKey = nextKey;
+		// Someone came online or went offline: reload the SQL-filtered list so
+		// the online-only page and its pagination stay accurate without a refresh.
+		void preserveScroll(() => invalidateAll());
+	}
+
+	function setOnlineFilter(value: boolean) {
+		const params = new SvelteURLSearchParams(window.location.search);
+		if (value) params.set('online', '1');
+		else params.delete('online');
 		params.delete('page');
 		const query = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query string is appended to a resolved route
@@ -538,6 +594,8 @@
 		</div>
 	</header>
 
+	<OnlineCard initial={data.online} onUpdate={handlePresenceSnapshot} />
+
 	<Card
 		class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
 	>
@@ -612,6 +670,9 @@
 				class="grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_170px_180px_auto_auto]"
 			>
 				<input type="hidden" name="subscription" value={subscriptionFilter} />
+				{#if onlineOnly}
+					<input type="hidden" name="online" value="1" />
+				{/if}
 				{#if data.selectedUser}
 					<input type="hidden" name="user" value={data.selectedUser.id} />
 				{/if}
@@ -711,6 +772,16 @@
 						{tab.label}
 					</button>
 				{/each}
+				<div class="ml-auto flex items-center gap-2">
+					<span class="text-xs font-medium text-muted-foreground"
+						>{adminStrings.usersOnlineOnly}</span
+					>
+					<Switch
+						checked={onlineOnly}
+						onCheckedChange={(checked) => setOnlineFilter(checked)}
+						aria-label={adminStrings.usersOnlineOnlyAria}
+					/>
+				</div>
 			</div>
 		</CardContent>
 	</Card>
@@ -726,6 +797,7 @@
 				</div>
 			{:else}
 				{#each filteredUsers as item (item.id)}
+					{@const presence = presenceFor(item)}
 					<div class="space-y-3 rounded-lg border border-border/70 p-3">
 						<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 							<div class="flex min-w-0 items-start gap-3">
@@ -767,6 +839,14 @@
 												item
 											)}">{statusLabel(item)}</span
 										>
+										{#if presence}
+											<span
+												class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+											>
+												<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+												{adminStrings.usersOnlineBadge}
+											</span>
+										{/if}
 									</p>
 									<p class="truncate text-xs text-muted-foreground">
 										{identityFor(item)}
@@ -776,6 +856,33 @@
 												.join(', ')}
 										{/if}
 									</p>
+									<p class="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+										<CalendarDays class="h-3 w-3 shrink-0" />
+										<span>{adminStrings.usersRegisteredPrefix}{formatDate(item.createdAt)}</span>
+									</p>
+									{#if presence}
+										<p
+											class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] {presence.listening
+												? 'text-emerald-700 dark:text-emerald-300'
+												: 'text-muted-foreground'}"
+										>
+											<Headphones class="h-3 w-3 shrink-0" />
+											{#if presence.track}
+												<span>
+													{presence.listening
+														? adminStrings.usersListeningPrefix
+														: adminStrings.usersPausedPrefix}<strong class="font-medium"
+														>{presence.track.title}</strong
+													>
+												</span>
+												<span class="text-muted-foreground">
+													· {presenceKindLabel(presence.track.kind)}</span
+												>
+											{:else}
+												<span>{adminStrings.usersOnlineIdle}</span>
+											{/if}
+										</p>
+									{/if}
 									{#if item.role !== 'author'}
 										<p
 											class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground"
@@ -891,6 +998,15 @@
 											<DropdownMenu.Item onSelect={() => openAdjust(item)}>
 												<SlidersHorizontal class="h-4 w-4" />
 												{adminStrings.usersAdjustBalanceExpiry}
+											</DropdownMenu.Item>
+											<DropdownMenu.Item
+												onSelect={() =>
+													window.location.assign(
+														resolve('/admin/notifications') + '?user=' + encodeURIComponent(item.id)
+													)}
+											>
+												<Bell class="h-4 w-4" />
+												Отправить уведомление
 											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item
@@ -1206,6 +1322,9 @@
 					</p>
 					<p class="truncate text-xs text-muted-foreground">{identityFor(selected)}</p>
 					<p class="truncate font-mono text-[10px] text-muted-foreground">{selected.id}</p>
+					<p class="mt-0.5 text-[10px] text-muted-foreground">
+						{adminStrings.usersRegisteredPrefix}{formatDate(selected.createdAt)}
+					</p>
 				</div>
 			</div>
 

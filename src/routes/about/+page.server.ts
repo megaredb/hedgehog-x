@@ -8,6 +8,7 @@ export const load: PageServerLoad = async () => {
 	const [page, translatorRows] = await Promise.all([loadSitePage('about'), loadTranslators()]);
 	const userIds = [
 		...(page.data.developers ?? []).map((developer) => developer.userId),
+		...(page.data.credits ?? []).map((credit) => credit.userId),
 		...translatorRows.map((translator) => translator.userId)
 	].filter((id): id is string => Boolean(id));
 	const avatarRows = userIds.length

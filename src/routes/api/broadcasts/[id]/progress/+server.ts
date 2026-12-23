@@ -55,7 +55,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const position = Number(body.positionSeconds);
 	const kind = body.kind === 'live' ? 'live' : 'replay';
 	if (!Number.isFinite(position) || position < 0) throw error(400, 'Некорректная позиция');
-	const maxPosition = Math.max(0, Math.ceil(state.durationSeconds));
+	const replayMaxPosition = Math.max(
+		state.programDurationSeconds,
+		...state.segments.map((segment) => segment.programEndSeconds ?? 0)
+	);
+	const maxPosition = Math.max(
+		0,
+		Math.ceil(kind === 'replay' ? replayMaxPosition : state.durationSeconds)
+	);
 	const clampedPosition = Math.min(Math.max(0, Math.floor(position)), maxPosition);
 	await saveBroadcastProgress({
 		userId: user.id,

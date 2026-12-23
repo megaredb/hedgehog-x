@@ -32,6 +32,7 @@ export function mapServerVolumeToOfflineVolume(
 		coverUrl: serverVolume.coverUrl || '',
 		blurhash: serverVolume.blurhash,
 		status: serverVolume.status || 'ongoing',
+		published: serverVolume.published,
 		likesCount: serverVolume.likesCount || 0
 	};
 }

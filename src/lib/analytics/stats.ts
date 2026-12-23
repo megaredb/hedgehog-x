@@ -1,4 +1,6 @@
 import strings from '$lib/constants/strings';
+import { decimalHours } from '$lib/utils/format';
+import { normalizeListenSegments, type ListeningSegment } from './most-replayed';
 
 /**
  * Analytics math, date utilities, and validation helpers.
@@ -12,6 +14,7 @@ export interface RawListenSession {
 	listenedSeconds: number;
 	startedAt?: string | Date | null;
 	dateKey?: string | null;
+	segments?: ListeningSegment[];
 }
 
 export interface ValidatedListenSession {
@@ -22,6 +25,7 @@ export interface ValidatedListenSession {
 	listenedSeconds: number;
 	startedAt: Date;
 	dateKey: string;
+	segments: ListeningSegment[];
 }
 
 /**
@@ -165,7 +169,8 @@ export function validateListenSession(input: unknown): {
 			volumeId: typeof data.volumeId === 'string' ? data.volumeId.trim() : null,
 			listenedSeconds: seconds,
 			startedAt,
-			dateKey
+			dateKey,
+			segments: normalizeListenSegments(data.segments)
 		}
 	};
 }
@@ -252,7 +257,7 @@ export function calculateSummaryMetrics(
 		}
 	}
 
-	const hoursFloat = Number((totalSeconds / 3600).toFixed(1));
+	const hoursFloat = decimalHours(totalSeconds);
 	const formatted = formatListeningDuration(totalSeconds).formatted;
 
 	return {
@@ -314,7 +319,7 @@ export function padDailyBreakdown(
 			date: key,
 			totalSeconds: secs,
 			sessionsCount: item?.sessionsCount ?? 0,
-			hours: Number((secs / 3600).toFixed(1)),
+			hours: decimalHours(secs),
 			minutes: Math.round(secs / 60)
 		});
 	}

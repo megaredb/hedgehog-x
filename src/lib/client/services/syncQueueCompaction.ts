@@ -6,6 +6,7 @@ import {
 	type UserPreferencesPatch
 } from '$lib/settings/preferences';
 import type { ListenHeartbeatPayload } from '$lib/client/analytics';
+import { normalizeListenSegments } from '$lib/analytics/most-replayed';
 
 export const MAX_SYNC_BATCH = 100;
 export const MAX_LISTEN_CHUNK_SECONDS = 300;
@@ -34,6 +35,7 @@ export interface QueuedBookmarkUpsertPayload {
 	id: string;
 	chapterId: string;
 	broadcastId?: string | null;
+	broadcastItemId?: string | null;
 	versionId?: string;
 	timestampSeconds: number;
 	endTimestampSeconds?: number | null;
@@ -56,6 +58,7 @@ export type ServerBookmarkUpdate =
 			id: string;
 			chapterId: string;
 			broadcastId: string | null;
+			broadcastItemId: string | null;
 			versionId: string;
 			timestampSeconds: number;
 			endTimestampSeconds: number | null;
@@ -270,6 +273,10 @@ export function toServerBookmarkUpdate(item: SyncItem): ServerBookmarkUpdate | n
 			id: payload.id,
 			chapterId: payload.chapterId,
 			broadcastId: payload.broadcastId ?? null,
+			broadcastItemId:
+				typeof payload.broadcastItemId === 'string' && payload.broadcastItemId.trim()
+					? payload.broadcastItemId
+					: null,
 			versionId: normalizeVersionId(payload.versionId),
 			timestampSeconds: start,
 			endTimestampSeconds: end,
@@ -310,6 +317,7 @@ export function normalizeListenSession(raw: unknown): ListenHeartbeatPayload | n
 			? Math.floor(row.listenedSeconds)
 			: 0;
 	if (!chapterId || !startedAt || listenedSeconds <= 0) return null;
+	const segments = normalizeListenSegments(row.segments);
 	return {
 		chapterId,
 		versionId: normalizeVersionId(row.versionId),
@@ -317,7 +325,8 @@ export function normalizeListenSession(raw: unknown): ListenHeartbeatPayload | n
 		...(typeof row.volumeId === 'string' && row.volumeId ? { volumeId: row.volumeId } : {}),
 		listenedSeconds: Math.min(MAX_LISTEN_CHUNK_SECONDS, listenedSeconds),
 		startedAt,
-		...(typeof row.dateKey === 'string' && row.dateKey ? { dateKey: row.dateKey } : {})
+		...(typeof row.dateKey === 'string' && row.dateKey ? { dateKey: row.dateKey } : {}),
+		...(segments.length > 0 ? { segments } : {})
 	};
 }
 

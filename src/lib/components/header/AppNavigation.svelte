@@ -2,10 +2,11 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpRight,
+		Bell,
 		BookOpen,
 		Bookmark,
 		CalendarClock,
@@ -44,6 +45,7 @@
 	import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/client/ui-cookies';
 	import { strings } from '$lib/constants/strings';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
+	import { notificationBadge } from '$lib/client/notification-badge.svelte';
 	import { formatLocalDateTime } from '$lib/utils/time';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
@@ -194,14 +196,38 @@
 			if (typeof collapsed === 'boolean') isCollapsed = collapsed;
 		};
 		window.addEventListener('hedgehog:sidebar-synced', onSidebarSynced);
-		const refreshWhenVisible = () => {
-			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
+		const refreshNotifications = () => {
+			if (!session.user) return;
+			void notificationBadge.refresh();
+			if (page.url.pathname === '/notifications') void invalidateAll();
 		};
-		broadcastTimer = setInterval(refreshWhenVisible, 30_000);
-		document.addEventListener('visibilitychange', refreshWhenVisible);
+		const onServiceWorkerMessage = (event: MessageEvent) => {
+			const type = (event.data as { type?: unknown } | null)?.type;
+			if (type === 'HEDGEHOG_PUSH') refreshNotifications();
+		};
+		if ('serviceWorker' in navigator) {
+			navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage);
+		}
+		const onVisibilityChange = () => {
+			if (document.visibilityState !== 'visible') return;
+			void refreshActiveBroadcast();
+			refreshNotifications();
+		};
+		// Notification counters must stay fresh even when the tab/PWA is in the
+		// background; only the broadcast presence request is visibility-gated.
+		const refreshClock = () => {
+			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
+			refreshNotifications();
+		};
+		if (session.user) void notificationBadge.refresh();
+		broadcastTimer = setInterval(refreshClock, 30_000);
+		document.addEventListener('visibilitychange', onVisibilityChange);
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
-			document.removeEventListener('visibilitychange', refreshWhenVisible);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			if ('serviceWorker' in navigator) {
+				navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
+			}
 			window.removeEventListener('hedgehog:sidebar-synced', onSidebarSynced);
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
@@ -211,6 +237,15 @@
 
 	onDestroy(() => {
 		if (broadcastTimer) clearInterval(broadcastTimer);
+	});
+
+	$effect(() => {
+		const userId = session.user?.id;
+		if (!userId) {
+			notificationBadge.clear();
+			return;
+		}
+		void notificationBadge.refresh();
 	});
 
 	$effect(() => {
@@ -294,7 +329,8 @@
 				{ href: resolve('/broadcasts'), icon: Radio, label: 'Трансляции' },
 				{ href: resolve('/bookmarks'), icon: Bookmark, label: strings.nav.bookmarks },
 				{ href: resolve('/history'), icon: HistoryIcon, label: strings.nav.history },
-				{ href: resolve('/downloads'), icon: Download, label: strings.nav.downloads }
+				{ href: resolve('/downloads'), icon: Download, label: strings.nav.downloads },
+				{ href: resolve('/notifications'), icon: Bell, label: strings.nav.notifications }
 			]
 		},
 		{
@@ -472,7 +508,10 @@
 								title={compact ? link.label : undefined}
 								aria-label={link.label}
 								aria-current={isActive(link.href) ? 'page' : undefined}
-								class="group flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
+								data-slot={link.href === resolve('/notifications')
+									? 'notification-nav-link'
+									: undefined}
+								class="group relative flex items-center rounded-lg text-sm font-medium transition-all duration-200 {compact
 									? 'mx-auto h-10 w-10 justify-center'
 									: 'gap-3 px-3 py-2'}
 							{isActive(link.href)
@@ -484,6 +523,15 @@
 								/>
 								{#if !compact}
 									<span class="truncate">{link.label}</span>
+								{/if}
+								{#if link.href === resolve('/notifications') && notificationBadge.count > 0}
+									<span
+										data-slot="notification-badge"
+										class={compact
+											? 'absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[8px] font-bold text-primary-foreground'
+											: 'ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground'}
+										>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+									>
 								{/if}
 							</a>
 						</li>
@@ -962,10 +1010,26 @@
 	</a>
 
 	<div class="flex items-center gap-1.5">
+		{#if session.user}
+			<a
+				href={resolve('/notifications')}
+				data-slot="notification-bell"
+				aria-label={strings.nav.notifications}
+				class="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+			>
+				<Bell class="h-5 w-5" />
+				{#if notificationBadge.count > 0}
+					<span
+						class="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+						>{notificationBadge.count > 99 ? '99+' : notificationBadge.count}</span
+					>
+				{/if}
+			</a>
+		{/if}
 		{#if session.user && syncStatus.showHeaderBadge}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
-				href={`${resolve('/settings')}#sync`}
+				href={`${resolve('/settings')}?section=sync`}
 				aria-label="Очередь синхронизации"
 				class="inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold {syncStatus.status ===
 				'error'

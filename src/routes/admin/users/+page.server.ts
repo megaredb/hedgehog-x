@@ -60,6 +60,12 @@ import {
 import { loadSitePage, loadTranslators, setDeveloperAccount } from '$lib/server/site-content';
 import { pluralDays } from '$lib/subscriptions/domain';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
+import { getPresenceSummary, getRegisteredPresence } from '$lib/server/presence';
+import { sendSystemNotificationToUser } from '$lib/server/notifications';
+import {
+	captureDonorRankSnapshot,
+	notifyDonorRankChanges
+} from '$lib/server/donor-rank-notifications';
 
 const ROLES = ['admin', 'author', 'user'] as const;
 const SORTS = ['newest', 'oldest', 'name', 'role'] as const;
@@ -104,6 +110,11 @@ function buildIdentity(userId: string, accounts: AccountIdentity[]): UserIdentit
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
+
+	const onlineOnly = url.searchParams.get('online') === '1';
+	const onlineSummary = getPresenceSummary();
+	const onlineUsers = getRegisteredPresence();
+	const onlineUserIds = Object.keys(onlineUsers);
 
 	const q = (url.searchParams.get('q') ?? '').trim();
 	const requestedRole = url.searchParams.get('role') ?? 'all';
@@ -159,6 +170,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					.where(and(eq(account.userId, user.id), eq(account.providerId, provider)))
 			)
 		);
+	}
+	if (onlineOnly) {
+		// Presence is in-memory, so the online set is resolved first and applied
+		// to the SQL query to keep pagination and counts exact.
+		baseConditions.push(onlineUserIds.length ? inArray(user.id, onlineUserIds) : sql`false`);
 	}
 	const baseWhere = baseConditions.length ? and(...baseConditions) : undefined;
 
@@ -404,8 +420,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			pageSize,
 			totalItems: filteredTotalCount
 		},
+		online: onlineSummary,
+		onlineUsers,
 		providers,
-		filters: { q, role, provider, sort, subscription: subscriptionFilter },
+		filters: { q, role, provider, sort, subscription: subscriptionFilter, online: onlineOnly },
 		currentUserId: locals.user?.id ?? '',
 		currentUserRole: locals.user?.role ?? 'user',
 		subscriptionCounts: { active, boosty, expiring, lifetime, blocked },
@@ -450,6 +468,16 @@ export const actions: Actions = {
 				})
 				.onConflictDoUpdate({ target: sitePages.key, set: { data, updatedAt: new Date() } });
 		}
+		if (linked === remove) {
+			await sendSystemNotificationToUser({
+				userId,
+				title: remove ? 'Статус разработчика снят' : 'Вы указаны разработчиком',
+				body: remove
+					? 'Вы больше не указаны как разработчик HEDGEHOG.INC.'
+					: 'Вы указаны как разработчик HEDGEHOG.INC.',
+				href: '/profile'
+			});
+		}
 		return {
 			success: true,
 			message: remove ? 'Разработчик убран' : 'Пользователь указан разработчиком'
@@ -483,6 +511,16 @@ export const actions: Actions = {
 				userId,
 				links: [],
 				enabled: true
+			});
+		}
+		if (Boolean(linked) === remove) {
+			await sendSystemNotificationToUser({
+				userId,
+				title: remove ? 'Статус переводчика снят' : 'Вы указаны переводчиком',
+				body: remove
+					? 'Вы больше не указаны как переводчик HEDGEHOG.INC.'
+					: 'Вы указаны как переводчик HEDGEHOG.INC.',
+				href: '/profile'
 			});
 		}
 		return {
@@ -523,6 +561,15 @@ export const actions: Actions = {
 			return { status: 200 as const };
 		});
 		if (result.status !== 200) return fail(result.status, { error: result.error });
+		await sendSystemNotificationToUser({
+			userId: id,
+			title: role === 'admin' ? 'Вы назначены администратором' : 'Права администратора сняты',
+			body:
+				role === 'admin'
+					? 'Доступ к панели администратора открыт.'
+					: 'Ваша роль изменена на пользователя.',
+			href: role === 'admin' ? '/admin' : '/profile'
+		});
 		return { success: true, message: 'Роль обновлена' };
 	},
 
@@ -534,6 +581,22 @@ export const actions: Actions = {
 		if (!id) return fail(400, { error: 'Не указан пользователь' });
 		if (!(await assertUserExists(id))) return fail(404, { error: 'Пользователь не найден' });
 		await db.update(user).set({ timecodeAccess: access }).where(eq(user.id, id));
+		await sendSystemNotificationToUser({
+			userId: id,
+			title:
+				access === 'whitelist'
+					? 'Вам открыт доступ к предложению таймкодов'
+					: access === 'blacklist'
+						? 'Доступ к предложению таймкодов ограничен'
+						: 'Доступ к предложению таймкодов изменён',
+			body:
+				access === 'whitelist'
+					? 'Теперь вы можете предлагать таймкоды и моменты.'
+					: access === 'blacklist'
+						? 'Отправка предложений таймкодов ограничена администратором.'
+						: 'Применены стандартные правила доступа к предложению таймкодов.',
+			href: '/profile/moments'
+		});
 		return {
 			success: true,
 			message:
@@ -588,6 +651,12 @@ export const actions: Actions = {
 		if (result.alreadyAuthor) {
 			return { success: true, message: 'Этот пользователь уже автор' };
 		}
+		await sendSystemNotificationToUser({
+			userId,
+			title: 'Вы назначены автором',
+			body: 'Вам открыт доступ к авторским разделам HEDGEHOG.INC.',
+			href: '/profile'
+		});
 		return {
 			success: true,
 			message: 'Автор назначен',
@@ -664,6 +733,7 @@ export const actions: Actions = {
 		const amountRub = mode === 'amount' ? Number(form.get('amountRub') ?? 0) : null;
 
 		try {
+			const donorRanksBefore = await captureDonorRankSnapshot();
 			const result = await grantManual({
 				userId,
 				adminUserId: admin.id,
@@ -677,6 +747,13 @@ export const actions: Actions = {
 			const message = result.isLifetime
 				? 'Выдана вечная подписка'
 				: `Выдано ${result.days ?? 0} ${pluralDays(result.days ?? 0)}`;
+			await sendSystemNotificationToUser({
+				userId,
+				title: result.isLifetime ? 'Вам выдана вечная подписка' : 'Вам выдана подписка',
+				body: message,
+				href: '/subscription'
+			});
+			await notifyDonorRankChanges(donorRanksBefore);
 			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
@@ -713,11 +790,14 @@ export const actions: Actions = {
 					note
 				});
 				const sign = res.deltaDays > 0 ? '+' : '';
-				return {
-					success: true,
-					message: `Срок подписки скорректирован на ${sign}${res.deltaDays} ${pluralDays(Math.abs(res.deltaDays))}`,
-					userId
-				};
+				const message = `Срок подписки скорректирован на ${sign}${res.deltaDays} ${pluralDays(Math.abs(res.deltaDays))}`;
+				await sendSystemNotificationToUser({
+					userId,
+					title: 'Срок подписки изменён',
+					body: message,
+					href: '/subscription'
+				});
+				return { success: true, message, userId };
 			}
 			if (mode === 'exact_date') {
 				const rawDate = String(form.get('exactDate') ?? '').trim();
@@ -729,10 +809,23 @@ export const actions: Actions = {
 					return fail(400, { error: 'Некорректная дата окончания', userId });
 				}
 				await setManualExpiry(userId, expiresAt, admin.id, note);
-				return { success: true, message: `Дата окончания обновлена на ${rawDate}`, userId };
+				const message = `Дата окончания обновлена на ${rawDate}`;
+				await sendSystemNotificationToUser({
+					userId,
+					title: 'Изменена дата окончания подписки',
+					body: message,
+					href: '/subscription'
+				});
+				return { success: true, message, userId };
 			}
 			if (mode === 'clear') {
 				await setManualExpiry(userId, null, admin.id, note ?? 'Сброс ручной подписки');
+				await sendSystemNotificationToUser({
+					userId,
+					title: 'Ручная подписка отменена',
+					body: 'Администратор сбросил ручную/вечную подписку.',
+					href: '/subscription'
+				});
 				return { success: true, message: 'Ручная/вечная подписка сброшена', userId };
 			}
 			return fail(400, { error: 'Неизвестный режим корректировки', userId });
@@ -753,6 +846,7 @@ export const actions: Actions = {
 		const note = String(form.get('note') ?? '').trim() || null;
 
 		try {
+			const donorRanksBefore = await captureDonorRankSnapshot();
 			const res = await adjustUserDonations({
 				userId,
 				deltaRub,
@@ -760,11 +854,15 @@ export const actions: Actions = {
 				note
 			});
 			const sign = res.deltaRub > 0 ? '+' : '';
-			return {
-				success: true,
-				message: `Баланс донатов скорректирован на ${sign}${res.deltaRub.toLocaleString('ru-RU')} ₽`,
-				userId
-			};
+			const message = `Баланс донатов скорректирован на ${sign}${res.deltaRub.toLocaleString('ru-RU')} ₽`;
+			await sendSystemNotificationToUser({
+				userId,
+				title: 'Баланс донатов скорректирован',
+				body: message,
+				href: '/subscription'
+			});
+			await notifyDonorRankChanges(donorRanksBefore);
+			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
 			throw error;
@@ -782,17 +880,22 @@ export const actions: Actions = {
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
 
 		try {
+			const donorRanksBefore = await captureDonorRankSnapshot();
 			const res = await deleteUserDonation({
 				donationId,
 				userId,
 				adminUserId: admin.id,
 				note: String(form.get('note') ?? '').trim() || null
 			});
-			return {
-				success: true,
-				message: `Удалена запись доната на ${res.removedRub.toLocaleString('ru-RU')} ₽`,
-				userId
-			};
+			const message = `Удалена запись доната на ${res.removedRub.toLocaleString('ru-RU')} ₽`;
+			await sendSystemNotificationToUser({
+				userId,
+				title: 'Запись доната удалена',
+				body: message,
+				href: '/subscription'
+			});
+			await notifyDonorRankChanges(donorRanksBefore);
+			return { success: true, message, userId };
 		} catch (error) {
 			if (error instanceof SubscriptionError) return fail(400, { error: error.message, userId });
 			throw error;
@@ -819,6 +922,14 @@ export const actions: Actions = {
 			admin.id,
 			String(form.get('note') ?? '').trim() || null
 		);
+		if (changed) {
+			await sendSystemNotificationToUser({
+				userId,
+				title: 'Подписка приостановлена',
+				body: 'Администратор приостановил вашу подписку.',
+				href: '/subscription'
+			});
+		}
 		return {
 			success: true,
 			message: changed ? 'Подписка приостановлена' : 'Подписка уже приостановлена',
@@ -846,6 +957,14 @@ export const actions: Actions = {
 			admin.id,
 			String(form.get('note') ?? '').trim() || null
 		);
+		if (changed) {
+			await sendSystemNotificationToUser({
+				userId,
+				title: 'Подписка восстановлена',
+				body: 'Администратор восстановил вашу подписку.',
+				href: '/subscription'
+			});
+		}
 		return {
 			success: true,
 			message: changed ? 'Подписка восстановлена' : 'Подписка не была приостановлена',
@@ -871,7 +990,18 @@ export const actions: Actions = {
 		if (block && admin.role !== 'admin' && target.role !== 'user') {
 			return fail(403, { error: 'Только администратор может блокировать персонал' });
 		}
-		await setBlocked(userId, block, admin.id, String(form.get('reason') ?? '').trim() || null);
+		const reason = String(form.get('reason') ?? '').trim() || null;
+		await setBlocked(userId, block, admin.id, reason);
+		await sendSystemNotificationToUser({
+			userId,
+			title: block ? 'Аккаунт заблокирован' : 'Аккаунт разблокирован',
+			body: block
+				? reason
+					? 'Причина: ' + reason
+					: 'Доступ к аккаунту ограничен администратором.'
+				: 'Доступ к аккаунту восстановлен.',
+			href: '/profile'
+		});
 		return {
 			success: true,
 			message: block ? 'Аккаунт заблокирован, сессии завершены' : 'Аккаунт разблокирован',
@@ -886,11 +1016,14 @@ export const actions: Actions = {
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
 		const result = await checkAllSubscriptionSources(userId);
 		const messages = [result.telegram.message, result.discord.message].filter(Boolean);
-		return {
-			success: true,
-			message: messages.join(' · '),
-			userId
-		};
+		const message = messages.join(' · ');
+		await sendSystemNotificationToUser({
+			userId,
+			title: 'Проверка источников подписки завершена',
+			body: message || 'Источники подписки проверены.',
+			href: '/subscription'
+		});
+		return { success: true, message, userId };
 	},
 
 	setPrice: async ({ request, locals }) => {

@@ -17,7 +17,7 @@ pnpm test:unit
 pnpm test:coverage   # experimental-test-coverage
 ```
 
-68 файлов, 399 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
+102 файла, 672 теста `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
 
 | Файл                                                  | Тестов | Что проверяет                   |
 | ----------------------------------------------------- | -----: | ------------------------------- |
@@ -42,7 +42,7 @@ pnpm test:coverage   # experimental-test-coverage
 | `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims      |
 | `src/lib/admin/content-helpers.test.ts`               |      4 | Хелперы админки/анонсы          |
 | `src/lib/client/services/historyService.test.ts`      |      4 | История/оффлайн-очередь         |
-| `src/lib/client/services/listeningTracker.test.ts`    |      4 | Heartbeat/offline               |
+| `src/lib/client/services/listeningTracker.test.ts`    |      8 | Heartbeat/offline/segments      |
 | `src/lib/server/db/migration-safety.test.ts`          |      4 | Миграции/инварианты             |
 | `src/lib/server/db/seed.test.ts`                      |      4 | DEFAULT_BOOKS/файлы             |
 | `src/lib/server/og-preview.test.ts`                   |      4 | SSRF/allowlist                  |
@@ -81,7 +81,7 @@ pnpm exec playwright test --workers=1
 `playwright.config.ts`: `pnpm preview` 4173, chromium,
 `testMatch **/*.e2e.{ts,js}`, `reuseExistingServer:!CI`.
 
-10 файлов, 49 прогонов (+1 условный `test.skip` интеграционного файла без секрета):
+10 файлов, 60 прогонов:
 
 | Файл                                | Тестов | Что проверяет                           |
 | ----------------------------------- | -----: | --------------------------------------- |

@@ -8,8 +8,17 @@
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { Play } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
-	import ChapterPicker, { type PickerBook } from './ChapterPicker.svelte';
+	import BroadcastPlaylistEditor from './BroadcastPlaylistEditor.svelte';
+	import type { PickerBook } from './chapter-picker-search';
+	import {
+		buildInitialBroadcastPlaylist,
+		resolveBroadcastPlaylist,
+		serializeBroadcastPlaylist,
+		type BroadcastPlaylistEditingItem,
+		type BroadcastPlaylistRow
+	} from '$lib/broadcasts/playlist';
 	import CoverDropzone from './CoverDropzone.svelte';
+	import CoverGallery from './CoverGallery.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import {
 		formatLocalDateTimeInput,
@@ -30,6 +39,7 @@
 		coverUrl: string | null;
 		scheduledStartAt: string;
 		versionId: string;
+		items?: BroadcastPlaylistEditingItem[];
 		chatEnabled: boolean;
 		saveRecording: boolean;
 	}
@@ -61,6 +71,37 @@
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let clientError = $state('');
+	let playlist = $state<BroadcastPlaylistRow[]>(
+		untrack(() => buildInitialBroadcastPlaylist(editing))
+	);
+	const serializedPlaylist = $derived(serializeBroadcastPlaylist(playlist));
+	const resolvedPlaylist = $derived(resolveBroadcastPlaylist(library, playlist));
+	let customCoverFile = $state<File | null>(null);
+	let coverUrl = $state(untrack(() => editing?.coverUrl ?? ''));
+	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
+	const CUSTOM_COVER_VALUE = '__custom_cover_upload__';
+	const galleryValue = $derived(customCoverFile ? CUSTOM_COVER_VALUE : coverUrl);
+	const galleryOptions = $derived.by(() => {
+		const options = coverOptions.map((option) => ({ ...option }));
+		if (editingCoverUrl && !options.some((option) => option.url === editingCoverUrl)) {
+			options.unshift({
+				url: editingCoverUrl,
+				label: strings.broadcasts.formCurrentCoverOption
+			});
+		}
+		return options;
+	});
+
+	function selectGalleryCover(url: string) {
+		coverUrl = url;
+		// Dropping the staged file makes the server use the gallery cover instead.
+		customCoverFile = null;
+	}
+
+	function handlePlaylistChange(next: BroadcastPlaylistRow[]) {
+		playlist = next;
+		clientError = '';
+	}
 
 	function handleSubmit(event: SubmitEvent) {
 		const parsed = scheduledStartAtIso
@@ -72,6 +113,16 @@
 		if (scheduleError) {
 			event.preventDefault();
 			clientError = scheduleError;
+			return;
+		}
+		if (resolvedPlaylist.length === 0) {
+			event.preventDefault();
+			clientError = strings.broadcasts.programEmptyError;
+			return;
+		}
+		if (resolvedPlaylist.some((row) => !row.available)) {
+			event.preventDefault();
+			clientError = strings.broadcasts.programUnavailableError;
 			return;
 		}
 		clientError = '';
@@ -98,15 +149,11 @@
 		<input type="hidden" name="id" value={editing.id} />
 	{/if}
 	<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
+	<input type="hidden" name="items" value={serializedPlaylist} />
 
 	<div class="grid gap-4 sm:grid-cols-2">
-		<div class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">{strings.broadcasts.formChapterGroupLabel}</Label>
-			<ChapterPicker
-				books={library}
-				selected={editing?.chapterId ?? null}
-				selectedVersion={editing?.versionId ?? 'default'}
-			/>
+		<div class="sm:col-span-2">
+			<BroadcastPlaylistEditor {library} items={playlist} onChange={handlePlaylistChange} />
 		</div>
 
 		<label class="space-y-1">
@@ -147,31 +194,40 @@
 		<div class="space-y-1 sm:col-span-2">
 			<Label class="text-xs">{strings.broadcasts.formCoverLabel}</Label>
 			{#if coverUploadsEnabled}
-				<CoverDropzone existingUrl={editing?.coverUrl ?? null} maxBytes={coverMaxBytes} />
-				<p class="text-[11px] text-muted-foreground">
-					{strings.broadcasts.formCoverCustomHint}
-				</p>
+				<div class="space-y-1.5">
+					<p class="text-[11px] font-semibold text-muted-foreground">
+						{strings.broadcasts.formCoverUploadLabel}
+					</p>
+					<CoverDropzone
+						existingUrl={editing && coverUrl === editing.coverUrl ? editing.coverUrl : null}
+						maxBytes={coverMaxBytes}
+						bind:file={customCoverFile}
+					/>
+					<p class="text-[11px] text-muted-foreground">
+						{strings.broadcasts.formCoverCustomHint}
+					</p>
+				</div>
+				<div class="space-y-1">
+					<CoverGallery
+						options={galleryOptions}
+						value={galleryValue}
+						onSelect={selectGalleryCover}
+					/>
+					<p class="text-[11px] text-muted-foreground">
+						{strings.broadcasts.formCoverGalleryHintCustom}
+					</p>
+				</div>
 			{:else}
-				<select
-					name="coverUrl"
-					class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
-				>
-					<option value="">{strings.broadcasts.formNoCoverOption}</option>
-					{#each coverOptions as option (option.url)}
-						<option value={option.url} selected={editing?.coverUrl === option.url}
-							>{option.label}</option
-						>
-					{/each}
-					{#if editing?.coverUrl && !coverOptions.some((option) => option.url === editing?.coverUrl)}
-						<option value={editing.coverUrl} selected
-							>{strings.broadcasts.formCurrentCoverOption}</option
-						>
-					{/if}
-				</select>
+				<CoverGallery options={galleryOptions} value={coverUrl} onSelect={selectGalleryCover} />
+				<p class="text-[11px] text-muted-foreground">
+					{strings.broadcasts.formCoverGalleryHintOnly}
+				</p>
 				<p class="text-[11px] text-muted-foreground">
 					{strings.broadcasts.formCoverDisabledHint}
 				</p>
 			{/if}
+			<input type="hidden" name="coverUrl" value={coverUrl} />
+			<input type="hidden" name="removeCover" value={coverUrl ? 'false' : 'true'} />
 		</div>
 	</div>
 

@@ -14,6 +14,22 @@ export default defineConfig({
 		tailwindcss(),
 
 		sveltekit({
+			// Local HTTPS dev/preview domains are served through Traefik; ORIGIN may
+			// still point at localhost. Allow their browser form posts explicitly.
+			csrf: {
+				trustedOrigins: [
+					'https://hedgehog-inc.localhost',
+					'https://ru.hedgehog-inc.localhost',
+					'https://dev.hedgehog-inc.localhost',
+					'https://ru-dev.hedgehog-inc.localhost',
+					'https://test.hedgehog-inc.localhost',
+					'https://ru-test.hedgehog-inc.localhost',
+					'https://preview.hedgehog-inc.localhost',
+					'https://ru-preview.hedgehog-inc.localhost',
+					'https://hedgehog-inc.one',
+					'https://ru.hedgehog-inc.one'
+				]
+			},
 			csp: {
 				mode: 'auto',
 				directives: {

@@ -14,6 +14,7 @@ import {
 } from '$lib/server/db/schema';
 import { loadSitePage } from '$lib/server/site-content';
 import { loadCompletionAudioSettings } from '$lib/server/site-settings';
+import { assertVolumeVisible, filterVisibleVolumes } from '$lib/server/volume-visibility';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -26,6 +27,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber));
 	const volume = allVolumes.find((v) => v.id === params.volumeId);
 	if (!volume) throw error(404, 'Том не найден');
+	assertVolumeVisible(locals.user, volume);
 	const [
 		chapterRows,
 		illustrationRows,
@@ -121,7 +123,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		volumeId: params.volumeId,
 		book,
 		volume,
-		volumes: allVolumes,
+		volumes: filterVisibleVolumes(locals.user, allVolumes),
 		chapters: chapterRows,
 		illustrations: illustrationRows,
 		chapterIllustrationTimings,

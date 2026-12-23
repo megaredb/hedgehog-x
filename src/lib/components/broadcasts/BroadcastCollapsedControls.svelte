@@ -11,7 +11,9 @@
 	let { isExpanded, onToggleExpanded, onShowChat }: Props = $props();
 </script>
 
-<div class="absolute top-3 right-3 z-50 hidden flex-col items-end gap-2 lg:flex landscape:flex">
+<div
+	class="absolute top-[calc(0.75rem+var(--broadcast-top-offset))] right-3 z-50 hidden flex-col items-end gap-2 lg:flex landscape:flex"
+>
 	<button
 		type="button"
 		class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-black/45 text-white backdrop-blur-md transition hover:bg-black/65"

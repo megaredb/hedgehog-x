@@ -16,6 +16,7 @@
 	import ListFilterBar from '$lib/components/common/ListFilterBar.svelte';
 	import { pluralRu } from '$lib/utils/plural';
 	import { formatListeningDuration } from '$lib/analytics/stats';
+	import { formatDecimalHours, formatStatNumber } from '$lib/utils/format';
 	import {
 		Clock,
 		Headphones,
@@ -142,7 +143,7 @@
 	const summaryCards = $derived([
 		{
 			label: adminStrings.analyticsTotalTimeLabel,
-			value: `${data.summary.totalHours}${adminStrings.analyticsHoursSuffix}`,
+			value: `${formatDecimalHours(data.summary.totalSeconds)}${adminStrings.analyticsHoursSuffix}`,
 			subtext: data.summary.formattedTotalTime,
 			icon: Clock,
 			color: 'text-blue-500'
@@ -377,7 +378,7 @@
 							<div class="flex items-center gap-3 text-muted-foreground">
 								<span>
 									{adminStrings.analyticsListenedPrefix}<strong class="text-foreground"
-										>{activeDay.value} {chartUnit}</strong
+										>{formatStatNumber(activeDay.value)} {chartUnit}</strong
 									>
 								</span>
 								<span>
@@ -396,7 +397,7 @@
 							<button
 								type="button"
 								class="group flex h-full min-w-5 flex-1 flex-col items-center justify-end rounded-t-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-								aria-label={`${day.date}: ${day.value} ${chartUnit}, ${day.sessionsCount}${adminStrings.analyticsChartDayAriaSessionsSuffix}`}
+								aria-label={`${day.date}: ${formatStatNumber(day.value)} ${chartUnit}, ${day.sessionsCount}${adminStrings.analyticsChartDayAriaSessionsSuffix}`}
 								onmouseenter={() => (hoveredDayDate = day.date)}
 								onfocus={() => (hoveredDayDate = day.date)}
 								onclick={() => (hoveredDayDate = day.date)}
@@ -434,7 +435,7 @@
 					>
 						<span>0 {chartUnit}</span>
 						<span
-							>{adminStrings.analyticsChart30DaysPeakPrefix}{maxDailyValue}
+							>{adminStrings.analyticsChart30DaysPeakPrefix}{formatStatNumber(maxDailyValue)}
 							{chartUnit}{adminStrings.analyticsChartPerDaySuffix}</span
 						>
 					</div>

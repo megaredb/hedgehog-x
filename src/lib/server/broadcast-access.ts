@@ -57,3 +57,24 @@ export function canManageBroadcast(
 	if (isAdminRole(user.role)) return true;
 	return isBroadcastHost(user, state);
 }
+
+const BROADCAST_CHAT_MODERATION_ACTIONS = new Set(['pin', 'purgeUser', 'mute', 'unmute']);
+
+export function isBroadcastChatModerationAction(action: string): boolean {
+	return BROADCAST_CHAT_MODERATION_ACTIONS.has(action);
+}
+
+/**
+ * Chat moderation stays available to the host of the broadcast; the remaining
+ * host controls follow the community hosting subscription gate.
+ */
+export function canPerformBroadcastHostAction(
+	user: { id: string; role?: string | null } | null | undefined,
+	state: { hostUserId: string | null },
+	action: string,
+	hasHostingAccess: boolean
+): boolean {
+	if (!user || !canManageBroadcast(user, state)) return false;
+	if (isAdminRole(user.role)) return true;
+	return isBroadcastChatModerationAction(action) || hasHostingAccess;
+}

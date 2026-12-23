@@ -45,8 +45,11 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    книги/тома/каталог/главную/сайт/подписку/трансляции полностью в Dexie.
 6. **Публикация.** `chapters.published` default false; публичные API/SSR
    отдают только true. Не показывайте неопубликованные главы без admin.
+   `volumes.published` default true в схеме, но новый том из админки — `false`;
+   неопубликованные тома скрыты из публичных API/SSR/каталога/sitemap/офлайн-манифеста,
+   прямой URL тома — 404 не-админу.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0055). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0075). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -89,13 +92,13 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm preview`             | Preview 4173                 | SSR/бандл                         |
 | `pnpm check`               | sync + svelte-check          | Перед PR                          |
 | `pnpm lint`                | prettier + eslint            | Перед PR                          |
-| `pnpm test:unit`           | 399 unit                     | Логика                            |
+| `pnpm test:unit`           | 672 unit                     | Логика                            |
 | `pnpm test:db`             | 1 DB integration             | С `DATABASE_URL` и миграциями     |
 | `pnpm test:coverage`       | Unit + coverage              | По необходимости                  |
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0055                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0075                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -320,7 +323,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 8. Перед сдачей
 
-- [ ] `pnpm test:unit` (399).
+- [ ] `pnpm test:unit` (672).
 - [ ] `pnpm check` 0 ошибок.
 - [ ] `pnpm lint`.
 - [ ] `pnpm build`.

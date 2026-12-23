@@ -13,7 +13,8 @@ import {
 	uniqueIndex,
 	uuid,
 	date,
-	check
+	check,
+	serial
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { user } from './auth.schema';
@@ -86,6 +87,7 @@ export const volumes = pgTable(
 		coverHeight: integer('cover_height'),
 		blurhash: varchar('blurhash', { length: 100 }),
 		status: varchar('status', { length: 50 }).default('ongoing'),
+		published: boolean('published').notNull().default(true),
 		createdAt: timestamp('created_at').defaultNow(),
 		updatedAt: timestamp('updated_at')
 			.defaultNow()
@@ -256,6 +258,8 @@ export const bookmarks = pgTable(
 			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
 			.notNull(),
 		broadcastId: varchar('broadcast_id', { length: 128 }),
+		/** Playlist item of a multi-chapter broadcast; null for legacy chapter bookmarks. */
+		broadcastItemId: varchar('broadcast_item_id', { length: 36 }),
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		timestampSeconds: integer('timestamp_seconds').notNull(),
 		endTimestampSeconds: integer('end_timestamp_seconds'),
@@ -376,6 +380,8 @@ export const broadcasts = pgTable(
 		saveRecording: boolean('save_recording').notNull().default(true),
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),
+		/** Start automatically at scheduledStartAt; false waits for a manual start. */
+		autoStart: boolean('auto_start').notNull().default(true),
 		chatSlowModeSeconds: integer('chat_slow_mode_seconds').notNull().default(0),
 		pinnedMessageId: varchar('pinned_message_id', { length: 36 }),
 		publishedAt: timestamp('published_at'),
@@ -387,8 +393,12 @@ export const broadcasts = pgTable(
 		playbackPositionSeconds: integer('playback_position_seconds'),
 		playbackUpdatedAt: timestamp('playback_updated_at'),
 		playbackPlaying: boolean('playback_playing').notNull().default(false),
+		/** Current host playback rate; every timeline segment snapshots the rate it played at. */
+		playbackRate: doublePrecision('playback_rate').notNull().default(1),
 		/** Illustration the host is showing to every viewer right now. */
 		activeIllustrationId: varchar('active_illustration_id', { length: 128 }),
+		/** Item within broadcast_items that is playing (or was played last). */
+		currentItemId: varchar('current_item_id', { length: 36 }),
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at')
@@ -403,6 +413,65 @@ export const broadcasts = pgTable(
 		index('broadcasts_published_idx').on(t.publishedAt)
 	]
 );
+
+export const broadcastItems = pgTable(
+	'broadcast_items',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		position: integer('position').notNull().default(0),
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		/** Snapshot of what was played, independent of later chapter edits. */
+		title: varchar('title', { length: 255 }).notNull(),
+		chapterNumber: integer('chapter_number').notNull(),
+		volumeId: varchar('volume_id', { length: 128 }).notNull(),
+		volumeTitle: varchar('volume_title', { length: 255 }).notNull(),
+		bookId: varchar('book_id', { length: 128 }).notNull(),
+		bookTitle: varchar('book_title', { length: 255 }).notNull(),
+		audioUrl: varchar('audio_url', { length: 2048 }).notNull(),
+		durationSeconds: doublePrecision('duration_seconds').notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('broadcast_items_broadcast_position_idx').on(t.broadcastId, t.position),
+		index('broadcast_items_chapter_idx').on(t.chapterId)
+	]
+);
+
+/** Immutable program-time map of what was actually played in a broadcast. */
+export const broadcastTimelineSegments = pgTable(
+	'broadcast_timeline_segments',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		itemId: varchar('item_id', { length: 36 })
+			.references(() => broadcastItems.id, { onDelete: 'cascade' })
+			.notNull(),
+		programStartSeconds: integer('program_start_seconds').notNull(),
+		programEndSeconds: integer('program_end_seconds'),
+		audioStartSeconds: doublePrecision('audio_start_seconds').notNull().default(0),
+		audioEndSeconds: doublePrecision('audio_end_seconds'),
+		playbackRate: doublePrecision('playback_rate').notNull().default(1),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('broadcast_timeline_program_idx').on(t.broadcastId, t.programStartSeconds),
+		index('broadcast_timeline_item_idx').on(t.itemId)
+	]
+);
+export type BroadcastItemRow = typeof broadcastItems.$inferSelect;
+export type BroadcastTimelineSegmentRow = typeof broadcastTimelineSegments.$inferSelect;
 
 export const broadcastMessages = pgTable(
 	'broadcast_messages',
@@ -426,8 +495,16 @@ export const broadcastMessages = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'::jsonb`),
+		taggedMomentKeys: jsonb('tagged_moment_keys')
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		/** Sticker/GIF attachment ids; resolved to catalog rows when messages are listed. */
+		stickerId: varchar('sticker_id', { length: 36 }),
+		gifId: varchar('gif_id', { length: 36 }),
 		/** Audio position when the message was sent (host-controlled broadcasts can seek). */
 		offsetSeconds: integer('offset_seconds'),
+		editedAt: timestamp('edited_at'),
 		deletedAt: timestamp('deleted_at'),
 		deletedBy: text('deleted_by').references(() => user.id, { onDelete: 'set null' }),
 		createdAt: timestamp('created_at').defaultNow().notNull()
@@ -436,6 +513,23 @@ export const broadcastMessages = pgTable(
 		index('broadcast_messages_broadcast_time_idx').on(t.broadcastId, t.createdAt),
 		index('broadcast_messages_broadcast_active_idx').on(t.broadcastId, t.deletedAt, t.createdAt)
 	]
+);
+
+export const broadcastPinEvents = pgTable(
+	'broadcast_pin_events',
+	{
+		id: serial('id').primaryKey(),
+		broadcastId: varchar('broadcast_id', { length: 36 })
+			.references(() => broadcasts.id, { onDelete: 'cascade' })
+			.notNull(),
+		messageId: varchar('message_id', { length: 36 }).references(() => broadcastMessages.id, {
+			onDelete: 'set null'
+		}),
+		action: varchar('action', { length: 16 }).notNull(),
+		actorUserId: text('actor_user_id').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_pin_events_time_idx').on(t.broadcastId, t.createdAt, t.id)]
 );
 
 export const broadcastChatMutes = pgTable(
@@ -510,6 +604,71 @@ export const broadcastReactions = pgTable(
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(t) => [primaryKey({ columns: [t.messageId, t.userId, t.emoji] })]
+);
+
+export const broadcastReactionEmojis = pgTable('broadcast_reaction_emojis', {
+	emoji: varchar('emoji', { length: 32 }).primaryKey(),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export const broadcastStickerPacks = pgTable('broadcast_sticker_packs', {
+	id: varchar('id', { length: 36 })
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	title: varchar('title', { length: 120 }).notNull(),
+	coverStickerId: varchar('cover_sticker_id', { length: 36 }),
+	isActive: boolean('is_active').notNull().default(true),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export const broadcastStickers = pgTable(
+	'broadcast_stickers',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		packId: varchar('pack_id', { length: 36 })
+			.references(() => broadcastStickerPacks.id, { onDelete: 'cascade' })
+			.notNull(),
+		mediaUrl: text('media_url').notNull(),
+		mediaType: varchar('media_type', { length: 16 }).notNull().default('webp'),
+		emoji: varchar('emoji', { length: 32 }),
+		isActive: boolean('is_active').notNull().default(true),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_stickers_pack_idx').on(t.packId, t.sortOrder)]
+);
+
+export const broadcastGifPacks = pgTable('broadcast_gif_packs', {
+	id: varchar('id', { length: 36 })
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	title: varchar('title', { length: 120 }).notNull(),
+	coverGifId: varchar('cover_gif_id', { length: 36 }),
+	isActive: boolean('is_active').notNull().default(true),
+	sortOrder: integer('sort_order').notNull().default(0),
+	createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+export const broadcastGifs = pgTable(
+	'broadcast_gifs',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		packId: varchar('pack_id', { length: 36 }).references(() => broadcastGifPacks.id, {
+			onDelete: 'set null'
+		}),
+		title: varchar('title', { length: 120 }).notNull(),
+		mediaUrl: text('media_url').notNull(),
+		isActive: boolean('is_active').notNull().default(true),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('broadcast_gifs_pack_idx').on(t.packId, t.sortOrder)]
 );
 
 export const broadcastViews = pgTable(
@@ -616,6 +775,7 @@ export const listeningSessions = pgTable(
 			.notNull(),
 		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
 		listenedSeconds: integer('listened_seconds').notNull(),
+		hasHeatmapData: boolean('has_heatmap_data').notNull().default(false),
 		startedAt: timestamp('started_at').defaultNow().notNull(),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
@@ -659,6 +819,23 @@ export const dailyListeningStats = pgTable(
 	]
 );
 
+export const listeningHeatmapBuckets = pgTable(
+	'listening_heatmap_buckets',
+	{
+		chapterId: varchar('chapter_id', { length: 128 })
+			.references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+			.notNull(),
+		versionId: varchar('version_id', { length: 64 }).notNull().default('default'),
+		bucket: integer('bucket').notNull(),
+		weight: doublePrecision('weight').notNull().default(0),
+		updatedAt: timestamp('updated_at').defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.chapterId, table.versionId, table.bucket] }),
+		index('listening_heatmap_bucket_chapter_idx').on(table.chapterId, table.versionId)
+	]
+);
+
 export const listeningSessionsRelations = relations(listeningSessions, ({ one }) => ({
 	user: one(user, {
 		fields: [listeningSessions.userId],
@@ -692,6 +869,19 @@ export const dailyListeningStatsRelations = relations(dailyListeningStats, ({ on
 		references: [chapters.id]
 	})
 }));
+
+/** One row per authenticated user per Moscow calendar day they visited the site. */
+export const userVisitDays = pgTable(
+	'user_visit_days',
+	{
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		date: varchar('date', { length: 10 }).notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.date] }), index('user_visit_days_date_idx').on(t.date)]
+);
 
 export const subscriptions = pgTable(
 	'subscriptions',
@@ -922,6 +1112,99 @@ export const sharedClipViews = pgTable(
 	]
 );
 
+export const notifications = pgTable(
+	'notifications',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.references(() => user.id, { onDelete: 'cascade' })
+			.notNull(),
+		kind: varchar('kind', { length: 32 }).notNull().default('new_chapter'),
+		chapterId: varchar('chapter_id', { length: 128 }).references(() => chapters.id, {
+			onDelete: 'cascade',
+			onUpdate: 'cascade'
+		}),
+		title: varchar('title', { length: 255 }),
+		body: text('body'),
+		href: varchar('href', { length: 1024 }),
+		imageUrl: varchar('image_url', { length: 2048 }),
+		dedupeKey: varchar('dedupe_key', { length: 255 }).notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		readAt: timestamp('read_at')
+	},
+	(t) => [
+		uniqueIndex('notifications_user_dedupe_unique').on(t.userId, t.dedupeKey),
+		index('notifications_user_created_idx').on(t.userId, t.createdAt),
+		index('notifications_user_unread_idx').on(t.userId, t.readAt)
+	]
+);
+
+export const pushSubscriptions = pgTable(
+	'push_subscriptions',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull().unique(),
+		p256dh: varchar('p256dh', { length: 255 }).notNull(),
+		auth: varchar('auth', { length: 255 }).notNull(),
+		userAgent: varchar('user_agent', { length: 512 }),
+		deviceKey: varchar('device_key', { length: 128 }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at')
+			.defaultNow()
+			.notNull()
+			.$onUpdate(() => new Date())
+	},
+	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
+);
+
+export const telegramFileCache = pgTable('telegram_file_cache', {
+	cacheKey: varchar('cache_key', { length: 64 }).primaryKey(),
+	fileId: text('file_id').notNull(),
+	createdAt: timestamp('created_at').defaultNow().notNull(),
+	updatedAt: timestamp('updated_at')
+		.defaultNow()
+		.notNull()
+		.$onUpdate(() => new Date())
+});
+
+export const telegramDeliveries = pgTable(
+	'telegram_deliveries',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		notificationId: varchar('notification_id', { length: 36 })
+			.notNull()
+			.references(() => notifications.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		chatId: varchar('chat_id', { length: 64 }).notNull(),
+		text: text('text').notNull(),
+		buttonUrl: varchar('button_url', { length: 2048 }),
+		imageUrl: varchar('image_url', { length: 2048 }),
+		disableNotification: boolean('disable_notification').notNull().default(false),
+		status: varchar('status', { length: 16 }).notNull().default('pending'),
+		attempts: integer('attempts').notNull().default(0),
+		nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
+		lastError: text('last_error'),
+		sentAt: timestamp('sent_at'),
+		createdAt: timestamp('created_at').notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('telegram_deliveries_notification_unique').on(t.notificationId),
+		index('telegram_deliveries_queue_idx').on(t.status, t.nextAttemptAt),
+		index('telegram_deliveries_chat_idx').on(t.chatId, t.sentAt)
+	]
+);
+
 export const userPreferences = pgTable('user_preferences', {
 	userId: text('user_id')
 		.primaryKey()
@@ -934,6 +1217,22 @@ export const userPreferences = pgTable('user_preferences', {
 	wakeLock: boolean('wake_lock'),
 	reduceMotion: boolean('reduce_motion'),
 	volume: doublePrecision('volume'),
+	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
+	paymentNotifications: boolean('payment_notifications').notNull().default(true),
+	systemNotifications: boolean('system_notifications').notNull().default(true),
+	pushNotifications: boolean('push_notifications').notNull().default(true),
+	pushQuiet: boolean('push_quiet').notNull().default(false),
+	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
+	broadcastOfficialNotifications: boolean('broadcast_official_notifications')
+		.notNull()
+		.default(true),
+	broadcastCommunityNotifications: boolean('broadcast_community_notifications')
+		.notNull()
+		.default(true),
+	/** @deprecated split into official/community prefs in 0072 */
+	broadcastNotifications: boolean('broadcast_notifications').notNull().default(true),
+	telegramNotifications: boolean('telegram_notifications').notNull().default(false),
+	telegramQuiet: boolean('telegram_quiet').notNull().default(false),
 	lastPlayerState: jsonb('last_player_state').$type<LastPlayerState | null>(),
 	fieldTimestamps: jsonb('field_timestamps').$type<Record<string, number>>().notNull().default({}),
 	updatedAt: timestamp('updated_at')

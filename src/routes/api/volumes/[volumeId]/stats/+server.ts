@@ -1,12 +1,21 @@
 import { json } from '@sveltejs/kit';
 import { count, eq, sum } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapterLikes, chapters, listeningSessions } from '$lib/server/db/schema';
+import { chapterLikes, chapters, listeningSessions, volumes } from '$lib/server/db/schema';
+import { canViewVolume } from '$lib/server/volume-visibility';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ params }) => {
+export const GET: RequestHandler = async ({ locals, params }) => {
 	const volumeId = params.volumeId;
 	if (!volumeId) return json({ error: 'Not found' }, { status: 404 });
+	const [volume] = await db
+		.select({ published: volumes.published })
+		.from(volumes)
+		.where(eq(volumes.id, volumeId))
+		.limit(1);
+	if (!volume || !canViewVolume(locals.user, volume)) {
+		return json({ error: 'Not found' }, { status: 404 });
+	}
 	const [likeRows, [secondsRow]] = await Promise.all([
 		db
 			.select({

@@ -173,10 +173,16 @@
 			: `${strings.history.listenedPrefix} ${h} ч`;
 	}
 
+	function broadcastResumeHref(item: EnrichedHistoryItem, autoplay = false): string {
+		if (!item.broadcastHref) return '#';
+		const target = item.isCompleted ? 0 : Math.max(0, Math.floor(item.endPositionSeconds));
+		const separator = item.broadcastHref.includes('?') ? '&' : '?';
+		return `${item.broadcastHref}${separator}t=${encodeURIComponent(String(target))}${autoplay ? '&autoplay=1' : ''}`;
+	}
+
 	async function handleResume(item: EnrichedHistoryItem) {
 		if (item.broadcastHref) {
-			const targetSeek = item.isCompleted ? 0 : item.endPositionSeconds;
-			await goto(`${item.broadcastHref}?t=${encodeURIComponent(String(targetSeek))}&autoplay=1`);
+			await goto(broadcastResumeHref(item, true));
 			return;
 		}
 		if (!item.chapter) return;
@@ -196,7 +202,7 @@
 	let clearHistoryError = $state<string | null>(null);
 
 	function chapterHref(item: EnrichedHistoryItem): string {
-		if (item.broadcastHref) return item.broadcastHref;
+		if (item.broadcastHref) return broadcastResumeHref(item);
 		if (!item.book || !item.volume || !item.chapter) return '#';
 		return (
 			resolve(`/books/${item.book.id}/${item.volume.id}`) +

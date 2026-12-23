@@ -63,6 +63,28 @@ describe('history session merge rules', () => {
 		);
 	});
 
+	it('continues one replay history record across chapter/item changes', () => {
+		const replay = { ...base, broadcastId: 'bc-1' };
+		assert.equal(
+			shouldContinueHistorySession(replay, 'ch-2', 'old', 'bc-1', 1_000_000 + 1000),
+			true
+		);
+		assert.equal(
+			shouldContinueHistorySession(replay, 'ch-2', 'old', 'bc-2', 1_000_000 + 1000),
+			false
+		);
+		assert.equal(
+			shouldContinueHistorySession(
+				replay,
+				'ch-2',
+				'old',
+				'bc-1',
+				1_000_000 + HISTORY_SESSION_MERGE_WINDOW_MS + 1
+			),
+			false
+		);
+	});
+
 	it('formats today and yesterday headings in Russian', () => {
 		const now = new Date(2026, 10, 28, 15, 0, 0).getTime();
 		assert.equal(formatHistoryDayHeading(now - 3600_000, now), 'Сегодня');

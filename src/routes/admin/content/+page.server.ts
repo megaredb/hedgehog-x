@@ -26,6 +26,7 @@ import {
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, max, or, sql } from 'drizzle-orm';
 import { clampPage } from '$lib/utils/pagination';
 import { requireAdmin } from '$lib/server/admin';
+import { notifyNewChapters, notifyNewChaptersInVolume } from '$lib/server/notifications';
 import { sanitizeHttpUrl } from '$lib/server/site-content';
 import { deleteFromStorage, StorageValidationError } from '$lib/server/storage/r2';
 import {
@@ -1262,6 +1263,8 @@ export const actions: Actions = {
 		const badgeLabel = text(form, 'badgeLabel') || null;
 		const description = text(form, 'description') || null;
 		const status = text(form, 'status') || 'ongoing';
+		const hasPublished = form.has('published');
+		const published = String(form.get('published') ?? 'false') === 'true';
 		const suppliedCoverUrl = text(form, 'coverUrl') || null;
 
 		if (!bookId) return fail(400, { error: 'Необходимо выбрать книгу' });
@@ -1305,14 +1308,16 @@ export const actions: Actions = {
 				'_' +
 				(slugify(title) || randomUUID().slice(0, 6));
 		let oldCoverUrl: string | null = null;
+		let notifyOnPublish = false;
 		if (isUpdate) {
 			const [existing] = await db
-				.select({ coverUrl: volumes.coverUrl })
+				.select({ coverUrl: volumes.coverUrl, published: volumes.published })
 				.from(volumes)
 				.where(eq(volumes.id, id))
 				.limit(1);
 			if (!existing) return fail(404, { error: 'Том не найден' });
 			oldCoverUrl = existing.coverUrl;
+			notifyOnPublish = hasPublished && published && !existing.published;
 		}
 
 		const uploaded = await uploadImageFile(form.get('coverFile'), 'volumes', id, {
@@ -1355,9 +1360,17 @@ export const actions: Actions = {
 						data.blurhash = volumeCoverMeta.blurhash ?? null;
 					}
 				}
+				if (hasPublished) data.published = published;
 				await db.update(volumes).set(data).where(eq(volumes.id, id));
 				if (data.coverUrl !== undefined && oldCoverUrl && oldCoverUrl !== data.coverUrl) {
 					await deleteUnusedStorageMedia([oldCoverUrl]).catch(() => {});
+				}
+				if (notifyOnPublish) {
+					try {
+						await notifyNewChaptersInVolume(id);
+					} catch (notifyError) {
+						log.error('notifyNewChaptersInVolume failed', notifyError);
+					}
 				}
 				return { success: true, volumeId: id, bookId };
 			}
@@ -1375,7 +1388,8 @@ export const actions: Actions = {
 				coverWidth: volumeCoverMeta.width ?? null,
 				coverHeight: volumeCoverMeta.height ?? null,
 				blurhash: volumeCoverMeta.blurhash ?? null,
-				status
+				status,
+				published
 			});
 			return { success: true, volumeId: id, bookId };
 		} catch (e) {
@@ -1472,15 +1486,21 @@ export const actions: Actions = {
 		const isUpdate = Boolean(idInput);
 		let oldAudioUrl: string | null = null;
 		let oldAudioSizeBytes: number | null = null;
+		let wasPublished = false;
 		if (isUpdate) {
 			const [existing] = await db
-				.select({ audioUrl: chapters.audioUrl, audioSizeBytes: chapters.audioSizeBytes })
+				.select({
+					audioUrl: chapters.audioUrl,
+					audioSizeBytes: chapters.audioSizeBytes,
+					published: chapters.published
+				})
 				.from(chapters)
 				.where(eq(chapters.id, idInput))
 				.limit(1);
 			if (!existing) return fail(404, { error: 'Глава не найдена' });
 			oldAudioUrl = existing.audioUrl;
 			oldAudioSizeBytes = existing.audioSizeBytes;
+			wasPublished = existing.published;
 		}
 
 		const uploaded = await uploadAudioFile(form.get('audioFile'));
@@ -1527,6 +1547,13 @@ export const actions: Actions = {
 				if (oldAudioUrl && oldAudioUrl !== audioUrl) {
 					await removeAudioIfUnreferenced(oldAudioUrl);
 				}
+				if (published && !wasPublished) {
+					try {
+						await notifyNewChapters([id]);
+					} catch (notifyError) {
+						log.error('notifyNewChapters failed', notifyError);
+					}
+				}
 				return { success: true, chapterId: id, bookId: volumeRow.bookId, volumeId };
 			}
 
@@ -1543,6 +1570,13 @@ export const actions: Actions = {
 				telegramPostUrl,
 				published
 			});
+			if (published) {
+				try {
+					await notifyNewChapters([id]);
+				} catch (notifyError) {
+					log.error('notifyNewChapters failed', notifyError);
+				}
+			}
 			return { success: true, chapterId: id, bookId: volumeRow.bookId, volumeId };
 		} catch (e) {
 			if (uploaded && !uploaded.deduplicated) {

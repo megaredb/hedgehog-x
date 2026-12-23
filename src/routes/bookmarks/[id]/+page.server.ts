@@ -53,6 +53,7 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 			chapterAudioUrl: chapters.audioUrl,
 			chapterDurationSeconds: chapters.durationSeconds,
 			chapterPublished: chapters.published,
+			volumePublished: volumes.published,
 			volumeId: volumes.id,
 			volumeNumber: volumes.volumeNumber,
 			volumeSortOrder: volumes.sortOrder,
@@ -76,7 +77,7 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 	const isAdmin = isAdminRole(locals.user?.role);
 	const isOwner = Boolean(locals.user && row && row.userId === locals.user.id);
 
-	if (!row || (!row.chapterPublished && !isAdmin)) {
+	if (!row || (!isAdmin && (!row.chapterPublished || !row.volumePublished))) {
 		throw error(404, 'Закладка не найдена');
 	}
 	// A disabled public link is a 404 for everyone, including its owner.

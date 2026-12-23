@@ -1,14 +1,10 @@
 <script lang="ts">
-	import { Link as LinkIcon, Reply, X } from '@lucide/svelte';
+	import { Link as LinkIcon, ListMusic, Reply, X } from '@lucide/svelte';
 	import { linkLabel } from '$lib/broadcasts/chat-view';
 	import { strings } from '$lib/constants/strings';
-
-	interface PendingIllustration {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+	import { formatDuration } from '$lib/utils/time';
 
 	interface Props {
 		replyTo: { name: string; body: string } | null;
@@ -16,10 +12,12 @@
 		pendingLink: string | null;
 		pendingPreview: { image?: string | null } | null;
 		onRemoveLink: () => void;
-		pendingIllustrations: PendingIllustration[];
+		pendingIllustrations: BroadcastIllustration[];
+		pendingMoments: BroadcastProgramMoment[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		onRemoveIllustration: (id: string) => void;
+		onRemoveMoment: (key: string) => void;
 	}
 
 	let {
@@ -29,9 +27,11 @@
 		pendingPreview,
 		onRemoveLink,
 		pendingIllustrations,
+		pendingMoments,
 		timingIllustrations,
-		pageTimelineTime,
-		onRemoveIllustration
+		isRevealed,
+		onRemoveIllustration,
+		onRemoveMoment
 	}: Props = $props();
 </script>
 
@@ -84,13 +84,12 @@
 
 {#if pendingIllustrations.length > 0}
 	<div class="mb-2 flex gap-2 overflow-x-auto">
-		{#each pendingIllustrations as image (image.id)}
-			<div class="relative shrink-0">
+		{#each pendingIllustrations as image (image.key || image.id)}
+			<div class="relative w-20 shrink-0">
 				<img
 					src={image.imageUrl}
 					alt={image.caption ?? ''}
-					class="h-14 w-20 rounded-lg object-cover {timingIllustrations &&
-					image.showAtSeconds > pageTimelineTime
+					class="h-14 w-20 rounded-lg object-cover {timingIllustrations && !isRevealed(image)
 						? 'blur-md'
 						: ''}"
 					loading="lazy"
@@ -100,6 +99,43 @@
 					class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-background text-foreground shadow"
 					onclick={() => onRemoveIllustration(image.id)}
 					aria-label={strings.broadcasts.removeIllustrationAria}><X class="h-2.5 w-2.5" /></button
+				>
+				<span class="mt-0.5 block text-[8px] leading-tight text-muted-foreground">
+					{#if image.caption}<span class="block truncate">{image.caption}</span>{/if}
+					{#if image.volumeTitle}<span class="block truncate">Том «{image.volumeTitle}»</span>{/if}
+					{#if image.itemTitle}<span class="block truncate">{image.itemTitle}</span>{/if}
+					{#if !image.isCover}
+						<span class="block truncate tabular-nums">
+							{formatDuration(image.programTimeSeconds)} · {formatDuration(image.showAtSeconds)} в главе
+						</span>
+					{/if}
+				</span>
+			</div>
+		{/each}
+	</div>
+{/if}
+
+{#if pendingMoments.length > 0}
+	<div class="mb-2 flex flex-col gap-1.5">
+		{#each pendingMoments as moment (moment.key)}
+			<div class="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/5 p-2">
+				<ListMusic class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+				<div class="min-w-0 flex-1">
+					<p class="text-[10px] font-semibold">{moment.title}</p>
+					<p class="text-[9px] leading-snug text-muted-foreground">
+						{moment.volumeTitle ? `Том «${moment.volumeTitle}» · ` : ''}{moment.itemTitle}
+					</p>
+					<p class="text-[9px] leading-snug text-muted-foreground tabular-nums">
+						{formatDuration(moment.programTimeSeconds)} в эфире · {formatDuration(
+							moment.showAtSeconds
+						)} в главе
+					</p>
+				</div>
+				<button
+					type="button"
+					class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+					onclick={() => onRemoveMoment(moment.key)}
+					aria-label={strings.broadcasts.removeMomentAria}><X class="h-3.5 w-3.5" /></button
 				>
 			</div>
 		{/each}

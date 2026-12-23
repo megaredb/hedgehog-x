@@ -4,12 +4,22 @@
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/client/db';
 	import { useDexie } from '$lib/client/db/useLiveQuery.svelte';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/components/seo';
-	import { ArrowUpDown, LayoutGrid, List as ListIcon } from '@lucide/svelte';
+	import {
+		ArrowUpDown,
+		BookOpen,
+		Bookmark,
+		Clapperboard,
+		Heart,
+		Image as ImageIcon,
+		LayoutGrid,
+		List as ListIcon,
+		Clock
+	} from '@lucide/svelte';
 	import * as Select from '$lib/components/ui/select';
 	import AdSlot from '$lib/components/ads/AdSlot.svelte';
 	import BlurhashImage from '$lib/components/common/BlurhashImage.svelte';
 	import { resolveMediaUrl } from '$lib/utils/mirror';
-	import { formatVolumeLabel } from '$lib/utils/format';
+	import { formatDecimalHours, formatStatNumber, formatVolumeLabel } from '$lib/utils/format';
 	import { strings } from '$lib/constants/strings';
 
 	let { data } = $props();
@@ -64,16 +74,21 @@
 			volumes?: OfflineVolume[];
 		}
 	);
+	const isAdminViewer = $derived(Boolean((data as { isAdmin?: boolean }).isAdmin));
+	const isVisibleVolume = (volume: OfflineVolume) => isAdminViewer || volume.published !== false;
 	const book = $derived(bookQuery.data ?? serverData.book);
 	// SSR already has the complete sorted list; prefer it to avoid a hydration shift
 	// when Dexie is still catching up with the server catalog.
 	const volumes = $derived(
 		(serverData.volumes?.length ?? 0) > 0
-			? serverData.volumes!
-			: [...volumesQuery.data].sort(
-					(a, b) =>
-						(a.sortOrder ?? 0) - (b.sortOrder ?? 0) || (a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
-				)
+			? serverData.volumes!.filter(isVisibleVolume)
+			: [...volumesQuery.data]
+					.filter(isVisibleVolume)
+					.sort(
+						(a, b) =>
+							(a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+							(a.volumeNumber ?? 0) - (b.volumeNumber ?? 0)
+					)
 	);
 	const sortedVolumes = $derived.by(() => {
 		const list = [...volumes];
@@ -92,6 +107,63 @@
 		);
 	});
 	const ogTitle = $derived(formatBookOgTitle(book?.title));
+
+	const VOLUME_STATUS_LABELS: Record<string, string> = {
+		ongoing: 'Выходит',
+		completed: 'Завершён',
+		hatus: 'На паузе',
+		dropped: 'Заброшен'
+	};
+	let hoveredVolumeId = $state<string | null>(null);
+	let volumePopupStyle = $state<{ left: number; top: number; width: number } | null>(null);
+	const hoveredVolume = $derived(
+		hoveredVolumeId ? (sortedVolumes.find((volume) => volume.id === hoveredVolumeId) ?? null) : null
+	);
+	const hoveredVolumeStats = $derived(
+		hoveredVolume ? (data.volumeStats[hoveredVolume.id] ?? null) : null
+	);
+
+	function hideVolumePopup() {
+		if (hoveredVolumeId !== null) hoveredVolumeId = null;
+		if (volumePopupStyle !== null) volumePopupStyle = null;
+	}
+
+	function showVolumePopup(event: PointerEvent, volume: OfflineVolume) {
+		// Touch has no hover: a tap must never leave a sticky popup behind.
+		if (event.pointerType !== 'mouse') return;
+		const target = event.currentTarget as HTMLElement | null;
+		if (!target) return;
+		const rect = target.getBoundingClientRect();
+		const viewportWidth = window.innerWidth;
+		const viewportHeight = window.innerHeight;
+		const width = Math.min(360, Math.max(240, viewportWidth - 16));
+		const gap = 12;
+		let left = rect.right + gap;
+		if (left + width > viewportWidth - 8) left = rect.left - gap - width;
+		left = Math.max(8, Math.min(left, viewportWidth - width - 8));
+		let top = Math.min(rect.top, viewportHeight - 360 - 8);
+		top = Math.max(8, top);
+		hoveredVolumeId = volume.id;
+		volumePopupStyle = { left, top, width };
+	}
+
+	function volumeDurationLabel(seconds: number): string | null {
+		if (!Number.isFinite(seconds) || seconds <= 0) return null;
+		if (seconds < 3600) return Math.max(1, Math.round(seconds / 60)) + ' мин';
+		return formatDecimalHours(seconds) + ' ч';
+	}
+
+	onMount(() => {
+		const onViewportChange = () => {
+			if (hoveredVolumeId !== null) hideVolumePopup();
+		};
+		window.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
+		window.addEventListener('resize', onViewportChange);
+		return () => {
+			window.removeEventListener('scroll', onViewportChange, true);
+			window.removeEventListener('resize', onViewportChange);
+		};
+	});
 </script>
 
 <OpenGraphMeta
@@ -175,6 +247,9 @@
 			{#each sortedVolumes as volume, i (volume.id)}
 				<a
 					href={resolve(`/books/${data.bookId}/${volume.id}`)}
+					onpointerenter={(event) => showVolumePopup(event, volume)}
+					onpointerleave={hideVolumePopup}
+					onpointerdown={hideVolumePopup}
 					class="group flex {viewMode === 'grid'
 						? 'min-h-[18rem] flex-col'
 						: 'flex-row'} overflow-hidden rounded-xl border border-border/60 bg-card/50 text-card-foreground shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:rounded-2xl"
@@ -236,6 +311,78 @@
 					</div>
 				</a>
 			{/each}
+		</div>
+	{/if}
+
+	{#if hoveredVolume && hoveredVolumeStats && volumePopupStyle}
+		<div
+			class="pointer-events-none fixed z-[80] rounded-2xl border border-border/70 bg-popover p-4 text-left text-popover-foreground shadow-2xl ring-1 shadow-black/40 ring-white/5 sm:p-5"
+			style="left: {volumePopupStyle.left}px; top: {volumePopupStyle.top}px; width: {volumePopupStyle.width}px"
+			role="tooltip"
+			aria-hidden="true"
+		>
+			<div
+				class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+			>
+				<span>{formatVolumeLabel(hoveredVolume) || 'Том'}</span>
+				{#if hoveredVolumeStats.startYear}
+					<span class="tracking-normal normal-case">· {hoveredVolumeStats.startYear}</span>
+				{/if}
+				{#if book?.title}<span class="tracking-normal normal-case">· {book.title}</span>{/if}
+			</div>
+			<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{hoveredVolume.title}</h2>
+			<div class="mt-4 flex flex-wrap gap-2 text-xs">
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<BookOpen class="h-3.5 w-3.5 text-primary" />
+					Глав: {formatStatNumber(hoveredVolumeStats.chapterCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<Heart class="h-3.5 w-3.5 text-rose-400" />
+					Лайков: {formatStatNumber(hoveredVolumeStats.likesCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<Bookmark class="h-3.5 w-3.5 text-amber-400" />
+					Закладок: {formatStatNumber(hoveredVolumeStats.bookmarksCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<ImageIcon class="h-3.5 w-3.5 text-fuchsia-400" />
+					Иллюстраций: {formatStatNumber(hoveredVolumeStats.illustrationsCount)}
+				</span>
+				<span
+					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+				>
+					<Clapperboard class="h-3.5 w-3.5 text-teal-400" />
+					Моментов: {formatStatNumber(hoveredVolumeStats.momentsCount)}
+				</span>
+				{#if volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
+					<span
+						class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
+					>
+						<Clock class="h-3.5 w-3.5 text-sky-400" />
+						Длительность: {volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
+					</span>
+				{/if}
+				{#if hoveredVolume.status && VOLUME_STATUS_LABELS[hoveredVolume.status]}
+					<span
+						class="inline-flex items-center rounded-full border border-border/70 px-2.5 py-1.5 font-medium text-muted-foreground"
+					>
+						{VOLUME_STATUS_LABELS[hoveredVolume.status]}
+					</span>
+				{/if}
+			</div>
+			{#if hoveredVolume.description}
+				<p class="mt-3 line-clamp-5 text-sm leading-relaxed text-muted-foreground">
+					{hoveredVolume.description}
+				</p>
+			{/if}
 		</div>
 	{/if}
 	<div class="mt-8">

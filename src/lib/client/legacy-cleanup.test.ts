@@ -59,6 +59,12 @@ test('cleans legacy Nuxt keys, AudioFiles DB, and foreign service workers once',
 							unregistered.push('legacy-sw');
 							return true;
 						}
+					},
+					{
+						async unregister() {
+							unregistered.push('still-installing');
+							return true;
+						}
 					}
 				];
 			}

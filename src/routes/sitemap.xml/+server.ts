@@ -15,7 +15,8 @@ export const GET: RequestHandler = async ({ url }) => {
 	const rows = await db
 		.select({ bookId: books.id, volumeId: volumes.id })
 		.from(volumes)
-		.innerJoin(books, eq(volumes.bookId, books.id));
+		.innerJoin(books, eq(volumes.bookId, books.id))
+		.where(eq(volumes.published, true));
 
 	const urls = [
 		`${origin}/`,

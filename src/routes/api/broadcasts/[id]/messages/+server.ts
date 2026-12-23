@@ -1,9 +1,11 @@
 import { error, json } from '@sveltejs/kit';
 import {
 	addMessage,
+	broadcastKind,
 	broadcastPlaybackPosition,
 	canManageBroadcast,
 	getBroadcastIllustrations,
+	getBroadcastMoments,
 	isBroadcastChatOpen,
 	CHAT_PAGE_SIZE,
 	hasBroadcastAccess,
@@ -11,7 +13,9 @@ import {
 	syncBroadcast,
 	validateChatBodyDetailed
 } from '$lib/server/broadcasts';
+import { chatReactionCutoff } from '$lib/broadcasts/chat-view';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { loadBroadcastChatAssets } from '$lib/server/broadcast-chat-assets';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ params, locals, request, url }) => {
@@ -24,13 +28,22 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	if (!state.chatEnabled) throw error(403, 'Чат отключён');
 	if (!isBroadcastChatOpen(state)) throw error(409, 'Чат откроется за час до начала трансляции');
 	const payload = await request.json().catch(() => null);
+	const stickerId =
+		typeof payload?.stickerId === 'string' && payload.stickerId.trim().length <= 36
+			? payload.stickerId.trim() || null
+			: null;
+	const gifId =
+		typeof payload?.gifId === 'string' && payload.gifId.trim().length <= 36
+			? payload.gifId.trim() || null
+			: null;
+	if (stickerId && gifId) throw error(400, 'Можно прикрепить только стикер или GIF');
 	const validation = validateChatBodyDetailed(payload?.body, url.hostname);
-	if (validation.error === 'empty') throw error(400, 'Введите сообщение');
+	if (validation.error === 'empty' && !stickerId && !gifId) throw error(400, 'Введите сообщение');
 	if (validation.error === 'too_long')
 		throw error(400, 'Сообщение слишком длинное: максимум 500 символов');
 	if (validation.error === 'invalid_link')
 		throw error(400, 'Ссылки разрешены только на Telegram, Boosty, Discord или HEDGEHOG.INC');
-	const body = validation.text;
+	const body = validation.error === 'empty' ? '' : validation.text;
 	const replyToId =
 		typeof payload?.replyToId === 'string' && payload.replyToId.length <= 36
 			? payload.replyToId
@@ -41,13 +54,32 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 	const illustrationIds: string[] = [
 		...new Set(rawIllustrationIds.filter((id): id is string => typeof id === 'string'))
 	].slice(0, 10);
-	const broadcastImages = await getBroadcastIllustrations(state.id);
+	const broadcastImages = await getBroadcastIllustrations(state.id, state);
 	const allowedIllustrationIds = new Set([
 		...(state.coverUrl ? ['cover'] : []),
 		...broadcastImages.map((image) => image.id)
 	]);
 	if (illustrationIds.some((id) => !allowedIllustrationIds.has(id)))
 		throw error(400, 'Иллюстрация не найдена');
+	const rawMomentKeys: unknown[] = Array.isArray(payload?.momentKeys) ? payload.momentKeys : [];
+	const momentKeys: string[] = [
+		...new Set(rawMomentKeys.filter((key): key is string => typeof key === 'string'))
+	].slice(0, 10);
+	const allowedMomentKeys = new Set(
+		(await getBroadcastMoments(state.id, state)).map((moment) => moment.key)
+	);
+	if (momentKeys.some((key) => !allowedMomentKeys.has(key))) throw error(400, 'Момент не найден');
+	if (stickerId || gifId) {
+		const assets = await loadBroadcastChatAssets();
+		const allowedStickerIds = new Set(
+			assets.stickerPacks.flatMap((pack) => pack.stickers.map((sticker) => sticker.id))
+		);
+		const allowedGifIds = new Set(
+			assets.gifPacks.flatMap((pack) => pack.gifs.map((gif) => gif.id))
+		);
+		if (stickerId && !allowedStickerIds.has(stickerId)) throw error(400, 'Стикер не найден');
+		if (gifId && !allowedGifIds.has(gifId)) throw error(400, 'GIF не найден');
+	}
 	const now = new Date();
 	const offsetSeconds =
 		broadcastPlaybackPosition(state, now) ??
@@ -64,7 +96,10 @@ export const POST: RequestHandler = async ({ params, locals, request, url }) => 
 		{
 			slowModeSeconds: state.chatSlowModeSeconds ?? 0,
 			bypassLimits,
-			endedAt: state.endedAt
+			endedAt: state.endedAt,
+			taggedMomentKeys: momentKeys,
+			stickerId,
+			gifId
 		}
 	);
 	if (!result.message) {
@@ -119,6 +154,18 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	const before = beforeRaw ? new Date(beforeRaw) : undefined;
 	if (beforeRaw && (!before || Number.isNaN(before.getTime())))
 		throw error(400, 'Некорректная дата');
+	const kind = broadcastKind(state);
+	const programTimeRaw = url.searchParams.get('programTime');
+	const parsedProgramTime = programTimeRaw === null ? null : Number(programTimeRaw);
+	const replayProgramTime =
+		kind === 'published' &&
+		parsedProgramTime !== null &&
+		Number.isFinite(parsedProgramTime) &&
+		parsedProgramTime >= 0
+			? Math.floor(parsedProgramTime)
+			: null;
+	const reactionCutoff =
+		replayProgramTime !== null ? chatReactionCutoff(state.startedAt, replayProgramTime) : null;
 	const rows = await listMessages(
 		state.id,
 		state.startedAt,
@@ -127,7 +174,8 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 		CHAT_PAGE_SIZE + 1,
 		before,
 		undefined,
-		beforeId
+		beforeId,
+		{ reactionsBefore: reactionCutoff ?? undefined }
 	);
 	const hasMore = rows.length > CHAT_PAGE_SIZE;
 	return json({ messages: hasMore ? rows.slice(1) : rows, hasMore });

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatBytes, formatVolumeLabel } from './format';
+import { decimalHours, formatBytes, formatDecimalHours, formatVolumeLabel } from './format';
 
 describe('format helpers', () => {
 	it('formats byte sizes in Russian units', () => {
@@ -8,6 +8,16 @@ describe('format helpers', () => {
 		assert.equal(formatBytes(512), '512 Б');
 		assert.equal(formatBytes(1024 * 1024), '1.0 МБ');
 		assert.equal(formatBytes(1.5 * 1024 * 1024 * 1024), '1.5 ГБ');
+	});
+
+	it('truncates decimal hours to one digit instead of rounding up', () => {
+		assert.equal(decimalHours(62 * 3600 + 58 * 60), 62.9);
+		assert.equal(decimalHours(62 * 3600 + 59 * 60), 62.9);
+		assert.equal(decimalHours(62 * 3600 + 53 * 60 + 59), 62.8);
+		assert.equal(decimalHours(13500), 3.7);
+		assert.equal(decimalHours(-100), 0);
+		assert.equal(decimalHours(Number.NaN), 0);
+		assert.equal(formatDecimalHours(62 * 3600 + 58 * 60), '62,9');
 	});
 
 	it('uses custom displayLabel when present and falls back to Том N', () => {

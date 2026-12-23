@@ -6,7 +6,8 @@
 
 	interface Props {
 		open?: boolean;
-		type: MediaType;
+		type: MediaType | 'all';
+		title?: string;
 		multiple?: boolean;
 		defaultFolder?: string;
 		bookId?: string | null;
@@ -18,6 +19,7 @@
 	let {
 		open = $bindable(false),
 		type,
+		title: titleOverride = '',
 		multiple = false,
 		defaultFolder = '',
 		bookId = null,
@@ -26,14 +28,16 @@
 		onSelectMany
 	}: Props = $props();
 
-	const title = $derived(
-		type === 'image'
-			? adminStrings.r2PickImageTitle
-			: type === 'audio'
-				? adminStrings.r2PickAudioTitle
-				: type === 'video'
-					? adminStrings.r2PickVideoTitle
-					: adminStrings.r2PickDocumentTitle
+	const computedTitle = $derived(
+		type === 'all'
+			? 'Выбрать файлы из R2'
+			: type === 'image'
+				? adminStrings.r2PickImageTitle
+				: type === 'audio'
+					? adminStrings.r2PickAudioTitle
+					: type === 'video'
+						? adminStrings.r2PickVideoTitle
+						: adminStrings.r2PickDocumentTitle
 	);
 
 	function handleSelect(file: MediaLibraryFile) {
@@ -51,11 +55,16 @@
 	}
 </script>
 
-<BaseModal bind:open {title} description={adminStrings.r2ModalDesc} widthClass="sm:max-w-5xl">
+<BaseModal
+	bind:open
+	title={titleOverride || computedTitle}
+	description={adminStrings.r2ModalDesc}
+	widthClass="sm:max-w-5xl"
+>
 	{#if open}
 		<MediaLibraryBrowser
 			mode="pick"
-			lockedType={type}
+			lockedType={type === 'all' ? null : type}
 			{multiple}
 			{defaultFolder}
 			{bookId}

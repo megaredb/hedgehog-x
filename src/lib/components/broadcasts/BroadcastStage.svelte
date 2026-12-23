@@ -3,32 +3,27 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import { formatDuration } from '$lib/utils/time';
 
 	interface Props {
-		previewImage: Image | null | undefined;
+		previewImage: BroadcastIllustration | null | undefined;
 		mobileTab: string;
-		images: Image[];
+		images: BroadcastIllustration[];
 		canZoom: boolean;
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
 		broadcastTitle: string;
 		kind: string;
 		countdownLabel: string;
 		scheduledAtLabel: string;
 		timeUntilStart: number;
-		isHost: boolean;
+		canManage: boolean;
+		autoStart: boolean;
 		isCurrentBroadcast: boolean;
 		isPlaying: boolean;
 		hasQueue: boolean;
 		selectedImageId: string | null;
-		isRevealed: (image: Image) => boolean;
+		isRevealed: (image: BroadcastIllustration) => boolean;
 		onToggleTiming: (checked: boolean) => void;
 		onOpenLightbox: () => void;
 		onStartListening: () => void;
@@ -42,13 +37,13 @@
 		images,
 		canZoom,
 		timingIllustrations,
-		pageTimelineTime,
 		broadcastTitle,
 		kind,
 		countdownLabel,
 		scheduledAtLabel,
 		timeUntilStart,
-		isHost,
+		canManage,
+		autoStart,
 		isCurrentBroadcast,
 		isPlaying,
 		hasQueue,
@@ -101,10 +96,36 @@
 						src={previewImage.imageUrl}
 						alt={previewImage.caption ?? broadcastTitle}
 						class="h-auto max-h-full w-auto max-w-full rounded-2xl object-contain {timingIllustrations &&
-						previewImage.showAtSeconds > pageTimelineTime
+						!isRevealed(previewImage)
 							? 'scale-105 blur-2xl'
 							: ''}"
 					/>
+					{#if previewImage.caption || previewImage.itemTitle || previewImage.volumeTitle}
+						<span
+							class="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-2xl bg-gradient-to-t from-black/80 via-black/45 to-transparent px-4 pt-10 pb-3 text-left text-white"
+						>
+							{#if previewImage.caption && (!timingIllustrations || isRevealed(previewImage))}
+								<span class="block text-xs leading-snug">{previewImage.caption}</span>
+							{/if}
+							{#if previewImage.volumeTitle}
+								<span class="mt-0.5 block text-[10px] leading-snug text-white/75">
+									Том «{previewImage.volumeTitle}»
+								</span>
+							{/if}
+							{#if previewImage.itemTitle}
+								<span class="block text-[10px] leading-snug text-white/75">
+									{previewImage.itemTitle}
+								</span>
+							{/if}
+							{#if !previewImage.isCover}
+								<span class="block text-[10px] leading-snug text-white/65 tabular-nums">
+									{formatDuration(previewImage.programTimeSeconds)} в эфире · {formatDuration(
+										previewImage.showAtSeconds
+									)} в главе
+								</span>
+							{/if}
+						</span>
+					{/if}
 					{#if canZoom}<span
 							class="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100"
 							><span
@@ -126,14 +147,22 @@
 					</p>
 					<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
 					{#if timeUntilStart <= 0}
-						<p class="mt-2 text-[10px] text-white/60">
-							{strings.broadcasts.startingBroadcastEllipsis}
-						</p>
+						{#if autoStart}
+							<p class="mt-2 text-[10px] text-white/60">
+								{strings.broadcasts.startingBroadcastEllipsis}
+							</p>
+						{:else}
+							<p class="mx-auto mt-2 max-w-xs text-xs leading-snug text-white/80" role="status">
+								{strings.broadcasts.autoStartWaitingStage}
+							</p>
+						{/if}
 					{/if}
-					{#if isHost}
+					{#if canManage}
 						<Button size="sm" class="mt-4 gap-1.5" onclick={onStartBroadcast}>
 							<Play class="h-4 w-4" />
-							{strings.broadcasts.startBroadcastBtn}
+							{timeUntilStart <= 0 && !autoStart
+								? strings.broadcasts.autoStartManualStartBtn
+								: strings.broadcasts.startBroadcastBtn}
 						</Button>
 					{/if}
 				</div>
@@ -152,14 +181,14 @@
 	{#if !timingIllustrations && images.length > 0}
 		<div class="absolute inset-x-4 bottom-2 z-20 max-lg:hidden">
 			<div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-				{#each images as image (image.id)}
+				{#each images as image (image.key || image.id)}
 					<button
 						type="button"
 						class="shrink-0 overflow-hidden rounded-lg border-2 transition {selectedImageId ===
-						image.id
+						(image.key || image.id)
 							? 'border-primary'
 							: 'border-white/20 hover:border-white/50'}"
-						onclick={() => onSelectImage(image.id)}
+						onclick={() => onSelectImage(image.key || image.id)}
 						aria-label={image.caption ?? strings.broadcasts.illustrationFallback}
 					>
 						<img

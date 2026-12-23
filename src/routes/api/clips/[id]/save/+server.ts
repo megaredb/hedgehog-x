@@ -2,7 +2,7 @@ import { json } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { bookmarks, chapters, sharedClips } from '$lib/server/db/schema';
+import { bookmarks, chapters, sharedClips, volumes } from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import type { RequestHandler } from './$types';
@@ -46,11 +46,12 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 	}
 
 	const [chapter] = await db
-		.select({ id: chapters.id, published: chapters.published })
+		.select({ id: chapters.id, published: chapters.published, volumePublished: volumes.published })
 		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 		.where(eq(chapters.id, clip.chapterId))
 		.limit(1);
-	if (!chapter || (!chapter.published && !isAdmin)) {
+	if (!chapter || (!isAdmin && (!chapter.published || !chapter.volumePublished))) {
 		return json({ error: 'Фрагмент не найден' }, { status: 404 });
 	}
 

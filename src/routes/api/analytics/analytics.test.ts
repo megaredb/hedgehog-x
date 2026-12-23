@@ -254,7 +254,7 @@ describe('Analytics Math, Formatting, and Validation', () => {
 
 			const summary = calculateSummaryMetrics(records);
 			assert.equal(summary.totalSeconds, 13500);
-			assert.equal(summary.totalHours, 3.8); // 13500 / 3600 = 3.75 -> 3.8
+			assert.equal(summary.totalHours, 3.7); // 13500 / 3600 = 3.75 -> truncated to 3.7
 			assert.equal(summary.totalSessions, 8);
 			assert.equal(summary.uniqueListeners, 2); // u1 and u2
 			assert.equal(summary.formattedTotalTime, '3 ч 45 мин');
@@ -267,6 +267,14 @@ describe('Analytics Math, Formatting, and Validation', () => {
 			assert.equal(summary.totalSessions, 0);
 			assert.equal(summary.uniqueListeners, 0);
 			assert.equal(summary.formattedTotalTime, '0 сек');
+		});
+
+		it('truncates hours to one decimal instead of rounding up', () => {
+			const summary = calculateSummaryMetrics([
+				{ totalSeconds: 62 * 3600 + 58 * 60, sessionsCount: 1 }
+			]);
+			assert.equal(summary.totalHours, 62.9);
+			assert.equal(summary.formattedTotalTime, '62 ч 58 мин');
 		});
 	});
 });

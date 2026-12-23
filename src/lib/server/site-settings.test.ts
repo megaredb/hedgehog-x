@@ -40,7 +40,8 @@ describe('site settings normalization', () => {
 			broadcastCoverUploads: true,
 			offlineWarmAll: false,
 			timecodeSubmissionsEnabled: false,
-			timecodeSubmissionsAccessMode: 'all'
+			timecodeSubmissionsAccessMode: 'all',
+			hideChapterNavButtons: false
 		});
 		assert.deepEqual(
 			normalizeFeatureSettings({
@@ -57,7 +58,8 @@ describe('site settings normalization', () => {
 				broadcastCoverUploads: true,
 				offlineWarmAll: false,
 				timecodeSubmissionsEnabled: false,
-				timecodeSubmissionsAccessMode: 'all'
+				timecodeSubmissionsAccessMode: 'all',
+				hideChapterNavButtons: false
 			}
 		);
 		assert.equal(normalizeFeatureSettings({ offlineWarmAll: true }).offlineWarmAll, true);
@@ -70,6 +72,14 @@ describe('site settings normalization', () => {
 			normalizeFeatureSettings({ timecodeSubmissionsAccessMode: 'whitelist' })
 				.timecodeSubmissionsAccessMode,
 			'whitelist'
+		);
+		assert.equal(
+			normalizeFeatureSettings({ hideChapterNavButtons: true }).hideChapterNavButtons,
+			true
+		);
+		assert.equal(
+			normalizeFeatureSettings({ hideChapterNavButtons: 'yes' }).hideChapterNavButtons,
+			false
 		);
 		assert.equal(normalizeDonorsLimit('5000'), 1000);
 		assert.equal(normalizeDonorsLimit(0), 1);

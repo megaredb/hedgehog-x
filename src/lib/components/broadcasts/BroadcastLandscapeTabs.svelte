@@ -4,6 +4,7 @@
 		Coins,
 		Image as ImageIcon,
 		Info,
+		ListMusic,
 		Maximize2,
 		MessageCircle,
 		Minimize2,
@@ -11,7 +12,7 @@
 	} from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
 
-	type LandscapeTab = 'chat' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
+	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
 
 	interface Props {
 		landscapeTab: LandscapeTab;
@@ -27,6 +28,7 @@
 
 	const tabs = [
 		['chat', strings.broadcasts.tabChat, MessageCircle],
+		['program', strings.broadcasts.tabProgramShort, ListMusic],
 		['info', strings.broadcasts.tabInfo, Info],
 		['illustrations', strings.broadcasts.tabIllustrationsShort, ImageIcon],
 		['donate', strings.broadcasts.tabDonate, Coins]

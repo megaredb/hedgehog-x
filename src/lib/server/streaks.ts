@@ -1,0 +1,67 @@
+import { eq } from 'drizzle-orm';
+import { db } from '$lib/server/db';
+import { dailyListeningStats, userVisitDays } from '$lib/server/db/schema';
+import { createLogger } from '$lib/logger';
+import { calculateStreak, moscowDateKey, type StreakSummary } from '$lib/streaks';
+
+const log = createLogger('App');
+
+/** Process-local guard so repeat navigations within one day skip the idempotent upsert. */
+const recordedVisitDays = new Map<string, string>();
+const RECORDED_VISIT_DAYS_LIMIT = 5_000;
+
+export interface UserStreaks {
+	visits: StreakSummary;
+	listening: StreakSummary;
+}
+
+/**
+ * Records the authenticated user's Moscow calendar day of visiting the site.
+ * Idempotent: the composite primary key (user_id, date) keeps one row per day.
+ * Never throws so a visit write cannot break page rendering.
+ */
+export async function recordUserVisitDay(userId: string, now: Date = new Date()): Promise<void> {
+	const date = moscowDateKey(now);
+	if (recordedVisitDays.get(userId) === date) return;
+	try {
+		await db.insert(userVisitDays).values({ userId, date }).onConflictDoNothing();
+	} catch (error) {
+		log.warn('Failed to record user visit day', error);
+		return;
+	}
+	if (recordedVisitDays.size >= RECORDED_VISIT_DAYS_LIMIT && !recordedVisitDays.has(userId)) {
+		for (const [key, value] of recordedVisitDays) {
+			if (value !== date) recordedVisitDays.delete(key);
+		}
+		if (recordedVisitDays.size >= RECORDED_VISIT_DAYS_LIMIT) recordedVisitDays.clear();
+	}
+	recordedVisitDays.set(userId, date);
+}
+
+/** Loads the user's site-visit and chapter-listening streaks. */
+export async function loadUserStreaks(
+	userId: string,
+	now: Date = new Date()
+): Promise<UserStreaks> {
+	const [visitRows, listeningRows] = await Promise.all([
+		db
+			.select({ date: userVisitDays.date })
+			.from(userVisitDays)
+			.where(eq(userVisitDays.userId, userId)),
+		db
+			.selectDistinct({ date: dailyListeningStats.date })
+			.from(dailyListeningStats)
+			.where(eq(dailyListeningStats.userId, userId))
+	]);
+	const today = moscowDateKey(now);
+	return {
+		visits: calculateStreak(
+			visitRows.map((row) => row.date),
+			today
+		),
+		listening: calculateStreak(
+			listeningRows.map((row) => row.date),
+			today
+		)
+	};
+}

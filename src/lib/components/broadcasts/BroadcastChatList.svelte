@@ -1,20 +1,18 @@
 <script lang="ts">
-	import { Pin, PinOff } from '@lucide/svelte';
+	import { ChevronDown, Copy, Pin, PinOff, Trash2, X } from '@lucide/svelte';
 	import { strings } from '$lib/constants/strings';
-	import type { BroadcastChatRowMessage } from '$lib/broadcasts/chat-view';
+	import type {
+		BroadcastChatRowMessage,
+		ChatMessageTimingSegment
+	} from '$lib/broadcasts/chat-view';
 	import type {
 		BroadcastPinnedMessage,
 		MuteDurationMinutes,
 		MyBroadcastMute
 	} from '$lib/broadcasts/domain';
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
 	import BroadcastMessageRow from './BroadcastMessageRow.svelte';
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
 
 	interface Props {
 		messagesEl?: HTMLDivElement | null;
@@ -28,10 +26,15 @@
 		mutedUserIds?: ReadonlySet<string>;
 		chatNotice?: string | null;
 		currentUserId: string | null;
+		currentUserName?: string | null;
 		mentionPattern: RegExp | null;
-		images: Image[];
+		images: BroadcastIllustration[];
+		moments: BroadcastProgramMoment[];
+		reactionEmojis: string[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
+		startedAt?: Date | string | null;
+		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
 		canManage: boolean;
 		canSaveClips: boolean;
@@ -47,8 +50,10 @@
 		onReact: (id: string, emoji: string) => void;
 		onReply: (message: BroadcastChatRowMessage) => void;
 		onDelete: (id: string) => void;
+		onDeleteMany: (ids: string[]) => Promise<boolean>;
+		onStartEditMessage: (message: BroadcastChatRowMessage) => void;
 		onPin?: (messageId: string | null) => void;
-		onPurgeUser?: (userId: string, name: string) => void;
+		onPurgeUser?: (userId: string, name: string) => void | Promise<boolean>;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onOpenImage?: (media: { src: string; alt: string; caption: string | null }) => void;
@@ -67,10 +72,15 @@
 		mutedUserIds,
 		chatNotice = null,
 		currentUserId,
+		currentUserName = null,
 		mentionPattern,
 		images,
+		moments,
+		reactionEmojis,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
+		startedAt = null,
+		replaySegments = null,
 		highlightedMessageId,
 		canManage,
 		canSaveClips,
@@ -86,6 +96,8 @@
 		onReact,
 		onReply,
 		onDelete,
+		onDeleteMany,
+		onStartEditMessage,
 		onPin,
 		onPurgeUser,
 		onMuteUser,
@@ -93,9 +105,87 @@
 		onOpenImage,
 		onLoadOlder
 	}: Props = $props();
+
+	let selectionMode = $state(false);
+	let selectedMessageIds = $state<string[]>([]);
+	let deletingSelection = $state(false);
+	let awayFromBottom = $state(false);
+	let seenMentionIds = $state<string[]>([]);
+
+	const allMentionMessageIds = $derived.by(() => {
+		const name = currentUserName?.trim();
+		if (!name) return [];
+		const special = '.*+?^$()|[]{}' + String.fromCharCode(92);
+		const escaped = name
+			.split('')
+			.map((char) => (special.includes(char) ? String.fromCharCode(92) + char : char))
+			.join('');
+		const re = new RegExp(`@${escaped}(?=\\s|$|[.,!?;:])`, 'u');
+		return visibleMessages.filter((message) => re.test(message.body)).map((message) => message.id);
+	});
+	const remainingMentionIds = $derived(
+		allMentionMessageIds.filter((id) => !seenMentionIds.includes(id))
+	);
+
+	function enterSelectionMode(messageId: string) {
+		selectionMode = true;
+		if (!selectedMessageIds.includes(messageId)) {
+			selectedMessageIds = [...selectedMessageIds, messageId];
+		}
+	}
+
+	function toggleSelected(messageId: string) {
+		selectedMessageIds = selectedMessageIds.includes(messageId)
+			? selectedMessageIds.filter((id) => id !== messageId)
+			: [...selectedMessageIds, messageId];
+	}
+
+	function handleChatScrollEvent(event: Event) {
+		onScroll(event);
+		const el = event.currentTarget as HTMLDivElement;
+		awayFromBottom = el.scrollTop < -48;
+	}
+
+	function jumpToBottom() {
+		awayFromBottom = false;
+		messagesEl?.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	function jumpToNextMention() {
+		const id = remainingMentionIds[0];
+		if (!id) return;
+		seenMentionIds = [...seenMentionIds, id];
+		void onScrollToMessage(id);
+	}
+
+	function cancelSelection() {
+		selectionMode = false;
+		selectedMessageIds = [];
+	}
+
+	function copySelected() {
+		const text = visibleMessages
+			.filter((message) => selectedMessageIds.includes(message.id))
+			.map((message) => message.body)
+			.filter(Boolean)
+			.join('\n');
+		if (!text) return;
+		void navigator.clipboard?.writeText(text).catch(() => {});
+	}
+
+	async function deleteSelected() {
+		if (deletingSelection || selectedMessageIds.length === 0) return;
+		deletingSelection = true;
+		try {
+			const ok = await onDeleteMany([...selectedMessageIds]);
+			if (ok) cancelSelection();
+		} finally {
+			deletingSelection = false;
+		}
+	}
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col {className}">
+<div class="relative flex min-h-0 min-w-0 flex-1 flex-col {className}">
 	{#if pinnedMessage}
 		<div
 			class="flex shrink-0 items-center gap-2 border-b border-primary/20 bg-primary/10 px-3 py-2 text-xs"
@@ -141,7 +231,7 @@
 		aria-live="polite"
 		aria-relevant="additions"
 		aria-label={strings.broadcasts.chatMessagesAria}
-		onscroll={onScroll}
+		onscroll={handleChatScrollEvent}
 		class="chat-scroll flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3"
 	>
 		<div class="contents">
@@ -160,8 +250,12 @@
 						{currentUserId}
 						{mentionPattern}
 						{images}
+						{moments}
+						{reactionEmojis}
 						{timingIllustrations}
-						{pageTimelineTime}
+						{isRevealed}
+						{startedAt}
+						{replaySegments}
 						{highlightedMessageId}
 						pinnedMessageId={pinnedMessage?.id ?? null}
 						{hostUserId}
@@ -178,6 +272,11 @@
 						{onReact}
 						{onReply}
 						{onDelete}
+						onToggleSelect={toggleSelected}
+						onSelectMessage={enterSelectionMode}
+						{selectionMode}
+						selected={selectedMessageIds.includes(message.id)}
+						{onStartEditMessage}
 						{onPin}
 						{onPurgeUser}
 						{onMuteUser}
@@ -198,4 +297,53 @@
 			</div>
 		</div>
 	</div>
+	{#if selectionMode}
+		<div class="flex shrink-0 items-center gap-2 border-t border-border/40 bg-card/95 px-3 py-2">
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+				onclick={cancelSelection}
+				aria-label="Отменить выбор"><X class="h-4 w-4" /></button
+			>
+			<span class="min-w-0 flex-1 text-xs font-medium">Выбрано: {selectedMessageIds.length}</span>
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
+				onclick={copySelected}
+				disabled={selectedMessageIds.length === 0}
+				aria-label="Копировать выбранные сообщения"><Copy class="h-3.5 w-3.5" /></button
+			>
+			<button
+				type="button"
+				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-destructive transition hover:bg-destructive/10 disabled:opacity-40"
+				onclick={() => void deleteSelected()}
+				disabled={selectedMessageIds.length === 0 || deletingSelection}
+				aria-label="Удалить выбранные сообщения"><Trash2 class="h-3.5 w-3.5" /></button
+			>
+		</div>
+	{/if}
+	{#if !selectionMode}
+		<div class="pointer-events-none absolute right-3 bottom-3 z-20 flex flex-col gap-2">
+			{#if remainingMentionIds.length > 0}
+				<button
+					type="button"
+					class="pointer-events-auto relative flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/95 text-base font-semibold text-foreground shadow-lg backdrop-blur transition hover:bg-muted"
+					onclick={jumpToNextMention}
+					aria-label="Перейти к следующему упоминанию"
+					>@<span
+						class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white"
+						>{remainingMentionIds.length}</span
+					>
+				</button>
+			{/if}
+			{#if awayFromBottom}
+				<button
+					type="button"
+					class="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/95 text-foreground shadow-lg backdrop-blur transition hover:bg-muted"
+					onclick={jumpToBottom}
+					aria-label="Перейти в конец чата"><ChevronDown class="h-4 w-4" /></button
+				>
+			{/if}
+		</div>
+	{/if}
 </div>

@@ -14,9 +14,49 @@ import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { normalizeTimecodeAccess } from '$lib/moments/access';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { parseTimecode } from '$lib/utils/time';
+import { notifyMomentProposalReviewed } from '$lib/server/notifications';
+import { createLogger } from '$lib/logger';
+
+const log = createLogger('AdminMoments');
 import type { Actions, PageServerLoad } from './$types';
 
 type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+async function notifyMomentDecision(id: string, decision: 'approved' | 'rejected'): Promise<void> {
+	try {
+		const [info] = await db
+			.select({
+				userId: momentSubmissions.userId,
+				title: momentSubmissions.title,
+				timestampSeconds: momentSubmissions.timestampSeconds,
+				reviewComment: momentSubmissions.reviewComment,
+				chapterTitle: chapters.title,
+				bookTitle: books.title,
+				illustrationUrl: illustrations.imageUrl
+			})
+			.from(momentSubmissions)
+			.innerJoin(chapters, eq(chapters.id, momentSubmissions.chapterId))
+			.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
+			.innerJoin(books, eq(books.id, volumes.bookId))
+			.leftJoin(illustrations, eq(illustrations.id, momentSubmissions.illustrationId))
+			.where(eq(momentSubmissions.id, id))
+			.limit(1);
+		if (!info) return;
+		await notifyMomentProposalReviewed({
+			submissionId: id,
+			userId: info.userId,
+			decision,
+			title: info.title ?? 'Таймкод',
+			bookTitle: info.bookTitle,
+			chapterTitle: info.chapterTitle,
+			timestampSeconds: info.timestampSeconds,
+			reviewComment: info.reviewComment,
+			imageUrl: info.illustrationUrl ?? null
+		});
+	} catch (error) {
+		log.warn('Moment decision notification failed', error);
+	}
+}
 
 function parseStatus(raw: string | null): SubmissionStatus {
 	if (raw === 'approved' || raw === 'rejected') return raw;
@@ -153,6 +193,7 @@ export const actions: Actions = {
 			return { status: 200 as const };
 		});
 		if (outcome.status !== 200) return fail(outcome.status, { error: outcome.error });
+		await notifyMomentDecision(id, 'approved');
 
 		return { success: true, message: 'Таймкод одобрен и опубликован' };
 	},
@@ -186,6 +227,7 @@ export const actions: Actions = {
 				reviewComment
 			})
 			.where(eq(momentSubmissions.id, id));
+		await notifyMomentDecision(id, 'rejected');
 
 		return { success: true, message: 'Заявка отклонена' };
 	},

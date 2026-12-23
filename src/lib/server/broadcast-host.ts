@@ -1,9 +1,31 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts } from '$lib/server/db/schema';
+import {
+	books,
+	broadcastItems,
+	broadcastTimelineSegments,
+	broadcasts,
+	chapters,
+	volumes
+} from '$lib/server/db/schema';
+import { MAX_BROADCAST_ITEMS } from '$lib/broadcasts/playlist';
+import { resolveBroadcastProgramOrder } from '$lib/broadcasts/program-reorder';
 import { getBroadcastIllustrations } from './broadcast-illustrations';
-import { normalizeSlowModeSeconds, type ChatSlowModeSeconds } from '$lib/broadcasts/domain';
-import { invalidateActiveBroadcastCache, loadBroadcastState } from './broadcast-state';
+import {
+	broadcastPlaybackPosition,
+	broadcastProgramTime,
+	normalizeBroadcastPlaybackRate,
+	normalizeSlowModeSeconds,
+	sortBroadcastPlaylist,
+	type BroadcastPlaylistItem,
+	type BroadcastState,
+	type ChatSlowModeSeconds
+} from '$lib/broadcasts/domain';
+import {
+	invalidateActiveBroadcastCache,
+	loadBroadcastState,
+	syncBroadcast
+} from './broadcast-state';
 
 export async function setBroadcastSlowMode(id: string, seconds: ChatSlowModeSeconds | number) {
 	const normalized = normalizeSlowModeSeconds(seconds);
@@ -15,21 +37,335 @@ export async function setBroadcastSlowMode(id: string, seconds: ChatSlowModeSeco
 	return loadBroadcastState(id);
 }
 
-/** Host-only playback control for subscriber broadcasts. */
-export async function setBroadcastPlayback(id: string, positionSeconds: number, playing: boolean) {
-	const state = await loadBroadcastState(id);
-	if (!state) return null;
-	const clamped = Math.max(
-		0,
-		Math.min(state.durationSeconds, Math.round(Number(positionSeconds) || 0))
-	);
+function clampHostPlaybackPosition(positionSeconds: number, durationSeconds: number): number {
+	const maxDuration =
+		Number.isFinite(durationSeconds) && durationSeconds > 0 ? Math.floor(durationSeconds) : 0;
+	const rounded = Math.round(Number(positionSeconds) || 0);
+	return Math.max(0, Math.min(maxDuration, rounded));
+}
+
+/**
+ * Applies a host-initiated move of the playback cursor. The currently open timeline
+ * segment is closed at `now`, then a new open segment starts for the new cursor when playing.
+ */
+async function applyHostPlaybackChange(
+	state: BroadcastState,
+	now: Date,
+	item: BroadcastPlaylistItem,
+	positionSeconds: number,
+	playing: boolean
+): Promise<BroadcastState | null> {
+	const clamped = clampHostPlaybackPosition(positionSeconds, item.durationSeconds);
+	if (state.startedAt && !state.endedAt) {
+		const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
+		const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
+		if (hasOpenSegment) {
+			const rawPosition =
+				broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
+			const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
+			await db
+				.update(broadcastTimelineSegments)
+				.set({ programEndSeconds: programSeconds, audioEndSeconds })
+				.where(
+					and(
+						eq(broadcastTimelineSegments.broadcastId, state.id),
+						isNull(broadcastTimelineSegments.programEndSeconds)
+					)
+				);
+		}
+		if (playing) {
+			await db.insert(broadcastTimelineSegments).values({
+				broadcastId: state.id,
+				itemId: item.id,
+				programStartSeconds: programSeconds,
+				audioStartSeconds: clamped,
+				playbackRate: normalizeBroadcastPlaybackRate(state.playbackRate)
+			});
+		}
+	}
 	await db
 		.update(broadcasts)
 		.set({
+			currentItemId: item.id,
 			playbackPositionSeconds: clamped,
-			playbackUpdatedAt: new Date(),
+			playbackUpdatedAt: now,
 			playbackPlaying: Boolean(playing),
-			updatedAt: new Date()
+			updatedAt: now
+		})
+		.where(eq(broadcasts.id, state.id));
+	invalidateActiveBroadcastCache(state.id);
+	return loadBroadcastState(state.id);
+}
+
+/** Host-only playback control for subscriber broadcasts. */
+export async function setBroadcastPlayback(
+	id: string,
+	positionSeconds: number,
+	playing: boolean,
+	now = new Date()
+) {
+	const initial = await loadBroadcastState(id);
+	if (!initial) return null;
+	if (!initial.hostUserId || initial.items.length === 0) {
+		const clamped = clampHostPlaybackPosition(positionSeconds, initial.durationSeconds);
+		await db
+			.update(broadcasts)
+			.set({
+				playbackPositionSeconds: clamped,
+				playbackUpdatedAt: now,
+				playbackPlaying: Boolean(playing),
+				updatedAt: now
+			})
+			.where(eq(broadcasts.id, id));
+		invalidateActiveBroadcastCache(id);
+		return loadBroadcastState(id);
+	}
+	// Materialize any automatic item transitions that happened before this host action.
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	const currentItem = state.items.find((item) => item.id === state.currentItemId) ?? state.items[0];
+	if (!currentItem) return state;
+	return applyHostPlaybackChange(state, now, currentItem, positionSeconds, Boolean(playing));
+}
+
+/**
+ * Host-only manual switch to another playlist item. Closes the previous timeline segment,
+ * inserts a new one when playing, and moves the playback cursor to `position` (default 0).
+ * Without `playing`, the current play/pause state is preserved.
+ */
+export async function switchBroadcastItem(
+	id: string,
+	itemId: string,
+	position = 0,
+	playing?: boolean,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.hostUserId || !initial.startedAt || initial.endedAt) return null;
+	if (!initial.items.some((item) => item.id === itemId)) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (state.endedAt) return null;
+	const target = state.items.find((item) => item.id === itemId);
+	if (!target) return null;
+	const nextPlaying = playing ?? state.playbackPlaying;
+	return applyHostPlaybackChange(state, now, target, position, nextPlaying);
+}
+
+type BroadcastProgramSnapshot = {
+	chapterId: string;
+	versionId: string;
+	title: string;
+	chapterNumber: number;
+	volumeId: string;
+	volumeTitle: string;
+	bookId: string;
+	bookTitle: string;
+	audioUrl: string;
+	durationSeconds: number;
+};
+
+async function loadBroadcastProgramSnapshots(
+	chapterIds: string[]
+): Promise<BroadcastProgramSnapshot[] | null> {
+	const uniqueIds = [...new Set(chapterIds)];
+	if (uniqueIds.length === 0) return null;
+	const rows = await db
+		.select({
+			chapterId: chapters.id,
+			title: chapters.title,
+			chapterNumber: chapters.chapterNumber,
+			audioUrl: chapters.audioUrl,
+			durationSeconds: chapters.durationSeconds,
+			volumeId: volumes.id,
+			volumeTitle: volumes.title,
+			bookId: books.id,
+			bookTitle: books.title
+		})
+		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+		.innerJoin(books, eq(volumes.bookId, books.id))
+		.where(
+			and(
+				inArray(chapters.id, uniqueIds),
+				eq(chapters.published, true),
+				eq(volumes.published, true)
+			)
+		);
+	const byId = new Map(rows.map((row) => [row.chapterId, row]));
+	const snapshots: BroadcastProgramSnapshot[] = [];
+	for (const chapterId of chapterIds) {
+		const row = byId.get(chapterId);
+		if (!row) return null;
+		snapshots.push({ ...row, versionId: 'default' });
+	}
+	return snapshots;
+}
+
+/** Host-only: append published chapters to a community broadcast playlist while it is live. */
+export async function addBroadcastProgramItems(
+	id: string,
+	chapterIds: string[],
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.startedAt || state.endedAt) return null;
+	if (chapterIds.length === 0 || state.items.length + chapterIds.length > MAX_BROADCAST_ITEMS) {
+		return null;
+	}
+	const snapshots = await loadBroadcastProgramSnapshots(chapterIds);
+	if (!snapshots) return null;
+	const maxPosition = state.items.reduce((max, item) => Math.max(max, item.position), -1);
+	await db.transaction(async (tx) => {
+		await tx.insert(broadcastItems).values(
+			snapshots.map((snapshot, index) => ({
+				...snapshot,
+				broadcastId: id,
+				position: maxPosition + 1 + index
+			}))
+		);
+		await tx.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	});
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only: remove a future, never aired playlist item from a live community broadcast. */
+export async function removeBroadcastProgramItem(
+	id: string,
+	itemId: string,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.startedAt || state.endedAt) return null;
+	if (!itemId || state.currentItemId === itemId) return null;
+	if (!state.items.some((item) => item.id === itemId)) return null;
+	if (state.segments.some((segment) => segment.itemId === itemId)) return null;
+	const [deleted] = await db
+		.delete(broadcastItems)
+		.where(and(eq(broadcastItems.id, itemId), eq(broadcastItems.broadcastId, id)))
+		.returning({ id: broadcastItems.id });
+	if (!deleted) return null;
+	await db.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only: reorder unplayed items without moving heard/current positions. */
+export async function reorderBroadcastProgramItems(
+	id: string,
+	itemIds: string[],
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.startedAt || initial.endedAt) return null;
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (!state.startedAt || state.endedAt) return null;
+	const ordered = sortBroadcastPlaylist(state.items);
+	const lockedItemIds = new Set(state.segments.map((segment) => segment.itemId));
+	if (state.currentItemId) lockedItemIds.add(state.currentItemId);
+	const nextOrder = resolveBroadcastProgramOrder(ordered, lockedItemIds, itemIds);
+	if (!nextOrder) return null;
+	if (nextOrder.every((itemId, index) => itemId === ordered[index]?.id)) return state;
+	await db.transaction(async (tx) => {
+		for (const [index, itemId] of nextOrder.entries()) {
+			await tx
+				.update(broadcastItems)
+				.set({ position: index })
+				.where(and(eq(broadcastItems.id, itemId), eq(broadcastItems.broadcastId, id)));
+		}
+		await tx.update(broadcasts).set({ updatedAt: now }).where(eq(broadcasts.id, id));
+	});
+	invalidateActiveBroadcastCache(id);
+	return loadBroadcastState(id);
+}
+
+/** Host-only auto-start switch for a scheduled broadcast; enabling after the timer syncs it live. */
+export async function setBroadcastAutoStart(
+	id: string,
+	enabled?: boolean,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const state = await loadBroadcastState(id);
+	if (!state) return null;
+	if (state.startedAt || state.endedAt) return null;
+	const synced = (await syncBroadcast(id, now)) ?? state;
+	if (synced.startedAt || synced.endedAt) return null;
+	const next = typeof enabled === 'boolean' ? enabled : !synced.autoStart;
+	await db.update(broadcasts).set({ autoStart: next, updatedAt: now }).where(eq(broadcasts.id, id));
+	invalidateActiveBroadcastCache(id);
+	return (await syncBroadcast(id, now)) ?? loadBroadcastState(id);
+}
+
+/**
+ * Host playback speed change. During live host playback the current open segment is closed at the
+ * current anchor and a new open segment starts with the new rate, so replay preserves the change.
+ */
+export async function setBroadcastPlaybackRate(
+	id: string,
+	rate: number,
+	now = new Date()
+): Promise<BroadcastState | null> {
+	const initial = await loadBroadcastState(id);
+	if (!initial || !initial.hostUserId || initial.endedAt) return null;
+	const normalized = normalizeBroadcastPlaybackRate(rate);
+	if (!initial.startedAt) {
+		await db
+			.update(broadcasts)
+			.set({ playbackRate: normalized, updatedAt: now })
+			.where(eq(broadcasts.id, id));
+		invalidateActiveBroadcastCache(id);
+		return loadBroadcastState(id);
+	}
+	const state = (await syncBroadcast(id, now)) ?? initial;
+	if (state.endedAt) return null;
+	if (Math.abs(normalizeBroadcastPlaybackRate(state.playbackRate) - normalized) < 0.0001) {
+		return state;
+	}
+	const currentItem = state.items.find((item) => item.id === state.currentItemId) ?? state.items[0];
+	if (!currentItem) {
+		await db
+			.update(broadcasts)
+			.set({ playbackRate: normalized, updatedAt: now })
+			.where(eq(broadcasts.id, id));
+		invalidateActiveBroadcastCache(id);
+		return loadBroadcastState(id);
+	}
+	const programSeconds = broadcastProgramTime(state.startedAt, now) ?? 0;
+	const rawPosition = broadcastPlaybackPosition(state, now) ?? state.playbackPositionSeconds ?? 0;
+	const clamped = clampHostPlaybackPosition(rawPosition, currentItem.durationSeconds);
+	const hasOpenSegment = state.segments.some((segment) => segment.programEndSeconds === null);
+	if (hasOpenSegment) {
+		const audioEndSeconds = Math.max(0, Math.min(state.durationSeconds, rawPosition));
+		await db
+			.update(broadcastTimelineSegments)
+			.set({ programEndSeconds: programSeconds, audioEndSeconds })
+			.where(
+				and(
+					eq(broadcastTimelineSegments.broadcastId, id),
+					isNull(broadcastTimelineSegments.programEndSeconds)
+				)
+			);
+	}
+	if (state.playbackPlaying) {
+		await db.insert(broadcastTimelineSegments).values({
+			broadcastId: id,
+			itemId: currentItem.id,
+			programStartSeconds: programSeconds,
+			audioStartSeconds: clamped,
+			playbackRate: normalized
+		});
+	}
+	await db
+		.update(broadcasts)
+		.set({
+			playbackRate: normalized,
+			playbackPositionSeconds: clamped,
+			playbackUpdatedAt: now,
+			playbackPlaying: state.playbackPlaying,
+			updatedAt: now
 		})
 		.where(eq(broadcasts.id, id));
 	invalidateActiveBroadcastCache(id);
@@ -41,7 +377,7 @@ export async function setBroadcastIllustration(id: string, illustrationId: strin
 	const state = await loadBroadcastState(id);
 	if (!state) return null;
 	if (illustrationId) {
-		const images = await getBroadcastIllustrations(state.id);
+		const images = await getBroadcastIllustrations(state.id, state);
 		if (!images.some((image) => image.id === illustrationId)) return null;
 	}
 	await db

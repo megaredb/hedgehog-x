@@ -7,6 +7,11 @@
 
 	interface Bookmark {
 		id: string;
+		chapterTitle?: string | null;
+		chapterId?: string;
+		versionId?: string;
+		broadcastItemId?: string | null;
+		programTimeSeconds?: number | null;
 		timestampSeconds: number;
 		note: string | null;
 	}
@@ -70,7 +75,14 @@
 					<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
 						>{formatDuration(bookmark.timestampSeconds)}</span
 					>
-					<span class="truncate text-xs">{bookmark.note || strings.broadcasts.noNoteFallback}</span>
+					<span class="flex min-w-0 flex-1 flex-col">
+						<span class="truncate text-xs"
+							>{bookmark.note || strings.broadcasts.noNoteFallback}</span
+						>
+						{#if bookmark.chapterTitle}
+							<span class="truncate text-[9px] text-muted-foreground">{bookmark.chapterTitle}</span>
+						{/if}
+					</span>
 					{#if clip}
 						<span
 							class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium {clip.isPublic

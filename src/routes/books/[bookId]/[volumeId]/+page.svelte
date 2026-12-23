@@ -101,8 +101,12 @@
 		() => chapters.map((chapter) => chapter.id).join('|')
 	);
 	const book = $derived(bookQuery.data ?? serverData.book);
+	const isAdminViewer = $derived(Boolean((data as { isAdmin?: boolean }).isAdmin));
 	const allBookVolumes = $derived(
-		allBookVolumesQuery.data.length > 0 ? allBookVolumesQuery.data : (serverData.volumes ?? [])
+		(allBookVolumesQuery.data.length > 0
+			? allBookVolumesQuery.data
+			: (serverData.volumes ?? [])
+		).filter((volume) => isAdminViewer || volume.published !== false)
 	);
 	const volumeBookmarks = $derived(volumeBookmarksQuery.data);
 	const audioVersions = $derived(data.audioVersions ?? []);

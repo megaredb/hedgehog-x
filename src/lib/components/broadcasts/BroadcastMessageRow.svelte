@@ -3,7 +3,12 @@
 	import { fly } from 'svelte/transition';
 	import {
 		Bookmark as BookmarkIcon,
+		Check,
+		ChevronDown,
+		ChevronLeft,
 		Clock,
+		Copy,
+		Pencil,
 		Link as LinkIcon,
 		MoreHorizontal,
 		Pin,
@@ -11,7 +16,6 @@
 		Reply,
 		ShieldBan,
 		Trash2,
-		X,
 		ZoomIn
 	} from '@lucide/svelte';
 	import {
@@ -25,28 +29,31 @@
 		displayBody,
 		linkFromText,
 		linkLabel,
-		reactionOptions,
-		splitMentions
+		chatMessageProgramSeconds,
+		resolveChatMessageTiming,
+		splitMentions,
+		type ChatMessageTimingSegment
 	} from '$lib/broadcasts/chat-view';
-	import { formatDuration } from '$lib/utils/time';
+	import { formatDuration, formatLocalDateTime } from '$lib/utils/time';
+	import type { BroadcastIllustration } from '$lib/broadcasts/illustrations';
+	import type { BroadcastProgramMoment } from '$lib/broadcasts/moments';
+	import BroadcastStickerMedia from './BroadcastStickerMedia.svelte';
+	import { emojiOnlyGraphemes } from '$lib/broadcasts/chat-assets';
 
 	type Message = BroadcastChatRowMessage;
-
-	interface Image {
-		id: string;
-		imageUrl: string;
-		caption: string | null;
-		showAtSeconds: number;
-	}
 
 	interface Props {
 		message: Message;
 		kind: string;
 		currentUserId: string | null;
 		mentionPattern: RegExp | null;
-		images: Image[];
+		images: BroadcastIllustration[];
+		moments: BroadcastProgramMoment[];
+		reactionEmojis: string[];
 		timingIllustrations: boolean;
-		pageTimelineTime: number;
+		isRevealed: (image: BroadcastIllustration) => boolean;
+		startedAt?: Date | string | null;
+		replaySegments?: readonly ChatMessageTimingSegment[] | null;
 		highlightedMessageId: string | null;
 		pinnedMessageId?: string | null;
 		hostUserId?: string | null;
@@ -63,11 +70,16 @@
 		onReact: (id: string, emoji: string) => void;
 		onReply: (message: Message) => void;
 		onDelete: (id: string) => void;
+		onStartEditMessage?: (message: Message) => void;
 		onPin?: (messageId: string | null) => void;
-		onPurgeUser?: (userId: string, name: string) => void;
+		onPurgeUser?: (userId: string, name: string) => void | Promise<boolean>;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onOpenImage?: (media: { src: string; alt: string; caption: string | null }) => void;
+		selectionMode?: boolean;
+		selected?: boolean;
+		onToggleSelect?: (id: string) => void;
+		onSelectMessage?: (id: string) => void;
 	}
 
 	let {
@@ -76,8 +88,12 @@
 		currentUserId,
 		mentionPattern,
 		images,
+		moments,
+		reactionEmojis,
 		timingIllustrations,
-		pageTimelineTime,
+		isRevealed,
+		startedAt = null,
+		replaySegments = null,
 		highlightedMessageId,
 		pinnedMessageId = null,
 		hostUserId = null,
@@ -94,19 +110,70 @@
 		onReact,
 		onReply,
 		onDelete,
+		onStartEditMessage,
 		onPin,
 		onPurgeUser,
 		onMuteUser,
 		onUnmuteUser,
-		onOpenImage
+		onOpenImage,
+		selectionMode = false,
+		selected = false,
+		onToggleSelect,
+		onSelectMessage
 	}: Props = $props();
 
-	let modMenuOpen = $state(false);
 	let actionsOpen = $state(false);
+	let menuView = $state<'main' | 'react' | 'mute' | 'delete' | 'confirmPurge'>('main');
+	let menuX = $state(0);
+	let menuY = $state(0);
+	let menuEl = $state<HTMLDivElement | null>(null);
 	const isPinned = $derived(pinnedMessageId === message.id);
+	const recordedTiming = $derived(
+		kind === 'published' ? resolveChatMessageTiming(message, startedAt, replaySegments) : null
+	);
+	const recordedTimeLabel = $derived(
+		recordedTiming ? formatDuration(recordedTiming.programSeconds) : null
+	);
+	const recordedTimeTitle = $derived.by(() => {
+		if (!recordedTiming) return undefined;
+		if (recordedTiming.itemTitle && recordedTiming.audioSeconds !== null) {
+			return strings.broadcasts.chatMessageAudioPosition(
+				recordedTiming.itemTitle,
+				formatDuration(recordedTiming.audioSeconds)
+			);
+		}
+		return recordedTimeLabel
+			? strings.broadcasts.chatMessageProgramTimeTitle(recordedTimeLabel)
+			: undefined;
+	});
+	const sentTimeLabel = $derived.by(() => {
+		const date =
+			message.createdAt instanceof Date ? message.createdAt : new Date(message.createdAt);
+		if (Number.isNaN(date.getTime())) return '';
+		return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(date);
+	});
+	const sentTimeFullLabel = $derived(formatLocalDateTime(message.createdAt));
+	const programTimingSeconds = $derived(
+		recordedTiming?.programSeconds ?? chatMessageProgramSeconds(message, startedAt)
+	);
+	const chapterTimingSeconds = $derived(
+		recordedTiming?.audioSeconds ?? (kind !== 'published' ? message.offsetSeconds : null)
+	);
+	const programTimeLabel = $derived(
+		programTimingSeconds === null ? null : formatDuration(programTimingSeconds)
+	);
+	const chapterTimeLabel = $derived(
+		chapterTimingSeconds === null ? null : formatDuration(chapterTimingSeconds)
+	);
+	const ownMessage = $derived(
+		Boolean(chatOpen && kind !== 'published' && currentUserId && currentUserId === message.userId)
+	);
+	const canEditOwn = $derived(ownMessage && !message.sticker && !message.gif);
+	const canDeleteOwn = $derived(ownMessage);
 	const canInteract = $derived(chatOpen && kind !== 'published' && !myMute);
 	const canReact = $derived(canInteract && (!currentUserId || currentUserId !== message.userId));
-	const hasToolbar = $derived(canInteract || canManage);
+	const hasToolbar = $derived(canInteract || canManage || canEditOwn);
+	const quickReactionEmojis = $derived(reactionEmojis.slice(0, 7));
 	const activeReactions = $derived(
 		Object.entries(message.reactions ?? {})
 			.filter(([, count]) => count > 0)
@@ -124,26 +191,158 @@
 	const lifetime = $derived(message.subscription === 'lifetime');
 	const subscribed = $derived(lifetime || message.subscription === 'active');
 	const link = $derived(message.linkUrl ?? linkFromText(message.body));
-	const bodyText = $derived(displayBody(message.body));
+	const bodyText = $derived(
+		message.sticker || message.gif ? message.body.trim() : displayBody(message.body)
+	);
+	const emojiOnlyParts = $derived(
+		message.sticker || message.gif ? null : emojiOnlyGraphemes(message.body)
+	);
+	const isBubbleless = $derived(Boolean(message.sticker || message.gif || emojiOnlyParts));
+	const emojiOnlySizeClass = $derived.by(() => {
+		const count = emojiOnlyParts?.length ?? 0;
+		if (count <= 1) return 'text-7xl';
+		if (count <= 3) return 'text-6xl';
+		if (count <= 6) return 'text-5xl';
+		if (count <= 9) return 'text-4xl';
+		if (count <= 14) return 'text-3xl';
+		if (count <= 20) return 'text-2xl';
+		return 'text-xl';
+	});
 	const taggedImages = $derived(
 		images.filter((image) => (message.taggedIllustrationIds ?? []).includes(image.id))
+	);
+	const taggedMoments = $derived(
+		moments.filter((moment) => (message.taggedMomentKeys ?? []).includes(moment.key))
 	);
 	const taggedSpoiler = $derived(
 		Boolean(
 			timingIllustrations &&
 			message.userId !== currentUserId &&
-			taggedImages.some((image) => image.showAtSeconds > pageTimelineTime)
+			taggedImages.some((image) => !isRevealed(image))
 		)
 	);
 	const bodySegments = $derived(splitMentions(bodyText ?? '', mentionPattern));
+
+	function illustrationCaption(image: BroadcastIllustration): string {
+		return [
+			image.caption,
+			[image.volumeTitle ? `Том «${image.volumeTitle}»` : '', image.itemTitle]
+				.filter(Boolean)
+				.join(' · '),
+			`${formatDuration(image.programTimeSeconds)} в эфире · ${formatDuration(image.showAtSeconds)} в главе`
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+
+	function bodyPortal(node: HTMLElement) {
+		if (typeof document === 'undefined') return;
+		document.body.appendChild(node);
+		return {
+			destroy() {
+				node.remove();
+			}
+		};
+	}
+
+	function openContextMenu(clientX: number, clientY: number) {
+		if (typeof window === 'undefined') return;
+		menuX = Math.max(8, Math.min(clientX, window.innerWidth - 280));
+		menuY = Math.max(8, Math.min(clientY, window.innerHeight - 430));
+		menuView = 'main';
+		actionsOpen = true;
+	}
+
+	function handleContextMenu(event: MouseEvent) {
+		event.preventDefault();
+		openContextMenu(event.clientX, event.clientY);
+	}
+
+	function handleMessageClick(event: MouseEvent) {
+		if (!selectionMode) return;
+		const target = event.target as Element | null;
+		const interactive = target?.closest('button,a,input,textarea,select,label,[role="button"]');
+		if (interactive && interactive !== event.currentTarget) return;
+		onToggleSelect?.(message.id);
+	}
+
+	function handleMoreClick(event: MouseEvent) {
+		event.stopPropagation();
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		openContextMenu(rect.left, rect.bottom + 4);
+	}
+
+	async function copyMessage() {
+		actionsOpen = false;
+		try {
+			if (navigator.clipboard) await navigator.clipboard.writeText(message.body);
+		} catch {
+			// Clipboard is best-effort.
+		}
+	}
+
+	$effect(() => {
+		if (!actionsOpen || !menuEl || typeof window === 'undefined') return;
+		const rect = menuEl.getBoundingClientRect();
+		if (rect.right > window.innerWidth - 8) {
+			menuX = Math.max(8, window.innerWidth - rect.width - 8);
+		}
+		if (rect.bottom > window.innerHeight - 8) {
+			menuY = Math.max(8, window.innerHeight - rect.height - 8);
+		}
+	});
+
+	$effect(() => {
+		if (!actionsOpen || typeof window === 'undefined') return;
+		const onDown = (event: PointerEvent) => {
+			if (menuEl && !menuEl.contains(event.target as Node)) actionsOpen = false;
+		};
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') actionsOpen = false;
+		};
+		window.addEventListener('pointerdown', onDown, true);
+		window.addEventListener('keydown', onKey);
+		return () => {
+			window.removeEventListener('pointerdown', onDown, true);
+			window.removeEventListener('keydown', onKey);
+		};
+	});
 </script>
 
 <div
 	id={'broadcast-message-' + message.id}
 	data-message-id={message.id}
+	role={selectionMode ? 'button' : 'article'}
+	aria-pressed={selectionMode ? selected : undefined}
+	oncontextmenu={handleContextMenu}
+	onclick={handleMessageClick}
 	in:fly={{ y: 8, duration: 180 }}
-	class="chat-message-row group relative flex w-full min-w-0 items-start gap-2"
+	data-context-open={actionsOpen ? 'true' : undefined}
+	class="chat-message-row group relative isolate flex w-full min-w-0 items-start gap-2 {selectionMode
+		? 'cursor-pointer'
+		: ''}"
 >
+	{#if selected || actionsOpen}
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute -inset-x-2 -inset-y-1.5 -z-10 rounded-xl bg-primary/10 {actionsOpen
+				? 'ring-1 ring-primary/30'
+				: ''}"
+		></span>
+	{/if}
+	{#if selectionMode}
+		<button
+			type="button"
+			class="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition {selected
+				? 'border-primary bg-primary text-primary-foreground'
+				: 'border-border bg-background/60 text-transparent'}"
+			aria-label={selected ? 'Снять выбор с сообщения' : 'Выбрать сообщение'}
+			aria-pressed={selected}
+			onclick={() => onToggleSelect?.(message.id)}
+		>
+			<Check class="h-3 w-3" />
+		</button>
+	{/if}
 	<div class="relative shrink-0 pt-0.5">
 		<div
 			class="rounded-full p-0.5 {lifetime
@@ -193,104 +392,25 @@
 					>
 				{/if}
 			</div>
-			{#if hasToolbar}
-				<div
-					class="chat-action-bar rounded-full border-border/60 bg-card/95 shadow-sm backdrop-blur-md transition-opacity"
-					class:is-open={actionsOpen || modMenuOpen}
-				>
-					{#if canReact}
-						{#each reactionOptions(message) as emoji (emoji)}
-							<button
-								type="button"
-								class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 text-[11px] leading-none transition {message.myReaction ===
-								emoji
-									? 'bg-primary/20 text-primary'
-									: 'hover:bg-muted'}"
-								onclick={() => {
-									actionsOpen = false;
-									onReact(message.id, emoji);
-								}}
-								aria-label={strings.broadcasts.reactionAria(emoji)}
-								aria-pressed={message.myReaction === emoji}
-							>
-								{emoji}
-							</button>
-						{/each}
-					{/if}
-					{#if canInteract}
-						<button
-							type="button"
-							class="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-							onclick={() => {
-								actionsOpen = false;
-								onReply(message);
-							}}
-							title={strings.broadcasts.replyBtn}
-							aria-label={strings.broadcasts.replyBtn}
-						>
-							<Reply class="h-3 w-3" />
-						</button>
-					{/if}
-					{#if canManage}
-						{#if onPin}
-							<button
-								type="button"
-								class="inline-flex h-5 w-5 items-center justify-center rounded-full transition {isPinned
-									? 'bg-primary/15 text-primary'
-									: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-								onclick={() => {
-									actionsOpen = false;
-									onPin(isPinned ? null : message.id);
-								}}
-								title={isPinned ? strings.broadcasts.unpinAria : strings.broadcasts.pinMessageTitle}
-								aria-label={isPinned
-									? strings.broadcasts.unpinAria
-									: strings.broadcasts.pinMessageTitle}
-							>
-								{#if isPinned}<PinOff class="h-3 w-3" />{:else}<Pin class="h-3 w-3" />{/if}
-							</button>
-						{/if}
-						{#if canMuteAuthor}
-							<button
-								type="button"
-								class="inline-flex h-5 w-5 items-center justify-center rounded-full transition {modMenuOpen
-									? 'bg-amber-500/15 text-amber-500'
-									: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-								onclick={() => (modMenuOpen = !modMenuOpen)}
-								title={strings.broadcasts.moderatorActionsTitle}
-								aria-label={strings.broadcasts.moderatorActionsTitle}
-								aria-expanded={modMenuOpen}
-							>
-								<ShieldBan class="h-3 w-3" />
-							</button>
-						{/if}
-						<button
-							type="button"
-							class="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
-							onclick={() => {
-								actionsOpen = false;
-								onDelete(message.id);
-							}}
-							title={strings.broadcasts.deleteMessageTitle}
-							aria-label={strings.broadcasts.deleteMessageTitle}
-						>
-							<X class="h-3 w-3" />
-						</button>
-					{/if}
-				</div>
-			{/if}
-			{#if kind === 'published'}<span
-					class="ml-auto shrink-0 pl-1.5 font-mono text-[9px] text-muted-foreground"
-					>{formatDuration(message.offsetSeconds)}</span
-				>{/if}
+			<span
+				class="ml-auto shrink-0 pl-1.5 font-mono text-[9px] text-muted-foreground"
+				title={recordedTimeTitle ?? sentTimeFullLabel}
+				data-slot="broadcast-message-time"
+			>
+				{sentTimeLabel}{#if message.editedAt}<span class="ml-1">изменено</span>{/if}
+			</span>
 		</div>
 		<div class="mt-0.5 flex max-w-full min-w-0 items-center gap-1">
 			<div
-				class="chat-message-bubble w-fit max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-1.5 transition-colors duration-500 {lifetime
-					? 'border-amber-400/25 bg-amber-500/10'
-					: subscribed
-						? 'border-emerald-400/20 bg-emerald-500/8'
-						: 'border-border/50 bg-muted/50'}"
+				class={isBubbleless
+					? 'w-fit max-w-full min-w-0'
+					: `chat-message-bubble w-fit max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-1.5 transition-colors duration-500 ${
+							lifetime
+								? 'border-amber-400/25 bg-amber-500/10'
+								: subscribed
+									? 'border-emerald-400/20 bg-emerald-500/8'
+									: 'border-border/50 bg-muted/50'
+						}`}
 				style={highlightedMessageId === message.id
 					? 'background-color: color-mix(in oklch, var(--color-primary) 16%, transparent);'
 					: ''}
@@ -309,20 +429,45 @@
 						</p>
 					</button>
 				{/if}
-				{#if bodyText}<p
+				{#if emojiOnlyParts}
+					<p class="leading-none [overflow-wrap:anywhere] whitespace-pre-wrap {emojiOnlySizeClass}">
+						{emojiOnlyParts.join('')}
+					</p>
+				{:else if bodyText}
+					<p
 						class="text-xs leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
 					>
 						{#each bodySegments as segment, index (index)}{#if segment.mention}<span
 									class="font-semibold text-sky-400">{segment.text}</span
 								>{:else}{segment.text}{/if}{/each}
-					</p>{/if}
+					</p>
+				{/if}
+				{#if message.sticker}
+					<div class={bodyText ? 'mt-1.5' : ''}>
+						<BroadcastStickerMedia
+							mediaUrl={message.sticker.mediaUrl}
+							mediaType={message.sticker.mediaType}
+							alt={message.sticker.packTitle ?? 'Стикер'}
+						/>
+					</div>
+				{:else if message.gif}
+					<video
+						src={message.gif.mediaUrl}
+						class="{bodyText ? 'mt-1.5' : ''} max-h-60 max-w-[220px] rounded-xl"
+						autoplay
+						loop
+						muted
+						playsinline
+						aria-label={message.gif.title}
+					></video>
+				{/if}
 				{#if taggedImages.length}
 					<div
 						class="{bodyText || message.replyToId ? 'mt-1.5' : ''} {taggedImages.length === 1
 							? 'flex'
 							: 'grid max-w-[min(100%,300px)] grid-cols-2 gap-1.5'}"
 					>
-						{#each taggedImages as tagged (tagged.id)}
+						{#each taggedImages as tagged (tagged.key || tagged.id)}
 							<button
 								type="button"
 								disabled={taggedSpoiler}
@@ -330,8 +475,8 @@
 									if (!taggedSpoiler) {
 										onOpenImage?.({
 											src: tagged.imageUrl,
-											alt: tagged.caption ?? strings.broadcasts.illustrationFallback,
-											caption: tagged.caption
+											alt: illustrationCaption(tagged),
+											caption: illustrationCaption(tagged)
 										});
 									}
 								}}
@@ -368,6 +513,44 @@
 									</span>
 								{/if}
 							</button>
+						{/each}
+					</div>
+				{/if}
+				{#if taggedImages.length > 0}
+					<div class="mt-1 flex flex-col gap-0.5">
+						{#each taggedImages as tagged (tagged.key || tagged.id)}
+							<span class="block truncate text-[9px] text-muted-foreground">
+								{#if !taggedSpoiler && tagged.caption}{tagged.caption} ·
+								{/if}
+								{tagged.volumeTitle ? `Том «${tagged.volumeTitle}» · ` : ''}
+								{tagged.itemTitle} · {formatDuration(tagged.programTimeSeconds)} в эфире · {formatDuration(
+									tagged.showAtSeconds
+								)} в главе
+							</span>
+						{/each}
+					</div>
+				{/if}
+				{#if taggedMoments.length}
+					<div class="mt-1.5 flex flex-col gap-1.5">
+						{#each taggedMoments as moment (moment.key)}
+							<div
+								class="w-fit max-w-full rounded-xl border border-border/50 bg-background/60 px-2.5 py-2"
+							>
+								<div class="flex items-start gap-1.5">
+									<Clock class="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-400" />
+									<div class="min-w-0">
+										<p class="text-[10px] font-semibold">{moment.title}</p>
+										<span class="block text-[9px] leading-snug text-muted-foreground">
+											{moment.volumeTitle ? `Том «${moment.volumeTitle}» · ` : ''}{moment.itemTitle}
+										</span>
+										<span class="block text-[9px] leading-snug text-muted-foreground tabular-nums">
+											{formatDuration(moment.programTimeSeconds)} в эфире · {formatDuration(
+												moment.showAtSeconds
+											)} в главе
+										</span>
+									</div>
+								</div>
+							</div>
 						{/each}
 					</div>
 				{/if}
@@ -458,16 +641,12 @@
 			{#if hasToolbar}
 				<button
 					type="button"
-					class="chat-touch-actions-trigger inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition {actionsOpen ||
-					modMenuOpen
+					class="chat-touch-actions-trigger inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition {actionsOpen
 						? 'bg-muted text-foreground opacity-100'
 						: 'text-muted-foreground opacity-65 hover:bg-muted hover:text-foreground focus-visible:opacity-100'}"
-					onclick={() => {
-						actionsOpen = !actionsOpen;
-						if (!actionsOpen) modMenuOpen = false;
-					}}
+					onclick={handleMoreClick}
 					aria-label={strings.broadcasts.messageActionsAria}
-					aria-expanded={actionsOpen || modMenuOpen}
+					aria-expanded={actionsOpen}
 				>
 					<MoreHorizontal class="h-3.5 w-3.5" />
 				</button>
@@ -502,79 +681,272 @@
 				{/each}
 			</div>
 		{/if}
-		{#if canManage && modMenuOpen && canMuteAuthor && message.userId}
-			{@const targetId = message.userId}
+	</div>
+</div>
+
+{#if actionsOpen}
+	<div
+		use:bodyPortal
+		bind:this={menuEl}
+		role="menu"
+		data-menu-view={menuView}
+		aria-label={strings.broadcasts.messageActionsAria}
+		class="fixed z-[200] max-h-[min(75vh,28rem)] w-64 overflow-y-auto rounded-xl border border-border/70 bg-popover p-1 text-popover-foreground shadow-2xl"
+		style="left: {menuX}px; top: {menuY}px"
+	>
+		{#if menuView === 'react'}
 			<div
-				class="mt-1.5 flex flex-wrap items-center gap-1 rounded-xl border border-border/60 bg-background/85 p-1.5 text-[10px]"
+				class="flex items-center justify-between px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground"
 			>
-				{#if isAuthorMuted && onUnmuteUser}
+				<span>Все реакции</span>
+				<button
+					type="button"
+					class="flex h-6 w-6 items-center justify-center rounded-full hover:bg-muted"
+					onclick={() => (menuView = 'main')}
+					aria-label={strings.broadcasts.chatReactionsBack}
+					><ChevronLeft class="h-3.5 w-3.5" /></button
+				>
+			</div>
+			<div class="grid grid-cols-6 gap-1 px-1 pb-1" data-slot="all-reactions">
+				{#each reactionEmojis as emoji (emoji)}
 					<button
 						type="button"
-						class="rounded-md bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-300"
+						class="inline-flex h-8 w-8 items-center justify-center rounded-full text-base transition {message.myReaction ===
+						emoji
+							? 'bg-primary/20 text-primary'
+							: 'hover:bg-muted'}"
 						onclick={() => {
-							modMenuOpen = false;
 							actionsOpen = false;
-							onUnmuteUser(targetId);
+							onReact(message.id, emoji);
 						}}
+						aria-label={strings.broadcasts.reactionAria(emoji)}
+						aria-pressed={message.myReaction === emoji}>{emoji}</button
 					>
-						{strings.broadcasts.unmuteBtn}
-					</button>
-				{/if}
-				<span class="mr-1 inline-flex items-center gap-1 font-semibold text-muted-foreground">
-					<Clock class="h-2.5 w-2.5" />
-					{strings.broadcasts.mutePrefix}
-				</span>
+				{/each}
+			</div>
+		{:else if menuView === 'mute'}
+			{@const targetId = message.userId ?? ''}
+			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
+				{strings.broadcasts.chatMuteChooseTitle}
+			</div>
+			{#if isAuthorMuted && onUnmuteUser}
 				<button
 					type="button"
-					class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-emerald-700 transition hover:bg-muted dark:text-emerald-300"
 					onclick={() => {
-						modMenuOpen = false;
 						actionsOpen = false;
-						onMuteUser?.(targetId, 5, message.name);
-					}}
+						onUnmuteUser(targetId);
+					}}>{strings.broadcasts.unmuteBtn}</button
 				>
-					{strings.broadcasts.mute5Min}
-				</button>
+			{/if}
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => {
+					actionsOpen = false;
+					onMuteUser?.(targetId, 5, message.name);
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.mute5Min}</button
+			>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => {
+					actionsOpen = false;
+					onMuteUser?.(targetId, 15, message.name);
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.mute15Min}</button
+			>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => {
+					actionsOpen = false;
+					onMuteUser?.(targetId, null, message.name);
+				}}><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.muteUntilEndOfBroadcast}</button
+			>
+			<div class="my-1 border-t border-border/50"></div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-muted"
+				onclick={() => (menuView = 'main')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
+			>
+		{:else if menuView === 'delete'}
+			<div class="px-2 pt-1 pb-1.5 text-[10px] font-semibold text-muted-foreground">
+				{strings.broadcasts.chatDeleteChooseTitle}
+			</div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+				onclick={() => {
+					actionsOpen = false;
+					onDelete(message.id);
+				}}><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatDeleteSelectedOption}</button
+			>
+			{#if canManage && canMuteAuthor && onPurgeUser}
 				<button
 					type="button"
-					class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
-					onclick={() => {
-						modMenuOpen = false;
-						actionsOpen = false;
-						onMuteUser?.(targetId, 15, message.name);
-					}}
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+					onclick={() => (menuView = 'confirmPurge')}
+					><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatDeleteAllOption}</button
 				>
-					{strings.broadcasts.mute15Min}
-				</button>
+			{/if}
+			<div class="my-1 border-t border-border/50"></div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-muted"
+				onclick={() => (menuView = 'main')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatBack}</button
+			>
+		{:else if menuView === 'confirmPurge'}
+			<div class="px-2 pt-1 pb-2">
+				<p class="text-xs font-semibold">{strings.broadcasts.chatDeleteAllConfirmTitle}</p>
+				<p class="mt-1 text-[11px] leading-snug text-muted-foreground">
+					{strings.broadcasts.chatDeleteAllConfirmBody(message.name)}
+				</p>
+			</div>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+				onclick={async () => {
+					await onPurgeUser?.(message.userId ?? '', message.name);
+					actionsOpen = false;
+				}}><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.purgeUserConfirm}</button
+			>
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => (menuView = 'delete')}
+				><ChevronLeft class="h-3.5 w-3.5" /> {strings.broadcasts.chatCancel}</button
+			>
+		{:else}
+			{#if canReact}
+				<div
+					class="mb-1 flex items-center justify-between gap-0.5 border-b border-border/50 px-0.5 pt-0.5 pb-1.5"
+					data-slot="quick-reactions"
+				>
+					{#each quickReactionEmojis as emoji (emoji)}
+						<button
+							type="button"
+							class="inline-flex h-7 min-w-7 items-center justify-center rounded-full text-base transition {message.myReaction ===
+							emoji
+								? 'bg-primary/20 text-primary'
+								: 'hover:bg-muted'}"
+							onclick={() => {
+								actionsOpen = false;
+								onReact(message.id, emoji);
+							}}
+							aria-label={strings.broadcasts.reactionAria(emoji)}
+							aria-pressed={message.myReaction === emoji}>{emoji}</button
+						>
+					{/each}
+					{#if reactionEmojis.length > quickReactionEmojis.length}
+						<button
+							type="button"
+							class="inline-flex h-7 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+							onclick={() => (menuView = 'react')}
+							aria-label={strings.broadcasts.chatReactionsMore}
+							><ChevronDown class="h-4 w-4" /></button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#if canInteract}
 				<button
 					type="button"
-					class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
 					onclick={() => {
-						modMenuOpen = false;
 						actionsOpen = false;
-						onMuteUser?.(targetId, null, message.name);
-					}}
+						onReply(message);
+					}}><Reply class="h-3.5 w-3.5" /> {strings.broadcasts.replyBtn}</button
 				>
-					{strings.broadcasts.muteUntilEnd}
-				</button>
-				{#if onPurgeUser}
-					<button
-						type="button"
-						class="ml-auto inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 font-semibold text-destructive transition hover:bg-destructive/20"
-						onclick={() => {
-							modMenuOpen = false;
-							actionsOpen = false;
-							onPurgeUser(targetId, message.name);
-						}}
-					>
-						<Trash2 class="h-2.5 w-2.5" />
-						{strings.broadcasts.purgeUserConfirm}
-					</button>
-				{/if}
+			{/if}
+			<button
+				type="button"
+				role="menuitem"
+				class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+				onclick={() => void copyMessage()}><Copy class="h-3.5 w-3.5" /> Копировать текст</button
+			>
+			{#if canEditOwn}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onStartEditMessage?.(message);
+					}}><Pencil class="h-3.5 w-3.5" /> Редактировать</button
+				>
+			{/if}
+			{#if canManage && onPin}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onPin(isPinned ? null : message.id);
+					}}
+					>{#if isPinned}<PinOff class="h-3.5 w-3.5" />{:else}<Pin class="h-3.5 w-3.5" />{/if}
+					{isPinned ? strings.broadcasts.unpinAria : strings.broadcasts.pinMessageTitle}</button
+				>
+			{/if}
+			{#if onSelectMessage}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => {
+						actionsOpen = false;
+						onSelectMessage?.(message.id);
+					}}><Check class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionSelect}</button
+				>
+			{/if}
+			{#if canManage && canMuteAuthor && (onMuteUser || onUnmuteUser)}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-muted"
+					onclick={() => (menuView = 'mute')}
+					><ShieldBan class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionMute}</button
+				>
+			{/if}
+			{#if canManage || canDeleteOwn}
+				<button
+					type="button"
+					role="menuitem"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+					onclick={() => (menuView = 'delete')}
+					><Trash2 class="h-3.5 w-3.5" /> {strings.broadcasts.chatActionDelete}</button
+				>
+			{/if}
+			<div class="mt-1 border-t border-border/50 px-2 py-1.5 text-[10px] text-muted-foreground">
+				<div class="flex items-center justify-between gap-2">
+					<span>Отправлено</span>
+					<span class="font-mono tabular-nums">{sentTimeFullLabel}</span>
+				</div>
+				<div class="mt-0.5 flex items-center justify-between gap-2">
+					<span>В эфире</span>
+					<span class="font-mono tabular-nums">{programTimeLabel ?? '—'}</span>
+				</div>
+				<div class="mt-0.5 flex items-center justify-between gap-2">
+					<span>В главе</span>
+					<span class="font-mono tabular-nums">{chapterTimeLabel ?? '—'}</span>
+				</div>
 			</div>
 		{/if}
 	</div>
-</div>
+{/if}
 
 <style>
 	.chat-message-row {
@@ -587,26 +959,6 @@
 		align-self: flex-start;
 		height: auto;
 		min-height: 0;
-	}
-	.chat-action-bar {
-		position: absolute;
-		top: 0;
-		right: 0;
-		z-index: 20;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.125rem;
-		padding: 0.125rem 0.25rem;
-		border-style: solid;
-		border-width: 1px;
-		opacity: 0;
-		pointer-events: none;
-	}
-	.chat-message-row:hover .chat-action-bar,
-	.chat-message-row:has(:focus-visible) .chat-action-bar,
-	.chat-action-bar.is-open {
-		opacity: 1;
-		pointer-events: auto;
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.chat-touch-actions-trigger {

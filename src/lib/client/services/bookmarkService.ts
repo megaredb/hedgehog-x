@@ -20,6 +20,7 @@ export const bookmarkService = {
 		endTimestampSeconds?: number | null;
 		note?: string;
 		broadcastId?: string;
+		broadcastItemId?: string | null;
 		broadcastTitle?: string;
 		broadcastBookTitle?: string;
 		broadcastVolumeTitle?: string;
@@ -44,7 +45,8 @@ export const bookmarkService = {
 						broadcastCoverUrl: params.broadcastCoverUrl,
 						broadcastHref: params.broadcastHref
 					}
-				: {})
+				: {}),
+			...(params.broadcastItemId ? { broadcastItemId: params.broadcastItemId } : {})
 		};
 
 		await db.bookmarks.put(bookmark);
@@ -58,7 +60,12 @@ export const bookmarkService = {
 	 */
 	async updateBookmark(
 		id: string,
-		params: { timestampSeconds: number; endTimestampSeconds?: number | null; note?: string }
+		params: {
+			timestampSeconds: number;
+			endTimestampSeconds?: number | null;
+			note?: string;
+			broadcastItemId?: string | null;
+		}
 	): Promise<OfflineBookmark | null> {
 		const existing = await db.bookmarks.get(id);
 		if (!existing) return null;
@@ -67,7 +74,10 @@ export const bookmarkService = {
 			...existing,
 			timestampSeconds,
 			endTimestampSeconds: normalizeEndTimestamp(timestampSeconds, params.endTimestampSeconds),
-			note: params.note?.trim() || ''
+			note: params.note?.trim() || '',
+			...(params.broadcastItemId !== undefined
+				? { broadcastItemId: params.broadcastItemId || null }
+				: {})
 		};
 		await db.bookmarks.put(updated);
 		const ownerUserId = await getCurrentOwnerId();

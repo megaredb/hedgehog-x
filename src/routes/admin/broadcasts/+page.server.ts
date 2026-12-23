@@ -4,12 +4,14 @@ import { db } from '$lib/server/db';
 import {
 	books,
 	chapterMoments,
+	broadcastItems,
 	broadcastListeners,
 	broadcastMessages,
 	broadcastReactions,
 	broadcastViews,
 	broadcasts,
 	chapters,
+	chapterAudioVersions,
 	volumes
 } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
@@ -20,6 +22,19 @@ import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import { maybeDeleteUnusedBroadcastCover } from '$lib/server/storage/r2-orphans';
 import { validateBroadcastScheduledStart } from '$lib/broadcasts/domain';
 import { parseBroadcastStartDateTime } from '$lib/utils/time';
+import { notifyBroadcastCancelled, notifyBroadcastRescheduled } from '$lib/server/notifications';
+import {
+	getBroadcastItemsView,
+	normalizeBroadcastSearch,
+	broadcastSearchPattern,
+	resolveBroadcastItem
+} from '$lib/broadcasts/list';
+import {
+	applyBroadcastSyncState,
+	broadcastItemSnapshotsSql,
+	broadcastListKindState,
+	broadcastSearchCondition
+} from '$lib/server/broadcast-list';
 import {
 	ACTIVE_LISTENER_WINDOW_MS,
 	broadcastKind,
@@ -42,8 +57,67 @@ function bool(form: FormData, key: string, fallback = false): boolean {
 	return value == null ? fallback : String(value) === 'true' || String(value) === 'on';
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+interface BroadcastItemSnapshotValues {
+	chapterId: string;
+	title: string;
+	chapterNumber: number;
+	volumeId: string;
+	volumeTitle: string;
+	bookId: string;
+	bookTitle: string;
+	audioUrl: string;
+	durationSeconds: number;
+}
+
+/** Loads the chapter snapshot stored in broadcast_items for the admin single-chapter editor. */
+async function loadBroadcastItemSnapshot(
+	chapterId: string,
+	versionId: string
+): Promise<BroadcastItemSnapshotValues | null> {
+	const [row] = await db
+		.select({
+			chapterId: chapters.id,
+			title: chapters.title,
+			chapterNumber: chapters.chapterNumber,
+			volumeId: volumes.id,
+			volumeTitle: volumes.title,
+			bookId: books.id,
+			bookTitle: books.title,
+			chapterAudioUrl: chapters.audioUrl,
+			chapterDurationSeconds: chapters.durationSeconds,
+			versionAudioUrl: chapterAudioVersions.audioUrl,
+			versionDurationSeconds: chapterAudioVersions.durationSeconds
+		})
+		.from(chapters)
+		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
+		.innerJoin(books, eq(books.id, volumes.bookId))
+		.leftJoin(
+			chapterAudioVersions,
+			and(
+				eq(chapterAudioVersions.chapterId, chapters.id),
+				eq(chapterAudioVersions.versionId, versionId)
+			)
+		)
+		.where(eq(chapters.id, chapterId))
+		.limit(1);
+	if (!row) return null;
+	return {
+		chapterId: row.chapterId,
+		title: row.title,
+		chapterNumber: row.chapterNumber,
+		volumeId: row.volumeId,
+		volumeTitle: row.volumeTitle,
+		bookId: row.bookId,
+		bookTitle: row.bookTitle,
+		audioUrl: row.versionAudioUrl ?? row.chapterAudioUrl,
+		durationSeconds: row.versionDurationSeconds ?? row.chapterDurationSeconds
+	};
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
+	const searchQuery = normalizeBroadcastSearch(url.searchParams.get('q'));
+	const pattern = broadcastSearchPattern(searchQuery);
 	const rows = await db
 		.select({
 			id: broadcasts.id,
@@ -59,27 +133,33 @@ export const load: PageServerLoad = async ({ locals }) => {
 			publishedAt: broadcasts.publishedAt,
 			hostUserId: broadcasts.hostUserId,
 			hostName: user.name,
-			chapterId: chapters.id,
-			chapterTitle: chapters.title,
-			durationSeconds: chapters.durationSeconds,
-			volumeId: volumes.id,
-			volumeTitle: volumes.title,
-			bookId: books.id,
-			bookTitle: books.title
+			versionId: broadcasts.versionId,
+			legacyChapterId: broadcasts.chapterId,
+			currentItemId: broadcasts.currentItemId,
+			playbackPositionSeconds: broadcasts.playbackPositionSeconds,
+			playbackUpdatedAt: broadcasts.playbackUpdatedAt,
+			playbackPlaying: broadcasts.playbackPlaying,
+			items: broadcastItemSnapshotsSql
 		})
 		.from(broadcasts)
-		.innerJoin(chapters, eq(chapters.id, broadcasts.chapterId))
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
 		.leftJoin(user, eq(broadcasts.hostUserId, user.id))
+		.where(pattern ? broadcastSearchCondition(pattern) : undefined)
 		.orderBy(desc(broadcasts.scheduledStartAt));
 
 	const featureSettings = await loadFeatureSettings(true);
-	const synced = await Promise.all(rows.map(async (row) => (await syncBroadcast(row.id)) ?? row));
+	const synced = await Promise.all(
+		rows.map(async (row) => applyBroadcastSyncState(row, await syncBroadcast(row.id)))
+	);
 	const now = new Date();
 	const since = new Date(now.getTime() - ACTIVE_LISTENER_WINDOW_MS);
 	const broadcastIds = synced.map((row) => row.id);
-	const chapterIds = [...new Set(synced.map((row) => row.chapterId))];
+	const chapterIds = [
+		...new Set(
+			synced.flatMap((row) =>
+				row.items.length > 0 ? row.items.map((item) => item.chapterId) : [row.legacyChapterId]
+			)
+		)
+	];
 
 	const [viewStats, viewerRows, messageStats, reactionStats, illustrationStats, activePeopleRows] =
 		broadcastIds.length > 0
@@ -183,42 +263,112 @@ export const load: PageServerLoad = async ({ locals }) => {
 		peopleByBroadcast.set(row.broadcastId, list);
 	}
 
-	const liveRows = synced.map((row) => {
+	const broadcastRows = synced.map((row) => {
+		const itemsView = getBroadcastItemsView(row.items, row.currentItemId);
+		const current = itemsView.current;
+		const firstItem = resolveBroadcastItem(row.items, null);
+		const currentItemId = current?.id ?? row.currentItemId;
+		const illustrationChapterIds = new Set(
+			row.items.length > 0 ? row.items.map((item) => item.chapterId) : [row.legacyChapterId]
+		);
+		let illustrationCount = 0;
+		for (const chapterId of illustrationChapterIds) {
+			illustrationCount += illustrationsByChapter.get(chapterId) ?? 0;
+		}
 		const viewInfo = viewsByBroadcast.get(row.id);
 		const people = peopleByBroadcast.get(row.id) ?? [];
 		return {
-			...row,
-			kind: broadcastKind(row as never, now),
+			id: row.id,
+			title: row.title,
+			description: row.description,
+			coverUrl: row.coverUrl,
+			scheduledStartAt: row.scheduledStartAt,
+			startedAt: row.startedAt,
+			endedAt: row.endedAt,
+			saveRecording: row.saveRecording,
+			publishAfterEnd: row.publishAfterEnd,
+			chatEnabled: row.chatEnabled,
+			publishedAt: row.publishedAt,
+			hostUserId: row.hostUserId,
+			hostName: row.hostName,
+			versionId: row.versionId,
+			chapterId: firstItem?.chapterId ?? row.legacyChapterId,
+			chapterTitle: current?.title ?? '',
+			durationSeconds: itemsView.durationSeconds,
+			volumeId: current?.volumeId ?? '',
+			volumeTitle: current?.volumeTitle ?? '',
+			bookId: current?.bookId ?? '',
+			bookTitle: current?.bookTitle ?? '',
+			items: row.items,
+			currentItemId,
+			itemCount: itemsView.count,
+			itemsPreview: itemsView.preview,
+			itemsHiddenCount: itemsView.hiddenCount,
+			currentItem: current,
+			kind: broadcastKind(
+				broadcastListKindState(row, row.items, currentItemId, itemsView.durationSeconds),
+				now
+			),
 			listeners: people.length,
 			views: viewInfo?.views ?? 0,
 			uniqueViewers: viewInfo?.uniqueViewers ?? 0,
 			messageCount: messagesByBroadcast.get(row.id) ?? 0,
 			reactionCount: reactionsByBroadcast.get(row.id) ?? 0,
-			illustrationCount: illustrationsByChapter.get(row.chapterId) ?? 0,
+			illustrationCount,
 			people,
 			viewers: viewersByBroadcast.get(row.id) ?? []
 		};
 	});
 
-	const chapterRows = await db
-		.select({
-			id: chapters.id,
-			title: chapters.title,
-			durationSeconds: chapters.durationSeconds,
-			published: chapters.published,
-			volumeId: volumes.id,
-			volumeTitle: volumes.title,
-			bookTitle: books.title
-		})
-		.from(chapters)
-		.innerJoin(volumes, eq(volumes.id, chapters.volumeId))
-		.innerJoin(books, eq(books.id, volumes.bookId))
-		.orderBy(desc(chapters.createdAt));
+	// The admin picker shares the community picker's book → volume → chapter
+	// cascade. Unlike the community page it also lists unpublished chapters
+	// (suffixed in the UI) and has no audio versions to choose from.
+	const [bookRows, volumeRows, chapterRows] = await Promise.all([
+		db
+			.select({ id: books.id, title: books.title, coverUrl: books.coverUrl })
+			.from(books)
+			.orderBy(asc(books.sortOrder), asc(books.title)),
+		db
+			.select({
+				id: volumes.id,
+				bookId: volumes.bookId,
+				title: volumes.title,
+				volumeNumber: volumes.volumeNumber,
+				coverUrl: volumes.coverUrl,
+				displayLabel: volumes.displayLabel,
+				badgeLabel: volumes.badgeLabel
+			})
+			.from(volumes)
+			.orderBy(asc(volumes.sortOrder), asc(volumes.volumeNumber), asc(volumes.title)),
+		db
+			.select({
+				id: chapters.id,
+				volumeId: chapters.volumeId,
+				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
+				durationSeconds: chapters.durationSeconds,
+				published: chapters.published
+			})
+			.from(chapters)
+			.orderBy(asc(chapters.chapterNumber), asc(chapters.title))
+	]);
+	const library = bookRows.map((book) => ({
+		...book,
+		volumes: volumeRows
+			.filter((volume) => volume.bookId === book.id)
+			.map((volume) => ({
+				...volume,
+				chapters: chapterRows
+					.filter((chapter) => chapter.volumeId === volume.id)
+					.map((chapter) => ({ ...chapter, versions: [] }))
+			}))
+	}));
 
 	return {
 		featureSettings,
-		broadcasts: liveRows,
-		chapters: chapterRows
+		broadcasts: broadcastRows,
+		library,
+		searchQuery
 	};
 };
 
@@ -285,23 +435,21 @@ export const actions: Actions = {
 			await rollbackUpload();
 			return fail(400, { error: 'Укажите корректное время начала' });
 		}
-		const [chapter] = await db
-			.select({ id: chapters.id, volumeId: chapters.volumeId })
-			.from(chapters)
-			.where(eq(chapters.id, chapterId))
-			.limit(1);
-		if (!chapter) {
-			await rollbackUpload();
-			return fail(404, { error: 'Глава не найдена' });
-		}
 		let existingCoverUrl: string | null = null;
 		let existingStartedAt: Date | null = null;
+		let existingScheduledStartAt: Date | null = null;
+		let existingVersionId = 'default';
+		let existingCurrentItemId: string | null = null;
+		let firstItem: { id: string; chapterId: string; versionId: string } | null = null;
 		if (id) {
 			const [existing] = await db
 				.select({
 					coverUrl: broadcasts.coverUrl,
 					coverBlurhash: broadcasts.coverBlurhash,
-					startedAt: broadcasts.startedAt
+					startedAt: broadcasts.startedAt,
+					scheduledStartAt: broadcasts.scheduledStartAt,
+					versionId: broadcasts.versionId,
+					currentItemId: broadcasts.currentItemId
 				})
 				.from(broadcasts)
 				.where(eq(broadcasts.id, id))
@@ -312,7 +460,31 @@ export const actions: Actions = {
 			}
 			existingCoverUrl = existing.coverUrl ?? null;
 			existingStartedAt = existing.startedAt ?? null;
+			existingScheduledStartAt = existing.scheduledStartAt ?? null;
+			existingVersionId = existing.versionId ?? 'default';
+			existingCurrentItemId = existing.currentItemId ?? null;
 			if (!coverBlurhash) coverBlurhash = existing.coverBlurhash ?? null;
+			const [item] = await db
+				.select({
+					id: broadcastItems.id,
+					chapterId: broadcastItems.chapterId,
+					versionId: broadcastItems.versionId
+				})
+				.from(broadcastItems)
+				.where(eq(broadcastItems.broadcastId, id))
+				.orderBy(
+					asc(broadcastItems.position),
+					asc(broadcastItems.createdAt),
+					asc(broadcastItems.id)
+				)
+				.limit(1);
+			firstItem = item ?? null;
+		}
+		const itemVersionId = firstItem?.versionId || existingVersionId || 'default';
+		const itemSnapshot = await loadBroadcastItemSnapshot(chapterId, itemVersionId);
+		if (!itemSnapshot) {
+			await rollbackUpload();
+			return fail(404, { error: 'Глава не найдена' });
 		}
 		const scheduleError = validateBroadcastScheduledStart(scheduledStartAt, {
 			allowPast: Boolean(existingStartedAt)
@@ -324,36 +496,91 @@ export const actions: Actions = {
 
 		try {
 			if (id) {
-				await db
-					.update(broadcasts)
-					.set({
-						chapterId,
-						title,
-						description,
-						coverUrl,
-						coverBlurhash,
-						scheduledStartAt,
-						saveRecording: bool(form, 'saveRecording', true),
-						publishAfterEnd: bool(form, 'publishAfterEnd', true),
-						chatEnabled: bool(form, 'chatEnabled', true),
-						updatedAt: new Date()
-					})
-					.where(eq(broadcasts.id, id));
+				await db.transaction(async (tx) => {
+					await tx
+						.update(broadcasts)
+						.set({
+							chapterId,
+							versionId: itemVersionId,
+							title,
+							description,
+							coverUrl,
+							coverBlurhash,
+							scheduledStartAt,
+							saveRecording: bool(form, 'saveRecording', true),
+							publishAfterEnd: bool(form, 'publishAfterEnd', true),
+							chatEnabled: bool(form, 'chatEnabled', true),
+							updatedAt: new Date()
+						})
+						.where(eq(broadcasts.id, id));
+					if (firstItem) {
+						if (firstItem.chapterId !== chapterId) {
+							await tx
+								.update(broadcastItems)
+								.set(itemSnapshot)
+								.where(eq(broadcastItems.id, firstItem.id));
+						}
+						if (!existingCurrentItemId) {
+							await tx
+								.update(broadcasts)
+								.set({ currentItemId: firstItem.id })
+								.where(eq(broadcasts.id, id));
+						}
+					} else {
+						const [createdItem] = await tx
+							.insert(broadcastItems)
+							.values({
+								broadcastId: id,
+								position: 0,
+								versionId: itemVersionId,
+								...itemSnapshot
+							})
+							.returning({ id: broadcastItems.id });
+						if (createdItem) {
+							await tx
+								.update(broadcasts)
+								.set({ currentItemId: createdItem.id })
+								.where(eq(broadcasts.id, id));
+						}
+					}
+				});
 				if (existingCoverUrl && existingCoverUrl !== coverUrl) {
 					await maybeDeleteUnusedBroadcastCover(existingCoverUrl, id);
 				}
 			} else {
-				await db.insert(broadcasts).values({
-					chapterId,
-					title,
-					description,
-					coverUrl,
-					coverBlurhash,
-					scheduledStartAt,
-					saveRecording: bool(form, 'saveRecording', true),
-					publishAfterEnd: bool(form, 'publishAfterEnd', true),
-					chatEnabled: bool(form, 'chatEnabled', true),
-					createdBy: locals.user?.id ?? null
+				await db.transaction(async (tx) => {
+					const [createdBroadcast] = await tx
+						.insert(broadcasts)
+						.values({
+							chapterId,
+							versionId: itemVersionId,
+							title,
+							description,
+							coverUrl,
+							coverBlurhash,
+							scheduledStartAt,
+							saveRecording: bool(form, 'saveRecording', true),
+							publishAfterEnd: bool(form, 'publishAfterEnd', true),
+							chatEnabled: bool(form, 'chatEnabled', true),
+							createdBy: locals.user?.id ?? null
+						})
+						.returning({ id: broadcasts.id });
+					if (!createdBroadcast) throw new Error('Не удалось создать трансляцию');
+					const [createdItem] = await tx
+						.insert(broadcastItems)
+						.values({
+							broadcastId: createdBroadcast.id,
+							position: 0,
+							versionId: itemVersionId,
+							...itemSnapshot
+						})
+						.returning({ id: broadcastItems.id });
+					if (createdItem) {
+						await tx
+							.update(broadcasts)
+							.set({ currentItemId: createdItem.id })
+							.where(eq(broadcasts.id, createdBroadcast.id));
+					}
 				});
 			}
 		} catch (err) {
@@ -361,6 +588,26 @@ export const actions: Actions = {
 			throw err;
 		}
 		invalidateActiveBroadcastCache(id || undefined);
+		if (
+			id &&
+			!existingStartedAt &&
+			existingScheduledStartAt &&
+			existingScheduledStartAt.getTime() !== scheduledStartAt.getTime()
+		) {
+			try {
+				await notifyBroadcastRescheduled({
+					broadcastId: id,
+					title,
+					hostUserId: null,
+					description,
+					coverUrl,
+					previousStartAt: existingScheduledStartAt,
+					scheduledStartAt
+				});
+			} catch {
+				// The save must succeed even if the auxiliary notification fails.
+			}
+		}
 		return { success: true, message: 'Трансляция сохранена' };
 	},
 	startBroadcast: async ({ request, locals }) => {
@@ -389,7 +636,15 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const id = text(await request.formData(), 'id', 36);
 		const [existing] = await db
-			.select({ coverUrl: broadcasts.coverUrl })
+			.select({
+				id: broadcasts.id,
+				title: broadcasts.title,
+				description: broadcasts.description,
+				hostUserId: broadcasts.hostUserId,
+				coverUrl: broadcasts.coverUrl,
+				startedAt: broadcasts.startedAt,
+				endedAt: broadcasts.endedAt
+			})
 			.from(broadcasts)
 			.where(eq(broadcasts.id, id))
 			.limit(1);
@@ -398,6 +653,19 @@ export const actions: Actions = {
 			await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
 		}
 		invalidateActiveBroadcastCache(id);
+		if (existing && !existing.endedAt) {
+			try {
+				await notifyBroadcastCancelled({
+					broadcastId: existing.id,
+					title: existing.title,
+					hostUserId: existing.hostUserId,
+					description: existing.description,
+					coverUrl: existing.coverUrl
+				});
+			} catch {
+				// Best effort: the broadcast is already deleted.
+			}
+		}
 		return { success: true, message: 'Трансляция удалена' };
 	}
 };

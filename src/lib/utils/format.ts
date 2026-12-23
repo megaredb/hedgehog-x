@@ -9,6 +9,20 @@ export function formatStatNumber(value: number, maximumFractionDigits = 1): stri
 	}).format(value);
 }
 
+/**
+ * Decimal hours for statistics, truncated (never rounded up) to one digit:
+ * 62 h 58 min → 62.9 instead of 63.0. Pair with formatStatNumber for ru-RU UI.
+ */
+export function decimalHours(totalSeconds: number): number {
+	const safeSeconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+	return Math.floor(safeSeconds / 360) / 10;
+}
+
+/** Localized hours for statistics in ru-RU: 62 h 58 min → «62,9». */
+export function formatDecimalHours(totalSeconds: number): string {
+	return formatStatNumber(decimalHours(totalSeconds));
+}
+
 /** Human-readable byte size for UI. */
 export function formatBytes(bytes: number): string {
 	if (!Number.isFinite(bytes) || bytes <= 0) return strings.helpers.zeroBytes;

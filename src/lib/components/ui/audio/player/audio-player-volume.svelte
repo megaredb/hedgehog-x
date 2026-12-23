@@ -5,6 +5,7 @@
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
 	import { strings } from '$lib/constants/strings';
+	import { applyVerticalWheelStep, createVerticalWheelState } from './audio-slider-wheel.js';
 
 	interface Props {
 		class?: string;
@@ -35,6 +36,17 @@
 		audioStore.setVolume({ volume: v / 100 });
 		if (v === 0 && !audioStore.isMuted) audioStore.toggleMute();
 		if (v > 0 && audioStore.isMuted) audioStore.toggleMute();
+	}
+	const wheelState = createVerticalWheelState();
+	function handleWheel(event: WheelEvent) {
+		applyVerticalWheelStep(event, wheelState, {
+			value: volumePercent,
+			min: 0,
+			max: 100,
+			step: 1,
+			wheelStep: 5,
+			onValueChange: handleSliderChange
+		});
 	}
 
 	function show() {
@@ -102,6 +114,7 @@
 			class="absolute right-0 bottom-full z-50 pb-2"
 			role="group"
 			aria-label={strings.player.volumeSliderAria}
+			onwheel={handleWheel}
 			onmouseenter={show}
 			onmouseleave={hide}
 		>

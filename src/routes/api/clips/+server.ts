@@ -2,7 +2,7 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db/schema';
+import { chapterAudioVersions, chapters, sharedClips, volumes } from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { normalizeVersionId } from '$lib/audio-version';
@@ -95,13 +95,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		.select({
 			id: chapters.id,
 			durationSeconds: chapters.durationSeconds,
-			published: chapters.published
+			published: chapters.published,
+			volumePublished: volumes.published
 		})
 		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 		.where(eq(chapters.id, chapterId))
 		.limit(1);
 
-	if (!chapter || (!chapter.published && !isAdmin)) {
+	if (!chapter || (!isAdmin && (!chapter.published || !chapter.volumePublished))) {
 		return json({ error: 'Глава не найдена' }, { status: 404 });
 	}
 

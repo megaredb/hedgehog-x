@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ShieldBan } from '@lucide/svelte';
+	import { Clock, MessageCircle, ShieldBan, SkipForward } from '@lucide/svelte';
 	import {
 		CHAT_SLOW_MODE_OPTIONS,
 		isProtectedFromMute,
@@ -10,6 +10,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
 	import { strings } from '$lib/constants/strings';
+	import BroadcastReplayOfflinePanel from '$lib/components/broadcasts/BroadcastReplayOfflinePanel.svelte';
+	import type { BroadcastReplayOfflineUi } from '$lib/client/downloads/replayOfflineUi';
 
 	interface Participant {
 		id: string;
@@ -30,12 +32,18 @@
 		slowModeSeconds?: number;
 		mutedUsers?: BroadcastChatMuteEntry[];
 		chatByRecording?: boolean;
+		skipReplayPauses?: boolean;
+		onSetSkipReplayPauses?: (enabled: boolean) => void;
+		autoStart?: boolean;
+		scheduledAtLabel?: string;
 		className?: string;
 		onSetChat: (enabled: boolean) => void;
 		onSetSlowMode?: (seconds: ChatSlowModeSeconds) => void;
 		onMuteUser?: (userId: string, durationMinutes: MuteDurationMinutes, name: string) => void;
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
+		onSetAutoStart?: (enabled: boolean) => void;
+		replayOffline?: BroadcastReplayOfflineUi | null;
 	}
 
 	let {
@@ -50,16 +58,25 @@
 		slowModeSeconds = 0,
 		mutedUsers = [],
 		chatByRecording = $bindable(false),
+		skipReplayPauses = false,
+		onSetSkipReplayPauses,
+		autoStart = true,
+		scheduledAtLabel = '',
 		className = '',
 		onSetChat,
 		onSetSlowMode,
 		onMuteUser,
 		onUnmuteUser,
-		onEndBroadcast
+		onEndBroadcast,
+		onSetAutoStart,
+		replayOffline = null
 	}: Props = $props();
 
 	let mutePickerUserId = $state<string | null>(null);
 	const mutedUserIds = $derived(new Set(mutedUsers.map((entry) => entry.userId)));
+	const audienceCount = $derived(
+		kind === 'live' || kind === 'scheduled' ? listeners : viewersCount
+	);
 
 	function formatMuteUntil(expiresAt: string | null): string {
 		if (!expiresAt) return strings.broadcasts.muteUntilEndOfBroadcast;
@@ -71,37 +88,46 @@
 	}
 </script>
 
-<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 {className}">
+<div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
 	<h2 class="text-sm font-bold">{strings.broadcasts.infoHeading}</h2>
-	<div class="mt-3 grid grid-cols-2 gap-2">
-		<div class="rounded-xl border border-border/50 bg-muted/30 p-3">
-			<p class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
-				{strings.broadcasts.statusHeading}
-			</p>
-			<p class="mt-1 flex items-center gap-1 text-sm font-bold">
-				{#if kind === 'live'}<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500"></span>
-					{strings.broadcasts.badgeLiveUpper}{:else if kind === 'scheduled'}{strings.broadcasts
-						.badgeSoonUpper}{:else}{strings.broadcasts.badgeReplayUpper}{/if}
-			</p>
+	{#if kind === 'scheduled'}
+		<div class="mt-3 rounded-xl border border-border/50 bg-muted/20 p-3">
+			<div class="flex items-center justify-between gap-2">
+				<div class="min-w-0">
+					<p class="text-xs font-medium">{strings.broadcasts.autoStartLabel}</p>
+					<p class="mt-0.5 text-[10px] text-muted-foreground">
+						{autoStart
+							? strings.broadcasts.autoStartDescOn(scheduledAtLabel || '—')
+							: strings.broadcasts.autoStartDescOff}
+					</p>
+				</div>
+				{#if canManage && onSetAutoStart}
+					<Switch
+						checked={autoStart}
+						onCheckedChange={onSetAutoStart}
+						aria-label={strings.broadcasts.autoStartLabel}
+					/>
+				{:else}
+					<span
+						class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+					>
+						{autoStart
+							? strings.broadcasts.autoStartStatusOn
+							: strings.broadcasts.autoStartStatusOff}
+					</span>
+				{/if}
+			</div>
 		</div>
-		<div class="rounded-xl border border-border/50 bg-muted/30 p-3">
-			<p class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
-				{kind === 'live'
-					? strings.broadcasts.listeningNowLabel
-					: kind === 'scheduled'
-						? strings.broadcasts.onPageNowLabel
-						: strings.broadcasts.listenedTotalLabel}
-			</p>
-			<p class="mt-1 text-sm font-bold">
-				{kind === 'live' || kind === 'scheduled' ? listeners : viewersCount}
-			</p>
-		</div>
-	</div>
-	{#if canManage}
+	{/if}
+
+	{#if canManage && kind !== 'published'}
 		<label
-			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
+			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/20 px-3 py-2 text-xs"
 		>
-			<span>{strings.broadcasts.broadcastChatAria}</span>
+			<span class="flex items-center gap-1.5"
+				><MessageCircle class="h-3.5 w-3.5 text-muted-foreground" />{strings.broadcasts
+					.broadcastChatAria}</span
+			>
 			<Switch
 				checked={chatEnabled}
 				onCheckedChange={onSetChat}
@@ -109,12 +135,12 @@
 			/>
 		</label>
 		{#if onSetSlowMode}
-			<div class="mt-2 rounded-xl border border-border/50 bg-muted/30 p-3">
+			<div class="mt-2 rounded-xl border border-border/50 bg-muted/20 p-3">
 				<div class="flex items-center justify-between gap-2 text-xs">
-					<span class="font-medium">{strings.broadcasts.slowModeLabel}</span>
-					<span class="text-[10px] text-muted-foreground">
-						{slowModeSeconds > 0 ? `${slowModeSeconds} с` : strings.broadcasts.offLabel}
-					</span>
+					<span class="flex items-center gap-1.5 font-medium"
+						><Clock class="h-3.5 w-3.5 text-muted-foreground" />{strings.broadcasts
+							.slowModeLabel}</span
+					>
 				</div>
 				<div class="mt-2 flex flex-wrap gap-1">
 					{#each CHAT_SLOW_MODE_OPTIONS as seconds (seconds)}
@@ -139,12 +165,38 @@
 		</Button>
 	{/if}
 	{#if kind === 'published'}
-		<label
-			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-3 py-2 text-xs"
-		>
-			<span>{strings.broadcasts.chatByRecordingLabel}</span>
-			<Switch bind:checked={chatByRecording} aria-label={strings.broadcasts.chatByRecordingLabel} />
-		</label>
+		<div class="mt-3 grid grid-cols-2 gap-2">
+			{#if onSetSkipReplayPauses}
+				<label
+					class="flex min-w-0 items-center justify-between gap-1.5 rounded-xl border border-border/50 bg-muted/20 px-2.5 py-2 text-[10px]"
+				>
+					<span class="flex min-w-0 items-center gap-1.5"
+						><SkipForward class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />{strings.broadcasts
+							.replaySkipPausesLabel}</span
+					>
+					<Switch
+						checked={skipReplayPauses}
+						onCheckedChange={onSetSkipReplayPauses}
+						aria-label={strings.broadcasts.replaySkipPausesLabel}
+					/>
+				</label>
+			{/if}
+			<label
+				class="flex min-w-0 items-center justify-between gap-1.5 rounded-xl border border-border/50 bg-muted/20 px-2.5 py-2 text-[10px]"
+			>
+				<span class="flex min-w-0 items-center gap-1.5"
+					><MessageCircle class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />{strings.broadcasts
+						.chatByRecordingLabel}</span
+				>
+				<Switch
+					bind:checked={chatByRecording}
+					aria-label={strings.broadcasts.chatByRecordingLabel}
+				/>
+			</label>
+		</div>
+		{#if replayOffline}
+			<BroadcastReplayOfflinePanel {kind} offline={replayOffline} />
+		{/if}
 	{/if}
 
 	{#if canManage && mutedUsers.length > 0}
@@ -183,7 +235,7 @@
 		</div>
 	{/if}
 
-	<div class="mt-4 flex items-center justify-between gap-2">
+	<div class="mt-3 flex items-center justify-between gap-2 border-t border-border/40 pt-3">
 		<h3 class="text-xs font-bold">
 			{kind === 'live'
 				? strings.broadcasts.onBroadcastTab
@@ -192,7 +244,7 @@
 					: strings.broadcasts.listenedTab}
 		</h3>
 		<span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-			>{participants.length}</span
+			>{audienceCount}</span
 		>
 	</div>
 	<div class="mt-2 space-y-1">

@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapters } from '$lib/server/db/schema';
+import { chapters, volumes } from '$lib/server/db/schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getChapterIllustrations } from '$lib/server/broadcasts';
 import { getChapterMoments } from '$lib/server/moments';
@@ -16,11 +16,15 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 		);
 	}
 	const [chapter] = await db
-		.select({ published: chapters.published })
+		.select({ published: chapters.published, volumePublished: volumes.published })
 		.from(chapters)
+		.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
 		.where(eq(chapters.id, chapterId))
 		.limit(1);
-	if (!chapter || (!chapter.published && !isAdminRole(locals.user?.role))) {
+	if (
+		!chapter ||
+		(!isAdminRole(locals.user?.role) && (!chapter.published || !chapter.volumePublished))
+	) {
 		return json(
 			{ illustrations: [], moments: [] },
 			{ status: 404, headers: { 'cache-control': 'no-store' } }

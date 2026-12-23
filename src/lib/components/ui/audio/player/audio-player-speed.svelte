@@ -7,6 +7,7 @@
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/components/ui/button';
 	import { Slider } from '$lib/components/ui/slider';
 	import { strings } from '$lib/constants/strings';
+	import { applyVerticalWheelStep, createVerticalWheelState } from './audio-slider-wheel.js';
 
 	interface Props {
 		class?: string;
@@ -23,6 +24,17 @@
 	function handleSliderChange(v: number) {
 		if (v === undefined) return;
 		audioStore.setPlaybackRate(v / 100);
+	}
+	const wheelState = createVerticalWheelState();
+	function handleWheel(event: WheelEvent) {
+		applyVerticalWheelStep(event, wheelState, {
+			value: speedPercent,
+			min: 25,
+			max: 200,
+			step: 5,
+			wheelStep: 5,
+			onValueChange: handleSliderChange
+		});
 	}
 
 	function resetSpeed() {
@@ -53,7 +65,11 @@
 		<Tooltip.Content sideOffset={4}>{tooltipLabel}</Tooltip.Content>
 	</Tooltip.Root>
 
-	<DropdownMenu.Content align="center" class={cn('flex min-w-8 flex-col gap-1.5 p-1.5', className)}>
+	<DropdownMenu.Content
+		align="center"
+		onwheel={handleWheel}
+		class={cn('flex min-w-8 flex-col gap-1.5 p-1.5', className)}
+	>
 		<div class="flex flex-col items-center gap-2">
 			<!-- Fast reset to 100% button -->
 			<button

@@ -580,4 +580,52 @@ describe('syncEngine compaction and unified flush', () => {
 		const future = new Date(1_700_000_060_000).toUTCString();
 		assert.equal(parseRetryAfterMs(future, 1_700_000_000_000), 60_000);
 	});
+	it('preserves weighted listening segments while coalescing LISTEN_SESSION chunks', async () => {
+		const store = createInMemorySyncDb(null);
+		let clock = 1000;
+		const engine = createSyncEngine({
+			database: store.db,
+			isOnline: () => false,
+			isForceOffline: () => false,
+			now: () => clock,
+			useCrossTabLock: false
+		});
+		await engine.enqueueListenSession(
+			{
+				chapterId: 'ch-segments',
+				versionId: 'default',
+				listenedSeconds: 30,
+				startedAt: '2026-12-20T10:00:00.000Z',
+				dateKey: '2026-12-20',
+				segments: [{ startSeconds: 0, endSeconds: 30, weight: 1 }]
+			},
+			null,
+			{ schedule: false }
+		);
+		clock += 30_000;
+		await engine.enqueueListenSession(
+			{
+				chapterId: 'ch-segments',
+				versionId: 'default',
+				listenedSeconds: 30,
+				startedAt: '2026-12-20T10:00:00.000Z',
+				dateKey: '2026-12-20',
+				segments: [{ startSeconds: 30, endSeconds: 60, weight: 2 }]
+			},
+			null,
+			{ schedule: false }
+		);
+		const rows = await store.db.syncQueue.toArray();
+		assert.equal(rows.length, 1);
+		const payload = rows[0].payload as {
+			listenedSeconds: number;
+			segments?: Array<{ startSeconds: number; endSeconds: number; weight: number }>;
+		};
+		assert.equal(payload.listenedSeconds, 60);
+		assert.deepEqual(payload.segments, [
+			{ startSeconds: 0, endSeconds: 30, weight: 1 },
+			{ startSeconds: 30, endSeconds: 60, weight: 2 }
+		]);
+		engine.clearScheduledTimers();
+	});
 });

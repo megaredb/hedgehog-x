@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
+	import { untrack } from 'svelte';
 	import ImageField from './ImageField.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import { dirtyForm } from '$lib/actions/autosave';
@@ -13,6 +14,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
+	import { Switch } from '$lib/components/ui/switch';
 	import { TriangleAlert } from '@lucide/svelte';
 	import type { AdminVolume } from './types';
 	import adminStrings from '$lib/constants/strings-admin';
@@ -29,6 +31,7 @@
 	let pending = $state(false);
 	let dirty = $state(false);
 	let justSaved = $state(false);
+	let published = $state(untrack(() => volume?.published ?? false));
 	let error = $state('');
 	let confirmLeaveOpen = $state(false);
 	let pendingNavUrl = $state<string | null>(null);
@@ -121,6 +124,7 @@
 		class="space-y-4"
 	>
 		<input type="hidden" name="bookId" value={bookId} />
+		<input type="hidden" name="published" value={String(published)} />
 		{#if isEditing}
 			<input type="hidden" name="id" value={volume?.id ?? ''} />
 		{/if}
@@ -180,6 +184,18 @@
 				placeholder={adminStrings.volumeTitlePlaceholder}
 			/>
 		</div>
+
+		<label
+			class="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-muted/20 p-3 text-xs"
+		>
+			<span>
+				<span class="block font-medium">{adminStrings.volumePublishedLabel}</span>
+				<span class="mt-0.5 block text-[11px] text-muted-foreground">
+					{adminStrings.volumePublishedHint}
+				</span>
+			</span>
+			<Switch bind:checked={published} aria-label={adminStrings.volumePublishedAria} />
+		</label>
 
 		<div class="space-y-1.5">
 			<Label for="volume-form-display-label" class="text-xs">

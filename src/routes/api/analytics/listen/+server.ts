@@ -1,6 +1,13 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { listeningSessions, dailyListeningStats, chapters, volumes } from '$lib/server/db/schema';
+import {
+	listeningSessions,
+	dailyListeningStats,
+	listeningHeatmapBuckets,
+	chapters,
+	chapterAudioVersions,
+	volumes
+} from '$lib/server/db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
 	validateListenSession,
@@ -12,6 +19,10 @@ import {
 import { createLogger } from '$lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { isTrustedRequest } from '$lib/server/request-origin';
+import {
+	addListeningSegmentToBucketWeights,
+	MOST_REPLAYED_BUCKET_COUNT
+} from '$lib/analytics/most-replayed';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('AnalyticsAPI');
@@ -110,13 +121,35 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 				.select({
 					chapterId: chapters.id,
 					volumeId: chapters.volumeId,
-					bookId: volumes.bookId
+					bookId: volumes.bookId,
+					durationSeconds: chapters.durationSeconds
 				})
 				.from(chapters)
 				.leftJoin(volumes, eq(chapters.volumeId, volumes.id))
-				.where(and(inArray(chapters.id, chapterIds), eq(chapters.published, true)))
+				.where(
+					and(
+						inArray(chapters.id, chapterIds),
+						eq(chapters.published, true),
+						eq(volumes.published, true)
+					)
+				)
 		: [];
 	const chapterById = new Map(chapterRows.map((row) => [row.chapterId, row]));
+	const versionRows = chapterIds.length
+		? await db
+				.select({
+					chapterId: chapterAudioVersions.chapterId,
+					versionId: chapterAudioVersions.versionId,
+					durationSeconds: chapterAudioVersions.durationSeconds
+				})
+				.from(chapterAudioVersions)
+				.where(inArray(chapterAudioVersions.chapterId, chapterIds))
+		: [];
+	const durationByVersion = new Map(
+		versionRows.map(
+			(row) => [row.chapterId + '::' + row.versionId, Number(row.durationSeconds)] as const
+		)
+	);
 
 	// A heartbeat chunk is not a new listening session. The client keeps the
 	// original startedAt for the whole continuous listen; merge chunks by that
@@ -160,6 +193,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 			startedAt: Date;
 			dateKey: string;
 			listenedSeconds: number;
+			segments: ValidatedListenSession['segments'];
 		}
 	>();
 
@@ -191,6 +225,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		const group = sessionGroups.get(sessionKey);
 		if (group) {
 			group.listenedSeconds += session.listenedSeconds;
+			if (session.segments.length > 0) group.segments.push(...session.segments);
 		} else {
 			sessionGroups.set(sessionKey, {
 				existingId: existingBySessionKey.get(sessionKey) ?? null,
@@ -200,7 +235,8 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 				versionId: session.versionId,
 				startedAt: session.startedAt,
 				dateKey: session.dateKey || formatDateKey(session.startedAt),
-				listenedSeconds: session.listenedSeconds
+				listenedSeconds: session.listenedSeconds,
+				segments: [...session.segments]
 			});
 		}
 
@@ -232,6 +268,7 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 				chapterId: group.chapterId,
 				versionId: group.versionId,
 				listenedSeconds: group.listenedSeconds,
+				hasHeatmapData: group.segments.length > 0,
 				startedAt: group.startedAt,
 				createdAt: new Date()
 			});
@@ -263,6 +300,41 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 		}
 	}
 
+	const bucketRowMap = new Map<
+		string,
+		{ chapterId: string; versionId: string; bucket: number; weight: number }
+	>();
+	for (const group of sessionGroups.values()) {
+		if (group.segments.length === 0) continue;
+		const versionDuration = durationByVersion.get(group.chapterId + '::' + group.versionId);
+		const duration =
+			versionDuration && versionDuration > 0
+				? versionDuration
+				: Number(chapterById.get(group.chapterId)?.durationSeconds ?? 0);
+		if (!(duration > 0)) continue;
+		const weights = Array.from({ length: MOST_REPLAYED_BUCKET_COUNT }, () => 0);
+		let added = false;
+		for (const segment of group.segments) {
+			added = addListeningSegmentToBucketWeights(weights, duration, segment) || added;
+		}
+		if (!added) continue;
+		for (let bucket = 0; bucket < MOST_REPLAYED_BUCKET_COUNT; bucket++) {
+			const weight = weights[bucket];
+			if (!(weight > 0)) continue;
+			const key = group.chapterId + '::' + group.versionId + '::' + bucket;
+			const existing = bucketRowMap.get(key);
+			if (existing) existing.weight += weight;
+			else
+				bucketRowMap.set(key, {
+					chapterId: group.chapterId,
+					versionId: group.versionId,
+					bucket,
+					weight
+				});
+		}
+	}
+	const bucketRows = [...bucketRowMap.values()];
+
 	if (sessionGroups.size > 0) {
 		await db.transaction(async (tx) => {
 			for (const group of sessionGroups.values()) {
@@ -270,7 +342,8 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 					await tx
 						.update(listeningSessions)
 						.set({
-							listenedSeconds: sql`${listeningSessions.listenedSeconds} + ${group.listenedSeconds}`
+							listenedSeconds: sql`${listeningSessions.listenedSeconds} + ${group.listenedSeconds}`,
+							...(group.segments.length > 0 ? { hasHeatmapData: true } : {})
 						})
 						.where(eq(listeningSessions.id, group.existingId));
 				}
@@ -290,6 +363,24 @@ export const POST: RequestHandler = async ({ request, locals, getClientAddress, 
 							updatedAt: new Date()
 						}
 					});
+			}
+			if (bucketRows.length > 0) {
+				for (let i = 0; i < bucketRows.length; i += 500) {
+					await tx
+						.insert(listeningHeatmapBuckets)
+						.values(bucketRows.slice(i, i + 500))
+						.onConflictDoUpdate({
+							target: [
+								listeningHeatmapBuckets.chapterId,
+								listeningHeatmapBuckets.versionId,
+								listeningHeatmapBuckets.bucket
+							],
+							set: {
+								weight: sql`${listeningHeatmapBuckets.weight} + excluded.weight`,
+								updatedAt: new Date()
+							}
+						});
+				}
 			}
 		});
 	}

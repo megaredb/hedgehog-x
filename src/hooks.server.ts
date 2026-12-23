@@ -92,7 +92,7 @@ function allowUpload(event: RequestEvent): boolean {
 	return uploadLimiter.allow(key);
 }
 
-const PROTECTED_PAGES = new Set(['/history']);
+const PROTECTED_PAGES = new Set(['/history', '/notifications']);
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const pathname = event.url.pathname;

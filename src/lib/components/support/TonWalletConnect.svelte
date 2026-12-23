@@ -86,6 +86,8 @@
 
 	onMount(() => {
 		let cancelled = false;
+		let activeClient: TonConnectUI | null = null;
+		const closeModalOnPageHide = () => activeClient?.closeModal();
 		const syncOnline = () => {
 			if (!navigator.onLine) {
 				status = 'error';
@@ -94,12 +96,14 @@
 		};
 		window.addEventListener('online', syncOnline);
 		window.addEventListener('offline', syncOnline);
+		window.addEventListener('pagehide', closeModalOnPageHide);
 		if (!navigator.onLine) {
 			status = 'error';
 			error = OFFLINE_WALLET_MESSAGE;
 			return () => {
 				window.removeEventListener('online', syncOnline);
 				window.removeEventListener('offline', syncOnline);
+				window.removeEventListener('pagehide', closeModalOnPageHide);
 			};
 		}
 		void (async () => {
@@ -114,8 +118,10 @@
 				});
 				if (cancelled) {
 					void client.disconnect();
+					client.closeModal();
 					return;
 				}
+				activeClient = client;
 				tonConnect = client;
 				unsubscribe = client.onStatusChange(
 					(next) => {
@@ -146,8 +152,15 @@
 		return () => {
 			cancelled = true;
 			unsubscribe?.();
+			// TonConnectUI mounts its modal outside this component and locks body
+			// scrolling (position: fixed + overflow) while it is open. Route
+			// changes unmount us without touching that modal, so close it
+			// explicitly or the next page stays unscrollable (notably in
+			// Telegram's in-app browser after returning from the wallet).
+			activeClient?.closeModal();
 			window.removeEventListener('online', syncOnline);
 			window.removeEventListener('offline', syncOnline);
+			window.removeEventListener('pagehide', closeModalOnPageHide);
 		};
 	});
 

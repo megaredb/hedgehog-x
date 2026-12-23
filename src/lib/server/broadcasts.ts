@@ -32,6 +32,7 @@ export {
 };
 
 export { getBroadcastIllustrations, getChapterIllustrations } from './broadcast-illustrations';
+export { getBroadcastMoments } from './broadcast-moments';
 export {
 	canManageBroadcast,
 	hasBroadcastAccess,
@@ -49,11 +50,13 @@ export {
 	addMessage,
 	chatRateLimitMessage,
 	deleteBroadcastMessage,
+	editBroadcastMessage,
 	getMyBroadcastMute,
 	listActiveBroadcastMutes,
 	listDeletedMessageIds,
 	listMessages,
 	loadPinnedBroadcastMessage,
+	loadPinnedBroadcastMessageAtProgramTime,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
 	setBroadcastPinnedMessage,
@@ -74,10 +77,16 @@ export {
 } from './broadcast-state';
 
 export {
+	addBroadcastProgramItems,
+	removeBroadcastProgramItem,
+	reorderBroadcastProgramItems,
+	setBroadcastAutoStart,
 	setBroadcastChatEnabled,
 	setBroadcastIllustration,
 	setBroadcastPlayback,
-	setBroadcastSlowMode
+	setBroadcastPlaybackRate,
+	setBroadcastSlowMode,
+	switchBroadcastItem
 } from './broadcast-host';
 export {
 	ACTIVE_LISTENER_WINDOW_MS,

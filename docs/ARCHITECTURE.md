@@ -124,6 +124,10 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 - Auth: `user/session/account/verification`; роли `user|admin|author`.
 - `chapters.published` — публичная видимость; по умолчанию false, seed и старт
   эфира выставляют true. API/SSR отдают только опубликованные.
+- `volumes.published` — видимость тома; по умолчанию true (миграция 0057),
+  новый том из админки создаётся `false`. Публичные API/SSR/каталог,
+  sitemap, офлайн-манифест и API по главам учитывают флаг; admin/author
+  могут открыть прямой URL черновика.
 - ID — строки; закладки/сессии/трансляции — UUID. Полная схема — PROJECT_MAP §8.
 
 ### 4.2. API-стиль
@@ -226,6 +230,13 @@ sharp ресайзит и кодирует вариант, результат к
 `html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
 и включения зеркал в `/admin/content` автосохраняются (requestSubmit после change),
 а успешная запись сразу применяет `configureMirrors/configureMediaProxy` на клиенте.
+Для опубликованной multi-chapter записи downloadManager сохраняет Dexie
+`broadcastReplays` (state meta, items, segments, чат, revision, savedAt, url, audioFiles)
+и отдельную строку `downloads` с `kind: 'broadcast-replay'`: уникальные аудио
+сегментов (chapterId+versionId) качаются тем же OPFS-путём с прогрессом/докачкой
+по `completedAudioKeys`. При скачивании кэшируется HTML/data страницы replay;
+в offline контроллер поднимает state и чат из снимка. Онлайн-ответ с другой
+revision только помечает запись `stale` (без удаления файлов/снимка).
 
 ### 5.5. Service worker, offline-manifest и page cache
 
@@ -304,13 +315,162 @@ sharp ресайзит и кодирует вариант, результат к
 
 ### 5.7. Защищённые страницы и logout
 
-- `/history`, `/admin`, `/broadcasts/new` защищены серверным
+- `/history`, `/notifications`, `/admin`, `/broadcasts/new` защищены серверным
   guard; `/profile` — клиентским. `/subscription`, `/settings` и `/downloads`
   доступны гостям (загрузки хранятся локально в OPFS/Dexie).
 - После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
   layout дополнительно не даёт остаться на защищённом маршруте.
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
   должен отдавать старую auth-страницу после выхода.
+
+### 5.8. Уведомления
+
+- `notifications` — персональные записи `(user_id, kind, chapter_id, title, body,
+href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
+  «Обновления»; `proposal` → «Мои предложения»; `broadcast_official` /
+  `broadcast_community` → «Трансляции»; категорийные prefs для трансляций —
+  раздельные `broadcast_official_notifications` /
+  `broadcast_community_notifications` (0072, legacy `broadcast_notifications`
+  остаётся неиспользуемым); `payment` / `system` → вкладка «Важное»
+  (подвкладки «Платежи» / «Системное»). `body` необязателен (nullable) —
+  ручная форма админки умеет отправлять только заголовок. `dedupe_key` уникален для `(user_id, dedupe_key)`, повторная
+  публикация идемпотентна. Fan-out `new_chapter` — при переходе главы/тома в
+  published; части (`parent_chapter_id`) не уведомляют;
+  `user_preferences.chapter_notifications` отключает только авто-обновления.
+- `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»,
+  «Трансляции», «Мои предложения», «Важное» со счётчиками только непрочитанных
+  (`updatesUnread`, `broadcastsUnread`, `proposalsUnread`, `importantUnread`,
+  `paymentUnread`, `systemUnread`; total-поля остаются для API), подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
+  круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
+  чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
+  иконкой типа и датой, пагинация. Пункт «К настройкам» ведёт на
+  `/settings?section=notifications`. Badge в AppNavigation опрашивает
+  `/api/notifications/unread-count`; API — `/api/notifications`
+  (`filter=unread|read|all`, `category=updates|broadcasts|proposals|important`,
+  `kind=payment|system`),
+  `/api/notifications/read`, `/api/notifications/delete`,
+  `/api/notifications/settings` (объект настроек + legacy `enabled`).
+- `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
+  (`payment|system`, первой категорией идёт «Системное»; `body` необязателен),
+  аудитория «все / Premium /
+  вечный Premium / без Premium / только мне / конкретный пользователь»
+  (`resolveNotificationAudience` по `getSubscriptionSummaries`; конкретный
+  пользователь приходит из `/admin/users` через пункт «…» →
+  `/admin/notifications?user=<id>` и валидируется по `user`),
+  примеры всех трёх типов (`sendExample`), список рассылок по `dedupe_key` с
+  удалением. Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
+  Ручная важная рассылка уважает `payment_notifications` /
+  `system_notifications`; аудитория и настройка применяются вместе. Формы
+  отправки/примеров/удаления используют `use:enhance` — без перезагрузки страницы;
+  форма ручной отправки сохраняет получателя и поля (`update({reset:false})`).
+  Примеры можно отправлять сколько угодно раз: каждый клик получает новый
+  `dedupeKey` (`example:<key>:<uuid>` / `example-chapter:<id>:<uuid>`), а старый
+  `unique(user_id,kind,chapter_id)` снят в 0069; реальные авто-уведомления
+  по-прежнему дедуплицируются `dedupeKey = new_chapter:<chapterId>`.
+  Страница теперь на вкладках «Рассылка / Примеры / Последние рассылки»;
+  рассылки — `NotificationCampaignPage`: серверные поиск q (title/body/
+  chapterTitle/dedupeKey), фильтр kind (включая новые виды), сортировки
+  newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
+  прогресс прочтения и удаление.
+- **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
+  user_agent); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
+  `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
+  `PushManager` в `/settings?section=notifications`; API
+  `/api/push/subscribe` (allowlist хостов Apple/Google/Mozilla/Windows,
+  переопределяется `PUSH_ENDPOINT_ALLOWLIST`) и `/api/push/unsubscribe`. Клиент
+  шлёт стабильный `deviceKey` (SHA-256 fingerprint браузера: UA, platform,
+  language, timezone, screen×DPR, hardwareConcurrency; хранится в
+  `push_subscriptions.device_key`, 0070). При подписке старые строки того же
+  `deviceKey` (и legacy-строки без ключа с тем же UA) удаляются, поэтому сброс
+  кэша/новая endpoint-подписка не добавляет «устройство». Счётчик в настройках и
+  `countPushSubscriptionsForUser` считают уникальные deviceKey (legacy — по UA);
+  dispatch выбирает самый свежий endpoint на устройство.
+  В push payload передаётся `icon` (обложка тома/книги для глав, fallback
+  `/pwa-192x192.png`); SW резолвит URL в абсолютный и шлёт открытым клиентам
+  `HEDGEHOG_PUSH`, после чего AppNavigation обновляет бейдж (и список на
+  `/notifications`) без reload, в том числе у фоновой вкладки; polling 30 с
+  обновляет уведомления независимо от `visibilityState` (broadcast-запросы —
+  только видимые). `notificationBadge` применяет optional Badging API.
+  `dispatchPushNotifications` вызывается после вставки новых уведомлений
+  (`notifyNewChapters`, `createNotificationCampaign`): шифрование RFC8291
+  aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`); заголовок записи
+  `aes128gcm` не передаётся как AEAD AAD (RFC8188/http_ece), иначе webpushd Safari
+  отбрасывает push с `decryption error`; concurrency 8,
+  404/410 удаляют подписку. `user_preferences.push_notifications` — мастер-выключатель,
+  `push_quiet` → payload `silent:true` и `Urgency: low` (best-effort на стороне
+  браузера). Service worker: `push` → `showNotification`, `notificationclick` →
+  focus/open вкладки. В обычной вкладке macOS Safari и на iOS OS игнорирует
+  `showNotification({icon})` и рисует системную/иконку приложения (WebKit bug
+  280162); кастомная иконка HEDGEHOG.INC возможна только в установленном Safari
+  web app (Add to Dock / Home Screen), поэтому в настройках есть подсказка.
+  Push есть; background sync нет.
+- **Telegram-уведомления.** Те же уведомления, что создаются в in-app, дублируются
+  ботом через таблицу-очередь `telegram_deliveries` (notification_id unique,
+  chat_id, text, disable_notification, status, attempts, next_attempt_at, last_error,
+  sent_at). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
+  (chat_id = account_id), но только при `user_preferences.telegram_notifications`
+  (по умолчанию false) и с учётом категорийных предпочтений. `telegram_quiet`
+  передаётся как `disable_notification`. Фоновая очередь: глобальный интервал 45 мс
+  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`
+  и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
+  попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
+  диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
+  Текст отправляется `parse_mode: HTML`: жирный заголовок с эмодзи по типу
+  (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
+  🎙️ community), экранированные body; `link_preview_options.is_disabled`.
+  Ссылка — inline-кнопка `reply_markup.inline_keyboard` «Открыть уведомление →»
+  (`telegram_deliveries.button_url`, 0073, absolute URL из `TELEGRAM_PUBLIC_ORIGIN`
+  (если задан, иначе `ORIGIN`)/`href`; в local preview явно
+  `http://hedgehog-inc.localhost:5173`, потому что Telegram не принимает localhost-кнопки).
+  Вложения: `telegram_deliveries.image_url` (0074); первая отправка качает
+  изображение (16 КБ..10 МБ) и загружает multipart-ом через `sendPhoto`
+  (caption ≤1024, HTML), полученный Telegram `file_id` хранится в
+  `telegram_file_cache` по sha256 URL; следующие отправки этого изображения идут
+  `sendPhoto` с `file_id` без повторной загрузки. При 400 от фото — text-only
+  fallback, при 400 невалидном cached file_id — очистка и повторная загрузка.
+  Картинки: обложка тома/книги для new_chapter, cover трансляции для
+  start/reschedule/cancel, illustration submission для proposal.
+  В настройках — переключатели Telegram +
+  тихой доставки и официальная Telegram-иконка из auth-провайдера; без
+  привязанного Telegram аккаунта переключатель disabled, а API отклоняет
+  включение с 400.
+- **Новые события.** При approve/reject заявки таймкода (admin moments) автору
+  создаётся `proposal`-уведомление с результатом/комментарием и ссылкой
+  `/profile/moments?status=approved|rejected` (dedupe
+  `moment-proposal:<submissionId>:<decision>`). При фактическом старте
+  трансляции (ручной `markBroadcastStarted` или lazy auto-start в
+  `syncBroadcast`) создаётся `broadcast_community`/`broadcast_official`
+  уведомление (dedupe `broadcast_started:<broadcastId>`) с ссылкой на эфир.
+  Оба вида проходят через `createNotificationCampaign` → in-app + push + Telegram.
+  При переносе (`scheduledStartAt` изменён в admin saveBroadcast/community
+  updateBroadcast) — `broadcast_*` уведомление с dedupe
+  `broadcast_rescheduled:<id>:<iso>`; при удалении ещё не начатой/незавершённой
+  трансляции — `broadcast_cancelled:<id>` со ссылкой на `/broadcasts` (обложка
+  остаётся referenced в R2, т.к. notifications.image_url учитывается в
+  r2-orphans).
+- **Системные события админов/сообщества.** `sendSystemNotificationToUser`
+  создаёт system-уведомление (уважает `system_notifications`, идёт в push/TG)
+  после действий админки пользователю: роли/автор/разработчик/переводчик,
+  whitelist/blacklist таймкодов, выдача/корректировка срока/баланса/дата,
+  отзыв/восстановление/блокировка/разблокировка, проверка источников,
+  удаление доната. Мут/размут в host API — system-уведомление цели с причиной и
+  сроком. После изменений donation ledger (grant amount, admin adjust/delete,
+  TON scanner) сравниваются снимки донорского топа (с учётом leaderboard
+  limit); всем изменившим позицию/вошедшим/вышедшим отправляется system
+  уведомление (донорский helper в try/catch).
+- **Настройки.** `/settings` — двухколоночный Remanga-подобный layout: профиль
+  (показывает id пользователя, не email) и меню разделов слева, активный
+  `?section=audio|network|storage|sync|notifications` (старый `#sync` маппится в
+  sync) — справа. Контейнер/grid имеют `w-full`: ширина контентной колонки не
+  зависит от выбранного раздела (раньше flex-элемент с `mx-auto` сжимался по
+  контенту). Гость видит CTA войти в уведомлениях;
+  компонент `NotificationSettings` даёт переключатели push/quiet, Telegram/quiet,
+  новые главы, мои предложения, отдельно официальные/community трансляции и
+  платежи/системное с оптимистичным сохранением и обработкой permission.
+  Для Telegram используется `TelegramIcon` из `ui/brand-icons` (тот же, что в
+  кнопке входа). После
+  успешной подписки браузер зависит от permission; `navigator.serviceWorker.ready`
+  ждётся только в браузере.
 
 ## 6. Плеер
 
@@ -321,6 +481,26 @@ broadcast heartbeat/progress).
 - Очередь из глав тома; `startTime` из прогресса.
 - Space — один обработчик; retry — provider (1/2/4 с, до 3); persist — по
   изменениям и 5 с; sleep проверяется до repeat; undo seek 6 с.
+- Seek-шкала (`AudioSeekSlider`) на pointer events: обычный drag идёт по X;
+  при движении вверх больше 14 px включается точная перемотка (zoom до ×16),
+  X-смещение делится на zoom, tooltip показывает время и ×N, на треке — окно
+  диапазона. Работает на desktop и touch/mobile; отпускание завершает seek.
+  Most Replayed: для обычной главы (не broadcast live/replay) над полосой
+  рисуется SVG `viewBox 0 0 1000 100` (`preserveAspectRatio=none`) с 100 точками,
+  кубическими `C`-сегментами (без `L`) и линейным белым градиентом; путь замкнут
+  по `y=100`, обёртка absolute `bottom:calc(100% + 10px)` (отступ 10px от
+  полосы) с `pointer-events:none`.
+  В покое график скрыт (`opacity:0`, scaleY0.6); только при наведении на
+  таймлайн появляется opacity1 + scaleY1. Hover-тултип — top-layer
+  `popover="manual"` fixed (не клипается overflow/transform в Safari),
+  показывает таймкод, маркер-пик «Самый прослушиваемый момент» при score≥0.85.
+  Hover-состояние держится на mouseenter/mousemove/mouseleave без
+  геометрического threshold, поэтому рост полосы не вызывает Safari-дрожание.
+  Для отступа 10px при наличии heatmap root получает `pt-[30px] -mt-2.5`
+  (трек и кнопки не сдвигаются), а внутренняя обёртка SeekBar больше не
+  имеет `overflow-x-clip` — волна с пиком выше старых 20px не обрезается.
+  `GlobalPlayer` запрашивает `/api/chapters/[id]/most-replayed?versionId=...`
+  (только не-broadcast track) и прокидывает `mostReplayed` в оба SeekBar.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
   `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
@@ -329,11 +509,32 @@ broadcast heartbeat/progress).
   Управление — в существующем плеере: ведущему разблокированы play/pause,
   seek, перемотка, скорость и закладки; иллюстрации — через штатный свитчер
   «Тайминг». Слушатель видит read-only прогресс с закладками ведущего и может
-  только локально остановить/продолжить с текущей позиции ведущего. На
+  только локально остановить/продолжить с текущей позиции ведущего. Program
+  bar показывает маркеры всех items (`broadcastProgressMarkers`: закладка,
+  момент, иллюстрация) с подсказкой главы/маркера/подписи; вся панель
+  закладок ведущего — по программе. Во время drag range bar шлёт
+  `broadcast:program-preview`: pageTimelineTime, текущая глава «Программы»,
+  Stage и момент-панель обновляются до отпускания, затем commit seek. На
   desktop вкладки «Чат/Инфо/Закладки» (закладки — только ведущий), завершение —
   в шапке чата; на mobile завершение — во вкладке «Инфо». Выбор вкладок
   сохраняется в query: `?tab=` (desktop/portrait), `?ltab=` (landscape), список
   трансляций — `?scope=`.
+- Broadcast safe-area: `.broadcast-shell` вычисляет высоту как `100dvh − header − in-flow player`
+  через CSS-переменные; mobile header (`py-3` + controls + border + `env(safe-area-inset-top)`) и
+  GlobalPlayer (`4rem + env(safe-area-inset-bottom)`) учтены. В expanded/≥lg верхняя safe-area
+  добавляется padding'ом и сдвигает absolute-вкладки/кнопки; без in-flow плеера снизу
+  резервируется `env(safe-area-inset-bottom)` (composer и replay-панель над home indicator).
+  В маленьком landscape fixed-плеер не вычитается из высоты flow. Проверено CDP
+  `Emulation.setSafeAreaInsetsOverride` на 390×844, 820×1180, 844×390 и desktop.
+- Broadcast progress fixes (wave 8): `BroadcastProgramSeekBar` держит optimistic
+  `pendingProgramTime` после commit, пока `programTime` не догонит цель (4 с fallback),
+  поэтому live-перемотка не откатывается на старую позицию; `hostAction` инкрементит
+  `hostPlaybackEpoch`, и устаревший poll не подменяет `currentItemId`/playback после
+  seek. Tooltip вынесен в top-layer `popover="manual"` (`position: fixed`, координаты от
+  `getBoundingClientRect`, viewport-clamp) и больше не зависит от
+  `getComputedStyle.pointerEvents`/overflow предков (Safari). В mobile landscape
+  (≤1023px) fixed `.global-audio-player` получил `overflow: visible`, иначе верхняя
+  граница обрезала маркеры и 12px курсор полосы.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
 - UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
@@ -448,7 +649,19 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
   ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
   только опубликованные главы, окно startedAt, insert session + upsert daily
-  stats; без транзакции.
+  stats и `listening_heatmap_buckets` в одной транзакции.
+- Most Replayed: heartbeat (только обычная глава) передаёт `segments`
+  `{startSeconds,endSeconds,weight}` (≤500): `listeningTracker.tick` берёт
+  позицию/длительность из audio-provider; forward-прослушивание весит 1,
+  попадание в уже услышанный диапазон — 2/3×, перемотка назад даёт
+  boost-отрезок 3× в точке возврата. Offline queue/compaction/кас сохраняют
+  segments. Сервер делит duration версии (fallback `chapters.duration_seconds`)
+  на 100 равных bucket 0..99, считает `weight = overlapSeconds × weight` и
+  атомарно upsert'ит в PK (chapter,version,bucket). `has_heatmap_data`
+  отмечает сессии с позиционными данными; порог — 5 таких сессий, иначе API
+  отдаёт `buckets:null`. Нормализация min-max в 0..1 (плоский график → 0).
+  `GET /api/chapters/[id]/most-replayed?versionId=` отдаёт `{buckets,sessionCount}`
+  с проверкой published/volume visibility.
 - `buildDailyStatId` — 34 символа для default (4 части), 42 для именованной
   (5 частей); не хардкодить длину.
 - Админ-аналитика: прослушивания, 30 дней, top-5, 10 сессий, unique listeners
@@ -456,13 +669,23 @@ manual_expires_at > now || telegram.active || discord.active)`.
   revenue/donations из
   `donation_ledger` (всего/30 дней/донатеры/последние).
 - Umami опционален.
+- Стрики в профиле: посещения — distinct `user_visit_days` (layout пишет день
+  захода авторизованного пользователя по Москве, idempotent upsert); главы —
+  distinct `date` из `daily_listening_stats`. Текущий стрик жив, если последний
+  активный день сегодня/вчера; хранится самый длинный стрик и его период.
+- Онлайн: in-memory presence (TTL 30с, heartbeat 20с с страницы/плеера,
+  poll админки 15с). Идентификатор — `locals.user.id` или HttpOnly-cookie
+  `hedgehog_presence_id` + clientId вкладки; трек `{title,kind,isPlaying}`.
+  `GET /api/presence` только admin/author: summary и зарегистрированные online;
+  админ-фильтр `?online=1`; присутствие не переживает рестарт/неделится между
+  инстансами.
 
 ## 9. Админка
 
 - `/admin` — counts + активные подписчики + recent books; «Аудио глав» =
   `chapters` + `chapter_audio_versions` (текущие и архивные озвучки), лайки =
   `chapter_likes` + `volume_likes`.
-- `/admin/content` — книги/тома/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
+- `/admin/content` — книги/тома (свичер `published`)/главы (`published`)/версии/иллюстрации и «Таймлайн главы» (`ChapterTimelineStudio` с встроенным плеером и привязкой моментов к `chapter_moments`); masonry R2-пикер, media lightbox, поиск, SQL-пагинация по 50 при >100 главах/иллюстрациях; явная кнопка «Сохранить» (`dirtyForm` + `Ctrl/Cmd+S`) для модальных/сложных форм;
   у тома может не быть номера (`volume_number NULL`), публичный номер
   отделён от `sort_order`; `badge_label` — необязательный бейдж;
   URL хранит выбранные книгу/том/таб, поиск и сортировки;
@@ -516,10 +739,35 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Чат: live/replay с chatEnabled; для scheduled открывается за 1 час до старта;
   500 символов, 5/10 с (+ настраиваемый slow-mode 0–60 с), allowlist
   Telegram/Boosty/Discord/сайта; reply, tagged illustrations (раскрытие в
-  `ImageLightbox` с учётом спойлеров и zoom OG-картинок), 4 реакции,
-  нельзя реагировать на своё; модерация (soft-delete с обновлением у слушателей,
-  очистка всех сообщений пользователя, мут 5м/15м/до конца эфира, закрепление
-  сообщений); page 30.
+  `ImageLightbox` с учётом спойлеров и zoom OG-картинок), реакции из
+  `broadcast_reaction_emojis` (7 быстрых + раскрываемый пикер), нельзя реагировать
+  на своё; модерация (soft-delete с обновлением у слушателей, очистка всех
+  сообщений пользователя, мут 5м/15м/до конца эфира, закрепление сообщений);
+  page 30. Удаление — через подменю «выбранное / все сообщения пользователя»,
+  purge подтверждается в самом меню; есть «Выбрать» и multi-select с нижней
+  панелью (счётчик, копирование, удаление). Время сообщения — фактическое `createdAt`; ПКМ/меню
+  (и три точки на touch) — реакции, reply, копирование, pin/mute/purge,
+  edit/delete своего сообщения до `ended_at`, три времени (отправлено / эфир /
+  глава). Правка PATCH пишет `edited_at`, live-поллинг догоняет её через
+  `editedAfter`. Вложения-моменты (`tagged_moment_keys`) и иллюстрации
+  показывают том/главу/оба времени. Emoji-only/стикеры/GIF рендерятся без пузыря;
+  emoji-only получают размер по количеству эмодзи, набор стикера не подписывается.
+  TGS-стикер сохраняет Lottie-инстанс между polling-обновлениями с тем же URL:
+  пересоздание на границе цикла давало пустой кадр на время перезагрузки.
+  Emoji picker — поиск, «Недавние» только из отправленных, табы «Эмодзи /
+  Стикеры / GIF», вертикальные ленты категорий и наборов с scroll-to-section;
+  на <1024px picker заменяет блок чата, на десктопе — popover. Редактирование —
+  через input чата с баннером и подписью «изменено»; есть кнопки к следующему
+  упоминанию (прочитанные уменьшают счётчик) и в конец; себя в @-подсказках нет.
+  Picker помнит последний таб, у стикеров/GIF есть недавние и поиск, а наборы
+  выбираются иконками-обложками. Для kind='ended' страница рендерит только
+  обложку с оверлеем «Трансляция завершилась» (без stage/табов/чата); эффект
+  закрывает текущий broadcast-трек audioStore и прячет глобальный плеер. Sticker/GIF-каталог (webm, отдельный is_active,
+  rename/delete, обложки, emoji поиска), GIF-наборы и реакции настраиваются в
+  `/admin/broadcasts/assets` (редизайн: вкладки, сайдбар наборов, карточки; drag&drop
+  файлов на панель или модальный выбор R2FilePicker с загрузкой); R2FilePicker
+  и MediaLibraryBrowser показывают превью видео/GIF, TGS-стикеров в сетке, списке и
+  полном preview. Файлы в R2.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские
@@ -527,15 +775,21 @@ manual_expires_at > now || telegram.active || discord.active)`.
   Wallet и крипто-кошельки — как раньше.
 - Presence: heartbeat 10 с, активное окно 30 с; views уникальны по
   broadcast/user/kind; удаление ловится status-поллингом 5 с.
-- Offline: чат сохраняется в Dexie `broadcastChats`; downloads
-  предупреждает перед удалением главы с сохранённым чатом.
+- Offline: legacy-чат одной главы — Dexie `broadcastChats`; полная запись — снимок
+  `broadcastReplays` (items/segments/чат/revision), строка `downloads`
+  `kind: 'broadcast-replay'` и OPFS-файлы уникальных аудио. Удаление снимает строку,
+  снимок и только неиспользуемые другими загрузками OPFS-файлы; `stale` ставится
+  по подтверждённой сервером revision и не удаляет данные автоматически.
 
 ## 11. Сайт и медиа
 
 - `/about`, `/community`, `/support` читают `site_pages`; при отсутствии —
   дефолты `site-content.ts`; данные (developers, links, support, benefits)
   нормализуются/санитизируются.
-- `translators` — отдельная таблица, привязка к user, соцсети jsonb, enabled.
+  У `/about` порядок блоков «Переводчики», «Разработчики», «Благодарности»
+  хранится в `about.data.sectionOrder`; порядок карточек — в массивах
+  developers/credits и в `translators.sort_order` (drag&drop в admin/site).
+- `translators` — отдельная таблица, привязка к user, соцсети jsonb, enabled, sort_order.
 - `site_settings.media`: `mediaProxyEnabled`, `mediaDirectBaseUrl`;
   при выключенном proxy `/api/media` отдаёт 302 на direct URL.
 - `site_settings.mirrors`: список CDN с ролями default/ru/none; root layout
@@ -593,8 +847,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0055` (56 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 399 unit-тестов, 10 e2e-файлов / 49 прогонов.
+- Миграции `0000–0075` (76 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 672 unit-теста, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 
@@ -605,6 +859,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
 5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.
 6. `broadcast_illustrations` и `chapter_illustrations` — legacy, данные перенесены в `chapter_moments`.
 7. `chapters.published` default false; забытая публикация скрывает главу.
+   `volumes.published` default true в схеме, новый том из формы — `false`;
+   неопубликованный том скрыт из публичных API/SSR/каталога/sitemap/манифеста.
 8. OPFS и CacheStorage привязаны браузером к origin (отдельно для Main и RU);
    имена версий в OPFS кодируются, старый default сохранён.
 9. Закладка сохраняет клиентский UUID и перегенерируется сервером только при

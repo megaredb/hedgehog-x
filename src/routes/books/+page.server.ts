@@ -16,7 +16,7 @@ export const load: PageServerLoad = async () => {
 			chapterCount: sql<number>`count(${chapters.id})`
 		})
 		.from(books)
-		.leftJoin(volumes, sql`${volumes.bookId} = ${books.id}`)
+		.leftJoin(volumes, and(eq(volumes.bookId, books.id), eq(volumes.published, true)))
 		.leftJoin(chapters, and(eq(chapters.volumeId, volumes.id), eq(chapters.published, true)))
 		.groupBy(books.id)
 		.orderBy(books.sortOrder, books.title);

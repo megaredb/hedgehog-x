@@ -8,15 +8,18 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import ImageField from '$lib/components/admin/content/ImageField.svelte';
+	import ChapterPicker from '$lib/components/broadcasts/ChapterPicker.svelte';
 	import DateTimePicker from '$lib/components/ui/date-time-picker.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import AdminFormSaveBar from '$lib/components/admin/AdminFormSaveBar.svelte';
 	import AutosaveStatusPill from '$lib/components/admin/AutosaveStatusPill.svelte';
 	import { autosave, autosaveEnhance, dirtyForm, type AutosaveStatus } from '$lib/actions/autosave';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import { getBroadcastItemsView, normalizeBroadcastSearch } from '$lib/broadcasts/list';
+	import { pluralRu } from '$lib/utils/plural';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		Card,
@@ -42,6 +45,7 @@
 		Play,
 		Plus,
 		Radio,
+		Search,
 		Send,
 		Square,
 		Trash2,
@@ -77,6 +81,9 @@
 	let deleteFormEl = $state<HTMLFormElement | null>(null);
 	let accessStatus = $state<AutosaveStatus>('idle');
 	let formOpen = $state(false);
+	// Bumped whenever the editor resets/switches rows so the stateful chapter
+	// picker remounts from the new `selected` value.
+	let editorInstance = $state(0);
 	let broadcastViewAll = $state(untrack(() => data.featureSettings.broadcastViewAll));
 	let broadcastCreateAll = $state(untrack(() => data.featureSettings.broadcastCreateAll));
 	let broadcastCoverUploads = $state(untrack(() => data.featureSettings.broadcastCoverUploads));
@@ -99,6 +106,31 @@
 		});
 	}
 
+	function setBroadcastSearch(raw: string) {
+		const q = normalizeBroadcastSearch(raw);
+		const url = new URL(page.url);
+		if (q) url.searchParams.set('q', q);
+		else url.searchParams.delete('q');
+		url.searchParams.delete('created');
+		url.searchParams.delete('updated');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
+		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function handleBroadcastSearch(event: SubmitEvent) {
+		event.preventDefault();
+		const form = event.currentTarget as HTMLFormElement;
+		const value = new FormData(form).get('q');
+		setBroadcastSearch(typeof value === 'string' ? value : '');
+	}
+
+	function clearBroadcastSearch() {
+		setBroadcastSearch('');
+	}
+
 	function toLocalInput(date: Date): string {
 		return formatLocalDateTimeInput(date, browser ? undefined : 'Europe/Moscow');
 	}
@@ -108,6 +140,7 @@
 	}
 
 	function resetForm() {
+		editorInstance += 1;
 		editingId = null;
 		editingStarted = false;
 		title = '';
@@ -132,20 +165,9 @@
 		action();
 	}
 
-	function startCreate() {
-		guardDirty(() => {
-			resetForm();
-			formOpen = true;
-			void tick().then(() =>
-				document
-					.getElementById('broadcast-editor')
-					?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-			);
-		});
-	}
-
 	function editBroadcast(row: PageData['broadcasts'][number]) {
 		guardDirty(() => {
+			editorInstance += 1;
 			editingId = row.id;
 			editingStarted = Boolean(row.startedAt);
 			title = row.title;
@@ -186,6 +208,12 @@
 	const totalViews = $derived(data.broadcasts.reduce((sum, row) => sum + row.views, 0));
 	const totalViewers = $derived(data.broadcasts.reduce((sum, row) => sum + row.uniqueViewers, 0));
 	const totalMessages = $derived(data.broadcasts.reduce((sum, row) => sum + row.messageCount, 0));
+	const formError = $derived.by(() => {
+		const form = page.form;
+		if (!form || typeof form !== 'object' || !('error' in form)) return '';
+		const error = form.error;
+		return typeof error === 'string' ? error : '';
+	});
 	const filteredBroadcasts = $derived(
 		data.broadcasts.filter((row) => {
 			if (activeFilter === 'all') return true;
@@ -318,7 +346,10 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" class="gap-1.5" onclick={startCreate}
+			<Button size="sm" variant="outline" class="gap-1.5" href={resolve('/admin/broadcasts/assets')}
+				><ImageIcon class="h-4 w-4" /> Реакции, стикеры и GIF</Button
+			>
+			<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}
 				><Plus class="h-4 w-4" /> {adminStrings.broadcastsNewBtn}</Button
 			>
 			<Button variant="outline" href="/admin">{strings.common.back}</Button>
@@ -384,6 +415,36 @@
 			</CardContent>
 		</Card>
 	</section>
+	<form
+		class="flex w-full flex-wrap items-center gap-2"
+		method="GET"
+		role="search"
+		onsubmit={handleBroadcastSearch}
+	>
+		<div class="relative w-full min-w-0 sm:max-w-md">
+			<Search class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+			<Input
+				type="search"
+				name="q"
+				value={data.searchQuery}
+				placeholder={adminStrings.broadcastsSearchPlaceholder}
+				aria-label={adminStrings.broadcastsSearchAria}
+				class="pl-8"
+				maxlength={80}
+			/>
+		</div>
+		<Button type="submit" variant="outline" size="sm">
+			{adminStrings.broadcastsFindBtn}
+		</Button>
+		{#if data.searchQuery}
+			<Button type="button" variant="ghost" size="sm" onclick={clearBroadcastSearch}>
+				{adminStrings.broadcastsResetBtn}
+			</Button>
+		{/if}
+		{#if activeFilter !== 'all'}
+			<input type="hidden" name="filter" value={activeFilter} />
+		{/if}
+	</form>
 	<div class="flex flex-wrap items-center gap-2">
 		{#each [['all', adminStrings.broadcastsFilterAll, data.broadcasts.length], ['live', adminStrings.broadcastsFilterLive, liveCount], ['scheduled', adminStrings.broadcastsFilterScheduled, scheduledCount], ['ended', adminStrings.broadcastsFilterEnded, endedCount]] as [key, label, value] (key)}
 			<button
@@ -439,6 +500,14 @@
 					}}
 					class="space-y-4"
 				>
+					{#if formError}
+						<p
+							class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+							role="alert"
+						>
+							{formError}
+						</p>
+					{/if}
 					<input type="hidden" name="id" value={editingId ?? ''} />
 					<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 					<input type="hidden" name="saveRecording" value={String(saveRecording)} />
@@ -467,23 +536,15 @@
 							/>
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
-							<Label for="broadcast-chapter">{adminStrings.broadcastsChapterLabel}</Label>
-							<select
-								id="broadcast-chapter"
-								name="chapterId"
-								bind:value={chapterId}
-								class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-primary"
-								required
-							>
-								<option value="">{adminStrings.broadcastsChapterSelect}</option>
-								{#each data.chapters as chapter (chapter.id)}
-									<option value={chapter.id}
-										>{chapter.bookTitle} · {chapter.volumeTitle} · {chapter.title}{chapter.published
-											? ''
-											: adminStrings.broadcastsChapterHiddenSuffix}</option
-									>
-								{/each}
-							</select>
+							<Label>{adminStrings.broadcastsChapterLabel}</Label>
+							{#key editorInstance}
+								<ChapterPicker
+									books={data.library}
+									selected={chapterId || null}
+									selectedVersion="default"
+									onSelect={(id) => (chapterId = id ?? '')}
+								/>
+							{/key}
 						</div>
 						<div class="space-y-1.5 md:col-span-2">
 							<ImageField
@@ -565,7 +626,11 @@
 			{#if data.broadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center">
 					<Radio class="mx-auto h-8 w-8 text-muted-foreground/50" />
-					<p class="mt-2 text-sm text-muted-foreground">{adminStrings.broadcastsEmptyAll}</p>
+					<p class="mt-2 text-sm text-muted-foreground">
+						{data.searchQuery
+							? strings.broadcasts.listSearchEmptyTitle
+							: adminStrings.broadcastsEmptyAll}
+					</p>
 				</div>
 			{:else if filteredBroadcasts.length === 0}
 				<div class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -574,6 +639,7 @@
 			{/if}
 			{#each filteredBroadcasts as row (row.id)}
 				{@const elapsed = broadcastElapsed(row)}
+				{@const itemsView = getBroadcastItemsView(row.items, row.currentItemId)}
 				<article
 					class="rounded-2xl border border-border/60 bg-card p-4 transition hover:border-border"
 				>
@@ -596,6 +662,12 @@
 										<Badge variant="outline" class={statusClass(row.kind)}
 											>{statusLabel(row.kind)}</Badge
 										>
+										{#if itemsView.count > 0}
+											<Badge variant="outline">
+												{itemsView.count}
+												{pluralRu(itemsView.count, ...strings.broadcasts.programChapterForms)}
+											</Badge>
+										{/if}
 										{#if row.publishedAt}<Badge variant="secondary">Replay</Badge>{/if}
 										{#if row.hostUserId}<Badge variant="secondary"
 												>{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
@@ -606,9 +678,33 @@
 												{adminStrings.broadcastsChatBadge}</Badge
 											>{/if}
 									</div>
-									<p class="mt-1 text-xs text-muted-foreground">
-										{row.bookTitle} · {row.volumeTitle} · {row.chapterTitle}
-									</p>
+									{#if itemsView.current}
+										<p class="mt-1 truncate text-xs text-muted-foreground">
+											{itemsView.current.bookTitle} · {itemsView.current.volumeTitle} ·
+											{itemsView.current.title}
+										</p>
+									{/if}
+									{#if itemsView.count > 1}
+										<div
+											class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground"
+										>
+											{#each itemsView.preview as item, index (item.id)}
+												{#if index > 0}<span class="opacity-40">·</span>{/if}
+												<span
+													class={item.id === itemsView.current?.id
+														? 'font-semibold text-foreground'
+														: ''}
+												>
+													{item.title}
+												</span>
+											{/each}
+											{#if itemsView.hiddenCount > 0}
+												<span class="opacity-70">
+													{adminStrings.broadcastsItemsMore(itemsView.hiddenCount)}
+												</span>
+											{/if}
+										</div>
+									{/if}
 									<p class="mt-1 text-[10px] text-muted-foreground">
 										{adminStrings.broadcastsStartedAtPrefix}{formatDate(
 											row.scheduledStartAt

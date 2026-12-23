@@ -8,6 +8,8 @@ import {
 	listeningProgress,
 	listeningHistory,
 	bookmarks,
+	broadcastItems,
+	broadcastTimelineSegments,
 	chapters,
 	volumes,
 	books,
@@ -94,6 +96,38 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 	]);
 	const pref = userPrefsRows[0] ?? null;
 
+	// A replay position is program time; the legacy join on chapters.durationSeconds only
+	// returned the current chapter duration and made hydrated history/progress wrong for
+	// multi-chapter broadcasts. Prefer the sum of the playlist items instead.
+	const broadcastProgramDurations = new Map<string, number>();
+	const broadcastReplayDurations = new Map<string, number>();
+	const progressBroadcastIds = [...new Set(userBroadcastProgress.map((bp) => bp.broadcastId))];
+	if (progressBroadcastIds.length > 0) {
+		const durationRows = await db
+			.select({
+				broadcastId: broadcastItems.broadcastId,
+				durationSeconds: sql<number>`coalesce(sum(${broadcastItems.durationSeconds}), 0)`
+			})
+			.from(broadcastItems)
+			.where(inArray(broadcastItems.broadcastId, progressBroadcastIds))
+			.groupBy(broadcastItems.broadcastId);
+		for (const row of durationRows) {
+			broadcastProgramDurations.set(row.broadcastId, Number(row.durationSeconds) || 0);
+		}
+		const segmentDurationRows = await db
+			.select({
+				broadcastId: broadcastTimelineSegments.broadcastId,
+				durationSeconds: sql<number>`coalesce(max(${broadcastTimelineSegments.programEndSeconds}), 0)`
+			})
+			.from(broadcastTimelineSegments)
+			.where(inArray(broadcastTimelineSegments.broadcastId, progressBroadcastIds))
+			.groupBy(broadcastTimelineSegments.broadcastId);
+		for (const row of segmentDurationRows) {
+			const seconds = Number(row.durationSeconds) || 0;
+			if (seconds > 0) broadcastReplayDurations.set(row.broadcastId, seconds);
+		}
+	}
+
 	const payload = {
 		authenticated: true,
 		userId: user.id,
@@ -130,6 +164,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 			id: bookmark.id,
 			chapterId: bookmark.chapterId,
 			broadcastId: bookmark.broadcastId ?? null,
+			broadcastItemId: bookmark.broadcastItemId ?? null,
 			versionId: bookmark.versionId,
 			timestampSeconds: bookmark.timestampSeconds,
 			endTimestampSeconds: bookmark.endTimestampSeconds ?? null,
@@ -148,7 +183,13 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 			coverUrl: bp.coverUrl ?? bp.volumeCoverUrl ?? null,
 			bookTitle: bp.bookTitle ?? null,
 			volumeTitle: bp.volumeTitle ?? null,
-			durationSeconds: bp.durationSeconds ?? 0
+			durationSeconds:
+				bp.kind === 'replay'
+					? (broadcastReplayDurations.get(bp.broadcastId) ??
+						broadcastProgramDurations.get(bp.broadcastId) ??
+						bp.durationSeconds ??
+						0)
+					: (broadcastProgramDurations.get(bp.broadcastId) ?? bp.durationSeconds ?? 0)
 		})),
 		preferences: pref
 			? {
@@ -279,6 +320,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		id: string;
 		chapterId: string;
 		broadcastId: string | null;
+		/** undefined means an old client that did not send the field: preserve existing binding. */
+		broadcastItemId?: string | null;
 		versionId: string;
 		timestampSeconds: number;
 		endTimestampSeconds: number | null;
@@ -297,6 +340,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		const note = typeof item?.note === 'string' ? item.note.slice(0, 500) : '';
 		const broadcastId =
 			typeof item?.broadcastId === 'string' ? text(item.broadcastId, 128) || null : null;
+		const broadcastItemId =
+			item?.broadcastItemId === undefined ? undefined : text(item.broadcastItemId, 36) || null;
 		const action = item?.action === 'delete' ? 'delete' : 'upsert';
 		if (!id || (action === 'upsert' && (!chapterId || timestampSeconds === null))) {
 			if (errors.length < 5) errors.push('Invalid bookmark update');
@@ -314,6 +359,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			id,
 			chapterId: chapterId ?? '',
 			broadcastId,
+			broadcastItemId,
 			versionId: normalizeVersionId(item?.versionId),
 			timestampSeconds: timestampSeconds ?? 0,
 			endTimestampSeconds: action === 'upsert' ? endTimestampSeconds : null,
@@ -426,6 +472,25 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			const knownVolumes = volumeIds.length
 				? await tx.select({ id: volumes.id }).from(volumes).where(inArray(volumes.id, volumeIds))
 				: [];
+			const bookmarkItemIds = [
+				...new Set(
+					bookmarkUpdates
+						.filter((item) => item.action === 'upsert' && item.broadcastItemId)
+						.map((item) => item.broadcastItemId as string)
+				)
+			];
+			const knownBookmarkItems = bookmarkItemIds.length
+				? await tx
+						.select({
+							id: broadcastItems.id,
+							broadcastId: broadcastItems.broadcastId,
+							chapterId: broadcastItems.chapterId,
+							versionId: broadcastItems.versionId
+						})
+						.from(broadcastItems)
+						.where(inArray(broadcastItems.id, bookmarkItemIds))
+				: [];
+			const knownBookmarkItemsById = new Map(knownBookmarkItems.map((item) => [item.id, item]));
 			const knownChapterIds = new Set(knownChapters.map((item) => item.id));
 			const knownVolumeIds = new Set(knownVolumes.map((item) => item.id));
 			const skipped =
@@ -437,9 +502,22 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				volumeLikeUpdates.filter((item) => !knownVolumeIds.has(item.volumeId)).length +
 				historyUpdates.filter((item) => !knownChapterIds.has(item.chapterId)).length;
 			const validProgress = progress.filter((item) => knownChapterIds.has(item.chapterId));
-			const validBookmarks = bookmarkUpdates.filter(
-				(item) => item.action === 'delete' || knownChapterIds.has(item.chapterId)
-			);
+			const validBookmarks = bookmarkUpdates
+				.filter((item) => item.action === 'delete' || knownChapterIds.has(item.chapterId))
+				.map((item) => {
+					if (item.action !== 'upsert' || !item.broadcastItemId) return item;
+					const bound = knownBookmarkItemsById.get(item.broadcastItemId);
+					if (
+						!bound ||
+						bound.chapterId !== item.chapterId ||
+						normalizeVersionId(bound.versionId) !== item.versionId ||
+						(item.broadcastId && bound.broadcastId !== item.broadcastId)
+					) {
+						// Unknown/stale item binding: keep the bookmark as a legacy chapter bookmark.
+						return { ...item, broadcastItemId: null };
+					}
+					return item;
+				});
 			const validChapterLikes = chapterLikeUpdates.filter((item) =>
 				knownChapterIds.has(item.chapterId)
 			);
@@ -502,6 +580,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						.update(bookmarks)
 						.set({
 							broadcastId: item.broadcastId,
+							...(item.broadcastItemId !== undefined
+								? { broadcastItemId: item.broadcastItemId }
+								: {}),
 							versionId: item.versionId,
 							timestampSeconds: item.timestampSeconds,
 							endTimestampSeconds: item.endTimestampSeconds,
@@ -520,6 +601,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						userId: user.id,
 						chapterId: item.chapterId,
 						broadcastId: item.broadcastId,
+						broadcastItemId: item.broadcastItemId ?? null,
 						versionId: item.versionId,
 						timestampSeconds: item.timestampSeconds,
 						endTimestampSeconds: item.endTimestampSeconds,

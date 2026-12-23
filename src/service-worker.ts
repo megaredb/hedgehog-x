@@ -457,6 +457,97 @@ for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const)
 	);
 }
 
+// Web Push: the server sends a small JSON payload. Be defensive: an older
+// browser or a custom push can deliver plain text instead. Notification
+// actions always stay on this origin.
+interface PushNotificationPayload {
+	title?: unknown;
+	body?: unknown;
+	url?: unknown;
+	tag?: unknown;
+	silent?: unknown;
+	icon?: unknown;
+	badge?: unknown;
+}
+
+function pushNotificationTarget(rawUrl: unknown): URL {
+	try {
+		const target = new URL(
+			typeof rawUrl === 'string' ? rawUrl : '/notifications',
+			self.location.origin
+		);
+		return target.origin === self.location.origin
+			? target
+			: new URL('/notifications', self.location.origin);
+	} catch {
+		return new URL('/notifications', self.location.origin);
+	}
+}
+
+self.addEventListener('push', (event) => {
+	event.waitUntil(
+		(async () => {
+			let payload: PushNotificationPayload = {};
+			try {
+				if (event.data) {
+					const parsed: unknown = event.data.json();
+					if (parsed && typeof parsed === 'object') payload = parsed as PushNotificationPayload;
+				}
+			} catch {
+				payload = { body: event.data?.text?.() ?? '' };
+			}
+			const title =
+				typeof payload.title === 'string' && payload.title.trim() ? payload.title : 'HEDGEHOG.INC';
+			const body = typeof payload.body === 'string' ? payload.body : '';
+			const tag = typeof payload.tag === 'string' ? payload.tag : undefined;
+			const silent = payload.silent === true;
+			const url = pushNotificationTarget(payload.url).href;
+			const icon = new URL(
+				typeof payload.icon === 'string' ? payload.icon : '/pwa-192x192.png',
+				self.location.origin
+			).href;
+			const badge = new URL(
+				typeof payload.badge === 'string' ? payload.badge : '/pwa-192x192.png',
+				self.location.origin
+			).href;
+			await self.registration.showNotification(title, {
+				body,
+				icon,
+				badge,
+				tag,
+				silent,
+				data: { url }
+			});
+			// Wake open pages: the badge and the notifications list update without a
+			// manual reload, even when the tab/PWA was in the background.
+			try {
+				const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+				for (const client of clients) client.postMessage({ type: 'HEDGEHOG_PUSH' });
+			} catch {
+				// Best-effort only; the counter also refreshes on visibility/polling.
+			}
+		})()
+	);
+});
+
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const target = pushNotificationTarget((event.notification.data as { url?: unknown } | null)?.url);
+	event.waitUntil(
+		(async () => {
+			const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+			for (const client of windows) {
+				if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+					await client.focus();
+					await client.navigate(target.href).catch(() => {});
+					return;
+				}
+			}
+			await self.clients.openWindow(target.href);
+		})()
+	);
+});
+
 // 4. Instant activation and root page pre-warming
 // Do not take over an open page silently: the client asks the waiting worker
 // to activate only after the user confirms the update.
