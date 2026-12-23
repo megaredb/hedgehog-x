@@ -981,7 +981,7 @@
 				</div>
 			</div>
 		{:else}
-			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2 overflow-x-clip">
+			<div class="absolute top-0 left-0 z-50 w-full -translate-y-1/2">
 				<div class="relative w-full">
 					<!-- The compact mobile bar is display-only: touch seeking lives in the drawer. -->
 					<AudioPlayer.SeekBar

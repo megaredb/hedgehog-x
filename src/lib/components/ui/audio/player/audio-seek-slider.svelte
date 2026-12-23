@@ -84,6 +84,8 @@
 
 	$effect(() => {
 		if (!isHovering && !isDragging) return;
+		const rootTop = rootEl?.getBoundingClientRect().top;
+		if (rootTop != null && rootTop !== hoverAnchorTop) hoverAnchorTop = rootTop;
 		void hoveredMarker;
 		void hoveredMostReplayedPeak;
 		void zoomFactor;
@@ -221,7 +223,8 @@
 <div
 	bind:this={rootEl}
 	class={cn(
-		'group relative flex w-full cursor-pointer touch-none items-center py-5 select-none',
+		'group relative flex w-full cursor-pointer touch-none items-center select-none',
+		hasMostReplayed ? '-mt-2.5 pt-[30px] pb-5' : 'py-5',
 		disabled && 'pointer-events-none opacity-50',
 		className
 	)}
@@ -366,11 +369,15 @@
 
 	<div
 		class={cn(
-			'pointer-events-none absolute top-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm',
+			'pointer-events-none absolute z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm',
 			isDragging || isHovering ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
 			!isDragging && 'transition-all duration-200'
 		)}
-		style="left: {seekLeftStyle(value)}"
+		style="left: {seekLeftStyle(value)}; top: {hasMostReplayed
+			? isDragging || isHovering
+				? '34px'
+				: '32px'
+			: '50%'}"
 	></div>
 
 	<input

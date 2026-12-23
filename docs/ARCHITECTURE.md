@@ -496,6 +496,9 @@ broadcast heartbeat/progress).
   показывает таймкод, маркер-пик «Самый прослушиваемый момент» при score≥0.85.
   Hover-состояние держится на mouseenter/mousemove/mouseleave без
   геометрического threshold, поэтому рост полосы не вызывает Safari-дрожание.
+  Для отступа 10px при наличии heatmap root получает `pt-[30px] -mt-2.5`
+  (трек и кнопки не сдвигаются), а внутренняя обёртка SeekBar больше не
+  имеет `overflow-x-clip` — волна с пиком выше старых 20px не обрезается.
   `GlobalPlayer` запрашивает `/api/chapters/[id]/most-replayed?versionId=...`
   (только не-broadcast track) и прокидывает `mostReplayed` в оба SeekBar.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
