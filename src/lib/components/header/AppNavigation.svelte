@@ -36,6 +36,7 @@
 	import MarqueeText from '$lib/components/ui/MarqueeText.svelte';
 	import ConfirmModal from '$lib/components/overlay/ConfirmModal.svelte';
 	import * as Avatar from '$lib/components/ui/avatar';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
@@ -61,7 +62,12 @@
 		Boolean(session.user) && Boolean(page.data.subscriptionLifetime)
 	);
 
-	type BroadcastParticipant = { id: string; name: string; image: string | null };
+	type BroadcastParticipant = {
+		id: string;
+		name: string;
+		image: string | null;
+		premium: boolean;
+	};
 	type BroadcastInfo = {
 		id: string;
 		title: string;
@@ -202,8 +208,13 @@
 			if (page.url.pathname === '/notifications') void invalidateAll();
 		};
 		const onServiceWorkerMessage = (event: MessageEvent) => {
-			const type = (event.data as { type?: unknown } | null)?.type;
+			const data = event.data as { type?: unknown; unreadCount?: unknown } | null;
+			const type = data?.type;
 			if (type === 'HEDGEHOG_PUSH') refreshNotifications();
+			if (type === 'HEDGEHOG_NOTIFICATIONS_READ') {
+				if (typeof data?.unreadCount === 'number') notificationBadge.setCount(data.unreadCount);
+				else refreshNotifications();
+			}
 		};
 		if ('serviceWorker' in navigator) {
 			navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage);
@@ -219,12 +230,20 @@
 			if (document.visibilityState === 'visible') void refreshActiveBroadcast();
 			refreshNotifications();
 		};
+		// iOS standalone can miss visibilitychange after returning from the app switcher.
+		const refreshOnFocus = () => {
+			if (session.user) void notificationBadge.refresh();
+		};
 		if (session.user) void notificationBadge.refresh();
 		broadcastTimer = setInterval(refreshClock, 30_000);
 		document.addEventListener('visibilitychange', onVisibilityChange);
+		window.addEventListener('focus', refreshOnFocus);
+		window.addEventListener('pageshow', refreshOnFocus);
 		return () => {
 			if (broadcastTimer) clearInterval(broadcastTimer);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
+			window.removeEventListener('focus', refreshOnFocus);
+			window.removeEventListener('pageshow', refreshOnFocus);
 			if ('serviceWorker' in navigator) {
 				navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
 			}
@@ -366,33 +385,16 @@
 			: 'gap-3 p-1.5'}"
 	>
 		{#if session.user}
-			<div
-				class="relative shrink-0 rounded-full {subscriptionActive ? 'p-0.5' : ''}"
-				style={subscriptionActive
-					? `background-color: ${subscriptionLifetime ? '#fbbf24' : '#10b981'}`
-					: undefined}
+			<UserAvatar
+				src={session.user.image}
+				name={session.user.name}
+				premium={subscriptionActive}
+				size={subscriptionActive ? 40 : 36}
+				loading="eager"
+				fetchpriority="high"
+				decorative={!compact}
 				title={subscriptionActive ? 'Подписка активна' : undefined}
-				aria-label={subscriptionActive ? 'Профиль, активная подписка' : 'Профиль'}
-			>
-				<Avatar.Root class="h-9 w-9 border-0 shadow-sm">
-					{#if session.user.image}
-						<Avatar.Image src={session.user.image} alt={session.user.name} />
-					{:else}
-						<Avatar.Fallback class="bg-primary/5 text-xs font-semibold text-primary">
-							{session.user.name?.charAt(0).toUpperCase()}
-						</Avatar.Fallback>
-					{/if}
-				</Avatar.Root>
-				{#if subscriptionActive}
-					<span
-						class="absolute -right-0.5 -bottom-0.5 z-10 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-background {subscriptionLifetime
-							? 'bg-amber-400 text-amber-950'
-							: 'bg-emerald-700 text-white'}"
-						aria-hidden="true"
-						>{#if subscriptionLifetime}∞{:else}<Crown class="h-2.5 w-2.5" />{/if}</span
-					>
-				{/if}
-			</div>
+			/>
 			{#if !compact}
 				<div class="min-w-0 flex-1">
 					<p class="truncate text-sm leading-snug font-semibold text-foreground">
@@ -428,19 +430,14 @@
 		<div class="mt-1 flex items-center gap-1.5">
 			<div class="flex -space-x-1.5">
 				{#each broadcast.participants.slice(0, 3) as participant (participant.id)}
-					<span
+					<UserAvatar
+						src={participant.image}
+						name={participant.name}
+						premium={participant.premium}
+						size={18}
 						title={participant.name}
-						class="relative flex h-4.5 w-4.5 items-center justify-center overflow-hidden rounded-full border bg-black/30 text-[7px] font-bold {live
-							? 'border-white/70 text-white'
-							: 'border-amber-700/30 text-foreground'}"
-					>
-						{#if participant.image}<img
-								src={participant.image}
-								alt=""
-								class="h-full w-full object-cover"
-								loading="lazy"
-							/>{:else}{participant.name.trim().charAt(0).toUpperCase() || '?'}{/if}
-					</span>
+						loading="lazy"
+					/>
 				{/each}
 			</div>
 			{#if broadcast.listeners > 3}

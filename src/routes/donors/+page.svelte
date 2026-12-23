@@ -7,15 +7,17 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/ui/button';
 	import { Badge } from '$lib/components/ui/badge';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import { formatRubAmount } from '$lib/donors/leaderboard';
-	import { Crown, EyeOff, Heart, Lock, Medal, Settings, Trophy, UserRound } from '@lucide/svelte';
+	import { Crown, EyeOff, Heart, Lock, Medal, Settings, Trophy } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	const topThree = $derived(data.leaderboard.donors.slice(0, 3));
 	const restDonors = $derived(data.leaderboard.donors.slice(3));
+	const premiumDonorIds = $derived(new Set(data.premiumUserIds));
 	const adminSettingsHref = `${resolve('/admin/site')}?tab=settings`;
 	const monthPeriodHref = `${resolve('/donors')}?period=month`;
 	const profilePrivacyHref = `${resolve('/profile')}#donor-privacy`;
@@ -185,32 +187,14 @@
 								<span>#{donor.rank}</span>
 							</div>
 
-							<div class="relative mb-3">
-								<div
-									class="flex items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/60 text-muted-foreground shadow-sm {donor.rank ===
-									1
-										? 'h-20 w-20 ring-2 ring-amber-400/50'
-										: 'h-15 w-15'}"
-								>
-									{#if donor.avatar}
-										<img
-											src={donor.avatar}
-											alt={donor.displayName}
-											class="h-full w-full object-cover"
-											loading="lazy"
-										/>
-									{:else}
-										<UserRound class={donor.rank === 1 ? 'h-8 w-8' : 'h-6 w-6'} />
-									{/if}
-								</div>
-								{#if donor.isLifetime}
-									<span
-										class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 ring-2 ring-background"
-										title={strings.donors.lifetimeTitle}
-									>
-										∞
-									</span>
-								{/if}
+							<div class="mb-3">
+								<UserAvatar
+									src={donor.avatar}
+									name={donor.displayName}
+									premium={premiumDonorIds.has(donor.userId ?? '')}
+									size={donor.rank === 1 ? 80 : 60}
+									decorative
+								/>
 							</div>
 
 							<p class="max-w-full truncate text-base font-bold text-foreground">
@@ -261,20 +245,13 @@
 								>
 									#{donor.rank}
 								</span>
-								<div
-									class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border/60 bg-muted/60 text-muted-foreground"
-								>
-									{#if donor.avatar}
-										<img
-											src={donor.avatar}
-											alt={donor.displayName}
-											class="h-full w-full object-cover"
-											loading="lazy"
-										/>
-									{:else}
-										<UserRound class="h-4 w-4" />
-									{/if}
-								</div>
+								<UserAvatar
+									src={donor.avatar}
+									name={donor.displayName}
+									premium={premiumDonorIds.has(donor.userId ?? '')}
+									size={36}
+									decorative
+								/>
 								<div class="min-w-0">
 									<div class="flex items-center gap-1.5">
 										<p class="truncate text-sm font-semibold text-foreground">

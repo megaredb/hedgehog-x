@@ -1,6 +1,9 @@
 import { isAdminRole } from '$lib/server/admin';
 import { loadFeatureSettings } from '$lib/server/site-settings';
-import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import {
+	getSubscriptionSummaries,
+	getSubscriptionSummary
+} from '$lib/server/subscriptions/entitlement';
 
 const MAX_SUBSCRIPTION_CACHE = 2000;
 const subscriptionCache = new Map<string, { active: boolean; expiresAt: number }>();
@@ -30,6 +33,35 @@ export async function hasBroadcastSubscription(userId: string): Promise<boolean>
 		MAX_SUBSCRIPTION_CACHE
 	);
 	return active;
+}
+
+/**
+ * Batched, short-lived-cache variant for participant lists that are refreshed
+ * every few seconds. Returns the same active-subscription flag as
+ * hasBroadcastSubscription without issuing per-user queries.
+ */
+export async function getBroadcastSubscriptionFlags(
+	userIds: string[]
+): Promise<Map<string, boolean>> {
+	const ids = Array.from(new Set(userIds.filter(Boolean)));
+	const result = new Map<string, boolean>();
+	const missing: string[] = [];
+	const now = Date.now();
+	for (const id of ids) {
+		const cached = subscriptionCache.get(id);
+		if (cached && cached.expiresAt > now) result.set(id, cached.active);
+		else missing.push(id);
+	}
+	if (missing.length > 0) {
+		const summaries = await getSubscriptionSummaries(missing);
+		const expiresAt = Date.now() + 10_000;
+		for (const id of missing) {
+			const active = Boolean(summaries.get(id)?.active);
+			setBoundedCache(subscriptionCache, id, { active, expiresAt }, MAX_SUBSCRIPTION_CACHE);
+			result.set(id, active);
+		}
+	}
+	return result;
 }
 
 export async function hasBroadcastAccess(

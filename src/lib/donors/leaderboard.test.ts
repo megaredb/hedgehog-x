@@ -11,6 +11,7 @@ describe('buildPublicDonorLeaderboard', () => {
 					userId: 'u1',
 					userName: 'Алиса',
 					userImage: 'https://cdn.example.com/alice.webp',
+					userCustomAvatar: 'https://cdn.example.com/alice-custom.webp',
 					showInDonorsList: true,
 					showDonationAmount: true,
 					isLifetime: true,
@@ -67,6 +68,7 @@ describe('buildPublicDonorLeaderboard', () => {
 		assert.equal(board.donors[0].displayName, 'Алиса');
 		assert.equal(board.donors[0].amountRub, 5000);
 		assert.equal(board.donors[0].isLifetime, true);
+		assert.equal(board.donors[0].avatar, 'https://cdn.example.com/alice-custom.webp');
 
 		assert.equal(board.donors[1].rank, 2);
 		assert.equal(board.donors[1].displayName, 'Виктор');

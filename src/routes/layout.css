@@ -31,6 +31,26 @@ html[data-reduce-motion='true'] .live-bars span {
 
 @custom-variant dark (&:is(.dark *));
 
+/* iOS Home Screen web apps on a cold start report a 100dvh smaller than
+   the real screen (the top safe-area inset is missing) until the document
+   scrolls. 100lvh/100vh are stable from the first frame, so standalone iOS
+   uses them as the shell height; regular Safari tabs keep dynamic dvh. */
+:root {
+	--app-height: 100dvh;
+}
+html.ios-standalone {
+	--app-height: 100vh;
+}
+@supports (height: 100lvh) {
+	html.ios-standalone {
+		--app-height: 100lvh;
+	}
+}
+
+.app-shell {
+	min-height: var(--app-height, 100dvh);
+}
+
 @layer base {
 	html {
 		-webkit-tap-highlight-color: transparent;
@@ -236,7 +256,8 @@ html:has(body.broadcast-page) {
 		@apply border-border outline-ring/50;
 	}
 	body {
-		@apply min-h-dvh bg-background text-foreground;
+		min-height: var(--app-height, 100dvh);
+		@apply bg-background text-foreground;
 	}
 
 	html {

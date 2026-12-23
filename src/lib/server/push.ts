@@ -16,6 +16,8 @@ export type PushSubscriptionInput = PushSubscriptionKeys;
 
 export interface PushDispatchItem {
 	userId: string;
+	/** Notification row id, used by the service worker to mark it read on click. */
+	notificationId?: string | null;
 	title: string;
 	body: string;
 	url: string;
@@ -262,6 +264,7 @@ export async function dispatchPushNotifications(
 						body: item.body,
 						url: item.url,
 						tag: item.tag,
+						notificationId: item.notificationId ?? null,
 						silent: Boolean(subscription.quiet),
 						icon: item.icon ?? '/pwa-192x192.png',
 						badge: '/pwa-192x192.png'

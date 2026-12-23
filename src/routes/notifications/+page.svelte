@@ -142,22 +142,42 @@
 		}
 	}
 
-	function markOneRead(item: UserNotification) {
+	async function markOneRead(item: UserNotification): Promise<void> {
 		if (item.readAt) return;
 		selectedIds = selectedIds.filter((id) => id !== item.id);
-		void fetch('/api/notifications/read', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ ids: [item.id] }),
-			keepalive: true
-		})
-			.then(async (res) => {
-				if (!res.ok) return;
-				const payload = (await res.json()) as { unreadCount?: number };
-				if (typeof payload.unreadCount === 'number')
-					notificationBadge.setCount(payload.unreadCount);
-			})
-			.catch(() => {});
+		try {
+			const res = await fetch('/api/notifications/read', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ ids: [item.id] })
+			});
+			if (!res.ok) return;
+			const payload = (await res.json()) as { unreadCount?: number };
+			if (typeof payload.unreadCount === 'number') notificationBadge.setCount(payload.unreadCount);
+		} catch {
+			// Navigation still proceeds; the next visibility/poll refresh will retry the count.
+		}
+	}
+
+	async function openNotification(event: MouseEvent, item: UserNotification): Promise<void> {
+		if (!item.href) {
+			event.preventDefault();
+			await markOneRead(item);
+			await invalidateAll();
+			return;
+		}
+		if (event.defaultPrevented || event.button !== 0) return;
+		// Modified clicks open a new tab/window: still send the read request in the
+		// background, but never block the native navigation.
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			void markOneRead(item);
+			return;
+		}
+		// On iOS PWA a navigation can cancel a fire-and-forget fetch. Wait for the
+		// read response (and the badge update) before navigating to the target.
+		event.preventDefault();
+		await markOneRead(item);
+		await goto(resolve(item.href as '/'));
 	}
 
 	function requestDeleteSelected() {
@@ -382,7 +402,7 @@
 				>
 					<a
 						href={item.href ? resolve(item.href as '/') : undefined}
-						onclick={() => markOneRead(item)}
+						onclick={(event) => void openNotification(event, item)}
 						class="flex min-w-0 flex-1 items-center gap-3"
 					>
 						{#if item.coverUrl}

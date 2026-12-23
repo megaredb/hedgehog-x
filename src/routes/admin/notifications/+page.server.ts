@@ -175,8 +175,10 @@ export const actions: Actions = {
 		requireAdmin(locals);
 		const form = await request.formData();
 		const raw = {
-			primaryEnabled: form.has('primaryEnabled'),
-			ruEnabled: form.has('ruEnabled'),
+			primaryOpenEnabled: form.has('primaryOpenEnabled'),
+			ruOpenEnabled: form.has('ruOpenEnabled'),
+			primaryListenEnabled: form.has('primaryListenEnabled'),
+			ruListenEnabled: form.has('ruListenEnabled'),
 			primaryOpenText: text(form, 'primaryOpenText'),
 			ruOpenText: text(form, 'ruOpenText'),
 			primaryListenText: text(form, 'primaryListenText'),

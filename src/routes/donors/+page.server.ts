@@ -5,6 +5,7 @@ import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import { getDonorLeaderboard } from '$lib/server/subscriptions/reports';
+import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
 import type { DonorPeriod } from '$lib/donors/leaderboard';
 import type { PageServerLoad } from './$types';
 
@@ -34,12 +35,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					.limit(1)
 			: Promise.resolve([])
 	]);
+	const donorIds = leaderboard.donors.flatMap((donor) =>
+		donor.userId && !donor.isAnonymous ? [donor.userId] : []
+	);
+	const summaries = await getSubscriptionSummaries(donorIds);
+	const premiumUserIds = donorIds.filter((id) => summaries.get(id)?.active);
 
 	return {
 		donorsPageEnabled: features.donorsPageEnabled,
 		isAdmin,
 		period,
 		leaderboard,
+		premiumUserIds,
 		leaderboardLimit,
 		myPrivacy: privacyRows[0] ?? null
 	};

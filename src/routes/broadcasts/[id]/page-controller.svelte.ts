@@ -152,7 +152,13 @@ export function useBroadcastPage(getData: () => PageData) {
 		untrack(() => getData().messages as unknown as ChatMessage[])
 	);
 	let listeners = $state(untrack(() => getData().listeners ?? 0));
-	type BroadcastParticipant = { id: string; name: string; image: string | null; role?: string };
+	type BroadcastParticipant = {
+		id: string;
+		name: string;
+		image: string | null;
+		premium: boolean;
+		role?: string;
+	};
 	let participants = $state<BroadcastParticipant[]>(untrack(() => getData().participants ?? []));
 	const support = $derived<SiteSupportSettings>(
 		(data.support as SiteSupportSettings | null) ?? DEFAULT_SUPPORT_SETTINGS

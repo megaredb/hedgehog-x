@@ -15,6 +15,7 @@ import { user } from '$lib/server/db/auth.schema';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { isPublicDonor } from '$lib/server/subscriptions/reports';
+import { resolveUserAvatarSrc } from '$lib/user-avatar';
 import type { PageServerLoad } from './$types';
 
 function dayKey(now = new Date()): string {
@@ -48,6 +49,9 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 			createdAt: sharedClips.createdAt,
 			authorName: user.name,
 			authorImage: user.image,
+			authorCustomAvatar: user.customAvatar,
+			authorTelegramAvatar: user.telegramAvatar,
+			authorDiscordAvatar: user.discordAvatar,
 			chapterTitle: chapters.title,
 			chapterNumber: chapters.chapterNumber,
 			chapterAudioUrl: chapters.audioUrl,
@@ -92,56 +96,63 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 		// Ignore when unavailable in test contexts.
 	}
 
-	const [versionRows, viewInserted, authorIsPublicDonor, subscription, savedRows] =
-		await Promise.all([
-			row.versionId !== 'default'
-				? db
-						.select({
-							audioUrl: chapterAudioVersions.audioUrl,
-							title: chapterAudioVersions.title
-						})
-						.from(chapterAudioVersions)
-						.where(
-							and(
-								eq(chapterAudioVersions.chapterId, row.chapterId),
-								eq(chapterAudioVersions.versionId, row.versionId)
-							)
+	const [
+		versionRows,
+		viewInserted,
+		authorIsPublicDonor,
+		subscription,
+		savedRows,
+		authorSubscription
+	] = await Promise.all([
+		row.versionId !== 'default'
+			? db
+					.select({
+						audioUrl: chapterAudioVersions.audioUrl,
+						title: chapterAudioVersions.title
+					})
+					.from(chapterAudioVersions)
+					.where(
+						and(
+							eq(chapterAudioVersions.chapterId, row.chapterId),
+							eq(chapterAudioVersions.versionId, row.versionId)
 						)
-						.limit(1)
-				: Promise.resolve([]),
-			row.isPublic && !isOwner
-				? db
-						.insert(sharedClipViews)
-						.values({
-							clipId: row.id,
-							viewerKey: buildViewerKey(
-								locals.user?.id,
-								clientAddress,
-								request.headers.get('user-agent') ?? ''
-							),
-							viewedOn: dayKey()
-						})
-						.onConflictDoNothing()
-						.returning({ clipId: sharedClipViews.clipId })
-				: Promise.resolve([]),
-			isPublicDonor(row.userId),
-			locals.user && !isAdmin ? getSubscriptionSummary(locals.user.id) : Promise.resolve(null),
-			locals.user && !isOwner
-				? db
-						.select({ id: bookmarks.id })
-						.from(bookmarks)
-						.where(
-							and(
-								eq(bookmarks.userId, locals.user.id),
-								eq(bookmarks.chapterId, row.chapterId),
-								eq(bookmarks.versionId, row.versionId),
-								eq(bookmarks.timestampSeconds, row.startSeconds),
-								eq(bookmarks.endTimestampSeconds, row.endSeconds)
-							)
+					)
+					.limit(1)
+			: Promise.resolve([]),
+		row.isPublic && !isOwner
+			? db
+					.insert(sharedClipViews)
+					.values({
+						clipId: row.id,
+						viewerKey: buildViewerKey(
+							locals.user?.id,
+							clientAddress,
+							request.headers.get('user-agent') ?? ''
+						),
+						viewedOn: dayKey()
+					})
+					.onConflictDoNothing()
+					.returning({ clipId: sharedClipViews.clipId })
+			: Promise.resolve([]),
+		isPublicDonor(row.userId),
+		locals.user && !isAdmin ? getSubscriptionSummary(locals.user.id) : Promise.resolve(null),
+		locals.user && !isOwner
+			? db
+					.select({ id: bookmarks.id })
+					.from(bookmarks)
+					.where(
+						and(
+							eq(bookmarks.userId, locals.user.id),
+							eq(bookmarks.chapterId, row.chapterId),
+							eq(bookmarks.versionId, row.versionId),
+							eq(bookmarks.timestampSeconds, row.startSeconds),
+							eq(bookmarks.endTimestampSeconds, row.endSeconds)
 						)
-						.limit(1)
-				: Promise.resolve([])
-		]);
+					)
+					.limit(1)
+			: Promise.resolve([]),
+		row.userId ? getSubscriptionSummary(row.userId) : Promise.resolve(null)
+	]);
 
 	const versionRow = versionRows[0];
 	const audioUrl = versionRow ? versionRow.audioUrl : row.chapterAudioUrl;
@@ -159,6 +170,12 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 
 	const canSave = locals.user ? (isAdmin ? true : Boolean(subscription?.active)) : false;
 	const alreadySaved = Boolean(savedRows[0]);
+	const authorAvatar = resolveUserAvatarSrc({
+		customAvatar: row.authorCustomAvatar,
+		image: row.authorImage,
+		telegramAvatar: row.authorTelegramAvatar,
+		discordAvatar: row.authorDiscordAvatar
+	});
 
 	return {
 		viewer: {
@@ -179,7 +196,8 @@ export const load: PageServerLoad = async ({ params, locals, request, getClientA
 			viewsCount,
 			createdAt: row.createdAt.toISOString(),
 			authorName: row.authorName ?? null,
-			authorImage: row.authorImage ?? null,
+			authorImage: authorAvatar,
+			authorPremium: Boolean(authorSubscription?.active),
 			authorUserId: row.userId ?? null
 		},
 		audioUrl,

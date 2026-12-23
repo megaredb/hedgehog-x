@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { strings } from '$lib/constants/strings';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 
 	interface Participant {
 		id: string;
 		name: string;
 		image: string | null;
+		premium: boolean;
 	}
 
 	interface Props {
@@ -31,16 +33,13 @@
 			onmouseenter={() => onHover(index)}
 			onclick={() => onSelect(participant.name)}
 		>
-			<span
-				class="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold"
-				>{participant.name.charAt(0).toUpperCase()}{#if participant.image}<img
-						src={participant.image}
-						alt=""
-						class="absolute inset-0 h-full w-full object-cover"
-						loading="lazy"
-						onerror={(event) => event.currentTarget.remove()}
-					/>{/if}</span
-			>
+			<UserAvatar
+				src={participant.image}
+				name={participant.name}
+				premium={participant.premium}
+				size={32}
+				decorative
+			/>
 			<span class="truncate text-sm">{participant.name}</span>
 		</button>
 	{:else}

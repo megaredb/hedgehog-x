@@ -4,6 +4,7 @@ import {
 	chatMessageProgramSeconds,
 	chatProgramSeconds,
 	chatReactionCutoff,
+	chatSubscriptionStatus,
 	displayBody,
 	filterChatMessagesAtProgramTime,
 	isChatMessageVisibleAtProgramTime,
@@ -14,6 +15,13 @@ import {
 	resolvePinnedMessageIdAtProgramTime,
 	splitMentions
 } from './chat-view';
+
+test('chatSubscriptionStatus requires an active subscription', () => {
+	assert.equal(chatSubscriptionStatus(null), 'none');
+	assert.equal(chatSubscriptionStatus({ active: false, isLifetime: true }), 'none');
+	assert.equal(chatSubscriptionStatus({ active: true, isLifetime: false }), 'active');
+	assert.equal(chatSubscriptionStatus({ active: true, isLifetime: true }), 'lifetime');
+});
 
 test('splitMentions marks mentions and keeps the rest', () => {
 	const pattern = /@admin(?=\s|$)/g;

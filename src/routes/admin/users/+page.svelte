@@ -9,6 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
 	import { PaginationBar } from '$lib/components/ui/pagination';
@@ -46,6 +47,7 @@
 	import { untrack } from 'svelte';
 	import { computeManualExpiry, daysFromAmount, pluralDays } from '$lib/subscriptions/domain';
 	import { preserveScroll } from '$lib/utils/preserve-scroll';
+	import { resolveUserAvatarSrc } from '$lib/user-avatar';
 	import type { PresenceAdminResponse, PresenceTrackKind, PresenceUserState } from '$lib/presence';
 	import type { PageData, ActionData } from './$types';
 
@@ -284,10 +286,6 @@
 			noScroll: true,
 			keepFocus: true
 		});
-	}
-
-	function avatarFor(item: UserRow): string | null {
-		return item.image || item.telegramAvatar || item.discordAvatar || null;
 	}
 
 	function identityFor(item: { identityId: string }): string {
@@ -801,21 +799,13 @@
 					<div class="space-y-3 rounded-lg border border-border/70 p-3">
 						<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
 							<div class="flex min-w-0 items-start gap-3">
-								{#if avatarFor(item)}
-									<img
-										src={avatarFor(item) ?? ''}
-										alt={item.name}
-										loading="lazy"
-										decoding="async"
-										class="h-10 w-10 shrink-0 rounded-full border border-border/50 object-cover"
-									/>
-								{:else}
-									<div
-										class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold uppercase"
-									>
-										{item.name?.charAt(0) ?? '?'}
-									</div>
-								{/if}
+								<UserAvatar
+									src={resolveUserAvatarSrc(item)}
+									name={item.name}
+									premium={Boolean(item.subscription?.active)}
+									size={40}
+									decorative
+								/>
 								<div class="min-w-0">
 									<p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
 										{item.name}
@@ -1115,19 +1105,13 @@
 			<input type="hidden" name="mode" value={grantMode} />
 			<input type="hidden" name="idempotencyKey" value={grantIdempotencyKey} />
 			<div class="flex items-center gap-3 rounded-lg border bg-muted/40 p-2.5">
-				{#if avatarFor(grantUser)}
-					<img
-						src={avatarFor(grantUser) ?? ''}
-						alt={grantUser.name}
-						class="h-9 w-9 rounded-full object-cover"
-					/>
-				{:else}
-					<div
-						class="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-xs font-semibold"
-					>
-						{grantUser.name.charAt(0)}
-					</div>
-				{/if}
+				<UserAvatar
+					src={resolveUserAvatarSrc(grantUser)}
+					name={grantUser.name}
+					premium={Boolean(grantUser.subscription?.active)}
+					size={36}
+					decorative
+				/>
 				<div class="min-w-0 flex-1">
 					<p class="truncate text-sm font-semibold">{grantUser.name}</p>
 					<p class="truncate text-xs text-muted-foreground">{identityFor(grantUser)}</p>
@@ -1298,19 +1282,13 @@
 		{@const selected = data.selectedUser}
 		<div class="space-y-4">
 			<div class="flex items-center gap-3">
-				{#if avatarFor(selected)}
-					<img
-						src={avatarFor(selected) ?? ''}
-						alt={selected.name}
-						class="h-12 w-12 rounded-full object-cover"
-					/>
-				{:else}
-					<div
-						class="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-lg font-semibold"
-					>
-						{selected.name.charAt(0)}
-					</div>
-				{/if}
+				<UserAvatar
+					src={resolveUserAvatarSrc(selected)}
+					name={selected.name}
+					premium={Boolean(selected.subscription?.active)}
+					size={48}
+					decorative
+				/>
 				<div class="min-w-0 flex-1">
 					<p class="flex flex-wrap items-center gap-2 text-base font-semibold">
 						{selected.name}

@@ -588,6 +588,7 @@ async function dispatchChapterPushNotifications(
 			return [
 				{
 					userId: pair.userId,
+					notificationId: pair.notificationId,
 					title: 'Новая глава — ' + row.title,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
@@ -702,6 +703,7 @@ export async function createNotificationCampaign(
 			await dispatchPushNotifications(
 				insertedRows.map((row) => ({
 					userId: row.userId,
+					notificationId: row.id,
 					title: input.title,
 					body: pushBody,
 					url: input.href ?? '/notifications',

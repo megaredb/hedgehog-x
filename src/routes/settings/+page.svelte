@@ -15,6 +15,7 @@
 		CardContent
 	} from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Progress } from '$lib/components/ui/progress';
 	import { Switch } from '$lib/components/ui/switch';
@@ -63,6 +64,7 @@
 	import { getPairedMirrorUrl, isRuHost } from '$lib/utils/mirror';
 	import { pluralRu } from '$lib/utils/plural';
 	import { offlinePages } from '$lib/client/offline-pages.svelte';
+	import { resolveUserAvatarSrc } from '$lib/user-avatar';
 	import { forceOffline } from '$lib/client/force-offline.svelte';
 	import { markPageAppReady } from '$lib/client/page-cache';
 	import type { SiteMirror } from '$lib/types/site';
@@ -197,7 +199,7 @@
 	const settingsUser = $derived(page.data.ssrUser ?? null);
 	const settingsUserName = $derived(settingsUser?.customName ?? settingsUser?.name ?? 'Гость');
 	const settingsUserId = $derived(settingsUser?.id ?? null);
-	const settingsUserAvatar = $derived(settingsUser?.customAvatar ?? settingsUser?.image ?? null);
+	const settingsUserAvatar = $derived(resolveUserAvatarSrc(settingsUser));
 
 	function settingsSectionHref(section: SettingsSection): string {
 		return section === 'audio'
@@ -566,11 +568,13 @@
 				{settingsUserName}
 			</a>
 			<div class="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/60 p-3">
-				{#if settingsUserAvatar}
-					<img
+				{#if settingsUser}
+					<UserAvatar
 						src={settingsUserAvatar}
-						alt={settingsUserName}
-						class="h-12 w-12 shrink-0 rounded-xl object-cover"
+						name={settingsUserName}
+						premium={Boolean(page.data.subscriptionActive)}
+						size={48}
+						decorative
 					/>
 				{:else}
 					<div

@@ -2,24 +2,30 @@ import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { broadcastListeners, broadcastViews } from '$lib/server/db/schema';
 import { user } from '$lib/server/db/auth.schema';
+import { resolveUserAvatarSrc } from '$lib/user-avatar';
 import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { getBroadcastSubscriptionFlags } from './broadcast-access';
 import { setBoundedCache } from './broadcast-cache';
 
-function mapParticipantRow(row: {
-	id: string;
-	name: string;
-	role: string | null;
-	customName: string | null;
-	image: string | null;
-	customAvatar: string | null;
-	telegramAvatar: string | null;
-	discordAvatar: string | null;
-}): BroadcastParticipant {
+function mapParticipantRow(
+	row: {
+		id: string;
+		name: string;
+		role: string | null;
+		customName: string | null;
+		image: string | null;
+		customAvatar: string | null;
+		telegramAvatar: string | null;
+		discordAvatar: string | null;
+	},
+	premium: boolean
+): BroadcastParticipant {
 	return {
 		id: row.id,
 		name: sanitizeDisplayName(row.customName?.trim() || row.name),
 		role: row.role ?? 'user',
-		image: row.customAvatar?.trim() || row.image || row.telegramAvatar || row.discordAvatar || null
+		image: resolveUserAvatarSrc(row),
+		premium
 	};
 }
 
@@ -57,6 +63,7 @@ export type BroadcastParticipant = {
 	name: string;
 	role: string;
 	image: string | null;
+	premium: boolean;
 };
 
 export async function activeBroadcastParticipants(
@@ -86,7 +93,8 @@ export async function activeBroadcastParticipants(
 		)
 		.orderBy(asc(user.name))
 		.limit(100);
-	return rows.map(mapParticipantRow);
+	const premiumByUser = await getBroadcastSubscriptionFlags(rows.map((row) => row.id));
+	return rows.map((row) => mapParticipantRow(row, premiumByUser.get(row.id) ?? false));
 }
 
 export async function broadcastViewerParticipants(
@@ -118,7 +126,8 @@ export async function broadcastViewerParticipants(
 		)
 		.orderBy(asc(user.name))
 		.limit(100);
-	return rows.map(mapParticipantRow);
+	const premiumByUser = await getBroadcastSubscriptionFlags(rows.map((row) => row.id));
+	return rows.map((row) => mapParticipantRow(row, premiumByUser.get(row.id) ?? false));
 }
 
 export async function touchListener(

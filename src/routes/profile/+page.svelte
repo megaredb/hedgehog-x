@@ -14,13 +14,13 @@
 		Plus,
 		LogOut,
 		Trash2,
-		UserRound,
 		ShieldAlert,
 		WifiOff,
 		Trophy
 	} from '@lucide/svelte';
 	import { online } from 'svelte/reactivity/window';
 	import { Button } from '$lib/components/ui/button';
+	import UserAvatar from '$lib/components/common/UserAvatar.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
@@ -351,35 +351,15 @@
 			<!-- Profile card -->
 			<section class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
 				<div class="flex items-center gap-5">
-					<div
-						class="relative h-20 w-20 shrink-0 rounded-full {profileSubscription?.active
-							? 'p-0.75'
-							: 'ring-2 ring-border/60'}"
-						style={profileSubscription?.active ? 'background-color: #10b981' : undefined}
-					>
-						<div
-							class="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-primary/10 text-primary"
-						>
-							{#if session.user.image}
-								<img
-									src={session.user.image}
-									alt={session.user.name}
-									width={80}
-									height={80}
-									fetchpriority="high"
-									class="h-full w-full object-cover"
-								/>
-							{:else}
-								<UserRound class="h-9 w-9" />
-							{/if}
-						</div>
-						{#if profileSubscription?.active}
-							<span
-								class="absolute -right-0.5 -bottom-0.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] font-bold text-white ring-2 ring-background"
-								>{profileSubscription.isLifetime ? '∞' : '♛'}</span
-							>
-						{/if}
-					</div>
+					<UserAvatar
+						src={session.user.image}
+						name={session.user.name}
+						premium={Boolean(profileSubscription?.active)}
+						size={80}
+						loading="eager"
+						fetchpriority="high"
+						decorative
+					/>
 					<div class="min-w-0">
 						<div class="flex flex-wrap items-center gap-2">
 							<p class="truncate text-xl font-semibold">{session.user.name}</p>
@@ -761,21 +741,13 @@
 			>
 				<div class="space-y-4">
 					<div class="flex items-center gap-4">
-						<div
-							class="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border/60 bg-muted"
-						>
-							{#if editPreview || session.user.image}
-								<img
-									src={editPreview || session.user.image}
-									alt=""
-									class="h-full w-full object-cover"
-								/>
-							{:else}
-								<div class="flex h-full items-center justify-center text-muted-foreground">
-									<UserRound class="h-8 w-8" />
-								</div>
-							{/if}
-						</div>
+						<UserAvatar
+							src={editPreview || session.user.image}
+							name={session.user.name}
+							premium={Boolean(profileSubscription?.active)}
+							size={80}
+							decorative
+						/>
 						<div class="space-y-2">
 							<label
 								for="profile-avatar-input"

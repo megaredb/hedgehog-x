@@ -509,9 +509,9 @@
 			<div>
 				<h2 class="text-lg font-semibold">Кнопки Telegram</h2>
 				<p class="text-xs text-muted-foreground">
-					Подписи и зеркала для inline-кнопок в уведомлениях бота. Для новой главы дополнительно
-					появляются кнопки «Слушать» со ссылкой на запуск главы. Ссылки строятся из APP_HOST /
-					APP_HOST_RU окружения.
+					Подписи и переключатели inline-кнопок в уведомлениях бота. «Открыть уведомление» всегда
+					ведёт на /notifications; «Слушать» появляются только у уведомления о новой главе. Ссылки
+					строятся из APP_HOST / APP_HOST_RU окружения.
 				</p>
 			</div>
 			<Card>
@@ -532,39 +532,80 @@
 						class="space-y-5"
 					>
 						<fieldset>
-							<legend class="text-sm font-semibold">Для каких зеркал показывать кнопки</legend>
+							<legend class="text-sm font-semibold">
+								«Открыть уведомление» — всегда ведёт на /notifications
+							</legend>
 							<div class="mt-2 grid gap-2 sm:grid-cols-2">
 								<label
 									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
 								>
 									<input
 										type="checkbox"
-										name="primaryEnabled"
+										name="primaryOpenEnabled"
 										class="mt-1"
-										checked={data.telegramButtons.primaryEnabled}
+										checked={data.telegramButtons.primaryOpenEnabled}
 									/>
-									<span>
-										<span class="block text-sm font-medium">Основное зеркало</span>
-										<span class="mt-0.5 block text-xs text-muted-foreground"
+									<span
+										><span class="block text-sm font-medium">Основное зеркало</span><span
+											class="mt-0.5 block text-xs text-muted-foreground"
 											>{data.telegramButtonOrigins.primary ?? 'Не задано в окружении'}</span
-										>
-									</span>
+										></span
+									>
 								</label>
 								<label
 									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
 								>
 									<input
 										type="checkbox"
-										name="ruEnabled"
+										name="ruOpenEnabled"
 										class="mt-1"
-										checked={data.telegramButtons.ruEnabled}
+										checked={data.telegramButtons.ruOpenEnabled}
 									/>
-									<span>
-										<span class="block text-sm font-medium">RU-зеркало</span>
-										<span class="mt-0.5 block text-xs text-muted-foreground"
+									<span
+										><span class="block text-sm font-medium">RU-зеркало</span><span
+											class="mt-0.5 block text-xs text-muted-foreground"
 											>{data.telegramButtonOrigins.ru ?? 'Не задано в окружении'}</span
-										>
-									</span>
+										></span
+									>
+								</label>
+							</div>
+						</fieldset>
+						<fieldset>
+							<legend class="text-sm font-semibold"
+								>«Слушать» — только у уведомления о новой главе</legend
+							>
+							<div class="mt-2 grid gap-2 sm:grid-cols-2">
+								<label
+									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+								>
+									<input
+										type="checkbox"
+										name="primaryListenEnabled"
+										class="mt-1"
+										checked={data.telegramButtons.primaryListenEnabled}
+									/>
+									<span
+										><span class="block text-sm font-medium">Основное зеркало</span><span
+											class="mt-0.5 block text-xs text-muted-foreground"
+											>{data.telegramButtonOrigins.primary ?? 'Не задано в окружении'}</span
+										></span
+									>
+								</label>
+								<label
+									class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+								>
+									<input
+										type="checkbox"
+										name="ruListenEnabled"
+										class="mt-1"
+										checked={data.telegramButtons.ruListenEnabled}
+									/>
+									<span
+										><span class="block text-sm font-medium">RU-зеркало</span><span
+											class="mt-0.5 block text-xs text-muted-foreground"
+											>{data.telegramButtonOrigins.ru ?? 'Не задано в окружении'}</span
+										></span
+									>
 								</label>
 							</div>
 						</fieldset>
@@ -619,8 +660,9 @@
 							</div>
 						</div>
 						<p class="text-xs text-muted-foreground">
-							До 64 символов на подпись. Изменения применяются к новым отправкам; уже созданные
-							элементы очереди сохраняют свой снимок кнопок.
+							До 64 символов на подпись. Каждую из четырёх кнопок можно включить или выключить
+							отдельно. Изменения применяются к новым отправкам; уже созданные элементы очереди
+							сохраняют свой снимок кнопок.
 						</p>
 						<div class="flex justify-end">
 							<Button type="submit" disabled={savingTelegramButtons}>

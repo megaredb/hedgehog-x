@@ -361,7 +361,9 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   (`resolveAdminRecipients`, пуск в `sendImportant`/`sendExample`), список рассылок
   по `dedupe_key` с удалением. Вкладка «Кнопки Telegram» хранит в
   `site_settings['telegram-buttons']` подписи четырёх слотов (open primary/RU,
-  listen primary/RU) и два флага зеркал (`primaryEnabled`/`ruEnabled`).
+  listen primary/RU) и четыре независимых флага (`primaryOpenEnabled`,
+  `ruOpenEnabled`, `primaryListenEnabled`, `ruListenEnabled`); старые
+  `primaryEnabled`/`ruEnabled` читаются как fallback.
   Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
   Ручная важная рассылка уважает `payment_notifications` /
   `system_notifications`; аудитория и настройка применяются вместе. Формы
@@ -394,7 +396,13 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `HEDGEHOG_PUSH`, после чего AppNavigation обновляет бейдж (и список на
   `/notifications`) без reload, в том числе у фоновой вкладки; polling 30 с
   обновляет уведомления независимо от `visibilityState` (broadcast-запросы —
-  только видимые). `notificationBadge` применяет optional Badging API.
+  только видимые). `notificationBadge` применяет optional Badging API. В push payload входит
+  `notificationId`: `notificationclick` в SW сначала делает POST
+  `/api/notifications/read`, затем передаёт `HEDGEHOG_NOTIFICATIONS_READ` с
+  `unreadCount` открытым клиентам. В `notifications/+page.svelte` переход по
+  карточке сначала ждёт mark-read (modified-click не блокируется); `refresh()`
+  с revision-guard не перезаписывает свежий счётчик старым in-flight GET, плюс
+  идут focus/pageshow-обновления.
   `dispatchPushNotifications` вызывается после вставки новых уведомлений
   (`notifyNewChapters`, `createNotificationCampaign`): шифрование RFC8291
   aes128gcm + VAPID ES256 без внешней библиотеки (`push-crypto.ts`); заголовок записи
@@ -411,8 +419,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   `PREFERENCE_FIELD_KEYS` и синхронизируются через `UPDATE_PREFERENCES`,
   `field_timestamps`, GET `/api/user/sync` и событие
   `hedgehog:notification-preferences-synced` в открытой странице настроек.
-  Service worker: `push` → `showNotification`, `notificationclick` →
-  focus/open вкладки. В обычной вкладке macOS Safari и на iOS OS игнорирует
+  Service worker: `push` → `showNotification`; `notificationclick` → mark-read
+  → focus/open вкладки. В обычной вкладке macOS Safari и на iOS OS игнорирует
   `showNotification({icon})` и рисует системную/иконку приложения (WebKit bug
   280162); кастомная иконка HEDGEHOG.INC возможна только в установленном Safari
   web app (Add to Dock / Home Screen), поэтому в настройках есть подсказка.
@@ -432,10 +440,12 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
   🎙️ community), экранированные body; `link_preview_options.is_disabled`.
   Inline-кнопки строятся на enqueue и хранятся снимком в
-  `telegram_deliveries.buttons` (0076): для каждого включённого зеркала —
-  «Открыть уведомление» (primary/RU); для `new_chapter` ещё строка «Слушать» со
-  ссылкой `?ch=<chapterId>` (share-ссылка открывает нужную главу и запускает
-  очередь). Подписи и флаги зеркал — в `site_settings['telegram-buttons']`, дефолты
+  `telegram_deliveries.buttons` (0076). «Открыть уведомление» всегда ведёт на
+  `/notifications` (не на `href` записи) и включается отдельно для primary/RU;
+  для `new_chapter` есть отдельная строка «Слушать» со ссылкой
+  `?ch=<chapterId>` (share-ссылка открывает нужную главу и запускает очередь),
+  тоже с двумя независимыми флагами. Подписи и четыре переключателя — в
+  `site_settings['telegram-buttons']`, дефолты
   «🌐 Открыть уведомление» / «🇷🇺 Открыть уведомление» / «🎧 Слушать» /
   «🇷🇺🎧 Слушать». Основной origin — `TELEGRAM_PUBLIC_ORIGIN` → `ORIGIN` →
   `https://APP_HOST`, RU — `TELEGRAM_PUBLIC_ORIGIN_RU` → `https://APP_HOST_RU`
@@ -504,24 +514,30 @@ broadcast heartbeat/progress).
   изменениям и 5 с; sleep проверяется до repeat; undo seek 6 с.
 - Seek-шкала (`AudioSeekSlider`) на pointer events: обычный drag идёт по X;
   при движении вверх больше 14 px включается точная перемотка (zoom до ×16),
-  X-смещение делится на zoom, tooltip показывает время и ×N, на треке — окно
-  диапазона. Работает на desktop и touch/mobile; отпускание завершает seek.
+  X-смещение делится на zoom, tooltip показывает время, момент и ×N, на треке —
+  окно диапазона. Во время pointer-drag (iOS touch) marker пересчитывается по
+  позиции пальца, note и время показываются и при `isDragging` (раньше note была
+  только на hover, а iOS hover не имеет). Работает на desktop и touch/mobile;
+  отпускание завершает seek.
   Most Replayed: для обычной главы (не broadcast live/replay) над полосой
   рисуется SVG `viewBox 0 0 1000 100` (`preserveAspectRatio=none`) с 100 точками,
   кубическими `C`-сегментами (без `L`) и линейным белым градиентом; путь замкнут
   по `y=100`, обёртка absolute `bottom:calc(100% + 10px)` (отступ 10px от
   полосы) с `pointer-events:none`.
-  В покое график скрыт (`opacity:0`, scaleY0.6); только при наведении на
-  таймлайн появляется opacity1 + scaleY1. Hover-тултип — top-layer
+  В покое график скрыт (`opacity:0`, scaleY0.6); при наведении или drag на
+  таймлайн появляется opacity1 + scaleY1. Тултип — top-layer
   `popover="manual"` fixed (не клипается overflow/transform в Safari),
   показывает таймкод, маркер-пик «Самый прослушиваемый момент» при score≥0.85.
   Hover-состояние держится на mouseenter/mousemove/mouseleave без
   геометрического threshold, поэтому рост полосы не вызывает Safari-дрожание.
-  Для отступа 10px при наличии heatmap root получает `pt-[30px] -mt-2.5`
-  (трек и кнопки не сдвигаются), а внутренняя обёртка SeekBar больше не
-  имеет `overflow-x-clip` — волна с пиком выше старых 20px не обрезается.
-  `GlobalPlayer` запрашивает `/api/chapters/[id]/most-replayed?versionId=...`
-  (только не-broadcast track) и прокидывает `mostReplayed` в оба SeekBar.
+  Для отступа 10px при наличии heatmap root получает `pt-[30px] -mt-2.5`;
+  в drawer его обёртка имеет `min-h-[54px]`, поэтому асинхронный ответ
+  most-replayed не сдвигает центрированный stage. `GlobalPlayer` запрашивает
+  `/api/chapters/[id]/most-replayed?versionId=...` (только не-broadcast track) и
+  прокидывает `mostReplayed` в оба SeekBar. Маркеры шкалы — единый
+  `combinedSeekMarkers` (моменты из `chapter_moments`, включая иллюстрации, плюс
+  закладки); отдельные `broadcastTicks` из `scheduledArtworks` удалены как дубль.
+  `scheduledArtworks` остаются источником смены активной иллюстрации.
 - Broadcast track: `broadcastId/broadcastLive`; live стартует с текущего края,
   replay — с серверного прогресса; позиция сохраняется в
   `broadcast-progress:<id>` (Dexie) и `broadcast_progress` (сервер). Для
@@ -540,7 +556,7 @@ broadcast heartbeat/progress).
   в шапке чата; на mobile завершение — во вкладке «Инфо». Выбор вкладок
   сохраняется в query: `?tab=` (desktop/portrait), `?ltab=` (landscape), список
   трансляций — `?scope=`.
-- Broadcast safe-area: `.broadcast-shell` вычисляет высоту как `100dvh − header − in-flow player`
+- Broadcast safe-area: `.broadcast-shell` вычисляет высоту как `var(--app-height) − header − in-flow player`
   через CSS-переменные; mobile header (`py-3` + controls + border + `env(safe-area-inset-top)`) и
   GlobalPlayer (`4rem + env(safe-area-inset-bottom)`) учтены. В expanded/≥lg верхняя safe-area
   добавляется padding'ом и сдвигает absolute-вкладки/кнопки; без in-flow плеера снизу
@@ -558,7 +574,21 @@ broadcast heartbeat/progress).
   граница обрезала маркеры и 12px курсор полосы.
 - Root layout: heartbeat каждые 10 с, пока live играет; проверка удаления
   `GET /status` каждые 5 с, 404 → остановить и очистить.
-- UI repeat/shuffle/queue и мобильной громкости нет; `mediaSession.setPositionState` нет.
+- UI repeat/shuffle/queue и мобильной громкости нет. `mediaSession.setPositionState`
+  синхронизирует позицию; `pagehide` (закрытие/уход со страницы, не просто
+  фон) ставит аудио на паузу и очищает metadata/positionState/playbackState.
+  `htmlAudio` держит `<audio hidden>` в DOM: iOS WebKit снимает Media Session
+  при закрытии PWA. `visibilitychange` намеренно не паузит — фоновое
+  прослушивание сохраняется; на `pageshow` после bfcache metadata возвращается.
+  В teardown снимаются action handlers.
+- iOS standalone height: pre-paint класс `ios-standalone` по `navigator.standalone`;
+  `--app-height: 100dvh`, а в standalone — `100vh` / `100lvh`. На cold start iOS
+  отдаёт заниженный dvh (без top safe-area), из-за чего главная (внутренний
+  scroll) теряла ~60pt снизу и sticky-плеер уезжал вверх. На `--app-height`
+  переведены body, app-shell, fullscreen drawer, обложка и broadcast shell.
+  `min-h-[54px]` у drawer-SeekBar и резерв под кнопку «Моменты» не дают stage
+  дёргаться после асинхронной загрузки; notice-баннер позиционируется absolute.
+
 
 ## 7. Авторизация, роли, подписки
 
@@ -628,6 +658,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   закрытого сообщества. Admin/author имеют доступ всегда. Создание и
   управление community-эфиром требуют активной подписки; кнопка создания
   показывается и без неё, но открывает баннер с CTA.
+- **Premium-аватар:** единый `UserAvatar` получает `premium` из `summary.active`
+  (а не из сырого `isLifetime` или `hasBroadcastAccess`): активный premium
+  показывает золотую рамку и бейдж `∞`, обычный — без них. Для блокированных
+  и отозванных подписок бейджа нет; списки получают флаги батчево через
+  `getSubscriptionSummaries` / `getBroadcastSubscriptionFlags`.
 - **Истёкшая подписка:** `summary.expiredAt` содержит последнюю дату
   окончания; если записи уже нет, используется последняя дата из
   `subscription_events`; `/subscription` показывает дату/время и остаток
@@ -874,7 +909,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
 - Миграции `0000–0076` (77 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 680 unit-тестов, 10 e2e-файлов / 60 прогонов.
+- Тесты: 684 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 

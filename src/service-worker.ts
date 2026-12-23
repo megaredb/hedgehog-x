@@ -468,6 +468,7 @@ interface PushNotificationPayload {
 	silent?: unknown;
 	icon?: unknown;
 	badge?: unknown;
+	notificationId?: unknown;
 }
 
 function pushNotificationTarget(rawUrl: unknown): URL {
@@ -502,6 +503,10 @@ self.addEventListener('push', (event) => {
 			const tag = typeof payload.tag === 'string' ? payload.tag : undefined;
 			const silent = payload.silent === true;
 			const url = pushNotificationTarget(payload.url).href;
+			const notificationId =
+				typeof payload.notificationId === 'string' && payload.notificationId.trim()
+					? payload.notificationId
+					: null;
 			const icon = new URL(
 				typeof payload.icon === 'string' ? payload.icon : '/pwa-192x192.png',
 				self.location.origin
@@ -516,7 +521,7 @@ self.addEventListener('push', (event) => {
 				badge,
 				tag,
 				silent,
-				data: { url }
+				data: { url, notificationId }
 			});
 			// Wake open pages: the badge and the notifications list update without a
 			// manual reload, even when the tab/PWA was in the background.
@@ -532,10 +537,31 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const target = pushNotificationTarget((event.notification.data as { url?: unknown } | null)?.url);
+	const data = event.notification.data as { url?: unknown; notificationId?: unknown } | null;
+	const target = pushNotificationTarget(data?.url);
 	event.waitUntil(
 		(async () => {
+			let unreadCount: number | undefined;
+			if (typeof data?.notificationId === 'string' && data.notificationId.trim()) {
+				try {
+					const response = await fetch('/api/notifications/read', {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ ids: [data.notificationId] })
+					});
+					if (response.ok) {
+						const payload = (await response.json()) as { unreadCount?: unknown };
+						if (typeof payload.unreadCount === 'number') unreadCount = payload.unreadCount;
+					}
+				} catch {
+					// Offline: the app refreshes the counter again on visibility.
+				}
+			}
 			const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+			for (const client of windows) {
+				client.postMessage({ type: 'HEDGEHOG_NOTIFICATIONS_READ', unreadCount });
+			}
 			for (const client of windows) {
 				if (client.url.startsWith(self.location.origin) && 'focus' in client) {
 					await client.focus();
