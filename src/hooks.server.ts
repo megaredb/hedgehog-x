@@ -1,4 +1,4 @@
-import { json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
+import { error, json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { session as sessionTable } from '$lib/server/db';
@@ -21,6 +21,8 @@ import {
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import { isBlockedUser } from '$lib/server/blocked-gate';
+import { isAdminRole } from '$lib/server/admin';
+import { isAdminSurface } from '$lib/server/admin-access';
 import {
 	appendCspSources,
 	configuredUmamiOrigins,
@@ -86,6 +88,16 @@ function allowUpload(event: RequestEvent): boolean {
 }
 
 const PROTECTED_PAGES = new Set(['/history', '/notifications']);
+
+function adminSurfaceNotFound(pathname: string): Response {
+	if (pathname.startsWith('/api/')) {
+		return json(
+			{ error: 'Не найдено' },
+			{ status: 404, headers: { 'Cache-Control': 'private, no-store' } }
+		);
+	}
+	throw error(404, 'Страница не найдена');
+}
 
 /**
  * SvelteKit generates the CSP header (and per-request script nonce) from the
@@ -210,6 +222,9 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			name: rawUser.customName?.trim() || rawUser.name,
 			image: rawUser.customAvatar?.trim() || rawUser.image
 		};
+		if (!building && isAdminSurface(pathname) && !isAdminRole(event.locals.user.role)) {
+			return adminSurfaceNotFound(pathname);
+		}
 
 		if (!building) {
 			let blocked: boolean;
@@ -241,12 +256,13 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 			}
 		}
 	}
+	if (!building && isAdminSurface(pathname) && !isAdminRole(event.locals.user?.role)) {
+		return adminSurfaceNotFound(pathname);
+	}
 
 	if (!building && !session) {
 		const protectedPage =
 			PROTECTED_PAGES.has(pathname) ||
-			pathname === '/admin' ||
-			pathname.startsWith('/admin/') ||
 			pathname === '/broadcasts/new' ||
 			pathname.startsWith('/broadcasts/new/');
 		if (protectedPage) {

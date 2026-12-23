@@ -14,21 +14,14 @@ test('author has the same elevated rights as admin', () => {
 	}
 });
 
-test('user is rejected by requireAdmin and requireFullAdmin with 403', () => {
-	for (const guard of [requireAdmin, requireFullAdmin]) {
-		assert.throws(
-			() => guard(localsWithRole('user')),
-			(error: unknown) => (error as { status?: number }).status === 403
-		);
-	}
-});
-
-test('guest is rejected with 401', () => {
+test('regular user and guest get 404 from requireAdmin and requireFullAdmin', () => {
 	const guest = { user: null } as unknown as App.Locals;
 	for (const guard of [requireAdmin, requireFullAdmin]) {
-		assert.throws(
-			() => guard(guest),
-			(error: unknown) => (error as { status?: number }).status === 401
-		);
+		for (const locals of [localsWithRole('user'), guest]) {
+			assert.throws(
+				() => guard(locals),
+				(error: unknown) => (error as { status?: number }).status === 404
+			);
+		}
 	}
 });

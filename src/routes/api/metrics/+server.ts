@@ -14,7 +14,12 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 	const authorized =
 		isAdminRole(locals.user?.role) ||
 		(!!token && matchesBearerToken(request.headers.get('authorization'), token));
-	if (!authorized) return new Response('Forbidden', { status: 403 });
+	if (!authorized) {
+		return new Response('Not Found', {
+			status: 404,
+			headers: { 'Cache-Control': 'private, no-store' }
+		});
+	}
 
 	const uptime = (Date.now() - startedAt) / 1000;
 	const body = renderPrometheus([

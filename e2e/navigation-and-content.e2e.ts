@@ -76,10 +76,24 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 		await expect(page).toHaveURL(/\/downloads$/);
 	});
 
-	test('неавторизованный пользователь при переходе в /admin перенаправляется на /auth', async ({
-		page
+	test('гость получает 404 на /admin, admin API и admin-gated сервисы', async ({
+		page,
+		request
 	}) => {
-		await page.goto('/admin');
-		await expect(page).toHaveURL(/\/auth/);
+		const adminPage = await page.goto('/admin');
+		expect(adminPage?.status()).toBe(404);
+		await expect(page).toHaveURL(/\/admin$/);
+
+		for (const path of [
+			'/api/admin/r2/files',
+			'/api/admin/r2/orphans',
+			'/api/presence',
+			'/api/metrics'
+		]) {
+			const response = await request.get(path);
+			expect(response.status(), path).toBe(404);
+		}
+		const worker = await request.post('/api/cron/worker', { data: {} });
+		expect(worker.status()).toBe(404);
 	});
 });

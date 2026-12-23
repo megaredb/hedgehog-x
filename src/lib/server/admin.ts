@@ -1,17 +1,15 @@
 import { error } from '@sveltejs/kit';
 
+const ADMIN_NOT_FOUND_MESSAGE = 'Не найдено';
+
 export function isAdminRole(role: string | null | undefined): boolean {
 	return role === 'admin' || role === 'author';
 }
 
 export function requireAdmin(locals: App.Locals) {
-	if (!locals.user) {
-		throw error(401, 'Требуется авторизация');
-	}
-	if (!isAdminRole(locals.user.role)) {
-		throw error(403, 'Доступ запрещён: требуются права администратора');
-	}
-	return locals.user;
+	const user = locals.user;
+	if (!user || !isAdminRole(user.role)) throw error(404, ADMIN_NOT_FOUND_MESSAGE);
+	return user;
 }
 
 /**

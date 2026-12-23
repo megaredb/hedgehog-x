@@ -108,7 +108,7 @@ describe('admin API guards (real route handlers)', () => {
 	const localsFor = (role: 'user' | 'admin' | 'author' | null) =>
 		({ user: role ? { id: 'contract-' + role, role } : null }) as never;
 
-	it('guests get 401 and regular users get 403 from admin-only handlers', async () => {
+	it('guests and regular users get 404 from admin-only handlers', async () => {
 		const { GET: listFiles } = await import('./admin/r2/files/+server');
 		const { GET: scanOrphans } = await import('./admin/r2/orphans/+server');
 
@@ -118,7 +118,7 @@ describe('admin API guards (real route handlers)', () => {
 					locals: localsFor(null),
 					url: new URL('https://example.test/api/admin/r2/files')
 				} as never))(),
-			(error: unknown) => (error as { status?: number }).status === 401
+			(error: unknown) => (error as { status?: number }).status === 404
 		);
 		await assert.rejects(
 			(async () =>
@@ -126,7 +126,7 @@ describe('admin API guards (real route handlers)', () => {
 					locals: localsFor('user'),
 					url: new URL('https://example.test/api/admin/r2/files')
 				} as never))(),
-			(error: unknown) => (error as { status?: number }).status === 403
+			(error: unknown) => (error as { status?: number }).status === 404
 		);
 		await assert.rejects(
 			(async () =>
@@ -134,7 +134,7 @@ describe('admin API guards (real route handlers)', () => {
 					locals: localsFor(null),
 					url: new URL('https://example.test/api/admin/r2/orphans')
 				} as never))(),
-			(error: unknown) => (error as { status?: number }).status === 401
+			(error: unknown) => (error as { status?: number }).status === 404
 		);
 		await assert.rejects(
 			(async () =>
@@ -142,8 +142,49 @@ describe('admin API guards (real route handlers)', () => {
 					locals: localsFor('user'),
 					url: new URL('https://example.test/api/admin/r2/orphans')
 				} as never))(),
-			(error: unknown) => (error as { status?: number }).status === 403
+			(error: unknown) => (error as { status?: number }).status === 404
 		);
+	});
+});
+
+describe('admin-gated maintenance APIs hide unauthorized requests', () => {
+	it('metrics returns 404 without admin session or valid token', async () => {
+		const previous = process.env.METRICS_TOKEN;
+		delete process.env.METRICS_TOKEN;
+		try {
+			const { GET } = await import('./metrics/+server');
+			const response = await (GET as unknown as Handler)({
+				locals: { user: null },
+				request: new Request('https://example.test/api/metrics', {
+					headers: { authorization: 'Bearer invalid-token' }
+				})
+			});
+			assert.equal(response.status, 404);
+			assert.equal(response.headers.get('cache-control'), 'private, no-store');
+		} finally {
+			if (previous === undefined) delete process.env.METRICS_TOKEN;
+			else process.env.METRICS_TOKEN = previous;
+		}
+	});
+
+	it('cron worker returns 404 without admin session or valid token', async () => {
+		const previous = process.env.CRON_SECRET;
+		delete process.env.CRON_SECRET;
+		try {
+			const { POST } = await import('./cron/worker/+server');
+			const response = await (POST as unknown as Handler)({
+				locals: { user: null },
+				request: new Request('https://example.test/api/cron/worker', {
+					method: 'POST',
+					headers: { authorization: 'Bearer invalid-token' }
+				})
+			});
+			assert.equal(response.status, 404);
+			assert.equal(response.headers.get('cache-control'), 'private, no-store');
+		} finally {
+			if (previous === undefined) delete process.env.CRON_SECRET;
+			else process.env.CRON_SECRET = previous;
+		}
 	});
 });
 

@@ -638,9 +638,7 @@ export const actions: Actions = {
 	},
 
 	grant: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -690,9 +688,7 @@ export const actions: Actions = {
 	},
 
 	adjustSubscription: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -764,9 +760,7 @@ export const actions: Actions = {
 	},
 
 	adjustDonations: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -798,9 +792,7 @@ export const actions: Actions = {
 	},
 
 	deleteDonation: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		const donationId = String(form.get('donationId') ?? '').trim();
@@ -831,9 +823,7 @@ export const actions: Actions = {
 	},
 
 	revoke: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });
@@ -858,9 +848,7 @@ export const actions: Actions = {
 	},
 
 	restore: async ({ request, locals }) => {
-		requireFullAdmin(locals);
-		const admin = locals.user;
-		if (!admin) return fail(401, { error: 'Требуется авторизация' });
+		const admin = requireFullAdmin(locals);
 		const form = await request.formData();
 		const userId = parseUserId(form.get('userId'));
 		if (!(await assertUserExists(userId))) return fail(404, { error: 'Пользователь не найден' });

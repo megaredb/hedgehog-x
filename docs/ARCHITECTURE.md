@@ -662,9 +662,12 @@ user/account/session → cookie → `locals` → `useSession` cache. `from`
   `/admin/subscriptions`, `/admin/notifications`, роли/автора, финансы, блокировки,
   рассылки и R2; `includeInStats=false`, его статистика исключается из
   админ-аналитики.
-- `/admin` layout: нет user → 303 `/auth?from=/admin`; не admin/author → 403
-  (кроме dev `/admin` для self-promote).
-- `requireAdmin` и `requireFullAdmin` — admin/author.
+- `/admin/**` и `/api/admin/**`: гость и обычный `user` получают 404 (без
+  redirect, 401 или 403); `admin`/`author` — доступ. `requireAdminLayout`
+  и hooks используют единый `isAdminSurface`.
+- Admin-gated `/api/presence` GET, `/api/metrics` и `/api/cron/worker` без
+  admin-сессии и без валидного Bearer-токена также отвечают 404.
+- `requireAdmin` и `requireFullAdmin` — только admin/author; иначе 404.
 
 ### 7.4. Аккаунты
 

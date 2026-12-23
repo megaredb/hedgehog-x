@@ -16,7 +16,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const authorized =
 		isAdminRole(locals.user?.role) ||
 		(Boolean(secret) && matchesBearerToken(request.headers.get('authorization'), secret ?? ''));
-	if (!authorized) return json({ error: 'Forbidden' }, { status: 403, headers: NO_STORE_HEADERS });
+	if (!authorized) return json({ error: 'Не найдено' }, { status: 404, headers: NO_STORE_HEADERS });
 	const result = await runBackgroundWorkerTick();
 	return json({ ok: true, ...result }, { headers: NO_STORE_HEADERS });
 };

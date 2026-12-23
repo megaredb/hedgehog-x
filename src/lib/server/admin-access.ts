@@ -1,4 +1,4 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { isAdminRole } from '$lib/server/admin';
 
 export interface AdminCapabilities {
@@ -6,24 +6,25 @@ export interface AdminCapabilities {
 	fullAdmin: boolean;
 }
 
-/**
- * Single guard for the whole /admin subtree (used by +layout.server.ts).
- * Guests return to the exact admin URL they requested; non-admins get 403.
- */
-export function adminAuthPath(url: URL): string {
-	return `/auth?from=${encodeURIComponent(url.pathname + url.search)}`;
+/** Admin pages and admin-only APIs are hidden from guests and regular users. */
+export function isAdminSurface(pathname: string): boolean {
+	return (
+		pathname === '/admin' ||
+		pathname.startsWith('/admin/') ||
+		pathname === '/api/admin' ||
+		pathname.startsWith('/api/admin/')
+	);
 }
 
-export function requireAdminLayout(
-	locals: App.Locals,
-	url: URL
-): { user: NonNullable<App.Locals['user']>; capabilities: AdminCapabilities } {
-	if (!locals.user) {
-		throw redirect(303, adminAuthPath(url));
-	}
-	const admin = isAdminRole(locals.user.role);
-	if (!admin) {
-		throw error(403, 'Доступ только для администраторов');
-	}
+/**
+ * Single guard for the whole /admin subtree (used by +layout.server.ts).
+ * Guests and non-admins receive 404 so the admin surface is not disclosed.
+ */
+export function requireAdminLayout(locals: App.Locals): {
+	user: NonNullable<App.Locals['user']>;
+	capabilities: AdminCapabilities;
+} {
+	const admin = isAdminRole(locals.user?.role);
+	if (!locals.user || !admin) throw error(404, 'Не найдено');
 	return { user: locals.user, capabilities: { admin, fullAdmin: admin } };
 }

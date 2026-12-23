@@ -78,7 +78,9 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 19. **Защищённые страницы.** `/history`, `/admin`,
     `/broadcasts/new` — серверный guard; `/profile` — клиентский.
     `/subscription`, `/settings` и `/downloads` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
-    пробрасывает auth-redirect, а не отдаёт offline-shell.
+    пробрасывает auth-redirect, а не отдаёт offline-shell. Админ-страницы
+    `/admin/**` и `/api/admin/**` для гостя и обычного пользователя отвечают
+    404 (не 401/403/redirect); admin-gated сервисы без admin-сессии/токена — тоже 404.
 20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
     криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
     Привязка кошелька — только после ton_proof (nonce, domain, timestamp, подпись; ключ из TonCenter).

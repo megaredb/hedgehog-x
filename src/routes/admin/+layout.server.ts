@@ -3,9 +3,9 @@ import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
 import { requireAdminLayout } from '$lib/server/admin-access';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals, url }) => {
-	// The only admin guard: guests go back to auth with this URL, others get 403.
-	const { user, capabilities } = requireAdminLayout(locals, url);
+export const load: LayoutServerLoad = async ({ locals }) => {
+	// The only admin guard: guests and non-admins get the same 404 as a missing page.
+	const { user, capabilities } = requireAdminLayout(locals);
 
 	const pendingMomentsCount = await getPendingMomentSubmissionsCount().catch(() => 0);
 
