@@ -1,78 +1,26 @@
 import strings from '$lib/constants/strings';
-import type { BroadcastChatGif, BroadcastChatSticker } from './chat-assets';
+import type { ChatMessage, ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/chat/types';
+import { validateChatBodyForHosts, type ChatValidationResult } from '$lib/chat/domain';
 
-export const MAX_CHAT_LENGTH = 500;
-export const CHAT_RATE_LIMIT = 5;
-export const CHAT_RATE_WINDOW_MS = 10_000;
-export const CHAT_SLOW_MODE_OPTIONS = [0, 5, 15, 30, 60] as const;
-export type ChatSlowModeSeconds = (typeof CHAT_SLOW_MODE_OPTIONS)[number];
-export const MUTE_DURATIONS_MINUTES = [5, 15] as const;
-export type MuteDurationMinutes = (typeof MUTE_DURATIONS_MINUTES)[number] | null;
+export {
+	MAX_CHAT_LENGTH,
+	CHAT_RATE_LIMIT,
+	CHAT_RATE_WINDOW_MS,
+	CHAT_SLOW_MODE_OPTIONS,
+	MUTE_DURATIONS_MINUTES,
+	normalizeSlowModeSeconds,
+	isMuteActive,
+	isProtectedFromMute,
+	slowModeRemainingSeconds,
+	type ChatSlowModeSeconds,
+	type ChatValidationError,
+	type ChatValidationResult,
+	type MuteDurationMinutes
+} from '$lib/chat/domain';
 
-export interface BroadcastPinnedMessage {
-	id: string;
-	userId: string | null;
-	name: string;
-	body: string;
-	createdAt: string;
-}
-
-export interface BroadcastChatMuteEntry {
-	userId: string;
-	name: string;
-	image: string | null;
-	expiresAt: string | null;
-	createdAt: string;
-}
-
-export interface MyBroadcastMute {
-	expiresAt: string | null;
-	untilEnd: boolean;
-}
-
-export function normalizeSlowModeSeconds(value: unknown): ChatSlowModeSeconds {
-	const num = Number(value);
-	return (CHAT_SLOW_MODE_OPTIONS as readonly number[]).includes(num)
-		? (num as ChatSlowModeSeconds)
-		: 0;
-}
-
-export function isMuteActive(
-	mute: { expiresAt: Date | null; createdAt?: Date | null },
-	endedAt: Date | null,
-	now = new Date()
-): boolean {
-	if (mute.expiresAt !== null) {
-		return mute.expiresAt.getTime() > now.getTime();
-	}
-	// Null expiresAt means "until the broadcast ends"; if issued after end, keep until unmuted.
-	if (!endedAt) return true;
-	if (mute.createdAt && mute.createdAt.getTime() < endedAt.getTime()) {
-		return now.getTime() < endedAt.getTime();
-	}
-	return true;
-}
-
-export function isProtectedFromMute(
-	targetUserId: string,
-	targetRole: string | null | undefined,
-	hostUserId: string | null
-): boolean {
-	if (hostUserId && targetUserId === hostUserId) return true;
-	return targetRole === 'admin' || targetRole === 'author';
-}
-
-export function slowModeRemainingSeconds(
-	lastSentAt: Date | null,
-	slowModeSeconds: number,
-	now = new Date()
-): number {
-	if (!lastSentAt || slowModeSeconds <= 0) return 0;
-	const elapsedMs = Math.max(0, now.getTime() - lastSentAt.getTime());
-	const requiredMs = slowModeSeconds * 1000;
-	if (elapsedMs >= requiredMs) return 0;
-	return Math.ceil((requiredMs - elapsedMs) / 1000);
-}
+export type BroadcastPinnedMessage = ChatPinnedMessage;
+export type BroadcastChatMuteEntry = ChatMuteEntry;
+export type MyBroadcastMute = MyChatMute;
 export const ALLOWED_CHAT_LINK_HOSTS = [
 	't.me',
 	'telegram.me',
@@ -122,30 +70,11 @@ export interface BroadcastTimelineSegment {
 }
 
 /** Shared shape for server, client cache and the broadcast page. */
-export interface BroadcastChatMessage<TDate = Date | string> {
-	id: string;
-	userId: string | null;
-	name: string;
-	role?: string;
-	avatar: string | null;
-	body: string;
-	createdAt: TDate;
+export interface BroadcastChatMessage<TDate = Date | string> extends ChatMessage<TDate> {
 	offsetSeconds: number;
 	subscription: ChatSubscriptionStatus;
-	replyToId?: string | null;
-	replyToName?: string | null;
-	replyToBody?: string | null;
-	linkUrl?: string | null;
-	linkTitle?: string | null;
-	linkDescription?: string | null;
-	linkImage?: string | null;
 	taggedIllustrationIds?: string[];
 	taggedMomentKeys?: string[];
-	editedAt?: TDate | null;
-	sticker?: BroadcastChatSticker | null;
-	gif?: BroadcastChatGif | null;
-	reactions?: Record<string, number>;
-	myReaction?: string | null;
 }
 
 export interface BroadcastState {
@@ -688,42 +617,12 @@ export function allowedChatHosts(currentHost?: string): Set<string> {
 	return hosts;
 }
 
-export type ChatValidationError = 'empty' | 'too_long' | 'invalid_link';
-
-export interface ChatValidationResult {
-	text: string;
-	error: ChatValidationError | null;
-}
-
 /** Validates text and exposes a machine-readable reason for the UI. */
 export function validateChatBodyDetailed(
 	body: unknown,
 	currentHost?: string
 ): ChatValidationResult {
-	if (typeof body !== 'string') return { text: '', error: 'empty' };
-	const text = [...body]
-		.filter((char) => {
-			const code = char.charCodeAt(0);
-			return code === 9 || code === 10 || code === 13 || code >= 32;
-		})
-		.join('')
-		.trim();
-	if (!text) return { text: '', error: 'empty' };
-	if (text.length > MAX_CHAT_LENGTH) return { text, error: 'too_long' };
-	const hosts = allowedChatHosts(currentHost);
-	const links = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
-	for (const raw of links) {
-		try {
-			const url = new URL(raw);
-			const host = url.hostname.toLowerCase();
-			if (![...hosts].some((allowed) => host === allowed || host.endsWith('.' + allowed))) {
-				return { text, error: 'invalid_link' };
-			}
-		} catch {
-			return { text, error: 'invalid_link' };
-		}
-	}
-	return { text, error: null };
+	return validateChatBodyForHosts(body, allowedChatHosts(currentHost));
 }
 
 /** Validates text and permits links only to site/social hosts. */

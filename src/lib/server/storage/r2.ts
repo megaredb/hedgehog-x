@@ -385,6 +385,45 @@ export async function uploadImage(
 	};
 }
 
+/** Upload a Telegram static sticker WebP byte-for-byte, without re-encoding it. */
+export async function uploadStickerWebp(
+	buffer: Buffer,
+	options: {
+		folder?: string;
+		filenamePrefix?: string;
+		maxBytes?: number;
+		width?: number | null;
+		height?: number | null;
+	} = {}
+): Promise<UploadImageResult> {
+	if (buffer.length === 0 || buffer.length > (options.maxBytes ?? MAX_IMAGE_BYTES)) {
+		throw new StorageValidationError('Image must be between 1 byte and 15 MB');
+	}
+	if (
+		buffer.length < 12 ||
+		buffer.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+		buffer.subarray(8, 12).toString('ascii') !== 'WEBP'
+	) {
+		throw new StorageValidationError('Unsupported image format (WebP expected)');
+	}
+	const folder = options.folder ?? 'images';
+	const prefix = options.filenamePrefix ? `${options.filenamePrefix}-` : '';
+	const key = `${folder}/${prefix}${randomUUID()}.webp`;
+	const contentHash = computeContentHash(buffer);
+	const url = await putBuffer(key, buffer, 'image/webp', 'image');
+	return {
+		url,
+		key,
+		blurhash: '',
+		themeColor: '101828',
+		width: options.width ?? 0,
+		height: options.height ?? 0,
+		sizeBytes: buffer.length,
+		mimeType: 'image/webp',
+		contentHash
+	};
+}
+
 /**
  * Uploads an audio buffer to Cloudflare R2 (or fallback local directory).
  */

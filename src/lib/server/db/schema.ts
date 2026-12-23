@@ -613,16 +613,28 @@ export const broadcastReactionEmojis = pgTable('broadcast_reaction_emojis', {
 	createdAt: timestamp('created_at').defaultNow().notNull()
 });
 
-export const broadcastStickerPacks = pgTable('broadcast_sticker_packs', {
-	id: varchar('id', { length: 36 })
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	title: varchar('title', { length: 120 }).notNull(),
-	coverStickerId: varchar('cover_sticker_id', { length: 36 }),
-	isActive: boolean('is_active').notNull().default(true),
-	sortOrder: integer('sort_order').notNull().default(0),
-	createdAt: timestamp('created_at').defaultNow().notNull()
-});
+export const broadcastStickerPacks = pgTable(
+	'broadcast_sticker_packs',
+	{
+		id: varchar('id', { length: 36 })
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		title: varchar('title', { length: 120 }).notNull(),
+		coverStickerId: varchar('cover_sticker_id', { length: 36 }),
+		isActive: boolean('is_active').notNull().default(true),
+		sortOrder: integer('sort_order').notNull().default(0),
+		source: varchar('source', { length: 16 }).notNull().default('manual'),
+		telegramSetName: varchar('telegram_set_name', { length: 64 }),
+		telegramStickerType: varchar('telegram_sticker_type', { length: 16 }),
+		importState: varchar('import_state', { length: 16 }).notNull().default('ready'),
+		importTotal: integer('import_total').notNull().default(0),
+		importDone: integer('import_done').notNull().default(0),
+		importError: text('import_error'),
+		lastSyncedAt: timestamp('last_synced_at'),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [uniqueIndex('broadcast_sticker_packs_telegram_set_idx').on(t.telegramSetName)]
+);
 
 export const broadcastStickers = pgTable(
 	'broadcast_stickers',
@@ -638,9 +650,18 @@ export const broadcastStickers = pgTable(
 		emoji: varchar('emoji', { length: 32 }),
 		isActive: boolean('is_active').notNull().default(true),
 		sortOrder: integer('sort_order').notNull().default(0),
+		telegramFileId: text('telegram_file_id'),
+		telegramFileUniqueId: varchar('telegram_file_unique_id', { length: 128 }),
+		width: integer('width'),
+		height: integer('height'),
+		fileSize: integer('file_size'),
+		sourceRemovedAt: timestamp('source_removed_at'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
-	(t) => [index('broadcast_stickers_pack_idx').on(t.packId, t.sortOrder)]
+	(t) => [
+		index('broadcast_stickers_pack_idx').on(t.packId, t.sortOrder),
+		uniqueIndex('broadcast_stickers_telegram_unique_idx').on(t.packId, t.telegramFileUniqueId)
+	]
 );
 
 export const broadcastGifPacks = pgTable('broadcast_gif_packs', {
@@ -1201,6 +1222,8 @@ export const telegramDeliveries = pgTable(
 		nextAttemptAt: timestamp('next_attempt_at').notNull().defaultNow(),
 		lastError: text('last_error'),
 		sentAt: timestamp('sent_at'),
+		/** Telegram message_id returned by sendMessage/sendPhoto; null for legacy or unsent rows. */
+		telegramMessageId: bigint('telegram_message_id', { mode: 'number' }),
 		createdAt: timestamp('created_at').notNull().defaultNow()
 	},
 	(t) => [

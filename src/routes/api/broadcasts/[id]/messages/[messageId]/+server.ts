@@ -10,6 +10,7 @@ import {
 	loadBroadcastState,
 	validateChatBodyDetailed
 } from '$lib/server/broadcasts';
+import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 import type { RequestHandler } from './$types';
 
 export const DELETE: RequestHandler = async ({ params, locals }) => {
@@ -17,6 +18,7 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	if (!currentUser) throw error(401, 'Требуется вход');
 	const state = await loadBroadcastState(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastChatWritable(state);
 	const messageId = params.messageId ?? '';
 	const canManage = canManageBroadcast(currentUser, state);
 	if (!canManage) {
@@ -49,6 +51,7 @@ export const PATCH: RequestHandler = async ({ params, locals, request, url }) =>
 	if (!(await hasBroadcastAccess(currentUser))) throw error(403, 'Нужна подписка');
 	const state = await loadBroadcastState(params.id ?? '');
 	if (!state) throw error(404, 'Трансляция не найдена');
+	assertBroadcastChatWritable(state);
 	if (state.endedAt)
 		throw error(409, 'Сообщение можно редактировать только до завершения трансляции');
 	const payload = await request.json().catch(() => null);

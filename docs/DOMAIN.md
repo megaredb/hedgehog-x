@@ -200,8 +200,13 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   обновляет state и включает аудио автоматически (autoplay может быть
   заблокирован браузером).
 - **Чат:** live/replay с `chat_enabled`; для scheduled — за 1 час до старта;
-  500 символов, 5 сообщений/10 с,
-  ссылки только Telegram/Boosty/Discord/сайт; reply, теги иллюстраций, реакции
+  500 символов, 5 сообщений/10 с.
+  В `published` replay чат read-only для всех ролей (включая admin/author и host):
+  `pin/unpin`, `mute/unmute`, `purgeUser`, `delete`, host `chat/slowMode` и
+  `POST/PATCH` сообщений запрещены на API (409) и скрыты в UI (`canModerateChat=false`,
+  открытые меню/selection сбрасываются); pinned-сообщение остаётся read-only,
+  удалённые не восстанавливаются. Live-модерация сохраняется.
+  Ссылки только Telegram/Boosty/Discord/сайт; reply, теги иллюстраций, реакции
   из админского `broadcast_reaction_emojis` (первые 7 — быстрый ряд, остальные —
   раскрываемый пикер), нельзя реагировать на своё; страница 30. У сообщения
   показывается локальное `createdAt` (время отправки); ПКМ/меню (и три точки на
@@ -240,6 +245,19 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   в модалке GIF/видео и TGS-стикеры показываются анимированными превью с типом. Импортированы Telegram-наборы
   Albedo (Overlord), Homer Simpson, Rick and Morty. В карточке сообщения GIF —
   видео, подпись набора у стикера не показывается.
+- **Импорт Telegram-наборов:** в `/admin/broadcasts/assets` → «Стикеры» можно вставить
+  `https://t.me/addstickers/<name>`, увидеть превью и импортировать/обновить набор.
+  Сервер вызывает `getStickerSet` → `getFile` → скачивает файлы в R2 (`broadcasts/`),
+  проверяет формат и лимиты (`regular`, ≤120; WebP ≤512 КБ, TGS ≤64 КБ, WebM ≤256 КБ)
+  и создаёт/обновляет `broadcast_sticker_packs`/`broadcast_stickers`; `mask`/`custom_emoji`
+  отклоняются. Импорт идёт in-process worker'ом с прогрессом в
+  `import_state/import_total/import_done/import_error`; хранятся `source`,
+  `telegram_set_name`, `telegram_sticker_type`, `last_synced_at`, `telegram_file_id`,
+  `telegram_file_unique_id`, `width/height/file_size`. Повторный импорт — sync: новые
+  стикеры добавляются, исчезнувшие получают `source_removed_at` (не удаляются; старые
+  сообщения продолжают рендериться), локальные `is_active`/обложка/название/emoji
+  сохраняются. Ручные наборы остаются `source='manual'`. `sendSticker` и отправка
+  стикеров в Telegram из чата не выполняются; `file_id` остаётся серверным.
 - **Иллюстрации:** по `timestamp_seconds` из `chapter_moments` (с учётом `version_id`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - **Presence:** heartbeat 10 с, активное окно 30 с; views уникальны по
@@ -297,7 +315,9 @@ telegram.active || discord.active)`.
     «Платежи» (`payment`) и «Системное» (`system`); важные отправляются вручную
     из `/admin/notifications` (шаблоны примеров там же). `/notifications` —
     вкладки со счётчиками только непрочитанных, select «Новое/Прочитанные», пагинация, чекбоксы,
-    массовые read/delete, меню «Прочитать все / К настройкам» →
+    массовые read/delete; «Прочитать выбранные» работает только с выбранными id и
+    недоступна без выбора, «Прочитать все» — явный `all` в меню; `/api/notifications/read`
+    принимает строго `{ids}` или `{all:true}` (пустой запрос → 400), «К настройкам» →
     `/settings?section=notifications`; bell badge в навигации. Категории можно
     выключить в настройках: `chapter_notifications` (новые главы),
     `proposal_notifications` (мои предложения), раздельные
@@ -317,6 +337,10 @@ telegram.active || discord.active)`.
     фоновым polling без перезагрузки. Устройство для счётчика — стабильный
     `deviceKey` браузера; новая push-подписка того же browser-а заменяет старые,
     а не увеличивает число устройств. Отдельной фоновой синхронизации нет.
+    Удаление рассылки в админке удаляет уведомления, отменяет ещё не отправленные
+    Telegram-доставки и best-effort удаляет уже отправленные сообщения по
+    `telegram_deliveries.telegram_message_id` (0077; старые сообщения и 4xx кроме 429
+    пропускаются, ошибка Telegram не откатывает удаление уведомлений).
 12. **Точная перемотка.** На обычной seek-шкале вертикальный drag вверх >14 px
     включает zoom (до ×16); горизонтальный drag делится на zoom и показывает
     время, название момента и масштаб; обычный drag и мобильный drawer

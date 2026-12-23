@@ -6,6 +6,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import BroadcastStickerMedia from '$lib/components/broadcasts/BroadcastStickerMedia.svelte';
 	import R2FilePicker from '$lib/components/admin/content/R2FilePicker.svelte';
+	import TelegramStickerImportDialog from '$lib/components/admin/broadcasts/TelegramStickerImportDialog.svelte';
 	import type { MediaLibraryFile } from '$lib/server/storage/r2';
 	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/broadcasts/chat-assets';
 	import { Clapperboard, Plus, Star, Sticker, Trash2, UploadCloud } from '@lucide/svelte';
@@ -40,6 +41,8 @@
 	let gifTitle = $state('');
 	let stickerPickerOpen = $state(false);
 	let gifPickerOpen = $state(false);
+	let telegramImportOpen = $state(false);
+	let telegramImportUrl = $state('');
 	let fileDragActive = $state(false);
 	let fileDragDepth = 0;
 
@@ -59,6 +62,13 @@
 	});
 	$effect(() => {
 		if (activeGifPack) gifTitle = activeGifPack.title;
+	});
+	$effect(() => {
+		if (!data.assets.stickerPacks.some((pack) => pack.importState === 'importing')) return;
+		const timer = setInterval(() => {
+			void invalidateAll();
+		}, 1000);
+		return () => clearInterval(timer);
 	});
 
 	function stickerCover(pack: BroadcastStickerPack) {
@@ -106,6 +116,45 @@
 		const form = event.currentTarget as HTMLFormElement;
 		const ok = await postData(new FormData(form));
 		if (ok && reset) form.reset();
+	}
+
+	function openTelegramImport(url = '') {
+		telegramImportUrl = url;
+		telegramImportOpen = true;
+	}
+
+	function telegramPackUrl(pack: BroadcastStickerPack): string {
+		return pack.telegramSetName ? `https://t.me/addstickers/${pack.telegramSetName}` : '';
+	}
+
+	async function handleTelegramImportStarted(packId: string, title: string) {
+		selectedStickerPackId = packId;
+		errorMessage = '';
+		okMessage = `Импорт набора «${title}» запущен`;
+		await invalidateAll();
+	}
+
+	async function resumeTelegramImport(packId: string) {
+		busy = true;
+		errorMessage = '';
+		okMessage = '';
+		try {
+			const body = new FormData();
+			body.set('action', 'resumeTelegramStickerPack');
+			body.set('id', packId);
+			const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
+			const payload = await res.json().catch(() => null);
+			if (!res.ok) {
+				errorMessage = payload?.message ?? 'Не удалось продолжить импорт';
+				return;
+			}
+			okMessage = payload?.queued === false ? 'Импорт уже выполняется' : 'Импорт продолжается';
+			await invalidateAll();
+		} catch {
+			errorMessage = 'Не удалось продолжить импорт';
+		} finally {
+			busy = false;
+		}
 	}
 
 	function isFileDragEvent(event: DragEvent): boolean {
@@ -548,6 +597,13 @@
 									<span class="block text-[10px] text-muted-foreground">
 										{pack.stickers.length} шт. · {pack.isActive ? 'доступен' : 'скрыт'}
 									</span>
+									{#if pack.source === 'telegram'}
+										<span class="block truncate text-[10px] text-muted-foreground">
+											Telegram{#if pack.importState === 'importing'}
+												· {pack.importDone}/{pack.importTotal}{:else if pack.importState === 'failed'}
+												· ошибка{/if}
+										</span>
+									{/if}
 								</span>
 							</button>
 						{:else}
@@ -571,6 +627,16 @@
 							</Button>
 						</div>
 					</form>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="w-full"
+						disabled={busy}
+						onclick={() => openTelegramImport()}
+					>
+						Импортировать из Telegram
+					</Button>
 				</CardContent>
 			</Card>
 
@@ -602,7 +668,15 @@
 									{:else}<Sticker class="h-6 w-6 text-muted-foreground" />{/if}
 								</div>
 								<div class="min-w-0 flex-1">
-									<CardTitle class="text-base">{pack.title}</CardTitle>
+									<div class="flex flex-wrap items-center gap-2">
+										<CardTitle class="text-base">{pack.title}</CardTitle>
+										{#if pack.source === 'telegram'}
+											<span
+												class="rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+												>Telegram</span
+											>
+										{/if}
+									</div>
 									<p class="text-xs text-muted-foreground">
 										{pack.stickers.length} стикеров · {pack.isActive
 											? 'доступен пользователям'
@@ -610,6 +684,62 @@
 									</p>
 								</div>
 							</div>
+							{#if pack.source === 'telegram'}
+								<div class="space-y-2 rounded-lg border border-border/50 bg-muted/20 p-2.5">
+									{#if pack.importState === 'importing'}
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<p class="text-xs" role="status">
+												Импорт из Telegram: {pack.importDone} из {pack.importTotal}
+											</p>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												onclick={() => void resumeTelegramImport(pack.id)}
+												disabled={busy}>Продолжить</Button
+											>
+										</div>
+										<div class="h-1.5 overflow-hidden rounded-full bg-muted">
+											<div
+												class="h-full rounded-full bg-primary transition-[width]"
+												style={`width: ${Math.min(100, Math.round((pack.importDone / Math.max(1, pack.importTotal)) * 100))}%`}
+											></div>
+										</div>
+									{:else if pack.importState === 'failed'}
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<p class="min-w-0 flex-1 text-xs text-destructive" role="alert">
+												{pack.importError ?? 'Не удалось импортировать набор из Telegram.'}
+											</p>
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												onclick={() => void resumeTelegramImport(pack.id)}
+												disabled={busy}>Повторить импорт</Button
+											>
+										</div>
+									{:else if pack.telegramSetName}
+										<div class="flex flex-wrap items-center justify-between gap-2">
+											<!-- eslint-disable svelte/no-navigation-without-resolve -- external Telegram link -->
+											<a
+												class="text-xs text-primary hover:underline"
+												href={telegramPackUrl(pack)}
+												target="_blank"
+												rel="noreferrer">Открыть в Telegram</a
+											>
+											<!-- eslint-enable svelte/no-navigation-without-resolve -->
+											<Button
+												type="button"
+												size="sm"
+												variant="outline"
+												disabled={busy}
+												onclick={() => openTelegramImport(telegramPackUrl(pack))}
+												>Обновить из Telegram</Button
+											>
+										</div>
+									{/if}
+								</div>
+							{/if}
 							<form
 								class="flex flex-wrap items-end gap-2"
 								onsubmit={(event) => handleForm(event, false)}
@@ -632,14 +762,17 @@
 									size="sm"
 									variant="outline"
 									onclick={() => void toggleStickerPack(pack)}
-									disabled={busy}>{pack.isActive ? 'Скрыть набор' : 'Показать набор'}</Button
+									disabled={busy ||
+										pack.importState === 'importing' ||
+										(!pack.isActive && pack.importState !== 'ready')}
+									>{pack.isActive ? 'Скрыть набор' : 'Показать набор'}</Button
 								>
 								<Button
 									type="button"
 									size="sm"
 									variant="destructive"
 									onclick={() => askDelete('stickerPack', pack.id, pack.title)}
-									disabled={busy}>Удалить набор</Button
+									disabled={busy || pack.importState === 'importing'}>Удалить набор</Button
 								>
 							</form>
 						</CardHeader>
@@ -671,7 +804,8 @@
 								<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
 									{#each pack.stickers as sticker (sticker.id)}
 										<div
-											class="flex flex-col rounded-xl border border-border/50 bg-muted/20 p-2 {sticker.isActive
+											class="flex flex-col rounded-xl border border-border/50 bg-muted/20 p-2 {sticker.isActive &&
+											!sticker.sourceRemovedAt
 												? ''
 												: 'opacity-55'}"
 										>
@@ -691,6 +825,11 @@
 												<span>{sticker.mediaType}</span>
 												<span>{sticker.emoji ?? ''}</span>
 											</div>
+											{#if sticker.sourceRemovedAt}
+												<p class="mt-1 text-[10px] text-destructive">
+													Стикера больше нет в Telegram
+												</p>
+											{/if}
 											<div class="mt-1.5 grid grid-cols-2 gap-1">
 												<button
 													type="button"
@@ -699,7 +838,9 @@
 														? 'border-primary bg-primary/15 text-primary'
 														: 'border-border/60 hover:bg-muted'}"
 													onclick={() => void setStickerCover(pack.id, sticker.id)}
-													disabled={busy || pack.coverStickerId === sticker.id}
+													disabled={busy ||
+														pack.coverStickerId === sticker.id ||
+														Boolean(sticker.sourceRemovedAt)}
 													aria-label={pack.coverStickerId === sticker.id
 														? 'Иконка набора'
 														: 'Сделать иконкой набора'}
@@ -711,9 +852,17 @@
 													type="button"
 													class="h-6 rounded-md border border-border/60 px-1 text-[10px] hover:bg-muted disabled:opacity-40"
 													onclick={() => void toggleSticker(sticker.id, !sticker.isActive)}
-													disabled={busy}
-													aria-label={sticker.isActive ? 'Скрыть стикер' : 'Показать стикер'}
-													>{sticker.isActive ? 'Скрыть' : 'Показать'}</button
+													disabled={busy || Boolean(sticker.sourceRemovedAt)}
+													aria-label={sticker.sourceRemovedAt
+														? 'Стикер отсутствует в Telegram'
+														: sticker.isActive
+															? 'Скрыть стикер'
+															: 'Показать стикер'}
+													>{sticker.sourceRemovedAt
+														? 'Нет в TG'
+														: sticker.isActive
+															? 'Скрыть'
+															: 'Показать'}</button
 												>
 												<button
 													type="button"
@@ -995,5 +1144,10 @@
 		title="GIF из R2"
 		onSelect={(file) => void attachGifFiles([file])}
 		onSelectMany={(files) => void attachGifFiles(files)}
+	/>
+	<TelegramStickerImportDialog
+		bind:open={telegramImportOpen}
+		initialUrl={telegramImportUrl}
+		onStarted={handleTelegramImportStarted}
 	/>
 </div>

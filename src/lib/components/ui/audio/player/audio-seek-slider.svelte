@@ -256,15 +256,12 @@
 		)}
 	>
 		<div
-			class="absolute left-0 h-full w-full origin-left rounded-full bg-muted-foreground/40 transition-transform duration-200"
+			class="absolute left-0 h-full w-full origin-left rounded-full bg-muted-foreground/40"
 			style="transform: scaleX({Math.max(0, Math.min(100, bufferValue)) / 100})"
 		></div>
 
 		<div
-			class={cn(
-				'absolute left-0 h-full w-full origin-left rounded-full bg-primary',
-				!isDragging && 'transition-transform duration-200'
-			)}
+			class="absolute left-0 h-full w-full origin-left rounded-full bg-primary"
 			style="transform: scaleX({Math.max(0, Math.min(100, value)) / 100})"
 		></div>
 

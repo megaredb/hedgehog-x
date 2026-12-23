@@ -7,7 +7,7 @@
 	import { themeState, setTheme } from '$lib/theme.svelte';
 	import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { browser } from '$app/environment';
-	import { onMount, untrack, type Component } from 'svelte';
+	import { onMount, onDestroy, untrack, type Component } from 'svelte';
 	import { pwaInfo } from 'virtual:pwa-info';
 	import { AudioProvider } from '$lib/components/ui/audio/provider';
 	import { Tooltip } from 'bits-ui';
@@ -95,6 +95,11 @@
 			reloadNow();
 		}
 	}
+	function dismissUpdate(): void {
+		updateReady = false;
+		dismissedWaitingWorker = swRegistration?.waiting ?? null;
+	}
+
 	const defaultOg = $derived(
 		!page.url.pathname.startsWith('/admin') &&
 			!page.url.pathname.startsWith('/books/') &&
@@ -755,6 +760,53 @@
 
 	let swRegistered = false;
 	let swControllerListenerAttached = false;
+	let swUpdateCleanup: (() => void) | null = null;
+	let swRegistration: ServiceWorkerRegistration | null = null;
+	let dismissedWaitingWorker: ServiceWorker | null = null;
+	let lastSwUpdateCheck = 0;
+
+	function startServiceWorkerUpdateChecks(
+		registration: ServiceWorkerRegistration,
+		offerIfWaiting: () => void
+	): void {
+		if (swUpdateCleanup) return;
+		let checking = false;
+		const checkForUpdate = async (minInterval = 0) => {
+			if (checking || !navigator.onLine || forceOffline.enabled) return;
+			if (document.visibilityState !== 'visible') return;
+			if (!navigator.serviceWorker.controller) return;
+			if (minInterval && Date.now() - lastSwUpdateCheck < minInterval) return;
+			lastSwUpdateCheck = Date.now();
+			checking = true;
+			try {
+				await registration.update();
+				offerIfWaiting();
+			} catch {
+				// Offline/network failure: the next visibility/interval check retries.
+			} finally {
+				checking = false;
+			}
+		};
+		const onVisibility = () => {
+			if (document.visibilityState === 'visible') void checkForUpdate(60_000);
+		};
+		const onFocus = () => void checkForUpdate(60_000);
+		const onPageShow = () => void checkForUpdate(60_000);
+		const initialTimer = window.setTimeout(() => void checkForUpdate(), 5_000);
+		const intervalTimer = window.setInterval(() => void checkForUpdate(), 300_000);
+		document.addEventListener('visibilitychange', onVisibility);
+		window.addEventListener('focus', onFocus);
+		window.addEventListener('online', onFocus);
+		window.addEventListener('pageshow', onPageShow);
+		swUpdateCleanup = () => {
+			clearTimeout(initialTimer);
+			clearInterval(intervalTimer);
+			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener('focus', onFocus);
+			window.removeEventListener('online', onFocus);
+			window.removeEventListener('pageshow', onPageShow);
+		};
+	}
 
 	async function registerServiceWorker(): Promise<void> {
 		if (!browser || !pwaInfo || !('serviceWorker' in navigator)) return;
@@ -773,8 +825,14 @@
 		if (swRegistered || !navigator.onLine || forceOffline.enabled) return;
 		swRegistered = true;
 		try {
-			const swUrl = `/service-worker.js?v=${encodeURIComponent(__APP_BUILD_ID__)}`;
-			const registration = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+			// Reuse the existing registration (which may still point at the old build
+			// query) instead of re-registering a new URL: a divergent scriptURL would
+			// install another worker after every update and show the banner again.
+			let registration = await navigator.serviceWorker.getRegistration();
+			if (!registration) {
+				registration = await navigator.serviceWorker.register('/service-worker.js', { scope: '/' });
+			}
+			swRegistration = registration;
 			log.debug('Service Worker registered successfully:', registration);
 			// Calling registration.update() while the first install is still
 			// activating can make Chromium discard the registration. Browser
@@ -784,15 +842,23 @@
 			// A new worker waits instead of taking over a live page. Offer the
 			// update only when this is an update (a controller already exists).
 			const offerIfWaiting = () => {
-				if (registration.waiting && navigator.serviceWorker.controller) updateReady = true;
+				const waiting = registration.waiting;
+				if (waiting && waiting !== dismissedWaitingWorker && navigator.serviceWorker.controller) {
+					updateReady = true;
+				}
 			};
 			offerIfWaiting();
-			registration.addEventListener('updatefound', () => {
-				const worker = registration.installing;
+			const watchInstalling = (worker: ServiceWorker | null) => {
 				worker?.addEventListener('statechange', () => {
 					if (worker.state === 'installed') offerIfWaiting();
 				});
-			});
+			};
+			watchInstalling(registration.installing);
+			registration.addEventListener('updatefound', () => watchInstalling(registration.installing));
+			// Installed PWAs otherwise wait for a navigation before browsing for
+			// an update. Poll lightly and recheck on return from background so the
+			// «Доступна новая версия» banner appears without a manual reload.
+			startServiceWorkerUpdateChecks(registration, offerIfWaiting);
 		} catch (error) {
 			swRegistered = false;
 			if (!navigator.onLine || forceOffline.enabled) {
@@ -813,6 +879,11 @@
 	onMount(async () => {
 		await runLegacyBrowserCleanup().catch(() => {});
 		await registerServiceWorker();
+	});
+
+	onDestroy(() => {
+		swUpdateCleanup?.();
+		swUpdateCleanup = null;
 	});
 </script>
 
@@ -979,7 +1050,7 @@
 								type="button"
 								class="text-muted-foreground hover:text-foreground"
 								aria-label={strings.layout.remindLaterAria}
-								onclick={() => (updateReady = false)}>×</button
+								onclick={dismissUpdate}>×</button
 							>
 						{/if}
 					</div>

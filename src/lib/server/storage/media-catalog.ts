@@ -3,7 +3,11 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/auth.schema';
 import {
 	books,
+	broadcastGifPacks,
+	broadcastGifs,
 	broadcasts,
+	broadcastStickerPacks,
+	broadcastStickers,
 	chapterAudioVersions,
 	chapters,
 	illustrations,
@@ -28,11 +32,13 @@ import {
 	uploadAudio,
 	uploadDocument,
 	uploadImage,
+	uploadStickerWebp,
 	uploadVideo,
 	type MediaLibraryFile,
 	type MediaType
 } from './r2';
 import { collectReferencedStorageKeys, extractStringValues } from './r2-orphans';
+import { appendChatMediaAssetUsages } from './chat-media-references';
 
 const log = createLogger('MediaCatalog');
 
@@ -214,6 +220,9 @@ export async function uploadAndCatalogFile(params: {
 	alt?: string | null;
 	tags?: string[];
 	uploadedBy?: string | null;
+	preserveImage?: boolean;
+	imageWidth?: number | null;
+	imageHeight?: number | null;
 }): Promise<MediaLibraryFile> {
 	const contentHash = computeContentHash(params.buffer);
 	const existing = await findMediaAssetByHash(contentHash, params.type).catch(() => null);
@@ -247,11 +256,19 @@ export async function uploadAndCatalogFile(params: {
 	const folder = sanitizeMediaFolder(params.folder, defaultFolder);
 
 	if (params.type === 'image') {
-		const uploaded = await uploadImage(params.buffer, {
-			folder,
-			filenamePrefix: params.filenamePrefix,
-			maxBytes: params.maxBytes
-		});
+		const uploaded = params.preserveImage
+			? await uploadStickerWebp(params.buffer, {
+					folder,
+					filenamePrefix: params.filenamePrefix,
+					maxBytes: params.maxBytes,
+					width: params.imageWidth,
+					height: params.imageHeight
+				})
+			: await uploadImage(params.buffer, {
+					folder,
+					filenamePrefix: params.filenamePrefix,
+					maxBytes: params.maxBytes
+				});
 		return registerMediaAsset({
 			key: uploaded.key,
 			url: uploaded.url,
@@ -371,7 +388,9 @@ async function resolveUsagesForKeys(
 		broadcastRows,
 		userRows,
 		sitePageRows,
-		siteSettingRows
+		siteSettingRows,
+		stickerRows,
+		gifRows
 	] = await Promise.all([
 		db
 			.select({
@@ -405,7 +424,24 @@ async function resolveUsagesForKeys(
 			.from(broadcasts),
 		db.select({ id: user.id, name: user.name, customAvatar: user.customAvatar }).from(user),
 		db.select({ key: sitePages.key, data: sitePages.data }).from(sitePages).limit(50),
-		db.select({ key: siteSettings.key, value: siteSettings.value }).from(siteSettings).limit(100)
+		db.select({ key: siteSettings.key, value: siteSettings.value }).from(siteSettings).limit(100),
+		db
+			.select({
+				id: broadcastStickers.id,
+				mediaUrl: broadcastStickers.mediaUrl,
+				emoji: broadcastStickers.emoji,
+				packTitle: broadcastStickerPacks.title
+			})
+			.from(broadcastStickers)
+			.leftJoin(broadcastStickerPacks, eq(broadcastStickerPacks.id, broadcastStickers.packId)),
+		db
+			.select({
+				id: broadcastGifs.id,
+				mediaUrl: broadcastGifs.mediaUrl,
+				title: broadcastGifs.title
+			})
+			.from(broadcastGifs)
+			.leftJoin(broadcastGifPacks, eq(broadcastGifPacks.id, broadcastGifs.packId))
 	]);
 
 	for (const row of bookRows) {
@@ -453,6 +489,7 @@ async function resolveUsagesForKeys(
 			addUsage(val, { kind: 'site_setting', id: row.key, label: `Настройки: ${row.key}` });
 		}
 	}
+	appendChatMediaAssetUsages(result, targetSet, allowedOrigins, stickerRows, gifRows);
 
 	return result;
 }

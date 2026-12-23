@@ -954,8 +954,8 @@
 			>
 				<div class="relative h-1 w-full overflow-hidden bg-muted">
 					<div
-						class="h-full bg-primary transition-[width]"
-						style="width: {Math.min(100, audioStore.progress)}%"
+						class="h-full w-full origin-left bg-primary"
+						style="transform: scaleX({Math.max(0, Math.min(100, audioStore.progress)) / 100})"
 					></div>
 					{#each bookmarkMarkers as marker (marker.id)}
 						<span
@@ -1376,8 +1376,9 @@
 									{:else if isLiveBroadcast && !isBroadcastHost}
 										<div class="relative my-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
 											<div
-												class="h-full rounded-full bg-primary transition-[width]"
-												style="width: {Math.min(100, audioStore.progress)}%"
+												class="h-full w-full origin-left rounded-full bg-primary"
+												style="transform: scaleX({Math.max(0, Math.min(100, audioStore.progress)) /
+													100})"
 											></div>
 										</div>
 									{:else}

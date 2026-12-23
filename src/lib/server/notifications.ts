@@ -13,7 +13,15 @@ import {
 	type SQL
 } from 'drizzle-orm';
 import { db } from './db';
-import { books, chapters, notifications, user, userPreferences, volumes } from './db/schema';
+import {
+	books,
+	chapters,
+	notifications,
+	telegramDeliveries,
+	user,
+	userPreferences,
+	volumes
+} from './db/schema';
 import {
 	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
@@ -31,6 +39,8 @@ import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement'
 import { dispatchPushNotifications } from './push';
 import {
 	enqueueTelegramNotifications,
+	scheduleTelegramMessageDeletions,
+	type TelegramMessageDeletionTarget,
 	type TelegramNotificationInput
 } from './telegram-notifications';
 import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
@@ -453,11 +463,13 @@ export async function listNotifications(
 	};
 }
 
+export type NotificationReadSelection = { ids: string[] } | { all: true };
+
 export async function markNotificationsRead(
 	userId: string,
-	options: { ids?: string[] } = {}
+	selection: NotificationReadSelection
 ): Promise<number> {
-	const ids = options.ids ? [...new Set(options.ids.filter(Boolean))] : null;
+	const ids = 'all' in selection ? null : [...new Set(selection.ids.filter(Boolean))];
 	if (ids && ids.length === 0) return 0;
 	const updated = await db
 		.update(notifications)
@@ -1124,12 +1136,60 @@ export async function listNotificationCampaigns(
 	};
 }
 
-export async function deleteNotificationCampaign(dedupeKey: string): Promise<number> {
-	const deleted = await db
-		.delete(notifications)
-		.where(eq(notifications.dedupeKey, dedupeKey))
-		.returning({ id: notifications.id });
-	return deleted.length;
+export interface NotificationCampaignDeletion {
+	deleted: number;
+	telegramMessages: number;
+}
+
+export async function deleteNotificationCampaign(
+	dedupeKey: string
+): Promise<NotificationCampaignDeletion> {
+	const result = await db.transaction(async (tx) => {
+		const campaignRows = await tx
+			.select({ id: notifications.id })
+			.from(notifications)
+			.where(eq(notifications.dedupeKey, dedupeKey));
+		if (campaignRows.length === 0) {
+			return { deleted: 0, targets: [] as TelegramMessageDeletionTarget[] };
+		}
+		const ids = campaignRows.map((row) => row.id);
+		// Cancel queued deliveries first: an in-flight sender loses the conditional
+		// pending -> sent UPDATE and deletes its just-sent message itself.
+		await tx
+			.update(telegramDeliveries)
+			.set({ status: 'cancelled' })
+			.where(
+				and(
+					inArray(telegramDeliveries.notificationId, ids),
+					eq(telegramDeliveries.status, 'pending')
+				)
+			);
+		const sentMessages = await tx
+			.select({
+				chatId: telegramDeliveries.chatId,
+				messageId: telegramDeliveries.telegramMessageId
+			})
+			.from(telegramDeliveries)
+			.where(
+				and(
+					inArray(telegramDeliveries.notificationId, ids),
+					isNotNull(telegramDeliveries.telegramMessageId)
+				)
+			);
+		const deleted = await tx
+			.delete(notifications)
+			.where(inArray(notifications.id, ids))
+			.returning({ id: notifications.id });
+		if (deleted.length === 0) {
+			return { deleted: 0, targets: [] as TelegramMessageDeletionTarget[] };
+		}
+		const targets = sentMessages.flatMap((row) =>
+			row.messageId === null ? [] : [{ chatId: row.chatId, messageId: row.messageId }]
+		);
+		return { deleted: deleted.length, targets };
+	});
+	if (result.targets.length > 0) scheduleTelegramMessageDeletions(result.targets);
+	return { deleted: result.deleted, telegramMessages: result.targets.length };
 }
 
 export interface NotificationUserOption {

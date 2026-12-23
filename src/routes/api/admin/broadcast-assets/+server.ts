@@ -24,6 +24,11 @@ import {
 	updateBroadcastGifTitle
 } from '$lib/server/broadcast-chat-assets';
 import {
+	previewTelegramStickerPack,
+	resumeTelegramStickerImport,
+	startTelegramStickerImport
+} from '$lib/server/broadcast-sticker-imports';
+import {
 	MAX_DOCUMENT_BYTES,
 	MAX_IMAGE_BYTES,
 	MAX_VIDEO_BYTES,
@@ -68,6 +73,32 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			await removeBroadcastReactionEmoji(emoji);
 			return json({ ok: true });
 		}
+		if (action === 'previewTelegramStickerPack') {
+			const result = await previewTelegramStickerPack(text(form, 'url'));
+			if (!result.ok) throw error(400, result.error);
+			return json({ ok: true, preview: result.preview });
+		}
+		if (action === 'importTelegramStickerPack') {
+			const result = await startTelegramStickerImport({
+				url: text(form, 'url'),
+				title: text(form, 'title') || null,
+				uploadedBy: admin.id
+			});
+			if (!result.ok) throw error(400, result.error);
+			return json({
+				ok: true,
+				packId: result.packId,
+				created: result.created,
+				alreadyImporting: result.alreadyImporting
+			});
+		}
+		if (action === 'resumeTelegramStickerPack') {
+			const id = text(form, 'id');
+			if (!id) throw error(400, 'Не указан набор');
+			const result = await resumeTelegramStickerImport(id, admin.id);
+			if (!result.ok) throw error(400, result.error);
+			return json({ ok: true, packId: result.packId, queued: result.queued });
+		}
 		if (action === 'createPack') {
 			const title = text(form, 'title');
 			if (!title || title.length > 120) throw error(400, 'Укажите название набора');
@@ -77,6 +108,13 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			const id = text(form, 'id');
 			const active = activeFlag(form);
 			if (!id || active === null) throw error(400, 'Некорректный набор');
+			if (active) {
+				const pack = (await loadBroadcastChatAssets({ includeInactive: true })).stickerPacks.find(
+					(item) => item.id === id
+				);
+				if (!pack) throw error(404, 'Набор не найден');
+				if (pack.importState !== 'ready') throw error(409, 'Импорт набора ещё не завершён');
+			}
 			if (!(await setBroadcastStickerPackActive(id, active))) throw error(404, 'Набор не найден');
 			return json({ ok: true });
 		}

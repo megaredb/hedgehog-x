@@ -4,8 +4,17 @@ import {
 	isMuteActive,
 	isProtectedFromMute,
 	normalizeSlowModeSeconds,
-	slowModeRemainingSeconds
-} from '$lib/broadcasts/domain';
+	slowModeRemainingSeconds,
+	validateChatBodyForHosts
+} from '$lib/chat/domain';
+import {
+	broadcastChatCapabilities,
+	canModerateBroadcastChat,
+	isBroadcastChatReadOnly,
+	isBroadcastChatWriteAction
+} from '$lib/broadcasts/chat-capabilities';
+import type { BroadcastState } from '$lib/broadcasts/domain';
+import { assertBroadcastChatWritable } from '$lib/server/broadcast-chat-policy';
 
 test('normalizes chat slow-mode seconds to supported presets', () => {
 	assert.equal(normalizeSlowModeSeconds(0), 0);
@@ -37,7 +46,7 @@ test('enforces timed and until-end broadcast mutes accurately', () => {
 	assert.equal(isMuteActive({ expiresAt: null, createdAt: issuedDuringLive }, null, t1), true);
 	assert.equal(isMuteActive({ expiresAt: null, createdAt: issuedDuringLive }, endedAt, t2), false);
 
-	// Replay mute issued after end remains active until explicitly unmuted
+	// Legacy until-unmuted record issued after end stays active until explicitly unmuted.
 	const issuedInReplay = new Date('2026-12-12T12:06:00.000Z');
 	assert.equal(isMuteActive({ expiresAt: null, createdAt: issuedInReplay }, endedAt, t2), true);
 });
@@ -55,4 +64,80 @@ test('handles null/undefined roles and hostUserId safely in mute/purge protectio
 	assert.equal(isProtectedFromMute('auth-1', 'author', null), true);
 	assert.equal(isProtectedFromMute('u-4', null, 'host-1'), false);
 	assert.equal(isProtectedFromMute('u-4', undefined, null), false);
+});
+
+test('published replay chat is read-only for every role and has no moderation capability', () => {
+	assert.equal(isBroadcastChatReadOnly('published'), true);
+	assert.equal(isBroadcastChatReadOnly('live'), false);
+	assert.equal(isBroadcastChatReadOnly('scheduled'), false);
+	assert.equal(isBroadcastChatReadOnly('ended'), false);
+
+	assert.equal(canModerateBroadcastChat('published', true), false);
+	assert.equal(canModerateBroadcastChat('live', true), true);
+	assert.equal(canModerateBroadcastChat('scheduled', true), true);
+	assert.equal(canModerateBroadcastChat('live', false), false);
+
+	assert.deepEqual(
+		broadcastChatCapabilities({ kind: 'published', chatOpen: true, muted: false, canManage: true }),
+		{ readOnly: true, canRead: true, canInteract: false, canModerate: false }
+	);
+	assert.deepEqual(
+		broadcastChatCapabilities({ kind: 'live', chatOpen: true, muted: false, canManage: true }),
+		{ readOnly: false, canRead: true, canInteract: true, canModerate: true }
+	);
+	assert.deepEqual(
+		broadcastChatCapabilities({ kind: 'live', chatOpen: true, muted: true, canManage: true }),
+		{ readOnly: false, canRead: true, canInteract: false, canModerate: true }
+	);
+	assert.deepEqual(
+		broadcastChatCapabilities({ kind: 'live', chatOpen: true, muted: false, canManage: false }),
+		{ readOnly: false, canRead: true, canInteract: true, canModerate: false }
+	);
+});
+
+test('classifies every chat-writing host action as replay-blocked', () => {
+	for (const action of ['chat', 'slowMode', 'pin', 'purgeUser', 'mute', 'unmute']) {
+		assert.equal(isBroadcastChatWriteAction(action), true, action);
+	}
+	for (const action of ['start', 'end', 'seek', 'switchItem', 'illustration', 'setPlaybackRate']) {
+		assert.equal(isBroadcastChatWriteAction(action), false, action);
+	}
+});
+
+test('assertBroadcastChatWritable rejects published state and keeps live state writable', () => {
+	const now = new Date('2026-12-12T12:00:00.000Z');
+	const published = {
+		publishedAt: new Date('2026-12-12T11:59:00.000Z'),
+		endedAt: new Date('2026-12-12T11:59:00.000Z'),
+		saveRecording: true
+	} as BroadcastState;
+	assert.throws(
+		() => assertBroadcastChatWritable(published, now),
+		(error: unknown) =>
+			typeof error === 'object' &&
+			error !== null &&
+			'status' in error &&
+			(error as { status?: number }).status === 409
+	);
+
+	const live = {
+		publishedAt: null,
+		endedAt: null,
+		startedAt: new Date('2026-12-12T11:00:00.000Z'),
+		hostUserId: 'host-1'
+	} as BroadcastState;
+	assert.doesNotThrow(() => assertBroadcastChatWritable(live, now));
+});
+
+test('generic chat domain validates text and links with a caller-supplied allowlist', () => {
+	const hosts = ['t.me', 'hedgehog-inc.one'];
+	assert.deepEqual(validateChatBodyForHosts('  Привет  ', hosts), {
+		text: 'Привет',
+		error: null
+	});
+	assert.equal(validateChatBodyForHosts('', hosts).error, 'empty');
+	assert.equal(validateChatBodyForHosts('x'.repeat(501), hosts).error, 'too_long');
+	assert.equal(validateChatBodyForHosts('https://evil.example/', hosts).error, 'invalid_link');
+	assert.equal(validateChatBodyForHosts('https://t.me.evil.example/', hosts).error, 'invalid_link');
+	assert.equal(validateChatBodyForHosts('https://t.me/hedgehog', hosts).error, null);
 });

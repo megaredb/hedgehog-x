@@ -86,9 +86,12 @@ media-proxy.
 ```text
 routes/                 страницы, API, form actions
 lib/components/         UI: каркас, плеер, контент, админка, site, 28 каталогов ui/
+lib/components/chat/    базовые UI-элементы чата без broadcast-зависимостей (pinned banner)
 lib/client/             Dexie, sync, broadcast player/chat, сессия, загрузки
-lib/broadcasts/         чистые правила эфира (kind, chat validation)
+lib/chat/               общие типы/правила/права чата: types, domain, permissions
+lib/broadcasts/         правила эфира и broadcast-адаптер к chat (kind, chat-capabilities)
 lib/subscriptions/      чистые правила подписки (дни, цена, summary)
+lib/server/chat/        generic chat policy/контракт read-only gate
 lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics
 lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 ```
@@ -341,14 +344,16 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   «Трансляции», «Мои предложения», «Важное» со счётчиками только непрочитанных
   (`updatesUnread`, `broadcastsUnread`, `proposalsUnread`, `importantUnread`,
   `paymentUnread`, `systemUnread`; total-поля остаются для API), подвкладки «Платежи»/«Системное», select «Новое / Прочитанные»,
-  круглые кнопки массового прочтения/удаления, меню «Прочитать все / К настройкам»,
+  кнопка «Прочитать выбранные» (disabled без выбора; отправляет только выбранные id
+  текущей страницы) и кнопка удаления, меню «Прочитать все / К настройкам»,
   чекбоксы (включая выбрать все на странице), карточки с обложкой/книгой или
   иконкой типа и датой, пагинация. Пункт «К настройкам» ведёт на
   `/settings?section=notifications`. Badge в AppNavigation опрашивает
   `/api/notifications/unread-count`; API — `/api/notifications`
   (`filter=unread|read|all`, `category=updates|broadcasts|proposals|important`,
   `kind=payment|system`),
-  `/api/notifications/read`, `/api/notifications/delete`,
+  `/api/notifications/read` (строго `{ids}` — 1–100 только выбранных или `{all:true}`;
+  пустой запрос/`ids: []` → 400), `/api/notifications/delete`,
   `/api/notifications/settings` (объект настроек + legacy `enabled`).
 - `/admin/notifications`: статистика по типам, ручная отправка важного уведомления
   (`payment|system`, первой категорией идёт «Системное»; `body` необязателен),
@@ -364,6 +369,9 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   listen primary/RU) и четыре независимых флага (`primaryOpenEnabled`,
   `ruOpenEnabled`, `primaryListenEnabled`, `ruListenEnabled`); старые
   `primaryEnabled`/`ruEnabled` читаются как fallback.
+  Вкладка сгруппирована по действиям «Открыть уведомление» / «Слушать» × двум
+  зеркалам: флажок и подпись каждой кнопки стоят рядом, адреса зеркал выводятся
+  один раз сверху.
   Авто-уведомления новых глав остаются в `chapterSave`/`volumeSave`.
   Ручная важная рассылка уважает `payment_notifications` /
   `system_notifications`; аудитория и настройка применяются вместе. Формы
@@ -377,7 +385,9 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   рассылки — `NotificationCampaignPage`: серверные поиск q (title/body/
   chapterTitle/dedupeKey), фильтр kind (включая новые виды), сортировки
   newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
-  прогресс прочтения и удаление.
+  прогресс прочтения и удаление. Удаление рассылки в транзакции отменяет
+  pending-доставки Telegram, собирает `telegram_message_id` до каскадного
+  удаления уведомлений и после commit запускает best-effort `deleteMessage`.
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
   user_agent, per-device `quiet` — 0076); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
@@ -428,7 +438,7 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
 - **Telegram-уведомления.** Те же уведомления, что создаются в in-app, дублируются
   ботом через таблицу-очередь `telegram_deliveries` (notification_id unique,
   chat_id, text, disable_notification, status, attempts, next_attempt_at, last_error,
-  sent_at). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
+  sent_at, telegram_message_id). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
   (chat_id = account_id), но только при `user_preferences.telegram_notifications`
   (по умолчанию false) и с учётом категорийных предпочтений. `telegram_quiet`
   передаётся как `disable_notification`. Фоновая очередь: глобальный интервал 45 мс
@@ -436,6 +446,18 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
   попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
+  `telegram_message_id` (0077) заполняется из ответа `sendMessage`/`sendPhoto`
+  (включая multipart-загрузку); успешный статус `sent` пишется условным UPDATE
+  только для `pending`. Если рассылку удалили во время отправки и UPDATE не
+  затронул строку, только что отправленное сообщение сразу ставится в очередь
+  удаления. Удаление рассылки в админке (`deleteNotificationCampaign`) в
+  транзакции переводит pending в `cancelled`, снимает `chat_id` и
+  `telegram_message_id` до `DELETE notifications` (FK cascade), затем фоново
+  best-effort вызывает `deleteMessage`: 4xx (кроме 429: уже удалено/старше 48 ч/бот
+  заблокирован) пропускаются, 429 ждёт `retry_after`, сеть/5xx — одна короткая
+  повторная попытка. Старые строки без id и сообщения старше 48 ч не удаляются;
+  результат Telegram не откатывает удаление уведомлений. Пользовательский
+  `deleteNotifications` Telegram-сообщения не трогает.
   Текст отправляется `parse_mode: HTML`: жирный заголовок с эмодзи по типу
   (📖 глава, 💳 платёж, ⚙️ система, ✅/❌ предложение, 📡 официальный эфир,
   🎙️ community), экранированные body; `link_preview_options.is_disabled`.
@@ -753,6 +775,18 @@ manual_expires_at > now || telegram.active || discord.active)`.
   удаление книги/тома/главы/архивной версии — с обязательным чекбоксом
   «Я понимаю, что действие необратимо»; для тома/главы дополнительно
   опциональный чекбокс «также удалить файлы из R2» (off по умолчанию).
+  Кнопка «Импорт из Google Drive» в шапке глав открывает `DriveImportDialog`.
+  Публичная папка читается сервером через `_DRIVE_ivd` (без OAuth/API key),
+  скачивание — `drive.usercontent.google.com/download?...&confirm=t` с Range/HEAD
+  проверками; URL/id валидируются, чужие редиректы запрещены. Файлы потоково
+  (части 8 МиБ) идут в R2 через `createMultipartUpload`/`uploadMultipartPart`/
+  `completeMultipartUpload` без буфера всего файла; новые главы создаются
+  `published=false` (`durationSeconds=0`), существующие обновляются только по
+  явному выбору и только аудиополя. Job-статус — in-memory Map + poll
+  `/api/admin/drive/import/[jobId]`; при ошибке multipart обрывается, свежий
+  R2-объект/строка медиатеки откатываются, старое аудио удаляется только
+  через `deleteUnusedStorageMedia`. Один Drive-листинг = до 50 элементов
+  (`truncated` предупреждает); текущие папки укладываются в одну страницу.
 - `/admin/media` — медиатека R2: коллаж (masonry) и список, поиск по имени/alt/тегам/ключу, фильтры по типу/папке/использованиям, SHA-256 дедупликация, индексация R2 ↔ `media_assets`, редактирование метаданных и безопасная очистка неиспользуемых объектов (`scope=user_uploads|all`).
 - `/admin/moments` — модерация предложенных пользователями таймкодов и привязок иллюстраций (`moment_submissions`: `pending`/`approved`/`rejected`) с аудио-предпрослушкой и 1-click белым/чёрным списком (`user.timecode_access`).
 - `/admin/broadcasts` — создание эфира на главе, расписание (вводится и
@@ -828,6 +862,35 @@ manual_expires_at > now || telegram.active || discord.active)`.
   файлов на панель или модальный выбор R2FilePicker с загрузкой); R2FilePicker
   и MediaLibraryBrowser показывают превью видео/GIF, TGS-стикеров в сетке, списке и
   полном preview. Файлы в R2.
+- **Telegram-импорт стикеров:** форма в админке (`TelegramStickerImportDialog`) делает
+  `previewTelegramStickerPack` → `getStickerSet` (без записи в БД), затем
+  `importTelegramStickerPack` создаёт/обновляет pack и запускает in-process worker
+  (`broadcast-sticker-imports.ts`). Worker получает `getFile`, скачивает файл через
+  `downloadTelegramFile` (тот же `TELEGRAM_API_BASE_URL`, токен не уходит в браузер и не
+  логируется), проверяет magic/лимиты и TGS gzip, кладёт файл в R2 через
+  `uploadAndCatalogFile` (`preserveImage` для WebP) и пишет `broadcast_stickers`.
+  `importDone/importTotal` обновляются в БД, UI поллит load; после рестарта pending
+  продолжается кнопкой «Продолжить». Sync не удаляет стикеры: отсутствующие получают
+  `source_removed_at`, старые сообщения используют `loadBroadcastStickerMap` без
+  фильтра видимости, а новый стикер в наборе появляется только после загрузки в R2.
+  R2 orphan/usage учитывают `broadcast_stickers` и `broadcast_gifs`, иначе импортные
+  файлы в `broadcasts/` удалялись бы как сироты.
+- **Replay read-only и граница chat-модуля:** в `published` чат неизменяем для всех
+  ролей. Host-действия `chat/slowMode/pin/purgeUser/mute/unmute`, `POST/PATCH/DELETE`
+  сообщений проходят через `assertBroadcastChatWritable` (`server/chat/policy.ts` →
+  `server/broadcast-chat-policy.ts`) и получают 409; UI получает `canModerateChat` из
+  `broadcastChatCapabilities` (`chat/permissions.ts` → `broadcasts/chat-capabilities.ts`),
+  скрывает pin/unpin, mute/unmute, delete/purge, «Выбрать» и selection bar, а при
+  переходе в `published` сбрасывает открытые меню/выделение. Pinned-сообщение и
+  фильтрация удалённых остаются read-only. Live-модерация по-прежнему идёт по
+  `canManageBroadcast`; `POST /messages` в replay теперь тоже запрещён. Общие
+  типы/правила/права лежат в `lib/chat`, базовый pinned banner — в `components/chat`;
+  generic-код не импортирует `broadcasts`. Пока намеренно сохранены broadcast-таблицы,
+  URL `/api/broadcasts/...`, JSON shape, broadcast store/controller и каталог ассетов.
+  Для будущего чата сайта нужны отдельный generic server service/repository и
+  транспорт (комнаты, сообщения и метаданные по `roomId`), общий client store/UI
+  composer/row, политика доступа сайта и отдельная миграция/backfill с `broadcast_*`
+  на `chat_*`; это следующая задача, не текущая волна.
 - Иллюстрации и моменты: `chapter_moments` (с `version_id` и `timestampSeconds`);
   `broadcast_illustrations` и `chapter_illustrations` — legacy.
 - Донат-панель трансляции использует `SupportBlock compact`: Boosty и банковские
@@ -907,8 +970,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0076` (77 файлов); `0005` no-op; `db:push` — dev-shortcut.
-- Тесты: 684 unit-тестов, 10 e2e-файлов / 60 прогонов.
+- Миграции `0000–0078` (79 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Тесты: 720 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 

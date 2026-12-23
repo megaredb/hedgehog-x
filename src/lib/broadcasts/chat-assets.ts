@@ -1,4 +1,6 @@
 export type BroadcastStickerMediaType = 'webp' | 'tgs' | 'webm';
+export type BroadcastStickerSource = 'manual' | 'telegram';
+export type BroadcastStickerImportState = 'ready' | 'importing' | 'failed';
 
 export interface BroadcastSticker {
 	id: string;
@@ -8,6 +10,8 @@ export interface BroadcastSticker {
 	emoji: string | null;
 	isActive: boolean;
 	sortOrder: number;
+	/** Sticker disappeared from its Telegram source during the last sync. */
+	sourceRemovedAt: string | null;
 }
 
 export interface BroadcastStickerPack {
@@ -16,6 +20,14 @@ export interface BroadcastStickerPack {
 	coverStickerId: string | null;
 	isActive: boolean;
 	sortOrder: number;
+	source: BroadcastStickerSource;
+	telegramSetName: string | null;
+	telegramStickerType: string | null;
+	importState: BroadcastStickerImportState;
+	importTotal: number;
+	importDone: number;
+	importError: string | null;
+	lastSyncedAt: string | null;
 	stickers: BroadcastSticker[];
 }
 
@@ -78,6 +90,13 @@ export const DEFAULT_REACTION_EMOJIS: string[] = [
 	'💯',
 	'🎉'
 ];
+
+export function isBroadcastStickerVisibleInChat(
+	sticker: { isActive: boolean; sourceRemovedAt: string | Date | null },
+	includeInactive = false
+): boolean {
+	return includeInactive || (sticker.isActive && !sticker.sourceRemovedAt);
+}
 
 /** Extract grapheme-level emoji sequences from a sent message body. */
 export function extractEmojisFromText(text: string): string[] {

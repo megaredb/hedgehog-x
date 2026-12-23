@@ -9,12 +9,15 @@ import {
 } from './db/schema';
 import {
 	DEFAULT_REACTION_EMOJIS,
+	isBroadcastStickerVisibleInChat,
 	type BroadcastChatAssets,
 	type BroadcastChatGif,
 	type BroadcastChatSticker,
 	type BroadcastGifPack,
+	type BroadcastStickerImportState,
 	type BroadcastStickerMediaType,
-	type BroadcastStickerPack
+	type BroadcastStickerPack,
+	type BroadcastStickerSource
 } from '$lib/broadcasts/chat-assets';
 
 export async function getBroadcastReactionEmojis(): Promise<string[]> {
@@ -49,8 +52,21 @@ export async function loadBroadcastChatAssets(
 			coverStickerId: pack.coverStickerId ?? null,
 			isActive: pack.isActive,
 			sortOrder: pack.sortOrder,
+			source: (pack.source === 'telegram' ? 'telegram' : 'manual') as BroadcastStickerSource,
+			telegramSetName: pack.telegramSetName ?? null,
+			telegramStickerType: pack.telegramStickerType ?? null,
+			importState: (pack.importState === 'importing' || pack.importState === 'failed'
+				? pack.importState
+				: 'ready') as BroadcastStickerImportState,
+			importTotal: pack.importTotal,
+			importDone: pack.importDone,
+			importError: pack.importError ?? null,
+			lastSyncedAt: pack.lastSyncedAt ? pack.lastSyncedAt.toISOString() : null,
 			stickers: stickers
-				.filter((sticker) => sticker.packId === pack.id && (includeInactive || sticker.isActive))
+				.filter(
+					(sticker) =>
+						sticker.packId === pack.id && isBroadcastStickerVisibleInChat(sticker, includeInactive)
+				)
 				.map((sticker) => ({
 					id: sticker.id,
 					packId: sticker.packId,
@@ -58,7 +74,8 @@ export async function loadBroadcastChatAssets(
 					mediaType: broadcastStickerMediaType(sticker.mediaType),
 					emoji: sticker.emoji ?? null,
 					isActive: sticker.isActive,
-					sortOrder: sticker.sortOrder
+					sortOrder: sticker.sortOrder,
+					sourceRemovedAt: sticker.sourceRemovedAt ? sticker.sourceRemovedAt.toISOString() : null
 				}))
 		}));
 	const gifPacks: BroadcastGifPack[] = gifPackRows
