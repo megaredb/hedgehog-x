@@ -7,7 +7,7 @@ import {
 	chapters,
 	chapterAudioVersions,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
 	validateListenSession,
@@ -15,18 +15,15 @@ import {
 	buildDailyStatId,
 	buildListeningSessionKey,
 	type ValidatedListenSession
-} from '$lib/entities/analytics/stats';
-import {
-	computeDailyListenCreditCap,
-	listenCreditScale
-} from '$lib/entities/analytics/listen-credit';
+} from '$lib/entities/analytics';
+import { computeDailyListenCreditCap, listenCreditScale } from '$lib/entities/analytics';
 import { createLogger } from '$lib/shared/lib/logger';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import {
 	addListeningSegmentToBucketWeights,
 	MOST_REPLAYED_BUCKET_COUNT
-} from '$lib/entities/analytics/most-replayed';
+} from '$lib/entities/analytics';
 import {
 	ANONYMOUS_LISTEN_QUOTA_LIMIT,
 	buildAnonymousQuotaKey,

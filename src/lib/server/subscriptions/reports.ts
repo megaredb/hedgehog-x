@@ -1,12 +1,12 @@
 import { and, count, desc, eq, gt, gte, inArray, isNull, max, or, sql, sum } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { donationLedger, subscriptionSources, subscriptions } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
+import { donationLedger, subscriptionSources, subscriptions } from '$lib/server/db';
+import { user } from '$lib/server/db';
 import {
 	buildPublicDonorLeaderboard,
 	type DonorPeriod,
 	type PublicDonorLeaderboard
-} from '$lib/entities/donor/leaderboard';
+} from '$lib/entities/donor';
 
 export interface DonationSummary {
 	totalRub: number;

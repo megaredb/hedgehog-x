@@ -1,4 +1,4 @@
-import type { LinkedAccount } from '$lib/features/client/accounts.svelte';
+import type { LinkedAccount } from '$lib/shared/types';
 import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('Storage');

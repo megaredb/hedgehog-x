@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { Button } from '$lib/shared/ui/button/index.js';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	interface Props {
 		open: boolean;

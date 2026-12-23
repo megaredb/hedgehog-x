@@ -1,12 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 import { getDonorLeaderboard } from '$lib/server/subscriptions/reports';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import type { DonorPeriod } from '$lib/entities/donor/leaderboard';
+import type { DonorPeriod } from '$lib/entities/donor';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

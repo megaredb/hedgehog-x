@@ -4,7 +4,7 @@
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
-	import { showcasePreloadHref, showcaseSrcset } from '$lib/features/client/showcase-image';
+	import { showcasePreloadHref, showcaseSrcset } from '$lib/features/client';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	let {

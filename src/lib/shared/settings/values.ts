@@ -4,16 +4,6 @@ export type SeekStep = (typeof SEEK_STEPS)[number];
 export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
 
-const playbackRateFormatter = new Intl.NumberFormat('ru-RU', {
-	maximumFractionDigits: 2,
-	minimumFractionDigits: 0
-});
-
-/** Playback rate label in the Russian locale: 0,25×, 1,25×. */
-export function formatPlaybackRate(rate: number): string {
-	return `${playbackRateFormatter.format(rate)}×`;
-}
-
 export function parseSeekStep(raw: string | null): SeekStep | null {
 	if (raw === null) return null;
 	const value = Number(raw);

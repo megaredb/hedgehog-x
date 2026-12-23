@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { books, chapterAudioVersions, chapters, volumes } from '$lib/server/db/schema';
+import { books, chapterAudioVersions, chapters, volumes } from '$lib/server/db';
 import type { PickerBook, PickerChapter, PickerVolume } from '$lib/shared/types';
 
 /** Chapter snapshot stored in broadcast_items for the admin single-chapter editor. */

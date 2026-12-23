@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { Globe } from '@lucide/svelte';
-	import VkIcon from '$lib/shared/ui/brand-icons/VkIcon.svelte';
-	import TelegramIcon from '$lib/shared/ui/brand-icons/TelegramIcon.svelte';
-	import DiscordIcon from '$lib/shared/ui/brand-icons/DiscordIcon.svelte';
-	import BoostyIcon from '$lib/shared/ui/brand-icons/BoostyIcon.svelte';
-	import GithubIcon from '$lib/shared/ui/brand-icons/GithubIcon.svelte';
-	import type { SocialIconType } from '$lib/shared/types/site';
+	import {
+		BoostyIcon,
+		DiscordIcon,
+		GithubIcon,
+		TelegramIcon,
+		VkIcon
+	} from '$lib/shared/ui/brand-icons';
+	import type { SocialIconType } from '$lib/shared/types';
 
 	let {
 		type,

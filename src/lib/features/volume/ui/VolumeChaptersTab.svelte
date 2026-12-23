@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+	import { audioStore } from '$lib/features/audio-player';
 	import {
 		db,
 		type OfflineChapter,
@@ -8,18 +8,18 @@
 		type OfflineVolume,
 		type OfflineChapterLike
 	} from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
-	import { useSession } from '$lib/features/client/session.svelte';
-	import { likeService } from '$lib/features/services/likeService';
-	import { playChapter } from '$lib/features/services/playChapter';
-	import { loadVolumeStats } from '$lib/features/services/volumeStats';
+	import { useDexie } from '$lib/features/offline-db';
+	import { useSession } from '$lib/features/client';
+	import { likeService } from '$lib/features/services';
+	import { playChapter } from '$lib/features/services';
+	import { loadVolumeStats } from '$lib/features/services';
 	import GuestAuthModal from '$lib/features/auth/ui/GuestAuthModal.svelte';
 	import type { Track } from '$lib/entities/audio';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { formatStatNumber } from '$lib/shared/lib/utils';
 	import { audioVersionKey, isBroadcastProgressKey } from '$lib/entities/audio';
-	import DownloadButton from '$lib/features/downloads/ui/Download.svelte';
-	import { useDownloads } from '$lib/features/downloads/model/downloadManager.svelte';
+	import { Download as DownloadButton } from '$lib/features/downloads';
+	import { useDownloads } from '$lib/features/downloads';
 	import ChapterCommentsDrawer from '$lib/features/comments/ui/ChapterCommentsDrawer.svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Skeleton } from '$lib/shared/ui/skeleton';

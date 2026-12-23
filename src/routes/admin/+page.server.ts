@@ -7,8 +7,8 @@ import {
 	illustrations,
 	chapterLikes,
 	volumeLikes
-} from '$lib/server/db/schema';
-import { user as userTable } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { user as userTable } from '$lib/server/db';
 import { count, desc } from 'drizzle-orm';
 import { countActiveSubscribers } from '$lib/server/subscriptions/reports';
 import { getPresenceSummary } from '$lib/server/presence';

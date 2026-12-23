@@ -1,6 +1,6 @@
 import { and, inArray, isNotNull, like, ne, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import {
 	books,
 	broadcastGifs,
@@ -17,7 +17,7 @@ import {
 	translators,
 	siteSettings,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import {
 	deleteFromStorage,
 	extractStorageKey,

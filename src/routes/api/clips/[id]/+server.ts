@@ -2,10 +2,10 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '$lib/server/db';
-import { isUniqueViolation } from '$lib/server/db/errors';
+import { isUniqueViolation } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
-import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db/schema';
-import { normalizeClipNote, validateClipRange } from '$lib/entities/clip/domain';
+import { chapterAudioVersions, chapters, sharedClips } from '$lib/server/db';
+import { normalizeClipNote, validateClipRange } from '$lib/entities/clip';
 import { jsonError } from '$lib/server/http-json';
 import { parseJsonBody } from '$lib/server/validation';
 

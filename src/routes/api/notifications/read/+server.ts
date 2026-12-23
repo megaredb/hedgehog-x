@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import { getUnreadNotificationCount, markNotificationsRead } from '$lib/server/notifications';
-import { parseNotificationReadRequest } from '$lib/entities/notification/read-request';
+import { parseNotificationReadRequest } from '$lib/entities/notification';
 import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
 

@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapters, volumes } from '$lib/server/db/schema';
+import { chapters, volumes } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
-import { normalizeVersionId } from '$lib/entities/audio/audio-version';
+import { normalizeVersionId } from '$lib/entities/audio';
 import { getMostReplayed } from '$lib/server/listening-heatmap';
 import type { RequestHandler } from './$types';
 

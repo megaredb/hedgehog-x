@@ -9,7 +9,7 @@ import {
 	chapters,
 	illustrations,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { filterVisibleVolumes } from '$lib/server/volume-visibility';
 import type { PageServerLoad } from './$types';
 

@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { db, type OfflineHistoryEntry } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { historyService } from '$lib/features/services';
 	import { formatHistoryDayHeading } from '$lib/features/services';
 	import { progressSync } from '$lib/features/services';

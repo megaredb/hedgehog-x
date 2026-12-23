@@ -6,7 +6,7 @@
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/features/audio-player';
 	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '$lib/shared/ui/card';
 	import { Button } from '$lib/shared/ui/button';
 	import { UserAvatar } from '$lib/shared/ui/common';

@@ -1,21 +1,20 @@
 import { db } from '$lib/features/offline-db';
-import strings from '$lib/shared/constants/strings';
-import { syncEngine } from '$lib/features/services/syncEngine';
+import { strings } from '$lib/shared/constants';
 import {
 	getMirrorPreference,
 	setMirrorPreference,
 	getActiveMirrorHost,
 	type MirrorPreference
-} from '$lib/shared/lib/utils/mirror';
+} from '$lib/shared/lib/utils';
 
 import {
 	SEEK_STEP_STORAGE_KEY,
 	AUTO_ADVANCE_STORAGE_KEY,
 	PLAYBACK_RATE_STORAGE_KEY
-} from '$lib/shared/constants/settings';
-import { parseSeekStep, parsePlaybackRate, parseAutoAdvance } from '$lib/shared/settings/values';
-import type { SeekStep, PlaybackRate } from '$lib/shared/settings/values';
-import { formatStorageBytes } from '$lib/shared/lib/utils/format';
+} from '$lib/shared/constants';
+import { parseSeekStep, parsePlaybackRate, parseAutoAdvance } from '$lib/shared/settings';
+import type { SeekStep, PlaybackRate } from '$lib/shared/settings';
+import { formatStorageBytes } from '$lib/shared/lib/utils';
 export { formatStorageBytes as formatBytes };
 export { SEEK_STEP_STORAGE_KEY, AUTO_ADVANCE_STORAGE_KEY, PLAYBACK_RATE_STORAGE_KEY };
 
@@ -27,7 +26,7 @@ export {
 	isValidPlaybackRate,
 	type SeekStep,
 	type PlaybackRate
-} from '$lib/shared/settings/values';
+} from '$lib/shared/settings';
 
 export function getStoredSeekStep(): SeekStep {
 	if (typeof localStorage === 'undefined') return 10;
@@ -276,9 +275,9 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 			try {
 				const [{ progressSync }, { broadcastProgressSync }, { listeningTracker }] =
 					await Promise.all([
-						import('$lib/features/services/progressSync.svelte'),
-						import('$lib/features/services/broadcastProgressSync'),
-						import('$lib/features/services/listeningTracker.svelte')
+						import('$lib/features/services'),
+						import('$lib/features/services'),
+						import('$lib/features/services')
 					]);
 				await listeningTracker.flush().catch(() => {});
 				await Promise.allSettled([
@@ -290,6 +289,7 @@ export async function performManualSync(fetchFn: typeof fetch = fetch): Promise<
 			}
 		}
 
+		const { syncEngine } = await import('$lib/features/services');
 		const result = await syncEngine.flushAll({ fetchFn, ignoreBackoff: true });
 
 		return {

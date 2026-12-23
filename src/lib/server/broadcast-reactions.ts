@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastReactions } from '$lib/server/db/schema';
-import { CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS } from '$lib/entities/chat/domain';
+import { broadcastReactions } from '$lib/server/db';
+import { CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS } from '$lib/entities/chat';
 import { createRateLimiter } from '$lib/server/rate-limit';
 
 // Same budget as chat messages (CHAT_RATE_LIMIT per CHAT_RATE_WINDOW_MS), tracked

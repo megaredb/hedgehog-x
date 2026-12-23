@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 import { liveQuery } from 'dexie';
 import { db } from '$lib/features/offline-db';
-import { getCurrentOwnerId, isMutationOwnedBy } from '$lib/features/offline-db/syncState';
+import { getCurrentOwnerId, isMutationOwnedBy } from '$lib/features/offline-db';
 import { LAST_USER_SYNC_STORAGE_KEY, syncService } from '$lib/features/services/syncService';
 import { syncEngine } from '$lib/features/services/syncEngine';
 import {

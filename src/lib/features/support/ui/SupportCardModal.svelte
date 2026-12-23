@@ -4,7 +4,7 @@
 	import { GramIcon } from '$lib/shared/ui/brand-icons';
 	import { TelegramIcon } from '$lib/shared/ui/brand-icons';
 	import { WaltIcon } from '$lib/shared/ui/brand-icons';
-	import { tonWalletState, tonWalletBrand } from '$lib/features/client/ton-wallet-state.svelte';
+	import { tonWalletState, tonWalletBrand } from '$lib/features/client';
 	import { CRYPTO_COIN_LABELS, type CryptoCoin } from '$lib/shared/types';
 	import * as Dialog from '$lib/shared/ui/dialog';
 	import { BaseModal } from '$lib/shared/ui/overlay';

@@ -1,5 +1,5 @@
-import { APP_NAME, joinTitle } from '$lib/shared/constants/brand';
-import { strings } from '$lib/shared/constants/strings';
+import { APP_NAME, joinTitle } from '$lib/shared/constants';
+import { strings } from '$lib/shared/constants';
 
 export type OgType = 'website' | 'book' | 'music.album' | 'music.song';
 

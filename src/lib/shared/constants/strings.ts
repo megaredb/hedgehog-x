@@ -1,6 +1,6 @@
 import { APP_NAME } from '$lib/shared/constants/brand.js';
-import { pluralRu } from '$lib/shared/lib/utils/plural';
-import { formatPlaybackRate } from '$lib/shared/settings/values';
+import { formatPlaybackRate } from '$lib/shared/lib/playback-rate';
+import { pluralRu } from '$lib/shared/lib/plural';
 
 /**
  * Centralized dictionary of user-facing UI strings (Russian).

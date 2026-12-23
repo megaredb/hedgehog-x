@@ -1,5 +1,5 @@
-import { cloneDefaultAdSettings, normalizeAdSettings } from '$lib/entities/ad/selector';
-import type { AdSettings } from '$lib/entities/ad/types';
+import { cloneDefaultAdSettings, normalizeAdSettings } from '$lib/entities/ad';
+import type { AdSettings } from '$lib/entities/ad';
 import { createSettingsCache } from '$lib/server/settings-cache';
 
 const adsSettingsCache = createSettingsCache<AdSettings>({

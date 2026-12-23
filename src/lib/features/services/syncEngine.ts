@@ -4,11 +4,7 @@ import {
 	type OfflineMeta,
 	type SyncItem
 } from '$lib/features/offline-db';
-import {
-	getOwnerIdFrom,
-	isMutationOwnedBy,
-	USER_MUTATION_ACTIONS
-} from '$lib/features/offline-db/syncState';
+import { getOwnerIdFrom, isMutationOwnedBy, USER_MUTATION_ACTIONS } from '$lib/features/offline-db';
 import { audioVersionKey, normalizeVersionId } from '$lib/entities/audio';
 import { createLogger } from '$lib/shared/lib/logger';
 import { withCrossTabLock } from '$lib/shared/lib/web-locks';
@@ -17,7 +13,7 @@ import {
 	normalizePreferencesPatch,
 	type UserPreferencesPatch
 } from '$lib/shared/settings';
-import type { ListenHeartbeatPayload } from '$lib/features/client/analytics';
+import type { ListenHeartbeatPayload } from '$lib/features/analytics';
 import {
 	readSharedSyncCooldown,
 	syncCooldownMs,

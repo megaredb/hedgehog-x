@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Search, X } from '@lucide/svelte';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	export interface FilterOption {
 		value: string;

@@ -13,12 +13,9 @@
 		deleteBookmarkWithClip,
 		formatBookmarkDate,
 		saveBookmarkEdit
-	} from '$lib/features/client/bookmarks';
-	import {
-		SharedClipsController,
-		type BookmarkClipTarget
-	} from '$lib/features/services/clipService.svelte';
-	import { playChapter } from '$lib/features/services/playChapter';
+	} from '$lib/features/client';
+	import { SharedClipsController, type BookmarkClipTarget } from '$lib/features/services';
+	import { playChapter } from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';

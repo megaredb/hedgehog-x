@@ -11,7 +11,7 @@ import {
 	illustrations,
 	listeningProgress,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { loadSitePage } from '$lib/server/site-content';
 import { loadCompletionAudioSettings } from '$lib/server/site-settings';
 import { assertVolumeVisible, filterVisibleVolumes } from '$lib/server/volume-visibility';

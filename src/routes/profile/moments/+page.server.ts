@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { parseMomentProposalsQuery } from '$lib/entities/moment/proposals-query';
+import { parseMomentProposalsQuery } from '$lib/entities/moment';
 import { getUserMomentProposals } from '$lib/server/moment-proposals';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

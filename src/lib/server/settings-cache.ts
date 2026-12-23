@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { siteSettings } from '$lib/server/db/schema';
+import { siteSettings } from '$lib/server/db';
 
 export const SETTINGS_CACHE_TTL_MS = 15_000;
 

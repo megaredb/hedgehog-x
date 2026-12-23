@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { Coins } from '@lucide/svelte';
-	import GramIcon from '$lib/shared/ui/brand-icons/GramIcon.svelte';
-	import TonIcon from '$lib/shared/ui/brand-icons/TonIcon.svelte';
-	import BitcoinIcon from '$lib/shared/ui/brand-icons/BitcoinIcon.svelte';
-	import EthereumIcon from '$lib/shared/ui/brand-icons/EthereumIcon.svelte';
-	import TetherIcon from '$lib/shared/ui/brand-icons/TetherIcon.svelte';
-	import TronIcon from '$lib/shared/ui/brand-icons/TronIcon.svelte';
-	import XautIcon from '$lib/shared/ui/brand-icons/XautIcon.svelte';
-	import type { CryptoCoin, CryptoNetwork } from '$lib/shared/types/site';
+	import {
+		BitcoinIcon,
+		EthereumIcon,
+		GramIcon,
+		TetherIcon,
+		TonIcon,
+		TronIcon,
+		XautIcon
+	} from '$lib/shared/ui/brand-icons';
+	import type { CryptoCoin, CryptoNetwork } from '$lib/shared/types';
 
 	type Symbol = CryptoNetwork | CryptoCoin;
 

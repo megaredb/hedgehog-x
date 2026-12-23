@@ -1,4 +1,4 @@
-import { getCurrentOwnerId } from '$lib/features/offline-db/syncState';
+import { getCurrentOwnerId } from '$lib/features/offline-db';
 import { syncEngine } from '$lib/features/services/syncEngine';
 
 class BroadcastProgressSyncService {

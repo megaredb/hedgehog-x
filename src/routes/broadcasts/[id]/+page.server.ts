@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastProgress } from '$lib/server/db/schema';
+import { broadcastProgress } from '$lib/server/db';
 import {
 	activeBroadcastParticipants,
 	activeListenerCount,

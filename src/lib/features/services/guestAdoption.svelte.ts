@@ -1,4 +1,4 @@
-import type { LocalUserDataCounts } from '$lib/features/offline-db/syncState';
+import type { LocalUserDataCounts } from '$lib/features/offline-db';
 import { strings } from '$lib/shared/constants';
 
 export type GuestAdoptionDecision = 'import' | 'discard';

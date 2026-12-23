@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import {
 	books,
 	chapterAudioVersions,
@@ -10,11 +10,11 @@ import {
 	illustrations,
 	momentSubmissions,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
 import { setUserTimecodeAccess } from '$lib/server/admin-timecode';
 import { getPendingMomentSubmissionsCount } from '$lib/server/moments';
-import { parseTimecode } from '$lib/shared/lib/utils/time';
+import { parseTimecode } from '$lib/shared/lib/utils';
 import { createLogger } from '$lib/shared/lib/logger';
 
 const log = createLogger('AdminMoments');

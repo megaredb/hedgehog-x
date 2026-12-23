@@ -1,5 +1,5 @@
 import { resolveClipRangeForBookmark } from '$lib/entities/clip';
-import { trackEvent } from '$lib/features/client/analytics';
+import { trackEvent } from '$lib/features/analytics';
 import { strings } from '$lib/shared/constants';
 
 export interface ShareBookmarkClipInput {

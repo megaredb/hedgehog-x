@@ -1,6 +1,6 @@
 import { and, desc, eq, ilike, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import {
 	books,
 	broadcastGifPacks,
@@ -19,7 +19,7 @@ import {
 	telegramDeliveries,
 	translators,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { createLogger } from '$lib/shared/lib/logger';
 import {
 	computeContentHash,

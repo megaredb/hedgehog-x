@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import {
 		bookmarkCoverAlt,
 		deleteBookmarkWithClip,

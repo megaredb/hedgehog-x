@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createLogger } from '$lib/shared/lib/logger';
 import { requireAdmin } from '$lib/server/admin';
 import { db } from '$lib/server/db';
-import { books, volumes } from '$lib/server/db/schema';
+import { books, volumes } from '$lib/server/db';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import {
 	StorageValidationError,

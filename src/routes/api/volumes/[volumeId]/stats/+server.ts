@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { and, count, eq, sum } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapterLikes, chapters, listeningSessions, volumes } from '$lib/server/db/schema';
+import { chapterLikes, chapters, listeningSessions, volumes } from '$lib/server/db';
 import { cacheHeaders } from '$lib/server/http-cache';
 import { canViewVolume } from '$lib/server/volume-visibility';
 import type { RequestHandler } from './$types';

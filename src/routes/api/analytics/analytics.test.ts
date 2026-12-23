@@ -8,7 +8,7 @@ import {
 	formatListeningDuration,
 	calculateSummaryMetrics
 } from '$lib/entities/analytics/stats';
-import { trackEvent, sendListenHeartbeat } from '$lib/features/client/analytics';
+import { trackEvent, sendListenHeartbeat } from '$lib/features/analytics';
 
 describe('Analytics Math, Formatting, and Validation', () => {
 	describe('formatDateKey', () => {

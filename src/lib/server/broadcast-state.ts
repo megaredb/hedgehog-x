@@ -10,9 +10,9 @@ import {
 	chapterAudioVersions,
 	chapters,
 	volumes
-} from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
-import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
+} from '$lib/server/db';
+import { user } from '$lib/server/db';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import {
 	advanceHostPlayback,
 	broadcastKind,
@@ -28,7 +28,7 @@ import {
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type BroadcastTimelineSegment
-} from '$lib/entities/broadcast/domain';
+} from '$lib/entities/broadcast';
 import { setBoundedCache } from '$lib/server/broadcast-cache';
 import { createLogger } from '$lib/shared/lib/logger';
 

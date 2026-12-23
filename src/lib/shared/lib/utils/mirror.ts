@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_MIRRORS, type SiteMirror } from '$lib/shared/types/site';
+import { DEFAULT_SITE_MIRRORS, type SiteMirror } from '$lib/shared/types';
 
 export type MirrorPreference = string;
 

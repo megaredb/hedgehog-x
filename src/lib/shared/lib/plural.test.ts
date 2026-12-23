@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pluralRu } from '$lib/shared/lib/utils/plural';
+import { pluralRu } from '$lib/shared/lib/plural';
 
 test('Russian plural picks the singular form for 1 and 21', () => {
 	assert.equal(pluralRu(1, 'том', 'тома', 'томов'), 'том');

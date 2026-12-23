@@ -1,4 +1,4 @@
-import { isKnownMirrorHost } from '$lib/shared/lib/utils/mirror';
+import { isKnownMirrorHost } from '$lib/shared/lib/utils';
 import { isClientOffline } from '$lib/shared/lib/device';
 
 export type UnavailableMediaKind = 'image' | 'audio' | 'video' | 'file';

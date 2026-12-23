@@ -102,4 +102,28 @@ describe('FSD layer boundaries (FSD-07)', () => {
 			fs.rmSync(rootDir, { recursive: true, force: true });
 		}
 	});
+
+	it('keeps the repository free of deep imports into barrel slices (FSD-04)', () => {
+		const deep = countDeepImports(repoRoot);
+		assert.equal(deep.runtime, 0, JSON.stringify(deep.byTarget));
+		assert.equal(deep.all, 0, JSON.stringify(deep.byTarget));
+	});
+
+	it('sees Svelte imports that follow a line comment', () => {
+		const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hedgehog-fsd-svelte-'));
+		try {
+			write(rootDir, 'src/lib/shared/lib/a.ts', 'export const a = 1;\n');
+			write(rootDir, 'src/lib/features/x/model.ts', 'export const model = 1;\n');
+			write(rootDir, 'src/lib/features/x/index.ts', "export * from './model';\n");
+			write(
+				rootDir,
+				'src/lib/widgets/w/W.svelte',
+				'<script lang="ts">\n\t// import order comment\n\timport { model } from \'$lib/features/x/model\';\n\tvoid model;\n</script>\n'
+			);
+			const deep = countDeepImports(rootDir);
+			assert.equal(deep.runtime, 1);
+		} finally {
+			fs.rmSync(rootDir, { recursive: true, force: true });
+		}
+	});
 });

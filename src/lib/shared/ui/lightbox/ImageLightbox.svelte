@@ -3,7 +3,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { Button } from '$lib/shared/ui/button';
 	import { Portal } from 'bits-ui';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	interface LightboxImageError {
 		originalUrl: string;

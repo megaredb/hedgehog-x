@@ -6,7 +6,7 @@ import {
 	type PresenceUserState
 } from '$lib/shared/lib/presence';
 import { db } from '$lib/server/db';
-import { presenceEntries } from '$lib/server/db/schema';
+import { presenceEntries } from '$lib/server/db';
 import {
 	collectRegisteredPresence,
 	normalizePresenceClientId,

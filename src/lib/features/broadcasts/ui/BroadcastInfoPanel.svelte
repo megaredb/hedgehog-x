@@ -12,7 +12,7 @@
 	import { UserAvatar } from '$lib/shared/ui/common';
 	import { strings } from '$lib/shared/constants';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
-	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads/model/replayOfflineUi';
+	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
 
 	interface Participant {
 		id: string;

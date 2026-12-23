@@ -3,13 +3,13 @@ import { and, asc, eq, gt, inArray, lt, lte, ne, notExists, or, sql } from 'driz
 import { alias } from 'drizzle-orm/pg-core';
 import { createLogger } from '$lib/shared/lib/logger';
 import { db } from '$lib/server/db';
-import { account } from '$lib/server/db/auth.schema';
+import { account } from '$lib/server/db';
 import {
 	telegramDeliveries,
 	telegramFileCache,
 	telegramMessageDeletions,
 	userPreferences
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import {
 	deleteTelegramMessage,
 	TelegramApiError,
@@ -18,14 +18,11 @@ import {
 	type TelegramMessage
 } from '$lib/server/telegram/api';
 import { loadTelegramButtonSettings } from '$lib/server/telegram-buttons';
-import {
-	buildTelegramButtonRows,
-	type TelegramInlineKeyboard
-} from '$lib/entities/notification/telegram-buttons';
+import { buildTelegramButtonRows, type TelegramInlineKeyboard } from '$lib/entities/notification';
 import {
 	telegramDeleteRetryDelayMs,
 	telegramMessageIdFromResult
-} from '$lib/entities/notification/telegram-message';
+} from '$lib/entities/notification';
 
 const log = createLogger('TelegramNotifications');
 // Prefer SvelteKit's runtime env (it includes .env files in dev); tests and

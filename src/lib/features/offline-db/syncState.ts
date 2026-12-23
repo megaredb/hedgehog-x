@@ -1,4 +1,4 @@
-import { db, type OfflineMeta, type SyncItem } from '$lib/features/offline-db';
+import { db, type OfflineMeta, type SyncItem } from './db';
 
 const SYNC_OWNER_KEY = 'syncOwner';
 

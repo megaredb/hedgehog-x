@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { decode } from 'blurhash';
 	import { cn } from '$lib/shared/lib/utils';
-	import { getImageUrlCandidates } from '$lib/shared/lib/utils/mirror';
+	import { getImageUrlCandidates } from '$lib/shared/lib/utils';
 	import { isImageReady, markImageReady } from '$lib/shared/lib/image-cache-state';
 	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
 

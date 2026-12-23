@@ -1,7 +1,7 @@
 /**
  * Pure helpers for volume, chapter, and timestamp sharing.
  */
-import { strings } from '$lib/shared/constants/strings';
+import { strings } from '$lib/shared/constants';
 
 export interface BuildShareUrlParams {
 	origin?: string;

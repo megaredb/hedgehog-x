@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { sendListenHeartbeat } from '$lib/features/client/analytics';
+import { sendListenHeartbeat } from '$lib/features/analytics';
 
 describe('sendListenHeartbeat keepalive option', () => {
 	const originalFetch = globalThis.fetch;

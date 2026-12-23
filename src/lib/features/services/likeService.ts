@@ -1,5 +1,5 @@
 import { db, type SyncItem } from '$lib/features/offline-db';
-import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/features/offline-db/syncState';
+import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/features/offline-db';
 import { audioVersionKey, normalizeVersionId } from '$lib/entities/audio';
 import { createLogger } from '$lib/shared/lib/logger';
 import { syncEngine } from '$lib/features/services/syncEngine';

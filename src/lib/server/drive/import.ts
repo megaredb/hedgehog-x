@@ -6,16 +6,16 @@ import {
 	DRIVE_IMPORT_MAX_CHAPTER_NUMBER,
 	DRIVE_IMPORT_MAX_TOTAL_BYTES,
 	DRIVE_IMPORT_TITLE_MAX
-} from '$lib/entities/drive/limits';
-import { isDriveAudioFile } from '$lib/entities/drive/mapping';
+} from '$lib/entities/drive';
+import { isDriveAudioFile } from '$lib/entities/drive';
 import {
 	buildDriveDownloadUrl,
 	isValidDriveId,
 	parseDriveFolderReference
-} from '$lib/entities/drive/urls';
+} from '$lib/entities/drive';
 import { db } from '$lib/server/db';
-import { isUniqueViolation } from '$lib/server/db/errors';
-import { chapters, driveImportJobs, mediaAssets, volumes } from '$lib/server/db/schema';
+import { isUniqueViolation } from '$lib/server/db';
+import { chapters, driveImportJobs, mediaAssets, volumes } from '$lib/server/db';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import { registerMediaAsset } from '$lib/server/storage/media-catalog';
 import {

@@ -3,7 +3,7 @@
 	import type { HTMLAttributes } from 'svelte/elements';
 	import { Dialog as DialogPrimitive } from 'bits-ui';
 	import { Button } from '$lib/shared/ui/button/index.js';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	let {
 		ref = $bindable(null),

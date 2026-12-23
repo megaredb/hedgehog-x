@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastProgress } from '$lib/server/db/schema';
+import { broadcastProgress } from '$lib/server/db';
 
 export interface StoredBroadcastProgress {
 	positionSeconds: number;

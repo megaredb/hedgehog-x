@@ -4,8 +4,8 @@
 	import { TonIcon } from '$lib/shared/ui/brand-icons';
 	import { Check, Copy, LogOut, Loader2 } from '@lucide/svelte';
 	import type { ConnectedWallet, TonConnectUI } from '@tonconnect/ui';
-	import { tonWalletBrand, updateTonWallet } from '$lib/features/client/ton-wallet-state.svelte';
-	import { linkTonWallet, type TonProofPayload } from '$lib/features/client/wallet-link';
+	import { tonWalletBrand, updateTonWallet } from '$lib/features/client';
+	import { linkTonWallet, type TonProofPayload } from '$lib/features/client';
 	import { toFriendlyTonAddress } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
 

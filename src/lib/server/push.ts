@@ -1,7 +1,7 @@
 import { createLogger } from '$lib/shared/lib/logger';
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { pushSubscriptions } from '$lib/server/db/schema';
+import { pushSubscriptions } from '$lib/server/db';
 import {
 	buildPushRequest,
 	loadVapidConfig,

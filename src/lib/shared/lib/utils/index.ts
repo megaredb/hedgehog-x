@@ -8,7 +8,7 @@ export * from './format';
 export * from './mirror';
 export * from './pagination';
 export * from './platform';
-export * from './plural';
+export * from '../plural';
 export * from './preserve-scroll';
 export * from './safeRedirect';
 export * from './slugify';

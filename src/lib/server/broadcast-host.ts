@@ -7,9 +7,9 @@ import {
 	broadcasts,
 	chapters,
 	volumes
-} from '$lib/server/db/schema';
-import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast/playlist';
-import { resolveBroadcastProgramOrder } from '$lib/entities/broadcast/program-reorder';
+} from '$lib/server/db';
+import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
+import { resolveBroadcastProgramOrder } from '$lib/entities/broadcast';
 import { getBroadcastIllustrations } from '$lib/server/broadcast-illustrations';
 import {
 	broadcastPlaybackPosition,
@@ -19,7 +19,7 @@ import {
 	type BroadcastPlaylistItem,
 	type BroadcastState,
 	type ChatSlowModeSeconds
-} from '$lib/entities/broadcast/domain';
+} from '$lib/entities/broadcast';
 import {
 	closeOpenBroadcastSegment,
 	invalidateActiveBroadcastCache,

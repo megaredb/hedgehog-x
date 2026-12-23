@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import {
 	books,
 	broadcastGifs,
@@ -16,7 +16,7 @@ import {
 	siteSettings,
 	translators,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { extractStringValues } from '$lib/server/storage/r2-orphans';
 import { extractStorageKey, getAllowedMediaOrigins } from '$lib/server/storage/r2';
 

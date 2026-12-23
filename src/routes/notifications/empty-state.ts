@@ -1,7 +1,4 @@
-import type {
-	ImportantNotificationKind,
-	NotificationCategory
-} from '$lib/entities/notification/kinds';
+import type { ImportantNotificationKind, NotificationCategory } from '$lib/entities/notification';
 
 export interface NotificationEmptyCopy {
 	title: string;

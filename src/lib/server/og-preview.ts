@@ -1,6 +1,6 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { allowedChatHosts } from '$lib/entities/broadcast/domain';
+import { allowedChatHosts } from '$lib/entities/broadcast';
 
 export interface LinkPreview {
 	url: string;

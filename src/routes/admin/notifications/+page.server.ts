@@ -18,9 +18,9 @@ import {
 import {
 	IMPORTANT_NOTIFICATION_EXAMPLES,
 	getImportantNotificationExample
-} from '$lib/entities/notification/examples';
-import { isImportantNotificationKind, isNotificationKind } from '$lib/entities/notification/kinds';
-import { isNotificationAudience } from '$lib/entities/notification/audiences';
+} from '$lib/entities/notification';
+import { isImportantNotificationKind, isNotificationKind } from '$lib/entities/notification';
+import { isNotificationAudience } from '$lib/entities/notification';
 import {
 	loadTelegramButtonSettings,
 	saveTelegramButtonSettings

@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { readUiCookie, UI_THEME_COOKIE, writeUiCookie } from '$lib/features/client/ui-cookies';
+import { readUiCookie, UI_THEME_COOKIE, writeUiCookie } from '$lib/shared/lib/ui-cookies';
 import { publishPreferencesPatch } from '$lib/shared/lib/preferencesBridge';
 
 export type ThemeMode = 'light' | 'dark' | 'system';

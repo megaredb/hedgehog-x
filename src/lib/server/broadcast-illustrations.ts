@@ -3,13 +3,13 @@ import {
 	buildBroadcastSequentialTimeline,
 	getBroadcastTimelineItems,
 	type BroadcastState
-} from '$lib/entities/broadcast/domain';
+} from '$lib/entities/broadcast';
 import {
 	broadcastIllustrationProgramTimeForLocal,
 	buildBroadcastIllustration,
 	type BroadcastIllustration
-} from '$lib/entities/broadcast/illustrations';
-import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast/replay';
+} from '$lib/entities/broadcast';
+import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast';
 import { getChapterIllustrationMoments } from '$lib/server/moments';
 import { loadBroadcastState } from '$lib/server/broadcast-state';
 

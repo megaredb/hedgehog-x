@@ -140,7 +140,7 @@
 		} catch {
 			// Ignore storage errors (private mode, etc.)
 		}
-		void import('$lib/features/services/preferencesSync').then((mod) =>
+		void import('$lib/features/services').then((mod) =>
 			mod.enqueuePreferencesUpdate({ sidebarCollapsed: isCollapsed })
 		);
 	}

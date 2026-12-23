@@ -5,7 +5,7 @@ import {
 	normalizePreferencesPatch,
 	type UserPreferencesPatch
 } from '$lib/shared/settings';
-import type { ListenHeartbeatPayload } from '$lib/features/client/analytics';
+import type { ListenHeartbeatPayload } from '$lib/features/analytics';
 import { normalizeListenSegments } from '$lib/entities/analytics';
 
 export const MAX_SYNC_BATCH = 100;

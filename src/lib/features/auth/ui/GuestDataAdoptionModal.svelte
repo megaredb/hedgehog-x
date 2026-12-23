@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
-	import { guestAdoption } from '$lib/features/services/guestAdoption.svelte';
+	import { guestAdoption } from '$lib/features/services';
 	import { strings } from '$lib/shared/constants';
 
 	const counts = $derived(guestAdoption.request?.counts);

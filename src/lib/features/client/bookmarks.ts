@@ -1,9 +1,6 @@
 import { strings } from '$lib/shared/constants';
-import type {
-	BookmarkClipTarget,
-	SharedClipsController
-} from '$lib/features/services/clipService.svelte';
-import { bookmarkService } from '$lib/features/services/bookmarkService';
+import type { BookmarkClipTarget, SharedClipsController } from '$lib/features/services';
+import { bookmarkService } from '$lib/features/services';
 
 export interface BookmarkEditPayload {
 	timestampSeconds: number;

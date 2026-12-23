@@ -1,4 +1,4 @@
-import strings from '$lib/shared/constants/strings';
+import { strings } from '$lib/shared/constants';
 
 /** Number for statistics: up to one decimal, Russian comma. */
 export function formatStatNumber(value: number, maximumFractionDigits = 1): string {

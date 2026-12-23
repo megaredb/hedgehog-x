@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { audioStore } from '$lib/features/audio-player';
 	import { db } from '$lib/features/offline-db';
-	import Download from '$lib/features/downloads/ui/Download.svelte';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { Download } from '$lib/features/downloads';
+	import { useDexie } from '$lib/features/offline-db';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button/index.js';
 
 	interface Props {

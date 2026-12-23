@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapters, sharedClips, volumes } from '$lib/server/db/schema';
+import { chapters, sharedClips, volumes } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { buildClipViewerKey, recordClipView } from '$lib/server/clip-views';
 

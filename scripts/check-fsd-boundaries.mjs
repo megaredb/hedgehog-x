@@ -56,9 +56,9 @@ function sourceForSvelte(text) {
 	for (const match of text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
 		const start = match.index + match[0].indexOf('>') + 1;
 		const code = match[1];
-		for (let i = 0; i < code.length; i++) {
-			if (code[i] !== '\n') chars[start + i] = code[i];
-		}
+		// Keep newlines: replacing them with spaces turns the next `//` comment into
+		// a line comment that swallows every following import.
+		for (let i = 0; i < code.length; i++) chars[start + i] = code[i];
 	}
 	return chars.join('');
 }

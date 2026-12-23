@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { appErrorLogs } from '$lib/server/db/schema';
+import { appErrorLogs } from '$lib/server/db';
 
 export type ErrorLogSource = 'server' | 'client' | 'media';
 

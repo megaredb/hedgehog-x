@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { siteSettings } from '$lib/server/db/schema';
+import { siteSettings } from '$lib/server/db';
 import {
 	normalizeTelegramButtonSettings,
 	validateTelegramButtonSettings,
 	type TelegramButtonSettings
-} from '$lib/entities/notification/telegram-buttons';
+} from '$lib/entities/notification';
 
 export const TELEGRAM_BUTTON_SETTINGS_KEY = 'telegram-buttons';
 

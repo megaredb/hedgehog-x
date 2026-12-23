@@ -110,7 +110,7 @@ export function calculateItemRange(
 	};
 }
 
-import { strings } from '$lib/shared/constants/strings';
+import { strings } from '$lib/shared/constants';
 
 /**
  * Formats standard Russian pagination summary string:

@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapterMoments, illustrations, momentSubmissions } from '$lib/server/db/schema';
-import { normalizeVersionId } from '$lib/entities/audio/audio-version';
+import { chapterMoments, illustrations, momentSubmissions } from '$lib/server/db';
+import { normalizeVersionId } from '$lib/entities/audio';
 
 export interface ChapterMomentRow {
 	id: string;

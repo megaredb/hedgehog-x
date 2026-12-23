@@ -4,13 +4,12 @@
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { useDownloads } from '$lib/features/downloads';
 	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { Button } from '$lib/shared/ui/button';
 	import { Trash2, XCircle, HardDriveDownload, Radio, BookOpen } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import * as Accordion from '$lib/shared/ui/accordion';
-	import DownloadVolumeGroup from '$lib/features/downloads/ui/DownloadVolumeGroup.svelte';
-	import DownloadChapterRow from '$lib/features/downloads/ui/DownloadChapterRow.svelte';
+	import { DownloadVolumeGroup, DownloadChapterRow } from '$lib/features/downloads';
 	import { Empty } from '$lib/shared/ui/empty';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';

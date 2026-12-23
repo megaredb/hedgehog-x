@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { subscriptionSettings } from '$lib/server/db/schema';
+import { subscriptionSettings } from '$lib/server/db';
 import { grantManual } from '$lib/server/subscriptions/entitlement';
 import { getSubscriptionPricePerDay } from '$lib/server/subscriptions/pricing';
 

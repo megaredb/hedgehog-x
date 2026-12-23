@@ -1,4 +1,4 @@
-import { db } from '$lib/features/offline-db';
+import { db } from './db';
 import type { IndexableType, Table } from 'dexie';
 
 // Extract all table names from Dexie instance

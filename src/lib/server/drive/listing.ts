@@ -1,5 +1,5 @@
-import { DRIVE_LISTING_PAGE_SIZE } from '$lib/entities/drive/limits';
-import { buildDriveFolderPageUrl, isValidDriveId } from '$lib/entities/drive/urls';
+import { DRIVE_LISTING_PAGE_SIZE } from '$lib/entities/drive';
+import { buildDriveFolderPageUrl, isValidDriveId } from '$lib/entities/drive';
 import { readLimitedResponseText } from '$lib/server/og-preview';
 import { fetchAllowedDrive } from '$lib/server/drive/http';
 

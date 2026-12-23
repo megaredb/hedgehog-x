@@ -1,11 +1,11 @@
 import { and, count, desc, eq, isNull } from 'drizzle-orm';
 import { fail, type Actions } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { appErrorLogs } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
+import { appErrorLogs } from '$lib/server/db';
+import { user } from '$lib/server/db';
 import { requireAdmin } from '$lib/server/admin';
 import { getS3Client, isR2DeleteAllowed } from '$lib/server/storage/r2';
-import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import { deleteErrorLog, parseErrorLogId, resolveErrorLog } from '$lib/server/admin-error-logs';
 import type { PageServerLoad } from './$types';
 

@@ -9,8 +9,8 @@ import {
 	subscriptionSettings,
 	subscriptions,
 	user
-} from '$lib/server/db/schema';
-import { session } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { session } from '$lib/server/db';
 import { env } from '$env/dynamic/private';
 import { createLogger } from '$lib/shared/lib/logger';
 import {

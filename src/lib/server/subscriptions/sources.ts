@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { account, user } from '$lib/server/db/schema';
+import { account, user } from '$lib/server/db';
 import {
 	DiscordApiError,
 	getGuildId,

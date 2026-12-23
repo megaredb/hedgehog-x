@@ -21,8 +21,8 @@
 		syncPushSubscriptionWithServer,
 		unsubscribePushOnThisDevice,
 		type PushPermissionState
-	} from '$lib/features/client/push-notifications';
-	import { enqueuePreferencesUpdate } from '$lib/features/services/preferencesSync';
+	} from '$lib/features/client';
+	import { enqueuePreferencesUpdate } from '$lib/features/services';
 	import {
 		NOTIFICATION_PREFERENCE_FIELD_KEYS,
 		type NotificationPreferenceFieldKey

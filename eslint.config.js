@@ -1,4 +1,5 @@
 import prettier from 'eslint-config-prettier';
+import fs from 'node:fs';
 import path from 'node:path';
 import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
@@ -7,6 +8,96 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+
+const BARREL_INDEX_RE = /^index\.(?:ts|js|svelte)$/;
+const TEST_FILE_RE = /\.(test|db|spec)\.(ts|js)$/;
+
+function collectBarrelDirs() {
+	const dirs = [];
+	const walkDir = (dir) => {
+		let entries;
+		try {
+			entries = fs.readdirSync(dir, { withFileTypes: true });
+		} catch {
+			return;
+		}
+		if (entries.some((entry) => entry.isFile() && BARREL_INDEX_RE.test(entry.name))) {
+			dirs.push(dir.split(path.sep).join('/'));
+		}
+		for (const entry of entries) if (entry.isDirectory()) walkDir(path.join(dir, entry.name));
+	};
+	walkDir(path.join(import.meta.dirname, 'src/lib'));
+	// Deepest barrel wins when slices are nested (e.g. shared/ui/button inside shared/ui).
+	return dirs.sort((a, b) => b.length - a.length);
+}
+const barrelDirs = collectBarrelDirs();
+
+/** FSD-04: forbid importing an internal module of a slice that exposes an index.ts barrel. */
+const fsdPlugin = {
+	rules: {
+		'no-deep-imports': {
+			meta: {
+				type: 'problem',
+				docs: { description: 'Import slice internals through the public index barrel (FSD-04).' },
+				schema: [],
+				messages: {
+					deep: "FSD-04: import through the public API '{{api}}' instead of the internal path '{{spec}}'."
+				}
+			},
+			create(context) {
+				const filename = context.filename.split(path.sep).join('/');
+				if (!filename.includes('/src/') || TEST_FILE_RE.test(filename)) return {};
+
+				const check = (node, spec) => {
+					let target;
+					if (spec.startsWith('$lib/'))
+						target = path.join(import.meta.dirname, 'src/lib', spec.slice(5));
+					else if (spec === '$lib') target = path.join(import.meta.dirname, 'src/lib');
+					else if (spec.startsWith('.'))
+						target = path.resolve(path.dirname(context.filename), spec.split('?')[0]);
+					else return;
+					target = target.split(path.sep).join('/');
+					const barrel = barrelDirs.find((dir) => target === dir || target.startsWith(dir + '/'));
+					if (!barrel) return;
+					if (filename.startsWith(barrel + '/')) return; // internal to the slice
+					if (target === barrel || BARREL_INDEX_RE.test(path.posix.basename(target))) return;
+					context.report({
+						node,
+						messageId: 'deep',
+						data: { spec, api: '$lib/' + barrel.slice((import.meta.dirname + '/src/lib/').length) }
+					});
+				};
+
+				return {
+					ImportDeclaration(node) {
+						if (node.source?.type === 'Literal' && typeof node.source.value === 'string')
+							check(node.source, node.source.value);
+					},
+					ExportNamedDeclaration(node) {
+						if (node.source?.type === 'Literal' && typeof node.source.value === 'string')
+							check(node.source, node.source.value);
+					},
+					ExportAllDeclaration(node) {
+						if (node.source?.type === 'Literal' && typeof node.source.value === 'string')
+							check(node.source, node.source.value);
+					},
+					ImportExpression(node) {
+						if (node.source?.type === 'Literal' && typeof node.source.value === 'string')
+							check(node.source, node.source.value);
+					},
+					TSImportType(node) {
+						if (
+							node.argument?.type === 'TSLiteralType' &&
+							node.argument.literal?.type === 'Literal' &&
+							typeof node.argument.literal.value === 'string'
+						)
+							check(node.argument, node.argument.literal.value);
+					}
+				};
+			}
+		}
+	}
+};
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
@@ -341,5 +432,11 @@ export default defineConfig(
 				}
 			]
 		}
+	},
+	{
+		// FSD-04: imports from another slice must go through its public index barrel.
+		files: ['src/**/*.{ts,svelte,js}'],
+		plugins: { fsd: fsdPlugin },
+		rules: { 'fsd/no-deep-imports': 'error' }
 	}
 );

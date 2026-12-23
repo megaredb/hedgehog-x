@@ -1,5 +1,5 @@
 import { db, type OfflineMeta, type SyncItem } from '$lib/features/offline-db';
-import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/features/offline-db/syncState';
+import { getOwnerIdFrom, isMutationOwnedBy } from '$lib/features/offline-db';
 import { createLogger } from '$lib/shared/lib/logger';
 import {
 	isValidThemePreference,
@@ -14,7 +14,7 @@ import {
 	type UserPreferencesRecord
 } from '$lib/shared/settings';
 import { isValidPlaybackRate, isValidSeekStep } from '$lib/shared/settings';
-import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/features/client/ui-cookies';
+import { SIDEBAR_COLLAPSED_COOKIE, writeUiCookie } from '$lib/shared/lib/ui-cookies';
 import {
 	AUTO_ADVANCE_STORAGE_KEY,
 	PLAYBACK_RATE_STORAGE_KEY,
@@ -246,7 +246,7 @@ export function createPreferencesSync(
 			if (appliers?.applyTheme) {
 				await appliers.applyTheme(remote.theme);
 			} else if (typeof window !== 'undefined') {
-				const { setTheme } = await import('$lib/features/theme/theme.svelte');
+				const { setTheme } = await import('$lib/features/theme');
 				setTheme(remote.theme, { sync: false });
 			}
 		}
@@ -290,7 +290,7 @@ export function createPreferencesSync(
 			if (appliers?.applyAudioPreferences) {
 				await appliers.applyAudioPreferences(audioPatch);
 			} else if (typeof window !== 'undefined') {
-				const { audioStore } = await import('$lib/features/audio-player/model/audio-store.svelte');
+				const { audioStore } = await import('$lib/features/audio-player');
 				audioStore.applySyncedPreferences(audioPatch);
 			}
 		}
@@ -318,8 +318,7 @@ export function createPreferencesSync(
 				if (appliers?.applyLastPlayerState) {
 					await appliers.applyLastPlayerState(normalized);
 				} else if (typeof window !== 'undefined') {
-					const { audioStore } =
-						await import('$lib/features/audio-player/model/audio-store.svelte');
+					const { audioStore } = await import('$lib/features/audio-player');
 					void audioStore.restoreLastPlayerState(normalized);
 				}
 			}

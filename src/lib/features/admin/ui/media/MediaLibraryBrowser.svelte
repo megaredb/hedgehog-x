@@ -28,7 +28,7 @@
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import TgsSticker from '$lib/features/broadcasts/ui/TgsSticker.svelte';
-	import { mediaThumbUrl } from '$lib/features/client/showcase-image';
+	import { mediaThumbUrl } from '$lib/features/client';
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { cn } from '$lib/shared/lib/utils';
 	import type { MediaLibraryFile, MediaType } from '$lib/shared/types';

@@ -5,7 +5,7 @@
 		type OfflineIllustration,
 		type OfflineProgress
 	} from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import ImageLightbox from '$lib/features/media/MediaLightbox.svelte';
 	import { Skeleton } from '$lib/shared/ui/skeleton';
 	import { Switch } from '$lib/shared/ui/switch';
@@ -13,7 +13,7 @@
 	import MomentSubmissionModal from '$lib/features/moments/ui/MomentSubmissionModal.svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Clock, Eye, Image as ImageIcon, Lock, ZoomIn } from '@lucide/svelte';
-	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+	import { audioStore } from '$lib/features/audio-player';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { isBroadcastProgressKey, splitAudioVersionKey } from '$lib/entities/audio';
 	import { formatDuration } from '$lib/shared/lib/utils';

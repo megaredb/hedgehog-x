@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/shared/ui/seo';
 	import {
 		ArrowUpDown,

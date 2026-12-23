@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { syncService } from '$lib/features/services/syncService';
+import { syncService } from '$lib/features/services';
 import { createLogger } from '$lib/shared/lib/logger';
 import type { LayoutLoad } from './$types';
 

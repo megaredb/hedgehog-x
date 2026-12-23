@@ -7,7 +7,7 @@
 	import type { ComponentProps } from 'svelte';
 	import { Button } from '$lib/shared/ui/button/index.js';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	let {
 		ref = $bindable(null),

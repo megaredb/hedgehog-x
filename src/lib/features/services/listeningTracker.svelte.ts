@@ -1,10 +1,10 @@
 import { SvelteDate } from 'svelte/reactivity';
-import { getCurrentOwnerId } from '$lib/features/offline-db/syncState';
+import { getCurrentOwnerId } from '$lib/features/offline-db';
 import {
 	sendListenHeartbeat,
 	trackEvent,
 	type ListenHeartbeatPayload
-} from '$lib/features/client/analytics';
+} from '$lib/features/analytics';
 import { createLogger } from '$lib/shared/lib/logger';
 import { formatLocalDateKey } from '$lib/entities/analytics';
 import { syncEngine } from '$lib/features/services/syncEngine';

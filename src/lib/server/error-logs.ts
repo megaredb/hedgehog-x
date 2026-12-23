@@ -1,6 +1,6 @@
 import { asc, count, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { appErrorLogs } from '$lib/server/db/schema';
+import { appErrorLogs } from '$lib/server/db';
 import {
 	normalizeErrorLogInput,
 	type ErrorLogLevel,

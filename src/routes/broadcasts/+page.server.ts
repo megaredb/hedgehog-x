@@ -2,8 +2,8 @@ import { fail } from '@sveltejs/kit';
 import { formText as text } from '$lib/shared/lib/form';
 import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
+import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db';
+import { user } from '$lib/server/db';
 import { ACTIVE_LISTENER_WINDOW_MS, broadcastKind, syncBroadcast } from '$lib/server/broadcasts';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
@@ -17,8 +17,8 @@ import {
 	getBroadcastItemsView,
 	normalizeBroadcastSearch,
 	broadcastSearchPattern
-} from '$lib/entities/broadcast/list';
-import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast/replay';
+} from '$lib/entities/broadcast';
+import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast';
 import {
 	runBroadcastHostCommand,
 	type BroadcastHostCommandResult

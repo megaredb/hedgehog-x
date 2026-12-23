@@ -1,4 +1,4 @@
-import strings from '$lib/shared/constants/strings';
+import { strings } from '$lib/shared/constants';
 
 const CONTROL_AND_BIDI =
 	// eslint-disable-next-line no-control-regex

@@ -1,4 +1,4 @@
-import { REDUCE_MOTION_STORAGE_KEY } from '$lib/shared/constants/settings';
+import { REDUCE_MOTION_STORAGE_KEY } from '$lib/shared/constants';
 import { parseReduceMotion } from '$lib/shared/settings/values';
 
 /**

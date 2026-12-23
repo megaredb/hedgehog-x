@@ -1,8 +1,8 @@
 import { db } from '$lib/server/db';
-import { books } from '$lib/server/db/schema';
+import { books } from '$lib/server/db';
 import { asc } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
-import type { ShowcaseBook } from '$lib/shared/types/showcase';
+import type { ShowcaseBook } from '$lib/shared/types';
 
 export const load: PageServerLoad = async () => {
 	const rows = await db

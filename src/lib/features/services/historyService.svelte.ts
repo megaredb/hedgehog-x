@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
 import { db, type OfflineHistoryEntry } from '$lib/features/offline-db';
-import { getCurrentOwnerId } from '$lib/features/offline-db/syncState';
+import { getCurrentOwnerId } from '$lib/features/offline-db';
 import {
 	HISTORY_SESSION_MERGE_WINDOW_MS,
 	shouldContinueHistorySession

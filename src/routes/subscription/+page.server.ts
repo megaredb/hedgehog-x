@@ -19,7 +19,7 @@ import {
 	getActivePriceNotices,
 	getSubscriptionPricePerDay
 } from '$lib/server/subscriptions/pricing';
-import { summarizeSubscription } from '$lib/entities/subscription/domain';
+import { summarizeSubscription } from '$lib/entities/subscription';
 import { loadSitePage } from '$lib/server/site-content';
 
 const lastChecks = new Map<string, number>();

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { formatDuration, parseTimecode } from '$lib/shared/lib/utils/time';
+	import { formatDuration, parseTimecode } from '$lib/shared/lib/utils';
 	import { Minus, Plus } from '@lucide/svelte';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	interface Props {
 		value: number;

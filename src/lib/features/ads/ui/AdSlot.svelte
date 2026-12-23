@@ -7,7 +7,7 @@
 	import { selectCustomBanner, shouldShowAdPlacement } from '$lib/entities/ad';
 	import type { AdPlacementId, AdSettings } from '$lib/entities/ad';
 	import { resolveMediaUrl } from '$lib/shared/lib/utils';
-	import { trackEvent } from '$lib/features/client/analytics';
+	import { trackEvent } from '$lib/features/client';
 	import { Crown, ExternalLink } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 

@@ -1,4 +1,4 @@
-import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+import { audioStore } from '$lib/features/audio-player';
 import type { Track } from '$lib/entities/audio';
 import {
 	db,

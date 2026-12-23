@@ -6,10 +6,10 @@ import {
 	clearCachedSession,
 	clearCachedAccounts,
 	type SessionData
-} from '$lib/features/client/auth-storage';
-import { clearSessionLocalState } from '$lib/features/offline-db/syncState';
-import { guestAdoption } from '$lib/features/services/guestAdoption.svelte';
-import { syncService } from '$lib/features/services/syncService';
+} from '$lib/shared/lib/auth-storage';
+import { clearSessionLocalState } from '$lib/features/offline-db';
+import { guestAdoption } from '$lib/features/services';
+import { syncService } from '$lib/features/services';
 import {
 	shouldClearAuthPageCache,
 	shouldClearAudioLocalState
@@ -30,7 +30,7 @@ async function clearAuthPageCache(): Promise<void> {
 }
 
 async function clearAudioLocalState(): Promise<void> {
-	const { audioStore } = await import('$lib/features/audio-player/model/audio-store.svelte');
+	const { audioStore } = await import('$lib/features/audio-player');
 	audioStore.clearAllLocalState();
 }
 
@@ -295,11 +295,11 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 					{ listeningTracker },
 					{ broadcastProgressSync }
 				] = await Promise.all([
-					import('$lib/features/services/syncEngine'),
-					import('$lib/features/services/preferencesSync'),
-					import('$lib/features/services/progressSync.svelte'),
-					import('$lib/features/services/listeningTracker.svelte'),
-					import('$lib/features/services/broadcastProgressSync')
+					import('$lib/features/services'),
+					import('$lib/features/services'),
+					import('$lib/features/services'),
+					import('$lib/features/services'),
+					import('$lib/features/services')
 				]);
 
 				if (syncEngine.isNetworkAvailable()) {
@@ -325,7 +325,7 @@ export function useSession(getSsrUser?: () => SsrSessionUser | null | undefined)
 			} finally {
 				// Local personal data must never survive into a guest session or
 				// another account, even if the server signOut failed offline.
-				const { historyService } = await import('$lib/features/services/historyService.svelte');
+				const { historyService } = await import('$lib/features/services');
 				historyService.resetActiveSession();
 				knownSessionUserId = null;
 				await syncService.handleSessionIdentityChange(null);

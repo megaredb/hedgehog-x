@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 import { db } from '$lib/features/offline-db';
-import { hydrate } from '$lib/features/offline-db/hydrate';
-import { loadCachedSession } from '$lib/features/client/auth-storage';
+import { hydrate } from '$lib/features/offline-db';
+import { loadCachedSession } from '$lib/shared/lib/auth-storage';
 import {
 	clearLocalUserData,
 	clearPendingUserActivity,
@@ -10,7 +10,7 @@ import {
 	countPendingUserMutations,
 	getSyncOwner,
 	setSyncOwner
-} from '$lib/features/offline-db/syncState';
+} from '$lib/features/offline-db';
 import { createLogger } from '$lib/shared/lib/logger';
 import { withCrossTabLock } from '$lib/shared/lib/web-locks';
 import { audioVersionKey, broadcastProgressKey, isBroadcastProgressKey } from '$lib/entities/audio';
@@ -29,6 +29,7 @@ import {
 } from '$lib/features/services/syncEngine';
 import { decideSyncAction, type SyncAction } from '$lib/features/services/syncPolicy';
 import type { UserPreferencesRecord } from '$lib/shared/settings';
+import type { ServerBookWithRelationsDto } from '$lib/shared/types';
 import {
 	readSharedSyncCooldown,
 	syncCooldownMs,
@@ -44,24 +45,6 @@ import { setBookDetailsSyncHandler } from '$lib/shared/lib/bookDetailsBridge';
 
 const log = createLogger('Sync');
 const MAX_SYNC_BATCH = 100;
-
-type ServerVolume = typeof import('$lib/server/db/schema').volumes.$inferSelect;
-type ServerChapter = typeof import('$lib/server/db/schema').chapters.$inferSelect;
-type ServerIllustration = typeof import('$lib/server/db/schema').illustrations.$inferSelect;
-type ServerChapterAudioVersion =
-	typeof import('$lib/server/db/schema').chapterAudioVersions.$inferSelect;
-type ServerAudioVersion = typeof import('$lib/server/db/schema').audioVersions.$inferSelect;
-type ServerChapterMoment = typeof import('$lib/server/db/schema').chapterMoments.$inferSelect;
-
-type ServerBookWithRelations = typeof import('$lib/server/db/schema').books.$inferSelect & {
-	volumes: (ServerVolume & {
-		chapters: ServerChapter[];
-		illustrations: ServerIllustration[];
-	})[];
-	audioVersions?: ServerAudioVersion[];
-	chapterAudioVersions?: ServerChapterAudioVersion[];
-	chapterMoments?: ServerChapterMoment[];
-};
 
 export type UserSyncResult =
 	| { status: 'skipped' | 'unauthenticated' | 'offline' | 'error' | 'not_modified' }
@@ -821,7 +804,7 @@ export const syncService = {
 			if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
 			const nextEtag = res.headers.get('etag');
-			const bookData: ServerBookWithRelations = await res.json();
+			const bookData: ServerBookWithRelationsDto = await res.json();
 
 			const offlineBook = mapServerBookToOfflineBook(bookData);
 			const offlineVolumes = bookData.volumes.map(mapServerVolumeToOfflineVolume);

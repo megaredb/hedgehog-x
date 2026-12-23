@@ -19,25 +19,19 @@
 		null
 	);
 	let GuestDataAdoptionModal = $state<Component | null>(null);
-	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
-	import { useSession } from '$lib/features/client/session.svelte';
-	import { syncService } from '$lib/features/services/syncService';
-	import { syncEngine } from '$lib/features/services/syncEngine';
+	import { audioStore } from '$lib/features/audio-player';
+	import { useSession } from '$lib/features/client';
+	import { syncService } from '$lib/features/services';
+	import { syncEngine } from '$lib/features/services';
 	import { createLogger } from '$lib/shared/lib/logger';
 	import { env } from '$env/dynamic/public';
-	import { configureMediaProxy, configureMirrors } from '$lib/shared/lib/utils/mirror';
-	import { resolveUmamiHosts } from '$lib/shared/lib/utils/umami';
-	import { formatCacheBytes, formatEta } from '$lib/shared/lib/utils/format';
+	import { configureMediaProxy, configureMirrors } from '$lib/shared/lib/utils';
+	import { resolveUmamiHosts } from '$lib/shared/lib/utils';
+	import { formatCacheBytes, formatEta } from '$lib/shared/lib/utils';
 	import { subscribePwaStandalone } from '$lib/shared/lib/device';
 	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
-	import {
-		BROADCAST_CHECK_INTERVAL_MS,
-		broadcastWasDeleted
-	} from '$lib/entities/broadcast/broadcast-player';
-	import {
-		startPresenceHeartbeat,
-		type PresenceHeartbeatHandle
-	} from '$lib/features/client/presence-heartbeat';
+	import { BROADCAST_CHECK_INTERVAL_MS, broadcastWasDeleted } from '$lib/entities/broadcast';
+	import { startPresenceHeartbeat, type PresenceHeartbeatHandle } from '$lib/features/client';
 	import {
 		AUTH_PAGE_CACHE,
 		cachePage,
@@ -45,17 +39,17 @@
 		markPageAppReady
 	} from '$lib/shared/lib/page-cache';
 	import { offlinePages } from '$lib/app/offline-pages.svelte';
-	import { strings } from '$lib/shared/constants/strings';
-	import { forceOffline } from '$lib/features/client/force-offline.svelte';
-	import { APP_NAME, pageTitle } from '$lib/shared/constants/brand';
-	import { initReduceMotion } from '$lib/shared/settings/motion';
+	import { strings } from '$lib/shared/constants';
+	import { forceOffline } from '$lib/features/client';
+	import { APP_NAME, pageTitle } from '$lib/shared/constants';
+	import { initReduceMotion } from '$lib/shared/settings';
 	import { runLegacyBrowserCleanup } from '$lib/app/legacy-cleanup';
-	import { syncStatus } from '$lib/features/services/syncStatus.svelte';
+	import { syncStatus } from '$lib/features/services';
 	import {
 		backfillUiCookies,
 		configureUiCookieDomain,
 		configureUiCookiePrefix
-	} from '$lib/features/client/ui-cookies';
+	} from '$lib/shared/lib/ui-cookies';
 
 	const log = createLogger('SW');
 
@@ -289,8 +283,8 @@
 		});
 		syncStatus.init();
 		initReduceMotion();
-		void import('$lib/shared/ui/overlay/ValueChangeOverlay.svelte').then((module) => {
-			ValueChangeOverlay = module.default;
+		void import('$lib/shared/ui/overlay').then((module) => {
+			ValueChangeOverlay = module.ValueChangeOverlay;
 		});
 		void import('$lib/features/auth/ui/GuestDataAdoptionModal.svelte').then((module) => {
 			GuestDataAdoptionModal = module.default;

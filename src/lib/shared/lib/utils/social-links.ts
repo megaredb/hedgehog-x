@@ -1,4 +1,4 @@
-import type { SiteSocialLink, SocialIconType } from '$lib/shared/types/site';
+import type { SiteSocialLink, SocialIconType } from '$lib/shared/types';
 
 /**
  * Icon click behavior for the admin social links editor:

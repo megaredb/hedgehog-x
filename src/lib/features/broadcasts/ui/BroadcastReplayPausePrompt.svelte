@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ChevronRight, Pause } from '@lucide/svelte';
-	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
+	import { audioStore } from '$lib/features/audio-player';
 	import { strings } from '$lib/shared/constants';
 	import { formatDuration } from '$lib/shared/lib/utils';
 </script>

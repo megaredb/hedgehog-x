@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { books, volumes, chapters } from '$lib/server/db/schema';
+import { books, volumes, chapters } from '$lib/server/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 

@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import { loadSitePage, loadTranslators } from '$lib/server/site-content';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
 import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';

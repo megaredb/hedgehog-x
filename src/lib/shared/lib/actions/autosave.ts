@@ -1,6 +1,6 @@
 import type { Action } from 'svelte/action';
 import type { SubmitFunction } from '@sveltejs/kit';
-import { preserveScroll } from '$lib/shared/lib/utils/preserve-scroll';
+import { preserveScroll } from '$lib/shared/lib/utils';
 
 export type AutosaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'invalid' | 'error';
 

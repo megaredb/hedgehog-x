@@ -5,7 +5,7 @@
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { strings } from '$lib/shared/constants';
 	import { formatBytes } from '$lib/shared/lib/utils';
-	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads/model/replayOfflineUi';
+	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
 
 	interface Props {
 		kind: string;

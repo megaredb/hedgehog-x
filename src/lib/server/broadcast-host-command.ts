@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcasts } from '$lib/server/db/schema';
+import { broadcasts } from '$lib/server/db';
 import { canManageBroadcast } from '$lib/server/broadcast-access';
 import {
 	loadBroadcastState,

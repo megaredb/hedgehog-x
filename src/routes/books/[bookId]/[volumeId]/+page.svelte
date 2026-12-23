@@ -11,7 +11,7 @@
 		type OfflineChapter,
 		type OfflineVolume
 	} from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { parseShareParams } from '$lib/shared/lib/share.js';
 	import { playChapter } from '$lib/features/services';
 	import * as Tabs from '$lib/shared/ui/tabs';

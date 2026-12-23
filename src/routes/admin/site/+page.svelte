@@ -763,10 +763,10 @@
 
 	function updateWalletNetwork(
 		wallet: {
-			network: import('$lib/shared/types/site').CryptoNetwork;
-			coins: import('$lib/shared/types/site').CryptoCoin[];
+			network: import('$lib/shared/types').CryptoNetwork;
+			coins: import('$lib/shared/types').CryptoCoin[];
 		},
-		network: import('$lib/shared/types/site').CryptoNetwork
+		network: import('$lib/shared/types').CryptoNetwork
 	) {
 		const allowed = CRYPTO_NETWORK_COINS[network];
 		const coins = wallet.coins.filter((coin) => allowed.includes(coin));

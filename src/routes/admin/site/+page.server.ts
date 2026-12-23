@@ -2,9 +2,9 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { formText as text } from '$lib/shared/lib/form';
 import { asc, eq, inArray, max } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { sitePages, translators } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
-import type { SiteSocialLink } from '$lib/shared/types/site';
+import { sitePages, translators } from '$lib/server/db';
+import { user } from '$lib/server/db';
+import type { SiteSocialLink } from '$lib/shared/types';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	loadFeatureSettings,

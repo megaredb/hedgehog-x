@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { sitePages, translators } from '$lib/server/db/schema';
+import { sitePages, translators } from '$lib/server/db';
 import {
 	DEFAULT_BOOSTY_URL,
 	DEFAULT_FEEDBACK_URL,

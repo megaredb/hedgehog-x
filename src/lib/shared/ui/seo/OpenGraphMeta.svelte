@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { APP_NAME } from '$lib/shared/constants/brand';
+	import { APP_NAME } from '$lib/shared/constants';
 	import { resolveOgMetadata, type OpenGraphMetaProps } from '$lib/shared/ui/seo/og.js';
 
 	let {

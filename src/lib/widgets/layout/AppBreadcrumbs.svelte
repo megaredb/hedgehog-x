@@ -2,7 +2,7 @@
 	import * as Breadcrumb from '$lib/shared/ui/breadcrumb/index.js';
 	import { page } from '$app/state';
 	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { strings } from '$lib/shared/constants';
 
 	let segments = $derived(page.url.pathname.split('/').filter(Boolean));

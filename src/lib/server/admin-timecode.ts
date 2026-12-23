@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/schema';
-import { normalizeTimecodeAccess } from '$lib/entities/moment/access';
+import { user } from '$lib/server/db';
+import { normalizeTimecodeAccess } from '$lib/entities/moment';
 
 export type SetTimecodeAccessResult =
 	{ ok: true; message: string } | { ok: false; status: 400 | 404; error: string };

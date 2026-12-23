@@ -4,7 +4,7 @@ import {
 	validateTelegramStickerFile,
 	type TelegramStickerFileValidation,
 	type TelegramStickerFormat
-} from '$lib/entities/broadcast/telegram-stickers';
+} from '$lib/entities/broadcast';
 
 export const MAX_TGS_DECOMPRESSED_BYTES = 4 * 1024 * 1024;
 

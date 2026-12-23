@@ -1,12 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import {
-	audioVersions,
-	books,
-	chapterAudioVersions,
-	chapters,
-	volumes
-} from '$lib/server/db/schema';
+import { audioVersions, books, chapterAudioVersions, chapters, volumes } from '$lib/server/db';
 import type { PickerBook } from '$lib/shared/types';
 
 /** Published catalog for the chapter multi-select dialog (same shape as the pre-start editor). */

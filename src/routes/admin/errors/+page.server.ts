@@ -1,11 +1,11 @@
 import { and, count, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import { fail, type Actions } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
-import { appErrorLogs } from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
+import { appErrorLogs } from '$lib/server/db';
+import { user } from '$lib/server/db';
 import { requireAdmin, requireFullAdmin } from '$lib/server/admin';
-import { clampPage } from '$lib/shared/lib/utils/pagination';
-import { sanitizeDisplayName } from '$lib/shared/lib/utils/display-name';
+import { clampPage } from '$lib/shared/lib/utils';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import {
 	clearErrorLogs,
 	deleteErrorLog,

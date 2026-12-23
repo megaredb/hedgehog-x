@@ -6,7 +6,7 @@ import {
 	broadcastReactionEmojis,
 	broadcastStickerPacks,
 	broadcastStickers
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import {
 	DEFAULT_REACTION_EMOJIS,
 	isBroadcastStickerVisibleInChat,
@@ -18,7 +18,7 @@ import {
 	type BroadcastStickerMediaType,
 	type BroadcastStickerPack,
 	type BroadcastStickerSource
-} from '$lib/entities/broadcast/chat-assets';
+} from '$lib/entities/broadcast';
 
 export async function getBroadcastReactionEmojis(): Promise<string[]> {
 	const rows = await db

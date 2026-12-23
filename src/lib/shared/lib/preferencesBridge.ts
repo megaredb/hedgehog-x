@@ -1,4 +1,4 @@
-import type { UserPreferencesPatch } from '$lib/shared/settings/preferences';
+import type { UserPreferencesPatch } from '$lib/shared/settings';
 
 /** Flush priority understood by the sync engine. */
 export type PreferencesPatchTier = 'fast' | 'playback';

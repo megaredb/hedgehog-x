@@ -13,7 +13,7 @@ import {
 	CHAT_RATE_WINDOW_MS,
 	type BroadcastKind,
 	type BroadcastState
-} from '$lib/entities/broadcast/domain';
+} from '$lib/entities/broadcast';
 export {
 	broadcastKind,
 	broadcastPlaybackPosition,

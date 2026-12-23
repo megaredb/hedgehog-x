@@ -8,8 +8,8 @@ import {
 	chapters,
 	sharedClips,
 	volumes
-} from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { user } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { isPublicDonor } from '$lib/server/subscriptions/reports';

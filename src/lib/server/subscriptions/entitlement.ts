@@ -6,8 +6,8 @@ import {
 	subscriptionEvents,
 	subscriptionSources,
 	subscriptions
-} from '$lib/server/db/schema';
-import { session } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { session } from '$lib/server/db';
 import {
 	computeManualExpiry,
 	daysFromAmount,
@@ -17,7 +17,7 @@ import {
 	type SubscriptionRecord,
 	type SubscriptionSourceRecord,
 	type SubscriptionSummary
-} from '$lib/entities/subscription/domain';
+} from '$lib/entities/subscription';
 import { dismissNoticesForUser } from '$lib/server/subscriptions/pricing';
 import { donationLedgerValues } from '$lib/server/subscriptions/ledger';
 

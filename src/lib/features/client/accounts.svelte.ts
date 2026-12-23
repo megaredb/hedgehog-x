@@ -1,22 +1,14 @@
 import { authClient } from '$lib/features/client/authClient';
 import { strings } from '$lib/shared/constants';
+import type { LinkedAccount } from '$lib/shared/types';
 import {
 	loadCachedAccounts,
 	saveCachedAccounts,
 	clearCachedAccounts,
 	clearCachedSession
-} from '$lib/features/client/auth-storage';
+} from '$lib/shared/lib/auth-storage';
 
-/** External OAuth account linked to the user */
-export interface LinkedAccount {
-	id: string;
-	providerId: string;
-	accountId: string;
-	userId: string;
-	createdAt: Date;
-	updatedAt: Date;
-	scopes?: string[] | null;
-}
+export type { LinkedAccount };
 
 /**
  * Hook: list of linked sign-in methods (OAuth accounts) with offline cache support.

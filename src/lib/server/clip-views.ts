@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { sharedClipViews, sharedClips } from '$lib/server/db/schema';
+import { sharedClipViews, sharedClips } from '$lib/server/db';
 
 /** UTC day bucket for one-view-per-viewer-per-day dedupe. */
 export function clipViewDayKey(now = new Date()): string {

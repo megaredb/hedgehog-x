@@ -5,7 +5,7 @@ import {
 	audioVersions,
 	chapterAudioVersions,
 	chapterMoments
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { asc, inArray, count } from 'drizzle-orm';
 import { createBooksConditionalResponse } from '../_lib/etag';
 

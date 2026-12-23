@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadUserStreaks, recordUserVisitDay } from '$lib/server/streaks';

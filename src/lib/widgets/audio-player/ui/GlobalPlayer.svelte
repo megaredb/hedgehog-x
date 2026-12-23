@@ -16,7 +16,7 @@
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import MarqueeText from '$lib/shared/ui/MarqueeText.svelte';
 	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import { audioVersionKey, broadcastProgressKey, normalizeVersionId } from '$lib/entities/audio';
 	import { bookmarkService } from '$lib/features/services';
 	import { forceOffline } from '$lib/features/client';

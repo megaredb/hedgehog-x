@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { books, chapters, illustrations, volumes } from '$lib/server/db/schema';
+import { books, chapters, illustrations, volumes } from '$lib/server/db';
 import { loadCompletionAudioSettings } from '$lib/server/site-settings';
 import type { RequestHandler } from './$types';
 

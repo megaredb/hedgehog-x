@@ -16,12 +16,12 @@ import {
 	broadcasts,
 	userPreferences,
 	broadcastProgress
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import { createLogger } from '$lib/shared/lib/logger';
-import { normalizeVersionId } from '$lib/entities/audio/audio-version';
+import { normalizeVersionId } from '$lib/entities/audio';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
-import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/shared/settings/preferences';
-import { boundedText as text, timestampSeconds as time } from '$lib/shared/lib/utils/validation';
+import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/shared/settings';
+import { boundedText as text, timestampSeconds as time } from '$lib/shared/lib/utils';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
 import { isAdminRole } from '$lib/server/admin';

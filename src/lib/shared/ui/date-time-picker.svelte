@@ -8,7 +8,7 @@
 		Clock
 	} from '@lucide/svelte';
 	import { untrack } from 'svelte';
-	import BaseModal from '$lib/shared/ui/overlay/BaseModal.svelte';
+	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
 	import { cn } from '$lib/shared/lib/utils';
 	import {
@@ -21,7 +21,7 @@
 		parsePickerDateString,
 		resolveMinPickerDate
 	} from '$lib/shared/ui/date-time-picker-utils';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	interface Props {
 		name?: string;

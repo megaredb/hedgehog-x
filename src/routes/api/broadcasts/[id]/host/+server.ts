@@ -4,7 +4,7 @@ import {
 	CHAT_SLOW_MODE_OPTIONS,
 	MUTE_DURATIONS_MINUTES,
 	type MuteDurationMinutes
-} from '$lib/entities/chat/domain';
+} from '$lib/entities/chat';
 import {
 	canPerformBroadcastHostAction,
 	isBroadcastChatModerationAction

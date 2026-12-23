@@ -21,7 +21,7 @@ import {
 	user,
 	userPreferences,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import {
 	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
@@ -32,13 +32,10 @@ import {
 	type ImportantNotificationKind,
 	type NotificationCategory,
 	type NotificationKind
-} from '$lib/entities/notification/kinds';
-import { getImportantNotificationExample } from '$lib/entities/notification/examples';
-import { stripChapterNumberPrefix } from '$lib/shared/lib/utils/chapter-title';
-import {
-	isNotificationAudience,
-	type NotificationAudience
-} from '$lib/entities/notification/audiences';
+} from '$lib/entities/notification';
+import { getImportantNotificationExample } from '$lib/entities/notification';
+import { stripChapterNumberPrefix } from '$lib/shared/lib/utils';
+import { isNotificationAudience, type NotificationAudience } from '$lib/entities/notification';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
 import { dispatchPushNotifications } from '$lib/server/push';
 import {
@@ -47,7 +44,7 @@ import {
 	type TelegramMessageDeletionTarget,
 	type TelegramNotificationInput
 } from '$lib/server/telegram-notifications';
-import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils/time';
+import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils';
 import { createLogger } from '$lib/shared/lib/logger';
 import type { NotificationPreferences, UserNotification } from '$lib/shared/types';
 

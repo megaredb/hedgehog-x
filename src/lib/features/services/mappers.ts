@@ -1,10 +1,12 @@
 import type { OfflineBook, OfflineVolume, OfflineChapter } from '$lib/features/offline-db';
+import type {
+	ServerBookDto,
+	ServerChapterDto,
+	ServerIllustrationDto,
+	ServerVolumeDto
+} from '$lib/shared/types';
 
-type ServerBook = typeof import('$lib/server/db/schema').books.$inferSelect;
-type ServerVolume = typeof import('$lib/server/db/schema').volumes.$inferSelect;
-type ServerChapter = typeof import('$lib/server/db/schema').chapters.$inferSelect;
-
-export function mapServerBookToOfflineBook(serverBook: ServerBook): OfflineBook {
+export function mapServerBookToOfflineBook(serverBook: ServerBookDto): OfflineBook {
 	return {
 		id: serverBook.id,
 		title: serverBook.title,
@@ -18,7 +20,7 @@ export function mapServerBookToOfflineBook(serverBook: ServerBook): OfflineBook 
 
 // Includes optional likesCount returned via query aggregates
 export function mapServerVolumeToOfflineVolume(
-	serverVolume: ServerVolume & { likesCount?: number }
+	serverVolume: ServerVolumeDto & { likesCount?: number }
 ): OfflineVolume {
 	return {
 		id: serverVolume.id,
@@ -38,7 +40,7 @@ export function mapServerVolumeToOfflineVolume(
 }
 
 export function mapServerChapterToOfflineChapter(
-	serverChapter: ServerChapter & { likesCount?: number }
+	serverChapter: ServerChapterDto & { likesCount?: number }
 ): OfflineChapter {
 	return {
 		id: serverChapter.id,
@@ -55,10 +57,8 @@ export function mapServerChapterToOfflineChapter(
 	};
 }
 
-type ServerIllustration = typeof import('$lib/server/db/schema').illustrations.$inferSelect;
-
 export function mapServerIllustrationToOfflineIllustration(
-	serverIllustration: ServerIllustration
+	serverIllustration: ServerIllustrationDto
 ): import('$lib/features/offline-db').OfflineIllustration {
 	return {
 		id: serverIllustration.id,

@@ -11,7 +11,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { cn, type WithoutChildrenOrChild } from '$lib/shared/lib/cn';
 	import type { ComponentProps } from 'svelte';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	let {
 		ref = $bindable(null),

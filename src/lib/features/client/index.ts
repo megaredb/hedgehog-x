@@ -1,7 +1,7 @@
 // Public API of the FSD slice. Import from the slice root, not internal files.
 export * from './accounts.svelte';
-export * from './analytics';
-export * from './auth-storage';
+export * from '$lib/features/analytics';
+export * from '$lib/shared/lib/auth-storage';
 export * from './authClient';
 export * from './bookmarks';
 export * from './bookmarksEnrichment';
@@ -15,5 +15,5 @@ export * from './session-policy';
 export * from './session.svelte';
 export * from './showcase-image';
 export * from './ton-wallet-state.svelte';
-export * from './ui-cookies';
+export * from '$lib/shared/lib/ui-cookies';
 export * from './wallet-link';

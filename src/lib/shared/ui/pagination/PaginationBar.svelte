@@ -9,7 +9,7 @@
 	} from '$lib/shared/ui/pagination/pagination';
 	import { ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/svelte';
 	import { cn } from '$lib/shared/lib/utils';
-	import { strings } from '$lib/shared/constants/strings';
+	import { strings } from '$lib/shared/constants';
 
 	interface Props {
 		totalItems: number;

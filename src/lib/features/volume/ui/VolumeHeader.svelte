@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { SvelteMap } from 'svelte/reactivity';
-	import { audioStore } from '$lib/features/audio-player/model/audio-store.svelte';
-	import { invalidateVolumeStats, loadVolumeStats } from '$lib/features/services/volumeStats';
+	import { audioStore } from '$lib/features/audio-player';
+	import { invalidateVolumeStats, loadVolumeStats } from '$lib/features/services';
 	import {
 		db,
 		type OfflineVolume,
@@ -9,7 +9,7 @@
 		type OfflineBook,
 		type OfflineProgress
 	} from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db/useLiveQuery.svelte';
+	import { useDexie } from '$lib/features/offline-db';
 	import ShareModal from '$lib/features/share/ui/ShareModal.svelte';
 	import { extractAverageColor } from '$lib/shared/lib/utils';
 	import {
@@ -43,11 +43,8 @@
 		CheckCircle2,
 		Trash2
 	} from '@lucide/svelte';
-	import { useDownloads } from '$lib/features/downloads/model/downloadManager.svelte';
-	import {
-		getProbedAudioSize,
-		probeAudioSizesBatch
-	} from '$lib/features/downloads/model/audioSizeProbe.svelte';
+	import { useDownloads } from '$lib/features/downloads';
+	import { getProbedAudioSize, probeAudioSizesBatch } from '$lib/features/downloads';
 
 	interface Props {
 		volume: OfflineVolume | undefined;

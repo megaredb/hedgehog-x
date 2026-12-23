@@ -9,13 +9,13 @@ import {
 	chapters,
 	chapterLikes,
 	volumeLikes
-} from '$lib/server/db/schema';
-import { user as userTable } from '$lib/server/db/auth.schema';
+} from '$lib/server/db';
+import { user as userTable } from '$lib/server/db';
 import { and, sum, count, desc, eq, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm';
-import { formatListeningDuration, padDailyBreakdown } from '$lib/entities/analytics/stats';
-import { decimalHours } from '$lib/shared/lib/utils/format';
+import { formatListeningDuration, padDailyBreakdown } from '$lib/entities/analytics';
+import { decimalHours } from '$lib/shared/lib/utils';
 import { getRevenueSummary } from '$lib/server/subscriptions/reports';
-import { resolveUmamiHosts } from '$lib/shared/lib/utils/umami';
+import { resolveUmamiHosts } from '$lib/shared/lib/utils';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ parent, request, url }) => {

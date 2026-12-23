@@ -2,7 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '$lib/server/db';
-import { broadcastMessages } from '$lib/server/db/schema';
+import { broadcastMessages } from '$lib/server/db';
 import {
 	broadcastKind,
 	canManageBroadcast,

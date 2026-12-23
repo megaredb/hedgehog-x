@@ -5,7 +5,7 @@
 		probeAudioSize
 	} from '$lib/features/downloads/model/audioSizeProbe.svelte';
 	import { Trash2, Download as DownloadIcon, Loader2, Check, Clock } from '@lucide/svelte';
-	import Button, { type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button/button.svelte';
+	import { Button, type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button';
 	import * as Tooltip from '$lib/shared/ui/tooltip/index.js';
 	import type { OfflineChapter } from '$lib/features/offline-db';
 	import { audioVersionKey } from '$lib/entities/audio';

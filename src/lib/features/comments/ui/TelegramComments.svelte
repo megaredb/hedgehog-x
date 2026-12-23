@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
 	import { extractTelegramDiscussion, telegramDiscussionWebUrl } from '$lib/shared/lib/utils';
-	import { themeState } from '$lib/features/theme/theme.svelte';
-	import { forceOffline } from '$lib/features/client/force-offline.svelte';
+	import { themeState } from '$lib/features/theme';
+	import { forceOffline } from '$lib/features/client';
 	import { WifiOff, MessageSquare, ExternalLink, Loader2, RefreshCw } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';

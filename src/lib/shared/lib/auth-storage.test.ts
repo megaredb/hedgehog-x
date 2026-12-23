@@ -10,8 +10,8 @@ import {
 	AUTH_SESSION_STORAGE_KEY,
 	AUTH_ACCOUNTS_STORAGE_KEY,
 	type SessionData
-} from '$lib/features/client/auth-storage';
-import type { LinkedAccount } from '$lib/features/client/accounts.svelte';
+} from '$lib/shared/lib/auth-storage';
+import type { LinkedAccount } from '$lib/shared/types';
 
 // In-memory mock for localStorage in Node test environment
 class LocalStorageMock {
