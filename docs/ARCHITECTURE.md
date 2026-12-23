@@ -407,7 +407,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
   попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
-  В настройках — переключатели Telegram + тихой доставки.
+  В настройках — переключатели Telegram + тихой доставки; без привязанного
+  Telegram аккаунта переключатель disabled, а API отклоняет включение с 400.
 - **Новые события.** При approve/reject заявки таймкода (admin moments) автору
   создаётся `proposal`-уведомление с результатом/комментарием и ссылкой
   `/profile/moments?status=approved|rejected` (dedupe

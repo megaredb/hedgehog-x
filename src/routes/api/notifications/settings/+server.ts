@@ -4,6 +4,7 @@ import {
 	setNotificationPreferences,
 	type NotificationPreferencesPatch
 } from '$lib/server/notifications';
+import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
 import type { RequestHandler } from './$types';
 
 const PREFERENCE_KEYS = [
@@ -46,6 +47,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	}
 	if (Object.keys(patch).length === 0) {
 		throw error(400, 'Нужно передать хотя бы одну настройку уведомлений');
+	}
+	if (patch.telegramNotifications === true || patch.telegramQuiet === true) {
+		if (!(await hasLinkedTelegramAccount(locals.user.id))) {
+			throw error(400, 'Сначала привяжите Telegram к аккаунту');
+		}
 	}
 	const preferences = await setNotificationPreferences(locals.user.id, patch);
 	return json({ ok: true, enabled: preferences.chapterNotifications, ...preferences });
