@@ -1502,12 +1502,18 @@
 								draggedBookId === book.id && 'opacity-50'
 							)}
 						>
-							<div class="flex w-full items-start gap-2.5">
+							<div class="relative flex w-full items-start gap-2.5">
+								<button
+									type="button"
+									class="absolute inset-0 z-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+									aria-label={adminStrings.contentSelectBookAria(book.title)}
+									onclick={() => selectBook(book.id)}
+								></button>
 								{#if book.coverUrl}
 									<button
 										type="button"
 										title={adminStrings.contentOpenCoverTitle}
-										class="block h-16 w-11 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
+										class="relative z-10 block h-16 w-11 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
 										onclick={() => openMedia(book.coverUrl, book.title)}
 									>
 										<BlurhashImage
@@ -1519,16 +1525,12 @@
 									</button>
 								{:else}
 									<div
-										class="flex h-16 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
+										class="pointer-events-none relative z-10 flex h-16 w-11 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
 									>
 										<BookOpen class="h-4 w-4 text-muted-foreground" />
 									</div>
 								{/if}
-								<button
-									type="button"
-									class="min-w-0 flex-1 text-left"
-									onclick={() => selectBook(book.id)}
-								>
+								<div class="pointer-events-none relative z-10 min-w-0 flex-1">
 									<div class="min-w-0 flex-1">
 										<span class="line-clamp-2 text-sm leading-tight font-semibold"
 											>{book.title}</span
@@ -1550,7 +1552,7 @@
 											{/if}
 										</div>
 									</div>
-								</button>
+								</div>
 							</div>
 							<div class="mt-2 flex items-center justify-between border-t border-border/40 pt-1">
 								<span class="flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -1681,17 +1683,23 @@
 								<div
 									data-volume-id={volume.id}
 									class={cn(
-										'flex w-55 shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
+										'group relative flex w-55 shrink-0 items-center gap-2 rounded-lg border p-2 text-left transition',
 										selected
 											? 'border-primary bg-primary/5 ring-1 ring-primary/25'
 											: 'border-border/50 bg-card hover:border-primary/30'
 									)}
 								>
+									<button
+										type="button"
+										class="absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+										aria-label={adminStrings.contentSelectVolumeAria(volume.title)}
+										onclick={() => selectVolume(volume.id)}
+									></button>
 									{#if volume.coverUrl}
 										<button
 											type="button"
 											title={adminStrings.contentOpenCoverTitle}
-											class="block h-14 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
+											class="relative z-10 block h-14 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded border border-border/40 bg-muted"
 											onclick={() => openMedia(volume.coverUrl, volume.title)}
 										>
 											<BlurhashImage
@@ -1703,12 +1711,12 @@
 										</button>
 									{:else}
 										<div
-											class="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
+											class="pointer-events-none relative z-10 flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-border/40 bg-muted"
 										>
 											<Layers class="h-4 w-4 text-muted-foreground" />
 										</div>
 									{/if}
-									<div class="min-w-0 flex-1">
+									<div class="pointer-events-none relative z-10 min-w-0 flex-1">
 										<div class="flex items-center justify-between gap-2">
 											<span class="font-mono text-[10px] text-muted-foreground">
 												{adminStrings.contentVolumePrefix}{volume.volumeNumber ?? '—'}
@@ -1718,13 +1726,10 @@
 											</Badge>
 										</div>
 										<div class="mt-0.5 flex min-w-0 items-center gap-0.5">
-											<button
-												type="button"
-												class="block min-w-0 truncate text-left text-xs font-semibold hover:underline"
-												onclick={() => selectVolume(volume.id)}
+											<span
+												class="block min-w-0 truncate text-left text-xs font-semibold group-hover:underline"
+												>{volume.title}</span
 											>
-												{volume.title}
-											</button>
 											{#if selectedBook}
 												<Button
 													href={resolve(`/books/${selectedBook.id}/${volume.id}` as '/')}
@@ -1732,7 +1737,7 @@
 													rel="noreferrer"
 													variant="ghost"
 													size="icon-xs"
-													class="shrink-0 text-muted-foreground"
+													class="pointer-events-auto relative z-10 shrink-0 text-muted-foreground"
 													title={adminStrings.contentOpenVolumeOnSiteTitle}
 													aria-label={adminStrings.contentOpenVolumeOnSiteTitle +
 														': ' +

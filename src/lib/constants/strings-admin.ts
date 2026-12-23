@@ -919,6 +919,8 @@ export const adminStrings = {
 	contentVolumeDataTitle: 'Данные тома',
 	contentVolumeDataDescPrefix: 'Метаданные и обложка тома. ID: ',
 	contentSelectVolumeTitle: 'Выберите том',
+	contentSelectBookAria: (title: string) => `Выбрать книгу: ${title}`,
+	contentSelectVolumeAria: (title: string) => `Выбрать том: ${title}`,
 	contentSelectVolumeHintPrefix: 'Создайте том в книге «',
 	contentSelectVolumeHintSuffix: '» или выберите существующий выше.',
 	siteTitle: 'Сайт',
