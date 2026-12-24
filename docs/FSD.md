@@ -1,6 +1,7 @@
 # FSD-слои hedgehog-x
 
-Актуальная раскладка кода после волн 10–12 (FSD-01/02/03/04/06/07). Страницы остаются в
+Актуальная раскладка кода после волн 10–12 (FSD-01/02/03/04/06/07) и UI-рефакторинга
+(16 вертикальных срезов; статус и ограничения — `docs/UI_REFACTOR.md`). Страницы остаются в
 `src/routes` (Pages) как тонкие адаптеры; серверный backend — в `src/lib/server`
 (отдельный серверный слой вне клиентской иерархии).
 
@@ -11,7 +12,7 @@ src/routes/               Pages: +page.svelte рендерит feature-комп�
                           реэкспортирует load/actions из $lib/server/*-page.ts; API — +server.ts
 src/lib/app/              bootstrap: root-layout.svelte.ts (эффекты root layout), legacy-cleanup
 src/lib/widgets/          audio-player (ui/audio + GlobalPlayer + BroadcastProgramSeekBar),
-                          header, layout
+                          header, layout; ui-board — dev-доска (не продуктовый widget)
 src/lib/features/         пользовательские сценарии: audio-player/model (audio-store),
                           services (sync/bookmarks/history/likes/...), client (session/auth/
                           push/...), analytics (Umami + heartbeat), offline-db (Dexie), downloads/model +
@@ -45,6 +46,43 @@ src/lib/server/           серверный слой (auth, db, storage, broadc
 - `server` не импортирует `features/widgets/app` в runtime; чистая
   feature-логика, нужная серверу, лежит в `entities`/`shared`.
 
+## Widget vs feature: критерий и состояние
+
+FSD — это матрёшка `app → pages → widgets → features → entities → shared`. Widget может
+содержать другие widgets; соседей соединяет родитель или слот (`children` /
+`<TabContentSlot />`). Прямой импорт widget → widget допустим для составного
+widget только через public API и без циклов.
+
+**Критерий — роль и владение, не размер файла.** `shared` — общее без доменного смысла;
+`entities` — типы и правила домена; `features` — пользовательский сценарий/действие;
+`widgets` — самостоятельный составной блок, который собирает entities/features и имеет
+собственное состояние/модель либо стабильно переиспользуется как продуктовый блок.
+Большой файл сам по себе — не widget. Одно действие, часть сценария, модель или типы —
+не widget. Если композиция живёт в одном сценарии и не самостоятельна, она остаётся
+feature composition и не называется widget’ом.
+
+По каждому кандидату проверяются пять вопросов: (1) это самостоятельный блок, который
+описывается одной фразой «это — [блок]»; (2) он собирает несколько entities/features;
+(3) есть ли собственное состояние/модель или переиспользование; (4) останется ли он
+понятным без текущего места; (5) не является ли он частью одного сценария без
+самостоятельного смысла.
+
+**Фактическое состояние (2026-12-24).** В `src/lib/widgets` только `audio-player`,
+`header`, `layout` и dev-`ui-board`. `widgets/book-tabs` и `widgets/chapter-list` пока
+не существуют как файлы: соответствующие части лежат в `features/volume/ui`.
+Утверждённые widget-кандидаты ещё не перенесены: `VolumeHeader`, `VolumeChaptersTab`,
+`VolumeIllustrationsTab`, `VolumeBookmarksTab`, `VolumeDiscussionPanel`, `AdSlot`,
+`MediaLibraryBrowser`, `BroadcastPlaylistEditor`, `BroadcastProgramPanel`; `book-tabs`
+надо собрать из `VolumePageNav` и `Tabs.Root` в `BookVolumePage`. Оставлены feature
+compositions: `broadcast-chat`, `SubscriptionPage`, карточки `AdminAnalyticsPage`,
+`SiteTranslatorsSection`, `ContentIllustrationsTab`, `BroadcastStage` и page-bound секции.
+
+**Пререквизит переносов.** Сейчас `pages` — это `src/routes`-адаптеры, а page-композиции
+лежат в `features/*/ui/*Page.svelte`. `scripts/check-fsd-boundaries.mjs` и ESLint
+запрещают `features → widgets`. Чтобы перенести widget-кандидатов и не нарушить границы,
+нужно вынести затронутые page-оркестраторы в отдельный слой `pages` (или в route) и
+обновить boundary guard. Это утверждённое направление, реализация ещё не применена.
+
 ## FSD-02: audio-player
 
 `components/ui/audio` (player/provider), `components/audio` (GlobalPlayer,
@@ -57,6 +95,32 @@ Download, BroadcastProgramSeekBar, TimecodeInput) перенесены в `widge
 он принимает `getCandidates` и `onError` пропсами (по умолчанию один `src`).
 Доменная обвязка (зеркала + `reportUnavailableMedia`) — в
 `features/media/MediaLightbox.svelte`; все три страницы используют её.
+
+## shared/ui: состав и specimen-покрытие
+
+34 подпапки `src/lib/shared/ui` (на 2026-12-24): `accordion`, `alert`, `avatar`, `badge`,
+`brand-icons`, `breadcrumb`, `button`, `card`, `common`, `date-time-picker-parts`, `dialog`,
+`drawer`, `dropdown-menu`, `empty`, `input`, `item`, `label`, `lightbox`, `overlay`,
+`pagination`, `progress`, `select`, `seo`, `separator`, `sheet`, `skeleton`, `slider`,
+`spinner`, `status-badge`, `switch`, `table`, `tabs`, `textarea`, `tooltip`. В корне также
+лежат `date-time-picker.svelte`, `TimecodeInput.svelte`, `MarqueeText.svelte`.
+
+**Статус specimen-покрытия:** 24 папки имеют прямой импорт из `src/lib/widgets/ui-board`;
+10 — нет собственного specimen’а: `accordion`, `avatar`, `breadcrumb`, `drawer`,
+`dropdown-menu`, `item`, `label`, `seo`, `separator`, `table`. Часть из них рендерится
+косвенно (`avatar` через `UserAvatar`, `breadcrumb` через `AppBreadcrumbs`), но
+отдельного specimen’а не имеет. `drawer` — приоритет №1: 11 Svelte-компонентов,
+используется в `GlobalPlayerDrawer`, `ChapterCommentsHeader` и др. Цель покрытия —
+минимум один specimen на каждую папку `shared/ui`, `widgets/*`, `features/*`, `entities/*`
+или явно задокументированное исключение.
+
+## Доска и покрытие
+
+`/dev/ui-board` — кураторская выборка, а не полный атлас. На 2026-12-24: 186 specimen’ов
+против 911 production Svelte-файлов (без `ui-board` и dev-маршрутов). Отсутствие
+specimen’а не означает отсутствие компонента. `Inventory` автоматически перечисляет
+только `.svelte`; `.ts`-слои `app`, `entities`, `server` видны только счётчиками/путями.
+Цель покрытия — по папкам, а не по каждому файлу; см. QA-чек-лист в `docs/UI_REFACTOR.md`.
 
 ## FSD-04: public API
 
