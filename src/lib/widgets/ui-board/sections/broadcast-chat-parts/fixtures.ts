@@ -284,6 +284,22 @@ export const MESSAGE_EMOJI: BroadcastChatRowMessage = {
 	subscription: 'none'
 };
 
+/** A link card with an OG image and a shared clip id for the bookmark row. */
+export const MESSAGE_LINK: BroadcastChatRowMessage = {
+	id: 'm-9',
+	userId: 'u-anya',
+	name: 'Аня',
+	avatar: null,
+	body: 'Ссылка на эфир: https://boosty.to/hedgehog',
+	createdAt: '2026-12-24T18:07:20+03:00',
+	offsetSeconds: 440,
+	subscription: 'active',
+	linkUrl: 'https://boosty.to/hedgehog',
+	linkTitle: 'Boosty · HEDGEHOG.INC',
+	linkDescription: 'Закрытые главы, трансляции и чат сообщества',
+	linkImage: '/img/overlord.webp'
+};
+
 export const LIVE_MESSAGES: BroadcastChatRowMessage[] = [
 	MESSAGE_HOST,
 	MESSAGE_REPLY,

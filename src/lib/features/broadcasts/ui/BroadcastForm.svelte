@@ -17,19 +17,15 @@
 		type BroadcastPlaylistEditingItem,
 		type BroadcastPlaylistRow
 	} from '$lib/entities/broadcast';
-	import CoverDropzone from '$lib/features/broadcasts/ui/CoverDropzone.svelte';
-	import CoverGallery from '$lib/features/broadcasts/ui/CoverGallery.svelte';
 	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
 	import {
 		formatLocalDateTimeInput,
 		getLocalTimeZoneLabel,
-		localDateTimeInputToIso,
-		parseBroadcastStartDateTime
+		localDateTimeInputToIso
 	} from '$lib/shared/lib/utils';
-	import {
-		MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS,
-		validateBroadcastScheduledStart
-	} from '$lib/entities/broadcast';
+	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
+	import BroadcastFormChecks from './list-parts/BroadcastFormChecks.svelte';
+	import { validateBroadcastForm } from './list-parts/broadcast-form';
 
 	interface Editing {
 		id: string;
@@ -81,24 +77,6 @@
 	let customCoverFile = $state<File | null>(null);
 	let coverUrl = $state(untrack(() => editing?.coverUrl ?? ''));
 	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
-	const CUSTOM_COVER_VALUE = '__custom_cover_upload__';
-	const galleryValue = $derived(customCoverFile ? CUSTOM_COVER_VALUE : coverUrl);
-	const galleryOptions = $derived.by(() => {
-		const options = coverOptions.map((option) => ({ ...option }));
-		if (editingCoverUrl && !options.some((option) => option.url === editingCoverUrl)) {
-			options.unshift({
-				url: editingCoverUrl,
-				label: strings.broadcasts.formCurrentCoverOption
-			});
-		}
-		return options;
-	});
-
-	function selectGalleryCover(url: string) {
-		coverUrl = url;
-		// Dropping the staged file makes the server use the gallery cover instead.
-		customCoverFile = null;
-	}
 
 	function handlePlaylistChange(next: BroadcastPlaylistRow[]) {
 		playlist = next;
@@ -119,27 +97,13 @@
 	});
 
 	function handleSubmit(event: SubmitEvent) {
-		const parsed = scheduledStartAtIso
-			? new Date(scheduledStartAtIso)
-			: parseBroadcastStartDateTime(scheduledStartAt, scheduledStartAtIso);
-		const scheduleError = validateBroadcastScheduledStart(parsed, {
-			maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
-		});
-		if (scheduleError) {
+		const error = validateBroadcastForm(
+			{ scheduledStartAt, scheduledStartAtIso },
+			resolvedPlaylist
+		);
+		if (error) {
 			event.preventDefault();
-			clientError = scheduleError;
-			void revealError();
-			return;
-		}
-		if (resolvedPlaylist.length === 0) {
-			event.preventDefault();
-			clientError = strings.broadcasts.programEmptyError;
-			void revealError();
-			return;
-		}
-		if (resolvedPlaylist.some((row) => !row.available)) {
-			event.preventDefault();
-			clientError = strings.broadcasts.programUnavailableError;
+			clientError = error;
 			void revealError();
 			return;
 		}
@@ -200,68 +164,20 @@
 			/>
 		</label>
 
-		<div class="space-y-1 sm:col-span-2">
-			<Label class="text-xs">{strings.broadcasts.formCoverLabel}</Label>
-			{#if coverUploadsEnabled}
-				<div class="space-y-1.5">
-					<p class="text-[11px] font-semibold text-muted-foreground">
-						{strings.broadcasts.formCoverUploadLabel}
-					</p>
-					<CoverDropzone
-						existingUrl={editing && coverUrl === editing.coverUrl ? editing.coverUrl : null}
-						maxBytes={coverMaxBytes}
-						bind:file={customCoverFile}
-					/>
-					<p class="text-[11px] text-muted-foreground">
-						{strings.broadcasts.formCoverCustomHint}
-					</p>
-				</div>
-				<div class="space-y-1">
-					<CoverGallery
-						options={galleryOptions}
-						value={galleryValue}
-						onSelect={selectGalleryCover}
-					/>
-					<p class="text-[11px] text-muted-foreground">
-						{strings.broadcasts.formCoverGalleryHintCustom}
-					</p>
-				</div>
-			{:else}
-				<CoverGallery options={galleryOptions} value={coverUrl} onSelect={selectGalleryCover} />
-				<p class="text-[11px] text-muted-foreground">
-					{strings.broadcasts.formCoverGalleryHintOnly}
-				</p>
-				<p class="text-[11px] text-muted-foreground">
-					{strings.broadcasts.formCoverDisabledHint}
-				</p>
-			{/if}
-			<input type="hidden" name="coverUrl" value={coverUrl} />
-			<input type="hidden" name="removeCover" value={coverUrl ? 'false' : 'true'} />
-		</div>
+		<BroadcastCoverField
+			{coverOptions}
+			uploadsEnabled={coverUploadsEnabled}
+			maxBytes={coverMaxBytes}
+			{editingCoverUrl}
+			bind:coverUrl
+			bind:file={customCoverFile}
+		/>
 	</div>
 
-	<div class="flex flex-wrap gap-4 text-sm">
-		<label class="flex items-center gap-2">
-			<input
-				type="checkbox"
-				name="chatEnabled"
-				value="true"
-				checked={editing ? editing.chatEnabled : true}
-				class="h-4 w-4 accent-primary"
-			/>
-			{strings.broadcasts.formChatEnabled}
-		</label>
-		<label class="flex items-center gap-2">
-			<input
-				type="checkbox"
-				name="keepRecording"
-				value="true"
-				checked={editing ? editing.saveRecording : true}
-				class="h-4 w-4 accent-primary"
-			/>
-			{strings.broadcasts.formSaveRecording}
-		</label>
-	</div>
+	<BroadcastFormChecks
+		chatEnabled={editing ? editing.chatEnabled : true}
+		saveRecording={editing ? editing.saveRecording : true}
+	/>
 
 	{#if clientError || page.form?.error}
 		<p

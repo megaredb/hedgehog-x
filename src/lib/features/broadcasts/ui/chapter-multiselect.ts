@@ -81,12 +81,21 @@ export function filterPickerLibrary(
 
 export type VolumeSelectionState = 'none' | 'some' | 'all';
 
+/** Selectable chapters of a volume minus those locked for the current broadcast. */
+export function editableVolumeChapters(
+	volume: PickerVolume,
+	isDisabled: (chapterId: string) => boolean = () => false
+): PickerChapter[] {
+	return selectableVolumeChapters(volume).filter((chapter) => !isDisabled(chapter.id));
+}
+
 /** Volume checkbox state: checked (all), indeterminate (some), unchecked (none). */
 export function getVolumeSelectionState(
 	volume: PickerVolume,
-	selected: ReadonlySet<string>
+	selected: ReadonlySet<string>,
+	isDisabled: (chapterId: string) => boolean = () => false
 ): VolumeSelectionState {
-	const chapters = selectableVolumeChapters(volume);
+	const chapters = editableVolumeChapters(volume, isDisabled);
 	if (chapters.length === 0) return 'none';
 	let selectedCount = 0;
 	for (const chapter of chapters) {
@@ -127,9 +136,10 @@ export function toggleVolumeSelection(
 	selectedIds: readonly string[],
 	volume: PickerVolume,
 	checked: boolean,
-	limit: number
+	limit: number,
+	isDisabled: (chapterId: string) => boolean = () => false
 ): ChapterSelectionToggleResult {
-	const chapterIds = selectableVolumeChapters(volume).map((chapter) => chapter.id);
+	const chapterIds = editableVolumeChapters(volume, isDisabled).map((chapter) => chapter.id);
 	if (!checked) {
 		const removed = new Set(chapterIds);
 		return { selectedIds: selectedIds.filter((id) => !removed.has(id)), limited: false };

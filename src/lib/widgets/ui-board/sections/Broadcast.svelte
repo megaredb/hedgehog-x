@@ -14,6 +14,8 @@
 	import BroadcastCollapsedControls from '$lib/features/broadcasts/ui/BroadcastCollapsedControls.svelte';
 	import BroadcastStickerMedia from '$lib/features/broadcasts/ui/BroadcastStickerMedia.svelte';
 	import LiveBars from '$lib/features/broadcasts/ui/LiveBars.svelte';
+	import DetailPartsCases from './broadcast-parts/DetailPartsCases.svelte';
+	import ProgramPartCases from './broadcast-parts/ProgramPartCases.svelte';
 	import BroadcastForm from '$lib/features/broadcasts/ui/BroadcastForm.svelte';
 	import BroadcastsListPage from '$lib/features/broadcasts/ui/BroadcastsListPage.svelte';
 	import { getBroadcastProgramListenProgress } from '$lib/entities/broadcast';
@@ -562,6 +564,122 @@
 	>
 		<div class="bc-list-cell" inert>
 			<BroadcastsListPage data={listPageData} />
+		</div>
+	</Specimen>
+	<!-- 20. program-parts: volume / chapter row / summary -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastProgramVolume.svelte"
+		provenance="real"
+		note="Вынесенная секция программы: реальные BroadcastProgramVolume → BroadcastProgramChapterRow → BroadcastProgressRing + BroadcastProgramMoveButton; live demo-программа, progress из getBroadcastProgramListenProgress, reorder-контроллер настоящий (board-данные демо)"
+	>
+		<div class="ub-state-grid broadcast-grid">
+			<StateCell state="live · current chapter + reorder" provenance="real">
+				<ProgramPartCases part="volume" />
+			</StateCell>
+			<StateCell state="chapter row · current + next" provenance="real">
+				<ProgramPartCases part="row" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 21. BroadcastProgramSummary -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastProgramSummary.svelte"
+		provenance="real"
+		note="Сводка вкладки «Программа»: статус, длительность, прогресс прослушивания; props из board-демо replay-программы"
+	>
+		<StateCell state="replay · progress" provenance="real">
+			<ProgramPartCases part="summary" />
+		</StateCell>
+	</Specimen>
+
+	<!-- 22. info-parts -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastInfoAutoStart.svelte"
+		provenance="real"
+		note="scheduled autoStart: host-переключатель + listener/статус-бейдж; onSetAutoStart no-op"
+	>
+		<ProgramPartCases part="autostart" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastInfoModeration.svelte"
+		provenance="real"
+		note="Модерация чата: Switch чата + CHAT_SLOW_MODE_OPTIONS (10 с selected); колбэки no-op"
+	>
+		<ProgramPartCases part="moderation" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastInfoMutedUsers.svelte"
+		provenance="real"
+		note="Секция «Заглушены в чате»: реальные ChatMuteEntry, formatMuteUntil из info-panel-format.ts"
+	>
+		<ProgramPartCases part="muted" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastInfoParticipants.svelte"
+		provenance="real"
+		note="Участники эфира: роль/премиум/мьют-меню ведущего (клик раскрывает 5/15/до конца); props — board-демо участники и mutedUsers"
+	>
+		<ProgramPartCases part="participants" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastBookmarkRow.svelte"
+		provenance="real"
+		note="Строка закладки: публичная ссылка, скрытая ссылка и закладка без clip; BOOKMARKS/sharedClipFor из broadcast-chat fixtures"
+	>
+		<ProgramPartCases part="bookmark" />
+	</Specimen>
+
+	<!-- 23. stage-parts -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastStageScheduled.svelte"
+		provenance="real"
+		note="scheduled-оверлей сцены: countdown, подпись старта и кнопка ведущего; absolute-позиционирование как в BroadcastStage"
+	>
+		<ProgramPartCases part="stage-scheduled" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastStageThumbnails.svelte"
+		provenance="real"
+		note="Нижняя лента миниатюр сцены: реальные ILLUSTRATIONS, выбранная подсвечена; onSelectImage no-op"
+	>
+		<ProgramPartCases part="stage-thumbnails" />
+	</Specimen>
+
+	<!-- 24. detail-parts -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastEndedState.svelte"
+		provenance="real"
+		note="Экран завершённого эфира: обложка (fallback /logo.webp) + центральная плашка; demo-заголовок cardReplay"
+	>
+		<DetailPartsCases part="ended" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastForcedImageCard.svelte"
+		provenance="real"
+		note="Плавающая карточка принудительной иллюстрации ведущего: image из chat fixtures, hostName демо"
+	>
+		<DetailPartsCases part="forced" />
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastDetailChatArea.svelte"
+		provenance="real"
+		note="Чат-область детальной страницы (пикеры, ChatList, Composer) из вынесенной секции. vm — board-фикстура demo-detail-vm (демо-данные, реальный тип ReturnType<useBroadcastPage>); колбэки no-op"
+	>
+		<div class="bc-panel-frame"><DetailPartsCases part="chat" /></div>
+	</Specimen>
+	<Specimen
+		file="src/lib/features/broadcasts/ui/program-parts/BroadcastDetailSidebar.svelte"
+		provenance="real"
+		note="Сайдбар детальной страницы: Desktop/Landscape вкладки, ProgramTab, InfoPanel, ChatArea, bookmarks — та же вынесенная секция. vm — demo-фикстура; listener chat и host program (canManage); колбэки no-op"
+	>
+		<div class="ub-state-grid broadcast-grid">
+			<StateCell state="listener · chat" provenance="real">
+				<div class="bc-panel-frame"><DetailPartsCases part="sidebar-listener" /></div>
+			</StateCell>
+			<StateCell state="host · program" provenance="real">
+				<div class="bc-panel-frame"><DetailPartsCases part="sidebar-host" /></div>
+			</StateCell>
 		</div>
 	</Specimen>
 </BoardSection>

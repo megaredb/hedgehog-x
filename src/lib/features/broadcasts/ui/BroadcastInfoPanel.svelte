@@ -1,18 +1,15 @@
 <script lang="ts">
-	import { Clock, MessageCircle, ShieldBan, SkipForward } from '@lucide/svelte';
-	import {
-		CHAT_SLOW_MODE_OPTIONS,
-		isProtectedFromMute,
-		type ChatSlowModeSeconds,
-		type MuteDurationMinutes
-	} from '$lib/entities/chat';
-	import type { ChatMuteEntry } from '$lib/entities/chat';
+	import { MessageCircle, SkipForward } from '@lucide/svelte';
+	import type { ChatSlowModeSeconds, MuteDurationMinutes, ChatMuteEntry } from '$lib/entities/chat';
 	import { Button } from '$lib/shared/ui/button';
 	import { Switch } from '$lib/shared/ui/switch';
-	import { UserAvatar } from '$lib/shared/ui/common';
 	import { strings } from '$lib/shared/constants';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
 	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
+	import BroadcastInfoAutoStart from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoAutoStart.svelte';
+	import BroadcastInfoModeration from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoModeration.svelte';
+	import BroadcastInfoMutedUsers from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoMutedUsers.svelte';
+	import BroadcastInfoParticipants from '$lib/features/broadcasts/ui/program-parts/BroadcastInfoParticipants.svelte';
 
 	interface Participant {
 		id: string;
@@ -76,92 +73,18 @@
 		replayOffline = null
 	}: Props = $props();
 
-	let mutePickerUserId = $state<string | null>(null);
-	const mutedUserIds = $derived(new Set(mutedUsers.map((entry) => entry.userId)));
 	const audienceCount = $derived(
 		kind === 'live' || kind === 'scheduled' ? listeners : viewersCount
 	);
-
-	function formatMuteUntil(expiresAt: string | null): string {
-		if (!expiresAt) return strings.broadcasts.muteUntilEndOfBroadcast;
-		const date = new Date(expiresAt);
-		if (Number.isNaN(date.getTime())) return strings.broadcasts.muteTempFallback;
-		return strings.broadcasts.muteUntilTime(
-			date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-		);
-	}
 </script>
 
 <div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
 	<h2 class="text-sm font-bold">{strings.broadcasts.infoHeading}</h2>
 	{#if kind === 'scheduled'}
-		<div class="mt-3 rounded-xl border border-border/50 bg-muted/20 p-3">
-			<div class="flex items-center justify-between gap-2">
-				<div class="min-w-0">
-					<p class="text-xs font-medium">{strings.broadcasts.autoStartLabel}</p>
-					<p class="mt-0.5 text-[10px] text-muted-foreground">
-						{autoStart
-							? strings.broadcasts.autoStartDescOn(scheduledAtLabel || '—')
-							: strings.broadcasts.autoStartDescOff}
-					</p>
-				</div>
-				{#if canManage && onSetAutoStart}
-					<Switch
-						checked={autoStart}
-						onCheckedChange={onSetAutoStart}
-						aria-label={strings.broadcasts.autoStartLabel}
-					/>
-				{:else}
-					<span
-						class="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-					>
-						{autoStart
-							? strings.broadcasts.autoStartStatusOn
-							: strings.broadcasts.autoStartStatusOff}
-					</span>
-				{/if}
-			</div>
-		</div>
+		<BroadcastInfoAutoStart {autoStart} {scheduledAtLabel} {canManage} {onSetAutoStart} />
 	{/if}
-
 	{#if canModerateChat && kind !== 'published'}
-		<label
-			class="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/20 px-3 py-2 text-xs"
-		>
-			<span class="flex items-center gap-1.5"
-				><MessageCircle class="h-3.5 w-3.5 text-muted-foreground" />{strings.broadcasts
-					.broadcastChatAria}</span
-			>
-			<Switch
-				checked={chatEnabled}
-				onCheckedChange={onSetChat}
-				aria-label={strings.broadcasts.broadcastChatAria}
-			/>
-		</label>
-		{#if onSetSlowMode}
-			<div class="mt-2 rounded-xl border border-border/50 bg-muted/20 p-3">
-				<div class="flex items-center justify-between gap-2 text-xs">
-					<span class="flex items-center gap-1.5 font-medium"
-						><Clock class="h-3.5 w-3.5 text-muted-foreground" />{strings.broadcasts
-							.slowModeLabel}</span
-					>
-				</div>
-				<div class="mt-2 flex flex-wrap gap-1">
-					{#each CHAT_SLOW_MODE_OPTIONS as seconds (seconds)}
-						<button
-							type="button"
-							class="rounded-md px-2 py-1 text-[11px] font-medium transition {slowModeSeconds ===
-							seconds
-								? 'bg-primary text-primary-foreground'
-								: 'bg-background/70 text-muted-foreground hover:bg-muted hover:text-foreground'}"
-							onclick={() => onSetSlowMode(seconds)}
-						>
-							{seconds === 0 ? strings.broadcasts.offLabel : `${seconds} с`}
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/if}
+		<BroadcastInfoModeration {chatEnabled} {slowModeSeconds} {onSetChat} {onSetSlowMode} />
 	{/if}
 	{#if canManage && kind === 'live'}
 		<Button variant="destructive" class="mt-3 w-full lg:hidden" onclick={onEndBroadcast}>
@@ -202,147 +125,18 @@
 			<BroadcastReplayOfflinePanel {kind} offline={replayOffline} />
 		{/if}
 	{/if}
-
-	{#if canModerateChat && mutedUsers.length > 0}
-		<div class="mt-4">
-			<div class="flex items-center justify-between gap-2">
-				<h3 class="text-xs font-bold">{strings.broadcasts.mutedInChatHeading}</h3>
-				<span
-					class="rounded-full bg-warning-500/15 px-2 py-0.5 text-[10px] font-semibold text-warning-600 dark:text-warning-300"
-				>
-					{mutedUsers.length}
-				</span>
-			</div>
-			<div class="mt-2 space-y-1.5">
-				{#each mutedUsers as entry (entry.userId)}
-					<div
-						class="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-muted/20 px-2.5 py-1.5"
-					>
-						<div class="min-w-0 flex-1">
-							<p class="truncate text-xs font-medium">{entry.name}</p>
-							<p class="text-[10px] text-muted-foreground">{formatMuteUntil(entry.expiresAt)}</p>
-						</div>
-						{#if onUnmuteUser}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								class="h-7 shrink-0 px-2 text-[11px]"
-								onclick={() => onUnmuteUser(entry.userId)}
-							>
-								{strings.broadcasts.unmuteShortBtn}
-							</Button>
-						{/if}
-					</div>
-				{/each}
-			</div>
-		</div>
+	{#if canModerateChat}
+		<BroadcastInfoMutedUsers {mutedUsers} {onUnmuteUser} />
 	{/if}
-
-	<div class="mt-3 flex items-center justify-between gap-2 border-t border-border/40 pt-3">
-		<h3 class="text-xs font-bold">
-			{kind === 'live'
-				? strings.broadcasts.onBroadcastTab
-				: kind === 'scheduled'
-					? strings.broadcasts.inChatTab
-					: strings.broadcasts.listenedTab}
-		</h3>
-		<span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
-			>{audienceCount}</span
-		>
-	</div>
-	<div class="mt-2 space-y-1">
-		{#each participants as participant (participant.id)}
-			{@const isMuted = mutedUserIds.has(participant.id)}
-			{@const canMuteParticipant = Boolean(
-				canModerateChat &&
-				onMuteUser &&
-				participant.id !== currentUserId &&
-				!isProtectedFromMute(participant.id, participant.role, hostUserId)
-			)}
-			<div class="rounded-lg px-2 py-1.5 hover:bg-muted/40">
-				<div class="flex items-center gap-2">
-					<UserAvatar
-						src={participant.image}
-						name={participant.name}
-						premium={participant.premium}
-						size={32}
-						decorative
-					/>
-					<span class="min-w-0 flex-1 truncate text-xs">{participant.name}</span>
-					{#if canModerateChat && isMuted}
-						<span
-							class="shrink-0 rounded-full bg-warning-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-warning-600 dark:text-warning-300"
-						>
-							{strings.broadcasts.mutedBadge}
-						</span>
-						{#if onUnmuteUser}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								class="h-6 shrink-0 px-2 text-[10px]"
-								onclick={() => onUnmuteUser(participant.id)}
-							>
-								{strings.broadcasts.unmuteShortBtn}
-							</Button>
-						{/if}
-					{:else if canMuteParticipant}
-						<button
-							type="button"
-							class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition {mutePickerUserId ===
-							participant.id
-								? 'bg-warning-500/15 text-warning-500'
-								: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-							onclick={() =>
-								(mutePickerUserId = mutePickerUserId === participant.id ? null : participant.id)}
-							title={strings.broadcasts.muteInChatTitle}
-							aria-label={strings.broadcasts.muteUserAria(participant.name)}
-							aria-expanded={mutePickerUserId === participant.id}
-						>
-							<ShieldBan class="h-3.5 w-3.5" />
-						</button>
-					{/if}
-				</div>
-				{#if canMuteParticipant && !isMuted && mutePickerUserId === participant.id}
-					<div class="mt-1.5 flex flex-wrap items-center gap-1 pl-10 text-[10px]">
-						<button
-							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
-							onclick={() => {
-								mutePickerUserId = null;
-								onMuteUser?.(participant.id, 5, participant.name);
-							}}
-						>
-							{strings.broadcasts.mute5Min}
-						</button>
-						<button
-							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
-							onclick={() => {
-								mutePickerUserId = null;
-								onMuteUser?.(participant.id, 15, participant.name);
-							}}
-						>
-							{strings.broadcasts.mute15Min}
-						</button>
-						<button
-							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
-							onclick={() => {
-								mutePickerUserId = null;
-								onMuteUser?.(participant.id, null, participant.name);
-							}}
-						>
-							{strings.broadcasts.muteUntilEnd}
-						</button>
-					</div>
-				{/if}
-			</div>
-		{:else}
-			<p class="py-6 text-center text-xs text-muted-foreground">
-				{strings.broadcasts.nobodyHereYet}
-			</p>
-		{/each}
-	</div>
+	<BroadcastInfoParticipants
+		{kind}
+		{audienceCount}
+		{participants}
+		{canModerateChat}
+		{currentUserId}
+		{hostUserId}
+		{mutedUsers}
+		{onMuteUser}
+		{onUnmuteUser}
+	/>
 </div>

@@ -33,6 +33,7 @@
 	import StateCell from '../parts/StateCell.svelte';
 	import FilterChip from './feature-parts/FilterChip.svelte';
 	import DownloadCases from './feature-parts/DownloadCases.svelte';
+	import BroadcastListCases from './feature-parts/BroadcastListCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -665,6 +666,66 @@
 				</div>
 			</StateCell>
 		</div>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/broadcasts/ui/list-parts/BroadcastsListHero.svelte"
+		provenance="real"
+		note="w18 broadcast-list: hero списка трансляций — счётчики live/scheduled/replays; props — demo-счётчики 1/1/1, строки из strings.broadcasts"
+	>
+		<StateCell state="default · live 1 · scheduled 1 · replay 1" provenance="real">
+			<BroadcastListCases part="hero" />
+		</StateCell>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/broadcasts/ui/list-parts/BroadcastListSection.svelte"
+		provenance="real"
+		note="w18 broadcast-list: секция списка с реальными BroadcastCard; live — пульсирующая точка и Badge счётчика, scheduled/replay — заголовок, описание и Badge; demo props из broadcast-parts/data"
+	>
+		<div class="ub-state-grid">
+			<StateCell state="live · 1 карточка" provenance="real">
+				<BroadcastListCases part="section-live" />
+			</StateCell>
+			<StateCell state="scheduled · 1 карточка" provenance="real">
+				<BroadcastListCases part="section-scheduled" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/broadcasts/ui/list-parts/BroadcastsListEmpty.svelte"
+		provenance="real"
+		note="w18 broadcast-list: пустое состояние списка на примитиве Empty; тексты для поиска, all/mine/scope, demo kind"
+	>
+		<div class="ub-state-grid">
+			<StateCell state="search · ничего не найдено" provenance="real">
+				<BroadcastListCases part="empty-search" />
+			</StateCell>
+			<StateCell state="all · пусто" provenance="real">
+				<BroadcastListCases part="empty-all" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/broadcasts/ui/list-parts/BroadcastPlaylistEditorRow.svelte"
+		provenance="real"
+		note="w18 broadcast-list: строка редактора программы с draggable-ручкой, версией озвучки, ↑↓ и удалением; demo row из demoLibrary, обработчики no-op"
+	>
+		<StateCell state="filled · первая строка" provenance="real">
+			<BroadcastListCases part="playlist-row" />
+		</StateCell>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/broadcasts/ui/list-parts/ChapterPickerDialogVolume.svelte"
+		provenance="real"
+		note="w18 broadcast-list: группа тома в диалоге выбора глав — SelectionCheckbox, locked-глава с прогрессом, длительность; demo library"
+	>
+		<StateCell state="some · выбрано 2, locked 1" provenance="real">
+			<BroadcastListCases part="volume-group" />
+		</StateCell>
 	</Specimen>
 </BoardSection>
 

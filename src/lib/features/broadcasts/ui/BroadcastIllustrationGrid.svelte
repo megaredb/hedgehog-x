@@ -3,7 +3,7 @@
 	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import type { BroadcastIllustration } from '$lib/entities/broadcast';
-	import { formatDuration } from '$lib/shared/lib/utils';
+	import BroadcastIllustrationMeta from './list-parts/BroadcastIllustrationMeta.svelte';
 
 	interface Props {
 		/** `mobile` is the portrait in-page panel; `landscape` is the rotated-phone side panel. */
@@ -40,52 +40,26 @@
 	</label>
 	<div class="grid grid-cols-2 gap-2">
 		{#each images as image (image.key || image.id)}
+			{@const revealed = isRevealed(image)}
+			{@const blurred = timingIllustrations && !revealed}
 			<button
 				type="button"
 				class="overflow-hidden {layout === 'mobile'
 					? 'rounded-xl'
 					: 'rounded-lg'} border border-border/50 bg-muted/30 text-left transition hover:border-primary/50 disabled:cursor-default"
-				disabled={!isRevealed(image)}
+				disabled={!revealed}
 				onclick={() => {
-					if (!isRevealed(image)) return;
+					if (!revealed) return;
 					onSelect(image.key || image.id);
 				}}
 			>
 				<img
 					src={image.imageUrl}
 					alt={image.caption ?? ''}
-					class="aspect-[4/3] w-full object-cover transition {timingIllustrations &&
-					!isRevealed(image)
-						? 'scale-105 blur-xl'
-						: ''}"
+					class="aspect-[4/3] w-full object-cover transition {blurred ? 'scale-105 blur-xl' : ''}"
 					loading="lazy"
 				/>
-				<span class="block px-2 py-1">
-					{#if image.caption}
-						<span
-							class="block truncate {layout === 'mobile'
-								? 'text-[9px]'
-								: 'text-[10px]'} text-muted-foreground {timingIllustrations && !isRevealed(image)
-								? 'blur-[5px]'
-								: ''}">{image.caption}</span
-						>
-					{/if}
-					{#if image.volumeTitle}
-						<span class="block text-[9px] leading-snug text-muted-foreground">
-							Том «{image.volumeTitle}»
-						</span>
-					{/if}
-					{#if image.itemTitle}
-						<span class="block truncate text-[9px] text-muted-foreground">{image.itemTitle}</span>
-					{/if}
-					{#if !image.isCover}
-						<span class="block truncate text-[9px] text-muted-foreground tabular-nums">
-							{formatDuration(image.programTimeSeconds)} в эфире · {formatDuration(
-								image.showAtSeconds
-							)} в главе
-						</span>
-					{/if}
-				</span>
+				<BroadcastIllustrationMeta {image} variant={layout} {blurred} class="block px-2 py-1" />
 			</button>
 		{/each}
 	</div>

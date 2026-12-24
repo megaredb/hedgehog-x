@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { PickerBook } from '$lib/features/broadcasts/ui/chapter-picker-search';
 import {
 	countSelectedVolumes,
+	editableVolumeChapters,
 	filterPickerLibrary,
 	getVolumeSelectionState,
 	selectableVolumeChapters,
@@ -212,5 +213,30 @@ describe('countSelectedVolumes', () => {
 		assert.equal(countSelectedVolumes(library, ['ch-1', 'ch-2']), 1);
 		assert.equal(countSelectedVolumes(library, ['ch-1', 'ch-3', 'ch-5']), 3);
 		assert.equal(countSelectedVolumes(library, ['ch-hidden', 'unknown']), 0);
+	});
+});
+
+describe('disabled chapter locking', () => {
+	const volume = library[0].volumes[0];
+	const disabled = (id: string) => id === 'ch-1';
+
+	it('excludes locked chapters from editable volume chapters', () => {
+		assert.deepEqual(
+			editableVolumeChapters(volume, disabled).map((c) => c.id),
+			['ch-2']
+		);
+	});
+
+	it('computes volume state over editable chapters only', () => {
+		assert.equal(getVolumeSelectionState(volume, new Set(['ch-2']), disabled), 'all');
+		assert.equal(getVolumeSelectionState(volume, new Set(['ch-1', 'ch-2']), disabled), 'all');
+		assert.equal(getVolumeSelectionState(volume, new Set(['ch-1']), disabled), 'none');
+	});
+
+	it('toggles only editable chapters of the volume', () => {
+		const result = toggleVolumeSelection(['ch-1'], volume, true, 100, disabled);
+		assert.deepEqual(result, { selectedIds: ['ch-1', 'ch-2'], limited: false });
+		const off = toggleVolumeSelection(['ch-1', 'ch-2', 'ch-5'], volume, false, 100, disabled);
+		assert.deepEqual(off, { selectedIds: ['ch-1', 'ch-5'], limited: false });
 	});
 });

@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { ImagePlus, Trash2, Upload } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { COVER_ACCEPT_ATTR, validateCoverFile } from './list-parts/cover-file';
 
 	interface Props {
 		name?: string;
@@ -17,7 +18,6 @@
 		maxBytes = 15 * 1024 * 1024,
 		file = $bindable(null)
 	}: Props = $props();
-	const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let previewUrl = $state<string | null>(null);
@@ -32,14 +32,10 @@
 
 	function applyFile(nextFile: File) {
 		error = null;
-		if (!ACCEPTED.includes(nextFile.type)) {
+		const validationError = validateCoverFile(nextFile, maxBytes);
+		if (validationError) {
 			if (inputEl) inputEl.value = '';
-			error = strings.broadcasts.coverSupportedFormats;
-			return;
-		}
-		if (nextFile.size > maxBytes) {
-			if (inputEl) inputEl.value = '';
-			error = strings.broadcasts.coverTooLarge(Math.round(maxBytes / 1024 / 1024));
+			error = validationError;
 			return;
 		}
 		if (!inputEl) return;
@@ -92,7 +88,7 @@
 		class="sr-only"
 		type="file"
 		{name}
-		accept="image/png,image/jpeg,image/webp,image/gif"
+		accept={COVER_ACCEPT_ATTR}
 		onchange={onPick}
 	/>
 

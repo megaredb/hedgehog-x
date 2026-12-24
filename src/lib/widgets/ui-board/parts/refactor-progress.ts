@@ -74,8 +74,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'broadcasts',
 		title: 'broadcasts — эфир, replay, чат',
 		prefixes: ['src/lib/features/broadcasts/'],
-		status: 'partial',
-		note: 'Много дочерних компонентов есть; страница/контроллеры и чат ещё требуют прохода.'
+		status: 'done',
+		note: '3 владельца: chat / detail+program / list+form+pickers. MessageRow 979→358, EmojiPicker 712→164, DetailPage 815→347, ProgramPanel 880→259, ListPage 383→186; 3 набора board specimens; check/lint/unit 960/build зелёные.'
 	},
 	{
 		id: 'chrome',
@@ -156,4 +156,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'broadcasts';
+export const refactorNext = 'account';

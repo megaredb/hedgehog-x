@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { CheckCircle2, HardDriveDownload, RefreshCw, Trash2, XCircle } from '@lucide/svelte';
-	import { Button } from '$lib/shared/ui/button';
+	import { CheckCircle2, HardDriveDownload } from '@lucide/svelte';
 	import { Progress } from '$lib/shared/ui/progress';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { strings } from '$lib/shared/constants';
 	import { formatBytes } from '$lib/shared/lib/utils';
 	import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
+	import ReplayOfflineActionButtons from './list-parts/ReplayOfflineActionButtons.svelte';
+	import {
+		replayOfflineActions,
+		type ReplayOfflineActionKey
+	} from './list-parts/replay-offline-actions';
 
 	interface Props {
 		kind: string;
@@ -37,11 +41,35 @@
 		return bytes > 0 ? formatBytes(bytes) : '';
 	});
 	const showActions = $derived(Boolean(download || snapshot));
+	const actions = $derived(
+		replayOfflineActions({
+			status,
+			stale: Boolean(download?.stale),
+			hasDownload: Boolean(download),
+			hasSnapshot: Boolean(snapshot),
+			showActions
+		})
+	);
 
 	async function confirmDelete() {
 		if (!offline) return;
 		await offline.onDelete();
 		deleteOpen = false;
+	}
+
+	function runAction(key: ReplayOfflineActionKey) {
+		if (!offline) return;
+		if (key === 'delete') {
+			deleteOpen = true;
+		} else if (key === 'cancel') {
+			void offline.onCancel();
+		} else if (key === 'update') {
+			void (download?.stale ? offline.onUpdate() : offline.onDownload());
+		} else if (key === 'resume') {
+			void offline.onResume();
+		} else {
+			void offline.onDownload();
+		}
 	}
 </script>
 
@@ -74,30 +102,6 @@
 
 		{#if status === 'queued'}
 			<p class="mt-2 text-[11px] text-muted-foreground">{strings.broadcasts.replayOfflineQueued}</p>
-			<div class="mt-2 flex flex-wrap gap-1.5">
-				<Button
-					variant="outline"
-					size="sm"
-					class="h-8 text-[11px]"
-					disabled={busy}
-					onclick={() => void offline.onCancel()}
-				>
-					<XCircle class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineCancelBtn}
-				</Button>
-				{#if download}
-					<Button
-						variant="ghost"
-						size="sm"
-						class="h-8 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-						disabled={busy}
-						onclick={() => (deleteOpen = true)}
-					>
-						<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-						{strings.broadcasts.replayOfflineDeleteBtn}
-					</Button>
-				{/if}
-			</div>
 		{:else if status === 'downloading'}
 			<div class="mt-2 flex items-center gap-2">
 				<Progress value={percentage} class="h-1.5 flex-1" />
@@ -106,28 +110,6 @@
 			<p class="mt-1 text-[10px] text-muted-foreground">
 				{strings.broadcasts.replayOfflineFilesProgress(completedFiles, totalFiles, percentage)}
 			</p>
-			<div class="mt-2 flex flex-wrap gap-1.5">
-				<Button
-					variant="outline"
-					size="sm"
-					class="h-8 text-[11px]"
-					disabled={busy}
-					onclick={() => void offline.onCancel()}
-				>
-					<XCircle class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineCancelBtn}
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-8 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-					disabled={busy}
-					onclick={() => (deleteOpen = true)}
-				>
-					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineDeleteBtn}
-				</Button>
-			</div>
 		{:else if status === 'downloaded' && snapshot}
 			{#if download?.stale}
 				<p
@@ -143,97 +125,18 @@
 			<p class="mt-0.5 text-[10px] text-muted-foreground">
 				{strings.broadcasts.replayOfflineFilesProgress(totalFiles, totalFiles, 100)}
 			</p>
-			<div class="mt-2 flex flex-wrap gap-1.5">
-				<Button
-					variant={download?.stale ? 'default' : 'outline'}
-					size="sm"
-					class="h-8 text-[11px]"
-					disabled={busy}
-					onclick={() => void (download?.stale ? offline.onUpdate() : offline.onDownload())}
-				>
-					<RefreshCw class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineUpdateBtn}
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-8 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-					disabled={busy}
-					onclick={() => (deleteOpen = true)}
-				>
-					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineDeleteBtn}
-				</Button>
-			</div>
 		{:else if status === 'error'}
 			<p class="mt-2 text-[11px] text-muted-foreground">
 				{download?.error ?? ''}
 			</p>
-			<div class="mt-2 flex flex-wrap gap-1.5">
-				{#if download?.stale}
-					<Button
-						size="sm"
-						class="h-8 text-[11px]"
-						disabled={busy}
-						onclick={() => void offline.onUpdate()}
-					>
-						<RefreshCw class="mr-1.5 h-3.5 w-3.5" />
-						{strings.broadcasts.replayOfflineUpdateBtn}
-					</Button>
-				{/if}
-				<Button
-					variant="outline"
-					size="sm"
-					class="h-8 text-[11px]"
-					disabled={busy}
-					onclick={() => void offline.onResume()}
-				>
-					<RefreshCw class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineResumeBtn}
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-8 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-					disabled={busy}
-					onclick={() => (deleteOpen = true)}
-				>
-					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineDeleteBtn}
-				</Button>
-			</div>
-		{:else if !showActions}
-			<Button
-				class="mt-2 h-8 w-full text-[11px] sm:w-auto"
-				size="sm"
-				disabled={busy}
-				onclick={() => void offline.onDownload()}
-			>
-				<HardDriveDownload class="mr-1.5 h-3.5 w-3.5" />
-				{strings.broadcasts.replayOfflineDownloadBtn}
-			</Button>
-		{:else}
-			<div class="mt-2 flex flex-wrap gap-1.5">
-				<Button
-					size="sm"
-					class="h-8 text-[11px]"
-					disabled={busy}
-					onclick={() => void offline.onDownload()}
-				>
-					<HardDriveDownload class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineDownloadBtn}
-				</Button>
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-8 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-					onclick={() => (deleteOpen = true)}
-				>
-					<Trash2 class="mr-1.5 h-3.5 w-3.5" />
-					{strings.broadcasts.replayOfflineDeleteBtn}
-				</Button>
-			</div>
 		{/if}
+
+		<ReplayOfflineActionButtons
+			{actions}
+			{busy}
+			stale={Boolean(download?.stale)}
+			onAction={runAction}
+		/>
 	</section>
 	<ConfirmModal
 		open={deleteOpen}

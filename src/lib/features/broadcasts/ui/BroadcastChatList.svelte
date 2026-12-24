@@ -1,18 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ChevronDown, Copy, Trash2, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import ChatPinnedBanner from '$lib/features/chat/ui/ChatPinnedBanner.svelte';
 	import { isBroadcastChatReadOnly } from '$lib/entities/broadcast';
-	import type { BroadcastChatRowMessage, ChatMessageTimingSegment } from '$lib/entities/broadcast';
 	import type {
+		BroadcastChatRowMessage,
+		BroadcastIllustration,
 		BroadcastPinnedMessage,
+		BroadcastProgramMoment,
+		ChatMessageTimingSegment,
 		MuteDurationMinutes,
 		MyBroadcastMute
 	} from '$lib/entities/broadcast';
-	import type { BroadcastIllustration } from '$lib/entities/broadcast';
-	import type { BroadcastProgramMoment } from '$lib/entities/broadcast';
 	import BroadcastMessageRow from '$lib/features/broadcasts/ui/BroadcastMessageRow.svelte';
+	import ChatListScrollButtons from './chat-parts/ChatListScrollButtons.svelte';
+	import ChatListSelectionBar from './chat-parts/ChatListSelectionBar.svelte';
+	import ChatListSkeleton from './chat-parts/ChatListSkeleton.svelte';
+	import { mentionMessageIds, selectedMessagesText } from './chat-parts/chatListHelpers';
 
 	interface Props {
 		messagesEl?: HTMLDivElement | null;
@@ -127,17 +131,7 @@
 		if (selectedMessageIds.length > 0) selectedMessageIds = [];
 	});
 
-	const allMentionMessageIds = $derived.by(() => {
-		const name = currentUserName?.trim();
-		if (!name) return [];
-		const special = '.*+?^$()|[]{}' + String.fromCharCode(92);
-		const escaped = name
-			.split('')
-			.map((char) => (special.includes(char) ? String.fromCharCode(92) + char : char))
-			.join('');
-		const re = new RegExp(`@${escaped}(?=\\s|$|[.,!?;:])`, 'u');
-		return visibleMessages.filter((message) => re.test(message.body)).map((message) => message.id);
-	});
+	const allMentionMessageIds = $derived(mentionMessageIds(visibleMessages, currentUserName));
 	const remainingMentionIds = $derived(
 		allMentionMessageIds.filter((id) => !seenMentionIds.includes(id))
 	);
@@ -180,11 +174,7 @@
 	}
 
 	function copySelected() {
-		const text = visibleMessages
-			.filter((message) => selectedMessageIds.includes(message.id))
-			.map((message) => message.body)
-			.filter(Boolean)
-			.join('\n');
+		const text = selectedMessagesText(visibleMessages, selectedMessageIds);
 		if (!text) return;
 		void navigator.clipboard?.writeText(text).catch(() => {});
 	}
@@ -230,17 +220,7 @@
 		class="chat-scroll relative flex min-h-0 min-w-0 flex-1 flex-col-reverse gap-2 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-3"
 	>
 		{#if !hydrated}
-			<div
-				class="pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 px-3 py-3"
-				aria-hidden="true"
-			>
-				{#each [72, 56, 84, 64, 48] as width, index (index)}
-					<div class="flex items-start gap-2">
-						<div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-muted"></div>
-						<div class="h-12 animate-pulse rounded-2xl bg-muted" style={`width: ${width}%`}></div>
-					</div>
-				{/each}
-			</div>
+			<ChatListSkeleton />
 		{/if}
 		<div class="contents {hydrated ? '' : 'invisible'}">
 			<div class="contents">
@@ -306,52 +286,20 @@
 		</div>
 	</div>
 	{#if selectionMode && !readOnly}
-		<div class="flex shrink-0 items-center gap-2 border-t border-border/40 bg-card/95 px-3 py-2">
-			<button
-				type="button"
-				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-				onclick={cancelSelection}
-				aria-label="Отменить выбор"><X class="h-4 w-4" /></button
-			>
-			<span class="min-w-0 flex-1 text-xs font-medium">Выбрано: {selectedMessageIds.length}</span>
-			<button
-				type="button"
-				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
-				onclick={copySelected}
-				disabled={selectedMessageIds.length === 0}
-				aria-label="Копировать выбранные сообщения"><Copy class="h-3.5 w-3.5" /></button
-			>
-			<button
-				type="button"
-				class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-destructive transition hover:bg-destructive/10 disabled:opacity-40"
-				onclick={() => void deleteSelected()}
-				disabled={selectedMessageIds.length === 0 || deletingSelection}
-				aria-label="Удалить выбранные сообщения"><Trash2 class="h-3.5 w-3.5" /></button
-			>
-		</div>
+		<ChatListSelectionBar
+			count={selectedMessageIds.length}
+			deleting={deletingSelection}
+			onCancel={cancelSelection}
+			onCopy={copySelected}
+			onDelete={() => void deleteSelected()}
+		/>
 	{/if}
 	{#if !selectionMode}
-		<div class="pointer-events-none absolute right-3 bottom-3 z-20 flex flex-col gap-2">
-			{#if remainingMentionIds.length > 0}
-				<button
-					type="button"
-					class="pointer-events-auto relative flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/95 text-base font-semibold text-foreground shadow-lg backdrop-blur transition hover:bg-muted"
-					onclick={jumpToNextMention}
-					aria-label="Перейти к следующему упоминанию"
-					>@<span
-						class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white"
-						>{remainingMentionIds.length}</span
-					>
-				</button>
-			{/if}
-			{#if awayFromBottom}
-				<button
-					type="button"
-					class="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-card/95 text-foreground shadow-lg backdrop-blur transition hover:bg-muted"
-					onclick={jumpToBottom}
-					aria-label="Перейти в конец чата"><ChevronDown class="h-4 w-4" /></button
-				>
-			{/if}
-		</div>
+		<ChatListScrollButtons
+			mentionCount={remainingMentionIds.length}
+			{awayFromBottom}
+			onNextMention={jumpToNextMention}
+			onJumpToBottom={jumpToBottom}
+		/>
 	{/if}
 </div>

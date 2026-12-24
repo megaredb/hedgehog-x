@@ -9,6 +9,11 @@
 	import BookmarksPanelCase from './broadcast-chat-parts/BookmarksPanelCase.svelte';
 	import InfoPanelCase from './broadcast-chat-parts/InfoPanelCase.svelte';
 	import OwnerActionsCase from './broadcast-chat-parts/OwnerActionsCase.svelte';
+	import ChatListPartsCase from './broadcast-chat-parts/ChatListPartsCase.svelte';
+	import ComposerPartsCase from './broadcast-chat-parts/ComposerPartsCase.svelte';
+	import EmojiPickerPartsCase from './broadcast-chat-parts/EmojiPickerPartsCase.svelte';
+	import MessageRowMenuCase from './broadcast-chat-parts/MessageRowMenuCase.svelte';
+	import MessageRowPartsCase from './broadcast-chat-parts/MessageRowPartsCase.svelte';
 	import BroadcastMentionPicker from '$lib/features/broadcasts/ui/BroadcastMentionPicker.svelte';
 	import BroadcastEmojiPicker from '$lib/features/broadcasts/ui/BroadcastEmojiPicker.svelte';
 	import BroadcastIllustrationPicker from '$lib/features/broadcasts/ui/BroadcastIllustrationPicker.svelte';
@@ -570,6 +575,170 @@
 			</StateCell>
 			<StateCell state="live" provenance="mock">
 				<OwnerActionsCase state="live" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 15. Извлечённые части строки сообщения -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/chat-parts/MessageRowHeader.svelte · MessageRowReplyPreview.svelte · MessageRowContent.svelte · MessageRowTaggedImages.svelte · MessageRowTaggedMoments.svelte · MessageRowLinkPreview.svelte · MessageRowReactions.svelte"
+		provenance="mock"
+		note="Части, на которые разложен BroadcastMessageRow: шапка автора (роль/мут/изменено), reply-превью, текст с @mention, emoji-only, стикер, сетка иллюстраций (обычная и spoiler), момент, link-карточка с OG-картинкой и строкой закладки, реакции. Все компоненты настоящие; данные — mock из fixtures, клики — no-op."
+	>
+		<div class="ub-state-grid bc-grid">
+			<StateCell state="header · admin" provenance="real">
+				<MessageRowPartsCase part="header" />
+			</StateCell>
+			<StateCell state="header · edited + muted" provenance="real">
+				<MessageRowPartsCase part="header-muted" />
+			</StateCell>
+			<StateCell state="reply preview" provenance="real">
+				<MessageRowPartsCase part="reply" />
+			</StateCell>
+			<StateCell state="content · @mention" provenance="real">
+				<MessageRowPartsCase part="content" />
+			</StateCell>
+			<StateCell state="content · emoji-only" provenance="real">
+				<MessageRowPartsCase part="content-emoji" />
+			</StateCell>
+			<StateCell state="content · sticker" provenance="real">
+				<MessageRowPartsCase part="content-sticker" />
+			</StateCell>
+			<StateCell state="tagged images" provenance="real">
+				<MessageRowPartsCase part="images" />
+			</StateCell>
+			<StateCell state="tagged images · spoiler" provenance="real">
+				<MessageRowPartsCase part="images-spoiler" />
+			</StateCell>
+			<StateCell state="tagged moments" provenance="real">
+				<MessageRowPartsCase part="moments" />
+			</StateCell>
+			<StateCell state="link preview · bookmark" provenance="real">
+				<MessageRowPartsCase part="link" />
+			</StateCell>
+			<StateCell state="reactions · myReaction" provenance="real">
+				<MessageRowPartsCase part="reactions" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 16. Контекстное меню строки -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/chat-parts/MessageRowContextMenu.svelte"
+		provenance="mock"
+		note="Портальное контекстное меню действий, вынесенное из BroadcastMessageRow: main (свой message — ответ/копия/редактирование/закрепление/выбор/мут/удаление + времена), все реакции, выбор мута, удаление и подтверждение purge. Состояния открываются кнопкой; позиция считается от кнопки, clamp — из компонента; клик вне или Escape закрывает."
+	>
+		<div class="ub-state-grid bc-grid">
+			<StateCell state="menu · main (own)" provenance="real">
+				<MessageRowMenuCase variant="main" />
+			</StateCell>
+			<StateCell state="menu · all reactions" provenance="real">
+				<MessageRowMenuCase variant="react" />
+			</StateCell>
+			<StateCell state="menu · mute" provenance="real">
+				<MessageRowMenuCase variant="mute" />
+			</StateCell>
+			<StateCell state="menu · delete" provenance="real">
+				<MessageRowMenuCase variant="delete" />
+			</StateCell>
+			<StateCell state="menu · confirm purge" provenance="real">
+				<MessageRowMenuCase variant="confirmPurge" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 17. Извлечённые части пикера эмодзи -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/chat-parts/EmojiPickerSearch.svelte · EmojiPickerEmojiTab.svelte · EmojiPickerStickerTab.svelte · EmojiPickerGifTab.svelte · EmojiPickerEmojiGrid.svelte · EmojiPickerStickerTile.svelte · EmojiPickerGifTile.svelte · EmojiPickerPackButton.svelte · PickerSectionLabel.svelte · PickerEmpty.svelte"
+		provenance="mock"
+		note="Пикер разложен на поиск, три вкладки, сетку эмодзи, плитки стикеров/GIF, кнопки паков, подписи и пустые состояния. Это настоящие части с реальными пропсами; query передан фиксированно (поиск и «пусто»), переключение категорий и паков работает. Данные паков — mock."
+	>
+		<div class="ub-state-grid bc-grid">
+			<StateCell state="emoji · recent + categories" provenance="real">
+				<EmojiPickerPartsCase variant="emoji" />
+			</StateCell>
+			<StateCell state="emoji · search кофе" provenance="real">
+				<EmojiPickerPartsCase variant="emoji-search" />
+			</StateCell>
+			<StateCell state="stickers · packs + recent" provenance="real">
+				<EmojiPickerPartsCase variant="stickers" />
+			</StateCell>
+			<StateCell state="stickers · search ёж" provenance="real">
+				<EmojiPickerPartsCase variant="stickers-search" />
+			</StateCell>
+			<StateCell state="stickers · empty" provenance="real">
+				<EmojiPickerPartsCase variant="stickers-empty" />
+			</StateCell>
+			<StateCell state="gifs · packs" provenance="real">
+				<EmojiPickerPartsCase variant="gifs" />
+			</StateCell>
+			<StateCell state="gifs · search аплод" provenance="real">
+				<EmojiPickerPartsCase variant="gifs-search" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 18. Извлечённые части композера -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/chat-parts/ComposerTextarea.svelte · ComposerAttachmentMenu.svelte · ComposerMuteNotice.svelte · ComposerEditingNotice.svelte · ComposerStatusBar.svelte · ComposerReplyPreview.svelte · ComposerLinkPreview.svelte · ComposerIllustrationPreview.svelte · ComposerMomentPreview.svelte"
+		provenance="mock"
+		note="Части, на которые разложен BroadcastChatComposer: textarea с зеркалом @mention-подсветки, триггер меню вложений, баннеры mute/editing, статус-строка счётчика/ошибки/link-hint, превью reply/link/иллюстраций/момента. Все компоненты настоящие, данные — mock; поля ввода локальные, сеть не задействована."
+	>
+		<div class="ub-state-grid bc-grid">
+			<StateCell state="textarea · @mention mirror" provenance="real">
+				<ComposerPartsCase variant="textarea" />
+			</StateCell>
+			<StateCell state="attachment menu · open" provenance="real">
+				<ComposerPartsCase variant="attachment-menu" />
+			</StateCell>
+			<StateCell state="mute notice" provenance="real">
+				<ComposerPartsCase variant="mute" />
+			</StateCell>
+			<StateCell state="editing notice" provenance="real">
+				<ComposerPartsCase variant="editing" />
+			</StateCell>
+			<StateCell state="status · char counter" provenance="real">
+				<ComposerPartsCase variant="status" />
+			</StateCell>
+			<StateCell state="status · error" provenance="real">
+				<ComposerPartsCase variant="status-error" />
+			</StateCell>
+			<StateCell state="status · slow mode" provenance="real">
+				<ComposerPartsCase variant="status-slow" />
+			</StateCell>
+			<StateCell state="reply preview" provenance="real">
+				<ComposerPartsCase variant="reply" />
+			</StateCell>
+			<StateCell state="link preview" provenance="real">
+				<ComposerPartsCase variant="link" />
+			</StateCell>
+			<StateCell state="illustrations · spoilers" provenance="real">
+				<ComposerPartsCase variant="illustrations" />
+			</StateCell>
+			<StateCell state="moment preview" provenance="real">
+				<ComposerPartsCase variant="moments" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<!-- 19. Извлечённые части ленты чата -->
+	<Specimen
+		file="src/lib/features/broadcasts/ui/chat-parts/ChatListSkeleton.svelte · ChatListSelectionBar.svelte · ChatListScrollButtons.svelte"
+		provenance="mock"
+		note="Части, на которые разложен BroadcastChatList: гидратационный skeleton, панель выбранных сообщений (copy/delete) и плавающие кнопки перехода к упоминанию/вниз. Реальные компоненты с реальными пропсами; обработчики — no-op, пустая панель выбора показывает disabled-кнопки."
+	>
+		<div class="ub-state-grid bc-grid">
+			<StateCell state="hydration skeleton" provenance="real">
+				<ChatListPartsCase variant="skeleton" />
+			</StateCell>
+			<StateCell state="selection · 2" provenance="real">
+				<ChatListPartsCase variant="selection" />
+			</StateCell>
+			<StateCell state="selection · empty" provenance="real">
+				<ChatListPartsCase variant="selection-empty" />
+			</StateCell>
+			<StateCell state="scroll to mention + bottom" provenance="real">
+				<ChatListPartsCase variant="scroll" />
 			</StateCell>
 		</div>
 	</Specimen>

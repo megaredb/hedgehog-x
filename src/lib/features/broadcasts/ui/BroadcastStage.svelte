@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { Image as ImageIcon, Play, ZoomIn } from '@lucide/svelte';
-	import { Button } from '$lib/shared/ui/button';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import type { BroadcastIllustration } from '$lib/entities/broadcast';
 	import { formatDuration } from '$lib/shared/lib/utils';
+	import BroadcastStageScheduled from '$lib/features/broadcasts/ui/program-parts/BroadcastStageScheduled.svelte';
+	import BroadcastStageThumbnails from '$lib/features/broadcasts/ui/program-parts/BroadcastStageThumbnails.svelte';
 
 	interface Props {
 		previewImage: BroadcastIllustration | null | undefined;
@@ -135,36 +136,14 @@
 				</button>
 			{/if}
 			{#if kind === 'scheduled'}
-				<div
-					class="absolute top-1/2 left-1/2 z-20 w-[min(88vw,32rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-white/20 bg-black/55 px-5 py-6 text-center text-white shadow-2xl backdrop-blur-md sm:px-8 sm:py-8"
-				>
-					<p class="text-[10px] font-bold tracking-[0.18em] text-white/75 uppercase">
-						{strings.broadcasts.beforeBroadcastStart}
-					</p>
-					<p class="mt-2 font-mono text-4xl font-black tracking-tight tabular-nums sm:text-6xl">
-						{countdownLabel}
-					</p>
-					<p class="mt-3 text-xs text-white/75 sm:text-sm">{scheduledAtLabel}</p>
-					{#if timeUntilStart <= 0}
-						{#if autoStart}
-							<p class="mt-2 text-[10px] text-white/60">
-								{strings.broadcasts.startingBroadcastEllipsis}
-							</p>
-						{:else}
-							<p class="mx-auto mt-2 max-w-xs text-xs leading-snug text-white/80" role="status">
-								{strings.broadcasts.autoStartWaitingStage}
-							</p>
-						{/if}
-					{/if}
-					{#if canManage}
-						<Button size="sm" class="mt-4 gap-1.5" onclick={onStartBroadcast}>
-							<Play class="h-4 w-4" />
-							{timeUntilStart <= 0 && !autoStart
-								? strings.broadcasts.autoStartManualStartBtn
-								: strings.broadcasts.startBroadcastBtn}
-						</Button>
-					{/if}
-				</div>
+				<BroadcastStageScheduled
+					{countdownLabel}
+					{scheduledAtLabel}
+					{timeUntilStart}
+					{autoStart}
+					{canManage}
+					{onStartBroadcast}
+				/>
 			{:else if !isCurrentBroadcast || !isPlaying}
 				<button
 					type="button"
@@ -177,28 +156,5 @@
 			{/if}
 		</div>
 	</div>
-	{#if !timingIllustrations && images.length > 0}
-		<div class="absolute inset-x-4 bottom-2 z-20 max-lg:hidden">
-			<div class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-				{#each images as image (image.key || image.id)}
-					<button
-						type="button"
-						class="shrink-0 overflow-hidden rounded-lg border-2 transition {selectedImageId ===
-						(image.key || image.id)
-							? 'border-primary'
-							: 'border-white/20 hover:border-white/50'}"
-						onclick={() => onSelectImage(image.key || image.id)}
-						aria-label={image.caption ?? strings.broadcasts.illustrationFallback}
-					>
-						<img
-							src={image.imageUrl}
-							alt={image.caption ?? ''}
-							class="h-16 w-24 object-cover sm:h-20 sm:w-32"
-							loading="lazy"
-						/>
-					</button>
-				{/each}
-			</div>
-		</div>
-	{/if}
+	<BroadcastStageThumbnails {images} {timingIllustrations} {selectedImageId} {onSelectImage} />
 </div>
