@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fade, scale } from 'svelte/transition';
-	import { untrack } from 'svelte';
+	import { VALUE_CHANGE_VISIBLE_MS, findChangedValue, type SupervisedValue } from './value-change';
 
 	interface Props {
 		supervisedValues: (string | number)[];
@@ -9,47 +9,32 @@
 	let { supervisedValues }: Props = $props();
 
 	let isVisible = $state(false);
-	let displayValue = $state<string | number | null>(null);
+	let displayValue = $state<SupervisedValue | null>(null);
 
-	let timeout: ReturnType<typeof setTimeout>;
-
-	let previousValues: (string | number)[] = [];
+	let timeout: ReturnType<typeof setTimeout> | undefined;
+	let previousValues: SupervisedValue[] = [];
 	let isFirstRun = true;
 
 	$effect(() => {
 		const currentValues = supervisedValues;
+		const changedValue = findChangedValue(previousValues, currentValues);
+		previousValues = [...currentValues];
 
-		untrack(() => {
-			if (isFirstRun) {
-				previousValues = [...currentValues];
-				isFirstRun = false;
-				return;
-			}
+		if (isFirstRun) {
+			isFirstRun = false;
+			return;
+		}
+		if (changedValue === null) return;
 
-			let changedValue: string | number | null = null;
-
-			for (let i = 0; i < currentValues.length; i++) {
-				if (currentValues[i] !== previousValues[i]) {
-					changedValue = currentValues[i];
-					break;
-				}
-			}
-
-			if (changedValue !== null) {
-				displayValue = changedValue;
-				isVisible = true;
-
-				clearTimeout(timeout);
-				timeout = setTimeout(() => {
-					isVisible = false;
-				}, 700);
-			}
-
-			previousValues = [...currentValues];
-		});
-
-		return () => clearTimeout(timeout);
+		displayValue = changedValue;
+		isVisible = true;
+		clearTimeout(timeout);
+		timeout = setTimeout(() => {
+			isVisible = false;
+		}, VALUE_CHANGE_VISIBLE_MS);
 	});
+
+	$effect(() => () => clearTimeout(timeout));
 </script>
 
 {#if isVisible}

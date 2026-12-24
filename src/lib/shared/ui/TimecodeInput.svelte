@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { formatDuration, parseTimecode } from '$lib/shared/lib/utils';
 	import { Minus, Plus } from '@lucide/svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import { Input } from '$lib/shared/ui/input';
+	import { Label } from '$lib/shared/ui/label';
+	import { formatDuration } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
+	import { nudgeTimecodeSeconds, parseTimecodeSeconds } from '$lib/shared/ui/timecode-input-utils';
 
 	interface Props {
 		value: number;
@@ -12,12 +16,17 @@
 		step?: number;
 		label?: string;
 		id?: string;
+		/** Accessible name override for callers without a visible label. */
+		ariaLabel?: string;
 	}
 
-	let { value, onchange, min = 0, max = 86_400, step = 10, label, id }: Props = $props();
+	let { value, onchange, min = 0, max = 86_400, step = 10, label, id, ariaLabel }: Props = $props();
 
 	let editing = $state(false);
 	let draft = $state(untrack(() => formatDuration(value)));
+	const generatedId = $props.id();
+	const inputId = $derived(id ?? generatedId);
+	const inputLabel = $derived(ariaLabel ?? label ?? (id ? undefined : strings.ui.timeLabel));
 
 	$effect(() => {
 		const formatted = formatDuration(value);
@@ -26,79 +35,74 @@
 		}
 	});
 
-	function clamp(seconds: number): number {
-		return Math.max(min, Math.min(max, Math.round(seconds)));
-	}
-
 	function handleInput(raw: string) {
 		draft = raw;
-		const parsed = parseTimecode(raw);
-		if (parsed === null) return;
-		const next = clamp(parsed);
+		const next = parseTimecodeSeconds(raw, min, max);
+		if (next === null) return;
 		if (next !== value) onchange(next);
 	}
 
-	function commit(raw: string, input?: HTMLInputElement) {
-		const parsed = parseTimecode(raw);
-		if (parsed === null) {
-			const formatted = formatDuration(value);
-			draft = formatted;
-			if (input) input.value = formatted;
+	function commit(raw: string) {
+		const next = parseTimecodeSeconds(raw, min, max);
+		if (next === null) {
+			draft = formatDuration(value);
 			return;
 		}
-		const next = clamp(parsed);
-		const formatted = formatDuration(next);
-		draft = formatted;
-		if (input) input.value = formatted;
-		onchange(next);
+		draft = formatDuration(next);
+		if (next !== value) onchange(next);
 	}
 
 	function nudge(delta: number) {
-		const next = clamp(value + delta);
+		const next = nudgeTimecodeSeconds(value, delta, min, max);
 		editing = false;
 		draft = formatDuration(next);
-		onchange(next);
+		if (next !== value) onchange(next);
 	}
 </script>
 
 <div class="space-y-1.5">
 	{#if label}
-		<label for={id} class="text-xs font-medium text-muted-foreground">{label}</label>
+		<Label for={inputId} class="text-xs text-muted-foreground">{label}</Label>
 	{/if}
 	<div class="flex items-center gap-1">
-		<button
+		<Button
 			type="button"
-			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+			variant="outline"
+			size="icon-sm"
+			class="h-9 w-8 text-muted-foreground max-sm:h-9 max-sm:w-8"
 			aria-label={strings.player.decreaseSecondsAria(step)}
 			onclick={() => nudge(-step)}
 		>
-			<Minus class="h-3.5 w-3.5" />
-		</button>
-		<input
-			{id}
+			<Minus class="size-3.5" />
+		</Button>
+		<Input
+			id={inputId}
 			type="text"
 			inputmode="text"
 			placeholder="ч:мм:сс"
-			class="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-1.5 text-center font-mono text-[13px] tabular-nums transition outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+			class="h-9 min-w-0 flex-1 px-1.5 text-center font-mono text-[13px] tabular-nums md:text-[13px]"
 			value={draft}
+			aria-label={inputLabel}
 			onfocus={() => (editing = true)}
 			oninput={(event) => handleInput(event.currentTarget.value)}
-			onchange={(event) => commit(event.currentTarget.value, event.currentTarget)}
+			onchange={(event) => commit(event.currentTarget.value)}
 			onblur={(event) => {
 				editing = false;
-				commit(event.currentTarget.value, event.currentTarget);
+				commit(event.currentTarget.value);
 			}}
 			onkeydown={(event) => {
-				if (event.key === 'Enter') commit(event.currentTarget.value, event.currentTarget);
+				if (event.key === 'Enter') commit(event.currentTarget.value);
 			}}
 		/>
-		<button
+		<Button
 			type="button"
-			class="flex h-9 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+			variant="outline"
+			size="icon-sm"
+			class="h-9 w-8 text-muted-foreground max-sm:h-9 max-sm:w-8"
 			aria-label={strings.player.increaseSecondsAria(step)}
 			onclick={() => nudge(step)}
 		>
-			<Plus class="h-3.5 w-3.5" />
-		</button>
+			<Plus class="size-3.5" />
+		</Button>
 	</div>
 </div>

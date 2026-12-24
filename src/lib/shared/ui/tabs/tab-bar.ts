@@ -27,7 +27,7 @@ export const tabBarVariantClasses: Record<TabBarVariant, TabBarVariantClasses> =
 		icon: ''
 	},
 	mobile: {
-		list: 'tabs-scroll flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overscroll-x-contain',
+		list: 'flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
 		tab: 'flex min-h-11 min-w-14 shrink-0 grow basis-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1 text-xs leading-tight font-semibold whitespace-nowrap transition',
 		active: 'bg-white/20',
 		inactive: 'text-white/70 hover:bg-white/10',

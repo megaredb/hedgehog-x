@@ -2,6 +2,13 @@
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { cn } from '$lib/shared/lib/cn';
 	import type { ComponentProps } from 'svelte';
+	import {
+		MODAL_BODY_CLASS,
+		MODAL_CONTENT_CLASS,
+		MODAL_FOOTER_CLASS,
+		MODAL_HEADER_CLASS,
+		isModalDismissBlocked
+	} from './modal-chrome';
 
 	interface Props {
 		open: boolean;
@@ -14,6 +21,8 @@
 		bodyClass?: string;
 		/** Whether to show close button. Defaults to true. */
 		showCloseButton?: boolean;
+		/** Blocks Escape/outside dismissal and hides the close button (e.g. while an action is pending). */
+		closeDisabled?: boolean;
 		/** Portal override for inline dev previews. */
 		portalProps?: ComponentProps<typeof Dialog.Portal>;
 		/** Pass false to render a non-modal inline preview. */
@@ -34,6 +43,7 @@
 		contentClass,
 		bodyClass,
 		showCloseButton = true,
+		closeDisabled = false,
 		portalProps,
 		modal = true,
 		onClose,
@@ -42,8 +52,6 @@
 		footer,
 		trigger
 	}: Props = $props();
-	const defaultBodyClass =
-		'modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1';
 </script>
 
 <Dialog.Root
@@ -62,22 +70,18 @@
 		trapFocus={modal}
 		preventScroll={modal}
 		onEscapeKeydown={(event) => {
-			if (!modal) event.preventDefault();
+			if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
 		}}
 		onInteractOutside={(event) => {
-			if (!modal) event.preventDefault();
+			if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
 		}}
-		class={cn(
-			'flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:gap-6 sm:p-6',
-			widthClass,
-			contentClass
-		)}
-		{showCloseButton}
+		class={cn(MODAL_CONTENT_CLASS, widthClass, contentClass)}
+		showCloseButton={showCloseButton && !closeDisabled}
 	>
 		{#if header}
 			{@render header()}
 		{:else if title}
-			<Dialog.Header class="min-w-0 shrink-0 pr-8">
+			<Dialog.Header class={MODAL_HEADER_CLASS}>
 				<Dialog.Title class="break-words">{title}</Dialog.Title>
 				{#if description}
 					<Dialog.Description class="break-words">{description}</Dialog.Description>
@@ -86,13 +90,13 @@
 		{/if}
 
 		{#if children}
-			<div class={bodyClass ?? defaultBodyClass}>
+			<div class={bodyClass ?? MODAL_BODY_CLASS}>
 				{@render children()}
 			</div>
 		{/if}
 
 		{#if footer}
-			<Dialog.Footer class="min-w-0 shrink-0 flex-wrap gap-2">{@render footer()}</Dialog.Footer>
+			<Dialog.Footer class={MODAL_FOOTER_CLASS}>{@render footer()}</Dialog.Footer>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

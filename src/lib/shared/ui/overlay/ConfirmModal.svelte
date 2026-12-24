@@ -1,8 +1,9 @@
 <script lang="ts">
-	import * as Dialog from '$lib/shared/ui/dialog/index.js';
+	import BaseModal from './BaseModal.svelte';
 	import { Button } from '$lib/shared/ui/button/index.js';
 	import { strings } from '$lib/shared/constants';
 	import type { ComponentProps } from 'svelte';
+	import type * as Dialog from '$lib/shared/ui/dialog/index.js';
 
 	interface Props {
 		open: boolean;
@@ -65,61 +66,40 @@
 	}
 </script>
 
-<Dialog.Root
-	bind:open={isOpen}
-	onOpenChange={(open) => {
-		if (!open) onCancel?.();
-	}}
->
-	<Dialog.Content
-		data-slot="modal"
-		{portalProps}
-		trapFocus={modal}
-		preventScroll={modal}
-		showCloseButton={showCloseButton && !busy}
-		class="flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:max-w-md sm:gap-6 sm:p-6"
-		onEscapeKeydown={(event) => {
-			if (!modal || busy) event.preventDefault();
-		}}
-		onInteractOutside={(event) => {
-			if (!modal || busy) event.preventDefault();
-		}}
+{#snippet footer()}
+	<Button
+		variant={!destructive && accentCancel ? 'default' : 'outline'}
+		data-slot="confirm-cancel"
+		disabled={busy}
+		onclick={onCancel}
 	>
-		<Dialog.Header class="min-w-0 shrink-0 pr-8">
-			<Dialog.Title class="break-words">{title}</Dialog.Title>
-			{#if description}
-				<Dialog.Description class="break-words">{description}</Dialog.Description>
-			{/if}
-		</Dialog.Header>
-
-		{#if children}
-			<div class="modal-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-				{@render children()}
-			</div>
+		{cancelLabel}
+	</Button>
+	<Button
+		variant={destructive ? 'destructive' : 'outline'}
+		data-slot="confirm-ok"
+		disabled={busy || confirmDisabled}
+		aria-busy={busy}
+		onclick={handleConfirm}
+	>
+		{#if busy}
+			{strings.overlay.pleaseWait}
+		{:else}
+			{confirmLabel}
 		{/if}
+	</Button>
+{/snippet}
 
-		<Dialog.Footer class="min-w-0 shrink-0 flex-wrap gap-2">
-			<Button
-				variant={!destructive && accentCancel ? 'default' : 'outline'}
-				data-slot="confirm-cancel"
-				disabled={busy}
-				onclick={onCancel}
-			>
-				{cancelLabel}
-			</Button>
-			<Button
-				variant={destructive ? 'destructive' : 'outline'}
-				data-slot="confirm-ok"
-				disabled={busy || confirmDisabled}
-				aria-busy={busy}
-				onclick={handleConfirm}
-			>
-				{#if busy}
-					{strings.overlay.pleaseWait}
-				{:else}
-					{confirmLabel}
-				{/if}
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<BaseModal
+	bind:open={isOpen}
+	{title}
+	{description}
+	{portalProps}
+	{modal}
+	{showCloseButton}
+	closeDisabled={busy}
+	onClose={onCancel}
+	widthClass="sm:max-w-md"
+	{children}
+	{footer}
+/>

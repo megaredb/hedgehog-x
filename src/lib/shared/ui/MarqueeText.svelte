@@ -1,19 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cn } from '$lib/shared/lib/cn';
+	import { marqueeDurationSeconds, measureMarquee } from '$lib/shared/ui/marquee-text-utils';
 
 	let { text, class: className = '' }: { text: string; class?: string } = $props();
 
 	let viewport = $state<HTMLSpanElement | null>(null);
-	let track = $state<HTMLSpanElement | null>(null);
 	let measureEl = $state<HTMLSpanElement | null>(null);
 	let distance = $state(0);
 	let overflow = $state(false);
 
+	const duration = $derived(marqueeDurationSeconds(distance));
+
 	function measure() {
 		if (!viewport || !measureEl) return;
-		const next = Math.max(0, measureEl.scrollWidth - viewport.clientWidth);
-		distance = next;
-		overflow = next > 4;
+		const next = measureMarquee(measureEl.scrollWidth, viewport.clientWidth);
+		distance = next.distance;
+		overflow = next.overflow;
 	}
 
 	onMount(() => {
@@ -27,11 +30,14 @@
 
 <span
 	bind:this={viewport}
-	class="marquee-text {overflow ? 'is-overflow' : ''} {className}"
+	class={cn('marquee-text', overflow && 'is-overflow', className)}
 	title={text}
 >
 	<span class="marquee-measure" bind:this={measureEl} aria-hidden="true">{text}</span>
-	<span bind:this={track} class="marquee-track" style={'--marquee-distance: -' + distance + 'px'}>
+	<span
+		class="marquee-track"
+		style="--marquee-distance: -{distance}px; --marquee-duration: {duration}s"
+	>
 		{text}
 	</span>
 </span>
@@ -68,7 +74,7 @@
 	}
 
 	.marquee-text.is-overflow .marquee-track {
-		animation: marquee-scroll 9s linear 1s infinite;
+		animation: marquee-scroll var(--marquee-duration, 9s) linear 1s infinite;
 	}
 
 	.marquee-text:not(.is-overflow) .marquee-track {

@@ -87,10 +87,13 @@ function readBrandIcons() {
 	for (const match of index.matchAll(/export \{ default as (\w+) \} from '\.\/(\w+)\.svelte'/g)) {
 		exported.set(match[1], match[2]);
 	}
+	// Internal shared SVG chrome is not a brand glyph (intentionally not exported).
+	const INTERNAL_BRAND_ICONS = new Set(['BrandIcon']);
 	const files = fs
 		.readdirSync(BRAND_DIR)
 		.filter((name) => name.endsWith('.svelte'))
 		.map((name) => name.slice(0, -'.svelte'.length))
+		.filter((name) => !INTERNAL_BRAND_ICONS.has(name))
 		.sort();
 	for (const name of files) {
 		if (!exported.has(name)) {
@@ -225,6 +228,8 @@ function main() {
 			const clause = match[2].trim();
 			const spec = match[3];
 			const direct = brandDirectName(rel, spec);
+			// BrandIcon is internal shared SVG chrome, not a public brand glyph.
+			if (direct === 'BrandIcon') continue;
 			if (direct) {
 				if (!brandSet.has(direct)) {
 					throw new Error(`${rel}: бренд-иконка ${direct} отсутствует в brand-icons/index.ts.`);

@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-	import { cn } from '$lib/shared/lib/utils';
+	import { cn } from '$lib/shared/lib/cn';
 	import {
 		tabBarVariantClasses,
 		type TabBarItem,
@@ -35,14 +35,3 @@
 		</button>
 	{/each}
 </div>
-
-<style>
-	.tabs-scroll {
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-	}
-
-	.tabs-scroll::-webkit-scrollbar {
-		display: none;
-	}
-</style>

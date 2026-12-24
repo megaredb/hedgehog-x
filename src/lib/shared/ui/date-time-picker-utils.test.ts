@@ -1,14 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	PICKER_HOURS,
+	PICKER_MINUTES,
+	buildPickerMonthDays,
 	canMoveToPrevMonth,
 	clampPickerDate,
+	formatPickerDateDisplay,
+	formatPickerDateValue,
 	isPickerDayDisabled,
+	isPickerDraftBeforeMin,
 	isPickerHourDisabled,
 	isPickerMinuteDisabled,
+	isSamePickerDay,
 	nextFutureDateTime,
 	parsePickerDateString,
-	resolveMinPickerDate
+	resolveMinPickerDate,
+	shiftPickerMonth
 } from '$lib/shared/ui/date-time-picker-utils';
 
 describe('date-time-picker-utils', () => {
@@ -93,5 +101,63 @@ describe('date-time-picker-utils', () => {
 
 		assert.equal(parsePickerDateString('2026-02-30T12:00'), null);
 		assert.equal(parsePickerDateString('bad'), null);
+	});
+
+	it('formats picker values and display labels in both modes', () => {
+		const date = new Date(2026, 0, 5, 7, 8, 59);
+		assert.equal(formatPickerDateValue(date, 'date'), '2026-01-05');
+		assert.equal(formatPickerDateValue(date, 'datetime'), '2026-01-05T07:08');
+		assert.equal(formatPickerDateDisplay(date, 'date'), '05.01.2026');
+		assert.equal(formatPickerDateDisplay(date, 'datetime'), '05.01.2026, 07:08');
+	});
+
+	it('builds a Monday-first day grid and pads it to full weeks', () => {
+		// December 2026 starts on Tuesday → one leading blank, 31 days, 35 cells total.
+		const december = buildPickerMonthDays(2026, 11);
+		assert.equal(december.length, 35);
+		assert.equal(december[0], null);
+		assert.equal(december[1]?.day, 1);
+		assert.equal(december[1]?.date.getDay(), 2);
+		assert.equal(december.filter(Boolean).length, 31);
+
+		// Leap and common February plus a month that starts on Monday (no leading blank).
+		assert.equal(buildPickerMonthDays(2024, 1).filter(Boolean).length, 29);
+		assert.equal(buildPickerMonthDays(2026, 1).filter(Boolean).length, 28);
+		const june = buildPickerMonthDays(2026, 5);
+		assert.equal(june[0]?.day, 1);
+		assert.equal(june.length, 35);
+	});
+
+	it('shifts the month cursor across year boundaries', () => {
+		assert.deepEqual(shiftPickerMonth(2026, 11, 1), { year: 2027, month: 0 });
+		assert.deepEqual(shiftPickerMonth(2026, 0, -1), { year: 2025, month: 11 });
+		assert.deepEqual(shiftPickerMonth(2026, 5, 0), { year: 2026, month: 5 });
+	});
+
+	it('compares calendar days and flags drafts below the minimum', () => {
+		assert.equal(isSamePickerDay(new Date(2026, 11, 13, 1), new Date(2026, 11, 13, 23)), true);
+		assert.equal(isSamePickerDay(new Date(2026, 11, 13), new Date(2026, 11, 14)), false);
+		assert.equal(isSamePickerDay(new Date(2026, 11, 13), new Date(2027, 11, 13)), false);
+
+		const minDate = new Date(2026, 11, 13, 15, 44);
+		assert.equal(isPickerDraftBeforeMin(new Date(2026, 11, 13, 15, 43), minDate, 'datetime'), true);
+		assert.equal(
+			isPickerDraftBeforeMin(new Date(2026, 11, 13, 15, 44), minDate, 'datetime'),
+			false
+		);
+		// Date mode normalizes the draft to midnight and compares with the normalized min.
+		const dateMin = new Date(2026, 11, 13);
+		assert.equal(isPickerDraftBeforeMin(new Date(2026, 11, 13, 0, 1), dateMin, 'date'), false);
+		assert.equal(isPickerDraftBeforeMin(new Date(2026, 11, 12, 23, 59), dateMin, 'date'), true);
+		assert.equal(isPickerDraftBeforeMin(new Date(2026, 11, 12), null, 'datetime'), false);
+	});
+
+	it('exposes complete hour and minute option ranges', () => {
+		assert.equal(PICKER_HOURS.length, 24);
+		assert.equal(PICKER_HOURS[0], 0);
+		assert.equal(PICKER_HOURS[23], 23);
+		assert.equal(PICKER_MINUTES.length, 60);
+		assert.equal(PICKER_MINUTES[0], 0);
+		assert.equal(PICKER_MINUTES[59], 59);
 	});
 });

@@ -1,5 +1,75 @@
 export type DateTimePickerMode = 'date' | 'datetime';
 
+export const PICKER_HOURS: readonly number[] = Array.from({ length: 24 }, (_, index) => index);
+export const PICKER_MINUTES: readonly number[] = Array.from({ length: 60 }, (_, index) => index);
+
+export interface PickerMonthDay {
+	day: number;
+	date: Date;
+}
+
+export function padPickerPart(value: number): string {
+	return String(value).padStart(2, '0');
+}
+
+/** Formats a Date as a picker value: YYYY-MM-DD, or YYYY-MM-DDTHH:mm for datetime mode. */
+export function formatPickerDateValue(date: Date, mode: DateTimePickerMode): string {
+	const day = `${date.getFullYear()}-${padPickerPart(date.getMonth() + 1)}-${padPickerPart(date.getDate())}`;
+	if (mode === 'date') return day;
+	return `${day}T${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+}
+
+/** Formats a Date as a local label: DD.MM.YYYY, or DD.MM.YYYY, HH:mm for datetime mode. */
+export function formatPickerDateDisplay(date: Date, mode: DateTimePickerMode): string {
+	const day = `${padPickerPart(date.getDate())}.${padPickerPart(date.getMonth() + 1)}.${date.getFullYear()}`;
+	if (mode === 'date') return day;
+	return `${day}, ${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+}
+
+export function isSamePickerDay(a: Date, b: Date): boolean {
+	return (
+		a.getFullYear() === b.getFullYear() &&
+		a.getMonth() === b.getMonth() &&
+		a.getDate() === b.getDate()
+	);
+}
+
+/** Builds Monday-first month grid cells padded with nulls to full weeks. */
+export function buildPickerMonthDays(
+	viewYear: number,
+	viewMonth: number
+): (PickerMonthDay | null)[] {
+	const first = new Date(viewYear, viewMonth, 1);
+	const offset = (first.getDay() + 6) % 7;
+	const count = new Date(viewYear, viewMonth + 1, 0).getDate();
+	const cells: (PickerMonthDay | null)[] = [];
+	for (let i = 0; i < offset; i++) cells.push(null);
+	for (let day = 1; day <= count; day++) {
+		cells.push({ day, date: new Date(viewYear, viewMonth, day) });
+	}
+	while (cells.length % 7 !== 0) cells.push(null);
+	return cells;
+}
+
+/** Moves the month cursor by a signed amount, rolling over years. */
+export function shiftPickerMonth(
+	viewYear: number,
+	viewMonth: number,
+	delta: number
+): { year: number; month: number } {
+	const next = new Date(viewYear, viewMonth + delta, 1);
+	return { year: next.getFullYear(), month: next.getMonth() };
+}
+
+/** Returns true when the draft is earlier than the allowed lower bound. */
+export function isPickerDraftBeforeMin(
+	draft: Date,
+	minDate: Date | null,
+	mode: DateTimePickerMode
+): boolean {
+	return Boolean(minDate && normalizePickerDate(draft, mode).getTime() < minDate.getTime());
+}
+
 /** Parses a YYYY-MM-DD or YYYY-MM-DDTHH:mm local string into a Date, or null when invalid. */
 export function parsePickerDateString(value: string): Date | null {
 	const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value.trim());

@@ -167,6 +167,15 @@ describe('Pagination Math & Helpers', () => {
 			assert.deepEqual(overflow, [1, 'ellipsis', 6, 7, 8, 9, 10]);
 		});
 
+		it('honours siblingCount 0 and falls back to 1 for invalid values', () => {
+			assert.deepEqual(generatePaginationPages(5, 10, 0), [1, 'ellipsis', 5, 'ellipsis', 10]);
+			assert.deepEqual(
+				generatePaginationPages(5, 10, Number.NaN),
+				generatePaginationPages(5, 10, 1)
+			);
+			assert.deepEqual(generatePaginationPages(5, 10, -1), [1, 'ellipsis', 5, 'ellipsis', 10]);
+		});
+
 		it('supports custom siblingCount', () => {
 			// With siblingCount = 2 on 15 pages and currentPage = 8:
 			// leftSibling = 6, rightSibling = 10

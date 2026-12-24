@@ -5,6 +5,12 @@
 	import { getImageUrlCandidates } from '$lib/shared/lib/utils';
 	import { isImageReady, markImageReady } from '$lib/shared/lib/image-cache-state';
 	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
+	import {
+		advanceImageAttempt,
+		imageAttemptSucceeded,
+		initialImageAttempt,
+		type ImageAttempt
+	} from './image-fallback';
 
 	interface Props {
 		src: string | null | undefined;
@@ -45,20 +51,13 @@
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let imgEl = $state<HTMLImageElement | null>(null);
 	const candidates = $derived(getImageUrlCandidates(src));
-	let candidateIndex = $derived.by(() => {
+	// Recompute a fresh attempt whenever the source changes.
+	let attempt = $derived.by<ImageAttempt>(() => {
 		void src;
-		return 0;
-	});
-	let imageFailed = $derived.by(() => {
-		void src;
-		return false;
-	});
-	let lastHandledErrorIndex = $derived.by(() => {
-		void src;
-		return -1;
+		return initialImageAttempt();
 	});
 	let hasLoadedBefore = $derived(typeof window !== 'undefined' && src ? isImageReady(src) : false);
-	const resolvedSrc = $derived(candidates[candidateIndex] ?? candidates[0] ?? '');
+	const resolvedSrc = $derived(candidates[attempt.candidateIndex] ?? candidates[0] ?? '');
 
 	onMount(() => {
 		if (!hasLoadedBefore && src && typeof caches !== 'undefined') {
@@ -74,22 +73,18 @@
 		}
 		const retry = () => {
 			if (!navigator.onLine || !resolvedSrc) return;
-			candidateIndex = 0;
-			lastHandledErrorIndex = -1;
-			imageFailed = false;
+			attempt = initialImageAttempt();
 		};
 		window.addEventListener('online', retry);
 		return () => window.removeEventListener('online', retry);
 	});
 
 	function handleImageError() {
-		if (lastHandledErrorIndex === candidateIndex) return;
-		lastHandledErrorIndex = candidateIndex;
-		if (candidateIndex + 1 < candidates.length) {
-			candidateIndex += 1;
-		} else {
+		const next = advanceImageAttempt(attempt, candidates.length);
+		if (next === attempt) return;
+		attempt = next;
+		if (next.failed) {
 			// Keep the blurhash/placeholder instead of the browser's broken icon.
-			imageFailed = true;
 			reportUnavailableMedia({
 				kind: 'image',
 				originalUrl: src,
@@ -100,7 +95,7 @@
 	}
 
 	function handleImageLoad() {
-		imageFailed = false;
+		attempt = imageAttemptSucceeded(attempt);
 		hasLoadedBefore = true;
 		markImageReady(src);
 	}
@@ -109,13 +104,16 @@
 	// Svelte attached onerror/onload event listeners.
 	$effect(() => {
 		const el = imgEl;
-		const currentIdx = candidateIndex;
+		const currentIdx = attempt.candidateIndex;
 		const currentSrc = resolvedSrc;
-		if (!el || !currentSrc || imageFailed) return;
+		if (!el || !currentSrc || attempt.failed) return;
 		if (el.complete) {
 			if (el.naturalWidth > 0) {
 				handleImageLoad();
-			} else if (el.getAttribute('src') === currentSrc && lastHandledErrorIndex !== currentIdx) {
+			} else if (
+				el.getAttribute('src') === currentSrc &&
+				attempt.handledErrorIndex !== currentIdx
+			) {
 				handleImageError();
 			}
 		}
@@ -137,7 +135,7 @@
 </script>
 
 <div class={cn('relative overflow-hidden bg-muted', className)}>
-	{#if blurhash && (!hasLoadedBefore || imageFailed)}
+	{#if blurhash && (!hasLoadedBefore || attempt.failed)}
 		<canvas
 			bind:this={canvas}
 			width={32}
@@ -146,7 +144,7 @@
 			aria-hidden="true"
 		></canvas>
 	{/if}
-	{#if resolvedSrc && !imageFailed}
+	{#if resolvedSrc && !attempt.failed}
 		<picture class="contents">
 			{#if avifSrcset}
 				<source type="image/avif" srcset={avifSrcset} {sizes} />

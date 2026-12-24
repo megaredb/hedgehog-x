@@ -211,7 +211,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Bookmark', Icon: Bookmark, files: 19, aliases: ['BookmarkIcon'] },
 	{ name: 'Bug', Icon: Bug, files: 2, aliases: [] },
 	{ name: 'CalendarClock', Icon: CalendarClock, files: 2, aliases: [] },
-	{ name: 'CalendarDays', Icon: CalendarDays, files: 7, aliases: [] },
+	{ name: 'CalendarDays', Icon: CalendarDays, files: 8, aliases: [] },
 	{ name: 'Camera', Icon: Camera, files: 1, aliases: [] },
 	{ name: 'ChartColumn', Icon: ChartColumn, files: 1, aliases: [] },
 	{ name: 'Check', Icon: Check, files: 33, aliases: [] },
@@ -345,31 +345,31 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Wallet', Icon: Wallet, files: 14, aliases: [] },
 	{ name: 'Wifi', Icon: Wifi, files: 1, aliases: [] },
 	{ name: 'WifiOff', Icon: WifiOff, files: 4, aliases: [] },
-	{ name: 'X', Icon: X, files: 36, aliases: [] },
+	{ name: 'X', Icon: X, files: 35, aliases: [] },
 	{ name: 'XCircle', Icon: XCircle, files: 4, aliases: [] },
 	{ name: 'ZoomIn', Icon: ZoomIn, files: 7, aliases: [] },
 	{ name: 'ZoomOut', Icon: ZoomOut, files: 2, aliases: [] }
 ];
 
 export const brandCatalog: IconEntry<BrandIconComponent>[] = [
-	{ name: 'BitcoinIcon', Icon: BitcoinIcon, files: 1, aliases: [] },
-	{ name: 'BoostyIcon', Icon: BoostyIcon, files: 6, aliases: [] },
-	{ name: 'DiscordIcon', Icon: DiscordIcon, files: 9, aliases: [] },
-	{ name: 'EthereumIcon', Icon: EthereumIcon, files: 1, aliases: [] },
-	{ name: 'GithubIcon', Icon: GithubIcon, files: 1, aliases: [] },
-	{ name: 'GramIcon', Icon: GramIcon, files: 3, aliases: [] },
-	{ name: 'TelegramIcon', Icon: TelegramIcon, files: 14, aliases: [] },
-	{ name: 'TetherIcon', Icon: TetherIcon, files: 1, aliases: [] },
-	{ name: 'TonIcon', Icon: TonIcon, files: 2, aliases: [] },
-	{ name: 'TronIcon', Icon: TronIcon, files: 1, aliases: [] },
-	{ name: 'VkIcon', Icon: VkIcon, files: 1, aliases: [] },
-	{ name: 'WaltIcon', Icon: WaltIcon, files: 1, aliases: [] },
-	{ name: 'XautIcon', Icon: XautIcon, files: 1, aliases: [] }
+	{ name: 'BitcoinIcon', Icon: BitcoinIcon, files: 2, aliases: [] },
+	{ name: 'BoostyIcon', Icon: BoostyIcon, files: 7, aliases: [] },
+	{ name: 'DiscordIcon', Icon: DiscordIcon, files: 10, aliases: [] },
+	{ name: 'EthereumIcon', Icon: EthereumIcon, files: 2, aliases: [] },
+	{ name: 'GithubIcon', Icon: GithubIcon, files: 2, aliases: [] },
+	{ name: 'GramIcon', Icon: GramIcon, files: 4, aliases: [] },
+	{ name: 'TelegramIcon', Icon: TelegramIcon, files: 15, aliases: [] },
+	{ name: 'TetherIcon', Icon: TetherIcon, files: 2, aliases: [] },
+	{ name: 'TonIcon', Icon: TonIcon, files: 3, aliases: [] },
+	{ name: 'TronIcon', Icon: TronIcon, files: 2, aliases: [] },
+	{ name: 'VkIcon', Icon: VkIcon, files: 2, aliases: [] },
+	{ name: 'WaltIcon', Icon: WaltIcon, files: 2, aliases: [] },
+	{ name: 'XautIcon', Icon: XautIcon, files: 2, aliases: [] }
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1957,
-	importFiles: 406,
+	scannedFiles: 1993,
+	importFiles: 409,
 	lucide: 157,
 	brand: 13
 } as const;

@@ -5,9 +5,7 @@
 	import DialogOverlay from '$lib/shared/ui/dialog/dialog-overlay.svelte';
 	import { cn, type WithoutChildrenOrChild } from '$lib/shared/lib/cn';
 	import type { ComponentProps } from 'svelte';
-	import { Button } from '$lib/shared/ui/button/index.js';
-	import XIcon from '@lucide/svelte/icons/x';
-	import { strings } from '$lib/shared/constants';
+	import DialogCloseButton from '$lib/shared/ui/dialog/dialog-close-button.svelte';
 
 	let {
 		ref = $bindable(null),
@@ -50,14 +48,7 @@
 	>
 		{@render children?.()}
 		{#if showCloseButton}
-			<DialogPrimitive.Close data-slot="dialog-close">
-				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<XIcon />
-						<span class="sr-only">{strings.common.close}</span>
-					</Button>
-				{/snippet}
-			</DialogPrimitive.Close>
+			<DialogCloseButton />
 		{/if}
 	</DialogPrimitive.Content>
 </DialogPortal>

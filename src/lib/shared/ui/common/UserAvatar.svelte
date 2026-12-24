@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { cn } from '$lib/shared/lib/utils';
 	import { userAvatarInitial } from '$lib/shared/lib/user-avatar';
+	import { getAvatarMetrics } from './avatar-metrics';
 
 	interface Props {
 		src?: string | null;
@@ -39,10 +40,7 @@
 
 	let failedSrc = $state<string | null>(null);
 
-	const diameter = $derived.by(() => {
-		if (!Number.isFinite(size)) return 40;
-		return Math.max(16, Math.min(160, Math.round(size)));
-	});
+	const metrics = $derived(getAvatarMetrics(size));
 	const normalizedSrc = $derived.by(() => {
 		const value = src?.trim();
 		return value || null;
@@ -58,12 +56,8 @@
 	const hasAccessibleImageRole = $derived(!isDecorative && Boolean(accessibleLabel));
 	const showImage = $derived(Boolean(normalizedSrc && failedSrc !== normalizedSrc));
 	const showBadge = $derived(premium && showPremiumBadge);
-	const frameWidth = $derived(diameter >= 56 ? 3 : 2);
-	const badgeSize = $derived(Math.max(12, Math.min(22, Math.round(diameter * 0.42))));
-	const badgeFontSize = $derived(Math.max(9, Math.round(badgeSize * 0.7)));
-	const fallbackFontSize = $derived(Math.max(10, Math.round(diameter * 0.4)));
 	const outerStyle = $derived(
-		`width: ${diameter}px; height: ${diameter}px;${premium ? ` padding: ${frameWidth}px;` : ''}`
+		`width: ${metrics.diameter}px; height: ${metrics.diameter}px;${premium ? ` padding: ${metrics.frameWidth}px;` : ''}`
 	);
 </script>
 
@@ -83,15 +77,15 @@
 			'relative flex size-full items-center justify-center overflow-hidden rounded-full font-bold select-none',
 			premium ? 'bg-transparent text-warning-950' : 'bg-primary/10 text-primary'
 		)}
-		style={`font-size: ${fallbackFontSize}px;`}
+		style={`font-size: ${metrics.fallbackFontSize}px;`}
 	>
 		<span aria-hidden="true">{initial}</span>
 		{#if showImage && normalizedSrc}
 			<img
 				src={normalizedSrc}
 				alt=""
-				width={diameter}
-				height={diameter}
+				width={metrics.diameter}
+				height={metrics.diameter}
 				{loading}
 				{fetchpriority}
 				{decoding}
@@ -110,7 +104,7 @@
 				'absolute -right-0.5 -bottom-0.5 z-10 flex items-center justify-center rounded-full bg-warning-400 leading-none font-bold text-warning-950 ring-2 select-none',
 				badgeRingClass
 			)}
-			style={`width: ${badgeSize}px; height: ${badgeSize}px; font-size: ${badgeFontSize}px;`}
+			style={`width: ${metrics.badgeSize}px; height: ${metrics.badgeSize}px; font-size: ${metrics.badgeFontSize}px;`}
 		>
 			∞
 		</span>

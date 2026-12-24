@@ -1,0 +1,56 @@
+<script lang="ts">
+	import { CalendarDays, ChevronDown } from '@lucide/svelte';
+	import { cn } from '$lib/shared/lib/cn';
+	import { strings } from '$lib/shared/constants';
+	import type { DateTimePickerMode } from '$lib/shared/ui/date-time-picker-utils';
+
+	interface Props {
+		label: string;
+		mode: DateTimePickerMode;
+		value: string;
+		displayValue: string;
+		inputValue: string;
+		open: boolean;
+		name: string;
+		required: boolean;
+		onopen: () => void;
+	}
+
+	let { label, mode, value, displayValue, inputValue, open, name, required, onopen }: Props =
+		$props();
+
+	let wrapperEl = $state<HTMLElement | null>(null);
+	let hiddenInput = $state<HTMLInputElement | null>(null);
+	const triggerId = $props.id();
+
+	/** Dispatches the native form events listeners expect after a value change. */
+	export function notifyFormChange() {
+		const target = hiddenInput ?? wrapperEl;
+		target?.dispatchEvent(new Event('input', { bubbles: true }));
+		target?.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+</script>
+
+<div bind:this={wrapperEl} class="space-y-1.5">
+	{#if label}
+		<label for={triggerId} class="text-xs font-medium">{label}</label>
+	{/if}
+	<button
+		id={triggerId}
+		type="button"
+		class="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-xs transition outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		onclick={onopen}
+	>
+		<CalendarDays class="h-4 w-4 shrink-0 text-primary" />
+		<span class={cn('min-w-0 truncate', !value && 'text-muted-foreground')}>
+			{value ? displayValue : mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
+		</span>
+		<ChevronDown class="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+	</button>
+
+	{#if name}
+		<input bind:this={hiddenInput} type="hidden" {name} value={inputValue} {required} />
+	{/if}
+</div>

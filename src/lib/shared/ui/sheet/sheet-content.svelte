@@ -7,11 +7,9 @@
 	import type { Snippet } from 'svelte';
 	import SheetPortal from '$lib/shared/ui/sheet/sheet-portal.svelte';
 	import SheetOverlay from '$lib/shared/ui/sheet/sheet-overlay.svelte';
-	import { Button } from '$lib/shared/ui/button/index.js';
-	import XIcon from '@lucide/svelte/icons/x';
+	import { DialogCloseButton } from '$lib/shared/ui/dialog';
 	import { cn, type WithoutChildrenOrChild } from '$lib/shared/lib/cn';
 	import type { ComponentProps } from 'svelte';
-	import { strings } from '$lib/shared/constants';
 
 	let {
 		ref = $bindable(null),
@@ -43,14 +41,7 @@
 	>
 		{@render children?.()}
 		{#if showCloseButton}
-			<SheetPrimitive.Close data-slot="sheet-close">
-				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<XIcon />
-						<span class="sr-only">{strings.common.close}</span>
-					</Button>
-				{/snippet}
-			</SheetPrimitive.Close>
+			<DialogCloseButton dataSlot="sheet-close" />
 		{/if}
 	</SheetPrimitive.Content>
 </SheetPortal>

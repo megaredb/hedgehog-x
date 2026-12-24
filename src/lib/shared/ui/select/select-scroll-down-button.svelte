@@ -2,6 +2,7 @@
 	import { Select as SelectPrimitive } from 'bits-ui';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import { cn, type WithoutChildrenOrChild } from '$lib/shared/lib/cn';
+	import { selectScrollButtonClass } from '$lib/shared/ui/select/select-scroll-button-class';
 
 	let {
 		ref = $bindable(null),
@@ -13,10 +14,7 @@
 <SelectPrimitive.ScrollDownButton
 	bind:ref
 	data-slot="select-scroll-down-button"
-	class={cn(
-		"z-10 flex cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
-		className
-	)}
+	class={cn(selectScrollButtonClass, className)}
 	{...restProps}
 >
 	<ChevronDownIcon />

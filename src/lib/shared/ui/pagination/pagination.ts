@@ -1,3 +1,5 @@
+import { strings } from '$lib/shared/constants';
+
 export type PaginationItem = number | 'ellipsis';
 
 export const DEFAULT_PAGE_PARAM = 'page';
@@ -110,8 +112,6 @@ export function calculateItemRange(
 	};
 }
 
-import { strings } from '$lib/shared/constants';
-
 /**
  * Formats standard Russian pagination summary string:
  * "Показано X–Y из Z" or "Показано 0 из 0".
@@ -143,7 +143,7 @@ export function generatePaginationPages(
 ): PaginationItem[] {
 	const total = Math.max(1, Math.floor(totalPages) || 1);
 	const current = clampPage(currentPage, total);
-	const siblings = Math.max(0, Math.floor(siblingCount) || 1);
+	const siblings = Number.isFinite(siblingCount) ? Math.max(0, Math.floor(siblingCount)) : 1;
 
 	// Total visible numbers when compact = siblings * 2 + 5 (first, last, current, 2 ellipses)
 	const maxTotalVisible = siblings * 2 + 5;

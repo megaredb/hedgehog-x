@@ -8,6 +8,7 @@ import Content from '$lib/shared/ui/dialog/dialog-content.svelte';
 import Description from '$lib/shared/ui/dialog/dialog-description.svelte';
 import Trigger from '$lib/shared/ui/dialog/dialog-trigger.svelte';
 import Close from '$lib/shared/ui/dialog/dialog-close.svelte';
+import CloseButton from '$lib/shared/ui/dialog/dialog-close-button.svelte';
 
 export {
 	Root,
@@ -30,5 +31,6 @@ export {
 	Overlay as DialogOverlay,
 	Content as DialogContent,
 	Description as DialogDescription,
-	Close as DialogClose
+	Close as DialogClose,
+	CloseButton as DialogCloseButton
 };

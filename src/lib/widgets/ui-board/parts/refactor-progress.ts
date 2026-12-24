@@ -60,8 +60,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'shared-ui',
 		title: 'shared/ui — примитивы',
 		prefixes: ['src/lib/shared/ui/'],
-		status: 'partial',
-		note: 'Компоненты уже есть, но не все usage-миграции и стилевые дубли закрыты.'
+		status: 'done',
+		note: '3 владельца: date-time-picker 457→155, ImageLightbox 391→181, common/overlay/pagination, controls/brand-icons. Shared field classes, BrandIcon, DialogCloseButton, helpers + unit-тесты; 3 board helpers; 186 specimens.'
 	},
 	{
 		id: 'player',
@@ -168,4 +168,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'shared-ui';
+export const refactorNext: string | null = null;
