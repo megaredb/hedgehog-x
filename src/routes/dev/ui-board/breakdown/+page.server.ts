@@ -1,6 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { dev } from '$app/environment';
-import { requireAdmin } from '$lib/server/admin';
+import { requireUiBoardAccess } from '$lib/server/ui-board-access';
 import type { PageServerLoad } from './$types';
 import { buildBreakdown, resolveBreakdownEntry } from './breakdown.server';
 
@@ -14,8 +13,7 @@ function titleFromSource(source: string): string {
 }
 
 export const load: PageServerLoad = async ({ url, locals }) => {
-	if (!dev) throw error(404, 'Страница не найдена');
-	requireAdmin(locals);
+	requireUiBoardAccess(locals);
 
 	const entry = resolveBreakdownEntry({
 		file: url.searchParams.get('file'),

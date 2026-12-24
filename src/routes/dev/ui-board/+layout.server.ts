@@ -1,6 +1,4 @@
-import { error } from '@sveltejs/kit';
-import { dev } from '$app/environment';
-import { requireAdmin } from '$lib/server/admin';
+import { requireUiBoardAccess } from '$lib/server/ui-board-access';
 import type { LayoutServerLoad } from './$types';
 
 /**
@@ -9,7 +7,6 @@ import type { LayoutServerLoad } from './$types';
  * as a missing page. Production keeps the dev-only 404 for everyone.
  */
 export const load: LayoutServerLoad = ({ locals }) => {
-	if (!dev) throw error(404, 'Страница не найдена');
-	requireAdmin(locals);
+	requireUiBoardAccess(locals);
 	return {};
 };

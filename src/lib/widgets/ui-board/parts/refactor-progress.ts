@@ -1,0 +1,159 @@
+// Single source of truth for the UI refactor programme shown on the board.
+// Update slice status here after each accepted vertical slice (and keep the board in sync).
+
+export type RefactorSliceStatus = 'done' | 'partial' | 'in_progress' | 'todo';
+
+export interface RefactorSlice {
+	id: string;
+	title: string;
+	prefixes: string[];
+	status: RefactorSliceStatus;
+	note?: string;
+}
+
+export interface RefactorFoundationItem {
+	label: string;
+	status: 'done' | 'in_progress' | 'todo';
+	note: string;
+}
+
+export const refactorBaseline = {
+	productionSvelteFiles: 357,
+	svelteLines: 58075,
+	largeFiles: 29,
+	largeFileLines: 30805
+};
+
+/** Recalculation command: see docs/TESTING.md (UI/UX-доска). */
+export const refactorFoundation: RefactorFoundationItem[] = [
+	{
+		label: 'Семантические токены',
+		status: 'done',
+		note: 'success / warning / info, focus, pressed, градиенты; 504 замены status-классов.'
+	},
+	{
+		label: 'FSD-границы и публичные API',
+		status: 'done',
+		note: 'Проверка scripts/check-fsd-boundaries.mjs; barrel-импорты обязательны.'
+	},
+	{
+		label: 'Карта проекта на доске',
+		status: 'done',
+		note: '16 уровней, инвентарь, provenance real/forced/mock и breakdown по элементу.'
+	},
+	{
+		label: 'Definition of Done для самостоятельного компонента',
+		status: 'in_progress',
+		note: 'Пилот downloads фиксирует точные критерии и шаблон изменений.'
+	}
+];
+
+export const refactorSlices: RefactorSlice[] = [
+	{
+		id: 'downloads',
+		title: 'downloads — загрузки',
+		prefixes: ['src/lib/features/downloads/ui/'],
+		status: 'in_progress',
+		note: 'Пилотный срез: DownloadsPage + строки/группы/прогресс; эталон для остальных.'
+	},
+	{
+		id: 'shared-ui',
+		title: 'shared/ui — примитивы',
+		prefixes: ['src/lib/shared/ui/'],
+		status: 'partial',
+		note: 'Компоненты уже есть, но не все usage-миграции и стилевые дубли закрыты.'
+	},
+	{
+		id: 'player',
+		title: 'audio-player — части плеера',
+		prefixes: ['src/lib/widgets/audio-player/'],
+		status: 'partial',
+		note: 'Части вынесены; GlobalPlayer и провайдер остаются крупными.'
+	},
+	{
+		id: 'broadcasts',
+		title: 'broadcasts — эфир, replay, чат',
+		prefixes: ['src/lib/features/broadcasts/'],
+		status: 'partial',
+		note: 'Много дочерних компонентов есть; страница/контроллеры и чат ещё требуют прохода.'
+	},
+	{
+		id: 'chrome',
+		title: 'chrome — AppNavigation / layout',
+		prefixes: ['src/lib/widgets/header/', 'src/lib/widgets/layout/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-site',
+		title: 'admin/site — сайт',
+		prefixes: ['src/lib/features/admin/ui/site/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-content',
+		title: 'admin/content — книги, главы, иллюстрации',
+		prefixes: ['src/lib/features/admin/ui/content/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-users',
+		title: 'admin/users — пользователи и интеграции',
+		prefixes: ['src/lib/features/admin/ui/users/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-media',
+		title: 'admin/media — медиатека',
+		prefixes: ['src/lib/features/admin/ui/media/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-broadcasts',
+		title: 'admin/broadcasts — управление эфирами',
+		prefixes: ['src/lib/features/admin/ui/broadcasts/'],
+		status: 'todo'
+	},
+	{
+		id: 'admin-rest',
+		title: 'admin — аналитика, ошибки, уведомления и остальное',
+		prefixes: ['src/lib/features/admin/ui/'],
+		status: 'todo'
+	},
+	{
+		id: 'account',
+		title: 'settings + subscription + auth/profile',
+		prefixes: [
+			'src/lib/features/settings/ui/',
+			'src/lib/features/subscription/ui/',
+			'src/lib/features/auth/ui/',
+			'src/lib/features/profile/ui/'
+		],
+		status: 'todo'
+	},
+	{
+		id: 'volume',
+		title: 'volume — книга и главы',
+		prefixes: ['src/lib/features/volume/ui/'],
+		status: 'todo'
+	},
+	{
+		id: 'support',
+		title: 'support — Boosty и кошельки',
+		prefixes: ['src/lib/features/support/ui/'],
+		status: 'todo'
+	},
+	{
+		id: 'feature-other',
+		title: 'остальные features',
+		prefixes: ['src/lib/features/'],
+		status: 'todo'
+	},
+	{
+		id: 'routes',
+		title: 'routes — page wrappers',
+		prefixes: ['src/routes/'],
+		status: 'todo'
+	}
+];
+
+export const refactorNext = 'downloads';

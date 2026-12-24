@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { breakdownPagePath } from '../../parts/breakdown-links.svelte';
+	import { boardSectionState } from '../../parts/board-lazy-state.svelte';
 
 	let {
 		path,
@@ -31,7 +32,13 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let stage = $state<HTMLDivElement | null>(null);
 	let shouldLoad = $state(false);
+	let sectionId = $state<string | null>(null);
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	// The gallery is a visual snapshot with pointer-events:none. Blocking child
+	// scripts (same-origin DOM remains readable) renders the full SSR layout
+	// immediately instead of hydrating dozens of SvelteKit pages at once.
+	// Client-side tab clicks and the mobile sheet still need scripts.
+	const needsScripts = $derived(Boolean(pressText || openMenu));
 
 	function cancelRetry() {
 		if (retryTimer !== undefined) clearTimeout(retryTimer);
@@ -85,27 +92,17 @@
 		else if (openMenu) openHeaderMenu();
 	}
 
-	// The board's huge transformed canvas defeats native iframe lazy-loading:
-	// Chrome loads all ~100 frames up front. Mount them only once their artboard
-	// actually approaches the viewport, then keep the loaded frame mounted.
+	// Load every iframe in the active gallery section. Per-frame intersection
+	// gating left whole rows of blank rectangles after a jump (and under zoom),
+	// because off-view frames were never mounted; the heavy unit for lazy loading
+	// is the board section, which is already unloaded offscreen by BoardSection.
 	onMount(() => {
-		const element = stage;
-		if (!element) return;
-		if (typeof IntersectionObserver === 'undefined') {
-			shouldLoad = true;
-			return;
-		}
-		const root = element.closest('.ub-viewport');
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (!entries.some((entry) => entry.isIntersecting)) return;
-				shouldLoad = true;
-				observer.disconnect();
-			},
-			{ root, rootMargin: '0px' }
-		);
-		observer.observe(element);
-		return () => observer.disconnect();
+		sectionId = stage?.closest<HTMLElement>('section.ub-section')?.dataset.ubLevel ?? null;
+	});
+
+	$effect(() => {
+		shouldLoad = Boolean(sectionId && boardSectionState.active[sectionId]);
+		if (!shouldLoad) cancelRetry();
 	});
 
 	// A lazy iframe can finish loading before hydration binds `onload`. Run the
@@ -185,14 +182,15 @@
 				{width}
 				{height}
 				title={`${label}: ${path}, viewport ${width} × ${height}`}
-				loading="lazy"
+				loading="eager"
+				sandbox={needsScripts ? undefined : 'allow-same-origin'}
 				tabindex="-1"
 				onload={handleLoad}
 			></iframe>
 		{:else}
 			<div class="ub-preview-placeholder">
 				<span class="ub-preview-placeholder-title">{label}</span>
-				<span class="ub-preview-placeholder-hint">iframe загрузится при приближении</span>
+				<span class="ub-preview-placeholder-hint">iframe загружается…</span>
 				<button type="button" class="ub-preview-load" onclick={() => (shouldLoad = true)}
 					>Загрузить сейчас</button
 				>

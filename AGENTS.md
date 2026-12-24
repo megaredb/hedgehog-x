@@ -81,8 +81,10 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
     пробрасывает auth-redirect, а не отдаёт offline-shell. Админ-страницы
     `/admin/**` и `/api/admin/**` для гостя и обычного пользователя отвечают
     404 (не 401/403/redirect); admin-gated сервисы без admin-сессии/токена — тоже 404.
-    Dev-доска `/dev/ui-board/**` — только admin/author (иначе 404) и только в dev;
-    в production — 404.
+    Dev-доска `/dev/ui-board/**` — только в dev и в production 404. На время
+    UI-рефакторинга временно public (`UI_BOARD_PUBLIC_DURING_REFACTOR=true` в
+    `src/lib/server/ui-board-access.ts`); после завершения вернуть флаг в false
+    (admin/author-only). Программа и Definition of Done — `docs/UI_REFACTOR.md`.
 20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
     криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
     Привязка кошелька — только после ton_proof (nonce, domain, timestamp, подпись; ключ из TonCenter).

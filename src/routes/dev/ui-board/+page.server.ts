@@ -1,16 +1,11 @@
-import { error } from '@sveltejs/kit';
-import { dev } from '$app/environment';
 import { desc, eq, isNotNull } from 'drizzle-orm';
 import { broadcasts, db, volumes } from '$lib/server/db';
-import { requireAdmin } from '$lib/server/admin';
+import { requireUiBoardAccess } from '$lib/server/ui-board-access';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (!dev) throw error(404, 'Страница не найдена');
-	// The board's +page@.svelte resets to the root layout, so the nested
-	// +layout.server.ts guard does not run for this leaf route. Keep the same
-	// admin-only check here as well; the layout still protects nested pages.
-	requireAdmin(locals);
+	// +page@ resets to the root layout, so this leaf needs its own guard.
+	requireUiBoardAccess(locals);
 	let sampleBroadcastPath: string | null = null;
 	let sampleVolumePath: string | null = null;
 	let sampleBookId: string | null = null;

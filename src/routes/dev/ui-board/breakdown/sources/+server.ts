@@ -1,11 +1,9 @@
-import { error, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
-import { requireAdmin } from '$lib/server/admin';
+import { type RequestHandler } from '@sveltejs/kit';
+import { requireUiBoardAccess } from '$lib/server/ui-board-access';
 import { listBreakdownSources } from '../breakdown.server';
 
 export const GET: RequestHandler = ({ locals }) => {
-	if (!dev) throw error(404, 'Страница не найдена');
-	requireAdmin(locals);
+	requireUiBoardAccess(locals);
 
 	return new Response(JSON.stringify({ paths: listBreakdownSources() }), {
 		headers: {

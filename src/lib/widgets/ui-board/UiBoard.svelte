@@ -4,6 +4,7 @@
 	import { Switch } from '$lib/shared/ui/switch';
 	import { setTheme } from '$lib/features/theme';
 	import Foundations from './sections/Foundations.svelte';
+	import RefactorStatus from './sections/RefactorStatus.svelte';
 	import LazyBoardSection from './parts/LazyBoardSection.svelte';
 	import { deferredSections } from './parts/deferred-sections';
 	import { boardVisibility } from './parts/board-visibility.svelte';
@@ -15,6 +16,7 @@
 	import './ui-board.css';
 
 	const levelLinks = [
+		{ id: 'level-refactor', label: 'refactor' },
 		{ id: 'level-tokens', label: 'tokens' },
 		{ id: 'level-shared-ui', label: 'shared/ui' },
 		{ id: 'level-entities', label: 'entities' },
@@ -239,7 +241,10 @@
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault();
 			const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-			const factor = Math.exp(-delta * 0.0014);
+			// Faster zoom (previously 0.0014 made a wheel notch change only ~13%).
+			// Browser pinch gestures arrive as ctrl+wheel with small deltas — boost them.
+			const sensitivity = event.ctrlKey ? 0.008 : 0.003;
+			const factor = clamp(Math.exp(-delta * sensitivity), 0.5, 2.2);
 			smooth = false;
 			zoomAt(factor, event.clientX, event.clientY);
 		};
@@ -358,7 +363,7 @@
 			<button
 				type="button"
 				class="ub-tool-btn"
-				onclick={() => zoomBy(1 / 1.2)}
+				onclick={() => zoomBy(1 / 1.35)}
 				aria-label="Уменьшить масштаб"
 			>
 				<ZoomOut size={15} aria-hidden="true" />
@@ -367,7 +372,7 @@
 			<button
 				type="button"
 				class="ub-tool-btn"
-				onclick={() => zoomBy(1.2)}
+				onclick={() => zoomBy(1.35)}
 				aria-label="Увеличить масштаб"
 			>
 				<ZoomIn size={15} aria-hidden="true" />
@@ -401,6 +406,7 @@
 			class:ub-smooth={smooth}
 			style={`transform: translate(${panX}px, ${panY}px) scale(${zoom});`}
 		>
+			<RefactorStatus />
 			<Foundations />
 			{#each deferredSections as section (section.id)}
 				<LazyBoardSection

@@ -98,16 +98,19 @@
 - `/robots.txt` — динамическая выдача (`Disallow: /` при `DISALLOW_INDEXING=true`, стандартные правила в `prod`).
 - `/sitemap.xml` — книги/опубликованные тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
-- `/dev/ui-board` — dev-only админ-доска (только admin/author; гостю и user — 404,
-  в production — 404): layout reset, canvas, реальные токены/компоненты FSD,
-  provenance-фильтры real/forced/mock, поиск, 16 разделов (tokens → shared/ui →
-  entities → features → widgets → chrome → modals → inventory → pages → mobile →
-  broadcast → chat → player → dnd → icons → breakpoints), галерея всех модалок,
-  полный авто-инвентарь, admin-вкладки, desktop/mobile/landscape iframe-артборды
-  и breakpoint-lab. Вложенный `/dev/ui-board/breakdown?file=...|page=...` —
-  admin-only разложение элемента на tokens/shared/ui/inventory/icons.
-  Разделы кроме tokens подгружаются динамически при приближении/переходе/поиске;
-  offscreen-разделы выгружаются, iframe монтируются только при попадании в viewport.
+- `/dev/ui-board` — dev-only доска рефакторинга. Временно public на localhost на время
+  UI-рефакторинга (`UI_BOARD_PUBLIC_DURING_REFACTOR` в `src/lib/server/ui-board-access.ts`);
+  после завершения вернуть admin/author-only (гостю/user — 404). В production — 404:
+  layout reset, canvas, реальные токены/компоненты FSD, provenance-фильтры
+  real/forced/mock, поиск, 17 разделов (refactor → tokens → shared/ui → entities →
+  features → widgets → chrome → modals → inventory → pages → mobile → broadcast →
+  chat → player → dnd → icons → breakpoints), галерея всех модалок, полный
+  авто-инвентарь, admin-вкладки, desktop/mobile/landscape iframe-артборды и
+  breakpoint-lab. Вложенный `/dev/ui-board/breakdown?file=...|page=...` — разложение
+  элемента на tokens/shared/ui/inventory/icons. Разделы кроме refactor/tokens
+  подгружаются динамически; offscreen-разделы выгружаются, iframe галереи
+  грузятся при активации секции (неинтерактивные — sandbox без JS, только SSR).
+  `docs/UI_REFACTOR.md` — программа, Definition of Done и статус срезов.
 
 ### 3.1. Защита маршрутов
 

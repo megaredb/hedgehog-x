@@ -25,7 +25,7 @@
 	const breakdownAllowed = $derived(!BREAKDOWN_EXCLUDED.has(id));
 	// The top section renders immediately; the rest of the huge board is hydrated only
 	// once it approaches the viewport (jumpTo/search also call activateBoardSection).
-	const eager = $derived(id === 'level-tokens');
+	const eager = $derived(id === 'level-tokens' || id === 'level-refactor');
 	const active = $derived(eager || Boolean(boardSectionState.active[id]));
 	let sectionEl = $state<HTMLElement | null>(null);
 	let inView = $state(false);
