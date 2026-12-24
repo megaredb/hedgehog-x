@@ -98,12 +98,17 @@
 - `/robots.txt` — динамическая выдача (`Disallow: /` при `DISALLOW_INDEXING=true`, стандартные правила в `prod`).
 - `/sitemap.xml` — книги/опубликованные тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
+- `/dev/ui-board` — dev-only интерактивная UI/UX-доска (layout reset, canvas,
+  реальные токены/компоненты FSD, 5 уровней состояний); в production `load` отдаёт 404.
 
 ### 3.1. Защита маршрутов
 
-- Серверный guard в `hooks.server.ts` для `/history`, `/admin`,
-  `/broadcasts/new`; гость получает `303 /auth?from=...`.
-  `/subscription` доступна гостю как CTA-страница.
+- Серверный guard в `hooks.server.ts` для `/history` и `/broadcasts/new`;
+  гость получает `303 /auth?from=...`. `/subscription` доступна гостю как CTA-страница.
+- `/admin/**` и `/api/admin/**` для гостя и обычного `user` отвечают `404`
+  (без redirect/401/403); admin/author допускаются. `/admin/**` рендерит
+  существующий `+error.svelte` через `requireAdminLayout`; `requireAdmin`,
+  `requireFullAdmin` и hook-гейт `/api/admin/**` также отдают `404`.
 - `/profile` защищён клиентским guard после разрешения сессии; при logout
   выполняется переход с защищённой страницы, auth-кэш очищается.
 - `/profile/moments` — отдельная серверная страница «Мои предложения» только

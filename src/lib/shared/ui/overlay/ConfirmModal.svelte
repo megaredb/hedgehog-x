@@ -2,6 +2,7 @@
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { Button } from '$lib/shared/ui/button/index.js';
 	import { strings } from '$lib/shared/constants';
+	import type { ComponentProps } from 'svelte';
 
 	interface Props {
 		open: boolean;
@@ -21,6 +22,10 @@
 		confirmDisabled?: boolean;
 		/** Whether to show close button */
 		showCloseButton?: boolean;
+		/** Portal override for inline dev previews. */
+		portalProps?: ComponentProps<typeof Dialog.Portal>;
+		/** Pass false to render a non-modal inline preview. */
+		modal?: boolean;
 		onConfirm?: () => void | Promise<void>;
 		onCancel?: () => void;
 		children?: import('svelte').Snippet;
@@ -37,6 +42,8 @@
 		confirming = false,
 		confirmDisabled = false,
 		showCloseButton = true,
+		portalProps,
+		modal = true,
 		onConfirm,
 		onCancel,
 		children
@@ -66,13 +73,16 @@
 >
 	<Dialog.Content
 		data-slot="modal"
+		{portalProps}
+		trapFocus={modal}
+		preventScroll={modal}
 		showCloseButton={showCloseButton && !busy}
 		class="flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:max-w-md sm:gap-6 sm:p-6"
 		onEscapeKeydown={(event) => {
-			if (busy) event.preventDefault();
+			if (!modal || busy) event.preventDefault();
 		}}
 		onInteractOutside={(event) => {
-			if (busy) event.preventDefault();
+			if (!modal || busy) event.preventDefault();
 		}}
 	>
 		<Dialog.Header class="min-w-0 shrink-0 pr-8">

@@ -10,6 +10,7 @@
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import QRCode from 'qrcode';
 	import { strings } from '$lib/shared/constants';
+	import type { ComponentProps } from 'svelte';
 
 	let {
 		open = $bindable(false),
@@ -28,7 +29,9 @@
 		marqueeRepeat = 2,
 		coins = [],
 		centerLogo,
-		network
+		network,
+		portalProps,
+		modal = true
 	}: {
 		open?: boolean;
 		qrValue?: string;
@@ -47,6 +50,8 @@
 		coins?: CryptoCoin[];
 		centerLogo?: 'gram' | 'network';
 		network?: import('$lib/shared/types').CryptoNetwork;
+		portalProps?: ComponentProps<typeof Dialog.Portal>;
+		modal?: boolean;
 	} = $props();
 
 	let rotation = $state(0);
@@ -273,6 +278,8 @@
 <BaseModal
 	bind:open
 	showCloseButton={false}
+	{portalProps}
+	{modal}
 	contentClass="max-h-[94dvh] sm:max-h-[94dvh] w-[calc(100%-1rem)] sm:w-[calc(100%-1rem)] max-w-[400px] gap-0 sm:gap-0 overflow-hidden border-0 bg-transparent p-0 sm:p-0 shadow-none ring-0"
 	bodyClass="contents"
 >

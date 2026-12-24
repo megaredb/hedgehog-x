@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { cn } from '$lib/shared/lib/cn';
+	import type { ComponentProps } from 'svelte';
 
 	interface Props {
 		open: boolean;
@@ -13,6 +14,10 @@
 		bodyClass?: string;
 		/** Whether to show close button. Defaults to true. */
 		showCloseButton?: boolean;
+		/** Portal override for inline dev previews. */
+		portalProps?: ComponentProps<typeof Dialog.Portal>;
+		/** Pass false to render a non-modal inline preview. */
+		modal?: boolean;
 		onClose?: () => void;
 		children?: import('svelte').Snippet;
 		header?: import('svelte').Snippet;
@@ -29,6 +34,8 @@
 		contentClass,
 		bodyClass,
 		showCloseButton = true,
+		portalProps,
+		modal = true,
 		onClose,
 		children,
 		header,
@@ -51,6 +58,15 @@
 
 	<Dialog.Content
 		data-slot="modal"
+		{portalProps}
+		trapFocus={modal}
+		preventScroll={modal}
+		onEscapeKeydown={(event) => {
+			if (!modal) event.preventDefault();
+		}}
+		onInteractOutside={(event) => {
+			if (!modal) event.preventDefault();
+		}}
 		class={cn(
 			'flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] min-w-0 flex-col gap-4 overflow-hidden p-4 break-words sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:gap-6 sm:p-6',
 			widthClass,

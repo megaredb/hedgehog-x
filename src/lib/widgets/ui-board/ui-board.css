@@ -1,0 +1,455 @@
+/* Dev-only UI board canvas, state forcing and audit chrome. */
+.ub-root {
+	--ub-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	background: var(--background);
+	color: var(--foreground);
+}
+
+body:has(.ub-root) {
+	overflow: hidden;
+}
+
+.ub-viewport {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	touch-action: none;
+	user-select: none;
+	cursor: grab;
+}
+.ub-viewport.ub-panning {
+	cursor: grabbing;
+}
+
+.ub-plane {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: max-content;
+	min-width: 3400px;
+	padding: 132px 120px 260px;
+	display: flex;
+	flex-direction: column;
+	gap: 152px;
+	transform-origin: 0 0;
+	will-change: transform;
+	background-image: radial-gradient(
+		circle,
+		color-mix(in oklab, var(--foreground) 22%, transparent) 1px,
+		transparent 1.25px
+	);
+	background-size: 24px 24px;
+}
+.ub-plane.ub-smooth {
+	transition: transform 180ms var(--ease-out, ease-out);
+}
+
+.ub-section {
+	display: flex;
+	flex-direction: column;
+	gap: 44px;
+	width: max-content;
+}
+.ub-section-head {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 10px 16px;
+	padding-bottom: 12px;
+	border-bottom: 1px dashed color-mix(in oklab, var(--foreground) 28%, transparent);
+	width: max-content;
+	max-width: 1600px;
+}
+.ub-section-index {
+	font: 700 11px/1 var(--ub-mono);
+	letter-spacing: 0.14em;
+	color: var(--muted-foreground);
+	text-transform: uppercase;
+}
+.ub-section-title {
+	font-size: clamp(26px, 3vw, 38px);
+	font-weight: 850;
+	line-height: 1;
+	letter-spacing: -0.04em;
+}
+.ub-section-subtitle {
+	color: var(--muted-foreground);
+	font-size: 13px;
+	max-width: 72ch;
+}
+.ub-section-body {
+	display: flex;
+	flex-direction: column;
+	gap: 62px;
+}
+
+.ub-specimen {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+.ub-specimen-label {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+}
+.ub-specimen-label code {
+	font: 600 11px/1.4 var(--ub-mono);
+	color: var(--foreground);
+}
+.ub-audit-tag {
+	font: 500 10px/1.5 var(--ub-mono);
+	color: var(--color-amber-700, #b45309);
+	border-left: 2px solid var(--color-amber-500, #f59e0b);
+	padding-left: 8px;
+}
+.dark .ub-audit-tag {
+	color: var(--color-amber-300, #fcd34d);
+}
+.ub-specimen-body {
+	min-width: 0;
+}
+.ub-state-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 28px;
+	flex-wrap: nowrap;
+}
+.ub-state-grid {
+	display: flex;
+	align-items: flex-start;
+	flex-wrap: wrap;
+	gap: 30px 36px;
+}
+.ub-state {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+.ub-state-label {
+	font: 600 10px/1 var(--ub-mono);
+	letter-spacing: 0.06em;
+	color: var(--muted-foreground);
+	text-transform: uppercase;
+}
+.ub-state-stage {
+	display: flex;
+	align-items: flex-start;
+	min-width: 0;
+}
+.ub-state-stage > * {
+	min-width: 0;
+}
+
+/* Forced pseudo states: static clones use data-force, real controls keep their own :hover/:focus. */
+.ub-state[data-force]
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		input,
+		textarea,
+		select,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='input'],
+		[data-slot='textarea'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	transition-duration: 0ms !important;
+	animation-duration: 0.01ms !important;
+}
+.ub-state[data-force='hover']
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		input,
+		textarea,
+		select,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='input'],
+		[data-slot='textarea'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	filter: brightness(0.94);
+}
+.dark
+	.ub-state[data-force='hover']
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		input,
+		textarea,
+		select,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='input'],
+		[data-slot='textarea'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	filter: brightness(1.1);
+}
+.ub-state[data-force='focus']
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		input,
+		textarea,
+		select,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='input'],
+		[data-slot='textarea'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	outline: 2px solid var(--ring) !important;
+	outline-offset: 2px !important;
+	box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 32%, transparent) !important;
+}
+.ub-state[data-force='pressed']
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		input,
+		textarea,
+		select,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='input'],
+		[data-slot='textarea'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	transform: translateY(1px) scale(0.97) !important;
+	filter: brightness(0.88) !important;
+}
+.ub-state[data-force='selected']
+	.ub-state-stage
+	:where(
+		button,
+		a,
+		[role='button'],
+		[role='radio'],
+		[role='tab'],
+		[role='switch'],
+		[data-slot='switch'],
+		[data-slot='badge'],
+		[data-slot='select-trigger'],
+		.ub-force-surface
+	) {
+	outline: 2px solid var(--primary) !important;
+	outline-offset: 2px !important;
+}
+
+/* Debug outlines: include every nested DOM node inside samples. */
+.ub-root.ub-debug .ub-plane * {
+	outline: 1px dashed color-mix(in oklab, var(--foreground) 42%, transparent) !important;
+	outline-offset: -1px !important;
+}
+
+/* Toolbar, HUD and common board utilities. */
+.ub-toolbar {
+	position: fixed;
+	top: 14px;
+	left: 50%;
+	z-index: 40;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+	width: max-content;
+	max-width: calc(100vw - 20px);
+	padding: 7px 10px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: color-mix(in oklab, var(--popover) 91%, transparent);
+	box-shadow: 0 18px 55px rgb(0 0 0 / 18%);
+	backdrop-filter: blur(18px);
+	transform: translateX(-50%);
+	user-select: none;
+	font-size: 12px;
+}
+.ub-brand {
+	font: 700 10px/1 var(--ub-mono);
+	letter-spacing: 0.12em;
+	color: var(--muted-foreground);
+	padding: 0 4px;
+	white-space: nowrap;
+}
+.ub-tool-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.ub-tool-sep {
+	width: 1px;
+	height: 22px;
+	background: var(--border);
+	margin: 0 3px;
+}
+.ub-tool-btn,
+.ub-level-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--foreground);
+	border-radius: 9px;
+	height: 30px;
+	padding: 0 9px;
+	font: 600 11px/1 var(--ub-mono);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.ub-tool-btn:hover,
+.ub-level-btn:hover {
+	background: var(--accent);
+}
+.ub-tool-btn:focus-visible,
+.ub-level-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+.ub-tool-btn[aria-pressed='true'] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.ub-level-btn {
+	color: var(--muted-foreground);
+}
+.ub-level-btn:hover {
+	color: var(--foreground);
+}
+.ub-zoom-readout {
+	min-width: 42px;
+	text-align: center;
+	font: 600 10px/1 var(--ub-mono);
+	color: var(--muted-foreground);
+}
+.ub-hint {
+	position: fixed;
+	left: 16px;
+	bottom: 12px;
+	z-index: 30;
+	max-width: calc(100vw - 32px);
+	color: var(--muted-foreground);
+	font: 500 10px/1.5 var(--ub-mono);
+	pointer-events: none;
+}
+.ub-hud {
+	position: fixed;
+	right: 16px;
+	bottom: 12px;
+	z-index: 400;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--muted-foreground);
+	font: 500 10px/1.5 var(--ub-mono);
+	pointer-events: none;
+}
+
+.ub-grid {
+	display: grid;
+	gap: 24px 36px;
+}
+.ub-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 14px 22px;
+}
+.ub-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+.ub-small {
+	font-size: 12px;
+	color: var(--muted-foreground);
+}
+.ub-mono {
+	font-family: var(--ub-mono);
+}
+.ub-nowrap {
+	white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+	.ub-brand {
+		display: none;
+	}
+	.ub-toolbar {
+		top: 8px;
+		padding: 6px 7px;
+		max-width: calc(100vw - 12px);
+	}
+	.ub-tool-sep {
+		display: none;
+	}
+	.ub-hint {
+		display: none;
+	}
+}
+
+/* Inline real dialogs: fixed descendants are contained by the transformed frame. */
+.ub-inline-modal {
+	position: relative;
+	width: 560px;
+	height: 640px;
+	overflow: hidden;
+	transform: translateZ(0);
+	border-radius: 16px;
+	flex: none;
+}
+.ub-inline-modal [data-slot='dialog-content'],
+.ub-inline-modal [data-slot='modal'] {
+	max-height: calc(100% - 16px) !important;
+	width: calc(100% - 16px) !important;
+}
+.ub-inline-modal--compact {
+	height: 360px;
+	width: 480px;
+}
+.ub-inline-modal--tall {
+	height: 760px;
+	width: 620px;
+}

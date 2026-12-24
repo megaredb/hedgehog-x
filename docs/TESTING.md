@@ -232,3 +232,8 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
     отсутствие дублей при повторном запуске, `content-range` >100 МиБ, обрыв
     multipart → abort. Закрытие диалога во время job и повторное открытие
     восстанавливает прогресс из sessionStorage; после рестарта — 404 и повтор.
+
+26. UI/UX-доска (только dev): `pnpm dev` → `/dev/ui-board`. Проверить:
+    pan (ЛКМ по фону / Space+drag), wheel-zoom к курсору, `+`/`−`/Reset,
+    прыжки tokens → shared/ui → entities → features → widgets, светлую/тёмную
+    тему, Debug Outlines; в production `/dev/ui-board` — 404.
