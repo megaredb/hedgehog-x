@@ -1,0 +1,67 @@
+<script lang="ts">
+	import * as Card from '$lib/shared/ui/card';
+	import { UserAvatar } from '$lib/shared/ui/common';
+	import { formatRubAmount, type PublicDonorEntry } from '$lib/entities/donor';
+	import { Crown, Lock } from '@lucide/svelte';
+	import { strings } from '$lib/shared/constants';
+	import { donationWord } from './donorsView';
+
+	interface Props {
+		donors: readonly PublicDonorEntry[];
+		premiumUserIds?: ReadonlySet<string>;
+	}
+
+	let { donors, premiumUserIds = new Set() }: Props = $props();
+</script>
+
+{#if donors.length > 0}
+	<Card.Root class="overflow-hidden border-border/60 bg-card/60">
+		<div class="divide-y divide-border/50">
+			{#each donors as donor (donor.entryId)}
+				<div class="flex items-center justify-between gap-3 px-4 py-3">
+					<div class="flex min-w-0 items-center gap-3">
+						<span
+							class="w-7 shrink-0 text-center font-mono text-xs font-bold text-muted-foreground"
+						>
+							#{donor.rank}
+						</span>
+						<UserAvatar
+							src={donor.avatar}
+							name={donor.displayName}
+							premium={premiumUserIds.has(donor.userId ?? '')}
+							size={36}
+							decorative
+						/>
+						<div class="min-w-0">
+							<div class="flex items-center gap-1.5">
+								<p class="truncate text-sm font-semibold text-foreground">
+									{donor.displayName}
+								</p>
+								{#if donor.isLifetime}
+									<Crown class="h-3.5 w-3.5 shrink-0 text-warning-400" />
+								{/if}
+							</div>
+							<p class="text-[11px] text-muted-foreground">
+								{donor.donationsCount}
+								{donationWord(donor.donationsCount)}
+							</p>
+						</div>
+					</div>
+
+					<div class="shrink-0 text-right">
+						{#if donor.amountRub !== null}
+							<span class="font-mono text-sm font-bold text-foreground">
+								{formatRubAmount(donor.amountRub)}
+							</span>
+						{:else}
+							<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+								<Lock class="h-3 w-3" />
+								{strings.donors.hiddenShort}
+							</span>
+						{/if}
+					</div>
+				</div>
+			{/each}
+		</div>
+	</Card.Root>
+{/if}

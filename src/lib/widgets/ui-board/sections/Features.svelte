@@ -34,6 +34,9 @@
 	import FilterChip from './feature-parts/FilterChip.svelte';
 	import DownloadCases from './feature-parts/DownloadCases.svelte';
 	import BroadcastListCases from './feature-parts/BroadcastListCases.svelte';
+	import SettingsCases from './feature-parts/SettingsCases.svelte';
+	import SubscriptionCases from './feature-parts/SubscriptionCases.svelte';
+	import ProfileAuthCases from './feature-parts/ProfileAuthCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -727,6 +730,9 @@
 			<BroadcastListCases part="volume-group" />
 		</StateCell>
 	</Specimen>
+	<SettingsCases />
+	<SubscriptionCases />
+	<ProfileAuthCases />
 </BoardSection>
 
 <style>

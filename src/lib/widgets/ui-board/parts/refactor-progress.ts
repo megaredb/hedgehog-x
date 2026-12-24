@@ -128,7 +128,8 @@ export const refactorSlices: RefactorSlice[] = [
 			'src/lib/features/auth/ui/',
 			'src/lib/features/profile/ui/'
 		],
-		status: 'todo'
+		status: 'done',
+		note: '3 владельца: settings, subscription+donors, profile/auth. SettingsPage 1272→562, SubscriptionPage 1083→98, DonorsPage 301→49, ProfilePage 808→248, ProfileMomentsPage 454→81, AuthPage 209→134; 51 новая Svelte-часть + хелперы/тесты, 15 real board specimens.'
 	},
 	{
 		id: 'volume',
@@ -156,4 +157,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'account';
+export const refactorNext = 'volume';

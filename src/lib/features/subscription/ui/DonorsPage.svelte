@@ -1,50 +1,20 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/shared/constants';
-	import { strings } from '$lib/shared/constants';
-	import { pluralRu } from '$lib/shared/lib/utils';
-	/* eslint-disable svelte/no-navigation-without-resolve */
-	import { resolve } from '$app/paths';
-	import { Button } from '$lib/shared/ui/button';
-	import { Badge } from '$lib/shared/ui/badge';
-	import { UserAvatar } from '$lib/shared/ui/common';
-	import * as Card from '$lib/shared/ui/card';
-	import { formatRubAmount } from '$lib/entities/donor';
-	import { Crown, EyeOff, Heart, Lock, Medal, Settings, Trophy } from '@lucide/svelte';
+	import { pageTitle, strings } from '$lib/shared/constants';
+	import {
+		DonorsEmptyState,
+		DonorsHero,
+		DonorsPeriodTabs,
+		DonorsPodium,
+		DonorsRankedList,
+		splitDonors
+	} from '$lib/features/subscription/ui/parts';
 	import type { DonorsPageData } from '$lib/server/donors-page';
 
 	let { data }: { data: DonorsPageData } = $props();
 
-	const topThree = $derived(data.leaderboard.donors.slice(0, 3));
-	const restDonors = $derived(data.leaderboard.donors.slice(3));
+	const podium = $derived(splitDonors(data.leaderboard.donors));
 	const premiumDonorIds = $derived(new Set(data.premiumUserIds));
-	const adminSettingsHref = `${resolve('/admin/site')}?tab=settings`;
-	const monthPeriodHref = `${resolve('/donors')}?period=month`;
-	const profilePrivacyHref = `${resolve('/profile')}#donor-privacy`;
-
-	function donationWord(count: number): string {
-		return pluralRu(count, ...strings.donors.donationForms);
-	}
-
-	function medalAccent(rank: number): string {
-		if (rank === 1) return 'border-warning-400/50 bg-warning-500/15 text-warning-500';
-		if (rank === 2) return 'border-slate-400/45 bg-slate-400/15 text-slate-400';
-		return 'border-orange-400/45 bg-orange-500/15 text-orange-400';
-	}
-
-	function podiumOrderClass(rank: number): string {
-		if (rank === 1) return 'sm:order-2';
-		if (rank === 2) return 'sm:order-1';
-		return 'sm:order-3';
-	}
-
-	function podiumPedestalClass(rank: number): string {
-		if (rank === 1)
-			return 'h-16 bg-linear-to-b from-warning-400/25 to-warning-500/5 border-warning-400/35 text-warning-500';
-		if (rank === 2)
-			return 'h-10 bg-linear-to-b from-slate-400/20 to-slate-400/5 border-slate-400/30 text-slate-400';
-		return 'h-6 bg-linear-to-b from-orange-400/20 to-orange-500/5 border-orange-400/30 text-orange-400';
-	}
 </script>
 
 <svelte:head>
@@ -53,238 +23,16 @@
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
-	{#if !data.donorsPageEnabled && data.isAdmin}
-		<div
-			class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-500/40 bg-warning-500/10 px-4 py-3 text-xs text-warning-700 dark:text-warning-300"
-		>
-			<div class="flex items-center gap-2">
-				<EyeOff class="h-4 w-4 shrink-0" />
-				<span>
-					<strong>{strings.donors.adminPreviewPrefix}</strong>
-					{strings.donors.adminPreviewText}
-				</span>
-			</div>
-			<a href={adminSettingsHref} class="font-semibold underline">
-				{strings.donors.configureVisibility}
-			</a>
-		</div>
-	{/if}
+	<DonorsHero showAdminPreview={!data.donorsPageEnabled && data.isAdmin} />
 
-	<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-		<div class="flex items-center gap-3">
-			<div
-				class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-500/10 text-warning-500 shadow-sm"
-			>
-				<Trophy class="h-5 w-5" />
-			</div>
-			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-					{strings.donors.heading}
-				</h1>
-				<p class="text-xs text-muted-foreground sm:text-sm">
-					{strings.donors.subtitle}
-				</p>
-			</div>
-		</div>
-
-		<Button href={resolve('/support')} size="sm" class="gap-1.5 self-start rounded-xl sm:self-auto">
-			<Heart class="h-4 w-4" />
-			<span>{strings.donors.supportProject}</span>
-		</Button>
-	</div>
-
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-		<div class="inline-flex rounded-xl border border-border/60 bg-muted/30 p-1">
-			<a
-				href={resolve('/donors')}
-				class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition {data.period === 'all'
-					? 'bg-background text-foreground shadow-xs'
-					: 'text-muted-foreground hover:text-foreground'}"
-			>
-				{strings.donors.periodAll}
-			</a>
-			<a
-				href={monthPeriodHref}
-				class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition {data.period === 'month'
-					? 'bg-background text-foreground shadow-xs'
-					: 'text-muted-foreground hover:text-foreground'}"
-			>
-				{strings.donors.periodMonth}
-			</a>
-		</div>
-
-		{#if data.myPrivacy}
-			<a
-				href={profilePrivacyHref}
-				class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
-			>
-				<Settings class="h-3.5 w-3.5" />
-				<span>
-					{strings.donors.privacyPrefix}
-					{data.myPrivacy.showInDonorsList
-						? strings.donors.privacyInList
-						: strings.donors.privacyHiddenFromList},
-					{data.myPrivacy.showDonationAmount
-						? strings.donors.privacyAmountVisible
-						: strings.donors.privacyAmountHidden}
-				</span>
-			</a>
-		{/if}
-	</div>
+	<DonorsPeriodTabs period={data.period} myPrivacy={data.myPrivacy} />
 
 	{#if data.leaderboard.donors.length === 0}
-		<div
-			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 p-12 text-center"
-		>
-			<div
-				class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground"
-			>
-				<Trophy class="h-7 w-7" />
-			</div>
-			<h2 class="text-lg font-semibold text-foreground">
-				{data.period === 'month' ? strings.donors.emptyMonthTitle : strings.donors.emptyAllTitle}
-			</h2>
-			<p class="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
-				{strings.donors.emptyDescription}
-			</p>
-			<Button href={resolve('/support')} class="mt-6 gap-2">
-				<Heart class="h-4 w-4" />
-				<span>{strings.donors.supportBtn}</span>
-			</Button>
-		</div>
+		<DonorsEmptyState period={data.period} />
 	{:else}
-		<!-- Top 3 stepped podium: 2nd left, 1st center (highest), 3rd right (lowest) -->
-		<div
-			class="mb-8 grid items-end gap-4 {topThree.length === 1
-				? 'mx-auto max-w-xs grid-cols-1'
-				: topThree.length === 2
-					? 'mx-auto max-w-2xl sm:grid-cols-2'
-					: 'sm:grid-cols-3'}"
-		>
-			{#each topThree as donor (donor.entryId)}
-				<div class="flex flex-col {podiumOrderClass(donor.rank)}">
-					<Card.Root
-						class="relative overflow-hidden rounded-b-none border-b-0 border-border/60 bg-card/80 transition hover:border-border hover:shadow-md {donor.rank ===
-						1
-							? 'ring-1 ring-warning-400/40'
-							: ''}"
-					>
-						<Card.Content
-							class="flex flex-col items-center text-center {donor.rank === 1
-								? 'p-6'
-								: 'p-4 sm:p-5'}"
-						>
-							<div
-								class="mb-3 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold {medalAccent(
-									donor.rank
-								)}"
-							>
-								{#if donor.rank === 1}
-									<Crown class="h-3.5 w-3.5" />
-								{:else}
-									<Medal class="h-3.5 w-3.5" />
-								{/if}
-								<span>#{donor.rank}</span>
-							</div>
+		<DonorsPodium donors={podium.topThree} premiumUserIds={premiumDonorIds} />
 
-							<div class="mb-3">
-								<UserAvatar
-									src={donor.avatar}
-									name={donor.displayName}
-									premium={premiumDonorIds.has(donor.userId ?? '')}
-									size={donor.rank === 1 ? 80 : 60}
-									decorative
-								/>
-							</div>
-
-							<p class="max-w-full truncate text-base font-bold text-foreground">
-								{donor.displayName}
-							</p>
-							<p class="mt-0.5 text-xs text-muted-foreground">
-								{donor.donationsCount}
-								{donationWord(donor.donationsCount)}
-							</p>
-
-							<div class="mt-3">
-								{#if donor.amountRub !== null}
-									<Badge variant="secondary" class="font-mono text-xs font-bold">
-										{formatRubAmount(donor.amountRub)}
-									</Badge>
-								{:else}
-									<span
-										class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
-									>
-										<Lock class="h-3 w-3" />
-										{strings.donors.amountHidden}
-									</span>
-								{/if}
-							</div>
-						</Card.Content>
-					</Card.Root>
-					<div
-						class="hidden items-center justify-center rounded-b-2xl border border-t font-mono text-xs font-extrabold sm:flex {podiumPedestalClass(
-							donor.rank
-						)}"
-						aria-hidden="true"
-					>
-						{strings.donors.rankPlace(donor.rank)}
-					</div>
-				</div>
-			{/each}
-		</div>
-
-		<!-- Remaining ranked list -->
-		{#if restDonors.length > 0}
-			<Card.Root class="overflow-hidden border-border/60 bg-card/60">
-				<div class="divide-y divide-border/50">
-					{#each restDonors as donor (donor.entryId)}
-						<div class="flex items-center justify-between gap-3 px-4 py-3">
-							<div class="flex min-w-0 items-center gap-3">
-								<span
-									class="w-7 shrink-0 text-center font-mono text-xs font-bold text-muted-foreground"
-								>
-									#{donor.rank}
-								</span>
-								<UserAvatar
-									src={donor.avatar}
-									name={donor.displayName}
-									premium={premiumDonorIds.has(donor.userId ?? '')}
-									size={36}
-									decorative
-								/>
-								<div class="min-w-0">
-									<div class="flex items-center gap-1.5">
-										<p class="truncate text-sm font-semibold text-foreground">
-											{donor.displayName}
-										</p>
-										{#if donor.isLifetime}
-											<Crown class="h-3.5 w-3.5 shrink-0 text-warning-400" />
-										{/if}
-									</div>
-									<p class="text-[11px] text-muted-foreground">
-										{donor.donationsCount}
-										{donationWord(donor.donationsCount)}
-									</p>
-								</div>
-							</div>
-
-							<div class="shrink-0 text-right">
-								{#if donor.amountRub !== null}
-									<span class="font-mono text-sm font-bold text-foreground">
-										{formatRubAmount(donor.amountRub)}
-									</span>
-								{:else}
-									<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-										<Lock class="h-3 w-3" />
-										{strings.donors.hiddenShort}
-									</span>
-								{/if}
-							</div>
-						</div>
-					{/each}
-				</div>
-			</Card.Root>
-		{/if}
+		<DonorsRankedList donors={podium.rest} premiumUserIds={premiumDonorIds} />
 
 		{#if data.leaderboardLimit !== null && data.leaderboard.donors.length >= data.leaderboardLimit}
 			<p class="mt-4 text-center text-xs text-muted-foreground">

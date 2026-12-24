@@ -4,14 +4,15 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { LogOut } from '@lucide/svelte';
-	import { Button } from '$lib/shared/ui/button';
-	import { UserAvatar } from '$lib/shared/ui/common';
-	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { authClient } from '$lib/features/client';
 	import { useSession } from '$lib/features/client';
-	import { AUTH_PROVIDERS, type AuthProvider } from '$lib/features/auth/providers';
-	import { safeInternalPath } from '$lib/shared/lib/utils';
+	import type { AuthProvider } from '$lib/features/auth/providers';
+	import AuthHeader from './parts/AuthHeader.svelte';
+	import AuthSignedInCard from './parts/AuthSignedInCard.svelte';
+	import AuthProviderList from './parts/AuthProviderList.svelte';
+	import AuthLegalNotice from './parts/AuthLegalNotice.svelte';
+	import AuthErrorModal from './parts/AuthErrorModal.svelte';
+	import { readAuthQueryError, resolveAuthReturnPath } from './parts/auth-flow';
 
 	const session = useSession(() => page.data.ssrUser);
 
@@ -20,17 +21,11 @@
 	let errorMessage = $state<string | null>(null);
 	let errorModalOpen = $state(false);
 
-	const from = $derived.by(() => {
-		// Support legacy ?redirect= used by admin pages and the canonical ?from=.
-		const raw =
-			page.url.searchParams.get('from') ?? page.url.searchParams.get('redirect') ?? resolve('/');
-		const safe = safeInternalPath(raw, resolve('/'));
-		// Prevent redirect loop if 'from' is the auth page itself.
-		if (safe === resolve('/auth')) return resolve('/');
-		return safe;
-	});
+	const from = $derived(
+		resolveAuthReturnPath(page.url.searchParams, resolve('/auth'), resolve('/'))
+	);
 
-	// OAuth callbacks normally return to `from`; this is a fallback for clients
+	// OAuth callbacks normally return to the from target; this is a fallback for clients
 	// that keep the auth page open after the session is already created.
 	$effect(() => {
 		if (!session.user || loginRedirected) return;
@@ -42,29 +37,19 @@
 	// Handle OAuth error parameters in query string
 	$effect(() => {
 		if (session.user) return;
-		const params = page.url.searchParams;
-		if (params.get('blocked')) {
-			errorMessage = strings.auth.blockedError;
-			errorModalOpen = true;
-			const url = new URL(window.location.href);
+		const error = readAuthQueryError(page.url.searchParams);
+		if (!error) return;
+		errorMessage = error.message;
+		errorModalOpen = true;
+		const url = new URL(window.location.href);
+		if (error.blocked) {
 			url.searchParams.delete('blocked');
-			window.history.replaceState({}, '', url);
-			return;
-		}
-		const err = params.get('error') ?? params.get('error_description');
-		if (err) {
-			errorMessage =
-				err === 'access_denied'
-					? strings.auth.accessDeniedError
-					: decodeURIComponent(err).replace(/^[A-Za-z_]+:\s*/, '');
-			errorModalOpen = true;
-			// Clean error query parameters from URL
-			const url = new URL(window.location.href);
+		} else {
 			url.searchParams.delete('error');
 			url.searchParams.delete('error_description');
 			url.searchParams.delete('provider');
-			window.history.replaceState({}, '', url);
 		}
+		window.history.replaceState({}, '', url);
 	});
 
 	function showError(message: string) {
@@ -122,38 +107,15 @@
 
 <div class="flex min-h-full items-center justify-center p-6">
 	<div class="w-full max-w-sm space-y-6">
-		<div class="space-y-2 text-center">
-			<h1 class="text-2xl font-bold tracking-tight">
-				{session.user ? strings.auth.loggedInHeading : strings.auth.heading}
-			</h1>
-			<p class="text-sm text-muted-foreground">
-				{#if session.user}
-					{strings.auth.loggedInSubtitle(session.user.name)}
-				{:else}
-					{strings.auth.subtitle}
-				{/if}
-			</p>
-		</div>
+		<AuthHeader signedIn={Boolean(session.user)} userName={session.user?.name ?? null} />
 
 		{#if session.user}
-			<div class="space-y-4 rounded-lg border border-border/60 bg-muted/30 p-5 text-center">
-				<div class="flex justify-center">
-					<UserAvatar
-						src={session.user.image}
-						name={session.user.name}
-						premium={Boolean(page.data.subscriptionActive)}
-						size={56}
-						decorative
-					/>
-				</div>
-				<div>
-					<p class="font-semibold">{session.user.name}</p>
-				</div>
-				<Button variant="outline" class="w-full" onclick={signOut}>
-					<LogOut class="h-4 w-4" />
-					{strings.common.signOut}
-				</Button>
-			</div>
+			<AuthSignedInCard
+				name={session.user.name}
+				image={session.user.image}
+				premium={Boolean(page.data.subscriptionActive)}
+				onSignOut={signOut}
+			/>
 			<p class="text-center text-xs text-muted-foreground">
 				{strings.auth.manageProvidersPrefix}
 				<a href={resolve('/profile')} class="underline underline-offset-2 hover:text-foreground"
@@ -162,48 +124,11 @@
 			</p>
 		{:else}
 			<div class="space-y-3">
-				{#each AUTH_PROVIDERS as provider (provider.id)}
-					{@const Icon = provider.icon}
-					<Button
-						size="lg"
-						class="w-full gap-2.5 border-0 py-3 shadow-sm transition hover:brightness-110"
-						style="background-color: {provider.brandColor}; color: {provider.brandForeground};"
-						disabled={isSubmitting !== null}
-						onclick={() => startOAuth(provider)}
-					>
-						<Icon class="h-5 w-5 shrink-0" />
-						{#if isSubmitting === provider.id}
-							{strings.auth.connecting}
-						{:else}
-							{strings.auth.signInWith(provider.label)}
-						{/if}
-					</Button>
-				{/each}
-
-				<p class="text-center text-xs text-muted-foreground">
-					{strings.auth.consentNotice}
-				</p>
-				<p class="text-center text-xs text-muted-foreground">
-					<a class="underline" href={resolve('/privacy')}>{strings.auth.privacyPolicy}</a>
-					<span aria-hidden="true"> · </span>
-					<a class="underline" href={resolve('/terms')}>{strings.auth.termsOfUse}</a>
-				</p>
+				<AuthProviderList submitting={isSubmitting} onSelect={startOAuth} />
+				<AuthLegalNotice />
 			</div>
 		{/if}
 	</div>
 
-	<!-- Auth error modal -->
-	<BaseModal
-		bind:open={errorModalOpen}
-		title={strings.auth.signInFailed}
-		description={errorMessage ?? ''}
-		showCloseButton={true}
-		onClose={() => (errorModalOpen = false)}
-	>
-		{#snippet footer()}
-			<Button variant="outline" class="w-full" onclick={() => (errorModalOpen = false)}>
-				{strings.common.understood}
-			</Button>
-		{/snippet}
-	</BaseModal>
+	<AuthErrorModal bind:open={errorModalOpen} message={errorMessage ?? ''} />
 </div>
