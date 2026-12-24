@@ -233,8 +233,7 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
     multipart → abort. Закрытие диалога во время job и повторное открытие
     восстанавливает прогресс из sessionStorage; после рестарта — 404 и повтор.
 
-26. UI/UX-доска (только dev; временно public на время UI-рефакторинга — вернуть
-    admin/author-only после завершения): `pnpm dev` → `/dev/ui-board`.
+26. UI/UX-доска (только dev; admin/author-only; гостю/user — 404): `pnpm dev` → `/dev/ui-board`.
     В production — 404. Проверить: pan (ЛКМ по фону / Space+drag), wheel-zoom к
     курсору (усиленный шаг), `+`/`−` (×1.35)/Reset, прыжки по всем 17 уровням
     (refactor → tokens → ... → breakpoints), свитчер темы, «Точки», Debug Outlines,

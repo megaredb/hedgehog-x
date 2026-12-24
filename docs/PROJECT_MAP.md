@@ -98,9 +98,8 @@
 - `/robots.txt` — динамическая выдача (`Disallow: /` при `DISALLOW_INDEXING=true`, стандартные правила в `prod`).
 - `/sitemap.xml` — книги/опубликованные тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
-- `/dev/ui-board` — dev-only доска рефакторинга. Временно public на localhost на время
-  UI-рефакторинга (`UI_BOARD_PUBLIC_DURING_REFACTOR` в `src/lib/server/ui-board-access.ts`);
-  после завершения вернуть admin/author-only (гостю/user — 404). В production — 404:
+- `/dev/ui-board` — dev-only доска рефакторинга; admin/author-only (гостю/user — 404).
+  `requireUiBoardAccess` в `src/lib/server/ui-board-access.ts`. В production — 404:
   layout reset, canvas, реальные токены/компоненты FSD, provenance-фильтры
   real/forced/mock, поиск, 17 разделов (refactor → tokens → shared/ui → entities →
   features → widgets → chrome → modals → inventory → pages → mobile → broadcast →

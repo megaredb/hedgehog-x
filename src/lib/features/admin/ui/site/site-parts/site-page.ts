@@ -16,7 +16,7 @@ import {
 	type SiteSupportSettings,
 	type SocialIconType
 } from '$lib/shared/types';
-import type { CustomAdBanner } from '$lib/entities/ad';
+import type { AdSettings, CustomAdBanner } from '$lib/entities/ad';
 
 /** Tabs of the admin site screen; `tab` in the URL picks the visible one. */
 export type SitePageKey = 'about' | 'support' | 'community' | 'ads' | 'settings';
@@ -321,6 +321,14 @@ export function createSiteAdBanner(id: string): CustomAdBanner {
 		accentColor: '',
 		weight: 10
 	};
+}
+
+/**
+ * `$state` proxies cannot be passed to structuredClone (DataCloneError).
+ * Ad settings are a JSON-only model, so a JSON round-trip is a safe detached copy.
+ */
+export function cloneAdSettings(settings: AdSettings): AdSettings {
+	return JSON.parse(JSON.stringify(settings)) as AdSettings;
 }
 
 /** Same splice-then-insert semantics as the page drag handlers; never mutates the input. */

@@ -26,6 +26,7 @@
 		SITE_PAGE_TAB_LABELS,
 		buildSitePageDataJson,
 		buildSiteTabSearch,
+		cloneAdSettings,
 		createSiteContentState,
 		createSiteTranslatorFormState,
 		hasUnsavedSiteChanges,
@@ -108,13 +109,13 @@
 	}
 
 	function cancelAdEdits() {
-		adSettings = structuredClone(adBaseline);
+		adSettings = cloneAdSettings(adBaseline);
 		adDirty = false;
 		adSaved = false;
 	}
 
 	function rememberAdBaseline() {
-		adBaseline = structuredClone(adSettings);
+		adBaseline = cloneAdSettings(adSettings);
 	}
 
 	$effect(() => {

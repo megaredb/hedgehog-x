@@ -48,6 +48,7 @@ export {
 	buildTelegramPreview,
 	buildCryptoPreview,
 	buildBankPreview,
+	cloneAdSettings,
 	newSiteAdBannerId,
 	createSiteAdBanner,
 	moveItem,

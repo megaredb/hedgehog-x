@@ -1,11 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { DEFAULT_AD_SETTINGS } from '$lib/entities/ad';
 import {
 	buildBankPreview,
 	buildCryptoPreview,
 	buildSitePageDataJson,
 	buildSiteTabSearch,
 	buildTelegramPreview,
+	cloneAdSettings,
 	createEmptySitePreview,
 	createEmptySiteSupport,
 	createSiteAdBanner,
@@ -309,5 +311,18 @@ describe('site translator state', () => {
 		assert.equal(syncTranslatorOrder(order, ['a', 'b']), order);
 		assert.deepEqual(syncTranslatorOrder(['b', 'gone'], ['a', 'b']), ['b', 'a']);
 		assert.deepEqual(syncTranslatorOrder(['c', 'b', 'a'], ['a', 'b']), ['b', 'a']);
+	});
+});
+
+describe('cloneAdSettings', () => {
+	it('copies a reactive-like proxy without DataCloneError and stays independent', () => {
+		const proxied = new Proxy(DEFAULT_AD_SETTINGS, {});
+		assert.throws(() => structuredClone(proxied));
+		const cloned = cloneAdSettings(proxied);
+		assert.notEqual(cloned, DEFAULT_AD_SETTINGS);
+		assert.deepEqual(cloned, DEFAULT_AD_SETTINGS);
+		assert.notEqual(cloned.placements, DEFAULT_AD_SETTINGS.placements);
+		cloned.adsEnabled = !cloned.adsEnabled;
+		assert.equal(DEFAULT_AD_SETTINGS.adsEnabled, false);
 	});
 });

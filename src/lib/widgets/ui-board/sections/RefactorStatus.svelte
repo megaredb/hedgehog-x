@@ -75,7 +75,11 @@
 		в
 		{refactorBaseline.largeFiles} крупных файлах. Пока закрыто <strong>{completed}</strong>;
 		частично — {partial}; в работе — {inProgress}. Следующий шаг:
-		<strong>{nextSlice?.title ?? '—'}</strong>.
+		{#if nextSlice}
+			<strong>{nextSlice.title}</strong>.
+		{:else}
+			<strong>программа завершена</strong>.
+		{/if}
 	</p>
 	<div class="ref-grid">
 		<div class="ref-col">
@@ -116,8 +120,8 @@
 		</div>
 	</div>
 	<p class="ref-rule">
-		Статус меняется в <code>parts/refactor-progress.ts</code> после каждого принятого среза. Пока идёт
-		рефакторинг, доска временно публична на localhost; после завершения доступ вернётся admin/author.
+		Статус меняется в <code>parts/refactor-progress.ts</code> после каждого принятого среза. Доска dev-only
+		и доступна только admin/author; в production — 404.
 	</p>
 </BoardSection>
 

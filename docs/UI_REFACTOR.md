@@ -5,6 +5,12 @@
 статус, а не самостоятельная система приёмки. Источник статуса в коде:
 `src/lib/widgets/ui-board/parts/refactor-progress.ts`, секция `REFACTOR` на доске.
 
+## Статус
+
+Программа завершена: все 16 срезов имеют статус `done`, глобальная консолидация
+выполнена (включая исправление `structuredClone` на `/admin/site?tab=ads`). Доска
+снова admin/author-only; полный цикл проверок пройден.
+
 ## Правила программы
 
 1. Один срез — один владелец. Параллельно можно вести только непересекающиеся срезы.
@@ -15,9 +21,8 @@
    стиль и дубликаты в отдельную волну по тем же файлам.
 4. После принятого среза обновить `refactor-progress.ts`: `partial` → `in_progress`
    → `done`; для `done` на доске должны быть живые `real`-specimen'ы новых компонентов.
-5. Пока идёт программа, доска временно публична (флаг
-   `UI_BOARD_PUBLIC_DURING_REFACTOR` в `src/lib/server/ui-board-access.ts`).
-   После завершения вернуть флаг в `false` и проверить 404 для гостя/user.
+5. Доска `/dev/ui-board` dev-only и доступна только admin/author; гостю/user и
+   production отвечает 404 (`requireUiBoardAccess` в `src/lib/server/ui-board-access.ts`).
 
 ## Definition of Done самостоятельного компонента
 
