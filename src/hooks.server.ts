@@ -141,7 +141,10 @@ function allowDevBoardFraming(event: RequestEvent, response: Response): void {
 	} catch {
 		return;
 	}
-	if (refererUrl.origin !== event.url.origin) return;
+	// Behind Traefik TLS terminates before Vite, so event.url may be http while
+	// the browser's same-origin Referer is https. Compare host (not scheme); this
+	// helper still runs only in dev and only for /dev/ui-board iframe navigations.
+	if (refererUrl.host !== event.url.host) return;
 	if (refererUrl.pathname !== '/dev/ui-board' && !refererUrl.pathname.startsWith('/dev/ui-board/'))
 		return;
 	response.headers.set('X-Frame-Options', 'SAMEORIGIN');
