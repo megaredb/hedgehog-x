@@ -163,8 +163,9 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'routes',
 		title: 'routes — page wrappers',
 		prefixes: ['src/routes/'],
-		status: 'todo'
+		status: 'done',
+		note: 'root +layout 237→146, +error 94→28, admin/+layout 233→15, privacy/terms/support →7; route-shell/admin shell/legal parts + 46 unit; 35 тонких wrapper-файлов (≤6 строк) проверены отдельно; 2 board helpers.'
 	}
 ];
 
-export const refactorNext = 'routes';
+export const refactorNext = 'shared-ui';

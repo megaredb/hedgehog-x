@@ -59,6 +59,8 @@
 	import FeatureContentCases from './feature-parts/FeatureContentCases.svelte';
 	import FeatureShowcaseCases from './feature-parts/FeatureShowcaseCases.svelte';
 	import FeatureMiscCases from './feature-parts/FeatureMiscCases.svelte';
+	import RouteShellCases from './feature-parts/RouteShellCases.svelte';
+	import RouteAdminLegalCases from './feature-parts/RouteAdminLegalCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -777,6 +779,8 @@
 	<FeatureContentCases />
 	<FeatureShowcaseCases />
 	<FeatureMiscCases />
+	<RouteShellCases />
+	<RouteAdminLegalCases />
 </BoardSection>
 
 <style>

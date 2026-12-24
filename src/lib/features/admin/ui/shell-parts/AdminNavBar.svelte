@@ -1,0 +1,121 @@
+<script lang="ts">
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { adminStrings } from '$lib/shared/constants';
+	import AdminNavMoreMenu from './AdminNavMoreMenu.svelte';
+	import { ADMIN_NAV_ITEMS } from './admin-nav-items';
+	import { adminNavOverflow, adminNavScrollTarget, isAdminNavActive } from './admin-nav';
+
+	let { pathname, pendingMomentsCount = 0 }: { pathname: string; pendingMomentsCount?: number } =
+		$props();
+
+	let navEl = $state<HTMLElement | null>(null);
+	let canScrollLeft = $state(false);
+	let canScrollRight = $state(false);
+	const hasNavOverflow = $derived(canScrollLeft || canScrollRight);
+
+	function updateNavOverflow() {
+		if (!navEl) {
+			canScrollLeft = false;
+			canScrollRight = false;
+			return;
+		}
+		const next = adminNavOverflow({
+			scrollLeft: navEl.scrollLeft,
+			clientWidth: navEl.clientWidth,
+			scrollWidth: navEl.scrollWidth
+		});
+		canScrollLeft = next.canScrollLeft;
+		canScrollRight = next.canScrollRight;
+	}
+
+	$effect(() => {
+		const el = navEl;
+		if (!el) return;
+		updateNavOverflow();
+		const observer =
+			typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateNavOverflow) : null;
+		observer?.observe(el);
+		window.addEventListener('resize', updateNavOverflow);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener('resize', updateNavOverflow);
+		};
+	});
+
+	$effect(() => {
+		const currentPath = pathname;
+		const el = navEl;
+		if (!el || !currentPath) return;
+		if (el.scrollWidth <= el.clientWidth + 1) {
+			updateNavOverflow();
+			return;
+		}
+		const active = el.querySelector<HTMLElement>('[data-active="true"]');
+		if (active) {
+			const navRect = el.getBoundingClientRect();
+			const itemRect = active.getBoundingClientRect();
+			const target = adminNavScrollTarget({
+				navLeft: navRect.left,
+				navWidth: navRect.width,
+				itemLeft: itemRect.left,
+				itemWidth: itemRect.width,
+				scrollLeft: el.scrollLeft,
+				clientWidth: el.clientWidth,
+				scrollWidth: el.scrollWidth
+			});
+			if (target !== null) el.scrollTo({ left: target, behavior: 'smooth' });
+		}
+		updateNavOverflow();
+	});
+</script>
+
+<div class="border-b border-border/40 bg-background/95 backdrop-blur-md lg:sticky lg:top-0 lg:z-30">
+	<div class="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-1 sm:px-6 sm:py-1.5">
+		<div class="relative min-w-0 flex-1">
+			<nav
+				bind:this={navEl}
+				aria-label={adminStrings.sectionsAria}
+				onscroll={updateNavOverflow}
+				class="flex items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5"
+			>
+				{#each ADMIN_NAV_ITEMS as item (item.href)}
+					{@const isActive = isAdminNavActive(item.href, pathname)}
+					{@const Icon = item.icon}
+					<Button
+						href={item.href}
+						variant={isActive ? 'secondary' : 'ghost'}
+						size="sm"
+						class="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+						aria-current={isActive ? 'page' : undefined}
+						data-active={isActive ? 'true' : undefined}
+					>
+						<Icon class="h-3.5 w-3.5" />
+						<span>{item.label}</span>
+						{#if item.href === '/admin/moments' && pendingMomentsCount > 0}
+							<Badge variant="destructive" class="h-4 px-1 text-[10px]">
+								{pendingMomentsCount}
+							</Badge>
+						{/if}
+					</Button>
+				{/each}
+			</nav>
+			{#if canScrollLeft}
+				<div
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-background to-transparent"
+				></div>
+			{/if}
+			{#if canScrollRight}
+				<div
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-background to-transparent"
+				></div>
+			{/if}
+		</div>
+
+		{#if hasNavOverflow}
+			<AdminNavMoreMenu items={ADMIN_NAV_ITEMS} {pathname} />
+		{/if}
+	</div>
+</div>

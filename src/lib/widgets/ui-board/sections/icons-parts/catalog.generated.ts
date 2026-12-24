@@ -368,8 +368,8 @@ export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1921,
-	importFiles: 403,
+	scannedFiles: 1957,
+	importFiles: 406,
 	lucide: 157,
 	brand: 13
 } as const;
