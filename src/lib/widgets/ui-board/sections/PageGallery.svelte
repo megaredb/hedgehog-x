@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import BoardSection from '../parts/BoardSection.svelte';
 	import FrameCell from './page-parts/FrameCell.svelte';
 	import { createFrameThemeSrc } from './page-parts/frame-theme.svelte';
@@ -28,6 +29,19 @@
 	];
 
 	const frameSrc = createFrameThemeSrc();
+	const samplePages = $derived.by<GalleryPage[]>(() => {
+		const extra: GalleryPage[] = [];
+		if (page.data.sampleBroadcastPath) {
+			extra.push({
+				path: page.data.sampleBroadcastPath,
+				label: 'трансляция · детальная страница и панели'
+			});
+		}
+		if (page.data.sampleVolumePath) {
+			extra.push({ path: page.data.sampleVolumePath, label: 'том · шапка и списки глав' });
+		}
+		return [...pages, ...extra];
+	});
 </script>
 
 <BoardSection
@@ -44,11 +58,11 @@
 	</p>
 
 	<div class="pages-grid">
-		{#each pages as page (page.path)}
+		{#each samplePages as sample (sample.path)}
 			<FrameCell
-				path={page.path}
-				src={frameSrc(page.path)}
-				label={page.label}
+				path={sample.path}
+				src={frameSrc(sample.path)}
+				label={sample.label}
 				width={1440}
 				height={900}
 			/>

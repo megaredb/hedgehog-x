@@ -1,6 +1,7 @@
 <script lang="ts">
 	import BoardSection from '../parts/BoardSection.svelte';
 	import FrameCell from './page-parts/FrameCell.svelte';
+	import { page } from '$app/state';
 	import { createFrameThemeSrc } from './page-parts/frame-theme.svelte';
 
 	const frameSrc = createFrameThemeSrc();
@@ -9,6 +10,15 @@
 	const MOBILE_HEIGHT = 844;
 	const NARROW_WIDTH = 320;
 	const NARROW_HEIGHT = 720;
+
+	const dynamicMobilePages = $derived.by(() => [
+		...(page.data.sampleBroadcastPath
+			? [{ path: page.data.sampleBroadcastPath, label: 'трансляция · детали и панели' }]
+			: []),
+		...(page.data.sampleVolumePath
+			? [{ path: page.data.sampleVolumePath, label: 'том · шапка и главы' }]
+			: [])
+	]);
 
 	const mobilePages = [
 		{ path: '/', label: 'главная' },
@@ -59,6 +69,17 @@
 			variant="phone"
 			openMenu
 		/>
+
+		{#each dynamicMobilePages as sample (sample.path)}
+			<FrameCell
+				path={sample.path}
+				src={frameSrc(sample.path)}
+				label={sample.label}
+				width={MOBILE_WIDTH}
+				height={MOBILE_HEIGHT}
+				variant="phone"
+			/>
+		{/each}
 
 		{#each mobilePages.slice(1) as page (page.path)}
 			<FrameCell
