@@ -179,7 +179,7 @@
 <form class="border-t border-border/40 p-3 max-lg:landscape:p-2 {className}" onsubmit={onSend}>
 	{#if myMute}
 		<div
-			class="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300"
+			class="mb-2 rounded-lg border border-warning-500/30 bg-warning-500/10 px-2.5 py-2 text-[11px] text-warning-700 dark:text-warning-300"
 			role="status"
 		>
 			{myMute.untilEnd || !myMute.expiresAt
@@ -258,7 +258,7 @@
 		</div>
 		<button
 			type="button"
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-transparent text-amber-500 transition hover:bg-amber-500/10"
+			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-transparent text-warning-500 transition hover:bg-warning-500/10"
 			onclick={onOpenDonatePicker}
 			aria-label={strings.broadcasts.donateAria}><Coins class="h-4 w-4" /></button
 		>
@@ -270,7 +270,7 @@
 				class="pointer-events-none absolute inset-0 overflow-hidden rounded-md border border-transparent px-2.5 py-2 text-base leading-5 break-words whitespace-pre-wrap md:text-sm"
 			>
 				{#each chatTextSegments as segment, index (index)}{#if segment.mention}<span
-							class="font-semibold text-sky-400">{segment.text}</span
+							class="font-semibold text-info-400">{segment.text}</span
 						>{:else}{segment.text}{/if}{/each}{#if chatText.endsWith('\n')}<br />{/if}</div>
 			<Textarea
 				bind:ref={chatInputEl}

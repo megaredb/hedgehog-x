@@ -532,7 +532,7 @@
 				</Button>
 				<Button variant="outline" class="gap-2 rounded-xl" onclick={copyLink}>
 					{#if copied}
-						<Check class="h-4 w-4 text-emerald-500" />
+						<Check class="h-4 w-4 text-success-500" />
 						<span>{strings.clipPage.linkCopied}</span>
 					{:else}
 						<Copy class="h-4 w-4" />
@@ -543,7 +543,7 @@
 					<!-- Own share: nothing to save for the author -->
 				{:else if data.viewer.alreadySaved}
 					<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
-						<Check class="h-4 w-4 text-emerald-500" />
+						<Check class="h-4 w-4 text-success-500" />
 						<span>{strings.clipPage.alreadySaved}</span>
 					</Button>
 				{:else if !data.viewer.isAuthenticated}
@@ -553,12 +553,12 @@
 					</Button>
 				{:else if !data.viewer.canSave}
 					<Button variant="outline" class="gap-2 rounded-xl" href={subscriptionHref}>
-						<Crown class="h-4 w-4 text-amber-500" />
+						<Crown class="h-4 w-4 text-warning-500" />
 						<span>{strings.clipPage.saveNeedsSub}</span>
 					</Button>
 				{:else if saveState === 'saved'}
 					<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
-						<Check class="h-4 w-4 text-emerald-500" />
+						<Check class="h-4 w-4 text-success-500" />
 						<span>{strings.clipPage.savedToMyBookmarks}</span>
 					</Button>
 				{:else}

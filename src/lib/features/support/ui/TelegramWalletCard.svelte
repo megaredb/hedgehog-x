@@ -6,7 +6,7 @@
 </script>
 
 <div
-	class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_55%_72%,#36c5ff_0%,transparent_43%),radial-gradient(ellipse_at_15%_10%,#278bff,transparent_55%),linear-gradient(135deg,#087aff,#0860db_65%,#087bff)] p-4 text-white shadow-[0_14px_35px_rgba(8,96,219,0.25)] sm:p-5 {className}"
+	class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl bg-[image:var(--gradient-support-gram)] p-4 text-white shadow-[0_14px_35px_rgba(8,96,219,0.25)] sm:p-5 {className}"
 >
 	<div
 		class="pointer-events-none absolute inset-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:48px_48px] opacity-20"

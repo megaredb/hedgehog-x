@@ -30,37 +30,37 @@
 </script>
 
 <div class="ub-state-row">
-	<StateCell state="default">
+	<StateCell state="default" provenance="real">
 		<Button {variant} {size} class={pillClass} aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="hover">
+	<StateCell state="hover" provenance="forced">
 		<Button {variant} {size} class={pillClass} aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="focus">
+	<StateCell state="focus" provenance="forced">
 		<Button {variant} {size} class={pillClass} aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="pressed">
+	<StateCell state="pressed" provenance="forced">
 		<Button {variant} {size} class={pillClass} aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="selected">
+	<StateCell state="selected" provenance="mock">
 		<Button {variant} {size} class={pillClass} aria-pressed="true" aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="disabled">
+	<StateCell state="disabled" provenance="real">
 		<Button {variant} {size} class={pillClass} disabled aria-label={textOnlyLabel}>
 			{#if iconOnly}<Bookmark class="size-4" aria-hidden="true" />{:else}{label}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="loading">
+	<StateCell state="loading" provenance="mock">
 		<Button
 			{variant}
 			{size}
@@ -73,13 +73,13 @@
 			{#if !iconOnly}{loadingLabel}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="done">
+	<StateCell state="done" provenance="mock">
 		<Button {variant} {size} class={pillClass} aria-label={iconOnly ? doneLabel : undefined}>
 			<Check class="size-4" aria-hidden="true" />
 			{#if !iconOnly}{doneLabel}{/if}
 		</Button>
 	</StateCell>
-	<StateCell state="error">
+	<StateCell state="error" provenance="mock">
 		<Button
 			variant="destructive"
 			{size}

@@ -552,7 +552,7 @@
 										</span>
 									{:else if saved?.isCompleted}
 										<span
-											class="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400"
+											class="inline-flex items-center gap-1 font-medium text-success-600 dark:text-success-400"
 										>
 											<Check class="h-3 w-3" />
 											<span>{strings.volume.completedLabel}</span>

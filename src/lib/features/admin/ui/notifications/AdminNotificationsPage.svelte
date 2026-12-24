@@ -556,7 +556,7 @@
 						<CardHeader>
 							<CardTitle class="flex items-center gap-2 text-sm">
 								{#if kind === 'payment'}
-									<Wallet class="h-4 w-4 text-amber-500" />
+									<Wallet class="h-4 w-4 text-warning-500" />
 								{:else}
 									<Settings2 class="h-4 w-4 text-primary" />
 								{/if}
@@ -642,7 +642,7 @@
 								>
 							</span>
 							{#if !data.telegramButtonOrigins.primary || !data.telegramButtonOrigins.ru}
-								<span class="text-amber-600 dark:text-amber-400"
+								<span class="text-warning-600 dark:text-warning-400"
 									>Без адреса зеркала его кнопка не отправляется.</span
 								>
 							{/if}

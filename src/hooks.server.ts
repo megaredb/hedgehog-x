@@ -2,7 +2,7 @@ import { json, redirect, type Handle, type RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { session as sessionTable } from '$lib/server/db';
-import { building } from '$app/environment';
+import { building, dev } from '$app/environment';
 import { auth } from '$lib/server/auth';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { recordHttpRequest, recordSyncRequest, recordServerError } from '$lib/server/metrics';
@@ -123,6 +123,35 @@ async function addRuntimeCspOrigins(response: Response): Promise<void> {
 			'connect-src': [...umami, ...media]
 		})
 	);
+}
+
+/**
+ * Dev-only: the UI board embeds real routes in iframes to show their own
+ * viewport and breakpoints. Allow same-origin framing only for iframe
+ * navigations referred from `/dev/ui-board`, so no other page or request
+ * gets the relaxed policy.
+ */
+function allowDevBoardFraming(event: RequestEvent, response: Response): void {
+	if (event.request.headers.get('sec-fetch-dest') !== 'iframe') return;
+	const referer = event.request.headers.get('referer');
+	if (!referer) return;
+	let refererUrl: URL;
+	try {
+		refererUrl = new URL(referer);
+	} catch {
+		return;
+	}
+	if (refererUrl.origin !== event.url.origin) return;
+	if (refererUrl.pathname !== '/dev/ui-board' && !refererUrl.pathname.startsWith('/dev/ui-board/'))
+		return;
+	response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+	const csp = response.headers.get('content-security-policy');
+	if (csp) {
+		response.headers.set(
+			'content-security-policy',
+			csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+		);
+	}
 }
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
@@ -317,6 +346,10 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	// scripts receive a per-request nonce. Never replace the header here — only
 	// append runtime origins to the existing directives.
 	if (!building) await addRuntimeCspOrigins(response);
+	// The dev-only UI board frames real routes to inspect their own viewport.
+	// Relax framing only for iframe navigations coming from `/dev/ui-board`;
+	// production keeps `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
+	if (dev) allowDevBoardFraming(event, response);
 	return response;
 };
 

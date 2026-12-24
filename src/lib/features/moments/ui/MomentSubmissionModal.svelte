@@ -206,7 +206,7 @@
 >
 	{#if submitted}
 		<div class="flex flex-col items-center gap-3 py-6 text-center">
-			<CheckCircle2 class="h-10 w-10 text-emerald-500" />
+			<CheckCircle2 class="h-10 w-10 text-success-500" />
 			<div>
 				<p class="text-sm font-semibold">Предложение отправлено</p>
 				<p class="mt-1 text-xs text-muted-foreground">

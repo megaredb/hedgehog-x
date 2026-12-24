@@ -44,8 +44,8 @@
 					'live'
 						? 'bg-red-600 text-white'
 						: kind === 'scheduled'
-							? 'bg-amber-500 text-amber-950'
-							: 'bg-sky-600 text-white'}"
+							? 'bg-warning-500 text-warning-950'
+							: 'bg-info-600 text-white'}"
 				>
 					{kind === 'live'
 						? strings.broadcasts.statusLiveShort

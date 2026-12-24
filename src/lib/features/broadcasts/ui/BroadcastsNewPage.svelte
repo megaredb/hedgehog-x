@@ -43,7 +43,7 @@
 	</header>
 
 	{#if data.hasActive}
-		<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+		<div class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-5">
 			<p class="text-sm font-semibold">{strings.broadcasts.alreadyHasActiveTitle}</p>
 			<p class="mt-1 text-xs text-muted-foreground">
 				{strings.broadcasts.alreadyHasActiveDesc}

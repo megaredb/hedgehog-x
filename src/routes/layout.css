@@ -41,6 +41,50 @@ html[data-reduce-motion='true'] .live-bars span {
 html.ios-standalone {
 	--app-height: 100vh;
 }
+/* Interaction + shared gradient tokens. These do not replace Tailwind colour
+   utilities wholesale: legacy compact rings (2px) and per-component pressed
+   states remain for visual parity; new shared UI uses this canonical set. */
+:root {
+	--focus-ring-width: 3px;
+	--focus-ring-offset: 2px;
+	--focus-ring-color: var(--ring);
+	--pressed-overlay: color-mix(in oklab, var(--foreground) 8%, transparent);
+	--pressed-scale: 0.98;
+
+	/* Shared brand gradients (support cards / broadcasts list). */
+	--gradient-support-boosty:
+		radial-gradient(ellipse at 55% 75%, #ffd18c 0%, transparent 46%),
+		radial-gradient(ellipse at 15% 10%, #ff9d4c, transparent 55%),
+		linear-gradient(135deg, #f15f2c, #ff8240 62%, #e94a20);
+	--gradient-support-boosty-modal:
+		radial-gradient(ellipse at 50% 30%, #ffc273 0%, transparent 58%),
+		linear-gradient(145deg, #f15f2c, #ff8240 55%, #e9471f);
+	--gradient-support-gram:
+		radial-gradient(ellipse at 55% 72%, #36c5ff 0%, transparent 43%),
+		radial-gradient(ellipse at 15% 10%, #278bff, transparent 55%),
+		linear-gradient(135deg, #087aff, #0860db 65%, #087bff);
+	--gradient-cover-live: linear-gradient(
+		to bottom right,
+		color-mix(in oklab, var(--color-red-500) 20%, transparent),
+		var(--color-background)
+	);
+	--gradient-cover-scheduled: linear-gradient(
+		to bottom right,
+		color-mix(in oklab, var(--color-warning-500) 20%, transparent),
+		var(--color-background)
+	);
+	--gradient-cover-replay: linear-gradient(
+		to bottom right,
+		color-mix(in oklab, var(--color-primary) 15%, transparent),
+		var(--color-background)
+	);
+	--gradient-cover-paused: linear-gradient(
+		to bottom right,
+		color-mix(in oklab, var(--color-muted-foreground) 15%, transparent),
+		var(--color-background)
+	);
+}
+
 @supports (height: 100lvh) {
 	html.ios-standalone {
 		--app-height: 100lvh;
@@ -242,6 +286,43 @@ html:has(body.broadcast-page) {
 	--color-card: var(--card);
 	--color-foreground: var(--foreground);
 	--color-background: var(--background);
+	/* Semantic status palettes. Exact aliases of the Tailwind families so
+	 * `success` = emerald, `warning` = amber, `info` = sky keep the same
+	 * rendered colours (including `/opacity` modifiers) while components
+	 * speak in intent instead of hue. Error uses `--destructive`. */
+	--color-success-50: var(--color-emerald-50);
+	--color-success-100: var(--color-emerald-100);
+	--color-success-200: var(--color-emerald-200);
+	--color-success-300: var(--color-emerald-300);
+	--color-success-400: var(--color-emerald-400);
+	--color-success-500: var(--color-emerald-500);
+	--color-success-600: var(--color-emerald-600);
+	--color-success-700: var(--color-emerald-700);
+	--color-success-800: var(--color-emerald-800);
+	--color-success-900: var(--color-emerald-900);
+	--color-success-950: var(--color-emerald-950);
+	--color-warning-50: var(--color-amber-50);
+	--color-warning-100: var(--color-amber-100);
+	--color-warning-200: var(--color-amber-200);
+	--color-warning-300: var(--color-amber-300);
+	--color-warning-400: var(--color-amber-400);
+	--color-warning-500: var(--color-amber-500);
+	--color-warning-600: var(--color-amber-600);
+	--color-warning-700: var(--color-amber-700);
+	--color-warning-800: var(--color-amber-800);
+	--color-warning-900: var(--color-amber-900);
+	--color-warning-950: var(--color-amber-950);
+	--color-info-50: var(--color-sky-50);
+	--color-info-100: var(--color-sky-100);
+	--color-info-200: var(--color-sky-200);
+	--color-info-300: var(--color-sky-300);
+	--color-info-400: var(--color-sky-400);
+	--color-info-500: var(--color-sky-500);
+	--color-info-600: var(--color-sky-600);
+	--color-info-700: var(--color-sky-700);
+	--color-info-800: var(--color-sky-800);
+	--color-info-900: var(--color-sky-900);
+	--color-info-950: var(--color-sky-950);
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);

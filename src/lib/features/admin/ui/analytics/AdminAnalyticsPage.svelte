@@ -137,7 +137,7 @@
 			value: data.summary.totalSessions.toLocaleString('ru-RU'),
 			subtext: adminStrings.analyticsSuccessSessionsSub,
 			icon: Headphones,
-			color: 'text-emerald-500'
+			color: 'text-success-500'
 		},
 		{
 			label: adminStrings.analyticsUniqueListenersLabel,
@@ -151,7 +151,7 @@
 			value: avgSessionFormatted,
 			subtext: adminStrings.analyticsPerListenSub,
 			icon: Activity,
-			color: 'text-amber-500'
+			color: 'text-warning-500'
 		},
 		{
 			label: adminStrings.analyticsLikesLabel,
@@ -165,7 +165,7 @@
 			value: `${formatMoney(data.revenue.totalRub)} ₽`,
 			subtext: `${adminStrings.analyticsLast30DaysPrefix}${formatMoney(data.revenue.last30Rub)} ₽`,
 			icon: Wallet,
-			color: 'text-emerald-500'
+			color: 'text-success-500'
 		}
 	]);
 </script>
@@ -184,7 +184,7 @@
 
 		<div class="flex items-center gap-2">
 			{#if data.isUmamiConfigured}
-				<Badge variant="secondary" class="border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
+				<Badge variant="secondary" class="border-success-500/30 bg-success-500/10 text-success-500">
 					<Radio class="mr-1.5 h-3.5 w-3.5 animate-pulse" />
 					{adminStrings.analyticsUmamiActive}
 				</Badge>
@@ -200,7 +200,7 @@
 					</a>
 				{/if}
 			{:else}
-				<Badge variant="outline" class="border-amber-500/30 bg-amber-500/10 text-amber-500">
+				<Badge variant="outline" class="border-warning-500/30 bg-warning-500/10 text-warning-500">
 					{adminStrings.analyticsUmamiNotConfigured}
 				</Badge>
 			{/if}
@@ -231,7 +231,7 @@
 		<CardHeader class="flex flex-row items-start justify-between gap-3">
 			<div>
 				<CardTitle class="flex items-center gap-2 text-base">
-					<Wallet class="h-4 w-4 text-emerald-500" />
+					<Wallet class="h-4 w-4 text-success-500" />
 					{adminStrings.analyticsManualRevenueTitle}
 				</CardTitle>
 				<CardDescription>{adminStrings.analyticsManualRevenueDesc}</CardDescription>
@@ -530,7 +530,7 @@
 	<Card class="border-border/50">
 		<CardHeader>
 			<CardTitle class="flex items-center gap-2 text-base">
-				<Activity class="h-4 w-4 text-emerald-500" />
+				<Activity class="h-4 w-4 text-success-500" />
 				{adminStrings.analyticsRecentSessionsTitle}
 			</CardTitle>
 			<CardDescription>{adminStrings.analyticsRecentSessionsDesc}</CardDescription>

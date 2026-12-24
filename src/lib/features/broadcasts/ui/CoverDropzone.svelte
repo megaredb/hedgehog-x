@@ -152,7 +152,7 @@
 	</div>
 
 	{#if previewUrl && !dragging}
-		<p class="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+		<p class="flex items-center gap-1 text-[11px] text-success-600 dark:text-success-400">
 			<Upload class="h-3 w-3" />
 			{strings.broadcasts.fileReadyToUpload}
 		</p>

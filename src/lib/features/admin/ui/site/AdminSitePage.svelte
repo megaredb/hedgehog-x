@@ -101,8 +101,8 @@
 
 	const BENEFIT_ICONS = { bell: Bell, message: MessageCircle, sparkles: Sparkles };
 	const BENEFIT_COLORS: Record<string, string> = {
-		bell: 'bg-amber-500/10 text-amber-500',
-		message: 'bg-emerald-500/10 text-emerald-500',
+		bell: 'bg-warning-500/10 text-warning-500',
+		message: 'bg-success-500/10 text-success-500',
 		sparkles: 'bg-violet-500/10 text-violet-500'
 	};
 
@@ -2070,7 +2070,7 @@
 										<div class="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
 											<div>
 												<div
-													class="relative aspect-[1.586/1] w-full max-w-[20rem] overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_55%_75%,#ffd18c_0%,transparent_46%),radial-gradient(ellipse_at_15%_10%,#ff9d4c,transparent_55%),linear-gradient(135deg,#f15f2c,#ff8240_62%,#e94a20)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] sm:p-5"
+													class="relative aspect-[1.586/1] w-full max-w-[20rem] overflow-hidden rounded-2xl bg-[image:var(--gradient-support-boosty)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] sm:p-5"
 												>
 													<div
 														class="pointer-events-none absolute inset-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:48px_48px] opacity-20"
@@ -2152,7 +2152,7 @@
 										<div class="mb-4 flex items-start justify-between gap-3">
 											<div class="flex min-w-0 items-start gap-2">
 												<span
-													class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+													class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-500/10 text-info-500"
 													><TelegramIcon size={16} /></span
 												>
 												<div>
@@ -2203,7 +2203,7 @@
 									<div class="space-y-3">
 										<div class="flex flex-wrap items-center justify-between gap-3">
 											<div class="flex items-center gap-2">
-												<Wallet class="h-4 w-4 text-sky-500" />
+												<Wallet class="h-4 w-4 text-info-500" />
 												<div>
 													<p class="text-sm font-semibold">{adminStrings.siteCryptoTitle}</p>
 													<p class="text-xs text-muted-foreground">
@@ -2237,7 +2237,7 @@
 												<div class="mb-4 flex items-start justify-between gap-3">
 													<div class="flex min-w-0 items-start gap-2">
 														<span
-															class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+															class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-info-500/10 text-info-500"
 															><Wallet size={16} /></span
 														>
 														<div>

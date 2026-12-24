@@ -55,7 +55,7 @@
 		state === 'selected'
 			? 'border-primary/60 ring-1 ring-primary/25'
 			: warning
-				? 'border-amber-500/60'
+				? 'border-warning-500/60'
 				: failed
 					? 'border-destructive/60'
 					: 'border-border/60'
@@ -165,7 +165,7 @@
 		{#if warning || failed}
 			<div
 				class="flex items-start gap-1.5 border-b px-3 py-2 text-[11px] leading-snug font-medium {warning
-					? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+					? 'border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300'
 					: 'border-destructive/30 bg-destructive/10 text-destructive'}"
 				role={failed ? 'alert' : 'status'}
 			>
@@ -258,7 +258,7 @@
 					<UserAvatar name="Анна Ковалёва" premium size={44} decorative />
 					<div class="min-w-0 flex-1">
 						<div class="flex items-center gap-1">
-							<Crown class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+							<Crown class="h-3.5 w-3.5 shrink-0 text-warning-500" />
 							<p class="truncate text-sm font-bold">Анна Ковалёва</p>
 						</div>
 						<p class="text-[11px] text-muted-foreground">12 донатов · #3</p>
@@ -277,7 +277,7 @@
 			<div class="space-y-3 p-4">
 				<div class="flex items-center justify-between gap-2">
 					<div
-						class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500 shadow-xs"
+						class="flex h-10 w-10 items-center justify-center rounded-xl bg-success-500/10 text-success-500 shadow-xs"
 					>
 						<MessageCircle class="h-5 w-5" />
 					</div>

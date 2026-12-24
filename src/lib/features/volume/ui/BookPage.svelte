@@ -357,7 +357,7 @@
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
 				>
-					<Bookmark class="h-3.5 w-3.5 text-amber-400" />
+					<Bookmark class="h-3.5 w-3.5 text-warning-400" />
 					Закладок: {formatStatNumber(hoveredVolumeStats.bookmarksCount)}
 				</span>
 				<span
@@ -376,7 +376,7 @@
 					<span
 						class="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground"
 					>
-						<Clock class="h-3.5 w-3.5 text-sky-400" />
+						<Clock class="h-3.5 w-3.5 text-info-400" />
 						Длительность: {volumeDurationLabel(hoveredVolumeStats.durationSeconds)}
 					</span>
 				{/if}

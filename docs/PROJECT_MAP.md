@@ -5,29 +5,29 @@
 
 ## 1. Масштаб
 
-| Метрика                      |                      Значение | Проверка                                                         |
-| ---------------------------- | ----------------------------: | ---------------------------------------------------------------- |
-| Файлов в `src/`              |                           580 | `find src -type f`                                               |
-| `.svelte`                    |                           273 | `find src -name '*.svelte'`                                      |
-| `.ts`                        |                           304 | `find src -name '*.ts'`                                          |
-| Строк `src/**/*.{ts,svelte}` |                        76 960 | `find src ... \| wc -l`                                          |
-| Страниц (`+page.svelte`)     |                            31 | `find src/routes -name '+page.svelte'`                           |
-| Файлов `+server.ts`          |                            42 | `find src/routes -name '+server.ts'`                             |
-| HTTP-обработчиков            |                            38 | GET/POST в нескольких файлах                                     |
-| Load-модулей                 |                            29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
-| Таблиц БД                    |     58 (54 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
-| Миграций                     |              83 (`0000–0082`) | `ls drizzle/*.sql`                                               |
-| Dexie stores                 |                      16 (v10) | `src/lib/features/offline-db/index.ts`                           |
-| Действий очереди             |                            11 | `SyncItem.action`                                                |
-| Unit-файлов                  |                           104 | `find src -name '*.test.ts'`                                     |
-| Unit-тестов                  |                           722 | `node --import tsx --test "src/**/*.test.ts"`                    |
-| E2E-файлов                   |                            10 | `ls e2e/*.e2e.ts`                                                |
-| E2E-тестов                   |                            60 | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
-| UI-каталогов                 |                            30 | `find src/lib/shared/ui -mindepth 1 -maxdepth 1 -type d`         |
-| UI-`.svelte`                 | 155 (30 каталогов, 30 barrel) | `find src/lib/shared/ui -name '*.svelte'`                        |
-| Скриптов `package.json`      |                            27 | `Object.keys(scripts).length`                                    |
-| Переменных в `.env.example`  |                            53 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
-| Файлов в `static/`           |                            27 | `find static -type f`                                            |
+| Метрика                      |                     Значение | Проверка                                                         |
+| ---------------------------- | ---------------------------: | ---------------------------------------------------------------- |
+| Файлов в `src/`              |                          580 | `find src -type f`                                               |
+| `.svelte`                    |                          273 | `find src -name '*.svelte'`                                      |
+| `.ts`                        |                          304 | `find src -name '*.ts'`                                          |
+| Строк `src/**/*.{ts,svelte}` |                       76 960 | `find src ... \| wc -l`                                          |
+| Страниц (`+page.svelte`)     |                           31 | `find src/routes -name '+page.svelte'`                           |
+| Файлов `+server.ts`          |                           42 | `find src/routes -name '+server.ts'`                             |
+| HTTP-обработчиков            |                           38 | GET/POST в нескольких файлах                                     |
+| Load-модулей                 |                           29 | `+page.server.ts`, `+layout.server.ts`, `+page.ts`, `+layout.ts` |
+| Таблиц БД                    |    58 (54 доменных + 4 auth) | `grep -c 'pgTable('`                                             |
+| Миграций                     |             83 (`0000–0082`) | `ls drizzle/*.sql`                                               |
+| Dexie stores                 |                     16 (v10) | `src/lib/features/offline-db/index.ts`                           |
+| Действий очереди             |                           11 | `SyncItem.action`                                                |
+| Unit-файлов                  |                          104 | `find src -name '*.test.ts'`                                     |
+| Unit-тестов                  |                          722 | `node --import tsx --test "src/**/*.test.ts"`                    |
+| E2E-файлов                   |                           10 | `ls e2e/*.e2e.ts`                                                |
+| E2E-тестов                   |                           60 | `grep -rhoE '\btest\(' e2e/*.e2e.ts`                             |
+| UI-каталогов                 |                           33 | `find src/lib/shared/ui -mindepth 1 -maxdepth 1 -type d`         |
+| UI-`.svelte`                 | 158 (33 каталога, 33 barrel) | `find src/lib/shared/ui -name '*.svelte'`                        |
+| Скриптов `package.json`      |                           27 | `Object.keys(scripts).length`                                    |
+| Переменных в `.env.example`  |                           53 | `grep -cE '^[A-Z][A-Z0-9_]+=' .env.example`                      |
+| Файлов в `static/`           |                           27 | `find static -type f`                                            |
 
 ## 2. Верхний уровень
 
@@ -99,7 +99,9 @@
 - `/sitemap.xml` — книги/опубликованные тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
 - `/dev/ui-board` — dev-only интерактивная UI/UX-доска (layout reset, canvas,
-  реальные токены/компоненты FSD, 5 уровней состояний); в production `load` отдаёт 404.
+  реальные токены/компоненты FSD, 5 уровней состояний + chrome, галерея всех модалок,
+  полный авто-инвентарь, desktop/mobile iframe-галереи, provenance-фильтры
+  real/forced/mock); в production `load` отдаёт 404.
 
 ### 3.1. Защита маршрутов
 
@@ -545,6 +547,10 @@ register:false, allowedHosts, `ssr.noExternal:['bits-ui']`), `playwright.config.
 (4173), `drizzle.config.ts`, `tsconfig.json`, `eslint.config.js`,
 `prettier.config.js`, `components.json`, `pnpm-workspace.yaml`, `.npmrc`
 (`engine-strict`), `.nvmrc` (26), `server.js`, `dynamic/dev.yaml` (5173/5174).
+`src/routes/layout.css` — Tailwind v4 `@theme inline`: shadcn-токены и семантические
+`--color-success/warning/info-50..950` (emerald/amber/sky), `--focus-ring-*`,
+`--pressed-*`, `--gradient-support-*`, `--gradient-cover-*`; статусные примитивы —
+`src/lib/shared/ui/alert`, `spinner`, `status-badge`.
 
 ## 11. Окружение
 

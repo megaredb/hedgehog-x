@@ -112,7 +112,7 @@
 		</div>
 	{:else if form?.success}
 		<div
-			class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+			class="rounded-lg border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-700 dark:text-success-300"
 			role="status"
 		>
 			{form.message ?? strings.common.done}
@@ -124,7 +124,7 @@
 			<CardHeader class="pb-3">
 				<CardTitle class="flex items-center gap-2 text-base">
 					<span
-						class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400"
+						class="flex h-8 w-8 items-center justify-center rounded-lg bg-info-500/10 text-info-600 dark:text-info-400"
 						><TelegramIcon class="h-4 w-4" decorative /></span
 					>
 					Telegram
@@ -171,14 +171,14 @@
 				</dl>
 				{#if telegram.webhook?.lastError}
 					<div
-						class="flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200"
+						class="flex gap-2 rounded-md border border-warning-500/30 bg-warning-500/10 p-2 text-xs text-warning-800 dark:text-warning-200"
 					>
 						<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />{telegram.webhook.lastError}
 					</div>
 				{/if}
 				{#if telegram.error}
 					<div
-						class="flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200"
+						class="flex gap-2 rounded-md border border-warning-500/30 bg-warning-500/10 p-2 text-xs text-warning-800 dark:text-warning-200"
 					>
 						<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />{telegram.error}
 					</div>
@@ -266,7 +266,7 @@
 				{/if}
 				{#if discord.error}
 					<div
-						class="flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200"
+						class="flex gap-2 rounded-md border border-warning-500/30 bg-warning-500/10 p-2 text-xs text-warning-800 dark:text-warning-200"
 					>
 						<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />{discord.error}
 					</div>
@@ -321,23 +321,23 @@
 			<ul class="space-y-1.5">
 				<li class="flex items-center gap-2 text-xs">
 					<CheckCircle2
-						class="h-3.5 w-3.5 text-emerald-500"
+						class="h-3.5 w-3.5 text-success-500"
 					/>{adminStrings.integrationsBoostyAccountPrefix}{data.config.boostyBlogName}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
 					<CheckCircle2
-						class="h-3.5 w-3.5 text-emerald-500"
+						class="h-3.5 w-3.5 text-success-500"
 					/>{adminStrings.integrationsBoostyTgPrefix}{telegram.chat?.title ??
 						adminStrings.integrationsBoostyTgFallback}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
 					<CheckCircle2
-						class="h-3.5 w-3.5 text-emerald-500"
+						class="h-3.5 w-3.5 text-success-500"
 					/>{adminStrings.integrationsBoostyDiscordPrefix}{discord.guild?.name ??
 						adminStrings.integrationsServerConfiguredLower}
 				</li>
 				<li class="flex items-center gap-2 text-xs">
-					<CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" />{adminStrings.integrationsBoostyFlow}
+					<CheckCircle2 class="h-3.5 w-3.5 text-success-500" />{adminStrings.integrationsBoostyFlow}
 				</li>
 			</ul>
 			<div class="flex flex-wrap gap-2">

@@ -427,7 +427,7 @@
 							/>
 						{:else if item.kind === 'payment'}
 							<span
-								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500"
+								class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-warning-500/15 text-warning-500"
 							>
 								<Wallet class="h-6 w-6" />
 							</span>

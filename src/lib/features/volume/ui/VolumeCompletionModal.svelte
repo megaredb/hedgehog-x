@@ -114,13 +114,13 @@
 		{:else}
 			<div class="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/30 p-4">
 				{#if currentVolume?.status === 'completed'}
-					<BookCheck class="h-8 w-8 shrink-0 text-emerald-500" />
+					<BookCheck class="h-8 w-8 shrink-0 text-success-500" />
 					<div>
 						<h4 class="text-sm font-semibold">{strings.volume.volumeReleasedStatus}</h4>
 						<p class="text-xs text-muted-foreground">{strings.volume.volumeReleasedStatusDesc}</p>
 					</div>
 				{:else}
-					<Clock class="h-8 w-8 shrink-0 text-amber-500" />
+					<Clock class="h-8 w-8 shrink-0 text-warning-500" />
 					<div>
 						<h4 class="text-sm font-semibold">{strings.volume.volumeRecordingStatus}</h4>
 						<p class="text-xs text-muted-foreground">

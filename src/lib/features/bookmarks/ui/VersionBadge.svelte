@@ -18,7 +18,7 @@
 	<span
 		class="inline-flex rounded-md border px-2 py-0.5 font-semibold {isDefault
 			? 'border-primary/30 bg-primary/10 text-primary'
-			: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'} {className}"
+			: 'border-warning-500/40 bg-warning-500/10 text-warning-700 dark:text-warning-300'} {className}"
 	>
 		{isDefault ? strings.books.newVersionLabel : strings.books.oldVersionLabel}
 	</span>

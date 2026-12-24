@@ -13,8 +13,8 @@
 	const benefits = $derived((data.page.data.benefits ?? []).filter((benefit) => benefit.enabled));
 	const benefitIcons = { bell: Bell, message: MessageCircle, sparkles: Sparkles };
 	const benefitColors = {
-		bell: 'text-amber-500 bg-amber-500/10',
-		message: 'text-emerald-500 bg-emerald-500/10',
+		bell: 'text-warning-500 bg-warning-500/10',
+		message: 'text-success-500 bg-success-500/10',
 		sparkles: 'text-violet-500 bg-violet-500/10'
 	};
 </script>

@@ -1072,22 +1072,22 @@
 						</div>
 						{#if isOnline}
 							<div
-								class="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+								class="flex items-center gap-2 rounded-full border border-success-500/20 bg-success-500/10 px-3 py-1 text-xs font-medium text-success-600 dark:text-success-400"
 							>
 								<span class="relative flex size-2">
 									<span
-										class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
+										class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-400 opacity-75"
 									></span>
-									<span class="relative inline-flex size-2 rounded-full bg-emerald-500"></span>
+									<span class="relative inline-flex size-2 rounded-full bg-success-500"></span>
 								</span>
 								<Wifi class="size-3.5" />
 								<span>{strings.settings.statusOnline}</span>
 							</div>
 						{:else}
 							<div
-								class="flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+								class="flex items-center gap-2 rounded-full border border-warning-500/20 bg-warning-500/10 px-3 py-1 text-xs font-medium text-warning-600 dark:text-warning-400"
 							>
-								<span class="size-2 rounded-full bg-amber-500"></span>
+								<span class="size-2 rounded-full bg-warning-500"></span>
 								<WifiOff class="size-3.5" />
 								<span>{strings.settings.statusOffline}</span>
 							</div>
@@ -1266,7 +1266,7 @@
 		aria-live="polite"
 		class="fixed right-6 bottom-24 z-50 flex items-center gap-2 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-xl backdrop-blur-md"
 	>
-		<CheckCircle2 class="size-4 shrink-0 text-emerald-500" />
+		<CheckCircle2 class="size-4 shrink-0 text-success-500" />
 		<span>{toastMessage}</span>
 	</div>
 {/if}

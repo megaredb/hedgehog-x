@@ -14,16 +14,16 @@
 
 	const fallbackSurface = $derived(
 		tone === 'live'
-			? 'bg-linear-to-br from-red-500/20 to-background'
+			? 'bg-[image:var(--gradient-cover-live)]'
 			: tone === 'scheduled'
-				? 'bg-linear-to-br from-amber-500/20 to-background'
-				: 'bg-linear-to-br from-primary/15 to-background'
+				? 'bg-[image:var(--gradient-cover-scheduled)]'
+				: 'bg-[image:var(--gradient-cover-replay)]'
 	);
 	const fallbackIconClass = $derived(
 		tone === 'live'
 			? 'text-red-500/60'
 			: tone === 'scheduled'
-				? 'text-amber-500/60'
+				? 'text-warning-500/60'
 				: 'text-primary/50'
 	);
 	const FallbackIcon = $derived(tone === 'scheduled' ? CalendarDays : Radio);

@@ -106,9 +106,18 @@ lib/server/             auth, db, broadcasts, subscriptions, site, storage, metr
 - `shared/lib/utils/**`, `entities/broadcast/domain.ts`, `entities/subscription/domain.ts`,
   `shared/constants/strings.ts`, `entities/analytics/stats.ts` — SSR/SW-safe.
 - UI-примитивы — `$lib/shared/ui/<name>`; корневого barrel нет.
+  Статусные примитивы — `$lib/shared/ui/{alert,spinner,status-badge}` (`Alert`,
+  `Spinner`, `StatusBadge`), экспорт через `index.ts` каждого каталога.
 - Границы слоёв проверяются `scripts/check-fsd-boundaries.mjs` + unit-тестом и
   ESLint `no-restricted-imports` (FSD-07).
 - Tailwind-токены — основной способ стилизации; hex — брендовые иконки/поддержка.
+  Семантика статусов в `src/routes/layout.css` (`@theme inline`): полные шкалы
+  `--color-success-50..950`, `--color-warning-50..950`, `--color-info-50..950` —
+  точные алиасы emerald/amber/sky; ошибка — `--destructive`. В компонентах
+  используйте `text-success-*`/`bg-warning-*`/`border-info-*`, а не raw-палитру.
+  Non-color токены: `--focus-ring-width/offset/color`, `--pressed-overlay`,
+  `--pressed-scale`, `--gradient-support-boosty(-modal)`, `--gradient-support-gram`,
+  `--gradient-cover-{live,scheduled,replay,paused}`.
 
 ## 4. Данные и контракты
 

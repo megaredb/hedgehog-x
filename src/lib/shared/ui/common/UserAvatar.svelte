@@ -70,7 +70,7 @@
 <span
 	class={cn(
 		'relative inline-flex shrink-0 rounded-full align-middle',
-		premium ? 'bg-amber-400' : '',
+		premium ? 'bg-warning-400' : '',
 		className
 	)}
 	style={outerStyle}
@@ -81,7 +81,7 @@
 	<span
 		class={cn(
 			'relative flex size-full items-center justify-center overflow-hidden rounded-full font-bold select-none',
-			premium ? 'bg-transparent text-amber-950' : 'bg-primary/10 text-primary'
+			premium ? 'bg-transparent text-warning-950' : 'bg-primary/10 text-primary'
 		)}
 		style={`font-size: ${fallbackFontSize}px;`}
 	>
@@ -107,7 +107,7 @@
 			aria-hidden="true"
 			title={premiumLabel}
 			class={cn(
-				'absolute -right-0.5 -bottom-0.5 z-10 flex items-center justify-center rounded-full bg-amber-400 leading-none font-bold text-amber-950 ring-2 select-none',
+				'absolute -right-0.5 -bottom-0.5 z-10 flex items-center justify-center rounded-full bg-warning-400 leading-none font-bold text-warning-950 ring-2 select-none',
 				badgeRingClass
 			)}
 			style={`width: ${badgeSize}px; height: ${badgeSize}px; font-size: ${badgeFontSize}px;`}

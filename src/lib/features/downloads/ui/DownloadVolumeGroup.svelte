@@ -73,7 +73,7 @@
 				<p
 					class="mt-0.5 text-xs {variant === 'active'
 						? 'text-muted-foreground'
-						: 'font-medium text-green-600'}"
+						: 'font-medium text-success-600'}"
 				>
 					{#if variant === 'active'}
 						{strings.downloads.inQueueCount(itemCount)}

@@ -436,13 +436,13 @@
 		const summary = item.subscription;
 		if (summary?.blocked) return 'border-destructive/30 bg-destructive/10 text-destructive';
 		if (summary?.revoked)
-			return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+			return 'border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300';
 		if (summary?.isLifetime)
-			return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+			return 'border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300';
 		if (summary?.active && summary.daysLeft != null && summary.daysLeft <= 7)
-			return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+			return 'border-warning-500/30 bg-warning-500/10 text-warning-700 dark:text-warning-300';
 		if (summary?.active)
-			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+			return 'border-success-500/30 bg-success-500/10 text-success-700 dark:text-success-300';
 		return 'border-border bg-muted text-muted-foreground';
 	}
 
@@ -602,17 +602,17 @@
 
 	{#if !filtersActive}
 		<Card
-			class="border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
+			class="border-success-500/20 bg-linear-to-br from-success-500/5 via-background to-warning-500/5"
 		>
 			<CardContent class="py-3">
 				<div class="flex w-full flex-wrap items-center justify-between gap-3">
 					<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 						<div class="flex items-center gap-2 text-sm font-semibold">
-							<Gift class="h-4 w-4 text-emerald-500" />
+							<Gift class="h-4 w-4 text-success-500" />
 							{adminStrings.usersSubscriptionsTitle}
 						</div>
 						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-							<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+							<span class="h-1.5 w-1.5 rounded-full bg-success-500"></span>
 							<strong class="text-foreground">{data.subscriptionCounts.active}</strong>
 							{pluralRu(data.subscriptionCounts.active, ...adminStrings.usersActiveCountForms)}
 						</span>
@@ -622,7 +622,7 @@
 							>{adminStrings.usersViaBoostySuffix}
 						</span>
 						<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-							<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+							<span class="h-1.5 w-1.5 rounded-full bg-warning-500"></span>
 							<strong class="text-foreground">{data.subscriptionCounts.expiring}</strong>
 							{pluralRu(data.subscriptionCounts.expiring, ...adminStrings.usersExpiringCountForms)}
 						</span>
@@ -636,14 +636,14 @@
 						<span class="text-muted-foreground">{adminStrings.usersSourcesLabel}</span>
 						<span
 							class={data.subscriptionConfig.telegramConfigured
-								? 'text-emerald-600 dark:text-emerald-400'
+								? 'text-success-600 dark:text-success-400'
 								: 'text-muted-foreground'}
 						>
 							Telegram
 						</span>
 						<span
 							class={data.subscriptionConfig.discordConfigured
-								? 'text-emerald-600 dark:text-emerald-400'
+								? 'text-success-600 dark:text-success-400'
 								: 'text-muted-foreground'}
 						>
 							Discord
@@ -828,7 +828,7 @@
 											>
 										{:else if item.role === 'author'}
 											<span
-												class="rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+												class="rounded-full border border-info-500/20 bg-info-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-info-700 dark:text-info-300"
 												>{adminStrings.usersRoleAuthor}</span
 											>
 										{/if}
@@ -839,9 +839,9 @@
 										>
 										{#if presence}
 											<span
-												class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+												class="inline-flex items-center gap-1 rounded-full border border-success-500/25 bg-success-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-success-700 dark:text-success-300"
 											>
-												<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+												<span class="h-1.5 w-1.5 rounded-full bg-success-500"></span>
 												{adminStrings.usersOnlineBadge}
 											</span>
 										{/if}
@@ -861,7 +861,7 @@
 									{#if presence}
 										<p
 											class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] {presence.listening
-												? 'text-emerald-700 dark:text-emerald-300'
+												? 'text-success-700 dark:text-success-300'
 												: 'text-muted-foreground'}"
 										>
 											<Headphones class="h-3 w-3 shrink-0" />
@@ -923,7 +923,7 @@
 								<div class="flex flex-wrap items-center gap-1.5">
 									{#if item.subscription?.telegramActive}
 										<span
-											class="inline-flex items-center gap-1 rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+											class="inline-flex items-center gap-1 rounded border border-info-500/25 bg-info-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-info-700 dark:text-info-300"
 											><TelegramIcon class="h-3 w-3" decorative />Boosty · Telegram</span
 										>
 									{/if}
@@ -935,7 +935,7 @@
 									{/if}
 									{#if item.subscription?.isLifetime}
 										<span
-											class="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+											class="inline-flex items-center gap-1 rounded border border-warning-500/25 bg-warning-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-warning-700 dark:text-warning-300"
 											><InfinityIcon class="h-3 w-3" />{adminStrings.usersStatusLifetime}</span
 										>
 									{:else if item.subscription?.expiresAt}
@@ -952,7 +952,7 @@
 									<span class="text-[11px] text-muted-foreground">{expiryLabel(item)}</span>
 									{#if item.timecodeAccess === 'whitelist'}
 										<span
-											class="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+											class="inline-flex items-center gap-1 rounded border border-success-500/25 bg-success-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-success-700 dark:text-success-300"
 											>Таймкоды: WL</span
 										>
 									{:else if item.timecodeAccess === 'blacklist'}
@@ -1132,7 +1132,7 @@
 
 			{#if grantBlocked}
 				<div
-					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
+					class="flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
 				>
 					<Ban class="mt-0.5 h-4 w-4 shrink-0" />
 					{adminStrings.usersGrantBlockedWarn}
@@ -1192,7 +1192,7 @@
 				</label>
 			{:else}
 				<div
-					class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
+					class="flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
 				>
 					<InfinityIcon class="mt-0.5 h-4 w-4 shrink-0" />
 					{adminStrings.usersGrantLifetimeWarn}
@@ -1200,7 +1200,7 @@
 			{/if}
 
 			<div
-				class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs"
+				class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-success-500/20 bg-success-500/5 p-3 text-xs"
 			>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -1208,7 +1208,7 @@
 					</p>
 					<p class="mt-0.5 font-semibold">{currentSubscriptionLabel(grantUser)}</p>
 				</div>
-				<span class="text-emerald-600">→</span>
+				<span class="text-success-600">→</span>
 				<div>
 					<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
 						{adminStrings.usersWillBecomeLabel}
@@ -1314,7 +1314,7 @@
 				</div>
 			</div>
 
-			<div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+			<div class="rounded-lg border border-success-500/20 bg-success-500/5 p-3">
 				<div class="flex items-center justify-between gap-2">
 					<div>
 						<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -1322,7 +1322,7 @@
 						</p>
 						<p class="mt-0.5 text-sm font-semibold">{expiryLabel(selected)}</p>
 					</div>
-					<Crown class="h-5 w-5 text-emerald-500" />
+					<Crown class="h-5 w-5 text-success-500" />
 				</div>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					{#if selected.subscription?.telegramActive}<Badge
@@ -1689,15 +1689,15 @@
 					<span class="text-muted-foreground">→</span>
 					<strong
 						class={roleValue === 'admin'
-							? 'text-emerald-600 dark:text-emerald-400'
-							: 'text-amber-600 dark:text-amber-400'}
+							? 'text-success-600 dark:text-success-400'
+							: 'text-warning-600 dark:text-warning-400'}
 					>
 						{roleValue === 'admin' ? adminStrings.usersRoleAdmin : adminStrings.usersRoleUser}
 					</strong>
 				</p>
 			</div>
 			<div
-				class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
+				class="rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
 			>
 				{#if roleValue === 'admin'}
 					{adminStrings.usersRoleGrantAdminWarn}
@@ -1753,7 +1753,7 @@
 			</div>
 			{#if data.authorUser && data.authorUser.id !== authorTarget.id}
 				<div
-					class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+					class="rounded-lg border border-warning-500/30 bg-warning-500/10 p-3 text-xs text-warning-800 dark:text-warning-200"
 				>
 					{adminStrings.usersAuthorCurrentPrefix}<strong>{data.authorUser.name}</strong
 					>{adminStrings.usersAuthorCurrentSuffix}

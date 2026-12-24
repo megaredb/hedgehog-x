@@ -46,7 +46,7 @@
 		tone === 'live'
 			? 'group flex flex-1 flex-col overflow-hidden rounded-2xl border border-red-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-red-500/60 hover:shadow-xl'
 			: tone === 'scheduled'
-				? 'group flex flex-1 flex-col overflow-hidden rounded-2xl border border-amber-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-amber-500/60 hover:shadow-xl'
+				? 'group flex flex-1 flex-col overflow-hidden rounded-2xl border border-warning-500/30 bg-card transition duration-300 hover:-translate-y-1 hover:border-warning-500/60 hover:shadow-xl'
 				: 'group flex flex-1 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl'
 	);
 
@@ -54,7 +54,7 @@
 		tone === 'live'
 			? 'text-red-500'
 			: tone === 'scheduled'
-				? 'text-amber-600 dark:text-amber-400'
+				? 'text-warning-600 dark:text-warning-400'
 				: 'text-primary'
 	);
 
@@ -104,7 +104,7 @@
 				</span>
 			{:else if tone === 'scheduled'}
 				<span
-					class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold tracking-wide text-amber-950 uppercase shadow-lg"
+					class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-warning-500 px-2.5 py-1 text-xs font-bold tracking-wide text-warning-950 uppercase shadow-lg"
 				>
 					<CalendarDays class="h-3 w-3" />
 					{strings.broadcasts.soonBadge}

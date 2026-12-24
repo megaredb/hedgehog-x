@@ -274,7 +274,7 @@
 										{#if shared}
 											<span
 												class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
-													? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+													? 'border-success-500/40 bg-success-500/10 text-success-600 dark:text-success-400'
 													: 'border-border bg-muted text-muted-foreground'}"
 												>{shared.isPublic
 													? strings.bookmarks.linkActiveBadge
@@ -317,9 +317,9 @@
 										size="icon"
 										class="h-9 w-9 rounded-xl transition-colors {clipsCtrl.copiedBookmarkId ===
 										bookmark.id
-											? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+											? 'bg-success-500/15 text-success-600 dark:text-success-400'
 											: shared?.isPublic
-												? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+												? 'text-success-600 hover:bg-success-500/10 dark:text-success-400'
 												: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
 										onclick={() => handleShareBookmark(bookmark)}
 										disabled={clipsCtrl.sharingBookmarkId === bookmark.id}

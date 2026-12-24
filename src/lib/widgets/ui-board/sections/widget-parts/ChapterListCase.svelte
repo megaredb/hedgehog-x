@@ -127,7 +127,7 @@
 						onchange={() => {}}
 					/>
 					<span
-						class="relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/50 bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600"
+						class="relative flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/50 bg-gradient-to-br from-info-500 via-indigo-500 to-violet-600"
 					>
 						<Music class="h-4 w-4 text-white/80" aria-hidden="true" />
 					</span>

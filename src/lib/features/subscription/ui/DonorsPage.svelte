@@ -27,7 +27,7 @@
 	}
 
 	function medalAccent(rank: number): string {
-		if (rank === 1) return 'border-amber-400/50 bg-amber-500/15 text-amber-500';
+		if (rank === 1) return 'border-warning-400/50 bg-warning-500/15 text-warning-500';
 		if (rank === 2) return 'border-slate-400/45 bg-slate-400/15 text-slate-400';
 		return 'border-orange-400/45 bg-orange-500/15 text-orange-400';
 	}
@@ -40,7 +40,7 @@
 
 	function podiumPedestalClass(rank: number): string {
 		if (rank === 1)
-			return 'h-16 bg-linear-to-b from-amber-400/25 to-amber-500/5 border-amber-400/35 text-amber-500';
+			return 'h-16 bg-linear-to-b from-warning-400/25 to-warning-500/5 border-warning-400/35 text-warning-500';
 		if (rank === 2)
 			return 'h-10 bg-linear-to-b from-slate-400/20 to-slate-400/5 border-slate-400/30 text-slate-400';
 		return 'h-6 bg-linear-to-b from-orange-400/20 to-orange-500/5 border-orange-400/30 text-orange-400';
@@ -55,7 +55,7 @@
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
 	{#if !data.donorsPageEnabled && data.isAdmin}
 		<div
-			class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300"
+			class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-500/40 bg-warning-500/10 px-4 py-3 text-xs text-warning-700 dark:text-warning-300"
 		>
 			<div class="flex items-center gap-2">
 				<EyeOff class="h-4 w-4 shrink-0" />
@@ -73,7 +73,7 @@
 	<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 		<div class="flex items-center gap-3">
 			<div
-				class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 shadow-sm"
+				class="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-500/10 text-warning-500 shadow-sm"
 			>
 				<Trophy class="h-5 w-5" />
 			</div>
@@ -166,7 +166,7 @@
 					<Card.Root
 						class="relative overflow-hidden rounded-b-none border-b-0 border-border/60 bg-card/80 transition hover:border-border hover:shadow-md {donor.rank ===
 						1
-							? 'ring-1 ring-amber-400/40'
+							? 'ring-1 ring-warning-400/40'
 							: ''}"
 					>
 						<Card.Content
@@ -258,7 +258,7 @@
 											{donor.displayName}
 										</p>
 										{#if donor.isLifetime}
-											<Crown class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+											<Crown class="h-3.5 w-3.5 shrink-0 text-warning-400" />
 										{/if}
 									</div>
 									<p class="text-[11px] text-muted-foreground">

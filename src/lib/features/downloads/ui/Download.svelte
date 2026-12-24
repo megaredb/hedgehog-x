@@ -89,7 +89,7 @@
 			'transition-all duration-200',
 			isDownloading && 'w-[76px] gap-1.5 px-2 text-primary hover:text-destructive',
 			isQueued && 'w-[76px] gap-1.5 px-2 text-muted-foreground hover:text-destructive',
-			isDownloaded && 'group/btn text-green-600 hover:bg-destructive/10 hover:text-destructive',
+			isDownloaded && 'group/btn text-success-600 hover:bg-destructive/10 hover:text-destructive',
 			!isDownloaded && !isDownloading && !isQueued && 'group/dl hover:text-primary',
 			canExpandSize && 'w-auto min-w-9 gap-0 px-2.5 hover:gap-1.5 focus-visible:gap-1.5',
 			className

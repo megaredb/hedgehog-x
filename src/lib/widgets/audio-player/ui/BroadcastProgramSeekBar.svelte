@@ -82,15 +82,15 @@
 	const hoveredMarkerIds = $derived(new Set(hoveredMarkers.map((marker) => marker.id)));
 
 	function markerToneClass(kind: BroadcastProgressMarker['kind']): string {
-		if (kind === 'bookmark') return 'bg-amber-500';
+		if (kind === 'bookmark') return 'bg-warning-500';
 		if (kind === 'illustration') return 'bg-violet-500';
-		return 'bg-emerald-500';
+		return 'bg-success-500';
 	}
 
 	function markerDotClass(kind: BroadcastProgressMarker['kind']): string {
-		if (kind === 'bookmark') return 'bg-amber-400';
+		if (kind === 'bookmark') return 'bg-warning-400';
 		if (kind === 'illustration') return 'bg-violet-400';
-		return 'bg-emerald-400';
+		return 'bg-success-400';
 	}
 
 	function markerRevealed(marker: BroadcastProgressMarker): boolean {
@@ -382,7 +382,7 @@
 					{@const revealed = markerRevealed(marker)}
 					{#if marker.endProgramTimeSeconds && marker.endProgramTimeSeconds > marker.programTimeSeconds}
 						<span
-							class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-amber-400/25"
+							class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-warning-400/25"
 							style="left: {markerLeft(marker)}; width: {Math.max(
 								0,
 								((marker.endProgramTimeSeconds - marker.programTimeSeconds) / duration) * 100
@@ -425,7 +425,7 @@
 
 	{#if duration > 0}
 		<span
-			class="pointer-events-none absolute top-1/2 z-30 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-amber-400 shadow-[0_0_0_1px_var(--color-amber-400),0_0_14px_var(--color-amber-400)]"
+			class="pointer-events-none absolute top-1/2 z-30 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background bg-warning-400 shadow-[0_0_0_1px_var(--color-warning-400),0_0_14px_var(--color-warning-400)]"
 			style="left: {cursorPercent}%"
 			aria-hidden="true"
 			data-slot="broadcast-seek-cursor"

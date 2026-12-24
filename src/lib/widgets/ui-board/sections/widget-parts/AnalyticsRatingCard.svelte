@@ -32,7 +32,7 @@
 				<Skeleton class="mt-1 h-4 w-64 max-w-full" />
 			{:else}
 				<CardTitle class="flex items-center gap-2 text-base">
-					<Trophy class="h-4 w-4 text-amber-500" aria-hidden="true" />
+					<Trophy class="h-4 w-4 text-warning-500" aria-hidden="true" />
 					Топ слушателей
 				</CardTitle>
 				<CardDescription>Лидеры по времени прослушивания за последние 30 дней.</CardDescription>
@@ -65,7 +65,7 @@
 									<span
 										class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold {index ===
 										0
-											? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+											? 'bg-warning-500/15 text-warning-700 dark:text-warning-300'
 											: 'bg-muted text-muted-foreground'}"
 									>
 										{index + 1}
@@ -80,7 +80,7 @@
 										<p class="flex items-center gap-1.5 truncate text-sm font-medium">
 											<span class="truncate">{listener.name}</span>
 											{#if listener.premium}
-												<Crown class="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+												<Crown class="h-3.5 w-3.5 shrink-0 text-warning-500" aria-hidden="true" />
 											{/if}
 										</p>
 										<p class="mt-0.5 text-xs text-muted-foreground">

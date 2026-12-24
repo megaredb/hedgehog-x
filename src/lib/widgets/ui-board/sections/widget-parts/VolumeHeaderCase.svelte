@@ -89,7 +89,7 @@
 					<Skeleton class="aspect-2/3 w-36 rounded-2xl shadow-md sm:w-48" />
 				{:else}
 					<div
-						class="relative aspect-2/3 w-36 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600 shadow-lg transition-transform duration-500 sm:w-48 {isPlaying
+						class="relative aspect-2/3 w-36 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-info-500 via-indigo-500 to-violet-600 shadow-lg transition-transform duration-500 sm:w-48 {isPlaying
 							? 'scale-105 shadow-xl'
 							: 'group-hover:scale-102'}"
 						role="img"
@@ -131,14 +131,14 @@
 							{#if isCompleted}
 								<Badge
 									variant="secondary"
-									class="border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+									class="border-success-500/30 bg-success-500/15 text-xs text-success-700 dark:border-success-500/20 dark:bg-success-500/10 dark:text-success-300"
 								>
 									{strings.volume.statusFinished}
 								</Badge>
 							{:else}
 								<Badge
 									variant="secondary"
-									class="border-amber-500/30 bg-amber-500/15 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+									class="border-warning-500/30 bg-warning-500/15 text-xs text-warning-800 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-300"
 								>
 									{strings.volume.statusOngoing}
 								</Badge>
@@ -187,7 +187,7 @@
 							<div
 								class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
 							>
-								<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+								<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-success-500" aria-hidden="true" />
 								<span class="font-semibold text-foreground">{listenedPercent}%</span>
 								<span class="text-muted-foreground">{strings.volume.listenedStatusLabel}</span>
 							</div>
@@ -247,7 +247,7 @@
 							<Button
 								variant="outline"
 								size="sm"
-								class="min-h-11 gap-1.5 border-emerald-500/30 text-emerald-600 shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive sm:min-h-9 dark:text-emerald-400"
+								class="min-h-11 gap-1.5 border-success-500/30 text-success-600 shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive sm:min-h-9 dark:text-success-400"
 							>
 								<Trash2 class="h-4 w-4" aria-hidden="true" />
 								<span>{strings.volume.deleteVolumeWithSize(VOLUME.sizeLabel)}</span>

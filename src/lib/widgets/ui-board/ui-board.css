@@ -104,12 +104,12 @@ body:has(.ub-root) {
 }
 .ub-audit-tag {
 	font: 500 10px/1.5 var(--ub-mono);
-	color: var(--color-amber-700, #b45309);
-	border-left: 2px solid var(--color-amber-500, #f59e0b);
+	color: var(--color-warning-700, #b45309);
+	border-left: 2px solid var(--color-warning-500, #f59e0b);
 	padding-left: 8px;
 }
 .dark .ub-audit-tag {
-	color: var(--color-amber-300, #fcd34d);
+	color: var(--color-warning-300, #fcd34d);
 }
 .ub-specimen-body {
 	min-width: 0;
@@ -132,11 +132,42 @@ body:has(.ub-root) {
 	gap: 8px;
 	min-width: 0;
 }
+.ub-state-meta {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
 .ub-state-label {
 	font: 600 10px/1 var(--ub-mono);
 	letter-spacing: 0.06em;
 	color: var(--muted-foreground);
 	text-transform: uppercase;
+}
+.ub-provenance {
+	font: 700 8px/1 var(--ub-mono);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	padding: 2px 4px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+}
+.ub-provenance.real {
+	color: var(--color-success-600, #059669);
+}
+.dark .ub-provenance.real {
+	color: var(--color-success-400, #34d399);
+}
+.ub-provenance.forced {
+	color: var(--color-warning-600, #d97706);
+}
+.dark .ub-provenance.forced {
+	color: var(--color-warning-400, #fbbf24);
+}
+.ub-provenance.mock {
+	color: var(--color-info-600, #0284c7);
+}
+.dark .ub-provenance.mock {
+	color: var(--color-info-400, #38bdf8);
 }
 .ub-state-stage {
 	display: flex;
@@ -385,6 +416,19 @@ body:has(.ub-root) {
 	color: var(--muted-foreground);
 	font: 500 10px/1.5 var(--ub-mono);
 	pointer-events: none;
+}
+.ub-hud-legend {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.ub-hud-legend .ub-provenance {
+	font-size: 8px;
+}
+.ub-hud-sep {
+	width: 1px;
+	height: 12px;
+	background: var(--border);
 }
 
 .ub-grid {

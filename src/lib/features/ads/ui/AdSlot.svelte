@@ -137,7 +137,7 @@
 									href={resolve('/subscription')}
 									class="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
 								>
-									<Crown class="h-3 w-3 text-amber-500" />
+									<Crown class="h-3 w-3 text-warning-500" />
 									{strings.ads.hideWithSub}
 								</a>
 							{/if}

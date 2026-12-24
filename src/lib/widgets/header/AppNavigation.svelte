@@ -596,8 +596,8 @@
 						? strings.nav.myPremiumAria(premiumUntil)
 						: strings.nav.getPremium}
 					class="mx-auto mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition hover:brightness-110 {subscriptionLifetime
-						? 'bg-amber-400 text-amber-950'
-						: 'bg-emerald-700 text-white'}"
+						? 'bg-warning-400 text-warning-950'
+						: 'bg-success-700 text-white'}"
 				>
 					<Crown class="h-4.5 w-4.5" />
 				</a>
@@ -606,8 +606,8 @@
 					href={resolve('/subscription')}
 					onclick={onLinkClick}
 					class="group relative mb-1.5 flex h-9 shrink-0 items-center gap-2.5 overflow-hidden rounded-lg px-3 shadow-[0_6px_18px_rgba(16,185,129,0.18)] transition hover:brightness-110 max-sm:min-h-11 {subscriptionLifetime
-						? 'bg-amber-400 text-amber-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
-						: 'bg-emerald-700 text-white'}"
+						? 'bg-warning-400 text-warning-950 shadow-[0_6px_18px_rgba(245,158,11,0.25)]'
+						: 'bg-success-700 text-white'}"
 					title={premiumUntil}
 					aria-label={subscriptionActive
 						? strings.nav.myPremiumAria(premiumUntil)
@@ -852,7 +852,7 @@
 							(scheduledBroadcast.hostName
 								? strings.nav.hostSuffix(scheduledBroadcast.hostName)
 								: '')}
-						class="mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 transition hover:bg-amber-500/20 dark:text-amber-300"
+						class="mx-auto mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-warning-500/30 bg-warning-500/10 text-warning-600 transition hover:bg-warning-500/20 dark:text-warning-300"
 					>
 						<CalendarClock class="h-4.5 w-4.5" />
 					</a>
@@ -860,9 +860,9 @@
 					<a
 						href={resolve('/broadcasts/[id]', { id: scheduledBroadcast.id })}
 						onclick={onLinkClick}
-						class="mt-2 mb-1 flex shrink-0 items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-foreground shadow-[0_8px_20px_rgba(245,158,11,0.12)] transition hover:bg-amber-500/15"
+						class="mt-2 mb-1 flex shrink-0 items-center gap-2.5 rounded-xl border border-warning-500/25 bg-warning-500/10 px-3 py-2.5 text-foreground shadow-[0_8px_20px_rgba(245,158,11,0.12)] transition hover:bg-warning-500/15"
 					>
-						<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-amber-500/15">
+						<div class="relative h-9 w-6 shrink-0 overflow-hidden rounded bg-warning-500/15">
 							{#if scheduledBroadcast.coverUrl}<BlurhashImage
 									src={scheduledBroadcast.coverUrl}
 									alt={scheduledBroadcast.title}
@@ -870,12 +870,12 @@
 									imgClass="object-cover"
 									loading="eager"
 								/>{:else}<div class="flex h-full w-full items-center justify-center">
-									<CalendarClock class="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+									<CalendarClock class="h-3.5 w-3.5 text-warning-700 dark:text-warning-300" />
 								</div>{/if}
 						</div>
 						<div class="min-w-0 flex-1">
 							<p
-								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-amber-700 uppercase dark:text-amber-300"
+								class="flex items-center gap-1 text-[8px] font-bold tracking-[0.08em] text-warning-700 uppercase dark:text-warning-300"
 							>
 								<CalendarClock class="h-2.5 w-2.5" />
 								{strings.nav.scheduledBadge}

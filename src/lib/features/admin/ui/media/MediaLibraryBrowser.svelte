@@ -24,6 +24,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { Spinner } from '$lib/shared/ui/spinner';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { BlurhashImage } from '$lib/shared/ui/common';
@@ -1076,8 +1077,7 @@
 			<div
 				class="flex flex-col items-center justify-center gap-2 p-12 text-xs text-muted-foreground"
 			>
-				<Loader2 class="h-6 w-6 animate-spin" />
-				{adminStrings.r2LoadingFiles}
+				<Spinner size="lg" label={adminStrings.r2LoadingFiles} showLabel class="flex-col gap-2" />
 			</div>
 		{:else if files.length === 0}
 			<div class="flex flex-col items-center justify-center gap-2 p-12 text-center">
@@ -1210,7 +1210,7 @@
 						<div class="absolute top-2 right-2 left-2 flex items-start justify-between gap-1">
 							{#if usageCount > 0}
 								<Badge class="bg-background/85 text-[10px] text-foreground backdrop-blur">
-									<Sparkles class="mr-0.5 h-2.5 w-2.5 text-emerald-500" />
+									<Sparkles class="mr-0.5 h-2.5 w-2.5 text-success-500" />
 									{usageCount}
 								</Badge>
 							{:else}

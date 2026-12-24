@@ -296,16 +296,16 @@
 </script>
 
 <div
-	class="relative overflow-hidden rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-slate-50 p-4 shadow-[0_18px_50px_rgba(14,116,144,0.10)] dark:border-sky-400/20 dark:from-sky-950/95 dark:via-slate-950 dark:to-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
+	class="relative overflow-hidden rounded-xl border border-info-200/80 bg-gradient-to-br from-info-50 via-white to-slate-50 p-4 shadow-[0_18px_50px_rgba(14,116,144,0.10)] dark:border-info-400/20 dark:from-info-950/95 dark:via-slate-950 dark:to-slate-950 dark:shadow-[0_18px_50px_rgba(0,0,0,0.22)]"
 	title={strings.support.tonHttpsTooltip}
 >
 	<div
-		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-sky-400/15 blur-3xl dark:bg-sky-500/20"
+		class="pointer-events-none absolute -top-20 -right-16 h-52 w-52 rounded-full bg-info-400/15 blur-3xl dark:bg-info-500/20"
 	></div>
 
 	<div class="relative flex min-w-0 items-center gap-3">
 		<div
-			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-sky-900/10 dark:ring-white/20"
+			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-info-400 to-info-700 text-white shadow-[0_8px_24px_rgba(0,152,234,0.28)] ring-1 ring-info-900/10 dark:ring-white/20"
 		>
 			<TonIcon size={22} />
 		</div>
@@ -316,13 +316,13 @@
 					<h2 class="truncate text-sm font-semibold">{strings.support.tonConnectedHeading}</h2>
 					<span
 						class={verified
-							? 'hidden shrink-0 items-center gap-1 rounded-full border border-emerald-600/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-700 sm:inline-flex dark:border-emerald-400/20 dark:text-emerald-400'
-							: 'hidden shrink-0 items-center gap-1 rounded-full border border-amber-600/20 bg-amber-500/10 px-2 py-0.5 text-[9px] font-semibold text-amber-700 sm:inline-flex dark:border-amber-400/20 dark:text-amber-400'}
+							? 'hidden shrink-0 items-center gap-1 rounded-full border border-success-600/20 bg-success-500/10 px-2 py-0.5 text-[9px] font-semibold text-success-700 sm:inline-flex dark:border-success-400/20 dark:text-success-400'
+							: 'hidden shrink-0 items-center gap-1 rounded-full border border-warning-600/20 bg-warning-500/10 px-2 py-0.5 text-[9px] font-semibold text-warning-700 sm:inline-flex dark:border-warning-400/20 dark:text-warning-400'}
 					>
 						<span
 							class={verified
-								? 'h-1 w-1 rounded-full bg-emerald-500 dark:bg-emerald-400'
-								: 'h-1 w-1 rounded-full bg-amber-500 dark:bg-amber-400'}
+								? 'h-1 w-1 rounded-full bg-success-500 dark:bg-success-400'
+								: 'h-1 w-1 rounded-full bg-warning-500 dark:bg-warning-400'}
 						></span>
 						{verified ? strings.support.tonVerified : strings.support.tonNotVerified}
 					</span>

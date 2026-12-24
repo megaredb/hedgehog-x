@@ -791,7 +791,7 @@
 			'live'
 				? 'bg-red-500/15 text-red-500'
 				: playbackSource === 'replay'
-					? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+					? 'bg-warning-500/15 text-warning-600 dark:text-warning-400'
 					: 'bg-muted text-muted-foreground'}"
 			title={playbackSource === 'regular' ? strings.player.regularChapterTitle : undefined}
 			>{playbackSource === 'live'
@@ -949,7 +949,7 @@
 			</div>
 		{:else if audioStore.noticeMessage}
 			<div
-				class="absolute inset-x-0 bottom-full z-[100] flex items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 backdrop-blur dark:text-amber-300"
+				class="absolute inset-x-0 bottom-full z-[100] flex items-center justify-between gap-2 border-b border-warning-500/20 bg-warning-500/10 px-4 py-1.5 text-xs text-warning-700 backdrop-blur dark:text-warning-300"
 				role="status"
 			>
 				<span class="min-w-0 truncate">{audioStore.noticeMessage}</span>
@@ -988,7 +988,7 @@
 					></div>
 					{#each bookmarkMarkers as marker (marker.id)}
 						<span
-							class="absolute top-0 h-full w-0.5 -translate-x-1/2 bg-sky-400"
+							class="absolute top-0 h-full w-0.5 -translate-x-1/2 bg-info-400"
 							style="left: {marker.percent}%"
 							title={marker.note}
 						></span>

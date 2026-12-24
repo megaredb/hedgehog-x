@@ -379,7 +379,7 @@
 							type="button"
 							class="absolute top-1/2 h-4 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow ring-1 ring-background transition hover:scale-125 {m.illustrationId
 								? 'bg-violet-500'
-								: 'bg-emerald-500'}"
+								: 'bg-success-500'}"
 							style="left: {left}%"
 							title={`${m.title} (${formatDuration(m.timestampSeconds)})`}
 							onclick={(e) => {

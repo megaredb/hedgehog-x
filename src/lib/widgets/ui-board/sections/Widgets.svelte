@@ -24,22 +24,23 @@
 	<!-- 1. Глобальный аудиоплеер -->
 	<Specimen
 		file="src/lib/widgets/audio-player/ui/GlobalPlayer.svelte → ui/player/*.svelte"
+		provenance="mock"
 		note="Root · ControlBar · ControlGroup · shared Button · статичный seek (буфер/прогресс/метки); inert"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="playing">
+			<StateCell state="playing" provenance="mock">
 				<div class="widgets-cell widgets-cell--player"><PlayerCase state="playing" /></div>
 			</StateCell>
-			<StateCell state="buffering">
+			<StateCell state="buffering" provenance="mock">
 				<div class="widgets-cell widgets-cell--player"><PlayerCase state="buffering" /></div>
 			</StateCell>
-			<StateCell state="paused">
+			<StateCell state="paused" provenance="mock">
 				<div class="widgets-cell widgets-cell--player"><PlayerCase state="paused" /></div>
 			</StateCell>
-			<StateCell state="error">
+			<StateCell state="error" provenance="mock">
 				<div class="widgets-cell widgets-cell--player"><PlayerCase state="error" /></div>
 			</StateCell>
-			<StateCell state="empty">
+			<StateCell state="empty" provenance="mock">
 				<div class="widgets-cell widgets-cell--player"><PlayerCase state="empty" /></div>
 			</StateCell>
 		</div>
@@ -48,19 +49,20 @@
 	<!-- 2. VolumeHeader — шапка тома -->
 	<Specimen
 		file="src/lib/features/volume/ui/VolumeHeader.svelte"
+		provenance="mock"
 		note="точная showcase-композиция VolumeHeader: обложка 2:3, статус, статистика, Progress, кнопки"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="default">
+			<StateCell state="default" provenance="mock">
 				<div class="widgets-cell widgets-cell--volume"><VolumeHeaderCase state="default" /></div>
 			</StateCell>
-			<StateCell state="playing">
+			<StateCell state="playing" provenance="mock">
 				<div class="widgets-cell widgets-cell--volume"><VolumeHeaderCase state="playing" /></div>
 			</StateCell>
-			<StateCell state="downloaded">
+			<StateCell state="downloaded" provenance="mock">
 				<div class="widgets-cell widgets-cell--volume"><VolumeHeaderCase state="downloaded" /></div>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<div class="widgets-cell widgets-cell--volume"><VolumeHeaderCase state="loading" /></div>
 			</StateCell>
 		</div>
@@ -69,33 +71,33 @@
 	<!-- 3. Списки глав -->
 	<Specimen
 		file="features/volume/ui/VolumeChaptersTab.svelte · features/broadcasts/ui/BroadcastChapterPickerDialog.svelte · features/downloads/ui/DownloadChapterRow.svelte"
-		note="реальные DownloadChapterRow + SelectionCheckbox; строки глав — по разметке VolumeChaptersTab"
+		note="смешанный specimen: download-progress/download-done — реальный DownloadChapterRow (real); SelectionCheckbox — реальный, но в board-обвязке; строки глав — по разметке VolumeChaptersTab (mock). Тэг не ставится, provenance — у каждой ячейки"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="default">
+			<StateCell state="default" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="default" /></div>
 			</StateCell>
-			<StateCell state="progress">
+			<StateCell state="progress" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="progress" /></div>
 			</StateCell>
-			<StateCell state="done">
+			<StateCell state="done" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="done" /></div>
 			</StateCell>
-			<StateCell state="disabled">
+			<StateCell state="disabled" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="disabled" /></div>
 			</StateCell>
-			<StateCell state="selected">
+			<StateCell state="selected" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="selected" /></div>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<div class="widgets-cell widgets-cell--chapter"><ChapterListCase state="loading" /></div>
 			</StateCell>
-			<StateCell state="download-progress">
+			<StateCell state="download-progress" provenance="real">
 				<div class="widgets-cell widgets-cell--chapter">
 					<ChapterListCase state="download-progress" />
 				</div>
 			</StateCell>
-			<StateCell state="download-done">
+			<StateCell state="download-done" provenance="real">
 				<div class="widgets-cell widgets-cell--chapter">
 					<ChapterListCase state="download-done" />
 				</div>
@@ -106,24 +108,25 @@
 	<!-- 4. Баннер подписки -->
 	<Specimen
 		file="src/lib/features/subscription/ui/SubscriptionPage.svelte"
+		provenance="mock"
 		note="Card/Badge/Button + статусные строки SubscriptionPage; состояния active/expiring/expired — демо-данные"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="active">
+			<StateCell state="active" provenance="mock">
 				<div class="widgets-cell widgets-cell--sub"><SubscriptionStatusCard state="active" /></div>
 			</StateCell>
-			<StateCell state="expiring">
+			<StateCell state="expiring" provenance="mock">
 				<div class="widgets-cell widgets-cell--sub">
 					<SubscriptionStatusCard state="expiring" />
 				</div>
 			</StateCell>
-			<StateCell state="expired">
+			<StateCell state="expired" provenance="mock">
 				<div class="widgets-cell widgets-cell--sub"><SubscriptionStatusCard state="expired" /></div>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<div class="widgets-cell widgets-cell--sub"><SubscriptionStatusCard state="loading" /></div>
 			</StateCell>
-			<StateCell state="error">
+			<StateCell state="error" provenance="mock">
 				<div class="widgets-cell widgets-cell--sub"><SubscriptionStatusCard state="error" /></div>
 			</StateCell>
 		</div>
@@ -132,20 +135,21 @@
 	<!-- 5. График активности -->
 	<Specimen
 		file="src/lib/features/admin/ui/analytics/AdminAnalyticsPage.svelte"
+		provenance="mock"
 		note="Card/BarChart3 · 30 столбиков · активный день · Skeleton-загрузка и empty"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="data">
+			<StateCell state="data" provenance="mock">
 				<div class="widgets-cell widgets-cell--activity">
 					<AnalyticsActivityCard state="data" />
 				</div>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<div class="widgets-cell widgets-cell--activity">
 					<AnalyticsActivityCard state="loading" />
 				</div>
 			</StateCell>
-			<StateCell state="empty">
+			<StateCell state="empty" provenance="mock">
 				<div class="widgets-cell widgets-cell--activity">
 					<AnalyticsActivityCard state="empty" />
 				</div>
@@ -156,13 +160,14 @@
 	<!-- 6. Рейтинг слушателей -->
 	<Specimen
 		file="src/lib/features/admin/ui/analytics/AdminAnalyticsPage.svelte → рейтинг слушателей"
+		provenance="mock"
 		note="Card/Badge/UserAvatar/Progress; топ по времени прослушивания · Skeleton-загрузка"
 	>
 		<div class="ub-state-grid widgets-grid">
-			<StateCell state="data">
+			<StateCell state="data" provenance="mock">
 				<div class="widgets-cell widgets-cell--rating"><AnalyticsRatingCard state="data" /></div>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<div class="widgets-cell widgets-cell--rating"><AnalyticsRatingCard state="loading" /></div>
 			</StateCell>
 		</div>

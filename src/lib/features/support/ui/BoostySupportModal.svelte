@@ -18,9 +18,6 @@
 	const displayTitle = $derived(title.trim() || 'Boosty');
 	const subscribeUrl = $derived(boostyUrl.trim() || DEFAULT_BOOSTY_URL);
 	const donateUrl = $derived(getBoostyDonateUrl(subscribeUrl));
-
-	const sheetBackground =
-		'radial-gradient(ellipse at 50% 30%, #ffc273 0%, transparent 58%), linear-gradient(145deg, #f15f2c, #ff8240 55%, #e9471f)';
 </script>
 
 <BaseModal
@@ -31,7 +28,7 @@
 >
 	<div
 		class="relative max-h-[94dvh] overflow-y-auto overscroll-contain rounded-[32px] px-4 pt-14 pb-5 text-white shadow-2xl"
-		style={`background: ${sheetBackground}`}
+		style="background: var(--gradient-support-boosty-modal)"
 	>
 		<Dialog.Close
 			class="absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-black/15 text-white shadow-md transition hover:bg-black/25"

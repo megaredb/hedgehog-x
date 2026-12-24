@@ -145,14 +145,14 @@
 		{#if scanResult}
 			<div class="space-y-2 rounded-xl border border-border/50 bg-muted/20 p-3.5 text-xs">
 				{#if scanResult.source === 'r2' && scanResult.deleteAllowed === false}
-					<p class="text-amber-600 dark:text-amber-400">
+					<p class="text-warning-600 dark:text-warning-400">
 						Удаление в R2 отключено защитой окружения (<code>R2_ALLOW_DELETE=true</code>).
 					</p>
 				{/if}
 				{#if scanResult.source === 'none'}
 					<p class="text-muted-foreground">Хранилище не настроено.</p>
 				{:else if scanResult.totalCount === 0}
-					<p class="font-medium text-emerald-600 dark:text-emerald-400">
+					<p class="font-medium text-success-600 dark:text-success-400">
 						Осиротевших файлов старше {scanResult.minAgeHours} ч не найдено.
 					</p>
 				{:else}

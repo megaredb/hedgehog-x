@@ -6,10 +6,10 @@
 	let { tone = 'success', text = '' }: { tone?: Tone; text: string } = $props();
 
 	const toneClass: Record<Tone, string> = {
-		success: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400',
+		success: 'border-success-500/30 text-success-600 dark:text-success-400',
 		error: 'border-destructive/30 text-destructive',
-		info: 'border-sky-500/30 text-sky-600 dark:text-sky-400',
-		warning: 'border-amber-500/30 text-amber-600 dark:text-amber-400'
+		info: 'border-info-500/30 text-info-600 dark:text-info-400',
+		warning: 'border-warning-500/30 text-warning-600 dark:text-warning-400'
 	};
 </script>
 

@@ -112,10 +112,11 @@
 >
 	<Specimen
 		file="src/lib/shared/ui/tabs/tab-bar.svelte"
+		provenance="real"
 		note="desktop: rounded-lg px-2 py-1.5 text-[11px]; mobile: min-h-11 и text-white/70 — нужна тёмная подложка"
 	>
 		<div class="ub-state-grid">
-			<StateCell state="default · selected" force={null}>
+			<StateCell state="default · selected" force={null} provenance="real">
 				<Tabs.TabBar
 					items={desktopTabs}
 					value={desktopTab}
@@ -123,19 +124,19 @@
 					variant="desktop"
 				/>
 			</StateCell>
-			<StateCell state="hover">
+			<StateCell state="hover" provenance="forced">
 				<Tabs.TabBar items={desktopTabs} value="chat" onSelect={() => {}} variant="desktop" />
 			</StateCell>
-			<StateCell state="pressed">
+			<StateCell state="pressed" provenance="mock">
 				<Tabs.TabBar items={desktopTabs} value="chat" onSelect={() => {}} variant="desktop" />
 			</StateCell>
-			<StateCell state="focus">
+			<StateCell state="focus" provenance="mock">
 				<Tabs.TabBar items={desktopTabs} value="chat" onSelect={() => {}} variant="desktop" />
 			</StateCell>
-			<StateCell state="unselected" force={null}>
+			<StateCell state="unselected" force={null} provenance="real">
 				<Tabs.TabBar items={desktopTabs} value="none" onSelect={() => {}} variant="desktop" />
 			</StateCell>
-			<StateCell state="selected" force={null}>
+			<StateCell state="selected" force={null} provenance="real">
 				<Tabs.TabBar items={desktopTabs} value="program" onSelect={() => {}} variant="desktop" />
 			</StateCell>
 		</div>
@@ -143,10 +144,11 @@
 
 	<Specimen
 		file="src/lib/shared/ui/tabs/tab-bar.svelte"
+		provenance="real"
 		note="mobile-вариант: активный bg-white/20, неактивный text-white/70; горизонтальный скролл без скроллбара"
 	>
 		<div class="ub-state-grid">
-			<StateCell state="default · selected" force={null}>
+			<StateCell state="default · selected" force={null} provenance="real">
 				<div class="ub-mobile-tab-surface">
 					<Tabs.TabBar
 						items={mobileTabs}
@@ -156,22 +158,22 @@
 					/>
 				</div>
 			</StateCell>
-			<StateCell state="hover">
+			<StateCell state="hover" provenance="forced">
 				<div class="ub-mobile-tab-surface">
 					<Tabs.TabBar items={mobileTabs} value="chat" onSelect={() => {}} variant="mobile" />
 				</div>
 			</StateCell>
-			<StateCell state="pressed">
+			<StateCell state="pressed" provenance="mock">
 				<div class="ub-mobile-tab-surface">
 					<Tabs.TabBar items={mobileTabs} value="chat" onSelect={() => {}} variant="mobile" />
 				</div>
 			</StateCell>
-			<StateCell state="focus">
+			<StateCell state="focus" provenance="mock">
 				<div class="ub-mobile-tab-surface">
 					<Tabs.TabBar items={mobileTabs} value="chat" onSelect={() => {}} variant="mobile" />
 				</div>
 			</StateCell>
-			<StateCell state="unselected" force={null}>
+			<StateCell state="unselected" force={null} provenance="real">
 				<div class="ub-mobile-tab-surface">
 					<Tabs.TabBar items={mobileTabs} value="none" onSelect={() => {}} variant="mobile" />
 				</div>
@@ -181,9 +183,10 @@
 
 	<Specimen
 		file="src/lib/features/volume/ui/BookVolumePage.svelte"
+		provenance="real"
 		note="реальные Tabs: 4 триггера в rounded-xl bg-muted/60 p-1; активный — data-active:bg-background"
 	>
-		<StateCell state="default · interactive" force={null}>
+		<StateCell state="default · interactive" force={null} provenance="real">
 			<div class="w-[620px] max-w-full">
 				<Tabs.Root bind:value={volumeTab}>
 					<Tabs.List
@@ -249,10 +252,11 @@
 
 	<Specimen
 		file="src/lib/features/admin/ui/errors/AdminErrorsPage.svelte"
+		provenance="mock"
 		note="фильтры — нативные button rounded-md (bg-foreground / bg-primary), не rounded-full Button/Badge"
 	>
 		<div class="ub-state-grid">
-			<StateCell state="default" force={null}>
+			<StateCell state="default" force={null} provenance="real">
 				<div
 					class="flex flex-wrap items-center gap-1.5"
 					role="group"
@@ -269,22 +273,22 @@
 					{/each}
 				</div>
 			</StateCell>
-			<StateCell state="selected" force={null}>
+			<StateCell state="selected" force={null} provenance="real">
 				<FilterChip label="Активные" count={12} active={true} />
 			</StateCell>
-			<StateCell state="unselected" force={null}>
+			<StateCell state="unselected" force={null} provenance="real">
 				<FilterChip label="Ошибки" count={3} />
 			</StateCell>
-			<StateCell state="hover">
+			<StateCell state="hover" provenance="forced">
 				<FilterChip label="Активные" count={12} />
 			</StateCell>
-			<StateCell state="pressed">
+			<StateCell state="pressed" provenance="forced">
 				<FilterChip label="Активные" count={12} />
 			</StateCell>
-			<StateCell state="focus">
+			<StateCell state="focus" provenance="forced">
 				<FilterChip label="Активные" count={12} />
 			</StateCell>
-			<StateCell state="disabled">
+			<StateCell state="disabled" provenance="real">
 				<FilterChip label="Архив" count={0} disabled />
 			</StateCell>
 		</div>
@@ -292,10 +296,11 @@
 
 	<Specimen
 		file="src/lib/features/support/ui/SupportBlock.svelte"
+		provenance="real"
 		note="плитки — реальные BoostySupportCard / TelegramWalletCard / CryptoWalletCard внутри button с hover:brightness-105; кошелёк mock (SiteCryptoWallet)"
 	>
 		<div class="ub-state-grid">
-			<StateCell state="default" force={null}>
+			<StateCell state="default" force={null} provenance="real">
 				<div class="w-[260px]">
 					<button
 						type="button"
@@ -310,7 +315,7 @@
 					</button>
 				</div>
 			</StateCell>
-			<StateCell state="hover">
+			<StateCell state="hover" provenance="forced">
 				<div class="w-[260px]">
 					<button
 						type="button"
@@ -321,7 +326,7 @@
 					</button>
 				</div>
 			</StateCell>
-			<StateCell state="focus">
+			<StateCell state="focus" provenance="mock">
 				<div class="w-[260px]">
 					<button
 						type="button"
@@ -337,9 +342,10 @@
 
 	<Specimen
 		file="src/lib/shared/ui/overlay/ConfirmModal.svelte"
+		provenance="real"
 		note="destructive-подтверждение удаления тома: confirm — variant=destructive, cancel — outline; чекбокс R2 из ConfirmDeleteForm"
 	>
-		<StateCell state="open · destructive" force={null}>
+		<StateCell state="open · destructive" force={null} provenance="real">
 			<div class="ub-inline-modal ub-inline-modal--compact ub-feature-modal-frame">
 				<ConfirmModal
 					open={true}
@@ -377,9 +383,10 @@
 
 	<Specimen
 		file="src/lib/features/admin/ui/users/AdminUsersPage.svelte"
+		provenance="real"
 		note="grant-диалог: BaseModal + реальные Input / Textarea / Button / UserAvatar; inline через modal=false + portalProps.disabled"
 	>
-		<StateCell state="open · grant" force={null}>
+		<StateCell state="open · grant" force={null} provenance="real">
 			<div class="ub-inline-modal ub-inline-modal--tall ub-feature-modal-frame">
 				<BaseModal
 					open={true}
@@ -458,7 +465,7 @@
 							</label>
 						{:else}
 							<div
-								class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
+								class="flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
 							>
 								<InfinityIcon class="mt-0.5 h-4 w-4 shrink-0" />
 								{adminStrings.usersGrantLifetimeWarn}
@@ -466,7 +473,7 @@
 						{/if}
 
 						<div
-							class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs"
+							class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-success-500/20 bg-success-500/5 p-3 text-xs"
 						>
 							<div>
 								<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -474,7 +481,7 @@
 								</p>
 								<p class="mt-0.5 font-semibold">до 12.01.2027</p>
 							</div>
-							<span class="text-emerald-600">→</span>
+							<span class="text-success-600">→</span>
 							<div>
 								<p class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
 									{adminStrings.usersWillBecomeLabel}
@@ -517,10 +524,11 @@
 
 	<Specimen
 		file="src/lib/features/support/ui/SupportCardModal.svelte"
+		provenance="real"
 		note="QR-донаты: реальный SupportCardModal с qrValue/copyValue; Telegram — centerLogo=gram, Ethereum — flat/light + network + coins; inline modal=false + portalProps.disabled"
 	>
 		<div class="ub-state-grid">
-			<StateCell state="open · Telegram QR" force={null}>
+			<StateCell state="open · Telegram QR" force={null} provenance="real">
 				<div class="ub-inline-modal ub-feature-modal-frame">
 					<SupportCardModal
 						open={true}
@@ -541,7 +549,7 @@
 					/>
 				</div>
 			</StateCell>
-			<StateCell state="open · Ethereum QR" force={null}>
+			<StateCell state="open · Ethereum QR" force={null} provenance="real">
 				<div class="ub-inline-modal ub-feature-modal-frame">
 					<SupportCardModal
 						open={true}
@@ -570,24 +578,25 @@
 
 	<Specimen
 		file="src/lib/features/admin/ui/users/AdminUsersPage.svelte"
+		provenance="mock"
 		note="loading/error/disabled формы grant: Button + Loader2, role=alert баннер, aria-busy"
 	>
 		<div class="ub-state-row">
-			<StateCell state="default" force={null}>
+			<StateCell state="default" force={null} provenance="real">
 				<Button type="button" size="sm">{adminStrings.usersGrantDaysBtnPrefix}30 дней</Button>
 			</StateCell>
-			<StateCell state="loading">
+			<StateCell state="loading" provenance="mock">
 				<Button type="button" size="sm" disabled aria-busy="true">
 					<Loader2 class="h-4 w-4 animate-spin" />
 					{strings.common.saving}
 				</Button>
 			</StateCell>
-			<StateCell state="disabled">
+			<StateCell state="disabled" provenance="real">
 				<Button type="button" size="sm" disabled
 					>{adminStrings.usersGrantDaysBtnPrefix}0 дней</Button
 				>
 			</StateCell>
-			<StateCell state="error">
+			<StateCell state="error" provenance="mock">
 				<div class="w-[340px] space-y-2">
 					<div
 						role="alert"

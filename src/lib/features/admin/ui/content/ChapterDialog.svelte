@@ -623,7 +623,7 @@
 		<div class="space-y-2.5 rounded-lg border border-border/50 bg-muted/10 p-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-1.5 text-xs font-semibold">
-					<Send class="h-3.5 w-3.5 text-sky-500" />
+					<Send class="h-3.5 w-3.5 text-info-500" />
 					<span>{adminStrings.chapterTelegramAnnouncementTitle}</span>
 				</div>
 				<Button
@@ -655,7 +655,7 @@
 						onclick={copyTelegramAnnouncement}
 					>
 						{#if copiedTelegram}
-							<Check class="h-3.5 w-3.5 text-emerald-500" />
+							<Check class="h-3.5 w-3.5 text-success-500" />
 							{adminStrings.chapterTelegramCopiedBtn}
 						{:else}
 							<Copy class="h-3.5 w-3.5" />
@@ -681,7 +681,7 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div>
 						<p class="flex items-center gap-1.5 text-sm font-semibold">
-							<Archive class="h-4 w-4 text-amber-500" />
+							<Archive class="h-4 w-4 text-warning-500" />
 							{adminStrings.chapterArchiveTitle}
 							<span class="font-mono text-xs text-muted-foreground">({tracks.length})</span>
 						</p>
@@ -740,7 +740,7 @@
 											{#if isCombined}
 												<Badge
 													variant="outline"
-													class="text-[10px] text-amber-600 dark:text-amber-400"
+													class="text-[10px] text-warning-600 dark:text-warning-400"
 												>
 													{adminStrings.chapterArchiveCombinedBadge}
 												</Badge>

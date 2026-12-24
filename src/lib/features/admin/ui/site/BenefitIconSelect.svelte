@@ -11,13 +11,13 @@
 			type: 'bell' as const,
 			label: adminStrings.benefitNotifications,
 			icon: Bell,
-			color: 'text-amber-500'
+			color: 'text-warning-500'
 		},
 		{
 			type: 'message' as const,
 			label: adminStrings.benefitCommunity,
 			icon: MessageCircle,
-			color: 'text-emerald-500'
+			color: 'text-success-500'
 		},
 		{
 			type: 'sparkles' as const,

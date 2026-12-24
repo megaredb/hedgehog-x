@@ -767,7 +767,7 @@
 									class={cn(
 										'relative flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl border px-2 py-2 text-left transition',
 										isCurrent
-											? 'border-amber-400/40 bg-amber-400/10'
+											? 'border-warning-400/40 bg-warning-400/10'
 											: heard
 												? 'border-border/40 bg-background/60'
 												: 'border-dashed border-border/50 bg-muted/15 text-muted-foreground/80',
@@ -799,7 +799,7 @@
 									</span>
 									{#if isCurrent}
 										<span
-											class="shrink-0 rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[8px] font-semibold tracking-wide text-amber-300 uppercase"
+											class="shrink-0 rounded-full bg-warning-400/15 px-1.5 py-0.5 text-[8px] font-semibold tracking-wide text-warning-300 uppercase"
 											>{currentBadge}</span
 										>
 									{:else if !heard}

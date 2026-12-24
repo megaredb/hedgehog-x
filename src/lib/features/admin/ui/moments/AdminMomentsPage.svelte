@@ -138,7 +138,7 @@
 								<CardDescription class="flex flex-wrap items-center gap-2 text-xs">
 									<span>От: <strong>{sub.userName}</strong></span>
 									{#if sub.userTimecodeAccess === 'whitelist'}
-										<Badge class="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+										<Badge class="bg-success-500/15 text-success-600 dark:text-success-400">
 											Белый список
 										</Badge>
 									{:else if sub.userTimecodeAccess === 'blacklist'}

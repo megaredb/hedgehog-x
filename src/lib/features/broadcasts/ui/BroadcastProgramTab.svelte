@@ -74,7 +74,7 @@
 		kind === 'live'
 			? 'border-red-500/30 bg-red-500/10 text-red-400'
 			: kind === 'scheduled'
-				? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+				? 'border-warning-500/30 bg-warning-500/10 text-warning-300'
 				: 'border-violet-400/30 bg-violet-400/10 text-violet-300'
 	);
 </script>
@@ -100,7 +100,7 @@
 								{@const itemProgress = programProgress.byItemId.get(item.id)}
 								<span
 									class="h-1.5 w-1.5 rounded-full {itemProgress?.heard
-										? 'bg-emerald-400'
+										? 'bg-success-400'
 										: 'border border-muted-foreground/40'}"
 								></span>
 							{/each}

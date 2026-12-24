@@ -31,11 +31,11 @@
 		class={invalid
 			? 'border-destructive/70 data-[state=checked]:bg-destructive data-[state=unchecked]:bg-destructive/15'
 			: ok
-				? 'border-emerald-500/60 data-[state=checked]:bg-emerald-600'
+				? 'border-success-500/60 data-[state=checked]:bg-success-600'
 				: ''}
 	/>
 	{#if ok}
-		<Check class="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+		<Check class="size-4 text-success-600 dark:text-success-400" aria-hidden="true" />
 	{/if}
 </span>
 

@@ -537,7 +537,7 @@
 
 			{#if listing.truncated}
 				<p
-					class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300"
+					class="rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-700 dark:text-warning-300"
 				>
 					{adminStrings.driveImportTruncated}
 				</p>
@@ -554,7 +554,7 @@
 								disabled={busy || loading}
 								onclick={() => void openSubfolder(folder)}
 							>
-								<Folder class="h-4 w-4 shrink-0 text-amber-500" />
+								<Folder class="h-4 w-4 shrink-0 text-warning-500" />
 								<span class="min-w-0 flex-1 truncate">{folder.name}</span>
 								{#if /old\s*version/i.test(folder.name)}
 									<Badge variant="outline" class="shrink-0 text-[10px]">
@@ -684,7 +684,7 @@
 										{:else if conflict}
 											<Badge
 												variant="outline"
-												class="text-[10px] text-amber-600 dark:text-amber-400"
+												class="text-[10px] text-warning-600 dark:text-warning-400"
 											>
 												{adminStrings.driveImportActionUpdate}
 											</Badge>

@@ -8,6 +8,12 @@
 	import Entities from './sections/Entities.svelte';
 	import Features from './sections/Features.svelte';
 	import Widgets from './sections/Widgets.svelte';
+	import Chrome from './sections/Chrome.svelte';
+	import ModalGallery from './sections/ModalGallery.svelte';
+	import Inventory from './sections/Inventory.svelte';
+	import PageGallery from './sections/PageGallery.svelte';
+	import Mobile from './sections/Mobile.svelte';
+	import { boardVisibility } from './parts/board-visibility.svelte';
 	import './ui-board.css';
 
 	const levelLinks = [
@@ -15,7 +21,12 @@
 		{ id: 'level-shared-ui', label: 'shared/ui' },
 		{ id: 'level-entities', label: 'entities' },
 		{ id: 'level-features', label: 'features' },
-		{ id: 'level-widgets', label: 'widgets' }
+		{ id: 'level-widgets', label: 'widgets' },
+		{ id: 'level-chrome', label: 'chrome' },
+		{ id: 'level-modals', label: 'modals' },
+		{ id: 'level-inventory', label: 'inventory' },
+		{ id: 'level-pages', label: 'pages' },
+		{ id: 'level-mobile', label: 'mobile' }
 	] as const;
 
 	let viewport = $state<HTMLDivElement | null>(null);
@@ -221,6 +232,24 @@
 			<Switch bind:checked={debugOutlines} aria-label="Debug Outlines" />
 		</label>
 		<span class="ub-tool-sep" aria-hidden="true"></span>
+		<div class="ub-tool-group" role="group" aria-label="Происхождение состояний">
+			<label class="ub-tool-btn" title="Реальное состояние компонента/пропса">
+				<Switch bind:checked={boardVisibility.real} aria-label="Показывать реальные состояния" />
+				<span>Есть</span>
+			</label>
+			<label class="ub-tool-btn" title="CSS-состояние есть, но на доске форсировано общим оверлеем">
+				<Switch
+					bind:checked={boardVisibility.forced}
+					aria-label="Показывать форсированные состояния"
+				/>
+				<span>Форс</span>
+			</label>
+			<label class="ub-tool-btn" title="Состояние или композиция придуманы для доски">
+				<Switch bind:checked={boardVisibility.mock} aria-label="Показывать придуманные состояния" />
+				<span>Придумано</span>
+			</label>
+		</div>
+		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<div class="ub-tool-group" role="group" aria-label="Уровни доски">
 			{#each levelLinks as level (level.id)}
 				<button
@@ -283,6 +312,11 @@
 			<Entities />
 			<Features />
 			<Widgets />
+			<Chrome />
+			<ModalGallery />
+			<Inventory />
+			<PageGallery />
+			<Mobile />
 		</div>
 	</div>
 
@@ -290,6 +324,15 @@
 		ЛКМ по фону или Space + drag — панорамирование · колесо мыши — масштаб к курсору
 	</p>
 	<div class="ub-hud" aria-hidden="true">
+		<span class="ub-hud-legend">
+			<span class="ub-provenance real">real</span>
+			<span>реальное</span>
+			<span class="ub-provenance forced">forced</span>
+			<span>оверлей</span>
+			<span class="ub-provenance mock">mock</span>
+			<span>композиция</span>
+		</span>
+		<span class="ub-hud-sep"></span>
 		<span>translate({Math.round(panX)}, {Math.round(panY)})</span>
 		<span>scale({zoom.toFixed(2)})</span>
 	</div>

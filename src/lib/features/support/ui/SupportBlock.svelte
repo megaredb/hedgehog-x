@@ -181,10 +181,10 @@
 				<button
 					type="button"
 					onclick={openTelegramWallet}
-					class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-sky-500/40 hover:bg-sky-500/5"
+					class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-info-500/40 hover:bg-info-500/5"
 				>
 					<div
-						class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+						class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-500/10 text-info-500"
 					>
 						<TelegramIcon size={18} />
 					</div>
@@ -225,10 +225,10 @@
 					<button
 						type="button"
 						onclick={() => openWallet(wallet)}
-						class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-sky-500/40 hover:bg-muted/40"
+						class="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 text-left transition hover:border-info-500/40 hover:bg-muted/40"
 					>
 						<div
-							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500"
+							class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-500/10 text-info-500"
 						>
 							<Wallet class="h-4 w-4" />
 						</div>
@@ -280,7 +280,7 @@
 			{#if support.telegramWalletEnabled && support.telegramWalletAddress}
 				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
-						<TelegramIcon class="h-5 w-5 text-sky-500" size={20} />
+						<TelegramIcon class="h-5 w-5 text-info-500" size={20} />
 						<h2 class="text-base font-semibold">Telegram</h2>
 					</div>
 					<button
@@ -297,7 +297,7 @@
 			{#if support.wallets.filter((wallet) => wallet.enabled && wallet.address).length > 0}
 				<section class="min-w-0">
 					<div class="mb-3 flex items-center gap-2">
-						<Wallet class="h-5 w-5 text-sky-500" />
+						<Wallet class="h-5 w-5 text-info-500" />
 						<h2 class="text-base font-semibold">{strings.support.cryptoTitle}</h2>
 					</div>
 					<div class="space-y-4">

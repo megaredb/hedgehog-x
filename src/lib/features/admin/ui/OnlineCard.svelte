@@ -64,7 +64,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 			<div class="flex items-center gap-2">
 				<span
-					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-success-500/10 text-success-600 dark:text-success-400"
 				>
 					<Activity class="h-4 w-4" />
 				</span>

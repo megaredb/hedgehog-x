@@ -235,5 +235,7 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
 
 26. UI/UX-доска (только dev): `pnpm dev` → `/dev/ui-board`. Проверить:
     pan (ЛКМ по фону / Space+drag), wheel-zoom к курсору, `+`/`−`/Reset,
-    прыжки tokens → shared/ui → entities → features → widgets, светлую/тёмную
-    тему, Debug Outlines; в production `/dev/ui-board` — 404.
+    прыжки tokens → shared/ui → entities → features → widgets → chrome → modals →
+    inventory → pages → mobile, светлую/тёмную тему, Debug Outlines; свитчи
+    «Есть / Форс / Придумано» (real/forced/mock), 19 живых модалок, 15 desktop и
+    11 mobile iframe-артбордов (390/320 CSS px); в production `/dev/ui-board` — 404.

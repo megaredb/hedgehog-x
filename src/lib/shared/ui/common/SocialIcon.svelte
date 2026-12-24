@@ -21,7 +21,7 @@
 		discord: 'text-[#5865F2]',
 		boosty: 'text-[#F15F2C]',
 		github: 'text-foreground',
-		website: 'text-emerald-500'
+		website: 'text-success-500'
 	};
 </script>
 

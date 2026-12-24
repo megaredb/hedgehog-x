@@ -208,7 +208,7 @@
 			<div class="flex items-center justify-between gap-2">
 				<h3 class="text-xs font-bold">{strings.broadcasts.mutedInChatHeading}</h3>
 				<span
-					class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-300"
+					class="rounded-full bg-warning-500/15 px-2 py-0.5 text-[10px] font-semibold text-warning-600 dark:text-warning-300"
 				>
 					{mutedUsers.length}
 				</span>
@@ -272,7 +272,7 @@
 					<span class="min-w-0 flex-1 truncate text-xs">{participant.name}</span>
 					{#if canModerateChat && isMuted}
 						<span
-							class="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-600 dark:text-amber-300"
+							class="shrink-0 rounded-full bg-warning-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-warning-600 dark:text-warning-300"
 						>
 							{strings.broadcasts.mutedBadge}
 						</span>
@@ -292,7 +292,7 @@
 							type="button"
 							class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition {mutePickerUserId ===
 							participant.id
-								? 'bg-amber-500/15 text-amber-500'
+								? 'bg-warning-500/15 text-warning-500'
 								: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 							onclick={() =>
 								(mutePickerUserId = mutePickerUserId === participant.id ? null : participant.id)}
@@ -308,7 +308,7 @@
 					<div class="mt-1.5 flex flex-wrap items-center gap-1 pl-10 text-[10px]">
 						<button
 							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
+							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
 							onclick={() => {
 								mutePickerUserId = null;
 								onMuteUser?.(participant.id, 5, participant.name);
@@ -318,7 +318,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
+							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
 							onclick={() => {
 								mutePickerUserId = null;
 								onMuteUser?.(participant.id, 15, participant.name);
@@ -328,7 +328,7 @@
 						</button>
 						<button
 							type="button"
-							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-amber-500/20 hover:text-amber-600 dark:hover:text-amber-300"
+							class="rounded-md bg-muted px-2 py-0.5 font-medium transition hover:bg-warning-500/20 hover:text-warning-600 dark:hover:text-warning-300"
 							onclick={() => {
 								mutePickerUserId = null;
 								onMuteUser?.(participant.id, null, participant.name);

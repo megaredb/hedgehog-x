@@ -326,7 +326,7 @@
 
 	{#if !isOnline}
 		<div
-			class="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400"
+			class="mt-4 flex items-center gap-2 rounded-xl border border-warning-500/30 bg-warning-500/10 p-3 text-sm text-warning-600 dark:text-warning-400"
 		>
 			<WifiOff class="size-4 shrink-0" />
 			<span>{strings.profile.offlineNotice}</span>
@@ -366,7 +366,7 @@
 						</div>
 						{#if lastProvider}
 							<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-								<span class="inline-block size-2 rounded-full bg-emerald-500"></span>
+								<span class="inline-block size-2 rounded-full bg-success-500"></span>
 								{strings.profile.lastSignIn(providerLabel(lastProvider))}
 							</p>
 						{/if}
@@ -581,7 +581,7 @@
 			>
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="flex items-center gap-2">
-						<Trophy class="size-5 text-amber-500" />
+						<Trophy class="size-5 text-warning-500" />
 						<h2 class="text-lg font-bold tracking-tight">{strings.profile.donorPrivacyHeading}</h2>
 					</div>
 					<a href={resolve('/donors')} class="text-xs font-medium text-primary hover:underline">
@@ -635,7 +635,7 @@
 					<p
 						class="mt-3 text-xs {privacyStatus.kind === 'error'
 							? 'text-destructive'
-							: 'text-emerald-600 dark:text-emerald-400'}"
+							: 'text-success-600 dark:text-success-400'}"
 						role={privacyStatus.kind === 'error' ? 'alert' : 'status'}
 					>
 						{privacyStatus.text}

@@ -19,7 +19,7 @@
 		? ''
 		: 'border border-dashed border-muted-foreground/40 bg-muted'}"
 	style={heard
-		? `background: conic-gradient(var(--color-amber-400) ${normalized}%, var(--color-muted) 0)`
+		? `background: conic-gradient(var(--color-warning-400) ${normalized}%, var(--color-muted) 0)`
 		: undefined}
 	role="img"
 	aria-label={label ?? (heard ? `Прослушано ${rounded}%` : 'Не звучала')}

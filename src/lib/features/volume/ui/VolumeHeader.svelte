@@ -470,14 +470,14 @@
 					{#if volume?.status === 'completed'}
 						<Badge
 							variant="secondary"
-							class="border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+							class="border-success-500/30 bg-success-500/15 text-xs text-success-700 dark:border-success-500/20 dark:bg-success-500/10 dark:text-success-300"
 						>
 							{strings.volume.statusFinished}
 						</Badge>
 					{:else}
 						<Badge
 							variant="secondary"
-							class="border-amber-500/30 bg-amber-500/15 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+							class="border-warning-500/30 bg-warning-500/15 text-xs text-warning-800 dark:border-warning-500/20 dark:bg-warning-500/10 dark:text-warning-300"
 						>
 							{strings.volume.statusOngoing}
 						</Badge>
@@ -518,7 +518,7 @@
 						<div
 							class="flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs"
 						>
-							<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+							<CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-success-500" />
 							<span class="font-semibold text-foreground">{listenedStats.percent}%</span>
 							<span class="text-muted-foreground">{strings.volume.listenedStatusLabel}</span>
 						</div>
@@ -582,7 +582,7 @@
 						size="sm"
 						class="min-h-11 gap-1.5 shadow-sm sm:min-h-9 {isFullyDownloaded &&
 						availableVersions.length <= 1
-							? 'border-emerald-500/30 text-emerald-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-emerald-400'
+							? 'border-success-500/30 text-success-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-success-400'
 							: ''}"
 						onclick={openDownloadManager}
 					>
@@ -594,7 +594,7 @@
 									: strings.volume.deleteDownloadedVolume}
 							</span>
 						{:else if isFullyDownloaded}
-							<DownloadIcon class="h-4 w-4 text-emerald-600" />
+							<DownloadIcon class="h-4 w-4 text-success-600" />
 							<span>{strings.volume.manageDownloadsBtn}</span>
 						{:else}
 							<DownloadIcon class="h-4 w-4" />

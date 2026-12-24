@@ -122,7 +122,7 @@
 			<CardHeader class="px-3 py-2 sm:px-4 sm:py-3">
 				<CardDescription class="text-xs sm:text-sm">{adminStrings.clientOpenCard}</CardDescription>
 				<CardTitle class="flex items-center gap-2 text-xl sm:text-2xl">
-					<Smartphone class="h-4 w-4 text-amber-500" />
+					<Smartphone class="h-4 w-4 text-warning-500" />
 					{data.counts.clientOpen}
 				</CardTitle>
 			</CardHeader>
@@ -141,7 +141,7 @@
 				<CardDescription class="text-xs sm:text-sm"
 					>{adminStrings.resolvedErrorsCard}</CardDescription
 				>
-				<CardTitle class="text-xl text-emerald-600 sm:text-2xl dark:text-emerald-400">
+				<CardTitle class="text-xl text-success-600 sm:text-2xl dark:text-success-400">
 					{data.counts.resolved}
 				</CardTitle>
 			</CardHeader>
@@ -235,7 +235,7 @@
 									{#if entry.resolvedAt}
 										<Badge
 											variant="secondary"
-											class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+											class="bg-success-500/15 text-success-700 dark:text-success-300"
 										>
 											{adminStrings.resolvedBadge}
 										</Badge>
@@ -270,7 +270,7 @@
 									<form method="POST" action="?/resolve" use:enhance>
 										<input type="hidden" name="id" value={entry.id} />
 										<Button type="submit" size="sm" variant="outline" class="gap-1">
-											<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
+											<CheckCircle2 class="h-3.5 w-3.5 text-success-600" />
 											{adminStrings.resolveBtn}
 										</Button>
 									</form>

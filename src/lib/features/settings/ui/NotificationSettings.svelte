@@ -309,7 +309,7 @@
 				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
 					<div class="flex min-w-0 items-start gap-3">
 						<div
-							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-500"
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-500/15 text-info-500"
 						>
 							<TelegramIcon size={20} />
 						</div>
@@ -485,7 +485,7 @@
 				<div class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6">
 					<div class="flex min-w-0 items-start gap-3">
 						<div
-							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500"
+							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-500/15 text-warning-500"
 						>
 							<Wallet class="h-4 w-4" />
 						</div>

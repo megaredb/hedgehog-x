@@ -78,10 +78,10 @@
 
 	function markerClass(kind: 'bookmark' | 'illustration' | 'moment'): string {
 		return kind === 'moment'
-			? 'bg-emerald-500'
+			? 'bg-success-500'
 			: kind === 'illustration'
 				? 'bg-violet-500'
-				: 'bg-amber-500';
+				: 'bg-warning-500';
 	}
 </script>
 

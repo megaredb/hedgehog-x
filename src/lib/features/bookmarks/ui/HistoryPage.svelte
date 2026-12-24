@@ -273,7 +273,7 @@
 								{#snippet badges()}
 									{#if isFinished}
 										<span
-											class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-500"
+											class="inline-flex items-center gap-1 rounded-md bg-success-500/10 px-2 py-0.5 text-xs font-semibold text-success-500"
 										>
 											<CheckCircle2 class="h-3 w-3" />
 											<span>{strings.history.completed}</span>

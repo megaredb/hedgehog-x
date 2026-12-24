@@ -418,8 +418,8 @@
 		{:else if form?.success}
 			<div
 				class={form.warning
-					? 'rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100'
-					: 'rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300'}
+					? 'rounded-lg border border-warning-500/30 bg-warning-500/10 p-3 text-sm text-warning-900 dark:text-warning-100'
+					: 'rounded-lg border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-700 dark:text-success-300'}
 				role="status"
 			>
 				{form.message ?? strings.subscription.doneFallback}
@@ -430,7 +430,7 @@
 			<div class="space-y-2">
 				{#each data.priceNotices as notice (notice.id)}
 					<div
-						class="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:text-amber-100"
+						class="flex flex-col gap-3 rounded-xl border border-warning-500/30 bg-warning-500/10 p-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between dark:text-warning-100"
 					>
 						<div class="flex gap-2">
 							<Bell class="mt-0.5 h-4 w-4 shrink-0" />
@@ -451,7 +451,7 @@
 								type="submit"
 								variant="ghost"
 								size="sm"
-								class="shrink-0 text-amber-900 hover:bg-amber-500/10 dark:text-amber-100"
+								class="shrink-0 text-warning-900 hover:bg-warning-500/10 dark:text-warning-100"
 								>{strings.common.close}</Button
 							>
 						</form>
@@ -478,7 +478,7 @@
 						>
 							<span
 								class="h-1.5 w-1.5 rounded-full {data.summary.active
-									? 'bg-emerald-500'
+									? 'bg-success-500'
 									: 'bg-muted-foreground'}"
 							></span>
 							{strings.subscription.statusLabel}
@@ -488,8 +488,8 @@
 								{#if data.summary.blocked || data.summary.revoked}<Lock
 										class="h-4 w-4 text-muted-foreground"
 									/>
-								{:else if data.summary.isLifetime}<InfinityIcon class="h-4 w-4 text-amber-500" />
-								{:else if data.summary.active}<CheckCircle2 class="h-4 w-4 text-emerald-500" />
+								{:else if data.summary.isLifetime}<InfinityIcon class="h-4 w-4 text-warning-500" />
+								{:else if data.summary.active}<CheckCircle2 class="h-4 w-4 text-success-500" />
 								{:else}<Lock class="h-4 w-4 text-muted-foreground" />{/if}
 								{#if data.summary.daysLeft != null}
 									<span>{data.summary.daysLeft} {pluralDays(data.summary.daysLeft)}</span>
@@ -499,13 +499,13 @@
 						<h2 class="type-section-title mt-2 flex flex-wrap items-center gap-2">
 							{statusTitle}
 							{#if data.summary.isLifetime && !data.summary.blocked && !data.summary.revoked}<InfinityIcon
-									class="h-6 w-6 text-amber-500"
+									class="h-6 w-6 text-warning-500"
 								/>{/if}
 						</h2>
 						<p class="mt-1 max-w-xl text-sm text-muted-foreground">{statusText}</p>
 						{#if !data.summary.active && data.balanceRub > 0 && data.balanceRub < data.price}
 							<div
-								class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
+								class="mt-3 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-xs text-warning-900 dark:text-warning-100"
 							>
 								{strings.subscription.needForNextDayPrefix} <strong>{data.price} ₽</strong>{strings
 									.subscription.needForNextDayMissing}
@@ -561,8 +561,8 @@
 							{#if data.summary.blocked || data.summary.revoked}<Lock
 									class="h-8 w-8 text-muted-foreground"
 								/>
-							{:else if data.summary.isLifetime}<InfinityIcon class="h-8 w-8 text-amber-500" />
-							{:else if data.summary.active}<CheckCircle2 class="h-8 w-8 text-emerald-500" />
+							{:else if data.summary.isLifetime}<InfinityIcon class="h-8 w-8 text-warning-500" />
+							{:else if data.summary.active}<CheckCircle2 class="h-8 w-8 text-success-500" />
 							{:else}<Lock class="h-8 w-8 text-muted-foreground" />{/if}
 						</div>
 						{#if data.summary.daysLeft != null}<span class="text-xs font-semibold"
@@ -879,14 +879,14 @@
 				<Card class="border-border/60">
 					<CardHeader class="pb-3"
 						><CardTitle class="flex items-center gap-2 text-sm"
-							><ShieldCheck class="h-4 w-4 text-emerald-500" />{strings.subscription
+							><ShieldCheck class="h-4 w-4 text-success-500" />{strings.subscription
 								.yourAccountsTitle}</CardTitle
 						></CardHeader
 					>
 					<CardContent class="space-y-2 text-xs">
 						<div class="flex items-center justify-between gap-2">
 							<span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />Telegram</span
+								><TelegramIcon class="h-3.5 w-3.5 text-info-500" decorative />Telegram</span
 							>
 							<span class="text-muted-foreground"
 								>{data.telegram
@@ -922,7 +922,7 @@
 							target="_blank"
 							rel="noreferrer"
 							><span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />HEDGEHOG.INC</span
+								><TelegramIcon class="h-3.5 w-3.5 text-info-500" decorative />HEDGEHOG.INC</span
 							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
 						<a
@@ -931,7 +931,7 @@
 							target="_blank"
 							rel="noreferrer"
 							><span class="flex items-center gap-1.5"
-								><TelegramIcon class="h-3.5 w-3.5 text-sky-500" decorative />Mushoku Tensei</span
+								><TelegramIcon class="h-3.5 w-3.5 text-info-500" decorative />Mushoku Tensei</span
 							><ArrowUpRight class="h-3 w-3 text-muted-foreground" /></a
 						>
 						<!-- eslint-disable svelte/no-navigation-without-resolve -->

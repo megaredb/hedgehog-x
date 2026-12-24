@@ -156,7 +156,7 @@
 	{#if data.isAuthenticated}
 		{#if notice}
 			<p
-				class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+				class="rounded-xl border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-700 dark:text-success-300"
 				role="status"
 			>
 				{notice}
@@ -171,7 +171,7 @@
 			</p>
 		{:else if page.form?.success}
 			<p
-				class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+				class="rounded-xl border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-700 dark:text-success-300"
 				role="status"
 			>
 				{page.form.message ?? strings.subscription.doneFallback}
@@ -181,7 +181,7 @@
 
 	{#if showSubscriptionPrompt}
 		<div
-			class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-950 dark:text-amber-100"
+			class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-4 text-sm text-warning-950 dark:text-warning-100"
 			role="status"
 		>
 			<div class="flex flex-wrap items-start justify-between gap-3">

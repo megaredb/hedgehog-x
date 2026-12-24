@@ -86,7 +86,7 @@
 					{#if clip}
 						<span
 							class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium {clip.isPublic
-								? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+								? 'bg-success-500/15 text-success-600 dark:text-success-400'
 								: 'bg-muted text-muted-foreground'}"
 						>
 							{clip.isPublic

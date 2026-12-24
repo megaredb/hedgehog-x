@@ -382,13 +382,13 @@
 					>
 				{:else if message.role === 'author'}
 					<span
-						class="shrink-0 rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 dark:text-sky-300"
+						class="shrink-0 rounded-full border border-info-500/20 bg-info-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-info-700 dark:text-info-300"
 						>{strings.broadcasts.authorBadge}</span
 					>
 				{/if}
 				{#if canModerateChat && isAuthorMuted}
 					<span
-						class="shrink-0 rounded-full border border-amber-500/25 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700 dark:text-amber-300"
+						class="shrink-0 rounded-full border border-warning-500/25 bg-warning-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-warning-700 dark:text-warning-300"
 						>{strings.broadcasts.mutedBadge}</span
 					>
 				{/if}
@@ -407,9 +407,9 @@
 					? 'w-fit max-w-full min-w-0'
 					: `chat-message-bubble w-fit max-w-full min-w-0 rounded-2xl rounded-tl-sm border px-2.5 py-1.5 transition-colors duration-500 ${
 							lifetime
-								? 'border-amber-400/25 bg-amber-500/10'
+								? 'border-warning-400/25 bg-warning-500/10'
 								: subscribed
-									? 'border-emerald-400/20 bg-emerald-500/8'
+									? 'border-success-400/20 bg-success-500/8'
 									: 'border-border/50 bg-muted/50'
 						}`}
 				style={highlightedMessageId === message.id
@@ -439,7 +439,7 @@
 						class="text-xs leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap"
 					>
 						{#each bodySegments as segment, index (index)}{#if segment.mention}<span
-									class="font-semibold text-sky-400">{segment.text}</span
+									class="font-semibold text-info-400">{segment.text}</span
 								>{:else}{segment.text}{/if}{/each}
 					</p>
 				{/if}
@@ -734,7 +734,7 @@
 				<button
 					type="button"
 					role="menuitem"
-					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-emerald-700 transition hover:bg-muted dark:text-emerald-300"
+					class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-success-700 transition hover:bg-muted dark:text-success-300"
 					onclick={() => {
 						actionsOpen = false;
 						onUnmuteUser(targetId);

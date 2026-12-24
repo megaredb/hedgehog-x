@@ -284,13 +284,13 @@
 		{#each markers as marker (marker.id)}
 			{@const markerClass =
 				marker.kind === 'moment'
-					? 'bg-emerald-500'
+					? 'bg-success-500'
 					: marker.kind === 'illustration'
 						? 'bg-violet-500'
-						: 'bg-amber-500'}
+						: 'bg-warning-500'}
 			{#if marker.endPercent && marker.endPercent > marker.percent}
 				<span
-					class="pointer-events-none absolute inset-y-0 bg-amber-400/50"
+					class="pointer-events-none absolute inset-y-0 bg-warning-400/50"
 					style="left: {seekLeftStyle(marker.percent)}; width: {pct(
 						marker.endPercent - marker.percent
 					)}"
@@ -337,7 +337,7 @@
 			data-slot={isDragging ? 'seek-drag-tooltip' : 'seek-hover-tooltip'}
 			class={cn(
 				'pointer-events-none fixed z-[120] m-0 w-max max-w-[calc(100vw-1rem)] rounded-md border bg-popover px-2.5 py-1 text-left text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
-				hoveredMarker ? 'border-amber-500/40' : 'border-border/60'
+				hoveredMarker ? 'border-warning-500/40' : 'border-border/60'
 			)}
 			style="left: {hoverTooltipLeft}px; top: {hoverAnchorTop -
 				4}px; right: auto; bottom: auto; margin: 0; transform: translateY(-100%);"

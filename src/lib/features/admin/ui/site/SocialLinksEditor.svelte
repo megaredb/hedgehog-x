@@ -47,7 +47,7 @@
 				class="flex h-8 w-8 items-center justify-center rounded-lg border transition {active
 					? 'border-primary/40 bg-primary/10'
 					: selected
-						? 'border-amber-500/40 bg-amber-500/10'
+						? 'border-warning-500/40 bg-warning-500/10'
 						: 'border-border/60 bg-background hover:bg-muted'}"
 				title={selected
 					? link?.url.trim()

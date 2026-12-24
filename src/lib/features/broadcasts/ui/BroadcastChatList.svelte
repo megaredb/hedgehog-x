@@ -213,7 +213,7 @@
 	/>
 	{#if chatNotice}
 		<div
-			class="shrink-0 border-b border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+			class="shrink-0 border-b border-warning-500/25 bg-warning-500/10 px-3 py-1.5 text-[11px] text-warning-700 dark:text-warning-300"
 			role="status"
 		>
 			{chatNotice}

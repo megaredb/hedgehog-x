@@ -440,7 +440,7 @@
 	</div>
 
 	{#if errorMessage}<p class="text-sm text-destructive" role="alert">{errorMessage}</p>{/if}
-	{#if okMessage}<p class="text-sm text-emerald-600" role="status">{okMessage}</p>{/if}
+	{#if okMessage}<p class="text-sm text-success-600" role="status">{okMessage}</p>{/if}
 
 	{#if deleteTarget}
 		<div

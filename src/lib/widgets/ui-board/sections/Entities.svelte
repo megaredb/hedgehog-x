@@ -1,5 +1,6 @@
 <script lang="ts">
 	import BoardSection from '../parts/BoardSection.svelte';
+	import type { BoardProvenance } from '../parts/board-visibility.svelte';
 	import Specimen from '../parts/Specimen.svelte';
 	import StateCell from '../parts/StateCell.svelte';
 	import ChannelCell from './entity-parts/ChannelCell.svelte';
@@ -83,7 +84,7 @@
 			domain: 'Broadcast',
 			desc: 'живой BroadcastCard: эфир, программа, программа эфира',
 			file: 'src/lib/features/broadcasts/ui/BroadcastCard.svelte',
-			note: 'tone-палитра red / amber / border — не статусные Badge'
+			note: 'tone-палитра red / warning / border — не статусные Badge'
 		},
 		{
 			index: '06',
@@ -101,7 +102,7 @@
 			domain: 'ListeningSession',
 			desc: 'глава, книга/том, прогресс и время сессии',
 			file: 'src/lib/features/bookmarks/ui/HistoryPage.svelte',
-			note: 'completed — emerald; прогресс — primary'
+			note: 'completed — success; прогресс — primary'
 		},
 		{
 			index: '08',
@@ -131,6 +132,22 @@
 			note: 'статус «На проверке» — Badge secondary'
 		}
 	];
+
+	// Канал и пользователь — живые production-компоненты (BroadcastCard / PersonCard):
+	// default — реальный рендер, hover — реальное CSS-состояние через data-force.
+	// Остальные сущности — board-локальные карточки-композиции (EntityCard): любой их
+	// «state» придуман для доски, поэтому mock, а не real/forced.
+	function stateProvenance(entityKey: EntityKey, state: string): BoardProvenance {
+		if (entityKey === 'channel' || entityKey === 'user') {
+			if (state === 'default') return 'real';
+			if (state === 'hover') return 'forced';
+		}
+		return 'mock';
+	}
+
+	function specimenProvenance(entityKey: EntityKey): BoardProvenance {
+		return entityKey === 'channel' || entityKey === 'user' ? 'real' : 'mock';
+	}
 </script>
 
 <BoardSection
@@ -142,14 +159,16 @@
 	<div class="ub-entities-legend">
 		<p class="ub-small">
 			Порядок состояний: default → hover → pressed → selected → loading → warning → error →
-			disabled. Hover/pressed/selected форсируются StateCell через <code>.ub-force-surface</code>;
-			warning/error — баннер поверх карточки, loading — Skeleton, disabled — aria-disabled + inert +
-			opacity.
+			disabled. Живые production-компоненты — только «Канал» (BroadcastCard) и «Пользователь»
+			(PersonCard): у них real — default, forced — hover. Остальные карточки — board-локальные
+			композиции EntityCard из настоящих Card/Button/Badge/…: их loading — Skeleton, warning/error —
+			баннер поверх, disabled — aria-disabled + inert + opacity, а hover/pressed/selected — общий
+			<code>data-force</code> оверлей; всё это mock, потому что композиция придумана для доски.
 		</p>
 	</div>
 
 	{#each entities as entity (entity.key)}
-		<Specimen file={entity.file} note={entity.note}>
+		<Specimen file={entity.file} note={entity.note} provenance={specimenProvenance(entity.key)}>
 			<div class="ub-entity-heading">
 				<span class="ub-entity-index">{entity.index}</span>
 				<h3 class="ub-entity-name">{entity.name}</h3>
@@ -158,7 +177,7 @@
 			</div>
 			<div class="ub-state-grid">
 				{#each states as state (state)}
-					<StateCell {state}>
+					<StateCell {state} provenance={stateProvenance(entity.key, state)}>
 						{#if entity.key === 'channel'}
 							<ChannelCell {state} />
 						{:else if entity.key === 'user'}

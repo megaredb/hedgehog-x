@@ -149,7 +149,7 @@
 								<form method="POST" action="?/resolveUnavailable" use:enhance>
 									<input type="hidden" name="id" value={entry.id} />
 									<Button type="submit" size="sm" variant="outline" class="gap-1">
-										<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
+										<CheckCircle2 class="h-3.5 w-3.5 text-success-600" />
 										{adminStrings.resolveBtn}
 									</Button>
 								</form>

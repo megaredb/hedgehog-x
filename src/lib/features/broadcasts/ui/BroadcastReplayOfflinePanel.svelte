@@ -59,7 +59,7 @@
 			</div>
 			{#if download?.stale}
 				<span
-					class="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+					class="shrink-0 rounded-full bg-warning-500/15 px-2 py-0.5 text-[10px] font-semibold text-warning-700 dark:text-warning-300"
 				>
 					{strings.broadcasts.replayOfflineStaleBadge}
 				</span>
@@ -131,12 +131,12 @@
 		{:else if status === 'downloaded' && snapshot}
 			{#if download?.stale}
 				<p
-					class="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[10px] leading-snug text-amber-700 dark:text-amber-300"
+					class="mt-2 rounded-lg bg-warning-500/10 px-2 py-1.5 text-[10px] leading-snug text-warning-700 dark:text-warning-300"
 				>
 					{strings.broadcasts.replayOfflineStale}
 				</p>
 			{/if}
-			<p class="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-green-600">
+			<p class="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-success-600">
 				<CheckCircle2 class="h-3.5 w-3.5" />
 				{strings.broadcasts.replayOfflineReady(sizeLabel)}
 			</p>

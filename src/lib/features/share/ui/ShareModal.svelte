@@ -408,8 +408,8 @@
 					onclick={handleCopyLink}
 				>
 					{#if copiedLink}
-						<Check class="h-3.5 w-3.5 text-emerald-500" />
-						<span class="text-emerald-500">{strings.share.copied}</span>
+						<Check class="h-3.5 w-3.5 text-success-500" />
+						<span class="text-success-500">{strings.share.copied}</span>
 					{:else}
 						<Copy class="h-3.5 w-3.5" />
 						<span>{strings.share.copy}</span>
@@ -433,8 +433,8 @@
 					onclick={handleCopyText}
 				>
 					{#if copiedText}
-						<Check class="h-3 w-3 text-emerald-500" />
-						<span class="font-semibold text-emerald-500">{strings.share.textCopied}</span>
+						<Check class="h-3 w-3 text-success-500" />
+						<span class="font-semibold text-success-500">{strings.share.textCopied}</span>
 					{:else}
 						<Copy class="h-3 w-3" />
 						<span>{strings.share.copyText}</span>
@@ -468,7 +468,7 @@
 					onclick={handleNativeShare}
 				>
 					{#if copiedLink}
-						<Check class="h-3.5 w-3.5 text-emerald-300" />
+						<Check class="h-3.5 w-3.5 text-success-300" />
 						<span>{strings.share.copied}</span>
 					{:else}
 						<ShareIcon class="h-3.5 w-3.5" />

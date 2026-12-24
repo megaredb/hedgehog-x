@@ -250,9 +250,9 @@
 	function statusClass(kind: string): string {
 		if (kind === 'live') return 'border-red-500/30 bg-red-500/10 text-red-600';
 		if (kind === 'published')
-			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-		if (kind === 'ended') return 'border-amber-500/30 bg-amber-500/10 text-amber-600';
-		return 'border-sky-500/30 bg-sky-500/10 text-sky-600';
+			return 'border-success-500/30 bg-success-500/10 text-success-700 dark:text-success-300';
+		if (kind === 'ended') return 'border-warning-500/30 bg-warning-500/10 text-warning-600';
+		return 'border-info-500/30 bg-info-500/10 text-info-600';
 	}
 
 	function formatDate(value: Date | string | null): string {
@@ -309,7 +309,8 @@
 		</Card>
 		<Card>
 			<CardContent class="flex items-center gap-3 p-4">
-				<span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500"
+				<span
+					class="flex h-9 w-9 items-center justify-center rounded-xl bg-info-500/10 text-info-500"
 					><CalendarClock class="h-4 w-4" /></span
 				>
 				<div>
@@ -323,7 +324,7 @@
 		<Card>
 			<CardContent class="flex items-center gap-3 p-4">
 				<span
-					class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500"
+					class="flex h-9 w-9 items-center justify-center rounded-xl bg-success-500/10 text-success-500"
 					><CheckCircle2 class="h-4 w-4" /></span
 				>
 				<div>
@@ -728,7 +729,7 @@
 								<div class="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
 									<span>{adminStrings.broadcastsPeopleNowPrefix}</span
 									>{#each row.people as person (person.id)}<span
-											class="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-600"
+											class="rounded-full bg-success-500/10 px-2 py-0.5 font-medium text-success-600"
 											>{person.name}</span
 										>{/each}
 								</div>

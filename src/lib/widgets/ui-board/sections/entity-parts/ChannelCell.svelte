@@ -93,7 +93,7 @@
 		{#if warning || failed}
 			<div
 				class="flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-snug font-medium {warning
-					? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+					? 'border-warning-500/40 bg-warning-500/10 text-warning-700 dark:text-warning-300'
 					: 'border-destructive/40 bg-destructive/10 text-destructive'}"
 				role={failed ? 'alert' : 'status'}
 			>

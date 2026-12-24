@@ -51,12 +51,12 @@
 
 	function proposalStatusClass(status: string): string {
 		if (status === 'approved') {
-			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+			return 'border-success-500/30 bg-success-500/10 text-success-600 dark:text-success-400';
 		}
 		if (status === 'rejected') {
 			return 'border-destructive/30 bg-destructive/10 text-destructive';
 		}
-		return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400';
+		return 'border-warning-500/30 bg-warning-500/10 text-warning-600 dark:text-warning-400';
 	}
 
 	function actionLabel(action: string): string {
@@ -287,7 +287,7 @@
 
 		{#if invalidDateRange}
 			<p
-				class="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+				class="mt-3 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-xs text-warning-700 dark:text-warning-300"
 				role="alert"
 			>
 				{strings.profileMoments.invalidRange}

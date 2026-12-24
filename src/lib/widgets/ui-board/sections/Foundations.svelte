@@ -38,6 +38,16 @@
 		'--ring'
 	];
 	const chartTokens = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'];
+	const semanticTokens = ['--color-success-500', '--color-warning-500', '--color-info-500'];
+	const gradientTokens = [
+		'--gradient-support-boosty',
+		'--gradient-support-boosty-modal',
+		'--gradient-support-gram',
+		'--gradient-cover-live',
+		'--gradient-cover-scheduled',
+		'--gradient-cover-replay',
+		'--gradient-cover-paused'
+	];
 	const sidebarTokens = [
 		'--sidebar',
 		'--sidebar-foreground',
@@ -121,7 +131,8 @@
 >
 	<Specimen
 		file="src/routes/layout.css — :root / .dark → @theme inline"
-		note="31 цветовой токен; свотчи читают var(--token) и реактивны к .dark; --radius и длительности — ниже"
+		note="surface/action/chart/sidebar + semantic-алиасы; свотчи читают var(--token) и реактивны к .dark; --radius и длительности — ниже"
+		provenance="real"
 	>
 		<div class="token-groups">
 			<div class="token-group">
@@ -158,29 +169,38 @@
 					</div>
 				</div>
 			</div>
+			<div class="token-group">
+				<p class="group-title">semantic · success / warning / info (50–950)</p>
+				<div class="ub-row token-row">
+					{#each semanticTokens as token (token)}
+						<TokenSwatch {token} />
+					{/each}
+				</div>
+			</div>
 		</div>
 	</Specimen>
 
 	<Specimen
-		file="layout.css + Tailwind palette — семантика статусов · фокус · нажатие"
-		note="нет CSS-токенов success/warning/info — emerald/amber/sky; error = --destructive; focus = --ring; --pressed-overlay отсутствует"
+		file="layout.css — семантика статусов · фокус · нажатие"
+		note="--color-success-* = emerald, --color-warning-* = amber, --color-info-* = sky (алиасы 1:1); error = --destructive; focus = --focus-ring-width/offset/color; pressed = --pressed-overlay/--pressed-scale. Аудит: ring-3 (Button/Input/Select) vs ring-2 + offset-2 (Switch) vs ring-[3px]/50 (Badge) всё ещё расходятся"
+		provenance="real"
 	>
 		<div class="semantic-row">
 			<div class="semantic-item">
 				<span
-					class="semantic-chip border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+					class="semantic-chip border-success-500/30 bg-success-500/10 text-success-600 dark:text-success-400"
 				>
 					<CircleCheck class="size-3.5" aria-hidden="true" /> success
 				</span>
-				<code>emerald-500 · нет CSS-токена</code>
+				<code>--color-success-500 · алиас emerald</code>
 			</div>
 			<div class="semantic-item">
 				<span
-					class="semantic-chip border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+					class="semantic-chip border-warning-500/30 bg-warning-500/10 text-warning-600 dark:text-warning-400"
 				>
 					<TriangleAlert class="size-3.5" aria-hidden="true" /> warning
 				</span>
-				<code>amber-500 · нет CSS-токена</code>
+				<code>--color-warning-500 · алиас amber</code>
 			</div>
 			<div class="semantic-item">
 				<span class="semantic-chip border-destructive/30 bg-destructive/10 text-destructive">
@@ -189,44 +209,89 @@
 				<code>--destructive · есть токен</code>
 			</div>
 			<div class="semantic-item">
-				<span class="semantic-chip border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+				<span
+					class="semantic-chip border-info-500/30 bg-info-500/10 text-info-600 dark:text-info-400"
+				>
 					<Info class="size-3.5" aria-hidden="true" /> info
 				</span>
-				<code>sky-500 · нет CSS-токена</code>
-			</div>
-			<div class="semantic-item">
-				<span class="semantic-chip ring-2 ring-ring ring-offset-2 ring-offset-background">
-					focus-ring
-				</span>
-				<code>--ring · ring-3 / ring-2+offset-2 / ring-[3px]/50</code>
+				<code>--color-info-500 · алиас sky</code>
 			</div>
 			<div class="semantic-item">
 				<span
 					class="semantic-chip border-border bg-muted text-foreground"
-					style="transform: translateY(1px) scale(0.97); filter: brightness(0.9);"
+					style="outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset);"
+				>
+					focus-ring
+				</span>
+				<code>--focus-ring-width 3px · offset 2px · color var(--ring)</code>
+			</div>
+			<div class="semantic-item">
+				<span
+					class="semantic-chip border-border bg-muted text-foreground"
+					style="background-image: linear-gradient(var(--pressed-overlay), var(--pressed-overlay)); transform: scale(var(--pressed-scale));"
 				>
 					pressed-overlay
 				</span>
-				<code>нет токена → active:translate-y-px + brightness</code>
+				<code>--pressed-overlay · --pressed-scale 0.98</code>
 			</div>
 		</div>
 		<div class="ub-state-grid">
-			<StateCell state="focus">
+			<StateCell state="focus" provenance="forced">
 				<Button variant="outline" size="sm">Кнопка в фокусе</Button>
 			</StateCell>
-			<StateCell state="pressed">
+			<StateCell state="pressed" provenance="forced">
 				<Button variant="outline" size="sm">Кнопка нажата</Button>
 			</StateCell>
 		</div>
 		<p class="ub-small">
 			--ring одинаков в обеих темах (oklch 0.556 0 0): на светлой ~1.47:1, на тёмной ~1.88:1 —
 			axe-находка отчёта. Button/Input/Select ×3 ring, Switch ×2 + offset-2, Badge ring-[3px]/50.
+			Button всё ещё использует active:translate-y-px — своя механика нажатия помимо
+			--pressed-overlay.
 		</p>
 	</Specimen>
 
 	<Specimen
+		file="layout.css — interaction + shared gradient tokens"
+		note="7 общих --gradient-* токенов (support boosty / boosty-modal / gram + cover live/scheduled/replay/paused) и interaction-токены focus-ring / pressed; часть компонентов ещё рисует градиенты старыми утилитами и arbitrary-значениями (ShowcaseBackground fallback, SupportBlock defaults)"
+		provenance="real"
+	>
+		<div class="token-groups">
+			<div class="token-group">
+				<p class="group-title">interaction · focus-ring / pressed</p>
+				<div class="ub-row token-row">
+					<div class="interaction-cell">
+						<span class="interaction-focus">Aa</span>
+						<code>--focus-ring-width · --focus-ring-offset · --focus-ring-color</code>
+					</div>
+					<div class="interaction-cell">
+						<span class="interaction-pressed">Aa</span>
+						<code>--pressed-overlay · --pressed-scale</code>
+					</div>
+				</div>
+			</div>
+			<div class="token-group">
+				<p class="group-title">gradient · support / cover</p>
+				<div class="grad-token-row">
+					{#each gradientTokens as token (token)}
+						<div class="grad-token">
+							<div
+								class="grad-token-swatch"
+								style={`background: var(${token});`}
+								aria-hidden="true"
+							></div>
+							<code>{token}</code>
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
+	</Specimen>
+
+	<Specimen
 		file="features/** + widgets — градиенты (реальные классы источников)"
-		note="--gradient-* токенов нет: 10 градиентов заданы Tailwind-утилитами и arbitrary-значениями в 6 файлах"
+		note="10 мест по разметке production всё ещё задают градиент Tailwind-утилитами/arbitrary-значениями; общие --gradient-* токены добавлены выше, но не все места на них переведены"
+		provenance="real"
 	>
 		<div class="grad-row">
 			<div class="grad-card">
@@ -236,8 +301,8 @@
 				<code>BroadcastCover.svelte · live</code>
 			</div>
 			<div class="grad-card">
-				<div class="grad-swatch bg-linear-to-br from-amber-500/20 to-background">
-					<CalendarDays class="size-8 text-amber-500/60" aria-hidden="true" />
+				<div class="grad-swatch bg-linear-to-br from-warning-500/20 to-background">
+					<CalendarDays class="size-8 text-warning-500/60" aria-hidden="true" />
 				</div>
 				<code>BroadcastCover.svelte · scheduled</code>
 			</div>
@@ -280,9 +345,9 @@
 			</div>
 			<div class="grad-card">
 				<div
-					class="grad-swatch border-emerald-500/20 bg-linear-to-br from-emerald-500/5 via-background to-amber-500/5"
+					class="grad-swatch border-success-500/20 bg-linear-to-br from-success-500/5 via-background to-warning-500/5"
 				>
-					<Gift class="size-7 text-emerald-500" aria-hidden="true" />
+					<Gift class="size-7 text-success-500" aria-hidden="true" />
 				</div>
 				<code>AdminUsersPage.svelte:605 · Card</code>
 			</div>
@@ -311,6 +376,7 @@
 	<Specimen
 		file="src/routes/layout.css — .type-* · Inter Variable · утилиты"
 		note="4 .type-* класса только для заголовков; body/caption/mono — утилитами; 9–11px всё ещё в бейджах/админке"
+		provenance="real"
 	>
 		<div class="type-list">
 			<div class="type-row">
@@ -351,7 +417,8 @@
 
 	<Specimen
 		file="shared/ui/common/UserAvatar.svelte — размеры · premium · fallback"
-		note="24–96px; size clamp 16..160; premium = рамка amber-400 + бейдж ∞; fallback = первая буква (пусто → ?)"
+		note="24–96px; size clamp 16..160; premium = рамка warning-400 + бейдж ∞; fallback = первая буква (пусто → ?)"
+		provenance="real"
 	>
 		<div class="avatar-stack">
 			<div class="avatar-line">
@@ -399,6 +466,7 @@
 	<Specimen
 		file="features/**/ui + shared — пропорции обложек (aspect-*)"
 		note="8 разных ratio в 8 файлах; общего CoverFrame/токена пропорций нет; 16/9 — и aspect-video, и aspect-[16/9]"
+		provenance="real"
 	>
 		<div class="ratio-row">
 			{#each coverRatios as ratio (ratio.label)}
@@ -418,6 +486,7 @@
 	<Specimen
 		file="src/routes/layout.css — --radius · --duration-fast/base · --ease-out"
 		note="radius-ы разные: Button md · Badge 4xl · статусы full/md · карточки xl/2xl/3xl; единой шкалы применения нет"
+		provenance="real"
 	>
 		<div class="radius-row">
 			{#each radii as radius (radius.cls)}
@@ -497,6 +566,59 @@
 		padding: 5px 10px;
 		font: 600 11px/1.2 var(--ub-mono);
 		white-space: nowrap;
+	}
+	.interaction-cell {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		max-width: 280px;
+	}
+	.interaction-cell code {
+		font: 600 10px/1.4 var(--ub-mono);
+		color: var(--muted-foreground);
+	}
+	.interaction-focus,
+	.interaction-pressed {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 104px;
+		height: 52px;
+		border-radius: 10px;
+		border: 1px solid var(--border);
+		background: var(--muted);
+		color: var(--foreground);
+		font: 700 15px/1 var(--font-sans, sans-serif);
+	}
+	.interaction-focus {
+		outline: var(--focus-ring-width) solid var(--focus-ring-color);
+		outline-offset: var(--focus-ring-offset);
+	}
+	.interaction-pressed {
+		background-image: linear-gradient(var(--pressed-overlay), var(--pressed-overlay));
+		transform: scale(var(--pressed-scale));
+	}
+	.grad-token-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 18px 22px;
+	}
+	.grad-token {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		width: 170px;
+	}
+	.grad-token-swatch {
+		width: 170px;
+		height: 76px;
+		border-radius: 12px;
+		border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+	}
+	.grad-token code {
+		font: 600 10px/1.3 var(--ub-mono);
+		color: var(--muted-foreground);
+		overflow-wrap: anywhere;
 	}
 
 	.grad-row {

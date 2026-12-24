@@ -24,9 +24,9 @@
 
 	const dotClass = $derived(
 		state === 'active'
-			? 'bg-emerald-500'
+			? 'bg-success-500'
 			: state === 'expiring'
-				? 'bg-amber-500'
+				? 'bg-warning-500'
 				: state === 'error'
 					? 'bg-destructive'
 					: 'bg-muted-foreground'
@@ -120,9 +120,9 @@
 								class="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold tracking-normal text-foreground normal-case sm:hidden"
 							>
 								{#if state === 'active'}
-									<CheckCircle2 class="h-4 w-4 text-emerald-500" aria-hidden="true" />
+									<CheckCircle2 class="h-4 w-4 text-success-500" aria-hidden="true" />
 								{:else if state === 'expiring'}
-									<TriangleAlert class="h-4 w-4 text-amber-500" aria-hidden="true" />
+									<TriangleAlert class="h-4 w-4 text-warning-500" aria-hidden="true" />
 								{:else}
 									<Lock class="h-4 w-4 text-muted-foreground" aria-hidden="true" />
 								{/if}
@@ -138,7 +138,7 @@
 
 						{#if state === 'expiring'}
 							<div
-								class="mt-3 flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-100"
+								class="mt-3 flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-3 text-xs text-warning-900 dark:text-warning-100"
 								role="status"
 							>
 								<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -207,9 +207,9 @@
 							class="flex h-20 w-20 items-center justify-center rounded-full border bg-background/70 shadow-xs"
 						>
 							{#if state === 'active'}
-								<CheckCircle2 class="h-8 w-8 text-emerald-500" aria-hidden="true" />
+								<CheckCircle2 class="h-8 w-8 text-success-500" aria-hidden="true" />
 							{:else if state === 'expiring'}
-								<TriangleAlert class="h-8 w-8 text-amber-500" aria-hidden="true" />
+								<TriangleAlert class="h-8 w-8 text-warning-500" aria-hidden="true" />
 							{:else}
 								<Lock class="h-8 w-8 text-muted-foreground" aria-hidden="true" />
 							{/if}

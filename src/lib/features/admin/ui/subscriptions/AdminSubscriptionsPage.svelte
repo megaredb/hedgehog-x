@@ -91,7 +91,7 @@
 	<Card class="border-border/60">
 		<CardHeader class="pb-3">
 			<CardTitle class="flex items-center gap-2 text-base">
-				<Gift class="h-4 w-4 text-emerald-500" />
+				<Gift class="h-4 w-4 text-success-500" />
 				{adminStrings.newUsersSubTitle}
 			</CardTitle>
 			<CardDescription>{adminStrings.newUsersSubDesc}</CardDescription>
