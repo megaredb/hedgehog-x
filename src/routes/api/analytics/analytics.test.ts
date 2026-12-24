@@ -7,8 +7,8 @@ import {
 	buildListeningSessionKey,
 	formatListeningDuration,
 	calculateSummaryMetrics
-} from '$lib/analytics/stats';
-import { trackEvent, sendListenHeartbeat } from '$lib/client/analytics';
+} from '$lib/entities/analytics/stats';
+import { trackEvent, sendListenHeartbeat } from '$lib/features/analytics';
 
 describe('Analytics Math, Formatting, and Validation', () => {
 	describe('formatDateKey', () => {

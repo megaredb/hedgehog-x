@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { account, user } from '$lib/server/db/schema';
+import { account, user } from '$lib/server/db';
 import {
 	DiscordApiError,
 	getGuildId,
@@ -15,8 +15,16 @@ import {
 	TelegramApiError,
 	type TelegramChatMember
 } from '$lib/server/telegram/api';
-import { isDiscordConfigured, isTelegramConfigured, subscriptionConfig } from './config';
-import { getSubscriptionSummary, recordSourceState, touchSourceCheck } from './entitlement';
+import {
+	isDiscordConfigured,
+	isTelegramConfigured,
+	subscriptionConfig
+} from '$lib/server/subscriptions/config';
+import {
+	getSubscriptionSummary,
+	recordSourceState,
+	touchSourceCheck
+} from '$lib/server/subscriptions/entitlement';
 
 export type SourceCheckStatus =
 	'active' | 'inactive' | 'not_configured' | 'not_linked' | 'reauth' | 'error';

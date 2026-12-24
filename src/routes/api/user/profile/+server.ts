@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import { StorageValidationError, deleteFromStorage, uploadImage } from '$lib/server/storage/r2';
 import { maybeDeleteUnusedAvatar } from '$lib/server/storage/r2-orphans';
 import { loadUploadSettings } from '$lib/server/site-settings';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 

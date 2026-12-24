@@ -6,9 +6,9 @@ import {
 	broadcastPinEvents,
 	broadcastReactions,
 	broadcasts
-} from '$lib/server/db/schema';
-import { user } from '$lib/server/db/auth.schema';
-import { sanitizeDisplayName } from '$lib/utils/display-name';
+} from '$lib/server/db';
+import { user } from '$lib/server/db';
+import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import {
 	getSubscriptionSummary,
 	getSubscriptionSummaries
@@ -21,17 +21,17 @@ import {
 	isProtectedFromMute,
 	slowModeRemainingSeconds,
 	type MuteDurationMinutes
-} from '$lib/chat/domain';
-import type { ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/chat/types';
-import type { BroadcastChatMessage } from '$lib/broadcasts/domain';
-import { invalidateActiveBroadcastCache } from './broadcast-state';
-import { loadBroadcastGifMap, loadBroadcastStickerMap } from './broadcast-chat-assets';
-import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/broadcasts/chat-assets';
+} from '$lib/entities/chat';
+import type { ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/entities/chat';
+import type { BroadcastChatMessage } from '$lib/entities/broadcast';
+import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { loadBroadcastGifMap, loadBroadcastStickerMap } from '$lib/server/broadcast-chat-assets';
+import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/entities/broadcast';
 import {
 	chatSubscriptionStatus,
 	isChatMessageVisibleAtProgramTime,
 	resolvePinnedMessageIdAtProgramTime
-} from '$lib/broadcasts/chat-view';
+} from '$lib/entities/broadcast';
 
 export const CHAT_PAGE_SIZE = 30;
 

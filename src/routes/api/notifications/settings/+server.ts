@@ -1,11 +1,15 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import {
 	getNotificationPreferences,
 	setNotificationPreferences,
 	type NotificationPreferencesPatch
 } from '$lib/server/notifications';
 import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const settingsBodySchema = z.record(z.string(), z.unknown(), { error: 'Ожидается JSON' });
 
 const PREFERENCE_KEYS = [
 	'chapterNotifications',
@@ -29,16 +33,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) throw error(401, 'Требуется вход');
-	let payload: Record<string, unknown>;
-	try {
-		const parsed = (await request.json()) as unknown;
-		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			throw new Error('invalid');
-		}
-		payload = parsed as Record<string, unknown>;
-	} catch {
-		throw error(400, 'Ожидается JSON');
-	}
+	const payload = await requireJsonBody(request, settingsBodySchema);
 	const patch: NotificationPreferencesPatch = {};
 	if (typeof payload.enabled === 'boolean') patch.chapterNotifications = payload.enabled;
 	for (const key of PREFERENCE_KEYS) {

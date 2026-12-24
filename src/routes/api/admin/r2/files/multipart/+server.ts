@@ -1,19 +1,43 @@
 import { error, json } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { createLogger } from '$lib/shared/lib/logger';
 import { requireAdmin } from '$lib/server/admin';
+import { db } from '$lib/server/db';
+import { books, volumes } from '$lib/server/db';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import {
 	StorageValidationError,
 	abortMultipartUpload,
 	completeMultipartUpload,
 	createMultipartUpload,
+	deleteFromStorage,
+	getMediaObjectSize,
 	getPresignedMultipartPartUrls,
 	isSafeMultipartKey,
 	uploadMultipartPart,
 	type MediaType
 } from '$lib/server/storage/r2';
 import { normalizeTags, registerMediaAsset } from '$lib/server/storage/media-catalog';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const multipartBodySchema = z.looseObject({
+	action: z.unknown().optional(),
+	type: z.unknown().optional(),
+	originalName: z.unknown().optional(),
+	totalSize: z.unknown().optional(),
+	headBase64: z.unknown().optional(),
+	folder: z.unknown().optional(),
+	uploadId: z.unknown().optional(),
+	key: z.unknown().optional(),
+	contentType: z.unknown().optional(),
+	bookId: z.unknown().optional(),
+	volumeId: z.unknown().optional(),
+	alt: z.unknown().optional(),
+	tags: z.unknown().optional(),
+	parts: z.unknown().optional()
+});
 
 const log = createLogger('AdminR2Multipart');
 
@@ -55,15 +79,49 @@ function parseKey(value: unknown): string {
 	return value;
 }
 
+async function rollbackCompletedObject(key: string): Promise<void> {
+	try {
+		await deleteFromStorage(key);
+	} catch (cleanupError) {
+		log.warn('Failed to remove multipart object after validation error:', cleanupError);
+	}
+}
+
+/** Ensures a book/volume parent reference exists and that the volume belongs to the book. */
+async function resolveMultipartParents(
+	bookId: string | null,
+	volumeId: string | null
+): Promise<{ bookId: string | null; volumeId: string | null }> {
+	if (bookId && bookId.length > 128) throw error(400, 'Некорректный идентификатор книги');
+	if (volumeId && volumeId.length > 128) throw error(400, 'Некорректный идентификатор тома');
+	let resolvedBookId = bookId;
+	if (volumeId) {
+		const [volume] = await db
+			.select({ id: volumes.id, bookId: volumes.bookId })
+			.from(volumes)
+			.where(eq(volumes.id, volumeId))
+			.limit(1);
+		if (!volume) throw error(400, 'Указанный том не найден');
+		if (bookId && volume.bookId !== bookId) {
+			throw error(400, 'Указанный том не относится к выбранной книге');
+		}
+		if (!resolvedBookId) resolvedBookId = volume.bookId;
+	}
+	if (resolvedBookId) {
+		const [book] = await db
+			.select({ id: books.id })
+			.from(books)
+			.where(eq(books.id, resolvedBookId))
+			.limit(1);
+		if (!book) throw error(400, 'Указанная книга не найдена');
+	}
+	return { bookId: resolvedBookId, volumeId };
+}
+
 export const POST: RequestHandler = async ({ locals, request }) => {
 	requireAdmin(locals);
 
-	let body: Record<string, unknown>;
-	try {
-		body = (await request.json()) as Record<string, unknown>;
-	} catch {
-		throw error(400, 'Некорректный JSON');
-	}
+	const body = await requireJsonBody(request, multipartBodySchema);
 
 	const action = typeof body.action === 'string' ? body.action : '';
 
@@ -135,6 +193,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		const folder = typeof body.folder === 'string' ? body.folder.trim() || null : null;
 		const bookId = typeof body.bookId === 'string' ? body.bookId.trim() || null : null;
 		const volumeId = typeof body.volumeId === 'string' ? body.volumeId.trim() || null : null;
+		const parents = await resolveMultipartParents(bookId, volumeId);
 		const alt = typeof body.alt === 'string' ? body.alt.trim() || null : null;
 		const tags = normalizeTags(body.tags);
 
@@ -158,7 +217,30 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		}
 
 		try {
+			const limits = await loadUploadSettings().catch(() => ({ ...DEFAULT_UPLOAD_SETTINGS }));
+			const maxBytes = limitsFor(limits)[type];
 			const completed = await completeMultipartUpload({ key, uploadId, parts });
+			// Never trust the client-declared totalSize: read the stored object size
+			// and use it for both the limits check and media_assets.size_bytes.
+			let actualSize: number;
+			try {
+				actualSize = await getMediaObjectSize(completed.key);
+			} catch (sizeError) {
+				await rollbackCompletedObject(completed.key);
+				throw sizeError;
+			}
+			if (actualSize <= 0) {
+				await rollbackCompletedObject(completed.key);
+				throw error(400, 'Загруженный файл пуст');
+			}
+			if (actualSize > maxBytes) {
+				await rollbackCompletedObject(completed.key);
+				throw error(413, 'Файл больше ' + Math.round(maxBytes / 1024 / 1024) + ' МБ');
+			}
+			if (totalSize > 0 && actualSize !== totalSize) {
+				await rollbackCompletedObject(completed.key);
+				throw error(400, 'Размер загруженного файла не совпадает с заявленным');
+			}
 			const file = await registerMediaAsset({
 				key: completed.key,
 				url: completed.url,
@@ -166,11 +248,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				folder,
 				originalName,
 				mimeType: contentType,
-				sizeBytes: totalSize,
+				sizeBytes: actualSize,
 				alt,
 				tags,
-				bookId,
-				volumeId,
+				bookId: parents.bookId,
+				volumeId: parents.volumeId,
 				uploadedBy: locals.user?.id ?? null
 			});
 			return json({ file });

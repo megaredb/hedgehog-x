@@ -1,3 +1,6 @@
+# LEGACY only: the old Nuxt + Go site (see deploy/legacy/compose.yaml).
+# `backend:8081` is the old Go backend defined in that compose; hedgehog-x is
+# a single app on :3000 with its own /api/* and does not use this template.
 server {
     listen 8080;
     server_name ${LEGACY_HOST} _;

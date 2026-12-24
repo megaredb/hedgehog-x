@@ -12,7 +12,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		throw error(429, 'Слишком много запросов статуса импорта. Попробуйте позже.');
 	}
 	if (!params.jobId || params.jobId.length > 64) throw error(404, 'Задание импорта не найдено');
-	const snapshot = getDriveImportJobSnapshot(params.jobId, admin.id);
+	const snapshot = await getDriveImportJobSnapshot(params.jobId, admin.id);
 	if (!snapshot) throw error(404, 'Задание импорта не найдено');
 	return json(snapshot, { headers: { 'cache-control': 'private, no-store' } });
 };

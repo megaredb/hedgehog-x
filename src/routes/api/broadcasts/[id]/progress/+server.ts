@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import {
 	broadcastKind,
 	canReplay,
@@ -8,7 +9,14 @@ import {
 	syncBroadcast
 } from '$lib/server/broadcasts';
 import { assertBroadcastVisible } from '$lib/server/broadcast-visibility';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const progressBodySchema = z.looseObject({
+	positionSeconds: z.unknown().optional(),
+	kind: z.unknown().optional(),
+	isCompleted: z.unknown().optional()
+});
 
 function requireUser(locals: App.Locals) {
 	if (!locals.user) throw error(401, 'Требуется вход');
@@ -46,12 +54,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const currentKind = broadcastKind(state);
 	if (currentKind !== 'live' && !canReplay(state)) throw error(409, 'Трансляция недоступна');
 
-	let body: Record<string, unknown>;
-	try {
-		body = await request.json();
-	} catch {
-		throw error(400, 'Некорректный запрос');
-	}
+	const body = await requireJsonBody(request, progressBodySchema);
 	const position = Number(body.positionSeconds);
 	const kind = body.kind === 'live' ? 'live' : 'replay';
 	if (!Number.isFinite(position) || position < 0) throw error(400, 'Некорректная позиция');

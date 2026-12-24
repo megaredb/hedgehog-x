@@ -1,9 +1,10 @@
 import { error, json } from '@sveltejs/kit';
+import { z } from 'zod';
 import {
 	CHAT_SLOW_MODE_OPTIONS,
 	MUTE_DURATIONS_MINUTES,
 	type MuteDurationMinutes
-} from '$lib/chat/domain';
+} from '$lib/entities/chat';
 import {
 	canPerformBroadcastHostAction,
 	isBroadcastChatModerationAction
@@ -22,8 +23,6 @@ import {
 	listActiveBroadcastMutes,
 	loadBroadcastState,
 	loadPinnedBroadcastMessage,
-	markBroadcastEnded,
-	markBroadcastStarted,
 	muteBroadcastUser,
 	purgeUserBroadcastMessages,
 	removeBroadcastProgramItem,
@@ -39,7 +38,11 @@ import {
 	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
+import { runBroadcastHostCommand } from '$lib/server/broadcast-host-command';
+import { requireJsonBody } from '$lib/server/validation';
 import type { RequestHandler } from './$types';
+
+const hostBodySchema = z.looseObject({ action: z.unknown().optional() });
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	const currentUser = locals.user;
@@ -48,46 +51,27 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!state) throw error(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(currentUser, state)) throw error(403, 'Недостаточно прав');
 
-	const payload = (await request.json().catch(() => null)) as {
-		action?: string;
-		positionSeconds?: number;
-		position?: number;
-		playing?: boolean;
-		itemId?: string;
-		illustrationId?: string | null;
-		enabled?: boolean;
-		seconds?: number;
-		messageId?: string | null;
-		targetUserId?: string;
-		durationMinutes?: number | null;
-		reason?: string | null;
-		rate?: number;
-		playbackRate?: number;
-		chapterIds?: unknown;
-		itemIds?: unknown;
-	} | null;
-	if (!payload?.action) throw error(400, 'Не указано действие');
-	if (isBroadcastChatWriteAction(payload.action)) {
+	const payload = await requireJsonBody(request, hostBodySchema);
+	const action = typeof payload.action === 'string' ? payload.action : '';
+	if (!action) throw error(400, 'Не указано действие');
+	if (isBroadcastChatWriteAction(action)) {
 		assertBroadcastChatWritable(state);
 	}
-	const hasHostingAccess = isBroadcastChatModerationAction(payload.action)
+	const hasHostingAccess = isBroadcastChatModerationAction(action)
 		? false
 		: await canManageCommunityBroadcast(currentUser.id, currentUser.role);
-	if (!canPerformBroadcastHostAction(currentUser, state, payload.action, hasHostingAccess)) {
+	if (!canPerformBroadcastHostAction(currentUser, state, action, hasHostingAccess)) {
 		throw error(403, 'Нужна активная подписка');
 	}
 
 	let deletedIds: string[] | undefined;
 
-	switch (payload.action) {
-		case 'start': {
-			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			await markBroadcastStarted(state.id);
-			break;
-		}
+	switch (action) {
+		case 'start':
 		case 'end': {
-			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
-			await markBroadcastEnded(state.id);
+			// Same server command as the /broadcasts form actions.
+			const result = await runBroadcastHostCommand(currentUser, action, state.id);
+			if (!result.ok) throw error(result.status, result.error);
 			break;
 		}
 		case 'seek': {

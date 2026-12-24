@@ -7,7 +7,7 @@ import {
 	extractStringValues,
 	hasMatchingNormalizedKey,
 	selectOrphanUserUploads
-} from './r2-orphans';
+} from '$lib/server/storage/r2-orphans';
 
 test('selectOrphanUserUploads keeps only unreferenced user uploads older than 24h', () => {
 	const nowMs = Date.UTC(2026, 11, 12, 12, 0, 0);

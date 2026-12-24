@@ -3,7 +3,7 @@
 
 services:
   db:
-    image: postgres:18
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-hedgehog}
@@ -56,6 +56,7 @@ services:
       RU_FILES_HOST: ${RU_FILES_HOST:-}
       MEDIA_DIRECT_BASE_URL: ${MEDIA_DIRECT_BASE_URL:-}
       MEDIA_CACHE_DIR: ${MEDIA_CACHE_DIR:-/tmp/hedgehog-media}
+      MEDIA_CACHE_MAX_BYTES: ${MEDIA_CACHE_MAX_BYTES:-}
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
@@ -80,6 +81,8 @@ services:
       PUBLIC_UMAMI_HOST: ${PUBLIC_UMAMI_HOST:-}
       PUBLIC_UMAMI_HOST_RU: ${PUBLIC_UMAMI_HOST_RU:-}
       PUBLIC_UMAMI_WEBSITE_ID: ${PUBLIC_UMAMI_WEBSITE_ID:-}
+      PUBLIC_TONCONNECT_MANIFEST_URL: ${PUBLIC_TONCONNECT_MANIFEST_URL:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
     expose:
       - '3000'
     healthcheck:
@@ -102,7 +105,7 @@ services:
   # Reverse proxy for RU media domain (ru-files / ru-dev-files / ru-test-files -> *-files R2 CDN).
   # Point Dokploy/Coolify domain routing for $RU_FILES_HOST to port 8080 on this service.
   files-proxy:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     environment:
       PRIMARY_FILES_HOST: ${PRIMARY_FILES_HOST:-files.hedgehog-inc.one}
@@ -129,7 +132,7 @@ services:
 
   umami:
     profiles: ['analytics']
-    image: ghcr.io/umami-software/umami:postgresql-latest
+    image: ghcr.io/umami-software/umami:postgresql-latest@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     restart: unless-stopped
     depends_on:
       db:

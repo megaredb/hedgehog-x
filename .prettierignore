@@ -11,3 +11,12 @@ bun.lockb
 .agents/
 /mockups/
 /review/
+
+# Local review, donation and Telegram working artifacts
+/.review-work/
+/.uiux-review/
+/reports/
+sber-donations-*.csv
+/telegram-*
+/scripts/tmp-pr*.md
+/scripts/apply-telegram-mapping.mjs

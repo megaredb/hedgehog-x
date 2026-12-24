@@ -1,9 +1,18 @@
 name: CI
 
-# Quality checks (lint, check, test:unit) run locally in .githooks/pre-commit
-# to save GitHub Actions minutes. Keep this workflow for manual full-stack
-# verification (Postgres migrations + seed + DB tests + build + Playwright E2E).
+# Full verification on pull requests and pushes to the deployed branches:
+# fast quality gate (reusable quality.yml) + Postgres migrations, seed, DB
+# tests and Playwright E2E. Deploy workflows call the same quality.yml and wait
+# for it before building an image.
 on:
+  pull_request:
+    branches: [dev, test, main]
+  push:
+    branches: [dev, test, main]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - '*.md'
   workflow_dispatch:
 
 concurrency:
@@ -12,6 +21,11 @@ concurrency:
 
 jobs:
   quality:
+    uses: ./.github/workflows/quality.yml
+
+  e2e:
+    name: DB migrations, seed and Playwright E2E
+    needs: quality
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -34,21 +48,18 @@ jobs:
       BETTER_AUTH_FALLBACK_URL: http://localhost:4173
       ORIGIN: http://localhost:4173
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 11.7.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm check
-      - run: pnpm test:unit
       - run: pnpm db:migrate
       - run: pnpm db:generate
       - run: git diff --exit-code -- drizzle
@@ -59,7 +70,7 @@ jobs:
       # Browser binaries are the slowest and flakiest part of this job: without a
       # cache every run downloads ~170 MB from the Playwright CDN and a stalled
       # download blocks the whole pipeline (PR #79 had to be merged manually).
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright

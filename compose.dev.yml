@@ -14,7 +14,7 @@ services:
       - ./dynamic:/dynamic:ro
 
   dbgate:
-    image: dbgate/dbgate:latest
+    image: dbgate/dbgate:latest@sha256:f418a3d654a1de7ec62a46f35d3ac0926c6e175a4c2193620fa1e3819ef25668
     restart: unless-stopped
     ports:
       - '127.0.0.1:3000:3000'

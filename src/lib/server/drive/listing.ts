@@ -1,7 +1,7 @@
-import { DRIVE_LISTING_PAGE_SIZE } from '$lib/drive/limits';
-import { buildDriveFolderPageUrl, isValidDriveId } from '$lib/drive/urls';
+import { DRIVE_LISTING_PAGE_SIZE } from '$lib/entities/drive';
+import { buildDriveFolderPageUrl, isValidDriveId } from '$lib/entities/drive';
 import { readLimitedResponseText } from '$lib/server/og-preview';
-import { fetchAllowedDrive } from './http';
+import { fetchAllowedDrive } from '$lib/server/drive/http';
 
 export const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 const DRIVE_LISTING_MAX_BYTES = 2 * 1024 * 1024;

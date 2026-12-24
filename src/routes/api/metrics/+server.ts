@@ -1,26 +1,25 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from './$types';
 import { renderPrometheus } from '$lib/server/metrics';
+import { isAdminRole } from '$lib/server/admin';
+import { matchesBearerToken } from '$lib/server/bearer-token';
 
 const startedAt = Date.now();
 
-function matchesBearerToken(headerValue: string | null, expectedToken: string): boolean {
-	if (!headerValue) return false;
-	const expected = Buffer.from(`Bearer ${expectedToken}`, 'utf8');
-	const actual = Buffer.from(headerValue, 'utf8');
-	return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
 /**
- * Minimal internal metrics endpoint. Full admin session or METRICS_TOKEN is required;
+ * Minimal internal metrics endpoint. Admin/author session or METRICS_TOKEN is required;
  * no user content or identifiers are exposed.
  */
 export const GET: RequestHandler = async ({ locals, request }) => {
 	const token = process.env.METRICS_TOKEN;
 	const authorized =
-		locals.user?.role === 'admin' ||
+		isAdminRole(locals.user?.role) ||
 		(!!token && matchesBearerToken(request.headers.get('authorization'), token));
-	if (!authorized) return new Response('Forbidden', { status: 403 });
+	if (!authorized) {
+		return new Response('Not Found', {
+			status: 404,
+			headers: { 'Cache-Control': 'private, no-store' }
+		});
+	}
 
 	const uptime = (Date.now() - startedAt) / 1000;
 	const body = renderPrometheus([

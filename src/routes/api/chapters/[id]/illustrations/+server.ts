@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { chapters, volumes } from '$lib/server/db/schema';
+import { chapters, volumes } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { getChapterIllustrations } from '$lib/server/broadcasts';
 import { getChapterMoments } from '$lib/server/moments';

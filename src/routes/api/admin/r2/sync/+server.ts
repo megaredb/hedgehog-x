@@ -1,5 +1,5 @@
 import { error, json } from '@sveltejs/kit';
-import { createLogger } from '$lib/logger';
+import { createLogger } from '$lib/shared/lib/logger';
 import { requireFullAdmin } from '$lib/server/admin';
 import { isTrustedRequest } from '$lib/server/request-origin';
 import { syncR2ToMediaAssets } from '$lib/server/storage/media-catalog';

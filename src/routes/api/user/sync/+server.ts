@@ -16,19 +16,22 @@ import {
 	broadcasts,
 	userPreferences,
 	broadcastProgress
-} from '$lib/server/db/schema';
-import { createLogger } from '$lib/logger';
-import { normalizeVersionId } from '$lib/audio-version';
+} from '$lib/server/db';
+import { createLogger } from '$lib/shared/lib/logger';
+import { normalizeVersionId } from '$lib/entities/audio';
 import { resolveBookmarkId } from '$lib/server/bookmark-id';
-import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/settings/preferences';
-import { boundedText as text, timestampSeconds as time } from '$lib/utils/validation';
+import { normalizePreferencesPatch, PREFERENCE_FIELD_KEYS } from '$lib/shared/settings';
+import { boundedText as text, timestampSeconds as time } from '$lib/shared/lib/utils';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import { hasLinkedTelegramAccount } from '$lib/server/telegram-notifications';
+import { isAdminRole } from '$lib/server/admin';
 import type { RequestHandler } from './$types';
 
 const log = createLogger('UserSyncAPI');
 const MAX_ITEMS = 100;
 const MAX_BODY_BYTES = 1024 * 1024;
+/** bookmarks.id is varchar(36); longer client ids would make PostgreSQL throw. */
+const MAX_BOOKMARK_ID_LENGTH = 36;
 const syncRateLimiter = createRateLimiter(120, 60_000);
 
 function allowRequest(key: string): boolean {
@@ -354,7 +357,13 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}> = [];
 	for (const raw of Array.isArray(source.bookmarkUpdates) ? source.bookmarkUpdates : []) {
 		const item = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
-		const id = text(item?.id);
+		if (typeof item?.id === 'string' && item.id.trim().length > MAX_BOOKMARK_ID_LENGTH) {
+			return json(
+				{ error: 'Bookmark id is too long', maxLength: MAX_BOOKMARK_ID_LENGTH },
+				{ status: 400 }
+			);
+		}
+		const id = text(item?.id, MAX_BOOKMARK_ID_LENGTH);
 		const chapterId = text(item?.chapterId);
 		const timestampSeconds = time(item?.timestampSeconds);
 		const endTimestampSeconds =
@@ -487,14 +496,32 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				])
 			];
 			const volumeIds = [...new Set(volumeLikeUpdates.map((item) => item.volumeId))];
+			// Regular users may only leave progress/likes/history for content that is
+			// actually published (chapter and its volume). Admins/authors keep access to
+			// drafts for previews; bookmark deletes stay allowed for legacy cleanup.
+			const adminViewer = isAdminRole(user.role);
 			const knownChapters = chapterIds.length
 				? await tx
 						.select({ id: chapters.id })
 						.from(chapters)
-						.where(inArray(chapters.id, chapterIds))
+						.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+						.where(
+							and(
+								inArray(chapters.id, chapterIds),
+								...(adminViewer ? [] : [eq(chapters.published, true), eq(volumes.published, true)])
+							)
+						)
 				: [];
 			const knownVolumes = volumeIds.length
-				? await tx.select({ id: volumes.id }).from(volumes).where(inArray(volumes.id, volumeIds))
+				? await tx
+						.select({ id: volumes.id })
+						.from(volumes)
+						.where(
+							and(
+								inArray(volumes.id, volumeIds),
+								...(adminViewer ? [] : [eq(volumes.published, true)])
+							)
+						)
 				: [];
 			const bookmarkItemIds = [
 				...new Set(

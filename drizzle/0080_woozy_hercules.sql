@@ -1,0 +1,3 @@
+ALTER TABLE "subscription_events" ADD COLUMN "idempotency_key" varchar(128);--> statement-breakpoint
+CREATE UNIQUE INDEX "broadcast_timeline_open_segment_idx" ON "broadcast_timeline_segments" USING btree ("broadcast_id") WHERE "broadcast_timeline_segments"."program_end_seconds" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "subscription_events_user_operation_idempotency_idx" ON "subscription_events" USING btree ("user_id","type","idempotency_key") WHERE "subscription_events"."idempotency_key" is not null;

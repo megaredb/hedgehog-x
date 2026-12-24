@@ -1,0 +1,14 @@
+// Public API of the UI primitive slice.
+export { default as BitcoinIcon } from './BitcoinIcon.svelte';
+export { default as BoostyIcon } from './BoostyIcon.svelte';
+export { default as DiscordIcon } from './DiscordIcon.svelte';
+export { default as EthereumIcon } from './EthereumIcon.svelte';
+export { default as GithubIcon } from './GithubIcon.svelte';
+export { default as GramIcon } from './GramIcon.svelte';
+export { default as TelegramIcon } from './TelegramIcon.svelte';
+export { default as TetherIcon } from './TetherIcon.svelte';
+export { default as TonIcon } from './TonIcon.svelte';
+export { default as TronIcon } from './TronIcon.svelte';
+export { default as VkIcon } from './VkIcon.svelte';
+export { default as WaltIcon } from './WaltIcon.svelte';
+export { default as XautIcon } from './XautIcon.svelte';

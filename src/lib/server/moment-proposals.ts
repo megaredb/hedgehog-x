@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, gte, ilike, lt, or, type SQL } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { books, chapters, illustrations, momentSubmissions, volumes } from '$lib/server/db/schema';
-import { buildShareUrl } from '$lib/components/share/share';
+import { books, chapters, illustrations, momentSubmissions, volumes } from '$lib/server/db';
+import { buildShareUrl } from '$lib/shared/lib/share';
 import {
 	DEFAULT_MOMENT_PROPOSALS_QUERY,
 	type MomentProposalAction,
@@ -9,7 +9,7 @@ import {
 	type MomentProposalsQuery,
 	moscowDayEndExclusive,
 	moscowDayStart
-} from '$lib/moments/proposals-query';
+} from '$lib/entities/moment';
 
 export interface MomentProposalIllustration {
 	id: string;

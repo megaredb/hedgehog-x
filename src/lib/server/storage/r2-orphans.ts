@@ -1,10 +1,11 @@
 import { and, inArray, isNotNull, like, ne, or } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/auth.schema';
+import { user } from '$lib/server/db';
 import {
 	books,
 	broadcastGifs,
 	broadcasts,
+	broadcastMessages,
 	broadcastStickers,
 	chapterAudioVersions,
 	chapters,
@@ -12,9 +13,11 @@ import {
 	mediaAssets,
 	notifications,
 	sitePages,
+	telegramDeliveries,
+	translators,
 	siteSettings,
 	volumes
-} from '$lib/server/db/schema';
+} from '$lib/server/db';
 import {
 	deleteFromStorage,
 	extractStorageKey,
@@ -22,8 +25,8 @@ import {
 	isUserUploadKey,
 	listObjectsByPrefix,
 	type ListedStorageObject
-} from './r2';
-import { appendChatMediaReferenceUrls } from './chat-media-references';
+} from '$lib/server/storage/r2';
+import { appendChatMediaReferenceUrls } from '$lib/server/storage/chat-media-references';
 
 export const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -176,7 +179,10 @@ async function isStorageKeyReferenced(
 		sitePageRows,
 		siteSettingRows,
 		stickerRows,
-		gifRows
+		gifRows,
+		messageRows,
+		deliveryRows,
+		translatorRows
 	] = await Promise.all([
 		db
 			.select({
@@ -224,11 +230,21 @@ async function isStorageKeyReferenced(
 			)
 			.limit(LIMIT),
 		db
-			.select({ customAvatar: user.customAvatar })
+			.select({
+				customAvatar: user.customAvatar,
+				image: user.image,
+				telegramAvatar: user.telegramAvatar,
+				discordAvatar: user.discordAvatar
+			})
 			.from(user)
 			.where(
 				and(
-					matchesKey(user.customAvatar),
+					or(
+						matchesKey(user.customAvatar),
+						matchesKey(user.image),
+						matchesKey(user.telegramAvatar),
+						matchesKey(user.discordAvatar)
+					),
 					options?.excludeUserId ? ne(user.id, options.excludeUserId) : undefined
 				)
 			)
@@ -249,7 +265,18 @@ async function isStorageKeyReferenced(
 			.select({ mediaUrl: broadcastGifs.mediaUrl })
 			.from(broadcastGifs)
 			.where(matchesKey(broadcastGifs.mediaUrl))
-			.limit(LIMIT)
+			.limit(LIMIT),
+		db
+			.select({ imageUrl: broadcastMessages.linkImage })
+			.from(broadcastMessages)
+			.where(matchesKey(broadcastMessages.linkImage))
+			.limit(LIMIT),
+		db
+			.select({ imageUrl: telegramDeliveries.imageUrl })
+			.from(telegramDeliveries)
+			.where(matchesKey(telegramDeliveries.imageUrl))
+			.limit(LIMIT),
+		db.select({ url: translators.url, links: translators.links }).from(translators).limit(50)
 	]);
 
 	if (
@@ -262,7 +289,9 @@ async function isStorageKeyReferenced(
 		avatarRows.length >= LIMIT ||
 		notificationRows.length >= LIMIT ||
 		stickerRows.length >= LIMIT ||
-		gifRows.length >= LIMIT
+		gifRows.length >= LIMIT ||
+		messageRows.length >= LIMIT ||
+		deliveryRows.length >= LIMIT
 	) {
 		return true;
 	}
@@ -278,8 +307,18 @@ async function isStorageKeyReferenced(
 	for (const row of versionRows) if (row.audioUrl) values.add(row.audioUrl);
 	for (const row of illustrationRows) if (row.imageUrl) values.add(row.imageUrl);
 	for (const row of broadcastRows) if (row.coverUrl) values.add(row.coverUrl);
-	for (const row of avatarRows) if (row.customAvatar) values.add(row.customAvatar);
+	for (const row of avatarRows) {
+		for (const avatar of [row.customAvatar, row.image, row.telegramAvatar, row.discordAvatar]) {
+			if (avatar) values.add(avatar);
+		}
+	}
 	for (const row of notificationRows) if (row.imageUrl) values.add(row.imageUrl);
+	for (const row of messageRows) if (row.imageUrl) values.add(row.imageUrl);
+	for (const row of deliveryRows) if (row.imageUrl) values.add(row.imageUrl);
+	for (const row of translatorRows) {
+		if (row.url) values.add(row.url);
+		extractStringValues(row.links, values);
+	}
 	for (const row of sitePageRows) extractStringValues(row.data, values);
 	for (const row of siteSettingRows) extractStringValues(row.value, values);
 	appendChatMediaReferenceUrls(values, stickerRows, gifRows);
@@ -316,23 +355,27 @@ export async function deleteUnusedStorageMedia(
 	];
 	if (rawUrls.length === 0) return 0;
 
-	const allowedOrigins = await getAllowedMediaOrigins();
-	const keys = new Set<string>();
-	for (const url of rawUrls) {
-		const key = extractStorageKey(url, allowedOrigins);
-		if (key) keys.add(key);
-	}
-	if (keys.size === 0) return 0;
-
-	let deleted = 0;
-	for (const key of keys) {
-		if (await deleteKeyIfUnused(key, allowedOrigins)) {
-			deleted += 1;
+	try {
+		// Collect all references once per call instead of scanning every content table
+		// with LIKE queries for each candidate key (COR-16).
+		const { allowedOrigins, referencedKeys } = await collectReferencedStorageKeys();
+		const keys = new Set<string>();
+		for (const url of rawUrls) {
+			const key = extractStorageKey(url, allowedOrigins);
+			if (key) keys.add(key);
 		}
-	}
-	return deleted;
-}
 
+		let deleted = 0;
+		for (const key of keys) {
+			if (referencedKeys.has(key)) continue;
+			if (await deleteFromStorage(key).catch(() => false)) deleted += 1;
+		}
+		return deleted;
+	} catch {
+		// Fail closed: without a trustworthy reference scan, never delete a file.
+		return 0;
+	}
+}
 /**
  * Deletes a broadcast cover from storage ONLY when its key belongs to `broadcasts/`
  * and no other entity in the DB references it.
@@ -382,10 +425,20 @@ export async function collectReferencedStorageKeys(): Promise<{
 		sitePageRows,
 		siteSettingRows,
 		stickerRows,
-		gifRows
+		gifRows,
+		messageRows,
+		deliveryRows,
+		translatorRows
 	] = await Promise.all([
 		getAllowedMediaOrigins(),
-		db.select({ url: user.customAvatar }).from(user).where(isNotNull(user.customAvatar)),
+		db
+			.select({
+				url: user.customAvatar,
+				image: user.image,
+				telegramAvatar: user.telegramAvatar,
+				discordAvatar: user.discordAvatar
+			})
+			.from(user),
 		db.select({ url: broadcasts.coverUrl }).from(broadcasts).where(isNotNull(broadcasts.coverUrl)),
 		db
 			.select({
@@ -417,7 +470,16 @@ export async function collectReferencedStorageKeys(): Promise<{
 		db
 			.select({ mediaUrl: broadcastGifs.mediaUrl })
 			.from(broadcastGifs)
-			.where(isNotNull(broadcastGifs.mediaUrl))
+			.where(isNotNull(broadcastGifs.mediaUrl)),
+		db
+			.select({ url: broadcastMessages.linkImage })
+			.from(broadcastMessages)
+			.where(isNotNull(broadcastMessages.linkImage)),
+		db
+			.select({ url: telegramDeliveries.imageUrl })
+			.from(telegramDeliveries)
+			.where(isNotNull(telegramDeliveries.imageUrl)),
+		db.select({ url: translators.url, links: translators.links }).from(translators)
 	]);
 
 	const referencedUrls = new Set<string>();
@@ -426,17 +488,27 @@ export async function collectReferencedStorageKeys(): Promise<{
 		if (row.homeImageUrl?.trim()) referencedUrls.add(row.homeImageUrl.trim());
 		if (row.homeVideoUrl?.trim()) referencedUrls.add(row.homeVideoUrl.trim());
 	}
+	for (const row of avatarRows) {
+		for (const avatar of [row.url, row.image, row.telegramAvatar, row.discordAvatar]) {
+			if (avatar?.trim()) referencedUrls.add(avatar.trim());
+		}
+	}
 	for (const row of [
-		...avatarRows,
 		...broadcastRows,
 		...volumeRows,
 		...chapterRows,
 		...versionRows,
 		...illustrationRows,
-		...notificationRows
+		...notificationRows,
+		...messageRows,
+		...deliveryRows
 	]) {
 		const url = row.url?.trim();
 		if (url) referencedUrls.add(url);
+	}
+	for (const row of translatorRows) {
+		if (row.url?.trim()) referencedUrls.add(row.url.trim());
+		extractStringValues(row.links, referencedUrls);
 	}
 	for (const row of sitePageRows) extractStringValues(row.data, referencedUrls);
 	for (const row of siteSettingRows) extractStringValues(row.value, referencedUrls);

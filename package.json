@@ -18,7 +18,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
-		"test:e2e": "playwright install && playwright test",
+		"pretest:e2e": "playwright install chromium && pnpm build",
+		"test:e2e": "node scripts/run-e2e.mjs",
 		"test:docker": "docker compose -f compose.test.yml up --build --abort-on-container-exit --exit-code-from playwright && docker compose -f compose.test.yml down -v",
 		"test:docker:down": "docker compose -f compose.test.yml down -v",
 		"test": "pnpm test:e2e",
@@ -33,10 +34,11 @@
 		"db:studio": "drizzle-kit studio",
 		"auth:schema": "node scripts/auth-schema.mjs",
 		"test:unit": "node --import tsx --test \"src/**/*.test.ts\"",
-		"test:coverage": "node --import tsx --test --experimental-test-coverage \"src/**/*.test.ts\"",
+		"test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-exclude='src/lib/shared/types/{auth,broadcast-picker,index,media-library,notifications,server-rows,showcase}.ts' --test-coverage-exclude='src/lib/entities/chat/types.ts' --test-coverage-exclude='src/lib/features/admin/ui/content/types.ts' --test-coverage-exclude='scripts/**' \"src/**/*.test.ts\"",
+		"test:coverage:check": "node --import tsx --test --experimental-test-coverage --test-coverage-lines=78 --test-coverage-branches=70 --test-coverage-functions=65 --test-coverage-exclude='src/lib/shared/types/{auth,broadcast-picker,index,media-library,notifications,server-rows,showcase}.ts' --test-coverage-exclude='src/lib/entities/chat/types.ts' --test-coverage-exclude='src/lib/features/admin/ui/content/types.ts' --test-coverage-exclude='scripts/**' \"src/**/*.test.ts\"",
 		"admin:grant": "node scripts/grant-admin.mjs",
 		"icons:generate": "node --import tsx scripts/generate-app-icons.ts",
-		"test:db": "node --import tsx --test src/lib/server/subscriptions/entitlement.db.ts"
+		"test:db": "node --import tsx --test \"src/**/*.db.ts\""
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.0",

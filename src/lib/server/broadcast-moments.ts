@@ -3,12 +3,12 @@ import {
 	buildBroadcastSequentialTimeline,
 	getBroadcastTimelineItems,
 	type BroadcastState
-} from '$lib/broadcasts/domain';
-import { broadcastIllustrationProgramTimeForLocal } from '$lib/broadcasts/illustrations';
-import { buildBroadcastProgramMoment, type BroadcastProgramMoment } from '$lib/broadcasts/moments';
-import { buildBroadcastReplayTimeline } from '$lib/broadcasts/replay';
+} from '$lib/entities/broadcast';
+import { broadcastIllustrationProgramTimeForLocal } from '$lib/entities/broadcast';
+import { buildBroadcastProgramMoment, type BroadcastProgramMoment } from '$lib/entities/broadcast';
+import { buildBroadcastReplayTimeline } from '$lib/entities/broadcast';
 import { getChapterMoments } from '$lib/server/moments';
-import { loadBroadcastState } from './broadcast-state';
+import { loadBroadcastState } from '$lib/server/broadcast-state';
 
 /** All chapter timecodes/moments for every playlist item of a broadcast. */
 export async function getBroadcastMoments(

@@ -84,25 +84,40 @@ media-proxy.
 ## 3. Слои и границы
 
 ```text
-routes/                 страницы, API, form actions
-lib/components/         UI: каркас, плеер, контент, админка, site, 28 каталогов ui/
-lib/components/chat/    базовые UI-элементы чата без broadcast-зависимостей (pinned banner)
-lib/client/             Dexie, sync, broadcast player/chat, сессия, загрузки
-lib/chat/               общие типы/правила/права чата: types, domain, permissions
-lib/broadcasts/         правила эфира и broadcast-адаптер к chat (kind, chat-capabilities)
-lib/subscriptions/      чистые правила подписки (дни, цена, summary)
-lib/server/chat/        generic chat policy/контракт read-only gate
-lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics
-lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
+routes/                 Pages: тонкие адаптеры (+page.svelte → feature-компонент,
+                        +page.server.ts → реэкспорт $lib/server/*-page.ts), API (+server.ts)
+lib/app/                client bootstrap: root-layout.svelte.ts, legacy-cleanup
+lib/widgets/            audio-player, header, layout
+lib/features/           сценарии: audio-player/model, services, client, offline-db,
+                        downloads, theme, admin/ui, broadcasts (model/page-controller + ui),
+                        settings, auth, offline-pages, notifications, profile, volume/ui, page-UI
+lib/entities/           доменные модели: broadcast, chat, audio, analytics, moment,
+                        notification, subscription, ad, donor, drive, volume, listening
+lib/shared/             shared/ui (generic-примитивы), shared/lib, shared/constants,
+                        shared/settings, shared/types
+lib/server/             auth, db, broadcasts, subscriptions, site, storage, metrics,
+                        *-page.ts (load/actions, вынесенные из route +page.server.ts)
 ```
 
+- Подробная FSD-раскладка, направления импортов и остаточные долги — `docs/FSD.md`.
 - `.svelte.ts` — только клиент/компоненты; не импортировать в server/SW.
 - `lib/server/**` — не импортировать в клиент; типы схемы в клиенте — только
-  через `typeof import(...)`.
-- `lib/utils/**`, `lib/broadcasts/domain.ts`, `lib/subscriptions/domain.ts`,
-  `constants/strings.ts`, `analytics/stats.ts` — SSR/SW-safe.
-- UI-примитивы — `$lib/components/ui/<name>`; корневого barrel нет.
+  через `typeof import(...)` (остаток FSD-06).
+- `shared/lib/utils/**`, `entities/broadcast/domain.ts`, `entities/subscription/domain.ts`,
+  `shared/constants/strings.ts`, `entities/analytics/stats.ts` — SSR/SW-safe.
+- UI-примитивы — `$lib/shared/ui/<name>`; корневого barrel нет.
+  Статусные примитивы — `$lib/shared/ui/{alert,spinner,status-badge}` (`Alert`,
+  `Spinner`, `StatusBadge`), экспорт через `index.ts` каждого каталога.
+- Границы слоёв проверяются `scripts/check-fsd-boundaries.mjs` + unit-тестом и
+  ESLint `no-restricted-imports` (FSD-07).
 - Tailwind-токены — основной способ стилизации; hex — брендовые иконки/поддержка.
+  Семантика статусов в `src/routes/layout.css` (`@theme inline`): полные шкалы
+  `--color-success-50..950`, `--color-warning-50..950`, `--color-info-50..950` —
+  точные алиасы emerald/amber/sky; ошибка — `--destructive`. В компонентах
+  используйте `text-success-*`/`bg-warning-*`/`border-info-*`, а не raw-палитру.
+  Non-color токены: `--focus-ring-width/offset/color`, `--pressed-overlay`,
+  `--pressed-scale`, `--gradient-support-boosty(-modal)`, `--gradient-support-gram`,
+  `--gradient-cover-{live,scheduled,replay,paused}`.
 
 ## 4. Данные и контракты
 
@@ -125,6 +140,9 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
   `donation_ledger`, `subscription_settings`, `subscription_price_changes`,
   `subscription_price_notices`, `user_crypto_wallets`.
 - Auth: `user/session/account/verification`; роли `user|admin|author`.
+- Durable server state (0081): `telegram_deliveries.lease_owner/lease_expires_at`,
+  `telegram_message_deletions`, `drive_import_jobs`, lease-поля
+  `broadcast_sticker_packs`, `ton_proof_nonces`, `presence_entries`.
 - `chapters.published` — публичная видимость; по умолчанию false, seed и старт
   эфира выставляют true. API/SSR отдают только опубликованные.
 - `volumes.published` — видимость тома; по умолчанию true (миграция 0057),
@@ -140,7 +158,7 @@ lib/*.svelte.ts, *.ts   плеер, логгер, утилиты
 - Auth — `locals.user`; гостю user/sync 401; broadcast media/chat — подписка.
 - Кэш: book ETag, media 302/immutable/кэш, sitemap 1 час, health/user sync/
   broadcast progress — `no-store`.
-- CSRF-токенов нет; у delete — Origin/Sec-Fetch-Site, у остальных — cookie.
+- CSRF-токенов нет; Origin сравнивается с `url.host`/Host (X-Forwarded-Host — только при `HOST_HEADER=x-forwarded-host`), fallback Sec-Fetch-Site — только `same-origin`/`none` (`same-site` отклоняется из-за cookie на родительском домене).
 - Rate limit — in-memory Map на процесс (см. §16).
 
 ### 4.3. ETag и 304
@@ -227,7 +245,7 @@ substring), а ранее сохранённые `ru-dev-ru-files...`/`ru-ru-fil
 sharp ресайзит и кодирует вариант, результат кэшируется на диске; главная
 отдаёт `<picture>`/`srcset` и preload только первого кадра.
 
-Загрузка: резерв 50 МБ, `content-length`, поток в OPFS, `removeEntry` при ошибке,
+Загрузка: резерв 50 МБ и жёсткий лимит 500 МиБ по фактически принятым байтам, `content-length`, поток в OPFS, `removeEntry` при ошибке,
 статусы queued/downloading/downloaded/error. Имена — `opfsAudioFileName`: default
 `chapterId` (обратная совместимость), версии — percent-encoded `~`.
 `html-audio` ищет OPFS → legacy audio-cache → URL-кандидаты. Свичеры «Через сайт»
@@ -387,7 +405,8 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   newest/oldest/most_read/least_read/largest/smallest/title, страницы по 15,
   прогресс прочтения и удаление. Удаление рассылки в транзакции отменяет
   pending-доставки Telegram, собирает `telegram_message_id` до каскадного
-  удаления уведомлений и после commit запускает best-effort `deleteMessage`.
+  удаления уведомлений и после commit пишет цели в durable
+  `telegram_message_deletions` (их разбирает worker через `deleteMessage`).
 - **Web Push.** `push_subscriptions` (endpoint уникален, p256dh, auth, user_id,
   user_agent, per-device `quiet` — 0076); VAPID (`VAPID_PRIVATE_KEY` — base64url P-256 scalar,
   `VAPID_SUBJECT`), публичный ключ выводится сервером. Клиент подписывается через
@@ -441,19 +460,28 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   sent_at, telegram_message_id). Получатель — привязанный `account` provider `telegram-oidc`/`telegram`
   (chat_id = account_id), но только при `user_preferences.telegram_notifications`
   (по умолчанию false) и с учётом категорийных предпочтений. `telegram_quiet`
-  передаётся как `disable_notification`. Фоновая очередь: глобальный интервал 45 мс
-  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`
-  и откладывает очередь чата, 400/403 — terminal failed, сетевые ошибки — до 5
-  попыток с экспоненциальным backoff. Ошибочные/успешные строки хранятся для
+  передаётся как `disable_notification`. Очередь durable: `claimTelegramDelivery`
+  в транзакции `FOR UPDATE SKIP LOCKED` переводит `pending`→`sending` с
+  `lease_owner`, `lease_expires_at` (2 мин) и `attempts + 1`; строки того же чата
+  ждут предыдущую `pending`/`sending`, а просроченный lease после падения воркера
+  переиспользуется. Drain запускается enqueue-kick'ом, внешним
+  `POST /api/cron/worker` и `scripts/worker.mjs` (OPERATIONS §7.1), без
+  process-local таймеров. Глобальный интервал 45 мс
+  (≈22 msg/s < Bot API лимита 30/s), на один чат 1.1 с; 429 уважает `retry_after`,
+  возвращает строку в pending и глобально откладывает все pending-строки до
+  `until`; 400/403 — terminal failed, сетевые ошибки — до 5 попыток с
+  экспоненциальным backoff. Ошибочные/успешные строки хранятся для
   диагностики; `bot token` — `TELEGRAM_BOT_TOKEN`, ссылки строятся от `ORIGIN`.
   `telegram_message_id` (0077) заполняется из ответа `sendMessage`/`sendPhoto`
   (включая multipart-загрузку); успешный статус `sent` пишется условным UPDATE
-  только для `pending`. Если рассылку удалили во время отправки и UPDATE не
-  затронул строку, только что отправленное сообщение сразу ставится в очередь
-  удаления. Удаление рассылки в админке (`deleteNotificationCampaign`) в
+  только для `sending` с тем же `lease_owner`. Если рассылку удалили во время
+  отправки и строка исчезла (или стала `cancelled`), только что отправленное
+  сообщение сразу ставится в durable-очередь удаления. Удаление рассылки в админке (`deleteNotificationCampaign`) в
   транзакции переводит pending в `cancelled`, снимает `chat_id` и
-  `telegram_message_id` до `DELETE notifications` (FK cascade), затем фоново
-  best-effort вызывает `deleteMessage`: 4xx (кроме 429: уже удалено/старше 48 ч/бот
+  `telegram_message_id` до `DELETE notifications` (FK cascade), затем пишет цели в
+  `telegram_message_deletions` (unique `chat_id,message_id`) и будит drain;
+  ошибки/отложенные 429 переживают рестарт, повторный воркер её не дублирует.
+  `deleteMessage`: 4xx (кроме 429: уже удалено/старше 48 ч/бот
   заблокирован) пропускаются, 429 ждёт `retry_after`, сеть/5xx — одна короткая
   повторная попытка. Старые строки без id и сообщения старше 48 ч не удаляются;
   результат Telegram не откатывает удаление уведомлений. Пользовательский
@@ -638,13 +666,20 @@ user/account/session → cookie → `locals` → `useSession` cache. `from`
 ### 7.3. Роли
 
 - `user` — обычный.
-- `admin` — полный доступ, включая роли/автора/цену.
-- `author` — доступ к контенту/аналитике/сайту/подпискам через
-  `isAdminRole`/`requireAdmin`, но не к `setRole`/`setAuthor`;
-  `includeInStats=false`, его статистика исключается из админ-аналитики.
-- `/admin` layout: нет user → 303 `/auth?from=/admin`; не admin/author → 403
-  (кроме dev `/admin` для self-promote).
-- `requireAdmin` — admin/author; `requireFullAdmin` — только admin.
+- `admin` — полный доступ.
+- `author` — те же права, что у admin, включая `/admin/users`,
+  `/admin/subscriptions`, `/admin/notifications`, роли/автора, финансы, блокировки,
+  рассылки и R2; `includeInStats=false`, его статистика исключается из
+  админ-аналитики.
+- `/admin/**` и `/api/admin/**`: гость и обычный `user` получают 404 (без
+  redirect, 401 или 403); `admin`/`author` — доступ. `/admin/**` отдаёт
+  `requireAdminLayout` → существующий `+error.svelte` (тот же 404-экран, что
+  для неизвестного URL), клиентский root-layout не уводит `/admin` на `/auth`;
+  `/api/admin/**` скрывает hook-level JSON 404 по
+  `isAdminApiSurface`.
+- Admin-gated `/api/presence` GET, `/api/metrics` и `/api/cron/worker` без
+  admin-сессии и без валидного Bearer-токена также отвечают 404.
+- `requireAdmin` и `requireFullAdmin` — только admin/author; иначе 404.
 
 ### 7.4. Аккаунты
 
@@ -664,12 +699,15 @@ manual_expires_at > now || telegram.active || discord.active)`.
   Ошибка проверки сохраняет прежний active и `last_error`.
 - **Ручная выдача:** 7 ₽ = 1 день по умолчанию; сумма → floor(amount/price);
   продление от `max(now, expiry)`; максимум 36 500 дней/1 000 000 ₽; каждое
-  изменение — `subscription_events`.
+  изменение — `subscription_events`. `idempotencyKey` ручной выдачи хранится
+  в `subscription_events` и уникален в рамках user/type: повтор возвращает
+  исходный результат, чужой ключ его не переиспользует.
 - **Новые пользователи:** `subscription_settings.auto_grant_new_users`;
   после создания user выдаётся `auto_grant_days` (1–36 500) дней. Настройка
   меняется в `/admin/users`, применяется только к новым регистрациям.
 - **Revoke/restore:** остаток замораживается, restore возвращает.
-- **Block:** замораживает остаток, удаляет сессии; login отклоняется.
+- **Block:** замораживает остаток, удаляет сессии; login отклоняется. Ошибка
+  проверки blocked не кешируется и закрывает доступ (503), а не пропускает.
 - **Цена:** `subscription_settings.price_per_day` (после первого изменения;
   до него — env/default 7). Смена `new/all`: для all остаток пересчитывается
   `remainingMs * old / new`, lifetime не меняется; создаются notices.
@@ -691,12 +729,15 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `subscription_events`; `/subscription` показывает дату/время и остаток
   донатов, если его не хватает на день.
 - **Баланс и дни:** доступный баланс = донаты − ручные amount-гранты −
-  `balance_charge`; `/subscription` лениво списывает только завершённые
-  полные дни по текущей цене, остаток меньше дня сохраняется. При блокировке
+  `balance_charge`; `/subscription` превращает баланс в целые дни вперёд
+  от текущего момента по текущей цене. Конвертацию запускает POST-action
+  `?/processBalance`, который клиент вызывает после открытия страницы
+  (GET-load и hover-предзагрузка в БД не пишут). Старый срок и простой не оплачиваются:
+  период начинается с `now`. Остаток меньше дня сохраняется. При блокировке
   или отзыве списания не создаются, баланс остаётся; после разблокировки
-  отсчёт продолжается с момента разблокировки.
-- **История:** каждое дневное списание хранится как `subscription_events`
-  типа `balance_charge` с датой, суммой и границами срока.
+  отсчёт начинается с текущего момента.
+- **История:** пакет дней сохраняется одним событием `subscription_events`
+  типа `balance_charge` с количеством дней, суммой и границами срока.
 - **Топ донаторов (`/donors`):** агрегируется из `donation_ledger`;
   управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
   (при выключении отдаёт 404 обычным пользователям, админ видит предпросмотр);
@@ -724,11 +765,14 @@ manual_expires_at > now || telegram.active || discord.active)`.
   завершает); offline → `LISTEN_SESSION`; батч.
 - `/api/analytics/listen` объединяет heartbeat-куски по ключу
   (user, chapter, version, startedAt): `listenedSeconds` суммируется в одну
-  строку, `sessionsCount` растёт только для новой логической сессии.
+  строку, `sessionsCount` растёт только для новой логической сессии
+  (`UNIQUE NULLS NOT DISTINCT` + upsert).
 - `POST /api/analytics/listen`: частичный приём, 60/мин, batch ≤100,
-  ≤120 анонимных сессий в час на IP (иначе статистику легко накрутить),
-  только опубликованные главы, окно startedAt, insert session + upsert daily
-  stats и `listening_heatmap_buckets` в одной транзакции.
+  ≤120 анонимных сессий в час на IP (атомарная квота в PostgreSQL), только
+  опубликованные главы и существующий versionId, окно startedAt. Дневной
+  кредит `listening_daily_credits` ограничивает вклад listener/chapter/day;
+  insert session + upsert daily stats и `listening_heatmap_buckets` в одной
+  транзакции.
 - Most Replayed: heartbeat (только обычная глава) передаёт `segments`
   `{startSeconds,endSeconds,weight}` (≤500): `listeningTracker.tick` берёт
   позицию/длительность из audio-provider; forward-прослушивание весит 1,
@@ -757,12 +801,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
   лайки/закладки, донаты, трансляции, чтение уведомлений, настройки, push и т.п.;
   дни раньше регистрации аккаунта и future отфильтрованы. Текущий стрик жив, если
   последний активный день сегодня/вчера; хранится самый длинный стрик и его период.
-- Онлайн: in-memory presence (TTL 30с, heartbeat 20с с страницы/плеера,
-  poll админки 15с). Идентификатор — `locals.user.id` или HttpOnly-cookie
-  `hedgehog_presence_id` + clientId вкладки; трек `{title,kind,isPlaying}`.
-  `GET /api/presence` только admin/author: summary и зарегистрированные online;
-  админ-фильтр `?online=1`; присутствие не переживает рестарт/неделится между
-  инстансами.
+- Онлайн: `presence_entries` в PostgreSQL (TTL 30с, heartbeat 20с с страницы/плеера,
+  poll админки 15с; строки старше TTL удаляются, таблица ограничена 5000 записей).
+  Идентификатор — `locals.user.id` или HttpOnly-cookie `hedgehog_presence_id` +
+  clientId вкладки; трек `{title,kind,isPlaying}`. Вход пользователя удаляет
+  свежие анонимные записи того же cookie. `GET /api/presence` только
+  admin/author: summary и зарегистрированные online; админ-фильтр `?online=1`.
+  Присутствие общее для рестартов и инстансов.
 
 ## 9. Админка
 
@@ -784,8 +829,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   (части 8 МиБ) идут в R2 через `createMultipartUpload`/`uploadMultipartPart`/
   `completeMultipartUpload` без буфера всего файла; новые главы создаются
   `published=false` (`durationSeconds=0`), существующие обновляются только по
-  явному выбору и только аудиополя. Job-статус — in-memory Map + poll
-  `/api/admin/drive/import/[jobId]`; при ошибке multipart обрывается, свежий
+  явному выбору и только аудиополя. Job-статус — durable `drive_import_jobs`
+  (items JSONB, lease 2 мин с heartbeat 30с, один queued/running на владельца
+  partial unique index) + poll `/api/admin/drive/import/[jobId]`; после рестарта
+  queued или просроченный running забирает worker, незавершённые downloading/saving
+  пункты возвращаются в pending, done сохраняются; при ошибке multipart обрывается, свежий
   R2-объект/строка медиатеки откатываются, старое аудио удаляется только
   через `deleteUnusedStorageMedia`. Один Drive-листинг = до 50 элементов
   (`truncated` предупреждает); текущие папки укладываются в одну страницу.
@@ -797,6 +845,11 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `saveRecording/publishAfterEnd/chatEnabled`, старт (публикует главу),
   конец (автопубликация), publish, delete, статистика. Эфиры сообщества
   (`host_user_id`) видны здесь же; админ может завершить/удалить любой.
+  Список пагинируется на сервере (25 на страницу, `?page=`), поиск и фильтр
+  статуса применяются до пагинации, счётчики считает SQL по всему результату.
+  GET-load не вызывает `syncBroadcast`: ленивые переходы статусов запускает
+  явный POST-action `?/syncBroadcasts` (или cron через `syncDueBroadcasts()`);
+  библиотека глав для пикера собирается одним join-запросом.
 - `/admin/users` — роли, автор, includeInStats, подписка (grant/revoke/
   restore/block/check), цена дня, донаты, developer/translator.
 - `/admin/users/integrations` — статус Telegram/Discord, webhook.
@@ -866,13 +919,16 @@ manual_expires_at > now || telegram.active || discord.active)`.
   полном preview. Файлы в R2.
 - **Telegram-импорт стикеров:** форма в админке (`TelegramStickerImportDialog`) делает
   `previewTelegramStickerPack` → `getStickerSet` (без записи в БД), затем
-  `importTelegramStickerPack` создаёт/обновляет pack и запускает in-process worker
-  (`broadcast-sticker-imports.ts`). Worker получает `getFile`, скачивает файл через
+  `importTelegramStickerPack` создаёт/обновляет pack и запускает worker
+  (`broadcast-sticker-imports.ts`) под DB-lease (`import_lease_owner`/
+  `import_lease_expires_at`, heartbeat 30с; unique lease не даёт двум инстансам
+  импортировать один pack). Worker получает `getFile`, скачивает файл через
   `downloadTelegramFile` (тот же `TELEGRAM_API_BASE_URL`, токен не уходит в браузер и не
   логируется), проверяет magic/лимиты и TGS gzip, кладёт файл в R2 через
   `uploadAndCatalogFile` (`preserveImage` для WebP) и пишет `broadcast_stickers`.
-  `importDone/importTotal` обновляются в БД, UI поллит load; после рестарта pending
-  продолжается кнопкой «Продолжить». Sync не удаляет стикеры: отсутствующие получают
+  `importDone/importTotal` обновляются в БД, UI поллит load; после рестарта
+  `importing` с просроченным lease автоматически продолжает cron/worker (кнопка
+  «Продолжить» остаётся ручным путём). Sync не удаляет стикеры: отсутствующие получают
   `source_removed_at`, старые сообщения используют `loadBroadcastStickerMap` без
   фильтра видимости, а новый стикер в наборе появляется только после загрузки в R2.
   R2 orphan/usage учитывают `broadcast_stickers` и `broadcast_gifs`, иначе импортные
@@ -932,6 +988,14 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `/api/media/...`; режим проксирования решает, отдать файл сайтом или 302 на
   direct-base. В direct-режиме route делает HEAD к CDN; если объекта там нет,
   отдаёт 302 на signed R2 URL (6 ч, no-store), чтобы не было 404.
+- Доступ к `/api/media/<key>`: публично отдаются только ключи, на которые
+  ссылается опубликованный контент (обложки книг/опубликованных томов,
+  аудио опубликованных глав/версий и видимых эфиров, иллюстрации, аватары,
+  site_pages/settings, enabled-переводчики, публичные ассеты чата). Снимок
+  ссылок кэшируется на 15 с (`storage/media-access.ts`); черновики,
+  неопубликованные тома/главы, скрытые записи, заявки моментов и
+  неиспользуемая медиатека отдают 404. Для предпросмотра в админке
+  (несохранённые загрузки) ключ доступен admin/author по сессии; остальным — 404.
 
 ## 12. UI, роутинг, темы, PWA, SEO
 
@@ -972,13 +1036,20 @@ manual_expires_at > now || telegram.active || discord.active)`.
   `deploy/legacy/compose.yaml` (сосуществование старого Nuxt+Go сайта с `noindex`),
   multi-stage, non-root, миграции в entrypoint, healthcheck, Traefik/PaaS SSL,
   edge rate limit analytics, BODY_SIZE_LIMIT 550M.
-- Миграции `0000–0079` (80 файлов); `0005` no-op; `db:push` — dev-shortcut.
+- Деплой: один reusable `.github/workflows/deploy.yml` (workflow_call) для
+  dev/test/prod; caller-файлы задают только триггер, concurrency и входы.
+  Сторонние actions закреплены по commit SHA, образы в compose/Dockerfile.test —
+  по digest (`image:tag@sha256:...`). В Dockerfile.test нет
+  `dangerously-allow-all-builds`: скрипты сборки зависимостей задаёт `allowBuilds`
+  в `pnpm-workspace.yaml`.
+- Миграции `0000–0082` (83 файла); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы
 
-1. In-memory rate limit'ы и кэши на процесс; multi-replica не делит.
-2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; HSTS и `X-Robots-Tag`; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
+1. In-memory rate limit'ы и broadcast-кэши на процесс; multi-replica не делит.
+   Durable-очереди (Telegram, Drive, импорт стикеров) и presence — в PostgreSQL, см. §5.8/§9.
+2. CSP: script nonce (без `unsafe-inline`), style `unsafe-inline`; в `script-src`/`connect-src` только явный allowlist (`csp-policy.ts`: Umami, Telegram, Yandex RTB, TonConnect-бриджи, зеркала), без `https:`; runtime-хосты Umami/медиа добавляет `hooks.server.ts`. HSTS и `X-Robots-Tag`; CSRF — Origin/Sec-Fetch-Site в hooks, токенов нет.
 3. `syncBookDetails` гидрирует через `Promise.all` — не атомарно.
 4. `buildDailyStatId` — 34 символа для default, 42 для именованной версии.
 5. `admin/users` (по 25) и `admin/content` (>100, по 50) пагинируются; поиск limit 20/30.
@@ -990,7 +1061,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
    имена версий в OPFS кодируются, старый default сохранён.
 9. Закладка сохраняет клиентский UUID и перегенерируется сервером только при
    конфликте с чужим `user_id` (`bookmarkIdMap`).
-10. analytics/listen без транзакции; nullable UNIQUE не конфликтуют.
+10. analytics/listen пишет в транзакции; логические сессии дедуплицируются unique-ключом, дневной кредит и анонимная квота атомарны.
 11. `progress/clear` и `history/clear` — 10/мин, `delete` — 3/час с проверкой Origin.
 12. R2-удаление только admin content/broadcasts.
 13. Нет UI repeat/shuffle/queue и мобильной громкости; `mediaSession.setPositionState` обновляется при воспроизведении.

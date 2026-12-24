@@ -10,7 +10,7 @@ import {
 	PRESENCE_TITLE_MAX,
 	type PresenceAdminResponse,
 	type PresenceHeartbeatResponse
-} from '$lib/presence';
+} from '$lib/shared/lib/presence';
 import type { RequestHandler } from './$types';
 
 const MAX_HEARTBEAT_BODY_CHARS = 4096;
@@ -124,7 +124,7 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url, getC
 		);
 	}
 
-	touchPresence({
+	await touchPresence({
 		userId,
 		anonymousId,
 		clientId: parsed.data.clientId ?? null,
@@ -139,8 +139,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 	if (!adminReadLimiter.allow(user.id)) return rateLimited();
 	const now = Date.now();
 	const payload: PresenceAdminResponse = {
-		summary: getPresenceSummary(now),
-		users: getRegisteredPresence(now),
+		summary: await getPresenceSummary(now),
+		users: await getRegisteredPresence(now),
 		serverNow: now
 	};
 	return json(payload, { headers: NO_STORE_HEADERS });

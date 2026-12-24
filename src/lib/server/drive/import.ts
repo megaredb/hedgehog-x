@@ -1,16 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
-import { createLogger } from '$lib/logger';
+import { and, asc, eq, inArray, lte, lt, or, sql } from 'drizzle-orm';
+import { createLogger } from '$lib/shared/lib/logger';
 import {
 	DRIVE_IMPORT_MAX_FILES,
 	DRIVE_IMPORT_MAX_CHAPTER_NUMBER,
 	DRIVE_IMPORT_MAX_TOTAL_BYTES,
 	DRIVE_IMPORT_TITLE_MAX
-} from '$lib/drive/limits';
-import { isDriveAudioFile } from '$lib/drive/mapping';
-import { buildDriveDownloadUrl, isValidDriveId, parseDriveFolderReference } from '$lib/drive/urls';
+} from '$lib/entities/drive';
+import { isDriveAudioFile } from '$lib/entities/drive';
+import {
+	buildDriveDownloadUrl,
+	isValidDriveId,
+	parseDriveFolderReference
+} from '$lib/entities/drive';
 import { db } from '$lib/server/db';
-import { chapters, mediaAssets, volumes } from '$lib/server/db/schema';
+import { isUniqueViolation } from '$lib/server/db';
+import { chapters, driveImportJobs, mediaAssets, volumes } from '$lib/server/db';
 import { DEFAULT_UPLOAD_SETTINGS, loadUploadSettings } from '$lib/server/site-settings';
 import { registerMediaAsset } from '$lib/server/storage/media-catalog';
 import {
@@ -22,8 +27,23 @@ import {
 	uploadMultipartPart
 } from '$lib/server/storage/r2';
 import { deleteUnusedStorageMedia } from '$lib/server/storage/r2-orphans';
-import { fetchAllowedDrive } from './http';
-import { fetchDriveFolderListing, type DriveFolderListing } from './listing';
+import { fetchAllowedDrive } from '$lib/server/drive/http';
+import { fetchDriveFolderListing, type DriveFolderListing } from '$lib/server/drive/listing';
+import type {
+	DriveImportAction,
+	DriveImportItemState,
+	DriveImportJobItem,
+	DriveImportJobSnapshot,
+	DriveImportJobState
+} from '$lib/server/drive/job-types';
+
+export type {
+	DriveImportAction,
+	DriveImportItemState,
+	DriveImportJobItem,
+	DriveImportJobSnapshot,
+	DriveImportJobState
+} from '$lib/server/drive/job-types';
 
 const log = createLogger('DriveImport');
 
@@ -31,39 +51,11 @@ const PART_BYTES = 8 * 1024 * 1024;
 const MAX_PARTS = 1000;
 const JOB_TTL_MS = 60 * 60 * 1000;
 const MAX_STORED_JOBS = 20;
+/** Lease for the single worker that runs a Drive import job; heartbeat renews it. */
+export const DRIVE_IMPORT_LEASE_MS = 2 * 60 * 1000;
+const DRIVE_IMPORT_HEARTBEAT_MS = 30 * 1000;
 const DRIVE_PREFLIGHT_TIMEOUT_MS = 20_000;
 const DRIVE_FILE_TIMEOUT_MS = 15 * 60 * 1000;
-
-export type DriveImportAction = 'create' | 'update';
-export type DriveImportItemState = 'pending' | 'downloading' | 'saving' | 'done' | 'failed';
-export type DriveImportJobState = 'queued' | 'running' | 'done' | 'failed';
-
-export interface DriveImportJobItem {
-	fileId: string;
-	name: string;
-	size: number;
-	chapterNumber: number;
-	title: string;
-	action: DriveImportAction;
-	status: DriveImportItemState;
-	bytesDone: number;
-	error: string | null;
-	chapterId: string | null;
-}
-
-export interface DriveImportJobSnapshot {
-	id: string;
-	status: DriveImportJobState;
-	folderId: string;
-	volumeId: string;
-	createdAt: number;
-	startedAt: number | null;
-	finishedAt: number | null;
-	error: string | null;
-	totalBytes: number;
-	bytesDone: number;
-	items: DriveImportJobItem[];
-}
 
 interface DriveImportJob {
 	id: string;
@@ -78,12 +70,8 @@ interface DriveImportJob {
 	error: string | null;
 	maxBytes: number;
 	items: DriveImportJobItem[];
-}
-
-interface DriveImportRuntime {
-	jobs: Map<string, DriveImportJob>;
-	queue: string[];
-	activeJobId: string | null;
+	leaseOwner: string | null;
+	leaseExpiresAt: number | null;
 }
 
 interface DriveImportRequestItem {
@@ -101,21 +89,6 @@ interface UploadedDriveFile {
 	key: string;
 	sizeBytes: number;
 	contentHash: string;
-}
-
-const globalRuntime = globalThis as typeof globalThis & {
-	__hedgehogDriveImportRuntime?: DriveImportRuntime;
-};
-
-function getRuntime(): DriveImportRuntime {
-	if (!globalRuntime.__hedgehogDriveImportRuntime) {
-		globalRuntime.__hedgehogDriveImportRuntime = {
-			jobs: new Map(),
-			queue: [],
-			activeJobId: null
-		};
-	}
-	return globalRuntime.__hedgehogDriveImportRuntime;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -136,32 +109,66 @@ function errorMessage(error: unknown): string {
 	return 'Неизвестная ошибка импорта';
 }
 
-function pruneFinishedJobs(): void {
-	const runtime = getRuntime();
+function toRuntimeJob(row: typeof driveImportJobs.$inferSelect): DriveImportJob {
+	return {
+		id: row.id,
+		ownerId: row.ownerId,
+		folderId: row.folderId,
+		volumeId: row.volumeId,
+		bookId: row.bookId,
+		status: row.status as DriveImportJobState,
+		createdAt: row.createdAt.getTime(),
+		startedAt: row.startedAt ? row.startedAt.getTime() : null,
+		finishedAt: row.finishedAt ? row.finishedAt.getTime() : null,
+		error: row.error,
+		maxBytes: Number(row.maxBytes),
+		items: row.items,
+		leaseOwner: row.leaseOwner,
+		leaseExpiresAt: row.leaseExpiresAt ? row.leaseExpiresAt.getTime() : null
+	};
+}
+
+async function pruneFinishedJobs(): Promise<void> {
 	const now = Date.now();
-	for (const [id, job] of runtime.jobs) {
-		if ((job.status === 'done' || job.status === 'failed') && job.finishedAt) {
-			if (now - job.finishedAt > JOB_TTL_MS) runtime.jobs.delete(id);
-		}
-	}
-	if (runtime.jobs.size > MAX_STORED_JOBS) {
-		const finished = [...runtime.jobs.values()]
-			.filter((job) => job.status === 'done' || job.status === 'failed')
-			.sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0));
-		while (runtime.jobs.size > MAX_STORED_JOBS && finished.length > 0) {
-			const oldest = finished.shift();
-			if (oldest) runtime.jobs.delete(oldest.id);
-		}
+	await db
+		.delete(driveImportJobs)
+		.where(
+			and(
+				inArray(driveImportJobs.status, ['done', 'failed']),
+				lt(driveImportJobs.finishedAt, new Date(now - JOB_TTL_MS))
+			)
+		);
+	const [totalRow] = await db.select({ count: sql<number>`count(*)::int` }).from(driveImportJobs);
+	const excess = Number(totalRow?.count ?? 0) - MAX_STORED_JOBS;
+	if (excess <= 0) return;
+	const oldest = await db
+		.select({ id: driveImportJobs.id })
+		.from(driveImportJobs)
+		.where(inArray(driveImportJobs.status, ['done', 'failed']))
+		.orderBy(asc(driveImportJobs.finishedAt), asc(driveImportJobs.id))
+		.limit(excess);
+	if (oldest.length > 0) {
+		await db.delete(driveImportJobs).where(
+			inArray(
+				driveImportJobs.id,
+				oldest.map((row) => row.id)
+			)
+		);
 	}
 }
 
-function hasActiveJobForOwner(ownerId: string): boolean {
-	for (const job of getRuntime().jobs.values()) {
-		if (job.ownerId === ownerId && (job.status === 'queued' || job.status === 'running')) {
-			return true;
-		}
-	}
-	return false;
+async function hasActiveJobForOwner(ownerId: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: driveImportJobs.id })
+		.from(driveImportJobs)
+		.where(
+			and(
+				eq(driveImportJobs.ownerId, ownerId),
+				inArray(driveImportJobs.status, ['queued', 'running'])
+			)
+		)
+		.limit(1);
+	return Boolean(row);
 }
 
 function buildChapterId(volumeId: string, chapterNumber: number): string {
@@ -370,7 +377,11 @@ async function uploadDriveFileToR2(params: {
 	}
 }
 
-async function importSingleDriveItem(job: DriveImportJob, item: DriveImportJobItem): Promise<void> {
+async function importSingleDriveItem(
+	job: DriveImportJob,
+	item: DriveImportJobItem,
+	onProgress?: () => void
+): Promise<void> {
 	item.status = 'downloading';
 	item.bytesDone = 0;
 	item.error = null;
@@ -381,6 +392,7 @@ async function importSingleDriveItem(job: DriveImportJob, item: DriveImportJobIt
 		maxBytes: job.maxBytes,
 		onProgress: (bytes) => {
 			item.bytesDone = bytes;
+			onProgress?.();
 		}
 	});
 	item.bytesDone = uploaded.sizeBytes;
@@ -474,56 +486,226 @@ async function importSingleDriveItem(job: DriveImportJob, item: DriveImportJobIt
 	}
 }
 
-async function runDriveImportJob(job: DriveImportJob): Promise<void> {
-	log.info('Starting Google Drive import job ' + job.id + ' (' + job.items.length + ' files)');
-	for (const item of job.items) {
-		item.status = 'downloading';
-		try {
-			await importSingleDriveItem(job, item);
-			item.status = 'done';
-		} catch (error) {
-			item.status = 'failed';
-			item.error = errorMessage(error);
-			log.warn('Drive import item failed: ' + item.fileId + ' — ' + item.error);
-		}
-	}
-	job.status = 'done';
-	job.finishedAt = Date.now();
-	log.info('Finished Google Drive import job ' + job.id);
+interface DriveLeaseHeartbeat {
+	stop(): void;
+	lost(): boolean;
 }
 
-function scheduleDriveImportQueue(): void {
-	const runtime = getRuntime();
-	if (runtime.activeJobId) return;
-	while (runtime.queue.length > 0) {
-		const jobId = runtime.queue.shift();
-		if (!jobId) break;
-		const job = runtime.jobs.get(jobId);
-		if (!job || (job.status !== 'queued' && job.status !== 'running')) continue;
-		runtime.activeJobId = jobId;
-		job.status = 'running';
-		job.startedAt = Date.now();
-		void runDriveImportJob(job)
-			.catch((error) => {
-				job.status = 'failed';
-				job.error = errorMessage(error);
-				job.finishedAt = Date.now();
-				log.error('Google Drive import job crashed: ' + job.id, error);
+function startDriveLeaseHeartbeat(jobId: string, leaseOwner: string): DriveLeaseHeartbeat {
+	let lost = false;
+	const timer = setInterval(() => {
+		void db
+			.update(driveImportJobs)
+			.set({ leaseExpiresAt: new Date(Date.now() + DRIVE_IMPORT_LEASE_MS) })
+			.where(
+				and(
+					eq(driveImportJobs.id, jobId),
+					eq(driveImportJobs.status, 'running'),
+					eq(driveImportJobs.leaseOwner, leaseOwner)
+				)
+			)
+			.returning({ id: driveImportJobs.id })
+			.then((rows) => {
+				if (rows.length === 0) lost = true;
 			})
-			.finally(() => {
-				runtime.activeJobId = null;
-				scheduleDriveImportQueue();
-			});
-		return;
+			.catch((error) => log.warn('Drive import lease heartbeat failed:', error));
+	}, DRIVE_IMPORT_HEARTBEAT_MS);
+	timer.unref?.();
+	return { stop: () => clearInterval(timer), lost: () => lost };
+}
+
+async function saveDriveImportJob(
+	job: DriveImportJob,
+	leaseOwner: string,
+	final: boolean
+): Promise<boolean> {
+	const updated = await db
+		.update(driveImportJobs)
+		.set({
+			status: job.status,
+			error: job.error,
+			items: job.items,
+			startedAt: job.startedAt === null ? null : new Date(job.startedAt),
+			finishedAt: job.finishedAt === null ? null : new Date(job.finishedAt),
+			leaseOwner: final ? null : leaseOwner,
+			leaseExpiresAt: final ? null : new Date(Date.now() + DRIVE_IMPORT_LEASE_MS)
+		})
+		.where(
+			and(
+				eq(driveImportJobs.id, job.id),
+				eq(driveImportJobs.status, 'running'),
+				eq(driveImportJobs.leaseOwner, leaseOwner)
+			)
+		)
+		.returning({ id: driveImportJobs.id });
+	return updated.length > 0;
+}
+
+async function runDriveImportJob(job: DriveImportJob, leaseOwner: string): Promise<void> {
+	log.info('Starting Google Drive import job ' + job.id + ' (' + job.items.length + ' files)');
+	const heartbeat = startDriveLeaseHeartbeat(job.id, leaseOwner);
+	let leaseLost = false;
+	let saveChain: Promise<boolean> = Promise.resolve(true);
+	const persist = (final = false): Promise<boolean> => {
+		saveChain = saveChain.then(async () => {
+			if (leaseLost) return false;
+			if (heartbeat.lost()) {
+				leaseLost = true;
+				return false;
+			}
+			let ok: boolean;
+			try {
+				ok = await saveDriveImportJob(job, leaseOwner, final);
+			} catch (error) {
+				log.warn('Failed to persist Drive import job:', error);
+				return false;
+			}
+			if (!ok) {
+				leaseLost = true;
+				log.warn('Drive import job lease lost: ' + job.id);
+			}
+			return ok;
+		});
+		return saveChain;
+	};
+	let lastProgressSave = 0;
+	try {
+		for (const item of job.items) {
+			if (item.status === 'done') continue;
+			if (heartbeat.lost()) {
+				leaseLost = true;
+				break;
+			}
+			item.status = 'downloading';
+			item.bytesDone = 0;
+			item.error = null;
+			if (!(await persist())) break;
+			try {
+				await importSingleDriveItem(job, item, () => {
+					const now = Date.now();
+					if (now - lastProgressSave < 1000) return;
+					lastProgressSave = now;
+					void persist();
+				});
+				item.status = 'done';
+			} catch (error) {
+				item.status = 'failed';
+				item.error = errorMessage(error);
+				log.warn('Drive import item failed: ' + item.fileId + ' — ' + item.error);
+			}
+			if (heartbeat.lost()) {
+				leaseLost = true;
+				break;
+			}
+			if (!(await persist())) break;
+		}
+		if (leaseLost) {
+			log.warn('Google Drive import job stopped after losing its lease: ' + job.id);
+			return;
+		}
+		job.status = 'done';
+		job.finishedAt = Date.now();
+		job.error = null;
+		if (!(await persist(true))) {
+			log.warn('Google Drive import job could not be finalized after losing its lease: ' + job.id);
+			return;
+		}
+		log.info('Finished Google Drive import job ' + job.id);
+	} catch (error) {
+		if (leaseLost) return;
+		job.status = 'failed';
+		job.error = errorMessage(error);
+		job.finishedAt = Date.now();
+		log.error('Google Drive import job crashed: ' + job.id, error);
+		await persist(true).catch(() => {});
+	} finally {
+		heartbeat.stop();
 	}
+}
+
+export async function claimNextDriveImportJob(now = new Date()): Promise<DriveImportJob | null> {
+	const leaseOwner = 'drive-' + process.pid + '-' + randomUUID().slice(0, 12);
+	return db.transaction(async (tx) => {
+		const [candidate] = await tx
+			.select()
+			.from(driveImportJobs)
+			.where(
+				or(
+					eq(driveImportJobs.status, 'queued'),
+					and(eq(driveImportJobs.status, 'running'), lte(driveImportJobs.leaseExpiresAt, now))
+				)
+			)
+			.orderBy(asc(driveImportJobs.createdAt), asc(driveImportJobs.id))
+			.limit(1)
+			.for('update', { skipLocked: true });
+		if (!candidate) return null;
+		const items = candidate.items.map((item) =>
+			item.status === 'downloading' || item.status === 'saving'
+				? { ...item, status: 'pending' as DriveImportItemState, bytesDone: 0, error: null }
+				: item
+		);
+		const [claimed] = await tx
+			.update(driveImportJobs)
+			.set({
+				status: 'running',
+				error: null,
+				items,
+				startedAt: candidate.startedAt ?? now,
+				leaseOwner,
+				leaseExpiresAt: new Date(now.getTime() + DRIVE_IMPORT_LEASE_MS)
+			})
+			.where(eq(driveImportJobs.id, candidate.id))
+			.returning();
+		return claimed ? toRuntimeJob(claimed) : null;
+	});
+}
+
+let activeDriveDrain: Promise<number> | null = null;
+let driveRerunRequested = false;
+
+export function kickDriveImportQueue(): void {
+	void drainDriveImportQueue().catch((error) =>
+		log.error('Drive import queue drain crashed:', error)
+	);
+}
+
+/**
+ * Drains queued Drive import jobs with a DB lease. A restarted or second
+ * process reclaims queued jobs and jobs whose lease expired after a crash.
+ */
+export async function drainDriveImportQueue(options: { maxJobs?: number } = {}): Promise<number> {
+	if (activeDriveDrain) {
+		driveRerunRequested = true;
+		return activeDriveDrain;
+	}
+	const run = (async () => {
+		let processed = 0;
+		const maxJobs = Math.max(1, Math.min(100, options.maxJobs ?? 5));
+		try {
+			do {
+				driveRerunRequested = false;
+				for (let i = 0; i < maxJobs; i += 1) {
+					const job = await claimNextDriveImportJob();
+					if (!job || !job.leaseOwner) break;
+					processed += 1;
+					await runDriveImportJob(job, job.leaseOwner);
+				}
+			} while (driveRerunRequested);
+			return processed;
+		} finally {
+			activeDriveDrain = null;
+			if (driveRerunRequested) kickDriveImportQueue();
+		}
+	})();
+	activeDriveDrain = run;
+	return run;
 }
 
 export async function startDriveImportJob(
 	ownerId: string,
 	body: unknown
 ): Promise<DriveImportStartResult> {
-	pruneFinishedJobs();
-	const runtime = getRuntime();
+	await pruneFinishedJobs();
 	if (!isRecord(body)) return fail(400, 'Некорректный JSON запроса');
 	const folderId =
 		typeof body.folderId === 'string' ? parseDriveFolderReference(body.folderId) : null;
@@ -574,10 +756,11 @@ export async function startDriveImportJob(
 		requested.push({ fileId, chapterNumber, title, action });
 	}
 
-	if (hasActiveJobForOwner(ownerId)) {
+	if (await hasActiveJobForOwner(ownerId)) {
 		return fail(409, 'Уже выполняется импорт из Google Drive. Дождитесь его завершения.');
 	}
-	if (runtime.jobs.size >= MAX_STORED_JOBS) {
+	const [jobCount] = await db.select({ count: sql<number>`count(*)::int` }).from(driveImportJobs);
+	if (Number(jobCount?.count ?? 0) >= MAX_STORED_JOBS) {
 		return fail(429, 'Слишком много заданий импорта. Повторите позже.');
 	}
 	if (!getS3Client()) {
@@ -674,33 +857,41 @@ export async function startDriveImportJob(
 		});
 	}
 
-	const job: DriveImportJob = {
-		id: randomUUID(),
-		ownerId,
-		folderId,
-		volumeId,
-		bookId: volume.bookId,
-		status: 'queued',
-		createdAt: Date.now(),
-		startedAt: null,
-		finishedAt: null,
-		error: null,
-		maxBytes,
-		items: jobItems
-	};
-	runtime.jobs.set(job.id, job);
-	runtime.queue.push(job.id);
-	scheduleDriveImportQueue();
-	return { ok: true, jobId: job.id };
+	const jobId = randomUUID();
+	try {
+		await db.insert(driveImportJobs).values({
+			id: jobId,
+			ownerId,
+			folderId,
+			volumeId,
+			bookId: volume.bookId,
+			status: 'queued',
+			error: null,
+			maxBytes,
+			items: jobItems
+		});
+	} catch (error) {
+		if (isUniqueViolation(error)) {
+			return fail(409, 'Уже выполняется импорт из Google Drive. Дождитесь его завершения.');
+		}
+		throw error;
+	}
+	kickDriveImportQueue();
+	return { ok: true, jobId };
 }
 
-export function getDriveImportJobSnapshot(
+export async function getDriveImportJobSnapshot(
 	jobId: string,
 	ownerId: string
-): DriveImportJobSnapshot | null {
-	pruneFinishedJobs();
-	const job = getRuntime().jobs.get(jobId);
-	if (!job || job.ownerId !== ownerId) return null;
+): Promise<DriveImportJobSnapshot | null> {
+	await pruneFinishedJobs();
+	const [row] = await db
+		.select()
+		.from(driveImportJobs)
+		.where(and(eq(driveImportJobs.id, jobId), eq(driveImportJobs.ownerId, ownerId)))
+		.limit(1);
+	if (!row) return null;
+	const job = toRuntimeJob(row);
 	return {
 		id: job.id,
 		status: job.status,

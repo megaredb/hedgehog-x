@@ -13,7 +13,7 @@ import {
 	CHAT_RATE_WINDOW_MS,
 	type BroadcastKind,
 	type BroadcastState
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast';
 export {
 	broadcastKind,
 	broadcastPlaybackPosition,
@@ -31,19 +31,22 @@ export {
 	type BroadcastState
 };
 
-export { getBroadcastIllustrations, getChapterIllustrations } from './broadcast-illustrations';
-export { getBroadcastMoments } from './broadcast-moments';
+export {
+	getBroadcastIllustrations,
+	getChapterIllustrations
+} from '$lib/server/broadcast-illustrations';
+export { getBroadcastMoments } from '$lib/server/broadcast-moments';
 export {
 	canManageBroadcast,
 	hasBroadcastAccess,
 	hasBroadcastSubscription,
 	isBroadcastHost
-} from './broadcast-access';
+} from '$lib/server/broadcast-access';
 export {
 	loadBroadcastProgress,
 	saveBroadcastProgress,
 	type StoredBroadcastProgress
-} from './broadcast-progress';
+} from '$lib/server/broadcast-progress';
 
 export {
 	CHAT_PAGE_SIZE,
@@ -63,7 +66,7 @@ export {
 	unmuteBroadcastUser,
 	type AddMessageResult,
 	type ChatMessage
-} from './broadcast-chat';
+} from '$lib/server/broadcast-chat';
 
 export {
 	broadcastExists,
@@ -74,7 +77,7 @@ export {
 	markBroadcastStarted,
 	publishBroadcast,
 	syncBroadcast
-} from './broadcast-state';
+} from '$lib/server/broadcast-state';
 
 export {
 	addBroadcastProgramItems,
@@ -87,7 +90,7 @@ export {
 	setBroadcastPlaybackRate,
 	setBroadcastSlowMode,
 	switchBroadcastItem
-} from './broadcast-host';
+} from '$lib/server/broadcast-host';
 export {
 	ACTIVE_LISTENER_WINDOW_MS,
 	activeBroadcastParticipants,
@@ -99,4 +102,4 @@ export {
 	touchBroadcastView,
 	touchListener,
 	type BroadcastParticipant
-} from './broadcast-audience';
+} from '$lib/server/broadcast-audience';

@@ -1,5 +1,7 @@
 import { error, json } from '@sveltejs/kit';
+import { formText as text } from '$lib/shared/lib/form';
 import { requireAdmin } from '$lib/server/admin';
+import { cacheHeaders } from '$lib/server/http-cache';
 import {
 	loadBroadcastChatAssets,
 	addBroadcastReactionEmoji,
@@ -37,11 +39,6 @@ import {
 import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
 import type { RequestHandler } from './$types';
 
-function text(form: FormData, key: string): string {
-	const value = form.get(key);
-	return typeof value === 'string' ? value.trim() : '';
-}
-
 function activeFlag(form: FormData): boolean | null {
 	const value = text(form, 'active');
 	if (value === 'true') return true;
@@ -51,7 +48,9 @@ function activeFlag(form: FormData): boolean | null {
 
 export const GET: RequestHandler = async ({ locals }) => {
 	requireAdmin(locals);
-	return json(await loadBroadcastChatAssets({ includeInactive: true }));
+	return json(await loadBroadcastChatAssets({ includeInactive: true }), {
+		headers: cacheHeaders('privateNoStore')
+	});
 };
 
 export const POST: RequestHandler = async ({ locals, request }) => {

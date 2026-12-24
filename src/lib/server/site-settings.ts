@@ -1,7 +1,5 @@
-import { eq } from 'drizzle-orm';
-import { db } from '$lib/server/db';
-import { siteSettings } from '$lib/server/db/schema';
-import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/types/site';
+import { DEFAULT_SITE_MIRRORS, type MirrorAutoRole, type SiteMirror } from '$lib/shared/types';
+import { createSettingsCache } from '$lib/server/settings-cache';
 
 export interface MediaSettings {
 	mediaProxyEnabled: boolean;
@@ -115,55 +113,6 @@ export function normalizeDonorsLimit(
 	const parsed = Number(value);
 	if (!Number.isFinite(parsed)) return fallback;
 	return Math.min(DONORS_LIMIT_MAX, Math.max(DONORS_LIMIT_MIN, Math.floor(parsed)));
-}
-
-const CACHE_TTL_MS = 15_000;
-
-interface SettingsCacheOptions<T> {
-	key: string;
-	normalize: (value: unknown) => T;
-	fallback: () => T;
-	clone: (value: T) => T;
-	fromStored?: (value: unknown) => unknown;
-	toStored?: (value: T) => unknown;
-	afterLoad?: (value: T) => void;
-}
-
-function createSettingsCache<T>(options: SettingsCacheOptions<T>) {
-	let cached: { value: T; expiresAt: number } | null = null;
-	return {
-		async load(force = false): Promise<T> {
-			if (!force && cached && cached.expiresAt > Date.now()) return options.clone(cached.value);
-			const [row] = await db
-				.select()
-				.from(siteSettings)
-				.where(eq(siteSettings.key, options.key))
-				.limit(1);
-			const value = row
-				? options.normalize(options.fromStored ? options.fromStored(row.value) : row.value)
-				: options.fallback();
-			options.afterLoad?.(value);
-			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-			return options.clone(value);
-		},
-		async save(input: T): Promise<T> {
-			const value = options.normalize(input);
-			const stored = options.toStored ? options.toStored(value) : { ...value };
-			await db
-				.insert(siteSettings)
-				.values({ key: options.key, value: stored as Record<string, unknown> })
-				.onConflictDoUpdate({
-					target: siteSettings.key,
-					set: { value: stored as Record<string, unknown>, updatedAt: new Date() }
-				});
-			options.afterLoad?.(value);
-			cached = { value, expiresAt: Date.now() + CACHE_TTL_MS };
-			return options.clone(value);
-		},
-		invalidate(): void {
-			cached = null;
-		}
-	};
 }
 
 function cleanBaseUrl(value: unknown): string {

@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { listeningProgress } from '$lib/server/db/schema';
+import { listeningProgress } from '$lib/server/db';
 import { createRateLimiter } from '$lib/server/rate-limit';
 import type { RequestHandler } from './$types';
 

@@ -9,7 +9,7 @@ import {
 	validateBroadcastScheduledStart,
 	validateChatBody,
 	type BroadcastState
-} from '$lib/broadcasts/domain';
+} from '$lib/entities/broadcast/domain';
 
 const base: BroadcastState = {
 	id: 'b1',

@@ -12,7 +12,7 @@ import {
 	sql,
 	type SQL
 } from 'drizzle-orm';
-import { db } from './db';
+import { db } from '$lib/server/db';
 import {
 	books,
 	chapters,
@@ -21,7 +21,7 @@ import {
 	user,
 	userPreferences,
 	volumes
-} from './db/schema';
+} from '$lib/server/db';
 import {
 	BROADCAST_NOTIFICATION_KINDS,
 	IMPORTANT_NOTIFICATION_KINDS,
@@ -32,47 +32,30 @@ import {
 	type ImportantNotificationKind,
 	type NotificationCategory,
 	type NotificationKind
-} from '$lib/notifications/kinds';
-import { getImportantNotificationExample } from '$lib/notifications/examples';
-import { isNotificationAudience, type NotificationAudience } from '$lib/notifications/audiences';
+} from '$lib/entities/notification';
+import { getImportantNotificationExample } from '$lib/entities/notification';
+import { stripChapterNumberPrefix } from '$lib/shared/lib/utils';
+import { isNotificationAudience, type NotificationAudience } from '$lib/entities/notification';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import { dispatchPushNotifications } from './push';
+import { dispatchPushNotifications } from '$lib/server/push';
 import {
 	enqueueTelegramNotifications,
 	scheduleTelegramMessageDeletions,
 	type TelegramMessageDeletionTarget,
 	type TelegramNotificationInput
-} from './telegram-notifications';
-import { formatDuration, formatMoscowDateTime } from '$lib/utils/time';
-import { createLogger } from '$lib/logger';
+} from '$lib/server/telegram-notifications';
+import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils';
+import { createLogger } from '$lib/shared/lib/logger';
+import type { NotificationPreferences, UserNotification } from '$lib/shared/types';
 
 const log = createLogger('Notifications');
-const MAX_NOTIFICATION_RECIPIENTS = 5000;
 
 export const CHAPTER_NOTIFICATION_KIND = 'new_chapter';
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export type NotificationFilter = 'all' | 'unread' | 'read';
 
-export interface UserNotification {
-	id: string;
-	kind: string;
-	chapterId: string | null;
-	chapterTitle: string | null;
-	chapterNumber: number | null;
-	volumeId: string | null;
-	volumeTitle: string | null;
-	bookId: string | null;
-	bookTitle: string | null;
-	title: string | null;
-	body: string | null;
-	href: string | null;
-	imageUrl: string | null;
-	coverUrl: string | null;
-	coverBlurhash: string | null;
-	createdAt: string;
-	readAt: string | null;
-}
+export type { UserNotification } from '$lib/shared/types';
 
 /** @deprecated use UserNotification */
 export type ChapterNotification = UserNotification;
@@ -131,16 +114,7 @@ export interface NotificationExampleResult {
 	chapterTitle?: string;
 }
 
-export interface NotificationPreferences {
-	chapterNotifications: boolean;
-	paymentNotifications: boolean;
-	systemNotifications: boolean;
-	proposalNotifications: boolean;
-	broadcastOfficialNotifications: boolean;
-	broadcastCommunityNotifications: boolean;
-	telegramNotifications: boolean;
-	telegramQuiet: boolean;
-}
+export type { NotificationPreferences } from '$lib/shared/types';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
@@ -172,7 +146,7 @@ function audienceCategory(
 }
 
 async function getAllUserIds(): Promise<string[]> {
-	const rows = await db.select({ id: user.id }).from(user).limit(MAX_NOTIFICATION_RECIPIENTS);
+	const rows = await db.select({ id: user.id }).from(user).orderBy(asc(user.id));
 	return rows.map((row) => row.id);
 }
 
@@ -532,39 +506,41 @@ export async function notifyNewChapters(chapterIds: string[]): Promise<number> {
 		.select({ userId: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)));
 	if (recipients.length === 0) return 0;
 	let inserted = 0;
-	const insertedPairs: Array<{
-		notificationId: string;
-		userId: string;
-		chapterId: string | null;
-	}> = [];
-	const values = recipients.flatMap((recipient) =>
-		publicChapters.map((chapter) => ({
+	// Work one chapter at a time. Previously recipients × chapters produced up to
+	// 5 million objects in one flatMap; this loop keeps memory bounded regardless
+	// of how many users/chapters are published together.
+	for (const chapter of publicChapters) {
+		const values = recipients.map((recipient) => ({
 			userId: recipient.userId,
 			kind: CHAPTER_NOTIFICATION_KIND,
 			chapterId: chapter.id,
 			dedupeKey: CHAPTER_NOTIFICATION_KIND + ':' + chapter.id
-		}))
-	);
-	for (let i = 0; i < values.length; i += 500) {
-		const batch = values.slice(i, i + 500);
-		const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
-			id: notifications.id,
-			userId: notifications.userId,
-			chapterId: notifications.chapterId
-		});
-		inserted += result.length;
-		for (const row of result)
-			insertedPairs.push({
-				notificationId: row.id,
-				userId: row.userId,
-				chapterId: row.chapterId
+		}));
+		const insertedPairs: Array<{
+			notificationId: string;
+			userId: string;
+			chapterId: string | null;
+		}> = [];
+		for (let i = 0; i < values.length; i += 500) {
+			const batch = values.slice(i, i + 500);
+			const result = await db.insert(notifications).values(batch).onConflictDoNothing().returning({
+				id: notifications.id,
+				userId: notifications.userId,
+				chapterId: notifications.chapterId
 			});
+			inserted += result.length;
+			for (const row of result)
+				insertedPairs.push({
+					notificationId: row.id,
+					userId: row.userId,
+					chapterId: row.chapterId
+				});
+		}
+		if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	}
-	if (insertedPairs.length > 0) await dispatchChapterPushNotifications(insertedPairs);
 	return inserted;
 }
 
@@ -581,6 +557,7 @@ async function dispatchChapterPushNotifications(
 			.select({
 				id: chapters.id,
 				title: chapters.title,
+				chapterNumber: chapters.chapterNumber,
 				bookId: books.id,
 				bookTitle: books.title,
 				bookCoverUrl: books.coverUrl,
@@ -597,11 +574,14 @@ async function dispatchChapterPushNotifications(
 		const items = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					userId: pair.userId,
 					notificationId: pair.notificationId,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					url: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					tag: 'chapter-' + pair.chapterId,
@@ -613,12 +593,15 @@ async function dispatchChapterPushNotifications(
 		const telegramItems: TelegramNotificationInput[] = validPairs.flatMap((pair) => {
 			const row = byId.get(pair.chapterId);
 			if (!row) return [];
+			const chapterTitle = stripChapterNumberPrefix(row.title, row.chapterNumber);
 			return [
 				{
 					notificationId: pair.notificationId,
 					userId: pair.userId,
 					kind: CHAPTER_NOTIFICATION_KIND,
-					title: 'Новая глава — ' + row.title,
+					title: chapterTitle
+						? 'Новая глава — ' + chapterTitle
+						: 'Новая глава: Глава ' + row.chapterNumber,
 					body: row.bookTitle + ' · ' + row.volumeTitle,
 					href: notificationHref({ ...row, chapterId: pair.chapterId }) ?? '/notifications',
 					listenHref: notificationListenHref({ ...row, chapterId: pair.chapterId }),
@@ -674,17 +657,14 @@ function notificationPreferenceCondition(kind: string): SQL | undefined {
 export async function createNotificationCampaign(
 	input: NotificationCampaignInput
 ): Promise<number> {
-	const requestedIds = input.recipientIds
-		? [...new Set(input.recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = input.recipientIds ? [...new Set(input.recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) return 0;
 	const prefAllowed = notificationPreferenceCondition(input.kind);
 	const recipients = await db
 		.select({ id: user.id })
 		.from(user)
 		.leftJoin(userPreferences, eq(userPreferences.userId, user.id))
-		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined))
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		.where(and(prefAllowed, requestedIds ? inArray(user.id, requestedIds) : undefined));
 	if (recipients.length === 0) return 0;
 	const normalizedBody = input.body?.trim() ? input.body.trim() : null;
 	const values = recipients.map((recipient) => ({
@@ -833,9 +813,7 @@ export async function sendUpdateNotificationExample(
 ): Promise<NotificationExampleResult> {
 	const chapter = await getLatestChapterForUpdateExample();
 	if (!chapter) return { inserted: 0 };
-	const requestedIds = recipientIds
-		? [...new Set(recipientIds.filter(Boolean))].slice(0, MAX_NOTIFICATION_RECIPIENTS)
-		: null;
+	const requestedIds = recipientIds ? [...new Set(recipientIds.filter(Boolean))] : null;
 	if (requestedIds && requestedIds.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
@@ -848,8 +826,7 @@ export async function sendUpdateNotificationExample(
 				or(isNull(userPreferences.userId), eq(userPreferences.chapterNotifications, true)),
 				requestedIds ? inArray(user.id, requestedIds) : undefined
 			)
-		)
-		.limit(MAX_NOTIFICATION_RECIPIENTS);
+		);
 	if (recipients.length === 0) {
 		return { inserted: 0, chapterId: chapter.id, chapterTitle: chapter.title };
 	}
@@ -1188,7 +1165,7 @@ export async function deleteNotificationCampaign(
 		);
 		return { deleted: deleted.length, targets };
 	});
-	if (result.targets.length > 0) scheduleTelegramMessageDeletions(result.targets);
+	if (result.targets.length > 0) await scheduleTelegramMessageDeletions(result.targets);
 	return { deleted: result.deleted, telegramMessages: result.targets.length };
 }
 

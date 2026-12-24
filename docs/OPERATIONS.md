@@ -48,7 +48,7 @@ BETTER_AUTH_FALLBACK_URL="http://localhost:5173"
 | Медиа/логи      | `MEDIA_CACHE_DIR`, `MEDIA_CACHE_MAX_BYTES`, `LOG_FORMAT`, `METRICS_TOKEN`, `LOCAL_UPLOAD_DIR`                                                                                                                                                                                                               |
 | Push            | `VAPID_PRIVATE_KEY` (base64url P-256 scalar), `VAPID_SUBJECT` (mailto/https), опц. `PUSH_ENDPOINT_ALLOWLIST` (suffixes через запятую) — без ключей push недоступен, UI показывает «не настроено»; в PaaS/Dokploy пробросить их в `environment` app-сервиса (`deploy/paas/compose.yaml`, `compose.prod.yml`) |
 | Umami           | `PUBLIC_UMAMI_HOST`, `PUBLIC_UMAMI_HOST_RU`, `PUBLIC_UMAMI_WEBSITE_ID`, `UMAMI_HOST`, `UMAMI_HOST_RU`, `UMAMI_WEBSITE_ID`                                                                                                                                                                                   |
-| Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`                                                                                                                                                                                                                                                              |
+| Runtime         | `PORT`, `HOST`, `SHUTDOWN_TIMEOUT`, `NODE_ENV`, `CRON_SECRET` (Bearer для `/api/cron/worker`), `WORKER_URL`, `WORKER_INTERVAL_MS`                                                                                                                                                                           |
 | Скрипты         | `MIGRATIONS_FOLDER`, `SKIP_MIGRATIONS`, `ALLOW_AUTH_SCHEMA_OVERWRITE`, `SOURCE_R2_BUCKET`, `TELEGRAM_API_BASE_URL`, `DISCORD_API_BASE_URL`, `WEBHOOK_LOCAL_PORT`                                                                                                                                            |
 | Compose/Traefik | `APP_HOST`, `APP_HOST_RU`, `ORIGIN`, `POSTGRES_*`, `ACME_EMAIL`, `UMAMI_APP_SECRET`, `TRAEFIK_DASHBOARD_AUTH`, `COMPOSE_FILE`; `TELEGRAM_PUBLIC_ORIGIN` / `TELEGRAM_PUBLIC_ORIGIN_RU` — опциональные origin для inline-кнопок Telegram (по умолчанию `https://APP_HOST` / `https://APP_HOST_RU`)            |
 
@@ -143,7 +143,7 @@ Push-включение и тихая доставка push — per-device (`pus
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0079
+pnpm db:migrate      # 0000–0082
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -184,7 +184,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 80 миграций `0000–0079`; `0005` — no-op.
+- 83 миграции `0000–0082`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -196,7 +196,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0079                   |
+| `pnpm db:migrate`  | Применяет 0000–0082                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |
@@ -278,6 +278,11 @@ docker compose -f compose.yaml -f compose.prod.yml up -d --build
 - App подключён к `hedgehog-deploy_default` с алиасом
   `hedgehog-frontend-svelte-dev`; nginx старого стека уже проксирует dev-домен
   на этот алиас.
+- `deploy/nginx/nginx.conf` — legacy-копия этого ручного edge-конфига: не
+  разворачивается CI и не применяется к новому prod (прод — `deploy/paas` +
+  Traefik). Мёртвые `/api/v2/` и `/back-api/` на несуществующий
+  `hedgehog-backend*:8081` удалены: `hedgehog-x` — единое приложение на `:3000`,
+  которое само отдаёт `/api/*`. Для RU-files зеркал `proxy_ssl_verify on`.
 - В dev-блоке nginx увеличены `proxy_buffer_size`, `proxy_buffers`,
   `proxy_busy_buffers_size` и передаётся `X-Forwarded-Proto: https`
   (иначе better-auth строит OAuth redirect на `http://`). Бэкапы конфига —
@@ -299,7 +304,74 @@ pnpm exec playwright test --workers=1
 ```
 
 Playwright сам поднимает preview на 4173; без секрета webServer падает.
-Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml`.
+`pnpm test:e2e` сам собирает build и ставит только Chromium (`pretest:e2e`),
+аргументы после `--` тоже работают. Интеграционный `delete-account` пишет в БД
+только на localhost / `test-db` (compose.test.yml) или при `E2E_ALLOW_DB_WRITES=1`
+(`TEST_DATABASE_URL` приоритетнее `DATABASE_URL`).
+Docker: `pnpm test:docker`. CI — `.github/workflows/ci.yml` (pull_request/push в
+dev/test/main + workflow_dispatch; quality.yml также gate для deploy-воркфлоу).
+
+Admin e2e (`e2e/admin-a11y.e2e.ts`, `e2e/admin-mobile.e2e.ts`) используют
+реальную серверную admin-сессию из локальной/тестовой БД (`DATABASE_URL` или
+`TEST_DATABASE_URL`, `BETTER_AUTH_SECRET`). Без них, без активной admin-сессии,
+для не-localhost/test-db БД или при `NODE_ENV=production` тесты корректно
+пропускаются. Только GET-навигация, без мутаций. Мобильный smoke — 390px
+Chromium (основной проект) и опционально WebKit отдельным конфигом
+(CI ставит только Chromium):
+
+```bash
+pnpm exec playwright install webkit
+pnpm exec playwright test --config playwright.webkit.config.ts
+```
+
+### 7.1. Фоновый worker (durable-очереди)
+
+`POST /api/cron/worker` (заголовок `Authorization: Bearer $CRON_SECRET`; также
+доступен admin/author-сессии) выполняет один тик фоновых задач:
+
+- drain `telegram_deliveries` с атомарным claim (`FOR UPDATE SKIP LOCKED`,
+  `status=sending`, `lease_owner`, `lease_expires_at` 2 мин) и глобальным
+  429-backoff по `retry_after`;
+- drain durable-очереди удаления Telegram-сообщений `telegram_message_deletions`;
+- claim/возобновление `drive_import_jobs` (lease 2 мин, heartbeat 30с; после
+  падения процесса просроченный `running` переиспользуется, `downloading/saving`
+  пункты возвращаются в `pending`, `done` сохраняются);
+- возобновление Telegram-импорта стикеров с истёкшим DB-lease
+  (`broadcast_sticker_packs.import_lease_*`).
+
+Запускать обязательно: без тика pending-доставки после рестарта, прерванные
+Drive-джобы и импорт стикеров не продолжатся. Варианты:
+
+```bash
+# постоянный опрос (рекомендуется): тик каждые 5 с, WORKER_INTERVAL_MS меняет период
+WORKER_URL=https://app.example CRON_SECRET='...' node scripts/worker.mjs
+
+# разовый запуск для system cron / CI / Kubernetes CronJob
+WORKER_URL=http://127.0.0.1:3000 CRON_SECRET='...' node scripts/worker.mjs --once
+
+# внешний cron (пример: раз в минуту)
+*/1 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://app.example/api/cron/worker
+```
+
+Тик идемпотентен и безопасен для нескольких app-инстансов и воркеров
+одновременно: все захваты — atomic claim/lease в PostgreSQL, а enqueue лишь
+делает лучший-effort kick в своём процессе (на него нельзя полагаться после
+рестарта). При 429 Telegram строка возвращается в `pending` с `next_attempt_at`,
+остальные pending-строки глобально откладываются до того же `until`; 400/403 —
+terminal `failed`, прочие ошибки — до 5 попыток с экспоненциальным backoff.
+При занятом Telegram-фото lease 2 мин, импорт стикеров/Drive продлевают lease
+heartbeat-ом каждые 30 с. `CRON_SECRET` обязателен для внешнего вызова; без него
+endpoint отвечает 403. Локально worker не нужен для мгновенной доставки при
+работающем процессе (enqueue делает kick), но нужен для ретраев и восстановления
+после рестарта.
+
+Кратковременное состояние, ставшее durable (миграция `0081`): `ton_proof_nonces`
+(nonce TON-доказательства, one-time DELETE; переживает рестарт и общий для
+инстансов) и `presence_entries` (heartbeat/TTL 30с; чтение `/api/presence` и
+админки видит все инстансы). `pnpm test:db`-совместимые проверки очередей:
+`src/lib/server/telegram-queue.db.ts`, `drive-import.db.ts`,
+`sticker-imports.db.ts`, `presence.db.ts`, `ton-proof-nonce.db.ts` — запускаются с
+`DATABASE_URL` (например, `node --import tsx --test src/lib/server/*.db.ts`).
 
 ## 8. Наблюдаемость
 

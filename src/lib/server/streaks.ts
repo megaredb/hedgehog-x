@@ -5,9 +5,9 @@ import {
 	listeningHistory,
 	listeningSessions,
 	userVisitDays
-} from '$lib/server/db/schema';
-import { createLogger } from '$lib/logger';
-import { calculateStreak, moscowDateKey, type StreakSummary } from '$lib/streaks';
+} from '$lib/server/db';
+import { createLogger } from '$lib/shared/lib/logger';
+import { calculateStreak, moscowDateKey, type StreakSummary } from '$lib/entities/listening';
 
 const log = createLogger('App');
 

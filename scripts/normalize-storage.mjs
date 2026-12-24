@@ -17,6 +17,7 @@ import {
 	ListObjectsV2Command,
 	S3Client
 } from '@aws-sdk/client-s3';
+import { collectReferencedKeys } from './normalize-storage-refs.mjs';
 
 const apply = process.argv.includes('--apply');
 const deleteOld = process.argv.includes('--delete-old');
@@ -330,60 +331,51 @@ await sql.begin(async (tx) => {
 
 // 4. Delete stale hash-based objects only after copies and DB updates succeed.
 if (deleteOld) {
-	const [bookUrls, volumeUrls, chapterUrls, versionUrls, illustrationUrls, broadcastUrls] =
-		await Promise.all([
-			sql`select cover_url, home_image_url, video_url from books`,
-			sql`select cover_url from volumes`,
-			sql`select audio_url from chapters`,
-			sql`select audio_url from chapter_audio_versions`,
-			sql`select image_url from illustrations`,
-			sql`select cover_url from broadcasts`
-		]);
-	const referencedKeys = new Set();
-	const addReferencedUrl = (url) => {
-		const key = dbKeyFromUrl(url);
-		if (key) referencedKeys.add(key);
-	};
-	for (const row of bookUrls) {
-		addReferencedUrl(row.cover_url);
-		addReferencedUrl(row.home_image_url);
-		addReferencedUrl(row.video_url);
-	}
-	for (const row of volumeUrls) addReferencedUrl(row.cover_url);
-	for (const row of chapterUrls) addReferencedUrl(row.audio_url);
-	for (const row of versionUrls) addReferencedUrl(row.audio_url);
-	for (const row of illustrationUrls) addReferencedUrl(row.image_url);
-	for (const row of broadcastUrls) addReferencedUrl(row.cover_url);
-
-	const stale = target
-		.filter(
-			(item) =>
-				(item.key.startsWith('chapters/') ||
-					item.key.startsWith('volumes/') ||
-					item.key.startsWith('legacy/')) &&
-				!referencedKeys.has(item.key)
-		)
-		.map((item) => ({ Key: item.key }));
-	let deletedCount = 0;
-	let deleteErrors = 0;
-	for (let index = 0; index < stale.length; index += 1000) {
-		const batch = stale.slice(index, index + 1000);
-		const response = await client.send(
-			new DeleteObjectsCommand({
-				Bucket: targetBucket,
-				Delete: { Objects: batch, Quiet: true }
-			})
-		);
-		const errors = response.Errors ?? [];
-		if (errors.length > 0) {
-			deleteErrors += errors.length;
-			console.error('DeleteObjectsCommand returned errors:', errors);
+	// Fail closed: the reference scan covers every text/json column in the schema
+	// (including broadcast snapshots, notifications, deliveries and media_assets).
+	// If any part of the scan fails, or it finds no references at all (wrong/empty DB),
+	// skip deletion instead of treating missing rows as unused objects.
+	let referencedKeys = null;
+	try {
+		referencedKeys = await collectReferencedKeys(sql);
+		if (referencedKeys.size === 0) {
+			throw new Error('Reference scan found no media keys; refusing to delete');
 		}
-		deletedCount += batch.length - errors.length;
+	} catch (error) {
+		console.error('Reference scan failed; stale objects were NOT deleted:', error);
+		process.exitCode = 1;
 	}
-	console.log(
-		`Deleted ${deletedCount} unused legacy hash-based objects${deleteErrors ? ` (${deleteErrors} errors)` : ''}.`
-	);
+	if (referencedKeys) {
+		const stale = target
+			.filter(
+				(item) =>
+					(item.key.startsWith('chapters/') ||
+						item.key.startsWith('volumes/') ||
+						item.key.startsWith('legacy/')) &&
+					!referencedKeys.has(item.key)
+			)
+			.map((item) => ({ Key: item.key }));
+		let deletedCount = 0;
+		let deleteErrors = 0;
+		for (let index = 0; index < stale.length; index += 1000) {
+			const batch = stale.slice(index, index + 1000);
+			const response = await client.send(
+				new DeleteObjectsCommand({
+					Bucket: targetBucket,
+					Delete: { Objects: batch, Quiet: true }
+				})
+			);
+			const errors = response.Errors ?? [];
+			if (errors.length > 0) {
+				deleteErrors += errors.length;
+				console.error('DeleteObjectsCommand returned errors:', errors);
+			}
+			deletedCount += batch.length - errors.length;
+		}
+		console.log(
+			`Checked ${referencedKeys.size} referenced media keys; deleted ${deletedCount} unused legacy hash-based objects${deleteErrors ? ` (${deleteErrors} errors)` : ''}.`
+		);
+	}
 }
 
 await sql.end();

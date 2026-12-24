@@ -49,14 +49,16 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    неопубликованные тома скрыты из публичных API/SSR/каталога/sitemap/офлайн-манифеста,
    прямой URL тома — 404 не-админу.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0079). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0082). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
 9. **Токен.** `session.token` не хранить в localStorage.
-10. **Роли.** `user|admin|author`; `requireAdmin` = admin/author,
-    `requireFullAdmin` = admin. Управление ролями/автором — только full admin;
-    последнего админа снять нельзя.
+10. **Роли.** `user|admin|author`; `requireAdmin` и `requireFullAdmin` = admin/author.
+    На проекте один author, его права полностью совпадают с admin: контент, сайт,
+    пользователи, подписки, финансы, блокировки, рассылки, роли/автор, R2 и метрики.
+    Не вводить ограничений только для admin; последнего администратора снять нельзя;
+    статистика author по-прежнему исключается из админ-аналитики.
 11. **Подписка.** Не гейтить книги; она нужна для трансляций/чата/сообщества.
     `hasBroadcastAccess` = admin/author, active subscription или
     `featureSettings.broadcastViewAll`. Не отключать проверку `blocked`/сессий.
@@ -76,7 +78,12 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 19. **Защищённые страницы.** `/history`, `/admin`,
     `/broadcasts/new` — серверный guard; `/profile` — клиентский.
     `/subscription`, `/settings` и `/downloads` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
-    пробрасывает auth-redirect, а не отдаёт offline-shell.
+    пробрасывает auth-redirect, а не отдаёт offline-shell. Админ-страницы
+    `/admin/**` и `/api/admin/**` для гостя и обычного пользователя отвечают
+    404 (не 401/403/redirect); admin-gated сервисы без admin-сессии/токена — тоже 404.
+    Dev-доска `/dev/ui-board/**` — только в dev и admin/author-only (гостю/user — 404;
+    в production — 404; `requireUiBoardAccess` в `src/lib/server/ui-board-access.ts`).
+    Программа и Definition of Done — `docs/UI_REFACTOR.md`.
 20. **Поддержка/кошельки.** Блок TON-кошелька скрыт, если нет Telegram и
     криптокошельков. Walt — `https://t.me/walt/start?startapp=send` без адреса.
     Привязка кошелька — только после ton_proof (nonce, domain, timestamp, подпись; ключ из TonCenter).
@@ -98,7 +105,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0079                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0082                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -128,24 +135,24 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ## 5. Где что искать
 
-| Нужно          | Файлы                                                                                           |
-| -------------- | ----------------------------------------------------------------------------------------------- |
-| Страница       | `src/routes/**/+page.svelte`, `+page.server.ts`                                                 |
-| API            | `src/routes/api/**/+server.ts`, `feedback/+server.ts`                                           |
-| Схема/миграции | `server/db/schema.ts`, `drizzle/*.sql`                                                          |
-| Auth/роли      | `server/auth.ts`, `server/admin.ts`, `client/session*`                                          |
-| Синхронизация  | `client/services/*`, `client/db/*`                                                              |
-| Трансляции     | `server/broadcasts.ts`, `lib/broadcasts/domain.ts`, `api/broadcasts/**`, `routes/broadcasts/**` |
-| Подписки       | `server/subscriptions/*`, `lib/subscriptions/domain.ts`, `routes/subscription`                  |
-| Сайт           | `server/site-content.ts`, `site-settings.ts`, `routes/admin/site`                               |
-| Плеер          | `audio-store`, `html-audio`, `ui/audio/provider`, `components/audio/*`                          |
-| Загрузки/OPFS  | `client/downloads/*`, `html-audio.ts`                                                           |
-| PWA            | `service-worker.ts`, `client/page-cache.ts`, `vite.config.ts`                                   |
-| R2             | `server/storage/r2.ts`, `server/storage/media-catalog.ts`, `admin/media`, `admin/content`       |
-| Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`             |
-| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`           |
-| Настройки/Sync | `lib/settings/preferences.ts`, `client/ui-cookies.ts`, `client/services/preferencesSync.ts`     |
-| Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                              |
+| Нужно          | Файлы                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Страница       | `src/routes/**/+page.svelte`, `+page.server.ts`                                                                                    |
+| API            | `src/routes/api/**/+server.ts`, `feedback/+server.ts`                                                                              |
+| Схема/миграции | `server/db/schema.ts`, `drizzle/*.sql`                                                                                             |
+| Auth/роли      | `server/auth.ts`, `server/admin.ts`, `features/client/session*`                                                                    |
+| Синхронизация  | `features/services/*`, `features/offline-db/*`                                                                                     |
+| Трансляции     | `server/broadcasts.ts`, `entities/broadcast/domain.ts`, `api/broadcasts/**`, `routes/broadcasts/**`                                |
+| Подписки       | `server/subscriptions/*`, `entities/subscription/domain.ts`, `routes/subscription`                                                 |
+| Сайт           | `server/site-content.ts`, `site-settings.ts`, `routes/admin/site`                                                                  |
+| Плеер          | `features/audio-player/model/audio-store.svelte.ts`, `html-audio`, `widgets/audio-player/ui/provider`, `widgets/audio-player/ui/*` |
+| Загрузки/OPFS  | `features/downloads/model/*`, `entities/audio/html-audio.ts`                                                                       |
+| PWA            | `service-worker.ts`, `shared/lib/page-cache.ts`, `vite.config.ts`                                                                  |
+| R2             | `server/storage/r2.ts`, `server/storage/media-catalog.ts`, `admin/media`, `admin/content`                                          |
+| Аналитика      | `analytics/stats.ts`, `listeningTracker`, `api/analytics/listen`, `admin/analytics`                                                |
+| Ошибки         | `server/error-logs.ts`, `api/client-errors`, `hooks.client.ts`, `routes/admin/errors`                                              |
+| Настройки/Sync | `shared/settings/preferences.ts`, `features/client/ui-cookies.ts`, `features/services/preferencesSync.ts`                          |
+| Тесты          | `src/**/*.test.ts`, `e2e/*.e2e.ts`                                                                                                 |
 
 ## 6. Код
 
@@ -153,7 +160,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 - Runes; без stores и `$:`. `$derived(expr)`/`$derived.by`.
 - `*.svelte.ts` — runes-модули; не импортировать в server/SW.
-- UI — `$lib/components/ui/<name>`; корневого barrel нет; kbd/popover нет.
+- UI — `$lib/shared/ui/<name>`; корневого barrel нет; kbd/popover нет.
 - Tailwind-токены; hex — брендовые иконки/поддержка; тёмная тема `.dark`.
 - Space уже один; не добавлять дубли.
 
@@ -225,7 +232,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 ### 7.6. Офлайн/PWA
 
-- downloadManager: sequential, 50 МБ, content-length, OPFS, partial.
+- downloadManager: sequential, резерв 50 МБ, жёсткий лимит 500 МиБ, проверка квоты при usage=0, OPFS, partial.
 - htmlAudio: OPFS → cache → URL; blob revoke.
 - SW: pages denylist, audio/image/video CacheFirst (`forceOfflinePlugin`); manual register;
   при `activate` очищаются `pages-cache` и `pages-auth-cache`.
@@ -253,7 +260,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 - Media library `/api/admin/r2/files` (`/admin/media`, каталог `media_assets`, SHA-256 дедупликация); очистка осиротевших объектов старше 24 ч (все папки R2) — `/api/admin/r2/orphans` (`requireFullAdmin`).
 - Удаление объектов в R2 управляется `R2_ALLOW_DELETE` (`false` по умолчанию вне production для защиты общих бакетов, `true` в production).
 - Замена/удаление обложек трансляций, пользовательских аватаров и медиа контента в `admin/content` — только с проверкой нормализованного ключа по всем таблицам БД (`deleteUnusedStorageMedia` / `maybeDeleteUnusedBroadcastCover` / `maybeDeleteUnusedAvatar`); прямой `deleteFromStorage` — только для отката свежезагруженного файла при ошибке валидации/БД.
-- Сохранение в админке: сложные формы и модалки используют явное сохранение (`AdminFormSaveBar` + `Ctrl/Cmd+S` + dirty guard); для свитчей и inline-настроек используется `$lib/actions/autosave`, где структурные правки (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`. `update()` в модалке — через `preserveScroll`.
+- Сохранение в админке: сложные формы и модалки используют явное сохранение (`AdminFormSaveBar` + `Ctrl/Cmd+S` + dirty guard); для свитчей и inline-настроек используется `$lib/shared/lib/actions/autosave`, где структурные правки (добавить/удалить строку, drag&drop) обязаны звать `notifyAutosave(...)`. `update()` в модалке — через `preserveScroll`.
 - Иконки приложения: источники в `assets/appstore-images`, пересборка `pnpm icons:generate`; вручную сгенерированные `static/pwa-*`/`favicon*` не править.
 - Не размещать не-пагинируемые админ-списки: `admin/users` — SQL-пагинация по 25,
   `admin/content` — по 50 при >100 главах/иллюстрациях; поиск limit 20/30.
@@ -290,8 +297,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
   дату/время и нехватку доната до дня.
 - Автоподписка новым: `auto_grant_new_users` + `auto_grant_days` (1–36 500),
   включается в `/admin/users`.
-- Баланс: донаты − ручные amount-гранты − `balance_charge`; списывать
-  только полные дни по цене; при block/revoke не списывать, баланс сохранять.
+- Баланс: донаты − ручные amount-гранты − `balance_charge`; превращать в целые дни вперёд от `now` по текущей цене; старый срок/простой не оплачивать; при block/revoke не списывать, баланс сохранять.
 - Тесты `subscriptions/domain`, `/admin/users`, `/subscription`.
 
 ### 7.10. Сайт
@@ -355,7 +361,7 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 11. OPFS-имена версий кодируются; default старый формат.
 12. `role=author` исключён из статистики; управление ролями — только full admin.
 13. Blocked subscription удаляет сессии; restore/revoke замораживает остаток.
-14. Analytics/ listen без транзакции; nullable UNIQUE.
+14. Analytics/listen: запись и кредиты в транзакции, unique логической сессии (NULLS NOT DISTINCT), дневной кредит на listener/chapter/day и атомарная анонимная квота.
 15. Автопереход на следующую главу предзагружает трек за <= 25 с и обновляет MediaSession `setPositionState`.
 16. Media proxy/mirrors из site_settings; admin site управляет.
 17. Удаление аккаунта обезличивает аналитику/донаты, но не удаляет их.

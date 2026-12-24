@@ -1,7 +1,7 @@
 import { isAdminRole } from '$lib/server/admin';
 import {
-	getSubscriptionRecord,
-	getSubscriptionSummary
+	getSubscriptionSummary,
+	hasSubscriptionHistory
 } from '$lib/server/subscriptions/entitlement';
 import { loadFeatureSettings } from '$lib/server/site-settings';
 
@@ -19,9 +19,11 @@ export async function canCreateCommunityBroadcast(
 	if (summary.active) return true;
 	const features = await loadFeatureSettings();
 	if (!features.broadcastCreateAll) return false;
-	// Users with a subscription record have already had access; after expiry
-	// the all-access toggle must not bypass the subscription gate.
-	return (await getSubscriptionRecord(userId)) === null;
+	// Users with any subscription history (record, source row, or source activation
+	// event) have already had access; after expiry the all-access toggle must not
+	// bypass the subscription gate. This also covers source-only Telegram/Discord
+	// subscriptions that never created a subscriptions row.
+	return !(await hasSubscriptionHistory(userId));
 }
 
 export async function canManageCommunityBroadcast(

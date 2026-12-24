@@ -1,0 +1,165 @@
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+<script lang="ts">
+	import { adminStrings, adminTitle, strings } from '$lib/shared/constants';
+	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
+	import {
+		AdminBroadcastEditorCard,
+		AdminBroadcastsAccessCard,
+		AdminBroadcastsHeader,
+		AdminBroadcastsListCard,
+		AdminBroadcastsPaginationBar,
+		AdminBroadcastsStats,
+		AdminBroadcastsToolbar,
+		broadcastFormError,
+		parseBroadcastFilter,
+		withBroadcastFilter,
+		withBroadcastPage,
+		withBroadcastSearch,
+		type BroadcastFilter,
+		type BroadcastListRow
+	} from './broadcast-parts';
+
+	let { data }: { data: AdminBroadcastsPageData } = $props();
+
+	let editingRow = $state<BroadcastListRow | null>(null);
+	let editorDirty = $state(false);
+	let submitting = $state(false);
+	let confirmDiscardOpen = $state(false);
+	let pendingDiscardAction: (() => void) | null = null;
+	let deleteConfirmId = $state<string | null>(null);
+	let deleteFormEl = $state<HTMLFormElement | null>(null);
+
+	// The server applies the status filter before pagination; the URL is the single source.
+	const activeFilter = $derived(parseBroadcastFilter(data.filter));
+	const formError = $derived(broadcastFormError(page.form));
+
+	function navigateBroadcasts(query: string) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
+		void goto(resolve('/admin/broadcasts') + (query ? `?${query}` : '') + page.url.hash, {
+			noScroll: true,
+			keepFocus: true
+		});
+	}
+
+	function setBroadcastFilter(value: BroadcastFilter) {
+		navigateBroadcasts(withBroadcastFilter(page.url.search, value));
+	}
+
+	function setBroadcastSearch(raw: string) {
+		navigateBroadcasts(withBroadcastSearch(page.url.search, raw));
+	}
+
+	function setBroadcastPage(nextPage: number) {
+		navigateBroadcasts(withBroadcastPage(page.url.search, nextPage));
+	}
+
+	function resetEditor() {
+		editingRow = null;
+		editorDirty = false;
+	}
+
+	function guardDirty(action: () => void) {
+		if (editingRow && editorDirty && !submitting) {
+			pendingDiscardAction = action;
+			confirmDiscardOpen = true;
+			return;
+		}
+		action();
+	}
+
+	function editBroadcast(row: BroadcastListRow) {
+		guardDirty(() => {
+			editorDirty = false;
+			editingRow = row;
+		});
+	}
+
+	function closeEditor() {
+		guardDirty(resetEditor);
+	}
+</script>
+
+<svelte:head><title>{adminTitle(adminStrings.broadcastsTitle)}</title></svelte:head>
+
+<div class="space-y-6">
+	<AdminBroadcastsHeader syncAction="?/syncBroadcasts" />
+	<AdminBroadcastsStats stats={data.stats} />
+	<AdminBroadcastsToolbar
+		searchQuery={data.searchQuery}
+		{activeFilter}
+		stats={data.stats}
+		onSearch={setBroadcastSearch}
+		onClear={() => setBroadcastSearch('')}
+		onFilter={setBroadcastFilter}
+	/>
+
+	{#if editingRow}
+		{#key editingRow.id}
+			<AdminBroadcastEditorCard
+				row={editingRow}
+				library={data.library}
+				{formError}
+				bind:dirty={editorDirty}
+				bind:submitting
+				onClose={closeEditor}
+			/>
+		{/key}
+	{/if}
+
+	<AdminBroadcastsListCard
+		broadcasts={data.broadcasts}
+		searchQuery={data.searchQuery}
+		{activeFilter}
+		onEdit={editBroadcast}
+		onDelete={(row) => (deleteConfirmId = row.id)}
+	>
+		{#snippet paginationBar()}
+			<AdminBroadcastsPaginationBar pagination={data.pagination} onPageChange={setBroadcastPage} />
+		{/snippet}
+	</AdminBroadcastsListCard>
+
+	<AdminBroadcastsAccessCard settings={data.featureSettings} />
+</div>
+
+<form bind:this={deleteFormEl} method="POST" action="?/deleteBroadcast" use:enhance class="hidden">
+	<input type="hidden" name="id" value={deleteConfirmId ?? ''} />
+</form>
+
+<ConfirmModal
+	bind:open={confirmDiscardOpen}
+	title="Есть несохранённые изменения"
+	description="Закрыть редактор трансляции без сохранения изменений?"
+	confirmLabel="Продолжить без сохранения"
+	cancelLabel="Вернуться к редактированию"
+	destructive={true}
+	onConfirm={() => {
+		confirmDiscardOpen = false;
+		editorDirty = false;
+		const fn = pendingDiscardAction;
+		pendingDiscardAction = null;
+		fn?.();
+	}}
+	onCancel={() => {
+		confirmDiscardOpen = false;
+		pendingDiscardAction = null;
+	}}
+/>
+
+<ConfirmModal
+	open={Boolean(deleteConfirmId)}
+	title="Удалить трансляцию?"
+	description="Трансляция, её сообщения и статистика будут удалены без возможности восстановления."
+	confirmLabel={strings.common.delete}
+	cancelLabel={strings.common.cancel}
+	destructive={true}
+	onConfirm={() => {
+		deleteFormEl?.requestSubmit();
+		deleteConfirmId = null;
+	}}
+	onCancel={() => (deleteConfirmId = null)}
+/>

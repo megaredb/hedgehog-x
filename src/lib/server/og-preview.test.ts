@@ -5,7 +5,7 @@ import {
 	isAllowedPreviewUrl,
 	isPrivateIp,
 	readLimitedResponseText
-} from './og-preview';
+} from '$lib/server/og-preview';
 
 describe('og-preview SSRF and size protections', () => {
 	it('identifies private, loopback, link-local, and IPv4-mapped IPv6 addresses', () => {

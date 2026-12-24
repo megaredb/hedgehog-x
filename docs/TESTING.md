@@ -19,57 +19,57 @@ pnpm test:coverage   # experimental-test-coverage
 
 113 файлов, 722 тестов `test()/it()` (плюс наборы auth-cookies, bookmark-id, robots, mirror, legacy-cleanup, preferencesSync, broadcast-moderation, error-log-utils).
 
-| Файл                                                  | Тестов | Что проверяет                             |
-| ----------------------------------------------------- | -----: | ----------------------------------------- |
-| `src/routes/api/analytics/analytics.test.ts`          |     30 | Валидация/даты/ID/агрегаты                |
-| `src/lib/utils/mirror.test.ts`                        |     27 | Зеркала/default/ru/auto                   |
-| `src/lib/components/share/share.test.ts`              |     23 | Share-ссылки/тексты                       |
-| `src/lib/components/ui/pagination/pagination.test.ts` |     23 | Пагинация UI                              |
-| `src/routes/settings/settings.test.ts`                |     23 | Настройки/зеркала/кэш                     |
-| `src/lib/components/seo/og.test.ts`                   |     18 | OG/Twitter                                |
-| `src/lib/subscriptions/domain.test.ts`                |     13 | Дни/цена/lifetime/block/sources           |
-| `src/lib/client/services/likeService.test.ts`         |     10 | Like/очередь/owner                        |
-| `src/lib/ads/selector.test.ts`                        |      8 | Выбор ad-слотов/расписание                |
-| `src/lib/server/site-content.test.ts`                 |      8 | Site pages/sanitize/translators           |
-| `src/lib/audio-version.test.ts`                       |      7 | Ключи/OPFS-имена                          |
-| `src/lib/server/site-settings.test.ts`                |      7 | Media/mirrors normalizers                 |
-| `src/lib/client/broadcast-player.test.ts`             |      6 | Удаление/resume replay                    |
-| `src/lib/client/services/syncPolicy.test.ts`          |      6 | skip/merge/replace/switch                 |
-| `src/lib/delete-confirm.test.ts`                      |      6 | Кнопки удаления                           |
-| `src/lib/server/broadcasts.test.ts`                   |      6 | Kind/chat/replay                          |
-| `src/lib/client/auth-storage.test.ts`                 |      5 | Кэш без токена/TTL                        |
-| `src/lib/server/storage/r2.test.ts`                   |      5 | WebP/blurhash/upload/delete               |
-| `src/lib/server/telegram-id.test.ts`                  |      5 | Telegram ID из OIDC claims                |
-| `src/lib/notifications/telegram-buttons.test.ts`      |      5 | Inline-кнопки Telegram и зеркала          |
-| `src/lib/notifications/read-request.test.ts`          |      3 | Явный контракт ids \| all для прочтения   |
-| `src/lib/notifications/telegram-message.test.ts`      |      3 | message_id и retry-политика deleteMessage |
-| `src/lib/user-avatar.test.ts`                         |      4 | Аватар: URL-приоритет и инициал           |
-| `src/lib/settings/preferences.test.ts`                |      2 | Sync notification categories              |
-| `src/lib/admin/content-helpers.test.ts`               |      4 | Хелперы админки/анонсы                    |
-| `src/lib/client/services/historyService.test.ts`      |      4 | История/оффлайн-очередь                   |
-| `src/lib/client/services/listeningTracker.test.ts`    |      8 | Heartbeat/offline/segments                |
-| `src/lib/server/db/migration-safety.test.ts`          |      4 | Миграции/инварианты                       |
-| `src/lib/server/db/seed.test.ts`                      |      4 | DEFAULT_BOOKS/файлы                       |
-| `src/lib/server/og-preview.test.ts`                   |      4 | SSRF/allowlist                            |
-| `src/lib/utils/social-links.test.ts`                  |      4 | Соцсети                                   |
-| `src/lib/volume/illustration-lock.test.ts`            |      4 | Lock иллюстраций                          |
-| `src/routes/api/books/books.test.ts`                  |      4 | ETag/данные                               |
-| `src/lib/audio-queue.test.ts`                         |      3 | repeat/shuffle                            |
-| `src/lib/client/downloads/downloadUtils.test.ts`      |      3 | Квота/_cors                               |
-| `src/lib/donors/leaderboard.test.ts`                  |      3 | Топ доноров/приватность                   |
-| `src/lib/logger.test.ts`                              |      3 | Уровни/формат                             |
-| `src/lib/server/db/errors.test.ts`                    |      3 | isUniqueViolation                         |
-| `src/lib/server/feedback.test.ts`                     |      3 | safe target                               |
-| `src/lib/utils/time.test.ts`                          |      3 | Duration                                  |
-| `src/lib/utils/validation.test.ts`                    |      3 | Текст/секунды/hex                         |
-| `src/lib/analytics/stats.test.ts`                     |      2 | Агрегаты/окна статистики                  |
-| `src/lib/analytics/most-replayed.test.ts`             |      7 | Most Replayed: buckets/score/SVG path     |
-| `src/lib/utils/format.test.ts`                        |      2 | Bytes                                     |
-| `src/lib/utils/safeRedirect.test.ts`                  |      2 | Internal path                             |
-| `src/lib/constants/strings.test.ts`                   |      1 | Словарь                                   |
-| `src/lib/utils/pagination.test.ts`                    |      1 | clamp/count                               |
-| `src/lib/utils/slugify.test.ts`                       |      1 | Транслит                                  |
-| `src/lib/volume-audio.test.ts`                        |      1 | Аудио тома                                |
+| Файл                                                     | Тестов | Что проверяет                             |
+| -------------------------------------------------------- | -----: | ----------------------------------------- |
+| `src/routes/api/analytics/analytics.test.ts`             |     30 | Валидация/даты/ID/агрегаты                |
+| `src/lib/shared/lib/utils/mirror.test.ts`                |     27 | Зеркала/default/ru/auto                   |
+| `src/lib/shared/lib/share.test.ts`                       |     23 | Share-ссылки/тексты                       |
+| `src/lib/shared/ui/pagination/pagination.test.ts`        |     23 | Пагинация UI                              |
+| `src/routes/settings/settings.test.ts`                   |     23 | Настройки/зеркала/кэш                     |
+| `src/lib/shared/ui/seo/og.test.ts`                       |     18 | OG/Twitter                                |
+| `src/entities/subscription/domain.test.ts`               |     13 | Дни/цена/lifetime/block/sources           |
+| `src/lib/features/services/likeService.test.ts`          |     10 | Like/очередь/owner                        |
+| `src/lib/ads/selector.test.ts`                           |      8 | Выбор ad-слотов/расписание                |
+| `src/lib/server/site-content.test.ts`                    |      8 | Site pages/sanitize/translators           |
+| `src/lib/audio-version.test.ts`                          |      7 | Ключи/OPFS-имена                          |
+| `src/lib/server/site-settings.test.ts`                   |      7 | Media/mirrors normalizers                 |
+| `src/lib/entities/broadcast/broadcast-player.test.ts`    |      6 | Удаление/resume replay                    |
+| `src/lib/features/services/syncPolicy.test.ts`           |      6 | skip/merge/replace/switch                 |
+| `src/lib/delete-confirm.test.ts`                         |      6 | Кнопки удаления                           |
+| `src/lib/server/broadcasts.test.ts`                      |      6 | Kind/chat/replay                          |
+| `src/lib/features/client/auth-storage.test.ts`           |      5 | Кэш без токена/TTL                        |
+| `src/lib/server/storage/r2.test.ts`                      |      5 | WebP/blurhash/upload/delete               |
+| `src/lib/server/telegram-id.test.ts`                     |      5 | Telegram ID из OIDC claims                |
+| `src/lib/notifications/telegram-buttons.test.ts`         |      5 | Inline-кнопки Telegram и зеркала          |
+| `src/lib/notifications/read-request.test.ts`             |      3 | Явный контракт ids \| all для прочтения   |
+| `src/lib/notifications/telegram-message.test.ts`         |      3 | message_id и retry-политика deleteMessage |
+| `src/lib/user-avatar.test.ts`                            |      4 | Аватар: URL-приоритет и инициал           |
+| `src/shared/settings/preferences.test.ts`                |      2 | Sync notification categories              |
+| `src/lib/admin/content-helpers.test.ts`                  |      4 | Хелперы админки/анонсы                    |
+| `src/lib/features/services/historyService.test.ts`       |      4 | История/оффлайн-очередь                   |
+| `src/lib/features/services/listeningTracker.test.ts`     |      8 | Heartbeat/offline/segments                |
+| `src/lib/server/db/migration-safety.test.ts`             |      4 | Миграции/инварианты                       |
+| `src/lib/server/db/seed.test.ts`                         |      4 | DEFAULT_BOOKS/файлы                       |
+| `src/lib/server/og-preview.test.ts`                      |      4 | SSRF/allowlist                            |
+| `src/lib/shared/lib/utils/social-links.test.ts`          |      4 | Соцсети                                   |
+| `src/lib/volume/illustration-lock.test.ts`               |      4 | Lock иллюстраций                          |
+| `src/routes/api/books/books.test.ts`                     |      4 | ETag/данные                               |
+| `src/lib/audio-queue.test.ts`                            |      3 | repeat/shuffle                            |
+| `src/lib/features/downloads/model/downloadUtils.test.ts` |      3 | Квота/_cors                               |
+| `src/lib/donors/leaderboard.test.ts`                     |      3 | Топ доноров/приватность                   |
+| `src/lib/logger.test.ts`                                 |      3 | Уровни/формат                             |
+| `src/lib/server/db/errors.test.ts`                       |      3 | isUniqueViolation                         |
+| `src/lib/server/feedback.test.ts`                        |      3 | safe target                               |
+| `src/lib/shared/lib/utils/time.test.ts`                  |      3 | Duration                                  |
+| `src/lib/shared/lib/utils/validation.test.ts`            |      3 | Текст/секунды/hex                         |
+| `src/entities/analytics/stats.test.ts`                   |      2 | Агрегаты/окна статистики                  |
+| `src/entities/analytics/most-replayed.test.ts`           |      7 | Most Replayed: buckets/score/SVG path     |
+| `src/lib/shared/lib/utils/format.test.ts`                |      2 | Bytes                                     |
+| `src/lib/shared/lib/utils/safeRedirect.test.ts`          |      2 | Internal path                             |
+| `src/shared/constants/strings.test.ts`                   |      1 | Словарь                                   |
+| `src/lib/shared/lib/utils/pagination.test.ts`            |      1 | clamp/count                               |
+| `src/lib/shared/lib/utils/slugify.test.ts`               |      1 | Транслит                                  |
+| `src/lib/volume-audio.test.ts`                           |      1 | Аудио тома                                |
 
 Особенности: r2.test пишет во временный каталог; seed.test не требует БД;
 listeningTracker импортирует Dexie и переносит отсутствие IndexedDB;
@@ -84,8 +84,20 @@ BETTER_AUTH_FALLBACK_URL='http://localhost:4173' \
 pnpm exec playwright test --workers=1
 ```
 
-`playwright.config.ts`: `pnpm preview` 4173, chromium,
-`testMatch **/*.e2e.{ts,js}`, `reuseExistingServer:!CI`.
+Или `pnpm test:e2e`: `pretest:e2e` собирает build и ставит только Chromium, затем
+Playwright сам поднимает `vite preview` на 4173 (`reuseExistingServer:false`).
+Аргументы работают в обоих видах: `pnpm test:e2e --grep ...` и
+`pnpm test:e2e -- --grep ...`. Для CI по-прежнему используется прямой
+`pnpm exec playwright test --workers=1` после отдельного build.
+
+`delete-account.integration.e2e.ts` пишет в БД только при loopback-хосте
+(`localhost`/`127.0.0.1`/`::1`) или сервисе `test-db` из `compose.test.yml`
+(БД `*_test`). Для удалённой/иной БД нужен явный `E2E_ALLOW_DB_WRITES=1`;
+`TEST_DATABASE_URL` имеет приоритет над `DATABASE_URL`.
+
+`playwright.config.ts`: `pnpm exec vite preview` на 4173, chromium, `timeout: 60s`,
+`expect.timeout: 10s`, `outputDir: test-results`, `testMatch **/*.e2e.{ts,js}`,
+`reuseExistingServer:false`.
 
 10 файлов, 60 прогонов:
 
@@ -121,16 +133,29 @@ Postgres 18 tmpfs + Playwright; `db:migrate` → `db:seed` → `build` → test.
   `pnpm lint` → `pnpm check` → `pnpm test:unit` (с `PRECOMMIT_BUILD=1` также `pnpm build`);
   для коммитов только с документацией/CI проверяет Prettier по staged-файлам.
   Полный локальный прогон: `pnpm quality`.
-- `.github/workflows/ci.yml`: запускается вручную (`workflow_dispatch`) для полной
-  проверки с Postgres 18, Node 26, pnpm 11.7.0:
-  `install --frozen-lockfile` → `lint` → `check` → `test:unit` →
+- `.github/workflows/quality.yml` — переиспользуемый quality gate (`workflow_call`):
+  `install --frozen-lockfile` → `lint` → `check` → `test:coverage:check` → `build`.
+- `.github/workflows/ci.yml`: на `pull_request`/`push` в `dev`, `test`, `main` и
+  вручную (`workflow_dispatch`): job `quality` (вызов quality.yml) → job `e2e`
+  с Postgres 18, Node 26, pnpm 11.7.0:
   `db:migrate` → `db:generate` → `git diff --exit-code -- drizzle` → `db:seed` →
-  `test:db` → `build` → `playwright install` → `playwright test --workers=1`.
+  `test:db` → `build` → `playwright install chromium` → `playwright test --workers=1`.
+- `deploy-dev.yml` / `deploy-test.yml` / `deploy-prod.yml`: job `quality`
+  (тот же quality.yml) → `image` → `deploy`; при `workflow_dispatch` с
+  `skip_build=true` quality/image пропускаются, webhook `deploy` выполняется.
 
 Env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_ALLOWED_HOSTS`,
 `BETTER_AUTH_FALLBACK_URL`, `ORIGIN`.
 
 ## 6. Покрытие
+
+`pnpm test:coverage:check` — unit-набор с порогом покрытия (линии 78%, ветви 70%,
+функции 65%); этот же шаг входит в CI quality gate. Отчёт без порога —
+`pnpm test:coverage`. Из знаменателя исключены только type-only модули
+(`shared/types/{auth,broadcast-picker,index,media-library,notifications,server-rows,showcase}.ts`,
+`entities/chat/types.ts`, `features/admin/ui/content/types.ts`) и dev-скрипты
+`scripts/**`; runtime-модули с типами (`shared/types/site.ts`, `entities/ad/types.ts`)
+остаются в покрытии.
 
 Покрыто: аналитика/даты, OG/share, пагинация, настройки, зеркала, sync policy,
 likes, auth-storage, download utils, safe redirect, validation, seed, R2,
@@ -207,3 +232,20 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
     отсутствие дублей при повторном запуске, `content-range` >100 МиБ, обрыв
     multipart → abort. Закрытие диалога во время job и повторное открытие
     восстанавливает прогресс из sessionStorage; после рестарта — 404 и повтор.
+
+26. UI/UX-доска (только dev; admin/author-only; гостю/user — 404): `pnpm dev` → `/dev/ui-board`.
+    В production — 404. Проверить: pan (ЛКМ по фону / Space+drag), wheel-zoom к
+    курсору (усиленный шаг), `+`/`−` (×1.35)/Reset, прыжки по всем 17 уровням
+    (refactor → tokens → ... → breakpoints), свитчер темы, «Точки», Debug Outlines,
+    поиск, свитчи «Есть / Форс / Придумано». Проверить живые модалки, admin-страницы
+    и вкладки в iframe, 24+ mobile-артборда (портрет/ландшафт и 320/390/430/768/1024),
+    breakpoint-lab и ссылки «разложить ↗» → `/dev/ui-board/breakdown`; в
+    tokens/shared-ui/inventory/icons ссылок быть не должно. `node
+scripts/ui-board-icons.mjs --check` — каталог 157 lucide + 13 brand актуален.
+    Ленивая загрузка: на старте активны только refactor + tokens (~800 DOM-узлов,
+    0 iframe); переход подгружает целевой раздел, уход выгружает offscreen-секции,
+    поиск первый раз догружает все разделы (~1.5 с). `pages/mobile/breakpoints` при
+    активации должны показать все iframe (не пустые фигуры): неинтерактивные iframe
+    идут в sandbox без JS (SSR), admin-вкладки/меню — с JS. Статусы смотреть в
+    верхней секции `REFACTOR`; источник — `parts/refactor-progress.ts`.
+    Программа и Definition of Done — `docs/UI_REFACTOR.md`.
