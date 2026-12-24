@@ -20,6 +20,25 @@
 
 	const hasPrev = $derived(currentIndex > 0);
 	const hasNext = $derived(currentIndex < books.length - 1);
+
+	const arrowButtons = $derived([
+		{
+			id: 'prev',
+			disabled: !hasPrev,
+			title: hasPrev ? strings.showcase.prevTitle(books[currentIndex - 1].title) : '',
+			srLabel: strings.showcase.upSr,
+			icon: ChevronUp,
+			onclick: () => onScrollTo(currentIndex - 1)
+		},
+		{
+			id: 'next',
+			disabled: !hasNext,
+			title: hasNext ? strings.showcase.nextTitle(books[currentIndex + 1].title) : '',
+			srLabel: strings.showcase.downSr,
+			icon: ChevronDown,
+			onclick: () => onScrollTo(currentIndex + 1)
+		}
+	]);
 </script>
 
 <div
@@ -29,31 +48,23 @@
 	<div
 		class="flex flex-col overflow-hidden rounded-full border border-border/40 bg-background/50 shadow-xl backdrop-blur-md"
 	>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
-			disabled={!hasPrev}
-			onclick={() => onScrollTo(currentIndex - 1)}
-			title={hasPrev ? strings.showcase.prevTitle(books[currentIndex - 1].title) : ''}
-		>
-			<ChevronUp class="h-7 w-7" />
-			<span class="sr-only">{strings.showcase.upSr}</span>
-		</Button>
-
-		<div class="h-px w-full bg-border/40"></div>
-
-		<Button
-			variant="ghost"
-			size="icon"
-			class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
-			disabled={!hasNext}
-			onclick={() => onScrollTo(currentIndex + 1)}
-			title={hasNext ? strings.showcase.nextTitle(books[currentIndex + 1].title) : ''}
-		>
-			<ChevronDown class="h-7 w-7" />
-			<span class="sr-only">{strings.showcase.downSr}</span>
-		</Button>
+		{#each arrowButtons as arrow (arrow.id)}
+			{@const Icon = arrow.icon}
+			{#if arrow.id === 'next'}
+				<div class="h-px w-full bg-border/40"></div>
+			{/if}
+			<Button
+				variant="ghost"
+				size="icon"
+				class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
+				disabled={arrow.disabled}
+				onclick={arrow.onclick}
+				title={arrow.title}
+			>
+				<Icon class="h-7 w-7" />
+				<span class="sr-only">{arrow.srLabel}</span>
+			</Button>
+		{/each}
 	</div>
 
 	<!-- Video playback control -->

@@ -1,51 +1,39 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import ShareIcon from '$lib/features/share/ui/ShareIcon.svelte';
-	import { pageTitle } from '$lib/shared/constants';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db';
-	import { bookmarkCoverAlt, formatBookmarkDate } from '$lib/features/client';
-	import { enrichChapterEntries, type EnrichedBookmark } from '$lib/features/client';
+	import { db, useDexie } from '$lib/features/offline-db';
+	import { enrichChapterEntries, useSession, type EnrichedBookmark } from '$lib/features/client';
 	import { BookmarkModals } from '$lib/features/bookmarks/model/bookmark-modals.svelte';
-	import {
-		bookmarkBookHref,
-		bookmarkVolumeHref
-	} from '$lib/features/bookmarks/model/bookmark-links';
-	import { SharedClipsController, type BookmarkClipTarget } from '$lib/features/services';
-	import { useSession } from '$lib/features/client';
-	import { playChapter } from '$lib/features/services';
+	import { playChapter, SharedClipsController } from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
-	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
-	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
-	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
-	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { pageTitle } from '$lib/shared/constants';
+	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
+	import { Bookmark } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import {
-		Bookmark,
-		Check,
-		Clock,
-		Crown,
-		Eye,
-		EyeOff,
-		Loader2,
-		Pencil,
-		Play,
-		Trash2,
-		BookOpen,
-		Quote,
-		Search,
-		X
-	} from '@lucide/svelte';
-	import { formatDuration } from '$lib/shared/lib/utils';
+		BookmarkEmptyState,
+		BookmarkItemCard,
+		BookmarkListSkeleton,
+		BookmarkPageHeader,
+		BookmarksFilterBar,
+		ClipShareErrorModal,
+		DEFAULT_BOOKMARK_FILTERS,
+		bookmarkBookOptions,
+		bookmarkClipTarget,
+		bookmarkEditTarget,
+		chapterLinkPath,
+		chapterLinkQuery,
+		filterBookmarks,
+		paginateItems,
+		totalPagesFor,
+		type BookmarkFilters
+	} from '$lib/features/bookmarks/ui/bookmark-parts';
 
 	const bookmarksQuery = useDexie(
 		async () => {
@@ -59,32 +47,19 @@
 	const session = useSession(() => page.data.ssrUser);
 	const clipsCtrl = new SharedClipsController();
 	const canShareClip = $derived(Boolean(page.data.subscriptionActive || page.data.isAdmin));
-	const modals = new BookmarkModals<EnrichedBookmark>(clipsCtrl, toClipTarget);
-
-	function toClipTarget(item: EnrichedBookmark): BookmarkClipTarget | null {
-		if (item.broadcastId || !item.chapter) return null;
-		return {
-			bookmarkId: item.id,
-			chapterId: item.chapter.id,
-			versionId: item.versionId ?? 'default',
-			timestampSeconds: item.timestampSeconds,
-			endTimestampSeconds: item.endTimestampSeconds ?? null,
-			durationSeconds: item.version?.durationSeconds ?? item.chapter.durationSeconds ?? null,
-			note: item.note ?? null
-		};
-	}
+	const modals = new BookmarkModals<EnrichedBookmark>(clipsCtrl, bookmarkClipTarget);
 
 	function sharedClipFor(item: EnrichedBookmark) {
-		return clipsCtrl.getForTarget(toClipTarget(item));
+		return clipsCtrl.getForTarget(bookmarkClipTarget(item));
 	}
 
 	function setClipVisibility(item: EnrichedBookmark, isPublic: boolean) {
-		const target = toClipTarget(item);
+		const target = bookmarkClipTarget(item);
 		if (target) void clipsCtrl.setVisibility(target, isPublic);
 	}
 
 	function handleShareBookmark(item: EnrichedBookmark) {
-		const target = toClipTarget(item);
+		const target = bookmarkClipTarget(item);
 		if (target) void clipsCtrl.share(target, canShareClip);
 	}
 
@@ -93,91 +68,27 @@
 		return () => clipsCtrl.destroy();
 	});
 
-	let searchQuery = $state('');
-	let bookFilter = $state('all');
-	let kindFilter = $state<'all' | 'chapters' | 'broadcasts' | 'clips' | 'notes'>('all');
-	let sortBy = $state<'new' | 'old' | 'chapter'>('new');
+	let filters = $state<BookmarkFilters>({ ...DEFAULT_BOOKMARK_FILTERS });
+	let currentPage = $state(1);
+	let pageSize = $state(10);
 
-	const bookOptions = $derived.by(() => {
-		const map = new SvelteMap<string, string>();
-		for (const item of bookmarksQuery.data) {
-			if (item.book?.id && item.book.title) {
-				map.set(item.book.id, item.book.title);
-			}
-		}
-		return [...map.entries()]
-			.map(([id, title]) => ({ id, title }))
-			.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
-	});
-
-	const hasActiveFilters = $derived(
-		searchQuery.trim() !== '' || bookFilter !== 'all' || kindFilter !== 'all' || sortBy !== 'new'
-	);
+	const bookOptions = $derived(bookmarkBookOptions(bookmarksQuery.data));
+	const filteredBookmarks = $derived(filterBookmarks(bookmarksQuery.data, filters));
+	const totalPages = $derived(totalPagesFor(filteredBookmarks.length, pageSize));
+	const paginatedBookmarks = $derived(paginateItems(filteredBookmarks, currentPage, pageSize));
 
 	function resetFilters() {
-		searchQuery = '';
-		bookFilter = 'all';
-		kindFilter = 'all';
-		sortBy = 'new';
+		filters = { ...DEFAULT_BOOKMARK_FILTERS };
 		currentPage = 1;
 	}
 
-	const filteredBookmarks = $derived.by(() => {
-		const query = searchQuery.trim().toLowerCase();
-		const list = bookmarksQuery.data.filter((item) => {
-			if (bookFilter !== 'all' && item.book?.id !== bookFilter) return false;
-			if (kindFilter === 'chapters' && item.broadcastId) return false;
-			if (kindFilter === 'broadcasts' && !item.broadcastId) return false;
-			if (
-				kindFilter === 'clips' &&
-				!(item.endTimestampSeconds != null && item.endTimestampSeconds > item.timestampSeconds)
-			) {
-				return false;
-			}
-			if (kindFilter === 'notes' && !item.note?.trim()) return false;
-			if (!query) return true;
-			return [
-				item.note,
-				item.chapter?.title,
-				item.volume?.title,
-				item.book?.title,
-				item.broadcastTitle,
-				item.broadcastBookTitle,
-				item.broadcastVolumeTitle
-			]
-				.filter(Boolean)
-				.some((value) => String(value).toLowerCase().includes(query));
-		});
-
-		return [...list].sort((a, b) => {
-			if (sortBy === 'old') return (a.createdAt || 0) - (b.createdAt || 0);
-			if (sortBy === 'chapter') {
-				const bookCmp = (a.book?.title ?? '').localeCompare(b.book?.title ?? '', 'ru');
-				if (bookCmp !== 0) return bookCmp;
-				const volCmp = (a.volume?.sortOrder ?? 0) - (b.volume?.sortOrder ?? 0);
-				if (volCmp !== 0) return volCmp;
-				const chCmp = (a.chapter?.chapterNumber ?? 0) - (b.chapter?.chapterNumber ?? 0);
-				if (chCmp !== 0) return chCmp;
-				return a.timestampSeconds - b.timestampSeconds;
-			}
-			return (b.createdAt || 0) - (a.createdAt || 0);
-		});
-	});
-
-	let currentPage = $state(1);
-	let pageSize = $state(10);
-	const totalPages = $derived(Math.max(1, Math.ceil(filteredBookmarks.length / pageSize)));
 	$effect(() => {
-		void [searchQuery, bookFilter, kindFilter, sortBy];
+		void [filters.query, filters.bookId, filters.kind, filters.sort];
 		currentPage = 1;
 	});
 	$effect(() => {
 		if (currentPage > totalPages) currentPage = totalPages;
 	});
-
-	const paginatedBookmarks = $derived(
-		filteredBookmarks.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-	);
 
 	async function handlePlayBookmark(item: EnrichedBookmark) {
 		if (item.broadcastHref) {
@@ -200,31 +111,17 @@
 			version: item.version
 		});
 	}
+
 	function openEditModal(item: EnrichedBookmark) {
 		modals.bookmarkToEdit = item;
-		modals.editTarget = {
-			title:
-				item.broadcastTitle ??
-				item.version?.title ??
-				item.chapter?.title ??
-				strings.bookmarks.chapterFallbackTitle,
-			subtitle: item.volume?.title ?? item.broadcastVolumeTitle ?? null,
-			audioUrl: item.version?.audioUrl || item.chapter?.audioUrl || null,
-			durationSeconds: item.version?.durationSeconds || item.chapter?.durationSeconds || 300,
-			initialStart: item.timestampSeconds,
-			initialEnd: item.endTimestampSeconds ?? null,
-			initialNote: item.note ?? ''
-		};
+		modals.editTarget = bookmarkEditTarget(item);
 		modals.isEditModalOpen = true;
 	}
 
 	function chapterHref(item: EnrichedBookmark): string {
 		if (item.broadcastHref) return item.broadcastHref;
-		if (!item.book || !item.volume || !item.chapter) return '#';
-		return (
-			resolve(`/books/${item.book.id}/${item.volume.id}`) +
-			`?chapter=${encodeURIComponent(item.chapter.id)}&version=${encodeURIComponent(item.versionId ?? 'default')}`
-		);
+		const path = chapterLinkPath(item);
+		return path ? resolve(path) + chapterLinkQuery(item) : '#';
 	}
 </script>
 
@@ -234,129 +131,33 @@
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
-	<div class="mb-8 flex flex-col gap-2">
-		<div class="flex items-center gap-3">
-			<div
-				class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm"
-			>
-				<Bookmark class="h-5 w-5" />
-			</div>
-			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-					{strings.bookmarks.title}
-				</h1>
-				<p class="text-xs text-muted-foreground sm:text-sm">
-					{strings.bookmarks.subtitle}
-				</p>
-			</div>
-		</div>
-	</div>
+	<BookmarkPageHeader title={strings.bookmarks.title} subtitle={strings.bookmarks.subtitle}>
+		{#snippet icon()}
+			<Bookmark class="h-5 w-5" />
+		{/snippet}
+	</BookmarkPageHeader>
 
 	{#if bookmarksQuery.isLoading}
-		<div class="space-y-4">
-			{#each Array.from({ length: 3 }, (_, k) => k) as idx (idx)}
-				<div class="h-28 w-full animate-pulse rounded-2xl bg-muted/40"></div>
-			{/each}
-		</div>
+		<BookmarkListSkeleton />
 	{:else if bookmarksQuery.data.length === 0}
-		<div
-			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 p-12 text-center backdrop-blur-xs"
+		<BookmarkEmptyState
+			title={strings.bookmarks.emptyTitle}
+			description={strings.bookmarks.emptyDescription}
+			actionLabel={strings.nav.catalog}
+			actionHref={resolve('/books')}
 		>
-			<div
-				class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
-			>
+			{#snippet icon()}
 				<Bookmark class="h-8 w-8" />
-			</div>
-			<h2 class="text-lg font-semibold text-foreground">{strings.bookmarks.emptyTitle}</h2>
-			<p class="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
-				{strings.bookmarks.emptyDescription}
-			</p>
-			<Button href={resolve('/books')} class="mt-6 gap-2">
-				<BookOpen class="h-4 w-4" />
-				<span>{strings.nav.catalog}</span>
-			</Button>
-		</div>
+			{/snippet}
+		</BookmarkEmptyState>
 	{:else}
-		<!-- Search, filter & sort bar -->
-		<div class="mb-6 space-y-2.5 rounded-2xl border border-border/60 bg-card/60 p-4">
-			<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-				<label class="space-y-1">
-					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>{strings.bookmarks.searchLabel}</span
-					>
-					<div class="relative">
-						<Search
-							class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-						/>
-						<input
-							bind:value={searchQuery}
-							placeholder={strings.bookmarks.searchPlaceholder}
-							class="h-9 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-						/>
-					</div>
-				</label>
-				<label class="space-y-1">
-					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>{strings.bookmarks.bookLabel}</span
-					>
-					<select
-						bind:value={bookFilter}
-						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-					>
-						<option value="all">{strings.bookmarks.allBooks}</option>
-						{#each bookOptions as option (option.id)}
-							<option value={option.id}>{option.title}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="space-y-1">
-					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>{strings.bookmarks.typeLabel}</span
-					>
-					<select
-						bind:value={kindFilter}
-						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-					>
-						<option value="all">{strings.bookmarks.typeAll}</option>
-						<option value="chapters">{strings.bookmarks.typeChapters}</option>
-						<option value="broadcasts">{strings.bookmarks.typeBroadcasts}</option>
-						<option value="clips">{strings.bookmarks.typeClips}</option>
-						<option value="notes">{strings.bookmarks.typeNotes}</option>
-					</select>
-				</label>
-				<label class="space-y-1">
-					<span class="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
-						>{strings.bookmarks.sortLabel}</span
-					>
-					<select
-						bind:value={sortBy}
-						class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-					>
-						<option value="new">{strings.bookmarks.sortNew}</option>
-						<option value="old">{strings.bookmarks.sortOld}</option>
-						<option value="chapter">{strings.bookmarks.sortChapter}</option>
-					</select>
-				</label>
-			</div>
-			<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-				<span
-					>{strings.bookmarks.foundCount(
-						filteredBookmarks.length,
-						bookmarksQuery.data.length
-					)}</span
-				>
-				{#if hasActiveFilters}
-					<button
-						type="button"
-						class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-						onclick={resetFilters}
-					>
-						<X class="h-3.5 w-3.5" />
-						{strings.bookmarks.resetFilters}
-					</button>
-				{/if}
-			</div>
-		</div>
+		<BookmarksFilterBar
+			bind:filters
+			{bookOptions}
+			found={filteredBookmarks.length}
+			total={bookmarksQuery.data.length}
+			onReset={resetFilters}
+		/>
 
 		{#if filteredBookmarks.length === 0}
 			<div
@@ -371,162 +172,21 @@
 			<div class="grid gap-3.5">
 				{#each paginatedBookmarks as item, i (item.id)}
 					{@const shared = sharedClipFor(item)}
-					<BookmarkRow
+					<BookmarkItemCard
+						{item}
 						href={chapterHref(item)}
-						title={item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback}
-						coverSrc={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-						blurhash={item.volume?.blurhash || item.book?.blurhash}
-						coverAlt={bookmarkCoverAlt(item)}
+						{shared}
+						copied={clipsCtrl.copiedBookmarkId === item.id}
+						sharing={clipsCtrl.sharingBookmarkId === item.id}
 						eager={i < 2}
-					>
-						{#snippet badges()}
-							<span
-								class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary"
-							>
-								<Clock class="h-3 w-3" />
-								<span>
-									{formatDuration(item.timestampSeconds)}
-									{#if item.endTimestampSeconds}
-										– {formatDuration(item.endTimestampSeconds)}
-									{/if}
-								</span>
-							</span>
-							{#if item.broadcastId}
-								<span
-									class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-									>{item.broadcastLive
-										? strings.bookmarks.broadcastBadge
-										: strings.bookmarks.replayBadge}</span
-								>
-							{:else}
-								<span
-									class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-									>{strings.bookmarks.chapterBadge}</span
-								>
-							{/if}
-							{#if item.createdAt}
-								<span class="text-xxs text-muted-foreground/70">
-									{formatBookmarkDate(item.createdAt)}
-								</span>
-							{/if}
-							<VersionBadge
-								versionId={item.versionId}
-								hasMultipleVersions={item.hasMultipleVersions}
-								class="text-xxs items-center"
-							/>
-							{#if shared}
-								<span
-									class="text-xxs inline-flex items-center rounded-md border px-2 py-0.5 font-semibold {shared.isPublic
-										? 'border-success-500/40 bg-success-500/10 text-success-600 dark:text-success-400'
-										: 'border-border bg-muted text-muted-foreground'}"
-									>{shared.isPublic
-										? strings.bookmarks.linkActiveBadge
-										: strings.bookmarks.linkHiddenBadge}</span
-								>
-							{/if}
-						{/snippet}
-						{#snippet subtitle()}
-							<BookmarkSubtitle
-								broadcastId={item.broadcastId}
-								broadcastBookTitle={item.broadcastBookTitle}
-								broadcastVolumeTitle={item.broadcastVolumeTitle}
-								bookTitle={item.book?.title}
-								volumeTitle={item.volume?.title}
-								bookHref={bookmarkBookHref(item)}
-								volumeHref={bookmarkVolumeHref(item)}
-							/>
-						{/snippet}
-						{#if item.note}
-							<div
-								class="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs text-foreground/90"
-							>
-								<Quote class="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />
-								<span class="wrap-break-word whitespace-pre-wrap italic">{item.note}</span>
-							</div>
-						{/if}
-						{#snippet actions()}
-							<div class="flex items-center justify-end gap-2 pt-2 sm:pt-0">
-								<Button
-									size="sm"
-									class="gap-1.5 rounded-xl font-medium"
-									onclick={() => handlePlayBookmark(item)}
-								>
-									<Play class="h-3.5 w-3.5 fill-current" />
-									<span>{strings.bookmarks.jumpToBookmark}</span>
-								</Button>
-								{#if !item.broadcastId && item.chapter}
-									<Button
-										variant="ghost"
-										size="icon"
-										class="h-9 w-9 rounded-xl transition-colors {clipsCtrl.copiedBookmarkId ===
-										item.id
-											? 'bg-success-500/15 text-success-600 dark:text-success-400'
-											: shared?.isPublic
-												? 'text-success-600 hover:bg-success-500/10 dark:text-success-400'
-												: 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}"
-										onclick={() => handleShareBookmark(item)}
-										disabled={clipsCtrl.sharingBookmarkId === item.id}
-										title={clipsCtrl.copiedBookmarkId === item.id
-											? strings.bookmarks.linkCopiedTitle
-											: shared?.isPublic
-												? strings.bookmarks.copyLinkTitle
-												: shared
-													? strings.bookmarks.activateAndCopyTitle
-													: strings.bookmarks.shareBookmarkTitle}
-										aria-label={strings.bookmarks.shareBookmarkTitle}
-									>
-										{#if clipsCtrl.sharingBookmarkId === item.id}
-											<Loader2 class="h-4 w-4 animate-spin" />
-										{:else if clipsCtrl.copiedBookmarkId === item.id}
-											<Check class="h-4 w-4" />
-										{:else}
-											<ShareIcon class="h-4 w-4" />
-										{/if}
-									</Button>
-									{#if shared}
-										<Button
-											variant="ghost"
-											size="icon"
-											class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
-											onclick={() => setClipVisibility(item, !shared.isPublic)}
-											title={shared.isPublic
-												? strings.bookmarks.hideLinkTitle
-												: strings.bookmarks.activateLinkTitle}
-											aria-label={shared.isPublic
-												? strings.bookmarks.hideLinkTitle
-												: strings.bookmarks.activateLinkTitle}
-										>
-											{#if shared.isPublic}
-												<EyeOff class="h-4 w-4" />
-											{:else}
-												<Eye class="h-4 w-4" />
-											{/if}
-										</Button>
-									{/if}
-								{/if}
-								<Button
-									variant="ghost"
-									size="icon"
-									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
-									onclick={() => openEditModal(item)}
-									title={strings.bookmarks.editBookmarkTitle}
-									aria-label={strings.bookmarks.editBookmarkTitle}
-								>
-									<Pencil class="h-4 w-4" />
-								</Button>
-								<Button
-									variant="ghost"
-									size="icon"
-									class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-									onclick={() => modals.openDelete(item)}
-									title={strings.bookmarks.deleteBookmark}
-									aria-label={strings.bookmarks.deleteBookmark}
-								>
-									<Trash2 class="h-4 w-4" />
-								</Button>
-							</div>
-						{/snippet}
-					</BookmarkRow>
+						onPlay={() => handlePlayBookmark(item)}
+						onShare={() => handleShareBookmark(item)}
+						onToggleVisibility={() => {
+							if (shared) setClipVisibility(item, !shared.isPublic);
+						}}
+						onEdit={() => openEditModal(item)}
+						onDelete={() => modals.openDelete(item)}
+					/>
 				{/each}
 			</div>
 
@@ -563,23 +223,9 @@
 	onCancel={() => modals.closeDelete()}
 />
 
-<BaseModal
+<ClipShareErrorModal
 	bind:open={clipsCtrl.errorModalOpen}
-	title={clipsCtrl.needsSub
-		? strings.bookmarks.subscriptionFeatureTitle
-		: strings.bookmarks.shareFailedTitle}
-	description={clipsCtrl.errorText}
-	widthClass="sm:max-w-sm"
->
-	{#snippet footer()}
-		<Button variant="outline" onclick={() => (clipsCtrl.errorModalOpen = false)}
-			>{strings.common.close}</Button
-		>
-		{#if clipsCtrl.needsSub}
-			<Button href={resolve('/subscription')} class="gap-1.5">
-				<Crown class="h-4 w-4" />
-				<span>{strings.bookmarks.subscribeBtn}</span>
-			</Button>
-		{/if}
-	{/snippet}
-</BaseModal>
+	needsSub={clipsCtrl.needsSub}
+	errorText={clipsCtrl.errorText}
+	onClose={() => (clipsCtrl.errorModalOpen = false)}
+/>

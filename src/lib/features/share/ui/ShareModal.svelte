@@ -1,31 +1,30 @@
 <script lang="ts">
 	import { BaseModal } from '$lib/shared/ui/overlay';
-	import { Button } from '$lib/shared/ui/button';
-	import { Input } from '$lib/shared/ui/input';
-	import type { OfflineBook, OfflineVolume, OfflineChapter } from '$lib/features/offline-db';
+	import type { OfflineBook, OfflineChapter } from '$lib/features/offline-db';
 	import { buildShareUrl, buildShareText, formatShareTime } from '$lib/shared/lib/share.js';
 	import { strings } from '$lib/shared/constants';
-	import { formatVolumeLabel } from '$lib/shared/lib/utils';
-	import { BlurhashImage } from '$lib/shared/ui/common';
-	import { Copy, Check, Clock, BookOpen, Radio } from '@lucide/svelte';
-	import ShareIcon from '$lib/features/share/ui/ShareIcon.svelte';
+	import {
+		ShareChapterSelect,
+		ShareDirectLink,
+		ShareFooter,
+		ShareScopeSwitch,
+		ShareTextPreview,
+		ShareTimestampControls,
+		ShareVolumeCard,
+		normalizeShareSeconds,
+		parseShareTimeInput,
+		resolveShareChapter,
+		resolveShareChapterId,
+		resolveShareIncludeTimestamp,
+		resolveShareScope,
+		type ShareScope,
+		type ShareVolumeLike
+	} from '$lib/features/share/ui/modal-parts';
 
 	interface Props {
 		open?: boolean;
 		book?: { id?: string; title?: string } | OfflineBook | null;
-		volume?:
-			| {
-					id: string;
-					title: string;
-					volumeNumber?: number | null;
-					displayLabel?: string | null;
-					coverUrl?: string;
-					blurhash?: string | null;
-					description?: string | null;
-					bookId?: string;
-			  }
-			| OfflineVolume
-			| null;
+		volume?: ShareVolumeLike | null;
 		chapters?: OfflineChapter[];
 		currentChapterId?: string | null;
 		currentTime?: number;
@@ -39,8 +38,6 @@
 		currentChapterId = null,
 		currentTime = 0
 	}: Props = $props();
-
-	type ShareScope = 'volume' | 'chapter';
 
 	let userScope = $state<ShareScope | null>(null);
 	let userSelectedChapterId = $state<string | null>(null);
@@ -69,52 +66,35 @@
 		textTimeout = null;
 	}
 
-	function parseTimeInput(input: string): number {
-		const parts = input.trim().split(':');
-		if (parts.length === 2) {
-			const mins = parseInt(parts[0], 10) || 0;
-			const secs = parseInt(parts[1], 10) || 0;
-			return Math.max(0, mins * 60 + secs);
-		}
-		const rawSecs = parseInt(input, 10);
-		return isNaN(rawSecs) ? 0 : Math.max(0, rawSecs);
-	}
+	const defaultScope = $derived(resolveShareScope(chapters, currentChapterId, null));
+	const scope = $derived(resolveShareScope(chapters, currentChapterId, userScope));
 
-	const defaultScope: ShareScope = $derived(
-		currentChapterId && chapters.some((c) => c.id === currentChapterId) ? 'chapter' : 'volume'
+	const selectedChapterId = $derived(
+		resolveShareChapterId(chapters, currentChapterId, userSelectedChapterId)
 	);
-	const scope: ShareScope = $derived(userScope ?? defaultScope);
 
-	const defaultChapterId = $derived(
-		currentChapterId && chapters.some((c) => c.id === currentChapterId)
-			? currentChapterId
-			: chapters[0]?.id || ''
-	);
-	const selectedChapterId = $derived(userSelectedChapterId ?? defaultChapterId);
-
-	const defaultSeconds = $derived(Math.max(0, Math.floor(currentTime || 0)));
+	const defaultSeconds = $derived(normalizeShareSeconds(currentTime));
 	const customTimestamp = $derived(userCustomTimestamp ?? defaultSeconds);
 
 	const timeInputValue = $derived(customTimeInput ?? formatShareTime(customTimestamp));
 
 	function handleTimeInputBlur() {
 		if (customTimeInput !== null) {
-			userCustomTimestamp = parseTimeInput(customTimeInput);
+			userCustomTimestamp = parseShareTimeInput(customTimeInput);
 			userIncludeTimestamp = true;
 			customTimeInput = null;
 		}
 	}
 
-	const defaultIncludeTimestamp = $derived(defaultScope === 'chapter' && defaultSeconds > 0);
-	const includeTimestamp = $derived(userIncludeTimestamp ?? defaultIncludeTimestamp);
+	const includeTimestamp = $derived(
+		resolveShareIncludeTimestamp(defaultScope, defaultSeconds, userIncludeTimestamp)
+	);
 
 	const origin = $derived(typeof window !== 'undefined' ? window.location.origin : '');
 	const bookId = $derived(volume?.bookId || book?.id || '');
 	const volumeId = $derived(volume?.id || '');
 
-	const selectedChapter = $derived(
-		chapters.find((c) => c.id === selectedChapterId) || chapters[0] || null
-	);
+	const selectedChapter = $derived(resolveShareChapter(chapters, selectedChapterId));
 
 	const shareUrl = $derived.by(() => {
 		return buildShareUrl({
@@ -152,6 +132,25 @@
 	const canNativeShare = $derived(
 		typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 	);
+
+	function handleScopeSelect(next: ShareScope) {
+		userScope = next;
+		if (next === 'chapter' && !userSelectedChapterId && chapters.length > 0) {
+			userSelectedChapterId = chapters[0].id;
+		}
+	}
+
+	function handleResetToCurrent() {
+		userCustomTimestamp = defaultSeconds;
+		userIncludeTimestamp = true;
+		customTimeInput = null;
+	}
+
+	function handleResetToStart() {
+		userCustomTimestamp = 0;
+		userIncludeTimestamp = true;
+		customTimeInput = null;
+	}
 
 	async function handleCopyLink() {
 		copyError = '';
@@ -212,270 +211,42 @@
 	onClose={handleModalClose}
 >
 	<div class="flex flex-col gap-5 py-2">
-		<!-- Volume info card -->
 		{#if volume}
-			<div class="flex items-center gap-3 rounded-2xl border border-border/50 bg-muted/30 p-3">
-				{#if volume.coverUrl}
-					<BlurhashImage
-						src={volume.coverUrl}
-						blurhash={volume.blurhash}
-						alt={volume.title}
-						class="h-14 w-10 shrink-0 rounded-lg shadow-xs"
-					/>
-				{/if}
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-xs font-medium text-muted-foreground">
-						{book?.title || strings.common.appName}
-					</p>
-					<h3 class="truncate text-sm font-bold text-foreground">
-						{volume.title}
-					</h3>
-					<span class="text-[11px] text-muted-foreground">{formatVolumeLabel(volume)}</span>
-				</div>
-			</div>
+			<ShareVolumeCard {volume} bookTitle={book?.title} />
 		{/if}
 
-		<!-- Switcher: Entire volume / Specific chapter -->
-		<div class="space-y-1.5">
-			<div class="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-				{strings.share.whatToSend}
-			</div>
-			<div class="grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-1">
-				<button
-					type="button"
-					onclick={() => (userScope = 'volume')}
-					class="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all {scope ===
-					'volume'
-						? 'bg-background text-foreground shadow-xs'
-						: 'text-muted-foreground hover:text-foreground'}"
-				>
-					<BookOpen class="h-3.5 w-3.5" />
-					<span>{strings.share.entireVolume}</span>
-				</button>
-				<button
-					type="button"
-					onclick={() => {
-						userScope = 'chapter';
-						if (!userSelectedChapterId && chapters.length > 0) {
-							userSelectedChapterId = chapters[0].id;
-						}
-					}}
-					class="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all {scope ===
-					'chapter'
-						? 'bg-background text-foreground shadow-xs'
-						: 'text-muted-foreground hover:text-foreground'}"
-				>
-					<Radio class="h-3.5 w-3.5" />
-					<span>{strings.share.chapterAndTimestamp}</span>
-				</button>
-			</div>
-		</div>
+		<ShareScopeSwitch {scope} onSelect={handleScopeSelect} />
 
-		<!-- Chapter & Timestamp options -->
 		{#if scope === 'chapter'}
 			<div class="space-y-3 rounded-2xl border border-border/60 bg-card p-3.5 shadow-2xs">
-				<div class="space-y-1">
-					<label for="share-chapter-select" class="text-xs font-medium text-foreground">
-						{strings.share.selectChapter}
-					</label>
-					{#if chapters.length > 0}
-						{#if chapters.length < 3}
-							<div
-								class="flex flex-wrap gap-1 rounded-xl border border-input bg-muted/40 p-1"
-								role="group"
-								aria-label={strings.share.selectChapter}
-							>
-								{#each chapters as ch (ch.id)}
-									<button
-										type="button"
-										aria-pressed={selectedChapterId === ch.id}
-										class="rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors {selectedChapterId ===
-										ch.id
-											? 'bg-background text-foreground shadow-xs'
-											: 'text-muted-foreground hover:text-foreground'}"
-										onclick={() => (userSelectedChapterId = ch.id)}
-									>
-										{strings.share.chapterOption(ch.chapterNumber, ch.title)}
-									</button>
-								{/each}
-							</div>
-						{:else}
-							<select
-								id="share-chapter-select"
-								value={selectedChapterId}
-								onchange={(e) => (userSelectedChapterId = e.currentTarget.value)}
-								class="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium shadow-xs focus:ring-2 focus:ring-primary focus:outline-none"
-							>
-								{#each chapters as ch (ch.id)}
-									<option value={ch.id}>
-										{strings.share.chapterOption(ch.chapterNumber, ch.title)}
-									</option>
-								{/each}
-							</select>
-						{/if}
-					{:else}
-						<p class="text-xs text-muted-foreground">{strings.share.noChapters}</p>
-					{/if}
-				</div>
-
-				<!-- Timestamp input controls -->
-				<div class="space-y-2 border-t border-border/40 pt-2">
-					<div class="flex items-center justify-between">
-						<label
-							for="share-timestamp-toggle"
-							class="flex cursor-pointer items-center gap-2 text-xs font-medium select-none"
-						>
-							<input
-								type="checkbox"
-								id="share-timestamp-toggle"
-								checked={includeTimestamp}
-								onchange={(e) => (userIncludeTimestamp = e.currentTarget.checked)}
-								class="h-4 w-4 rounded border-input text-primary focus:ring-primary"
-							/>
-							<span class="flex items-center gap-1">
-								<Clock class="h-3.5 w-3.5 text-muted-foreground" />
-								<span>{strings.share.setTimestamp}</span>
-							</span>
-						</label>
-
-						<div class="flex items-center gap-1.5">
-							<Input
-								type="text"
-								class="h-7 w-20 px-2 py-0 text-center font-mono text-xs font-semibold"
-								placeholder={strings.share.timePlaceholder}
-								value={timeInputValue}
-								oninput={(e) => (customTimeInput = e.currentTarget.value)}
-								onblur={handleTimeInputBlur}
-								onkeydown={(e) => {
-									if (e.key === 'Enter') handleTimeInputBlur();
-								}}
-							/>
-						</div>
-					</div>
-
-					<div class="flex items-center justify-end gap-2">
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							class="h-6 px-2 text-[11px] text-primary hover:underline"
-							onclick={() => {
-								userCustomTimestamp = defaultSeconds;
-								userIncludeTimestamp = true;
-								customTimeInput = null;
-							}}
-						>
-							{strings.share.resetToCurrent}
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							class="h-6 px-2 text-[11px] text-muted-foreground hover:underline"
-							onclick={() => {
-								userCustomTimestamp = 0;
-								userIncludeTimestamp = true;
-								customTimeInput = null;
-							}}
-						>
-							{strings.share.startOfChapter}
-						</Button>
-					</div>
-				</div>
+				<ShareChapterSelect
+					{chapters}
+					{selectedChapterId}
+					onSelect={(chapterId) => (userSelectedChapterId = chapterId)}
+				/>
+				<ShareTimestampControls
+					{includeTimestamp}
+					{timeInputValue}
+					onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
+					onTimeInput={(value) => (customTimeInput = value)}
+					onTimeCommit={handleTimeInputBlur}
+					onResetToCurrent={handleResetToCurrent}
+					onResetToStart={handleResetToStart}
+				/>
 			</div>
 		{/if}
 
-		<!-- Direct Link -->
-		<div class="space-y-1.5">
-			<label
-				for="share-url-input"
-				class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-			>
-				{strings.share.directLink}
-			</label>
-			<div class="flex items-center gap-2">
-				<Input
-					id="share-url-input"
-					readonly
-					value={shareUrl}
-					class="bg-muted/30 font-mono text-xs select-all"
-				/>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					class="shrink-0 gap-1.5 font-medium"
-					onclick={handleCopyLink}
-				>
-					{#if copiedLink}
-						<Check class="h-3.5 w-3.5 text-success-500" />
-						<span class="text-success-500">{strings.share.copied}</span>
-					{:else}
-						<Copy class="h-3.5 w-3.5" />
-						<span>{strings.share.copy}</span>
-					{/if}
-				</Button>
-			</div>
-			{#if copyError}
-				<p class="mt-1 text-xs text-destructive" role="alert">{copyError}</p>
-			{/if}
-		</div>
+		<ShareDirectLink {shareUrl} copied={copiedLink} error={copyError} onCopy={handleCopyLink} />
 
-		<!-- Messenger text preview -->
-		<div class="space-y-1.5">
-			<div class="flex items-center justify-between text-xs">
-				<span class="font-semibold tracking-wider text-muted-foreground uppercase">
-					{strings.share.forMessengers}
-				</span>
-				<button
-					type="button"
-					class="flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-					onclick={handleCopyText}
-				>
-					{#if copiedText}
-						<Check class="h-3 w-3 text-success-500" />
-						<span class="font-semibold text-success-500">{strings.share.textCopied}</span>
-					{:else}
-						<Copy class="h-3 w-3" />
-						<span>{strings.share.copyText}</span>
-					{/if}
-				</button>
-			</div>
-			<div
-				class="rounded-xl border border-border/60 bg-muted/40 p-3 font-sans text-xs leading-relaxed whitespace-pre-wrap text-foreground/90 select-all"
-			>
-				{shareText}
-			</div>
-		</div>
+		<ShareTextPreview text={shareText} copied={copiedText} onCopy={handleCopyText} />
 	</div>
 
 	{#snippet footer()}
-		<div class="flex w-full items-center justify-between gap-2">
-			<Button
-				variant="ghost"
-				size="sm"
-				onclick={() => (open = false)}
-				class="text-xs text-muted-foreground"
-			>
-				{strings.common.close}
-			</Button>
-
-			<div class="flex items-center gap-2">
-				<Button
-					variant="default"
-					size="sm"
-					class="gap-1.5 text-xs shadow-sm"
-					onclick={handleNativeShare}
-				>
-					{#if copiedLink}
-						<Check class="h-3.5 w-3.5 text-success-300" />
-						<span>{strings.share.copied}</span>
-					{:else}
-						<ShareIcon class="h-3.5 w-3.5" />
-						<span>{canNativeShare ? strings.share.shareAction : strings.share.shareLink}</span>
-					{/if}
-				</Button>
-			</div>
-		</div>
+		<ShareFooter
+			{copiedLink}
+			{canNativeShare}
+			onClose={() => (open = false)}
+			onShare={handleNativeShare}
+		/>
 	{/snippet}
 </BaseModal>

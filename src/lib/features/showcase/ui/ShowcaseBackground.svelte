@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ShowcaseBook } from '$lib/shared/types';
-	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { getMediaUrlCandidates, resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
 	import { showcasePreloadHref, showcaseSrcset } from '$lib/features/client';
 	import { SvelteMap } from 'svelte/reactivity';
+	import {
+		ShowcaseBackgroundSlide,
+		nextShowcaseVideoCandidate,
+		sameOriginVideoCandidate,
+		showcaseVideoSource
+	} from '$lib/features/showcase/ui/showcase-parts';
 
 	let {
 		books,
@@ -80,29 +85,33 @@
 		revealTimers.clear();
 	});
 
+	function registerVideoElement(index: number, element: HTMLVideoElement | null) {
+		videoElements[index] = element;
+	}
+
 	function sameOriginCandidate(book: ShowcaseBook): string | undefined {
-		return getMediaUrlCandidates(book.bgVideo).find((candidate) => {
-			if (typeof window === 'undefined') return false;
-			return new URL(candidate, window.location.href).origin === window.location.origin;
-		});
+		if (typeof window === 'undefined') return undefined;
+		return sameOriginVideoCandidate(
+			getMediaUrlCandidates(book.bgVideo),
+			window.location.origin,
+			window.location.href
+		);
 	}
 
 	function videoSrcFor(book: ShowcaseBook): string {
-		const candidates = getMediaUrlCandidates(book.bgVideo);
-		const idx = videoCandidateIndices[book.id] ?? 0;
-		if (typeof navigator !== 'undefined' && !navigator.onLine) {
-			const local = sameOriginCandidate(book);
-			if (local) return local;
-		}
-		return candidates[idx] ?? candidates[0] ?? '';
+		const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+		return showcaseVideoSource(
+			getMediaUrlCandidates(book.bgVideo),
+			videoCandidateIndices[book.id],
+			!offline,
+			offline ? sameOriginCandidate(book) : undefined
+		);
 	}
 
 	function handleVideoError(book: ShowcaseBook, index: number) {
 		const candidates = getMediaUrlCandidates(book.bgVideo);
-		const next = (videoCandidateIndices[book.id] ?? 0) + 1;
-		if (next < candidates.length) {
-			videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
-		} else {
+		const next = nextShowcaseVideoCandidate(videoCandidateIndices[book.id], candidates.length);
+		if (next === null) {
 			reportUnavailableMedia({
 				kind: 'video',
 				originalUrl: book.bgVideo,
@@ -111,6 +120,7 @@
 			});
 			return;
 		}
+		videoCandidateIndices = { ...videoCandidateIndices, [book.id]: next };
 		readyVideoIds = { ...readyVideoIds, [book.id]: false };
 		playingVideoIds = { ...playingVideoIds, [book.id]: false };
 		const pending = revealTimers.get(book.id);
@@ -127,44 +137,6 @@
 			video.load();
 			if (isVideoPlaying && currentIndex === index) void video.play().catch(() => {});
 		}, 100);
-	}
-
-	/**
-	 * bind:this on an array index is not reactive enough to replay after a
-	 * reload/remount, so let the action own play/pause for the active slide.
-	 */
-	function autoplayVideo(node: HTMLVideoElement, enabled: boolean) {
-		let active = enabled;
-		const play = () => {
-			if (!active) return;
-			node.muted = true;
-			// With preload="none" some browsers reject play() before the source
-			// is selected, so kick off loading and retry from the ready events.
-			if (node.networkState === 0) {
-				node.preload = 'metadata';
-				node.load();
-			}
-			void node.play().catch(() => {
-				// A later loadedmetadata/canplay event retries.
-			});
-		};
-		const onReady = () => play();
-		node.addEventListener('loadedmetadata', onReady);
-		node.addEventListener('loadeddata', onReady);
-		node.addEventListener('canplay', onReady);
-		play();
-		return {
-			update(next: boolean) {
-				active = next;
-				if (active) play();
-				else node.pause();
-			},
-			destroy() {
-				node.removeEventListener('loadedmetadata', onReady);
-				node.removeEventListener('loadeddata', onReady);
-				node.removeEventListener('canplay', onReady);
-			}
-		};
 	}
 
 	// A page restored from the back-forward cache keeps the component state but
@@ -224,63 +196,17 @@
 
 <div class="absolute inset-0 -z-20 overflow-hidden bg-background">
 	{#each books as book, i (book.id)}
-		<!-- Background & video container with crossfade transition -->
-		<div
-			class="absolute inset-0"
-			class:opacity-100={currentIndex === i}
-			class:opacity-0={currentIndex !== i}
-			inert={currentIndex !== i}
-		>
-			<!-- Background image -->
-			{#if book.bgImage || book.bgBlurhash}
-				<BlurhashImage
-					src={book.bgImage}
-					blurhash={book.bgBlurhash}
-					alt=""
-					loading={i === 0 ? 'eager' : 'lazy'}
-					fetchpriority={i === 0 ? 'high' : 'auto'}
-					decoding="async"
-					sizes="100vw"
-					avifSrcset={showcaseSrcset(book.bgImage, 'avif')}
-					webpSrcset={showcaseSrcset(book.bgImage, 'webp')}
-					class="absolute inset-0"
-					imgClass="showcase-home-image"
-					imgStyle={`--home-image-portrait: ${book.bgImagePortraitX ?? 50}% ${book.bgImagePortraitY ?? 50}%; --home-image-landscape: ${book.bgImageLandscapeX ?? 50}% ${book.bgImageLandscapeY ?? 50}%;`}
-				/>
-			{:else if !book.bgVideo}
-				<div
-					class="absolute inset-0 bg-linear-to-br from-primary/30 via-background to-background"
-				></div>
-			{/if}
-
-			<!-- Background video -->
-			{#if book.bgVideo}
-				<video
-					bind:this={videoElements[i]}
-					use:autoplayVideo={isVideoPlaying &&
-						currentIndex === i &&
-						Boolean(playingVideoIds[book.id])}
-					src={videoSrcFor(book)}
-					onerror={() => handleVideoError(book, i)}
-					onloadeddata={() => markVideoReady(book, i)}
-					onplaying={() => markVideoReady(book, i)}
-					onended={() => {
-						const node = videoElements[i];
-						if (!node) return;
-						node.currentTime = 0;
-						if (isVideoPlaying && currentIndex === i) void node.play().catch(() => {});
-					}}
-					preload={isVideoPlaying && currentIndex === i ? 'auto' : 'none'}
-					loop
-					muted
-					playsinline
-					class="showcase-home-video absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
-					style={`--home-video-portrait: ${book.bgVideoPortraitX ?? 50}% ${book.bgVideoPortraitY ?? 50}%; --home-video-landscape: ${book.bgVideoLandscapeX ?? 50}% ${book.bgVideoLandscapeY ?? 50}%;`}
-					class:opacity-100={isVideoPlaying && currentIndex === i && readyVideoIds[book.id]}
-					class:opacity-0={!(isVideoPlaying && currentIndex === i && readyVideoIds[book.id])}
-				></video>
-			{/if}
-		</div>
+		<ShowcaseBackgroundSlide
+			{book}
+			index={i}
+			active={currentIndex === i}
+			{isVideoPlaying}
+			videoReady={Boolean(readyVideoIds[book.id])}
+			videoSrc={videoSrcFor(book)}
+			onVideoElement={registerVideoElement}
+			onVideoError={() => handleVideoError(book, i)}
+			onVideoReady={() => markVideoReady(book, i)}
+		/>
 	{/each}
 
 	<!-- Gradient overlay tuned for both light and dark modes -->

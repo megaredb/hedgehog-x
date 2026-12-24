@@ -1,34 +1,38 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/shared/constants';
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { db, type OfflineHistoryEntry } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db';
-	import { historyService } from '$lib/features/services';
-	import { formatHistoryDayHeading } from '$lib/features/services';
-	import { progressSync } from '$lib/features/services';
-	import { playChapter } from '$lib/features/services';
-	import { Button } from '$lib/shared/ui/button';
-	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import { PaginationBar } from '$lib/shared/ui/pagination';
-	import { Progress } from '$lib/shared/ui/progress';
-	import { strings } from '$lib/shared/constants';
-	import { History, Play, Trash2, BookOpen, CheckCircle2, Clock } from '@lucide/svelte';
-	import { formatDuration } from '$lib/shared/lib/utils';
-	import { bookmarkCoverAlt } from '$lib/features/client';
-	import { enrichChapterEntries, type EnrichedHistoryEntry } from '$lib/features/client';
-	import BookmarkRow from '$lib/features/bookmarks/ui/BookmarkRow.svelte';
-	import BookmarkSubtitle from '$lib/features/bookmarks/ui/BookmarkSubtitle.svelte';
-	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
+	import { db, useDexie, type OfflineHistoryEntry } from '$lib/features/offline-db';
 	import {
-		bookmarkBookHref,
-		bookmarkVolumeHref
-	} from '$lib/features/bookmarks/model/bookmark-links';
-
-	type EnrichedHistoryItem = EnrichedHistoryEntry & { isLegacy?: boolean };
+		historyService,
+		formatHistoryDayHeading,
+		progressSync,
+		playChapter
+	} from '$lib/features/services';
+	import { Button } from '$lib/shared/ui/button';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { pageTitle } from '$lib/shared/constants';
+	import { History, Trash2 } from '@lucide/svelte';
+	import { enrichChapterEntries } from '$lib/features/client';
+	import { strings } from '$lib/shared/constants';
+	import {
+		BookmarkEmptyState,
+		BookmarkListSkeleton,
+		BookmarkPageHeader,
+		HistoryClearModal,
+		HistoryEntryCard,
+		broadcastResumeHref,
+		chapterLinkPath,
+		chapterLinkQuery,
+		groupHistoryByDay,
+		historyResumePosition,
+		legacyProgressToHistory,
+		paginateItems,
+		totalPagesFor,
+		type HistoryViewEntry
+	} from '$lib/features/bookmarks/ui/bookmark-parts';
 
 	const historyQuery = useDexie(
 		async () => {
@@ -43,36 +47,16 @@
 				entries = legacyProgress
 					.filter((p) => p.progressSeconds > 0 || p.isCompleted)
 					.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-					.map((p) => ({
-						id: 'legacy:' + p.chapterId,
-						chapterId: p.baseChapterId ?? p.chapterId,
-						versionId: p.versionId ?? 'default',
-						startedAt: p.updatedAt || 0,
-						endedAt: p.updatedAt || 0,
-						startPositionSeconds: 0,
-						endPositionSeconds: p.progressSeconds,
-						listenedSeconds: 0,
-						isCompleted: p.isCompleted,
-						broadcastId: p.broadcastId,
-						broadcastLive: p.broadcastLive,
-						broadcastTitle: p.broadcastTitle,
-						broadcastBookTitle: p.broadcastBookTitle,
-						broadcastVolumeTitle: p.broadcastVolumeTitle,
-						broadcastCoverUrl: p.broadcastCoverUrl,
-						broadcastHref: p.broadcastHref,
-						broadcastDurationSeconds: p.broadcastDurationSeconds,
-						isLegacy: true
-					}));
+					.map(legacyProgressToHistory);
 			}
 
 			return enrichChapterEntries(entries);
 		},
-		() => [] as EnrichedHistoryItem[]
+		() => [] as HistoryViewEntry[]
 	);
 
 	let isClearModalOpen = $state(false);
 	let alsoClearProgress = $state(false);
-
 	let currentPage = $state(1);
 	let pageSize = $state(12);
 	let now = $state(Date.now());
@@ -82,84 +66,41 @@
 		return () => clearInterval(interval);
 	});
 
-	const totalPages = $derived(Math.max(1, Math.ceil(historyQuery.data.length / pageSize)));
+	const totalPages = $derived(totalPagesFor(historyQuery.data.length, pageSize));
 	$effect(() => {
 		if (currentPage > totalPages) currentPage = totalPages;
 	});
 
-	const paginatedHistory = $derived(
-		historyQuery.data.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+	const paginatedHistory = $derived(paginateItems(historyQuery.data, currentPage, pageSize));
+	const groupedHistory = $derived(
+		groupHistoryByDay(paginatedHistory, (timestamp) => formatHistoryDayHeading(timestamp, now))
 	);
 
-	const groupedHistory = $derived.by(() => {
-		const groups: Array<{ heading: string; items: EnrichedHistoryItem[] }> = [];
-		for (const item of paginatedHistory) {
-			const heading = item.endedAt ? formatHistoryDayHeading(item.endedAt, now) : 'Ранее';
-			const last = groups[groups.length - 1];
-			if (last && last.heading === heading) {
-				last.items.push(item);
-			} else {
-				groups.push({ heading, items: [item] });
-			}
-		}
-		return groups;
-	});
-
-	function formatSessionTime(timestamp: number): string {
-		if (!timestamp) return '';
-		return new Date(timestamp).toLocaleTimeString('ru-RU', {
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function formatListenedDelta(seconds: number): string {
-		if (!seconds || seconds < 30) return '';
-		const mins = Math.round(seconds / 60);
-		if (mins < 1) return '';
-		if (mins < 60) return `${strings.history.listenedPrefix} ${mins} мин`;
-		const h = Math.floor(mins / 60);
-		const m = mins % 60;
-		return m > 0
-			? `${strings.history.listenedPrefix} ${h} ч ${m} мин`
-			: `${strings.history.listenedPrefix} ${h} ч`;
-	}
-
-	function broadcastResumeHref(item: EnrichedHistoryItem, autoplay = false): string {
-		if (!item.broadcastHref) return '#';
-		const target = item.isCompleted ? 0 : Math.max(0, Math.floor(item.endPositionSeconds));
-		const separator = item.broadcastHref.includes('?') ? '&' : '?';
-		return `${item.broadcastHref}${separator}t=${encodeURIComponent(String(target))}${autoplay ? '&autoplay=1' : ''}`;
-	}
-
-	async function handleResume(item: EnrichedHistoryItem) {
+	async function handleResume(item: HistoryViewEntry) {
 		if (item.broadcastHref) {
 			await goto(broadcastResumeHref(item, true));
 			return;
 		}
 		if (!item.chapter) return;
 		const versionId = item.versionId ?? 'default';
-		const targetSeek = item.isCompleted ? 0 : item.endPositionSeconds;
 		await playChapter({
 			chapterId: item.chapter.id,
 			versionId,
-			position: targetSeek,
+			position: historyResumePosition(item),
 			chapter: item.chapter,
 			volume: item.volume,
 			book: item.book,
 			version: item.version
 		});
 	}
+
 	let isClearingHistory = $state(false);
 	let clearHistoryError = $state<string | null>(null);
 
-	function chapterHref(item: EnrichedHistoryItem): string {
+	function chapterHref(item: HistoryViewEntry): string {
 		if (item.broadcastHref) return broadcastResumeHref(item);
-		if (!item.book || !item.volume || !item.chapter) return '#';
-		return (
-			resolve(`/books/${item.book.id}/${item.volume.id}`) +
-			`?chapter=${encodeURIComponent(item.chapter.id)}&version=${encodeURIComponent(item.versionId ?? 'default')}`
-		);
+		const path = chapterLinkPath(item);
+		return path ? resolve(path) + chapterLinkQuery(item) : '#';
 	}
 
 	async function confirmClearHistory() {
@@ -186,60 +127,38 @@
 </svelte:head>
 
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
-	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-		<div class="flex items-center gap-3">
-			<div
-				class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-sm"
-			>
-				<History class="h-5 w-5" />
-			</div>
-			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-					{strings.history.title}
-				</h1>
-				<p class="text-xs text-muted-foreground sm:text-sm">
-					{strings.history.subtitle}
-				</p>
-			</div>
-		</div>
-
-		{#if historyQuery.data.length > 0}
-			<Button
-				variant="outline"
-				size="sm"
-				class="gap-1.5 self-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:self-auto"
-				onclick={() => (isClearModalOpen = true)}
-			>
-				<Trash2 class="h-4 w-4" />
-				<span>{strings.history.clearHistory}</span>
-			</Button>
-		{/if}
-	</div>
+	<BookmarkPageHeader title={strings.history.title} subtitle={strings.history.subtitle}>
+		{#snippet icon()}
+			<History class="h-5 w-5" />
+		{/snippet}
+		{#snippet actions()}
+			{#if historyQuery.data.length > 0}
+				<Button
+					variant="outline"
+					size="sm"
+					class="gap-1.5 self-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:self-auto"
+					onclick={() => (isClearModalOpen = true)}
+				>
+					<Trash2 class="h-4 w-4" />
+					<span>{strings.history.clearHistory}</span>
+				</Button>
+			{/if}
+		{/snippet}
+	</BookmarkPageHeader>
 
 	{#if historyQuery.isLoading}
-		<div class="space-y-4">
-			{#each Array.from({ length: 3 }, (_, k) => k) as idx (idx)}
-				<div class="h-28 w-full animate-pulse rounded-2xl bg-muted/40"></div>
-			{/each}
-		</div>
+		<BookmarkListSkeleton />
 	{:else if historyQuery.data.length === 0}
-		<div
-			class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 p-12 text-center backdrop-blur-xs"
+		<BookmarkEmptyState
+			title={strings.history.emptyTitle}
+			description={strings.history.emptyDescription}
+			actionLabel={strings.nav.catalog}
+			actionHref={resolve('/books')}
 		>
-			<div
-				class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
-			>
+			{#snippet icon()}
 				<History class="h-8 w-8" />
-			</div>
-			<h2 class="text-lg font-semibold text-foreground">{strings.history.emptyTitle}</h2>
-			<p class="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
-				{strings.history.emptyDescription}
-			</p>
-			<Button href={resolve('/books')} class="mt-6 gap-2">
-				<BookOpen class="h-4 w-4" />
-				<span>{strings.nav.catalog}</span>
-			</Button>
-		</div>
+			{/snippet}
+		</BookmarkEmptyState>
 	{:else}
 		<div class="space-y-8">
 			{#each groupedHistory as group (group.heading)}
@@ -249,106 +168,12 @@
 					</h2>
 					<div class="grid gap-3.5">
 						{#each group.items as item, i (item.id)}
-							{@const duration =
-								item.broadcastDurationSeconds ||
-								item.version?.durationSeconds ||
-								item.chapter?.durationSeconds ||
-								1}
-							{@const progressPct = Math.min(
-								100,
-								Math.round((item.endPositionSeconds / duration) * 100)
-							)}
-							{@const isFinished = item.isCompleted || progressPct >= 95}
-							{@const deltaLabel = formatListenedDelta(item.listenedSeconds)}
-
-							<BookmarkRow
-								variant="history"
+							<HistoryEntryCard
+								{item}
 								href={chapterHref(item)}
-								title={item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback}
-								coverSrc={item.broadcastCoverUrl || item.volume?.coverUrl || item.book?.coverUrl}
-								blurhash={item.volume?.blurhash || item.book?.blurhash}
-								coverAlt={bookmarkCoverAlt(item)}
 								eager={i < 2}
-							>
-								{#snippet badges()}
-									{#if isFinished}
-										<span
-											class="inline-flex items-center gap-1 rounded-md bg-success-500/10 px-2 py-0.5 text-xs font-semibold text-success-500"
-										>
-											<CheckCircle2 class="h-3 w-3" />
-											<span>{strings.history.completed}</span>
-										</span>
-									{:else}
-										<span
-											class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-										>
-											<Clock class="h-3 w-3" />
-											<span>{progressPct}%</span>
-										</span>
-									{/if}
-
-									{#if item.broadcastId}
-										<span
-											class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-											>{item.broadcastLive
-												? strings.broadcasts.statusLiveShort
-												: strings.broadcasts.statusReplayShort}</span
-										>
-									{/if}
-									{#if item.endedAt}
-										<span class="font-mono text-xs text-muted-foreground">
-											{formatSessionTime(item.endedAt)}
-										</span>
-									{/if}
-									{#if deltaLabel}
-										<span
-											title={strings.history.listenedHint}
-											class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-										>
-											{deltaLabel}
-										</span>
-									{/if}
-									<VersionBadge
-										versionId={item.versionId}
-										hasMultipleVersions={item.hasMultipleVersions}
-										class="text-xxs items-center"
-									/>
-								{/snippet}
-								{#snippet subtitle()}
-									<BookmarkSubtitle
-										broadcastId={item.broadcastId}
-										broadcastBookTitle={item.broadcastBookTitle}
-										broadcastVolumeTitle={item.broadcastVolumeTitle}
-										bookTitle={item.book?.title}
-										volumeTitle={item.volume?.title}
-										bookHref={bookmarkBookHref(item)}
-										volumeHref={bookmarkVolumeHref(item)}
-									/>
-								{/snippet}
-								{#snippet actions()}
-									<Button
-										size="sm"
-										class="gap-1.5 rounded-xl font-medium"
-										onclick={() => handleResume(item)}
-									>
-										<Play class="h-3.5 w-3.5 fill-current" />
-										<span>{strings.history.resume}</span>
-									</Button>
-								{/snippet}
-								<div class="w-full space-y-1 pt-0.5">
-									<Progress
-										value={progressPct}
-										aria-label={strings.history.progressAria(
-											item.broadcastTitle ?? item.chapter?.title ?? strings.player.chapterFallback
-										)}
-										class="h-1.5 w-full"
-									/>
-									<div class="text-xxs flex w-full justify-between text-muted-foreground">
-										<span>{formatDuration(item.endPositionSeconds)}</span>
-										<span>{formatDuration(duration)}</span>
-									</div>
-								</div>
-							</BookmarkRow>
+								onResume={() => handleResume(item)}
+							/>
 						{/each}
 					</div>
 				</section>
@@ -361,27 +186,11 @@
 	{/if}
 </div>
 
-<!-- Clear History Confirm Dialog -->
-<ConfirmModal
+<HistoryClearModal
 	bind:open={isClearModalOpen}
-	title={strings.history.clearConfirmTitle}
-	description="Журнал сессий будет очищен. Сохранённые позиции в главах останутся, если не отметить пункт ниже."
-	confirmLabel={strings.history.clearHistory}
-	cancelLabel={strings.common.cancel}
-	confirming={isClearingHistory}
-	destructive
+	bind:alsoClearProgress
+	clearing={isClearingHistory}
+	error={clearHistoryError}
 	onConfirm={confirmClearHistory}
 	onCancel={() => (isClearModalOpen = false)}
->
-	<label class="flex cursor-pointer items-center gap-2.5 py-1 text-xs text-muted-foreground">
-		<input
-			type="checkbox"
-			bind:checked={alsoClearProgress}
-			class="h-4 w-4 rounded border-input accent-destructive"
-		/>
-		<span>Также сбросить прогресс прослушивания всех глав</span>
-	</label>
-	{#if clearHistoryError}
-		<p class="mt-2 text-sm text-destructive">{clearHistoryError}</p>
-	{/if}
-</ConfirmModal>
+/>

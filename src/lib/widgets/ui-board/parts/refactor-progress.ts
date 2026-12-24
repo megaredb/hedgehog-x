@@ -156,7 +156,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'feature-other',
 		title: 'остальные features',
 		prefixes: ['src/lib/features/'],
-		status: 'todo'
+		status: 'done',
+		note: '4 владельца: bookmarks 585→231/592→353/451→211/387→196; about/comments/share 1283→471; showcase/notifications/moments; ads 210→74, chat 55→50; 157 specimens. 4 helper-набора + 157 новых unit.'
 	},
 	{
 		id: 'routes',
@@ -166,4 +167,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'feature-other';
+export const refactorNext = 'routes';

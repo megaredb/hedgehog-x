@@ -9,10 +9,15 @@
 	import ShowcaseBackground from '$lib/features/showcase/ui/ShowcaseBackground.svelte';
 	import ShowcaseItem from '$lib/features/showcase/ui/ShowcaseItem.svelte';
 	import ShowcaseNav from '$lib/features/showcase/ui/ShowcaseNav.svelte';
+	import {
+		SHOWCASE_SCROLL_SETTLE_MS,
+		ShowcaseEmptyState,
+		ShowcaseScrollControls,
+		showcaseBookHref,
+		showcaseIndexForBook,
+		showcaseVisibleIndex
+	} from '$lib/features/showcase/ui/showcase-parts';
 	import { resolve } from '$app/paths';
-	import { ChevronUp, ChevronDown } from '@lucide/svelte';
-	import { Button } from '$lib/shared/ui/button';
-	import { fade } from 'svelte/transition';
 
 	let { data }: { data: HomePageData } = $props();
 	const showcaseBooks = $derived(data.books);
@@ -24,7 +29,7 @@
 	let initialIndex = 0;
 	const initialBookId = page.url.searchParams.get('book');
 	if (initialBookId) {
-		const foundIndex = untrack(() => data.books.findIndex((b) => b.id === initialBookId));
+		const foundIndex = untrack(() => showcaseIndexForBook(data.books, initialBookId));
 		if (foundIndex !== -1) {
 			initialIndex = foundIndex;
 		}
@@ -51,12 +56,10 @@
 
 		const handlePopState = () => {
 			const bookIdFromUrl = page.url.searchParams.get('book');
-			if (bookIdFromUrl) {
-				const index = showcaseBooks.findIndex((b) => b.id === bookIdFromUrl);
-				if (index !== -1 && index !== currentIndex) {
-					currentIndex = index;
-					scrollToIndex(index, 'smooth');
-				}
+			const index = showcaseIndexForBook(showcaseBooks, bookIdFromUrl);
+			if (index !== -1 && index !== currentIndex) {
+				currentIndex = index;
+				scrollToIndex(index, 'smooth');
 			}
 		};
 
@@ -88,22 +91,27 @@
 			scrollTimeoutId = window.setTimeout(() => {
 				isProgrammaticScroll = false;
 				scrollTimeoutId = undefined;
-			}, 800);
+			}, SHOWCASE_SCROLL_SETTLE_MS);
 		}
 	}
 
 	function updateUrl(bookId: string) {
-		const url = new URL(window.location.href);
-		url.searchParams.set('book', bookId);
 		// Shallow URL update without full page reload
-		pushState(resolve((url.pathname + url.search) as '/'), page.state);
+		pushState(resolve(showcaseBookHref(window.location.href, bookId) as '/'), page.state);
+	}
+
+	function selectIndex(index: number) {
+		currentIndex = index;
+		updateUrl(showcaseBooks[index].id);
+		scrollToIndex(index);
 	}
 
 	function handleSectionVisible(index: number) {
 		// Update current book only during manual user scroll
-		if (!isProgrammaticScroll && currentIndex !== index) {
-			currentIndex = index;
-			updateUrl(showcaseBooks[index].id);
+		const nextIndex = showcaseVisibleIndex(index, currentIndex, isProgrammaticScroll);
+		if (nextIndex !== null) {
+			currentIndex = nextIndex;
+			updateUrl(showcaseBooks[nextIndex].id);
 		}
 	}
 </script>
@@ -120,15 +128,7 @@
 	<ShowcaseBackground books={showcaseBooks} {currentIndex} {isVideoPlaying} />
 
 	{#if showcaseBooks.length === 0}
-		<div class="relative z-10 flex flex-1 items-center justify-center px-6 text-center">
-			<div class="max-w-md space-y-3">
-				<h1 class="type-page-title">{strings.home.emptyTitle}</h1>
-				<p class="text-sm text-muted-foreground">
-					{isAdmin ? strings.home.emptyDescriptionAdmin : strings.home.emptyDescription}
-				</p>
-				<Button href={resolve('/books')} variant="outline">{strings.home.goToCatalog}</Button>
-			</div>
-		</div>
+		<ShowcaseEmptyState {isAdmin} />
 	{/if}
 
 	<!-- Showcase scroll viewport -->
@@ -142,24 +142,6 @@
 		{/each}
 	</div>
 
-	<!-- Scroll up indicator -->
-	{#if currentIndex > 0}
-		<button
-			type="button"
-			transition:fade={{ duration: 300 }}
-			onclick={() => {
-				currentIndex = currentIndex - 1;
-				updateUrl(showcaseBooks[currentIndex].id);
-				scrollToIndex(currentIndex);
-			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute top-4 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:top-16"
-			title={strings.home.prevBookAria}
-			aria-label={strings.home.prevBookAria}
-		>
-			<ChevronUp class="h-8 w-8" />
-		</button>
-	{/if}
-
 	<a
 		href={resolve('/books')}
 		class="showcase-all-books pointer-events-auto absolute top-5 left-5 z-20 rounded-full border border-border/40 bg-background/60 px-4 py-2 text-sm font-medium backdrop-blur-md transition-colors hover:bg-background/90"
@@ -167,23 +149,7 @@
 		{strings.common.allBooks}
 	</a>
 
-	<!-- Scroll down indicator -->
-	{#if currentIndex < showcaseBooks.length - 1}
-		<button
-			type="button"
-			transition:fade={{ duration: 300 }}
-			onclick={() => {
-				currentIndex = currentIndex + 1;
-				updateUrl(showcaseBooks[currentIndex].id);
-				scrollToIndex(currentIndex);
-			}}
-			class="showcase-scroll-indicator pointer-events-auto absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-bounce cursor-pointer flex-col items-center gap-1 text-foreground/60 transition-colors duration-300 select-none hover:text-foreground md:bottom-8"
-			title={strings.home.nextBookAria}
-			aria-label={strings.home.nextBookAria}
-		>
-			<ChevronDown class="h-8 w-8" />
-		</button>
-	{/if}
+	<ShowcaseScrollControls books={showcaseBooks} {currentIndex} onNavigate={selectIndex} />
 
 	<!-- Navigation controls -->
 	{#if showcaseBooks.length > 0}
@@ -192,11 +158,7 @@
 			{currentIndex}
 			{isVideoPlaying}
 			onToggleVideo={toggleVideo}
-			onScrollTo={(idx) => {
-				currentIndex = idx;
-				updateUrl(showcaseBooks[idx].id);
-				scrollToIndex(idx);
-			}}
+			onScrollTo={selectIndex}
 		/>
 	{/if}
 </div>
@@ -212,8 +174,7 @@
 	}
 
 	@media (orientation: landscape) and (max-height: 500px) and (max-width: 1100px) {
-		.showcase-all-books,
-		.showcase-scroll-indicator {
+		.showcase-all-books {
 			display: none;
 		}
 	}
