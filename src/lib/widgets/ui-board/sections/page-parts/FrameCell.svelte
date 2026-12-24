@@ -29,6 +29,8 @@
 	} = $props();
 
 	let frame = $state<HTMLIFrameElement | null>(null);
+	let stage = $state<HTMLDivElement | null>(null);
+	let shouldLoad = $state(false);
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function cancelRetry() {
@@ -82,6 +84,29 @@
 		if (pressText) activatePressedButton(pressText);
 		else if (openMenu) openHeaderMenu();
 	}
+
+	// The board's huge transformed canvas defeats native iframe lazy-loading:
+	// Chrome loads all ~100 frames up front. Mount them only once their artboard
+	// actually approaches the viewport, then keep the loaded frame mounted.
+	onMount(() => {
+		const element = stage;
+		if (!element) return;
+		if (typeof IntersectionObserver === 'undefined') {
+			shouldLoad = true;
+			return;
+		}
+		const root = element.closest('.ub-viewport');
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (!entries.some((entry) => entry.isIntersecting)) return;
+				shouldLoad = true;
+				observer.disconnect();
+			},
+			{ root, rootMargin: '0px' }
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
 
 	// A lazy iframe can finish loading before hydration binds `onload`. Run the
 	// same activation once the component is mounted if the frame is already there.
@@ -152,17 +177,27 @@
 		>
 		<span class="ub-preview-size">{width} × {height}</span>
 	</figcaption>
-	<div class="ub-preview-stage" style={`width: ${width}px; height: ${height}px;`}>
-		<iframe
-			bind:this={frame}
-			{src}
-			{width}
-			{height}
-			title={`${label}: ${path}, viewport ${width} × ${height}`}
-			loading="lazy"
-			tabindex="-1"
-			onload={handleLoad}
-		></iframe>
+	<div bind:this={stage} class="ub-preview-stage" style={`width: ${width}px; height: ${height}px;`}>
+		{#if shouldLoad}
+			<iframe
+				bind:this={frame}
+				{src}
+				{width}
+				{height}
+				title={`${label}: ${path}, viewport ${width} × ${height}`}
+				loading="lazy"
+				tabindex="-1"
+				onload={handleLoad}
+			></iframe>
+		{:else}
+			<div class="ub-preview-placeholder">
+				<span class="ub-preview-placeholder-title">{label}</span>
+				<span class="ub-preview-placeholder-hint">iframe загрузится при приближении</span>
+				<button type="button" class="ub-preview-load" onclick={() => (shouldLoad = true)}
+					>Загрузить сейчас</button
+				>
+			</div>
+		{/if}
 	</div>
 </figure>
 
@@ -244,5 +279,51 @@
 		border: 0;
 		background: var(--background);
 		pointer-events: none;
+	}
+	.ub-preview-placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		width: 100%;
+		height: 100%;
+		padding: 20px;
+		text-align: center;
+		background:
+			radial-gradient(
+				circle,
+				color-mix(in oklab, var(--foreground) 16%, transparent) 1px,
+				transparent 1.25px
+			),
+			color-mix(in oklab, var(--muted) 45%, var(--background));
+		background-size:
+			18px 18px,
+			auto;
+	}
+	.ub-preview-placeholder-title {
+		font: 600 13px/1.4 var(--ub-mono);
+		color: var(--foreground);
+	}
+	.ub-preview-placeholder-hint {
+		font-size: 11px;
+		line-height: 1.45;
+		color: var(--muted-foreground);
+	}
+	.ub-preview-load {
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		background: var(--background);
+		color: var(--foreground);
+		padding: 5px 10px;
+		font: 600 10px/1.4 var(--ub-mono);
+		cursor: pointer;
+	}
+	.ub-preview-load:hover {
+		background: var(--accent);
+	}
+	.ub-preview-load:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 1px;
 	}
 </style>

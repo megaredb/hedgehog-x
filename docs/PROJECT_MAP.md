@@ -106,6 +106,8 @@
   полный авто-инвентарь, admin-вкладки, desktop/mobile/landscape iframe-артборды
   и breakpoint-lab. Вложенный `/dev/ui-board/breakdown?file=...|page=...` —
   admin-only разложение элемента на tokens/shared/ui/inventory/icons.
+  Разделы кроме tokens подгружаются динамически при приближении/переходе/поиске;
+  offscreen-разделы выгружаются, iframe монтируются только при попадании в viewport.
 
 ### 3.1. Защита маршрутов
 

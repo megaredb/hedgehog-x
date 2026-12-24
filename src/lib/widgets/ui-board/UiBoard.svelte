@@ -1,25 +1,17 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { Moon, RotateCcw, ScanLine, Search, Sun, ZoomIn, ZoomOut } from '@lucide/svelte';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { setTheme } from '$lib/features/theme';
 	import Foundations from './sections/Foundations.svelte';
-	import Primitives from './sections/Primitives.svelte';
-	import Entities from './sections/Entities.svelte';
-	import Features from './sections/Features.svelte';
-	import Widgets from './sections/Widgets.svelte';
-	import Chrome from './sections/Chrome.svelte';
-	import ModalGallery from './sections/ModalGallery.svelte';
-	import Inventory from './sections/Inventory.svelte';
-	import PageGallery from './sections/PageGallery.svelte';
-	import Mobile from './sections/Mobile.svelte';
-	import Broadcast from './sections/Broadcast.svelte';
-	import BroadcastChat from './sections/BroadcastChat.svelte';
-	import PlayerParts from './sections/PlayerParts.svelte';
-	import DragDrop from './sections/DragDrop.svelte';
-	import Icons from './sections/Icons.svelte';
-	import BreakpointLab from './sections/BreakpointLab.svelte';
+	import LazyBoardSection from './parts/LazyBoardSection.svelte';
+	import { deferredSections } from './parts/deferred-sections';
 	import { boardVisibility } from './parts/board-visibility.svelte';
+	import {
+		activateAllBoardSections,
+		activateBoardSection,
+		boardSectionState
+	} from './parts/board-lazy-state.svelte';
 	import './ui-board.css';
 
 	const levelLinks = [
@@ -55,7 +47,6 @@
 	let plane = $state<HTMLDivElement | null>(null);
 	let isDark = $state(true);
 	let suppressClick = false;
-	let smoothTimer: ReturnType<typeof setTimeout> | undefined;
 	const drag = { pointerId: -1, startX: 0, startY: 0, originX: 0, originY: 0, moved: false };
 
 	function applyTheme(next: 'light' | 'dark') {
@@ -81,12 +72,6 @@
 				'button, a, input, textarea, select, summary, label, [role="button"], [role="radio"], [role="tab"], [role="switch"], [data-ub-no-pan], .ub-inline-modal'
 			)
 		);
-	}
-
-	function setSmooth() {
-		smooth = true;
-		if (smoothTimer) clearTimeout(smoothTimer);
-		smoothTimer = setTimeout(() => (smooth = false), 240);
 	}
 
 	function zoomAt(factor: number, clientX: number, clientY: number) {
@@ -116,7 +101,7 @@
 	}
 
 	function resetView() {
-		setSmooth();
+		smooth = false;
 		zoom = 1;
 		panX = 0;
 		panY = 0;
@@ -128,8 +113,20 @@
 		void boardVisibility.real;
 		void boardVisibility.forced;
 		void boardVisibility.mock;
+		void boardSectionState.version;
+		void boardSectionState.loadedVersion;
 		const root = plane;
 		if (!root) return;
+		boardSectionState.searching = Boolean(query);
+		// Search covers the whole board: first load and mount every deferred section, then filter the DOM.
+		const searchIncomplete = deferredSections.some(
+			(section) => !boardSectionState.loaded[section.id] || !boardSectionState.active[section.id]
+		);
+		if (query && searchIncomplete) {
+			searchMatches = -1;
+			activateAllBoardSections();
+			return;
+		}
 		let matches = 0;
 		for (const section of root.querySelectorAll<HTMLElement>('section.ub-section')) {
 			const header = normalizeSearch(section.querySelector('.ub-section-head')?.textContent ?? '');
@@ -150,8 +147,26 @@
 		searchMatches = query ? matches : 0;
 	});
 
-	function jumpTo(id: string) {
-		const target = document.getElementById(id);
+	async function waitForSection(id: string): Promise<HTMLElement | null> {
+		activateBoardSection(id);
+		// Module chunks can take a moment on first visit (especially a cold Vite dev).
+		for (let attempt = 0; attempt < 400; attempt += 1) {
+			const element = document.getElementById(id);
+			if (
+				element &&
+				element.dataset.deferred === 'false' &&
+				!element.querySelector('[data-ub-loading]')
+			) {
+				return element;
+			}
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		return document.getElementById(id);
+	}
+
+	async function jumpTo(id: string) {
+		const target = await waitForSection(id);
+		await tick();
 		if (!target || !viewport) return;
 		const viewportRect = viewport.getBoundingClientRect();
 		const targetRect = target.getBoundingClientRect();
@@ -159,7 +174,9 @@
 		const worldY = (targetRect.top - viewportRect.top - panY) / zoom;
 		const worldWidth = targetRect.width / zoom;
 		const nextZoom = clamp(Math.min(zoom, (viewportRect.width - 88) / worldWidth), 0.25, 1.25);
-		setSmooth();
+		// Instant jump: a 240ms transform animation swept the whole canvas across
+		// the viewport and its IntersectionObservers loaded every section in between.
+		smooth = false;
 		panX = 44 - worldX * nextZoom;
 		panY = 112 - worldY * nextZoom;
 		zoom = nextZoom;
@@ -212,6 +229,7 @@
 	}
 
 	onMount(() => {
+		document.documentElement.dataset.ubHydrated = '1';
 		isDark = document.documentElement.classList.contains('dark');
 		// Some real page specimens (e.g. BroadcastsListPage) set a route title in <svelte:head>.
 		// The board document always keeps its own title.
@@ -243,11 +261,11 @@
 		window.addEventListener('keyup', onKeyUp);
 		window.addEventListener('blur', onBlur);
 		return () => {
+			delete document.documentElement.dataset.ubHydrated;
 			element.removeEventListener('wheel', onWheel);
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			window.removeEventListener('blur', onBlur);
-			if (smoothTimer) clearTimeout(smoothTimer);
 		};
 	});
 </script>
@@ -313,7 +331,9 @@
 				}}
 			/>
 			{#if searchQuery}
-				<span class="ub-search-count" aria-live="polite">{searchMatches}</span>
+				<span class="ub-search-count" aria-live="polite"
+					>{searchMatches < 0 ? '…' : searchMatches}</span
+				>
 				<button
 					type="button"
 					class="ub-search-clear"
@@ -382,21 +402,15 @@
 			style={`transform: translate(${panX}px, ${panY}px) scale(${zoom});`}
 		>
 			<Foundations />
-			<Primitives />
-			<Entities />
-			<Features />
-			<Widgets />
-			<Chrome />
-			<ModalGallery />
-			<Inventory />
-			<PageGallery />
-			<Mobile />
-			<Broadcast />
-			<BroadcastChat />
-			<PlayerParts />
-			<DragDrop />
-			<Icons />
-			<BreakpointLab />
+			{#each deferredSections as section (section.id)}
+				<LazyBoardSection
+					id={section.id}
+					index={section.index}
+					title={section.title}
+					subtitle={section.subtitle}
+					load={section.load}
+				/>
+			{/each}
 		</div>
 	</div>
 
