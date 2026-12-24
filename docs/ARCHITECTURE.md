@@ -665,7 +665,8 @@ user/account/session → cookie → `locals` → `useSession` cache. `from`
 - `/admin/**` и `/api/admin/**`: гость и обычный `user` получают 404 (без
   redirect, 401 или 403); `admin`/`author` — доступ. `/admin/**` отдаёт
   `requireAdminLayout` → существующий `+error.svelte` (тот же 404-экран, что
-  для неизвестного URL); `/api/admin/**` скрывает hook-level JSON 404 по
+  для неизвестного URL), клиентский root-layout не уводит `/admin` на `/auth`;
+  `/api/admin/**` скрывает hook-level JSON 404 по
   `isAdminApiSurface`.
 - Admin-gated `/api/presence` GET, `/api/metrics` и `/api/cron/worker` без
   admin-сессии и без валидного Bearer-токена также отвечают 404.

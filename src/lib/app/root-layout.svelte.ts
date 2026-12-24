@@ -443,8 +443,6 @@ export function createRootLayout(getData: () => LayoutPageData) {
 		return (
 			pathname === '/profile' ||
 			pathname === '/history' ||
-			pathname === '/admin' ||
-			pathname.startsWith('/admin/') ||
 			pathname === '/broadcasts/new' ||
 			pathname.startsWith('/broadcasts/new/')
 		);

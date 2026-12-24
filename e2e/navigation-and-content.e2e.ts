@@ -87,6 +87,9 @@ test.describe('Навигация и новые разделы сайта (PWA)'
 			page.getByRole('heading', { level: 1, name: 'Страница не найдена' })
 		).toBeVisible();
 		expect(await page.title()).toContain('Страница не найдена');
+		// After hydration the client layout must not redirect admin pages to /auth.
+		await page.waitForTimeout(500);
+		await expect(page).toHaveURL(/\/admin$/);
 
 		for (const path of [
 			'/api/admin/r2/files',
