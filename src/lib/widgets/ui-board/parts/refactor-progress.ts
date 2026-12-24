@@ -102,7 +102,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-users',
 		title: 'admin/users — пользователи и интеграции',
 		prefixes: ['src/lib/features/admin/ui/users/'],
-		status: 'todo'
+		status: 'done',
+		note: 'AdminUsersPage 1775→302, AdminUserIntegrationsPage 364→75; 34 users-parts (29 Svelte) + 30 unit; 6 board specimens; smoke admin/users и интеграций — 0 pageerror.'
 	},
 	{
 		id: 'admin-media',
@@ -161,4 +162,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-users';
+export const refactorNext = 'admin-media';
