@@ -1,8 +1,3 @@
-/** Dev-only UI board has its own provider tree and no app chrome. */
-export function isDevBoardRoute(pathname: string): boolean {
-	return pathname === '/dev/ui-board' || pathname.startsWith('/dev/ui-board/');
-}
-
 /** Broadcast pages render their own full-height chrome without breadcrumbs. */
 export function showsAppBreadcrumbs(pathname: string): boolean {
 	return !pathname.startsWith('/broadcasts/');

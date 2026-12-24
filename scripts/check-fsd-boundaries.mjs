@@ -8,7 +8,6 @@
  * The pages layer is either src/lib/pages/** or a page-level composition pinned in
  * scripts/fsd-pages.mjs (page shells, their tab sections and admin page UI that still live
  * under features/). Only pages may compose widgets.
- * The dev ui-board is a showcase, not a product widget: it may import any client layer.
  * Server code lives in src/lib/server and may only runtime-import shared/entities/server.
  * Type-only imports from the server schema stay allowed for client DTO typing (FSD-06
  * residual); shared/ui must never pull audio/Dexie/analytics domain modules.
@@ -112,8 +111,6 @@ export function classifyImport(importerRel, targetRel, typeOnly = false) {
 	const toLayer = layerOf(targetRel);
 	if (!fromLayer || !toLayer || fromLayer === toLayer) return null;
 	if (fromLayer === 'routes') return null;
-	// Dev-only showcase: it renders real components from every layer and is not a product widget.
-	if (importerRel.startsWith('src/lib/widgets/ui-board/')) return null;
 	if (fromLayer === 'pages') {
 		if (toLayer === 'server') {
 			return typeOnly ? null : 'pages must not runtime-import server (only type-only DTOs)';

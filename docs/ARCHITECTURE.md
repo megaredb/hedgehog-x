@@ -91,7 +91,7 @@ lib/widgets/            audio-player, header, layout, volume-header, volume-chap
                         volume-illustrations-tab, volume-bookmarks-tab,
                         volume-discussion-panel, book-tabs, ad-banner,
                         media-library-browser, broadcast-playlist-editor,
-                        broadcast-program-panel; ui-board — dev-витрина
+                        broadcast-program-panel
 lib/pages/              зарезервирован под page-оркестраторы (см. scripts/fsd-pages.mjs)
 lib/features/           сценарии: audio-player/model, services, client, offline-db,
                         downloads, theme, admin/ui, broadcasts (model/page-controller + ui),
@@ -116,7 +116,7 @@ lib/server/             auth, db, broadcasts, subscriptions, site, storage, metr
 - Границы слоёв проверяются `scripts/check-fsd-boundaries.mjs` + unit-тестом и
   ESLint `no-restricted-imports` (FSD-07). Только слой `pages` собирает widgets;
   page-level композиции из `features/**/ui` (включая admin UI) закреплены в
-  `scripts/fsd-pages.mjs`; `widgets/ui-board/**` — dev-исключение.
+  `scripts/fsd-pages.mjs`.
 - Tailwind-токены — основной способ стилизации; hex — брендовые иконки/поддержка.
   Семантика статусов в `src/routes/layout.css` (`@theme inline`): полные шкалы
   `--color-success-50..950`, `--color-warning-50..950`, `--color-info-50..950` —

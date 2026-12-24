@@ -208,8 +208,6 @@ export const strings = {
 			'Скачанные главы (OPFS) и офлайн-кэш браузера привязаны к текущему домену. Прогресс, закладки, история и настройки синхронизируются с вашим аккаунтом автоматически на любом зеркале.',
 		activeQueueHeading: 'Активные загрузки и очередь',
 		clearQueueBtn: 'Очистить очередь',
-		queueEmptyTitle: 'Очередь пуста',
-		queueEmptyDesc: 'Нет активных или запланированных загрузок.',
 		goToVolumeAria: 'Перейти к тому',
 		coverAlt: 'Обложка',
 		volumeFallback: (volumeId: string) => `Том ${volumeId}`,

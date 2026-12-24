@@ -1,7 +1,6 @@
 # FSD-слои hedgehog-x
 
-Актуальная раскладка кода после волн 10–12 (FSD-01/02/03/04/06/07) и UI-рефакторинга
-(16 вертикальных срезов; статус и ограничения — `docs/UI_REFACTOR.md`). Страницы остаются в
+Актуальная раскладка кода после волн 10–12 (FSD-01/02/03/04/06/07). Страницы остаются в
 `src/routes` (Pages) как тонкие адаптеры; серверный backend — в `src/lib/server`
 (отдельный серверный слой вне клиентской иерархии).
 
@@ -16,7 +15,7 @@ src/lib/widgets/          audio-player (ui/audio + GlobalPlayer + BroadcastProgr
                           volume-illustrations-tab, volume-bookmarks-tab,
                           volume-discussion-panel, book-tabs, ad-banner,
                           media-library-browser, broadcast-playlist-editor,
-                          broadcast-program-panel; ui-board — dev-доска (не продуктовый widget)
+                          broadcast-program-panel
 src/lib/features/         пользовательские сценарии: audio-player/model (audio-store),
                           services (sync/bookmarks/history/likes/...), client (session/auth/
                           push/...), analytics (Umami + heartbeat), offline-db (Dexie), downloads/model +
@@ -46,8 +45,6 @@ feature-моделями. Вся админская UI-обвязка `features/
 Это осознанная фиксация page-level ролей в boundary/ESLint (без переноса файлов
 из `features/**`, чтобы не ломать параллельную декомпозицию страниц):
 `scripts/check-fsd-boundaries.mjs` и `eslint.config.js` читают один и тот же
-manifest. `src/lib/widgets/ui-board/**` — dev-витрина, а не продуктовый widget:
-она может импортировать любой клиентский слой.
 
 Правило направлений:
 
@@ -57,7 +54,7 @@ manifest. `src/lib/widgets/ui-board/**` — dev-витрина, а не прод
   `widgets` → `shared`, `entities`, `features`, `widgets`;
   `pages` → `shared`, `entities`, `features`, `widgets`, `pages`;
   `app` → клиентские слои; `routes` → любой клиентский слой + сервер.
-- Только `pages` (и dev-доска `widgets/ui-board`) могут собирать widgets.
+- Только `pages` могут собирать widgets.
   `features` не импортирует ни `widgets`, ни `pages`; `widgets` — ни `pages`,
   ни `app`. `pages` может только type-only импортировать серверные DTO.
 - `server` в runtime импортирует только `shared`, `entities`, `server`; UI-компоненты
@@ -102,10 +99,7 @@ feature composition и не называется widget’ом.
 
 Оставлены feature compositions (не widgets): `broadcast-chat`, `SubscriptionPage`,
 карточки `AdminAnalyticsPage`, `SiteTranslatorsSection`,
-`ContentIllustrationsTab`, `BroadcastStage` и page-bound секции. На доске секция
-`level-widgets` переименована в `level-feature-compositions` («feature compositions»):
-в ней остались только feature-композиции; продуктовые widgets показаны в разделах
-chrome / player / broadcast / dnd и перечислены в Inventory. `widgets/chapter-list`
+`ContentIllustrationsTab`, `BroadcastStage` и page-bound секции. `widgets/chapter-list`
 как отдельный widget не создавался: список глав остаётся частью
 `volume-chapters-tab`/`chapter-parts`.
 
@@ -130,23 +124,6 @@ Download, BroadcastProgramSeekBar, TimecodeInput) перенесены в `widge
 `pagination`, `progress`, `select`, `seo`, `separator`, `sheet`, `skeleton`, `slider`,
 `spinner`, `status-badge`, `switch`, `table`, `tabs`, `textarea`, `tooltip`. В корне также
 лежат `date-time-picker.svelte`, `TimecodeInput.svelte`, `MarqueeText.svelte`.
-
-**Статус specimen-покрытия:** 24 папки имеют прямой импорт из `src/lib/widgets/ui-board`;
-10 — нет собственного specimen’а: `accordion`, `avatar`, `breadcrumb`, `drawer`,
-`dropdown-menu`, `item`, `label`, `seo`, `separator`, `table`. Часть из них рендерится
-косвенно (`avatar` через `UserAvatar`, `breadcrumb` через `AppBreadcrumbs`), но
-отдельного specimen’а не имеет. `drawer` — приоритет №1: 11 Svelte-компонентов,
-используется в `GlobalPlayerDrawer`, `ChapterCommentsHeader` и др. Цель покрытия —
-минимум один specimen на каждую папку `shared/ui`, `widgets/*`, `features/*`, `entities/*`
-или явно задокументированное исключение.
-
-## Доска и покрытие
-
-`/dev/ui-board` — кураторская выборка, а не полный атлас. На 2026-12-24: 186 specimen’ов
-против 911 production Svelte-файлов (без `ui-board` и dev-маршрутов). Отсутствие
-specimen’а не означает отсутствие компонента. `Inventory` автоматически перечисляет
-только `.svelte`; `.ts`-слои `app`, `entities`, `server` видны только счётчиками/путями.
-Цель покрытия — по папкам, а не по каждому файлу; см. QA-чек-лист в `docs/UI_REFACTOR.md`.
 
 ## FSD-04: public API
 

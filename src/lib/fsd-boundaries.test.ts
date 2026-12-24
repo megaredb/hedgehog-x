@@ -121,13 +121,6 @@ describe('FSD layer boundaries (FSD-07)', () => {
 			),
 			null
 		);
-		assert.equal(
-			classifyImport(
-				'src/lib/widgets/ui-board/sections/Broadcast.svelte',
-				'src/lib/features/admin/ui/content/R2FilePicker.svelte'
-			),
-			null
-		);
 	});
 
 	it('fails on a synthetic violation and counts deep imports', () => {

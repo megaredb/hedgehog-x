@@ -20,7 +20,6 @@
 		RouteProgressBar,
 		SkipLink,
 		UpdateAvailablePrompt,
-		isDevBoardRoute,
 		isOfflineWarmBannerVisible,
 		offlineWarmResumeMode,
 		showsAppBreadcrumbs
@@ -43,7 +42,6 @@
 	const ValueChangeOverlay = $derived(layout.ValueChangeOverlay);
 	const { applyUpdate, dismissUpdate } = layout;
 
-	const isDevBoard = $derived(isDevBoardRoute(page.url.pathname));
 	const showOfflineWarmBanner = $derived(
 		isOfflineWarmBannerVisible({
 			browser,
@@ -69,67 +67,61 @@
 	manifestHref={pwaInfo?.webManifest?.href}
 />
 
-{#if isDevBoard}
-	<Tooltip.Provider delayDuration={200}>
-		{@render children()}
-	</Tooltip.Provider>
-{:else}
-	<AudioProvider>
-		{#if browser && isNavigating}
-			<RouteProgressBar />
-		{/if}
-		{#if showOfflineWarmBanner}
-			<OfflineWarmBanner
-				state={offlinePages.state}
-				label={offlinePages.label}
-				onResume={resumeOfflineWarm}
-				onPause={() => offlinePages.pause()}
-			/>
-		{/if}
-		<Tooltip.Provider delayDuration={200}>
-			<SkipLink />
-			<div class="app-shell flex w-full flex-col lg:flex-row">
-				<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
-				<div class="app-navigation-shell {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
-					<AppNavigation />
-				</div>
-
-				<!-- Main content area -->
-				<div
-					class="relative flex min-w-0 flex-1 flex-col bg-no-repeat"
-					style="background-image: radial-gradient(circle 800px at 50% -300px, color-mix(in oklch, var(--color-secondary) 100%, transparent) 0%, transparent 100%);"
-				>
-					<div class="app-breadcrumbs {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
-						{#if showsAppBreadcrumbs(page.url.pathname)}<AppBreadcrumbs />{/if}
-					</div>
-					<!-- Page Content -->
-					<main id="main-content" tabindex="-1" class="page-content-transition min-w-0 flex-1">
-						{@render children()}
-					</main>
-					{#if GlobalPlayer}
-						<svelte:boundary>
-							<GlobalPlayer />
-							{#snippet failed(err, reset)}
-								<PlayerBoundaryFallback error={err} {reset} />
-							{/snippet}
-						</svelte:boundary>
-					{/if}
-					{#if updateReady}
-						<UpdateAvailablePrompt
-							updating={isUpdating}
-							onApply={applyUpdate}
-							onDismiss={dismissUpdate}
-						/>
-					{/if}
-					{#if GuestDataAdoptionModal}<GuestDataAdoptionModal />{/if}
-				</div>
-			</div>
-		</Tooltip.Provider>
-	</AudioProvider>
-
-	{#if ValueChangeOverlay}
-		<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />
+<AudioProvider>
+	{#if browser && isNavigating}
+		<RouteProgressBar />
 	{/if}
+	{#if showOfflineWarmBanner}
+		<OfflineWarmBanner
+			state={offlinePages.state}
+			label={offlinePages.label}
+			onResume={resumeOfflineWarm}
+			onPause={() => offlinePages.pause()}
+		/>
+	{/if}
+	<Tooltip.Provider delayDuration={200}>
+		<SkipLink />
+		<div class="app-shell flex w-full flex-col lg:flex-row">
+			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
+			<div class="app-navigation-shell {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
+				<AppNavigation />
+			</div>
+
+			<!-- Main content area -->
+			<div
+				class="relative flex min-w-0 flex-1 flex-col bg-no-repeat"
+				style="background-image: radial-gradient(circle 800px at 50% -300px, color-mix(in oklch, var(--color-secondary) 100%, transparent) 0%, transparent 100%);"
+			>
+				<div class="app-breadcrumbs {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
+					{#if showsAppBreadcrumbs(page.url.pathname)}<AppBreadcrumbs />{/if}
+				</div>
+				<!-- Page Content -->
+				<main id="main-content" tabindex="-1" class="page-content-transition min-w-0 flex-1">
+					{@render children()}
+				</main>
+				{#if GlobalPlayer}
+					<svelte:boundary>
+						<GlobalPlayer />
+						{#snippet failed(err, reset)}
+							<PlayerBoundaryFallback error={err} {reset} />
+						{/snippet}
+					</svelte:boundary>
+				{/if}
+				{#if updateReady}
+					<UpdateAvailablePrompt
+						updating={isUpdating}
+						onApply={applyUpdate}
+						onDismiss={dismissUpdate}
+					/>
+				{/if}
+				{#if GuestDataAdoptionModal}<GuestDataAdoptionModal />{/if}
+			</div>
+		</div>
+	</Tooltip.Provider>
+</AudioProvider>
+
+{#if ValueChangeOverlay}
+	<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />
 {/if}
 
 <style>

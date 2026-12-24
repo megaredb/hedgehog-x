@@ -1,23 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-	isDevBoardRoute,
 	isOfflineWarmBannerVisible,
 	offlineWarmPercent,
 	offlineWarmResumeMode,
 	showsAppBreadcrumbs
 } from './route-shell';
-
-describe('dev board route branch', () => {
-	it('matches only the dev UI board path and its children', () => {
-		assert.equal(isDevBoardRoute('/dev/ui-board'), true);
-		assert.equal(isDevBoardRoute('/dev/ui-board/'), true);
-		assert.equal(isDevBoardRoute('/dev/ui-board/chrome'), true);
-		assert.equal(isDevBoardRoute('/dev/ui-boardx'), false);
-		assert.equal(isDevBoardRoute('/dev'), false);
-		assert.equal(isDevBoardRoute('/'), false);
-	});
-});
 
 describe('breadcrumb visibility', () => {
 	it('hides breadcrumbs for broadcast children, but not the broadcasts index', () => {
