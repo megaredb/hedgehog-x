@@ -1,0 +1,27 @@
+// Public API of the admin media library parts. Import from here rather than deep files.
+export { default as MediaLibraryDropzone } from './MediaLibraryDropzone.svelte';
+export { default as MediaLibraryToolbar } from './MediaLibraryToolbar.svelte';
+export { default as MediaLibraryStats } from './MediaLibraryStats.svelte';
+export { default as MediaLibraryEmpty } from './MediaLibraryEmpty.svelte';
+export { default as MediaLibraryError } from './MediaLibraryError.svelte';
+export { default as MediaLibraryGrid } from './MediaLibraryGrid.svelte';
+export { default as MediaLibraryCard } from './MediaLibraryCard.svelte';
+export { default as MediaLibraryList } from './MediaLibraryList.svelte';
+export { default as MediaLibraryListRow } from './MediaLibraryListRow.svelte';
+export { default as MediaLibraryPagination } from './MediaLibraryPagination.svelte';
+export { default as MediaSelectionBar } from './MediaSelectionBar.svelte';
+export { default as MediaPreviewModal } from './MediaPreviewModal.svelte';
+export { default as MediaMetadataModal } from './MediaMetadataModal.svelte';
+export { default as MediaDeleteConfirmModal } from './MediaDeleteConfirmModal.svelte';
+export { default as MediaPageHeader } from './MediaPageHeader.svelte';
+export { default as MediaUnavailableCard } from './MediaUnavailableCard.svelte';
+export { default as MediaUnavailableEntry } from './MediaUnavailableEntry.svelte';
+export { default as MediaLibrarySection } from './MediaLibrarySection.svelte';
+export { default as R2OrphanCleanupToolbar } from './R2OrphanCleanupToolbar.svelte';
+export { default as R2OrphanScopeSelect } from './R2OrphanScopeSelect.svelte';
+export { default as R2OrphanScanResult } from './R2OrphanScanResult.svelte';
+export { default as R2OrphanCleanupConfirm } from './R2OrphanCleanupConfirm.svelte';
+export * from './media-library';
+export * from './media-upload-client';
+export * from './r2-orphan';
+export type * from './media-unavailable';

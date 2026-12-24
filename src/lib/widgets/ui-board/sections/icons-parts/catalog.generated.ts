@@ -214,7 +214,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'CalendarDays', Icon: CalendarDays, files: 7, aliases: [] },
 	{ name: 'Camera', Icon: Camera, files: 1, aliases: [] },
 	{ name: 'ChartColumn', Icon: ChartColumn, files: 1, aliases: [] },
-	{ name: 'Check', Icon: Check, files: 30, aliases: [] },
+	{ name: 'Check', Icon: Check, files: 31, aliases: [] },
 	{ name: 'CheckCheck', Icon: CheckCheck, files: 1, aliases: [] },
 	{ name: 'CheckCircle2', Icon: CheckCircle2, files: 13, aliases: [] },
 	{ name: 'ChevronDown', Icon: ChevronDown, files: 15, aliases: [] },
@@ -240,8 +240,8 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Eye', Icon: Eye, files: 9, aliases: [] },
 	{ name: 'EyeOff', Icon: EyeOff, files: 4, aliases: [] },
 	{ name: 'FastForward', Icon: FastForward, files: 2, aliases: [] },
-	{ name: 'FileAudio', Icon: FileAudio, files: 3, aliases: [] },
-	{ name: 'FileText', Icon: FileText, files: 1, aliases: [] },
+	{ name: 'FileAudio', Icon: FileAudio, files: 5, aliases: [] },
+	{ name: 'FileText', Icon: FileText, files: 3, aliases: [] },
 	{ name: 'Flame', Icon: Flame, files: 1, aliases: [] },
 	{ name: 'Folder', Icon: Folder, files: 2, aliases: [] },
 	{ name: 'FolderOpen', Icon: FolderOpen, files: 3, aliases: [] },
@@ -291,7 +291,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Music', Icon: Music, files: 4, aliases: [] },
 	{ name: 'Paperclip', Icon: Paperclip, files: 1, aliases: [] },
 	{ name: 'Pause', Icon: Pause, files: 9, aliases: [] },
-	{ name: 'Pencil', Icon: Pencil, files: 13, aliases: [] },
+	{ name: 'Pencil', Icon: Pencil, files: 15, aliases: [] },
 	{ name: 'Pin', Icon: Pin, files: 2, aliases: [] },
 	{ name: 'PinOff', Icon: PinOff, files: 2, aliases: [] },
 	{ name: 'Play', Icon: Play, files: 22, aliases: [] },
@@ -329,7 +329,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Tag', Icon: Tag, files: 1, aliases: [] },
 	{ name: 'Timer', Icon: Timer, files: 2, aliases: [] },
 	{ name: 'TimerOff', Icon: TimerOff, files: 1, aliases: [] },
-	{ name: 'Trash2', Icon: Trash2, files: 39, aliases: [] },
+	{ name: 'Trash2', Icon: Trash2, files: 40, aliases: [] },
 	{ name: 'TriangleAlert', Icon: TriangleAlert, files: 10, aliases: [] },
 	{ name: 'Trophy', Icon: Trophy, files: 7, aliases: [] },
 	{ name: 'Upload', Icon: Upload, files: 6, aliases: [] },
@@ -368,8 +368,8 @@ export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1583,
-	importFiles: 319,
+	scannedFiles: 1613,
+	importFiles: 326,
 	lucide: 157,
 	brand: 13
 } as const;

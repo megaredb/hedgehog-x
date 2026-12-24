@@ -109,7 +109,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-media',
 		title: 'admin/media — медиатека',
 		prefixes: ['src/lib/features/admin/ui/media/'],
-		status: 'todo'
+		status: 'done',
+		note: 'MediaLibraryBrowser 1569→449, AdminMediaPage 217→37, R2OrphanCleanupCard 204→111; 29 media-parts + 28 unit; 6 board specimens; admin/media smoke 0 pageerror.'
 	},
 	{
 		id: 'admin-broadcasts',
@@ -162,4 +163,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-media';
+export const refactorNext = 'admin-broadcasts';
