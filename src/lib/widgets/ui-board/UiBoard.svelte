@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Moon, RotateCcw, ScanLine, Sun, ZoomIn, ZoomOut } from '@lucide/svelte';
+	import { Moon, RotateCcw, ScanLine, Search, Sun, ZoomIn, ZoomOut } from '@lucide/svelte';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { setTheme } from '$lib/features/theme';
 	import Foundations from './sections/Foundations.svelte';
@@ -13,6 +13,12 @@
 	import Inventory from './sections/Inventory.svelte';
 	import PageGallery from './sections/PageGallery.svelte';
 	import Mobile from './sections/Mobile.svelte';
+	import Broadcast from './sections/Broadcast.svelte';
+	import BroadcastChat from './sections/BroadcastChat.svelte';
+	import PlayerParts from './sections/PlayerParts.svelte';
+	import DragDrop from './sections/DragDrop.svelte';
+	import Icons from './sections/Icons.svelte';
+	import BreakpointLab from './sections/BreakpointLab.svelte';
 	import { boardVisibility } from './parts/board-visibility.svelte';
 	import './ui-board.css';
 
@@ -26,7 +32,13 @@
 		{ id: 'level-modals', label: 'modals' },
 		{ id: 'level-inventory', label: 'inventory' },
 		{ id: 'level-pages', label: 'pages' },
-		{ id: 'level-mobile', label: 'mobile' }
+		{ id: 'level-mobile', label: 'mobile' },
+		{ id: 'level-broadcast', label: 'broadcast' },
+		{ id: 'level-broadcast-chat', label: 'chat' },
+		{ id: 'level-player-parts', label: 'player' },
+		{ id: 'level-dnd', label: 'dnd' },
+		{ id: 'level-icons', label: 'icons' },
+		{ id: 'level-breakpoints', label: 'breakpoints' }
 	] as const;
 
 	let viewport = $state<HTMLDivElement | null>(null);
@@ -37,6 +49,10 @@
 	let spaceHeld = $state(false);
 	let smooth = $state(false);
 	let debugOutlines = $state(false);
+	let showDots = $state(true);
+	let searchQuery = $state('');
+	let searchMatches = $state(0);
+	let plane = $state<HTMLDivElement | null>(null);
 	let isDark = $state(true);
 	let suppressClick = false;
 	let smoothTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,12 +108,47 @@
 		zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
 	}
 
+	function normalizeSearch(value: string): string {
+		return value
+			.toLowerCase()
+			.replace(/[^\p{L}\p{N}]+/gu, ' ')
+			.trim();
+	}
+
 	function resetView() {
 		setSmooth();
 		zoom = 1;
 		panX = 0;
 		panY = 0;
 	}
+	// Search is intentionally DOM-based: every section (including new ones) stays searchable without manual registries.
+	$effect(() => {
+		const query = normalizeSearch(searchQuery);
+		// Track provenance visibility so the filter re-applies after cells mount/unmount.
+		void boardVisibility.real;
+		void boardVisibility.forced;
+		void boardVisibility.mock;
+		const root = plane;
+		if (!root) return;
+		let matches = 0;
+		for (const section of root.querySelectorAll<HTMLElement>('section.ub-section')) {
+			const header = normalizeSearch(section.querySelector('.ub-section-head')?.textContent ?? '');
+			const headerMatch = Boolean(query) && header.includes(query);
+			const candidates = Array.from(
+				section.querySelectorAll<HTMLElement>('.ub-specimen, .ub-preview')
+			).filter((item) => !item.parentElement?.closest('.ub-specimen, .ub-preview'));
+			let visible = 0;
+			for (const item of candidates) {
+				const match =
+					!query || headerMatch || normalizeSearch(item.textContent ?? '').includes(query);
+				item.hidden = !match;
+				if (match) visible += 1;
+			}
+			matches += visible;
+			section.hidden = Boolean(query) && !headerMatch && visible === 0;
+		}
+		searchMatches = query ? matches : 0;
+	});
 
 	function jumpTo(id: string) {
 		const target = document.getElementById(id);
@@ -162,6 +213,9 @@
 
 	onMount(() => {
 		isDark = document.documentElement.classList.contains('dark');
+		// Some real page specimens (e.g. BroadcastsListPage) set a route title in <svelte:head>.
+		// The board document always keeps its own title.
+		document.title = 'UI/UX Board — HEDGEHOG.INC';
 		const element = viewport;
 		if (!element) return;
 		const onWheel = (event: WheelEvent) => {
@@ -202,34 +256,30 @@
 	<title>UI/UX Board — HEDGEHOG.INC</title>
 </svelte:head>
 
-<div class="ub-root" class:ub-debug={debugOutlines}>
+<div class="ub-root" class:ub-debug={debugOutlines} class:ub-no-dots={!showDots}>
 	<div class="ub-toolbar" role="toolbar" aria-label="Инструменты UI/UX-доски">
 		<span class="ub-brand">UI/UX BOARD</span>
-		<div class="ub-tool-group" role="group" aria-label="Тема">
-			<button
-				type="button"
-				class="ub-tool-btn"
-				aria-pressed={!isDark}
-				onclick={() => applyTheme('light')}
-				aria-label="Светлая тема"
-			>
-				<Sun size={14} aria-hidden="true" /> Светлая
-			</button>
-			<button
-				type="button"
-				class="ub-tool-btn"
-				aria-pressed={isDark}
-				onclick={() => applyTheme('dark')}
+		<label class="ub-tool-btn" title="Переключить светлую и тёмную тему">
+			{#if isDark}<Moon size={14} aria-hidden="true" />{:else}<Sun
+					size={14}
+					aria-hidden="true"
+				/>{/if}
+			<span>Тёмная</span>
+			<Switch
+				checked={isDark}
+				onCheckedChange={(checked) => applyTheme(checked ? 'dark' : 'light')}
 				aria-label="Тёмная тема"
-			>
-				<Moon size={14} aria-hidden="true" /> Тёмная
-			</button>
-		</div>
+			/>
+		</label>
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<label class="ub-tool-btn" title="Подсветить все вложенные DOM-элементы компонентов">
 			<ScanLine size={14} aria-hidden="true" />
 			<span>Debug Outlines</span>
 			<Switch bind:checked={debugOutlines} aria-label="Debug Outlines" />
+		</label>
+		<label class="ub-tool-btn" title="Показывать зернистость фона доски">
+			<span>Точки</span>
+			<Switch bind:checked={showDots} aria-label="Показывать точки на фоне" />
 		</label>
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<div class="ub-tool-group" role="group" aria-label="Происхождение состояний">
@@ -249,6 +299,29 @@
 				<span>Придумано</span>
 			</label>
 		</div>
+		<span class="ub-tool-sep" aria-hidden="true"></span>
+		<label class="ub-search">
+			<Search size={14} aria-hidden="true" />
+			<input
+				type="search"
+				bind:value={searchQuery}
+				placeholder="Поиск по доске…"
+				aria-label="Поиск по доске"
+				autocomplete="off"
+				onkeydown={(event) => {
+					if (event.key === 'Escape') searchQuery = '';
+				}}
+			/>
+			{#if searchQuery}
+				<span class="ub-search-count" aria-live="polite">{searchMatches}</span>
+				<button
+					type="button"
+					class="ub-search-clear"
+					onclick={() => (searchQuery = '')}
+					aria-label="Очистить поиск">×</button
+				>
+			{/if}
+		</label>
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<div class="ub-tool-group" role="group" aria-label="Уровни доски">
 			{#each levelLinks as level (level.id)}
@@ -303,6 +376,7 @@
 		aria-label="Бесконечная UI/UX-доска. Панорамирование перетаскиванием или пробел плюс перетаскивание, масштаб колесом мыши."
 	>
 		<div
+			bind:this={plane}
 			class="ub-plane"
 			class:ub-smooth={smooth}
 			style={`transform: translate(${panX}px, ${panY}px) scale(${zoom});`}
@@ -317,6 +391,12 @@
 			<Inventory />
 			<PageGallery />
 			<Mobile />
+			<Broadcast />
+			<BroadcastChat />
+			<PlayerParts />
+			<DragDrop />
+			<Icons />
+			<BreakpointLab />
 		</div>
 	</div>
 

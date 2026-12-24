@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { breakdownPagePath } from '../../parts/breakdown-links.svelte';
 
 	let {
 		path,
@@ -9,7 +10,8 @@
 		width,
 		height,
 		variant = 'desktop',
-		openMenu = false
+		openMenu = false,
+		pressText = undefined
 	}: {
 		/** Route shown in the caption link and opened in a new tab. */
 		path: string;
@@ -22,6 +24,8 @@
 		variant?: 'desktop' | 'phone';
 		/** Mobile state artboard: open the real header menu inside the iframe after load. */
 		openMenu?: boolean;
+		/** Client-only tab to activate after load: click the real aria-pressed button by its text. */
+		pressText?: string;
 	} = $props();
 
 	let frame = $state<HTMLIFrameElement | null>(null);
@@ -75,7 +79,59 @@
 	}
 
 	function handleLoad() {
-		if (openMenu) openHeaderMenu();
+		if (pressText) activatePressedButton(pressText);
+		else if (openMenu) openHeaderMenu();
+	}
+
+	// A lazy iframe can finish loading before hydration binds `onload`. Run the
+	// same activation once the component is mounted if the frame is already there.
+	onMount(() => {
+		if (frame?.contentDocument?.readyState === 'complete') handleLoad();
+	});
+
+	// Some admin tabs are local component state rather than URL params. Click the
+	// real aria-pressed control once hydration is ready so the iframe shows that
+	// shipped state without duplicating its markup on the board.
+	function activatePressedButton(label: string) {
+		cancelRetry();
+		let attempts = 0;
+		const findButton = (doc: Document) =>
+			Array.from(doc.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find((button) =>
+				(button.textContent ?? '').replace(/\s+/g, ' ').trim().includes(label)
+			);
+		const step = () => {
+			attempts += 1;
+			if (attempts > 40) return;
+			let doc: Document | null;
+			try {
+				doc = frame?.contentDocument ?? null;
+			} catch {
+				return;
+			}
+			if (!doc) {
+				retryTimer = setTimeout(step, 200);
+				return;
+			}
+			const button = findButton(doc);
+			if (!button) {
+				retryTimer = setTimeout(step, 200);
+				return;
+			}
+			if (button.getAttribute('aria-pressed') === 'true') return;
+			button.click();
+			// The click may land before hydration; verify and retry if it did nothing.
+			retryTimer = setTimeout(() => {
+				retryTimer = undefined;
+				try {
+					const current = frame?.contentDocument ? findButton(frame.contentDocument) : null;
+					if (current?.getAttribute('aria-pressed') === 'true') return;
+				} catch {
+					return;
+				}
+				step();
+			}, 400);
+		};
+		retryTimer = setTimeout(step, 250);
 	}
 
 	onDestroy(cancelRetry);
@@ -87,6 +143,13 @@
 			>{path}</a
 		>
 		<span class="ub-preview-label">{label}</span>
+		<a
+			class="ub-preview-breakdown ub-breakdown-link"
+			href={resolve(breakdownPagePath(path, label) as '/')}
+			target="_blank"
+			rel="noopener noreferrer"
+			title="Токены, shared/ui, иконки и inventory этой страницы">разложить ↗</a
+		>
 		<span class="ub-preview-size">{width} × {height}</span>
 	</figcaption>
 	<div class="ub-preview-stage" style={`width: ${width}px; height: ${height}px;`}>
@@ -134,6 +197,24 @@
 	.ub-preview-label {
 		font-size: 12px;
 		color: var(--muted-foreground);
+	}
+	.ub-preview-breakdown {
+		font: 600 10px/1.4 var(--ub-mono);
+		color: var(--color-info-600, #0284c7);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	:global(.dark) .ub-preview-breakdown {
+		color: var(--color-info-300, #7dd3fc);
+	}
+	.ub-preview-breakdown:hover {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+	.ub-preview-breakdown:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+		border-radius: 2px;
 	}
 	.ub-preview-size {
 		margin-left: auto;

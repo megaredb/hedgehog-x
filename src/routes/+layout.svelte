@@ -55,8 +55,10 @@
 	{/if}
 </svelte:head>
 
-{#if page.url.pathname === '/dev/ui-board'}
-	{@render children()}
+{#if page.url.pathname === '/dev/ui-board' || page.url.pathname.startsWith('/dev/ui-board/')}
+	<Tooltip.Provider delayDuration={200}>
+		{@render children()}
+	</Tooltip.Provider>
 {:else}
 	<AudioProvider>
 		{#if browser && isNavigating}

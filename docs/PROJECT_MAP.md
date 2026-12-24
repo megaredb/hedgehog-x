@@ -98,10 +98,14 @@
 - `/robots.txt` — динамическая выдача (`Disallow: /` при `DISALLOW_INDEXING=true`, стандартные правила в `prod`).
 - `/sitemap.xml` — книги/опубликованные тома.
 - `/api/auth/*` — без файлов, через `svelteKitHandler`.
-- `/dev/ui-board` — dev-only интерактивная UI/UX-доска (layout reset, canvas,
-  реальные токены/компоненты FSD, 5 уровней состояний + chrome, галерея всех модалок,
-  полный авто-инвентарь, desktop/mobile iframe-галереи, provenance-фильтры
-  real/forced/mock); в production `load` отдаёт 404.
+- `/dev/ui-board` — dev-only админ-доска (только admin/author; гостю и user — 404,
+  в production — 404): layout reset, canvas, реальные токены/компоненты FSD,
+  provenance-фильтры real/forced/mock, поиск, 16 разделов (tokens → shared/ui →
+  entities → features → widgets → chrome → modals → inventory → pages → mobile →
+  broadcast → chat → player → dnd → icons → breakpoints), галерея всех модалок,
+  полный авто-инвентарь, admin-вкладки, desktop/mobile/landscape iframe-артборды
+  и breakpoint-lab. Вложенный `/dev/ui-board/breakdown?file=...|page=...` —
+  admin-only разложение элемента на tokens/shared/ui/inventory/icons.
 
 ### 3.1. Защита маршрутов
 

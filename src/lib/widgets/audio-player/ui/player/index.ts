@@ -12,6 +12,9 @@ import Volume from '$lib/widgets/audio-player/ui/player/audio-player-volume.svel
 import Speed from '$lib/widgets/audio-player/ui/player/audio-player-speed.svelte';
 import SleepTimer from '$lib/widgets/audio-player/ui/player/audio-player-sleep-timer.svelte';
 import Download from '$lib/widgets/audio-player/ui/player/audio-player-download.svelte';
+import Button from '$lib/widgets/audio-player/ui/player/audio-player-button.svelte';
+import SeekSlider from '$lib/widgets/audio-player/ui/player/audio-seek-slider.svelte';
+import MostReplayedWave from '$lib/widgets/audio-player/ui/player/most-replayed-wave.svelte';
 
 export {
 	Root,
@@ -28,6 +31,9 @@ export {
 	Speed,
 	SleepTimer,
 	Download,
+	Button,
+	SeekSlider,
+	MostReplayedWave,
 
 	//
 	Root as AudioPlayer,
@@ -43,5 +49,7 @@ export {
 	Volume as AudioPlayerVolume,
 	Speed as AudioPlayerSpeed,
 	SleepTimer as AudioPlayerSleepTimer,
-	Download as AudioPlayerDownload
+	Download as AudioPlayerDownload,
+	Button as AudioPlayerButton,
+	SeekSlider as AudioSeekSlider
 };

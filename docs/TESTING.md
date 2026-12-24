@@ -233,9 +233,15 @@ E2E: `e2e/*.e2e.ts`, мокать OAuth/сеть, не добавлять реа
     multipart → abort. Закрытие диалога во время job и повторное открытие
     восстанавливает прогресс из sessionStorage; после рестарта — 404 и повтор.
 
-26. UI/UX-доска (только dev): `pnpm dev` → `/dev/ui-board`. Проверить:
-    pan (ЛКМ по фону / Space+drag), wheel-zoom к курсору, `+`/`−`/Reset,
-    прыжки tokens → shared/ui → entities → features → widgets → chrome → modals →
-    inventory → pages → mobile, светлую/тёмную тему, Debug Outlines; свитчи
-    «Есть / Форс / Придумано» (real/forced/mock), 19 живых модалок, 15 desktop и
-    11 mobile iframe-артбордов (390/320 CSS px); в production `/dev/ui-board` — 404.
+26. UI/UX-доска (только dev, только admin/author): `pnpm dev` → `/dev/ui-board`.
+    Без admin-сессии (и для обычного user) доска отдаёт 404; в production — 404.
+    Проверить: pan (ЛКМ по фону / Space+drag), wheel-zoom к курсору, `+`/`−`/Reset,
+    прыжки по всем 16 уровням (tokens → shared/ui → entities → features → widgets →
+    chrome → modals → inventory → pages → mobile → broadcast → chat → player → dnd →
+    icons → breakpoints), свитчер темы, свитчер «Точки» (зернистость фона), Debug
+    Outlines, поиск по содержимому, свитчи «Есть / Форс / Придумано» (real/forced/mock).
+    Проверить живые модалки, admin-страницы и вкладки в iframe, 24+ mobile-артборда
+    (портрет/ландшафт и 320/390/430/768/1024), breakpoint-lab и ссылки «разложить ↗»
+    в разрешённых секциях → новая вкладка `/dev/ui-board/breakdown` (tokens, shared/ui,
+    inventory, icons); в tokens/shared-ui/inventory/icons ссылок быть не должно.
+    `node scripts/ui-board-icons.mjs --check` — каталог 157 lucide + 13 brand актуален.

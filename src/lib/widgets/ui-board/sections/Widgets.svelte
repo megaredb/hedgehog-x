@@ -71,6 +71,7 @@
 	<!-- 3. Списки глав -->
 	<Specimen
 		file="features/volume/ui/VolumeChaptersTab.svelte · features/broadcasts/ui/BroadcastChapterPickerDialog.svelte · features/downloads/ui/DownloadChapterRow.svelte"
+		breakdownFile="src/lib/features/volume/ui/VolumeChaptersTab.svelte"
 		note="смешанный specimen: download-progress/download-done — реальный DownloadChapterRow (real); SelectionCheckbox — реальный, но в board-обвязке; строки глав — по разметке VolumeChaptersTab (mock). Тэг не ставится, provenance — у каждой ячейки"
 	>
 		<div class="ub-state-grid widgets-grid">
