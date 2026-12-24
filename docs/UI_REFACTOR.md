@@ -12,12 +12,17 @@
 
 - на доске нет specimen’ов для 10 папок `shared/ui`: `accordion`, `avatar`,
   `breadcrumb`, `drawer`, `dropdown-menu`, `item`, `label`, `seo`, `separator`, `table`;
-- классификация widget vs feature composition не завершена: в `src/lib/widgets` есть
-  только `audio-player`, `header`, `layout` и dev-`ui-board`, а widget-level композиции
-  остаются в `features`; секция `widgets` на доске смешивает источники;
+- widget-классификация применена (этап 4): в `src/lib/widgets` добавлены
+  `volume-header`, `volume-chapters-tab`, `volume-illustrations-tab`,
+  `volume-bookmarks-tab`, `volume-discussion-panel`, `book-tabs`, `ad-banner`,
+  `media-library-browser`, `broadcast-playlist-editor`, `broadcast-program-panel`;
+  page-level композиции зафиксированы слоем `pages` в `scripts/fsd-pages.mjs`;
+  секция доски `level-widgets` переименована в `feature compositions` и содержит
+  только feature-композиции (`broadcast-chat`, `SubscriptionPage`, карточки
+  `AdminAnalyticsPage`, page-bound секции и т.п. остаются в `features`);
 - крупные файлы: `audio-provider.svelte` — 1134 строки, `GlobalPlayer.svelte` — 772,
   `AdminContentPage.svelte` — 626, `SettingsPage.svelte` — 563 — требуют разложения;
-- `docs/FSD.md` описывает состояние до UI-волны и не актуализирован;
+- `docs/FSD.md` актуализирован: layers/pages, widget-переносы, `fsd-pages.mjs` и FSD-07;
 - доска — кураторская выборка, а не полный атлас (см. следующий раздел).
 
 Доска снова admin/author-only; полный цикл проверок пройден на момент приёмки.

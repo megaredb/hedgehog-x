@@ -2,7 +2,7 @@
 	import TelegramComments from '$lib/features/comments/ui/TelegramComments.svelte';
 	import type { OfflineChapter } from '$lib/features/offline-db';
 	import { strings } from '$lib/shared/constants';
-	import { isDiscussionNearBottom } from './volume-page';
+	import { isDiscussionNearBottom } from '$lib/features/volume/model';
 
 	interface Props {
 		active: boolean;

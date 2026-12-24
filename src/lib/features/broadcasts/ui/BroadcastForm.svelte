@@ -8,7 +8,7 @@
 	import { Textarea } from '$lib/shared/ui/textarea';
 	import { Play } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
-	import BroadcastPlaylistEditor from '$lib/features/broadcasts/ui/BroadcastPlaylistEditor.svelte';
+	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
 	import type { PickerBook } from '$lib/features/broadcasts/ui/chapter-picker-search';
 	import {
 		buildInitialBroadcastPlaylist,

@@ -87,7 +87,12 @@ media-proxy.
 routes/                 Pages: тонкие адаптеры (+page.svelte → feature-компонент,
                         +page.server.ts → реэкспорт $lib/server/*-page.ts), API (+server.ts)
 lib/app/                client bootstrap: root-layout.svelte.ts, legacy-cleanup
-lib/widgets/            audio-player, header, layout
+lib/widgets/            audio-player, header, layout, volume-header, volume-chapters-tab,
+                        volume-illustrations-tab, volume-bookmarks-tab,
+                        volume-discussion-panel, book-tabs, ad-banner,
+                        media-library-browser, broadcast-playlist-editor,
+                        broadcast-program-panel; ui-board — dev-витрина
+lib/pages/              зарезервирован под page-оркестраторы (см. scripts/fsd-pages.mjs)
 lib/features/           сценарии: audio-player/model, services, client, offline-db,
                         downloads, theme, admin/ui, broadcasts (model/page-controller + ui),
                         settings, auth, offline-pages, notifications, profile, volume/ui, page-UI
@@ -109,7 +114,9 @@ lib/server/             auth, db, broadcasts, subscriptions, site, storage, metr
   Статусные примитивы — `$lib/shared/ui/{alert,spinner,status-badge}` (`Alert`,
   `Spinner`, `StatusBadge`), экспорт через `index.ts` каждого каталога.
 - Границы слоёв проверяются `scripts/check-fsd-boundaries.mjs` + unit-тестом и
-  ESLint `no-restricted-imports` (FSD-07).
+  ESLint `no-restricted-imports` (FSD-07). Только слой `pages` собирает widgets;
+  page-level композиции из `features/**/ui` (включая admin UI) закреплены в
+  `scripts/fsd-pages.mjs`; `widgets/ui-board/**` — dev-исключение.
 - Tailwind-токены — основной способ стилизации; hex — брендовые иконки/поддержка.
   Семантика статусов в `src/routes/layout.css` (`@theme inline`): полные шкалы
   `--color-success-50..950`, `--color-warning-50..950`, `--color-info-50..950` —
@@ -746,7 +753,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   агрегатов);
   приватность (`show_in_donors_list`, `show_donation_amount` default false)
   настраивается пользователем через `POST /api/user/privacy` в `/profile`.
-- **Модуль рекламы (`src/lib/ads/*`, `ads/AdSlot.svelte`):** настройки в
+  -- **Модуль рекламы (`src/lib/widgets/ad-banner/*`, `AdSlot.svelte`):** настройки в
   `site_settings.ads`, вкладка «Реклама» в `/admin/site`. Три блока
   (`catalog_top`, `book_below_volumes`, `volume_below_chapters`), провайдеры
   `custom` (свои баннеры с весом), `yandex_rtb` и `external_iframe`, скрытие

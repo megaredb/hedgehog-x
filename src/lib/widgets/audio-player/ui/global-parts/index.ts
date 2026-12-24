@@ -6,6 +6,9 @@ export { default as GlobalPlayerTransportControls } from './GlobalPlayerTranspor
 export { default as GlobalPlayerUndoSeek } from './GlobalPlayerUndoSeek.svelte';
 export { default as GlobalPlayerSpeedPopover } from './GlobalPlayerSpeedPopover.svelte';
 export { default as GlobalPlayerMomentsPanel } from './GlobalPlayerMomentsPanel.svelte';
+export { default as GlobalPlayerMomentsPopover } from './GlobalPlayerMomentsPopover.svelte';
+export { default as GlobalPlayerBookmarkModal } from './GlobalPlayerBookmarkModal.svelte';
+export { default as GlobalPlayerTimecodeModal } from './GlobalPlayerTimecodeModal.svelte';
 export { default as GlobalPlayerSeekArea } from './GlobalPlayerSeekArea.svelte';
 export { default as GlobalPlayerTrackSummary } from './GlobalPlayerTrackSummary.svelte';
 export { default as GlobalPlayerDesktopBar } from './GlobalPlayerDesktopBar.svelte';
@@ -15,4 +18,8 @@ export { default as GlobalPlayerDrawerStage } from './GlobalPlayerDrawerStage.sv
 export { default as GlobalPlayerDrawerDeck } from './GlobalPlayerDrawerDeck.svelte';
 export { default as GlobalPlayerDrawerActions } from './GlobalPlayerDrawerActions.svelte';
 export * from './global-player-model';
+export * from './global-player-navigation';
+export * from './global-player-program.svelte';
+export * from './global-player-moments.svelte';
+export * from './global-player-bookmarks.svelte';
 export type * from './global-player-view';

@@ -1,31 +1,13 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
 	import { adminTitle, adminStrings } from '$lib/shared/constants';
-	import { goto, invalidateAll } from '$app/navigation';
-	import { onDestroy, untrack } from 'svelte';
-	import { resolve } from '$app/paths';
+	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
-	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import type { AdminContentPageData } from '$lib/server/admin-content-page';
-	import BookDialog from '$lib/features/admin/ui/content/BookDialog.svelte';
-	import ChapterDialog from '$lib/features/admin/ui/content/ChapterDialog.svelte';
-	import DriveImportDialog from '$lib/features/admin/ui/content/DriveImportDialog.svelte';
-	import IllustrationDialog from '$lib/features/admin/ui/content/IllustrationDialog.svelte';
-	import MediaLightbox from '$lib/features/admin/ui/content/MediaLightbox.svelte';
-	import VolumeCreateDialog from '$lib/features/admin/ui/content/VolumeCreateDialog.svelte';
-	import { formatVolumeLabel, preserveScroll } from '$lib/shared/lib/utils';
-	import { audioStore } from '$lib/features/audio-player';
+	import ContentDialogsHost from '$lib/features/admin/ui/content/ContentDialogsHost.svelte';
 	import { BookOpen, Layers, Plus } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent } from '$lib/shared/ui/card';
-	import { buildPaginationHref } from '$lib/shared/ui/pagination';
-	import type {
-		AdminBook,
-		AdminChapter,
-		AdminIllustration,
-		ContentIntent,
-		ContentTab
-	} from '$lib/features/admin/ui/content/types';
+	import type { ContentTab } from '$lib/features/admin/ui/content/types';
 	import {
 		ContentBookStrip,
 		ContentChaptersTab,
@@ -40,29 +22,19 @@
 		ContentVolumeTabs,
 		CHAPTER_SORTS,
 		VOLUME_SORTS,
-		buildContentNavigationSearch,
-		buildSortSearch,
 		groupTracksByChapter,
 		nextSortDirection,
 		queryChoice
 	} from './page-parts';
+	import {
+		createContentPageActions,
+		notifyContentError,
+		playContentChapterAudio
+	} from './content-page-actions';
+	import { ContentDialogController } from './content-dialog-controller.svelte';
+	import { createContentSearchController } from './content-search-controller.svelte';
 
 	let { data }: { data: AdminContentPageData } = $props();
-
-	let illustrationSubTab = $state<'gallery' | 'timeline'>('gallery');
-	let illustrationBulkPickerOpen = $state(false);
-	let illustrationBulkSaving = $state(false);
-	let bookDialog = $state<{ book: AdminBook | null } | null>(null);
-	let volumeDialogOpen = $state(false);
-	let chapterDialogId = $state<string | 'new' | null>(null);
-	let driveImportOpen = $state(false);
-	let illustrationDialog = $state<{ illustration: AdminIllustration | null } | null>(null);
-	let searchValue = $derived(data.q ?? '');
-	let searchTimer: ReturnType<typeof setTimeout> | undefined;
-	let mediaOpen = $state(false);
-	let mediaSrc = $state<string | null>(null);
-	let mediaTitle = $state<string>(adminStrings.mediaLightboxTitle);
-	let mediaKind = $state<'image' | 'video'>('image');
 
 	// Sort state is read from the URL, so browser back/forward and reloads always
 	// match the server query that ordered and paginated the rows.
@@ -81,291 +53,61 @@
 	const selectedVolume = $derived(data.selectedVolume);
 	const activeTab = $derived(data.tab);
 	const tracksByChapter = $derived.by(() => groupTracksByChapter(data.tracks));
-	const chapterDialogChapter = $derived(
-		chapterDialogId && chapterDialogId !== 'new'
-			? (data.chapters.find((chapter) => chapter.id === chapterDialogId) ?? null)
-			: null
-	);
-	const nextIllustrationSort = $derived(data.nextIllustrationSort);
 
-	function openMedia(
-		src: string | null | undefined,
-		title: string,
-		kind: 'image' | 'video' = 'image'
-	) {
-		if (!src) return;
-		mediaSrc = src;
-		mediaTitle = title;
-		mediaKind = kind;
-		mediaOpen = true;
-	}
+	const actions = createContentPageActions(() => ({
+		url: page.url,
+		bookId: selectedBook?.id ?? null,
+		volumeId: selectedVolume?.id ?? null,
+		tab: activeTab
+	}));
 
-	function updateSortQuery(values: Record<string, string | null>): void {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(resolve('/admin/content') + buildSortSearch(page.url, values), {
-			noScroll: true,
-			keepFocus: true
-		});
-	}
+	const dialogs = new ContentDialogController({
+		getData: () => data,
+		navigate: actions.navigate,
+		selectBook: (bookId) => selectBook(bookId),
+		goToContentHome: actions.goToContentHome
+	});
 
-	function goToContentPage(param: 'cpage' | 'ipage', nextPage: number): void {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(buildPaginationHref(resolve('/admin/content'), page.url, nextPage, param), {
-			noScroll: true,
-			keepFocus: true
-		});
-	}
-
-	function navigate(params: {
-		book?: string | null;
-		volume?: string | null;
-		tab?: ContentTab | null;
-		edit?: string | null;
-		chapter?: string | null;
-		new?: ContentIntent | null;
-		q?: string | null;
-	}) {
-		const search = buildContentNavigationSearch(page.url, params, {
+	const search = createContentSearchController({
+		getData: () => data,
+		getSelection: () => ({
 			bookId: selectedBook?.id ?? null,
-			volumeId: selectedVolume?.id ?? null
-		});
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(resolve('/admin/content') + search, { noScroll: true, keepFocus: true });
-	}
+			volumeId: selectedVolume?.id ?? null,
+			tab: activeTab
+		}),
+		navigate: actions.navigate,
+		selectBook: (bookId) => selectBook(bookId),
+		openChapter: dialogs.openEditChapter
+	});
 
 	function selectBook(bookId: string) {
-		bookDialog = null;
-		volumeDialogOpen = false;
-		chapterDialogId = null;
-		illustrationDialog = null;
-		navigate({ book: bookId, tab: 'chapters' });
+		dialogs.resetForBookSelection();
+		actions.navigate({ book: bookId, tab: 'chapters' });
 	}
 
 	function selectVolume(volumeId: string) {
 		if (!selectedBook) return;
-		chapterDialogId = null;
-		illustrationDialog = null;
-		navigate({ book: selectedBook.id, volume: volumeId, tab: activeTab });
+		dialogs.resetForVolumeSelection();
+		actions.navigate({ book: selectedBook.id, volume: volumeId, tab: activeTab });
 	}
 
 	function selectTab(tab: ContentTab) {
-		navigate({
+		actions.navigate({
 			book: selectedBook?.id ?? null,
 			volume: selectedVolume?.id ?? null,
 			tab
 		});
 	}
 
-	function handleSearchInput(value: string) {
-		searchValue = value;
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => applySearch(value), 320);
-	}
-
-	function submitSearch() {
-		clearTimeout(searchTimer);
-		applySearch(searchValue);
-	}
-
-	function applySearch(value: string) {
-		const query = value.trim();
-		if (query === (data.q ?? '')) return;
-		navigate({
-			book: selectedBook?.id ?? null,
-			volume: selectedVolume?.id ?? null,
-			tab: activeTab,
-			q: query || null
-		});
-	}
-
-	function clearSearch() {
-		clearTimeout(searchTimer);
-		searchValue = '';
-		navigate({
-			book: selectedBook?.id ?? null,
-			volume: selectedVolume?.id ?? null,
-			tab: activeTab
-		});
-	}
-
-	function openSearchBook(bookId: string) {
-		selectBook(bookId);
-	}
-
-	function openSearchVolume(bookId: string, volumeId: string) {
-		navigate({ book: bookId, volume: volumeId, tab: 'chapters' });
-	}
-
-	function openSearchChapter(bookId: string, volumeId: string, chapterId: string) {
-		chapterDialogId = chapterId;
-		navigate({ book: bookId, volume: volumeId, tab: 'chapters' });
-	}
-
-	function openSearchIllustration(bookId: string, volumeId: string) {
-		navigate({ book: bookId, volume: volumeId, tab: 'illustrations' });
-	}
-
-	function notify(kind: 'success' | 'error', text: string) {
-		if (kind === 'error') adminToast.error(text);
-		else adminToast.success(text);
-	}
-
-	function notifyError(message: string) {
-		adminToast.error(message);
-	}
-
-	function handleBookSaved(bookId: string) {
-		const wasCreating = !bookDialog?.book;
-		bookDialog = null;
-		notify('success', wasCreating ? adminStrings.contentBookCreated : adminStrings.bookSaved);
-		if (wasCreating && bookId) selectBook(bookId);
-	}
-
-	function handleBookDeleted(wasSelected: boolean) {
-		notify('success', adminStrings.contentBookDeleted);
-		if (wasSelected) void goto(resolve('/admin/content'));
-	}
-
-	function handleVolumeCreated(volumeId: string) {
-		volumeDialogOpen = false;
-		notify('success', adminStrings.contentVolumeCreated);
-		if (selectedBook) {
-			navigate({ book: selectedBook.id, volume: volumeId, tab: 'chapters' });
-		}
-	}
-
-	function handleVolumeInlineSaved() {
-		notify('success', adminStrings.volumeSaved);
-	}
-
-	function handleVolumeDeleted() {
-		notify('success', adminStrings.contentVolumeDeleted);
-		if (selectedBook) navigate({ book: selectedBook.id, tab: 'volume' });
-	}
-
-	function handleChapterDeleted(chapterId: string) {
-		notify('success', adminStrings.contentChapterDeleted);
-		if (chapterDialogId === chapterId) chapterDialogId = null;
-	}
-
-	function handleIllustrationDeleted(illustrationId: string) {
-		notify('success', adminStrings.contentIllustrationDeleted);
-		if (illustrationDialog?.illustration?.id === illustrationId) illustrationDialog = null;
-	}
-
-	function handleChapterSaved() {
-		chapterDialogId = null;
-	}
-
-	function handleIllustrationSaved() {
-		illustrationDialog = null;
-	}
-
-	/** Autosave in dialogs skips page invalidation; refresh once, without scrolling. */
-	async function refreshKeepingScroll() {
-		await preserveScroll(() => invalidateAll());
-	}
-
-	function closeIllustrationDialog() {
-		illustrationDialog = null;
-		void refreshKeepingScroll();
-	}
-
-	function playChapterAudio(chapter: AdminChapter) {
-		if (!chapter.audioUrl) return;
-		audioStore.setQueueAndPlay(
-			[
-				{
-					id: chapter.id,
-					url: chapter.audioUrl,
-					title: chapter.title,
-					duration: chapter.durationSeconds,
-					versionId: 'default',
-					artwork: selectedVolume?.coverUrl ?? undefined,
-					album: selectedVolume?.title ?? undefined,
-					volumeId: selectedVolume?.id,
-					bookId: selectedBook?.id
-				}
-			],
-			0
-		);
-	}
-
-	// URL-driven dialogs react to the id in page data, not to the first mount:
-	// browser back/forward between ?edit=/?chapter=/?new= entries must re-open
-	// (or clear) them. A handled marker keeps invalidateAll after an autosave
-	// from re-opening a dialog the admin just closed.
-	let handledEditBookId: string | null = null;
-	let handledOpenChapterId: string | null = null;
-	let handledEditIllustrationId: string | null = null;
-	let handledIntent: ContentIntent | null = null;
-
-	$effect(() => {
-		const id = data.editBookId;
-		if (!id) {
-			handledEditBookId = null;
-			return;
-		}
-		if (handledEditBookId === id) return;
-		handledEditBookId = id;
-		bookDialog = {
-			book: untrack(() => data.books.find((book) => book.id === id) ?? null)
-		};
-	});
-
-	$effect(() => {
-		const id = data.openChapterId;
-		if (!id) {
-			handledOpenChapterId = null;
-			return;
-		}
-		if (handledOpenChapterId === id) return;
-		handledOpenChapterId = id;
-		chapterDialogId = id;
-	});
-
-	$effect(() => {
-		const id = data.editIllustrationId;
-		if (!id) {
-			handledEditIllustrationId = null;
-			return;
-		}
-		if (handledEditIllustrationId === id) return;
-		handledEditIllustrationId = id;
-		illustrationDialog = {
-			illustration:
-				untrack(() => data.illustrations.find((illustration) => illustration.id === id)) ?? null
-		};
-	});
-
-	$effect(() => {
-		const intent = data.intent;
-		if (!intent) {
-			handledIntent = null;
-			return;
-		}
-		if (handledIntent === intent) return;
-		handledIntent = intent;
-		if (intent === 'book') bookDialog = { book: null };
-		else if (intent === 'volume' && untrack(() => data.selectedBook)) volumeDialogOpen = true;
-		else if (intent === 'chapter' && untrack(() => data.selectedVolume)) chapterDialogId = 'new';
-		else if (intent === 'illustration' && untrack(() => data.selectedVolume)) {
-			illustrationBulkPickerOpen = true;
-		}
-	});
-
 	onDestroy(() => {
-		clearTimeout(searchTimer);
+		search.destroy();
 	});
 </script>
 
 <svelte:head><title>{adminTitle(adminStrings.contentTitle)}</title></svelte:head>
 
 <div class="space-y-5">
-	<ContentPageHeader
-		bookCount={data.books.length}
-		onNewBook={() => (bookDialog = { book: null })}
-	/>
+	<ContentPageHeader bookCount={data.books.length} onNewBook={() => dialogs.openNewBook()} />
 
 	<ContentMediaSettings
 		uploadSettings={data.uploadSettings}
@@ -377,21 +119,21 @@
 	/>
 
 	<ContentSearchBar
-		value={searchValue}
+		value={search.value}
 		found={data.search ? data.search.total : null}
-		onInput={handleSearchInput}
-		onSubmit={submitSearch}
-		onClear={clearSearch}
+		onInput={search.handleInput}
+		onSubmit={search.submit}
+		onClear={search.clear}
 	/>
 
 	{#if data.search}
 		<ContentSearchResults
 			search={data.search}
-			onClear={clearSearch}
-			onOpenBook={openSearchBook}
-			onOpenVolume={openSearchVolume}
-			onOpenChapter={openSearchChapter}
-			onOpenIllustration={openSearchIllustration}
+			onClear={search.clear}
+			onOpenBook={search.openBook}
+			onOpenVolume={search.openVolume}
+			onOpenChapter={search.openChapter}
+			onOpenIllustration={search.openIllustration}
 		/>
 	{:else if data.books.length === 0}
 		<Card class="border-border/50">
@@ -401,7 +143,7 @@
 				<p class="max-w-md text-xs text-muted-foreground">
 					{adminStrings.contentNoBooksHint}
 				</p>
-				<Button size="sm" class="mt-2 gap-1.5" onclick={() => (bookDialog = { book: null })}>
+				<Button size="sm" class="mt-2 gap-1.5" onclick={() => dialogs.openNewBook()}>
 					<Plus class="h-4 w-4" />
 					{adminStrings.bookCreateBtn}
 				</Button>
@@ -412,10 +154,10 @@
 			books={data.books}
 			selectedBookId={selectedBook?.id ?? null}
 			onSelect={selectBook}
-			onEdit={(book) => (bookDialog = { book })}
-			onOpenCover={(book) => openMedia(book.coverUrl, book.title)}
-			onNew={() => (bookDialog = { book: null })}
-			onBookDeleted={(_bookId, wasSelected) => handleBookDeleted(wasSelected)}
+			onEdit={dialogs.openEditBook}
+			onOpenCover={(book) => dialogs.openMedia(book.coverUrl, book.title)}
+			onNew={dialogs.openNewBook}
+			onBookDeleted={(_bookId, wasSelected) => dialogs.handleBookDeleted(wasSelected)}
 		/>
 
 		{#if selectedBook}
@@ -425,11 +167,12 @@
 				selectedVolumeId={selectedVolume?.id ?? null}
 				sort={volumeSort}
 				direction={volumeDirection}
-				onSortChange={(value) => updateSortQuery({ vsort: value })}
-				onToggleDirection={() => updateSortQuery({ vdir: nextSortDirection(volumeDirection) })}
-				onNew={() => (volumeDialogOpen = true)}
+				onSortChange={(value) => actions.updateSortQuery({ vsort: value })}
+				onToggleDirection={() =>
+					actions.updateSortQuery({ vdir: nextSortDirection(volumeDirection) })}
+				onNew={dialogs.openNewVolume}
 				onSelect={selectVolume}
-				onOpenCover={(volume) => openMedia(volume.coverUrl, volume.title)}
+				onOpenCover={(volume) => dialogs.openMedia(volume.coverUrl, volume.title)}
 			/>
 		{/if}
 
@@ -438,7 +181,7 @@
 				<ContentVolumeHeader
 					book={selectedBook}
 					volume={selectedVolume}
-					onOpenCover={() => openMedia(selectedVolume.coverUrl, selectedVolume.title)}
+					onOpenCover={() => dialogs.openMedia(selectedVolume.coverUrl, selectedVolume.title)}
 					onEdit={() => selectTab('volume')}
 				/>
 
@@ -454,19 +197,19 @@
 						sort={chapterSort}
 						direction={chapterDirection}
 						pagination={data.chapterPagination}
-						onSortChange={(value) => updateSortQuery({ csort: value, cpage: null })}
+						onSortChange={(value) => actions.updateSortQuery({ csort: value, cpage: null })}
 						onToggleDirection={() =>
-							updateSortQuery({
+							actions.updateSortQuery({
 								cdir: nextSortDirection(chapterDirection),
 								cpage: null
 							})}
-						onPageChange={(nextPage) => goToContentPage('cpage', nextPage)}
-						onAdd={() => (chapterDialogId = 'new')}
-						onImport={() => (driveImportOpen = true)}
-						onEdit={(chapter) => (chapterDialogId = chapter.id)}
-						onPlay={playChapterAudio}
-						onChapterDeleted={handleChapterDeleted}
-						onError={notifyError}
+						onPageChange={(nextPage) => actions.goToContentPage('cpage', nextPage)}
+						onAdd={() => dialogs.openNewChapter()}
+						onImport={() => dialogs.openDriveImport()}
+						onEdit={(chapter) => dialogs.openEditChapter(chapter.id)}
+						onPlay={(chapter) => playContentChapterAudio(chapter, selectedBook, selectedVolume)}
+						onChapterDeleted={dialogs.handleChapterDeleted}
+						onError={notifyContentError}
 					/>
 				{:else if activeTab === 'illustrations'}
 					<ContentIllustrationsTab
@@ -479,14 +222,14 @@
 						allVolumeTracks={data.allVolumeTracks ?? []}
 						chapterMoments={data.chapterMoments ?? []}
 						pagination={data.illustrationPagination}
-						bind:subTab={illustrationSubTab}
-						bind:bulkPickerOpen={illustrationBulkPickerOpen}
-						bind:bulkSaving={illustrationBulkSaving}
-						onPageChange={(nextPage) => goToContentPage('ipage', nextPage)}
-						onEdit={(illustration) => (illustrationDialog = { illustration })}
-						onDeleted={handleIllustrationDeleted}
+						bind:subTab={dialogs.illustrationSubTab}
+						bind:bulkPickerOpen={dialogs.illustrationBulkPickerOpen}
+						bind:bulkSaving={dialogs.illustrationBulkSaving}
+						onPageChange={(nextPage) => actions.goToContentPage('ipage', nextPage)}
+						onEdit={(illustration) => dialogs.openEditIllustration(illustration)}
+						onDeleted={dialogs.handleIllustrationDeleted}
 						onOpenMedia={(illustration) =>
-							openMedia(
+							dialogs.openMedia(
 								illustration.imageUrl,
 								illustration.caption || adminStrings.contentIllustrationFallback
 							)}
@@ -495,8 +238,8 @@
 					<ContentVolumeDataTab
 						book={selectedBook}
 						volume={selectedVolume}
-						onSaved={handleVolumeInlineSaved}
-						onDeleted={handleVolumeDeleted}
+						onSaved={dialogs.handleVolumeInlineSaved}
+						onDeleted={dialogs.handleVolumeDeleted}
 					/>
 				{/if}
 			</div>
@@ -508,7 +251,7 @@
 					<p class="max-w-sm text-xs text-muted-foreground">
 						{adminStrings.contentSelectVolumeHintPrefix}{selectedBook.title}{adminStrings.contentSelectVolumeHintSuffix}
 					</p>
-					<Button size="sm" class="mt-2 gap-1.5" onclick={() => (volumeDialogOpen = true)}>
+					<Button size="sm" class="mt-2 gap-1.5" onclick={() => dialogs.openNewVolume()}>
 						<Plus class="h-4 w-4" />
 						{adminStrings.volumeCreateBtn}
 					</Button>
@@ -518,80 +261,7 @@
 	{/if}
 </div>
 
-{#if bookDialog}
-	<BookDialog
-		book={bookDialog.book}
-		onClose={() => (bookDialog = null)}
-		onSaved={handleBookSaved}
-	/>
-{/if}
-
-{#if volumeDialogOpen && selectedBook}
-	<VolumeCreateDialog
-		bookId={selectedBook.id}
-		bookTitle={selectedBook.title}
-		onClose={() => (volumeDialogOpen = false)}
-		onSaved={handleVolumeCreated}
-	/>
-{/if}
-
-{#if chapterDialogId && selectedVolume}
-	{#if chapterDialogId === 'new' || chapterDialogChapter}
-		{@const selectedVolumeLabel = formatVolumeLabel(selectedVolume)}
-		<ChapterDialog
-			chapter={chapterDialogChapter}
-			bookId={selectedBook?.id ?? ''}
-			bookTitle={selectedBook?.title ?? ''}
-			volumeId={selectedVolume.id}
-			volumeLabel={selectedVolumeLabel}
-			volumeName={selectedVolume.title}
-			volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolumeLabel}
-			tracks={chapterDialogChapter ? (tracksByChapter[chapterDialogChapter.id] ?? []) : []}
-			audioVersions={data.audioVersions}
-			chapters={data.chapterOptions}
-			onClose={() => (chapterDialogId = null)}
-			onSaved={handleChapterSaved}
-			onToast={notify}
-		/>
-	{/if}
-{/if}
-
-{#if driveImportOpen && selectedVolume}
-	<DriveImportDialog
-		volumeId={selectedVolume.id}
-		volumeTitle={(selectedBook?.title ?? '') + ' · ' + selectedVolume.title}
-		existingChapters={data.chapterOptions}
-		audioMaxBytes={data.uploadSettings.audioMaxBytes}
-		onClose={() => (driveImportOpen = false)}
-		onImported={async () => {
-			await invalidateAll();
-		}}
-		onToast={notify}
-	/>
-{/if}
-
-{#if illustrationDialog && selectedVolume}
-	{@const dialogIllustrationId = illustrationDialog.illustration?.id ?? ''}
-	<IllustrationDialog
-		illustration={illustrationDialog.illustration}
-		volumeId={selectedVolume.id}
-		nextSortOrder={nextIllustrationSort}
-		chapters={data.chapterOptions}
-		timings={illustrationDialog.illustration
-			? data.chapterIllustrationTimings
-					.filter((timing) => timing.illustrationId === dialogIllustrationId)
-					.map((timing) => ({
-						chapterId: timing.chapterId,
-						showAtSeconds: timing.showAtSeconds
-					}))
-			: []}
-		onClose={closeIllustrationDialog}
-		onSaved={handleIllustrationSaved}
-		onToast={notify}
-	/>
-{/if}
-
-<MediaLightbox bind:open={mediaOpen} src={mediaSrc} title={mediaTitle} kind={mediaKind} />
+<ContentDialogsHost {data} {dialogs} {selectedBook} {selectedVolume} />
 
 <style>
 	/* The admin layout hides horizontal scrollbars by default; the volume strip opts

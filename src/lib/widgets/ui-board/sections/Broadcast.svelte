@@ -7,7 +7,7 @@
 	import BroadcastProgressRing from '$lib/features/broadcasts/ui/BroadcastProgressRing.svelte';
 	import BroadcastAccessGate from '$lib/features/broadcasts/ui/BroadcastAccessGate.svelte';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
-	import BroadcastProgramPanel from '$lib/features/broadcasts/ui/BroadcastProgramPanel.svelte';
+	import { BroadcastProgramPanel } from '$lib/widgets/broadcast-program-panel';
 	import BroadcastProgramTab from '$lib/features/broadcasts/ui/BroadcastProgramTab.svelte';
 	import BroadcastOwnerActions from '$lib/features/broadcasts/ui/BroadcastOwnerActions.svelte';
 	import BroadcastDonationMethods from '$lib/features/broadcasts/ui/BroadcastDonationMethods.svelte';
@@ -253,7 +253,7 @@
 
 	<!-- 8. BroadcastProgramPanel -->
 	<Specimen
-		file="src/lib/features/broadcasts/ui/BroadcastProgramPanel.svelte"
+		file="src/lib/widgets/broadcast-program-panel/BroadcastProgramPanel.svelte"
 		provenance="real"
 		note="live listener, published replay (проценты из реального getBroadcastProgramListenProgress), scheduled empty. canEdit/canSwitch — в ProgramTab"
 	>

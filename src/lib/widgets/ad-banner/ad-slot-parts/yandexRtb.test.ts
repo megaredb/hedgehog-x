@@ -5,7 +5,7 @@ import {
 	scheduleYandexRtb,
 	type YandexRtbDocument,
 	type YandexRtbWindow
-} from '$lib/features/ads/ui/ad-slot-parts/yandexRtb';
+} from '$lib/widgets/ad-banner/ad-slot-parts/yandexRtb';
 
 class FakeScript {
 	src = '';

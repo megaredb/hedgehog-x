@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import BroadcastPlaylistEditor from '$lib/features/broadcasts/ui/BroadcastPlaylistEditor.svelte';
+	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
 	import { Button } from '$lib/shared/ui/button';
 	import type { BroadcastPlaylistRow } from '$lib/entities/broadcast';
 	import { createPlaylistRows, dndLibrary, type PlaylistEditorVariant } from './dnd-fixtures';

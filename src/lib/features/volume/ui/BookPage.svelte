@@ -7,7 +7,7 @@
 	import { db, type OfflineBook, type OfflineVolume } from '$lib/features/offline-db';
 	import { useDexie } from '$lib/features/offline-db';
 	import { OpenGraphMeta, formatBookOgTitle } from '$lib/shared/ui/seo';
-	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import { AdSlot } from '$lib/widgets/ad-banner';
 	import { resolveMediaUrl } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
 	import { Empty } from '$lib/shared/ui/empty';

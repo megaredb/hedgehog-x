@@ -32,14 +32,20 @@
 	);
 </script>
 
-{#if boardVisibility[kind]}
-	<div class="ub-state {className}" data-state={state} data-force={forced} data-provenance={kind}>
-		<div class="ub-state-meta">
-			<code class="ub-state-label">{state}</code>
-			<span class="ub-provenance {label}" {title}>{label}</span>
-		</div>
-		<div class="ub-state-stage">
-			{@render children()}
-		</div>
+<!-- Kept mounted: switching a provenance bucket off only hides the cell with
+     visibility/opacity/pointer-events, so the board geometry never jumps. -->
+<div
+	class="ub-state {className}"
+	class:ub-vis-off={boardVisibility[kind] === false}
+	data-state={state}
+	data-force={forced}
+	data-provenance={kind}
+>
+	<div class="ub-state-meta">
+		<code class="ub-state-label">{state}</code>
+		<span class="ub-provenance {label}" {title}>{label}</span>
 	</div>
-{/if}
+	<div class="ub-state-stage">
+		{@render children()}
+	</div>
+</div>

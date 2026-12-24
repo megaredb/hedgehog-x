@@ -6,7 +6,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Send } from '@lucide/svelte';
-	import BroadcastPlaylistEditor from '$lib/features/broadcasts/ui/BroadcastPlaylistEditor.svelte';
+	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
 	import {
 		buildInitialBroadcastPlaylist,
 		serializeBroadcastPlaylist,

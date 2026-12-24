@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import { AdSlot } from '$lib/widgets/ad-banner';
 	import { strings } from '$lib/shared/constants';
 	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '$lib/shared/ui/empty';
 	import BooksCatalogGrid from './BooksCatalogGrid.svelte';

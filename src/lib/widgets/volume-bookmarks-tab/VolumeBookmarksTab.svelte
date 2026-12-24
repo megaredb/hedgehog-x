@@ -27,7 +27,7 @@
 		type BookmarkChapterAudioVersion,
 		type BookmarkClipState,
 		type BookmarkSort
-	} from './tab-parts';
+	} from '$lib/features/volume/ui/tab-parts';
 
 	interface Props {
 		bookmarks: OfflineBookmark[];

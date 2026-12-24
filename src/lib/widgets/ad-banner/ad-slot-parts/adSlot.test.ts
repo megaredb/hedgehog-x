@@ -13,7 +13,7 @@ import {
 	resolveAdSlotState,
 	yandexRtbContainerId,
 	yandexRtbInnerHeightPx
-} from '$lib/features/ads/ui/ad-slot-parts/adSlot';
+} from '$lib/widgets/ad-banner/ad-slot-parts/adSlot';
 
 const NOW = new Date('2026-01-15T12:00:05.000Z');
 

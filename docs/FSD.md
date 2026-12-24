@@ -12,7 +12,11 @@ src/routes/               Pages: +page.svelte рендерит feature-комп�
                           реэкспортирует load/actions из $lib/server/*-page.ts; API — +server.ts
 src/lib/app/              bootstrap: root-layout.svelte.ts (эффекты root layout), legacy-cleanup
 src/lib/widgets/          audio-player (ui/audio + GlobalPlayer + BroadcastProgramSeekBar),
-                          header, layout; ui-board — dev-доска (не продуктовый widget)
+                          header, layout, volume-header, volume-chapters-tab,
+                          volume-illustrations-tab, volume-bookmarks-tab,
+                          volume-discussion-panel, book-tabs, ad-banner,
+                          media-library-browser, broadcast-playlist-editor,
+                          broadcast-program-panel; ui-board — dev-доска (не продуктовый widget)
 src/lib/features/         пользовательские сценарии: audio-player/model (audio-store),
                           services (sync/bookmarks/history/likes/...), client (session/auth/
                           push/...), analytics (Umami + heartbeat), offline-db (Dexie), downloads/model +
@@ -30,13 +34,32 @@ src/lib/shared/           shared/ui (generic shadcn-примитивы + общ�
 src/lib/server/           серверный слой (auth, db, storage, broadcasts, subscriptions, ...)
 ```
 
+**Слой pages.** Помимо `src/routes`-адаптеров, роль pages выполняют page-level
+композиции, перечисленные в `scripts/fsd-pages.mjs`: корневые shell-компоненты
+`*Page.svelte` (BookPage, BookVolumePage, BooksPage, BroadcastDetailPage,
+BroadcastsNewPage, BroadcastForm и т.д.) и их секции/диалоги, оставшиеся рядом с
+feature-моделями. Вся админская UI-обвязка `features/admin/ui/**` по умолчанию
+считается page-level (исключения — `toast.svelte.ts`, `shared-parts` и
+`media/media-parts`, которые импортируют widgets). Каталог `src/lib/pages/**`
+также зарезервирован под pages: новый page-оркестратор можно вынести туда.
+
+Это осознанная фиксация page-level ролей в boundary/ESLint (без переноса файлов
+из `features/**`, чтобы не ломать параллельную декомпозицию страниц):
+`scripts/check-fsd-boundaries.mjs` и `eslint.config.js` читают один и тот же
+manifest. `src/lib/widgets/ui-board/**` — dev-витрина, а не продуктовый widget:
+она может импортировать любой клиентский слой.
+
 Правило направлений:
 
 - `shared` не импортирует домен и верхние слои; `shared/ui` не знает
   audio-store/html-audio/Dexie/analytics.
 - `entities` → `shared`, `entities`; `features` → `shared`, `entities`, `features`;
   `widgets` → `shared`, `entities`, `features`, `widgets`;
+  `pages` → `shared`, `entities`, `features`, `widgets`, `pages`;
   `app` → клиентские слои; `routes` → любой клиентский слой + сервер.
+- Только `pages` (и dev-доска `widgets/ui-board`) могут собирать widgets.
+  `features` не импортирует ни `widgets`, ни `pages`; `widgets` — ни `pages`,
+  ни `app`. `pages` может только type-only импортировать серверные DTO.
 - `server` в runtime импортирует только `shared`, `entities`, `server`; UI-компоненты
   (`shared/ui`, `features/**/ui`, `widgets`, `app`) запрещены и в type-only виде
   для runtime. Обратное направление: клиентские модули не импортируют сервер в
@@ -67,21 +90,24 @@ feature composition и не называется widget’ом.
 понятным без текущего места; (5) не является ли он частью одного сценария без
 самостоятельного смысла.
 
-**Фактическое состояние (2026-12-24).** В `src/lib/widgets` только `audio-player`,
-`header`, `layout` и dev-`ui-board`. `widgets/book-tabs` и `widgets/chapter-list` пока
-не существуют как файлы: соответствующие части лежат в `features/volume/ui`.
-Утверждённые widget-кандидаты ещё не перенесены: `VolumeHeader`, `VolumeChaptersTab`,
-`VolumeIllustrationsTab`, `VolumeBookmarksTab`, `VolumeDiscussionPanel`, `AdSlot`,
-`MediaLibraryBrowser`, `BroadcastPlaylistEditor`, `BroadcastProgramPanel`; `book-tabs`
-надо собрать из `VolumePageNav` и `Tabs.Root` в `BookVolumePage`. Оставлены feature
-compositions: `broadcast-chat`, `SubscriptionPage`, карточки `AdminAnalyticsPage`,
-`SiteTranslatorsSection`, `ContentIllustrationsTab`, `BroadcastStage` и page-bound секции.
+**Фактическое состояние (2026-12-25).** Утверждённые widget-кандидаты перенесены в
+`src/lib/widgets`: `volume-header`, `volume-chapters-tab`,
+`volume-illustrations-tab`, `volume-bookmarks-tab`, `volume-discussion-panel`,
+`ad-banner` (вместе с `ad-slot-parts`), `media-library-browser`,
+`broadcast-playlist-editor`, `broadcast-program-panel`. Собран `widgets/book-tabs`:
+контейнер `Tabs.Root` + `VolumePageNav` с дочерним содержимым вкладок
+(`children`-слот); `VolumeBookmarksTab`, `VolumeChaptersTab`,
+`VolumeIllustrationsTab` и `VolumeDiscussionPanel` подключены как дочерние widgets.
+Публичные API — `index.ts` в каждом новом widget-срезе; роуты и behavior не менялись.
 
-**Пререквизит переносов.** Сейчас `pages` — это `src/routes`-адаптеры, а page-композиции
-лежат в `features/*/ui/*Page.svelte`. `scripts/check-fsd-boundaries.mjs` и ESLint
-запрещают `features → widgets`. Чтобы перенести widget-кандидатов и не нарушить границы,
-нужно вынести затронутые page-оркестраторы в отдельный слой `pages` (или в route) и
-обновить boundary guard. Это утверждённое направление, реализация ещё не применена.
+Оставлены feature compositions (не widgets): `broadcast-chat`, `SubscriptionPage`,
+карточки `AdminAnalyticsPage`, `SiteTranslatorsSection`,
+`ContentIllustrationsTab`, `BroadcastStage` и page-bound секции. На доске секция
+`level-widgets` переименована в `level-feature-compositions` («feature compositions»):
+в ней остались только feature-композиции; продуктовые widgets показаны в разделах
+chrome / player / broadcast / dnd и перечислены в Inventory. `widgets/chapter-list`
+как отдельный widget не создавался: список глав остаётся частью
+`volume-chapters-tab`/`chapter-parts`.
 
 ## FSD-02: audio-player
 
@@ -129,8 +155,12 @@ specimen’а не означает отсутствие компонента. `
 `features/theme`, `features/analytics`, `features/offline-db`, `shared/constants`,
 `shared/settings`, `shared/types`,
 `shared/lib/utils` (+ `cn` вынесен в `shared/lib/cn.ts`, чтобы не конфликтовать
-с barrel-директорией), `widgets/header`, `widgets/layout`, UI-примитивы
-`shared/ui/*` (включая новые `overlay`, `common`, `brand-icons`, `lightbox`).
+с barrel-директорией), `widgets/header`, `widgets/layout`, новые `widgets/volume-*`,
+`widgets/book-tabs`, `widgets/ad-banner`, `widgets/media-library-browser`,
+`widgets/broadcast-playlist-editor`, `widgets/broadcast-program-panel` (их
+`ad-slot-parts` — отдельный barrel), UI-примитивы `shared/ui/*` (включая новые
+`overlay`, `common`, `brand-icons`, `lightbox`), а также `features/volume/model`
+(чистые типы и helpers вкладок тома, вынесенные из `ui/page-parts/volume-page.ts`).
 Импорты вне слайса переведены на barrel (автоматическим AST-кодмодом, без
 циклических импортов — `src/lib/import-cycles.test.ts`).
 
@@ -195,20 +225,30 @@ CRUD/SQL/form actions; `+page.svelte` — рендер feature-компонен�
 
 ## FSD-07: автоматическая проверка
 
-- `scripts/check-fsd-boundaries.mjs` — полный AST-скан (включая относительные
-  импорты и `import type`), правила слоёв, `shared/ui`-запреты, серверный
-  runtime-запрет UI; печатает счётчик deep imports; exit 1 при нарушении.
-  Сохраняет переводы строк в `<script>` Svelte-компонентов.
-- `src/lib/fsd-boundaries.test.ts` — unit-тест: репозиторий без нарушений,
-  классификация направлений, синтетическая фикстура с нарушениями и проверка,
-  что `countDeepImports` даёт 0 runtime / 0 type-only, плюс регрессия на
-  импорт после `//`-комментария в Svelte.
-- `eslint.config.js` — `no-restricted-imports` для каждого клиентского слоя,
-  FSD-05 (theme/audio-store, dialog-content), FSD-06 (server →
-  components/features/shared-ui/widgets/app, Wave6-совместимость сохранена) и
-  локальное правило `fsd/no-deep-imports`: запрещает `$lib`/относительные
-  импорты внутренних файлов barrel-срезов (static, re-export, dynamic,
-  `import type`), пропуская тесты и импорты внутри своего слайса.
+-- `scripts/check-fsd-boundaries.mjs` — полный AST-скан (включая относительные
+импорты и `import type`), правила слоёв (включая `pages`), `shared/ui`-запреты,
+серверный runtime-запрет UI; печатает счётчик deep imports; exit 1 при нарушении.
+Сохраняет переводы строк в `<script>` Svelte-компонентов. Роли pages берёт из
+`scripts/fsd-pages.mjs`.
+-- `scripts/fsd-pages.mjs` — единый manifest page-level композиций для guard и ESLint:
+`PAGE_COMPONENTS` (BookPage, BookVolumePage, BooksPage, BroadcastDetailPage,
+BroadcastsNewPage, BroadcastForm, BroadcastProgramTab, BroadcastDetailSidebar и
+page-parts-барьеры) + правило «вся `features/admin/ui/**`, кроме
+`toast.svelte.ts`, `shared-parts` и `media/media-parts`». Поддерживает и
+`src/lib/pages/**`.
+-- `src/lib/fsd-boundaries.test.ts` — unit-тест: репозиторий без нарушений,
+классификация направлений (pages → widgets разрешён, features → widgets/pages и
+widgets → pages запрещены), синтетическая фикстура с нарушениями и проверка,
+что `countDeepImports` даёт 0 runtime / 0 type-only, плюс регрессия на
+импорт после `//`-комментария в Svelte.
+-- `eslint.config.js` — `no-restricted-imports` для каждого клиентского слоя
+(features остаются без widgets/pages; для pages из manifest добавлен отдельный
+блок, разрешающий widgets и type-only server),
+FSD-05 (theme/audio-store, dialog-content), FSD-06 (server →
+components/features/shared-ui/widgets/app, Wave6-совместимость сохранена) и
+локальное правило `fsd/no-deep-imports`: запрещает `$lib`/относительные
+импорты внутренних файлов barrel-срезов (static, re-export, dynamic,
+`import type`), пропуская тесты и импорты внутри своего слайса.
 
 ```bash
 node scripts/check-fsd-boundaries.mjs

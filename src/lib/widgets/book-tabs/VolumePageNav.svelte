@@ -7,7 +7,7 @@
 	} from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import * as Tabs from '$lib/shared/ui/tabs';
-	import type { VolumeVersionOption } from './volume-page';
+	import type { VolumeVersionOption } from '$lib/features/volume/model';
 
 	interface Props {
 		chaptersCount: number;

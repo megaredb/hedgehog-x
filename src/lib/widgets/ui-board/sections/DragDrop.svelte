@@ -40,7 +40,7 @@
 				<code>AdminBroadcastAssetsPageData</code> и admin-API загрузки; изолированно не монтируется.
 			</li>
 			<li>
-				<code>features/admin/ui/media/MediaLibraryBrowser.svelte</code> — дропзона загрузки в
+				<code>widgets/media-library-browser/MediaLibraryBrowser.svelte</code> — дропзона загрузки в
 				библиотеку (<code>dragActive</code>, <code>handleDrop</code>). Данные идут из
 				<code>/api/admin/r2/files</code> (без admin-сессии — 404); живой пример 404-состояния — R2FilePicker
 				в галерее модалок.
@@ -90,7 +90,7 @@
 	</Specimen>
 
 	<Specimen
-		file="src/lib/features/broadcasts/ui/BroadcastPlaylistEditor.svelte"
+		file="src/lib/widgets/broadcast-playlist-editor/BroadcastPlaylistEditor.svelte"
 		provenance="real"
 		note="filled / empty / unavailable: демо-библиотека и строки; onChange обновляет локальный state; drag за ручку или ↑↓; «Добавить главы» открывает настоящий BroadcastChapterPickerDialog"
 	>
@@ -138,7 +138,7 @@
 	</Specimen>
 
 	<Specimen
-		file="src/lib/features/broadcasts/ui/BroadcastProgramPanel.svelte"
+		file="src/lib/widgets/broadcast-program-panel/BroadcastProgramPanel.svelte"
 		provenance="real"
 		note="один экземпляр с board-переключателем: host live (canEdit + canSwitch + library + onReorder/onAdd/onRemove) и listener replay (прогресс прослушанных глав); drag за ручку: мышь — HTML5 DnD, touch — Pointer Events; ↑↓ тоже живые"
 	>

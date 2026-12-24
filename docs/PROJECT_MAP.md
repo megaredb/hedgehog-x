@@ -102,7 +102,7 @@
   `requireUiBoardAccess` в `src/lib/server/ui-board-access.ts`. В production — 404:
   layout reset, canvas, реальные токены/компоненты FSD, provenance-фильтры
   real/forced/mock, поиск, 17 разделов (refactor → tokens → shared/ui → entities →
-  features → widgets → chrome → modals → inventory → pages → mobile → broadcast →
+  features → feature compositions → chrome → modals → inventory → pages → mobile → broadcast →
   chat → player → dnd → icons → breakpoints), галерея всех модалок, полный
   авто-инвентарь, admin-вкладки, desktop/mobile/landscape iframe-артборды и
   breakpoint-lab. Вложенный `/dev/ui-board/breakdown?file=...|page=...` — разложение
@@ -366,7 +366,7 @@ listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
 IllustrationDialog,ImageField,VideoField,VolumeCreateDialog,VolumeForm,
 MediaLightbox,R2FilePicker,HomeMediaPositionEditor}`, `admin/site/{BenefitIconSelect,CryptoCoinSelect,
 CryptoNetworkSelect,SocialIconSelect,SocialLinksEditor}`, `admin/ads/{AdBannerEditor,AdScheduleEditor}`.
-- Реклама: `ads/AdSlot` (custom / Яндекс РСЯ / iframe, скрытие для подписчиков).
+- Реклама: `widgets/ad-banner/AdSlot` (custom / Яндекс РСЯ / iframe, скрытие для подписчиков).
 - UI: 28 каталогов, 157 `.svelte`, 27 barrel'ов; новые brand-icons (Bitcoin,
   Ethereum, Github, Gram, Tether, Tron, Vk, Xaut); корневого `ui/index.ts` нет.
 

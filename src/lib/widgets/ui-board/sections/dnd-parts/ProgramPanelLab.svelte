@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import BroadcastProgramPanel from '$lib/features/broadcasts/ui/BroadcastProgramPanel.svelte';
+	import { BroadcastProgramPanel } from '$lib/widgets/broadcast-program-panel';
 	import { Button } from '$lib/shared/ui/button';
 	import {
 		getBroadcastProgramListenProgress,

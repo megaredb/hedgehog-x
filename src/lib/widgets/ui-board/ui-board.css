@@ -1,11 +1,26 @@
 /* Dev-only UI board canvas, state forcing and audit chrome. */
 .ub-root {
 	--ub-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+	/* FSD layer colors used by boundaries and the relations overlay (theme-aware). */
+	--ub-layer-app: #64748b;
+	--ub-layer-shared: #0284c7;
+	--ub-layer-entities: #7c3aed;
+	--ub-layer-features: #c2410c;
+	--ub-layer-widgets: #059669;
+	--ub-layer-pages: #be123c;
 	position: fixed;
 	inset: 0;
 	overflow: hidden;
 	background: var(--background);
 	color: var(--foreground);
+}
+.ub-root[data-theme='dark'] {
+	--ub-layer-app: #94a3b8;
+	--ub-layer-shared: #38bdf8;
+	--ub-layer-entities: #c4b5fd;
+	--ub-layer-features: #fdba74;
+	--ub-layer-widgets: #6ee7b7;
+	--ub-layer-pages: #fda4af;
 }
 
 body:has(.ub-root) {
@@ -15,6 +30,7 @@ body:has(.ub-root) {
 .ub-viewport {
 	position: absolute;
 	inset: 0;
+	z-index: 1;
 	overflow: clip;
 	touch-action: none;
 	user-select: none;
@@ -23,11 +39,28 @@ body:has(.ub-root) {
 .ub-viewport.ub-panning {
 	cursor: grabbing;
 }
+/* Fixed dot grid: spacing and offset follow the camera, not the plane's background. */
+.ub-dot-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	background-image: radial-gradient(
+		circle,
+		color-mix(in oklab, var(--foreground) 22%, transparent) 1px,
+		transparent 1.25px
+	);
+	background-repeat: repeat;
+}
+.ub-root.ub-no-dots .ub-dot-layer {
+	display: none;
+}
 
 .ub-plane {
 	position: absolute;
 	top: 0;
 	left: 0;
+	z-index: 1;
 	width: max-content;
 	min-width: 3400px;
 	padding: 132px 120px 260px;
@@ -36,15 +69,6 @@ body:has(.ub-root) {
 	gap: 152px;
 	transform-origin: 0 0;
 	will-change: transform;
-	background-image: radial-gradient(
-		circle,
-		color-mix(in oklab, var(--foreground) 22%, transparent) 1px,
-		transparent 1.25px
-	);
-	background-size: 24px 24px;
-}
-.ub-root.ub-no-dots .ub-plane {
-	background-image: none;
 }
 .ub-root [hidden] {
 	display: none !important;
@@ -52,12 +76,58 @@ body:has(.ub-root) {
 .ub-plane.ub-smooth {
 	transition: transform 180ms var(--ease-out, ease-out);
 }
+/* Layout-preserving hiding for tree nodes, provenance buckets and search results. */
+.ub-root .ub-vis-off,
+.ub-root .ub-vis-off *,
+.ub-root .ub-search-off,
+.ub-root .ub-search-off * {
+	visibility: hidden !important;
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
 
 .ub-section {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: 44px;
 	width: max-content;
+}
+/* FSD layer boundaries: an inset 1.5px ring on a non-layout pseudo frame. */
+.ub-section[data-ub-layer='app'] {
+	--ub-layer-color: var(--ub-layer-app);
+}
+.ub-section[data-ub-layer='shared'] {
+	--ub-layer-color: var(--ub-layer-shared);
+}
+.ub-section[data-ub-layer='entities'] {
+	--ub-layer-color: var(--ub-layer-entities);
+}
+.ub-section[data-ub-layer='features'] {
+	--ub-layer-color: var(--ub-layer-features);
+}
+.ub-section[data-ub-layer='widgets'] {
+	--ub-layer-color: var(--ub-layer-widgets);
+}
+.ub-section[data-ub-layer='pages'] {
+	--ub-layer-color: var(--ub-layer-pages);
+}
+.ub-root.ub-fsd-bounds .ub-section::before {
+	content: '';
+	position: absolute;
+	inset: -22px -26px -30px;
+	z-index: 0;
+	border-radius: 20px;
+	background: color-mix(in oklab, var(--ub-layer-color, var(--ub-layer-app)) 4%, transparent);
+	box-shadow: inset 0 0 0 1.5px var(--ub-layer-color, var(--ub-layer-app));
+	pointer-events: none;
+}
+.ub-root.ub-fsd-bounds .ub-section > * {
+	position: relative;
+	z-index: 1;
+}
+.ub-root.ub-fsd-bounds .ub-layer-tag {
+	display: inline-flex;
 }
 .ub-section-head {
 	display: flex;
@@ -431,6 +501,46 @@ body:has(.ub-root) {
 	background: var(--primary);
 	color: var(--primary-foreground);
 }
+.ub-tool-btn--on {
+	background: var(--accent);
+}
+.ub-tool-caption {
+	padding: 0 4px;
+	font: 700 9px/1 var(--ub-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+.ub-preset-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 26px;
+	padding: 0 7px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--foreground);
+	font: 600 10px/1 var(--ub-mono);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.ub-preset-btn:hover {
+	background: var(--accent);
+}
+.ub-preset-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+.ub-preset-btn--on {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.ub-preset-btn:disabled {
+	opacity: 0.45;
+	cursor: progress;
+}
 .ub-level-btn {
 	color: var(--muted-foreground);
 }
@@ -497,6 +607,46 @@ body:has(.ub-root) {
 .ub-search-clear:hover {
 	background: var(--accent);
 	color: var(--foreground);
+}
+/* Search result/empty status: fixed under the toolbar, centered in the canvas area. */
+.ub-search-empty {
+	position: fixed;
+	top: calc(var(--ub-toolbar-h, 118px) + 16px);
+	left: calc(50% + var(--ub-panel-offset, 0px) / 2);
+	z-index: 39;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+	max-width: min(600px, calc(100vw - var(--ub-panel-offset, 0px) - 40px));
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+	font: 500 11px/1.4 var(--ub-mono);
+	transform: translateX(-50%);
+}
+.ub-search-empty--busy {
+	color: var(--muted-foreground);
+}
+.ub-empty-reset {
+	border: 1px solid var(--border);
+	border-radius: 7px;
+	background: transparent;
+	color: var(--foreground);
+	font: 600 10px/1 var(--ub-mono);
+	padding: 5px 8px;
+	cursor: pointer;
+}
+.ub-empty-reset:hover {
+	background: var(--accent);
+}
+.ub-empty-reset:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
 }
 .ub-hint {
 	position: fixed;

@@ -12,7 +12,7 @@
 		AdIframeSlot,
 		AdRtbSlot,
 		AdSlotView
-	} from '$lib/features/ads/ui/ad-slot-parts';
+	} from '$lib/widgets/ad-banner/ad-slot-parts';
 	import ChatPinnedBanner from '$lib/features/chat/ui/ChatPinnedBanner.svelte';
 	import {
 		ChatPinnedMessageButton,
@@ -125,7 +125,7 @@
 </script>
 
 <Specimen
-	file="src/lib/features/ads/ui/ad-slot-parts/AdSlotView.svelte"
+	file="src/lib/widgets/ad-banner/ad-slot-parts/AdSlotView.svelte"
 	provenance="real"
 	note="w30 feature-misc: AdSlotView — презентационная часть AdSlot (видимость слота, выбор провайдера и баннера). demo-props (mock): settings/now/viewer подставлены, onBannerClick no-op"
 >
@@ -167,7 +167,7 @@
 </Specimen>
 
 <Specimen
-	file="src/lib/features/ads/ui/ad-slot-parts/AdSlotView.svelte"
+	file="src/lib/widgets/ad-banner/ad-slot-parts/AdSlotView.svelte"
 	provenance="real"
 	note="w30 feature-misc: AdSlotView — ветки yandex_rtb и external_iframe с делегированием в AdRtbSlot/AdIframeSlot. demo-props (mock): blockId R-A-123456-1, iframe about:blank (внешний контент не загружается), now фиксирован"
 >
@@ -198,7 +198,7 @@
 </Specimen>
 
 <Specimen
-	file="src/lib/features/ads/ui/ad-slot-parts/AdRtbSlot.svelte"
+	file="src/lib/widgets/ad-banner/ad-slot-parts/AdRtbSlot.svelte"
 	provenance="real"
 	note="w30 feature-misc: AdRtbSlot — шапка «Реклама» + контейнер id для Ya.Context.AdvManager. demo-props (mock): blockId R-A-123456-1, SDK не загружен, внутренний минимум 50px"
 >
@@ -225,7 +225,7 @@
 </Specimen>
 
 <Specimen
-	file="src/lib/features/ads/ui/ad-slot-parts/AdIframeSlot.svelte"
+	file="src/lib/widgets/ad-banner/ad-slot-parts/AdIframeSlot.svelte"
 	provenance="real"
 	note="w30 feature-misc: AdIframeSlot — шапка «Реклама» + sandboxed iframe объявления. demo-props (mock): iframeUrl about:blank, высота 140px, внешний контент не загружается"
 >
@@ -244,7 +244,7 @@
 </Specimen>
 
 <Specimen
-	file="src/lib/features/ads/ui/ad-slot-parts/AdCustomBanner.svelte · AdBannerMedia.svelte"
+	file="src/lib/widgets/ad-banner/ad-slot-parts/AdCustomBanner.svelte · AdBannerMedia.svelte"
 	provenance="real"
 	note="w30 feature-misc: AdCustomBanner + AdBannerMedia — баннер без описания/CTA и только с относительной ссылкой (без target/rel). demo-props (mock): изображение /logo.webp, onBannerClick no-op"
 >

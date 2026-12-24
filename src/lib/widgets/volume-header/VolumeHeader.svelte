@@ -27,7 +27,7 @@
 		totalChapterDuration,
 		versionSizeBytes,
 		type VolumeChapterVersion
-	} from './header-parts';
+	} from '$lib/features/volume/ui/header-parts';
 
 	interface Props {
 		volume: OfflineVolume | undefined;

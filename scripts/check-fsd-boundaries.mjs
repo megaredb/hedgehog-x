@@ -4,7 +4,11 @@
 /**
  * FSD boundary guard (FSD-01/FSD-02/FSD-07).
  *
- * Client layers: shared <- entities <- features <- widgets <- app <- routes(pages).
+ * Client layers: shared <- entities <- features <- widgets <- pages <- app <- routes.
+ * The pages layer is either src/lib/pages/** or a page-level composition pinned in
+ * scripts/fsd-pages.mjs (page shells, their tab sections and admin page UI that still live
+ * under features/). Only pages may compose widgets.
+ * The dev ui-board is a showcase, not a product widget: it may import any client layer.
  * Server code lives in src/lib/server and may only runtime-import shared/entities/server.
  * Type-only imports from the server schema stay allowed for client DTO typing (FSD-06
  * residual); shared/ui must never pull audio/Dexie/analytics domain modules.
@@ -15,14 +19,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { isPageComponent } from './fsd-pages.mjs';
 
-const CLIENT_LAYERS = ['shared', 'entities', 'features', 'widgets', 'app'];
+const CLIENT_LAYERS = ['shared', 'entities', 'features', 'widgets', 'pages', 'app'];
 const ALLOWED = {
 	shared: new Set(['shared']),
 	entities: new Set(['shared', 'entities']),
 	features: new Set(['shared', 'entities', 'features']),
 	widgets: new Set(['shared', 'entities', 'features', 'widgets']),
-	app: new Set(['shared', 'entities', 'features', 'widgets', 'app']),
+	pages: new Set(['shared', 'entities', 'features', 'widgets', 'pages']),
+	app: new Set(['shared', 'entities', 'features', 'widgets', 'pages', 'app']),
 	server: new Set(['shared', 'entities', 'server'])
 };
 const SOURCE_RE = /\.(ts|svelte|js)$/;
@@ -31,6 +37,7 @@ const TEST_RE = /\.(test|db|spec)\.(ts|js)$/;
 export function layerOf(rel) {
 	const parts = rel.split('/');
 	if (parts[0] !== 'src') return null;
+	if (parts[1] === 'lib' && isPageComponent(rel)) return 'pages';
 	if (parts[1] === 'lib')
 		return CLIENT_LAYERS.includes(parts[2]) || parts[2] === 'server' ? parts[2] : null;
 	if (parts[1] === 'routes') return 'routes';
@@ -105,6 +112,15 @@ export function classifyImport(importerRel, targetRel, typeOnly = false) {
 	const toLayer = layerOf(targetRel);
 	if (!fromLayer || !toLayer || fromLayer === toLayer) return null;
 	if (fromLayer === 'routes') return null;
+	// Dev-only showcase: it renders real components from every layer and is not a product widget.
+	if (importerRel.startsWith('src/lib/widgets/ui-board/')) return null;
+	if (fromLayer === 'pages') {
+		if (toLayer === 'server') {
+			return typeOnly ? null : 'pages must not runtime-import server (only type-only DTOs)';
+		}
+		if (ALLOWED.pages.has(toLayer)) return null;
+		return `pages must not import ${toLayer}`;
+	}
 	if (fromLayer === 'server') {
 		// Wave6: server code never pulls Svelte UI at runtime (type-only SQL/DTO names are okay).
 		if (targetRel.startsWith('src/lib/shared/ui/') && !typeOnly) {

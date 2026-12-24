@@ -20,7 +20,7 @@ export const boardSectionMinHeights: Record<string, number> = {
 	'level-shared-ui': 4718,
 	'level-entities': 3832,
 	'level-features': 3335,
-	'level-widgets': 4878,
+	'level-feature-compositions': 2400,
 	'level-chrome': 906,
 	'level-modals': 6505,
 	'level-inventory': 2680,

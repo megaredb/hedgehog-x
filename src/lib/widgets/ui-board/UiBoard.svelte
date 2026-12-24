@@ -1,13 +1,29 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { Moon, RotateCcw, ScanLine, Search, Sun, ZoomIn, ZoomOut } from '@lucide/svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import {
+		Moon,
+		Network,
+		PanelLeft,
+		RotateCcw,
+		ScanLine,
+		Search,
+		SearchX,
+		SquareDashed,
+		Sun,
+		ZoomIn,
+		ZoomOut
+	} from '@lucide/svelte';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { setTheme } from '$lib/features/theme';
 	import Foundations from './sections/Foundations.svelte';
 	import RefactorStatus from './sections/RefactorStatus.svelte';
 	import LazyBoardSection from './parts/LazyBoardSection.svelte';
+	import BoardPanel from './parts/BoardPanel.svelte';
+	import BoardLinks from './parts/BoardLinks.svelte';
 	import { deferredSections } from './parts/deferred-sections';
-	import { boardVisibility } from './parts/board-visibility.svelte';
+	import { boardVisibility, boardRegistry } from './parts/board-visibility.svelte';
+	import { boardCameraGroups, type BoardCameraGroup } from './parts/board-layers';
+	import { boardFileSearchQuery } from './parts/board-file-tree';
 	import {
 		activateAllBoardSections,
 		activateBoardSection,
@@ -21,7 +37,7 @@
 		{ id: 'level-shared-ui', label: 'shared/ui' },
 		{ id: 'level-entities', label: 'entities' },
 		{ id: 'level-features', label: 'features' },
-		{ id: 'level-widgets', label: 'widgets' },
+		{ id: 'level-feature-compositions', label: 'feature compositions' },
 		{ id: 'level-chrome', label: 'chrome' },
 		{ id: 'level-modals', label: 'modals' },
 		{ id: 'level-inventory', label: 'inventory' },
@@ -35,7 +51,22 @@
 		{ id: 'level-breakpoints', label: 'breakpoints' }
 	] as const;
 
+	const SCALE_MIN = 0.2;
+	const SCALE_MAX = 1.8;
+	const PANEL_GAP = 24;
+	const deferredIds = new Set(deferredSections.map((section) => section.id));
+
+	interface WorldRect {
+		left: number;
+		top: number;
+		right: number;
+		bottom: number;
+	}
+
 	let viewport = $state<HTMLDivElement | null>(null);
+	let plane = $state<HTMLDivElement | null>(null);
+	let toolbarEl = $state<HTMLDivElement | null>(null);
+	let searchInputEl = $state<HTMLInputElement | null>(null);
 	let panX = $state(0);
 	let panY = $state(0);
 	let zoom = $state(1);
@@ -44,12 +75,73 @@
 	let smooth = $state(false);
 	let debugOutlines = $state(false);
 	let showDots = $state(true);
-	let searchQuery = $state('');
+	let showLinks = $state(false);
+	let fsdBounds = $state(false);
+	let searchInput = $state('');
+	let searchTerm = $state('');
 	let searchMatches = $state(0);
-	let plane = $state<HTMLDivElement | null>(null);
+	let searchState = $state<'idle' | 'searching' | 'done'>('idle');
+	let searchEpoch = $state(0);
+	let filterVersion = $state(0);
 	let isDark = $state(true);
+	let panelOpen = $state(true);
+	let panelWidth = $state(300);
+	let panelTab = $state<'files' | 'visibility'>('files');
+	let toolbarHeight = $state(118);
+	let activePreset = $state<string | null>(null);
+	let presetBusy = $state<string | null>(null);
+	let notice = $state('');
+	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	let suppressClick = false;
+	let lastFitKey = '';
 	const drag = { pointerId: -1, startX: 0, startY: 0, originX: 0, originY: 0, moved: false };
+
+	// Camera writes are rAF-throttled: pointer/wheel bursts update `pending` and
+	// only the last value of a frame is committed to the DOM. Buttons/presets
+	// commit synchronously.
+	const pending = { x: 0, y: 0, z: 1 };
+	let cameraFrame = 0;
+
+	function commitCamera(x: number, y: number, z: number) {
+		if (cameraFrame) {
+			cancelAnimationFrame(cameraFrame);
+			cameraFrame = 0;
+		}
+		pending.x = x;
+		pending.y = y;
+		pending.z = z;
+		panX = x;
+		panY = y;
+		zoom = z;
+	}
+
+	function scheduleCamera() {
+		if (cameraFrame) return;
+		cameraFrame = requestAnimationFrame(() => {
+			cameraFrame = 0;
+			panX = pending.x;
+			panY = pending.y;
+			zoom = pending.z;
+		});
+	}
+
+	function flushPendingCamera() {
+		if (!cameraFrame) return;
+		cancelAnimationFrame(cameraFrame);
+		cameraFrame = 0;
+		panX = pending.x;
+		panY = pending.y;
+		zoom = pending.z;
+	}
+
+	const normalizedInput = $derived(normalizeSearch(searchInput));
+	const searchBusy = $derived(
+		normalizedInput.length > 0 && (searchState === 'searching' || normalizedInput !== searchTerm)
+	);
+	const showEmpty = $derived(
+		normalizedInput.length > 0 && !searchBusy && searchState === 'done' && searchMatches === 0
+	);
+	const panelOffset = $derived(panelOpen ? panelWidth + PANEL_GAP : 0);
 
 	function applyTheme(next: 'light' | 'dark') {
 		isDark = next === 'dark';
@@ -81,17 +173,20 @@
 		const rect = viewport.getBoundingClientRect();
 		const px = clientX - rect.left;
 		const py = clientY - rect.top;
-		const next = clamp(zoom * factor, 0.2, 2.6);
-		if (next === zoom) return;
-		panX = px - ((px - panX) * next) / zoom;
-		panY = py - ((py - panY) * next) / zoom;
-		zoom = next;
+		const current = pending.z;
+		const next = clamp(current * factor, SCALE_MIN, SCALE_MAX);
+		if (next === current) return;
+		pending.x = px - ((px - pending.x) * next) / current;
+		pending.y = py - ((py - pending.y) * next) / current;
+		pending.z = next;
+		scheduleCamera();
 	}
 
 	function zoomBy(factor: number) {
 		if (!viewport) return;
 		const rect = viewport.getBoundingClientRect();
 		smooth = false;
+		activePreset = null;
 		zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
 	}
 
@@ -104,49 +199,313 @@
 
 	function resetView() {
 		smooth = false;
-		zoom = 1;
-		panX = 0;
-		panY = 0;
+		activePreset = null;
+		commitCamera(0, 0, 1);
 	}
-	// Search is intentionally DOM-based: every section (including new ones) stays searchable without manual registries.
+
+	function showNotice(text: string) {
+		notice = text;
+		if (noticeTimer) clearTimeout(noticeTimer);
+		noticeTimer = setTimeout(() => {
+			notice = '';
+			noticeTimer = undefined;
+		}, 3600);
+	}
+
+	function clearSearchMarks(root: ParentNode) {
+		for (const el of root.querySelectorAll<HTMLElement>('.ub-search-off')) {
+			el.classList.remove('ub-search-off');
+		}
+		for (const el of root.querySelectorAll<HTMLElement>('.ub-search-match')) {
+			el.classList.remove('ub-search-match');
+		}
+	}
+
+	function clearSearch() {
+		searchInput = '';
+		searchTerm = '';
+		searchMatches = 0;
+		searchState = 'idle';
+		lastFitKey = '';
+		activePreset = activePreset === 'search' ? null : activePreset;
+		boardSectionState.searching = false;
+		if (plane) clearSearchMarks(plane);
+	}
+
+	function pickFile(path: string) {
+		const query = boardFileSearchQuery(path);
+		searchInput = query;
+		searchTerm = normalizeSearch(query);
+		searchMatches = -1;
+		searchState = 'searching';
+		searchEpoch += 1;
+		lastFitKey = '';
+		activePreset = 'search';
+		searchInputEl?.blur();
+		notice = '';
+	}
+
+	function unionRects(rects: WorldRect[]): WorldRect | null {
+		if (rects.length === 0) return null;
+		let left = Infinity;
+		let top = Infinity;
+		let right = -Infinity;
+		let bottom = -Infinity;
+		for (const rect of rects) {
+			left = Math.min(left, rect.left);
+			top = Math.min(top, rect.top);
+			right = Math.max(right, rect.right);
+			bottom = Math.max(bottom, rect.bottom);
+		}
+		return { left, top, right, bottom };
+	}
+
+	/** World-space rect (plane origin, pad x/y) independent of the current camera. */
+	function worldRectOf(element: Element): WorldRect | null {
+		const root = plane;
+		if (!root) return null;
+		const planeRect = root.getBoundingClientRect();
+		if (root.offsetWidth === 0 || planeRect.width === 0) return null;
+		const scale = planeRect.width / root.offsetWidth;
+		const rect = element.getBoundingClientRect();
+		return {
+			left: (rect.left - planeRect.left) / scale,
+			top: (rect.top - planeRect.top) / scale,
+			right: (rect.right - planeRect.left) / scale,
+			bottom: (rect.bottom - planeRect.top) / scale
+		};
+	}
+
+	function usableArea(): { left: number; top: number; width: number; height: number } {
+		const rect = viewport?.getBoundingClientRect() ?? {
+			left: 0,
+			top: 0,
+			width: window.innerWidth,
+			height: window.innerHeight
+		};
+		const left = 12 + (panelOpen ? panelWidth + PANEL_GAP : 0);
+		const top = toolbarHeight + 22;
+		return {
+			left,
+			top,
+			width: Math.max(240, rect.width - left - 12),
+			height: Math.max(160, rect.height - top - 46)
+		};
+	}
+
+	function fitWorldRect(
+		bounds: WorldRect,
+		options: { maxZoom?: number; padding?: number; minZoom?: number } = {}
+	) {
+		if (!viewport) return;
+		const area = usableArea();
+		const padding = options.padding ?? 36;
+		const width = Math.max(1, bounds.right - bounds.left);
+		const height = Math.max(1, bounds.bottom - bounds.top);
+		const raw = Math.min((area.width - padding * 2) / width, (area.height - padding * 2) / height);
+		if (!Number.isFinite(raw)) return;
+		const nextZoom = clamp(raw, options.minZoom ?? SCALE_MIN, options.maxZoom ?? 1);
+		const centerX = (bounds.left + bounds.right) / 2;
+		const centerY = (bounds.top + bounds.bottom) / 2;
+		smooth = false;
+		commitCamera(
+			area.left + area.width / 2 - centerX * nextZoom,
+			area.top + area.height / 2 - centerY * nextZoom,
+			nextZoom
+		);
+	}
+
+	function fitToSections(ids: string[], options: { maxZoom?: number; padding?: number } = {}) {
+		const rects: WorldRect[] = [];
+		for (const id of ids) {
+			const element = document.getElementById(id);
+			if (!element) continue;
+			const rect = worldRectOf(element);
+			if (rect) rects.push(rect);
+		}
+		const union = unionRects(rects);
+		if (!union) return false;
+		fitWorldRect(union, options);
+		return true;
+	}
+
+	function fitSearchResults(): boolean {
+		const root = plane;
+		if (!root) return false;
+		const elements = Array.from(root.querySelectorAll<HTMLElement>('.ub-search-match')).filter(
+			(element) => !element.closest('.ub-node-off, .ub-vis-off, .ub-search-off')
+		);
+		// The inventory specimen lists every source path, so it matches almost any
+		// file query. Prefer real specimens for the camera; fall back to inventory
+		// only when it is the sole result (leaf click for a file without a specimen).
+		const preferred = elements.filter((element) => !element.closest('#level-inventory'));
+		const chosen = preferred.length > 0 ? preferred : elements;
+		const rects: WorldRect[] = [];
+		for (const element of chosen) {
+			const rect = worldRectOf(element);
+			if (rect) rects.push(rect);
+		}
+		const union = unionRects(rects);
+		if (!union) return false;
+		smooth = false;
+		activePreset = 'search';
+		if (rects.length === 1) {
+			// A single result is centered and zoomed in even when the specimen is
+			// taller than the viewport.
+			fitWorldRect(union, { maxZoom: 1.15, minZoom: 0.65, padding: 48 });
+		} else {
+			fitWorldRect(union, { maxZoom: 0.95, padding: 48 });
+		}
+		return true;
+	}
+
+	function nextFrame(): Promise<void> {
+		return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+	}
+
+	async function waitForSections(ids: string[]) {
+		const target = ids.filter((id) => deferredIds.has(id));
+		for (const id of target) activateBoardSection(id);
+		if (target.length > 0) {
+			const deadline = performance.now() + 3500;
+			while (performance.now() < deadline) {
+				if (target.every((id) => boardSectionState.loaded[id])) break;
+				await new Promise((resolve) => setTimeout(resolve, 40));
+			}
+		}
+		await tick();
+		await nextFrame();
+	}
+
+	async function applyPreset(group: BoardCameraGroup) {
+		if (presetBusy) return;
+		presetBusy = group.id;
+		activePreset = group.id;
+		try {
+			if (group.enableLinks) showLinks = true;
+			if (group.sectionIds === 'all') {
+				if (plane) {
+					fitWorldRect(
+						{ left: 0, top: 0, right: plane.offsetWidth, bottom: plane.offsetHeight },
+						{ padding: 10, maxZoom: 0.9 }
+					);
+				}
+				return;
+			}
+			const ids = group.sectionIds.filter((id) => document.getElementById(id));
+			await waitForSections(ids);
+			fitToSections(ids, { padding: 36, maxZoom: 0.9 });
+		} finally {
+			presetBusy = null;
+		}
+	}
+
+	function applySearchPreset() {
+		if (!normalizedInput) {
+			searchInputEl?.focus();
+			showNotice('Введите запрос в поиске — пресет покажет найденные образцы.');
+			return;
+		}
+		if (searchBusy) {
+			showNotice('Поиск ещё идёт — дождитесь результата.');
+			return;
+		}
+		if (!fitSearchResults()) showNotice('По запросу ничего не найдено.');
+	}
+
+	// Debounce the typed query; node visibility toggles re-run the filter without
+	// resetting the camera.
 	$effect(() => {
-		const query = normalizeSearch(searchQuery);
-		// Track provenance visibility so the filter re-applies after cells mount/unmount.
+		const normalized = normalizedInput;
+		if (!normalized) {
+			searchTerm = '';
+			return;
+		}
+		if (normalized === searchTerm) return;
+		const timer = setTimeout(() => {
+			searchTerm = normalized;
+		}, 160);
+		return () => clearTimeout(timer);
+	});
+
+	// Search is intentionally DOM-based: every section (including new ones) stays
+	// searchable without a manual specimen registry. Filtering only toggles a
+	// visibility/opacity/pointer-events class — nodes stay mounted and the layout
+	// keeps its geometry.
+	$effect(() => {
+		const query = searchTerm;
+		const epoch = searchEpoch;
 		void boardVisibility.real;
 		void boardVisibility.forced;
 		void boardVisibility.mock;
+		void boardRegistry.version;
 		void boardSectionState.version;
 		void boardSectionState.loadedVersion;
 		const root = plane;
 		if (!root) return;
-		boardSectionState.searching = Boolean(query);
-		// Search covers the whole board: first load and mount every deferred section, then filter the DOM.
+		clearSearchMarks(root);
+		if (!query) {
+			boardSectionState.searching = false;
+			searchState = 'idle';
+			searchMatches = 0;
+			lastFitKey = '';
+			filterVersion = untrack(() => filterVersion) + 1;
+			return;
+		}
+		boardSectionState.searching = true;
 		const searchIncomplete = deferredSections.some(
 			(section) => !boardSectionState.loaded[section.id] || !boardSectionState.active[section.id]
 		);
-		if (query && searchIncomplete) {
+		if (searchIncomplete) {
+			searchState = 'searching';
 			searchMatches = -1;
 			activateAllBoardSections();
+			filterVersion = untrack(() => filterVersion) + 1;
 			return;
 		}
 		let matches = 0;
 		for (const section of root.querySelectorAll<HTMLElement>('section.ub-section')) {
-			const header = normalizeSearch(section.querySelector('.ub-section-head')?.textContent ?? '');
-			const headerMatch = Boolean(query) && header.includes(query);
+			if (section.getAttribute('data-ub-node-hidden') === 'true') {
+				section.classList.add('ub-search-off');
+				continue;
+			}
+			const header = normalizeSearch(
+				[
+					section.querySelector('.ub-section-index')?.textContent ?? '',
+					section.querySelector('.ub-section-title')?.textContent ?? '',
+					section.querySelector('.ub-section-subtitle')?.textContent ?? ''
+				].join(' ')
+			);
+			const headerMatch = header.includes(query);
 			const candidates = Array.from(
 				section.querySelectorAll<HTMLElement>('.ub-specimen, .ub-preview')
 			).filter((item) => !item.parentElement?.closest('.ub-specimen, .ub-preview'));
 			let visible = 0;
 			for (const item of candidates) {
+				if (item.closest('[data-ub-node-hidden="true"]')) {
+					item.classList.add('ub-search-off');
+					continue;
+				}
+				const label = item.querySelector('.ub-specimen-label')?.textContent ?? '';
 				const match =
-					!query || headerMatch || normalizeSearch(item.textContent ?? '').includes(query);
-				item.hidden = !match;
+					headerMatch || normalizeSearch(`${label} ${item.textContent ?? ''}`).includes(query);
+				item.classList.toggle('ub-search-off', !match);
+				item.classList.toggle('ub-search-match', match);
 				if (match) visible += 1;
 			}
 			matches += visible;
-			section.hidden = Boolean(query) && !headerMatch && visible === 0;
+			section.classList.toggle('ub-search-off', !headerMatch && visible === 0);
 		}
-		searchMatches = query ? matches : 0;
+		searchMatches = matches;
+		searchState = 'done';
+		filterVersion = untrack(() => filterVersion) + 1;
+		const key = `${epoch}:${query}`;
+		if (matches > 0 && lastFitKey !== key) {
+			lastFitKey = key;
+			requestAnimationFrame(() => {
+				fitSearchResults();
+			});
+		}
 	});
 
 	async function waitForSection(id: string): Promise<HTMLElement | null> {
@@ -179,9 +538,8 @@
 		// Instant jump: a 240ms transform animation swept the whole canvas across
 		// the viewport and its IntersectionObservers loaded every section in between.
 		smooth = false;
-		panX = 44 - worldX * nextZoom;
-		panY = 112 - worldY * nextZoom;
-		zoom = nextZoom;
+		activePreset = null;
+		commitCamera(44 - worldX * nextZoom, 112 - worldY * nextZoom, nextZoom);
 	}
 
 	function handlePointerDown(event: PointerEvent) {
@@ -194,8 +552,8 @@
 		drag.pointerId = event.pointerId;
 		drag.startX = event.clientX;
 		drag.startY = event.clientY;
-		drag.originX = panX;
-		drag.originY = panY;
+		drag.originX = pending.x;
+		drag.originY = pending.y;
 		drag.moved = false;
 		try {
 			viewport.setPointerCapture(event.pointerId);
@@ -209,15 +567,20 @@
 		if (!panning || event.pointerId !== drag.pointerId) return;
 		const dx = event.clientX - drag.startX;
 		const dy = event.clientY - drag.startY;
-		if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-		panX = drag.originX + dx;
-		panY = drag.originY + dy;
+		if (Math.abs(dx) + Math.abs(dy) > 3) {
+			drag.moved = true;
+			activePreset = null;
+		}
+		pending.x = drag.originX + dx;
+		pending.y = drag.originY + dy;
+		scheduleCamera();
 	}
 
 	function finishPan(event?: PointerEvent) {
 		if (!panning) return;
 		if (event && event.pointerId !== drag.pointerId) return;
 		panning = false;
+		flushPendingCamera();
 		if (viewport && event && viewport.hasPointerCapture(event.pointerId)) {
 			viewport.releasePointerCapture(event.pointerId);
 		}
@@ -230,14 +593,54 @@
 		event.stopPropagation();
 	}
 
+	function persistPanel() {
+		try {
+			localStorage.setItem('ub-panel-open', panelOpen ? '1' : '0');
+			localStorage.setItem('ub-panel-width', String(panelWidth));
+			localStorage.setItem('ub-panel-tab', panelTab);
+		} catch {
+			// Storage can be unavailable (private mode / quota) — the panel still works.
+		}
+	}
+
+	function togglePanel() {
+		panelOpen = !panelOpen;
+		persistPanel();
+	}
+
+	function resizePanel(next: number) {
+		panelWidth = next;
+		persistPanel();
+	}
+
 	onMount(() => {
 		document.documentElement.dataset.ubHydrated = '1';
 		isDark = document.documentElement.classList.contains('dark');
+		try {
+			const storedOpen = localStorage.getItem('ub-panel-open');
+			if (storedOpen === '0') panelOpen = false;
+			const storedWidth = Number(localStorage.getItem('ub-panel-width'));
+			if (Number.isFinite(storedWidth) && storedWidth >= 240 && storedWidth <= 680) {
+				panelWidth = storedWidth;
+			}
+			const storedTab = localStorage.getItem('ub-panel-tab');
+			if (storedTab === 'visibility' || storedTab === 'files') panelTab = storedTab;
+		} catch {
+			// Ignore unavailable storage.
+		}
 		// Some real page specimens (e.g. BroadcastsListPage) set a route title in <svelte:head>.
 		// The board document always keeps its own title.
 		document.title = 'UI/UX Board — HEDGEHOG.INC';
 		const element = viewport;
 		if (!element) return;
+		let toolbarObserver: ResizeObserver | undefined;
+		if (toolbarEl && typeof ResizeObserver !== 'undefined') {
+			toolbarObserver = new ResizeObserver(() => {
+				if (toolbarEl) toolbarHeight = toolbarEl.offsetHeight;
+			});
+			toolbarObserver.observe(toolbarEl);
+			toolbarHeight = toolbarEl.offsetHeight;
+		}
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault();
 			const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -246,10 +649,15 @@
 			const sensitivity = event.ctrlKey ? 0.008 : 0.003;
 			const factor = clamp(Math.exp(-delta * sensitivity), 0.5, 2.2);
 			smooth = false;
+			activePreset = null;
 			zoomAt(factor, event.clientX, event.clientY);
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.code === 'Space' && !isEditableTarget(event.target)) {
+			if (
+				event.code === 'Space' &&
+				!isEditableTarget(event.target) &&
+				!isInteractiveTarget(event.target)
+			) {
 				event.preventDefault();
 				spaceHeld = true;
 			}
@@ -271,6 +679,9 @@
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 			window.removeEventListener('blur', onBlur);
+			toolbarObserver?.disconnect();
+			if (cameraFrame) cancelAnimationFrame(cameraFrame);
+			if (noticeTimer) clearTimeout(noticeTimer);
 		};
 	});
 </script>
@@ -279,9 +690,28 @@
 	<title>UI/UX Board — HEDGEHOG.INC</title>
 </svelte:head>
 
-<div class="ub-root" class:ub-debug={debugOutlines} class:ub-no-dots={!showDots}>
-	<div class="ub-toolbar" role="toolbar" aria-label="Инструменты UI/UX-доски">
+<div
+	class="ub-root"
+	class:ub-debug={debugOutlines}
+	class:ub-no-dots={!showDots}
+	class:ub-fsd-bounds={fsdBounds}
+	data-theme={isDark ? 'dark' : 'light'}
+	style={`--ub-panel-offset: ${panelOffset}px; --ub-toolbar-h: ${toolbarHeight}px;`}
+>
+	<div class="ub-toolbar" bind:this={toolbarEl} role="toolbar" aria-label="Инструменты UI/UX-доски">
 		<span class="ub-brand">UI/UX BOARD</span>
+		<button
+			type="button"
+			class="ub-tool-btn ub-panel-toggle"
+			class:ub-tool-btn--on={panelOpen}
+			aria-pressed={panelOpen}
+			onclick={togglePanel}
+			title="Показать или скрыть левую панель навигации"
+			aria-label="Панель навигации"
+		>
+			<PanelLeft size={14} aria-hidden="true" />
+			<span>Панель</span>
+		</button>
 		<label class="ub-tool-btn" title="Переключить светлую и тёмную тему">
 			{#if isDark}<Moon size={14} aria-hidden="true" />{:else}<Sun
 					size={14}
@@ -326,23 +756,24 @@
 		<label class="ub-search">
 			<Search size={14} aria-hidden="true" />
 			<input
+				bind:this={searchInputEl}
 				type="search"
-				bind:value={searchQuery}
+				bind:value={searchInput}
 				placeholder="Поиск по доске…"
 				aria-label="Поиск по доске"
 				autocomplete="off"
 				onkeydown={(event) => {
-					if (event.key === 'Escape') searchQuery = '';
+					if (event.key === 'Escape') clearSearch();
 				}}
 			/>
-			{#if searchQuery}
+			{#if searchInput}
 				<span class="ub-search-count" aria-live="polite"
-					>{searchMatches < 0 ? '…' : searchMatches}</span
+					>{searchBusy || searchMatches < 0 ? '…' : searchMatches}</span
 				>
 				<button
 					type="button"
 					class="ub-search-clear"
-					onclick={() => (searchQuery = '')}
+					onclick={clearSearch}
 					aria-label="Очистить поиск">×</button
 				>
 			{/if}
@@ -386,7 +817,58 @@
 				<RotateCcw size={14} aria-hidden="true" /> Reset
 			</button>
 		</div>
+		<span class="ub-tool-sep" aria-hidden="true"></span>
+		<div class="ub-tool-group ub-camera-group" role="group" aria-label="Пресеты камеры">
+			<span class="ub-tool-caption">Камера</span>
+			{#each boardCameraGroups as group (group.id)}
+				<button
+					type="button"
+					class="ub-preset-btn"
+					class:ub-preset-btn--on={activePreset === group.id}
+					aria-pressed={activePreset === group.id}
+					title={group.title}
+					disabled={presetBusy !== null && presetBusy !== group.id}
+					onclick={() => void applyPreset(group)}>{group.label}</button
+				>
+			{/each}
+			<button
+				type="button"
+				class="ub-preset-btn"
+				class:ub-preset-btn--on={activePreset === 'search'}
+				aria-pressed={activePreset === 'search'}
+				title="Камера к результатам текущего поиска"
+				onclick={applySearchPreset}>Результаты поиска</button
+			>
+		</div>
+		<span class="ub-tool-sep" aria-hidden="true"></span>
+		<label
+			class="ub-tool-btn"
+			title="Показать связи «раздел → образцы» в левом поле (SVG, не поверх текста)"
+		>
+			<Network size={14} aria-hidden="true" />
+			<span>Связи</span>
+			<Switch bind:checked={showLinks} aria-label="Показывать связи" />
+		</label>
+		<label class="ub-tool-btn" title="Границы FSD-слоёв: inset box-shadow 1.5px цветом слоя">
+			<SquareDashed size={14} aria-hidden="true" />
+			<span>Границы FSD</span>
+			<Switch bind:checked={fsdBounds} aria-label="Показывать границы FSD" />
+		</label>
 	</div>
+
+	{#if showEmpty}
+		<div class="ub-search-empty" role="status">
+			<SearchX size={15} aria-hidden="true" />
+			<span>Ничего не найдено по запросу «{searchInput.trim()}».</span>
+			<button type="button" class="ub-empty-reset" onclick={clearSearch}>Сбросить фильтр</button>
+		</div>
+	{:else if searchBusy}
+		<div class="ub-search-empty ub-search-empty--busy" role="status">
+			<span>Ищем по всем разделам…</span>
+		</div>
+	{:else if notice}
+		<div class="ub-search-empty" role="status"><span>{notice}</span></div>
+	{/if}
 
 	<div
 		bind:this={viewport}
@@ -400,6 +882,11 @@
 		role="application"
 		aria-label="Бесконечная UI/UX-доска. Панорамирование перетаскиванием или пробел плюс перетаскивание, масштаб колесом мыши."
 	>
+		<div
+			class="ub-dot-layer"
+			aria-hidden="true"
+			style={`background-size: ${24 * zoom}px ${24 * zoom}px; background-position: ${panX}px ${panY}px;`}
+		></div>
 		<div
 			bind:this={plane}
 			class="ub-plane"
@@ -420,8 +907,21 @@
 		</div>
 	</div>
 
+	<BoardLinks enabled={showLinks} {plane} {panX} {panY} {zoom} {filterVersion} />
+
+	<BoardPanel
+		open={panelOpen}
+		width={panelWidth}
+		top={toolbarHeight + 20}
+		bind:tab={panelTab}
+		onresize={resizePanel}
+		oncollapse={togglePanel}
+		onpick={pickFile}
+	/>
+
 	<p class="ub-hint">
-		ЛКМ по фону или Space + drag — панорамирование · колесо мыши — масштаб к курсору
+		ЛКМ по фону или Space + drag — панорамирование · колесо мыши — масштаб к курсору · панель слева
+		— файлы FSD и видимость узлов
 	</p>
 	<div class="ub-hud" aria-hidden="true">
 		<span class="ub-hud-legend">

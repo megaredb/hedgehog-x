@@ -1,6 +1,4 @@
 // Public API of the volume page parts slice. Import from here rather than deep files.
-export { default as VolumePageNav } from './VolumePageNav.svelte';
-export { default as VolumeDiscussionPanel } from './VolumeDiscussionPanel.svelte';
 export { default as BookVolumesHeader } from './BookVolumesHeader.svelte';
 export { default as BookVolumesGrid } from './BookVolumesGrid.svelte';
 export { default as BookVolumeCard } from './BookVolumeCard.svelte';
@@ -24,7 +22,7 @@ export {
 	type VolumeVersionOption,
 	type VolumeAudioVersion,
 	type VolumeChapterVersion
-} from './volume-page';
+} from '../../model';
 export {
 	BOOK_VIEW_STORAGE_KEY,
 	BOOK_SORT_STORAGE_KEY,

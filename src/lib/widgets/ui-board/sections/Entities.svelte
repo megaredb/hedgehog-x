@@ -65,7 +65,7 @@
 			name: 'Глава',
 			domain: 'Chapter',
 			desc: 'play, номер, название, прогресс и время',
-			file: 'src/lib/features/volume/ui/VolumeChaptersTab.svelte',
+			file: 'src/lib/widgets/volume-chapters-tab/VolumeChaptersTab.svelte',
 			note: 'прогресс: заливка строки + Progress h-1.5'
 		},
 		{

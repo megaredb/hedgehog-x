@@ -69,6 +69,67 @@ describe('FSD layer boundaries (FSD-07)', () => {
 		);
 	});
 
+	it('lets only page-level compositions import widgets', () => {
+		assert.equal(
+			classifyImport(
+				'src/lib/features/volume/ui/BookVolumePage.svelte',
+				'src/lib/widgets/volume-header/index.ts'
+			),
+			null
+		);
+		assert.equal(
+			classifyImport(
+				'src/lib/features/admin/ui/content/R2FilePicker.svelte',
+				'src/lib/widgets/media-library-browser/index.ts'
+			),
+			null
+		);
+		assert.match(
+			classifyImport(
+				'src/lib/features/admin/ui/media/media-parts/MediaLibraryGrid.svelte',
+				'src/lib/widgets/media-library-browser/index.ts'
+			) ?? '',
+			/must not import widgets/
+		);
+		assert.match(
+			classifyImport(
+				'src/lib/features/services/x.ts',
+				'src/lib/features/volume/ui/BookVolumePage.svelte'
+			) ?? '',
+			/must not import pages/
+		);
+		assert.match(
+			classifyImport(
+				'src/lib/widgets/header/AppNavigation.svelte',
+				'src/lib/features/admin/ui/content/R2FilePicker.svelte'
+			) ?? '',
+			/must not import pages/
+		);
+		assert.match(
+			classifyImport(
+				'src/lib/features/volume/ui/BookVolumePage.svelte',
+				'src/lib/server/book-volume-page.ts',
+				false
+			) ?? '',
+			/pages must not runtime-import server/
+		);
+		assert.equal(
+			classifyImport(
+				'src/lib/features/volume/ui/BookVolumePage.svelte',
+				'src/lib/server/book-volume-page.ts',
+				true
+			),
+			null
+		);
+		assert.equal(
+			classifyImport(
+				'src/lib/widgets/ui-board/sections/Broadcast.svelte',
+				'src/lib/features/admin/ui/content/R2FilePicker.svelte'
+			),
+			null
+		);
+	});
+
 	it('fails on a synthetic violation and counts deep imports', () => {
 		const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hedgehog-fsd-'));
 		try {

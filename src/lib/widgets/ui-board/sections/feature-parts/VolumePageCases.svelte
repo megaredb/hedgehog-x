@@ -6,8 +6,6 @@
 		BookVolumesHeader,
 		BookVolumeHoverCard,
 		BooksCatalogSection,
-		VolumeDiscussionPanel,
-		VolumePageNav,
 		type BookVolumesSort,
 		type BookVolumesView,
 		type BooksCatalogItem,
@@ -15,6 +13,8 @@
 		type VolumeTab,
 		type VolumeVersionOption
 	} from '$lib/features/volume/ui/page-parts';
+	import { VolumeDiscussionPanel } from '$lib/widgets/volume-discussion-panel';
+	import { VolumePageNav } from '$lib/widgets/book-tabs';
 	import Specimen from '../../parts/Specimen.svelte';
 	import StateCell from '../../parts/StateCell.svelte';
 
@@ -124,7 +124,7 @@
 </script>
 
 <Specimen
-	file="src/lib/features/volume/ui/page-parts/VolumePageNav.svelte"
+	file="src/lib/widgets/book-tabs/VolumePageNav.svelte"
 	provenance="real"
 	note="w20 volume-pages: VolumePageNav → Tabs.List (4 триггера со счётчиками) + переключатель версий; demo-props (mock): 24 главы / 7 закладок, версии default+old; вкладки и версии живые"
 >
@@ -157,7 +157,7 @@
 </Specimen>
 
 <Specimen
-	file="src/lib/features/volume/ui/page-parts/VolumeDiscussionPanel.svelte"
+	file="src/lib/widgets/volume-discussion-panel/VolumeDiscussionPanel.svelte"
 	provenance="real"
 	note="w20 volume-pages: VolumeDiscussionPanel → заголовок со счётчиком + скролл-контейнер TelegramComments и stick-to-bottom; demo-props (mock): active и chapter=null — ветка без привязанной Telegram-главы, без сети"
 >

@@ -20,7 +20,7 @@
 		selectVersionTimings,
 		type IllustrationTiming,
 		type ServerChapterProgress
-	} from './tab-parts';
+	} from '$lib/features/volume/ui/tab-parts';
 
 	interface Props {
 		volumeId: string;

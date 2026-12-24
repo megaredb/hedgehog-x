@@ -6,7 +6,7 @@
 		MediaPageHeader,
 		MediaUnavailableCard
 	} from '$lib/features/admin/ui/media/media-parts';
-	import MediaLibraryBrowser from './MediaLibraryBrowser.svelte';
+	import { MediaLibraryBrowser } from '$lib/widgets/media-library-browser';
 	import R2OrphanCleanupCard from './R2OrphanCleanupCard.svelte';
 
 	type PageData = AdminMediaPageData & { isFullAdmin: boolean };

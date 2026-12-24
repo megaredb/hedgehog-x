@@ -19,18 +19,18 @@
 	import { parseShareParams } from '$lib/shared/lib/share.js';
 	import { playChapter } from '$lib/features/services';
 	import * as Tabs from '$lib/shared/ui/tabs';
-	import VolumeHeader from '$lib/features/volume/ui/VolumeHeader.svelte';
-	import VolumeChaptersTab from '$lib/features/volume/ui/VolumeChaptersTab.svelte';
-	import VolumeIllustrationsTab from '$lib/features/volume/ui/VolumeIllustrationsTab.svelte';
-	import VolumeBookmarksTab from '$lib/features/volume/ui/VolumeBookmarksTab.svelte';
-	import AdSlot from '$lib/features/ads/ui/AdSlot.svelte';
+	import { VolumeHeader } from '$lib/widgets/volume-header';
+	import { VolumeChaptersTab } from '$lib/widgets/volume-chapters-tab';
+	import { VolumeIllustrationsTab } from '$lib/widgets/volume-illustrations-tab';
+	import { VolumeBookmarksTab } from '$lib/widgets/volume-bookmarks-tab';
+	import { VolumeDiscussionPanel } from '$lib/widgets/volume-discussion-panel';
+	import { BookTabs } from '$lib/widgets/book-tabs';
+	import { AdSlot } from '$lib/widgets/ad-banner';
 	import VolumeCompletionModal from '$lib/features/volume/ui/VolumeCompletionModal.svelte';
 	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/shared/ui/seo';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { strings } from '$lib/shared/constants';
 	import {
-		VolumePageNav,
-		VolumeDiscussionPanel,
 		resolveVolumeTab,
 		buildVolumeVersionOptions,
 		resolveVolumeChapters,
@@ -249,14 +249,13 @@
 	/>
 
 	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->
-	<Tabs.Root bind:value={activeTab} class="w-full">
-		<VolumePageNav
-			chaptersCount={chapters.length}
-			bookmarksCount={volumeBookmarks.length}
-			{versionOptions}
-			bind:selectedVersionId
-		/>
-
+	<BookTabs
+		bind:value={activeTab}
+		chaptersCount={chapters.length}
+		bookmarksCount={volumeBookmarks.length}
+		{versionOptions}
+		bind:selectedVersionId
+	>
 		<!-- Tab 1: Chapters -->
 		<Tabs.Content value="chapters" class="outline-none">
 			<VolumeChaptersTab
@@ -302,7 +301,7 @@
 				chapter={latestChapterWithTelegram}
 			/>
 		</Tabs.Content>
-	</Tabs.Root>
+	</BookTabs>
 	<div class="mt-8">
 		<AdSlot placement="volume_below_chapters" />
 	</div>

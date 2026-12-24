@@ -2,7 +2,7 @@
 	import type { BroadcastPlaylistItem, BroadcastTimelineSegment } from '$lib/entities/broadcast';
 	import { getBroadcastProgramListenProgress } from '$lib/entities/broadcast';
 	import { strings } from '$lib/shared/constants';
-	import BroadcastProgramPanel from '$lib/features/broadcasts/ui/BroadcastProgramPanel.svelte';
+	import { BroadcastProgramPanel } from '$lib/widgets/broadcast-program-panel';
 	import BroadcastProgramSummary from '$lib/features/broadcasts/ui/program-parts/BroadcastProgramSummary.svelte';
 	import type { PickerBook } from '$lib/features/broadcasts/ui/chapter-picker-search';
 

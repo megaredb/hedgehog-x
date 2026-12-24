@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BaseModal } from '$lib/shared/ui/overlay';
-	import MediaLibraryBrowser from '$lib/features/admin/ui/media/MediaLibraryBrowser.svelte';
+	import { MediaLibraryBrowser } from '$lib/widgets/media-library-browser';
 	import type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 	import { adminStrings } from '$lib/shared/constants';
 	import { r2FilePickerTitle } from './media-parts';

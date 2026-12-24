@@ -39,11 +39,11 @@ export const deferredSections: BoardSectionSpec[] = [
 		load: () => import('../sections/Features.svelte')
 	},
 	{
-		id: 'level-widgets',
+		id: 'level-feature-compositions',
 		index: '04',
-		title: 'widgets — финальные композиции',
+		title: 'feature compositions — крупные сценарии',
 		subtitle:
-			'Крупные составные блоки из реальных виджетов и shared/ui: глобальный плеер, шапка тома, списки глав, статус подписки, графики и рейтинги. Сцены статичны (inert): аудио, сеть, Dexie и audioStore не затрагиваются.',
+			'Крупные feature-композиции из shared/ui и entities: статус подписки, график активности и рейтинг слушателей. Это не самостоятельные widgets: они остаются частью feature-сценариев. Сцены статичны (inert): аудио, сеть, Dexie и audioStore не затрагиваются.',
 		load: () => import('../sections/Widgets.svelte')
 	},
 	{

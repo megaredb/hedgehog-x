@@ -6,6 +6,16 @@ import svelte from 'eslint-plugin-svelte';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
+import { ADMIN_UI_FEATURE_EXCEPTIONS, PAGE_COMPONENTS } from './scripts/fsd-pages.mjs';
+
+const PAGES_FILES = [
+	'src/lib/pages/**/*.{ts,svelte}',
+	'src/lib/features/admin/ui/**/*.{ts,svelte}',
+	...PAGE_COMPONENTS
+];
+const PAGES_IGNORES = ADMIN_UI_FEATURE_EXCEPTIONS.map((exception) =>
+	/\.(?:ts|svelte)$/.test(exception) ? exception : exception + '/**'
+);
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -325,7 +335,8 @@ export default defineConfig(
 		}
 	},
 	{
-		// FSD-07: client layer direction (shared <- entities <- features <- widgets <- app <- routes).
+		// FSD-07: client layer direction
+		// (shared <- entities <- features <- widgets <- pages <- app <- routes).
 		// Relative imports are additionally checked by scripts/check-fsd-boundaries.mjs + its unit test.
 		files: ['src/lib/shared/**/*.{ts,svelte}'],
 		ignores: ['src/lib/shared/ui/dialog/dialog-content.svelte'],
@@ -389,6 +400,31 @@ export default defineConfig(
 							group: ['$lib/server/**'],
 							allowTypeImports: true,
 							message: 'FSD-06: features may only type-import server DTOs.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		// FSD-07: pages are the only layer allowed to compose widgets. Page shells still
+		// living next to their feature codes are pinned in scripts/fsd-pages.mjs; admin page
+		// UI is page-level by default except the feature modules listed there.
+		files: PAGES_FILES,
+		ignores: PAGES_IGNORES,
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['$lib/app/**'],
+							message: 'FSD-07: pages may only import shared/entities/features/widgets/pages.'
+						},
+						{
+							group: ['$lib/server/**'],
+							allowTypeImports: true,
+							message: 'FSD-06: pages may only type-import server DTOs.'
 						}
 					]
 				}

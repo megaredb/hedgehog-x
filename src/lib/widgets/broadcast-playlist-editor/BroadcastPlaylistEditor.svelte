@@ -10,15 +10,18 @@
 	} from '$lib/entities/broadcast';
 	import type { PickerBook } from '$lib/features/broadcasts/ui/chapter-picker-search';
 	import BroadcastChapterPickerDialog from '$lib/features/broadcasts/ui/BroadcastChapterPickerDialog.svelte';
-	import BroadcastPlaylistEditorRow from './list-parts/BroadcastPlaylistEditorRow.svelte';
-	import { buildChapterVersionIndex, buildVolumeInfoIndex } from './list-parts/picker-library';
+	import BroadcastPlaylistEditorRow from '$lib/features/broadcasts/ui/list-parts/BroadcastPlaylistEditorRow.svelte';
+	import {
+		buildChapterVersionIndex,
+		buildVolumeInfoIndex
+	} from '$lib/features/broadcasts/ui/list-parts/picker-library';
 	import {
 		changePlaylistItemVersion,
 		mergePlaylistSelection,
 		movePlaylistItem,
 		playlistRowLabel,
 		removePlaylistItem
-	} from './list-parts/playlist-editing';
+	} from '$lib/features/broadcasts/ui/list-parts/playlist-editing';
 
 	interface Props {
 		library: PickerBook[];
