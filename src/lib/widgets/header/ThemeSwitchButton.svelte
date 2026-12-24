@@ -1,21 +1,35 @@
 <script lang="ts">
 	import { themeState, toggleTheme } from '$lib/features/theme';
 	import { Moon, Sun } from '@lucide/svelte';
-	import { strings } from '$lib/shared/constants';
+	import { Button } from '$lib/shared/ui/button';
+	import { themeToggleMeta } from './parts';
+	import type { ThemeResolved } from './parts';
+
+	let {
+		resolved,
+		onToggle
+	}: {
+		/** Optional override for specimens; defaults to the shared app theme store. */
+		resolved?: ThemeResolved;
+		onToggle?: () => void;
+	} = $props();
+
+	const current = $derived(resolved ?? themeState.resolved);
+	const meta = $derived(themeToggleMeta(current));
 </script>
 
-<button
+<Button
 	type="button"
-	aria-label={themeState.resolved === 'dark'
-		? strings.nav.enableLightTheme
-		: strings.nav.enableDarkTheme}
-	title={themeState.resolved === 'dark' ? strings.nav.lightTheme : strings.nav.darkTheme}
-	onclick={toggleTheme}
-	class="inline-flex h-9 w-9 items-center justify-center rounded-md border border-input bg-background text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+	variant="outline"
+	size="icon"
+	aria-label={meta.ariaLabel}
+	title={meta.title}
+	onclick={onToggle ?? toggleTheme}
+	class="border-input bg-background shadow-none hover:bg-accent hover:text-accent-foreground"
 >
-	{#if themeState.resolved === 'dark'}
-		<Sun class="h-5 w-5" />
+	{#if current === 'dark'}
+		<Sun class="size-5" />
 	{:else}
-		<Moon class="h-5 w-5" />
+		<Moon class="size-5" />
 	{/if}
-</button>
+</Button>

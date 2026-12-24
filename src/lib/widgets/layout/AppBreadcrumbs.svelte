@@ -1,15 +1,15 @@
 <script lang="ts">
-	import * as Breadcrumb from '$lib/shared/ui/breadcrumb/index.js';
 	import { page } from '$app/state';
 	import { db } from '$lib/features/offline-db';
 	import { useDexie } from '$lib/features/offline-db';
-	import { strings } from '$lib/shared/constants';
+	import { BreadcrumbTrail, buildBreadcrumbs, pathnameSegments } from './parts';
 
-	let segments = $derived(page.url.pathname.split('/').filter(Boolean));
 	type BreadcrumbPageData = {
 		book?: { title?: string | null } | null;
 		volume?: { title?: string | null } | null;
 	};
+
+	let segments = $derived(pathnameSegments(page.url.pathname));
 	const pageData = $derived(page.data as BreadcrumbPageData);
 	const pageBookTitle = $derived(pageData.book?.title ?? '');
 	const pageVolumeTitle = $derived(pageData.volume?.title ?? '');
@@ -35,87 +35,16 @@
 		() => [volumeId]
 	);
 
-	const breadcrumbTranslations: Record<string, string> = strings.breadcrumbs;
-
 	let breadcrumbs = $derived(
-		segments.map((segment, i) => {
-			let title: string;
-			if (segment === bookId) {
-				title = bookQuery.data?.title || pageBookTitle || strings.breadcrumbs.book;
-			} else if (segment === volumeId) {
-				title = volumeQuery.data?.title || pageVolumeTitle || strings.breadcrumbs.volume;
-			} else if (segments[0] === 'bookmarks' && i === 1) {
-				// Public shared bookmark: never show the raw link id.
-				title = strings.breadcrumbs.sharedBookmark;
-			} else if (breadcrumbTranslations[segment]) {
-				title = breadcrumbTranslations[segment];
-			} else {
-				// Never expose a raw URL segment or database ID as a breadcrumb label.
-				title = strings.breadcrumbs.unknown;
-			}
-
-			return {
-				segment,
-				title,
-				href: '/' + segments.slice(0, i + 1).join('/'),
-				isLast: i === segments.length - 1
-			};
+		buildBreadcrumbs(page.url.pathname, {
+			bookTitle: bookQuery.data?.title,
+			volumeTitle: volumeQuery.data?.title,
+			pageBookTitle,
+			pageVolumeTitle
 		})
 	);
 </script>
 
-{#if segments.length > 0}
-	<div
-		class="top-0 z-10 w-full overflow-hidden border-b bg-background/80 px-4 py-3 backdrop-blur-md"
-	>
-		<!-- Horizontal scroll container (hide scrollbar) -->
-		<div class="no-scrollbar flex min-h-[32px] w-full items-center overflow-x-auto">
-			<Breadcrumb.Root class="min-w-0 flex-1">
-				<Breadcrumb.List class="min-w-0 flex-nowrap whitespace-nowrap">
-					<Breadcrumb.Item class="shrink-0">
-						<Breadcrumb.Link href="/">{strings.breadcrumbs.home}</Breadcrumb.Link>
-					</Breadcrumb.Item>
-
-					{#each breadcrumbs as bc, i (bc.segment)}
-						{#if breadcrumbs.length <= 3 || i === 0 || i >= breadcrumbs.length - 2}
-							<Breadcrumb.Separator class="shrink-0" />
-							<Breadcrumb.Item class={bc.isLast ? 'flex min-w-0 flex-1' : 'min-w-0 shrink-0'}>
-								{#if bc.isLast}
-									<Breadcrumb.Page class="block min-w-0 truncate" title={bc.title}>
-										{bc.title}
-									</Breadcrumb.Page>
-								{:else}
-									<Breadcrumb.Link
-										href={bc.href}
-										class="block max-w-[85px] truncate sm:max-w-[200px] md:max-w-none"
-										title={bc.title}
-									>
-										{bc.title}
-									</Breadcrumb.Link>
-								{/if}
-							</Breadcrumb.Item>
-						{:else if i === 1}
-							<Breadcrumb.Separator class="shrink-0" />
-							<Breadcrumb.Item class="shrink-0">
-								<Breadcrumb.Ellipsis />
-							</Breadcrumb.Item>
-						{/if}
-					{/each}
-				</Breadcrumb.List>
-			</Breadcrumb.Root>
-		</div>
-	</div>
+{#if breadcrumbs.length > 0}
+	<BreadcrumbTrail crumbs={breadcrumbs} />
 {/if}
-
-<style>
-	/* Hide scrollbar for Chrome, Safari and Opera */
-	.no-scrollbar::-webkit-scrollbar {
-		display: none;
-	}
-
-	/* Hide scrollbar for IE, Edge and Firefox */
-	.no-scrollbar {
-		-ms-overflow-style: none; /* IE and Edge */
-		scrollbar-width: none; /* Firefox */
-	}
-</style>

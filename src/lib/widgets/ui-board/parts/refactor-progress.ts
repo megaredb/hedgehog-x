@@ -81,7 +81,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'chrome',
 		title: 'chrome — AppNavigation / layout',
 		prefixes: ['src/lib/widgets/header/', 'src/lib/widgets/layout/'],
-		status: 'todo'
+		status: 'done',
+		note: 'AppNavigation 1182→367: 15 header-parts + nav-model/13 unit; AppBreadcrumbs 121→50 + BreadcrumbTrail/6 unit; ThemeSwitchButton на Button; Chrome board 10 specimens / 25 state cells.'
 	},
 	{
 		id: 'admin-site',
@@ -158,4 +159,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'chrome';
+export const refactorNext = 'admin-content';
