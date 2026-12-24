@@ -45,6 +45,7 @@
 	import AdminContentChapterCases from './feature-parts/AdminContentChapterCases.svelte';
 	import AdminContentMediaCases from './feature-parts/AdminContentMediaCases.svelte';
 	import AdminContentDialogsCases from './feature-parts/AdminContentDialogsCases.svelte';
+	import AdminSiteCases from './feature-parts/AdminSiteCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -749,6 +750,7 @@
 	<AdminContentChapterCases />
 	<AdminContentMediaCases />
 	<AdminContentDialogsCases />
+	<AdminSiteCases />
 </BoardSection>
 
 <style>

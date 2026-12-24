@@ -88,7 +88,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-site',
 		title: 'admin/site — сайт',
 		prefixes: ['src/lib/features/admin/ui/site/'],
-		status: 'todo'
+		status: 'done',
+		note: 'AdminSitePage 3114→284: 5 вкладок (about/support/community/ads/settings) + селекты в site-parts (36 файлов), site-page/18 unit, 6 board specimens.'
 	},
 	{
 		id: 'admin-content',
@@ -160,4 +161,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-site';
+export const refactorNext = 'admin-users';

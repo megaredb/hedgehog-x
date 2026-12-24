@@ -5,6 +5,8 @@
 	import { toggleSocialLink } from '$lib/shared/lib/utils';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { adminStrings } from '$lib/shared/constants';
+	import SiteOptionButton from './SiteOptionButton.svelte';
+	import { SOCIAL_ICON_LABELS } from './site-page';
 
 	let {
 		links = $bindable<SiteSocialLink[]>([]),
@@ -16,15 +18,6 @@
 			? ['github', 'vk', 'telegram', 'discord', 'website']
 			: ['vk', 'telegram', 'discord', 'website']
 	);
-
-	const labels: Record<SocialIconType, string> = {
-		vk: 'VK',
-		telegram: 'Telegram',
-		discord: 'Discord',
-		boosty: 'Boosty',
-		github: 'GitHub',
-		website: adminStrings.socialWebsiteLabel
-	};
 
 	function toggle(type: SocialIconType, target?: EventTarget | null) {
 		links = toggleSocialLink(links, type);
@@ -42,32 +35,23 @@
 			{@const link = links.find((item) => item.type === type)}
 			{@const selected = Boolean(link)}
 			{@const active = selected && link?.enabled !== false}
-			<button
-				type="button"
-				class="flex h-8 w-8 items-center justify-center rounded-lg border transition {active
-					? 'border-primary/40 bg-primary/10'
-					: selected
-						? 'border-warning-500/40 bg-warning-500/10'
-						: 'border-border/60 bg-background hover:bg-muted'}"
-				title={selected
-					? link?.url.trim()
-						? active
-							? adminStrings.socialDisablePrefix + labels[type]
-							: adminStrings.socialEnablePrefix + labels[type]
-						: adminStrings.socialRemovePrefix + labels[type]
-					: adminStrings.socialAddPrefix + labels[type]}
-				aria-label={selected
-					? link?.url.trim()
-						? active
-							? adminStrings.socialDisablePrefix + labels[type]
-							: adminStrings.socialEnablePrefix + labels[type]
-						: adminStrings.socialRemovePrefix + labels[type]
-					: adminStrings.socialAddPrefix + labels[type]}
-				aria-pressed={selected}
+			{@const label = SOCIAL_ICON_LABELS[type]}
+			{@const actionLabel = selected
+				? link?.url.trim()
+					? active
+						? adminStrings.socialDisablePrefix + label
+						: adminStrings.socialEnablePrefix + label
+					: adminStrings.socialRemovePrefix + label
+				: adminStrings.socialAddPrefix + label}
+			<SiteOptionButton
+				{selected}
+				tone={active ? 'primary' : 'warning'}
+				label={actionLabel}
+				pressed={selected}
 				onclick={(event) => toggle(type, event.currentTarget)}
 			>
 				<SocialIcon {type} size={16} class={active ? '' : 'opacity-45'} />
-			</button>
+			</SiteOptionButton>
 		{/each}
 	</div>
 
@@ -76,15 +60,15 @@
 			<SocialIcon type={link.type} size={16} class="h-8 w-8 rounded-lg bg-muted/40" />
 			<input
 				bind:value={link.url}
-				placeholder={adminStrings.socialLinkPlaceholderPrefix + labels[link.type]}
+				placeholder={adminStrings.socialLinkPlaceholderPrefix + SOCIAL_ICON_LABELS[link.type]}
 				maxlength="1024"
 				class="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
 			/>
 			<button
 				type="button"
 				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-				aria-label={adminStrings.socialDeletePrefix + labels[link.type]}
-				title={adminStrings.socialDeletePrefix + labels[link.type]}
+				aria-label={adminStrings.socialDeletePrefix + SOCIAL_ICON_LABELS[link.type]}
+				title={adminStrings.socialDeletePrefix + SOCIAL_ICON_LABELS[link.type]}
 				onclick={(event) => remove(index, event.currentTarget)}
 			>
 				<X class="h-3.5 w-3.5" />
