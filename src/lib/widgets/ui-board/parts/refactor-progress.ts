@@ -116,7 +116,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-broadcasts',
 		title: 'admin/broadcasts — управление эфирами',
 		prefixes: ['src/lib/features/admin/ui/broadcasts/'],
-		status: 'todo'
+		status: 'done',
+		note: '2 владельца: AdminBroadcastsPage 929→165, NewPage 187→21, AssetsPage 1103→432, TelegramStickerImportDialog 213→168; 52 файла в parts-папках + 55 unit; 2 board helpers; smoke всех 3 страниц.'
 	},
 	{
 		id: 'admin-rest',
@@ -163,4 +164,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-broadcasts';
+export const refactorNext = 'admin-rest';

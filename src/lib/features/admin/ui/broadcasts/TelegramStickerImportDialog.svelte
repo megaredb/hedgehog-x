@@ -5,10 +5,14 @@
 	import { Label } from '$lib/shared/ui/label';
 	import {
 		TELEGRAM_STICKER_MAX_COUNT,
-		TELEGRAM_STICKER_FORMAT_LABELS,
-		type TelegramStickerFormat,
 		type TelegramStickerPackPreview
 	} from '$lib/entities/broadcast';
+	import {
+		buildBroadcastAssetBody,
+		postBroadcastAssetAction,
+		resolveTelegramImportTitle,
+		TelegramStickerImportPreview
+	} from './broadcast-asset-parts';
 
 	interface Props {
 		open?: boolean;
@@ -42,27 +46,18 @@
 		error = '';
 	}
 
-	async function postAction(body: FormData): Promise<Record<string, unknown>> {
-		const res = await fetch('/api/admin/broadcast-assets', { method: 'POST', body });
-		const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-		if (!res.ok) {
-			throw new Error(
-				typeof payload?.message === 'string' ? payload.message : 'Не удалось выполнить запрос'
-			);
-		}
-		return payload ?? {};
-	}
-
 	async function checkPack() {
 		if (!url.trim()) return;
 		busy = true;
 		error = '';
 		try {
-			const body = new FormData();
-			body.set('action', 'previewTelegramStickerPack');
-			body.set('url', url.trim());
-			const payload = await postAction(body);
-			const next = payload.preview as TelegramStickerPackPreview | undefined;
+			const payload = await postBroadcastAssetAction(
+				buildBroadcastAssetBody({
+					action: 'previewTelegramStickerPack',
+					fields: { url: url.trim() }
+				})
+			);
+			const next = payload.preview;
 			if (!next) throw new Error('Некорректный ответ сервера');
 			preview = next;
 			if (!title.trim()) title = next.existingPackTitle ?? next.title;
@@ -79,14 +74,15 @@
 		busy = true;
 		error = '';
 		try {
-			const body = new FormData();
-			body.set('action', 'importTelegramStickerPack');
-			body.set('url', url.trim());
-			body.set('title', title.trim());
-			const payload = await postAction(body);
+			const payload = await postBroadcastAssetAction(
+				buildBroadcastAssetBody({
+					action: 'importTelegramStickerPack',
+					fields: { url: url.trim(), title: title.trim() }
+				})
+			);
 			const packId = typeof payload.packId === 'string' ? payload.packId : '';
 			if (!packId) throw new Error('Сервер не вернул идентификатор набора');
-			const resultTitle = preview.existingPackTitle ?? (title.trim() || preview.title);
+			const resultTitle = resolveTelegramImportTitle(preview, title);
 			open = false;
 			preview = null;
 			await onStarted?.(packId, resultTitle);
@@ -96,24 +92,6 @@
 			busy = false;
 		}
 	}
-
-	function formatBytes(bytes: number): string {
-		if (!bytes) return 'размер уточняется';
-		if (bytes < 1024) return `${bytes} Б`;
-		if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-		return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} МБ`;
-	}
-
-	const formatRows = $derived.by(() => {
-		if (!preview) return [];
-		return (Object.entries(preview.formats) as [TelegramStickerFormat, number][])
-			.filter(([, count]) => count > 0)
-			.map(([format, count]) => ({
-				format,
-				count,
-				label: TELEGRAM_STICKER_FORMAT_LABELS[format]
-			}));
-	});
 </script>
 
 <BaseModal
@@ -165,30 +143,7 @@
 		{/if}
 
 		{#if preview}
-			<div class="space-y-2 rounded-xl border bg-muted/30 p-3" aria-live="polite">
-				<div class="min-w-0">
-					<p class="truncate text-sm font-semibold">{preview.title}</p>
-					<p class="truncate text-[11px] text-muted-foreground">@{preview.name}</p>
-				</div>
-				<p class="text-xs text-muted-foreground">
-					{preview.count} шт. ·
-					{#each formatRows as row (row.format)}
-						{row.label} {row.count} ·
-					{/each}
-					{formatBytes(preview.approxBytes)}
-				</p>
-				{#if preview.existingPackId}
-					<p class="text-xs">
-						Набор уже есть: «{preview.existingPackTitle ?? preview.title}». Обновим его: новые
-						стикеры добавим, исчезнувшие скроем, старые сообщения и ваши настройки скрытия
-						сохранятся.
-					</p>
-				{:else}
-					<p class="text-xs">
-						Будет создан новый набор. После импорта он появится в пикере чата трансляций.
-					</p>
-				{/if}
-			</div>
+			<TelegramStickerImportPreview {preview} />
 		{/if}
 
 		<p class="text-[11px] text-muted-foreground">
