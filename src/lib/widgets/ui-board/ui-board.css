@@ -64,14 +64,25 @@ body:has(.ub-root) {
 	width: max-content;
 	min-width: 3400px;
 	padding: 132px 120px 260px;
-	display: flex;
-	flex-direction: column;
-	gap: 152px;
+	/* Stage 9: section-level auto-layout. Sections flow in columns instead of one
+	   arbitrarily tall vertical strip; the canvas remains pan/zoom only. */
+	display: grid;
+	grid-template-columns: repeat(4, max-content);
+	align-items: start;
+	gap: 96px 120px;
 	transform-origin: 0 0;
 	will-change: transform;
 }
 .ub-root [hidden] {
 	display: none !important;
+}
+/* Stage 10: the seed scene replaces the section grid inside the same world/camera. */
+.ub-plane.ub-plane--seed {
+	display: block;
+	width: 3400px;
+	height: 2600px;
+	min-width: 0;
+	padding: 0;
 }
 .ub-plane.ub-smooth {
 	transition: transform 180ms var(--ease-out, ease-out);
@@ -157,9 +168,12 @@ body:has(.ub-root) {
 	max-width: 72ch;
 }
 .ub-section-body {
-	display: flex;
-	flex-direction: column;
-	gap: 62px;
+	/* Stage 9: specimen-level masonry columns — the board grows in width as well
+	   as height instead of producing a 60k-px vertical sheet. */
+	display: grid;
+	grid-template-columns: repeat(5, max-content);
+	align-items: start;
+	gap: 44px 52px;
 }
 
 .ub-specimen {
@@ -167,6 +181,7 @@ body:has(.ub-root) {
 	flex-direction: column;
 	gap: 16px;
 	min-width: 0;
+	break-inside: avoid;
 }
 .ub-specimen-label {
 	display: flex;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import {
+		Layers,
 		Moon,
 		Network,
 		PanelLeft,
@@ -20,6 +21,14 @@
 	import LazyBoardSection from './parts/LazyBoardSection.svelte';
 	import BoardPanel from './parts/BoardPanel.svelte';
 	import BoardLinks from './parts/BoardLinks.svelte';
+	import SeedScene from './seed/SeedScene.svelte';
+	import SeedPanel from './seed/SeedPanel.svelte';
+	import {
+		SEED_LAST_STEP,
+		seedCameraGroups,
+		seedNodesAt,
+		type SeedCameraGroup
+	} from './seed/seed-model';
 	import { deferredSections } from './parts/deferred-sections';
 	import { boardVisibility, boardRegistry } from './parts/board-visibility.svelte';
 	import { boardCameraGroups, type BoardCameraGroup } from './parts/board-layers';
@@ -90,6 +99,8 @@
 	let toolbarHeight = $state(118);
 	let activePreset = $state<string | null>(null);
 	let presetBusy = $state<string | null>(null);
+	let seedMode = $state(false);
+	let seedStep = $state(SEED_LAST_STEP);
 	let notice = $state('');
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	let suppressClick = false;
@@ -400,6 +411,88 @@
 		}
 	}
 
+	function seedNodeElements(ids?: string[] | 'all'): HTMLElement[] {
+		if (!plane) return [];
+		const all = Array.from(plane.querySelectorAll<HTMLElement>('.ub-seed-node'));
+		if (!ids || ids === 'all') return all;
+		const wanted = new Set(ids);
+		return all.filter((element) => wanted.has(element.dataset.seedNode ?? ''));
+	}
+
+	function fitSeedNodes(
+		ids?: string[] | 'all',
+		options: { maxZoom?: number; padding?: number } = {}
+	) {
+		const rects: WorldRect[] = [];
+		for (const element of seedNodeElements(ids)) {
+			const rect = worldRectOf(element);
+			if (rect) rects.push(rect);
+		}
+		const union = unionRects(rects);
+		if (!union) return false;
+		fitWorldRect(union, { padding: options.padding ?? 40, maxZoom: options.maxZoom ?? 0.9 });
+		return true;
+	}
+
+	async function settleSeedScene() {
+		await tick();
+		await nextFrame();
+	}
+
+	async function setSeedStep(next: number) {
+		const clamped = clamp(Math.round(next), 0, SEED_LAST_STEP);
+		seedStep = clamped;
+		showLinks = clamped >= SEED_LAST_STEP;
+		activePreset = null;
+		smooth = false;
+		await settleSeedScene();
+		if (clamped === 0) {
+			resetView();
+			showNotice('Шаг 0 — пустой каркас: world пуст, связи выключены.');
+		} else {
+			fitSeedNodes('all');
+			showNotice(
+				`Шаг ${clamped} из ${SEED_LAST_STEP}: ${seedNodesAt(clamped).length} узлов на сцене.`
+			);
+		}
+	}
+
+	async function toggleSeedMode() {
+		seedMode = !seedMode;
+		activePreset = null;
+		smooth = false;
+		if (seedMode) {
+			clearSearch();
+			panelOpen = true;
+			seedStep = SEED_LAST_STEP;
+			showLinks = true;
+			await settleSeedScene();
+			if (!fitSeedNodes('all')) resetView();
+			showNotice('Режим «Наполнение»: шаг 8 из 8 — вся seed-сцена.');
+		} else {
+			showLinks = false;
+			clearSearch();
+			await settleSeedScene();
+			showNotice('Обычная доска: 17 разделов и 196 образцов.');
+		}
+	}
+
+	async function applySeedPreset(group: SeedCameraGroup) {
+		if (presetBusy) return;
+		presetBusy = group.id;
+		activePreset = group.id;
+		try {
+			if (group.enableLinks) showLinks = true;
+			await settleSeedScene();
+			if (!fitSeedNodes(group.nodeIds === 'all' ? 'all' : group.nodeIds)) {
+				if (group.nodeIds === 'all') resetView();
+				else showNotice('В этом пресете пока нет узлов — добавьте их шагами слева.');
+			}
+		} finally {
+			presetBusy = null;
+		}
+	}
+
 	function applySearchPreset() {
 		if (!normalizedInput) {
 			searchInputEl?.focus();
@@ -461,6 +554,24 @@
 			searchMatches = -1;
 			activateAllBoardSections();
 			filterVersion = untrack(() => filterVersion) + 1;
+			// Lazy section loads can finish outside this effect's dependency flush
+			// (notably when a cold chunk resolves after dozens of siblings). Poll
+			// loaded flags and force one explicit re-run instead of leaving the
+			// field stuck on «…» until the user edits the query again.
+			const retrySearch = () => {
+				if (searchTerm !== query || searchEpoch !== epoch) return;
+				if (
+					deferredSections.some(
+						(section) =>
+							!boardSectionState.loaded[section.id] || !boardSectionState.active[section.id]
+					)
+				) {
+					setTimeout(retrySearch, 80);
+					return;
+				}
+				searchEpoch += 1;
+			};
+			setTimeout(retrySearch, 80);
 			return;
 		}
 		let matches = 0;
@@ -712,6 +823,18 @@
 			<PanelLeft size={14} aria-hidden="true" />
 			<span>Панель</span>
 		</button>
+		<button
+			type="button"
+			class="ub-tool-btn ub-seed-toggle"
+			class:ub-tool-btn--on={seedMode}
+			aria-pressed={seedMode}
+			onclick={() => void toggleSeedMode()}
+			title="Режим «Наполнение»: собрать доску с нуля по шагам 0–8"
+			aria-label="Режим Наполнение"
+		>
+			<Layers size={14} aria-hidden="true" />
+			<span>Наполнение</span>
+		</button>
 		<label class="ub-tool-btn" title="Переключить светлую и тёмную тему">
 			{#if isDark}<Moon size={14} aria-hidden="true" />{:else}<Sun
 					size={14}
@@ -734,61 +857,69 @@
 			<span>Точки</span>
 			<Switch bind:checked={showDots} aria-label="Показывать точки на фоне" />
 		</label>
-		<span class="ub-tool-sep" aria-hidden="true"></span>
-		<div class="ub-tool-group" role="group" aria-label="Происхождение состояний">
-			<label class="ub-tool-btn" title="Реальное состояние компонента/пропса">
-				<Switch bind:checked={boardVisibility.real} aria-label="Показывать реальные состояния" />
-				<span>Есть</span>
-			</label>
-			<label class="ub-tool-btn" title="CSS-состояние есть, но на доске форсировано общим оверлеем">
-				<Switch
-					bind:checked={boardVisibility.forced}
-					aria-label="Показывать форсированные состояния"
+		{#if !seedMode}
+			<span class="ub-tool-sep" aria-hidden="true"></span>
+			<div class="ub-tool-group" role="group" aria-label="Происхождение состояний">
+				<label class="ub-tool-btn" title="Реальное состояние компонента/пропса">
+					<Switch bind:checked={boardVisibility.real} aria-label="Показывать реальные состояния" />
+					<span>Есть</span>
+				</label>
+				<label
+					class="ub-tool-btn"
+					title="CSS-состояние есть, но на доске форсировано общим оверлеем"
+				>
+					<Switch
+						bind:checked={boardVisibility.forced}
+						aria-label="Показывать форсированные состояния"
+					/>
+					<span>Форс</span>
+				</label>
+				<label class="ub-tool-btn" title="Состояние или композиция придуманы для доски">
+					<Switch
+						bind:checked={boardVisibility.mock}
+						aria-label="Показывать придуманные состояния"
+					/>
+					<span>Придумано</span>
+				</label>
+			</div>
+			<span class="ub-tool-sep" aria-hidden="true"></span>
+			<label class="ub-search">
+				<Search size={14} aria-hidden="true" />
+				<input
+					bind:this={searchInputEl}
+					type="search"
+					bind:value={searchInput}
+					placeholder="Поиск по доске…"
+					aria-label="Поиск по доске"
+					autocomplete="off"
+					onkeydown={(event) => {
+						if (event.key === 'Escape') clearSearch();
+					}}
 				/>
-				<span>Форс</span>
+				{#if searchInput}
+					<span class="ub-search-count" aria-live="polite"
+						>{searchBusy || searchMatches < 0 ? '…' : searchMatches}</span
+					>
+					<button
+						type="button"
+						class="ub-search-clear"
+						onclick={clearSearch}
+						aria-label="Очистить поиск">×</button
+					>
+				{/if}
 			</label>
-			<label class="ub-tool-btn" title="Состояние или композиция придуманы для доски">
-				<Switch bind:checked={boardVisibility.mock} aria-label="Показывать придуманные состояния" />
-				<span>Придумано</span>
-			</label>
-		</div>
-		<span class="ub-tool-sep" aria-hidden="true"></span>
-		<label class="ub-search">
-			<Search size={14} aria-hidden="true" />
-			<input
-				bind:this={searchInputEl}
-				type="search"
-				bind:value={searchInput}
-				placeholder="Поиск по доске…"
-				aria-label="Поиск по доске"
-				autocomplete="off"
-				onkeydown={(event) => {
-					if (event.key === 'Escape') clearSearch();
-				}}
-			/>
-			{#if searchInput}
-				<span class="ub-search-count" aria-live="polite"
-					>{searchBusy || searchMatches < 0 ? '…' : searchMatches}</span
-				>
-				<button
-					type="button"
-					class="ub-search-clear"
-					onclick={clearSearch}
-					aria-label="Очистить поиск">×</button
-				>
-			{/if}
-		</label>
-		<span class="ub-tool-sep" aria-hidden="true"></span>
-		<div class="ub-tool-group" role="group" aria-label="Уровни доски">
-			{#each levelLinks as level (level.id)}
-				<button
-					type="button"
-					class="ub-level-btn"
-					onclick={() => jumpTo(level.id)}
-					aria-label={`Перейти к уровню ${level.label}`}>{level.label}</button
-				>
-			{/each}
-		</div>
+			<span class="ub-tool-sep" aria-hidden="true"></span>
+			<div class="ub-tool-group" role="group" aria-label="Уровни доски">
+				{#each levelLinks as level (level.id)}
+					<button
+						type="button"
+						class="ub-level-btn"
+						onclick={() => jumpTo(level.id)}
+						aria-label={`Перейти к уровню ${level.label}`}>{level.label}</button
+					>
+				{/each}
+			</div>
+		{/if}
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<div class="ub-tool-group" role="group" aria-label="Масштаб">
 			<button
@@ -820,25 +951,40 @@
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<div class="ub-tool-group ub-camera-group" role="group" aria-label="Пресеты камеры">
 			<span class="ub-tool-caption">Камера</span>
-			{#each boardCameraGroups as group (group.id)}
+			{#if seedMode}
+				{#each seedCameraGroups as group (group.id)}
+					<button
+						type="button"
+						class="ub-preset-btn"
+						class:ub-preset-btn--on={activePreset === group.id}
+						aria-pressed={activePreset === group.id}
+						title={group.title}
+						data-seed-preset={group.id}
+						disabled={presetBusy !== null && presetBusy !== group.id}
+						onclick={() => void applySeedPreset(group)}>{group.label}</button
+					>
+				{/each}
+			{:else}
+				{#each boardCameraGroups as group (group.id)}
+					<button
+						type="button"
+						class="ub-preset-btn"
+						class:ub-preset-btn--on={activePreset === group.id}
+						aria-pressed={activePreset === group.id}
+						title={group.title}
+						disabled={presetBusy !== null && presetBusy !== group.id}
+						onclick={() => void applyPreset(group)}>{group.label}</button
+					>
+				{/each}
 				<button
 					type="button"
 					class="ub-preset-btn"
-					class:ub-preset-btn--on={activePreset === group.id}
-					aria-pressed={activePreset === group.id}
-					title={group.title}
-					disabled={presetBusy !== null && presetBusy !== group.id}
-					onclick={() => void applyPreset(group)}>{group.label}</button
+					class:ub-preset-btn--on={activePreset === 'search'}
+					aria-pressed={activePreset === 'search'}
+					title="Камера к результатам текущего поиска"
+					onclick={applySearchPreset}>Результаты поиска</button
 				>
-			{/each}
-			<button
-				type="button"
-				class="ub-preset-btn"
-				class:ub-preset-btn--on={activePreset === 'search'}
-				aria-pressed={activePreset === 'search'}
-				title="Камера к результатам текущего поиска"
-				onclick={applySearchPreset}>Результаты поиска</button
-			>
+			{/if}
 		</div>
 		<span class="ub-tool-sep" aria-hidden="true"></span>
 		<label
@@ -856,13 +1002,13 @@
 		</label>
 	</div>
 
-	{#if showEmpty}
+	{#if !seedMode && showEmpty}
 		<div class="ub-search-empty" role="status">
 			<SearchX size={15} aria-hidden="true" />
 			<span>Ничего не найдено по запросу «{searchInput.trim()}».</span>
 			<button type="button" class="ub-empty-reset" onclick={clearSearch}>Сбросить фильтр</button>
 		</div>
-	{:else if searchBusy}
+	{:else if !seedMode && searchBusy}
 		<div class="ub-search-empty ub-search-empty--busy" role="status">
 			<span>Ищем по всем разделам…</span>
 		</div>
@@ -891,39 +1037,65 @@
 			bind:this={plane}
 			class="ub-plane"
 			class:ub-smooth={smooth}
+			class:ub-plane--seed={seedMode}
 			style={`transform: translate(${panX}px, ${panY}px) scale(${zoom});`}
 		>
-			<RefactorStatus />
-			<Foundations />
-			{#each deferredSections as section (section.id)}
-				<LazyBoardSection
-					id={section.id}
-					index={section.index}
-					title={section.title}
-					subtitle={section.subtitle}
-					load={section.load}
-				/>
-			{/each}
+			{#if seedMode}
+				<SeedScene step={seedStep} {plane} linksEnabled={showLinks} />
+			{:else}
+				<RefactorStatus />
+				<Foundations />
+				{#each deferredSections as section (section.id)}
+					<LazyBoardSection
+						id={section.id}
+						index={section.index}
+						title={section.title}
+						subtitle={section.subtitle}
+						load={section.load}
+					/>
+				{/each}
+			{/if}
 		</div>
 	</div>
 
-	<BoardLinks enabled={showLinks} {plane} {panX} {panY} {zoom} {filterVersion} />
+	<BoardLinks enabled={showLinks && !seedMode} {plane} {panX} {panY} {zoom} {filterVersion} />
 
-	<BoardPanel
-		open={panelOpen}
-		width={panelWidth}
-		top={toolbarHeight + 20}
-		bind:tab={panelTab}
-		onresize={resizePanel}
-		oncollapse={togglePanel}
-		onpick={pickFile}
-	/>
+	{#if seedMode}
+		<SeedPanel
+			open={panelOpen}
+			width={panelWidth}
+			top={toolbarHeight + 20}
+			step={seedStep}
+			stepTotal={SEED_LAST_STEP}
+			onsubmit={(next) => void setSeedStep(next)}
+			onclose={togglePanel}
+		/>
+	{:else}
+		<BoardPanel
+			open={panelOpen}
+			width={panelWidth}
+			top={toolbarHeight + 20}
+			bind:tab={panelTab}
+			onresize={resizePanel}
+			oncollapse={togglePanel}
+			onpick={pickFile}
+		/>
+	{/if}
 
 	<p class="ub-hint">
-		ЛКМ по фону или Space + drag — панорамирование · колесо мыши — масштаб к курсору · панель слева
-		— файлы FSD и видимость узлов
+		{#if seedMode}
+			«Наполнение»: шаги 0–8 слева · ЛКМ по фону или Space + drag — панорамирование · колесо мыши —
+			масштаб · «Разложить» на узле — decompose-роут
+		{:else}
+			ЛКМ по фону или Space + drag — панорамирование · колесо мыши — масштаб к курсору · панель
+			слева — файлы FSD и видимость узлов
+		{/if}
 	</p>
 	<div class="ub-hud" aria-hidden="true">
+		{#if seedMode}
+			<span class="ub-hud-seed" data-seed-hud>seed · шаг {seedStep}/{SEED_LAST_STEP}</span>
+			<span class="ub-hud-sep"></span>
+		{/if}
 		<span class="ub-hud-legend">
 			<span class="ub-provenance real">real</span>
 			<span>реальное</span>
