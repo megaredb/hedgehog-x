@@ -32,8 +32,10 @@
 	let frame = $state<HTMLIFrameElement | null>(null);
 	let stage = $state<HTMLDivElement | null>(null);
 	let shouldLoad = $state(false);
+	let loaded = $state(false);
 	let sectionId = $state<string | null>(null);
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	let readyTimer: ReturnType<typeof setTimeout> | undefined;
 	// The gallery is a visual snapshot with pointer-events:none. Blocking child
 	// scripts (same-origin DOM remains readable) renders the full SSR layout
 	// immediately instead of hydrating dozens of SvelteKit pages at once.
@@ -43,6 +45,38 @@
 	function cancelRetry() {
 		if (retryTimer !== undefined) clearTimeout(retryTimer);
 		retryTimer = undefined;
+	}
+
+	function stopReadyWatch() {
+		if (readyTimer !== undefined) clearTimeout(readyTimer);
+		readyTimer = undefined;
+	}
+
+	// `load` waits for every image/font and 50+ SSR iframes can stay in the
+	// interactive state for many seconds. The document already has real content
+	// then, so clear the loading veil on DOM readiness rather than on window load.
+	function startReadyWatch() {
+		stopReadyWatch();
+		let attempts = 0;
+		const step = () => {
+			if (loaded) return;
+			try {
+				const doc = frame?.contentDocument;
+				if (
+					doc &&
+					(doc.readyState === 'interactive' || doc.readyState === 'complete') &&
+					(doc.body?.textContent ?? '').trim().length > 0
+				) {
+					loaded = true;
+					return;
+				}
+			} catch {
+				return;
+			}
+			attempts += 1;
+			if (attempts < 150) readyTimer = setTimeout(step, 100);
+		};
+		readyTimer = setTimeout(step, 50);
 	}
 
 	// The board is dev-only and the iframe is same-origin, so the real mobile
@@ -88,6 +122,7 @@
 	}
 
 	function handleLoad() {
+		loaded = true;
 		if (pressText) activatePressedButton(pressText);
 		else if (openMenu) openHeaderMenu();
 	}
@@ -102,7 +137,12 @@
 
 	$effect(() => {
 		shouldLoad = Boolean(sectionId && boardSectionState.active[sectionId]);
-		if (!shouldLoad) cancelRetry();
+		if (shouldLoad) startReadyWatch();
+		else {
+			loaded = false;
+			cancelRetry();
+			stopReadyWatch();
+		}
 	});
 
 	// A lazy iframe can finish loading before hydration binds `onload`. Run the
@@ -156,7 +196,10 @@
 		retryTimer = setTimeout(step, 250);
 	}
 
-	onDestroy(cancelRetry);
+	onDestroy(() => {
+		cancelRetry();
+		stopReadyWatch();
+	});
 </script>
 
 <figure class="ub-preview ub-preview--{variant}">
@@ -194,6 +237,12 @@
 				<button type="button" class="ub-preview-load" onclick={() => (shouldLoad = true)}
 					>Загрузить сейчас</button
 				>
+			</div>
+		{/if}
+		{#if shouldLoad && !loaded}
+			<div class="ub-preview-loading" role="status" aria-label={`Загрузка: ${label}`}>
+				<span class="ub-preview-placeholder-title">{label}</span>
+				<span class="ub-preview-placeholder-hint">загрузка…</span>
 			</div>
 		{/if}
 	</div>
@@ -257,10 +306,24 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.ub-preview-stage {
+		position: relative;
 		box-sizing: content-box;
 		flex: none;
 		overflow: hidden;
 		background: var(--background);
+	}
+	.ub-preview-loading {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 20px;
+		text-align: center;
+		background: color-mix(in oklab, var(--muted) 45%, var(--background));
 	}
 	.ub-preview--desktop .ub-preview-stage {
 		outline: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);

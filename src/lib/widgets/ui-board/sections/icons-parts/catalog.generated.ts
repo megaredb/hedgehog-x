@@ -250,7 +250,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Globe', Icon: Globe, files: 4, aliases: [] },
 	{ name: 'GripVertical', Icon: GripVertical, files: 4, aliases: [] },
 	{ name: 'HardDrive', Icon: HardDrive, files: 5, aliases: [] },
-	{ name: 'HardDriveDownload', Icon: HardDriveDownload, files: 3, aliases: [] },
+	{ name: 'HardDriveDownload', Icon: HardDriveDownload, files: 4, aliases: [] },
 	{ name: 'Headphones', Icon: Headphones, files: 9, aliases: [] },
 	{ name: 'Heart', Icon: Heart, files: 17, aliases: [] },
 	{ name: 'History', Icon: History, files: 4, aliases: ['HistoryIcon'] },
@@ -368,8 +368,8 @@ export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1079,
-	importFiles: 163,
+	scannedFiles: 1093,
+	importFiles: 166,
 	lucide: 157,
 	brand: 13
 } as const;

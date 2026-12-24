@@ -1,10 +1,10 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { Clock, MessageCircle, Radio, Trash2, XCircle } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
 	import { Item } from '$lib/shared/ui/item';
 	import { Progress } from '$lib/shared/ui/progress';
 	import { Button } from '$lib/shared/ui/button';
+	import { StatusBadge } from '$lib/shared/ui/status-badge';
 	import { strings } from '$lib/shared/constants';
 	import { formatBytes } from '$lib/shared/lib/utils';
 	import type { DownloadStats } from '$lib/features/downloads/model/downloadManager.svelte';
@@ -37,9 +37,6 @@
 	}: Props = $props();
 
 	const chapterId = $derived(download.baseChapterId ?? chapter.id);
-	const href = $derived(
-		`/books/${bookId}/${volumeId}?chapter=${encodeURIComponent(chapterId)}&version=${encodeURIComponent(download.versionId ?? 'default')}`
-	);
 	const replayKey = $derived(download.baseChapterId ?? download.chapterId);
 	const isReplay = $derived(replayChapterIds.has(replayKey));
 	const replayHasChat = $derived(
@@ -47,28 +44,40 @@
 			broadcastChatChapterIds.has(download.baseChapterId ?? '') ||
 			replayChatChapterIds.has(replayKey)
 	);
+	const removeLabel = $derived(
+		variant === 'active'
+			? strings.downloads.cancelChapterTitle
+			: strings.downloads.deleteChapterTitle
+	);
 </script>
 
 <Item
 	class="flex items-center justify-between rounded-lg border bg-background p-3 transition-colors hover:bg-muted/10"
 >
 	<div class="min-w-0 flex-1 pr-4">
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- query string is appended to a resolved route -->
 		<a
-			{href}
+			href={resolve('/books/[bookId]/[volumeId]', { bookId: bookId ?? '', volumeId }) +
+				`?chapter=${encodeURIComponent(chapterId)}&version=${encodeURIComponent(download.versionId ?? 'default')}`}
 			class="inline-block w-fit max-w-full truncate text-sm font-medium hover:text-primary hover:underline"
 			>{download.title || chapter.title}</a
 		>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{#if isReplay}
-			<span
-				class="ml-2 inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-500"
+			<StatusBadge
+				variant="replay"
+				dot={false}
+				class="ml-2 align-middle text-[10px]"
 				title={replayHasChat
 					? strings.downloads.replayWithChatTitle
 					: strings.downloads.replayOfflineTitle}
 			>
-				<Radio class="h-3 w-3" />
+				{#snippet icon()}
+					<Radio class="h-3 w-3" aria-hidden="true" />
+				{/snippet}
 				replay
-				{#if replayHasChat}<MessageCircle class="h-3 w-3" />{/if}
-			</span>
+				{#if replayHasChat}<MessageCircle class="h-3 w-3" aria-hidden="true" />{/if}
+			</StatusBadge>
 		{/if}
 		{#if variant === 'active'}
 			{#if download.status === 'downloading'}
@@ -92,25 +101,18 @@
 			</p>
 		{/if}
 	</div>
-	{#if variant === 'active'}
-		<Button
-			variant="ghost"
-			size="icon"
-			class="shrink-0 text-muted-foreground hover:text-destructive"
-			title={strings.downloads.cancelChapterTitle}
-			onclick={onRemove}
-		>
-			<XCircle class="h-4.5 w-4.5" />
-		</Button>
-	{:else}
-		<Button
-			variant="ghost"
-			size="icon"
-			class="shrink-0 text-muted-foreground hover:text-destructive"
-			title={strings.downloads.deleteChapterTitle}
-			onclick={onRemove}
-		>
-			<Trash2 class="h-4.5 w-4.5" />
-		</Button>
-	{/if}
+	<Button
+		variant="ghost"
+		size="icon"
+		class="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+		title={removeLabel}
+		aria-label={removeLabel}
+		onclick={onRemove}
+	>
+		{#if variant === 'active'}
+			<XCircle class="h-4.5 w-4.5" aria-hidden="true" />
+		{:else}
+			<Trash2 class="h-4.5 w-4.5" aria-hidden="true" />
+		{/if}
+	</Button>
 </Item>

@@ -1,6 +1,4 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	/* eslint-disable svelte/no-navigation-without-resolve */
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import * as Accordion from '$lib/shared/ui/accordion';
@@ -42,7 +40,12 @@
 		<div class="flex min-w-0 flex-1 items-center gap-4">
 			{#if volume?.coverUrl}
 				<a
-					href={`/books/${volume.bookId}/${volume.id}`}
+					href={volume
+						? resolve('/books/[bookId]/[volumeId]', {
+								bookId: volume.bookId,
+								volumeId: volume.id
+							})
+						: undefined}
 					aria-label={strings.downloads.goToVolumeAria}
 				>
 					<BlurhashImage
@@ -55,20 +58,27 @@
 			{/if}
 			<div class="min-w-0 flex-1 text-left">
 				<a
-					href={volume ? resolve(`/books/${volume.bookId}/${volume.id}`) : '#'}
+					href={volume
+						? resolve('/books/[bookId]/[volumeId]', {
+								bookId: volume.bookId,
+								volumeId: volume.id
+							})
+						: undefined}
 					class="block w-fit max-w-full truncate text-base font-semibold text-foreground hover:underline"
 					onclick={(e) => e.stopPropagation()}
 				>
 					{volume?.title || strings.downloads.volumeFallback(volumeId)}
 				</a>
 				{#if book}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved route with #volumes hash -->
 					<a
-						href={`/books/${book.id}#volumes`}
+						href={book ? resolve('/books/[bookId]', { bookId: book.id }) + '#volumes' : undefined}
 						onclick={(e) => e.stopPropagation()}
 						class="mt-0.5 block w-fit max-w-full truncate text-[11px] text-muted-foreground hover:text-foreground hover:underline"
 					>
 						{book.title}
 					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
 				<p
 					class="mt-0.5 text-xs {variant === 'active'

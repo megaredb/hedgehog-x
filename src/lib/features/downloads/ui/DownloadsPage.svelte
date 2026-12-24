@@ -1,31 +1,27 @@
-<!-- eslint-disable svelte/no-navigation-without-resolve -->
 <script lang="ts">
-	import { pageTitle } from '$lib/shared/constants';
-	/* eslint-disable svelte/no-navigation-without-resolve */
+	import { pageTitle, strings } from '$lib/shared/constants';
 	import { useDownloads } from '../model/downloadManager.svelte';
-	import { db } from '$lib/features/offline-db';
-	import { useDexie } from '$lib/features/offline-db';
-	import { Button } from '$lib/shared/ui/button';
-	import { Trash2, XCircle, HardDriveDownload, Radio, BookOpen } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
-	import * as Accordion from '$lib/shared/ui/accordion';
-	import DownloadVolumeGroup from './DownloadVolumeGroup.svelte';
-	import DownloadChapterRow from './DownloadChapterRow.svelte';
-	import { Empty } from '$lib/shared/ui/empty';
-	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { db, useDexie, type OfflineDownload } from '$lib/features/offline-db';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
 	import {
 		cacheBroadcastReplayPageForOffline,
 		fetchBroadcastReplaySnapshot
 	} from '../model/broadcastReplayService';
 	import type { BroadcastReplayOfflineUi } from '../model/replayOfflineUi';
-	import { SvelteMap } from 'svelte/reactivity';
-	import { formatBytes, formatVolumeLabel } from '$lib/shared/lib/utils';
-	import { nonNetworkErrorMessage } from '$lib/shared/lib/errors';
-	import { strings } from '$lib/shared/constants';
-	import type { OfflineDownload } from '$lib/features/offline-db';
 	import type { DownloadsPageData } from '$lib/server/downloads-page';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
+	import { nonNetworkErrorMessage } from '$lib/shared/lib/errors';
+	import DownloadsHero from './parts/DownloadsHero.svelte';
+	import ActiveDownloadsSection from './parts/ActiveDownloadsSection.svelte';
+	import ReplayOfflineSection from './parts/ReplayOfflineSection.svelte';
+	import SavedDownloadsSection from './parts/SavedDownloadsSection.svelte';
+	import {
+		groupDownloadChapters,
+		type DownloadChapterItem,
+		type DownloadGroup,
+		type DownloadReplayMarkers
+	} from './downloadGroups';
 
 	let { data }: { data: DownloadsPageData } = $props();
 	const manager = useDownloads();
@@ -160,49 +156,28 @@
 		return alternativeVolumeIds.has(volumeId);
 	}
 
-	const activeGroups = $derived.by(() => {
-		const groups = new SvelteMap<
-			string,
-			{ volumeId: string; versionId: string; items: typeof manager.queuedChapters }
-		>();
-
-		// Add active downloads first
-		const add = (ch: (typeof manager.queuedChapters)[number]) => {
-			const volumeId = ch.download.volumeId || ch.chapter.volumeId;
-			const versionId = ch.download.versionId ?? 'default';
-			const key = volumeId + ':' + versionId;
-			if (!groups.has(key)) groups.set(key, { volumeId, versionId, items: [] });
-			groups.get(key)!.items.push(ch);
-		};
-
-		for (const ch of manager.downloadingChapters) add(ch);
-		for (const ch of manager.queuedChapters) add(ch);
-
-		return Array.from(groups.values()).map((group) => {
-			const volume = volumesMap.get(group.volumeId);
-			return { ...group, volume, book: volume ? booksMap.get(volume.bookId) : undefined };
-		});
+	const replayMarkers = $derived<DownloadReplayMarkers>({
+		replayChapterIds,
+		replayChatChapterIds,
+		broadcastChatChapterIds
 	});
 
-	const downloadedGroups = $derived.by(() => {
-		const groups = new SvelteMap<
-			string,
-			{ volumeId: string; versionId: string; items: typeof manager.downloadedChapters }
-		>();
+	type DownloadQueueEntry = (typeof manager.downloadedChapters)[number];
 
-		for (const ch of manager.downloadedChapters) {
-			const volumeId = ch.download.volumeId || ch.chapter.volumeId;
-			const versionId = ch.download.versionId ?? 'default';
-			const key = volumeId + ':' + versionId;
-			if (!groups.has(key)) groups.set(key, { volumeId, versionId, items: [] });
-			groups.get(key)!.items.push(ch);
-		}
+	function buildGroups(items: readonly DownloadQueueEntry[]): DownloadGroup[] {
+		return groupDownloadChapters(
+			items,
+			volumesMap,
+			booksMap,
+			(download) => manager.getProgress(download.chapterId),
+			hasMultipleVersions
+		);
+	}
 
-		return Array.from(groups.values()).map((group) => {
-			const volume = volumesMap.get(group.volumeId);
-			return { ...group, volume, book: volume ? booksMap.get(volume.bookId) : undefined };
-		});
-	});
+	const activeGroups = $derived(
+		buildGroups([...manager.downloadingChapters, ...manager.queuedChapters])
+	);
+	const downloadedGroups = $derived(buildGroups(manager.downloadedChapters));
 
 	function downloadedVersionsForVolume(volumeId: string): number {
 		return new Set(
@@ -212,23 +187,17 @@
 		).size;
 	}
 
-	function groupTotalBytes(
-		items: Array<{ chapter: { audioSizeBytes?: number | null }; download: OfflineDownload }>
-	): number {
-		return items.reduce((sum, { chapter, download }) => {
-			const stats = manager.getProgress(download.chapterId);
-			const bytes = stats.totalBytes || download.totalBytes || chapter.audioSizeBytes || 0;
-			return sum + bytes;
-		}, 0);
-	}
-
 	const totalSavedBytes = $derived(
-		downloadedGroups.reduce((sum, group) => sum + groupTotalBytes(group.items), 0) +
+		downloadedGroups.reduce((sum, group) => sum + group.totalBytes, 0) +
 			replayDownloads.reduce(
 				(sum, download) =>
 					sum + (download.totalBytes || manager.getProgress(download.chapterId).totalBytes || 0),
 				0
 			)
+	);
+
+	const replayItems = $derived(
+		replayDownloads.map((download) => ({ download, offline: replayOfflineUi(download) }))
 	);
 
 	let downloadedPage = $state(1);
@@ -255,6 +224,10 @@
 	let isDeleteModalOpen = $state(false);
 	let isDeleting = $state(false);
 
+	function toDeleteTargetItem(download: OfflineDownload): DeleteTargetItem {
+		return { chapterId: download.chapterId, audioUrl: download.audioUrl };
+	}
+
 	function openDeleteDialog(items: DeleteTargetItem[], title: string, description: string) {
 		deleteTarget = { items, title, description };
 		isDeleteModalOpen = true;
@@ -280,12 +253,32 @@
 		}
 	}
 
+	function openDeleteChapterDialog(item: DownloadChapterItem) {
+		const { chapter, download } = item;
+		openDeleteDialog(
+			[toDeleteTargetItem(download)],
+			strings.downloads.deleteSingleTitle,
+			strings.downloads.deleteSingleDesc(download.title || chapter.title)
+		);
+	}
+
+	function openDeleteGroupDialog(group: DownloadGroup) {
+		openDeleteDialog(
+			group.items.map(({ download }) => toDeleteTargetItem(download)),
+			strings.downloads.deleteVolumeTitle,
+			strings.downloads.deleteVolumeDesc(group.volume?.title ?? formatVolumeLabel(group.volume))
+		);
+	}
+
+	function groupDeleteLabel(group: DownloadGroup): string {
+		return downloadedVersionsForVolume(group.volumeId) > 1
+			? strings.downloads.deleteThisVersionBtn
+			: strings.downloads.deleteVolumeBtn;
+	}
+
 	function openDeleteAllDialog() {
 		const items = downloadedGroups.flatMap((group) =>
-			group.items.map(({ download }) => ({
-				chapterId: download.chapterId,
-				audioUrl: download.audioUrl
-			}))
+			group.items.map(({ download }) => toDeleteTargetItem(download))
 		);
 		if (items.length === 0) return;
 		openDeleteDialog(
@@ -302,229 +295,29 @@
 </svelte:head>
 
 <div class="layout-content py-6 md:py-10">
-	<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
-		<div class="flex items-center gap-3">
-			<HardDriveDownload class="h-8 w-8 text-primary" />
-			<h1 class="text-3xl font-bold tracking-tight">{strings.downloads.heading}</h1>
-		</div>
-		{#if totalSavedBytes > 0}
-			<span
-				class="inline-flex items-center rounded-xl border border-border/60 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
-			>
-				{strings.downloads.usedOnDevice(formatBytes(totalSavedBytes))}
-			</span>
-		{/if}
-	</div>
-	<p class="mb-3 text-muted-foreground">
-		{strings.downloads.subtitle}
-	</p>
-	<p
-		class="mb-8 rounded-xl border border-border/60 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground"
-	>
-		{strings.downloads.domainNotice}
-	</p>
+	<DownloadsHero {totalSavedBytes} />
 
-	<!-- Active download queue -->
-	{#if activeGroups.length > 0}
-		<section class="mb-10">
-			<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-				<h2 class="text-xl font-semibold">{strings.downloads.activeQueueHeading}</h2>
-				{#if activeGroups.length > 0}
-					<Button
-						variant="ghost"
-						size="sm"
-						class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-						onclick={() => manager.cancelAllQueued()}
-					>
-						<XCircle class="mr-2 h-4 w-4" />
-						{strings.downloads.clearQueueBtn}
-					</Button>
-				{/if}
-			</div>
+	<ActiveDownloadsSection
+		groups={activeGroups}
+		replay={replayMarkers}
+		onClearQueue={() => manager.cancelAllQueued()}
+		onCancelChapter={(item) => manager.cancelDownload(item.download.chapterId)}
+		onCancelGroup={(group) => manager.cancelVolumeVersion(group.volumeId, group.versionId)}
+	/>
 
-			{#if activeGroups.length === 0}
-				<Empty class="border">
-					<h3 class="text-lg font-semibold">{strings.downloads.queueEmptyTitle}</h3>
-					<p class="mt-2 text-sm text-muted-foreground">
-						{strings.downloads.queueEmptyDesc}
-					</p>
-				</Empty>
-			{:else}
-				<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
-					{#each activeGroups as group (group.volumeId + ':' + group.versionId)}
-						{@const totalBytes = groupTotalBytes(group.items)}
-						<DownloadVolumeGroup
-							volumeId={group.volumeId}
-							versionId={group.versionId}
-							volume={group.volume}
-							book={group.book}
-							itemCount={group.items.length}
-							{totalBytes}
-							hasMultipleVersions={hasMultipleVersions(group.volumeId)}
-							variant="active"
-						>
-							{#snippet rows()}
-								{#each group.items as { chapter, download } (download.chapterId)}
-									<DownloadChapterRow
-										volumeId={group.volumeId}
-										bookId={group.book?.id ?? group.volume?.bookId}
-										{chapter}
-										{download}
-										stats={manager.getProgress(download.chapterId)}
-										variant="active"
-										{replayChapterIds}
-										{replayChatChapterIds}
-										{broadcastChatChapterIds}
-										onRemove={() => manager.cancelDownload(download.chapterId)}
-									/>
-								{/each}
-							{/snippet}
-							{#snippet footer()}
-								<Button
-									variant="outline"
-									size="sm"
-									class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-									onclick={() => manager.cancelVolumeVersion(group.volumeId, group.versionId)}
-								>
-									<XCircle class="h-4 w-4" />
-									{strings.downloads.cancelVolumeBtn}
-								</Button>
-							{/snippet}
-						</DownloadVolumeGroup>
-					{/each}
-				</Accordion.Root>
-			{/if}
-		</section>
-	{/if}
+	<ReplayOfflineSection items={replayItems} />
 
-	<!-- Offline broadcast replays -->
-	{#if replayDownloads.length > 0}
-		<section class="mb-10">
-			<div class="mb-4 flex items-center gap-2">
-				<Radio class="h-5 w-5 text-primary" />
-				<h2 class="text-xl font-semibold">{strings.broadcasts.replayOfflineHeading}</h2>
-			</div>
-			<div class="grid gap-3">
-				{#each replayDownloads as download (download.chapterId)}
-					<div class="rounded-xl border bg-card p-3 shadow-sm">
-						<a
-							href={`/broadcasts/${download.broadcastId ?? ''}`}
-							class="inline-block max-w-full truncate text-base font-semibold text-foreground hover:text-primary hover:underline"
-						>
-							{download.title ?? strings.broadcasts.replayOfflineHeading}
-						</a>
-						<BroadcastReplayOfflinePanel kind="published" offline={replayOfflineUi(download)} />
-					</div>
-				{/each}
-			</div>
-		</section>
-	{/if}
-
-	<!-- Saved offline volumes -->
-	<section>
-		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-			<h2 class="text-xl font-semibold">{strings.downloads.savedVolumesHeading}</h2>
-			{#if downloadedGroups.length > 0}
-				<Button
-					variant="outline"
-					size="sm"
-					class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-					onclick={openDeleteAllDialog}
-				>
-					<Trash2 class="h-4 w-4" />
-					{strings.downloads.deleteAllBtn}
-				</Button>
-			{/if}
-		</div>
-
-		{#if downloadedGroups.length === 0}
-			<Empty class="border">
-				<div
-					class="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
-				>
-					<HardDriveDownload class="h-7 w-7" />
-				</div>
-				<h3 class="text-lg font-semibold">{strings.downloads.noDownloadsTitle}</h3>
-				<p class="mt-2 text-sm text-muted-foreground">{strings.downloads.noDownloadsDesc}</p>
-				<p class="max-w-md text-xs text-muted-foreground">
-					{strings.downloads.noDownloadsHint}
-				</p>
-				<Button href={resolve('/books')} class="mt-2 gap-2">
-					<BookOpen class="h-4 w-4" />
-					{strings.downloads.goToCatalogBtn}
-				</Button>
-			</Empty>
-		{:else}
-			<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
-				{#each paginatedDownloadedGroups as group (group.volumeId + ':' + group.versionId)}
-					{@const totalBytes = groupTotalBytes(group.items)}
-					<DownloadVolumeGroup
-						volumeId={group.volumeId}
-						versionId={group.versionId}
-						volume={group.volume}
-						book={group.book}
-						itemCount={group.items.length}
-						{totalBytes}
-						hasMultipleVersions={hasMultipleVersions(group.volumeId)}
-						variant="downloaded"
-					>
-						{#snippet rows()}
-							{#each group.items as { chapter, download } (download.chapterId)}
-								<DownloadChapterRow
-									volumeId={group.volumeId}
-									bookId={group.book?.id ?? group.volume?.bookId}
-									{chapter}
-									{download}
-									stats={manager.getProgress(download.chapterId)}
-									variant="downloaded"
-									{replayChapterIds}
-									{replayChatChapterIds}
-									{broadcastChatChapterIds}
-									onRemove={() =>
-										openDeleteDialog(
-											[{ chapterId: download.chapterId, audioUrl: download.audioUrl }],
-											strings.downloads.deleteSingleTitle,
-											strings.downloads.deleteSingleDesc(download.title || chapter.title)
-										)}
-								/>
-							{/each}
-						{/snippet}
-						{#snippet footer()}
-							<Button
-								variant="outline"
-								size="sm"
-								class="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-								onclick={() =>
-									openDeleteDialog(
-										group.items.map(({ download }) => ({
-											chapterId: download.chapterId,
-											audioUrl: download.audioUrl
-										})),
-										strings.downloads.deleteVolumeTitle,
-										strings.downloads.deleteVolumeDesc(
-											group.volume?.title ?? formatVolumeLabel(group.volume)
-										)
-									)}
-							>
-								<Trash2 class="h-4 w-4" />
-								{downloadedVersionsForVolume(group.volumeId) > 1
-									? strings.downloads.deleteThisVersionBtn
-									: strings.downloads.deleteVolumeBtn}
-							</Button>
-						{/snippet}
-					</DownloadVolumeGroup>
-				{/each}
-			</Accordion.Root>
-
-			{#if downloadedGroups.length > 0}
-				<PaginationBar
-					totalItems={downloadedGroups.length}
-					bind:page={downloadedPage}
-					bind:pageSize={downloadedPageSize}
-				/>
-			{/if}
-		{/if}
-	</section>
+	<SavedDownloadsSection
+		groups={paginatedDownloadedGroups}
+		totalGroups={downloadedGroups.length}
+		bind:page={downloadedPage}
+		bind:pageSize={downloadedPageSize}
+		replay={replayMarkers}
+		{groupDeleteLabel}
+		onDeleteChapter={openDeleteChapterDialog}
+		onDeleteGroup={openDeleteGroupDialog}
+		onDeleteAll={openDeleteAllDialog}
+	/>
 </div>
 <ConfirmModal
 	bind:open={isDeleteModalOpen}

@@ -43,8 +43,8 @@ export const refactorFoundation: RefactorFoundationItem[] = [
 	},
 	{
 		label: 'Definition of Done для самостоятельного компонента',
-		status: 'in_progress',
-		note: 'Пилот downloads фиксирует точные критерии и шаблон изменений.'
+		status: 'done',
+		note: 'Пилот downloads подтвердил критерии: компонент + page-контейнер, реальные props, доска, проверки.'
 	}
 ];
 
@@ -53,8 +53,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'downloads',
 		title: 'downloads — загрузки',
 		prefixes: ['src/lib/features/downloads/ui/'],
-		status: 'in_progress',
-		note: 'Пилотный срез: DownloadsPage + строки/группы/прогресс; эталон для остальных.'
+		status: 'done',
+		note: 'Пилот принят: 539→332 строки, 5 частей + groupDownloadChapters + тест; downloads board specimen real; check/lint/build/e2e зелёные.'
 	},
 	{
 		id: 'shared-ui',
@@ -156,4 +156,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'downloads';
+export const refactorNext = 'broadcasts';

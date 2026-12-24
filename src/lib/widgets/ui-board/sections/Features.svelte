@@ -32,6 +32,7 @@
 	import Specimen from '../parts/Specimen.svelte';
 	import StateCell from '../parts/StateCell.svelte';
 	import FilterChip from './feature-parts/FilterChip.svelte';
+	import DownloadCases from './feature-parts/DownloadCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -110,6 +111,56 @@
 	title="features — интерактивные сценарии"
 	subtitle="Табы и сегменты, фильтры-чипы, способы оплаты и модальные окна в открытом виде. Каждый сценарий собран из настоящих компонентов; inline-превью диалогов включает modal=false и portalProps с disabled: true."
 >
+	<Specimen
+		file="src/lib/features/downloads/ui/parts/DownloadsHero.svelte"
+		provenance="real"
+		note="пилот downloads: h1, subtitle, domain notice и бейдж занятого места; props — demo-байты, строки из strings.downloads"
+	>
+		<div class="ub-state-grid">
+			<StateCell state="default · без загрузок" provenance="real">
+				<DownloadCases part="hero" />
+			</StateCell>
+			<StateCell state="used · 530.0 МБ" provenance="real">
+				<DownloadCases part="hero-used" />
+			</StateCell>
+		</div>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/downloads/ui/parts/ActiveDownloadsSection.svelte"
+		provenance="real"
+		note="реальная секция очереди: DownloadVolumeList → DownloadVolumeGroup + DownloadChapterRow; props mock: downloading 42% + queued; действия no-op"
+	>
+		<StateCell state="active · downloading + queued" provenance="real">
+			<DownloadCases part="active" />
+		</StateCell>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/downloads/ui/parts/ReplayOfflineSection.svelte"
+		provenance="real"
+		note="реальная секция офлайн-записей: ссылка на эфир + BroadcastReplayOfflinePanel; props mock: queued, snapshot=null"
+	>
+		<StateCell state="replay · queued" provenance="real">
+			<DownloadCases part="replay" />
+		</StateCell>
+	</Specimen>
+
+	<Specimen
+		file="src/lib/features/downloads/ui/parts/SavedDownloadsSection.svelte"
+		provenance="real"
+		note="реальная секция сохранённых томов: DownloadVolumeList, DownloadChapterRow, Empty, PaginationBar; props mock: 7 групп → 2 страницы, клик «Главы» раскрывает строки"
+	>
+		<div class="ub-state-grid">
+			<StateCell state="saved · page 1/2" provenance="real">
+				<DownloadCases part="saved" />
+			</StateCell>
+			<StateCell state="empty" provenance="real">
+				<DownloadCases part="saved-empty" />
+			</StateCell>
+		</div>
+	</Specimen>
+
 	<Specimen
 		file="src/lib/shared/ui/tabs/tab-bar.svelte"
 		provenance="real"
