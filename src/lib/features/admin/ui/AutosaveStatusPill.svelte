@@ -2,7 +2,8 @@
 	import type { AutosaveStatus } from '$lib/shared/lib/actions/autosave';
 	import { Check, TriangleAlert } from '@lucide/svelte';
 	import { Spinner } from '$lib/shared/ui/spinner';
-	import { StatusBadge, type StatusBadgeVariant } from '$lib/shared/ui/status-badge';
+	import { StatusBadge } from '$lib/shared/ui/status-badge';
+	import { autosaveStatusView } from '$lib/features/admin/ui/shared-parts';
 
 	interface Props {
 		status: AutosaveStatus;
@@ -10,23 +11,18 @@
 
 	let { status }: Props = $props();
 
-	const view = $derived.by((): { variant: StatusBadgeVariant; label: string } | null => {
-		switch (status) {
-			case 'saving':
-				return { variant: 'progress', label: 'Сохранение…' };
-			case 'saved':
-				return { variant: 'ok', label: 'Сохранено' };
-			case 'dirty':
-				return { variant: 'warning', label: 'Есть изменения…' };
-			case 'invalid':
-				return { variant: 'warning', label: 'Проверьте поля' };
-			case 'error':
-				return { variant: 'error', label: 'Ошибка сохранения' };
-			default:
-				return null;
-		}
-	});
+	const view = $derived(autosaveStatusView(status));
 </script>
+
+{#snippet statusIcon()}
+	{#if view?.icon === 'spinner'}
+		<Spinner size="xs" />
+	{:else if view?.icon === 'check'}
+		<Check class="h-3 w-3" />
+	{:else if view?.icon === 'alert'}
+		<TriangleAlert class="h-3 w-3" />
+	{/if}
+{/snippet}
 
 {#if view}
 	<StatusBadge
@@ -37,15 +33,6 @@
 			: ''}"
 		role="status"
 		aria-live="polite"
-	>
-		{#snippet icon()}
-			{#if status === 'saving'}
-				<Spinner size="xs" />
-			{:else if status === 'saved'}
-				<Check class="h-3 w-3" />
-			{:else if status === 'invalid' || status === 'error'}
-				<TriangleAlert class="h-3 w-3" />
-			{/if}
-		{/snippet}
-	</StatusBadge>
+		icon={view.icon ? statusIcon : undefined}
+	/>
 {/if}

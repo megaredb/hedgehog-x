@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { Activity, Headphones, UserCheck, Users } from '@lucide/svelte';
+	import { Activity } from '@lucide/svelte';
 	import { Card, CardContent } from '$lib/shared/ui/card';
 	import { adminStrings } from '$lib/shared/constants';
 	import {
@@ -8,6 +8,7 @@
 		type PresenceAdminResponse,
 		type PresenceSummary
 	} from '$lib/shared/lib/presence';
+	import { OnlineMetricsGrid } from '$lib/features/admin/ui/shared-parts';
 
 	let {
 		initial,
@@ -73,35 +74,7 @@
 					<p class="text-xs text-muted-foreground">{adminStrings.onlineCardHint}</p>
 				</div>
 			</div>
-			<dl
-				class="grid w-full grid-cols-1 gap-x-4 gap-y-2 min-[360px]:grid-cols-2 sm:w-auto sm:grid-cols-3 sm:gap-8"
-			>
-				<div class="min-w-0">
-					<dt class="flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-						<Users class="h-3 w-3 shrink-0" />
-						<span class="min-w-0 leading-4 break-words">{adminStrings.onlineTotalLabel}</span>
-					</dt>
-					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">{summary.total}</dd>
-				</div>
-				<div class="min-w-0">
-					<dt class="flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-						<UserCheck class="h-3 w-3 shrink-0" />
-						<span class="min-w-0 leading-4 break-words">{adminStrings.onlineRegisteredLabel}</span>
-					</dt>
-					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">
-						{summary.registered}
-					</dd>
-				</div>
-				<div class="min-w-0">
-					<dt class="flex min-w-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-						<Headphones class="h-3 w-3 shrink-0" />
-						<span class="min-w-0 leading-4 break-words">{adminStrings.onlineListeningLabel}</span>
-					</dt>
-					<dd class="mt-0.5 text-xl font-bold tracking-tight tabular-nums">
-						{summary.listening}
-					</dd>
-				</div>
-			</dl>
+			<OnlineMetricsGrid {summary} />
 		</div>
 	</CardContent>
 </Card>

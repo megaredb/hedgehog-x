@@ -3,9 +3,14 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
-	import { ConfirmModal } from '$lib/shared/ui/overlay';
-	import { strings } from '$lib/shared/constants';
-	import { adminStrings } from '$lib/shared/constants';
+	import { adminStrings, strings } from '$lib/shared/constants';
+	import {
+		ConfirmDeleteDialog,
+		canSubmitDelete,
+		deleteCheckboxValue,
+		deleteFailureMessage,
+		deleteResultOutcome
+	} from '$lib/features/admin/ui/shared-parts';
 
 	interface Props {
 		id: string;
@@ -60,13 +65,13 @@
 		pending = true;
 		return async ({ result, update }) => {
 			pending = false;
-			if (result.type === 'success') {
+			const outcome = deleteResultOutcome(result.type);
+			if (outcome === 'deleted') {
 				open = false;
 				await update({ reset: false });
 				onDeleted?.();
-			} else if (result.type === 'failure') {
-				const data = result.data as { error?: string } | undefined;
-				onError?.(data?.error ?? adminStrings.deleteRecordFailed);
+			} else if (outcome === 'failed') {
+				onError?.(deleteFailureMessage('data' in result ? result.data : undefined));
 				await update({ reset: false });
 			} else {
 				onError?.(adminStrings.deleteServerError);
@@ -75,8 +80,7 @@
 	};
 
 	function confirm() {
-		if (pending) return;
-		if (requireConfirmation && !confirmed) return;
+		if (!canSubmitDelete({ pending, requireConfirmation, confirmed })) return;
 		formEl?.requestSubmit();
 	}
 </script>
@@ -92,8 +96,8 @@
 		variant="ghost"
 		size="icon-sm"
 		class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-		title="Удалить"
-		aria-label="Удалить"
+		title={strings.common.delete}
+		aria-label={strings.common.delete}
 		onclick={openModal}
 	>
 		<Trash2 class="h-3.5 w-3.5" />
@@ -103,54 +107,24 @@
 <form bind:this={formEl} method="POST" {action} use:enhance={submit} class="hidden">
 	<input type="hidden" name="id" value={id} />
 	{#if checkboxName}
-		<input type="hidden" name={checkboxName} value={checkboxChecked ? 'true' : 'false'} />
+		<input type="hidden" name={checkboxName} value={deleteCheckboxValue(checkboxChecked)} />
 	{/if}
 </form>
 
-<ConfirmModal
+<ConfirmDeleteDialog
 	bind:open
 	{title}
 	{description}
 	confirmLabel={buttonLabel}
-	confirming={pending}
-	confirmDisabled={requireConfirmation && !confirmed}
+	{pending}
+	{requireConfirmation}
+	bind:confirmed
+	{confirmationLabel}
+	{confirmationDescription}
+	{checkboxName}
+	{checkboxLabel}
+	{checkboxDescription}
+	bind:checkboxChecked
 	onConfirm={confirm}
 	onCancel={() => (open = false)}
->
-	<div class="space-y-2">
-		{#if requireConfirmation}
-			<label
-				class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
-			>
-				<input
-					type="checkbox"
-					bind:checked={confirmed}
-					class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
-				/>
-				<span class="space-y-0.5">
-					<span class="block font-medium text-foreground">{confirmationLabel}</span>
-					{#if confirmationDescription}
-						<span class="block text-[11px] text-muted-foreground">{confirmationDescription}</span>
-					{/if}
-				</span>
-			</label>
-		{/if}
-		{#if checkboxName && checkboxLabel}
-			<label
-				class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-left text-xs"
-			>
-				<input
-					type="checkbox"
-					bind:checked={checkboxChecked}
-					class="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-destructive"
-				/>
-				<span class="space-y-0.5">
-					<span class="block font-medium text-foreground">{checkboxLabel}</span>
-					{#if checkboxDescription}
-						<span class="block text-[11px] text-muted-foreground">{checkboxDescription}</span>
-					{/if}
-				</span>
-			</label>
-		{/if}
-	</div>
-</ConfirmModal>
+/>

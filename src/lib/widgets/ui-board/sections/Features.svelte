@@ -50,6 +50,9 @@
 	import AdminMediaCases from './feature-parts/AdminMediaCases.svelte';
 	import AdminBroadcastsCases from './feature-parts/AdminBroadcastsCases.svelte';
 	import AdminBroadcastAssetsCases from './feature-parts/AdminBroadcastAssetsCases.svelte';
+	import AdminRestAnalyticsCases from './feature-parts/AdminRestAnalyticsCases.svelte';
+	import AdminRestNotificationsCases from './feature-parts/AdminRestNotificationsCases.svelte';
+	import AdminRestSharedCases from './feature-parts/AdminRestSharedCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -759,6 +762,9 @@
 	<AdminMediaCases />
 	<AdminBroadcastsCases />
 	<AdminBroadcastAssetsCases />
+	<AdminRestAnalyticsCases />
+	<AdminRestNotificationsCases />
+	<AdminRestSharedCases />
 </BoardSection>
 
 <style>

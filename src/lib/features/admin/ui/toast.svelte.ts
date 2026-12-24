@@ -1,38 +1,32 @@
-export type AdminToastKind = 'success' | 'error';
+import {
+	createAdminToastController,
+	type AdminToastKind,
+	type AdminToastMessage
+} from '$lib/features/admin/ui/shared-parts';
 
-export interface AdminToastMessage {
-	kind: AdminToastKind;
-	text: string;
-}
+export type { AdminToastKind, AdminToastMessage } from '$lib/features/admin/ui/shared-parts';
 
 class AdminToastStore {
 	current = $state<AdminToastMessage | null>(null);
-	#timer: ReturnType<typeof setTimeout> | undefined;
-	#version = 0;
+
+	#controller = createAdminToastController((message) => {
+		this.current = message;
+	});
 
 	show(kind: AdminToastKind, text: string, timeout = 5000): void {
-		const version = ++this.#version;
-		this.current = { kind, text };
-		clearTimeout(this.#timer);
-		if (kind === 'success') {
-			this.#timer = setTimeout(() => {
-				if (this.#version === version) this.current = null;
-			}, timeout);
-		}
+		this.#controller.show(kind, text, timeout);
 	}
 
 	success(text: string): void {
-		this.show('success', text);
+		this.#controller.success(text);
 	}
 
 	error(text: string): void {
-		this.show('error', text);
+		this.#controller.error(text);
 	}
 
 	dismiss(): void {
-		this.#version += 1;
-		clearTimeout(this.#timer);
-		this.current = null;
+		this.#controller.dismiss();
 	}
 }
 

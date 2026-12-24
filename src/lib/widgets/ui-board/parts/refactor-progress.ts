@@ -123,7 +123,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-rest',
 		title: 'admin — аналитика, ошибки, уведомления и остальное',
 		prefixes: ['src/lib/features/admin/ui/'],
-		status: 'todo'
+		status: 'done',
+		note: '3 владельца: analytics 674→40, errors 380→78, home 237→25, notifications 968→73, moments 321→44, subscriptions 147→24, ads/shared UI; 3 набора board specimens + 93 unit.'
 	},
 	{
 		id: 'account',
@@ -164,4 +165,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-rest';
+export const refactorNext = 'support';

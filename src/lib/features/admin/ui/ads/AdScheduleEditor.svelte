@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { Input } from '$lib/shared/ui/input';
-	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
-	import { Label } from '$lib/shared/ui/label';
 	import { Switch } from '$lib/shared/ui/switch';
 	import type { AdSchedule } from '$lib/entities/ad';
-	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { adminStrings } from '$lib/shared/constants';
+	import { AdScheduleFields, AdScheduleWeekdays } from './ad-schedule-parts';
 
 	interface Props {
 		schedule: AdSchedule;
@@ -13,15 +10,6 @@
 	}
 
 	let { schedule = $bindable(), label = adminStrings.adScheduleDefaultLabel }: Props = $props();
-
-	const weekdays = adminStrings.adWeekdays;
-
-	function toggleDay(day: number, target?: EventTarget | null) {
-		schedule.days = schedule.days.includes(day)
-			? schedule.days.filter((value) => value !== day)
-			: [...schedule.days, day].sort((a, b) => a - b);
-		notifyAutosave(target);
-	}
 </script>
 
 <div class="space-y-3 rounded-xl border bg-muted/20 p-3">
@@ -42,44 +30,8 @@
 	</div>
 
 	{#if schedule.enabled}
-		<div class="grid gap-2 sm:grid-cols-2">
-			<div class="space-y-1">
-				<Label class="text-xs">{adminStrings.adScheduleStartDate}</Label>
-				<DateTimePicker mode="date" bind:value={schedule.startsAt} />
-			</div>
-			<div class="space-y-1">
-				<Label class="text-xs">{adminStrings.adScheduleEndDate}</Label>
-				<DateTimePicker mode="date" bind:value={schedule.endsAt} />
-			</div>
-			<div class="space-y-1">
-				<Label class="text-xs">{adminStrings.adScheduleStartTime}</Label>
-				<Input type="time" bind:value={schedule.startTime} class="text-xs" />
-			</div>
-			<div class="space-y-1">
-				<Label class="text-xs">{adminStrings.adScheduleEndTime}</Label>
-				<Input type="time" bind:value={schedule.endTime} class="text-xs" />
-			</div>
-		</div>
-
-		<div class="space-y-1">
-			<span class="text-xs text-muted-foreground">{adminStrings.adScheduleDaysLabel}</span>
-			<div class="flex flex-wrap gap-1">
-				{#each weekdays as day (day.value)}
-					<button
-						type="button"
-						onclick={(event) => toggleDay(day.value, event.currentTarget)}
-						class="h-7 min-w-9 rounded-md border px-2 text-[11px] font-medium transition {schedule.days.includes(
-							day.value
-						)
-							? 'border-primary bg-primary text-primary-foreground'
-							: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
-						aria-pressed={schedule.days.includes(day.value)}
-					>
-						{day.label}
-					</button>
-				{/each}
-			</div>
-		</div>
+		<AdScheduleFields bind:schedule />
+		<AdScheduleWeekdays bind:days={schedule.days} />
 
 		<p class="text-[11px] text-muted-foreground">
 			{adminStrings.adScheduleEmptyHint}
