@@ -149,7 +149,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'support',
 		title: 'support — Boosty и кошельки',
 		prefixes: ['src/lib/features/support/ui/'],
-		status: 'todo'
+		status: 'done',
+		note: '2 владельца: SupportBlock 387→104, SupportCardModal 480→143, TonWalletConnect 406→250, BoostySupportModal 91→22; block/modal parts + 63 unit; 2 набора board specimens (12 total).'
 	},
 	{
 		id: 'feature-other',
@@ -165,4 +166,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'support';
+export const refactorNext = 'feature-other';

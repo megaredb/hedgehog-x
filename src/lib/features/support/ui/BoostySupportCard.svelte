@@ -2,6 +2,11 @@
 	import { ArrowUpRight } from '@lucide/svelte';
 	import { BoostyIcon } from '$lib/shared/ui/brand-icons';
 	import { strings } from '$lib/shared/constants';
+	import {
+		SupportCardActionIcon,
+		SupportCardDecor,
+		SupportCardEyebrow
+	} from '$lib/features/support/ui/block-parts/card-kit';
 
 	let {
 		title = 'Boosty',
@@ -12,20 +17,13 @@
 
 	const displayTitle = $derived(title.trim());
 	const displayCaption = $derived(caption.trim());
+	const displayDescription = $derived(description.trim());
 </script>
 
 <div
 	class="relative aspect-[1.586/1] w-full overflow-hidden rounded-2xl bg-[image:var(--gradient-support-boosty)] p-4 text-white shadow-[0_14px_35px_rgba(241,95,44,0.28)] sm:p-5 {className}"
 >
-	<div
-		class="pointer-events-none absolute inset-0 [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:48px_48px] opacity-20"
-	></div>
-	<div
-		class="pointer-events-none absolute top-[28%] left-[42%] h-1 w-1 rounded-full bg-white/50"
-	></div>
-	<div
-		class="pointer-events-none absolute top-[62%] right-[27%] h-1.5 w-1.5 rounded-full bg-white/30"
-	></div>
+	<SupportCardDecor />
 
 	<div class="relative flex items-start justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2.5">
@@ -36,22 +34,18 @@
 				</p>
 			{/if}
 		</div>
-		<span
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/20 text-white shadow-sm backdrop-blur-sm"
-		>
+		<SupportCardActionIcon>
 			<ArrowUpRight class="h-5 w-5" />
-		</span>
+		</SupportCardActionIcon>
 	</div>
 
 	<div class="absolute inset-x-4 bottom-4 sm:inset-x-5 sm:bottom-5">
 		{#if displayCaption}
-			<p class="text-[10px] font-semibold tracking-[0.16em] text-white/70 uppercase">
-				{displayCaption}
-			</p>
+			<SupportCardEyebrow>{displayCaption}</SupportCardEyebrow>
 		{/if}
-		{#if description.trim()}
+		{#if displayDescription}
 			<p class="mt-1 line-clamp-2 text-sm leading-snug font-semibold text-white/95">
-				{description.trim()}
+				{displayDescription}
 			</p>
 		{/if}
 	</div>

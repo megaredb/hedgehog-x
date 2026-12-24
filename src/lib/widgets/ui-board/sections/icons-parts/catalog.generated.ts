@@ -229,7 +229,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Code', Icon: Code, files: 3, aliases: [] },
 	{ name: 'Coins', Icon: Coins, files: 5, aliases: [] },
 	{ name: 'Copy', Icon: Copy, files: 7, aliases: [] },
-	{ name: 'CreditCard', Icon: CreditCard, files: 3, aliases: [] },
+	{ name: 'CreditCard', Icon: CreditCard, files: 5, aliases: [] },
 	{ name: 'Crown', Icon: Crown, files: 15, aliases: [] },
 	{ name: 'Disc3', Icon: Disc3, files: 7, aliases: [] },
 	{ name: 'Download', Icon: Download, files: 9, aliases: ['DownloadIcon'] },
@@ -271,7 +271,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'ListFilter', Icon: ListFilter, files: 1, aliases: [] },
 	{ name: 'ListMusic', Icon: ListMusic, files: 13, aliases: [] },
 	{ name: 'Loader', Icon: Loader, files: 2, aliases: [] },
-	{ name: 'Loader2', Icon: Loader2, files: 22, aliases: [] },
+	{ name: 'Loader2', Icon: Loader2, files: 23, aliases: [] },
 	{ name: 'LoaderCircle', Icon: LoaderCircle, files: 2, aliases: [] },
 	{ name: 'Lock', Icon: Lock, files: 10, aliases: [] },
 	{ name: 'LogIn', Icon: LogIn, files: 1, aliases: [] },
@@ -342,10 +342,10 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Volume1', Icon: Volume1, files: 1, aliases: [] },
 	{ name: 'Volume2', Icon: Volume2, files: 3, aliases: [] },
 	{ name: 'VolumeX', Icon: VolumeX, files: 5, aliases: [] },
-	{ name: 'Wallet', Icon: Wallet, files: 13, aliases: [] },
+	{ name: 'Wallet', Icon: Wallet, files: 14, aliases: [] },
 	{ name: 'Wifi', Icon: Wifi, files: 1, aliases: [] },
 	{ name: 'WifiOff', Icon: WifiOff, files: 4, aliases: [] },
-	{ name: 'X', Icon: X, files: 37, aliases: [] },
+	{ name: 'X', Icon: X, files: 36, aliases: [] },
 	{ name: 'XCircle', Icon: XCircle, files: 4, aliases: [] },
 	{ name: 'ZoomIn', Icon: ZoomIn, files: 7, aliases: [] },
 	{ name: 'ZoomOut', Icon: ZoomOut, files: 2, aliases: [] }
@@ -353,12 +353,12 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 
 export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 	{ name: 'BitcoinIcon', Icon: BitcoinIcon, files: 1, aliases: [] },
-	{ name: 'BoostyIcon', Icon: BoostyIcon, files: 5, aliases: [] },
+	{ name: 'BoostyIcon', Icon: BoostyIcon, files: 6, aliases: [] },
 	{ name: 'DiscordIcon', Icon: DiscordIcon, files: 9, aliases: [] },
 	{ name: 'EthereumIcon', Icon: EthereumIcon, files: 1, aliases: [] },
 	{ name: 'GithubIcon', Icon: GithubIcon, files: 1, aliases: [] },
 	{ name: 'GramIcon', Icon: GramIcon, files: 3, aliases: [] },
-	{ name: 'TelegramIcon', Icon: TelegramIcon, files: 13, aliases: [] },
+	{ name: 'TelegramIcon', Icon: TelegramIcon, files: 14, aliases: [] },
 	{ name: 'TetherIcon', Icon: TetherIcon, files: 1, aliases: [] },
 	{ name: 'TonIcon', Icon: TonIcon, files: 2, aliases: [] },
 	{ name: 'TronIcon', Icon: TronIcon, files: 1, aliases: [] },
@@ -368,8 +368,8 @@ export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1760,
-	importFiles: 368,
+	scannedFiles: 1804,
+	importFiles: 379,
 	lucide: 157,
 	brand: 13
 } as const;
