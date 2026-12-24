@@ -3,7 +3,12 @@
 	import { audioStore } from '$lib/features/audio-player';
 	import { htmlAudio } from '$lib/entities/audio';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button';
-	import { strings } from '$lib/shared/constants';
+	import {
+		createSeekHold,
+		fastForwardTarget,
+		isFastForwardDisabled,
+		seekButtonLabel
+	} from '$lib/widgets/audio-player/ui/control-parts';
 	import AudioPlayerButton from '$lib/widgets/audio-player/ui/player/audio-player-button.svelte';
 
 	interface Props {
@@ -23,55 +28,47 @@
 	}: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
-	const isDisabled = $derived.by(() => {
-		if (!audioStore.currentTrack || isLiveStream) return true;
-		return audioStore.duration > 0 && audioStore.currentTime >= audioStore.duration;
-	});
-	const tooltipLabel = $derived(
-		isLiveStream ? strings.player.unavailableInLive : strings.player.fastForward
+	const isDisabled = $derived(
+		isFastForwardDisabled({
+			hasTrack: Boolean(audioStore.currentTrack),
+			isLive: isLiveStream,
+			currentTime: audioStore.currentTime,
+			duration: audioStore.duration
+		})
 	);
+	const tooltipLabel = $derived(seekButtonLabel('fast-forward', isLiveStream));
 
-	let holdTimer: ReturnType<typeof setTimeout> | null = null;
-	let holdRate: number | null = null;
-	let holdWasPlaying = false;
-	let ignoreClickUntil = 0;
+	const seekHold = createSeekHold({
+		canEngage: () => Boolean(audioStore.currentTrack) && !isLiveStream,
+		now: () => Date.now(),
+		schedule: (callback, delayMs) => setTimeout(callback, delayMs),
+		cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+		getPlaybackRate: () => audioStore.playbackRate,
+		setPlaybackRate: (rate) => audioStore.setPlaybackRate(rate),
+		isPlaying: () => audioStore.isPlaying,
+		play: () => audioStore.play(),
+		pause: () => audioStore.pause()
+	});
 
 	function startHold() {
-		if (isDisabled || isLiveStream || holdTimer !== null) return;
-		holdTimer = setTimeout(() => {
-			holdTimer = null;
-			if (!audioStore.currentTrack || isLiveStream) return;
-			holdRate = audioStore.playbackRate;
-			holdWasPlaying = audioStore.isPlaying;
-			audioStore.setPlaybackRate(2);
-			if (!holdWasPlaying) audioStore.play();
-			ignoreClickUntil = Date.now() + 800;
-		}, 280);
+		if (isDisabled || isLiveStream) return;
+		seekHold.pointerDown();
 	}
 
 	function endHold() {
-		if (holdTimer !== null) {
-			clearTimeout(holdTimer);
-			holdTimer = null;
-		}
-		if (holdRate !== null) {
-			audioStore.setPlaybackRate(holdRate);
-			holdRate = null;
-			if (!holdWasPlaying && audioStore.isPlaying) audioStore.pause();
-			ignoreClickUntil = Date.now() + 500;
-		}
+		seekHold.release();
 	}
 
 	function handleClick() {
-		if (Date.now() < ignoreClickUntil) return;
+		if (seekHold.isClickIgnored()) return;
 		if (!isLiveStream) {
 			audioStore.seek(
-				Math.min(audioStore.currentTime + (audioStore.seekStep || 10), audioStore.duration)
+				fastForwardTarget(audioStore.currentTime, audioStore.duration, audioStore.seekStep)
 			);
 		}
 	}
 
-	$effect(() => () => endHold());
+	$effect(() => () => seekHold.dispose());
 </script>
 
 <AudioPlayerButton

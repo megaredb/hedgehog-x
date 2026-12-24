@@ -3,6 +3,7 @@
 	import { audioStore } from '$lib/features/audio-player';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
+	import { isSkipForwardDisabled } from '$lib/widgets/audio-player/ui/control-parts';
 	import AudioPlayerButton from '$lib/widgets/audio-player/ui/player/audio-player-button.svelte';
 
 	interface Props {
@@ -22,9 +23,12 @@
 	}: Props = $props();
 
 	const isDisabled = $derived(
-		!audioStore.currentTrack ||
-			(audioStore.currentQueueIndex === audioStore.queue.length - 1 &&
-				audioStore.repeatMode !== 'all')
+		isSkipForwardDisabled({
+			hasTrack: Boolean(audioStore.currentTrack),
+			queueIndex: audioStore.currentQueueIndex,
+			queueLength: audioStore.queue.length,
+			repeatMode: audioStore.repeatMode
+		})
 	);
 </script>
 

@@ -13,6 +13,9 @@
 	import SeekSliderCase from './player-parts/SeekSliderCase.svelte';
 	import WaveCase from './player-parts/WaveCase.svelte';
 	import DownloadCase from './player-parts/DownloadCase.svelte';
+	import PlayerGlobalCases from './player-parts/PlayerGlobalCases.svelte';
+	import PlayerSeekCases from './player-parts/PlayerSeekCases.svelte';
+	import PlayerControlsCases from './player-parts/PlayerControlsCases.svelte';
 	import {
 		DEMO_MARKERS,
 		MOST_REPLAYED_TWO_PEAKS,
@@ -252,6 +255,9 @@
 				<DownloadCase />
 			</StateCell>
 		</Specimen>
+		<PlayerGlobalCases />
+		<PlayerSeekCases />
+		<PlayerControlsCases />
 	</Tooltip.Provider>
 </BoardSection>
 

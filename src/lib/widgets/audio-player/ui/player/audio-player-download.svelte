@@ -4,6 +4,10 @@
 	import { Download } from '$lib/features/downloads';
 	import { useDexie } from '$lib/features/offline-db';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button/index.js';
+	import {
+		downloadChapterFromTrack,
+		downloadVersionFromTrack
+	} from '$lib/widgets/audio-player/ui/control-parts';
 
 	interface Props {
 		class?: string;
@@ -25,29 +29,10 @@
 
 	let currentChapter = $derived(
 		chapterQuery.data ||
-			(audioStore.currentTrack
-				? {
-						id: String(audioStore.currentTrack.id),
-						volumeId: String(audioStore.currentTrack.volumeId ?? ''),
-						chapterNumber: 0,
-						title: audioStore.currentTrack.title ?? '',
-						audioUrl: audioStore.currentTrack.url,
-						durationSeconds: audioStore.currentTrack.duration ?? 0,
-						likesCount: 0
-					}
-				: undefined)
+			(audioStore.currentTrack ? downloadChapterFromTrack(audioStore.currentTrack) : undefined)
 	);
 
-	let currentVersion = $derived.by(() => {
-		const track = audioStore.currentTrack;
-		if (!track || !track.versionId || track.versionId === 'default') return undefined;
-		return {
-			versionId: track.versionId,
-			title: track.title ?? '',
-			audioUrl: track.url,
-			durationSeconds: track.duration ?? 0
-		};
-	});
+	let currentVersion = $derived(downloadVersionFromTrack(audioStore.currentTrack));
 </script>
 
 {#if currentChapter}

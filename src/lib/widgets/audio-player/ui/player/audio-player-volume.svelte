@@ -3,12 +3,21 @@
 	import { audioStore } from '$lib/features/audio-player';
 	import { cn } from '$lib/shared/lib/cn';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button';
-	import { Slider } from '$lib/shared/ui/slider';
 	import { strings } from '$lib/shared/constants';
 	import {
 		applyVerticalWheelStep,
 		createVerticalWheelState
 	} from '$lib/widgets/audio-player/ui/player/audio-slider-wheel.js';
+	import {
+		VOLUME_WHEEL_RANGE,
+		VolumePanel,
+		volumeAriaLabel,
+		volumeIconKind,
+		volumeLevelFromPercent,
+		volumeMuteTransition,
+		volumePercentFromLevel,
+		volumeTooltipLabel
+	} from '$lib/widgets/audio-player/ui/control-parts';
 
 	interface Props {
 		class?: string;
@@ -21,33 +30,34 @@
 	let open = $state(false);
 	let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
-	let volumePercent = $derived(Math.round(audioStore.volume * 100));
+	let volumePercent = $derived(volumePercentFromLevel(audioStore.volume));
 
 	const VolumeIcon = $derived.by(() => {
-		if (audioStore.isMuted || audioStore.volume === 0) return VolumeX;
-		if (volumePercent < 33) return Volume;
-		if (volumePercent < 66) return Volume1;
-		return Volume2;
+		switch (volumeIconKind(audioStore.isMuted, audioStore.volume)) {
+			case 'muted':
+				return VolumeX;
+			case 'low':
+				return Volume;
+			case 'medium':
+				return Volume1;
+			default:
+				return Volume2;
+		}
 	});
 
-	const tooltipLabel = $derived(
-		audioStore.isMuted ? strings.player.mutedTooltip : strings.player.volumeTooltip(volumePercent)
-	);
+	const tooltipLabel = $derived(volumeTooltipLabel(audioStore.isMuted, volumePercent));
 
 	function handleSliderChange(v: number) {
 		if (v === undefined) return;
-		audioStore.setVolume({ volume: v / 100 });
-		if (v === 0 && !audioStore.isMuted) audioStore.toggleMute();
-		if (v > 0 && audioStore.isMuted) audioStore.toggleMute();
+		audioStore.setVolume({ volume: volumeLevelFromPercent(v) });
+		if (volumeMuteTransition(v, audioStore.isMuted)) audioStore.toggleMute();
 	}
+
 	const wheelState = createVerticalWheelState();
 	function handleWheel(event: WheelEvent) {
 		applyVerticalWheelStep(event, wheelState, {
 			value: volumePercent,
-			min: 0,
-			max: 100,
-			step: 1,
-			wheelStep: 5,
+			...VOLUME_WHEEL_RANGE,
 			onValueChange: handleSliderChange
 		});
 	}
@@ -106,7 +116,7 @@
 		onclick={show}
 		aria-expanded={open}
 		aria-controls="audio-volume-panel"
-		aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
+		aria-label={volumeAriaLabel(audioStore.isMuted)}
 		title={tooltipLabel}
 	>
 		<VolumeIcon class={cn(audioStore.isMuted && 'opacity-40', 'text-primary')} />
@@ -121,37 +131,12 @@
 			onmouseenter={show}
 			onmouseleave={hide}
 		>
-			<div
-				id="audio-volume-panel"
-				class="flex flex-col items-center gap-2 rounded-xl border border-border/60 bg-popover p-2 text-popover-foreground shadow-lg"
-			>
-				<button
-					type="button"
-					aria-label={audioStore.isMuted ? strings.player.unmuteAria : strings.player.muteAria}
-					class={cn(
-						'size-4 shrink-0 cursor-pointer',
-						audioStore.isMuted ? 'opacity-40' : 'opacity-60'
-					)}
-					onclick={toggleMute}
-				>
-					<VolumeX class="size-4" />
-				</button>
-
-				<Slider
-					type="single"
-					orientation="vertical"
-					aria-label={strings.player.volume}
-					aria-valuetext={`${volumePercent}%`}
-					class="h-24"
-					max={100}
-					min={0}
-					value={volumePercent}
-					onValueChange={handleSliderChange}
-				/>
-
-				<Volume2 aria-hidden="true" class="size-4 shrink-0 opacity-60" />
-				<span class="font-mono text-xs tabular-nums">{volumePercent}%</span>
-			</div>
+			<VolumePanel
+				percent={volumePercent}
+				muted={audioStore.isMuted}
+				onValueChange={handleSliderChange}
+				onToggleMute={toggleMute}
+			/>
 		</div>
 	{/if}
 </div>

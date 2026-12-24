@@ -3,16 +3,20 @@ import assert from 'node:assert/strict';
 import {
 	SEEK_THUMB_INSET_PX,
 	SEEK_THUMB_SIZE_PX,
+	clampSeekPercent,
 	seekLeftStyle,
 	seekOffsetPx,
 	seekPercentFromClientX,
+	seekPercentFromPosition,
 	seekPercentFromZoomDrag,
+	seekPlaybackPercents,
+	seekTooltipLeft,
 	seekZoomFactorFromDrag,
 	seekZoomRangePercent,
 	SEEK_ZOOM_MAX,
 	SEEK_ZOOM_STEP_PX,
 	SEEK_ZOOM_THRESHOLD_PX
-} from '$lib/widgets/audio-player/ui/player/audio-seek-geometry';
+} from '$lib/widgets/audio-player/ui/seek-parts/seek-geometry';
 
 describe('seek slider geometry', () => {
 	it('maps the whole thumb travel to 0–100 and clamps pointers outside it', () => {
@@ -84,5 +88,68 @@ describe('precise seek zoom geometry', () => {
 		assert.deepEqual(seekZoomRangePercent(95, 4), { start: 82.5, end: 100 });
 		assert.deepEqual(seekZoomRangePercent(50, 1), { start: 0, end: 100 });
 		assert.deepEqual(seekZoomRangePercent(50, Number.NaN), { start: 0, end: 100 });
+	});
+});
+
+describe('seek scale helpers', () => {
+	it('clamps percentages and maps non-finite input to zero', () => {
+		assert.equal(clampSeekPercent(-5), 0);
+		assert.equal(clampSeekPercent(42), 42);
+		assert.equal(clampSeekPercent(150), 100);
+		assert.equal(clampSeekPercent(Number.NaN), 0);
+		assert.equal(clampSeekPercent(Number.POSITIVE_INFINITY), 0);
+		assert.equal(seekOffsetPx(-10, 400), SEEK_THUMB_INSET_PX);
+		assert.equal(seekOffsetPx(200, 400), SEEK_THUMB_INSET_PX + 400 - SEEK_THUMB_SIZE_PX);
+		assert.equal(seekPercentFromClientX(Number.POSITIVE_INFINITY, { left: 0, width: 400 }), 0);
+	});
+
+	it('maps time on a duration scale and guards empty scales', () => {
+		assert.equal(seekPercentFromPosition(30, 120), 25);
+		assert.equal(seekPercentFromPosition(0, 120), 0);
+		assert.equal(seekPercentFromPosition(999, 120), 100);
+		assert.equal(seekPercentFromPosition(-10, 120), 0);
+		assert.equal(seekPercentFromPosition(30, 0), 0);
+		assert.equal(seekPercentFromPosition(30, -1), 0);
+		assert.equal(seekPercentFromPosition(Number.NaN, 120), 0);
+		assert.equal(seekPercentFromPosition(30, Number.NaN), 0);
+	});
+
+	it('derives both audioStore seek percents, pinning live streams to 100', () => {
+		assert.deepEqual(seekPlaybackPercents({ currentTime: 30, bufferedTime: 60, duration: 120 }), {
+			progress: 25,
+			buffered: 50
+		});
+		assert.deepEqual(seekPlaybackPercents({ currentTime: 30, bufferedTime: 60, duration: 0 }), {
+			progress: 0,
+			buffered: 0
+		});
+		assert.deepEqual(
+			seekPlaybackPercents({ currentTime: 30, bufferedTime: 60, duration: 0, live: true }),
+			{ progress: 100, buffered: 100 }
+		);
+		assert.deepEqual(seekPlaybackPercents({ currentTime: 500, bufferedTime: 70, duration: 120 }), {
+			progress: 100,
+			buffered: 58.333333333333336
+		});
+		assert.deepEqual(
+			seekPlaybackPercents({
+				currentTime: 30,
+				bufferedTime: Number.NaN,
+				duration: Number.NaN
+			}),
+			{ progress: 0, buffered: 0 }
+		);
+	});
+
+	it('centres the tooltip anchor and clamps it to the viewport gutter', () => {
+		assert.equal(seekTooltipLeft(200, 100, 500), 150);
+		assert.equal(seekTooltipLeft(20, 100, 500), 8);
+		assert.equal(seekTooltipLeft(490, 100, 500), 392);
+		assert.equal(seekTooltipLeft(300, 0, 500, 8, 240), 180);
+		assert.equal(seekTooltipLeft(300, 0, 500), 300);
+		assert.equal(seekTooltipLeft(300, 100, 500, 20), 250);
+		assert.equal(seekTooltipLeft(Number.NaN, 100, 500), 8);
+		assert.equal(seekTooltipLeft(200, 100, 0), 8);
+		assert.equal(seekTooltipLeft(0, 100, 500), 8);
 	});
 });

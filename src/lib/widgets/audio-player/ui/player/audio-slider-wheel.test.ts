@@ -159,4 +159,53 @@ describe('vertical slider wheel control', () => {
 		assert.equal(prevented, 3);
 		assert.deepEqual(changes, [55]);
 	});
+
+	it('normalises line and page delta modes into a single notch', () => {
+		const page = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ deltaY: -1, deltaMode: 2 })
+		);
+		assert.equal(page.changed, true);
+		assert.equal(page.value, 55);
+		assert.equal(page.preventDefault, true);
+		const line = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ deltaY: 1, deltaMode: 1 })
+		);
+		assert.equal(line.changed, true);
+		assert.equal(line.value, 45);
+	});
+
+	it('falls back to a 5-unit step and snaps to the slider grid', () => {
+		const defaults = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ step: undefined, wheelStep: undefined, deltaY: -100 })
+		);
+		assert.equal(defaults.value, 55);
+		const wheelStep = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ value: 50, step: 1, wheelStep: 7, deltaY: -100 })
+		);
+		assert.equal(wheelStep.value, 57);
+		const snapped = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ value: 52, step: 5, wheelStep: 5, deltaY: -100 })
+		);
+		assert.equal(snapped.value, 55);
+		const rounded = resolveVerticalWheelStep(
+			createVerticalWheelState(),
+			input({ value: 0, min: 0, max: 1, step: 0.1, wheelStep: 0.3, deltaY: -100 })
+		);
+		assert.equal(rounded.value, 0.3);
+	});
+
+	it('accumulates downward trackpad pixels and keeps the leftover', () => {
+		let state = createVerticalWheelState();
+		state = resolveVerticalWheelStep(state, input({ deltaY: 20, now: 1000 })).state;
+		const down = resolveVerticalWheelStep(state, input({ deltaY: 20, now: 1016 }));
+		assert.equal(down.changed, true);
+		assert.equal(down.preventDefault, true);
+		assert.equal(down.value, 45);
+		assert.equal(down.state.accumulatedPx, 4);
+	});
 });

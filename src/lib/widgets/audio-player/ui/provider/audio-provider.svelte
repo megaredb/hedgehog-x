@@ -7,18 +7,50 @@
 	import { db } from '$lib/features/offline-db';
 	import { progressSync } from '$lib/features/services';
 	import { historyService } from '$lib/features/services';
-	import { audioVersionKey, broadcastProgressKey } from '$lib/entities/audio';
 	import { listeningTracker } from '$lib/features/services';
 	import { broadcastProgressSync } from '$lib/features/services';
 	import { forceOffline } from '$lib/features/client';
-	import { resolveMediaUrl } from '$lib/shared/lib/utils';
 	import {
 		broadcastReplayProgramTimeFromAudio,
 		readBroadcastReplayTrackMeta,
 		type BroadcastReplayTrackMeta
 	} from '$lib/entities/broadcast';
-	import { normalizeBroadcastPlaybackRate } from '$lib/entities/broadcast';
 	import { strings } from '$lib/shared/constants';
+	import {
+		MAX_ERROR_RETRIES,
+		MEDIA_SESSION_ACTIONS,
+		PROGRESS_SAVE_INTERVAL,
+		REPLAY_GAP_TICK_MS,
+		buildCompletedHistory,
+		buildCompletedProgress,
+		buildHistoryOnTimeUpdate,
+		buildProgressOnTimeUpdate,
+		buildReplayCompletedHistory,
+		buildTrackKey,
+		clearMediaSession,
+		createMediaSessionActionHandlers,
+		createReplayGapState,
+		describeAudioError,
+		dispatchReplaySegmentEnded,
+		formatAudioErrorMessage,
+		matchesPreparedNext,
+		mediaSessionMetadata,
+		mediaSessionPlaybackState,
+		nextReplayPlaybackRate,
+		nextReplayProgramSeconds,
+		nextReplayQueueTrack,
+		replayCompletedProgramSeconds,
+		replayGapRemaining,
+		replayGapSeconds,
+		retryDelayMs,
+		shouldAutoAdvance,
+		shouldPrepareNextForAutoAdvance,
+		shouldRestartForRepeat,
+		shouldRetryAudioError,
+		shouldWaitReplayGap,
+		updateMediaSessionPosition,
+		type PreparedNextTrack
+	} from './parts';
 
 	interface Props {
 		tracks?: Track[];
@@ -28,8 +60,6 @@
 	let { tracks = [], children }: Props = $props();
 
 	// ─── Constants ─────────────────────────────────────────────────────────────
-	const MAX_ERROR_RETRIES = 3;
-	const ERROR_RETRY_DELAY = 1000;
 	const THROTTLE_INTERVAL = 100;
 	const MIN_UPDATE_THRESHOLD = 0.5;
 
@@ -41,29 +71,11 @@
 	let loadSeq = 0;
 	let lastProgressSaveTime = 0;
 	let lastBroadcastProgressTime = 0;
-	const PROGRESS_SAVE_INTERVAL = 5000; // save progress every 5 seconds
 	let wakeLock: WakeLockSentinel | null = null;
 	let lastMediaSessionUpdate = 0;
 
-	type PreparedNextTrack = {
-		forTrackKey: string;
-		queueIndex: number;
-		track: Track;
-		resolvedUrl: string;
-		createdBlobUrl: string | null;
-		isLocal: boolean;
-	};
 	let preparedNext: PreparedNextTrack | null = null;
 	let preparingForKey: string | null = null;
-
-	function buildTrackKey(track: Track | null | undefined): string | null {
-		if (!track) return null;
-		const version = typeof track.versionId === 'string' ? track.versionId : 'default';
-		const broadcast = typeof track.broadcastId === 'string' ? track.broadcastId : '';
-		const clip =
-			track.clipPreview === true ? `::clip:${track.clipStart ?? ''}:${track.clipEnd ?? ''}` : '';
-		return `${track.id ?? ''}::${version}::${broadcast}${clip}`;
-	}
 
 	function clearPreparedNext(revokeBlob = true) {
 		if (preparedNext?.createdBlobUrl && revokeBlob) {
@@ -73,35 +85,7 @@
 		preparingForKey = null;
 	}
 
-	function updateMediaSessionPosition(currentTime: number, duration: number, isLive: boolean) {
-		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-		if (typeof navigator.mediaSession.setPositionState !== 'function') return;
-		if (isLive || !Number.isFinite(duration) || duration <= 0) return;
-		const pos = Math.max(0, Math.min(currentTime, duration));
-		if (!Number.isFinite(pos)) return;
-		try {
-			navigator.mediaSession.setPositionState({
-				duration,
-				playbackRate: audioStore.playbackRate || 1,
-				position: pos
-			});
-		} catch {
-			/* ignore unsupported platform state */
-		}
-	}
-
 	let pageHidden = false;
-
-	function clearMediaSession(): void {
-		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-		try {
-			navigator.mediaSession.metadata = null;
-			navigator.mediaSession.playbackState = 'none';
-			navigator.mediaSession.setPositionState?.();
-		} catch {
-			/* Older WebKit has no position state reset support. */
-		}
-	}
 
 	function syncMediaSessionMetadata(): void {
 		if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
@@ -111,17 +95,16 @@
 			return;
 		}
 		const isLive = Boolean(track.broadcastLive) || htmlAudio.isLive(audioStore.duration);
-		const artwork = track.artwork
-			? [{ src: resolveMediaUrl(track.artwork), sizes: '512x512', type: 'image/webp' }]
-			: [];
-		navigator.mediaSession.metadata = new MediaMetadata({
-			title: track.title || strings.common.appName,
-			artist: track.artist || 'HEDGEHOG.INC',
-			album: track.album || '',
-			artwork
-		});
-		untrack(() => updateMediaSessionPosition(audioStore.currentTime, audioStore.duration, isLive));
-		navigator.mediaSession.playbackState = audioStore.isPlaying ? 'playing' : 'paused';
+		navigator.mediaSession.metadata = new MediaMetadata(mediaSessionMetadata(track));
+		untrack(() =>
+			updateMediaSessionPosition(
+				audioStore.currentTime,
+				audioStore.duration,
+				isLive,
+				audioStore.playbackRate
+			)
+		);
+		navigator.mediaSession.playbackState = mediaSessionPlaybackState(audioStore.isPlaying);
 	}
 
 	$effect(() => {
@@ -232,101 +215,47 @@
 			);
 		}
 		// Save progress to Dexie every PROGRESS_SAVE_INTERVAL ms
+		const progressTrack = audioStore.currentTrack;
 		if (
-			audioStore.currentTrack?.id &&
-			audioStore.currentTrack?.clipPreview !== true &&
-			!audioStore.currentTrack.broadcastLive &&
+			progressTrack?.id &&
+			progressTrack.clipPreview !== true &&
+			!progressTrack.broadcastLive &&
 			!audioStore.isSeeking &&
 			audio.currentTime > 0 &&
 			now - lastProgressSaveTime >= PROGRESS_SAVE_INTERVAL
 		) {
 			lastProgressSaveTime = now;
-			const chapterId = String(audioStore.currentTrack.id);
+			const chapterId = String(progressTrack.id);
 			const progressSeconds = replayMeta
 				? Math.floor(broadcastReplayProgramTimeFromAudio(replayMeta, audio.currentTime))
 				: Math.floor(audio.currentTime);
 			const versionId =
-				typeof audioStore.currentTrack?.versionId === 'string'
-					? audioStore.currentTrack.versionId
-					: 'default';
-			const track = audioStore.currentTrack;
-			const isReplay = typeof track.broadcastId === 'string';
-			const progressKey = isReplay
-				? broadcastProgressKey(track.broadcastId as string)
-				: audioVersionKey(chapterId, versionId);
+				typeof progressTrack.versionId === 'string' ? progressTrack.versionId : 'default';
 			db.progress
-				.put({
-					chapterId: progressKey,
-					baseChapterId: chapterId,
+				.put(
+					buildProgressOnTimeUpdate({
+						track: progressTrack,
+						chapterId,
+						versionId,
+						progressSeconds,
+						now,
+						replayMeta
+					})
+				)
+				.catch(() => {});
+			if (typeof progressTrack.broadcastId !== 'string') {
+				progressSync.recordProgress(chapterId, progressSeconds, false, versionId);
+			}
+			void historyService.recordPlayback(
+				buildHistoryOnTimeUpdate({
+					track: progressTrack,
+					chapterId,
 					versionId,
 					progressSeconds,
-					isCompleted: false,
-					updatedAt: now,
-					...(typeof track.broadcastId === 'string'
-						? {
-								broadcastId: track.broadcastId,
-								broadcastLive: Boolean(track.broadcastLive),
-								broadcastTitle:
-									typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined,
-								broadcastBookTitle:
-									typeof track.broadcastBookTitle === 'string'
-										? track.broadcastBookTitle
-										: undefined,
-								broadcastVolumeTitle:
-									typeof track.broadcastVolumeTitle === 'string'
-										? track.broadcastVolumeTitle
-										: undefined,
-								broadcastCoverUrl:
-									typeof track.broadcastCoverUrl === 'string' ? track.broadcastCoverUrl : undefined,
-								broadcastHref:
-									typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
-								broadcastDurationSeconds:
-									replayMeta?.programDurationSeconds ??
-									(typeof track.duration === 'number' ? track.duration : undefined),
-								broadcastItemId:
-									typeof track.broadcastItemId === 'string' ? track.broadcastItemId : undefined,
-								broadcastItemTitle: typeof track.album === 'string' ? track.album : undefined
-							}
-						: {})
+					now,
+					replayMeta
 				})
-				.catch(() => {});
-			if (!isReplay) progressSync.recordProgress(chapterId, progressSeconds, false, versionId);
-			void historyService.recordPlayback({
-				chapterId,
-				versionId,
-				positionSeconds: progressSeconds,
-				deltaSeconds: Math.round(PROGRESS_SAVE_INTERVAL / 1000),
-				isCompleted: false,
-				now,
-				...(isReplay
-					? {
-							broadcast: {
-								broadcastId: String(track.broadcastId),
-								broadcastLive: Boolean(track.broadcastLive),
-								broadcastTitle:
-									typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined,
-								broadcastBookTitle:
-									typeof track.broadcastBookTitle === 'string'
-										? track.broadcastBookTitle
-										: undefined,
-								broadcastVolumeTitle:
-									typeof track.broadcastVolumeTitle === 'string'
-										? track.broadcastVolumeTitle
-										: undefined,
-								broadcastCoverUrl:
-									typeof track.broadcastCoverUrl === 'string' ? track.broadcastCoverUrl : undefined,
-								broadcastHref:
-									typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
-								broadcastDurationSeconds:
-									replayMeta?.programDurationSeconds ??
-									(typeof track.duration === 'number' ? track.duration : undefined),
-								broadcastItemId:
-									typeof track.broadcastItemId === 'string' ? track.broadcastItemId : undefined,
-								broadcastItemTitle: typeof track.album === 'string' ? track.album : undefined
-							}
-						}
-					: {})
-			});
+			);
 		}
 
 		// Persist broadcast position for resume on another device (live and replay).
@@ -377,18 +306,17 @@
 				updateMediaSessionPosition(
 					audio.currentTime,
 					dur,
-					Boolean(track.broadcastLive) || htmlAudio.isLive(dur)
+					Boolean(track.broadcastLive) || htmlAudio.isLive(dur),
+					audioStore.playbackRate
 				);
 			}
-			const remaining =
-				Number.isFinite(audio.duration) && audio.duration > 0
-					? audio.duration - audio.currentTime
-					: Infinity;
 			if (
-				audioStore.autoAdvance &&
-				!track.broadcastLive &&
-				(remaining <= 25 ||
-					(Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 30))
+				shouldPrepareNextForAutoAdvance({
+					autoAdvance: audioStore.autoAdvance,
+					broadcastLive: Boolean(track.broadcastLive),
+					currentTime: audio.currentTime,
+					duration: audio.duration
+				})
 			) {
 				void prepareNextTrackForAutoAdvance();
 			}
@@ -463,7 +391,7 @@
 		if (errorRetryCount >= MAX_ERROR_RETRIES) return false;
 		const seq = ++loadSeq;
 		errorRetryCount++;
-		const delay = 2 ** (errorRetryCount - 1) * ERROR_RETRY_DELAY;
+		const delay = retryDelayMs(errorRetryCount);
 		await new Promise((r) => setTimeout(r, delay));
 		if (seq !== loadSeq) return false;
 		if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
@@ -499,11 +427,9 @@
 		nextReplayTrack: Track
 	): void {
 		const nextMeta = readBroadcastReplayTrackMeta(nextReplayTrack);
-		audioStore.playbackRate = normalizeBroadcastPlaybackRate(
-			nextMeta?.playbackRate ?? endedReplayMeta.playbackRate
-		);
+		audioStore.playbackRate = nextReplayPlaybackRate(nextMeta, endedReplayMeta);
 		audioStore.setQueueAndPlay([nextReplayTrack], 0);
-		const nextProgramSeconds = nextMeta?.programStartSeconds ?? endedReplayMeta.programEndSeconds;
+		const nextProgramSeconds = nextReplayProgramSeconds(nextMeta, endedReplayMeta);
 		broadcastProgressSync.record(
 			String(endedReplayTrack.broadcastId),
 			'replay',
@@ -511,17 +437,7 @@
 			false,
 			endedReplayTrack.title
 		);
-		if (typeof window !== 'undefined') {
-			window.dispatchEvent(
-				new CustomEvent('broadcast:replay-segment-ended', {
-					detail: {
-						broadcastId: String(endedReplayTrack.broadcastId),
-						completed: false,
-						programTimeSeconds: nextProgramSeconds
-					}
-				})
-			);
-		}
+		dispatchReplaySegmentEnded(String(endedReplayTrack.broadcastId), false, nextProgramSeconds);
 	}
 
 	function scheduleReplayGapTick(): void {
@@ -535,7 +451,7 @@
 			}
 			const now = Date.now();
 			if (audioStore.isPlaying) {
-				const remaining = Math.max(0, gap.remainingSeconds - (now - replayGapLastTick) / 1000);
+				const remaining = replayGapRemaining(gap.remainingSeconds, replayGapLastTick, now);
 				audioStore.setReplayGapRemaining(remaining);
 				if (remaining <= 0) {
 					replayGapTimer = null;
@@ -555,9 +471,9 @@
 				}
 			}
 			replayGapLastTick = now;
-			replayGapTimer = setTimeout(tick, 100);
+			replayGapTimer = setTimeout(tick, REPLAY_GAP_TICK_MS);
 		};
-		replayGapTimer = setTimeout(tick, 100);
+		replayGapTimer = setTimeout(tick, REPLAY_GAP_TICK_MS);
 	}
 
 	function beginReplayGap(
@@ -569,12 +485,7 @@
 		if (replayGapTimer) clearTimeout(replayGapTimer);
 		replayGapNextTrack = nextReplayTrack;
 		replayGapLastTick = Date.now();
-		audioStore.beginReplayGap({
-			broadcastId: String(endedReplayTrack.broadcastId),
-			programStartSeconds: endedReplayMeta.programEndSeconds,
-			programEndSeconds: endedReplayMeta.programEndSeconds + gapSeconds,
-			remainingSeconds: gapSeconds
-		});
+		audioStore.beginReplayGap(createReplayGapState(endedReplayTrack, endedReplayMeta, gapSeconds));
 		scheduleReplayGapTick();
 	}
 
@@ -603,48 +514,7 @@
 	// ─── Main setup (event listeners on HTMLAudioElement) ──────────────────────
 	onMount(() => {
 		if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-			const actions: Array<[MediaSessionAction, (details?: MediaSessionActionDetails) => void]> = [
-				['play', () => audioStore.play()],
-				['pause', () => audioStore.pause()],
-				['previoustrack', () => audioStore.previous()],
-				['nexttrack', () => audioStore.next()],
-				[
-					'seekbackward',
-					() => {
-						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
-							return;
-						}
-						audioStore.seek(
-							audioStore.currentTime - audioStore.seekStep,
-							Boolean(audioStore.currentTrack?.broadcastHost)
-						);
-					}
-				],
-				[
-					'seekforward',
-					() => {
-						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
-							return;
-						}
-						audioStore.seek(
-							audioStore.currentTime + audioStore.seekStep,
-							Boolean(audioStore.currentTrack?.broadcastHost)
-						);
-					}
-				],
-				[
-					'seekto',
-					(details) => {
-						if (audioStore.currentTrack?.broadcastLive && !audioStore.currentTrack.broadcastHost) {
-							return;
-						}
-						if (details?.seekTime != null) {
-							audioStore.seek(details.seekTime, Boolean(audioStore.currentTrack?.broadcastHost));
-						}
-					}
-				]
-			];
-			for (const [action, handler] of actions) {
+			for (const [action, handler] of createMediaSessionActionHandlers(audioStore)) {
 				try {
 					navigator.mediaSession.setActionHandler(action, handler);
 				} catch {
@@ -713,32 +583,14 @@
 			// a late failure never paints an error on the next track.
 			const errorSeq = loadSeq;
 			const errorTrackKey = buildTrackKey(audioStore.currentTrack);
-			let message = 'Unknown audio error';
-			let recoverable = false;
-			if (audio.error) {
-				const { code } = audio.error;
-				if (code === MediaError.MEDIA_ERR_ABORTED) {
-					message = strings.player.audioErrorCancelled;
-					recoverable = true;
-				} else if (code === MediaError.MEDIA_ERR_NETWORK) {
-					message = strings.player.audioErrorNetwork;
-					recoverable = true;
-				} else if (code === MediaError.MEDIA_ERR_DECODE) {
-					message = strings.player.audioErrorDecode;
-					recoverable = false;
-				} else if (code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
-					message = strings.player.audioErrorUnsupported;
-					recoverable = true;
-				} else {
-					message = strings.player.audioErrorUnknown(code);
-					recoverable = true;
-				}
-			} else if (e instanceof ErrorEvent) {
-				message = e.message;
-				recoverable = true;
-			}
+			const errorInfo = audio.error
+				? describeAudioError(audio.error.code)
+				: e instanceof ErrorEvent
+					? describeAudioError(null, e.message)
+					: describeAudioError(null);
+			const { message, recoverable } = errorInfo;
 
-			if (recoverable && errorRetryCount < MAX_ERROR_RETRIES) {
+			if (shouldRetryAudioError(recoverable, errorRetryCount)) {
 				if (await retryPlayback(audio)) return;
 				// retryPlayback bumps loadSeq once for its own retry; any other bump
 				// or a different current track means the failure is stale.
@@ -750,10 +602,7 @@
 			audioStore.isLoading = false;
 			audioStore.isBuffering = false;
 			audioStore.isError = true;
-			audioStore.errorMessage =
-				recoverable && errorRetryCount >= MAX_ERROR_RETRIES
-					? strings.player.audioErrorAfterAttempts(MAX_ERROR_RETRIES, message)
-					: message;
+			audioStore.errorMessage = formatAudioErrorMessage(recoverable, errorRetryCount, message);
 		};
 
 		const handleEnded = async () => {
@@ -770,50 +619,30 @@
 			}
 			const endedReplayMeta = readBroadcastReplayTrackMeta(endedReplayTrack);
 			if (endedReplayMeta && endedReplayTrack?.broadcastId) {
-				const rawReplayQueue = endedReplayTrack.broadcastReplayQueue;
-				const replayQueue: Track[] = Array.isArray(rawReplayQueue)
-					? (rawReplayQueue as Track[])
-					: [];
-				const nextReplayTrack = replayQueue[0];
-				if (nextReplayTrack) {
-					const remaining = replayQueue.slice(1);
-					const nextTrack =
-						remaining.length > 0
-							? { ...nextReplayTrack, broadcastReplayQueue: remaining }
-							: nextReplayTrack;
+				const nextTrack = nextReplayQueueTrack(endedReplayTrack.broadcastReplayQueue);
+				if (nextTrack) {
 					const nextMeta = readBroadcastReplayTrackMeta(nextTrack);
-					const gapSeconds = nextMeta
-						? Math.max(0, nextMeta.programStartSeconds - endedReplayMeta.programEndSeconds)
-						: 0;
-					if (nextMeta && gapSeconds > 0.001 && !audioStore.skipReplayPauses) {
+					const gapSeconds = replayGapSeconds(endedReplayMeta, nextMeta);
+					if (nextMeta && shouldWaitReplayGap(gapSeconds, audioStore.skipReplayPauses)) {
 						beginReplayGap(endedReplayTrack, endedReplayMeta, nextTrack, gapSeconds);
 						return;
 					}
 					continueReplayTrack(endedReplayTrack, endedReplayMeta, nextTrack);
 					return;
 				}
-				const completedProgramTime = Math.max(0, endedReplayMeta.programDurationSeconds);
+				const completedProgramTime = replayCompletedProgramSeconds(endedReplayMeta);
 				const endedVersionId =
 					typeof endedReplayTrack.versionId === 'string' ? endedReplayTrack.versionId : 'default';
 				db.progress
-					.put({
-						chapterId: broadcastProgressKey(String(endedReplayTrack.broadcastId)),
-						baseChapterId: String(endedReplayTrack.id),
-						versionId: endedVersionId,
-						progressSeconds: Math.floor(completedProgramTime),
-						isCompleted: true,
-						updatedAt: Date.now(),
-						broadcastId: String(endedReplayTrack.broadcastId),
-						broadcastLive: false,
-						broadcastHref:
-							typeof endedReplayTrack.broadcastHref === 'string'
-								? endedReplayTrack.broadcastHref
-								: undefined,
-						broadcastTitle:
-							typeof endedReplayTrack.broadcastTitle === 'string'
-								? endedReplayTrack.broadcastTitle
-								: undefined
-					})
+					.put(
+						buildCompletedProgress({
+							track: endedReplayTrack,
+							chapterId: String(endedReplayTrack.id),
+							versionId: endedVersionId,
+							progressSeconds: Math.floor(completedProgramTime),
+							now: Date.now()
+						})
+					)
 					.catch(() => {});
 				broadcastProgressSync.record(
 					String(endedReplayTrack.broadcastId),
@@ -823,55 +652,20 @@
 					endedReplayTrack.title
 				);
 				void broadcastProgressSync.flush();
-				if (typeof window !== 'undefined') {
-					window.dispatchEvent(
-						new CustomEvent('broadcast:replay-segment-ended', {
-							detail: {
-								broadcastId: String(endedReplayTrack.broadcastId),
-								completed: true,
-								programTimeSeconds: completedProgramTime
-							}
-						})
-					);
-				}
+				dispatchReplaySegmentEnded(
+					String(endedReplayTrack.broadcastId),
+					true,
+					completedProgramTime
+				);
 				void historyService
-					.recordPlayback({
-						chapterId: String(endedReplayTrack.id),
-						versionId: endedVersionId,
-						positionSeconds: Math.floor(completedProgramTime),
-						isCompleted: true,
-						broadcast: {
-							broadcastId: String(endedReplayTrack.broadcastId),
-							broadcastLive: false,
-							broadcastTitle:
-								typeof endedReplayTrack.broadcastTitle === 'string'
-									? endedReplayTrack.broadcastTitle
-									: undefined,
-							broadcastBookTitle:
-								typeof endedReplayTrack.broadcastBookTitle === 'string'
-									? endedReplayTrack.broadcastBookTitle
-									: undefined,
-							broadcastVolumeTitle:
-								typeof endedReplayTrack.broadcastVolumeTitle === 'string'
-									? endedReplayTrack.broadcastVolumeTitle
-									: undefined,
-							broadcastCoverUrl:
-								typeof endedReplayTrack.broadcastCoverUrl === 'string'
-									? endedReplayTrack.broadcastCoverUrl
-									: undefined,
-							broadcastHref:
-								typeof endedReplayTrack.broadcastHref === 'string'
-									? endedReplayTrack.broadcastHref
-									: undefined,
-							broadcastDurationSeconds: Math.floor(completedProgramTime),
-							broadcastItemId:
-								typeof endedReplayTrack.broadcastItemId === 'string'
-									? endedReplayTrack.broadcastItemId
-									: undefined,
-							broadcastItemTitle:
-								typeof endedReplayTrack.album === 'string' ? endedReplayTrack.album : undefined
-						}
-					})
+					.recordPlayback(
+						buildReplayCompletedHistory({
+							track: endedReplayTrack,
+							versionId: endedVersionId,
+							completedProgramTime,
+							replayMeta: endedReplayMeta
+						})
+					)
 					.then(() => historyService.flushHistoryQueue());
 				return;
 			}
@@ -884,56 +678,34 @@
 				const chapterId = String(track.id);
 				const isReplay = typeof track.broadcastId === 'string';
 				const versionId = typeof track.versionId === 'string' ? track.versionId : 'default';
-				const progressKey = isReplay
-					? broadcastProgressKey(track.broadcastId as string)
-					: audioVersionKey(chapterId, versionId);
 				if (!isReplay) {
 					audioStore.lastCompletedTrackId = chapterId;
 					audioStore.lastCompletedTrackAt = Date.now();
 				}
 				db.progress
-					.put({
-						chapterId: progressKey,
-						baseChapterId: chapterId,
-						versionId,
-						progressSeconds: Math.floor(audioDuration),
-						isCompleted: true,
-						updatedAt: Date.now(),
-						...(isReplay
-							? {
-									broadcastId: String(track.broadcastId),
-									broadcastLive: false,
-									broadcastHref:
-										typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
-									broadcastTitle:
-										typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined
-								}
-							: {})
-					})
+					.put(
+						buildCompletedProgress({
+							track,
+							chapterId,
+							versionId,
+							progressSeconds: Math.floor(audioDuration),
+							now: Date.now()
+						})
+					)
 					.catch(() => {});
 				if (!isReplay) {
 					progressSync.recordProgress(chapterId, Math.floor(audioDuration), true, versionId);
 					progressSync.flushImmediately();
 				}
 				void historyService
-					.recordPlayback({
-						chapterId,
-						versionId,
-						positionSeconds: Math.floor(audioDuration),
-						isCompleted: true,
-						...(isReplay
-							? {
-									broadcast: {
-										broadcastId: String(track.broadcastId),
-										broadcastLive: false,
-										broadcastHref:
-											typeof track.broadcastHref === 'string' ? track.broadcastHref : undefined,
-										broadcastTitle:
-											typeof track.broadcastTitle === 'string' ? track.broadcastTitle : undefined
-									}
-								}
-							: {})
-					})
+					.recordPlayback(
+						buildCompletedHistory({
+							track,
+							chapterId,
+							versionId,
+							durationSeconds: audioDuration
+						})
+					)
 					.then(() => historyService.flushHistoryQueue());
 			}
 
@@ -952,17 +724,11 @@
 					audioStore.currentTrack.title
 				);
 				void broadcastProgressSync.flush();
-				if (typeof window !== 'undefined') {
-					window.dispatchEvent(
-						new CustomEvent('broadcast:replay-segment-ended', {
-							detail: {
-								broadcastId: String(audioStore.currentTrack.broadcastId),
-								completed: true,
-								programTimeSeconds: audioDuration
-							}
-						})
-					);
-				}
+				dispatchReplaySegmentEnded(
+					String(audioStore.currentTrack.broadcastId),
+					true,
+					audioDuration
+				);
 			}
 
 			if (audioStore.sleepTimerEndOnTrack) {
@@ -999,8 +765,12 @@
 			});
 
 			if (
-				audioStore.repeatMode === 'one' ||
-				(audioStore.autoAdvance && nextIdx === audioStore.currentQueueIndex && nextIdx !== -1)
+				shouldRestartForRepeat({
+					repeatMode: audioStore.repeatMode,
+					autoAdvance: audioStore.autoAdvance,
+					nextIndex: nextIdx,
+					currentQueueIndex: audioStore.currentQueueIndex
+				})
 			) {
 				if (audioStore.currentTrack) {
 					clearPreparedNext(true);
@@ -1009,7 +779,7 @@
 				}
 			}
 
-			if (!audioStore.autoAdvance || nextIdx === -1) {
+			if (!shouldAutoAdvance(audioStore.autoAdvance, nextIdx)) {
 				clearPreparedNext(true);
 				audioStore.handleTrackEnd();
 				return;
@@ -1026,9 +796,7 @@
 			const isOffline =
 				forceOffline.enabled || (typeof navigator !== 'undefined' && !navigator.onLine);
 			const readyPrepared =
-				preparedNext &&
-				preparedNext.forTrackKey === currentKey &&
-				preparedNext.queueIndex === nextIdx
+				preparedNext && matchesPreparedNext(preparedNext, currentKey, nextIdx)
 					? preparedNext
 					: null;
 
@@ -1216,15 +984,7 @@
 			ctrl.abort();
 			clearMediaSession();
 			if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-				for (const action of [
-					'play',
-					'pause',
-					'previoustrack',
-					'nexttrack',
-					'seekbackward',
-					'seekforward',
-					'seekto'
-				] as MediaSessionAction[]) {
+				for (const action of MEDIA_SESSION_ACTIONS) {
 					try {
 						navigator.mediaSession.setActionHandler(action, null);
 					} catch {

@@ -67,8 +67,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'player',
 		title: 'audio-player — части плеера',
 		prefixes: ['src/lib/widgets/audio-player/'],
-		status: 'partial',
-		note: 'Части вынесены; GlobalPlayer и провайдер остаются крупными.'
+		status: 'done',
+		note: '4 владельца: GlobalPlayer 1740→772, audio-provider 1374→1134, BroadcastProgramSeekBar 528→292, audio-seek-slider 450→272; 68 новых файлов (16 UI global + seek/control parts, 6 pure provider-модулей, тесты); 3 набора real-specimen. В контейнерах осталась оркестрация state/effects.'
 	},
 	{
 		id: 'broadcasts',
@@ -158,4 +158,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'player';
+export const refactorNext = 'chrome';

@@ -208,7 +208,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Bell', Icon: Bell, files: 13, aliases: [] },
 	{ name: 'BookCheck', Icon: BookCheck, files: 1, aliases: [] },
 	{ name: 'BookOpen', Icon: BookOpen, files: 19, aliases: [] },
-	{ name: 'Bookmark', Icon: Bookmark, files: 17, aliases: ['BookmarkIcon'] },
+	{ name: 'Bookmark', Icon: Bookmark, files: 18, aliases: ['BookmarkIcon'] },
 	{ name: 'Bug', Icon: Bug, files: 2, aliases: [] },
 	{ name: 'CalendarClock', Icon: CalendarClock, files: 2, aliases: [] },
 	{ name: 'CalendarDays', Icon: CalendarDays, files: 7, aliases: [] },
@@ -224,7 +224,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'CircleAlert', Icon: CircleAlert, files: 6, aliases: [] },
 	{ name: 'CircleCheck', Icon: CircleCheck, files: 4, aliases: [] },
 	{ name: 'Clapperboard', Icon: Clapperboard, files: 5, aliases: [] },
-	{ name: 'Clock', Icon: Clock, files: 27, aliases: [] },
+	{ name: 'Clock', Icon: Clock, files: 28, aliases: [] },
 	{ name: 'CloudDownload', Icon: CloudDownload, files: 2, aliases: [] },
 	{ name: 'Code', Icon: Code, files: 3, aliases: [] },
 	{ name: 'Coins', Icon: Coins, files: 5, aliases: [] },
@@ -245,7 +245,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Flame', Icon: Flame, files: 1, aliases: [] },
 	{ name: 'Folder', Icon: Folder, files: 2, aliases: [] },
 	{ name: 'FolderOpen', Icon: FolderOpen, files: 3, aliases: [] },
-	{ name: 'Gauge', Icon: Gauge, files: 3, aliases: [] },
+	{ name: 'Gauge', Icon: Gauge, files: 4, aliases: [] },
 	{ name: 'Gift', Icon: Gift, files: 7, aliases: [] },
 	{ name: 'Globe', Icon: Globe, files: 5, aliases: [] },
 	{ name: 'GripVertical', Icon: GripVertical, files: 5, aliases: [] },
@@ -269,7 +269,7 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Link2Off', Icon: Link2Off, files: 1, aliases: [] },
 	{ name: 'List', Icon: List, files: 2, aliases: ['ListIcon'] },
 	{ name: 'ListFilter', Icon: ListFilter, files: 1, aliases: [] },
-	{ name: 'ListMusic', Icon: ListMusic, files: 11, aliases: [] },
+	{ name: 'ListMusic', Icon: ListMusic, files: 13, aliases: [] },
 	{ name: 'Loader', Icon: Loader, files: 1, aliases: [] },
 	{ name: 'Loader2', Icon: Loader2, files: 21, aliases: [] },
 	{ name: 'LoaderCircle', Icon: LoaderCircle, files: 2, aliases: [] },
@@ -340,12 +340,12 @@ export const lucideCatalog: IconEntry<LucideIcon>[] = [
 	{ name: 'Video', Icon: Video, files: 2, aliases: [] },
 	{ name: 'Volume', Icon: Volume, files: 1, aliases: [] },
 	{ name: 'Volume1', Icon: Volume1, files: 1, aliases: [] },
-	{ name: 'Volume2', Icon: Volume2, files: 2, aliases: [] },
-	{ name: 'VolumeX', Icon: VolumeX, files: 4, aliases: [] },
+	{ name: 'Volume2', Icon: Volume2, files: 3, aliases: [] },
+	{ name: 'VolumeX', Icon: VolumeX, files: 5, aliases: [] },
 	{ name: 'Wallet', Icon: Wallet, files: 9, aliases: [] },
 	{ name: 'Wifi', Icon: Wifi, files: 1, aliases: [] },
 	{ name: 'WifiOff', Icon: WifiOff, files: 4, aliases: [] },
-	{ name: 'X', Icon: X, files: 34, aliases: [] },
+	{ name: 'X', Icon: X, files: 37, aliases: [] },
 	{ name: 'XCircle', Icon: XCircle, files: 4, aliases: [] },
 	{ name: 'ZoomIn', Icon: ZoomIn, files: 7, aliases: [] },
 	{ name: 'ZoomOut', Icon: ZoomOut, files: 2, aliases: [] }
@@ -368,8 +368,8 @@ export const brandCatalog: IconEntry<BrandIconComponent>[] = [
 ];
 
 export const catalogMeta = {
-	scannedFiles: 1338,
-	importFiles: 239,
+	scannedFiles: 1408,
+	importFiles: 248,
 	lucide: 157,
 	brand: 13
 } as const;

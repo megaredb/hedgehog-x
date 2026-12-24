@@ -6,21 +6,16 @@
 	import { isMostReplayedPeak, mostReplayedBucketAtPercent } from '$lib/entities/analytics';
 	import MostReplayedWave from '$lib/widgets/audio-player/ui/player/most-replayed-wave.svelte';
 	import {
-		SEEK_THUMB_SIZE_PX,
-		seekLeftStyle,
+		AudioSeekInput,
+		AudioSeekThumb,
+		AudioSeekTooltip,
+		AudioSeekTrack,
+		seekMarkerAtPercent,
 		seekPercentFromClientX,
 		seekPercentFromZoomDrag,
 		seekZoomFactorFromDrag,
-		seekZoomRangePercent
-	} from '$lib/widgets/audio-player/ui/player/audio-seek-geometry.js';
-
-	interface SeekMarker {
-		id: string;
-		percent: number;
-		endPercent?: number;
-		note?: string;
-		kind?: 'bookmark' | 'illustration' | 'moment';
-	}
+		type SeekMarker
+	} from '$lib/widgets/audio-player/ui/seek-parts';
 
 	interface Props {
 		value?: number; // 0–100
@@ -44,11 +39,10 @@
 		onMouseMove
 	}: Props = $props();
 
-	const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
-	function handleInput(e: Event & { currentTarget: HTMLInputElement }) {
+	function handleInput(next: number) {
 		// Keyboard / assistive-technology path. Pointer drags are handled below so
 		// the same gesture can be switched to precise (zoomed) seeking mid-drag.
-		onValueChange?.([Number(e.currentTarget.value)]);
+		onValueChange?.([next]);
 	}
 
 	let isPointerDown = false;
@@ -59,12 +53,10 @@
 	let zoomFactor = $state(1);
 	let isZoomed = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
-	let inputEl = $state<HTMLInputElement | null>(null);
+	let seekInput = $state<{ focus: (options?: FocusOptions) => void } | null>(null);
 	let hoverClientX = $state(0);
 	let hoverAnchorTop = $state(0);
 	let viewportWidth = $state(0);
-	let hoverTooltipEl = $state<HTMLDivElement | null>(null);
-	let hoverTooltipWidth = $state(0);
 
 	const hasMostReplayed = $derived(Array.isArray(mostReplayed) && mostReplayed.length === 100);
 	const hoveredMostReplayedScore = $derived(
@@ -80,31 +72,14 @@
 	const seekValueText = $derived(
 		strings.player.seekValueText(formatDuration(currentTime), formatDuration(audioStore.duration))
 	);
-	const hoverTooltipLeft = $derived.by(() => {
-		const width = hoverTooltipWidth || 240;
-		const max = Math.max(8, viewportWidth - width - 8);
-		return Math.min(max, Math.max(8, hoverClientX - width / 2));
-	});
+	const isActive = $derived(isDragging || isHovering);
 
 	$effect(() => {
 		if (!isHovering && !isDragging) return;
+		void hoverPercent;
+		void zoomFactor;
 		const rootTop = rootEl?.getBoundingClientRect().top;
 		if (rootTop != null && rootTop !== hoverAnchorTop) hoverAnchorTop = rootTop;
-		void hoveredMarker;
-		void hoveredMostReplayedPeak;
-		void zoomFactor;
-		const el = hoverTooltipEl;
-		if (!el) return;
-		// Top-layer popover escapes the player's overflow/transform clipping in Safari.
-		if (typeof el.showPopover === 'function' && !el.matches(':popover-open')) {
-			try {
-				el.showPopover();
-			} catch {
-				// Older browsers without Popover still render the fixed tooltip.
-			}
-		}
-		const width = el.getBoundingClientRect().width;
-		if (width !== hoverTooltipWidth) hoverTooltipWidth = width;
 	});
 
 	let dragPointerId: number | null = null;
@@ -113,15 +88,6 @@
 	let dragBounds = { left: 0, width: 0, top: 0 };
 	let zoomAnchorPercent = $state(0);
 	let zoomOriginX = 0;
-
-	function markerAtPercent(percent: number): SeekMarker | null {
-		return (
-			markers.find((marker) => {
-				const end = marker.endPercent ?? marker.percent;
-				return percent >= marker.percent - 1 && percent <= end + 1;
-			}) ?? null
-		);
-	}
 
 	function endInteraction() {
 		if (!isPointerDown && !isDragging) return;
@@ -168,7 +134,7 @@
 			const percent = seekPercentFromClientX(event.clientX, dragBounds);
 			dragLastPercent = percent;
 			hoverPercent = percent;
-			hoveredMarker = markerAtPercent(percent);
+			hoveredMarker = seekMarkerAtPercent(markers, percent);
 			onValueChange?.([percent]);
 			return;
 		}
@@ -187,7 +153,7 @@
 		);
 		dragLastPercent = percent;
 		hoverPercent = percent;
-		hoveredMarker = markerAtPercent(percent);
+		hoveredMarker = seekMarkerAtPercent(markers, percent);
 		onValueChange?.([percent]);
 	}
 
@@ -209,9 +175,9 @@
 		zoomAnchorPercent = percent;
 		beginInteraction();
 		isDragging = true;
-		hoveredMarker = markerAtPercent(percent);
+		hoveredMarker = seekMarkerAtPercent(markers, percent);
 		onValueChange?.([percent]);
-		inputEl?.focus({ preventScroll: true });
+		seekInput?.focus({ preventScroll: true });
 	}
 
 	function handleHover(event: MouseEvent) {
@@ -226,7 +192,7 @@
 		if (typeof window !== 'undefined') viewportWidth = window.innerWidth;
 		const percent = seekPercentFromClientX(event.clientX, rect);
 		hoverPercent = percent;
-		hoveredMarker = markerAtPercent(percent);
+		hoveredMarker = seekMarkerAtPercent(markers, percent);
 	}
 </script>
 
@@ -253,198 +219,54 @@
 	}}
 	data-zoom={isZoomed ? zoomFactor : undefined}
 >
-	<div
-		class={cn(
-			'relative w-full rounded-full bg-muted/60 transition-all duration-200',
-			isDragging || isHovering ? 'h-2' : 'h-1'
-		)}
+	<AudioSeekTrack
+		{value}
+		{bufferValue}
+		{markers}
+		{zoomFactor}
+		{zoomAnchorPercent}
+		{isDragging}
+		{isHovering}
 	>
-		<div
-			class="absolute left-0 h-full w-full origin-left rounded-full bg-muted-foreground/40"
-			style="transform: scaleX({Math.max(0, Math.min(100, bufferValue)) / 100})"
-		></div>
-
-		<div
-			class="absolute left-0 h-full w-full origin-left rounded-full bg-primary"
-			style="transform: scaleX({Math.max(0, Math.min(100, value)) / 100})"
-		></div>
-
-		{#if zoomFactor > 1}
-			{@const zoomRange = seekZoomRangePercent(zoomAnchorPercent, zoomFactor)}
-			<span
-				data-slot="seek-zoom-window"
-				class="pointer-events-none absolute inset-y-0 z-[2] rounded-full bg-background/40 ring-1 ring-primary/70"
-				style="left: {seekLeftStyle(
-					zoomRange.start
-				)}; width: calc((100% - {SEEK_THUMB_SIZE_PX}px) * {(zoomRange.end - zoomRange.start) /
-					100})"
-			></span>
-		{/if}
-
-		{#each markers as marker (marker.id)}
-			{@const markerClass =
-				marker.kind === 'moment'
-					? 'bg-success-500'
-					: marker.kind === 'illustration'
-						? 'bg-violet-500'
-						: 'bg-warning-500'}
-			{#if marker.endPercent && marker.endPercent > marker.percent}
-				<span
-					class="pointer-events-none absolute inset-y-0 bg-warning-400/50"
-					style="left: {seekLeftStyle(marker.percent)}; width: {pct(
-						marker.endPercent - marker.percent
-					)}"
-				></span>
-			{/if}
-			<span
-				class={cn(
-					'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
-					markerClass
-				)}
-				style="left: {seekLeftStyle(marker.percent)}"
-			></span>
-			{#if marker.endPercent}
-				<span
-					class={cn(
-						'pointer-events-none absolute inset-y-0 w-1 -translate-x-1/2 rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.9)]',
-						markerClass
-					)}
-					style="left: {seekLeftStyle(marker.endPercent)}"
-				></span>
-			{/if}
-		{/each}
-
-		{#if hasMostReplayed && mostReplayed}
-			<div
-				data-slot="most-replayed-wave-wrap"
-				class="pointer-events-none absolute left-0 z-[1] h-5 w-full"
-				style="position: absolute; bottom: calc(100% + 10px); left: 0; width: 100%; pointer-events: none; opacity: {isHovering ||
-				isDragging
-					? 1
-					: 0}; transform: scaleY({isHovering || isDragging
-					? 1
-					: 0.6}); transform-origin: bottom; transition: transform 180ms ease, opacity 150ms ease;"
-			>
-				<MostReplayedWave buckets={mostReplayed} />
-			</div>
-		{/if}
-	</div>
-
-	{#if isHovering || isDragging}
-		<div
-			bind:this={hoverTooltipEl}
-			popover="manual"
-			data-slot={isDragging ? 'seek-drag-tooltip' : 'seek-hover-tooltip'}
-			class={cn(
-				'pointer-events-none fixed z-[120] m-0 w-max max-w-[calc(100vw-1rem)] rounded-md border bg-popover px-2.5 py-1 text-left text-[11px] font-semibold whitespace-normal text-popover-foreground shadow-lg',
-				hoveredMarker ? 'border-warning-500/40' : 'border-border/60'
-			)}
-			style="left: {hoverTooltipLeft}px; top: {hoverAnchorTop -
-				4}px; right: auto; bottom: auto; margin: 0; transform: translateY(-100%);"
-			role="presentation"
-			aria-hidden="true"
-		>
-			<div class="flex flex-wrap items-center gap-1.5">
-				<span class="font-mono tabular-nums">
-					{formatDuration(Math.max(0, hoverTime))}
-				</span>
-				{#if hoveredMostReplayedPeak}
-					<span
-						data-slot="most-replayed-label"
-						class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-					>
-						{strings.player.mostReplayedPeak}
-					</span>
-				{/if}
-				{#if isDragging && zoomFactor > 1}
-					<span
-						class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"
-						data-slot="seek-zoom-factor">×{zoomFactor.toFixed(1).replace('.0', '')}</span
-					>
-					<span class="font-sans text-[10px] text-muted-foreground">
-						{strings.player.preciseSeek}
-					</span>
-				{/if}
-			</div>
-			{#if hoveredMarker}
-				<div class="mt-1 max-w-[18rem] font-semibold break-words whitespace-normal">
-					{hoveredMarker.note || strings.player.bookmarkFallback}
+		{#snippet overlay()}
+			{#if hasMostReplayed && mostReplayed}
+				<div
+					data-slot="most-replayed-wave-wrap"
+					class="pointer-events-none absolute left-0 z-[1] h-5 w-full"
+					style="position: absolute; bottom: calc(100% + 10px); left: 0; width: 100%; pointer-events: none; opacity: {isActive
+						? 1
+						: 0}; transform: scaleY({isActive
+						? 1
+						: 0.6}); transform-origin: bottom; transition: transform 180ms ease, opacity 150ms ease;"
+				>
+					<MostReplayedWave buckets={mostReplayed} />
 				</div>
 			{/if}
-		</div>
+		{/snippet}
+	</AudioSeekTrack>
+
+	{#if isActive}
+		<AudioSeekTooltip
+			{hoverTime}
+			{hoverPercent}
+			{hoveredMostReplayedPeak}
+			{isDragging}
+			{zoomFactor}
+			{hoveredMarker}
+			anchorX={hoverClientX}
+			anchorTop={hoverAnchorTop}
+			{viewportWidth}
+		/>
 	{/if}
 
-	<div
-		class={cn(
-			'pointer-events-none absolute z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm',
-			isDragging || isHovering ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
-			!isDragging && 'transition-all duration-200'
-		)}
-		style="left: {seekLeftStyle(value)}; top: {hasMostReplayed
-			? isDragging || isHovering
-				? '34px'
-				: '32px'
-			: '50%'}"
-	></div>
+	<AudioSeekThumb {value} {hasMostReplayed} {isDragging} {isHovering} />
 
-	<input
-		bind:this={inputEl}
-		type="range"
-		min="0"
-		max="100"
-		step="0.1"
+	<AudioSeekInput
+		bind:this={seekInput}
 		{value}
 		{disabled}
-		aria-label={strings.player.seekAria}
-		aria-valuetext={seekValueText}
-		aria-orientation="horizontal"
-		aria-valuenow={value}
-		class="seek-range-input pointer-events-none absolute inset-0 z-20 h-full w-full opacity-0"
-		oninput={handleInput}
-		onchange={endInteraction}
+		ariaValueText={seekValueText}
+		onInput={handleInput}
+		onChange={endInteraction}
 	/>
 </div>
-
-<style>
-	/*
-	 * The native range stays keyboard-accessible. Pointer drags are handled by the
-	 * wrapper so a vertical pull can switch to precise (zoomed) seeking mid-drag;
-	 * the invisible thumb keeps the same 14px travel as the visual thumb.
-	 */
-	.seek-range-input {
-		-webkit-appearance: none;
-		appearance: none;
-		background: transparent;
-		border: 0;
-		padding: 0;
-		margin: 0;
-	}
-
-	.seek-range-input::-webkit-slider-runnable-track {
-		height: 2px;
-		background: transparent;
-	}
-
-	.seek-range-input::-webkit-slider-thumb {
-		-webkit-appearance: none;
-		appearance: none;
-		width: 14px;
-		height: 14px;
-		border: 0;
-		border-radius: 9999px;
-		background: transparent;
-	}
-
-	.seek-range-input::-moz-range-track {
-		height: 2px;
-		background: transparent;
-	}
-
-	.seek-range-input::-moz-range-thumb {
-		width: 14px;
-		height: 14px;
-		border: 0;
-		border-radius: 9999px;
-		background: transparent;
-	}
-</style>

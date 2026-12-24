@@ -3,7 +3,11 @@
 	import { audioStore } from '$lib/features/audio-player';
 	import { htmlAudio } from '$lib/entities/audio';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button';
-	import { strings } from '$lib/shared/constants';
+	import {
+		isRewindDisabled,
+		rewindTarget,
+		seekButtonLabel
+	} from '$lib/widgets/audio-player/ui/control-parts';
 	import AudioPlayerButton from '$lib/widgets/audio-player/ui/player/audio-player-button.svelte';
 
 	interface Props {
@@ -24,11 +28,14 @@
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 	const isDisabled = $derived(
-		!audioStore.currentTrack || audioStore.currentTime <= 0 || isLiveStream
+		isRewindDisabled({
+			hasTrack: Boolean(audioStore.currentTrack),
+			isLive: isLiveStream,
+			currentTime: audioStore.currentTime,
+			duration: audioStore.duration
+		})
 	);
-	const tooltipLabel = $derived(
-		isLiveStream ? strings.player.unavailableInLive : strings.player.rewind
-	);
+	const tooltipLabel = $derived(seekButtonLabel('rewind', isLiveStream));
 </script>
 
 <AudioPlayerButton
@@ -42,7 +49,7 @@
 	onclick={(e) => {
 		onclick?.(e);
 		if (!isLiveStream) {
-			audioStore.seek(Math.max(audioStore.currentTime - (audioStore.seekStep || 10), 0));
+			audioStore.seek(rewindTarget(audioStore.currentTime, audioStore.seekStep));
 		}
 	}}
 >
