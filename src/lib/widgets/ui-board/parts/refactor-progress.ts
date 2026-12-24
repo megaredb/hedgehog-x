@@ -94,7 +94,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'admin-content',
 		title: 'admin/content — книги, главы, иллюстрации',
 		prefixes: ['src/lib/features/admin/ui/content/'],
-		status: 'todo'
+		status: 'done',
+		note: '4 владельца: AdminContentPage 2556→625, ChapterDialog 1069→269, TimelineStudio 615→204, DriveImportDialog 799→418; media fields и dialogs; 5 новых parts-папок, 68 .svelte; cycle вынесен в home-media-parts; 4 board helpers.'
 	},
 	{
 		id: 'admin-users',
@@ -159,4 +160,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'admin-content';
+export const refactorNext = 'admin-site';

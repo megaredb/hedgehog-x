@@ -3,6 +3,7 @@
 	import MediaLibraryBrowser from '$lib/features/admin/ui/media/MediaLibraryBrowser.svelte';
 	import type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 	import { adminStrings } from '$lib/shared/constants';
+	import { r2FilePickerTitle } from './media-parts';
 
 	interface Props {
 		open?: boolean;
@@ -28,17 +29,7 @@
 		onSelectMany
 	}: Props = $props();
 
-	const computedTitle = $derived(
-		type === 'all'
-			? 'Выбрать файлы из R2'
-			: type === 'image'
-				? adminStrings.r2PickImageTitle
-				: type === 'audio'
-					? adminStrings.r2PickAudioTitle
-					: type === 'video'
-						? adminStrings.r2PickVideoTitle
-						: adminStrings.r2PickDocumentTitle
-	);
+	const computedTitle = $derived(r2FilePickerTitle(type, titleOverride));
 
 	function handleSelect(file: MediaLibraryFile) {
 		onSelect(file);
@@ -57,7 +48,7 @@
 
 <BaseModal
 	bind:open
-	title={titleOverride || computedTitle}
+	title={computedTitle}
 	description={adminStrings.r2ModalDesc}
 	widthClass="sm:max-w-5xl"
 >

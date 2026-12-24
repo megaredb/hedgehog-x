@@ -2,8 +2,7 @@
 	import { ExternalLink } from '@lucide/svelte';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
-	import { strings } from '$lib/shared/constants';
-	import { adminStrings } from '$lib/shared/constants';
+	import { adminStrings, strings } from '$lib/shared/constants';
 
 	interface Props {
 		open?: boolean;

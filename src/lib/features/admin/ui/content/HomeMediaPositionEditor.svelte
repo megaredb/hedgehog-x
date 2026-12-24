@@ -3,6 +3,19 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { adminStrings } from '$lib/shared/constants';
+	import {
+		HomeMediaPositionPreview,
+		applyHomeMediaDrag,
+		createHomeMediaPositions,
+		fitVideoToHomeMediaPositions,
+		getHomeMediaPosition,
+		homeMediaFieldName,
+		measureHomeMediaDragOverflow,
+		resetHomeMediaPositions,
+		type HomeMediaKind,
+		type HomeMediaOrientation,
+		type HomeMediaPositions
+	} from '$lib/features/admin/ui/content/home-media-parts';
 
 	interface Props {
 		imageUrl: string | null;
@@ -30,54 +43,27 @@
 		videoLandscapeY = 50
 	}: Props = $props();
 
+	const mediaKinds: HomeMediaKind[] = ['image', 'video'];
+	const orientations: HomeMediaOrientation[] = ['portrait', 'landscape'];
+
 	let rootEl = $state<HTMLElement | null>(null);
-	let orientation = $state<'portrait' | 'landscape'>('portrait');
-	let imagePX = $state(untrack(() => imagePortraitX));
-	let imagePY = $state(untrack(() => imagePortraitY));
-	let imageLX = $state(untrack(() => imageLandscapeX));
-	let imageLY = $state(untrack(() => imageLandscapeY));
-	let videoPX = $state(untrack(() => videoPortraitX));
-	let videoPY = $state(untrack(() => videoPortraitY));
-	let videoLX = $state(untrack(() => videoLandscapeX));
-	let videoLY = $state(untrack(() => videoLandscapeY));
+	let orientation = $state<HomeMediaOrientation>('portrait');
+	let positions = $state<HomeMediaPositions>(
+		untrack(() =>
+			createHomeMediaPositions({
+				imagePortraitX,
+				imagePortraitY,
+				imageLandscapeX,
+				imageLandscapeY,
+				videoPortraitX,
+				videoPortraitY,
+				videoLandscapeX,
+				videoLandscapeY
+			})
+		)
+	);
 
-	function clamp(value: number): number {
-		return Math.max(0, Math.min(100, Math.round(value)));
-	}
-
-	function valuesFor(media: 'image' | 'video'): { x: number; y: number } {
-		if (media === 'image') {
-			return orientation === 'portrait' ? { x: imagePX, y: imagePY } : { x: imageLX, y: imageLY };
-		}
-		return orientation === 'portrait' ? { x: videoPX, y: videoPY } : { x: videoLX, y: videoLY };
-	}
-
-	function setValues(media: 'image' | 'video', x: number, y: number): void {
-		if (media === 'image') {
-			if (orientation === 'portrait') {
-				imagePX = clamp(x);
-				imagePY = clamp(y);
-			} else {
-				imageLX = clamp(x);
-				imageLY = clamp(y);
-			}
-			return;
-		}
-		if (orientation === 'portrait') {
-			videoPX = clamp(x);
-			videoPY = clamp(y);
-		} else {
-			videoLX = clamp(x);
-			videoLY = clamp(y);
-		}
-	}
-
-	function mediaPosition(media: 'image' | 'video'): string {
-		const { x, y } = valuesFor(media);
-		return `${x}% ${y}%`;
-	}
-
-	function beginDrag(media: 'image' | 'video', event: PointerEvent): void {
+	function beginDrag(media: HomeMediaKind, event: PointerEvent): void {
 		const frame = event.currentTarget as HTMLElement;
 		const mediaElement = frame.querySelector<HTMLImageElement | HTMLVideoElement>('img, video');
 		if (!mediaElement) return;
@@ -90,19 +76,24 @@
 			mediaElement instanceof HTMLVideoElement
 				? mediaElement.videoHeight
 				: mediaElement.naturalHeight;
-		if (!naturalWidth || !naturalHeight || !rect.width || !rect.height) return;
-		const scale = Math.max(rect.width / naturalWidth, rect.height / naturalHeight);
-		const overflowX = Math.max(0, naturalWidth * scale - rect.width);
-		const overflowY = Math.max(0, naturalHeight * scale - rect.height);
-		const start = valuesFor(media);
+		const overflow = measureHomeMediaDragOverflow(
+			{ width: rect.width, height: rect.height },
+			{ width: naturalWidth, height: naturalHeight }
+		);
+		if (!overflow) return;
+		const start = getHomeMediaPosition(positions, media, orientation);
 		const startX = event.clientX;
 		const startY = event.clientY;
 		const onMove = (moveEvent: PointerEvent) => {
-			const x =
-				overflowX > 0 ? start.x - ((moveEvent.clientX - startX) / overflowX) * 100 : start.x;
-			const y =
-				overflowY > 0 ? start.y - ((moveEvent.clientY - startY) / overflowY) * 100 : start.y;
-			setValues(media, x, y);
+			positions = applyHomeMediaDrag(
+				positions,
+				media,
+				orientation,
+				start,
+				moveEvent.clientX - startX,
+				moveEvent.clientY - startY,
+				overflow
+			);
 		};
 		const onEnd = () => {
 			frame.removeEventListener('pointermove', onMove);
@@ -123,22 +114,12 @@
 	}
 
 	function fitVideoToImage(): void {
-		videoPX = imagePX;
-		videoPY = imagePY;
-		videoLX = imageLX;
-		videoLY = imageLY;
+		positions = fitVideoToHomeMediaPositions(positions);
 		notifyAutosave(rootEl);
 	}
 
 	function resetToCenter(): void {
-		imagePX = 50;
-		imagePY = 50;
-		imageLX = 50;
-		imageLY = 50;
-		videoPX = 50;
-		videoPY = 50;
-		videoLX = 50;
-		videoLY = 50;
+		positions = resetHomeMediaPositions();
 		notifyAutosave(rootEl);
 	}
 </script>
@@ -152,89 +133,46 @@
 			</p>
 		</div>
 		<div class="flex gap-1 rounded-md border border-border/50 bg-muted/40 p-0.5">
-			<button
-				type="button"
-				class="rounded px-2 py-1 text-[11px] {orientation === 'portrait'
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'portrait')}>{adminStrings.homeMediaPortrait}</button
-			>
-			<button
-				type="button"
-				class="rounded px-2 py-1 text-[11px] {orientation === 'landscape'
-					? 'bg-background text-foreground shadow-sm'
-					: 'text-muted-foreground'}"
-				onclick={() => (orientation = 'landscape')}>{adminStrings.homeMediaLandscape}</button
-			>
+			{#each orientations as value (value)}
+				<button
+					type="button"
+					class="rounded px-2 py-1 text-[11px] {orientation === value
+						? 'bg-background text-foreground shadow-sm'
+						: 'text-muted-foreground'}"
+					onclick={() => (orientation = value)}
+					>{value === 'portrait'
+						? adminStrings.homeMediaPortrait
+						: adminStrings.homeMediaLandscape}</button
+				>
+			{/each}
 		</div>
 	</div>
 
 	<div class="grid grid-cols-2 gap-3">
-		<div class="space-y-1">
-			<p class="text-[11px] font-medium">{adminStrings.homeMediaImageLabel}</p>
-			<div
-				role="group"
-				aria-label={adminStrings.homeMediaImageDragAria}
-				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
-				'portrait'
-					? 'aspect-[9/16] max-w-[150px]'
-					: 'aspect-video'}"
-				onpointerdown={(event) => beginDrag('image', event)}
-			>
-				{#if imageUrl}
-					<img
-						src={imageUrl}
-						alt=""
-						class="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
-						style="object-position: {mediaPosition('image')}"
-						draggable="false"
-					/>
-				{:else}
-					<div
-						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
-					>
-						{adminStrings.homeMediaUploadImageFirst}
-					</div>
-				{/if}
+		{#each mediaKinds as media (media)}
+			{@const point = getHomeMediaPosition(positions, media, orientation)}
+			<div class="space-y-1">
+				<p class="text-[11px] font-medium">
+					{media === 'image' ? adminStrings.homeMediaImageLabel : adminStrings.homeMediaVideoLabel}
+				</p>
+				<HomeMediaPositionPreview
+					{media}
+					url={media === 'image' ? imageUrl : videoUrl}
+					{orientation}
+					position={point}
+					ariaLabel={media === 'image'
+						? adminStrings.homeMediaImageDragAria
+						: adminStrings.homeMediaVideoDragAria}
+					emptyLabel={media === 'image'
+						? adminStrings.homeMediaUploadImageFirst
+						: adminStrings.homeMediaUploadVideoFirst}
+					onPointerDown={(event) => beginDrag(media, event)}
+				/>
+				<p class="text-center text-[10px] text-muted-foreground">
+					X {point.x}% · Y {point.y}%
+				</p>
 			</div>
-			<p class="text-center text-[10px] text-muted-foreground">
-				X {valuesFor('image').x}% · Y {valuesFor('image').y}%
-			</p>
-		</div>
-		<div class="space-y-1">
-			<p class="text-[11px] font-medium">{adminStrings.homeMediaVideoLabel}</p>
-			<div
-				role="group"
-				aria-label={adminStrings.homeMediaVideoDragAria}
-				class="relative mx-auto w-full touch-none overflow-hidden rounded-lg border border-border/60 bg-muted {orientation ===
-				'portrait'
-					? 'aspect-[9/16] max-w-[150px]'
-					: 'aspect-video'}"
-				onpointerdown={(event) => beginDrag('video', event)}
-			>
-				{#if videoUrl}
-					<video
-						src={videoUrl}
-						class="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
-						style="object-position: {mediaPosition('video')}"
-						autoplay
-						muted
-						loop
-						playsinline
-						preload="metadata"
-					></video>
-				{:else}
-					<div
-						class="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground"
-					>
-						{adminStrings.homeMediaUploadVideoFirst}
-					</div>
-				{/if}
-			</div>
-			<p class="text-center text-[10px] text-muted-foreground">
-				X {valuesFor('video').x}% · Y {valuesFor('video').y}%
-			</p>
-		</div>
+		{/each}
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
@@ -246,12 +184,11 @@
 		>
 	</div>
 
-	<input type="hidden" name="homeImagePortraitX" value={imagePX} />
-	<input type="hidden" name="homeImagePortraitY" value={imagePY} />
-	<input type="hidden" name="homeImageLandscapeX" value={imageLX} />
-	<input type="hidden" name="homeImageLandscapeY" value={imageLY} />
-	<input type="hidden" name="homeVideoPortraitX" value={videoPX} />
-	<input type="hidden" name="homeVideoPortraitY" value={videoPY} />
-	<input type="hidden" name="homeVideoLandscapeX" value={videoLX} />
-	<input type="hidden" name="homeVideoLandscapeY" value={videoLY} />
+	{#each mediaKinds as media (media)}
+		{#each orientations as value (value)}
+			{@const cell = getHomeMediaPosition(positions, media, value)}
+			<input type="hidden" name={homeMediaFieldName(media, value, 'x')} value={cell.x} />
+			<input type="hidden" name={homeMediaFieldName(media, value, 'y')} value={cell.y} />
+		{/each}
+	{/each}
 </div>
