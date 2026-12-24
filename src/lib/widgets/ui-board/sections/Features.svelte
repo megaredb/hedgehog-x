@@ -37,6 +37,10 @@
 	import SettingsCases from './feature-parts/SettingsCases.svelte';
 	import SubscriptionCases from './feature-parts/SubscriptionCases.svelte';
 	import ProfileAuthCases from './feature-parts/ProfileAuthCases.svelte';
+	import VolumeHeaderCases from './feature-parts/VolumeHeaderCases.svelte';
+	import VolumeChaptersCases from './feature-parts/VolumeChaptersCases.svelte';
+	import VolumeTabsCases from './feature-parts/VolumeTabsCases.svelte';
+	import VolumePageCases from './feature-parts/VolumePageCases.svelte';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks' | 'none';
 	const desktopTabs: TabBarItem<DesktopTab>[] = [
@@ -733,6 +737,10 @@
 	<SettingsCases />
 	<SubscriptionCases />
 	<ProfileAuthCases />
+	<VolumeHeaderCases />
+	<VolumeChaptersCases />
+	<VolumeTabsCases />
+	<VolumePageCases />
 </BoardSection>
 
 <style>

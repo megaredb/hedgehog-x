@@ -135,7 +135,8 @@ export const refactorSlices: RefactorSlice[] = [
 		id: 'volume',
 		title: 'volume — книга и главы',
 		prefixes: ['src/lib/features/volume/ui/'],
-		status: 'todo'
+		status: 'done',
+		note: '4 владельца: VolumeHeader 814→320, ChaptersTab 650→344, Bookmarks 431→152, Illustrations 388→156, BookVolumePage 481→319, BookPage 401→119, BooksPage 90→23, Completion 140→87; 42 новых Svelte-части + 4 набора board specimens.'
 	},
 	{
 		id: 'support',
@@ -157,4 +158,4 @@ export const refactorSlices: RefactorSlice[] = [
 	}
 ];
 
-export const refactorNext = 'volume';
+export const refactorNext = 'player';
