@@ -6,7 +6,7 @@
 	let { hasFolders }: { hasFolders: boolean } = $props();
 </script>
 
-<Empty class={cn('gap-0 border border-dashed border-border/60 px-3', hasFolders ? 'py-4' : 'py-6')}>
+<Empty class={cn('gap-0 px-3', hasFolders ? 'py-4' : 'py-6')}>
 	<EmptyDescription class="text-xs">
 		{hasFolders ? adminStrings.driveImportNoAudio : adminStrings.driveImportNoEntries}
 	</EmptyDescription>

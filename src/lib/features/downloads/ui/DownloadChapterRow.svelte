@@ -52,7 +52,8 @@
 </script>
 
 <Item
-	class="flex items-center justify-between rounded-lg border bg-background p-3 transition-colors hover:bg-muted/10"
+	variant="outline"
+	class="flex items-center justify-between bg-background p-3 transition-colors hover:bg-muted/10"
 >
 	<div class="min-w-0 flex-1 pr-4">
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- query string is appended to a resolved route -->

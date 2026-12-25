@@ -29,7 +29,7 @@
 	</div>
 
 	{#if books.length === 0}
-		<Empty class="rounded-xl border border-dashed border-border p-10">
+		<Empty>
 			<EmptyHeader>
 				<EmptyTitle class="font-semibold">{strings.books.catalogEmptyTitle}</EmptyTitle>
 				<EmptyDescription>{strings.books.catalogEmptyDescription}</EmptyDescription>

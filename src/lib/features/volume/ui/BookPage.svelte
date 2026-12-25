@@ -116,7 +116,7 @@
 	<h2 class="type-section-title mb-3">{strings.books.volumesHeading}</h2>
 
 	{#if volumes.length === 0}
-		<Empty class="rounded-2xl border-2 border-dashed border-border/50 bg-muted/30 p-8 text-center">
+		<Empty class="border-2 border-border/50 bg-muted/30 p-8 text-center">
 			<p class="text-lg text-muted-foreground">{strings.books.volumesEmptyOrLoading}</p>
 		</Empty>
 	{:else}

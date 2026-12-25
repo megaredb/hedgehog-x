@@ -4,6 +4,27 @@ import { describe, it } from 'node:test';
 
 const layoutCss = readFileSync(new URL('../../../routes/layout.css', import.meta.url), 'utf8');
 const alertSource = readFileSync(new URL('./alert/alert.svelte', import.meta.url), 'utf8');
+const cardSource = readFileSync(new URL('./card/card.svelte', import.meta.url), 'utf8');
+const cardHeaderSource = readFileSync(
+	new URL('./card/card-header.svelte', import.meta.url),
+	'utf8'
+);
+const cardFooterSource = readFileSync(
+	new URL('./card/card-footer.svelte', import.meta.url),
+	'utf8'
+);
+const emptySource = readFileSync(new URL('./empty/empty.svelte', import.meta.url), 'utf8');
+const emptyMediaSource = readFileSync(
+	new URL('./empty/empty-media.svelte', import.meta.url),
+	'utf8'
+);
+const itemSource = readFileSync(new URL('./item/item.svelte', import.meta.url), 'utf8');
+const itemMediaSource = readFileSync(new URL('./item/item-media.svelte', import.meta.url), 'utf8');
+const skeletonSource = readFileSync(new URL('./skeleton/skeleton.svelte', import.meta.url), 'utf8');
+const tooltipContentSource = readFileSync(
+	new URL('./tooltip/tooltip-content.svelte', import.meta.url),
+	'utf8'
+);
 const calendar = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerCalendar.svelte', import.meta.url),
 	'utf8'
@@ -206,5 +227,23 @@ describe('UI foundation contracts', () => {
 		]) {
 			assert.equal(existsSync(new URL(wrapper, import.meta.url)), false, wrapper);
 		}
+	});
+
+	it('keeps Card, Empty, Item, Skeleton and Tooltip on the shared 20px surface scale', () => {
+		for (const source of [
+			cardSource,
+			cardHeaderSource,
+			cardFooterSource,
+			emptySource,
+			itemSource,
+			skeletonSource,
+			tooltipContentSource
+		]) {
+			assert.match(source, /rounded(?:-[tb])?-\[1\.25rem\]/);
+		}
+		assert.match(emptySource, /border border-dashed border-border\/70/);
+		assert.match(emptyMediaSource, /rounded-full/);
+		assert.match(itemMediaSource, /rounded-xl/);
+		assert.match(tooltipContentSource, /px-3\.5 py-1\.5/);
 	});
 });

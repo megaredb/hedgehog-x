@@ -24,7 +24,7 @@
 	);
 </script>
 
-<Empty class="gap-0 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-10 text-center">
+<Empty class="gap-0 bg-muted/20 p-10 text-center">
 	<Radio class="h-9 w-9 text-muted-foreground/50" />
 	<p class="mt-3 text-sm font-medium">{title}</p>
 	<p class="mt-1 text-xs text-muted-foreground">{description}</p>

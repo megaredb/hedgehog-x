@@ -12,7 +12,7 @@
 	let { hasActiveFilters }: Props = $props();
 </script>
 
-<Empty class="gap-0 rounded-2xl border border-dashed border-border/60 bg-card p-10 text-center">
+<Empty class="gap-0 bg-card p-10 text-center">
 	<MessageSquare class="mx-auto size-8 text-muted-foreground/60" />
 	<p class="mt-3 text-base font-medium">
 		{hasActiveFilters ? strings.profileMoments.noResultsTitle : strings.profileMoments.emptyTitle}

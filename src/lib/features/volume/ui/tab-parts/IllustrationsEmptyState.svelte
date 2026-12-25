@@ -4,7 +4,7 @@
 	import { strings } from '$lib/shared/constants';
 </script>
 
-<Empty class="gap-0 rounded-2xl border border-dashed border-border/60 bg-muted/20 p-12 text-center">
+<Empty class="gap-0 bg-muted/20 p-12 text-center">
 	<ImageIcon class="mb-3 h-10 w-10 text-muted-foreground/60" />
 	<h3 class="text-base font-semibold text-foreground">
 		{strings.volume.illustrationsEmptyTitle}

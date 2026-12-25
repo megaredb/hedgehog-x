@@ -31,7 +31,7 @@
 	{/if}
 
 	{#if isLoading}
-		<Skeleton class="aspect-2/3 w-36 rounded-2xl shadow-md sm:w-48" />
+		<Skeleton class="aspect-2/3 w-36 shadow-md sm:w-48" />
 	{:else if volume?.coverUrl}
 		<div
 			role="button"

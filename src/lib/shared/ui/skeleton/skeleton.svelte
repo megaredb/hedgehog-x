@@ -13,6 +13,6 @@
 	bind:this={ref}
 	data-slot="skeleton"
 	aria-hidden="true"
-	class={cn('animate-pulse rounded-md bg-muted', className)}
+	class={cn('animate-pulse rounded-[1.25rem] bg-muted', className)}
 	{...restProps}
 ></div>

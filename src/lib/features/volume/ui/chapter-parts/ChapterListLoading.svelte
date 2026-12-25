@@ -12,7 +12,7 @@
 					<Skeleton class="h-3 w-1/3 max-w-30" />
 				</div>
 			</div>
-			<Skeleton class="h-8 w-16 shrink-0 rounded-md" />
+			<Skeleton class="h-8 w-16 shrink-0 rounded-full" />
 		</li>
 	{/each}
 </ul>

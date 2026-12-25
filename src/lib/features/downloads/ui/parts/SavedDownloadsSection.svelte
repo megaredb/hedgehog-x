@@ -51,7 +51,7 @@
 	</div>
 
 	{#if totalGroups === 0}
-		<Empty class="border">
+		<Empty>
 			<div
 				class="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
 			>
