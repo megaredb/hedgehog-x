@@ -15,11 +15,11 @@
 	let { column, label, values, active, isDisabled, onselect, ariaLabel }: Props = $props();
 </script>
 
-<div class="min-w-0">
+<div class="min-w-0 text-center">
 	<p class="mb-1 text-[10px] text-muted-foreground">{label}</p>
 	<div
 		data-time-column={column}
-		class="time-mini-scroll relative max-h-64 overflow-y-auto overscroll-contain rounded-[1.25rem] border border-border/70 bg-background p-1"
+		class="time-mini-scroll relative max-h-64 overflow-y-auto overscroll-contain rounded-full border border-border/70 bg-background p-1"
 	>
 		{#each values as value (value)}
 			{@const disabled = isDisabled(value)}

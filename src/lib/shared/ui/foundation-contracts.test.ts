@@ -53,6 +53,14 @@ const dateTimeFieldSource = readFileSync(
 	'utf8'
 );
 const sliderSource = readFileSync(new URL('./slider/slider.svelte', import.meta.url), 'utf8');
+const timePanelSource = readFileSync(
+	new URL('./date-time-picker-parts/DateTimePickerTimePanel.svelte', import.meta.url),
+	'utf8'
+);
+const dateTimeFooterSource = readFileSync(
+	new URL('./date-time-picker-parts/DateTimePickerFooter.svelte', import.meta.url),
+	'utf8'
+);
 const searchSource = readFileSync(new URL('./search/search.svelte', import.meta.url), 'utf8');
 const searchUsageSources = [
 	'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsToolbar.svelte',
@@ -90,6 +98,7 @@ describe('UI foundation contracts', () => {
 		assert.match(calendar, /max-sm:h-11 max-sm:w-11/);
 		assert.match(calendar, /flex h-9[^']*max-sm:h-11/);
 		assert.match(timeColumn, /flex h-8[^']*max-sm:min-h-11/);
+		assert.match(timeColumn, /rounded-full/);
 	});
 
 	it('keeps single-line form controls on the same 32/44px height and Tabs padding rhythm', () => {
@@ -144,5 +153,12 @@ describe('UI foundation contracts', () => {
 		for (const source of searchUsageSources) {
 			assert.match(source, /\$lib\/shared\/ui\/search/);
 		}
+	});
+
+	it('keeps the nearest action beside the date-time chip in the footer, not the time panel', () => {
+		assert.doesNotMatch(timePanelSource, /nearestBtn|nowBtn/);
+		assert.match(dateTimeFooterSource, /nearestBtn/);
+		assert.match(dateTimeFooterSource, /onnow/);
+		assert.match(dateTimeFooterSource, /mode === 'datetime'/);
 	});
 });

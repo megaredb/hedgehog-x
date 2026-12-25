@@ -1589,8 +1589,6 @@ export const strings = {
 		weekdaysShort: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const,
 		pickDate: 'Выберите дату',
 		pickDateTime: 'Выберите дату и время',
-		pickDayHint: 'Выберите день в календаре.',
-		pickDayTimeHint: 'Нажмите на день, затем выберите часы и минуты.',
 		pickTime: 'Выберите время',
 		pickDateStepHint: 'Шаг 1 из 2 · Нажмите на день в календаре.',
 		pickTimeStepHint: 'Шаг 2 из 2 · Выберите часы и минуты.',

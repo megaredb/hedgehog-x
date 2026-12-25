@@ -12,23 +12,34 @@
 		draft: Date;
 		mode: DateTimePickerMode;
 		minDate: Date | null;
+		disallowPast: boolean;
+		onnow: () => void;
 		oncancel: () => void;
 		onconfirm: () => void;
 	}
 
-	let { draft, mode, minDate, oncancel, onconfirm }: Props = $props();
+	let { draft, mode, minDate, disallowPast, onnow, oncancel, onconfirm }: Props = $props();
 
 	const invalid = $derived(isPickerDraftBeforeMin(draft, minDate, mode));
 </script>
 
 <div class="flex w-full flex-wrap items-center justify-between gap-3">
 	<div class="flex flex-col gap-1">
-		<span
-			class="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
-		>
-			<Check class="h-3.5 w-3.5 text-primary" />
-			{formatPickerDateDisplay(draft, mode)}
-		</span>
+		<div class="flex flex-wrap items-center gap-2">
+			<span
+				class="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
+			>
+				<Check class="h-3.5 w-3.5 text-primary" />
+				{formatPickerDateDisplay(draft, mode)}
+			</span>
+			{#if mode === 'datetime'}
+				<button
+					type="button"
+					class="inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium text-primary transition outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+					onclick={onnow}>{disallowPast ? strings.ui.nearestBtn : strings.ui.nowBtn}</button
+				>
+			{/if}
+		</div>
 		{#if invalid}
 			<span class="text-[11px] text-destructive">{strings.ui.pickFutureTimeError}</span>
 		{/if}

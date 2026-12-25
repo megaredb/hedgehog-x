@@ -157,18 +157,27 @@
 				{disallowPast}
 			/>
 		{:else}
-			<DateTimePickerTimePanel bind:draft {minDate} {mode} {disallowPast} onnow={setNow} />
+			<DateTimePickerTimePanel bind:draft {minDate} {mode} />
 		{/if}
 
 		{#snippet footer()}
 			<div class="flex flex-col gap-2">
 				<div class="flex flex-col gap-1">
-					<span
-						class="flex items-center gap-1.5 self-start rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
-					>
-						<Check class="h-3.5 w-3.5 text-primary" />
-						{formatPickerDateDisplay(draft, mode)}
-					</span>
+					<div class="flex flex-wrap items-center gap-2">
+						<span
+							class="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
+						>
+							<Check class="h-3.5 w-3.5 text-primary" />
+							{formatPickerDateDisplay(draft, mode)}
+						</span>
+						{#if dateTimeStep === 2}
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium text-primary transition outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+								onclick={setNow}>{disallowPast ? strings.ui.nearestBtn : strings.ui.nowBtn}</button
+							>
+						{/if}
+					</div>
 					{#if compactInvalid}
 						<span class="text-[11px] text-destructive">
 							{strings.ui.pickFutureTimeError}
@@ -208,7 +217,6 @@
 	<BaseModal
 		bind:open
 		title={mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
-		description={mode === 'date' ? strings.ui.pickDayHint : strings.ui.pickDayTimeHint}
 		widthClass={mode === 'datetime' ? 'sm:max-w-2xl' : 'sm:max-w-md'}
 	>
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -225,7 +233,7 @@
 			</div>
 
 			{#if mode === 'datetime'}
-				<DateTimePickerTimePanel bind:draft {minDate} {mode} {disallowPast} onnow={setNow} />
+				<DateTimePickerTimePanel bind:draft {minDate} {mode} />
 			{/if}
 		</div>
 
@@ -234,6 +242,8 @@
 				{draft}
 				{mode}
 				{minDate}
+				{disallowPast}
+				onnow={setNow}
 				oncancel={() => (open = false)}
 				onconfirm={confirm}
 			/>

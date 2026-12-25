@@ -16,11 +16,9 @@
 		draft?: Date;
 		minDate: Date | null;
 		mode: DateTimePickerMode;
-		disallowPast: boolean;
-		onnow: () => void;
 	}
 
-	let { draft = $bindable(new Date()), minDate, mode, disallowPast, onnow }: Props = $props();
+	let { draft = $bindable(new Date()), minDate, mode }: Props = $props();
 
 	let panelEl = $state<HTMLElement | null>(null);
 
@@ -73,16 +71,9 @@
 	bind:this={panelEl}
 	class="w-full shrink-0 border-t border-border/50 pt-3 sm:w-40 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4"
 >
-	<div class="mb-2 flex items-center justify-between gap-2">
-		<span class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-			<Clock class="h-3.5 w-3.5" />
-			{strings.ui.timeLabel}
-		</span>
-		<button
-			type="button"
-			class="inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium text-primary transition outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-			onclick={onnow}>{disallowPast ? strings.ui.nearestBtn : strings.ui.nowBtn}</button
-		>
+	<div class="mb-2 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+		<Clock class="h-3.5 w-3.5" />
+		{strings.ui.timeLabel}
 	</div>
 	<div class="grid grid-cols-2 gap-2">
 		<DateTimePickerTimeColumn
