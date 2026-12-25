@@ -215,6 +215,25 @@
 	});
 
 	$effect(() => {
+		if (!open || typeof window === 'undefined') return;
+		const lockedY = window.scrollY;
+		let frame = 0;
+		const keepPageStill = () => {
+			if (Math.abs(window.scrollY - lockedY) < 1) return;
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				window.scrollTo(0, lockedY);
+			});
+		};
+		window.addEventListener('scroll', keepPageStill, { passive: true });
+		return () => {
+			window.removeEventListener('scroll', keepPageStill);
+			if (frame) cancelAnimationFrame(frame);
+		};
+	});
+
+	$effect(() => {
 		if (!open || !bodyEl || !surfaceEl || typeof window === 'undefined') return;
 		if (lastPanelHeight === null) {
 			lastPanelHeight = document.getElementById(contentId)?.getBoundingClientRect().height ?? null;

@@ -136,14 +136,37 @@
 		clientError = '';
 	}
 
+	const DRAWER_BODY_SELECTOR = '[data-slot="bottom-drawer-body"]';
+
+	function scrollElementWithin(
+		element: HTMLElement | null,
+		block: 'start' | 'center',
+		behavior: ScrollBehavior
+	) {
+		if (!element) return;
+		const scroller = element.closest<HTMLElement>(DRAWER_BODY_SELECTOR);
+		if (!scroller) {
+			element.scrollIntoView({ block, behavior });
+			return;
+		}
+		const elementRect = element.getBoundingClientRect();
+		const scrollerRect = scroller.getBoundingClientRect();
+		const offset = elementRect.top - scrollerRect.top;
+		const centerOffset = block === 'center' ? (scroller.clientHeight - elementRect.height) / 2 : 0;
+		scroller.scrollTo({
+			top: Math.max(0, scroller.scrollTop + offset - centerOffset),
+			behavior
+		});
+	}
+
 	async function scrollFormTop() {
 		await tick();
-		formEl?.scrollIntoView({ block: 'start', behavior: 'auto' });
+		scrollElementWithin(formEl, 'start', 'auto');
 	}
 
 	async function revealError() {
 		await tick();
-		errorEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		scrollElementWithin(errorEl, 'center', 'smooth');
 		errorEl?.focus({ preventScroll: true });
 	}
 
