@@ -92,7 +92,7 @@
 				class="relative flex min-w-0 flex-1 flex-col bg-no-repeat"
 				style="background-image: radial-gradient(circle 800px at 50% -300px, color-mix(in oklch, var(--color-secondary) 100%, transparent) 0%, transparent 100%);"
 			>
-				<div class="app-breadcrumbs {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
+				<div class="app-breadcrumbs contents">
 					{#if showsAppBreadcrumbs(page.url.pathname)}<AppBreadcrumbs />{/if}
 				</div>
 				<!-- Page Content -->

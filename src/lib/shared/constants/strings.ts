@@ -288,6 +288,7 @@ export const strings = {
 		home: 'Главная',
 		books: 'Книги',
 		broadcasts: 'Трансляции',
+		broadcastFallback: 'Трансляция',
 		bookmarks: 'Закладки',
 		history: 'История',
 		downloads: 'Загрузки',

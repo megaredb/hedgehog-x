@@ -1,6 +1,6 @@
-/** Broadcast pages render their own full-height chrome without breadcrumbs. */
+/** App-level breadcrumbs are shown everywhere except the root showcase. */
 export function showsAppBreadcrumbs(pathname: string): boolean {
-	return !pathname.startsWith('/broadcasts/');
+	return pathname !== '/';
 }
 
 /** Minimal slice of the offline-pages state used by the warm-up banner. */

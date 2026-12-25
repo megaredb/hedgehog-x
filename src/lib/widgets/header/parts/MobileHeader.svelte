@@ -53,6 +53,7 @@
 </script>
 
 <header
+	data-app-mobile-header
 	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {hidden
 		? '-translate-y-full'
 		: 'translate-y-0'} {elevated

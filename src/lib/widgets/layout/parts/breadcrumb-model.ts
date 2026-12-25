@@ -12,6 +12,7 @@ export type BreadcrumbTitles = {
 	volumeTitle?: string | null;
 	pageBookTitle?: string | null;
 	pageVolumeTitle?: string | null;
+	broadcastTitle?: string | null;
 };
 
 export type BreadcrumbTrailItem = { kind: 'crumb'; crumb: BreadcrumbCrumb } | { kind: 'ellipsis' };
@@ -36,10 +37,15 @@ export function buildBreadcrumbs(
 
 	return segments.map((segment, i) => {
 		let title: string;
+		const isBroadcastChild = segments[0] === 'broadcasts' && i === 1;
 		if (segment === bookId) {
 			title = titles.bookTitle || titles.pageBookTitle || strings.breadcrumbs.book;
 		} else if (segment === volumeId) {
 			title = titles.volumeTitle || titles.pageVolumeTitle || strings.breadcrumbs.volume;
+		} else if (isBroadcastChild && segment === 'new') {
+			title = strings.broadcasts.newPageTitle;
+		} else if (isBroadcastChild) {
+			title = titles.broadcastTitle || strings.breadcrumbs.broadcastFallback;
 		} else if (segments[0] === 'bookmarks' && i === 1) {
 			// Public shared bookmark: never show the raw link id.
 			title = strings.breadcrumbs.sharedBookmark;

@@ -57,6 +57,22 @@ const breadcrumbLinkSource = readFileSync(
 	new URL('./breadcrumb/breadcrumb-link.svelte', import.meta.url),
 	'utf8'
 );
+const breadcrumbTrailSource = readFileSync(
+	new URL('../../widgets/layout/parts/BreadcrumbTrail.svelte', import.meta.url),
+	'utf8'
+);
+const appBreadcrumbsSource = readFileSync(
+	new URL('../../widgets/layout/AppBreadcrumbs.svelte', import.meta.url),
+	'utf8'
+);
+const mobileHeaderSource = readFileSync(
+	new URL('../../widgets/header/parts/MobileHeader.svelte', import.meta.url),
+	'utf8'
+);
+const scrollVisibilitySource = readFileSync(
+	new URL('../lib/scroll-visibility.ts', import.meta.url),
+	'utf8'
+);
 const tableHeadSource = readFileSync(new URL('./table/table-head.svelte', import.meta.url), 'utf8');
 const tableRowSource = readFileSync(new URL('./table/table-row.svelte', import.meta.url), 'utf8');
 const adminBroadcastsPageSource = readFileSync(
@@ -354,5 +370,18 @@ describe('UI foundation contracts', () => {
 		assert.match(listFilterBarSource, /removeFilterAria/);
 		assert.doesNotMatch(listFilterBarSource, /text-\[10px\]/);
 		assert.doesNotMatch(listFilterBarSource, /rounded-md border bg-muted\/40/);
+	});
+
+	it('keeps breadcrumbs sticky and hidden by the same scroll state as the mobile header', () => {
+		assert.match(breadcrumbTrailSource, /sticky/);
+		assert.match(breadcrumbTrailSource, /style:translate/);
+		assert.match(breadcrumbTrailSource, /calc\(-100% - \$\{topOffset\}px\)/);
+		assert.match(breadcrumbTrailSource, /border-b border-transparent/);
+		assert.match(breadcrumbTrailSource, /shadow-sm/);
+		assert.match(appBreadcrumbsSource, /nextHeaderHidden/);
+		assert.match(appBreadcrumbsSource, /data-app-mobile-header/);
+		assert.match(appBreadcrumbsSource, /topOffset={headerOffset}/);
+		assert.match(mobileHeaderSource, /data-app-mobile-header/);
+		assert.match(scrollVisibilitySource, /export function nextHeaderHidden/);
 	});
 });

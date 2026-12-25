@@ -2,6 +2,8 @@ import { formatLocalDateTime } from '$lib/shared/lib/utils';
 import { strings } from '$lib/shared/constants';
 import type { ThemeResolved } from './types';
 
+export { nextHeaderHidden, type HeaderVisibilityInput } from '$lib/shared/lib/scroll-visibility';
+
 const NAV_SECTION_HREFS = new Set(['/books', '/broadcasts', '/admin']);
 
 /**
@@ -26,31 +28,6 @@ export function notificationsAriaLabel(count: number, label: string): string {
 
 export function syncQueueAriaLabel(count: number): string {
 	return count > 0 ? `Очередь синхронизации ${count}` : 'Очередь синхронизации';
-}
-
-export type HeaderVisibilityInput = {
-	pathname: string;
-	scrollTop: number;
-	delta: number;
-	hidden: boolean;
-};
-
-/**
- * Scroll-hide state machine of the mobile header. The home showcase keeps its
- * header visible, near the top the header shows, and only a 6px directional
- * delta flips the state (small jitter keeps the previous value).
- */
-export function nextHeaderHidden({
-	pathname,
-	scrollTop,
-	delta,
-	hidden
-}: HeaderVisibilityInput): boolean {
-	if (pathname === '/') return false;
-	if (scrollTop < 96) return false;
-	if (delta > 6) return true;
-	if (delta < -6) return false;
-	return hidden;
 }
 
 export type PremiumLabelInput = {
