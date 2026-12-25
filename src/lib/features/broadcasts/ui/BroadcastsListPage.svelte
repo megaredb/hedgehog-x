@@ -6,9 +6,16 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { BadgeCheck, Layers, Lock, Plus, UserRound, Users } from '@lucide/svelte';
+	import { BadgeCheck, Layers, Lock, Plus, Radio, UserRound, Users } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { Tabs } from '$lib/shared/ui/tabs';
 	import { normalizeBroadcastSearch } from '$lib/entities/broadcast';
 	import type { BroadcastsListPageData } from '$lib/server/broadcasts-list-page';
@@ -27,7 +34,6 @@
 	import BroadcastsListHero from './list-parts/BroadcastsListHero.svelte';
 	import BroadcastsListSearch from './list-parts/BroadcastsListSearch.svelte';
 	import BroadcastListSection from './list-parts/BroadcastListSection.svelte';
-	import BroadcastsListEmpty from './list-parts/BroadcastsListEmpty.svelte';
 	import BroadcastsSubscriptionPrompt from './list-parts/BroadcastsSubscriptionPrompt.svelte';
 
 	let { data }: { data: BroadcastsListPageData } = $props();
@@ -122,6 +128,20 @@
 		broadcastListNotice(page.url.searchParams.get('created'), page.url.searchParams.get('updated'))
 	);
 	const emptyKind = $derived(broadcastListEmptyKind(hasQuery, scope));
+	const emptyTitle = $derived(
+		emptyKind === 'search'
+			? strings.broadcasts.listSearchEmptyTitle
+			: emptyKind === 'all'
+				? strings.broadcasts.emptyAllTitle
+				: emptyKind === 'mine'
+					? strings.broadcasts.emptyMineTitle
+					: strings.broadcasts.emptyScopeTitle
+	);
+	const emptyDescription = $derived(
+		emptyKind === 'search'
+			? strings.broadcasts.listSearchEmptyDesc
+			: strings.broadcasts.emptyDescription
+	);
 	const showOwnerActions = $derived(scope === 'mine' && Boolean(data.currentUserId));
 
 	function searchTargetUrl(value: string): string {
@@ -261,7 +281,13 @@
 			{showOwnerActions}
 		/>
 	{:else if scopedBroadcasts.length === 0}
-		<BroadcastsListEmpty kind={emptyKind} />
+		<Empty>
+			<EmptyMedia variant="icon"><Radio class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{emptyTitle}</EmptyTitle>
+				<EmptyDescription>{emptyDescription}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{/if}
 </div>
 

@@ -5,13 +5,13 @@
 	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { strings } from '$lib/shared/constants';
+	import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '$lib/shared/ui/empty';
 
 	import ShowcaseBackground from '$lib/features/showcase/ui/ShowcaseBackground.svelte';
 	import ShowcaseItem from '$lib/features/showcase/ui/ShowcaseItem.svelte';
 	import ShowcaseNav from '$lib/features/showcase/ui/ShowcaseNav.svelte';
 	import {
 		SHOWCASE_SCROLL_SETTLE_MS,
-		ShowcaseEmptyState,
 		ShowcaseScrollControls,
 		showcaseBookHref,
 		showcaseIndexForBook,
@@ -128,7 +128,16 @@
 	<ShowcaseBackground books={showcaseBooks} {currentIndex} {isVideoPlaying} />
 
 	{#if showcaseBooks.length === 0}
-		<ShowcaseEmptyState {isAdmin} />
+		<Empty class="relative z-10 px-6">
+			<EmptyHeader class="max-w-md">
+				<EmptyTitle>
+					<h1 class="type-page-title">{strings.home.emptyTitle}</h1>
+				</EmptyTitle>
+				<EmptyDescription>
+					{isAdmin ? strings.home.emptyDescriptionAdmin : strings.home.emptyDescription}
+				</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{/if}
 
 	<!-- Showcase scroll viewport -->

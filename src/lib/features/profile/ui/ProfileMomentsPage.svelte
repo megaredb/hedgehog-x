@@ -2,13 +2,21 @@
 	import { pageTitle, strings } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { ArrowLeft } from '@lucide/svelte';
+	import { ArrowLeft, MessageSquare } from '@lucide/svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import {
+		Empty,
+		EmptyContent,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { PaginationBar, buildPaginationHref } from '$lib/shared/ui/pagination';
 	import { hasActiveMomentProposalFilters } from '$lib/entities/moment';
 	import type { ProfileMomentsPageData } from '$lib/server/profile-moments-page';
 	import MomentProposalFilters from './parts/MomentProposalFilters.svelte';
 	import MomentProposalCard from './parts/MomentProposalCard.svelte';
-	import MomentProposalsEmpty from './parts/MomentProposalsEmpty.svelte';
 
 	let { data }: { data: ProfileMomentsPageData } = $props();
 
@@ -54,7 +62,28 @@
 
 	<section class="mt-6">
 		{#if data.items.length === 0}
-			<MomentProposalsEmpty {hasActiveFilters} />
+			<Empty>
+				<EmptyMedia variant="icon"><MessageSquare class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>
+						{hasActiveFilters
+							? strings.profileMoments.noResultsTitle
+							: strings.profileMoments.emptyTitle}
+					</EmptyTitle>
+					<EmptyDescription>
+						{hasActiveFilters
+							? strings.profileMoments.noResultsDescription
+							: strings.profile.momentProposalsEmpty}
+					</EmptyDescription>
+				</EmptyHeader>
+				{#if hasActiveFilters}
+					<EmptyContent>
+						<Button href={resolve('/profile/moments')} variant="outline" size="sm">
+							{strings.profileMoments.resetFilters}
+						</Button>
+					</EmptyContent>
+				{/if}
+			</Empty>
 		{:else}
 			<div class="flex items-center justify-between gap-3">
 				<p class="text-sm text-muted-foreground">

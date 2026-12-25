@@ -3,8 +3,15 @@
 	import { adminStrings, adminTitle } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Clock } from '@lucide/svelte';
 	import {
-		AdminMomentsEmpty,
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
+	import {
 		AdminMomentsHeader,
 		MomentPreviewState,
 		MomentSubmissionCard,
@@ -33,7 +40,16 @@
 	/>
 
 	{#if data.submissions.length === 0}
-		<AdminMomentsEmpty />
+		<Empty>
+			<EmptyMedia variant="icon"><Clock class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>Предложений в этом разделе нет</EmptyTitle>
+				<EmptyDescription>
+					Включите приём таймкодов в разделе «Сайт → Настройки», чтобы участники могли отправлять
+					предложения.
+				</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		<div class="space-y-4">
 			{#each data.submissions as sub (sub.id)}

@@ -6,8 +6,8 @@
 		searchEmojiEntries
 	} from './emojiPickerData';
 	import EmojiPickerEmojiGrid from './EmojiPickerEmojiGrid.svelte';
-	import PickerEmpty from './PickerEmpty.svelte';
 	import PickerSectionLabel from './PickerSectionLabel.svelte';
+	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
 
 	interface Props {
 		query: string;
@@ -68,7 +68,9 @@
 <div bind:this={listEl} class={emojiPickerListClass(inline)}>
 	{#if query.trim()}
 		{#if visibleBySearch.length === 0}
-			<PickerEmpty text="Ничего не найдено" />
+			<Empty class="flex-none py-6">
+				<EmptyDescription class="text-xs">Ничего не найдено</EmptyDescription>
+			</Empty>
 		{:else}
 			<EmojiPickerEmojiGrid entries={visibleBySearch.map((entry) => entry.emoji)} {onPick} />
 		{/if}

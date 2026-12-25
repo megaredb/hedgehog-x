@@ -8,10 +8,10 @@
 	import type { AdminBroadcastAssetsPageData } from '$lib/server/admin-broadcast-assets-page';
 	import { Clapperboard, Smile, Sticker } from '@lucide/svelte';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
 	import {
 		ASSET_DELETE_ACTIONS,
 		AssetDeleteConfirm,
-		AssetPackEmptyState,
 		AssetPackSidebar,
 		AssetsPageHeader,
 		AssetsStatusMessages,
@@ -381,7 +381,9 @@
 					ondeleteitem={(id) => askDelete('sticker', id, pack.title)}
 				/>
 			{:else}
-				<AssetPackEmptyState text="Создайте первый набор стикеров слева." />
+				<Empty class="p-8">
+					<EmptyDescription>Создайте первый набор стикеров слева.</EmptyDescription>
+				</Empty>
 			{/if}
 		</div>
 	{:else}
@@ -418,7 +420,9 @@
 					ondeleteitem={(id, title) => askDelete('gif', id, title)}
 				/>
 			{:else}
-				<AssetPackEmptyState text="Создайте первый GIF-набор слева." />
+				<Empty class="p-8">
+					<EmptyDescription>Создайте первый GIF-набор слева.</EmptyDescription>
+				</Empty>
 			{/if}
 		</div>
 	{/if}

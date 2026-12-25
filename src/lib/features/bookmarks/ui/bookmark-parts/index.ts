@@ -1,7 +1,6 @@
 // Public API of the bookmarks UI parts slice.
 export { default as BookmarkPageHeader } from './BookmarkPageHeader.svelte';
 export { default as BookmarkListSkeleton } from './BookmarkListSkeleton.svelte';
-export { default as BookmarkEmptyState } from './BookmarkEmptyState.svelte';
 export { default as BookmarksFilterBar } from './BookmarksFilterBar.svelte';
 export { default as BookmarkItemCard } from './BookmarkItemCard.svelte';
 export { default as ClipShareErrorModal } from './ClipShareErrorModal.svelte';

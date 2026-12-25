@@ -13,7 +13,6 @@ export { default as SubscriptionFeedback } from './SubscriptionFeedback.svelte';
 export { default as SubscriptionGuestView } from './SubscriptionGuestView.svelte';
 export { default as SubscriptionSidebar } from './SubscriptionSidebar.svelte';
 export { default as DonorsHero } from './DonorsHero.svelte';
-export { default as DonorsEmptyState } from './DonorsEmptyState.svelte';
 export { default as DonorsPodium } from './DonorsPodium.svelte';
 export { default as DonorsRankedList } from './DonorsRankedList.svelte';
 export * from './subscriptionView';

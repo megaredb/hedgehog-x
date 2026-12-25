@@ -15,12 +15,13 @@
 	import { loadVolumeStats } from '$lib/features/services';
 	import GuestAuthModal from '$lib/features/auth/ui/GuestAuthModal.svelte';
 	import { audioVersionKey } from '$lib/entities/audio';
+	import { strings } from '$lib/shared/constants';
+	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
 	import { useDownloads } from '$lib/features/downloads';
 	import ChapterCommentsDrawer from '$lib/features/comments/ui/ChapterCommentsDrawer.svelte';
 	import {
 		ChapterList,
 		ChapterListLoading,
-		ChapterListEmpty,
 		type ChapterAudioVersion,
 		type ChapterVersionLike,
 		type ServerChapterProgress,
@@ -316,7 +317,9 @@
 	{#if isLoading}
 		<ChapterListLoading />
 	{:else if chapters.length === 0}
-		<ChapterListEmpty />
+		<Empty>
+			<EmptyDescription>{strings.volume.chaptersEmptyOrLoading}</EmptyDescription>
+		</Empty>
 	{:else}
 		<ChapterList
 			{rows}

@@ -241,7 +241,9 @@ describe('UI foundation contracts', () => {
 		]) {
 			assert.match(source, /rounded(?:-[tb])?-\[1\.25rem\]/);
 		}
-		assert.match(emptySource, /border border-dashed border-border\/70/);
+		assert.doesNotMatch(emptySource, /border-dashed/);
+		assert.match(emptySource, /action\?: Snippet/);
+		assert.match(emptySource, /data-slot="empty-action"/);
 		assert.match(emptyMediaSource, /rounded-full/);
 		assert.match(itemMediaSource, /rounded-xl/);
 		assert.match(tooltipContentSource, /px-3\.5 py-1\.5/);

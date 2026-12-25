@@ -88,7 +88,6 @@ export const strings = {
 		emptyTitle: 'Скоро здесь появятся книги',
 		emptyDescription: 'Загляните в каталог позже.',
 		emptyDescriptionAdmin: 'Добавьте книги и видеофон в панели управления контентом.',
-		goToCatalog: 'Перейти в каталог',
 		prevBookAria: 'Предыдущая книга',
 		nextBookAria: 'Следующая книга'
 	},
@@ -191,7 +190,6 @@ export const strings = {
 		emptyAllTitle: 'Список донатеров пока пуст',
 		emptyDescription:
 			'Станьте первым, кто поддержит проект — каждый вклад помогает выходу новых глав.',
-		supportBtn: 'Поддержать',
 		amountHidden: 'Сумма скрыта',
 		hiddenShort: 'Скрыто',
 		rankPlace: (rank: number) => `${rank}-е место`,
@@ -227,7 +225,6 @@ export const strings = {
 		noDownloadsDesc: 'У вас пока нет полностью скачанных глав.',
 		noDownloadsHint:
 			'Откройте том в каталоге и нажмите «Скачать», чтобы слушать главу без интернета.',
-		goToCatalogBtn: 'Перейти в каталог',
 		availableOffline: (count: number) =>
 			`Доступно офлайн: ${count} ${pluralRu(count, 'глава', 'главы', 'глав')}`,
 		sizeLabel: (size: string) => `Размер: ${size}`,

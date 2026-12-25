@@ -11,7 +11,6 @@ export { default as ChapterStudioPlayer } from './ChapterStudioPlayer.svelte';
 export { default as ChapterTimelineBar } from './ChapterTimelineBar.svelte';
 export { default as ChapterStudioQuickAdd } from './ChapterStudioQuickAdd.svelte';
 export { default as ChapterMomentRow } from './ChapterMomentRow.svelte';
-export { default as ChapterStudioMomentsEmpty } from './ChapterStudioMomentsEmpty.svelte';
 export * from './chapter-dialog';
 export * from './chapter-audio';
 export * from './chapter-timeline';

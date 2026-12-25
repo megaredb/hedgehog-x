@@ -8,11 +8,19 @@
 	import { useDexie } from '$lib/features/offline-db';
 	import { audioStore } from '$lib/features/audio-player';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { Image as ImageIcon } from '@lucide/svelte';
+	import { strings } from '$lib/shared/constants';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import {
 		IllustrationGroup,
 		IllustrationModals,
 		IllustrationSpoilerToggle,
-		IllustrationsEmptyState,
 		IllustrationsLoadingState,
 		buildIllustrationGroups,
 		isIllustrationSpoilerLocked,
@@ -125,7 +133,13 @@
 	{#if illustrationsQuery.isLoading && effectiveIllustrations.length === 0}
 		<IllustrationsLoadingState />
 	{:else if effectiveIllustrations.length === 0}
-		<IllustrationsEmptyState />
+		<Empty>
+			<EmptyMedia variant="icon"><ImageIcon class="h-7 w-7" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{strings.volume.illustrationsEmptyTitle}</EmptyTitle>
+				<EmptyDescription>{strings.volume.illustrationsEmptyDesc}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		<IllustrationSpoilerToggle checked={showAllIllustrations} onChange={handleToggleSpoilers} />
 

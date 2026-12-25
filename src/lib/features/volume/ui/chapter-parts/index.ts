@@ -2,7 +2,6 @@
 export { default as ChapterList } from './ChapterList.svelte';
 export { default as ChapterRow } from './ChapterRow.svelte';
 export { default as ChapterListLoading } from './ChapterListLoading.svelte';
-export { default as ChapterListEmpty } from './ChapterListEmpty.svelte';
 export { default as ChapterBadges } from './ChapterBadges.svelte';
 export { default as ChapterProgressFill } from './ChapterProgressFill.svelte';
 export { default as ChapterProgressStatus } from './ChapterProgressStatus.svelte';

@@ -8,6 +8,7 @@
 	import { notificationBadge } from '$lib/features/client';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
 	import { Alert } from '$lib/shared/ui/alert';
+	import { Button } from '$lib/shared/ui/button';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import type { UserNotification } from '$lib/shared/types';
 	import {
@@ -19,7 +20,15 @@
 	import type { NotificationsPageData } from '$lib/server/notifications-page';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import {
-		NotificationsEmptyState,
+		Empty,
+		EmptyContent,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
+	import { notificationEmptyCopy } from '$lib/features/notifications/model/empty-state';
+	import {
 		NotificationsList,
 		NotificationsToolbar,
 		allNotificationIds,
@@ -39,6 +48,13 @@
 	let actionError = $state('');
 
 	const isReadFilter = $derived(data.notificationsPage.filter === 'read');
+	const emptyCopy = $derived(
+		notificationEmptyCopy(
+			data.notificationsPage.category,
+			isReadFilter,
+			data.notificationsPage.importantKind
+		)
+	);
 
 	const categoryTabs = $derived([
 		{
@@ -282,12 +298,21 @@
 	{/if}
 
 	{#if data.notificationsPage.items.length === 0}
-		<NotificationsEmptyState
-			category={data.notificationsPage.category}
-			importantKind={data.notificationsPage.importantKind}
-			{isReadFilter}
-			onShowUnread={showUnreadInCurrentCategory}
-		/>
+		<Empty>
+			<EmptyMedia variant="icon"><Bell class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{emptyCopy.title}</EmptyTitle>
+				<EmptyDescription>{emptyCopy.description}</EmptyDescription>
+			</EmptyHeader>
+			{#if isReadFilter}
+				<EmptyContent>
+					<Button class="gap-2" onclick={showUnreadInCurrentCategory}>
+						<Bell class="h-4 w-4" aria-hidden="true" />
+						{strings.notifications.newFilter}
+					</Button>
+				</EmptyContent>
+			{/if}
+		</Empty>
 	{:else}
 		<NotificationsList
 			items={data.notificationsPage.items}

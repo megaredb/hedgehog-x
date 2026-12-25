@@ -3,11 +3,11 @@
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
+	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
 	import { adminStrings } from '$lib/shared/constants';
 	import { CloudDownload, Loader } from '@lucide/svelte';
 	import {
 		DriveImportBreadcrumb,
-		DriveImportEmptyState,
 		DriveImportFilesTable,
 		DriveImportFilesToolbar,
 		DriveImportFolderList,
@@ -357,7 +357,13 @@
 			{/if}
 
 			{#if rows.length === 0}
-				<DriveImportEmptyState hasFolders={listing.folders.length > 0} />
+				<Empty class={listing.folders.length > 0 ? 'p-4' : 'p-6'}>
+					<EmptyDescription class="text-xs">
+						{listing.folders.length > 0
+							? adminStrings.driveImportNoAudio
+							: adminStrings.driveImportNoEntries}
+					</EmptyDescription>
+				</Empty>
 			{:else}
 				<DriveImportFilesToolbar
 					total={rows.length}

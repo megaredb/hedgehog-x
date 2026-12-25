@@ -2,11 +2,17 @@
 <script lang="ts">
 	import { pageTitle, strings } from '$lib/shared/constants';
 	import { resolve } from '$app/paths';
-	import { CalendarDays, CalendarRange, Settings } from '@lucide/svelte';
+	import { CalendarDays, CalendarRange, Settings, Trophy } from '@lucide/svelte';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import type { DonorPeriod } from '$lib/entities/donor';
 	import {
-		DonorsEmptyState,
 		DonorsHero,
 		DonorsPodium,
 		DonorsRankedList,
@@ -70,7 +76,15 @@
 	</div>
 
 	{#if data.leaderboard.donors.length === 0}
-		<DonorsEmptyState period={data.period} />
+		<Empty>
+			<EmptyMedia variant="icon"><Trophy class="h-7 w-7" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>
+					{data.period === 'month' ? strings.donors.emptyMonthTitle : strings.donors.emptyAllTitle}
+				</EmptyTitle>
+				<EmptyDescription>{strings.donors.emptyDescription}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		<DonorsPodium donors={podium.topThree} premiumUserIds={premiumDonorIds} />
 

@@ -1,6 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { Bookmark } from '@lucide/svelte';
+	import { strings } from '$lib/shared/constants';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import type {
 		OfflineBook,
 		OfflineBookmark,
@@ -11,9 +20,7 @@
 	import { BookmarkModals } from '$lib/features/bookmarks/model/bookmark-modals.svelte';
 	import { playChapter } from '$lib/features/services';
 	import {
-		BookmarksEmptyState,
 		BookmarksList,
-		BookmarksNoMatches,
 		BookmarksTabModals,
 		BookmarksToolbar,
 		bookmarkAudioVersion,
@@ -125,13 +132,21 @@
 	class="overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground shadow-sm"
 >
 	{#if bookmarks.length === 0}
-		<BookmarksEmptyState />
+		<Empty>
+			<EmptyMedia variant="icon"><Bookmark class="h-7 w-7" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{strings.volume.bookmarksEmptyTitle}</EmptyTitle>
+				<EmptyDescription>{strings.volume.bookmarksEmptyDesc}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		{#if bookmarks.length > 2}
 			<BookmarksToolbar bind:query={searchQuery} bind:sort={sortBy} />
 		{/if}
 		{#if sortedBookmarks.length === 0}
-			<BookmarksNoMatches />
+			<Empty>
+				<EmptyDescription>{strings.common.notFound}</EmptyDescription>
+			</Empty>
 		{:else}
 			<BookmarksList
 				bookmarks={sortedBookmarks}

@@ -10,6 +10,14 @@
 	import { BookmarkModals } from '$lib/features/bookmarks/model/bookmark-modals.svelte';
 	import { playChapter, SharedClipsController } from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
+	import {
+		Empty,
+		EmptyContent,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { pageTitle } from '$lib/shared/constants';
@@ -17,7 +25,6 @@
 	import { Bookmark } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import {
-		BookmarkEmptyState,
 		BookmarkItemCard,
 		BookmarkListSkeleton,
 		BookmarkPageHeader,
@@ -140,16 +147,13 @@
 	{#if bookmarksQuery.isLoading}
 		<BookmarkListSkeleton />
 	{:else if bookmarksQuery.data.length === 0}
-		<BookmarkEmptyState
-			title={strings.bookmarks.emptyTitle}
-			description={strings.bookmarks.emptyDescription}
-			actionLabel={strings.nav.catalog}
-			actionHref={resolve('/books')}
-		>
-			{#snippet icon()}
-				<Bookmark class="h-8 w-8" />
-			{/snippet}
-		</BookmarkEmptyState>
+		<Empty>
+			<EmptyMedia variant="icon"><Bookmark class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{strings.bookmarks.emptyTitle}</EmptyTitle>
+				<EmptyDescription>{strings.bookmarks.emptyDescription}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		<BookmarksFilterBar
 			bind:filters
@@ -160,14 +164,14 @@
 		/>
 
 		{#if filteredBookmarks.length === 0}
-			<div
-				class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 p-10 text-center"
-			>
-				<p class="text-sm font-semibold text-foreground">{strings.bookmarks.noFilterMatches}</p>
-				<Button variant="outline" size="sm" class="mt-4" onclick={resetFilters}>
-					{strings.bookmarks.resetFilters}
-				</Button>
-			</div>
+			<Empty>
+				<EmptyHeader><EmptyTitle>{strings.bookmarks.noFilterMatches}</EmptyTitle></EmptyHeader>
+				<EmptyContent>
+					<Button variant="outline" size="sm" onclick={resetFilters}>
+						{strings.bookmarks.resetFilters}
+					</Button>
+				</EmptyContent>
+			</Empty>
 		{:else}
 			<div class="grid gap-3.5">
 				{#each paginatedBookmarks as item, i (item.id)}

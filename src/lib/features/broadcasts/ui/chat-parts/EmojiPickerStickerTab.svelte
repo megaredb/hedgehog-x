@@ -4,8 +4,8 @@
 	import BroadcastStickerMedia from '../BroadcastStickerMedia.svelte';
 	import EmojiPickerPackButton from './EmojiPickerPackButton.svelte';
 	import EmojiPickerStickerTile from './EmojiPickerStickerTile.svelte';
-	import PickerEmpty from './PickerEmpty.svelte';
 	import PickerSectionLabel from './PickerSectionLabel.svelte';
+	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
 	import {
 		emojiPickerListClass,
 		recentStickerEntries,
@@ -79,7 +79,9 @@
 <div bind:this={listEl} class={emojiPickerListClass(inline)}>
 	{#if query.trim()}
 		{#if searchStickers.length === 0}
-			<PickerEmpty text="Ничего не найдено" />
+			<Empty class="flex-none py-6">
+				<EmptyDescription class="text-xs">Ничего не найдено</EmptyDescription>
+			</Empty>
 		{:else}
 			<PickerSectionLabel label="Результаты поиска" />
 			<div class="grid grid-cols-4 gap-1" data-slot="sticker-search-results">
@@ -94,7 +96,9 @@
 			</div>
 		{/if}
 	{:else if stickerPacks.length === 0}
-		<PickerEmpty text="Стикеры пока не настроены" />
+		<Empty class="flex-none py-6">
+			<EmptyDescription class="text-xs">Стикеры пока не настроены</EmptyDescription>
+		</Empty>
 	{:else}
 		{#if recentStickers.length > 0}
 			<PickerSectionLabel label="Недавние" recent />
@@ -116,7 +120,9 @@
 					<span class="text-[9px] text-muted-foreground">{pack.stickers.length} шт.</span>
 				</div>
 				{#if pack.stickers.length === 0}
-					<PickerEmpty text="В наборе пока нет стикеров" compact />
+					<Empty class="flex-none py-3">
+						<EmptyDescription class="text-[10px]">В наборе пока нет стикеров</EmptyDescription>
+					</Empty>
 				{:else}
 					<div class="grid grid-cols-4 gap-1">
 						{#each pack.stickers as sticker (sticker.id)}

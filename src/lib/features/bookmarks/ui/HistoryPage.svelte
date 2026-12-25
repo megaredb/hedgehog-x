@@ -12,6 +12,13 @@
 		playChapter
 	} from '$lib/features/services';
 	import { Button } from '$lib/shared/ui/button';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { pageTitle } from '$lib/shared/constants';
 	import { formatDuration, pluralRu } from '$lib/shared/lib/utils';
@@ -19,7 +26,6 @@
 	import { enrichChapterEntries } from '$lib/features/client';
 	import { strings } from '$lib/shared/constants';
 	import {
-		BookmarkEmptyState,
 		BookmarkListSkeleton,
 		BookmarkPageHeader,
 		HistoryClearModal,
@@ -153,16 +159,13 @@
 	{#if historyQuery.isLoading}
 		<BookmarkListSkeleton />
 	{:else if historyQuery.data.length === 0}
-		<BookmarkEmptyState
-			title={strings.history.emptyTitle}
-			description={strings.history.emptyDescription}
-			actionLabel={strings.nav.catalog}
-			actionHref={resolve('/books')}
-		>
-			{#snippet icon()}
-				<History class="h-8 w-8" />
-			{/snippet}
-		</BookmarkEmptyState>
+		<Empty>
+			<EmptyMedia variant="icon"><History class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{strings.history.emptyTitle}</EmptyTitle>
+				<EmptyDescription>{strings.history.emptyDescription}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	{:else}
 		<p
 			data-slot="history-summary"

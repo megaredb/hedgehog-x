@@ -3,6 +3,14 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { Clock } from '@lucide/svelte';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import type {
 		AdminAudioVersion,
@@ -23,7 +31,6 @@
 		ChapterStudioPlayer,
 		ChapterStudioQuickAdd,
 		ChapterMomentRow,
-		ChapterStudioMomentsEmpty,
 		type ChapterStudioPlayerApi,
 		type StudioVolumeTrack
 	} from '$lib/features/admin/ui/content/chapter-parts';
@@ -152,7 +159,15 @@
 		</div>
 
 		{#if filteredMoments.length === 0}
-			<ChapterStudioMomentsEmpty />
+			<Empty>
+				<EmptyMedia variant="icon"><Clock class="h-6 w-6" aria-hidden="true" /></EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>В этой главе пока нет моментов</EmptyTitle>
+					<EmptyDescription>
+						Включите воспроизведение выше и нажмите «Момент» или «Привязать иллюстрацию».
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		{:else}
 			<div class="space-y-2">
 				{#each filteredMoments as moment (moment.id)}

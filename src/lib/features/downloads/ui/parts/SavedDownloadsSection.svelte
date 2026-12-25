@@ -1,8 +1,13 @@
 <script lang="ts">
-	import { BookOpen, HardDriveDownload, Trash2 } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
+	import { HardDriveDownload, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
-	import { Empty } from '$lib/shared/ui/empty';
+	import {
+		Empty,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { strings } from '$lib/shared/constants';
 	import DownloadVolumeList from './DownloadVolumeList.svelte';
@@ -52,20 +57,18 @@
 
 	{#if totalGroups === 0}
 		<Empty>
-			<div
-				class="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground"
-			>
+			<EmptyMedia variant="icon">
 				<HardDriveDownload class="h-7 w-7" aria-hidden="true" />
-			</div>
-			<h3 class="text-lg font-semibold">{strings.downloads.noDownloadsTitle}</h3>
-			<p class="mt-2 text-sm text-muted-foreground">{strings.downloads.noDownloadsDesc}</p>
-			<p class="max-w-md text-xs text-muted-foreground">
-				{strings.downloads.noDownloadsHint}
-			</p>
-			<Button href={resolve('/books')} class="mt-2 gap-2">
-				<BookOpen class="h-4 w-4" aria-hidden="true" />
-				{strings.downloads.goToCatalogBtn}
-			</Button>
+			</EmptyMedia>
+			<EmptyHeader>
+				<EmptyTitle>{strings.downloads.noDownloadsTitle}</EmptyTitle>
+				<EmptyDescription>
+					{strings.downloads.noDownloadsDesc}
+					<span class="mt-1 block text-xs text-muted-foreground">
+						{strings.downloads.noDownloadsHint}
+					</span>
+				</EmptyDescription>
+			</EmptyHeader>
 		</Empty>
 	{:else}
 		<DownloadVolumeList variant="downloaded" {groups} {replay} onRemoveChapter={onDeleteChapter}>

@@ -15,7 +15,6 @@ export { default as StickerCard } from './StickerCard.svelte';
 export { default as GifCard } from './GifCard.svelte';
 export { default as StickerPackPanel } from './StickerPackPanel.svelte';
 export { default as GifPackPanel } from './GifPackPanel.svelte';
-export { default as AssetPackEmptyState } from './AssetPackEmptyState.svelte';
 export { default as TelegramStickerImportPreview } from './TelegramStickerImportPreview.svelte';
 export * from './asset-models';
 export * from './asset-upload';

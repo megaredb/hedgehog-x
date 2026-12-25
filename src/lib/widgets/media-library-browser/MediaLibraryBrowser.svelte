@@ -3,6 +3,16 @@
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { Alert } from '$lib/shared/ui/alert';
+	import {
+		Empty,
+		EmptyContent,
+		EmptyDescription,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle
+	} from '$lib/shared/ui/empty';
+	import { Spinner } from '$lib/shared/ui/spinner';
+	import { HardDrive } from '@lucide/svelte';
 	import { cn, formatBytes } from '$lib/shared/lib/utils';
 	import type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 	import {
@@ -15,7 +25,6 @@
 		mediaPageLimit,
 		MediaDeleteConfirmModal,
 		MediaLibraryDropzone,
-		MediaLibraryEmpty,
 		MediaLibraryGrid,
 		MediaLibraryList,
 		MediaLibraryPagination,
@@ -396,7 +405,32 @@
 		class={cn('rounded-xl border border-border/50 p-3', mode === 'pick' ? 'min-h-48' : 'min-h-64')}
 	>
 		{#if files.length === 0}
-			<MediaLibraryEmpty {loading} {needsSync} {search} />
+			{#if loading}
+				<Empty class="p-12 text-xs text-muted-foreground">
+					<EmptyContent>
+						<Spinner
+							size="lg"
+							label={adminStrings.r2LoadingFiles}
+							showLabel
+							class="flex-col gap-2"
+						/>
+					</EmptyContent>
+				</Empty>
+			{:else}
+				<Empty class="p-12">
+					<EmptyMedia variant="icon"><HardDrive class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+					<EmptyHeader>
+						<EmptyTitle>{adminStrings.r2FilesNotFound}</EmptyTitle>
+						<EmptyDescription>
+							{needsSync
+								? 'Каталог ещё пуст. Нажмите «Синхронизировать R2», чтобы проиндексировать существующие файлы.'
+								: search
+									? adminStrings.r2TryOtherQuery
+									: adminStrings.r2UploadFirstFile}
+						</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
+			{/if}
 		{:else if viewMode === 'masonry'}
 			<MediaLibraryGrid
 				{files}

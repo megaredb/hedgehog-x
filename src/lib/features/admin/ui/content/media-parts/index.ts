@@ -3,7 +3,6 @@ export { default as DriveImportTargetCard } from './DriveImportTargetCard.svelte
 export { default as DriveImportUrlForm } from './DriveImportUrlForm.svelte';
 export { default as DriveImportBreadcrumb } from './DriveImportBreadcrumb.svelte';
 export { default as DriveImportFolderList } from './DriveImportFolderList.svelte';
-export { default as DriveImportEmptyState } from './DriveImportEmptyState.svelte';
 export { default as DriveImportFilesToolbar } from './DriveImportFilesToolbar.svelte';
 export { default as DriveImportFilesTable } from './DriveImportFilesTable.svelte';
 export { default as DriveImportSelectionSummary } from './DriveImportSelectionSummary.svelte';
