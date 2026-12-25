@@ -298,7 +298,10 @@
 
 	<section hidden={step !== 2} class="space-y-5" aria-labelledby="broadcast-step-program">
 		<div class="space-y-1">
-			<h2 id="broadcast-step-program" class="text-xl font-bold tracking-tight">
+			<h2
+				id="broadcast-step-program"
+				class={hideSteps ? 'sr-only' : 'text-xl font-bold tracking-tight'}
+			>
 				{strings.broadcasts.formStepProgram}
 			</h2>
 			<p class="text-sm text-muted-foreground">{strings.broadcasts.formProgramHint}</p>
@@ -313,7 +316,10 @@
 
 	<section hidden={step !== 1} class="space-y-5" aria-labelledby="broadcast-step-details">
 		<div class="space-y-1">
-			<h2 id="broadcast-step-details" class="text-xl font-bold tracking-tight">
+			<h2
+				id="broadcast-step-details"
+				class={hideSteps ? 'sr-only' : 'text-xl font-bold tracking-tight'}
+			>
 				{strings.broadcasts.formStepDetails}
 			</h2>
 			<p class="text-sm text-muted-foreground">{strings.broadcasts.formDetailsHint}</p>
@@ -381,7 +387,10 @@
 
 	<section hidden={step !== 3} class="space-y-5" aria-labelledby="broadcast-step-review">
 		<div class="space-y-1">
-			<h2 id="broadcast-step-review" class="text-xl font-bold tracking-tight">
+			<h2
+				id="broadcast-step-review"
+				class={hideSteps ? 'sr-only' : 'text-xl font-bold tracking-tight'}
+			>
 				{strings.broadcasts.formStepReview}
 			</h2>
 			<p class="text-sm text-muted-foreground">{strings.broadcasts.formReviewHint}</p>

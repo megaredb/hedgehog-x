@@ -37,12 +37,64 @@
 	}: Props = $props();
 
 	const contentId = $props.id();
+	let bodyEl = $state<HTMLElement | null>(null);
+	let surfaceEl = $state<HTMLElement | null>(null);
+	let showHeaderBorder = $state(false);
+	let showFooterBorder = $state(false);
+	let heightAnimation: Animation | null = null;
+	let lastPanelHeight: number | null = null;
+	let heightChangePending = false;
 	let blockedDragStartY: number | null = null;
 	let blockedDragDistance = 0;
 	let blockedDragTimer: number | undefined;
 	let blockedDragEl: HTMLElement | null = null;
 	let blockedDragPointerId: number | null = null;
 	let blockedDragCaptureEl: HTMLElement | null = null;
+
+	function updateScrollEdges() {
+		const element = bodyEl;
+		if (!element) return;
+		const atTop = element.scrollTop <= 1;
+		const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 1;
+		showHeaderBorder = !atTop;
+		showFooterBorder = !atBottom;
+	}
+
+	function animateDrawerHeight() {
+		if (!open) return;
+		if (heightAnimation) {
+			heightChangePending = true;
+			return;
+		}
+		const panel = document.getElementById(contentId);
+		if (!panel) return;
+		const nextHeight = panel.getBoundingClientRect().height;
+		if (lastPanelHeight === null) {
+			lastPanelHeight = nextHeight;
+			return;
+		}
+		if (Math.abs(nextHeight - lastPanelHeight) < 0.5) return;
+		const fromHeight = lastPanelHeight;
+		lastPanelHeight = nextHeight;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const animation = panel.animate(
+			[{ height: `${fromHeight}px` }, { height: `${nextHeight}px` }],
+			{ duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+		);
+		heightAnimation = animation;
+		animation.finished
+			.then(() => {
+				if (heightAnimation !== animation) return;
+				heightAnimation = null;
+				lastPanelHeight = panel.getBoundingClientRect().height;
+				updateScrollEdges();
+				if (heightChangePending) {
+					heightChangePending = false;
+					requestAnimationFrame(animateDrawerHeight);
+				}
+			})
+			.catch(() => {});
+	}
 
 	function finishBlockedSwipe(confirm: boolean) {
 		const element = blockedDragEl;
@@ -81,6 +133,17 @@
 
 	function startBlockedSwipe(event: PointerEvent) {
 		if (dismissible || event.button !== 0) return;
+		const target = event.target;
+		if (
+			target instanceof Element &&
+			target.closest('button, a, input, textarea, select, label, [role="button"]')
+		)
+			return;
+		const scrollBody =
+			target instanceof Element
+				? target.closest<HTMLElement>('[data-slot="bottom-drawer-body"]')
+				: null;
+		if (scrollBody && scrollBody.scrollTop > 0) return;
 		if (blockedDragStartY !== null) finishBlockedSwipe(false);
 		if (blockedDragTimer !== undefined) return;
 		blockedDragEl = document.getElementById(contentId);
@@ -150,6 +213,40 @@
 		document.addEventListener('pointerdown', handleOutsidePointerDown, true);
 		return () => document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
 	});
+
+	$effect(() => {
+		if (!open || !bodyEl || !surfaceEl || typeof window === 'undefined') return;
+		if (lastPanelHeight === null) {
+			lastPanelHeight = document.getElementById(contentId)?.getBoundingClientRect().height ?? null;
+		}
+		updateScrollEdges();
+		const sync = () => {
+			if (heightAnimation) {
+				heightChangePending = true;
+				return;
+			}
+			updateScrollEdges();
+			animateDrawerHeight();
+		};
+		const mutationObserver = new MutationObserver(sync);
+		mutationObserver.observe(bodyEl, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			characterData: true
+		});
+		const resizeObserver = new ResizeObserver(sync);
+		resizeObserver.observe(bodyEl);
+		resizeObserver.observe(surfaceEl);
+		return () => {
+			mutationObserver.disconnect();
+			resizeObserver.disconnect();
+			heightAnimation?.cancel();
+			heightAnimation = null;
+			heightChangePending = false;
+			lastPanelHeight = null;
+		};
+	});
 </script>
 
 <DrawerRoot
@@ -168,15 +265,21 @@
 		class="z-120 overflow-clip bg-background p-0 data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-auto data-[vaul-drawer-direction=bottom]:max-h-[90dvh] data-[vaul-drawer-direction=bottom]:rounded-t-[1.75rem] data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-border/70 {className ??
 			''}"
 	>
-		<div class="flex min-h-0 flex-col">
+		<div
+			bind:this={surfaceEl}
+			role="presentation"
+			class="flex min-h-0 flex-col"
+			onpointerdown={startBlockedSwipe}
+			onpointermove={moveBlockedSwipe}
+			onpointerup={() => finishBlockedSwipe(true)}
+			onpointercancel={() => finishBlockedSwipe(false)}
+		>
 			<div
 				data-slot="bottom-drawer-header"
 				role="presentation"
-				class="shrink-0 cursor-grab touch-none border-b border-border/70 bg-background px-4 pt-2 pb-3 select-none"
-				onpointerdown={startBlockedSwipe}
-				onpointermove={moveBlockedSwipe}
-				onpointerup={() => finishBlockedSwipe(true)}
-				onpointercancel={() => finishBlockedSwipe(false)}
+				class="shrink-0 cursor-grab touch-none bg-background px-4 pt-2 pb-3 select-none {showHeaderBorder
+					? 'border-b border-border/70'
+					: ''}"
 			>
 				<div
 					class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30"
@@ -195,15 +298,17 @@
 				</div>
 			</div>
 			<div
+				bind:this={bodyEl}
 				data-slot="bottom-drawer-body"
 				class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5"
+				onscroll={updateScrollEdges}
 			>
 				{@render children()}
 			</div>
 			{#if footer}
 				<div
 					data-slot="bottom-drawer-footer"
-					class="shrink-0 border-t border-border/70 px-4 pt-3 pb-0"
+					class="shrink-0 px-4 pt-3 pb-0 {showFooterBorder ? 'border-t border-border/70' : ''}"
 				>
 					{@render footer()}
 				</div>

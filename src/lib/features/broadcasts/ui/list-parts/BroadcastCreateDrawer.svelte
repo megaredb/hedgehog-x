@@ -6,6 +6,7 @@
 	import { strings } from '$lib/shared/constants';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastFormFooter from './BroadcastFormFooter.svelte';
+	import BroadcastFormSkeleton from './BroadcastFormSkeleton.svelte';
 
 	interface Props {
 		open: boolean;
@@ -78,21 +79,13 @@
 
 <BottomDrawer
 	{open}
-	title={strings.broadcasts.newPageTitle}
+	title={stepLabel}
 	onCloseRequest={requestClose}
 	onResizeClose={closeNow}
 	dismissible={!dirty}
 >
-	{#snippet trailing()}
-		<p class="text-xs font-semibold text-muted-foreground tabular-nums">
-			{stepLabel}
-		</p>
-	{/snippet}
-
 	{#if loading}
-		<div class="grid min-h-60 place-items-center text-center text-sm text-muted-foreground">
-			<p>{strings.broadcasts.formDrawerLoading}</p>
-		</div>
+		<BroadcastFormSkeleton />
 	{:else if error || formLoadFailed}
 		<div class="mx-auto flex max-w-sm flex-col items-center gap-3 py-10 text-center">
 			<p class="text-sm text-destructive" role="alert">
@@ -126,9 +119,7 @@
 				/>
 			{/key}
 		{:else}
-			<div class="grid min-h-60 place-items-center text-center text-sm text-muted-foreground">
-				<p>{strings.broadcasts.formDrawerLoading}</p>
-			</div>
+			<BroadcastFormSkeleton />
 		{/if}
 	{/if}
 
