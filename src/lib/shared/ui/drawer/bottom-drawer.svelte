@@ -35,6 +35,65 @@
 	}: Props = $props();
 
 	const contentId = $props.id();
+	const BLOCKED_SWIPE_THRESHOLD = 32;
+	let blockedDragStartY: number | null = null;
+	let blockedDragDistance = 0;
+	let blockedDragTimer: number | undefined;
+	let blockedDragEl: HTMLElement | null = null;
+
+	function finishBlockedSwipe(confirm: boolean) {
+		const element = blockedDragEl;
+		const distance = blockedDragDistance;
+		blockedDragEl = null;
+		blockedDragStartY = null;
+		blockedDragDistance = 0;
+		if (!element || distance <= 0) {
+			element?.style.removeProperty('transition');
+			element?.style.removeProperty('transform');
+			return;
+		}
+		element.style.transition = 'transform 0.5s cubic-bezier(0.32, 0.72, 0, 1)';
+		element.style.transform = 'translate3d(0, 0, 0)';
+		blockedDragTimer = window.setTimeout(() => {
+			blockedDragTimer = undefined;
+			element.style.removeProperty('transition');
+			element.style.removeProperty('transform');
+			if (confirm && distance >= BLOCKED_SWIPE_THRESHOLD && open) onCloseRequest();
+		}, 500);
+	}
+
+	function startBlockedSwipe(event: PointerEvent) {
+		if (dismissible || event.button !== 0 || blockedDragStartY !== null) return;
+		blockedDragEl = document.getElementById(contentId);
+		if (!blockedDragEl) return;
+		blockedDragStartY = event.clientY;
+		blockedDragDistance = 0;
+		try {
+			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		} catch {
+			// Synthetic pointer events have no active pointer to capture.
+		}
+	}
+
+	function moveBlockedSwipe(event: PointerEvent) {
+		if (blockedDragStartY === null || !blockedDragEl) return;
+		const distance = Math.max(0, event.clientY - blockedDragStartY);
+		blockedDragDistance = distance;
+		if (distance === 0) {
+			blockedDragEl.style.removeProperty('transition');
+			blockedDragEl.style.removeProperty('transform');
+			return;
+		}
+		blockedDragEl.style.transition = 'none';
+		blockedDragEl.style.transform = `translate3d(0, ${distance}px, 0)`;
+	}
+
+	$effect(() => {
+		if (!open && blockedDragTimer !== undefined) {
+			window.clearTimeout(blockedDragTimer);
+			blockedDragTimer = undefined;
+		}
+	});
 
 	$effect(() => {
 		if (!open || typeof document === 'undefined') return;
@@ -79,6 +138,10 @@
 				data-slot="bottom-drawer-header"
 				role="presentation"
 				class="shrink-0 cursor-grab touch-none border-b border-border/70 bg-background px-4 pt-2 pb-3 select-none"
+				onpointerdown={startBlockedSwipe}
+				onpointermove={moveBlockedSwipe}
+				onpointerup={() => finishBlockedSwipe(true)}
+				onpointercancel={() => finishBlockedSwipe(false)}
 			>
 				<div
 					class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30"
