@@ -14,6 +14,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { pageTitle } from '$lib/shared/constants';
+	import { formatDuration, pluralRu } from '$lib/shared/lib/utils';
 	import { History, Trash2 } from '@lucide/svelte';
 	import { enrichChapterEntries } from '$lib/features/client';
 	import { strings } from '$lib/shared/constants';
@@ -67,6 +68,9 @@
 	});
 
 	const totalPages = $derived(totalPagesFor(historyQuery.data.length, pageSize));
+	const totalListenedSeconds = $derived(
+		historyQuery.data.reduce((sum, item) => sum + (item.listenedSeconds ?? 0), 0)
+	);
 	$effect(() => {
 		if (currentPage > totalPages) currentPage = totalPages;
 	});
@@ -160,12 +164,30 @@
 			{/snippet}
 		</BookmarkEmptyState>
 	{:else}
+		<p
+			data-slot="history-summary"
+			class="mb-5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+		>
+			<span class="font-semibold text-foreground tabular-nums">{historyQuery.data.length}</span>
+			<span>{pluralRu(historyQuery.data.length, ...strings.history.entryForms)}</span>
+			{#if totalListenedSeconds > 0}
+				<span aria-hidden="true">·</span>
+				<span class="font-mono tabular-nums">{formatDuration(totalListenedSeconds)}</span>
+			{/if}
+		</p>
 		<div class="space-y-8">
 			{#each groupedHistory as group (group.heading)}
 				<section class="space-y-3">
-					<h2 class="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-						{group.heading}
-					</h2>
+					<div class="flex items-baseline gap-2">
+						<h2 class="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+							{group.heading}
+						</h2>
+						<span
+							class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground tabular-nums"
+						>
+							{group.items.length}
+						</span>
+					</div>
 					<div class="grid gap-3.5">
 						{#each group.items as item, i (item.id)}
 							<HistoryEntryCard

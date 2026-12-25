@@ -628,6 +628,7 @@ export const strings = {
 		listenedPrefix: 'Прослушано за сеанс:',
 		listenedHint: 'Сколько времени вы слушали в этом сеансе',
 		clearHistory: 'Очистить историю',
+		entryForms: ['запись', 'записи', 'записей'] as const,
 		clearConfirmTitle: 'Очистить историю?',
 		progressAria: (title: string) => `Прогресс прослушивания: ${title}`
 	},
