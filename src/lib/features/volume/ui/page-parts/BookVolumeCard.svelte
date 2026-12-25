@@ -1,19 +1,12 @@
 <script lang="ts">
-	import {
-		BookOpen,
-		Bookmark,
-		Clapperboard,
-		Clock,
-		Heart,
-		Image as ImageIcon
-	} from '@lucide/svelte';
+	import { BookOpen, Bookmark, Clapperboard, Heart, Image as ImageIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import type { OfflineVolume } from '$lib/features/offline-db';
 	import { strings } from '$lib/shared/constants';
-	import { formatStatNumber, formatVolumeLabel } from '$lib/shared/lib/utils';
-	import { Badge } from '$lib/shared/ui/badge';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import BookCardBase from './BookCardBase.svelte';
+	import BookMetricBadges from './BookMetricBadges.svelte';
 	import {
 		computeVolumePopupPlacement,
 		isVolumePopupPointer,
@@ -176,35 +169,7 @@
 			{#if bookTitle}<span class="tracking-normal normal-case">· {bookTitle}</span>{/if}
 		</div>
 		<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{volume.title}</h2>
-		<div class="mt-4 flex flex-wrap gap-2 text-xs">
-			{#each metrics as metric (metric.label)}
-				{@const Icon = metric.icon}
-				<Badge
-					variant="secondary"
-					class="h-auto gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground [&>svg]:size-3.5!"
-				>
-					<Icon class="h-3.5 w-3.5 {metric.tone}" />
-					{metric.label}: {formatStatNumber(metric.value)}
-				</Badge>
-			{/each}
-			{#if durationLabel}
-				<Badge
-					variant="secondary"
-					class="h-auto gap-1.5 rounded-full bg-muted/70 px-2.5 py-1.5 font-medium text-foreground [&>svg]:size-3.5!"
-				>
-					<Clock class="h-3.5 w-3.5 text-info-400" />
-					Длительность: {durationLabel}
-				</Badge>
-			{/if}
-			{#if statusLabel}
-				<Badge
-					variant="outline"
-					class="h-auto rounded-full border-border/70 px-2.5 py-1.5 font-medium text-muted-foreground"
-				>
-					{statusLabel}
-				</Badge>
-			{/if}
-		</div>
+		<BookMetricBadges class="mt-4" {metrics} {durationLabel} {statusLabel} />
 		{#if volume.description}
 			<p class="mt-3 line-clamp-5 text-sm leading-relaxed text-muted-foreground">
 				{volume.description}

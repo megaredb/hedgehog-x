@@ -9,6 +9,11 @@ export interface BooksCatalogItem {
 	blurhash?: string | null;
 	volumeCount: number;
 	chapterCount: number;
+	likesCount: number;
+	bookmarksCount: number;
+	illustrationsCount: number;
+	momentsCount: number;
+	durationSeconds: number;
 }
 
 export type BooksCatalogData = BooksPageData['books'];

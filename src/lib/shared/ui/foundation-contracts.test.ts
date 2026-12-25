@@ -105,8 +105,24 @@ const booksCatalogGridSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BooksCatalogGrid.svelte', import.meta.url),
 	'utf8'
 );
+const booksCatalogSectionSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BooksCatalogSection.svelte', import.meta.url),
+	'utf8'
+);
 const bookVolumesGridSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BookVolumesGrid.svelte', import.meta.url),
+	'utf8'
+);
+const bookIndexPageSource = readFileSync(
+	new URL('../../features/volume/ui/BookPage.svelte', import.meta.url),
+	'utf8'
+);
+const bookMetricBadgesSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookMetricBadges.svelte', import.meta.url),
+	'utf8'
+);
+const serverBooksPageSource = readFileSync(
+	new URL('../../server/books-page.ts', import.meta.url),
 	'utf8'
 );
 const pageHeaderSource = readFileSync(
@@ -522,6 +538,40 @@ describe('UI foundation contracts', () => {
 			),
 			false
 		);
+	});
+
+	it('keeps the book header lean and moves catalog metrics into hover', () => {
+		assert.doesNotMatch(bookIndexPageSource, /volumesHeading|<h2/);
+		assert.doesNotMatch(
+			bookVolumesHeaderSource,
+			/BlurhashImage|description|volumeCount|chapterCount|durationSeconds/
+		);
+		assert.match(bookVolumesHeaderSource, /<SortSelect/);
+		assert.match(bookVolumesHeaderSource, /<ViewModeSwitch/);
+		assert.doesNotMatch(booksCatalogGridSource, /ArrowUpRight|padStart|catalogOpenBook|pluralRu/);
+		assert.match(booksCatalogGridSource, /BookMetricBadges/);
+		assert.match(booksCatalogGridSource, /computeVolumePopupPlacement/);
+		assert.match(booksCatalogGridSource, /onpointerenter/);
+		assert.match(booksCatalogGridSource, /onpointerleave/);
+		assert.match(booksCatalogGridSource, /hoverPlacement/);
+		assert.doesNotMatch(booksCatalogGridSource, /bookFallbackDescription/);
+		assert.match(booksCatalogGridSource, /hoveredBook\.description/);
+		assert.match(booksCatalogGridSource, /flex flex-1 items-center p-4/);
+		assert.doesNotMatch(booksCatalogSectionSource, /totalVolumes|totalChapters|pluralRu/);
+		assert.match(
+			booksCatalogSectionSource,
+			/<h1 class="type-page-title">\{strings\.nav\.catalog\}<\/h1>/
+		);
+		assert.match(bookMetricBadgesSource, /formatStatNumber/);
+		for (const field of [
+			'likesCount',
+			'bookmarksCount',
+			'illustrationsCount',
+			'momentsCount',
+			'durationSeconds'
+		]) {
+			assert.match(serverBooksPageSource, new RegExp(field));
+		}
 	});
 
 	it('uses one shared PageHeader across admin pages without entity header wrappers', () => {

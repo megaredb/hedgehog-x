@@ -77,12 +77,6 @@
 	);
 	const sortedVolumes = $derived(sortBookVolumes(volumes, sortMode));
 	const ogTitle = $derived(formatBookOgTitle(book?.title));
-	const totalChapters = $derived(
-		volumes.reduce((sum, volume) => sum + (data.volumeStats[volume.id]?.chapterCount ?? 0), 0)
-	);
-	const totalDuration = $derived(
-		volumes.reduce((sum, volume) => sum + (data.volumeStats[volume.id]?.durationSeconds ?? 0), 0)
-	);
 </script>
 
 <OpenGraphMeta
@@ -101,19 +95,7 @@
 </svelte:head>
 
 <div class="layout-content py-4 md:py-8">
-	<BookVolumesHeader
-		title={book?.title || strings.common.loading}
-		description={book?.description}
-		coverUrl={book?.coverUrl}
-		blurhash={book?.blurhash}
-		volumeCount={volumes.length}
-		chapterCount={totalChapters}
-		durationSeconds={totalDuration}
-		bind:sortMode
-		bind:viewMode
-	/>
-
-	<h2 class="type-section-title mb-3">{strings.books.volumesHeading}</h2>
+	<BookVolumesHeader title={book?.title || strings.common.loading} bind:sortMode bind:viewMode />
 
 	{#if volumes.length === 0}
 		<Empty class="p-8">

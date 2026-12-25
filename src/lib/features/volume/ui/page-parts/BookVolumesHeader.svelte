@@ -1,35 +1,17 @@
 <script lang="ts">
 	import { LayoutGrid, List as ListIcon } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
-	import { formatDuration, pluralRu } from '$lib/shared/lib/utils';
 	import { SortSelect } from '$lib/shared/ui/select-field';
 	import { ViewModeSwitch } from '$lib/shared/ui/view-mode-switch';
-	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { isBookVolumesSort, type BookVolumesSort, type BookVolumesView } from './book-page';
 
 	interface Props {
 		title: string;
-		description?: string | null;
-		coverUrl?: string | null;
-		blurhash?: string | null;
-		volumeCount?: number;
-		chapterCount?: number;
-		durationSeconds?: number;
 		sortMode?: BookVolumesSort;
 		viewMode?: BookVolumesView;
 	}
 
-	let {
-		title,
-		description = null,
-		coverUrl = null,
-		blurhash = null,
-		volumeCount = 0,
-		chapterCount = 0,
-		durationSeconds = 0,
-		sortMode = $bindable('order'),
-		viewMode = $bindable('grid')
-	}: Props = $props();
+	let { title, sortMode = $bindable('order'), viewMode = $bindable('grid') }: Props = $props();
 
 	const viewOptions = [
 		{ value: 'grid' as const, label: strings.books.viewGridAria, icon: LayoutGrid },
@@ -47,57 +29,10 @@
 	}
 </script>
 
-<div class="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
-	<div class="flex min-w-0 flex-1 items-start gap-5">
-		{#if coverUrl}
-			<div
-				class="hidden w-24 shrink-0 overflow-hidden rounded-xl border border-border/60 sm:block lg:w-28"
-			>
-				<BlurhashImage
-					src={coverUrl}
-					{blurhash}
-					alt={title}
-					width={300}
-					height={400}
-					class="aspect-3/4"
-					imgClass="transition-transform duration-300 hover:scale-[1.02]"
-					loading="eager"
-					fetchpriority="high"
-				/>
-			</div>
-		{/if}
-		<div class="min-w-0">
-			<h1 class="type-page-title">
-				{title}
-			</h1>
-			{#if description}
-				<p
-					class="mt-2 line-clamp-3 max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground sm:text-base"
-				>
-					{description}
-				</p>
-			{/if}
-			{#if volumeCount > 0}
-				<p class="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-					<span>
-						{volumeCount}
-						{pluralRu(volumeCount, ...strings.books.volumeForms)}
-					</span>
-					{#if chapterCount > 0}
-						<span>
-							{chapterCount}
-							{pluralRu(chapterCount, ...strings.books.chapterForms)}
-						</span>
-					{/if}
-					{#if durationSeconds > 0}
-						<span>{formatDuration(durationSeconds)}</span>
-					{/if}
-				</p>
-			{/if}
-		</div>
-	</div>
+<div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+	<h1 class="type-page-title min-w-0">{title}</h1>
 
-	<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+	<div class="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
 		<SortSelect
 			value={sortMode}
 			options={sortOptions}
