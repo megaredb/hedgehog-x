@@ -46,27 +46,11 @@
 
 <style>
 	.time-mini-scroll {
-		scrollbar-width: thin;
-		scrollbar-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent) transparent;
+		scrollbar-width: none;
+		-ms-overflow-style: none;
 	}
 
-	@supports selector(::-webkit-scrollbar) {
-		.time-mini-scroll {
-			scrollbar-width: auto;
-			scrollbar-color: auto;
-		}
-		.time-mini-scroll::-webkit-scrollbar {
-			width: 4px;
-		}
-		.time-mini-scroll::-webkit-scrollbar-track {
-			background: transparent;
-		}
-		.time-mini-scroll::-webkit-scrollbar-thumb {
-			border-radius: 9999px;
-			background-color: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
-		}
-		.time-mini-scroll:hover::-webkit-scrollbar-thumb {
-			background-color: color-mix(in oklch, var(--color-muted-foreground) 50%, transparent);
-		}
+	.time-mini-scroll::-webkit-scrollbar {
+		display: none;
 	}
 </style>

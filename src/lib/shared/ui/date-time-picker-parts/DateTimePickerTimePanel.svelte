@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Clock } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import {
 		PICKER_HOURS,
@@ -71,10 +70,6 @@
 	bind:this={panelEl}
 	class="w-full shrink-0 border-t border-border/50 pt-3 sm:w-40 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4"
 >
-	<div class="mb-2 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-		<Clock class="h-3.5 w-3.5" />
-		{strings.ui.timeLabel}
-	</div>
 	<div class="grid grid-cols-2 gap-2">
 		<DateTimePickerTimeColumn
 			column="hours"
