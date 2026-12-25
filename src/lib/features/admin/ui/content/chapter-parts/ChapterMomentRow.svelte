@@ -4,6 +4,7 @@
 	import { Save, Trash2 } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
+	import { EntitySelect } from '$lib/shared/ui/select-field';
 	import TimecodeInput from '$lib/shared/ui/TimecodeInput.svelte';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { formatDuration, preserveScroll } from '$lib/shared/lib/utils';
@@ -56,6 +57,14 @@
 			}
 		};
 	};
+
+	const illustrationOptions = $derived([
+		{ value: '', label: 'Без иллюстрации' },
+		...illustrations.map((ill) => ({
+			value: ill.id,
+			label: illustrationOptionLabel(ill)
+		}))
+	]);
 </script>
 
 <form
@@ -107,16 +116,12 @@
 		onchange={onTimeChange}
 	/>
 
-	<select
-		class="h-8 max-w-40 rounded-md border border-input bg-background px-2 text-xs"
+	<EntitySelect
 		value={illustrationDraft}
-		onchange={(e) => onIllustrationChange(e.currentTarget.value)}
-	>
-		<option value="">Без иллюстрации</option>
-		{#each illustrations as ill (ill.id)}
-			<option value={ill.id}>{illustrationOptionLabel(ill)}</option>
-		{/each}
-	</select>
+		options={illustrationOptions}
+		onValueChange={onIllustrationChange}
+		ariaLabel="Иллюстрация"
+	/>
 
 	<div class="flex items-center gap-1">
 		<Button type="submit" size="icon-xs" variant="outline" title="Сохранить">

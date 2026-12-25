@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { Search, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import {
 		hasActiveBookmarkFilters,
 		type BookmarkBookOption,
-		type BookmarkFilters
+		type BookmarkFilters,
+		type BookmarkKindFilter,
+		type BookmarkSort
 	} from './bookmark-filters';
 
 	interface Props {
@@ -19,8 +22,33 @@
 
 	const hasActiveFilters = $derived(hasActiveBookmarkFilters(filters));
 	const fieldLabel = 'text-[10px] font-semibold tracking-wider text-muted-foreground uppercase';
-	const fieldControl =
-		'h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30';
+
+	const bookSelectOptions = $derived([
+		{ value: 'all', label: strings.bookmarks.allBooks },
+		...bookOptions.map((option) => ({ value: option.id, label: option.title }))
+	]);
+
+	const kindOptions = [
+		{ value: 'all', label: strings.bookmarks.typeAll },
+		{ value: 'chapters', label: strings.bookmarks.typeChapters },
+		{ value: 'broadcasts', label: strings.bookmarks.typeBroadcasts },
+		{ value: 'clips', label: strings.bookmarks.typeClips },
+		{ value: 'notes', label: strings.bookmarks.typeNotes }
+	];
+
+	const sortOptions = [
+		{ value: 'new', label: strings.bookmarks.sortNew },
+		{ value: 'old', label: strings.bookmarks.sortOld },
+		{ value: 'chapter', label: strings.bookmarks.sortChapter }
+	];
+
+	function selectKind(value: string) {
+		filters.kind = value as BookmarkKindFilter;
+	}
+
+	function selectSort(value: string) {
+		filters.sort = value as BookmarkSort;
+	}
 </script>
 
 <div class="mb-6 space-y-2.5 rounded-2xl border border-border/60 bg-card/60 p-4">
@@ -40,30 +68,33 @@
 		</label>
 		<label class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.bookLabel}</span>
-			<select bind:value={filters.bookId} class={fieldControl}>
-				<option value="all">{strings.bookmarks.allBooks}</option>
-				{#each bookOptions as option (option.id)}
-					<option value={option.id}>{option.title}</option>
-				{/each}
-			</select>
+			<FilterSelect
+				width="full"
+				value={filters.bookId}
+				options={bookSelectOptions}
+				ariaLabel={strings.bookmarks.bookLabel}
+				onValueChange={(value) => (filters.bookId = value)}
+			/>
 		</label>
 		<label class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.typeLabel}</span>
-			<select bind:value={filters.kind} class={fieldControl}>
-				<option value="all">{strings.bookmarks.typeAll}</option>
-				<option value="chapters">{strings.bookmarks.typeChapters}</option>
-				<option value="broadcasts">{strings.bookmarks.typeBroadcasts}</option>
-				<option value="clips">{strings.bookmarks.typeClips}</option>
-				<option value="notes">{strings.bookmarks.typeNotes}</option>
-			</select>
+			<FilterSelect
+				width="full"
+				value={filters.kind}
+				options={kindOptions}
+				ariaLabel={strings.bookmarks.typeLabel}
+				onValueChange={selectKind}
+			/>
 		</label>
 		<label class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.sortLabel}</span>
-			<select bind:value={filters.sort} class={fieldControl}>
-				<option value="new">{strings.bookmarks.sortNew}</option>
-				<option value="old">{strings.bookmarks.sortOld}</option>
-				<option value="chapter">{strings.bookmarks.sortChapter}</option>
-			</select>
+			<SortSelect
+				width="full"
+				value={filters.sort}
+				options={sortOptions}
+				ariaLabel={strings.bookmarks.sortLabel}
+				onValueChange={selectSort}
+			/>
 		</label>
 	</div>
 	<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

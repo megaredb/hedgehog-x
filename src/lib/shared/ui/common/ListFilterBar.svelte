@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { Search, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { FilterSelect, SortSelect, type SelectFieldOption } from '$lib/shared/ui/select-field';
 	import {
 		DEFAULT_FILTER_PERIOD,
 		DEFAULT_FILTER_SORT,
@@ -41,11 +42,11 @@
 		onReset?: () => void;
 	} = $props();
 
-	type SelectField = {
+	type FilterField = {
 		key: 'period' | 'source' | 'sort';
 		label: string;
 		value: string;
-		options: readonly FilterOptionShape[];
+		options: SelectFieldOption[];
 		onchange: (value: string) => void;
 	};
 
@@ -54,12 +55,12 @@
 	const fieldControlClass =
 		'h-9 w-full rounded-md border border-input bg-background text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30';
 
-	const selectFields = $derived<SelectField[]>([
+	const selectFields = $derived<FilterField[]>([
 		{
 			key: 'period',
 			label: strings.filterBar.periodLabel,
 			value: period,
-			options: FILTER_PERIOD_OPTIONS,
+			options: [...FILTER_PERIOD_OPTIONS],
 			onchange: (value) => (period = value)
 		},
 		{
@@ -113,15 +114,23 @@
 		{#each selectFields as field (field.key)}
 			<label class="space-y-1">
 				<span class={fieldLabelClass}>{field.label}</span>
-				<select
-					value={field.value}
-					class="{fieldControlClass} px-2.5"
-					onchange={(event) => field.onchange(event.currentTarget.value)}
-				>
-					{#each field.options as option (option.value)}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</select>
+				{#if field.key === 'sort'}
+					<SortSelect
+						width="full"
+						value={field.value}
+						options={field.options}
+						ariaLabel={field.label}
+						onValueChange={field.onchange}
+					/>
+				{:else}
+					<FilterSelect
+						width="full"
+						value={field.value}
+						options={field.options}
+						ariaLabel={field.label}
+						onValueChange={field.onchange}
+					/>
+				{/if}
 			</label>
 		{/each}
 	</div>

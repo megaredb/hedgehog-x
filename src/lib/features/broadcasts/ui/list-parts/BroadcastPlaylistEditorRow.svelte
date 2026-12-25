@@ -2,6 +2,7 @@
 	import { ArrowDown, ArrowUp, GripVertical, ImageOff, X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { formatBroadcastDuration as formatDuration } from '$lib/shared/lib/utils';
+	import { EntitySelect } from '$lib/shared/ui/select-field';
 	import type { BroadcastPlaylistResolvedRow } from '$lib/entities/broadcast';
 	import type { PickerVersion } from '../chapter-picker-search';
 	import type { PickerVolumeInfo } from './picker-library';
@@ -43,6 +44,14 @@
 
 	const label = $derived(playlistRowLabel(row, strings.broadcasts.programUnknownChapter));
 	const breadcrumb = $derived(playlistRowBreadcrumb(row));
+
+	const versionOptions = $derived([
+		{ value: 'default', label: strings.broadcasts.originalVersion },
+		...versions.map((version) => ({
+			value: version.versionId,
+			label: `${version.label}: ${version.title}`
+		}))
+	]);
 </script>
 
 <li
@@ -116,20 +125,11 @@
 					<span class="sr-only">
 						{strings.broadcasts.programVoiceVersionAria(label)}
 					</span>
-					<select
+					<EntitySelect
 						value={row.versionId}
-						onchange={(event) => onVersionChange(index, event.currentTarget.value)}
-						class="h-6 max-w-44 rounded-md border border-border/60 bg-background px-1 text-[10px] text-muted-foreground outline-none focus:border-primary"
-					>
-						<option value="default">
-							{strings.broadcasts.originalVersion}
-						</option>
-						{#each versions as version (version.versionId)}
-							<option value={version.versionId}>
-								{version.label}: {version.title}
-							</option>
-						{/each}
-					</select>
+						options={versionOptions}
+						onValueChange={(value) => onVersionChange(index, value)}
+					/>
 				</label>
 			{:else}
 				<span>{row.versionLabel ?? strings.broadcasts.originalVersion}</span>

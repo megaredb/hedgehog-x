@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { adminStrings } from '$lib/shared/constants';
+	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { AD_PLACEMENT_META, type AdPlacementConfig, type AdPlacementId } from '$lib/entities/ad';
 	import AdScheduleEditor from '$lib/features/admin/ui/ads/AdScheduleEditor.svelte';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { SettingSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
 
 	let {
@@ -12,6 +14,20 @@
 	}: { placementId: AdPlacementId; slot: AdPlacementConfig } = $props();
 
 	const meta = $derived(AD_PLACEMENT_META[placementId]);
+	let providerField = $state<HTMLDivElement | null>(null);
+
+	const providerOptions = [
+		{ value: 'custom', label: adminStrings.siteAdsProviderCustom },
+		{ value: 'yandex_rtb', label: adminStrings.siteAdsProviderYandex },
+		{ value: 'external_iframe', label: adminStrings.siteAdsProviderIframe }
+	];
+
+	function updateProvider(value: string) {
+		if (value !== 'custom' && value !== 'yandex_rtb' && value !== 'external_iframe') return;
+		if (value === slot.provider) return;
+		slot.provider = value;
+		notifyAutosave(providerField);
+	}
 </script>
 
 <div class="space-y-3 rounded-xl border bg-card p-4">
@@ -30,19 +46,17 @@
 	</div>
 
 	<div class="grid gap-3 sm:grid-cols-3">
-		<div class="space-y-1">
+		<div class="space-y-1" bind:this={providerField}>
 			<Label for="ad-provider-{placementId}" class="text-xs">
 				{adminStrings.siteAdsProviderLabel}
 			</Label>
-			<select
+			<SettingSelect
+				width="full"
 				id="ad-provider-{placementId}"
-				bind:value={slot.provider}
-				class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-			>
-				<option value="custom">{adminStrings.siteAdsProviderCustom}</option>
-				<option value="yandex_rtb">{adminStrings.siteAdsProviderYandex}</option>
-				<option value="external_iframe">{adminStrings.siteAdsProviderIframe}</option>
-			</select>
+				value={slot.provider}
+				options={providerOptions}
+				onValueChange={updateProvider}
+			/>
 		</div>
 		<div class="space-y-1">
 			<Label for="ad-height-{placementId}" class="text-xs">

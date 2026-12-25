@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { FilterSelect } from '$lib/shared/ui/select-field';
 	import { isOrphanScope, type OrphanScope } from './r2-orphan';
 
 	let {
@@ -6,18 +7,19 @@
 		disabled,
 		onchange
 	}: { scope: OrphanScope; disabled: boolean; onchange: (next: OrphanScope) => void } = $props();
+
+	const scopeOptions = [
+		{ value: 'all', label: 'Все папки бакета' },
+		{ value: 'user_uploads', label: 'Только avatars/ и broadcasts/' }
+	];
 </script>
 
-<select
-	class="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
-	aria-label="Область сканирования R2"
+<FilterSelect
+	ariaLabel="Область сканирования R2"
 	value={scope}
+	options={scopeOptions}
 	{disabled}
-	onchange={(event) => {
-		const next = (event.currentTarget as HTMLSelectElement).value;
-		if (isOrphanScope(next)) onchange(next);
+	onValueChange={(value) => {
+		if (isOrphanScope(value) && value !== scope) onchange(value);
 	}}
->
-	<option value="all">Все папки бакета</option>
-	<option value="user_uploads">Только avatars/ и broadcasts/</option>
-</select>
+/>

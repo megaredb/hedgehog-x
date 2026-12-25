@@ -2,11 +2,12 @@
 	import { resolve } from '$app/paths';
 	import { CloudDownload, ExternalLink, ListMusic, Radio, Trophy } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
-	import type { AutosaveStatus } from '$lib/shared/lib/actions/autosave';
+	import { notifyAutosave, type AutosaveStatus } from '$lib/shared/lib/actions/autosave';
 	import AutosaveStatusPill from '$lib/features/admin/ui/AutosaveStatusPill.svelte';
 	import R2OrphanCleanupCard from '$lib/features/admin/ui/media/R2OrphanCleanupCard.svelte';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { SettingSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
 	import SiteSettingRow from './SiteSettingRow.svelte';
 	import SiteSettingsCard from './SiteSettingsCard.svelte';
@@ -39,6 +40,19 @@
 	let timecodeSettingsStatus = $state<AutosaveStatus>('idle');
 	let donorsStatus = $state<AutosaveStatus>('idle');
 	let feedbackStatus = $state<AutosaveStatus>('idle');
+	let timecodeAccessField = $state<HTMLDivElement | null>(null);
+
+	const timecodeAccessOptions = [
+		{ value: 'all', label: 'Все авторизованные' },
+		{ value: 'whitelist', label: 'Только белый список' }
+	];
+
+	function updateTimecodeAccessMode(value: string) {
+		if (value !== 'all' && value !== 'whitelist') return;
+		if (value === timecodeSubmissionsAccessMode) return;
+		timecodeSubmissionsAccessMode = value;
+		notifyAutosave(timecodeAccessField);
+	}
 </script>
 
 {#snippet donorsHeader()}
@@ -123,14 +137,14 @@
 			label="Доступ участников"
 			description="«Все авторизованные» — кроме чёрного списка. «Белый список» — только выбранные пользователи и админы."
 		>
-			<select
-				aria-labelledby="timecode-access-mode-label"
-				class="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
-				bind:value={timecodeSubmissionsAccessMode}
-			>
-				<option value="all">Все авторизованные</option>
-				<option value="whitelist">Только белый список</option>
-			</select>
+			<div bind:this={timecodeAccessField}>
+				<SettingSelect
+					ariaLabelledby="timecode-access-mode-label"
+					value={timecodeSubmissionsAccessMode}
+					options={timecodeAccessOptions}
+					onValueChange={updateTimecodeAccessMode}
+				/>
+			</div>
 		</SiteSettingRow>
 	</SiteSettingsForm>
 </SiteSettingsCard>

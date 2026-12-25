@@ -2,6 +2,7 @@
 	import { ArrowDown, ArrowUp, Layers, Plus } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
+	import { SortSelect } from '$lib/shared/ui/select-field';
 	import type { AdminBook, AdminVolume } from '../types';
 	import {
 		VOLUME_SORT_OPTIONS,
@@ -50,16 +51,12 @@
 			<span class="font-mono text-xs text-muted-foreground">({volumes.length})</span>
 		</h2>
 		<div class="flex flex-wrap items-center justify-end gap-1.5">
-			<select
+			<SortSelect
 				value={sort}
-				onchange={(event) => onSortChange(event.currentTarget.value as VolumeSort)}
-				aria-label={adminStrings.contentSortVolumesAria}
-				class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
-			>
-				{#each VOLUME_SORT_OPTIONS as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+				options={[...VOLUME_SORT_OPTIONS]}
+				onValueChange={(value) => onSortChange(value as VolumeSort)}
+				ariaLabel={adminStrings.contentSortVolumesAria}
+			/>
 			<Button
 				size="icon-sm"
 				variant="outline"

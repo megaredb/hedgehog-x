@@ -2,6 +2,7 @@
 	import { LayoutGrid, List, RefreshCw, Search } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
+	import { FilterSelect } from '$lib/shared/ui/select-field';
 	import { cn } from '$lib/shared/lib/utils';
 	import type { MediaType } from '$lib/shared/types';
 	import { MEDIA_TYPE_OPTIONS, folderLabel, type MediaViewMode } from './media-library';
@@ -41,6 +42,18 @@
 		onviewchange,
 		onsync
 	}: Props = $props();
+
+	const typeOptions = MEDIA_TYPE_OPTIONS.map((option) => ({
+		value: option.value,
+		label: option.label
+	}));
+	const folderOptions = $derived([
+		{ value: '', label: 'Все папки' },
+		...folders.map((folder) => ({
+			value: folder,
+			label: `${folderLabel(folder)} (${folder}/)`
+		}))
+	]);
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
@@ -57,30 +70,24 @@
 	</div>
 
 	{#if !lockedType}
-		<select
-			class="h-8 rounded-md border border-input bg-background px-2 text-xs"
-			aria-label="Фильтр по типу файла"
+		<FilterSelect
+			ariaLabel="Фильтр по типу файла"
 			value={activeType}
-			onchange={(event) =>
-				ontypechange((event.currentTarget as HTMLSelectElement).value as MediaType | 'all')}
-		>
-			{#each MEDIA_TYPE_OPTIONS as opt (opt.value)}
-				<option value={opt.value}>{opt.label}</option>
-			{/each}
-		</select>
+			options={typeOptions}
+			onValueChange={(value) => {
+				if (value !== activeType) ontypechange(value as MediaType | 'all');
+			}}
+		/>
 	{/if}
 
-	<select
-		class="h-8 rounded-md border border-input bg-background px-2 text-xs"
-		aria-label="Фильтр по папке"
+	<FilterSelect
+		ariaLabel="Фильтр по папке"
 		value={activeFolder}
-		onchange={(event) => onfolderchange((event.currentTarget as HTMLSelectElement).value)}
-	>
-		<option value="">Все папки</option>
-		{#each folders as f (f)}
-			<option value={f}>{folderLabel(f)} ({f}/)</option>
-		{/each}
-	</select>
+		options={folderOptions}
+		onValueChange={(value) => {
+			if (value !== activeFolder) onfolderchange(value);
+		}}
+	/>
 
 	<Button
 		type="button"

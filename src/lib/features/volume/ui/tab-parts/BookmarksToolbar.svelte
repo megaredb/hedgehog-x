@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Search } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { SortSelect } from '$lib/shared/ui/select-field';
 	import type { BookmarkSort } from './bookmarks-view';
 
 	interface Props {
@@ -9,6 +10,16 @@
 	}
 
 	let { query = $bindable(''), sort = $bindable<BookmarkSort>('new') }: Props = $props();
+
+	const sortOptions = [
+		{ value: 'new', label: strings.bookmarks.sortNew },
+		{ value: 'old', label: strings.bookmarks.sortOld },
+		{ value: 'chapter', label: strings.bookmarks.sortChapter }
+	];
+
+	function selectSort(value: string) {
+		sort = value as BookmarkSort;
+	}
 </script>
 
 <div
@@ -24,13 +35,10 @@
 			class="h-8 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
 		/>
 	</div>
-	<select
-		bind:value={sort}
-		aria-label={strings.bookmarks.sortLabel}
-		class="h-8 rounded-md border border-input bg-background px-2.5 text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 sm:w-48"
-	>
-		<option value="new">{strings.bookmarks.sortNew}</option>
-		<option value="old">{strings.bookmarks.sortOld}</option>
-		<option value="chapter">{strings.bookmarks.sortChapter}</option>
-	</select>
+	<SortSelect
+		value={sort}
+		options={sortOptions}
+		ariaLabel={strings.bookmarks.sortLabel}
+		onValueChange={selectSort}
+	/>
 </div>

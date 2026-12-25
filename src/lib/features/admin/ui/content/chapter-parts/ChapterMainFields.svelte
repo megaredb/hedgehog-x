@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { EntitySelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { adminStrings } from '$lib/shared/constants';
 	import type { AdminChapterOption } from '../types';
 	import { normalizePartOrder } from './chapter-dialog';
-	import { chapterFieldSelectClass } from './chapter-styles';
 
 	interface Props {
 		chapterNumber?: number | string;
@@ -27,8 +27,17 @@
 		published = $bindable(false)
 	}: Props = $props();
 
-	function handleParentChange() {
-		partOrder = normalizePartOrder(parentChapterId, partOrder);
+	const parentChapterOptions = $derived([
+		{ value: '', label: adminStrings.chapterStandaloneOption },
+		...parentOptions.map((option) => ({
+			value: option.id,
+			label: `${adminStrings.chapterParentOptionPrefix}${option.chapterNumber}. ${option.title}`
+		}))
+	]);
+
+	function handleParentChange(chapterId: string) {
+		parentChapterId = chapterId;
+		partOrder = normalizePartOrder(chapterId, partOrder);
 	}
 </script>
 
@@ -68,20 +77,15 @@
 	</div>
 	<div class="space-y-1.5 sm:col-span-4">
 		<Label for="chapter-parent" class="text-xs">{adminStrings.chapterParentLabel}</Label>
-		<select
+		<EntitySelect
+			width="full"
 			id="chapter-parent"
 			name="parentChapterId"
-			bind:value={parentChapterId}
-			onchange={handleParentChange}
-			class={chapterFieldSelectClass}
-		>
-			<option value="">{adminStrings.chapterStandaloneOption}</option>
-			{#each parentOptions as option (option.id)}
-				<option value={option.id}>
-					{adminStrings.chapterParentOptionPrefix}{option.chapterNumber}. {option.title}
-				</option>
-			{/each}
-		</select>
+			value={parentChapterId}
+			onValueChange={handleParentChange}
+			options={parentChapterOptions}
+			ariaLabel={adminStrings.chapterParentLabel}
+		/>
 		<p class="text-[11px] text-muted-foreground">
 			{adminStrings.chapterParentHint}
 		</p>

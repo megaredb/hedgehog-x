@@ -5,6 +5,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { SortSelect } from '$lib/shared/ui/select-field';
 	import { Table, TableBody, TableHead, TableHeader, TableRow } from '$lib/shared/ui/table';
 	import type { AdminArchiveTrack, AdminBook, AdminChapter, AdminVolume } from '../types';
 	import {
@@ -69,16 +70,12 @@
 			</CardDescription>
 		</div>
 		<div class="flex flex-wrap items-center justify-end gap-1.5">
-			<select
+			<SortSelect
 				value={sort}
-				onchange={(event) => onSortChange(event.currentTarget.value)}
-				aria-label={adminStrings.contentSortChaptersAria}
-				class="flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
-			>
-				{#each CHAPTER_SORT_OPTIONS as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+				options={[...CHAPTER_SORT_OPTIONS]}
+				onValueChange={onSortChange}
+				ariaLabel={adminStrings.contentSortChaptersAria}
+			/>
 			<Button
 				size="icon-sm"
 				variant="outline"

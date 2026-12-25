@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { Search } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
 	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
 	import { strings } from '$lib/shared/constants';
+	import { FilterSelect, SettingSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import {
 		MOMENT_PROPOSAL_PAGE_SIZES,
 		hasActiveMomentProposalFilters,
@@ -22,8 +23,30 @@
 
 	let { query, onSubmit }: Props = $props();
 
-	const SELECT_CLASS =
-		'h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs';
+	const statusOptions = [
+		{ value: 'all', label: strings.profileMoments.statusAll },
+		{ value: 'pending', label: strings.profile.momentStatusPending },
+		{ value: 'approved', label: strings.profile.momentStatusApproved },
+		{ value: 'rejected', label: strings.profile.momentStatusRejected }
+	];
+
+	const actionOptions = [
+		{ value: 'all', label: strings.profileMoments.actionAll },
+		{ value: 'create', label: strings.profileMoments.actionCreate },
+		{ value: 'update', label: strings.profileMoments.actionUpdate }
+	];
+
+	const sortOptions = [
+		{ value: 'newest', label: strings.profileMoments.sortNewest },
+		{ value: 'oldest', label: strings.profileMoments.sortOldest },
+		{ value: 'time-asc', label: strings.profileMoments.sortTimeAsc },
+		{ value: 'time-desc', label: strings.profileMoments.sortTimeDesc }
+	];
+
+	const pageSizeOptions = MOMENT_PROPOSAL_PAGE_SIZES.map((size) => ({
+		value: String(size),
+		label: strings.profileMoments.pageSizeOption(size)
+	}));
 
 	let filtersForm = $state<HTMLFormElement | null>(null);
 	let createdFrom = $state(untrack(() => query.createdFrom ?? ''));
@@ -37,9 +60,10 @@
 	const hasActiveFilters = $derived(hasActiveMomentProposalFilters(query));
 	const invalidDateRange = $derived(isInvalidMomentProposalDateRange(query));
 
-	function submitFilters(event: Event) {
-		const target = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-		target.form?.requestSubmit();
+	/** Скрытый input SelectField обновляется в микротаске — ждём тик перед отправкой формы. */
+	async function submitFilters() {
+		await tick();
+		filtersForm?.requestSubmit();
 	}
 
 	function handleFiltersSubmit(event: SubmitEvent) {
@@ -106,70 +130,56 @@
 				<label for="proposals-status" class="block text-xs font-medium text-muted-foreground">
 					{strings.profileMoments.statusLabel}
 				</label>
-				<select
+				<FilterSelect
+					width="full"
 					id="proposals-status"
 					name="status"
 					value={query.status}
-					class={SELECT_CLASS}
-					onchange={submitFilters}
-				>
-					<option value="all">{strings.profileMoments.statusAll}</option>
-					<option value="pending">{strings.profile.momentStatusPending}</option>
-					<option value="approved">{strings.profile.momentStatusApproved}</option>
-					<option value="rejected">{strings.profile.momentStatusRejected}</option>
-				</select>
+					options={statusOptions}
+					onValueChange={submitFilters}
+				/>
 			</div>
 
 			<div class="space-y-1.5">
 				<label for="proposals-action" class="block text-xs font-medium text-muted-foreground">
 					{strings.profileMoments.actionLabel}
 				</label>
-				<select
+				<FilterSelect
+					width="full"
 					id="proposals-action"
 					name="action"
 					value={query.action}
-					class={SELECT_CLASS}
-					onchange={submitFilters}
-				>
-					<option value="all">{strings.profileMoments.actionAll}</option>
-					<option value="create">{strings.profileMoments.actionCreate}</option>
-					<option value="update">{strings.profileMoments.actionUpdate}</option>
-				</select>
+					options={actionOptions}
+					onValueChange={submitFilters}
+				/>
 			</div>
 
 			<div class="space-y-1.5">
 				<label for="proposals-sort" class="block text-xs font-medium text-muted-foreground">
 					{strings.profileMoments.sortLabel}
 				</label>
-				<select
+				<SortSelect
+					width="full"
 					id="proposals-sort"
 					name="sort"
 					value={query.sort}
-					class={SELECT_CLASS}
-					onchange={submitFilters}
-				>
-					<option value="newest">{strings.profileMoments.sortNewest}</option>
-					<option value="oldest">{strings.profileMoments.sortOldest}</option>
-					<option value="time-asc">{strings.profileMoments.sortTimeAsc}</option>
-					<option value="time-desc">{strings.profileMoments.sortTimeDesc}</option>
-				</select>
+					options={sortOptions}
+					onValueChange={submitFilters}
+				/>
 			</div>
 
 			<div class="space-y-1.5">
 				<label for="proposals-page-size" class="block text-xs font-medium text-muted-foreground">
 					{strings.profileMoments.pageSizeLabel}
 				</label>
-				<select
+				<SettingSelect
+					width="full"
 					id="proposals-page-size"
 					name="pageSize"
 					value={String(query.pageSize)}
-					class={SELECT_CLASS}
-					onchange={submitFilters}
-				>
-					{#each MOMENT_PROPOSAL_PAGE_SIZES as size (size)}
-						<option value={String(size)}>{strings.profileMoments.pageSizeOption(size)}</option>
-					{/each}
-				</select>
+					options={pageSizeOptions}
+					onValueChange={submitFilters}
+				/>
 			</div>
 		</div>
 

@@ -2,6 +2,7 @@
 	import { X } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Label } from '$lib/shared/ui/label';
+	import { EntitySelect } from '$lib/shared/ui/select-field';
 	import TimecodeInput from '$lib/shared/ui/TimecodeInput.svelte';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import type { AdminChapterOption } from '$lib/features/admin/ui/content/types';
@@ -28,6 +29,13 @@
 	const seconds = $derived(normalizeIllustrationTimingSeconds(row.seconds));
 	const duration = $derived(timingDurationForChapter(chapters, row.chapterId));
 	const sliderValue = $derived(clampTimingSliderSeconds(row.seconds, duration));
+	const chapterOptions = $derived(
+		chapters.map((item) => ({
+			value: item.id,
+			label: `${adminStrings.timingEditorChapterPrefix}${item.chapterNumber} · ${item.title}`,
+			disabled: reservedChapterIds.has(item.id)
+		}))
+	);
 </script>
 
 <div class="space-y-2 rounded-xl border border-border/50 bg-muted/20 p-3">
@@ -36,17 +44,13 @@
 			<Label class="text-[10px] text-muted-foreground"
 				>{adminStrings.timingEditorChapterLabel}</Label
 			>
-			<select
-				class="h-9 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
+			<EntitySelect
+				width="full"
 				value={row.chapterId}
-				onchange={(event) => onChapterChange(event.currentTarget.value)}
-			>
-				{#each chapters as item (item.id)}
-					<option value={item.id} disabled={reservedChapterIds.has(item.id)}>
-						{adminStrings.timingEditorChapterPrefix}{item.chapterNumber} · {item.title}
-					</option>
-				{/each}
-			</select>
+				options={chapterOptions}
+				ariaLabel={adminStrings.timingEditorChapterLabel}
+				onValueChange={onChapterChange}
+			/>
 		</div>
 		<span class="rounded-md bg-background px-2 py-1.5 font-mono text-[11px] font-semibold">
 			{formatDuration(seconds)}

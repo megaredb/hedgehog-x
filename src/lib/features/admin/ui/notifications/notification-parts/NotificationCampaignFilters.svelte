@@ -3,9 +3,15 @@
 	import type { NotificationKind } from '$lib/entities/notification';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent } from '$lib/shared/ui/card';
+	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import { Search } from '@lucide/svelte';
 	import type { NotificationCampaignSort } from '$lib/server/notifications';
-	import { CAMPAIGN_SORT_OPTIONS, campaignKindFilters } from './notifications';
+	import {
+		CAMPAIGN_SORT_OPTIONS,
+		campaignKindFilters,
+		parseCampaignKindFilter,
+		parseCampaignSort
+	} from './notifications';
 
 	let {
 		searchQuery = $bindable(''),
@@ -20,6 +26,7 @@
 	} = $props();
 
 	const kindFilters = campaignKindFilters();
+	const sortOptions = [...CAMPAIGN_SORT_OPTIONS];
 
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -49,26 +56,22 @@
 					class="h-9 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm"
 				/>
 			</label>
-			<select
+			<FilterSelect
+				width="full"
 				name="kind"
-				aria-label="Тип рассылки"
-				bind:value={kind}
-				class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-			>
-				{#each kindFilters as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-			<select
+				ariaLabel="Тип рассылки"
+				value={kind}
+				options={kindFilters}
+				onValueChange={(value) => (kind = parseCampaignKindFilter(value))}
+			/>
+			<SortSelect
+				width="full"
 				name="sort"
-				aria-label="Сортировка рассылок"
-				bind:value={sort}
-				class="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-			>
-				{#each CAMPAIGN_SORT_OPTIONS as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+				ariaLabel="Сортировка рассылок"
+				value={sort}
+				options={sortOptions}
+				onValueChange={(value) => (sort = parseCampaignSort(value))}
+			/>
 			<Button type="submit" class="gap-2"><Search class="h-4 w-4" /> Найти</Button>
 		</form>
 	</CardContent>

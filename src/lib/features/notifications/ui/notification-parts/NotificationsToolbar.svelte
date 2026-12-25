@@ -2,13 +2,13 @@
 	import {
 		Check,
 		CheckCheck,
-		ChevronDown,
 		EllipsisVertical,
 		LoaderCircle,
 		Settings2,
 		Trash2
 	} from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
+	import { FilterSelect } from '$lib/shared/ui/select-field';
 	import { notificationFilterFromValue } from './notifications-view';
 
 	let {
@@ -37,8 +37,13 @@
 
 	let actionsMenuEl = $state<HTMLDetailsElement | null>(null);
 
-	function handleFilterChange(event: Event & { currentTarget: HTMLSelectElement }) {
-		onFilterChange(notificationFilterFromValue(event.currentTarget.value));
+	const filterOptions = [
+		{ value: 'unread', label: strings.notifications.newFilter },
+		{ value: 'read', label: strings.notifications.readFilter }
+	];
+
+	function handleFilterChange(value: string) {
+		onFilterChange(notificationFilterFromValue(value));
 	}
 
 	function closeActionsMenu() {
@@ -47,18 +52,12 @@
 </script>
 
 <div class="mb-4 flex flex-wrap items-center gap-2">
-	<label class="relative inline-flex items-center">
-		<select
-			value={isReadFilter ? 'read' : 'unread'}
-			onchange={handleFilterChange}
-			aria-label="Фильтр уведомлений по прочтению"
-			class="h-9 cursor-pointer appearance-none rounded-full border border-border/60 bg-background/60 pr-9 pl-4 text-xs font-medium text-foreground transition outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-		>
-			<option value="unread">{strings.notifications.newFilter}</option>
-			<option value="read">{strings.notifications.readFilter}</option>
-		</select>
-		<ChevronDown class="pointer-events-none absolute right-3 h-3.5 w-3.5 text-muted-foreground" />
-	</label>
+	<FilterSelect
+		value={isReadFilter ? 'read' : 'unread'}
+		options={filterOptions}
+		ariaLabel="Фильтр уведомлений по прочтению"
+		onValueChange={handleFilterChange}
+	/>
 
 	{#if selectedCount > 0}
 		<span class="text-xs text-muted-foreground"

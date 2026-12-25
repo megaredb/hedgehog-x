@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Input } from '$lib/shared/ui/input';
+	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { Search } from '@lucide/svelte';
 	import {
@@ -42,10 +44,19 @@
 	const providerTabs = $derived(useProviderTabs(options));
 	const tabs = $derived(subscriptionTabs(counts, baseCount));
 	const activeSubscription = $derived(parseSubscriptionFilter(filters.subscription));
+	let formEl = $state<HTMLFormElement | null>(null);
+
+	const roleOptions = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
+	const sortOptions = Object.entries(SORT_LABELS).map(([value, label]) => ({ value, label }));
 
 	function submitFilters(event: Event) {
 		const target = event.currentTarget as HTMLInputElement | HTMLSelectElement;
 		target.form?.requestSubmit();
+	}
+
+	function submitFiltersFromSelect() {
+		// Wait for the bits-ui hidden input to receive the new value before submitting.
+		void tick().then(() => formEl?.requestSubmit());
 	}
 
 	function submit(event: SubmitEvent) {
@@ -63,6 +74,7 @@
 	</CardHeader>
 	<CardContent class="space-y-3">
 		<form
+			bind:this={formEl}
 			method="GET"
 			onsubmit={submit}
 			class="grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_170px_180px_auto_auto]"
@@ -88,17 +100,16 @@
 				/>
 			</div>
 
-			<select
+			<FilterSelect
+				width="full"
+				ariaLabel={adminStrings.usersRoleFilterAria}
 				name="role"
 				value={filters.role}
-				aria-label={adminStrings.usersRoleFilterAria}
-				class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
-				onchange={submitFilters}
-			>
-				{#each Object.entries(ROLE_LABELS) as [value, label] (value)}
-					<option {value}>{label}</option>
-				{/each}
-			</select>
+				options={roleOptions}
+				onValueChange={(value) => {
+					if (value !== filters.role) submitFiltersFromSelect();
+				}}
+			/>
 
 			{#if providerTabs}
 				<div
@@ -123,30 +134,28 @@
 					{/each}
 				</div>
 			{:else}
-				<select
+				<FilterSelect
+					width="full"
+					ariaLabel={adminStrings.usersProviderFilterSelectAria}
 					name="provider"
 					value={filters.provider}
-					aria-label={adminStrings.usersProviderFilterSelectAria}
-					class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
-					onchange={submitFilters}
-				>
-					{#each options as option (option.value)}
-						<option value={option.value}>{option.label}</option>
-					{/each}
-				</select>
+					{options}
+					onValueChange={(value) => {
+						if (value !== filters.provider) submitFiltersFromSelect();
+					}}
+				/>
 			{/if}
 
-			<select
+			<SortSelect
+				width="full"
+				ariaLabel={adminStrings.usersSortAria}
 				name="sort"
 				value={filters.sort}
-				aria-label={adminStrings.usersSortAria}
-				class="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs shadow-xs"
-				onchange={submitFilters}
-			>
-				{#each Object.entries(SORT_LABELS) as [value, label] (value)}
-					<option {value}>{label}</option>
-				{/each}
-			</select>
+				options={sortOptions}
+				onValueChange={(value) => {
+					if (value !== filters.sort) submitFiltersFromSelect();
+				}}
+			/>
 
 			<Button type="submit" size="sm">{adminStrings.usersFindBtn}</Button>
 			<Button href={resolve('/admin/users')} variant="ghost" size="sm"

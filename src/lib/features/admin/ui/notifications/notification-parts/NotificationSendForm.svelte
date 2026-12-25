@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import {
+		isNotificationAudience,
 		NOTIFICATION_AUDIENCES,
 		notificationAudienceLabel,
 		type NotificationAudience
@@ -10,6 +11,7 @@
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { RecipientSelect, SettingSelect } from '$lib/shared/ui/select-field';
 	import { Send } from '@lucide/svelte';
 	import type {
 		NotificationAudienceCounts,
@@ -33,6 +35,7 @@
 	let targetUserId = $state(untrack(() => selectedUserId ?? ''));
 	let lastPreselectedUserId: string | null = null;
 	let sendingImportant = $state(false);
+	let kind = $state('system');
 
 	$effect(() => {
 		const selected = selectedUserId;
@@ -46,6 +49,24 @@
 	function audienceCount(audience: NotificationAudience): number {
 		return notificationAudienceCount(audience, audienceCounts);
 	}
+
+	const kindOptions = [
+		{ value: 'system', label: 'Системное' },
+		{ value: 'payment', label: 'Платежи' }
+	];
+
+	const audienceOptions = $derived([
+		...NOTIFICATION_AUDIENCES.map((audience) => ({
+			value: audience,
+			label: `${notificationAudienceLabel(audience)} (${audienceCount(audience)})`
+		})),
+		{ value: 'specific', label: 'Конкретному пользователю' }
+	]);
+
+	const userOptions = $derived([
+		{ value: '', label: 'Выберите пользователя', disabled: true },
+		...users.map((option) => ({ value: option.id, label: `${option.name} · ${option.email}` }))
+	]);
 </script>
 
 <Card>
@@ -77,44 +98,38 @@
 		>
 			<div>
 				<Label for="admin-notification-kind" class="text-xs">Категория</Label>
-				<select
+				<SettingSelect
+					width="full"
 					id="admin-notification-kind"
 					name="kind"
-					class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-				>
-					<option value="system">Системное</option>
-					<option value="payment">Платежи</option>
-				</select>
+					value={kind}
+					options={kindOptions}
+					onValueChange={(value) => (kind = value)}
+				/>
 			</div>
 			<div>
 				<Label for="admin-notification-target" class="text-xs">Кому</Label>
-				<select
+				<RecipientSelect
+					width="full"
 					id="admin-notification-target"
 					name="target"
-					bind:value={target}
-					class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-				>
-					{#each NOTIFICATION_AUDIENCES as audience (audience)}
-						<option value={audience}
-							>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
-						>
-					{/each}
-					<option value="specific">Конкретному пользователю</option>
-				</select>
+					value={target}
+					options={audienceOptions}
+					onValueChange={(value) => {
+						if (value === 'specific' || isNotificationAudience(value)) target = value;
+					}}
+				/>
 				{#if target === 'specific'}
 					<Label for="admin-notification-user" class="mt-2 block text-[11px]">Пользователь</Label>
-					<select
+					<RecipientSelect
+						width="full"
 						id="admin-notification-user"
 						name="userId"
-						bind:value={targetUserId}
+						value={targetUserId}
 						required
-						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-					>
-						<option value="" disabled>Выберите пользователя</option>
-						{#each users as option (option.id)}
-							<option value={option.id}>{option.name} · {option.email}</option>
-						{/each}
-					</select>
+						options={userOptions}
+						onValueChange={(value) => (targetUserId = value)}
+					/>
 				{/if}
 			</div>
 			<div class="sm:col-span-2 lg:col-span-1">

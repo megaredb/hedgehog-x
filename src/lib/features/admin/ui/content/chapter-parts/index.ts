@@ -15,4 +15,3 @@ export { default as ChapterStudioMomentsEmpty } from './ChapterStudioMomentsEmpt
 export * from './chapter-dialog';
 export * from './chapter-audio';
 export * from './chapter-timeline';
-export * from './chapter-styles';

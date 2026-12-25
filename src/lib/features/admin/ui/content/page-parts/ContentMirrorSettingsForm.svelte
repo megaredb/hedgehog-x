@@ -4,9 +4,10 @@
 	import { Plus, Server, Trash2 } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { configureMediaProxy, configureMirrors } from '$lib/shared/lib/utils';
-	import type { SiteMirror } from '$lib/shared/types';
+	import type { MirrorAutoRole, SiteMirror } from '$lib/shared/types';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
+	import { SettingSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { Textarea } from '$lib/shared/ui/textarea';
 	import { createSettingsEnhance } from './content-enhance';
@@ -19,6 +20,12 @@
 	let mirrors = $state<SiteMirror[]>(untrack(() => structuredClone(initialMirrors)));
 	let mediaProxyEnabled = $state(untrack(() => initialMediaProxyEnabled));
 	let mirrorsForm = $state<HTMLFormElement | null>(null);
+
+	const autoRoleOptions = [
+		{ value: 'default', label: adminStrings.contentMirrorAutoDefault },
+		{ value: 'ru', label: adminStrings.contentMirrorAutoRu },
+		{ value: 'none', label: adminStrings.contentMirrorAutoNone }
+	];
 
 	// Visibility switches save on change. Text/url edits still use the explicit
 	// "Сохранить зеркала" button so a half-typed host is never persisted.
@@ -107,15 +114,12 @@
 			</div>
 			<div class="mt-2 grid gap-2 sm:grid-cols-[1fr_190px]">
 				<Input bind:value={mirror.host} placeholder="files.example.com" maxlength={255} />
-				<select
-					bind:value={mirror.autoRole}
-					class="h-9 rounded-md border border-input bg-background px-2 text-xs outline-none focus:border-primary"
-					aria-label={`${adminStrings.contentAutoSelectMirrorAriaPrefix}${mirror.label}`}
-				>
-					<option value="default">{adminStrings.contentMirrorAutoDefault}</option>
-					<option value="ru">{adminStrings.contentMirrorAutoRu}</option>
-					<option value="none">{adminStrings.contentMirrorAutoNone}</option>
-				</select>
+				<SettingSelect
+					value={mirror.autoRole}
+					options={autoRoleOptions}
+					ariaLabel={`${adminStrings.contentAutoSelectMirrorAriaPrefix}${mirror.label}`}
+					onValueChange={(value) => (mirror.autoRole = value as MirrorAutoRole)}
+				/>
 			</div>
 			<Textarea
 				bind:value={mirror.description}

@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import {
+		isNotificationAudience,
 		NOTIFICATION_AUDIENCES,
 		notificationAudienceLabel,
 		notificationKindLabel,
@@ -11,6 +12,7 @@
 	import { Card, CardContent } from '$lib/shared/ui/card';
 	import { Label } from '$lib/shared/ui/label';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { RecipientSelect } from '$lib/shared/ui/select-field';
 	import { Bell, Settings2, Wallet } from '@lucide/svelte';
 	import type { AdminNotificationsPageData } from '$lib/server/admin-notifications-page';
 	import type {
@@ -59,6 +61,19 @@
 	function audienceCount(audience: NotificationAudience): number {
 		return notificationAudienceCount(audience, audienceCounts);
 	}
+
+	const audienceOptions = $derived([
+		...NOTIFICATION_AUDIENCES.map((audience) => ({
+			value: audience,
+			label: `${notificationAudienceLabel(audience)} (${audienceCount(audience)})`
+		})),
+		{ value: 'specific', label: 'Конкретному пользователю' }
+	]);
+
+	const exampleUserOptions = $derived([
+		{ value: '', label: 'Выберите пользователя', disabled: true },
+		...users.map((option) => ({ value: option.id, label: `${option.name} · ${option.email}` }))
+	]);
 
 	function exampleSummary(key: string): { title: string; body: string } {
 		return notificationExampleSummary(examples, latestChapter, key);
@@ -134,32 +149,26 @@
 		<CardContent class="grid gap-3 p-4 sm:grid-cols-2 lg:max-w-2xl">
 			<div>
 				<Label for="admin-example-target" class="text-xs">Кому отправить пример</Label>
-				<select
+				<RecipientSelect
+					width="full"
 					id="admin-example-target"
-					bind:value={exampleTarget}
-					class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-				>
-					{#each NOTIFICATION_AUDIENCES as audience (audience)}
-						<option value={audience}
-							>{notificationAudienceLabel(audience)} ({audienceCount(audience)})</option
-						>
-					{/each}
-					<option value="specific">Конкретному пользователю</option>
-				</select>
+					value={exampleTarget}
+					options={audienceOptions}
+					onValueChange={(value) => {
+						if (value === 'specific' || isNotificationAudience(value)) exampleTarget = value;
+					}}
+				/>
 			</div>
 			{#if exampleTarget === 'specific'}
 				<div>
 					<Label for="admin-example-user" class="text-xs">Пользователь</Label>
-					<select
+					<RecipientSelect
+						width="full"
 						id="admin-example-user"
-						bind:value={exampleUserId}
-						class="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-					>
-						<option value="" disabled>Выберите пользователя</option>
-						{#each users as option (option.id)}
-							<option value={option.id}>{option.name} · {option.email}</option>
-						{/each}
-					</select>
+						value={exampleUserId}
+						options={exampleUserOptions}
+						onValueChange={(value) => (exampleUserId = value)}
+					/>
 				</div>
 			{/if}
 		</CardContent>

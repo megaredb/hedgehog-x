@@ -6,6 +6,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
+	import { EntitySelect } from '$lib/shared/ui/select-field';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import type { MediaLibraryFile } from '$lib/shared/types';
@@ -14,7 +15,6 @@
 	import { archiveAudioHint, buildVersionOptions } from './chapter-dialog';
 	import { probeAudioDuration } from './chapter-audio';
 	import ChapterAudioPickButton from './ChapterAudioPickButton.svelte';
-	import { chapterFieldSelectClass } from './chapter-styles';
 
 	interface Props {
 		open: boolean;
@@ -38,6 +38,9 @@
 	let loadedKey = $state('');
 
 	const versionOptions = $derived(buildVersionOptions(audioVersions));
+	const versionSelectOptions = $derived(
+		versionOptions.map((option) => ({ value: option.id, label: option.label }))
+	);
 	const audioHint = $derived(
 		archiveAudioHint(
 			archiveAudioUrl,
@@ -148,16 +151,15 @@
 						</div>
 						<input type="hidden" name="versionId" value={archiveVersionId} />
 					{:else}
-						<select
+						<EntitySelect
+							width="full"
 							id="archive-version"
 							name="versionId"
-							bind:value={archiveVersionId}
-							class={chapterFieldSelectClass}
-						>
-							{#each versionOptions as option (option.id)}
-								<option value={option.id}>{option.label}</option>
-							{/each}
-						</select>
+							value={archiveVersionId}
+							onValueChange={(value) => (archiveVersionId = value)}
+							options={versionSelectOptions}
+							ariaLabel={adminStrings.chapterArchiveKindLabel}
+						/>
 					{/if}
 				</div>
 				<div class="space-y-1.5 sm:col-span-2">
