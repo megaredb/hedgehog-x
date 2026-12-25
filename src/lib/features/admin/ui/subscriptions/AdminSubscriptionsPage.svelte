@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { adminStrings, adminTitle } from '$lib/shared/constants';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import type { AdminSubscriptionsPageData } from '$lib/server/admin-subscriptions-page';
 	import {
-		AdminSubscriptionsHeader,
 		AdminSubscriptionsSourcesCard,
 		SubscriptionNewUserGrantCard,
 		SubscriptionPriceCard
@@ -14,7 +14,7 @@
 <svelte:head><title>{adminTitle(adminStrings.navSubscriptions)}</title></svelte:head>
 
 <div class="space-y-6">
-	<AdminSubscriptionsHeader />
+	<PageHeader title={adminStrings.navSubscriptions} />
 
 	<SubscriptionPriceCard price={data.price} />
 

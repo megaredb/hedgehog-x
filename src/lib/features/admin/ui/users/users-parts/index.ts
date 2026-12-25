@@ -1,5 +1,4 @@
 // Public API of the admin users page parts. Import from here rather than deep files.
-export { default as AdminUsersHeader } from './AdminUsersHeader.svelte';
 export { default as AdminUsersSubscriptionsSummary } from './AdminUsersSubscriptionsSummary.svelte';
 export { default as AdminUsersFilters } from './AdminUsersFilters.svelte';
 export { default as AdminUsersResultsCard } from './AdminUsersResultsCard.svelte';
@@ -19,7 +18,6 @@ export { default as AdminUserGrantModal } from './AdminUserGrantModal.svelte';
 export { default as AdminUserAdjustModal } from './AdminUserAdjustModal.svelte';
 export { default as AdminUserRoleModal } from './AdminUserRoleModal.svelte';
 export { default as AdminUserAuthorModal } from './AdminUserAuthorModal.svelte';
-export { default as AdminIntegrationsHeader } from './AdminIntegrationsHeader.svelte';
 export { default as AdminIntegrationsStatusBanner } from './AdminIntegrationsStatusBanner.svelte';
 export { default as AdminIntegrationField } from './AdminIntegrationField.svelte';
 export { default as AdminIntegrationRefreshButton } from './AdminIntegrationRefreshButton.svelte';

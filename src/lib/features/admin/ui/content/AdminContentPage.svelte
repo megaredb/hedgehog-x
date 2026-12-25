@@ -6,6 +6,8 @@
 	import ContentDialogsHost from '$lib/features/admin/ui/content/ContentDialogsHost.svelte';
 	import { BookOpen, Disc3, Image as ImageIcon, Layers, Plus } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import { Card, CardContent } from '$lib/shared/ui/card';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import type { ContentTab } from '$lib/features/admin/ui/content/types';
@@ -14,12 +16,12 @@
 		ContentChaptersTab,
 		ContentIllustrationsTab,
 		ContentMediaSettings,
-		ContentPageHeader,
 		ContentSearchBar,
 		ContentSearchResults,
 		ContentVolumeDataTab,
 		ContentVolumeHeader,
 		ContentVolumeStrip,
+		contentPlural,
 		CHAPTER_SORTS,
 		VOLUME_SORTS,
 		groupTracksByChapter,
@@ -123,7 +125,17 @@
 <svelte:head><title>{adminTitle(adminStrings.contentTitle)}</title></svelte:head>
 
 <div class="space-y-5">
-	<ContentPageHeader bookCount={data.books.length} onNewBook={() => dialogs.openNewBook()} />
+	<PageHeader title={adminStrings.contentTitle}>
+		<Badge variant="outline" class="gap-1 font-mono text-[11px]">
+			<BookOpen class="h-3 w-3" />
+			{data.books.length}
+			{contentPlural(data.books.length, adminStrings.contentBookForms)}
+		</Badge>
+		<Button size="sm" class="gap-1.5" onclick={() => dialogs.openNewBook()}>
+			<Plus class="h-4 w-4" />
+			{adminStrings.bookNewTitle}
+		</Button>
+	</PageHeader>
 
 	<ContentMediaSettings
 		uploadSettings={data.uploadSettings}

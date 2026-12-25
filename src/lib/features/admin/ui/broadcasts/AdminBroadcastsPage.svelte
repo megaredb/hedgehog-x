@@ -7,11 +7,13 @@
 	import { page } from '$app/state';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
+	import { Button } from '$lib/shared/ui/button';
+	import { PageHeader } from '$lib/shared/ui/page-header';
+	import { Image as ImageIcon, Plus, Radio, RefreshCw } from '@lucide/svelte';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import {
 		AdminBroadcastEditorCard,
 		AdminBroadcastsAccessCard,
-		AdminBroadcastsHeader,
 		AdminBroadcastsListCard,
 		AdminBroadcastsStats,
 		AdminBroadcastsToolbar,
@@ -87,7 +89,20 @@
 <svelte:head><title>{adminTitle(adminStrings.broadcastsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
-	<AdminBroadcastsHeader syncAction="?/syncBroadcasts" />
+	<PageHeader title={adminStrings.broadcastsTitle} icon={Radio}>
+		<form method="POST" action="?/syncBroadcasts" use:enhance>
+			<Button type="submit" size="sm" variant="outline" class="gap-1.5">
+				<RefreshCw class="h-4 w-4" /> Обновить статусы
+			</Button>
+		</form>
+		<Button size="sm" variant="outline" class="gap-1.5" href={resolve('/admin/broadcasts/assets')}>
+			<ImageIcon class="h-4 w-4" /> Реакции, стикеры и GIF
+		</Button>
+		<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}>
+			<Plus class="h-4 w-4" />
+			{adminStrings.broadcastsNewBtn}
+		</Button>
+	</PageHeader>
 	<AdminBroadcastsStats stats={data.stats} />
 	<AdminBroadcastsToolbar
 		searchQuery={data.searchQuery}

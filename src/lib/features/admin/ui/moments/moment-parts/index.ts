@@ -1,5 +1,4 @@
 // Public API of the admin moments page parts. Import from here rather than deep files.
-export { default as AdminMomentsHeader } from './AdminMomentsHeader.svelte';
 export { default as MomentAudioPreview } from './MomentAudioPreview.svelte';
 export { default as MomentReviewForm } from './MomentReviewForm.svelte';
 export { default as MomentReviewSummary } from './MomentReviewSummary.svelte';

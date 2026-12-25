@@ -3,13 +3,15 @@
 	import { resolve } from '$app/paths';
 	import type { AdminErrorsPageData } from '$lib/server/admin-errors-page';
 	import { adminStrings, adminTitle } from '$lib/shared/constants';
+	import { Trash2 } from '@lucide/svelte';
+	import { Button } from '$lib/shared/ui/button';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
 	import {
 		ErrorLogsListCard,
 		ErrorsClearConfirm,
 		ErrorsCountCards,
 		ErrorsFilters,
-		ErrorsPageHeader,
 		buildErrorsQuery,
 		errorsSourcePatch,
 		errorsStatusPatch,
@@ -53,12 +55,30 @@
 <svelte:head><title>{adminTitle(adminStrings.navErrors)}</title></svelte:head>
 
 <div class="space-y-6">
-	<ErrorsPageHeader
-		isFullAdmin={data.isFullAdmin}
-		counts={data.counts}
-		onClearResolved={() => (confirmAction = 'clearResolved')}
-		onClearAll={() => (confirmAction = 'clearAll')}
-	/>
+	<PageHeader title={adminStrings.errorsTitle}>
+		{#if data.isFullAdmin}
+			{#if data.counts.resolved > 0}
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onclick={() => (confirmAction = 'clearResolved')}
+				>
+					{adminStrings.deleteResolvedBtn(data.counts.resolved)}
+				</Button>
+			{/if}
+			<Button
+				type="button"
+				variant="destructive"
+				size="sm"
+				disabled={data.counts.open + data.counts.resolved === 0}
+				onclick={() => (confirmAction = 'clearAll')}
+			>
+				<Trash2 class="mr-1.5 h-3.5 w-3.5" />
+				{adminStrings.clearAllBtn}
+			</Button>
+		{/if}
+	</PageHeader>
 	<ErrorsCountCards counts={data.counts} />
 	<ErrorsFilters
 		status={filters.status}

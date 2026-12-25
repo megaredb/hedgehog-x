@@ -109,13 +109,41 @@ const bookVolumesGridSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BookVolumesGrid.svelte', import.meta.url),
 	'utf8'
 );
-const adminBroadcastsHeaderSource = readFileSync(
-	new URL(
-		'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsHeader.svelte',
-		import.meta.url
-	),
+const pageHeaderSource = readFileSync(
+	new URL('./page-header/page-header.svelte', import.meta.url),
 	'utf8'
 );
+const adminPageHeaderConsumers = [
+	'../../features/admin/ui/analytics/AdminAnalyticsPage.svelte',
+	'../../features/admin/ui/broadcasts/AdminBroadcastAssetsPage.svelte',
+	'../../features/admin/ui/broadcasts/AdminBroadcastNewPage.svelte',
+	'../../features/admin/ui/broadcasts/AdminBroadcastsPage.svelte',
+	'../../features/admin/ui/content/AdminContentPage.svelte',
+	'../../features/admin/ui/errors/AdminErrorsPage.svelte',
+	'../../features/admin/ui/home/AdminHomePage.svelte',
+	'../../features/admin/ui/media/AdminMediaPage.svelte',
+	'../../features/admin/ui/moments/AdminMomentsPage.svelte',
+	'../../features/admin/ui/notifications/AdminNotificationsPage.svelte',
+	'../../features/admin/ui/site/AdminSitePage.svelte',
+	'../../features/admin/ui/subscriptions/AdminSubscriptionsPage.svelte',
+	'../../features/admin/ui/users/AdminUserIntegrationsPage.svelte',
+	'../../features/admin/ui/users/AdminUsersPage.svelte'
+].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
+const legacyAdminPageHeaders = [
+	'analytics/analytics-parts/AnalyticsPageHeader.svelte',
+	'broadcasts/broadcast-asset-parts/AssetsPageHeader.svelte',
+	'broadcasts/broadcast-parts/AdminBroadcastNewHeader.svelte',
+	'broadcasts/broadcast-parts/AdminBroadcastsHeader.svelte',
+	'content/page-parts/ContentPageHeader.svelte',
+	'errors/errors-parts/ErrorsPageHeader.svelte',
+	'media/media-parts/MediaPageHeader.svelte',
+	'moments/moment-parts/AdminMomentsHeader.svelte',
+	'notifications/notification-parts/AdminNotificationsHeader.svelte',
+	'site/site-parts/SitePageHeader.svelte',
+	'subscriptions/subscription-parts/AdminSubscriptionsHeader.svelte',
+	'users/users-parts/AdminIntegrationsHeader.svelte',
+	'users/users-parts/AdminUsersHeader.svelte'
+].map((path) => new URL('../../features/admin/ui/' + path, import.meta.url));
 const adminHomePageSource = readFileSync(
 	new URL('../../features/admin/ui/home/AdminHomePage.svelte', import.meta.url),
 	'utf8'
@@ -496,8 +524,18 @@ describe('UI foundation contracts', () => {
 		);
 	});
 
-	it('removes the admin heading descriptions and broadcastsSubtitle', () => {
-		assert.doesNotMatch(adminBroadcastsHeaderSource, /broadcastsSubtitle/);
+	it('uses one shared PageHeader across admin pages without entity header wrappers', () => {
+		assert.match(pageHeaderSource, /title: string/);
+		assert.match(pageHeaderSource, /icon\?: Component/);
+		assert.match(pageHeaderSource, /children\?: Snippet/);
+		assert.match(pageHeaderSource, /sm:flex-row/);
+		for (const source of adminPageHeaderConsumers) {
+			assert.match(source, /PageHeader/);
+			assert.doesNotMatch(source, /\w+PageHeader/);
+		}
+		for (const file of legacyAdminPageHeaders) {
+			assert.equal(existsSync(file), false, file.pathname);
+		}
 		assert.doesNotMatch(adminHomePageSource, /overviewSubtitle/);
 	});
 });

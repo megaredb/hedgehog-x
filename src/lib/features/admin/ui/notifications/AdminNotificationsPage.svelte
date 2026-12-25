@@ -7,9 +7,10 @@
 	import { page as currentPage } from '$app/state';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import { Button } from '$lib/shared/ui/button';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import type { AdminNotificationsPageData } from '$lib/server/admin-notifications-page';
 	import {
-		AdminNotificationsHeader,
 		NotificationCampaignsSection,
 		NotificationExamplesSection,
 		NotificationSendForm,
@@ -54,7 +55,9 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<AdminNotificationsHeader />
+	<PageHeader title="Уведомления пользователям">
+		<Button href="/notifications" variant="outline" size="sm">Мои уведомления →</Button>
+	</PageHeader>
 	<NotificationStatsCards counts={data.counts} />
 	<Tabs
 		items={notificationTabs}

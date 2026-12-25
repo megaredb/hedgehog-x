@@ -6,12 +6,13 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { ExternalLink, Heart, Info, Megaphone, Settings, Users } from '@lucide/svelte';
+	import { ExternalLink, Globe, Heart, Info, Megaphone, Settings, Users } from '@lucide/svelte';
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import type { AdSettings } from '$lib/entities/ad';
 	import type { AdminSitePageData as AdminSiteLoadData } from '$lib/server/admin-site-page';
 	import {
@@ -19,7 +20,6 @@
 		SiteAdsTab,
 		SiteCommunityTab,
 		SiteMainFields,
-		SitePageHeader,
 		SiteSettingsTab,
 		SiteSupportTab,
 		SiteTabSwitchConfirm,
@@ -190,7 +190,7 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<SitePageHeader />
+	<PageHeader title={adminStrings.siteTitle} icon={Globe} />
 	<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
 		<div class="min-w-0 sm:flex-1">
 			<Tabs

@@ -1,5 +1,4 @@
 // Public API of the admin broadcast asset page parts. Import from here rather than deep files.
-export { default as AssetsPageHeader } from './AssetsPageHeader.svelte';
 export { default as AssetsStatusMessages } from './AssetsStatusMessages.svelte';
 export { default as AssetDeleteConfirm } from './AssetDeleteConfirm.svelte';
 export { default as ReactionEmojiChip } from './ReactionEmojiChip.svelte';

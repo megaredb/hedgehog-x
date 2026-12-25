@@ -5,7 +5,11 @@
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Search, Settings2, Users, Wallet } from '@lucide/svelte';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { Badge } from '$lib/shared/ui/badge';
+	import { Button } from '$lib/shared/ui/button';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import OnlineCard from '$lib/features/admin/ui/OnlineCard.svelte';
 	import { untrack } from 'svelte';
 	import { preserveScroll } from '$lib/shared/lib/utils';
@@ -18,7 +22,6 @@
 		AdminUserGrantModal,
 		AdminUserRoleModal,
 		AdminUsersFilters,
-		AdminUsersHeader,
 		AdminUsersResultsCard,
 		AdminUsersSubscriptionsSummary,
 		buildFilterFormQuery,
@@ -226,7 +229,29 @@
 <svelte:head><title>{adminTitle(adminStrings.usersTitle)}</title></svelte:head>
 
 <div class="space-y-6">
-	<AdminUsersHeader filteredTotalCount={data.filteredTotalCount} totalUsers={data.totalUsers} />
+	<PageHeader title={adminStrings.usersTitle}>
+		<Button href={resolve('/admin/subscriptions')} variant="outline" size="sm" class="gap-1">
+			<Wallet class="h-3.5 w-3.5" />
+			{adminStrings.usersTariffsBtn}
+		</Button>
+		<Button href={resolve('/admin/users/integrations')} variant="outline" size="sm" class="gap-1">
+			<Settings2 class="h-3.5 w-3.5" />
+			{adminStrings.configureSourcesBtn}
+		</Button>
+		<Button
+			variant="default"
+			size="sm"
+			class="gap-1"
+			onclick={() => document.getElementById('user-search')?.focus()}
+		>
+			<Search class="h-3.5 w-3.5" />
+			{adminStrings.usersFindAndGrantBtn}
+		</Button>
+		<Badge variant="outline" class="gap-1 self-center font-mono text-[11px]">
+			<Users class="h-3 w-3" />
+			{data.filteredTotalCount} / {data.totalUsers}
+		</Badge>
+	</PageHeader>
 
 	<div class={filtersActive ? 'hidden' : ''}>
 		<OnlineCard initial={data.online} onUpdate={handlePresenceSnapshot} />

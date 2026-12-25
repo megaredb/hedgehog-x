@@ -1,5 +1,4 @@
 // Public API of the admin content page parts. Import from here rather than deep files.
-export { default as ContentPageHeader } from './ContentPageHeader.svelte';
 export { default as ContentMediaSettings } from './ContentMediaSettings.svelte';
 export { default as ContentSearchBar } from './ContentSearchBar.svelte';
 export { default as ContentSearchResults } from './ContentSearchResults.svelte';

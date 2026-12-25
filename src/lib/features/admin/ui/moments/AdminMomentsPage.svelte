@@ -3,7 +3,7 @@
 	import { adminStrings, adminTitle } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Clock } from '@lucide/svelte';
+	import { CircleCheck, CircleX, Clock } from '@lucide/svelte';
 	import {
 		Empty,
 		EmptyDescription,
@@ -11,16 +11,25 @@
 		EmptyMedia,
 		EmptyTitle
 	} from '$lib/shared/ui/empty';
+	import { Tabs } from '$lib/shared/ui/tabs';
+	import { PageHeader } from '$lib/shared/ui/page-header';
 	import {
-		AdminMomentsHeader,
 		MomentPreviewState,
 		MomentSubmissionCard,
+		momentStatusTabs,
 		type MomentStatus
 	} from './moment-parts';
 
 	let { data }: { data: AdminMomentsPageData & { isFullAdmin: boolean } } = $props();
 
 	const preview = new MomentPreviewState();
+	const tabs = $derived(
+		momentStatusTabs(data.pendingCount).map((tab) => ({
+			...tab,
+			label: tab.value === 'pending' ? 'Проверка' : tab.label,
+			icon: { pending: Clock, approved: CircleCheck, rejected: CircleX }[tab.value]
+		}))
+	);
 
 	function switchStatus(status: MomentStatus) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -33,11 +42,14 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<AdminMomentsHeader
-		status={data.status}
-		pendingCount={data.pendingCount}
-		onStatusChange={switchStatus}
-	/>
+	<PageHeader title={adminStrings.momentsTitle} actionsClass="min-w-0 w-full sm:w-auto">
+		<Tabs
+			items={tabs}
+			value={data.status}
+			onValueChange={switchStatus}
+			ariaLabel="Статусы моментов"
+		/>
+	</PageHeader>
 
 	{#if data.submissions.length === 0}
 		<Empty>

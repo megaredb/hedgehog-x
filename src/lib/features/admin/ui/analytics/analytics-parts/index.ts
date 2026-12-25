@@ -1,5 +1,4 @@
 // Public API of the admin analytics page parts. Import from here rather than deep files.
-export { default as AnalyticsPageHeader } from './AnalyticsPageHeader.svelte';
 export { default as AnalyticsSummaryCards } from './AnalyticsSummaryCards.svelte';
 export { default as AnalyticsRevenueCard } from './AnalyticsRevenueCard.svelte';
 export { default as AnalyticsActivityCard } from './AnalyticsActivityCard.svelte';

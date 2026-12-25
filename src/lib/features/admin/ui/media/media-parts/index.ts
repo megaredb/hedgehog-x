@@ -11,7 +11,6 @@ export { default as MediaSelectionBar } from './MediaSelectionBar.svelte';
 export { default as MediaPreviewModal } from './MediaPreviewModal.svelte';
 export { default as MediaMetadataModal } from './MediaMetadataModal.svelte';
 export { default as MediaDeleteConfirmModal } from './MediaDeleteConfirmModal.svelte';
-export { default as MediaPageHeader } from './MediaPageHeader.svelte';
 export { default as MediaUnavailableCard } from './MediaUnavailableCard.svelte';
 export { default as MediaUnavailableEntry } from './MediaUnavailableEntry.svelte';
 export { default as MediaLibrarySection } from './MediaLibrarySection.svelte';
