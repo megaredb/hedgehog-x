@@ -43,9 +43,6 @@
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
 	const session = useSession(() => page.data.ssrUser);
-	const authHref = $derived(
-		`${resolve('/auth')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`
-	);
 	const notificationsBadgeText = $derived(notificationBadgeText(notificationBadge.count));
 	// The visible counter is part of the link text, so it must also be part of
 	// the accessible name (axe label-content-name-mismatch).
@@ -302,7 +299,6 @@
 		user: session.user,
 		sessionPending: session.isPending,
 		profileHref: resolve('/profile'),
-		authHref,
 		homeHref: resolve('/'),
 		notificationsHref: resolve('/notifications'),
 		subscriptionHref: resolve('/subscription'),

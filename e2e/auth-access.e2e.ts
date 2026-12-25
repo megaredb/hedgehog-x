@@ -58,4 +58,32 @@ test.describe('Доступ к защищённым маршрутам', () => {
 		await expect(page).toHaveURL(/oauth\.telegram\.org/);
 		expect(callbackURL).toBe('http://localhost:4173/notifications?filter=read&x=1#top');
 	});
+
+	test('клик по гостевому профилю в nav открывает modal без смены URL', async ({ page }) => {
+		await page.goto('/about');
+		await expect(page.locator('a[href="/profile"]:visible')).toHaveCount(1);
+		await page.locator('a[href="/profile"]:visible').click();
+		await expect(page.locator('[data-slot="modal"]')).toBeVisible();
+		await expect(page).toHaveURL(/\/about$/);
+		await expect(
+			page.getByRole('dialog').getByRole('button', { name: 'Войти через Telegram' })
+		).toBeVisible();
+	});
+
+	test('на узком экране auth overlay открывается как BottomDrawer', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/about');
+		await expect(page.getByRole('heading', { name: 'О сайте' })).toBeVisible();
+		await page.evaluate(() => {
+			const link = document.createElement('a');
+			link.id = 'protected-route-mobile-link';
+			link.href = '/notifications';
+			link.textContent = 'protected mobile link';
+			document.body.appendChild(link);
+		});
+		await page.locator('#protected-route-mobile-link').click();
+		await expect(page.locator('[data-slot="bottom-drawer-body"]')).toBeVisible();
+		await expect(page.locator('[data-slot="modal"]')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/about$/);
+	});
 });

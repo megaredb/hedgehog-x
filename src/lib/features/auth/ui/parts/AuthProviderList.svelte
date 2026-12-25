@@ -17,7 +17,7 @@
 		{@const Icon = provider.icon}
 		<Button
 			size="lg"
-			class="w-full gap-2.5 border-0 py-3 shadow-sm transition hover:brightness-110"
+			class="w-full cursor-pointer gap-2.5 border-0 py-3 shadow-sm transition hover:brightness-110"
 			style="background-color: {provider.brandColor}; color: {provider.brandForeground};"
 			disabled={submitting !== null}
 			onclick={() => onSelect(provider)}

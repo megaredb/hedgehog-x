@@ -10,7 +10,6 @@
 		compact = false,
 		subscriptionActive = false,
 		profileHref,
-		authHref,
 		onLinkClick
 	}: {
 		user: NavUser | null;
@@ -18,16 +17,11 @@
 		compact?: boolean;
 		subscriptionActive?: boolean;
 		profileHref: string;
-		authHref: string;
 		onLinkClick: () => void;
 	} = $props();
 
-	function handleClick(event: MouseEvent) {
+	function handleClick() {
 		onLinkClick();
-		if (!user) {
-			event.preventDefault();
-			window.location.assign(authHref);
-		}
 	}
 </script>
 
@@ -49,7 +43,7 @@
 	<span class="sr-only">{strings.common.loading}</span>
 {:else}
 	<a
-		href={user ? profileHref : authHref}
+		href={profileHref}
 		onclick={handleClick}
 		title={user ? user.name : `${strings.common.guest} — ${strings.common.signIn}`}
 		class="flex min-w-0 flex-1 items-center rounded-xl text-left transition-colors select-none hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring {compact

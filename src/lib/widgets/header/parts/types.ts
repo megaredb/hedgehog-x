@@ -59,7 +59,6 @@ export type NavigationPanelModel = {
 	user: NavUser | null;
 	sessionPending: boolean;
 	profileHref: string;
-	authHref: string;
 	homeHref: string;
 	notificationsHref: string;
 	subscriptionHref: string;

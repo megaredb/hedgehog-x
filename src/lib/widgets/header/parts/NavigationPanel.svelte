@@ -29,7 +29,6 @@
 			compact={false}
 			subscriptionActive={panel.subscriptionActive}
 			profileHref={panel.profileHref}
-			authHref={panel.authHref}
 			{onLinkClick}
 		/>
 	</div>
@@ -133,7 +132,6 @@
 			{compact}
 			subscriptionActive={panel.subscriptionActive}
 			profileHref={panel.profileHref}
-			authHref={panel.authHref}
 			{onLinkClick}
 		/>
 		{#if panel.user}
