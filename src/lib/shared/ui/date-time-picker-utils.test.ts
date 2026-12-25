@@ -15,6 +15,7 @@ import {
 	isSamePickerDay,
 	nextFutureDateTime,
 	parsePickerDateString,
+	parsePickerTimeString,
 	resolveMinPickerDate,
 	shiftPickerMonth
 } from '$lib/shared/ui/date-time-picker-utils';
@@ -111,12 +112,30 @@ describe('date-time-picker-utils', () => {
 		assert.equal(parsePickerDateString('bad'), null);
 	});
 
-	it('formats picker values and display labels in both modes', () => {
+	it('formats picker values and display labels in all modes', () => {
 		const date = new Date(2026, 0, 5, 7, 8, 59);
 		assert.equal(formatPickerDateValue(date, 'date'), '2026-01-05');
 		assert.equal(formatPickerDateValue(date, 'datetime'), '2026-01-05T07:08');
+		assert.equal(formatPickerDateValue(date, 'time'), '07:08');
 		assert.equal(formatPickerDateDisplay(date, 'date'), '05.01.2026');
 		assert.equal(formatPickerDateDisplay(date, 'datetime'), '05.01.2026, 07:08');
+		assert.equal(formatPickerDateDisplay(date, 'time'), '07:08');
+	});
+
+	it('parses valid HH:mm time values and rejects impossible times', () => {
+		const valid = parsePickerTimeString('07:08');
+		assert.ok(valid);
+		assert.equal(valid.getHours(), 7);
+		assert.equal(valid.getMinutes(), 8);
+		assert.equal(valid.getSeconds(), 0);
+		assert.equal(parsePickerTimeString('24:00'), null);
+		assert.equal(parsePickerTimeString('7:08'), null);
+		assert.equal(parsePickerTimeString('bad'), null);
+	});
+
+	it('does not apply the past bound to time-of-day values', () => {
+		const nowMs = new Date(2026, 11, 13, 15, 43, 19, 0).getTime();
+		assert.equal(resolveMinPickerDate({ disallowPast: true, mode: 'time', nowMs }), null);
 	});
 
 	it('builds a Monday-first day grid and pads it to full weeks', () => {

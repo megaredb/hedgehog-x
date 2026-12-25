@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CalendarDays, ChevronDown } from '@lucide/svelte';
+	import { CalendarDays, ChevronDown, Clock } from '@lucide/svelte';
 	import { cn } from '$lib/shared/lib/cn';
 	import { strings } from '$lib/shared/constants';
 	import type { DateTimePickerMode } from '$lib/shared/ui/date-time-picker-utils';
@@ -43,9 +43,19 @@
 		aria-expanded={open}
 		onclick={onopen}
 	>
-		<CalendarDays class="h-4 w-4 shrink-0 text-primary" />
+		{#if mode === 'time'}
+			<Clock class="h-4 w-4 shrink-0 text-primary" />
+		{:else}
+			<CalendarDays class="h-4 w-4 shrink-0 text-primary" />
+		{/if}
 		<span class={cn('min-w-0 truncate', !value && 'text-muted-foreground')}>
-			{value ? displayValue : mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
+			{value
+				? displayValue
+				: mode === 'date'
+					? strings.ui.pickDate
+					: mode === 'time'
+						? strings.ui.pickTime
+						: strings.ui.pickDateTime}
 		</span>
 		<ChevronDown class="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
 	</button>

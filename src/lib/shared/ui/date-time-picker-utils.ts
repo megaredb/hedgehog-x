@@ -1,4 +1,4 @@
-export type DateTimePickerMode = 'date' | 'datetime';
+export type DateTimePickerMode = 'date' | 'datetime' | 'time';
 
 export const PICKER_HOURS: readonly number[] = Array.from({ length: 24 }, (_, index) => index);
 export const PICKER_MINUTES: readonly number[] = Array.from({ length: 60 }, (_, index) => index);
@@ -12,18 +12,22 @@ export function padPickerPart(value: number): string {
 	return String(value).padStart(2, '0');
 }
 
-/** Formats a Date as a picker value: YYYY-MM-DD, or YYYY-MM-DDTHH:mm for datetime mode. */
+/** Formats a Date as a picker value: YYYY-MM-DD, YYYY-MM-DDTHH:mm, or HH:mm. */
 export function formatPickerDateValue(date: Date, mode: DateTimePickerMode): string {
+	const time = `${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+	if (mode === 'time') return time;
 	const day = `${date.getFullYear()}-${padPickerPart(date.getMonth() + 1)}-${padPickerPart(date.getDate())}`;
 	if (mode === 'date') return day;
-	return `${day}T${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+	return `${day}T${time}`;
 }
 
-/** Formats a Date as a local label: DD.MM.YYYY, or DD.MM.YYYY, HH:mm for datetime mode. */
+/** Formats a Date as a local label: DD.MM.YYYY, DD.MM.YYYY, HH:mm, or HH:mm. */
 export function formatPickerDateDisplay(date: Date, mode: DateTimePickerMode): string {
+	const time = `${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+	if (mode === 'time') return time;
 	const day = `${padPickerPart(date.getDate())}.${padPickerPart(date.getMonth() + 1)}.${date.getFullYear()}`;
 	if (mode === 'date') return day;
-	return `${day}, ${padPickerPart(date.getHours())}:${padPickerPart(date.getMinutes())}`;
+	return `${day}, ${time}`;
 }
 
 export function isSamePickerDay(a: Date, b: Date): boolean {
@@ -94,6 +98,15 @@ export function parsePickerDateString(value: string): Date | null {
 	return date;
 }
 
+/** Parses an HH:mm wall-clock value into a Date anchored to today, or null when invalid. */
+export function parsePickerTimeString(value: string): Date | null {
+	const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
+	if (!match) return null;
+	const date = new Date();
+	date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+	return date;
+}
+
 /** Normalizes a Date to the precision of the picker mode (day start or minute start). */
 export function normalizePickerDate(date: Date, mode: DateTimePickerMode): Date {
 	if (mode === 'date') {
@@ -128,7 +141,7 @@ export function resolveMinPickerDate(options: {
 	nowMs?: number;
 }): Date | null {
 	const bounds: Date[] = [];
-	if (options.disallowPast) {
+	if (options.disallowPast && options.mode !== 'time') {
 		if (options.mode === 'date') {
 			const now = new Date(options.nowMs ?? Date.now());
 			bounds.push(new Date(now.getFullYear(), now.getMonth(), now.getDate()));

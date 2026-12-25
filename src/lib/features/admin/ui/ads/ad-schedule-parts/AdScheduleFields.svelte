@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Input } from '$lib/shared/ui/input';
 	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
 	import { Label } from '$lib/shared/ui/label';
 	import type { AdSchedule } from '$lib/entities/ad';
@@ -23,10 +22,10 @@
 	</div>
 	<div class="space-y-1">
 		<Label class="text-xs">{adminStrings.adScheduleStartTime}</Label>
-		<Input type="time" bind:value={schedule.startTime} class="text-xs" />
+		<DateTimePicker mode="time" disallowPast={false} bind:value={schedule.startTime} />
 	</div>
 	<div class="space-y-1">
 		<Label class="text-xs">{adminStrings.adScheduleEndTime}</Label>
-		<Input type="time" bind:value={schedule.endTime} class="text-xs" />
+		<DateTimePicker mode="time" disallowPast={false} bind:value={schedule.endTime} />
 	</div>
 </div>

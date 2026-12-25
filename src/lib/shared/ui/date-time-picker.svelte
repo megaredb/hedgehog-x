@@ -13,7 +13,9 @@
 		isPickerDraftBeforeMin,
 		normalizePickerDate,
 		parsePickerDateString,
-		resolveMinPickerDate
+		parsePickerTimeString,
+		resolveMinPickerDate,
+		type DateTimePickerMode
 	} from '$lib/shared/ui/date-time-picker-utils';
 	import {
 		DateTimePickerCalendar,
@@ -26,7 +28,7 @@
 		name?: string;
 		value?: string;
 		label?: string;
-		mode?: 'date' | 'datetime';
+		mode?: DateTimePickerMode;
 		required?: boolean;
 		disallowPast?: boolean;
 		min?: Date | string | null;
@@ -45,7 +47,9 @@
 	}: Props = $props();
 
 	function parse(value: string): Date {
-		return parsePickerDateString(value) ?? new Date();
+		return (
+			(mode === 'time' ? parsePickerTimeString(value) : parsePickerDateString(value)) ?? new Date()
+		);
 	}
 
 	const initialDate = untrack(() => parse(value));
@@ -60,7 +64,8 @@
 	let nowMs = $state(Date.now());
 	let field = $state<{ notifyFormChange: () => void } | null>(null);
 
-	const minDate = $derived(resolveMinPickerDate({ disallowPast, min, mode, nowMs }));
+	const restrictPast = $derived(disallowPast && mode !== 'time');
+	const minDate = $derived(resolveMinPickerDate({ disallowPast: restrictPast, min, mode, nowMs }));
 	const today = $derived(new Date(nowMs));
 	const inputValue = $derived(formatPickerDateValue(selected, mode));
 	const displayValue = $derived(value ? formatPickerDateDisplay(parse(value), mode) : '');
@@ -70,7 +75,7 @@
 	$effect(() => subscribeCompactViewport((next) => (compact = next)));
 
 	$effect(() => {
-		if (!open || !disallowPast) return;
+		if (!open || !restrictPast) return;
 		nowMs = Date.now();
 		const id = setInterval(() => {
 			nowMs = Date.now();
@@ -97,7 +102,7 @@
 
 	function openPicker() {
 		nowMs = Date.now();
-		const activeMin = resolveMinPickerDate({ disallowPast, min, mode, nowMs });
+		const activeMin = resolveMinPickerDate({ disallowPast: restrictPast, min, mode, nowMs });
 		const initial = value ? parse(value) : new Date(nowMs);
 		draft = clampPickerDate(initial, activeMin, mode);
 		viewYear = draft.getFullYear();
@@ -108,15 +113,15 @@
 
 	function setNow() {
 		nowMs = Date.now();
-		const activeMin = resolveMinPickerDate({ disallowPast, min, mode, nowMs });
+		const activeMin = resolveMinPickerDate({ disallowPast: restrictPast, min, mode, nowMs });
 		draft = clampPickerDate(new Date(nowMs), activeMin, mode);
 		viewYear = draft.getFullYear();
 		viewMonth = draft.getMonth();
 	}
 
 	function confirm() {
-		if (disallowPast) nowMs = Date.now();
-		const activeMin = resolveMinPickerDate({ disallowPast, min, mode, nowMs });
+		if (restrictPast) nowMs = Date.now();
+		const activeMin = resolveMinPickerDate({ disallowPast: restrictPast, min, mode, nowMs });
 		if (activeMin && normalizePickerDate(draft, mode).getTime() < activeMin.getTime()) {
 			return;
 		}
@@ -216,23 +221,29 @@
 {#if !compactDateTime}
 	<BaseModal
 		bind:open
-		title={mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
+		title={mode === 'date'
+			? strings.ui.pickDate
+			: mode === 'time'
+				? strings.ui.pickTime
+				: strings.ui.pickDateTime}
 		widthClass={mode === 'datetime' ? 'sm:max-w-2xl' : 'sm:max-w-md'}
 	>
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-			<div class="min-w-0 flex-1">
-				<DateTimePickerCalendar
-					bind:viewYear
-					bind:viewMonth
-					bind:draft
-					{minDate}
-					{mode}
-					{today}
-					{disallowPast}
-				/>
-			</div>
+			{#if mode !== 'time'}
+				<div class="min-w-0 flex-1">
+					<DateTimePickerCalendar
+						bind:viewYear
+						bind:viewMonth
+						bind:draft
+						{minDate}
+						{mode}
+						{today}
+						{disallowPast}
+					/>
+				</div>
+			{/if}
 
-			{#if mode === 'datetime'}
+			{#if mode !== 'date'}
 				<DateTimePickerTimePanel bind:draft {minDate} {mode} />
 			{/if}
 		</div>

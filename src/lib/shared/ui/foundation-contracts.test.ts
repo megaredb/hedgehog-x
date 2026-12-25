@@ -11,6 +11,10 @@ const timeColumn = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerTimeColumn.svelte', import.meta.url),
 	'utf8'
 );
+const adScheduleFields = readFileSync(
+	new URL('../../features/admin/ui/ads/ad-schedule-parts/AdScheduleFields.svelte', import.meta.url),
+	'utf8'
+);
 const fieldClasses = readFileSync(new URL('./field-classes.ts', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('./input/input.svelte', import.meta.url), 'utf8');
 const selectTriggerSource = readFileSync(
@@ -160,5 +164,11 @@ describe('UI foundation contracts', () => {
 		assert.match(dateTimeFooterSource, /nearestBtn/);
 		assert.match(dateTimeFooterSource, /onnow/);
 		assert.match(dateTimeFooterSource, /mode === 'datetime'/);
+	});
+
+	it('uses the shared DateTimePicker for admin ad-schedule time-of-day fields', () => {
+		assert.doesNotMatch(adScheduleFields, /\bInput\b/);
+		assert.doesNotMatch(adScheduleFields, /type="time"/);
+		assert.equal(adScheduleFields.match(/mode="time"/g)?.length, 2);
 	});
 });
