@@ -16,7 +16,6 @@
 		ariaLabel,
 		ariaLabelledby,
 		width = 'auto',
-		class: className,
 		onValueChange
 	}: SelectFieldProps = $props();
 
@@ -34,14 +33,14 @@
 		aria-label={ariaLabel}
 		aria-labelledby={ariaLabelledby}
 		class={cn(
-			'h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground shadow-xs',
-			'outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50',
-			width === 'full' ? 'w-full' : 'w-auto min-w-40',
-			className
+			'h-8 rounded-full border-border/70 bg-background px-3.5 text-sm font-medium text-foreground shadow-none transition-colors',
+			'hover:border-primary/40 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring data-[size=default]:h-8',
+			'disabled:pointer-events-none disabled:opacity-50 [&_svg]:text-current [&_svg]:opacity-60',
+			width === 'full' ? 'w-full' : 'w-auto min-w-40'
 		)}
 	>
 		<span class="flex min-w-0 items-center gap-1.5">
-			<Icon class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+			<Icon class="size-4 shrink-0" aria-hidden="true" />
 			<span class="truncate">{selectedLabel}</span>
 		</span>
 	</Select.Trigger>

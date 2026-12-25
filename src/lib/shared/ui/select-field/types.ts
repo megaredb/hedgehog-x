@@ -30,6 +30,5 @@ export interface SelectFieldProps {
 	ariaLabelledby?: string;
 	/** Layout-only: the trigger keeps the same visual style everywhere. */
 	width?: 'auto' | 'full';
-	class?: string;
 	onValueChange?: (value: string) => void;
 }
