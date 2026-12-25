@@ -147,7 +147,7 @@
 		class="absolute inset-0 no-scrollbar w-full snap-y snap-mandatory overflow-y-scroll"
 	>
 		{#each showcaseBooks as book, index (book.id)}
-			<ShowcaseItem {book} {index} total={showcaseBooks.length} onVisible={handleSectionVisible} />
+			<ShowcaseItem {book} {index} onVisible={handleSectionVisible} />
 		{/each}
 	</div>
 

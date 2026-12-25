@@ -129,6 +129,14 @@ const pageHeaderSource = readFileSync(
 	new URL('./page-header/page-header.svelte', import.meta.url),
 	'utf8'
 );
+const showcaseItemSource = readFileSync(
+	new URL('../../features/showcase/ui/ShowcaseItem.svelte', import.meta.url),
+	'utf8'
+);
+const showcaseBackgroundSource = readFileSync(
+	new URL('../../features/showcase/ui/ShowcaseBackground.svelte', import.meta.url),
+	'utf8'
+);
 const adminPageHeaderConsumers = [
 	'../../features/admin/ui/analytics/AdminAnalyticsPage.svelte',
 	'../../features/admin/ui/broadcasts/AdminBroadcastAssetsPage.svelte',
@@ -587,5 +595,13 @@ describe('UI foundation contracts', () => {
 			assert.equal(existsSync(file), false, file.pathname);
 		}
 		assert.doesNotMatch(adminHomePageSource, /overviewSubtitle/);
+	});
+
+	it('keeps the showcase background overlay fixed while the slide copy scrolls without a counter', () => {
+		assert.doesNotMatch(showcaseItemSource, /bg-linear-to-t|padStart\(2/);
+		assert.match(showcaseItemSource, /showcase-content/);
+		assert.match(showcaseItemSource, /<Button/);
+		assert.match(showcaseBackgroundSource, /bg-linear-to-t/);
+		assert.match(showcaseBackgroundSource, /absolute inset-0/);
 	});
 });
