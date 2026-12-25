@@ -12,10 +12,19 @@ describe('breadcrumb pathname model', () => {
 		assert.deepEqual(buildBreadcrumbs('/books'), [
 			{ segment: 'books', title: 'Книги', href: '/books', isLast: true }
 		]);
-		assert.deepEqual(buildBreadcrumbs('/admin/users'), [
+		assert.deepEqual(buildBreadcrumbs('/admin/users', {}, { canViewAdmin: true }), [
 			{ segment: 'admin', title: 'Панель управления', href: '/admin', isLast: false },
 			{ segment: 'users', title: 'Пользователи', href: '/admin/users', isLast: true }
 		]);
+	});
+
+	it('does not expose the admin panel label to guests or non-admin users', () => {
+		assert.equal(buildBreadcrumbs('/admin')[0].title, 'Раздел');
+		assert.equal(buildBreadcrumbs('/admin/users', {}, { canViewAdmin: false })[0].title, 'Раздел');
+		assert.equal(
+			buildBreadcrumbs('/admin/users', {}, { canViewAdmin: true })[0].title,
+			'Панель управления'
+		);
 	});
 
 	it('prefers the live book/volume titles and falls back to page data', () => {

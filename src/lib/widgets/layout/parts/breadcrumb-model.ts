@@ -15,6 +15,10 @@ export type BreadcrumbTitles = {
 	broadcastTitle?: string | null;
 };
 
+export type BreadcrumbAccess = {
+	canViewAdmin?: boolean;
+};
+
 export type BreadcrumbTrailItem = { kind: 'crumb'; crumb: BreadcrumbCrumb } | { kind: 'ellipsis' };
 
 const breadcrumbTranslations = strings.breadcrumbs as unknown as Record<string, string>;
@@ -29,7 +33,8 @@ export function pathnameSegments(pathname: string): string[] {
  */
 export function buildBreadcrumbs(
 	pathname: string,
-	titles: BreadcrumbTitles = {}
+	titles: BreadcrumbTitles = {},
+	access: BreadcrumbAccess = {}
 ): BreadcrumbCrumb[] {
 	const segments = pathnameSegments(pathname);
 	const bookId = segments[0] === 'books' && segments[1] ? segments[1] : null;
@@ -49,6 +54,9 @@ export function buildBreadcrumbs(
 		} else if (segments[0] === 'bookmarks' && i === 1) {
 			// Public shared bookmark: never show the raw link id.
 			title = strings.breadcrumbs.sharedBookmark;
+		} else if (segment === 'admin' && !access.canViewAdmin) {
+			// Do not disclose the admin panel label to guests / non-admin users.
+			title = strings.breadcrumbs.unknown;
 		} else if (breadcrumbTranslations[segment]) {
 			title = breadcrumbTranslations[segment];
 		} else {

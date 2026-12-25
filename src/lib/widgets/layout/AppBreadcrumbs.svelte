@@ -14,6 +14,7 @@
 		book?: { title?: string | null } | null;
 		volume?: { title?: string | null } | null;
 		broadcast?: { title?: string | null } | null;
+		isAdmin?: boolean;
 	};
 
 	let segments = $derived(pathnameSegments(page.url.pathname));
@@ -45,13 +46,17 @@
 	);
 
 	let breadcrumbs = $derived(
-		buildBreadcrumbs(page.url.pathname, {
-			bookTitle: bookQuery.data?.title,
-			volumeTitle: volumeQuery.data?.title,
-			pageBookTitle,
-			pageVolumeTitle,
-			broadcastTitle: pageBroadcastTitle
-		})
+		buildBreadcrumbs(
+			page.url.pathname,
+			{
+				bookTitle: bookQuery.data?.title,
+				volumeTitle: volumeQuery.data?.title,
+				pageBookTitle,
+				pageVolumeTitle,
+				broadcastTitle: pageBroadcastTitle
+			},
+			{ canViewAdmin: pageData.isAdmin === true }
+		)
 	);
 
 	let breadcrumbHidden = $state(false);
