@@ -3,7 +3,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { TabIcon } from '$lib/shared/ui/tabs';
 	import { cn } from '$lib/shared/lib/cn';
-	import { Input } from '$lib/shared/ui/input';
+	import { formControlClass, formControlHeightClass } from '$lib/shared/ui/field-classes';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	type Props = Omit<HTMLInputAttributes, 'value' | 'type' | 'oninput' | 'files'> & {
@@ -54,21 +54,24 @@
 	}
 </script>
 
-<div data-slot="search" class={cn('relative', className)}>
+<search data-slot="search" aria-label={ariaLabel} class={cn('relative', className)}>
 	<span
 		class="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-muted-foreground"
 		aria-hidden="true"
 	>
 		<Icon class="size-4" aria-hidden="true" />
 	</span>
-	<Input
-		bind:ref={inputEl}
+	<input
+		bind:this={inputEl}
 		bind:value
 		type="search"
 		aria-label={ariaLabel}
 		{...restProps}
 		oninput={handleInput}
 		class={cn(
+			formControlClass,
+			formControlHeightClass,
+			'w-full min-w-0 rounded-full border-0 bg-background px-3.5 py-1.5 text-base shadow-none ring-1 ring-input md:text-sm',
 			'pl-10',
 			clearable && value ? 'pr-10' : '',
 			'[&::-webkit-search-cancel-button]:appearance-none',
@@ -85,4 +88,4 @@
 			<XIcon class="size-4" aria-hidden="true" />
 		</button>
 	{/if}
-</div>
+</search>

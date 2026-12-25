@@ -135,6 +135,8 @@ describe('UI foundation contracts', () => {
 
 	it('uses the shared Search component for all search and filter fields', () => {
 		assert.match(searchSource, /type="search"/);
+		assert.match(searchSource, /<search\b/);
+		assert.doesNotMatch(searchSource, /<Input\b/);
 		assert.match(searchSource, /aria-label={ariaLabel}/);
 		assert.match(searchSource, /data-slot="search"/);
 		assert.match(searchSource, /onClear/);
