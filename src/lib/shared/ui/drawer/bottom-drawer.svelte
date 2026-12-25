@@ -4,6 +4,7 @@
 	import DrawerContent from './drawer-content.svelte';
 	import DrawerTitle from './drawer-title.svelte';
 	import DrawerDescription from './drawer-description.svelte';
+	import { COMPACT_VIEWPORT_QUERY } from '$lib/shared/lib/device';
 
 	interface Props {
 		open: boolean;
@@ -14,7 +15,7 @@
 		footer?: Snippet;
 		/** The drawer stays open unless the owner sets open=false. */
 		onCloseRequest: () => void;
-		/** Called when the viewport width changes while the drawer is open. Defaults to onCloseRequest. */
+		/** Called when the viewport stops being compact (like the player drawer). Defaults to onCloseRequest. */
 		onResizeClose?: () => void;
 		dismissible?: boolean;
 		class?: string;
@@ -33,7 +34,6 @@
 		class: className
 	}: Props = $props();
 
-	let swipeStartY: number | null = null;
 	const contentId = $props.id();
 
 	$effect(() => {
@@ -49,29 +49,14 @@
 
 	$effect(() => {
 		if (!open || typeof window === 'undefined') return;
-		const openedWidth = window.innerWidth;
-		const closeOnResize = () => {
-			if (window.innerWidth !== openedWidth) (onResizeClose ?? onCloseRequest)();
+		const media = window.matchMedia(COMPACT_VIEWPORT_QUERY);
+		const closeWhenNotCompact = () => {
+			if (!media.matches) (onResizeClose ?? onCloseRequest)();
 		};
-		window.addEventListener('resize', closeOnResize);
-		return () => window.removeEventListener('resize', closeOnResize);
+		closeWhenNotCompact();
+		media.addEventListener('change', closeWhenNotCompact);
+		return () => media.removeEventListener('change', closeWhenNotCompact);
 	});
-
-	function handlePointerDown(event: PointerEvent) {
-		swipeStartY = event.clientY;
-		try {
-			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		} catch {
-			// Synthetic pointer events have no active pointer to capture.
-		}
-	}
-
-	function handlePointerUp(event: PointerEvent) {
-		if (swipeStartY === null) return;
-		const distance = event.clientY - swipeStartY;
-		swipeStartY = null;
-		if (distance > 70) onCloseRequest();
-	}
 </script>
 
 <DrawerRoot
@@ -94,9 +79,6 @@
 				data-slot="bottom-drawer-header"
 				role="presentation"
 				class="shrink-0 cursor-grab touch-none border-b border-border/70 bg-background px-4 pt-2 pb-3 select-none"
-				onpointerdown={handlePointerDown}
-				onpointerup={handlePointerUp}
-				onpointercancel={() => (swipeStartY = null)}
 			>
 				<div
 					class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30"
@@ -123,7 +105,7 @@
 			{#if footer}
 				<div
 					data-slot="bottom-drawer-footer"
-					class="shrink-0 border-t border-border/70 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+					class="shrink-0 border-t border-border/70 px-4 pt-3 pb-0"
 				>
 					{@render footer()}
 				</div>

@@ -52,6 +52,7 @@
 		onStepChange?: (step: number) => void;
 		onDirtyChange?: (dirty: boolean) => void;
 		hideFooter?: boolean;
+		hideSteps?: boolean;
 	}
 
 	let {
@@ -62,7 +63,8 @@
 		coverMaxBytes = 15 * 1024 * 1024,
 		onStepChange,
 		onDirtyChange,
-		hideFooter = false
+		hideFooter = false,
+		hideSteps = false
 	}: Props = $props();
 
 	function localInput(value: Date | string): string {
@@ -94,10 +96,22 @@
 	let title = $state(untrack(() => editing?.title ?? ''));
 	let description = $state(untrack(() => editing?.description ?? ''));
 	let customCoverFile = $state<File | null>(null);
+	let customCoverPreviewUrl = $state<string | null>(null);
 	let coverUrl = $state(untrack(() => editing?.coverUrl ?? ''));
 	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
 	let step = $state(1);
 	let dirty = $state(false);
+
+	$effect(() => {
+		const file = customCoverFile;
+		if (!file) {
+			customCoverPreviewUrl = null;
+			return;
+		}
+		const url = URL.createObjectURL(file);
+		customCoverPreviewUrl = url;
+		return () => URL.revokeObjectURL(url);
+	});
 	const stepItems = [
 		{ number: 1, label: strings.broadcasts.formStepProgram },
 		{ number: 2, label: strings.broadcasts.formStepDetails },
@@ -248,40 +262,42 @@
 	<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 	<input type="hidden" name="items" value={serializedPlaylist} />
 
-	<nav aria-label={strings.broadcasts.formStepsAria} class="overflow-x-auto">
-		<ol class="flex min-w-max gap-2">
-			{#each stepItems as item, index (item.number)}
-				<li class="flex items-center gap-2">
-					<button
-						type="button"
-						class="flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition disabled:cursor-default {step ===
-						item.number
-							? 'border-transparent bg-primary text-primary-foreground'
-							: step > item.number
-								? 'border-border bg-card text-foreground'
-								: 'border-border/60 text-muted-foreground'}"
-						aria-current={step === item.number ? 'step' : undefined}
-						disabled={item.number > step}
-						onclick={() => selectStep(item.number)}
-					>
-						<span
-							class="grid size-5 place-items-center rounded-full border border-current/30 text-[11px]"
+	{#if !hideSteps}
+		<nav aria-label={strings.broadcasts.formStepsAria} class="overflow-x-auto">
+			<ol class="flex min-w-max gap-2">
+				{#each stepItems as item, index (item.number)}
+					<li class="flex items-center gap-2">
+						<button
+							type="button"
+							class="flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition disabled:cursor-default {step ===
+							item.number
+								? 'border-transparent bg-primary text-primary-foreground'
+								: step > item.number
+									? 'border-border bg-card text-foreground'
+									: 'border-border/60 text-muted-foreground'}"
+							aria-current={step === item.number ? 'step' : undefined}
+							disabled={item.number > step}
+							onclick={() => selectStep(item.number)}
 						>
-							{#if step > item.number}<Check class="size-3" />{:else}{item.number}{/if}
-						</span>
-						{item.label}
-					</button>
-					{#if index < stepItems.length - 1}
-						<span class="text-muted-foreground" aria-hidden="true">→</span>
-					{/if}
-				</li>
-			{/each}
-		</ol>
-	</nav>
+							<span
+								class="grid size-5 place-items-center rounded-full border border-current/30 text-[11px]"
+							>
+								{#if step > item.number}<Check class="size-3" />{:else}{item.number}{/if}
+							</span>
+							{item.label}
+						</button>
+						{#if index < stepItems.length - 1}
+							<span class="text-muted-foreground" aria-hidden="true">→</span>
+						{/if}
+					</li>
+				{/each}
+			</ol>
+		</nav>
 
-	<p class="sr-only" aria-live="polite">
-		{strings.broadcasts.formStepProgress(step, stepItems.length)}
-	</p>
+		<p class="sr-only" aria-live="polite">
+			{strings.broadcasts.formStepProgress(step, stepItems.length)}
+		</p>
+	{/if}
 
 	<section hidden={step !== 1} class="space-y-5" aria-labelledby="broadcast-step-program">
 		<div class="space-y-1">
@@ -402,6 +418,23 @@
 						<dd class="text-foreground">{scheduledStartAt.replace('T', ', ')}</dd>
 					</div>
 				</dl>
+			</div>
+			<div class="rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
+				<h3 class="text-sm font-semibold">{strings.broadcasts.formCoverLabel}</h3>
+				{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
+					<div class="mt-3 flex items-center gap-3">
+						<img
+							src={customCoverFile ? customCoverPreviewUrl : coverUrl}
+							alt={strings.broadcasts.coverAlt}
+							class="h-24 w-40 shrink-0 rounded-lg object-cover"
+						/>
+						{#if customCoverFile}
+							<p class="min-w-0 truncate text-xs text-muted-foreground">{customCoverFile.name}</p>
+						{/if}
+					</div>
+				{:else}
+					<p class="mt-2 text-xs text-muted-foreground">{strings.broadcasts.formNoCoverOption}</p>
+				{/if}
 			</div>
 		</div>
 	</section>

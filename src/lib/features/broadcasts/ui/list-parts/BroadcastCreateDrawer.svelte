@@ -63,6 +63,14 @@
 		}
 		closeNow();
 	}
+
+	const stepLabel = $derived(
+		step === 1
+			? strings.broadcasts.formStepProgram
+			: step === 2
+				? strings.broadcasts.formStepDetails
+				: strings.broadcasts.formStepReview
+	);
 </script>
 
 <BottomDrawer
@@ -74,7 +82,7 @@
 >
 	{#snippet trailing()}
 		<p class="text-xs font-semibold text-muted-foreground tabular-nums">
-			{strings.broadcasts.formStepProgress(step, 3)}
+			{stepLabel}
 		</p>
 	{/snippet}
 
@@ -109,6 +117,7 @@
 					coverUploadsEnabled={data.coverUploadsEnabled}
 					coverMaxBytes={data.coverMaxBytes}
 					hideFooter
+					hideSteps
 					onStepChange={(next: number) => (step = next)}
 					onDirtyChange={(next: boolean) => (dirty = next)}
 				/>
