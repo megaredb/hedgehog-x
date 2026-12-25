@@ -17,6 +17,8 @@
 		onCloseRequest: () => void;
 		/** Called when the viewport stops being compact (like the player drawer). Defaults to onCloseRequest. */
 		onResizeClose?: () => void;
+		/** Runs after the open or close animation has finished. */
+		onAnimationEnd?: (open: boolean) => void;
 		dismissible?: boolean;
 		closeThreshold?: number;
 		class?: string;
@@ -31,6 +33,7 @@
 		footer,
 		onCloseRequest,
 		onResizeClose,
+		onAnimationEnd,
 		dismissible = true,
 		closeThreshold = 0.25,
 		class: className
@@ -273,6 +276,7 @@
 	shouldScaleBackground={false}
 	{dismissible}
 	{closeThreshold}
+	{onAnimationEnd}
 	onOpenChange={(next) => {
 		if (!next) onCloseRequest();
 	}}

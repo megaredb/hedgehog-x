@@ -13,9 +13,22 @@
 
 	let { redirectTo, onClose }: Props = $props();
 	let open = $state(true);
+	let isClosing = false;
 	let compact = $state(isCompactViewport());
 
 	onMount(() => subscribeCompactViewport((next) => (compact = next)));
+
+	// BottomDrawer is controlled through `open`: closing must first let vaul
+	// play its slide-out animation, then the parent can drop the prompt.
+	function requestDrawerClose() {
+		if (isClosing) return;
+		isClosing = true;
+		open = false;
+	}
+
+	function handleDrawerAnimationEnd(nextOpen: boolean) {
+		if (!nextOpen && isClosing) onClose();
+	}
 </script>
 
 {#if compact}
@@ -23,7 +36,8 @@
 		{open}
 		title={strings.authModal.defaultTitle}
 		description={strings.authModal.protectedDescription}
-		onCloseRequest={onClose}
+		onCloseRequest={requestDrawerClose}
+		onAnimationEnd={handleDrawerAnimationEnd}
 		onResizeClose={() => {}}
 	>
 		<AuthSignInPanel returnTo={redirectTo} />
