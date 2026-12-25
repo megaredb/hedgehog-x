@@ -15,6 +15,20 @@ const adScheduleFields = readFileSync(
 	new URL('../../features/admin/ui/ads/ad-schedule-parts/AdScheduleFields.svelte', import.meta.url),
 	'utf8'
 );
+const adminBroadcastFormFields = readFileSync(
+	new URL(
+		'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastFormFields.svelte',
+		import.meta.url
+	),
+	'utf8'
+);
+const adminBroadcastScheduleField = readFileSync(
+	new URL(
+		'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastScheduleField.svelte',
+		import.meta.url
+	),
+	'utf8'
+);
 const fieldClasses = readFileSync(new URL('./field-classes.ts', import.meta.url), 'utf8');
 const inputSource = readFileSync(new URL('./input/input.svelte', import.meta.url), 'utf8');
 const selectTriggerSource = readFileSync(
@@ -170,5 +184,10 @@ describe('UI foundation contracts', () => {
 		assert.doesNotMatch(adScheduleFields, /\bInput\b/);
 		assert.doesNotMatch(adScheduleFields, /type="time"/);
 		assert.equal(adScheduleFields.match(/mode="time"/g)?.length, 2);
+	});
+
+	it('keeps past dates disabled by default in admin broadcast scheduling wrappers', () => {
+		assert.match(adminBroadcastFormFields, /disallowPast = true/);
+		assert.match(adminBroadcastScheduleField, /disallowPast = true/);
 	});
 });

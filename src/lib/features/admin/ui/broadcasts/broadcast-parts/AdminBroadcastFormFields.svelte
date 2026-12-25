@@ -16,7 +16,7 @@
 		saveRecording = $bindable(true),
 		publishAfterEnd = $bindable(true),
 		chatEnabled = $bindable(true),
-		disallowPast = false,
+		disallowPast = true,
 		descriptionRows = 2,
 		programLabel = '',
 		program

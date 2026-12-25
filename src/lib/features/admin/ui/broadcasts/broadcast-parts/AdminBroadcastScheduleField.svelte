@@ -6,7 +6,7 @@
 
 	let {
 		value = $bindable(''),
-		disallowPast = false,
+		disallowPast = true,
 		required = true
 	}: { value?: string; disallowPast?: boolean; required?: boolean } = $props();
 
