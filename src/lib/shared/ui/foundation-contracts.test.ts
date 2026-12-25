@@ -25,6 +25,51 @@ const tooltipContentSource = readFileSync(
 	new URL('./tooltip/tooltip-content.svelte', import.meta.url),
 	'utf8'
 );
+const accordionTriggerSource = readFileSync(
+	new URL('./accordion/accordion-trigger.svelte', import.meta.url),
+	'utf8'
+);
+const dialogContentSource = readFileSync(
+	new URL('./dialog/dialog-content.svelte', import.meta.url),
+	'utf8'
+);
+const sheetContentSource = readFileSync(
+	new URL('./sheet/sheet-content.svelte', import.meta.url),
+	'utf8'
+);
+const drawerContentSource = readFileSync(
+	new URL('./drawer/drawer-content.svelte', import.meta.url),
+	'utf8'
+);
+const bottomDrawerSource = readFileSync(
+	new URL('./drawer/bottom-drawer.svelte', import.meta.url),
+	'utf8'
+);
+const lightboxCaptionSource = readFileSync(
+	new URL('./lightbox/LightboxCaption.svelte', import.meta.url),
+	'utf8'
+);
+const imageLightboxSource = readFileSync(
+	new URL('./lightbox/ImageLightbox.svelte', import.meta.url),
+	'utf8'
+);
+const breadcrumbLinkSource = readFileSync(
+	new URL('./breadcrumb/breadcrumb-link.svelte', import.meta.url),
+	'utf8'
+);
+const tableHeadSource = readFileSync(new URL('./table/table-head.svelte', import.meta.url), 'utf8');
+const tableRowSource = readFileSync(new URL('./table/table-row.svelte', import.meta.url), 'utf8');
+const adminBroadcastsPageSource = readFileSync(
+	new URL('../../features/admin/ui/broadcasts/AdminBroadcastsPage.svelte', import.meta.url),
+	'utf8'
+);
+const adminUsersResultsSource = readFileSync(
+	new URL(
+		'../../features/admin/ui/users/users-parts/AdminUsersResultsCard.svelte',
+		import.meta.url
+	),
+	'utf8'
+);
 const calendar = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerCalendar.svelte', import.meta.url),
 	'utf8'
@@ -247,5 +292,35 @@ describe('UI foundation contracts', () => {
 		assert.match(emptyMediaSource, /rounded-full/);
 		assert.match(itemMediaSource, /rounded-xl/);
 		assert.match(tooltipContentSource, /px-3\.5 py-1\.5/);
+	});
+
+	it('keeps the remaining overlay and navigation primitives on the shared 20px language', () => {
+		assert.match(accordionTriggerSource, /rounded-\[1\.25rem\]/);
+		assert.match(accordionTriggerSource, /hover:bg-muted\/50/);
+		assert.match(dialogContentSource, /rounded-\[1\.25rem\]/);
+		assert.match(sheetContentSource, /data-\[side=bottom\]:rounded-t-\[1\.25rem\]/);
+		assert.match(
+			drawerContentSource,
+			/data-\[vaul-drawer-direction=bottom\]:rounded-t-\[1\.25rem\]/
+		);
+		assert.match(bottomDrawerSource, /rounded-t-\[1\.25rem\]/);
+		assert.match(lightboxCaptionSource, /rounded-\[1\.25rem\]/);
+		assert.match(breadcrumbLinkSource, /rounded-full/);
+		assert.match(tableHeadSource, /text-xs/);
+		assert.match(tableRowSource, /last:border-b-0/);
+	});
+
+	it('reuses one PaginationBar and one ImageLightbox without entity wrappers', () => {
+		assert.match(adminBroadcastsPageSource, /<PaginationBar/);
+		assert.match(adminUsersResultsSource, /<PaginationBar/);
+		assert.match(imageLightboxSource, /getImageUrlCandidates/);
+		assert.match(imageLightboxSource, /reportUnavailableMedia/);
+		for (const wrapper of [
+			'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsPaginationBar.svelte',
+			'../../features/admin/ui/users/users-parts/AdminUsersPagination.svelte',
+			'../../features/media/MediaLightbox.svelte'
+		]) {
+			assert.equal(existsSync(new URL(wrapper, import.meta.url)), false, wrapper);
+		}
 	});
 });

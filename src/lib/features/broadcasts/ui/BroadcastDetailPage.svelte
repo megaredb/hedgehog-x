@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/features/audio-player';
 	import { BlurhashImage } from '$lib/shared/ui/common';
-	import ImageLightbox from '$lib/features/media/MediaLightbox.svelte';
+	import { ImageLightbox } from '$lib/shared/ui/lightbox';
 	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import BroadcastAccessGate from '$lib/features/broadcasts/ui/BroadcastAccessGate.svelte';

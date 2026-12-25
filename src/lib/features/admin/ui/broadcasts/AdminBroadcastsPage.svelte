@@ -6,13 +6,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import {
 		AdminBroadcastEditorCard,
 		AdminBroadcastsAccessCard,
 		AdminBroadcastsHeader,
 		AdminBroadcastsListCard,
-		AdminBroadcastsPaginationBar,
 		AdminBroadcastsStats,
 		AdminBroadcastsToolbar,
 		broadcastFormError,
@@ -119,7 +119,14 @@
 		onDelete={(row) => (deleteConfirmId = row.id)}
 	>
 		{#snippet paginationBar()}
-			<AdminBroadcastsPaginationBar pagination={data.pagination} onPageChange={setBroadcastPage} />
+			{#if data.pagination.total > data.pagination.pageSize}
+				<PaginationBar
+					totalItems={data.pagination.total}
+					page={data.pagination.page}
+					pageSize={data.pagination.pageSize}
+					onPageChange={setBroadcastPage}
+				/>
+			{/if}
 		{/snippet}
 	</AdminBroadcastsListCard>
 

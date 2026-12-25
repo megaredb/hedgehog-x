@@ -52,7 +52,7 @@
 						src={volume.coverUrl}
 						blurhash={volume.blurhash}
 						alt={strings.downloads.coverAlt}
-						class="aspect-[7/10] w-10 rounded-md shadow-sm"
+						class="aspect-[7/10] w-10 rounded-xl shadow-sm"
 					/>
 				</a>
 			{/if}
@@ -103,7 +103,7 @@
 			</div>
 		</div>
 		<Accordion.Trigger
-			class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+			class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 			title={strings.downloads.showChaptersTitle}
 			aria-label={strings.downloads.showChaptersTitle}
 		>

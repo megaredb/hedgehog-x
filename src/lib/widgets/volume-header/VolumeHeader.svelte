@@ -10,7 +10,7 @@
 	} from '$lib/features/offline-db';
 	import { useDexie } from '$lib/features/offline-db';
 	import ShareModal from '$lib/features/share/ui/ShareModal.svelte';
-	import ImageLightbox from '$lib/features/media/MediaLightbox.svelte';
+	import { ImageLightbox } from '$lib/shared/ui/lightbox';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { strings } from '$lib/shared/constants';
 	import { extractAverageColor, formatVolumeLabel, resolveMediaUrl } from '$lib/shared/lib/utils';

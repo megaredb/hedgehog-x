@@ -15,7 +15,6 @@ export { default as AdminBroadcastSwitchesField } from './AdminBroadcastSwitches
 export { default as AdminBroadcastsAccessCard } from './AdminBroadcastsAccessCard.svelte';
 export { default as AdminBroadcastsHeader } from './AdminBroadcastsHeader.svelte';
 export { default as AdminBroadcastsListCard } from './AdminBroadcastsListCard.svelte';
-export { default as AdminBroadcastsPaginationBar } from './AdminBroadcastsPaginationBar.svelte';
 export { default as AdminBroadcastsStats } from './AdminBroadcastsStats.svelte';
 export { default as AdminBroadcastsToolbar } from './AdminBroadcastsToolbar.svelte';
 export * from './admin-broadcasts';

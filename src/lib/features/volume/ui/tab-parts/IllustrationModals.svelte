@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ImageLightbox from '$lib/features/media/MediaLightbox.svelte';
+	import { ImageLightbox } from '$lib/shared/ui/lightbox';
 	import MomentSubmissionModal from '$lib/features/moments/ui/MomentSubmissionModal.svelte';
 	import type { OfflineChapter, OfflineIllustration } from '$lib/features/offline-db';
 	import { strings } from '$lib/shared/constants';

@@ -20,7 +20,10 @@
 	let { variant, groups, replay, onRemoveChapter, footer: renderFooter }: Props = $props();
 </script>
 
-<Accordion.Root type="multiple" class="w-full rounded-xl border bg-card shadow-sm">
+<Accordion.Root
+	type="multiple"
+	class="w-full rounded-[1.25rem] border border-border/70 bg-card shadow-sm"
+>
 	{#each groups as group (group.volumeId + ':' + group.versionId)}
 		<DownloadVolumeGroup
 			volumeId={group.volumeId}

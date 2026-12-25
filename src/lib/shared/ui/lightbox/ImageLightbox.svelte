@@ -2,6 +2,8 @@
 	import { fade } from 'svelte/transition';
 	import { Portal } from 'bits-ui';
 	import { strings } from '$lib/shared/constants';
+	import { getImageUrlCandidates } from '$lib/shared/lib/utils';
+	import { reportUnavailableMedia } from '$lib/shared/lib/media-error-reporter';
 	import LightboxCaption from './LightboxCaption.svelte';
 	import LightboxStage from './LightboxStage.svelte';
 	import LightboxToolbar from './LightboxToolbar.svelte';
@@ -31,7 +33,16 @@
 	}
 
 	function defaultCandidates(value: string): string[] {
-		return [value];
+		return getImageUrlCandidates(value);
+	}
+
+	function reportLightboxImageError(error: LightboxImageError) {
+		reportUnavailableMedia({
+			kind: 'image',
+			originalUrl: error.originalUrl,
+			attemptedUrls: error.attemptedUrls,
+			reason: 'Изображение не загрузилось в полноэкранном просмотре'
+		});
 	}
 
 	let {
@@ -40,7 +51,7 @@
 		alt = strings.ui.imageFallbackAlt,
 		caption = null,
 		getCandidates = defaultCandidates,
-		onError
+		onError = reportLightboxImageError
 	}: Props = $props();
 
 	const candidates = $derived(getCandidates(src));

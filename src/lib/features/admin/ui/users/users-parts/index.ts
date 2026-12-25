@@ -3,7 +3,6 @@ export { default as AdminUsersHeader } from './AdminUsersHeader.svelte';
 export { default as AdminUsersSubscriptionsSummary } from './AdminUsersSubscriptionsSummary.svelte';
 export { default as AdminUsersFilters } from './AdminUsersFilters.svelte';
 export { default as AdminUsersResultsCard } from './AdminUsersResultsCard.svelte';
-export { default as AdminUsersPagination } from './AdminUsersPagination.svelte';
 export { default as AdminUserCard } from './AdminUserCard.svelte';
 export { default as AdminUserIdentity } from './AdminUserIdentity.svelte';
 export { default as AdminUserActions } from './AdminUserActions.svelte';

@@ -16,7 +16,7 @@
 	role="link"
 	aria-disabled="true"
 	aria-current="page"
-	class={cn('font-normal text-foreground', className)}
+	class={cn('px-2 py-1 font-medium text-foreground', className)}
 	{...restProps}
 >
 	{@render children?.()}

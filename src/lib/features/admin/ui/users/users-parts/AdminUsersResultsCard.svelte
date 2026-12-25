@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { adminStrings } from '$lib/shared/constants';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import type { PresenceUserState } from '$lib/shared/lib/presence';
 	import AdminUserCard from './AdminUserCard.svelte';
-	import AdminUsersPagination from './AdminUsersPagination.svelte';
 	import type { AdminUserHandlers, UserRow } from './users-page';
 	import type { AdminUsersPageData } from '$lib/server/admin-users-page';
 
@@ -47,6 +47,13 @@
 			{/each}
 		{/if}
 
-		<AdminUsersPagination {pagination} {onPageChange} />
+		{#if pagination.totalItems > pagination.pageSize}
+			<PaginationBar
+				totalItems={pagination.totalItems}
+				page={pagination.currentPage}
+				pageSize={pagination.pageSize}
+				{onPageChange}
+			/>
+		{/if}
 	</CardContent>
 </Card>
