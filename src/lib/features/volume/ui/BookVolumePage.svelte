@@ -19,6 +19,7 @@
 	import { parseShareParams } from '$lib/shared/lib/share.js';
 	import { playChapter } from '$lib/features/services';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import { SegmentedControl, type SegmentedControlItem } from '$lib/shared/ui/segmented-control';
 	import {
 		Bookmark as BookmarkIcon,
 		Headphones,
@@ -112,6 +113,13 @@
 	const chapterVersions = $derived(data.chapterVersions ?? []);
 	const chapterVersionLikes = $derived(data.chapterVersionLikes ?? []);
 	const versionOptions = $derived(buildVolumeVersionOptions(audioVersions, chapterVersions));
+	const versionSwitchItems = $derived<SegmentedControlItem[]>(
+		versionOptions.map((version) => ({
+			value: version.id,
+			label: version.label,
+			title: version.description || undefined
+		}))
+	);
 
 	const volumeTabItems = $derived<TabItem<VolumeTab>[]>([
 		{
@@ -129,11 +137,6 @@
 		{ value: 'illustrations', label: strings.volume.illustrationsTab, icon: ImageIcon },
 		{ value: 'comments', label: strings.volume.commentsTab, icon: MessageSquare }
 	]);
-
-	function handleVersionChange(versionId: string) {
-		if (versionId === selectedVersionId) return;
-		selectedVersionId = versionId;
-	}
 
 	$effect(() => {
 		if (!versionOptions.some((version) => version.id === selectedVersionId)) {
@@ -292,27 +295,12 @@
 			class="order-1 min-w-0 lg:flex-1"
 		/>
 		{#if versionOptions.length > 1}
-			<div
-				class="order-2 flex w-full items-center gap-1 rounded-xl border border-border/60 bg-card/60 p-1 lg:order-2 lg:w-auto lg:shrink-0"
-				role="radiogroup"
-				aria-label={strings.books.voiceVersionAria}
-			>
-				{#each versionOptions as version (version.id)}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={selectedVersionId === version.id}
-						class="min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden sm:min-h-8 lg:flex-none {selectedVersionId ===
-						version.id
-							? 'bg-primary text-primary-foreground'
-							: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-						onclick={() => handleVersionChange(version.id)}
-						title={version.description}
-					>
-						{version.label}
-					</button>
-				{/each}
-			</div>
+			<SegmentedControl
+				items={versionSwitchItems}
+				bind:value={selectedVersionId}
+				ariaLabel={strings.books.voiceVersionAria}
+				class="order-2 w-full lg:w-auto lg:shrink-0"
+			/>
 		{/if}
 	</div>
 

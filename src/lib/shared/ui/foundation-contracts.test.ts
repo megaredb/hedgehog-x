@@ -70,6 +70,14 @@ const adminUsersResultsSource = readFileSync(
 	),
 	'utf8'
 );
+const segmentedControlSource = readFileSync(
+	new URL('./segmented-control/segmented-control.svelte', import.meta.url),
+	'utf8'
+);
+const bookVolumePageSource = readFileSync(
+	new URL('../../features/volume/ui/BookVolumePage.svelte', import.meta.url),
+	'utf8'
+);
 const calendar = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerCalendar.svelte', import.meta.url),
 	'utf8'
@@ -322,5 +330,16 @@ describe('UI foundation contracts', () => {
 		]) {
 			assert.equal(existsSync(new URL(wrapper, import.meta.url)), false, wrapper);
 		}
+	});
+
+	it('uses the shared SegmentedControl for the voice version switch', () => {
+		assert.match(bookVolumePageSource, /SegmentedControl/);
+		assert.match(bookVolumePageSource, /versionSwitchItems/);
+		assert.doesNotMatch(bookVolumePageSource, /role="radiogroup"/);
+		assert.match(segmentedControlSource, /role="radiogroup"/);
+		assert.match(segmentedControlSource, /aria-checked=\{active\}/);
+		assert.match(segmentedControlSource, /max-sm:min-h-11/);
+		assert.match(segmentedControlSource, /onValueChange/);
+		assert.match(segmentedControlSource, /onkeydown/);
 	});
 });
