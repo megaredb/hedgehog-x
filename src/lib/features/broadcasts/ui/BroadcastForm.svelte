@@ -28,7 +28,7 @@
 	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
 	import BroadcastFormFooter from './list-parts/BroadcastFormFooter.svelte';
 	import BroadcastFormChecks from './list-parts/BroadcastFormChecks.svelte';
-	import { validateBroadcastForm } from './list-parts/broadcast-form';
+	import { validateBroadcastForm, validateBroadcastSchedule } from './list-parts/broadcast-form';
 
 	interface Editing {
 		id: string;
@@ -113,8 +113,8 @@
 		return () => URL.revokeObjectURL(url);
 	});
 	const stepItems = [
-		{ number: 1, label: strings.broadcasts.formStepProgram },
-		{ number: 2, label: strings.broadcasts.formStepDetails },
+		{ number: 1, label: strings.broadcasts.formStepDetails },
+		{ number: 2, label: strings.broadcasts.formStepProgram },
 		{ number: 3, label: strings.broadcasts.formStepReview }
 	] as const;
 
@@ -158,7 +158,13 @@
 	async function goNext() {
 		clientError = '';
 		if (step === 1) {
-			const error = playlistError();
+			if (!title.trim()) {
+				clientError = strings.broadcasts.formTitleRequired;
+				await revealError();
+				titleInput?.focus({ preventScroll: true });
+				return;
+			}
+			const error = validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso });
 			if (error) {
 				clientError = error;
 				void revealError();
@@ -169,16 +175,7 @@
 			return;
 		}
 		if (step === 2) {
-			if (!title.trim()) {
-				clientError = strings.broadcasts.formTitleRequired;
-				await revealError();
-				titleInput?.focus({ preventScroll: true });
-				return;
-			}
-			const error = validateBroadcastForm(
-				{ scheduledStartAt, scheduledStartAtIso },
-				resolvedPlaylist
-			);
+			const error = playlistError();
 			if (error) {
 				clientError = error;
 				void revealError();
@@ -299,7 +296,7 @@
 		</p>
 	{/if}
 
-	<section hidden={step !== 1} class="space-y-5" aria-labelledby="broadcast-step-program">
+	<section hidden={step !== 2} class="space-y-5" aria-labelledby="broadcast-step-program">
 		<div class="space-y-1">
 			<h2 id="broadcast-step-program" class="text-xl font-bold tracking-tight">
 				{strings.broadcasts.formStepProgram}
@@ -314,7 +311,7 @@
 		/>
 	</section>
 
-	<section hidden={step !== 2} class="space-y-5" aria-labelledby="broadcast-step-details">
+	<section hidden={step !== 1} class="space-y-5" aria-labelledby="broadcast-step-details">
 		<div class="space-y-1">
 			<h2 id="broadcast-step-details" class="text-xl font-bold tracking-tight">
 				{strings.broadcasts.formStepDetails}

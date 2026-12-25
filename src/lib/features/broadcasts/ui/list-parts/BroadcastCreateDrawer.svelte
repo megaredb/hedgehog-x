@@ -66,9 +66,9 @@
 
 	const stepLabel = $derived(
 		step === 1
-			? strings.broadcasts.formStepProgram
+			? strings.broadcasts.formStepDetails
 			: step === 2
-				? strings.broadcasts.formStepDetails
+				? strings.broadcasts.formStepProgram
 				: strings.broadcasts.formStepReview
 	);
 </script>

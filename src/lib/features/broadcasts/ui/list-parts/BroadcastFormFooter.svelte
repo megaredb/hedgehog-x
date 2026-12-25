@@ -22,12 +22,12 @@
 		</Button>
 	{:else}
 		<Button type="button" variant="ghost" size="sm" onclick={onBack}>
-			{step === 2 ? strings.broadcasts.formBackProgram : strings.broadcasts.formBackDetails}
+			{step === 2 ? strings.broadcasts.formBackDetails : strings.broadcasts.formBackProgram}
 		</Button>
 	{/if}
 	{#if step < 3}
 		<Button type="button" size="sm" class="gap-1.5" onclick={onNext}>
-			{step === 1 ? strings.broadcasts.formNextDetails : strings.broadcasts.formNextReview}
+			{step === 1 ? strings.broadcasts.formNextProgram : strings.broadcasts.formNextReview}
 		</Button>
 	{:else}
 		<Button type="button" size="sm" class="gap-1.5" onclick={onSubmit}>

@@ -1401,7 +1401,7 @@ export const strings = {
 		formDetailsHint: 'Название и время начала обязательны. Описание и обложку можно не указывать.',
 		formReviewHint: 'Проверьте программу и детали перед созданием трансляции.',
 		formTitleRequired: 'Введите название трансляции',
-		formNextDetails: 'Перейти к деталям',
+		formNextProgram: 'Перейти к программе',
 		formNextReview: 'Перейти к проверке',
 		formBackProgram: 'К программе',
 		formBackDetails: 'К деталям',

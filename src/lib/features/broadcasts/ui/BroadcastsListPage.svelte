@@ -271,7 +271,7 @@
 			<Button
 				href={resolve('/broadcasts/new')}
 				data-create-cta
-				class="create-cta-fixed fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"
+				class="create-cta-fixed fixed right-4 z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"
 			>
 				<Plus class="h-4 w-4" />
 				{strings.broadcasts.formCreateShort}
@@ -281,7 +281,7 @@
 		<Button
 			type="button"
 			onclick={() => (showSubscriptionPrompt = true)}
-			class="create-cta-fixed fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"
+			class="create-cta-fixed fixed right-4 z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"
 		>
 			<Lock class="h-4 w-4" />
 			{strings.broadcasts.formCreateShort}
@@ -299,6 +299,14 @@
 />
 
 <style>
+	:global(.create-cta-fixed) {
+		bottom: calc(1rem + env(safe-area-inset-bottom));
+	}
+
+	:global(body:has(.global-audio-player)) :global(.create-cta-fixed) {
+		bottom: calc(5rem + env(safe-area-inset-bottom));
+	}
+
 	@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
 		:global(.create-cta-inline) {
 			display: none !important;
