@@ -31,7 +31,7 @@
 				aria-label={ariaLabel(value)}
 				aria-pressed={selected}
 				class={cn(
-					'flex h-8 w-full items-center justify-center text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-35',
+					'flex h-8 w-full items-center justify-center text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-35 max-sm:min-h-11',
 					selected ? 'bg-primary/10 font-bold text-primary' : 'text-muted-foreground hover:bg-muted'
 				)}
 				onclick={() => onselect(value)}

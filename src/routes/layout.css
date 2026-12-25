@@ -110,6 +110,23 @@ html.ios-standalone {
 		touch-action: manipulation;
 	}
 
+	/* Foundation focus contract: controls without their own focus-visible utilities
+	   still get a visible, token-based keyboard focus ring. Components that define
+	   their own focus-visible state keep it (their outline utilities win the layer). */
+	:where(
+			a[href],
+			button,
+			[role='button'],
+			summary,
+			input,
+			select,
+			textarea,
+			[tabindex]:not([tabindex='-1'])
+		):not([class*='focus-visible']):focus-visible {
+		outline: var(--focus-ring-width) solid var(--focus-ring-color);
+		outline-offset: var(--focus-ring-offset);
+	}
+
 	.text-xxs {
 		font-size: 0.75rem;
 		line-height: 1rem;

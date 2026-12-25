@@ -70,7 +70,7 @@
 				type="button"
 				variant="ghost"
 				size="icon-sm"
-				class="h-7 w-7 max-sm:h-7 max-sm:w-7"
+				class="h-7 w-7 max-sm:h-11 max-sm:w-11"
 				disabled={!canPrevMonth}
 				aria-label={strings.ui.prevMonthAria}
 				onclick={() => moveMonth(-1)}
@@ -81,7 +81,7 @@
 				type="button"
 				variant="ghost"
 				size="icon-sm"
-				class="h-7 w-7 max-sm:h-7 max-sm:w-7"
+				class="h-7 w-7 max-sm:h-11 max-sm:w-11"
 				aria-label={strings.ui.nextMonthAria}
 				onclick={() => moveMonth(1)}
 			>
@@ -103,7 +103,7 @@
 					type="button"
 					disabled={dayDisabled}
 					class={cn(
-						'flex h-9 items-center justify-center rounded-md text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-35',
+						'flex h-9 items-center justify-center rounded-md text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-35 max-sm:h-11',
 						selected
 							? 'bg-primary text-primary-foreground'
 							: isToday
@@ -118,7 +118,7 @@
 					{cell.day}
 				</button>
 			{:else}
-				<span class="h-9"></span>
+				<span class="h-9 max-sm:h-11"></span>
 			{/if}
 		{/each}
 	</div>

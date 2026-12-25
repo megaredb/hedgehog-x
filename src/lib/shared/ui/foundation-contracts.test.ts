@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const layoutCss = readFileSync(new URL('../../../routes/layout.css', import.meta.url), 'utf8');
+const calendar = readFileSync(
+	new URL('./date-time-picker-parts/DateTimePickerCalendar.svelte', import.meta.url),
+	'utf8'
+);
+const timeColumn = readFileSync(
+	new URL('./date-time-picker-parts/DateTimePickerTimeColumn.svelte', import.meta.url),
+	'utf8'
+);
+
+describe('UI foundation contracts', () => {
+	it('uses shared focus-ring tokens for controls without their own focus-visible style', () => {
+		assert.match(layoutCss, /outline: var\(--focus-ring-width\) solid var\(--focus-ring-color\)/);
+		assert.match(layoutCss, /outline-offset: var\(--focus-ring-offset\)/);
+		assert.match(layoutCss, /:not\(\[class\*='focus-visible'\]\):focus-visible/);
+	});
+
+	it('keeps compact date-time picker targets at least 44px', () => {
+		assert.doesNotMatch(calendar, /max-sm:h-7/);
+		assert.match(calendar, /max-sm:h-11 max-sm:w-11/);
+		assert.match(calendar, /flex h-9[^']*max-sm:h-11/);
+		assert.match(timeColumn, /flex h-8[^']*max-sm:min-h-11/);
+	});
+});
