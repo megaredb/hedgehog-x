@@ -86,19 +86,6 @@
 		}
 	});
 
-	// Redirect unauthenticated visitors to auth page (only when online)
-	$effect(() => {
-		if (
-			!session.isPending &&
-			!session.user &&
-			(typeof navigator === 'undefined' || navigator.onLine)
-		) {
-			void goto(
-				resolve(`${resolve('/auth')}?from=${encodeURIComponent(resolve('/profile'))}` as '/')
-			);
-		}
-	});
-
 	async function linkProvider(providerId: string) {
 		const url = await accounts.link(providerId, '/profile');
 		if (url) {

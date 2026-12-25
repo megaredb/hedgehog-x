@@ -263,7 +263,15 @@
 					{ href: resolve('/bookmarks'), icon: Bookmark, label: strings.nav.bookmarks },
 					{ href: resolve('/history'), icon: HistoryIcon, label: strings.nav.history },
 					{ href: resolve('/downloads'), icon: Download, label: strings.nav.downloads },
-					{ href: resolve('/notifications'), icon: Bell, label: strings.nav.notifications }
+					...(session.user
+						? [
+								{
+									href: resolve('/notifications'),
+									icon: Bell,
+									label: strings.nav.notifications
+								}
+							]
+						: [])
 				]
 			},
 			{

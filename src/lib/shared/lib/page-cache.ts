@@ -14,12 +14,12 @@ const SVELTEKIT_INTERNAL_PARAMS = new Set([
 
 const PROTECTED_AUTH_PATHS: readonly RegExp[] = [
 	/^\/bookmarks(?:\/|$)/,
-	/^\/history(?:\/|$)/,
 	/^\/profile(?:\/|$)/,
 	/^\/broadcasts\/new(?:\/|$)/
 ];
 
 const GUEST_ACCESSIBLE_AUTH_PATHS: readonly RegExp[] = [
+	/^\/history(?:\/|$)/,
 	/^\/downloads(?:\/|$)/,
 	/^\/settings(?:\/|$)/,
 	/^\/subscription(?:\/|$)/,

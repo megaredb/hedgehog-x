@@ -4,19 +4,15 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { authClient } from '$lib/features/client';
 	import { useSession } from '$lib/features/client';
-	import type { AuthProvider } from '$lib/features/auth/providers';
 	import AuthHeader from './parts/AuthHeader.svelte';
 	import AuthSignedInCard from './parts/AuthSignedInCard.svelte';
-	import AuthProviderList from './parts/AuthProviderList.svelte';
-	import AuthLegalNotice from './parts/AuthLegalNotice.svelte';
+	import AuthSignInPanel from './parts/AuthSignInPanel.svelte';
 	import AuthErrorModal from './parts/AuthErrorModal.svelte';
 	import { readAuthQueryError, resolveAuthReturnPath } from './parts/auth-flow';
 
 	const session = useSession(() => page.data.ssrUser);
 
-	let isSubmitting = $state<string | null>(null);
 	let loginRedirected = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let errorModalOpen = $state(false);
@@ -51,41 +47,6 @@
 		}
 		window.history.replaceState({}, '', url);
 	});
-
-	function showError(message: string) {
-		errorMessage = message;
-		errorModalOpen = true;
-	}
-
-	async function startOAuth(provider: AuthProvider) {
-		if (isSubmitting) return;
-		isSubmitting = provider.id;
-		errorMessage = null;
-		try {
-			// Trigger social sign-in via better-auth
-			const result = (await authClient.signIn.social({
-				provider: provider.id,
-				callbackURL: new URL(from, window.location.origin).href
-			})) as unknown as {
-				data?: { url?: string; redirect?: boolean } | null;
-				error?: { message?: string } | null;
-			};
-			if (result.error) {
-				showError(result.error.message || strings.auth.signInFailed);
-				isSubmitting = null;
-				return;
-			}
-			const url = result.data?.url;
-			if (url) {
-				window.location.href = url;
-				return;
-			}
-			isSubmitting = null;
-		} catch {
-			showError(strings.auth.signInFailed);
-			isSubmitting = null;
-		}
-	}
 
 	async function signOut() {
 		await session.signOut();
@@ -123,10 +84,7 @@
 				>.
 			</p>
 		{:else}
-			<div class="space-y-3">
-				<AuthProviderList submitting={isSubmitting} onSelect={startOAuth} />
-				<AuthLegalNotice />
-			</div>
+			<AuthSignInPanel returnTo={from} />
 		{/if}
 	</div>
 

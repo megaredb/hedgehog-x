@@ -343,9 +343,15 @@ revision только помечает запись `stale` (без удален
 
 ### 5.7. Защищённые страницы и logout
 
-- `/history`, `/notifications`, `/admin`, `/broadcasts/new` защищены серверным
-  guard; `/profile` — клиентским. `/subscription`, `/settings` и `/downloads`
-  доступны гостям (загрузки хранятся локально в OPFS/Dexie).
+- Центральный список `src/lib/shared/lib/protected-routes.ts` — `/notifications`,
+  `/profile` (включая `/profile/moments`), `/broadcasts/new`. Прямой заход гостя
+  серверный guard в `hooks.server.ts` отправляет `303 /auth?from=...`; для `/profile`
+  тот же список отрабатывает client-fallback в root-layout после гидратации.
+  SPA-переход с публичной страницы `beforeNavigate` отменяет и показывает модалку
+  входа поверх текущей страницы, сохраняя `redirectTo` для возврата после входа.
+  `/history` доступна гостю (локальная история очищается при logout).
+  `/subscription`, `/settings` и `/downloads` доступны гостям (загрузки хранятся
+  локально в OPFS/Dexie). `/admin/**` и `/api/admin/**` — 404 для не-админов.
 - После logout `AppNavigation`/профиль/`/auth` выполняют переход, а корневой
   layout дополнительно не даёт остаться на защищённом маршруте.
 - `signOut` очищает личные данные, очередь, owner и auth/page-cache; SW не
@@ -1009,7 +1015,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - SSR: `/`, `/books`, книга, том, about/community/support, profile,
   subscription, broadcasts, admin.
 - Клиентские: bookmarks/history/downloads/settings/auth (+ login CTA).
-  history имеет серверный guard; downloads/settings доступны гостям; profile — клиентский guard.
+  history/downloads/settings доступны гостям; profile/notifications/broadcasts/new — protected.
 - `+error.svelte`; 404 для unknown book/volume; admin legacy 303.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
 - Иллюстрации тома: группы по главам, скрыты до таймкода или клика;

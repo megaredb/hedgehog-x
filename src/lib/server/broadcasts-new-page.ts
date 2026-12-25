@@ -28,6 +28,7 @@ import {
 	type BroadcastPlaylistParseError
 } from '$lib/entities/broadcast';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { authRedirectHref } from '$lib/shared/lib/protected-routes';
 import { notifyBroadcastRescheduled } from '$lib/server/notifications';
 import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';
 import { loadBroadcastPickerLibrary } from '$lib/server/broadcast-picker-library';
@@ -216,7 +217,7 @@ export async function loadBroadcastCreationOptions() {
 export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const currentUser = locals.user;
 	if (!currentUser) {
-		throw redirect(303, '/auth?from=' + encodeURIComponent('/broadcasts/new'));
+		throw redirect(303, authRedirectHref('/broadcasts/new'));
 	}
 	if (!(await userCanHost(currentUser.id, currentUser.role))) {
 		throw redirect(303, '/broadcasts');

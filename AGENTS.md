@@ -75,8 +75,12 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 17. **Svelte 5 runes.** Без legacy stores/`$:`; общие runes — `*.svelte.ts`.
 18. **SSR/SW-безопасность.** Общие .ts — без `window`/`document` на верхнем
     уровне и без импорта `svelte`.
-19. **Защищённые страницы.** `/history`, `/admin`,
-    `/broadcasts/new` — серверный guard; `/profile` — клиентский.
+19. **Защищённые страницы.** Центральный список — `src/lib/shared/lib/protected-routes.ts`:
+    `/notifications`, `/profile` (включая `/profile/moments`), `/broadcasts/new`.
+    Прямой заход гостя → `/auth?from=...` (серверный guard; для `/profile` — client fallback по тому же списку после гидратации).
+    SPA-переход с публичной страницы → `beforeNavigate` отменяет переход, открывает
+    модалку входа поверх текущей страницы и сохраняет `redirectTo` для возврата.
+    `/history` доступна гостю (локальная история; logout её очищает).
     `/subscription`, `/settings` и `/downloads` доступны гостям. Logout уводит с защищённого URL и чистит auth-кэш; SW
     пробрасывает auth-redirect, а не отдаёт offline-shell. Админ-страницы
     `/admin/**` и `/api/admin/**` для гостя и обычного пользователя отвечают
@@ -241,8 +245,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
   кэшируется первым, админка исключена.
 - При смене пользователя обновляются auth-страницы; уже сохранённые медиа не
   перекачиваются и не проверяются HEAD-запросами. Гостевое кэширование разрешено
-  для `/settings`, `/downloads`, `/broadcasts`, `/subscription`, `/donors` (в `pages-auth-cache`);
-  строго защищённые `/bookmarks`, `/history`, `/profile`, `/broadcasts/new` гостям не кэшируются.
+  для `/settings`, `/downloads`, `/broadcasts`, `/subscription`, `/donors`, `/history` (в `pages-auth-cache`);
+  строго защищённые `/bookmarks`, `/profile`, `/broadcasts/new` гостям не кэшируются.
 - Auth-redirect из SW пробрасывать в браузер; не возвращать offline-shell на
   защищённый URL. Все кэшируемые HTML-навигации (public и auth) — network-first
   (таймаут 2,5 с → нормализованный кэш); после входа/смены пользователя очищать

@@ -11,6 +11,7 @@
 	import { offlinePages } from '$lib/features/offline-pages/offline-pages.svelte';
 	import { forceOffline } from '$lib/features/client';
 	import { createRootLayout } from '$lib/app/root-layout.svelte';
+	import ProtectedRouteAuthModal from '$lib/features/auth/ui/ProtectedRouteAuthModal.svelte';
 	import type { Snippet } from 'svelte';
 	import type { PageData } from './$types';
 	import {
@@ -39,6 +40,8 @@
 	const isUpdating = $derived(layout.isUpdating);
 	const GuestDataAdoptionModal = $derived(layout.GuestDataAdoptionModal);
 	const ValueChangeOverlay = $derived(layout.ValueChangeOverlay);
+	const protectedAuthOpen = $derived(layout.protectedAuthOpen);
+	const protectedAuthRedirect = $derived(layout.protectedAuthRedirect);
 	const { applyUpdate, dismissUpdate } = layout;
 
 	const showOfflineWarmBanner = $derived(
@@ -121,6 +124,10 @@
 
 {#if ValueChangeOverlay}
 	<ValueChangeOverlay supervisedValues={[displayVolume, displayRate]} />
+{/if}
+
+{#if protectedAuthOpen && protectedAuthRedirect}
+	<ProtectedRouteAuthModal redirectTo={protectedAuthRedirect} onClose={layout.closeProtectedAuth} />
 {/if}
 
 <style>

@@ -665,4 +665,40 @@ describe('UI foundation contracts', () => {
 		);
 		assert.match(momentProposalFiltersSource, /<Card class="mt-6 gap-0 p-4 sm:p-6">/);
 	});
+
+	it('uses one protected-route list for server guard and SPA auth prompt', () => {
+		const hooks = readFileSync(new URL('../../../hooks.server.ts', import.meta.url), 'utf8');
+		const rootLayout = readFileSync(
+			new URL('../../app/root-layout.svelte.ts', import.meta.url),
+			'utf8'
+		);
+		const layout = readFileSync(new URL('../../../routes/+layout.svelte', import.meta.url), 'utf8');
+		const authPage = readFileSync(
+			new URL('../../features/auth/ui/AuthPage.svelte', import.meta.url),
+			'utf8'
+		);
+		const authModal = readFileSync(
+			new URL('../../features/auth/ui/ProtectedRouteAuthModal.svelte', import.meta.url),
+			'utf8'
+		);
+		const authPanel = readFileSync(
+			new URL('../../features/auth/ui/parts/AuthSignInPanel.svelte', import.meta.url),
+			'utf8'
+		);
+		const nav = readFileSync(
+			new URL('../../widgets/header/AppNavigation.svelte', import.meta.url),
+			'utf8'
+		);
+		assert.match(hooks, /isServerProtectedRoute/);
+		assert.doesNotMatch(hooks, /PROTECTED_PAGES/);
+		assert.match(rootLayout, /beforeNavigate\(\(navigation\)/);
+		assert.match(rootLayout, /navigation\.cancel\(\)/);
+		assert.match(rootLayout, /to\.url\.pathname \+ to\.url\.search \+ to\.url\.hash/);
+		assert.match(rootLayout, /window\.location\.assign\(target\)/);
+		assert.match(layout, /ProtectedRouteAuthModal/);
+		assert.match(authPage, /AuthSignInPanel/);
+		assert.match(authModal, /AuthSignInPanel/);
+		assert.match(authPanel, /callbackURL: new URL\(returnTo/);
+		assert.match(nav, /\.\.\.\(session\.user\s*\?\s*\[/);
+	});
 });

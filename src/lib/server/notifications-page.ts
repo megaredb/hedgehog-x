@@ -6,9 +6,10 @@ import {
 	type NotificationCategory
 } from '$lib/entities/notification';
 import type { ServerLoadEvent } from '@sveltejs/kit';
+import { authRedirectHref } from '$lib/shared/lib/protected-routes';
 
 export const load = async ({ locals, url }: ServerLoadEvent) => {
-	if (!locals.user) throw redirect(303, '/auth?from=' + encodeURIComponent('/notifications'));
+	if (!locals.user) throw redirect(303, authRedirectHref('/notifications'));
 	const filter: NotificationFilter = url.searchParams.get('filter') === 'read' ? 'read' : 'unread';
 	const rawCategory = url.searchParams.get('category');
 	const category: NotificationCategory = isNotificationCategory(rawCategory)

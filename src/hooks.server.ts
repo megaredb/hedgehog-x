@@ -23,6 +23,7 @@ import { env as publicEnv } from '$env/dynamic/public';
 import { isBlockedUser } from '$lib/server/blocked-gate';
 import { isAdminRole } from '$lib/server/admin';
 import { isAdminApiSurface } from '$lib/server/admin-access';
+import { authRedirectHref, isServerProtectedRoute } from '$lib/shared/lib/protected-routes';
 import {
 	appendCspSources,
 	configuredUmamiOrigins,
@@ -86,8 +87,6 @@ function allowUpload(event: RequestEvent): boolean {
 	}
 	return uploadLimiter.allow(key);
 }
-
-const PROTECTED_PAGES = new Set(['/history', '/notifications']);
 
 function adminApiNotFound(): Response {
 	return json(
@@ -257,15 +256,9 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		return adminApiNotFound();
 	}
 
-	if (!building && !session) {
-		const protectedPage =
-			PROTECTED_PAGES.has(pathname) ||
-			pathname === '/broadcasts/new' ||
-			pathname.startsWith('/broadcasts/new/');
-		if (protectedPage) {
-			const from = pathname + event.url.search;
-			throw redirect(303, `/auth?from=${encodeURIComponent(from)}`);
-		}
+	if (!building && !session && isServerProtectedRoute(pathname)) {
+		const from = pathname + event.url.search;
+		throw redirect(303, authRedirectHref(from));
 	}
 
 	const wrappedResolve: Parameters<Handle>[0]['resolve'] = (ev, opts) =>

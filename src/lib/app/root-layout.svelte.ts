@@ -1,5 +1,4 @@
 import { page } from '$app/state';
-import { resolve } from '$app/paths';
 import { themeState, setTheme } from '$lib/features/theme';
 import { beforeNavigate, onNavigate, afterNavigate, goto, invalidateAll } from '$app/navigation';
 import { browser } from '$app/environment';
@@ -28,6 +27,7 @@ import { forceOffline } from '$lib/features/client';
 import { initReduceMotion } from '$lib/shared/settings';
 import { runLegacyBrowserCleanup } from '$lib/app/legacy-cleanup';
 import { syncStatus } from '$lib/features/services';
+import { authRedirectHref, isProtectedRoute } from '$lib/shared/lib/protected-routes';
 import {
 	backfillUiCookies,
 	configureUiCookieDomain,
@@ -224,6 +224,11 @@ export function createRootLayout(getData: () => LayoutPageData) {
 	// opted every visitor in from /admin/site?tab=settings.
 	const offlineWarmAllowed = $derived(isPwaStandalone || Boolean(data.offlineWarmAll));
 	let isNavigating = $state(false);
+	let protectedAuthOpen = $state(false);
+	let protectedAuthRedirect = $state<string | null>(null);
+	// A session that turns null because the user just signed out is a deliberate
+	// leave, not a guest direct-entry that should be sent to /auth.
+	let hasSeenSessionUser = false;
 	let lastPrefetchedUserId: string | null | undefined = undefined;
 	// Chunks fetched before the SW controlled the page are not in app-assets.
 	const hadControllerWhenLoaded =
@@ -267,10 +272,51 @@ export function createRootLayout(getData: () => LayoutPageData) {
 		return run;
 	}
 
-	beforeNavigate(({ to }) => {
+	beforeNavigate((navigation) => {
+		const to = navigation.to;
 		if (!browser || !to) return;
+		if (protectedAuthOpen) closeProtectedAuth();
+		if (navigation.from && !session.user && isProtectedRoute(to.url.pathname)) {
+			navigation.cancel();
+			isNavigating = false;
+			protectedAuthRedirect = to.url.pathname + to.url.search + to.url.hash;
+			protectedAuthOpen = true;
+			return;
+		}
 		isNavigating = true;
 	});
+
+	$effect(() => {
+		if (!browser || !protectedAuthOpen || !session.user) return;
+		const target = protectedAuthRedirect;
+		protectedAuthOpen = false;
+		protectedAuthRedirect = null;
+		// A full document navigation bypasses any preloaded guest redirect and
+		// ensures the server sees the fresh session cookie before the guard runs.
+		if (target) window.location.assign(target);
+	});
+
+	$effect(() => {
+		const user = session.user;
+		if (user) {
+			hasSeenSessionUser = true;
+			return;
+		}
+		if (!browser || session.isPending || isNavigating || hasSeenSessionUser) return;
+		const pathname = page.url.pathname;
+		if (!isProtectedRoute(pathname)) return;
+		// The profile page has a guest placeholder load; its direct visit thus
+		// falls back to the same shared guarded list here after hydration.
+		const from = pathname + page.url.search + page.url.hash;
+		// authRedirectHref always builds the internal /auth target from the shared helper.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(authRedirectHref(from), { replaceState: true });
+	});
+
+	function closeProtectedAuth(): void {
+		protectedAuthOpen = false;
+		protectedAuthRedirect = null;
+	}
 
 	onMount(() => {
 		forceOffline.init();
@@ -444,24 +490,6 @@ export function createRootLayout(getData: () => LayoutPageData) {
 		}
 	});
 
-	function isProtectedPath(pathname: string): boolean {
-		return (
-			pathname === '/profile' ||
-			pathname === '/history' ||
-			pathname === '/broadcasts/new' ||
-			pathname.startsWith('/broadcasts/new/')
-		);
-	}
-
-	$effect(() => {
-		if (!browser || session.isPending || session.user) return;
-		const pathname = page.url.pathname;
-		if (!isProtectedPath(pathname)) return;
-		const from = pathname + page.url.search;
-		// Preserve the destination for the login callback.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(`${resolve('/auth')}?from=${encodeURIComponent(from)}`, { replaceState: true });
-	});
 	let lastSyncedUserId: string | null = null;
 
 	const activeBroadcastTrackId = $derived(
@@ -913,6 +941,13 @@ export function createRootLayout(getData: () => LayoutPageData) {
 		get ValueChangeOverlay() {
 			return ValueChangeOverlay;
 		},
+		get protectedAuthOpen() {
+			return protectedAuthOpen;
+		},
+		get protectedAuthRedirect() {
+			return protectedAuthRedirect;
+		},
+		closeProtectedAuth,
 		applyUpdate,
 		dismissUpdate
 	};
