@@ -38,7 +38,7 @@
 	<button
 		id={triggerId}
 		type="button"
-		class="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-sm shadow-xs transition outline-none hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+		class="flex h-8 w-full min-w-0 items-center gap-2 rounded-full border-0 bg-background px-3.5 py-1.5 text-left text-sm shadow-none ring-1 ring-input transition outline-none hover:bg-muted/40 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		onclick={onopen}

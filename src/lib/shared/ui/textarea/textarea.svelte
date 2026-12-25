@@ -17,7 +17,7 @@
 	data-slot={dataSlot}
 	class={cn(
 		formControlClass,
-		'flex field-sizing-content min-h-16 w-full px-2.5 py-2 text-base md:text-sm',
+		'flex field-sizing-content min-h-16 w-full rounded-[1.25rem] border-0 bg-background px-3.5 py-1.5 text-base shadow-none ring-1 ring-input md:text-sm',
 		className
 	)}
 	bind:value

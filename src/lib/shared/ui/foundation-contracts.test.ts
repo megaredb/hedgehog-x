@@ -47,6 +47,12 @@ const bookVolumesHeaderSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BookVolumesHeader.svelte', import.meta.url),
 	'utf8'
 );
+const textareaSource = readFileSync(new URL('./textarea/textarea.svelte', import.meta.url), 'utf8');
+const dateTimeFieldSource = readFileSync(
+	new URL('./date-time-picker-parts/DateTimePickerField.svelte', import.meta.url),
+	'utf8'
+);
+const sliderSource = readFileSync(new URL('./slider/slider.svelte', import.meta.url), 'utf8');
 
 describe('UI foundation contracts', () => {
 	it('uses shared focus-ring tokens for controls without their own focus-visible style', () => {
@@ -92,5 +98,14 @@ describe('UI foundation contracts', () => {
 		assert.match(mediaToolbarSource, /<Switch/);
 		assert.match(mediaToolbarSource, /id="media-unused-only"/);
 		assert.match(bookVolumesHeaderSource, /<ViewModeSwitch/);
+	});
+
+	it('aligns remaining form controls and gives the slider thumb a 44px hit area', () => {
+		assert.match(textareaSource, /rounded-\[1\.25rem\]/);
+		assert.match(textareaSource, /ring-input/);
+		assert.match(dateTimeFieldSource, /\bh-8\b/);
+		assert.match(dateTimeFieldSource, /max-sm:h-11/);
+		assert.match(dateTimeFieldSource, /rounded-full/);
+		assert.match(sliderSource, /before:-inset-\[15px\]/);
 	});
 });
