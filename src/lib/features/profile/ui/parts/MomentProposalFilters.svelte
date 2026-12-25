@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { tick, untrack } from 'svelte';
 	import { Search } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
@@ -104,7 +105,7 @@
 	}
 </script>
 
-<section class="mt-6 rounded-2xl border border-border/60 bg-card p-4 shadow-sm sm:p-6">
+<Card class="mt-6 gap-0 p-4 sm:p-6">
 	<form bind:this={filtersForm} method="GET" onsubmit={handleFiltersSubmit} class="space-y-3">
 		<div>
 			<label for="proposals-search" class="mb-1.5 block text-xs font-medium text-muted-foreground">
@@ -237,4 +238,4 @@
 			{strings.profileMoments.invalidRange}
 		</p>
 	{/if}
-</section>
+</Card>

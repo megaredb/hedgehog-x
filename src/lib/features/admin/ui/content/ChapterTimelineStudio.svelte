@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
@@ -138,7 +139,7 @@
 			bind:selectedVersionId
 		/>
 
-		<div class="space-y-3 rounded-xl border border-border/60 bg-card p-4">
+		<Card class="gap-3 p-4">
 			<ChapterStudioPlayer
 				src={audioSrc}
 				{chapterDuration}
@@ -156,7 +157,7 @@
 				{illustrations}
 				{onToast}
 			/>
-		</div>
+		</Card>
 
 		{#if filteredMoments.length === 0}
 			<Empty>

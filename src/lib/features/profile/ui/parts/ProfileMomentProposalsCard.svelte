@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Clock } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/shared/ui/button';
@@ -11,10 +12,7 @@
 	let { count }: Props = $props();
 </script>
 
-<section
-	id="moment-proposals"
-	class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm"
->
+<Card id="moment-proposals" class="mt-8 gap-0 p-6">
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div class="min-w-0">
 			<div class="flex items-center gap-2">
@@ -36,4 +34,4 @@
 			</span>
 		</Button>
 	</div>
-</section>
+</Card>

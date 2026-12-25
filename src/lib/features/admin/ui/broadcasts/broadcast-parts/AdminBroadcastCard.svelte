@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { browser } from '$app/environment';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { pluralRu } from '$lib/shared/lib/utils';
@@ -32,7 +33,7 @@
 	const timeZone = $derived(browser ? undefined : BROADCAST_SSR_TIME_ZONE);
 </script>
 
-<article class="rounded-2xl border border-border/60 bg-card p-4 transition hover:border-border">
+<Card class="gap-0 p-4 transition hover:border-border">
 	<div class="flex flex-col gap-4 xl:flex-row">
 		<div class="h-28 w-full shrink-0 overflow-hidden rounded-xl bg-muted xl:w-44">
 			{#if row.coverUrl}
@@ -127,4 +128,4 @@
 			<AdminBroadcastRowActions {row} onDelete={() => onDelete(row)} />
 		</div>
 	</div>
-</article>
+</Card>

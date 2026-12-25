@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
@@ -124,7 +125,7 @@
 	}
 </script>
 
-<div bind:this={rootEl} class="space-y-3 rounded-xl border border-border/50 bg-background/40 p-3">
+<Card bind:ref={rootEl} class="gap-3 p-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
 			<p class="text-xs font-medium">{adminStrings.homeMediaMobileFrameTitle}</p>
@@ -191,4 +192,4 @@
 			<input type="hidden" name={homeMediaFieldName(media, value, 'y')} value={cell.y} />
 		{/each}
 	{/each}
-</div>
+</Card>

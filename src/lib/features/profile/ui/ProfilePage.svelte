@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { pageTitle, strings } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -241,10 +242,8 @@
 			onClose={closeUnlinkModal}
 		/>
 	{:else if !isOnline}
-		<section
-			class="mt-8 rounded-2xl border border-border/60 bg-card p-6 text-sm text-muted-foreground"
-		>
+		<Card class="mt-8 gap-0 p-6 text-sm text-muted-foreground">
 			{strings.profile.offlineGuestNotice}
-		</section>
+		</Card>
 	{/if}
 </div>

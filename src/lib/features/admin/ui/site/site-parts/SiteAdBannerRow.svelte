@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Image as ImageIcon, Trash2 } from '@lucide/svelte';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { AD_PLACEMENT_META, type CustomAdBanner } from '$lib/entities/ad';
@@ -19,10 +20,10 @@
 	} = $props();
 </script>
 
-<div
-	class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 {selected
+<Card
+	class="flex-row flex-wrap items-center gap-3 p-3 {selected
 		? 'border-primary/60 ring-1 ring-primary/30'
-		: 'border-border'}"
+		: ''}"
 >
 	<div
 		class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40"
@@ -73,4 +74,4 @@
 			<Trash2 class="h-4 w-4" />
 		</Button>
 	</div>
-</div>
+</Card>

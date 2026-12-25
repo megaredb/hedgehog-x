@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { CreditCard, Eye, Link2, Trash2 } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
@@ -26,7 +27,7 @@
 	}
 </script>
 
-<div class="rounded-2xl border bg-card p-4">
+<Card class="gap-0 p-4">
 	<div class="mb-4 flex items-start justify-between gap-3">
 		<div class="flex min-w-0 items-start gap-2">
 			<span
@@ -139,6 +140,6 @@
 			</div>
 		</div>
 	</div>
-</div>
+</Card>
 
 <SupportCardModal bind:open={previewOpen} {...preview} />

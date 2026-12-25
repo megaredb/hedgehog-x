@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Link2Off, Plus } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
@@ -42,7 +43,7 @@
 	);
 </script>
 
-<div class="flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-card p-4">
+<Card class="flex-row items-center justify-between gap-4 p-4">
 	<div class="flex min-w-0 items-center gap-3">
 		<!-- Platform avatar if linked, otherwise brand icon -->
 		{#if link.linked && avatar}
@@ -105,4 +106,4 @@
 			{strings.profile.linkBtn}
 		</Button>
 	{/if}
-</div>
+</Card>

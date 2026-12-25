@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Bell } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 </script>
 
-<section class="rounded-2xl border border-border/60 bg-card/60 p-5 sm:p-6">
+<Card class="gap-0 p-5 sm:p-6">
 	<div class="flex items-start gap-3">
 		<div
 			class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
@@ -20,4 +21,4 @@
 			</Button>
 		</div>
 	</div>
-</section>
+</Card>

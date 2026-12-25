@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Radio } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import BroadcastReplayOfflinePanel from '$lib/features/broadcasts/ui/BroadcastReplayOfflinePanel.svelte';
@@ -28,7 +29,7 @@
 		</div>
 		<div class="grid gap-3">
 			{#each items as item (item.download.chapterId)}
-				<div class="rounded-xl border bg-card p-3 shadow-sm">
+				<Card class="gap-0 p-3">
 					<a
 						href={resolve('/broadcasts/[id]', { id: item.download.broadcastId ?? '' })}
 						class="inline-block max-w-full truncate text-base font-semibold text-foreground hover:text-primary hover:underline"
@@ -36,7 +37,7 @@
 						{item.download.title ?? strings.broadcasts.replayOfflineHeading}
 					</a>
 					<BroadcastReplayOfflinePanel kind="published" offline={item.offline} />
-				</div>
+				</Card>
 			{/each}
 		</div>
 	</section>

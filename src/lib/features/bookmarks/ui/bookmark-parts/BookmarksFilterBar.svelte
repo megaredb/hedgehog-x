@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { X } from '@lucide/svelte';
 	import { Search } from '$lib/shared/ui/search';
 	import { strings } from '$lib/shared/constants';
@@ -52,7 +53,7 @@
 	}
 </script>
 
-<div class="mb-6 space-y-2.5 rounded-2xl border border-border/60 bg-card/60 p-4">
+<Card class="mb-6 gap-2.5 overflow-visible p-4">
 	<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
 		<div class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.searchLabel}</span>
@@ -106,4 +107,4 @@
 			</button>
 		{/if}
 	</div>
-</div>
+</Card>

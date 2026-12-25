@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Clock, ExternalLink, Image as ImageIcon } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Badge } from '$lib/shared/ui/badge';
@@ -19,7 +20,7 @@
 	let { proposal }: Props = $props();
 </script>
 
-<article class="rounded-xl border border-border/60 bg-card p-4 shadow-sm">
+<Card class="gap-0 p-4">
 	<div class="flex flex-col gap-4 sm:flex-row">
 		<div class="flex shrink-0 items-start gap-3 sm:block">
 			{#if proposal.illustration}
@@ -123,4 +124,4 @@
 			</div>
 		</div>
 	</div>
-</article>
+</Card>

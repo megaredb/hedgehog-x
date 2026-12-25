@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '$lib/shared/constants';
 	import { strings } from '$lib/shared/constants';
@@ -53,7 +54,7 @@
 			</Button>
 		</div>
 	{:else}
-		<div class="rounded-2xl border border-border/60 bg-card/50 p-5 md:p-6">
+		<Card class="gap-0 p-5 md:p-6">
 			<BroadcastForm
 				library={data.library}
 				editing={data.editing}
@@ -61,7 +62,7 @@
 				coverUploadsEnabled={data.coverUploadsEnabled}
 				coverMaxBytes={data.coverMaxBytes}
 			/>
-		</div>
+		</Card>
 	{/if}
 
 	<div class="rounded-2xl border border-border/60 bg-muted/20 p-4">

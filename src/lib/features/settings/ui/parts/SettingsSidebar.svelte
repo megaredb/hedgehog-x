@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { resolve } from '$app/paths';
 	import {
 		ArrowUpDown,
@@ -45,7 +46,7 @@
 		<ChevronLeft class="h-4 w-4" />
 		{userName}
 	</a>
-	<div class="flex items-center gap-3 rounded-2xl border border-border/60 bg-card/60 p-3">
+	<Card class="flex-row items-center gap-3 p-3">
 		{#if hasUser}
 			<UserAvatar src={userAvatar} name={userName} {premium} size={48} decorative />
 		{:else}
@@ -59,7 +60,7 @@
 			<p class="truncate text-sm font-semibold">{userName}</p>
 			<p class="truncate text-xs text-muted-foreground">{userId ?? 'Гостевой режим'}</p>
 		</div>
-	</div>
+	</Card>
 
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- query section builds resolved settings URL -->
 	<nav

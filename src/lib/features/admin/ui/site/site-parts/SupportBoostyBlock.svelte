@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { ArrowUpRight, Eye } from '@lucide/svelte';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
@@ -14,7 +15,7 @@
 	let boostyPreviewOpen = $state(false);
 </script>
 
-<div class="rounded-2xl border bg-card p-4">
+<Card class="gap-0 p-4">
 	<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div class="flex min-w-0 items-start gap-2">
 			<span
@@ -118,7 +119,7 @@
 			</div>
 		</div>
 	</div>
-</div>
+</Card>
 
 <BoostySupportModal
 	bind:open={boostyPreviewOpen}

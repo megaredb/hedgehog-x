@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Trophy } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Switch } from '$lib/shared/ui/switch';
@@ -16,7 +17,7 @@
 	let { showInDonorsList, showDonationAmount, saving, online, status, onChange }: Props = $props();
 </script>
 
-<section id="donor-privacy" class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
+<Card id="donor-privacy" class="mt-8 gap-0 p-6">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex items-center gap-2">
 			<Trophy class="size-5 text-warning-500" />
@@ -78,4 +79,4 @@
 			{status.text}
 		</p>
 	{/if}
-</section>
+</Card>

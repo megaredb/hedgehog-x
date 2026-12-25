@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { enhance } from '$app/forms';
 	import { tick, untrack } from 'svelte';
 	import { Plus, Server, Trash2 } from '@lucide/svelte';
@@ -85,7 +86,7 @@
 		/>
 	</label>
 	{#each mirrors as mirror (mirror.id)}
-		<div class="rounded-xl border bg-card p-4">
+		<Card class="gap-0 p-4">
 			<div class="flex items-center gap-2">
 				<Input
 					bind:value={mirror.label}
@@ -128,7 +129,7 @@
 				maxlength={500}
 				class="mt-2"
 			/>
-		</div>
+		</Card>
 	{/each}
 	<div class="flex flex-wrap gap-2">
 		<Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={addMirror}>

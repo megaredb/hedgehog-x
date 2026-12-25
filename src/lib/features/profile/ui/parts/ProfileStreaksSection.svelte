@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { CalendarDays, Flame, Headphones } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { formatStreakPeriod, type StreakSummary } from '$lib/entities/listening';
@@ -26,10 +27,7 @@
 	]);
 </script>
 
-<section
-	id="activity-streaks"
-	class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm"
->
+<Card id="activity-streaks" class="mt-8 gap-0 p-6">
 	<div class="flex items-center gap-2">
 		<Flame class="size-5 text-orange-500" />
 		<h2 class="text-lg font-bold tracking-tight">{strings.profile.streaksHeading}</h2>
@@ -68,4 +66,4 @@
 			</div>
 		{/each}
 	</div>
-</section>
+</Card>

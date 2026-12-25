@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { adminStrings } from '$lib/shared/constants';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
 	import { AD_PLACEMENT_META, type AdPlacementConfig, type AdPlacementId } from '$lib/entities/ad';
@@ -30,7 +31,7 @@
 	}
 </script>
 
-<div class="space-y-3 rounded-xl border bg-card p-4">
+<Card class="gap-3 p-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div>
 			<p class="text-sm font-semibold">{meta.label}</p>
@@ -105,4 +106,4 @@
 	</div>
 
 	<AdScheduleEditor bind:schedule={slot.schedule} label={adminStrings.siteAdsBlockScheduleLabel} />
-</div>
+</Card>

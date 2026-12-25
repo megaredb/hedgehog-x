@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import type { OfflineBook, OfflineChapter } from '$lib/features/offline-db';
 	import { buildShareUrl, buildShareText, formatShareTime } from '$lib/shared/lib/share.js';
@@ -218,7 +219,7 @@
 		<ShareScopeSwitch {scope} onSelect={handleScopeSelect} />
 
 		{#if scope === 'chapter'}
-			<div class="space-y-3 rounded-2xl border border-border/60 bg-card p-3.5 shadow-2xs">
+			<Card class="gap-3 p-3.5">
 				<ShareChapterSelect
 					{chapters}
 					{selectedChapterId}
@@ -233,7 +234,7 @@
 					onResetToCurrent={handleResetToCurrent}
 					onResetToStart={handleResetToStart}
 				/>
-			</div>
+			</Card>
 		{/if}
 
 		<ShareDirectLink {shareUrl} copied={copiedLink} error={copyError} onCopy={handleCopyLink} />

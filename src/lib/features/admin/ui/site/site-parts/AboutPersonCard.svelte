@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { ChevronDown, Trash2 } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
@@ -35,11 +36,11 @@
 	} = $props();
 </script>
 
-<div
+<Card
 	role="listitem"
-	class="rounded-xl border border-border/60 bg-card p-3 transition {dragging
-		? 'opacity-50'
-		: ''} {dropTarget ? 'ring-2 ring-primary ring-offset-2' : ''}"
+	class="gap-0 p-3 transition {dragging ? 'opacity-50' : ''} {dropTarget
+		? 'ring-2 ring-primary ring-offset-2'
+		: ''}"
 	ondragover={onDragOver}
 	ondrop={onDrop}
 >
@@ -118,4 +119,4 @@
 			/>
 		</div>
 	</details>
-</div>
+</Card>

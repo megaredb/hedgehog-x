@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Loader2, Pause, Play, RotateCcw } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
@@ -33,7 +34,7 @@
 	}: Props = $props();
 </script>
 
-<div class="space-y-4 rounded-2xl border border-border/60 bg-background/70 p-4 sm:p-5">
+<Card class="gap-4 p-4 sm:p-5">
 	<div class="flex items-center gap-3">
 		<Button
 			size="icon"
@@ -68,4 +69,4 @@
 	{#if loadError}
 		<p class="text-xs text-destructive" role="alert">{loadError}</p>
 	{/if}
-</div>
+</Card>

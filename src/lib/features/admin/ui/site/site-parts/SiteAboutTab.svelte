@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { GripVertical, UserRound } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { Input } from '$lib/shared/ui/input';
@@ -14,7 +15,7 @@
 	}: { about: SiteAboutState; blockDrag: SiteBlockDragState } = $props();
 </script>
 
-<div class="rounded-xl border bg-card p-4">
+<Card class="gap-0 p-4">
 	<div class="mb-4 flex items-center gap-3">
 		<div
 			class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-secondary/60"
@@ -63,7 +64,7 @@
 			/>
 		</div>
 	</div>
-</div>
+</Card>
 
 <div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
 	<GripVertical class="h-3.5 w-3.5 shrink-0" />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -10,7 +11,7 @@
 	let { title, description, children }: Props = $props();
 </script>
 
-<section class="overflow-hidden rounded-2xl border border-border/60 bg-card/60">
+<Card class="gap-0 p-0">
 	<div class="border-b border-border/50 px-5 py-4 sm:px-6">
 		<h2 class="text-base font-semibold">{title}</h2>
 		{#if description}
@@ -18,4 +19,4 @@
 		{/if}
 	</div>
 	{@render children()}
-</section>
+</Card>

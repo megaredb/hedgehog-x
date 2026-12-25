@@ -145,6 +145,25 @@ const showcaseBackgroundSlideSource = readFileSync(
 	),
 	'utf8'
 );
+const bookmarksFilterBarSource = readFileSync(
+	new URL('../../features/bookmarks/ui/bookmark-parts/BookmarksFilterBar.svelte', import.meta.url),
+	'utf8'
+);
+const momentProposalFiltersSource = readFileSync(
+	new URL('../../features/profile/ui/parts/MomentProposalFilters.svelte', import.meta.url),
+	'utf8'
+);
+const cardReuseSources = [
+	'../../features/bookmarks/ui/bookmark-parts/BookmarksFilterBar.svelte',
+	'../../features/profile/ui/parts/MomentProposalFilters.svelte',
+	'../../features/profile/ui/parts/ProfileAccountCard.svelte',
+	'../../features/settings/ui/parts/SettingsSidebar.svelte',
+	'../../features/admin/ui/site/site-parts/SupportBankCard.svelte',
+	'../../features/admin/ui/content/page-parts/ContentBookCard.svelte',
+	'../../features/admin/ui/content/HomeMediaPositionEditor.svelte',
+	'../../features/bookmarks/ui/bookmark-parts/ClipPlayerCard.svelte',
+	'../../features/downloads/ui/parts/ReplayOfflineSection.svelte'
+].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
 const adminPageHeaderConsumers = [
 	'../../features/admin/ui/analytics/AdminAnalyticsPage.svelte',
 	'../../features/admin/ui/broadcasts/AdminBroadcastAssetsPage.svelte',
@@ -632,5 +651,18 @@ describe('UI foundation contracts', () => {
 		assert.match(layoutCss, /audio-queue-reserved/);
 		assert.match(layoutCss, /:not\(:has\(\+ \.global-audio-player\)\)/);
 		assert.match(layoutCss, /margin-bottom: var\(--global-player-height\)/);
+	});
+
+	it('reuses shared Card for hand-rolled content card surfaces', () => {
+		for (const source of cardReuseSources) {
+			assert.match(source, /from '\$lib\/shared\/ui\/card'/);
+			assert.match(source, /<Card[\s>]/);
+		}
+		assert.match(bookmarksFilterBarSource, /<Card class="mb-6 gap-2\.5 overflow-visible p-4">/);
+		assert.doesNotMatch(
+			bookmarksFilterBarSource,
+			/rounded-2xl border border-border\/60 bg-card\/60 p-4/
+		);
+		assert.match(momentProposalFiltersSource, /<Card class="mt-6 gap-0 p-4 sm:p-6">/);
 	});
 });

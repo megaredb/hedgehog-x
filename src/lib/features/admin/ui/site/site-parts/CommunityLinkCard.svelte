@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { GripVertical, Trash2 } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 	import { notifyAutosave } from '$lib/shared/lib/actions/autosave';
@@ -31,11 +32,11 @@
 	} = $props();
 </script>
 
-<div
+<Card
 	role="listitem"
-	class="rounded-2xl border border-border/60 bg-card p-5 transition {dragging
-		? 'opacity-50'
-		: ''} {dropTarget ? 'ring-2 ring-primary' : ''}"
+	class="gap-0 p-5 transition {dragging ? 'opacity-50' : ''} {dropTarget
+		? 'ring-2 ring-primary'
+		: ''}"
 	ondragover={onDragOver}
 	ondrop={onDrop}
 >
@@ -97,4 +98,4 @@
 			types={['vk', 'telegram', 'discord', 'boosty', 'website']}
 		/>
 	</div>
-</div>
+</Card>

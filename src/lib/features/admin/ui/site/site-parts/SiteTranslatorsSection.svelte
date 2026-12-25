@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { enhance } from '$app/forms';
 	import { tick } from 'svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -262,10 +263,9 @@
 		<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list">
 			{#each orderedTranslators as translator, index (translator.id)}
 				{@const draft = translatorForm.drafts[translator.id]}
-				<div
+				<Card
 					role="listitem"
-					class="rounded-xl border border-border/60 bg-card p-3 transition {translatorDragIndex ===
-					index
+					class="gap-0 p-3 transition {translatorDragIndex === index
 						? 'opacity-50'
 						: ''} {translatorDropIndex === index && translatorDragIndex !== null
 						? 'ring-2 ring-primary ring-offset-2'
@@ -415,7 +415,7 @@
 					>
 						<input type="hidden" name="id" value={translator.id} />
 					</form>
-				</div>
+				</Card>
 			{/each}
 		</div>
 	{/if}

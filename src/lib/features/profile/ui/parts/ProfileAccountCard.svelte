@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { Pencil } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { UserAvatar } from '$lib/shared/ui/common';
@@ -17,7 +18,7 @@
 	let { user, registeredAt, premium, lastProviderLabel, editDisabled, onEdit }: Props = $props();
 </script>
 
-<section class="mt-8 rounded-2xl border border-border/60 bg-card p-6 shadow-sm">
+<Card class="mt-8 gap-0 p-6">
 	<div class="flex items-center gap-5">
 		<UserAvatar
 			src={user.image}
@@ -71,4 +72,4 @@
 			</dd>
 		</div>
 	</dl>
-</section>
+</Card>

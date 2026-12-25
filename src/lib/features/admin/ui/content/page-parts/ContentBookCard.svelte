@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '$lib/shared/ui/card';
 	import { BookOpen, ExternalLink, GripVertical, Pencil } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { adminStrings, strings } from '$lib/shared/constants';
@@ -39,7 +40,7 @@
 	} = $props();
 </script>
 
-<div
+<Card
 	role="listitem"
 	data-book-id={book.id}
 	aria-label={adminStrings.contentBookDragPrefix + book.title + adminStrings.contentBookDragSuffix}
@@ -50,10 +51,8 @@
 	ondrop={onDrop}
 	ondragend={onDragEnd}
 	class={cn(
-		'w-57.5 shrink-0 cursor-grab rounded-xl border bg-card p-2.5 transition active:cursor-grabbing',
-		selected
-			? 'border-primary shadow-sm ring-1 ring-primary/25'
-			: 'border-border/50 hover:border-primary/30',
+		'w-57.5 shrink-0 cursor-grab p-2.5 transition active:cursor-grabbing',
+		selected ? 'border-primary ring-1 ring-primary/25' : 'hover:border-primary/30',
 		dragging && 'opacity-50'
 	)}
 >
@@ -147,4 +146,4 @@
 			/>
 		</div>
 	</div>
-</div>
+</Card>
