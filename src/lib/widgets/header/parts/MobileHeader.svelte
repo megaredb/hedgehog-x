@@ -7,8 +7,7 @@
 	import { strings } from '$lib/shared/constants';
 	import NavBrand from './NavBrand.svelte';
 	import NotificationBellLink from './NotificationBellLink.svelte';
-	import SyncStatusBadge from './SyncStatusBadge.svelte';
-	import type { NavUser, SyncBadgeModel } from './types';
+	import type { NavUser } from './types';
 
 	let {
 		open = $bindable(false),
@@ -18,10 +17,8 @@
 		notificationsCount,
 		notificationsBadgeText,
 		notificationsAriaLabel,
-		sync,
 		homeHref,
 		notificationsHref,
-		syncHref,
 		children
 	}: {
 		open?: boolean;
@@ -31,10 +28,8 @@
 		notificationsCount: number;
 		notificationsBadgeText: string;
 		notificationsAriaLabel: string;
-		sync: SyncBadgeModel;
 		homeHref: string;
 		notificationsHref: string;
-		syncHref: string;
 		children: Snippet;
 	} = $props();
 
@@ -70,16 +65,6 @@
 				count={notificationsCount}
 				badgeText={notificationsBadgeText}
 				ariaLabel={notificationsAriaLabel}
-			/>
-		{/if}
-		{#if user && sync.show}
-			<SyncStatusBadge
-				variant="header"
-				href={syncHref}
-				status={sync.status}
-				isSyncing={sync.isSyncing}
-				count={sync.count}
-				ariaLabel={sync.ariaLabel}
 			/>
 		{/if}
 		<Sheet.Root bind:open>

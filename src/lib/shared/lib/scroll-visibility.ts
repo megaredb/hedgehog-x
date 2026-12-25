@@ -5,6 +5,15 @@ export type HeaderVisibilityInput = {
 	hidden: boolean;
 };
 
+/** Layout of the breadcrumb bar, consumed by the admin navbar below it. */
+export type BreadcrumbChromeState = {
+	hidden: boolean;
+	top: number;
+	height: number;
+};
+
+export const BREADCRUMB_CHROME_EVENT = 'hedgehog:breadcrumb-chrome';
+
 /**
  * Scroll-hide state machine shared by the mobile header and the sticky
  * breadcrumb bar. The home showcase keeps its chrome visible, near the top it

@@ -6,7 +6,6 @@
 </script>
 
 <AdminShell
-	r2Configured={data.r2Configured}
 	pendingMomentsCount={data.pendingMomentsCount ?? 0}
 	pathname={page.url.pathname}
 	form={page.form}

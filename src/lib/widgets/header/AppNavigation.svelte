@@ -346,10 +346,8 @@
 	notificationsCount={panel.notificationsCount}
 	notificationsBadgeText={panel.notificationsBadgeText}
 	notificationsAriaLabel={panel.notificationsAriaLabel}
-	sync={panel.sync}
 	homeHref={panel.homeHref}
 	notificationsHref={panel.notificationsHref}
-	syncHref={panel.syncHref}
 >
 	<NavigationPanel
 		{...panel}

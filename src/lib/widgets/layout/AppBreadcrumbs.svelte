@@ -3,7 +3,11 @@
 	import { page } from '$app/state';
 	import { db } from '$lib/features/offline-db';
 	import { useDexie } from '$lib/features/offline-db';
-	import { nextHeaderHidden } from '$lib/shared/lib/scroll-visibility';
+	import {
+		BREADCRUMB_CHROME_EVENT,
+		nextHeaderHidden,
+		type BreadcrumbChromeState
+	} from '$lib/shared/lib/scroll-visibility';
 	import { BreadcrumbTrail, buildBreadcrumbs, pathnameSegments } from './parts';
 
 	type BreadcrumbPageData = {
@@ -52,6 +56,7 @@
 	let breadcrumbHidden = $state(false);
 	let breadcrumbElevated = $state(false);
 	let headerOffset = $state(0);
+	let trailElement = $state<HTMLElement | null>(null);
 
 	onMount(() => {
 		let lastScrollY = window.scrollY;
@@ -99,6 +104,17 @@
 			resizeObserver?.disconnect();
 		};
 	});
+
+	$effect(() => {
+		const detail: BreadcrumbChromeState = {
+			hidden: breadcrumbHidden,
+			top: headerOffset,
+			height: trailElement?.offsetHeight ?? 0
+		};
+		window.dispatchEvent(
+			new CustomEvent<BreadcrumbChromeState>(BREADCRUMB_CHROME_EVENT, { detail })
+		);
+	});
 </script>
 
 {#if breadcrumbs.length > 0}
@@ -107,5 +123,6 @@
 		hidden={breadcrumbHidden}
 		elevated={breadcrumbElevated}
 		topOffset={headerOffset}
+		bind:element={trailElement}
 	/>
 {/if}

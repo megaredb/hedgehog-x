@@ -8,23 +8,26 @@
 		crumbs,
 		hidden = false,
 		elevated = false,
-		topOffset = 0
+		topOffset = 0,
+		element = $bindable<HTMLElement | null>(null)
 	}: {
 		crumbs: BreadcrumbCrumb[];
 		hidden?: boolean;
 		elevated?: boolean;
 		topOffset?: number;
+		element?: HTMLElement | null;
 	} = $props();
 
 	const trail = $derived(buildBreadcrumbTrail(crumbs));
 </script>
 
 <div
+	bind:this={element}
 	data-slot="breadcrumb-trail"
 	data-elevated={elevated}
 	data-hidden={hidden}
 	class={cn(
-		'sticky top-0 z-10 w-full overflow-hidden bg-background/80 px-4 py-3 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none',
+		'sticky top-0 z-10 w-full overflow-hidden bg-background/80 px-4 py-1.5 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none',
 		elevated ? 'border-b border-border/40 shadow-sm' : 'border-b border-transparent'
 	)}
 	style:top={`${topOffset}px`}
@@ -32,7 +35,7 @@
 >
 	<!-- Horizontal scroll container (hide scrollbar) -->
 	<div
-		class="flex min-h-[32px] w-full [scrollbar-width:none] items-center overflow-x-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+		class="flex min-h-11 w-full [scrollbar-width:none] items-center overflow-x-auto [-ms-overflow-style:none] sm:min-h-7 [&::-webkit-scrollbar]:hidden"
 	>
 		<Breadcrumb.Root class="min-w-0 flex-1">
 			<Breadcrumb.List class="min-w-0 flex-nowrap whitespace-nowrap">

@@ -73,6 +73,14 @@ const scrollVisibilitySource = readFileSync(
 	new URL('../lib/scroll-visibility.ts', import.meta.url),
 	'utf8'
 );
+const adminNavBarSource = readFileSync(
+	new URL('../../features/admin/ui/shell-parts/AdminNavBar.svelte', import.meta.url),
+	'utf8'
+);
+const adminShellSource = readFileSync(
+	new URL('../../features/admin/ui/shell-parts/AdminShell.svelte', import.meta.url),
+	'utf8'
+);
 const tableHeadSource = readFileSync(new URL('./table/table-head.svelte', import.meta.url), 'utf8');
 const tableRowSource = readFileSync(new URL('./table/table-row.svelte', import.meta.url), 'utf8');
 const adminBroadcastsPageSource = readFileSync(
@@ -383,5 +391,32 @@ describe('UI foundation contracts', () => {
 		assert.match(appBreadcrumbsSource, /topOffset={headerOffset}/);
 		assert.match(mobileHeaderSource, /data-app-mobile-header/);
 		assert.match(scrollVisibilitySource, /export function nextHeaderHidden/);
+		assert.match(breadcrumbTrailSource, /py-1\.5/);
+		assert.match(breadcrumbTrailSource, /sm:min-h-7/);
+	});
+
+	it('links the admin navigation bar to breadcrumb chrome and drops the old admin header', () => {
+		assert.match(adminNavBarSource, /BREADCRUMB_CHROME_EVENT/);
+		assert.match(adminNavBarSource, /data-slot="admin-nav-bar"/);
+		assert.match(adminNavBarSource, /chromeHidden/);
+		assert.match(adminNavBarSource, /detail\.top \+ detail\.height/);
+		assert.match(adminNavBarSource, /style:top/);
+		assert.match(adminNavBarSource, /style:translate/);
+		assert.match(appBreadcrumbsSource, /BREADCRUMB_CHROME_EVENT/);
+		assert.match(appBreadcrumbsSource, /bind:element={trailElement}/);
+		assert.equal(
+			existsSync(
+				new URL('../../features/admin/ui/shell-parts/AdminShellHeader.svelte', import.meta.url)
+			),
+			false
+		);
+		assert.match(adminShellSource, /<AdminNavBar/);
+		assert.doesNotMatch(adminShellSource, /AdminShellHeader/);
+	});
+
+	it('keeps the mobile header free of the sync counter', () => {
+		assert.doesNotMatch(mobileHeaderSource, /SyncStatusBadge/);
+		assert.doesNotMatch(mobileHeaderSource, /syncHref/);
+		assert.doesNotMatch(mobileHeaderSource, /sync\.show/);
 	});
 });

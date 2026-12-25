@@ -1,6 +1,12 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Badge } from '$lib/shared/ui/badge';
 	import { Button } from '$lib/shared/ui/button';
+	import { cn } from '$lib/shared/lib/cn';
+	import {
+		BREADCRUMB_CHROME_EVENT,
+		type BreadcrumbChromeState
+	} from '$lib/shared/lib/scroll-visibility';
 	import { adminStrings } from '$lib/shared/constants';
 	import AdminNavMoreMenu from './AdminNavMoreMenu.svelte';
 	import { ADMIN_NAV_ITEMS } from './admin-nav-items';
@@ -12,7 +18,30 @@
 	let navEl = $state<HTMLElement | null>(null);
 	let canScrollLeft = $state(false);
 	let canScrollRight = $state(false);
+	let chromeHidden = $state(false);
+	let chromeTop = $state(0);
 	const hasNavOverflow = $derived(canScrollLeft || canScrollRight);
+
+	onMount(() => {
+		const applyChrome = (detail?: BreadcrumbChromeState) => {
+			if (detail) {
+				chromeHidden = detail.hidden;
+				chromeTop = detail.top + detail.height;
+				return;
+			}
+			const trail = document.querySelector<HTMLElement>('[data-slot="breadcrumb-trail"]');
+			if (!trail) return;
+			chromeHidden = trail.dataset.hidden === 'true';
+			chromeTop = (Number.parseFloat(getComputedStyle(trail).top) || 0) + trail.offsetHeight;
+		};
+		applyChrome();
+		const onChrome = (event: Event) => {
+			const detail = (event as CustomEvent<BreadcrumbChromeState>).detail;
+			if (detail) applyChrome(detail);
+		};
+		window.addEventListener(BREADCRUMB_CHROME_EVENT, onChrome);
+		return () => window.removeEventListener(BREADCRUMB_CHROME_EVENT, onChrome);
+	});
 
 	function updateNavOverflow() {
 		if (!navEl) {
@@ -70,7 +99,15 @@
 	});
 </script>
 
-<div class="border-b border-border/40 bg-background/95 backdrop-blur-md lg:sticky lg:top-0 lg:z-30">
+<div
+	data-slot="admin-nav-bar"
+	data-chrome-hidden={chromeHidden}
+	class={cn(
+		'sticky z-30 border-b border-border/40 bg-background/95 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none'
+	)}
+	style:top={`${chromeTop}px`}
+	style:translate={chromeHidden ? `0 calc(-100% - ${chromeTop}px)` : '0 0'}
+>
 	<div class="mx-auto flex max-w-7xl items-center gap-1.5 px-4 py-1 sm:px-6 sm:py-1.5">
 		<div class="relative min-w-0 flex-1">
 			<nav
