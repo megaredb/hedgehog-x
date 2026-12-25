@@ -97,6 +97,8 @@ export const strings = {
 		catalogMetaDescription: `Все аудиокниги ${APP_NAME}: описания, тома и главы.`,
 		catalogEmptyTitle: 'В каталоге пока нет книг',
 		catalogEmptyDescription: 'Как только появятся новые аудиокниги, они будут здесь.',
+		catalogOpenBook: 'Открыть',
+		bookForms: ['книга', 'книги', 'книг'] as const,
 		bookFallbackDescription: `Аудиокнига ${APP_NAME}`,
 		bookMetaDescriptionFallback: `Список томов аудиокниги на ${APP_NAME}`,
 		sortVolumesAria: 'Сортировка томов',

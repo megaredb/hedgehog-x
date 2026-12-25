@@ -9,10 +9,12 @@
 	let {
 		book,
 		index,
+		total,
 		onVisible
 	}: {
 		book: ShowcaseBook;
 		index: number;
+		total: number;
 		onVisible: (idx: number) => void;
 	} = $props();
 
@@ -27,19 +29,29 @@
 	use:inview={handleInView}
 	class="showcase-section relative flex h-full w-full shrink-0 snap-start snap-always flex-col justify-end overflow-hidden px-6 pr-20 pb-24 md:px-16 md:pr-24 md:pb-28 lg:px-24"
 >
-	<div class="showcase-content max-w-2xl space-y-5 md:space-y-6">
+	<div
+		aria-hidden="true"
+		class="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-black/75 via-black/30 to-transparent"
+	></div>
+	<div class="showcase-content relative z-10 max-w-2xl space-y-5 md:space-y-6">
+		<p
+			class="text-xs font-semibold tracking-[0.2em] text-foreground/60 tabular-nums"
+			aria-hidden="true"
+		>
+			{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+		</p>
 		{#if index === 0}
 			<h1 class="type-display text-foreground drop-shadow-md">
 				{book.title}
 			</h1>
 		{:else}
-			<h2 class="text-4xl font-extrabold tracking-tight text-foreground drop-shadow-md md:text-6xl">
+			<h2 class="type-display text-foreground drop-shadow-md">
 				{book.title}
 			</h2>
 		{/if}
 		{#if book.description}
 			<p
-				class="line-clamp-3 max-w-xl text-base leading-relaxed text-foreground/90 drop-shadow sm:text-lg md:line-clamp-4 md:text-xl"
+				class="line-clamp-3 max-w-xl text-base leading-relaxed text-pretty text-foreground/90 drop-shadow sm:text-lg md:line-clamp-4 md:text-xl"
 			>
 				{book.description}
 			</p>

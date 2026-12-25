@@ -5,12 +5,18 @@
 
 	interface Props {
 		volume: OfflineVolume | undefined;
+		positionLabel?: string;
 	}
 
-	let { volume }: Props = $props();
+	let { volume, positionLabel = '' }: Props = $props();
 </script>
 
 <div class="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+	{#if positionLabel}
+		<Badge variant="outline" class="text-xs font-medium text-muted-foreground">
+			{positionLabel}
+		</Badge>
+	{/if}
 	{#if volume?.badgeLabel}
 		<Badge variant="outline" class="text-xs font-semibold">
 			{volume.badgeLabel}

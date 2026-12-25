@@ -35,6 +35,7 @@
 		book?: OfflineBook;
 		bookId?: string;
 		isLoading?: boolean;
+		positionLabel?: string;
 		chapterVersions?: VolumeChapterVersion[];
 		serverProgress?: Array<{
 			chapterId: string;
@@ -50,6 +51,7 @@
 		book,
 		bookId,
 		isLoading = false,
+		positionLabel = '',
 		chapterVersions = [],
 		serverProgress = []
 	}: Props = $props();
@@ -242,7 +244,7 @@
 
 		<div class="flex flex-1 flex-col justify-between">
 			<div>
-				<VolumeHeaderSummary {volume} />
+				<VolumeHeaderSummary {volume} {positionLabel} />
 
 				{#if !isLoading && chapters.length > 0}
 					<VolumeHeaderStats

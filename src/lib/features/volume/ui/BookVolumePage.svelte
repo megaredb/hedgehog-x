@@ -35,6 +35,7 @@
 	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/shared/ui/seo';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { strings } from '$lib/shared/constants';
+	import { formatVolumeLabel } from '$lib/shared/lib/utils';
 	import {
 		resolveVolumeTab,
 		buildVolumeVersionOptions,
@@ -216,6 +217,12 @@
 
 	// Next volume in this book series
 	const nextVolume = $derived(findNextVolume(allBookVolumes, volume?.id));
+	const volumePositionLabel = $derived.by(() => {
+		if (!volume || allBookVolumes.length <= 1) return '';
+		const index = allBookVolumes.findIndex((item) => item.id === volume.id);
+		if (index === -1) return '';
+		return `${formatVolumeLabel(volume) || `Том ${index + 1}`} из ${allBookVolumes.length}`;
+	});
 
 	// Latest chapter of the volume that has a valid Telegram discussion post linked
 	const latestChapterWithTelegram = $derived(findLatestTelegramChapter(chapters));
@@ -269,6 +276,7 @@
 		{volume}
 		{chapters}
 		{book}
+		positionLabel={volumePositionLabel}
 		bookId={data.bookId}
 		isLoading={volumeQuery.isLoading}
 		{chapterVersions}
