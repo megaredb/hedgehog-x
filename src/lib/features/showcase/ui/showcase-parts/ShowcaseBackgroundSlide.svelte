@@ -28,7 +28,6 @@
 	} = $props();
 
 	let videoEl = $state<HTMLVideoElement | null>(null);
-	const videoActive = $derived(isVideoPlaying && active);
 
 	$effect(() => {
 		onVideoElement(index, videoEl);
@@ -64,7 +63,7 @@
 	{#if book.bgVideo}
 		<video
 			bind:this={videoEl}
-			use:autoplayVideo={videoActive && videoReady}
+			use:autoplayVideo={isVideoPlaying && videoReady}
 			src={videoSrc}
 			onerror={onVideoError}
 			onloadeddata={onVideoReady}
@@ -73,16 +72,16 @@
 				const node = videoEl;
 				if (!node) return;
 				node.currentTime = 0;
-				if (videoActive) void node.play().catch(() => {});
+				if (isVideoPlaying) void node.play().catch(() => {});
 			}}
-			preload={videoActive ? 'auto' : 'none'}
+			preload={isVideoPlaying ? 'auto' : 'none'}
 			loop
 			muted
 			playsinline
 			class="showcase-home-video absolute inset-0 h-full w-full object-cover transition-opacity duration-1000"
 			style={showcaseVideoStyle(book)}
-			class:opacity-100={videoActive && videoReady}
-			class:opacity-0={!(videoActive && videoReady)}
+			class:opacity-100={isVideoPlaying && videoReady}
+			class:opacity-0={!(isVideoPlaying && videoReady)}
 		></video>
 	{/if}
 </div>

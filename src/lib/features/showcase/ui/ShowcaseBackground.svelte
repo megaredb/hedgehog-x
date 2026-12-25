@@ -56,27 +56,29 @@
 		revealTimers.set(book.id, timer);
 	}
 
-	// With preload="auto" the active video can finish loading before Svelte
-	// attaches the loadeddata listener. Poll readyState once for that case.
+	// With preload="auto" every video can finish loading before Svelte attaches
+	// the loadeddata listener. Poll readyState once for all slides so both
+	// backgrounds start playing even when they are not the active one.
 	$effect(() => {
-		const index = currentIndex;
-		const book = books[index];
-		const video = videoElements[index];
-		if (!book || !video || readyVideoIds[book.id]) return;
+		if (!isVideoPlaying) return;
 		let cancelled = false;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const check = () => {
-			if (cancelled) return;
-			if (video.readyState >= 2) {
-				markVideoReady(book, index);
-				return;
-			}
-			timer = setTimeout(check, 100);
-		};
-		timer = setTimeout(check, 0);
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		books.forEach((book, index) => {
+			const video = videoElements[index];
+			if (!video || readyVideoIds[book.id]) return;
+			const check = () => {
+				if (cancelled) return;
+				if (video.readyState >= 2) {
+					markVideoReady(book, index);
+					return;
+				}
+				timers.push(setTimeout(check, 100));
+			};
+			timers.push(setTimeout(check, 0));
+		});
 		return () => {
 			cancelled = true;
-			if (timer) clearTimeout(timer);
+			for (const timer of timers) clearTimeout(timer);
 		};
 	});
 
@@ -133,9 +135,9 @@
 		setTimeout(() => {
 			const video = videoElements[index];
 			if (!video) return;
-			video.preload = 'metadata';
+			video.preload = isVideoPlaying ? 'auto' : 'metadata';
 			video.load();
-			if (isVideoPlaying && currentIndex === index) void video.play().catch(() => {});
+			if (isVideoPlaying) void video.play().catch(() => {});
 		}, 100);
 	}
 
@@ -145,10 +147,11 @@
 	onMount(() => {
 		const resume = () => {
 			if (!isVideoPlaying) return;
-			const book = books[currentIndex];
-			if (!book || !playingVideoIds[book.id]) return;
-			const video = videoElements[currentIndex];
-			if (video?.paused) void video.play().catch(() => {});
+			for (const [index, book] of books.entries()) {
+				if (!playingVideoIds[book.id]) continue;
+				const video = videoElements[index];
+				if (video?.paused) void video.play().catch(() => {});
+			}
 		};
 		const onVisibility = () => {
 			if (document.visibilityState === 'visible') resume();
@@ -162,22 +165,28 @@
 	});
 
 	// Action updates can run before the video element has a source; retry once
-	// the DOM is settled so reload/remount starts playback without a tab switch.
+	// the DOM is settled for every ready slide, not only the current one.
 	$effect(() => {
 		if (!isVideoPlaying) return;
-		const book = books[currentIndex];
-		if (!book || !playingVideoIds[book.id] || !readyVideoIds[book.id]) return;
-		const timer = setTimeout(() => {
-			const video = videoElements[currentIndex];
-			if (!video) return;
-			video.muted = true;
-			if (video.networkState === 0) {
-				video.preload = 'metadata';
-				video.load();
-			}
-			void video.play().catch(() => {});
-		}, 0);
-		return () => clearTimeout(timer);
+		const timers: ReturnType<typeof setTimeout>[] = [];
+		books.forEach((book, index) => {
+			if (!playingVideoIds[book.id] || !readyVideoIds[book.id]) return;
+			timers.push(
+				setTimeout(() => {
+					const video = videoElements[index];
+					if (!video) return;
+					video.muted = true;
+					if (video.networkState === 0) {
+						video.preload = 'auto';
+						video.load();
+					}
+					void video.play().catch(() => {});
+				}, 0)
+			);
+		});
+		return () => {
+			for (const timer of timers) clearTimeout(timer);
+		};
 	});
 </script>
 

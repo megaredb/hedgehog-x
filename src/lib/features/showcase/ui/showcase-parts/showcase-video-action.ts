@@ -1,5 +1,6 @@
 /**
- * Play/pause a showcase background video for the active slide.
+ * Play/pause a showcase background video. Every slide is driven by the
+ * global video-background preference so switching slides never restarts it.
  *
  * `bind:this` on an array index is not reactive enough to replay after a
  * reload/remount, so the action owns playback.

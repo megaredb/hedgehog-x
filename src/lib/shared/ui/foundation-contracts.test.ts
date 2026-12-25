@@ -137,6 +137,13 @@ const showcaseBackgroundSource = readFileSync(
 	new URL('../../features/showcase/ui/ShowcaseBackground.svelte', import.meta.url),
 	'utf8'
 );
+const showcaseBackgroundSlideSource = readFileSync(
+	new URL(
+		'../../features/showcase/ui/showcase-parts/ShowcaseBackgroundSlide.svelte',
+		import.meta.url
+	),
+	'utf8'
+);
 const adminPageHeaderConsumers = [
 	'../../features/admin/ui/analytics/AdminAnalyticsPage.svelte',
 	'../../features/admin/ui/broadcasts/AdminBroadcastAssetsPage.svelte',
@@ -603,5 +610,17 @@ describe('UI foundation contracts', () => {
 		assert.match(showcaseItemSource, /<Button/);
 		assert.match(showcaseBackgroundSource, /bg-linear-to-t/);
 		assert.match(showcaseBackgroundSource, /absolute inset-0/);
+	});
+
+	it('plays every showcase video from the global preference, independent of the active slide', () => {
+		assert.doesNotMatch(showcaseBackgroundSlideSource, /videoActive/);
+		assert.match(
+			showcaseBackgroundSlideSource,
+			/use:autoplayVideo=\{isVideoPlaying && videoReady\}/
+		);
+		assert.match(showcaseBackgroundSlideSource, /preload=\{isVideoPlaying \? 'auto' : 'none'\}/);
+		assert.match(showcaseBackgroundSource, /books\.forEach\(\(book, index\) =>/);
+		assert.match(showcaseBackgroundSource, /books\.entries\(\)/);
+		assert.doesNotMatch(showcaseBackgroundSource, /books\[currentIndex\]|currentIndex === index/);
 	});
 });
