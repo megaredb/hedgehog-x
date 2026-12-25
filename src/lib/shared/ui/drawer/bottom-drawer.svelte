@@ -18,6 +18,7 @@
 		/** Called when the viewport stops being compact (like the player drawer). Defaults to onCloseRequest. */
 		onResizeClose?: () => void;
 		dismissible?: boolean;
+		closeThreshold?: number;
 		class?: string;
 	}
 
@@ -31,22 +32,38 @@
 		onCloseRequest,
 		onResizeClose,
 		dismissible = true,
+		closeThreshold = 0.25,
 		class: className
 	}: Props = $props();
 
 	const contentId = $props.id();
-	const BLOCKED_SWIPE_THRESHOLD = 32;
 	let blockedDragStartY: number | null = null;
 	let blockedDragDistance = 0;
 	let blockedDragTimer: number | undefined;
 	let blockedDragEl: HTMLElement | null = null;
+	let blockedDragPointerId: number | null = null;
+	let blockedDragCaptureEl: HTMLElement | null = null;
 
 	function finishBlockedSwipe(confirm: boolean) {
 		const element = blockedDragEl;
 		const distance = blockedDragDistance;
+		const shouldConfirm =
+			confirm &&
+			element !== null &&
+			distance >=
+				Math.min(element.getBoundingClientRect().height, window.innerHeight) * closeThreshold;
 		blockedDragEl = null;
 		blockedDragStartY = null;
 		blockedDragDistance = 0;
+		if (blockedDragPointerId !== null) {
+			try {
+				blockedDragCaptureEl?.releasePointerCapture(blockedDragPointerId);
+			} catch {
+				// Capture may already be released after pointerup.
+			}
+			blockedDragPointerId = null;
+			blockedDragCaptureEl = null;
+		}
 		if (!element || distance <= 0) {
 			element?.style.removeProperty('transition');
 			element?.style.removeProperty('transform');
@@ -58,16 +75,20 @@
 			blockedDragTimer = undefined;
 			element.style.removeProperty('transition');
 			element.style.removeProperty('transform');
-			if (confirm && distance >= BLOCKED_SWIPE_THRESHOLD && open) onCloseRequest();
+			if (shouldConfirm && open) onCloseRequest();
 		}, 500);
 	}
 
 	function startBlockedSwipe(event: PointerEvent) {
-		if (dismissible || event.button !== 0 || blockedDragStartY !== null) return;
+		if (dismissible || event.button !== 0) return;
+		if (blockedDragStartY !== null) finishBlockedSwipe(false);
+		if (blockedDragTimer !== undefined) return;
 		blockedDragEl = document.getElementById(contentId);
 		if (!blockedDragEl) return;
 		blockedDragStartY = event.clientY;
 		blockedDragDistance = 0;
+		blockedDragPointerId = event.pointerId;
+		blockedDragCaptureEl = event.currentTarget as HTMLElement;
 		try {
 			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 		} catch {
@@ -116,12 +137,26 @@
 		media.addEventListener('change', closeWhenNotCompact);
 		return () => media.removeEventListener('change', closeWhenNotCompact);
 	});
+
+	$effect(() => {
+		if (!open || dismissible || typeof document === 'undefined') return;
+		const handleOutsidePointerDown = (event: PointerEvent) => {
+			if (event.button !== 0) return;
+			const target = event.target;
+			if (target instanceof Element && target.closest('[data-slot="drawer-content"]')) return;
+			if (document.querySelectorAll('[role="dialog"][data-state="open"]').length > 1) return;
+			onCloseRequest();
+		};
+		document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+		return () => document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+	});
 </script>
 
 <DrawerRoot
 	{open}
 	shouldScaleBackground={false}
 	{dismissible}
+	{closeThreshold}
 	onOpenChange={(next) => {
 		if (!next) onCloseRequest();
 	}}
