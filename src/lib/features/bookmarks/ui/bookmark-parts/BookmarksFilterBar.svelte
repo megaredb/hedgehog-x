@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Search, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
+	import { Search } from '$lib/shared/ui/search';
 	import { strings } from '$lib/shared/constants';
 	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import {
@@ -53,19 +54,14 @@
 
 <div class="mb-6 space-y-2.5 rounded-2xl border border-border/60 bg-card/60 p-4">
 	<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-		<label class="space-y-1">
+		<div class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.searchLabel}</span>
-			<div class="relative">
-				<Search
-					class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-				/>
-				<input
-					bind:value={filters.query}
-					placeholder={strings.bookmarks.searchPlaceholder}
-					class="h-9 w-full rounded-md border border-input bg-background pr-2.5 pl-8 text-xs shadow-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-				/>
-			</div>
-		</label>
+			<Search
+				bind:value={filters.query}
+				placeholder={strings.bookmarks.searchPlaceholder}
+				ariaLabel={strings.bookmarks.searchLabel}
+			/>
+		</div>
 		<label class="space-y-1">
 			<span class={fieldLabel}>{strings.bookmarks.bookLabel}</span>
 			<FilterSelect

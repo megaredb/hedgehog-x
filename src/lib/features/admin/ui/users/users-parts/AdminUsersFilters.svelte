@@ -4,15 +4,15 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
-	import { Input } from '$lib/shared/ui/input';
 	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
+	import { Search as SearchField } from '$lib/shared/ui/search';
 	import { Tabs } from '$lib/shared/ui/tabs';
 	import {
+		Search as SearchIcon,
 		AlarmClock,
 		Ban,
 		Infinity as InfinityIcon,
-		Search,
 		UserCheck,
 		UserRound,
 		Users
@@ -86,7 +86,7 @@
 <Card class="border-border/60">
 	<CardHeader class="pb-3">
 		<CardTitle class="flex items-center gap-2 text-base">
-			<Search class="h-4 w-4 text-primary" />
+			<SearchIcon class="h-4 w-4 text-primary" />
 			{adminStrings.usersSearchFiltersTitle}
 		</CardTitle>
 	</CardHeader>
@@ -107,19 +107,14 @@
 			{#if selectedUserId}
 				<input type="hidden" name="user" value={selectedUserId} />
 			{/if}
-			<div class="relative">
-				<Search
-					class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground"
-				/>
-				<Input
-					id="user-search"
-					name="q"
-					value={filters.q}
-					placeholder={adminStrings.usersSearchPlaceholder}
-					aria-label={adminStrings.usersSearchAria}
-					class="pl-8 text-sm"
-				/>
-			</div>
+			<SearchField
+				class="min-w-0"
+				id="user-search"
+				name="q"
+				value={filters.q}
+				placeholder={adminStrings.usersSearchPlaceholder}
+				ariaLabel={adminStrings.usersSearchAria}
+			/>
 
 			<FilterSelect
 				width="full"

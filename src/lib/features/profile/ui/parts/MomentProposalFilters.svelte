@@ -3,10 +3,10 @@
 	import { Search } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/shared/ui/button';
-	import { Input } from '$lib/shared/ui/input';
 	import DateTimePicker from '$lib/shared/ui/date-time-picker.svelte';
 	import { strings } from '$lib/shared/constants';
 	import { FilterSelect, SettingSelect, SortSelect } from '$lib/shared/ui/select-field';
+	import { Search as SearchField } from '$lib/shared/ui/search';
 	import {
 		MOMENT_PROPOSAL_PAGE_SIZES,
 		hasActiveMomentProposalFilters,
@@ -110,19 +110,13 @@
 			<label for="proposals-search" class="mb-1.5 block text-xs font-medium text-muted-foreground">
 				{strings.profileMoments.searchLabel}
 			</label>
-			<div class="relative">
-				<Search
-					class="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground"
-				/>
-				<Input
-					id="proposals-search"
-					name="q"
-					value={query.q}
-					placeholder={strings.profileMoments.searchPlaceholder}
-					maxlength={120}
-					class="pl-8"
-				/>
-			</div>
+			<SearchField
+				id="proposals-search"
+				name="q"
+				value={query.q}
+				placeholder={strings.profileMoments.searchPlaceholder}
+				maxlength={120}
+			/>
 		</div>
 
 		<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

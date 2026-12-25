@@ -4,7 +4,8 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent } from '$lib/shared/ui/card';
 	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
-	import { Search } from '@lucide/svelte';
+	import { Search } from '$lib/shared/ui/search';
+	import { Search as SearchIcon } from '@lucide/svelte';
 	import type { NotificationCampaignSort } from '$lib/server/notifications';
 	import {
 		CAMPAIGN_SORT_OPTIONS,
@@ -42,20 +43,13 @@
 			onsubmit={handleSubmit}
 			class="grid gap-2 md:grid-cols-[minmax(0,1fr)_180px_190px_auto]"
 		>
-			<label class="relative block">
-				<span class="sr-only">Поиск по рассылкам</span>
-				<Search
-					class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-				/>
-				<input
-					name="q"
-					type="search"
-					bind:value={searchQuery}
-					maxlength="120"
-					placeholder="Заголовок, текст или ключ рассылки…"
-					class="h-9 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm"
-				/>
-			</label>
+			<Search
+				name="q"
+				bind:value={searchQuery}
+				maxlength={120}
+				placeholder="Заголовок, текст или ключ рассылки…"
+				ariaLabel="Поиск по рассылкам"
+			/>
 			<FilterSelect
 				width="full"
 				name="kind"
@@ -72,7 +66,7 @@
 				options={sortOptions}
 				onValueChange={(value) => (sort = parseCampaignSort(value))}
 			/>
-			<Button type="submit" class="gap-2"><Search class="h-4 w-4" /> Найти</Button>
+			<Button type="submit" class="gap-2"><SearchIcon class="h-4 w-4" /> Найти</Button>
 		</form>
 	</CardContent>
 </Card>

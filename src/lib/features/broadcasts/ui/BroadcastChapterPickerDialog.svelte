@@ -150,7 +150,6 @@
 			bind:value={query}
 			placeholder={strings.broadcasts.programDialogSearchPlaceholder}
 			ariaLabel={strings.broadcasts.programDialogSearchAria}
-			type="search"
 			class="min-w-0 flex-1"
 		/>
 		<Button

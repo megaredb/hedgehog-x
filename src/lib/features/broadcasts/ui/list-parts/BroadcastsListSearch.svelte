@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Search, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
+	import { Search } from '$lib/shared/ui/search';
 	import { Button } from '$lib/shared/ui/button';
-	import { Input } from '$lib/shared/ui/input';
 	import { strings } from '$lib/shared/constants';
 	import type { BroadcastScope } from './broadcast-list';
 
@@ -18,8 +18,7 @@
 
 	$effect(() => () => clearTimeout(debounceTimer));
 
-	function handleQueryInput(event: Event) {
-		const value = (event.currentTarget as HTMLInputElement).value;
+	function handleQueryInput(value: string) {
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => onSubmit(value), 250);
 	}
@@ -39,19 +38,16 @@
 	role="search"
 	onsubmit={handleSubmit}
 >
-	<div class="relative min-w-0 flex-1 sm:w-64">
-		<Search class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
-		<Input
-			type="search"
-			name="q"
-			value={query}
-			placeholder={strings.broadcasts.listSearchPlaceholderShort}
-			aria-label={strings.broadcasts.listSearchAria}
-			class="pl-8"
-			maxlength={80}
-			oninput={handleQueryInput}
-		/>
-	</div>
+	<Search
+		class="min-w-0 flex-1 sm:w-64"
+		name="q"
+		value={query}
+		onValueChange={handleQueryInput}
+		placeholder={strings.broadcasts.listSearchPlaceholderShort}
+		ariaLabel={strings.broadcasts.listSearchAria}
+		maxlength={80}
+		clearable={false}
+	/>
 	{#if hasQuery}
 		<Button type="button" variant="ghost" size="sm" onclick={onClear} class="h-9 shrink-0 gap-1.5">
 			<X class="h-3.5 w-3.5" />

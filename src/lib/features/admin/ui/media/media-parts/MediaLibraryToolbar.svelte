@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { LayoutGrid, List, RefreshCw, Search } from '@lucide/svelte';
+	import { LayoutGrid, List, RefreshCw } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
-	import { Input } from '$lib/shared/ui/input';
 	import { FilterSelect } from '$lib/shared/ui/select-field';
+	import { Search } from '$lib/shared/ui/search';
 	import { ViewModeSwitch } from '$lib/shared/ui/view-mode-switch';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { cn } from '$lib/shared/lib/utils';
@@ -63,17 +63,14 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
-	<div class="relative min-w-50 flex-1">
-		<Search
-			class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-		/>
-		<Input
-			class="h-8 pl-8 text-xs"
-			placeholder="Поиск по имени, тегам, alt или ключу…"
-			value={search}
-			oninput={(event) => onsearch((event.currentTarget as HTMLInputElement).value)}
-		/>
-	</div>
+	<Search
+		class="min-w-50 flex-1"
+		value={search}
+		onValueChange={onsearch}
+		placeholder="Поиск по имени, тегам, alt или ключу…"
+		ariaLabel="Поиск по медиафайлам"
+		inputClass="text-xs"
+	/>
 
 	{#if !lockedType}
 		<FilterSelect

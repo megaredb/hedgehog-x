@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Clapperboard, Smile, Sticker, X } from '@lucide/svelte';
+	import { Search } from '$lib/shared/ui/search';
 	import { emojiPickerSearchPlaceholder, type EmojiPickerTab } from './emojiPickerData';
 
 	interface Props {
@@ -10,21 +11,19 @@
 	}
 
 	let { query = $bindable(''), tab, inputEl = $bindable(null), onClose }: Props = $props();
+	const icon = $derived(tab === 'emoji' ? Smile : tab === 'stickers' ? Sticker : Clapperboard);
 </script>
 
 <div class="mb-2 flex items-center gap-1.5">
-	{#if tab === 'emoji'}<Smile
-			class="h-4 w-4 shrink-0 text-muted-foreground"
-		/>{:else if tab === 'stickers'}<Sticker
-			class="h-4 w-4 shrink-0 text-muted-foreground"
-		/>{:else}<Clapperboard class="h-4 w-4 shrink-0 text-muted-foreground" />{/if}
-	<input
-		bind:this={inputEl}
+	<Search
 		bind:value={query}
-		type="search"
+		bind:inputEl
+		{icon}
 		placeholder={emojiPickerSearchPlaceholder(tab)}
-		class="h-8 min-w-0 flex-1 rounded-lg bg-muted/70 px-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-		aria-label={emojiPickerSearchPlaceholder(tab)}
+		ariaLabel={emojiPickerSearchPlaceholder(tab)}
+		class="min-w-0 flex-1"
+		inputClass="text-xs"
+		clearable={false}
 	/>
 	<button
 		type="button"

@@ -53,6 +53,21 @@ const dateTimeFieldSource = readFileSync(
 	'utf8'
 );
 const sliderSource = readFileSync(new URL('./slider/slider.svelte', import.meta.url), 'utf8');
+const searchSource = readFileSync(new URL('./search/search.svelte', import.meta.url), 'utf8');
+const searchUsageSources = [
+	'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsToolbar.svelte',
+	'../../features/admin/ui/content/page-parts/ContentSearchBar.svelte',
+	'../../features/admin/ui/media/media-parts/MediaLibraryToolbar.svelte',
+	'../../features/admin/ui/notifications/notification-parts/NotificationCampaignFilters.svelte',
+	'../../features/admin/ui/users/users-parts/AdminUsersFilters.svelte',
+	'../../features/bookmarks/ui/bookmark-parts/BookmarksFilterBar.svelte',
+	'../../features/broadcasts/ui/chat-parts/EmojiPickerSearch.svelte',
+	'../../features/broadcasts/ui/list-parts/BroadcastsListSearch.svelte',
+	'../../features/broadcasts/ui/list-parts/PickerSearchField.svelte',
+	'../../features/profile/ui/parts/MomentProposalFilters.svelte',
+	'../../features/volume/ui/tab-parts/BookmarksToolbar.svelte',
+	'./common/ListFilterBar.svelte'
+].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));
 
 describe('UI foundation contracts', () => {
 	it('uses shared focus-ring tokens for controls without their own focus-visible style', () => {
@@ -107,5 +122,16 @@ describe('UI foundation contracts', () => {
 		assert.match(dateTimeFieldSource, /max-sm:h-11/);
 		assert.match(dateTimeFieldSource, /rounded-full/);
 		assert.match(sliderSource, /before:-inset-\[15px\]/);
+	});
+
+	it('uses the shared Search component for all search and filter fields', () => {
+		assert.match(searchSource, /type="search"/);
+		assert.match(searchSource, /aria-label={ariaLabel}/);
+		assert.match(searchSource, /data-slot="search"/);
+		assert.match(searchSource, /onClear/);
+		assert.match(searchSource, /max-sm:h-11 max-sm:w-11/);
+		for (const source of searchUsageSources) {
+			assert.match(source, /\$lib\/shared\/ui\/search/);
+		}
 	});
 });
