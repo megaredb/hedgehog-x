@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { Check } from '@lucide/svelte';
 	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { Button } from '$lib/shared/ui/button';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { strings } from '$lib/shared/constants';
 	import {
 		clampPickerDate,
 		formatPickerDateDisplay,
 		formatPickerDateValue,
+		isPickerDraftBeforeMin,
 		normalizePickerDate,
 		parsePickerDateString,
 		resolveMinPickerDate
@@ -50,6 +55,8 @@
 	let viewMonth = $state(initialDate.getMonth());
 	let lastValue = $state(value);
 	let open = $state(false);
+	let compact = $state(false);
+	let dateTimeStep = $state(1);
 	let nowMs = $state(Date.now());
 	let field = $state<{ notifyFormChange: () => void } | null>(null);
 
@@ -57,6 +64,10 @@
 	const today = $derived(new Date(nowMs));
 	const inputValue = $derived(formatPickerDateValue(selected, mode));
 	const displayValue = $derived(value ? formatPickerDateDisplay(parse(value), mode) : '');
+	const compactDateTime = $derived(compact && mode === 'datetime');
+	const compactInvalid = $derived(isPickerDraftBeforeMin(draft, minDate, mode));
+
+	$effect(() => subscribeCompactViewport((next) => (compact = next)));
 
 	$effect(() => {
 		if (!open || !disallowPast) return;
@@ -91,6 +102,7 @@
 		draft = clampPickerDate(initial, activeMin, mode);
 		viewYear = draft.getFullYear();
 		viewMonth = draft.getMonth();
+		dateTimeStep = 1;
 		open = true;
 	}
 
@@ -127,29 +139,88 @@
 	onopen={openPicker}
 />
 
-<BaseModal
-	bind:open
-	title={mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
-	description={mode === 'date' ? strings.ui.pickDayHint : strings.ui.pickDayTimeHint}
-	widthClass={mode === 'datetime' ? 'sm:max-w-2xl' : 'sm:max-w-md'}
->
-	<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-		<div class="min-w-0 flex-1">
+{#if compactDateTime}
+	<BottomDrawer
+		{open}
+		title={dateTimeStep === 1 ? strings.ui.pickDate : strings.ui.pickTime}
+		description={dateTimeStep === 1 ? strings.ui.pickDateStepHint : strings.ui.pickTimeStepHint}
+		onCloseRequest={() => (open = false)}
+	>
+		{#if dateTimeStep === 1}
 			<DateTimePickerCalendar bind:viewYear bind:viewMonth bind:draft {minDate} {mode} {today} />
-		</div>
-
-		{#if mode === 'datetime'}
+		{:else}
 			<DateTimePickerTimePanel bind:draft {minDate} {mode} {disallowPast} onnow={setNow} />
 		{/if}
-	</div>
 
-	{#snippet footer()}
-		<DateTimePickerFooter
-			{draft}
-			{mode}
-			{minDate}
-			oncancel={() => (open = false)}
-			onconfirm={confirm}
-		/>
-	{/snippet}
-</BaseModal>
+		{#snippet footer()}
+			<div class="flex flex-col gap-2">
+				<div class="flex flex-col gap-1">
+					<span
+						class="flex items-center gap-1.5 self-start rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs font-semibold"
+					>
+						<Check class="h-3.5 w-3.5 text-primary" />
+						{formatPickerDateDisplay(draft, mode)}
+					</span>
+					{#if compactInvalid}
+						<span class="text-[11px] text-destructive">
+							{strings.ui.pickFutureTimeError}
+						</span>
+					{/if}
+				</div>
+				{#if dateTimeStep === 1}
+					<div class="flex gap-2">
+						<Button type="button" variant="outline" class="flex-1" onclick={() => (open = false)}>
+							{strings.common.cancel}
+						</Button>
+						<Button type="button" class="flex-1" onclick={() => (dateTimeStep = 2)}>
+							{strings.ui.dateTimeNext}
+						</Button>
+					</div>
+				{:else}
+					<div class="flex gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							class="flex-1"
+							onclick={() => (dateTimeStep = 1)}
+						>
+							{strings.ui.dateTimeBack}
+						</Button>
+						<Button type="button" class="flex-1" disabled={compactInvalid} onclick={confirm}>
+							{strings.ui.doneBtn}
+						</Button>
+					</div>
+				{/if}
+			</div>
+		{/snippet}
+	</BottomDrawer>
+{/if}
+
+{#if !compactDateTime}
+	<BaseModal
+		bind:open
+		title={mode === 'date' ? strings.ui.pickDate : strings.ui.pickDateTime}
+		description={mode === 'date' ? strings.ui.pickDayHint : strings.ui.pickDayTimeHint}
+		widthClass={mode === 'datetime' ? 'sm:max-w-2xl' : 'sm:max-w-md'}
+	>
+		<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+			<div class="min-w-0 flex-1">
+				<DateTimePickerCalendar bind:viewYear bind:viewMonth bind:draft {minDate} {mode} {today} />
+			</div>
+
+			{#if mode === 'datetime'}
+				<DateTimePickerTimePanel bind:draft {minDate} {mode} {disallowPast} onnow={setNow} />
+			{/if}
+		</div>
+
+		{#snippet footer()}
+			<DateTimePickerFooter
+				{draft}
+				{mode}
+				{minDate}
+				oncancel={() => (open = false)}
+				onconfirm={confirm}
+			/>
+		{/snippet}
+	</BaseModal>
+{/if}

@@ -27,9 +27,10 @@
 		library: PickerBook[];
 		items: BroadcastPlaylistRow[];
 		onChange: (items: BroadcastPlaylistRow[]) => void;
+		showHeading?: boolean;
 	}
 
-	let { library, items, onChange }: Props = $props();
+	let { library, items, onChange, showHeading = true }: Props = $props();
 
 	let dragIndex = $state<number | null>(null);
 	let dragOverIndex = $state<number | null>(null);
@@ -116,21 +117,23 @@
 </script>
 
 <section class="rounded-xl border border-border/70 bg-muted/10 p-3">
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-2">
-			<p class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-				<ListMusic class="h-3.5 w-3.5" />
-				{strings.broadcasts.formChapterGroupLabel}
-			</p>
-			{#if items.length > 0}
-				<span
-					class="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
-				>
-					{items.length}
-					{pluralRu(items.length, ...strings.broadcasts.programChapterForms)}
-				</span>
-			{/if}
-		</div>
+	<div class="flex flex-wrap items-center gap-2 {showHeading ? 'justify-between' : 'justify-end'}">
+		{#if showHeading}
+			<div class="flex flex-wrap items-center gap-2">
+				<p class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+					<ListMusic class="h-3.5 w-3.5" />
+					{strings.broadcasts.formChapterGroupLabel}
+				</p>
+				{#if items.length > 0}
+					<span
+						class="rounded-full border border-border/60 bg-background/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+					>
+						{items.length}
+						{pluralRu(items.length, ...strings.broadcasts.programChapterForms)}
+					</span>
+				{/if}
+			</div>
+		{/if}
 		<Button
 			type="button"
 			size="sm"
@@ -142,9 +145,11 @@
 			{strings.broadcasts.programDialogTitle}
 		</Button>
 	</div>
-	<p class="mt-1 text-[11px] text-muted-foreground">
-		{strings.broadcasts.programDescription}
-	</p>
+	{#if showHeading}
+		<p class="mt-1 text-[11px] text-muted-foreground">
+			{strings.broadcasts.programDescription}
+		</p>
+	{/if}
 	{#if limitReached}
 		<p
 			class="mt-2 rounded-lg border border-dashed border-border/60 p-2.5 text-[11px] text-muted-foreground"

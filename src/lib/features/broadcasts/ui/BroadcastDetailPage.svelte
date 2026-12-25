@@ -26,6 +26,9 @@
 	const bookmarkEditTarget = $derived(vm.bookmarkEditTarget);
 	const bookmarkBusy = $derived(vm.bookmarkBusy);
 	const kind = $derived(vm.kind);
+	const programDurationSeconds = $derived(
+		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
+	);
 	const support = $derived(vm.support);
 	const mobileTab = $derived(vm.mobileTab);
 	const isExpanded = $derived(vm.isExpanded);
@@ -149,6 +152,10 @@
 				{canZoom}
 				timingIllustrations={vm.timingIllustrations}
 				broadcastTitle={broadcast.title}
+				hostName={broadcast.hostName}
+				description={broadcast.description}
+				{programDurationSeconds}
+				programCount={broadcast.items.length}
 				{kind}
 				{countdownLabel}
 				{scheduledAtLabel}

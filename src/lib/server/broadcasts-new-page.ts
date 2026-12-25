@@ -182,15 +182,7 @@ function findLegacyEditingItem(
 	};
 }
 
-export const load = async ({ locals, url }: ServerLoadEvent) => {
-	const currentUser = locals.user;
-	if (!currentUser) {
-		throw redirect(303, '/auth?from=' + encodeURIComponent('/broadcasts/new'));
-	}
-	if (!(await userCanHost(currentUser.id, currentUser.role))) {
-		throw redirect(303, '/broadcasts');
-	}
-
+export async function loadBroadcastCreationOptions() {
 	const library = await loadBroadcastPickerLibrary();
 	const featureSettings = await loadFeatureSettings();
 	const uploadSettings = await loadUploadSettings();
@@ -213,7 +205,25 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 	for (const option of r2CoverOptions) {
 		if (!coverMap.has(option.url)) coverMap.set(option.url, option.label);
 	}
-	const coverOptions = [...coverMap.entries()].map(([url, label]) => ({ url, label }));
+	return {
+		library,
+		coverOptions: [...coverMap.entries()].map(([url, label]) => ({ url, label })),
+		coverUploadsEnabled: featureSettings.broadcastCoverUploads,
+		coverMaxBytes: uploadSettings.imageMaxBytes
+	};
+}
+
+export const load = async ({ locals, url }: ServerLoadEvent) => {
+	const currentUser = locals.user;
+	if (!currentUser) {
+		throw redirect(303, '/auth?from=' + encodeURIComponent('/broadcasts/new'));
+	}
+	if (!(await userCanHost(currentUser.id, currentUser.role))) {
+		throw redirect(303, '/broadcasts');
+	}
+
+	const { library, coverOptions, coverUploadsEnabled, coverMaxBytes } =
+		await loadBroadcastCreationOptions();
 
 	const editId = url.searchParams.get('edit');
 	let editing = null;
@@ -271,8 +281,8 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 	return {
 		library,
 		coverOptions,
-		coverUploadsEnabled: featureSettings.broadcastCoverUploads,
-		coverMaxBytes: uploadSettings.imageMaxBytes,
+		coverUploadsEnabled,
+		coverMaxBytes,
 		editing,
 		hasActive: Boolean(active)
 	};

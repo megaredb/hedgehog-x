@@ -9,9 +9,11 @@ import NestedRoot from '$lib/shared/ui/drawer/drawer-nested.svelte';
 import Close from '$lib/shared/ui/drawer/drawer-close.svelte';
 import Trigger from '$lib/shared/ui/drawer/drawer-trigger.svelte';
 import Portal from '$lib/shared/ui/drawer/drawer-portal.svelte';
+import BottomDrawer from '$lib/shared/ui/drawer/bottom-drawer.svelte';
 
 export {
 	Root,
+	BottomDrawer,
 	NestedRoot,
 	Content,
 	Description,

@@ -2,6 +2,26 @@ import { readStorage } from '$lib/shared/lib/storage';
 
 const FORCE_OFFLINE_KEY = 'hedgehog:force-offline';
 
+/** Compact mobile UI, including phone landscape. Keep in sync with the mock breakpoints. */
+export const COMPACT_VIEWPORT_QUERY =
+	'(max-width: 620px), (max-width: 960px) and (max-height: 500px) and (orientation: landscape)';
+
+/** True when the current viewport is the compact mobile presentation. SSR-safe. */
+export function isCompactViewport(): boolean {
+	if (typeof window === 'undefined') return false;
+	return window.matchMedia(COMPACT_VIEWPORT_QUERY).matches;
+}
+
+/** Subscribes to compact/wide viewport changes and reports the current value immediately. */
+export function subscribeCompactViewport(listener: (compact: boolean) => void): () => void {
+	if (typeof window === 'undefined') return () => {};
+	const media = window.matchMedia(COMPACT_VIEWPORT_QUERY);
+	const sync = () => listener(media.matches);
+	sync();
+	media.addEventListener('change', sync);
+	return () => media.removeEventListener('change', sync);
+}
+
 /** True when the browser is offline or the user enabled forced offline mode. SSR-safe. */
 export function isClientOffline(): boolean {
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;

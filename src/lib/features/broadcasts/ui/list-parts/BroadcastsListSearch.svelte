@@ -14,9 +14,19 @@
 	}
 
 	let { query, scope, hasQuery, onSubmit, onClear }: Props = $props();
+	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+	$effect(() => () => clearTimeout(debounceTimer));
+
+	function handleQueryInput(event: Event) {
+		const value = (event.currentTarget as HTMLInputElement).value;
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(() => onSubmit(value), 250);
+	}
 
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
+		clearTimeout(debounceTimer);
 		const form = event.currentTarget as HTMLFormElement;
 		const value = new FormData(form).get('q');
 		onSubmit(typeof value === 'string' ? value : '');
@@ -39,11 +49,9 @@
 			aria-label={strings.broadcasts.listSearchAria}
 			class="pl-8"
 			maxlength={80}
+			oninput={handleQueryInput}
 		/>
 	</div>
-	<Button type="submit" variant="outline" size="sm" class="h-9 shrink-0"
-		>{strings.broadcasts.listSearchSubmit}</Button
-	>
 	{#if hasQuery}
 		<Button type="button" variant="ghost" size="sm" onclick={onClear} class="h-9 shrink-0 gap-1.5">
 			<X class="h-3.5 w-3.5" />
