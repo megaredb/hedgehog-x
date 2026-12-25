@@ -173,6 +173,27 @@ html.ios-standalone {
 	[aria-disabled='true'] {
 		cursor: not-allowed;
 	}
+
+	/* Disabled controls never receive hover feedback, even if a component defines
+	   its own hover: utilities. */
+	:where(
+		button,
+		a,
+		input,
+		select,
+		textarea,
+		label,
+		summary,
+		[role='button'],
+		[role='link'],
+		[role='switch'],
+		[role='tab'],
+		[role='checkbox'],
+		[role='radio'],
+		[role='combobox']
+	):where(:disabled, [aria-disabled='true'], [data-disabled]) {
+		pointer-events: none;
+	}
 }
 
 /* Isolate internal scrollable containers from chaining scroll to the page. */

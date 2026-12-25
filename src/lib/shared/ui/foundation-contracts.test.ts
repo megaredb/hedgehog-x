@@ -76,6 +76,15 @@ describe('UI foundation contracts', () => {
 		assert.match(layoutCss, /:not\(\[class\*='focus-visible'\]\):focus-visible/);
 	});
 
+	it('blocks pointer events and hover for disabled controls', () => {
+		assert.match(layoutCss, /\[role='link'\]/);
+		assert.match(layoutCss, /\blabel,/);
+		assert.match(
+			layoutCss,
+			/:disabled, \[aria-disabled='true'\], \[data-disabled\]\)\s*\{\s*pointer-events:\s*none;/
+		);
+	});
+
 	it('keeps compact date-time picker targets at least 44px', () => {
 		assert.doesNotMatch(calendar, /max-sm:h-7/);
 		assert.match(calendar, /max-sm:h-11 max-sm:w-11/);
