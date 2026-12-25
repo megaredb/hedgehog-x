@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { X } from '@lucide/svelte';
 	import { Search } from '$lib/shared/ui/search';
+	import { Button } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
 	import { FilterSelect, SortSelect, type SelectFieldOption } from '$lib/shared/ui/select-field';
 	import {
@@ -51,8 +52,7 @@
 		onchange: (value: string) => void;
 	};
 
-	const fieldLabelClass =
-		'text-[10px] font-semibold tracking-wider text-muted-foreground uppercase';
+	const fieldLabelClass = 'text-xs font-medium text-muted-foreground';
 
 	const selectFields = $derived<FilterField[]>([
 		{
@@ -95,9 +95,9 @@
 	}
 </script>
 
-<div class="space-y-2.5">
-	<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-		<div class="space-y-1">
+<div class="space-y-3">
+	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+		<div class="space-y-1.5">
 			<span class={fieldLabelClass}>{strings.filterBar.searchLabel}</span>
 			<Search
 				bind:value={search}
@@ -106,7 +106,7 @@
 			/>
 		</div>
 		{#each selectFields as field (field.key)}
-			<label class="space-y-1">
+			<label class="space-y-1.5">
 				<span class={fieldLabelClass}>{field.label}</span>
 				{#if field.key === 'sort'}
 					<SortSelect
@@ -129,29 +129,33 @@
 		{/each}
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-center gap-1.5">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center gap-2">
 			{#each chips as chip (chip.field)}
-				<button
+				<Button
 					type="button"
-					class="inline-flex h-6 items-center gap-1 rounded-md border bg-muted/40 px-2 text-[10px] text-muted-foreground"
+					variant="secondary"
+					size="xs"
+					aria-label={strings.filterBar.removeFilterAria(chip.label)}
 					onclick={() => clearFilter(chip.field)}
 				>
 					{chip.label}
-					<X class="h-3 w-3" />
-				</button>
+					<X class="size-3" aria-hidden="true" />
+				</Button>
 			{/each}
 			{#if hasFilters}
-				<button
+				<Button
 					type="button"
-					class="h-6 px-1 text-[10px] text-muted-foreground transition hover:text-foreground"
+					variant="ghost"
+					size="xs"
+					class="text-muted-foreground"
 					onclick={reset}
 				>
 					{strings.filterBar.resetAll}
-				</button>
+				</Button>
 			{/if}
 		</div>
-		<span class="text-[10px] text-muted-foreground"
+		<span class="text-xs text-muted-foreground"
 			>{strings.filterBar.foundCount(resultCount, totalCount)}</span
 		>
 	</div>

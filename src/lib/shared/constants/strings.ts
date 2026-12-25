@@ -1518,6 +1518,7 @@ export const strings = {
 		sourceLabel: 'Источник',
 		sortLabel: 'Сортировка',
 		resetAll: 'Сбросить всё',
+		removeFilterAria: (label: string) => `Убрать фильтр: ${label}`,
 		foundCount: (found: number, total: number) => `Найдено: ${found} из ${total}`
 	},
 	overlay: {

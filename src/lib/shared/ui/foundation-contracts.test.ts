@@ -155,6 +155,10 @@ const dateTimeFooterSource = readFileSync(
 	'utf8'
 );
 const searchSource = readFileSync(new URL('./search/search.svelte', import.meta.url), 'utf8');
+const listFilterBarSource = readFileSync(
+	new URL('./common/ListFilterBar.svelte', import.meta.url),
+	'utf8'
+);
 const searchUsageSources = [
 	'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsToolbar.svelte',
 	'../../features/admin/ui/content/page-parts/ContentSearchBar.svelte',
@@ -341,5 +345,14 @@ describe('UI foundation contracts', () => {
 		assert.match(segmentedControlSource, /max-sm:min-h-11/);
 		assert.match(segmentedControlSource, /onValueChange/);
 		assert.match(segmentedControlSource, /onkeydown/);
+	});
+
+	it('uses the shared Button for ListFilterBar chips and reset action', () => {
+		assert.match(listFilterBarSource, /import \{ Button \} from '\$lib\/shared\/ui\/button'/);
+		assert.match(listFilterBarSource, /variant="secondary"/);
+		assert.match(listFilterBarSource, /size="xs"/);
+		assert.match(listFilterBarSource, /removeFilterAria/);
+		assert.doesNotMatch(listFilterBarSource, /text-\[10px\]/);
+		assert.doesNotMatch(listFilterBarSource, /rounded-md border bg-muted\/40/);
 	});
 });
