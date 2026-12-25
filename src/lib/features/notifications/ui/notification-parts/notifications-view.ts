@@ -88,19 +88,3 @@ export function areAllNotificationsSelected(
 export function notificationFilterFromValue(value: string): 'read' | 'unread' {
 	return value === 'read' ? 'read' : 'unread';
 }
-
-/** Pill classes shared by the category and important-kind tabs. */
-export function notificationTabClass(active: boolean, compact = false): string {
-	return [
-		'inline-flex items-center gap-1.5 rounded-full font-medium transition',
-		compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-1.5 text-sm',
-		active
-			? 'bg-primary text-primary-foreground'
-			: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-	].join(' ');
-}
-
-/** Count badge classes shared by the category and important-kind tabs. */
-export function notificationTabCountClass(compact = false): string {
-	return compact ? 'text-[10px] font-semibold opacity-80' : 'text-[11px] font-semibold opacity-80';
-}

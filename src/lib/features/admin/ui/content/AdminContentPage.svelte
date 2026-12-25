@@ -4,9 +4,10 @@
 	import { page } from '$app/state';
 	import type { AdminContentPageData } from '$lib/server/admin-content-page';
 	import ContentDialogsHost from '$lib/features/admin/ui/content/ContentDialogsHost.svelte';
-	import { BookOpen, Layers, Plus } from '@lucide/svelte';
+	import { BookOpen, Disc3, Image as ImageIcon, Layers, Plus } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent } from '$lib/shared/ui/card';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import type { ContentTab } from '$lib/features/admin/ui/content/types';
 	import {
 		ContentBookStrip,
@@ -19,7 +20,6 @@
 		ContentVolumeDataTab,
 		ContentVolumeHeader,
 		ContentVolumeStrip,
-		ContentVolumeTabs,
 		CHAPTER_SORTS,
 		VOLUME_SORTS,
 		groupTracksByChapter,
@@ -52,6 +52,22 @@
 	const selectedBook = $derived(data.selectedBook);
 	const selectedVolume = $derived(data.selectedVolume);
 	const activeTab = $derived(data.tab);
+
+	const volumeTabItems = $derived<TabItem<ContentTab>[]>([
+		{
+			value: 'chapters',
+			label: adminStrings.contentChaptersLabel,
+			icon: Disc3,
+			count: selectedVolume?.chapterCount ?? 0
+		},
+		{
+			value: 'illustrations',
+			label: adminStrings.contentIllustrationsLabel,
+			icon: ImageIcon,
+			count: selectedVolume?.illustrationCount ?? 0
+		},
+		{ value: 'volume', label: adminStrings.contentVolumeTab, icon: Layers }
+	]);
 	const tracksByChapter = $derived.by(() => groupTracksByChapter(data.tracks));
 
 	const actions = createContentPageActions(() => ({
@@ -185,7 +201,12 @@
 					onEdit={() => selectTab('volume')}
 				/>
 
-				<ContentVolumeTabs volume={selectedVolume} {activeTab} onSelect={selectTab} />
+				<Tabs
+					items={volumeTabItems}
+					value={activeTab}
+					onValueChange={(value) => selectTab(value as ContentTab)}
+					ariaLabel="Разделы тома"
+				/>
 
 				{#if activeTab === 'chapters'}
 					<ContentChaptersTab

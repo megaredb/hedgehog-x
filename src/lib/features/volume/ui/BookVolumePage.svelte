@@ -18,13 +18,18 @@
 	import { useDexie } from '$lib/features/offline-db';
 	import { parseShareParams } from '$lib/shared/lib/share.js';
 	import { playChapter } from '$lib/features/services';
-	import * as Tabs from '$lib/shared/ui/tabs';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
+	import {
+		Bookmark as BookmarkIcon,
+		Headphones,
+		Image as ImageIcon,
+		MessageSquare
+	} from '@lucide/svelte';
 	import { VolumeHeader } from '$lib/widgets/volume-header';
 	import { VolumeChaptersTab } from '$lib/widgets/volume-chapters-tab';
 	import { VolumeIllustrationsTab } from '$lib/widgets/volume-illustrations-tab';
 	import { VolumeBookmarksTab } from '$lib/widgets/volume-bookmarks-tab';
 	import { VolumeDiscussionPanel } from '$lib/widgets/volume-discussion-panel';
-	import { BookTabs } from '$lib/widgets/book-tabs';
 	import { AdSlot } from '$lib/widgets/ad-banner';
 	import VolumeCompletionModal from '$lib/features/volume/ui/VolumeCompletionModal.svelte';
 	import { OpenGraphMeta, formatVolumeOgTitle } from '$lib/shared/ui/seo';
@@ -106,6 +111,28 @@
 	const chapterVersions = $derived(data.chapterVersions ?? []);
 	const chapterVersionLikes = $derived(data.chapterVersionLikes ?? []);
 	const versionOptions = $derived(buildVolumeVersionOptions(audioVersions, chapterVersions));
+
+	const volumeTabItems = $derived<TabItem<VolumeTab>[]>([
+		{
+			value: 'chapters',
+			label: strings.volume.chaptersTab,
+			icon: Headphones,
+			count: chapters.length
+		},
+		{
+			value: 'bookmarks',
+			label: strings.volume.bookmarksTab,
+			icon: BookmarkIcon,
+			count: volumeBookmarks.length
+		},
+		{ value: 'illustrations', label: strings.volume.illustrationsTab, icon: ImageIcon },
+		{ value: 'comments', label: strings.volume.commentsTab, icon: MessageSquare }
+	]);
+
+	function handleVersionChange(versionId: string) {
+		if (versionId === selectedVersionId) return;
+		selectedVersionId = versionId;
+	}
 
 	$effect(() => {
 		if (!versionOptions.some((version) => version.id === selectedVersionId)) {
@@ -249,15 +276,41 @@
 	/>
 
 	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->
-	<BookTabs
-		bind:value={activeTab}
-		chaptersCount={chapters.length}
-		bookmarksCount={volumeBookmarks.length}
-		{versionOptions}
-		bind:selectedVersionId
-	>
-		<!-- Tab 1: Chapters -->
-		<Tabs.Content value="chapters" class="outline-none">
+	<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
+		<Tabs
+			bind:value={activeTab}
+			items={volumeTabItems}
+			ariaLabel="Разделы тома"
+			class="order-1 min-w-0 lg:flex-1"
+		/>
+		{#if versionOptions.length > 1}
+			<div
+				class="order-2 flex w-full items-center gap-1 rounded-xl border border-border/60 bg-card/60 p-1 lg:order-2 lg:w-auto lg:shrink-0"
+				role="radiogroup"
+				aria-label={strings.books.voiceVersionAria}
+			>
+				{#each versionOptions as version (version.id)}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={selectedVersionId === version.id}
+						class="min-h-10 flex-1 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden sm:min-h-8 lg:flex-none {selectedVersionId ===
+						version.id
+							? 'bg-primary text-primary-foreground'
+							: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+						onclick={() => handleVersionChange(version.id)}
+						title={version.description}
+					>
+						{version.label}
+					</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
+
+	<!-- Tab 1: Chapters -->
+	{#if activeTab === 'chapters'}
+		<div class="outline-none">
 			<VolumeChaptersTab
 				{volume}
 				{chapters}
@@ -268,10 +321,10 @@
 				{chapterVersionLikes}
 				serverProgress={data.serverProgress}
 			/>
-		</Tabs.Content>
-
+		</div>
+	{:else if activeTab === 'bookmarks'}
 		<!-- Tab 2: Bookmarks -->
-		<Tabs.Content value="bookmarks" class="outline-none">
+		<div class="outline-none">
 			<VolumeBookmarksTab
 				bookmarks={volumeBookmarks}
 				{chapters}
@@ -279,10 +332,10 @@
 				{book}
 				{chapterVersions}
 			/>
-		</Tabs.Content>
-
+		</div>
+	{:else if activeTab === 'illustrations'}
 		<!-- Tab 3: Illustrations -->
-		<Tabs.Content value="illustrations" class="outline-none">
+		<div class="outline-none">
 			<VolumeIllustrationsTab
 				volumeId={data.volumeId}
 				{chapters}
@@ -292,16 +345,16 @@
 				timings={data.chapterIllustrationTimings}
 				serverProgress={data.serverProgress}
 			/>
-		</Tabs.Content>
-
+		</div>
+	{:else if activeTab === 'comments'}
 		<!-- Tab 4: Volume Discussion -->
-		<Tabs.Content value="comments" class="outline-none">
+		<div class="outline-none">
 			<VolumeDiscussionPanel
 				active={activeTab === 'comments'}
 				chapter={latestChapterWithTelegram}
 			/>
-		</Tabs.Content>
-	</BookTabs>
+		</div>
+	{/if}
 	<div class="mt-8">
 		<AdSlot placement="volume_below_chapters" />
 	</div>

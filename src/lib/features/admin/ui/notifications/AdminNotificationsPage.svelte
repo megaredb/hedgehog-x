@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ListFilter, Send, Settings2, Sparkles } from '@lucide/svelte';
 	import { adminStrings, adminTitle } from '$lib/shared/constants';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as currentPage } from '$app/state';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import type { AdminNotificationsPageData } from '$lib/server/admin-notifications-page';
 	import {
 		AdminNotificationsHeader,
@@ -12,7 +14,6 @@
 		NotificationExamplesSection,
 		NotificationSendForm,
 		NotificationStatsCards,
-		NotificationTabs,
 		NotificationTelegramButtonsSection,
 		campaignFilterUrl,
 		notificationsInitialTab,
@@ -25,6 +26,18 @@
 	let activeTab = $state<AdminNotificationsTab>(
 		untrack(() => notificationsInitialTab(currentPage.url.searchParams))
 	);
+
+	const notificationTabs = $derived<TabItem<AdminNotificationsTab>[]>([
+		{ value: 'send', label: 'Рассылка', icon: Send },
+		{ value: 'examples', label: 'Примеры', icon: Sparkles },
+		{ value: 'buttons', label: 'Telegram', icon: Settings2 },
+		{
+			value: 'campaigns',
+			label: 'Рассылки',
+			icon: ListFilter,
+			count: data.campaigns.total
+		}
+	]);
 
 	function navigateCampaignFilters(values: CampaignFilterValues, page: number) {
 		const url = campaignFilterUrl(currentPage.url, values);
@@ -43,10 +56,11 @@
 <div class="space-y-5">
 	<AdminNotificationsHeader />
 	<NotificationStatsCards counts={data.counts} />
-	<NotificationTabs
-		{activeTab}
-		campaignTotal={data.campaigns.total}
-		onTabChange={(tab) => (activeTab = tab)}
+	<Tabs
+		items={notificationTabs}
+		value={activeTab}
+		onValueChange={(value) => (activeTab = value as AdminNotificationsTab)}
+		ariaLabel="Разделы уведомлений"
 	/>
 
 	{#if activeTab === 'send'}

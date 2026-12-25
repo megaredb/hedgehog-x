@@ -1,7 +1,15 @@
 <script lang="ts">
-	import { Maximize2, Minimize2, X } from '@lucide/svelte';
+	import {
+		Bookmark as BookmarkIcon,
+		Info,
+		ListMusic,
+		Maximize2,
+		MessageCircle,
+		Minimize2,
+		X
+	} from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
-	import { TabBar, type TabBarItem } from '$lib/shared/ui/tabs';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { strings } from '$lib/shared/constants';
 
 	type DesktopTab = 'chat' | 'program' | 'info' | 'bookmarks';
@@ -30,14 +38,17 @@
 		onCollapseChat
 	}: Props = $props();
 
-	const baseTabs: TabBarItem<DesktopTab>[] = [
-		{ value: 'chat', label: strings.broadcasts.tabChat },
-		{ value: 'program', label: strings.broadcasts.tabProgram },
-		{ value: 'info', label: strings.broadcasts.tabInfo }
+	const baseTabs: TabItem<DesktopTab>[] = [
+		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
+		{ value: 'program', label: strings.broadcasts.tabProgram, icon: ListMusic },
+		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info }
 	];
-	const tabs = $derived<TabBarItem<DesktopTab>[]>(
+	const tabs = $derived<TabItem<DesktopTab>[]>(
 		isHost
-			? [...baseTabs, { value: 'bookmarks', label: strings.broadcasts.tabBookmarks }]
+			? [
+					...baseTabs,
+					{ value: 'bookmarks', label: strings.broadcasts.tabBookmarks, icon: BookmarkIcon }
+				]
 			: baseTabs
 	);
 </script>
@@ -45,7 +56,7 @@
 <header
 	class="hidden shrink-0 items-center justify-between gap-1 border-b border-border/40 px-2 py-2 lg:flex"
 >
-	<TabBar items={tabs} value={desktopTab} {onSelect} variant="desktop" />
+	<Tabs items={tabs} value={desktopTab} onValueChange={onSelect} class="min-w-0 flex-1" />
 	<div class="flex shrink-0 items-center gap-0.5">
 		{#if canManage && kind === 'live'}
 			<Button size="sm" variant="destructive" class="h-7 px-2 text-[11px]" onclick={onEndBroadcast}

@@ -6,18 +6,18 @@
 	import type { MediaLibraryFile } from '$lib/shared/types';
 	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/entities/broadcast';
 	import type { AdminBroadcastAssetsPageData } from '$lib/server/admin-broadcast-assets-page';
+	import { Clapperboard, Smile, Sticker } from '@lucide/svelte';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import {
 		ASSET_DELETE_ACTIONS,
 		AssetDeleteConfirm,
 		AssetPackEmptyState,
 		AssetPackSidebar,
 		AssetsPageHeader,
-		AssetsSectionTabs,
 		AssetsStatusMessages,
 		GifPackPanel,
 		ReactionEmojisCard,
 		StickerPackPanel,
-		assetTabs,
 		buildBroadcastAssetBody,
 		filterGifUploadFiles,
 		filterStickerUploadFiles,
@@ -60,7 +60,22 @@
 			data.assets.gifPacks[0] ??
 			null
 	);
-	const tabs = $derived(assetTabs(data.assets));
+
+	const sectionTabItems = $derived<TabItem<AssetSection>[]>([
+		{
+			value: 'reactions',
+			label: 'Реакции',
+			icon: Smile,
+			count: data.assets.reactionEmojis.length
+		},
+		{
+			value: 'stickers',
+			label: 'Стикеры',
+			icon: Sticker,
+			count: data.assets.stickerPacks.length
+		},
+		{ value: 'gifs', label: 'GIF', icon: Clapperboard, count: data.assets.gifPacks.length }
+	]);
 	const stickerRows = $derived(stickerPackRows(data.assets.stickerPacks));
 	const gifRows = $derived(gifPackRows(data.assets.gifPacks));
 
@@ -306,10 +321,11 @@
 
 <div class="space-y-5">
 	<AssetsPageHeader />
-	<AssetsSectionTabs
-		active={activeSection}
-		{tabs}
-		onselect={(section) => (activeSection = section)}
+	<Tabs
+		items={sectionTabItems}
+		value={activeSection}
+		onValueChange={(value) => (activeSection = value as AssetSection)}
+		ariaLabel="Разделы ассетов"
 	/>
 	<AssetsStatusMessages error={errorMessage} ok={okMessage} />
 	<AssetDeleteConfirm

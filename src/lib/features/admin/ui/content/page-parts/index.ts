@@ -9,7 +9,6 @@ export { default as ContentBookCard } from './ContentBookCard.svelte';
 export { default as ContentVolumeStrip } from './ContentVolumeStrip.svelte';
 export { default as ContentVolumeCard } from './ContentVolumeCard.svelte';
 export { default as ContentVolumeHeader } from './ContentVolumeHeader.svelte';
-export { default as ContentVolumeTabs } from './ContentVolumeTabs.svelte';
 export { default as ContentChaptersTab } from './ContentChaptersTab.svelte';
 export { default as ContentChapterRow } from './ContentChapterRow.svelte';
 export { default as ContentIllustrationsTab } from './ContentIllustrationsTab.svelte';

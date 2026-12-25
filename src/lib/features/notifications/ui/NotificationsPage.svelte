@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
+	import { Bell, CreditCard, Info, Lightbulb, Radio, TriangleAlert } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { pageTitle } from '$lib/shared/constants';
@@ -8,15 +9,21 @@
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import type { UserNotification } from '$lib/shared/types';
-	import { notificationKindLabel, type NotificationReadRequest } from '$lib/entities/notification';
+	import {
+		notificationKindLabel,
+		type ImportantNotificationKind,
+		type NotificationCategory,
+		type NotificationReadRequest
+	} from '$lib/entities/notification';
 	import type { NotificationsPageData } from '$lib/server/notifications-page';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import {
 		NotificationsEmptyState,
-		NotificationsFilterTabs,
 		NotificationsList,
 		NotificationsToolbar,
 		allNotificationIds,
 		areAllNotificationsSelected,
+		notificationCategoryQuery,
 		notificationFilterHref,
 		notificationUnreadHref,
 		toggleNotificationSelection,
@@ -36,36 +43,63 @@
 		{
 			id: 'updates' as const,
 			label: strings.notifications.updates,
-			count: data.notificationsPage.updatesUnread
+			count: data.notificationsPage.updatesUnread,
+			icon: Bell
 		},
 		{
 			id: 'broadcasts' as const,
 			label: strings.notifications.broadcasts,
-			count: data.notificationsPage.broadcastsUnread
+			count: data.notificationsPage.broadcastsUnread,
+			icon: Radio
 		},
 		{
 			id: 'proposals' as const,
-			label: strings.notifications.proposals,
-			count: data.notificationsPage.proposalsUnread
+			label: 'Предложения',
+			title: strings.notifications.proposals,
+			count: data.notificationsPage.proposalsUnread,
+			icon: Lightbulb
 		},
 		{
 			id: 'important' as const,
 			label: strings.notifications.important,
-			count: data.notificationsPage.importantUnread
+			count: data.notificationsPage.importantUnread,
+			icon: TriangleAlert
 		}
 	]);
 	const importantTabs = $derived([
 		{
 			id: 'payment' as const,
 			label: notificationKindLabel('payment'),
-			count: data.notificationsPage.paymentUnread
+			count: data.notificationsPage.paymentUnread,
+			icon: CreditCard
 		},
 		{
 			id: 'system' as const,
 			label: notificationKindLabel('system'),
-			count: data.notificationsPage.systemUnread
+			count: data.notificationsPage.systemUnread,
+			icon: Info
 		}
 	]);
+	const categoryLinks = $derived<TabItem<NotificationCategory>[]>(
+		categoryTabs.map((tab) => ({
+			value: tab.id,
+			label: tab.label,
+			href: resolve('/notifications') + notificationCategoryQuery(tab.id),
+			count: tab.count,
+			icon: tab.icon,
+			active: data.notificationsPage.category === tab.id
+		}))
+	);
+	const importantLinks = $derived<TabItem<ImportantNotificationKind>[]>(
+		importantTabs.map((tab) => ({
+			value: tab.id,
+			label: tab.label,
+			href: resolve('/notifications') + notificationCategoryQuery('important', tab.id),
+			count: tab.count,
+			icon: tab.icon,
+			active: data.notificationsPage.importantKind === tab.id
+		}))
+	);
 	const allSelected = $derived(
 		areAllNotificationsSelected(selectedIds, data.notificationsPage.items)
 	);
@@ -212,14 +246,20 @@
 		</h1>
 	</div>
 
-	<NotificationsFilterTabs
-		tabs={categoryTabs}
-		{importantTabs}
-		category={data.notificationsPage.category}
-		importantKind={data.notificationsPage.importantKind}
-		baseHref={resolve('/notifications')}
-		onSelect={() => (selectedIds = [])}
+	<Tabs
+		items={categoryLinks}
+		ariaLabel="Категории уведомлений"
+		class="mb-2"
+		onValueChange={() => (selectedIds = [])}
 	/>
+	{#if data.notificationsPage.category === 'important'}
+		<Tabs
+			items={importantLinks}
+			ariaLabel="Типы важных уведомлений"
+			class="mb-4"
+			onValueChange={() => (selectedIds = [])}
+		/>
+	{/if}
 
 	<NotificationsToolbar
 		{isReadFilter}

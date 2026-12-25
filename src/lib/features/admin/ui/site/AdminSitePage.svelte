@@ -6,10 +6,12 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { ExternalLink, Heart, Info, Megaphone, Settings, Users } from '@lucide/svelte';
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import type { AdSettings } from '$lib/entities/ad';
 	import type { AdminSitePageData as AdminSiteLoadData } from '$lib/server/admin-site-page';
 	import {
@@ -18,7 +20,6 @@
 		SiteCommunityTab,
 		SiteMainFields,
 		SitePageHeader,
-		SitePageTabs,
 		SiteSettingsTab,
 		SiteSupportTab,
 		SiteTabSwitchConfirm,
@@ -45,6 +46,18 @@
 	let { data }: { data: AdminSitePageData } = $props();
 
 	let activePage = $state<SitePageKey>(parseSitePageTab(page.url.searchParams.get('tab')));
+
+	const pageTabs: TabItem<SitePageKey>[] = [
+		{ value: 'about', label: 'Сайт', icon: Info },
+		{ value: 'support', label: SITE_PAGE_TAB_LABELS.support, icon: Heart },
+		{ value: 'community', label: SITE_PAGE_TAB_LABELS.community, icon: Users },
+		{ value: 'ads', label: SITE_PAGE_TAB_LABELS.ads, icon: Megaphone },
+		{ value: 'settings', label: SITE_PAGE_TAB_LABELS.settings, icon: Settings }
+	];
+
+	const hasPublicPage = $derived(
+		activePage === 'about' || activePage === 'support' || activePage === 'community'
+	);
 	let adSettings = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let adBaseline = $state<AdSettings>(untrack(() => structuredClone(data.adSettings)));
 	let adDirty = $state(false);
@@ -178,7 +191,29 @@
 
 <div class="space-y-6">
 	<SitePageHeader />
-	<SitePageTabs {activePage} onSelect={selectPage} />
+	<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+		<div class="min-w-0 sm:flex-1">
+			<Tabs
+				items={pageTabs}
+				value={activePage}
+				onValueChange={(value) => selectPage(value as SitePageKey)}
+				ariaLabel="Разделы страницы сайта"
+			/>
+		</div>
+		{#if hasPublicPage}
+			<a
+				href={resolve(
+					activePage === 'about' ? '/about' : activePage === 'support' ? '/support' : '/community'
+				)}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex shrink-0 items-center gap-1 px-3 text-xs text-muted-foreground hover:text-foreground"
+			>
+				{adminStrings.siteOpenPageLink}
+				<ExternalLink class="h-3 w-3" />
+			</a>
+		{/if}
+	</div>
 
 	{#if activePage === 'ads'}
 		<SiteAdsTab

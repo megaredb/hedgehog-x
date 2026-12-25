@@ -10,7 +10,7 @@
 		Minimize2,
 		X
 	} from '@lucide/svelte';
-	import { TabBar, type TabBarItem } from '$lib/shared/ui/tabs';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { strings } from '$lib/shared/constants';
 
 	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
@@ -27,22 +27,21 @@
 	let { landscapeTab, isHost, isExpanded, onSelect, onToggleExpanded, onCollapseChat }: Props =
 		$props();
 
-	const baseTabs: TabBarItem<LandscapeTab>[] = [
+	const baseTabs: TabItem<LandscapeTab>[] = [
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
 		{ value: 'program', label: strings.broadcasts.tabProgramShort, icon: ListMusic },
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
 		{ value: 'illustrations', label: strings.broadcasts.tabIllustrationsShort, icon: ImageIcon },
 		{ value: 'donate', label: strings.broadcasts.tabDonate, icon: Coins }
 	];
-	const tabs = $derived<TabBarItem<LandscapeTab>[]>(
+	const tabs = $derived<TabItem<LandscapeTab>[]>(
 		isHost
 			? [
 					...baseTabs,
 					{
 						value: 'bookmarks',
 						label: strings.broadcasts.tabBookmarksShort,
-						icon: BookmarkIcon,
-						iconClass: 'h-3 w-3'
+						icon: BookmarkIcon
 					}
 				]
 			: baseTabs
@@ -52,7 +51,7 @@
 <div
 	class="hidden shrink-0 items-center gap-0.5 border-b border-border/40 bg-card/95 p-1 max-lg:landscape:flex"
 >
-	<TabBar items={tabs} value={landscapeTab} {onSelect} variant="landscape" />
+	<Tabs items={tabs} value={landscapeTab} onValueChange={onSelect} class="min-w-0 flex-1" />
 	<button
 		type="button"
 		class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"

@@ -4,9 +4,10 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { Lock, Plus } from '@lucide/svelte';
+	import { BadgeCheck, Layers, Lock, Plus, UserRound, Users } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
+	import { Tabs } from '$lib/shared/ui/tabs';
 	import { normalizeBroadcastSearch } from '$lib/entities/broadcast';
 	import type { BroadcastsListPageData } from '$lib/server/broadcasts-list-page';
 	import {
@@ -20,7 +21,6 @@
 		type BroadcastScopeOption
 	} from './list-parts/broadcast-list';
 	import BroadcastsListHero from './list-parts/BroadcastsListHero.svelte';
-	import BroadcastsScopeTabs from './list-parts/BroadcastsScopeTabs.svelte';
 	import BroadcastsListSearch from './list-parts/BroadcastsListSearch.svelte';
 	import BroadcastListSection from './list-parts/BroadcastListSection.svelte';
 	import BroadcastsListEmpty from './list-parts/BroadcastsListEmpty.svelte';
@@ -48,6 +48,14 @@
 			? [{ key: 'mine' as const, label: strings.broadcasts.scopeMine, count: counts.mine }]
 			: [])
 	]);
+	const scopeItems = $derived(
+		scopeOptions.map(({ key, label, count }) => ({
+			value: key,
+			label,
+			count,
+			icon: { all: Layers, official: BadgeCheck, community: Users, mine: UserRound }[key]
+		}))
+	);
 	const notice = $derived(
 		broadcastListNotice(page.url.searchParams.get('created'), page.url.searchParams.get('updated'))
 	);
@@ -121,8 +129,14 @@
 		/>
 	{/if}
 
-	<div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-		<BroadcastsScopeTabs options={scopeOptions} value={scope} onChange={setScope} />
+	<div class="flex flex-col gap-3">
+		<Tabs
+			items={scopeItems}
+			value={scope}
+			onValueChange={setScope}
+			orientation="horizontal"
+			ariaLabel={strings.broadcasts.scopeGroupAria}
+		/>
 
 		<div
 			class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto xl:justify-end"

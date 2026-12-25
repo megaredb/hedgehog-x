@@ -1,5 +1,3 @@
-export { default as NotificationFilterTab } from './NotificationFilterTab.svelte';
-export { default as NotificationsFilterTabs } from './NotificationsFilterTabs.svelte';
 export { default as NotificationsToolbar } from './NotificationsToolbar.svelte';
 export { default as NotificationThumb } from './NotificationThumb.svelte';
 export { default as NotificationItem } from './NotificationItem.svelte';

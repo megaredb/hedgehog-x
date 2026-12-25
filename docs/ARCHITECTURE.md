@@ -89,7 +89,7 @@ routes/                 Pages: тонкие адаптеры (+page.svelte → f
 lib/app/                client bootstrap: root-layout.svelte.ts, legacy-cleanup
 lib/widgets/            audio-player, header, layout, volume-header, volume-chapters-tab,
                         volume-illustrations-tab, volume-bookmarks-tab,
-                        volume-discussion-panel, book-tabs, ad-banner,
+                        volume-discussion-panel, ad-banner,
                         media-library-browser, broadcast-playlist-editor,
                         broadcast-program-panel
 lib/pages/              зарезервирован под page-оркестраторы (см. scripts/fsd-pages.mjs)

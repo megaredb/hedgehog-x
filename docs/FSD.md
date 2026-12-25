@@ -13,7 +13,7 @@ src/lib/app/              bootstrap: root-layout.svelte.ts (эффекты root 
 src/lib/widgets/          audio-player (ui/audio + GlobalPlayer + BroadcastProgramSeekBar),
                           header, layout, volume-header, volume-chapters-tab,
                           volume-illustrations-tab, volume-bookmarks-tab,
-                          volume-discussion-panel, book-tabs, ad-banner,
+                          volume-discussion-panel, ad-banner,
                           media-library-browser, broadcast-playlist-editor,
                           broadcast-program-panel
 src/lib/features/         пользовательские сценарии: audio-player/model (audio-store),
@@ -91,9 +91,9 @@ feature composition и не называется widget’ом.
 `src/lib/widgets`: `volume-header`, `volume-chapters-tab`,
 `volume-illustrations-tab`, `volume-bookmarks-tab`, `volume-discussion-panel`,
 `ad-banner` (вместе с `ad-slot-parts`), `media-library-browser`,
-`broadcast-playlist-editor`, `broadcast-program-panel`. Собран `widgets/book-tabs`:
-контейнер `Tabs.Root` + `VolumePageNav` с дочерним содержимым вкладок
-(`children`-слот); `VolumeBookmarksTab`, `VolumeChaptersTab`,
+`broadcast-playlist-editor`, `broadcast-program-panel`. Вкладки тома используют общий
+`shared/ui/tabs` `Tabs` прямо в `BookVolumePage` (items + панели по `activeTab`);
+`VolumeBookmarksTab`, `VolumeChaptersTab`,
 `VolumeIllustrationsTab` и `VolumeDiscussionPanel` подключены как дочерние widgets.
 Публичные API — `index.ts` в каждом новом widget-срезе; роуты и behavior не менялись.
 
@@ -133,7 +133,7 @@ Download, BroadcastProgramSeekBar, TimecodeInput) перенесены в `widge
 `shared/settings`, `shared/types`,
 `shared/lib/utils` (+ `cn` вынесен в `shared/lib/cn.ts`, чтобы не конфликтовать
 с barrel-директорией), `widgets/header`, `widgets/layout`, новые `widgets/volume-*`,
-`widgets/book-tabs`, `widgets/ad-banner`, `widgets/media-library-browser`,
+`widgets/ad-banner`, `widgets/media-library-browser`,
 `widgets/broadcast-playlist-editor`, `widgets/broadcast-program-panel` (их
 `ad-slot-parts` — отдельный barrel), UI-примитивы `shared/ui/*` (включая новые
 `overlay`, `common`, `brand-icons`, `lightbox`), а также `features/volume/model`

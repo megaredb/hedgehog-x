@@ -9,7 +9,7 @@
 		MessageCircle,
 		Minimize2
 	} from '@lucide/svelte';
-	import { TabBar, type TabBarItem } from '$lib/shared/ui/tabs';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { strings } from '$lib/shared/constants';
 
 	type MobileTab =
@@ -25,7 +25,7 @@
 
 	let { mobileTab, isHost, isExpanded, onSelect, onToggleExpanded }: Props = $props();
 
-	const baseTabs: TabBarItem<MobileTab>[] = [
+	const baseTabs: TabItem<MobileTab>[] = [
 		{ value: 'overview', label: strings.broadcasts.tabOverview, icon: ImageIcon },
 		{ value: 'illustrations', label: strings.broadcasts.tabIllustrations, icon: ImageIcon },
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
@@ -33,7 +33,7 @@
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
 		{ value: 'donate', label: strings.broadcasts.tabDonate, icon: Coins }
 	];
-	const tabs = $derived<TabBarItem<MobileTab>[]>(
+	const tabs = $derived<TabItem<MobileTab>[]>(
 		isHost
 			? [
 					...baseTabs,
@@ -46,7 +46,7 @@
 <div
 	class="absolute inset-x-2 top-[calc(0.5rem+var(--broadcast-top-offset))] z-40 hidden min-w-0 items-stretch gap-1 overflow-hidden rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
 >
-	<TabBar items={tabs} value={mobileTab} {onSelect} variant="mobile" />
+	<Tabs items={tabs} value={mobileTab} onValueChange={onSelect} class="min-w-0 flex-1" />
 	<button
 		type="button"
 		class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"

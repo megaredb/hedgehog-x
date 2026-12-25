@@ -7,8 +7,6 @@ import {
 	notificationCategoryQuery,
 	notificationFilterFromValue,
 	notificationFilterHref,
-	notificationTabClass,
-	notificationTabCountClass,
 	notificationThumbKind,
 	notificationUnreadHref,
 	toggleNotificationSelection,
@@ -119,18 +117,5 @@ describe('notification filter value', () => {
 		assert.equal(notificationFilterFromValue('read'), 'read');
 		assert.equal(notificationFilterFromValue('unread'), 'unread');
 		assert.equal(notificationFilterFromValue('anything'), 'unread');
-	});
-});
-
-describe('notification tab classes', () => {
-	it('switches active/compact sizes', () => {
-		const active = notificationTabClass(true);
-		const idle = notificationTabClass(false);
-		assert.match(active, /bg-primary text-primary-foreground/);
-		assert.match(idle, /text-muted-foreground/);
-		assert.match(notificationTabClass(true, true), /text-xs/);
-		assert.match(notificationTabClass(true, false), /text-sm/);
-		assert.match(notificationTabCountClass(true), /text-\[10px\]/);
-		assert.match(notificationTabCountClass(false), /text-\[11px\]/);
 	});
 });

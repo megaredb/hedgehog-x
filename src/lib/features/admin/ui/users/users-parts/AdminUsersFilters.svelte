@@ -7,7 +7,16 @@
 	import { Input } from '$lib/shared/ui/input';
 	import { FilterSelect, SortSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
-	import { Search } from '@lucide/svelte';
+	import { Tabs } from '$lib/shared/ui/tabs';
+	import {
+		AlarmClock,
+		Ban,
+		Infinity as InfinityIcon,
+		Search,
+		UserCheck,
+		UserRound,
+		Users
+	} from '@lucide/svelte';
 	import {
 		parseSubscriptionFilter,
 		providerOptions,
@@ -42,7 +51,20 @@
 
 	const options = $derived(providerOptions(providers));
 	const providerTabs = $derived(useProviderTabs(options));
-	const tabs = $derived(subscriptionTabs(counts, baseCount));
+	const tabs = $derived(
+		subscriptionTabs(counts, baseCount).map((tab) => ({
+			...tab,
+			label: tab.value === 'none' ? 'Нет' : tab.label,
+			icon: {
+				all: Users,
+				active: UserCheck,
+				expiring: AlarmClock,
+				lifetime: InfinityIcon,
+				none: UserRound,
+				blocked: Ban
+			}[tab.value]
+		}))
+	);
 	const activeSubscription = $derived(parseSubscriptionFilter(filters.subscription));
 	let formEl = $state<HTMLFormElement | null>(null);
 
@@ -167,18 +189,12 @@
 			<span class="mr-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
 				>{adminStrings.usersSubFilterLabel}</span
 			>
-			{#each tabs as tab (tab.value)}
-				<button
-					type="button"
-					class="rounded-md px-2 py-1 text-xs font-medium transition {activeSubscription ===
-					tab.value
-						? 'bg-foreground text-background'
-						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-					onclick={() => onSubscriptionFilter(tab.value)}
-				>
-					{tab.label}
-				</button>
-			{/each}
+			<Tabs
+				items={tabs}
+				value={activeSubscription}
+				onValueChange={onSubscriptionFilter}
+				ariaLabel={adminStrings.usersSubFilterLabel}
+			/>
 			<div class="ml-auto flex items-center gap-2">
 				<span class="text-xs font-medium text-muted-foreground">{adminStrings.usersOnlineOnly}</span
 				>

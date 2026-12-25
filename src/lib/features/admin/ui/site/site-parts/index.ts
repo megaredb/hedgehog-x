@@ -1,6 +1,5 @@
 // Public API of the admin site page parts. Import from here rather than deep files.
 export { default as SitePageHeader } from './SitePageHeader.svelte';
-export { default as SitePageTabs } from './SitePageTabs.svelte';
 export { default as SiteMainFields } from './SiteMainFields.svelte';
 export { default as SiteSettingsCard } from './SiteSettingsCard.svelte';
 export { default as SiteSettingsForm } from './SiteSettingsForm.svelte';

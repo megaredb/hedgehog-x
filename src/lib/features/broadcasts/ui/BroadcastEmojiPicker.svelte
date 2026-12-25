@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Clapperboard, Smile, Sticker } from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import { Tabs } from '$lib/shared/ui/tabs';
 	import type { BroadcastGifPack, BroadcastStickerPack } from '$lib/entities/broadcast';
 	import EmojiPickerEmojiTab from './chat-parts/EmojiPickerEmojiTab.svelte';
 	import EmojiPickerGifTab from './chat-parts/EmojiPickerGifTab.svelte';
@@ -49,6 +50,11 @@
 	let inputEl = $state<HTMLInputElement | null>(null);
 
 	const TAB_STORAGE_KEY = 'hedgehog:broadcast:picker-tab';
+	const tabItems = EMOJI_PICKER_TABS.map((tab) => ({
+		value: tab,
+		label: EMOJI_PICKER_TAB_LABELS[tab],
+		icon: tab === 'emoji' ? Smile : tab === 'stickers' ? Sticker : Clapperboard
+	}));
 
 	onMount(() => {
 		try {
@@ -144,21 +150,6 @@
 	<div
 		class="mt-2 flex items-center gap-1 border-t border-border/50 pt-1.5 {inline ? 'shrink-0' : ''}"
 	>
-		{#each EMOJI_PICKER_TABS as tab (tab)}
-			<button
-				type="button"
-				class="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition {activeTab ===
-				tab
-					? 'bg-muted text-foreground'
-					: 'text-muted-foreground hover:bg-muted/60'}"
-				onclick={() => selectTab(tab)}
-				aria-pressed={activeTab === tab}
-				data-tab={tab}
-				>{#if tab === 'emoji'}<Smile class="h-3.5 w-3.5" />{:else if tab === 'stickers'}<Sticker
-						class="h-3.5 w-3.5"
-					/>{:else}<Clapperboard class="h-3.5 w-3.5" />{/if}
-				{EMOJI_PICKER_TAB_LABELS[tab]}</button
-			>
-		{/each}
+		<Tabs items={tabItems} value={activeTab} onValueChange={selectTab} />
 	</div>
 </div>
