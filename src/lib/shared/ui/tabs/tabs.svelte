@@ -24,7 +24,7 @@
 	const listClass =
 		'flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto';
 	const tabClass =
-		'inline-flex min-w-[max-content] flex-[1_0_0%] items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-1 focus-visible:outline-ring sm:flex-none sm:px-3.5';
+		'inline-flex min-w-[max-content] flex-[1_0_0%] items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition select-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-1 focus-visible:outline-ring sm:flex-none sm:px-3.5 max-sm:min-h-11';
 	const activeClass = 'bg-primary text-primary-foreground';
 	const inactiveClass = 'text-muted-foreground hover:bg-muted/50 hover:text-foreground';
 	const orientationClass = $derived(

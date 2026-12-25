@@ -69,7 +69,7 @@
 			type="button"
 			variant="outline"
 			size="icon-sm"
-			class="h-9 w-8 text-muted-foreground max-sm:h-9 max-sm:w-8"
+			class="h-8 w-8 text-muted-foreground max-sm:h-11 max-sm:w-11"
 			aria-label={strings.player.decreaseSecondsAria(step)}
 			onclick={() => nudge(-step)}
 		>
@@ -80,7 +80,7 @@
 			type="text"
 			inputmode="text"
 			placeholder="ч:мм:сс"
-			class="h-9 min-w-0 flex-1 px-1.5 text-center font-mono text-[13px] tabular-nums md:text-[13px]"
+			class="h-8 min-w-0 flex-1 px-1.5 text-center font-mono text-[13px] tabular-nums md:text-[13px]"
 			value={draft}
 			aria-label={inputLabel}
 			onfocus={() => (editing = true)}
@@ -98,7 +98,7 @@
 			type="button"
 			variant="outline"
 			size="icon-sm"
-			class="h-9 w-8 text-muted-foreground max-sm:h-9 max-sm:w-8"
+			class="h-8 w-8 text-muted-foreground max-sm:h-11 max-sm:w-11"
 			aria-label={strings.player.increaseSecondsAria(step)}
 			onclick={() => nudge(step)}
 		>

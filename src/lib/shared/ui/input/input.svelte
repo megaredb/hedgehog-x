@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { cn, type WithElementRef } from '$lib/shared/lib/cn';
-	import { formControlClass } from '$lib/shared/ui/field-classes';
+	import { formControlClass, formControlHeightClass } from '$lib/shared/ui/field-classes';
 	import type { HTMLInputAttributes, HTMLInputTypeAttribute } from 'svelte/elements';
 
 	type InputType = Exclude<HTMLInputTypeAttribute, 'file'>;
@@ -23,7 +23,8 @@
 	const controlClass = $derived(
 		cn(
 			formControlClass,
-			'h-9 w-full min-w-0 px-2.5 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground max-sm:h-11 md:text-sm',
+			formControlHeightClass,
+			'w-full min-w-0 px-2.5 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground md:text-sm',
 			className
 		)
 	);

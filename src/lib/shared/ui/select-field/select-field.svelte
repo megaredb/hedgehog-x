@@ -33,8 +33,8 @@
 		aria-label={ariaLabel}
 		aria-labelledby={ariaLabelledby}
 		class={cn(
-			'h-8 rounded-full border-border/70 bg-background px-3.5 text-sm font-medium text-foreground shadow-none transition-colors',
-			'hover:border-primary/40 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring data-[size=default]:h-8',
+			'rounded-full border-0 bg-background px-3.5 py-1.5 text-sm font-medium text-foreground shadow-none ring-1 ring-border/70 transition-colors',
+			'hover:bg-muted/40 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring',
 			'disabled:pointer-events-none disabled:opacity-50 [&_svg]:text-current [&_svg]:opacity-60',
 			width === 'full' ? 'w-full' : 'w-auto min-w-40'
 		)}

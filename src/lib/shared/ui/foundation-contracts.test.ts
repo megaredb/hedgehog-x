@@ -11,6 +11,17 @@ const timeColumn = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerTimeColumn.svelte', import.meta.url),
 	'utf8'
 );
+const fieldClasses = readFileSync(new URL('./field-classes.ts', import.meta.url), 'utf8');
+const inputSource = readFileSync(new URL('./input/input.svelte', import.meta.url), 'utf8');
+const selectTriggerSource = readFileSync(
+	new URL('./select/select-trigger.svelte', import.meta.url),
+	'utf8'
+);
+const selectFieldSource = readFileSync(
+	new URL('./select-field/select-field.svelte', import.meta.url),
+	'utf8'
+);
+const tabsSource = readFileSync(new URL('./tabs/tabs.svelte', import.meta.url), 'utf8');
 
 describe('UI foundation contracts', () => {
 	it('uses shared focus-ring tokens for controls without their own focus-visible style', () => {
@@ -24,5 +35,17 @@ describe('UI foundation contracts', () => {
 		assert.match(calendar, /max-sm:h-11 max-sm:w-11/);
 		assert.match(calendar, /flex h-9[^']*max-sm:h-11/);
 		assert.match(timeColumn, /flex h-8[^']*max-sm:min-h-11/);
+	});
+
+	it('keeps single-line form controls on the same 32/44px height and Tabs padding rhythm', () => {
+		assert.match(fieldClasses, /export const formControlHeightClass = 'h-8 max-sm:h-11'/);
+		assert.match(inputSource, /formControlHeightClass/);
+		assert.match(selectTriggerSource, /formControlHeightClass/);
+		assert.doesNotMatch(selectTriggerSource, /data-\[size=default\]:h-9/);
+		assert.match(tabsSource, /max-sm:min-h-11/);
+		assert.match(selectFieldSource, /py-1\.5/);
+		assert.match(selectFieldSource, /border-0/);
+		assert.match(selectFieldSource, /ring-1/);
+		assert.match(selectFieldSource, /ring-border\/70/);
 	});
 });

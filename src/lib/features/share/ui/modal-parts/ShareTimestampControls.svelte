@@ -45,7 +45,7 @@
 		<div class="flex items-center gap-1.5">
 			<Input
 				type="text"
-				class="h-7 w-20 px-2 py-0 text-center font-mono text-xs font-semibold"
+				class="h-8 w-20 px-2 py-0 text-center font-mono text-xs font-semibold"
 				placeholder={strings.share.timePlaceholder}
 				value={timeInputValue}
 				oninput={(e) => onTimeInput(e.currentTarget.value)}
