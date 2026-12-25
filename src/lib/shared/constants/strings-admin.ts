@@ -526,6 +526,7 @@ export const adminStrings = {
 	broadcastsStatViewersViews: 'Зрители / просмотры',
 	broadcastsMessageForms: ['сообщение', 'сообщения', 'сообщений'] as const,
 	broadcastsFilterAll: 'Все',
+	broadcastsFilterAria: 'Фильтр трансляций по статусу',
 	broadcastsFilterLive: 'В эфире',
 	broadcastsFilterScheduled: 'Запланированные',
 	broadcastsFilterEnded: 'Завершённые',

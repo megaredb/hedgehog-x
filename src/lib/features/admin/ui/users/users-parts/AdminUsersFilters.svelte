@@ -67,14 +67,10 @@
 	);
 	const activeSubscription = $derived(parseSubscriptionFilter(filters.subscription));
 	let formEl = $state<HTMLFormElement | null>(null);
+	let providerTabValue = $derived(filters.provider);
 
 	const roleOptions = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
 	const sortOptions = Object.entries(SORT_LABELS).map(([value, label]) => ({ value, label }));
-
-	function submitFilters(event: Event) {
-		const target = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-		target.form?.requestSubmit();
-	}
 
 	function submitFiltersFromSelect() {
 		// Wait for the bits-ui hidden input to receive the new value before submitting.
@@ -102,6 +98,9 @@
 			class="grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_150px_170px_180px_auto_auto]"
 		>
 			<input type="hidden" name="subscription" value={activeSubscription} />
+			{#if providerTabs}
+				<input type="hidden" name="provider" value={providerTabValue} />
+			{/if}
 			{#if filters.online}
 				<input type="hidden" name="online" value="1" />
 			{/if}
@@ -134,27 +133,16 @@
 			/>
 
 			{#if providerTabs}
-				<div
-					class="flex items-center gap-1 rounded-md border border-input bg-muted/40 p-0.5"
-					role="radiogroup"
-					aria-label={adminStrings.usersProviderFilterAria}
-				>
-					{#each options as option (option.value)}
-						<label
-							class="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted-foreground transition has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs"
-						>
-							<input
-								type="radio"
-								name="provider"
-								value={option.value}
-								checked={filters.provider === option.value}
-								class="sr-only"
-								onchange={submitFilters}
-							/>
-							{option.label}
-						</label>
-					{/each}
-				</div>
+				<Tabs
+					items={options}
+					value={providerTabValue}
+					onValueChange={(value) => {
+						if (value === providerTabValue) return;
+						providerTabValue = value;
+						void tick().then(() => formEl?.requestSubmit());
+					}}
+					ariaLabel={adminStrings.usersProviderFilterAria}
+				/>
 			{:else}
 				<FilterSelect
 					width="full"

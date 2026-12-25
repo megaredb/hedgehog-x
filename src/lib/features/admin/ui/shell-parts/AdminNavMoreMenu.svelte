@@ -11,11 +11,11 @@
 
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger
-		class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border/60 bg-background px-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+		class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium text-muted-foreground transition hover:bg-muted/50 hover:text-foreground sm:px-3.5"
 		aria-label={`${adminStrings.moreBtn}: ${adminStrings.allSectionsAria}`}
 	>
 		<span>{adminStrings.moreBtn}</span>
-		<ChevronDown class="h-3.5 w-3.5" />
+		<ChevronDown class="h-4 w-4" />
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="end" class="w-48">
 		{#each items as item (item.href)}

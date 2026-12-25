@@ -16,6 +16,7 @@
 		ariaLabel,
 		ariaLabelledby,
 		width = 'auto',
+		class: className,
 		onValueChange
 	}: SelectFieldProps = $props();
 
@@ -35,7 +36,8 @@
 		class={cn(
 			'h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground shadow-xs',
 			'outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50',
-			width === 'full' ? 'w-full' : 'w-auto min-w-40'
+			width === 'full' ? 'w-full' : 'w-auto min-w-40',
+			className
 		)}
 	>
 		<span class="flex min-w-0 items-center gap-1.5">

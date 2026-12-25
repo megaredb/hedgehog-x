@@ -2,6 +2,7 @@
 	import { adminStrings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
+	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { Search } from '@lucide/svelte';
 	import {
 		broadcastFilterTabs,
@@ -24,6 +25,8 @@
 		onClear: () => void;
 		onFilter: (filter: BroadcastFilter) => void;
 	} = $props();
+
+	const filterTabs = $derived<TabItem<BroadcastFilter>[]>(broadcastFilterTabs(stats));
 
 	function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
@@ -63,21 +66,9 @@
 		<input type="hidden" name="filter" value={activeFilter} />
 	{/if}
 </form>
-<div class="flex flex-wrap items-center gap-2">
-	{#each broadcastFilterTabs(stats) as tab (tab.value)}
-		<button
-			type="button"
-			class="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition {activeFilter ===
-			tab.value
-				? 'border-primary bg-primary/10 text-primary'
-				: 'border-border/60 bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}"
-			aria-pressed={activeFilter === tab.value}
-			onclick={() => onFilter(tab.value)}
-		>
-			{tab.label}
-			<span class="rounded-full bg-background/60 px-1.5 py-0.5 text-[9px] font-bold">
-				{tab.count}
-			</span>
-		</button>
-	{/each}
-</div>
+<Tabs
+	items={filterTabs}
+	value={activeFilter}
+	onValueChange={onFilter}
+	ariaLabel={adminStrings.broadcastsFilterAria}
+/>

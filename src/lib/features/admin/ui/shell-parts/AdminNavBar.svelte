@@ -84,13 +84,15 @@
 					{@const Icon = item.icon}
 					<Button
 						href={item.href}
-						variant={isActive ? 'secondary' : 'ghost'}
+						variant="ghost"
 						size="sm"
-						class="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+						class="h-8 shrink-0 gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3.5 {isActive
+							? 'bg-primary text-primary-foreground hover:bg-primary/80'
+							: 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}"
 						aria-current={isActive ? 'page' : undefined}
 						data-active={isActive ? 'true' : undefined}
 					>
-						<Icon class="h-3.5 w-3.5" />
+						<Icon class="h-4 w-4" />
 						<span>{item.label}</span>
 						{#if item.href === '/admin/moments' && pendingMomentsCount > 0}
 							<Badge variant="destructive" class="h-4 px-1 text-[10px]">
