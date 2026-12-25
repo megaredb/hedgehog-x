@@ -140,7 +140,7 @@
 				<Button
 					variant="outline"
 					size="sm"
-					class="gap-1.5 self-start rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:self-auto"
+					class="gap-1.5 self-start text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:self-auto"
 					onclick={() => (isClearModalOpen = true)}
 				>
 					<Trash2 class="h-4 w-4" />

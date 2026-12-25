@@ -24,7 +24,7 @@
 		cn(
 			formControlClass,
 			formControlHeightClass,
-			'w-full min-w-0 px-2.5 py-1 text-base file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground md:text-sm',
+			'w-full min-w-0 rounded-full border-0 bg-background px-3.5 py-1.5 text-base shadow-none ring-1 ring-input file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground md:text-sm',
 			className
 		)
 	);

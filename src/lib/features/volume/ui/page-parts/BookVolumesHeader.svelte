@@ -3,6 +3,7 @@
 	import { strings } from '$lib/shared/constants';
 	import { formatDuration, pluralRu } from '$lib/shared/lib/utils';
 	import { SortSelect } from '$lib/shared/ui/select-field';
+	import { ViewModeSwitch } from '$lib/shared/ui/view-mode-switch';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import { isBookVolumesSort, type BookVolumesSort, type BookVolumesView } from './book-page';
 
@@ -104,22 +105,10 @@
 			onValueChange={selectSort}
 		/>
 
-		<div class="flex items-center gap-1 rounded-lg border border-border/50 bg-muted/50 p-1">
-			{#each viewOptions as option (option.value)}
-				{@const Icon = option.icon}
-				<button
-					type="button"
-					class="flex h-11 w-11 items-center justify-center rounded-md transition-colors {viewMode ===
-					option.value
-						? 'bg-background text-foreground shadow-sm'
-						: 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
-					onclick={() => (viewMode = option.value)}
-					aria-pressed={viewMode === option.value}
-					aria-label={option.label}
-				>
-					<Icon class="h-5 w-5" />
-				</button>
-			{/each}
-		</div>
+		<ViewModeSwitch
+			items={viewOptions}
+			bind:value={viewMode}
+			ariaLabel={strings.books.viewModeAria}
+		/>
 	</div>
 </div>

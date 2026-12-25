@@ -106,6 +106,7 @@ export const strings = {
 		sortNew: 'Сначала новые',
 		sortTitle: 'По названию',
 		viewGridAria: 'Сетка',
+		viewModeAria: 'Вид отображения томов',
 		viewListAria: 'Список',
 		volumesEmptyOrLoading: 'Тома не найдены или загружаются…',
 		volumesHeading: 'Тома',

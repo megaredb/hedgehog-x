@@ -130,7 +130,7 @@
 		</div>
 	{/if}
 	{#snippet actions()}
-		<Button size="sm" class="gap-1.5 rounded-xl font-medium" onclick={onPlay}>
+		<Button size="sm" class="gap-1.5 font-medium" onclick={onPlay}>
 			<Play class="h-3.5 w-3.5 fill-current" />
 			<span>{strings.bookmarks.jumpToBookmark}</span>
 		</Button>
@@ -138,7 +138,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				class="h-9 w-9 rounded-xl transition-colors {copied
+				class="h-9 w-9 transition-colors {copied
 					? 'bg-success-500/15 text-success-600 dark:text-success-400'
 					: shared?.isPublic
 						? 'text-success-600 hover:bg-success-500/10 dark:text-success-400'
@@ -160,7 +160,7 @@
 				<Button
 					variant="ghost"
 					size="icon"
-					class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
+					class="h-9 w-9 text-muted-foreground hover:bg-muted"
 					onclick={onToggleVisibility}
 					title={shared.isPublic
 						? strings.bookmarks.hideLinkTitle
@@ -180,7 +180,7 @@
 		<Button
 			variant="ghost"
 			size="icon"
-			class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-muted"
+			class="h-9 w-9 text-muted-foreground hover:bg-muted"
 			onclick={onEdit}
 			title={strings.bookmarks.editBookmarkTitle}
 			aria-label={strings.bookmarks.editBookmarkTitle}
@@ -190,7 +190,7 @@
 		<Button
 			variant="ghost"
 			size="icon"
-			class="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+			class="h-9 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 			onclick={onDelete}
 			title={strings.bookmarks.deleteBookmark}
 			aria-label={strings.bookmarks.deleteBookmark}

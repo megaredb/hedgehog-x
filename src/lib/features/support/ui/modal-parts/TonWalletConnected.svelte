@@ -71,7 +71,7 @@
 		type="button"
 		variant="ghost"
 		size="icon"
-		class="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+		class="h-8 w-8 text-muted-foreground hover:text-foreground"
 		onclick={() => onCopy?.()}
 		aria-label={strings.broadcasts.qrCopyAddressLabel}
 		title={copied ? strings.share.copied : strings.broadcasts.qrCopyAddressLabel}
@@ -83,7 +83,7 @@
 		type="button"
 		variant="ghost"
 		size="icon"
-		class="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
+		class="h-8 w-8 text-muted-foreground hover:text-destructive"
 		onclick={() => onDisconnect?.()}
 		aria-label={strings.support.tonDisconnectAria}
 		title={strings.support.tonDisconnectAria}

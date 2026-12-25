@@ -49,7 +49,7 @@
 		</div>
 	</div>
 
-	<Button href={resolve('/support')} size="sm" class="gap-1.5 self-start rounded-xl sm:self-auto">
+	<Button href={resolve('/support')} size="sm" class="gap-1.5 self-start sm:self-auto">
 		<Heart class="h-4 w-4" />
 		<span>{strings.donors.supportProject}</span>
 	</Button>

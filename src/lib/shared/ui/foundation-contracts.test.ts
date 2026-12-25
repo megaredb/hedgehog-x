@@ -22,6 +22,31 @@ const selectFieldSource = readFileSync(
 	'utf8'
 );
 const tabsSource = readFileSync(new URL('./tabs/tabs.svelte', import.meta.url), 'utf8');
+const buttonSource = readFileSync(new URL('./button/button.svelte', import.meta.url), 'utf8');
+const dropdownContentSource = readFileSync(
+	new URL('./dropdown-menu/dropdown-menu-content.svelte', import.meta.url),
+	'utf8'
+);
+const dropdownItemSource = readFileSync(
+	new URL('./dropdown-menu/dropdown-menu-item.svelte', import.meta.url),
+	'utf8'
+);
+const dropdownTriggerSource = readFileSync(
+	new URL('./dropdown-menu/dropdown-menu-trigger.svelte', import.meta.url),
+	'utf8'
+);
+const viewModeSwitchSource = readFileSync(
+	new URL('./view-mode-switch/view-mode-switch.svelte', import.meta.url),
+	'utf8'
+);
+const mediaToolbarSource = readFileSync(
+	new URL('../../features/admin/ui/media/media-parts/MediaLibraryToolbar.svelte', import.meta.url),
+	'utf8'
+);
+const bookVolumesHeaderSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookVolumesHeader.svelte', import.meta.url),
+	'utf8'
+);
 
 describe('UI foundation contracts', () => {
 	it('uses shared focus-ring tokens for controls without their own focus-visible style', () => {
@@ -47,5 +72,25 @@ describe('UI foundation contracts', () => {
 		assert.match(selectFieldSource, /border-0/);
 		assert.match(selectFieldSource, /ring-1/);
 		assert.match(selectFieldSource, /ring-border\/70/);
+	});
+
+	it('applies the Tabs pill language to Button, Input and DropdownMenu base components', () => {
+		assert.match(buttonSource, /rounded-full border border-transparent/);
+		assert.match(buttonSource, /h-8 gap-1\.5 px-3\.5/);
+		assert.match(inputSource, /rounded-full/);
+		assert.match(inputSource, /ring-input/);
+		assert.match(dropdownContentSource, /rounded-\[1\.25rem\]/);
+		assert.match(dropdownContentSource, /max-sm:rounded-\[1\.625rem\]/);
+		assert.match(dropdownItemSource, /rounded-full px-3 py-1\.5/);
+		assert.match(dropdownTriggerSource, /data-\[state=open\]:bg-primary/);
+	});
+
+	it('uses shared ViewModeSwitch for view modes and Switch for the unused-only filter', () => {
+		assert.match(viewModeSwitchSource, /aria-pressed=\{active\}/);
+		assert.match(viewModeSwitchSource, /max-sm:h-11 max-sm:w-11/);
+		assert.match(mediaToolbarSource, /<ViewModeSwitch/);
+		assert.match(mediaToolbarSource, /<Switch/);
+		assert.match(mediaToolbarSource, /id="media-unused-only"/);
+		assert.match(bookVolumesHeaderSource, /<ViewModeSwitch/);
 	});
 });

@@ -48,10 +48,7 @@
 		{adminStrings.usersOpenBtn}
 	</Button>
 	<DropdownMenu.Root>
-		<DropdownMenu.Trigger
-			class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
-			aria-label={adminStrings.usersMoreActionsAria}
-		>
+		<DropdownMenu.Trigger class="w-8 px-0" aria-label={adminStrings.usersMoreActionsAria}>
 			<MoreHorizontal class="h-4 w-4" />
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content align="end" class="w-56">

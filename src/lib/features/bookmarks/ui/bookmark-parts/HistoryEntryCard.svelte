@@ -100,7 +100,7 @@
 		/>
 	{/snippet}
 	{#snippet actions()}
-		<Button size="sm" class="gap-1.5 rounded-xl font-medium" onclick={onResume}>
+		<Button size="sm" class="gap-1.5 font-medium" onclick={onResume}>
 			<Play class="h-3.5 w-3.5 fill-current" />
 			<span>{strings.history.resume}</span>
 		</Button>

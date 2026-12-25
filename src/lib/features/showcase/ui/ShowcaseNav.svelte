@@ -56,7 +56,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				class="h-12 w-12 rounded-none text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
+				class="h-12 w-12 text-foreground transition-all duration-300 hover:bg-foreground/10 disabled:opacity-30"
 				disabled={arrow.disabled}
 				onclick={arrow.onclick}
 				title={arrow.title}

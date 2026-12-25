@@ -48,7 +48,7 @@
 </script>
 
 <div class="flex shrink-0 items-center justify-end gap-2">
-	<Button size="sm" class="gap-1.5 rounded-xl font-medium" onclick={onPlay}>
+	<Button size="sm" class="gap-1.5 font-medium" onclick={onPlay}>
 		<Play class="h-3.5 w-3.5 fill-current" />
 		<span>{strings.bookmarks.jumpToBookmark}</span>
 	</Button>
@@ -56,7 +56,7 @@
 		<Button
 			variant="ghost"
 			size="icon"
-			class="h-9 w-9 rounded-xl transition-colors {shareClass}"
+			class="h-9 w-9 transition-colors {shareClass}"
 			onclick={onShare}
 			disabled={sharing}
 			title={shareTitle}

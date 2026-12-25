@@ -40,11 +40,11 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-2.5">
-	<Button href={fullChapterHref} class="gap-2 rounded-xl font-semibold">
+	<Button href={fullChapterHref} class="gap-2 font-semibold">
 		<BookOpen class="h-4 w-4" />
 		<span>{strings.clipPage.listenFullChapter}</span>
 	</Button>
-	<Button variant="outline" class="gap-2 rounded-xl" onclick={onCopy}>
+	<Button variant="outline" class="gap-2" onclick={onCopy}>
 		{#if copied}
 			<Check class="h-4 w-4 text-success-500" />
 			<span>{strings.clipPage.linkCopied}</span>
@@ -56,32 +56,27 @@
 	{#if isOwner}
 		<!-- Own share: nothing to save for the author -->
 	{:else if alreadySaved}
-		<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
+		<Button variant="outline" class="gap-2" href={bookmarksHref}>
 			<Check class="h-4 w-4 text-success-500" />
 			<span>{strings.clipPage.alreadySaved}</span>
 		</Button>
 	{:else if !isAuthenticated}
-		<Button variant="outline" class="gap-2 rounded-xl" href={authHref}>
+		<Button variant="outline" class="gap-2" href={authHref}>
 			<BookmarkIcon class="h-4 w-4" />
 			<span>{strings.clipPage.signInToSave}</span>
 		</Button>
 	{:else if !canSave}
-		<Button variant="outline" class="gap-2 rounded-xl" href={subscriptionHref}>
+		<Button variant="outline" class="gap-2" href={subscriptionHref}>
 			<Crown class="h-4 w-4 text-warning-500" />
 			<span>{strings.clipPage.saveNeedsSub}</span>
 		</Button>
 	{:else if saveState === 'saved'}
-		<Button variant="outline" class="gap-2 rounded-xl" href={bookmarksHref}>
+		<Button variant="outline" class="gap-2" href={bookmarksHref}>
 			<Check class="h-4 w-4 text-success-500" />
 			<span>{strings.clipPage.savedToMyBookmarks}</span>
 		</Button>
 	{:else}
-		<Button
-			variant="outline"
-			class="gap-2 rounded-xl"
-			onclick={onSave}
-			disabled={saveState === 'saving'}
-		>
+		<Button variant="outline" class="gap-2" onclick={onSave} disabled={saveState === 'saving'}>
 			{#if saveState === 'saving'}
 				<Loader2 class="h-4 w-4 animate-spin" />
 				<span>{strings.common.saving}</span>

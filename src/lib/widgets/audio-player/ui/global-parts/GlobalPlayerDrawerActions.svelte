@@ -38,7 +38,7 @@
 				variant="ghost"
 				size="sm"
 				class={cn(
-					'h-11 min-w-11 rounded-xl px-2.5 font-mono text-xs font-semibold tabular-nums max-lg:landscape:h-9',
+					'h-11 min-w-11 px-2.5 font-mono text-xs font-semibold tabular-nums max-lg:landscape:h-9',
 					view.isSpeedMenuOpen || Math.abs(view.playbackRate - 1) > 0.01
 						? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
 						: 'text-muted-foreground hover:text-foreground'
@@ -62,7 +62,7 @@
 				variant="ghost"
 				size="sm"
 				class={cn(
-					'h-11 gap-1.5 rounded-xl px-3 max-lg:landscape:h-9',
+					'h-11 gap-1.5 px-3 max-lg:landscape:h-9',
 					view.isMomentsPanelOpen
 						? 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
 						: 'text-muted-foreground hover:text-foreground'
@@ -85,7 +85,7 @@
 			type="button"
 			variant="ghost"
 			size="icon"
-			class="h-11 w-11 rounded-xl text-muted-foreground hover:text-foreground max-lg:landscape:h-9 max-lg:landscape:w-9"
+			class="h-11 w-11 text-muted-foreground hover:text-foreground max-lg:landscape:h-9 max-lg:landscape:w-9"
 			onclick={actions.openBookmark}
 			aria-label={strings.player.addBookmark}
 		>

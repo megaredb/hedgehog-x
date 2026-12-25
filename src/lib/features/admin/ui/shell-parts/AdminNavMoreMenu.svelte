@@ -10,10 +10,7 @@
 </script>
 
 <DropdownMenu.Root>
-	<DropdownMenu.Trigger
-		class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium text-muted-foreground transition hover:bg-muted/50 hover:text-foreground sm:px-3.5"
-		aria-label={`${adminStrings.moreBtn}: ${adminStrings.allSectionsAria}`}
-	>
+	<DropdownMenu.Trigger aria-label={`${adminStrings.moreBtn}: ${adminStrings.allSectionsAria}`}>
 		<span>{adminStrings.moreBtn}</span>
 		<ChevronDown class="h-4 w-4" />
 	</DropdownMenu.Trigger>
@@ -22,7 +19,9 @@
 			{@const isActive = isAdminNavActive(item.href, pathname)}
 			{@const Icon = item.icon}
 			<DropdownMenu.Item
-				class={isActive ? 'bg-muted font-medium text-foreground' : ''}
+				class={isActive
+					? 'bg-primary font-medium text-primary-foreground focus:bg-primary focus:text-primary-foreground'
+					: ''}
 				onSelect={() => void goto(resolve(item.href))}
 			>
 				<Icon class="h-4 w-4" />

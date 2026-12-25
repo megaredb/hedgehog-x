@@ -3,6 +3,8 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
 	import { FilterSelect } from '$lib/shared/ui/select-field';
+	import { ViewModeSwitch } from '$lib/shared/ui/view-mode-switch';
+	import { Switch } from '$lib/shared/ui/switch';
 	import { cn } from '$lib/shared/lib/utils';
 	import type { MediaType } from '$lib/shared/types';
 	import { MEDIA_TYPE_OPTIONS, folderLabel, type MediaViewMode } from './media-library';
@@ -54,6 +56,10 @@
 			label: `${folderLabel(folder)} (${folder}/)`
 		}))
 	]);
+	const viewOptions = [
+		{ value: 'masonry' as const, label: 'Коллаж (Masonry)', icon: LayoutGrid },
+		{ value: 'list' as const, label: 'Список', icon: List }
+	];
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
@@ -89,38 +95,25 @@
 		}}
 	/>
 
-	<Button
-		type="button"
-		variant={unusedOnly ? 'default' : 'outline'}
-		size="sm"
-		class="h-8 text-xs"
-		onclick={onunusedtoggle}
+	<label
+		for="media-unused-only"
+		class="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground"
 	>
+		<Switch
+			id="media-unused-only"
+			checked={unusedOnly}
+			onCheckedChange={() => onunusedtoggle()}
+			aria-label="Показывать только неиспользуемые файлы"
+		/>
 		Неиспользуемые
-	</Button>
+	</label>
 
-	<div class="flex items-center overflow-hidden rounded-md border border-input">
-		<Button
-			type="button"
-			variant={viewMode === 'masonry' ? 'secondary' : 'ghost'}
-			size="icon-xs"
-			class="h-8 w-8 rounded-none"
-			title="Коллаж (Masonry)"
-			onclick={() => onviewchange('masonry')}
-		>
-			<LayoutGrid class="h-3.5 w-3.5" />
-		</Button>
-		<Button
-			type="button"
-			variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-			size="icon-xs"
-			class="h-8 w-8 rounded-none"
-			title="Список"
-			onclick={() => onviewchange('list')}
-		>
-			<List class="h-3.5 w-3.5" />
-		</Button>
-	</div>
+	<ViewModeSwitch
+		items={viewOptions}
+		value={viewMode}
+		onValueChange={onviewchange}
+		ariaLabel="Вид отображения медиафайлов"
+	/>
 
 	{#if isFullAdmin}
 		<Button
