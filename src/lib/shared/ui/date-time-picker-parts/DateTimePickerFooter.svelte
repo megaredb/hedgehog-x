@@ -24,7 +24,7 @@
 <div class="flex w-full flex-wrap items-center justify-between gap-3">
 	<div class="flex flex-col gap-1">
 		<span
-			class="flex items-center gap-1.5 rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs font-semibold"
+			class="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
 		>
 			<Check class="h-3.5 w-3.5 text-primary" />
 			{formatPickerDateDisplay(draft, mode)}

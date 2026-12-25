@@ -80,7 +80,7 @@
 		</span>
 		<button
 			type="button"
-			class="rounded-sm text-[11px] font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+			class="inline-flex min-h-11 items-center rounded-full px-2 text-[11px] font-medium text-primary transition outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
 			onclick={onnow}>{disallowPast ? strings.ui.nearestBtn : strings.ui.nowBtn}</button
 		>
 	</div>

@@ -156,7 +156,7 @@
 			<div class="flex flex-col gap-2">
 				<div class="flex flex-col gap-1">
 					<span
-						class="flex items-center gap-1.5 self-start rounded-md bg-muted/50 px-2.5 py-2 font-mono text-xs font-semibold"
+						class="flex items-center gap-1.5 self-start rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
 					>
 						<Check class="h-3.5 w-3.5 text-primary" />
 						{formatPickerDateDisplay(draft, mode)}

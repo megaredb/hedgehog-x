@@ -103,7 +103,7 @@
 					type="button"
 					disabled={dayDisabled}
 					class={cn(
-						'flex h-9 items-center justify-center rounded-md text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-35 max-sm:h-11',
+						'flex h-9 items-center justify-center rounded-full text-xs font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-35 max-sm:h-11',
 						selected
 							? 'bg-primary text-primary-foreground'
 							: isToday
