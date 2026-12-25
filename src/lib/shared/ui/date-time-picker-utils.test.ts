@@ -78,6 +78,14 @@ describe('date-time-picker-utils', () => {
 		assert.equal(isPickerDayDisabled(new Date(2026, 11, 14), minDate, 'datetime'), false);
 	});
 
+	it('date mode disables only days before today, allowing today itself', () => {
+		const nowMs = new Date(2026, 11, 13, 15, 43, 19, 0).getTime();
+		const minDate = resolveMinPickerDate({ disallowPast: true, mode: 'date', nowMs });
+		assert.equal(minDate?.getTime(), new Date(2026, 11, 13).getTime());
+		assert.equal(isPickerDayDisabled(new Date(2026, 11, 12), minDate, 'date'), true);
+		assert.equal(isPickerDayDisabled(new Date(2026, 11, 13), minDate, 'date'), false);
+	});
+
 	it('clamps past candidates up to minDate while keeping future candidates intact', () => {
 		const minDate = new Date(2026, 11, 13, 15, 44, 0, 0);
 		const past = new Date(2026, 11, 13, 10, 15, 42, 0);

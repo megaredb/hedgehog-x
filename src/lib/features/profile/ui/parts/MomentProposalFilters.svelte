@@ -181,6 +181,7 @@
 			<div>
 				<DateTimePicker
 					mode="date"
+					disallowPast={false}
 					label={strings.profileMoments.createdFromLabel}
 					value={createdFrom}
 					onchange={setCreatedFrom}
@@ -198,6 +199,7 @@
 			<div>
 				<DateTimePicker
 					mode="date"
+					disallowPast={false}
 					label={strings.profileMoments.createdToLabel}
 					value={createdTo}
 					min={createdFrom || null}

@@ -129,7 +129,12 @@ export function resolveMinPickerDate(options: {
 }): Date | null {
 	const bounds: Date[] = [];
 	if (options.disallowPast) {
-		bounds.push(nextFutureDateTime(options.nowMs ?? Date.now(), options.mode));
+		if (options.mode === 'date') {
+			const now = new Date(options.nowMs ?? Date.now());
+			bounds.push(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+		} else {
+			bounds.push(nextFutureDateTime(options.nowMs ?? Date.now(), options.mode));
+		}
 	}
 	if (options.min instanceof Date) {
 		if (!Number.isNaN(options.min.getTime())) {

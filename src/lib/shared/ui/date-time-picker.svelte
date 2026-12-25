@@ -39,7 +39,7 @@
 		label = '',
 		mode = 'datetime',
 		required = false,
-		disallowPast = false,
+		disallowPast = true,
 		min = null,
 		onchange
 	}: Props = $props();
@@ -147,7 +147,15 @@
 		onCloseRequest={() => (open = false)}
 	>
 		{#if dateTimeStep === 1}
-			<DateTimePickerCalendar bind:viewYear bind:viewMonth bind:draft {minDate} {mode} {today} />
+			<DateTimePickerCalendar
+				bind:viewYear
+				bind:viewMonth
+				bind:draft
+				{minDate}
+				{mode}
+				{today}
+				{disallowPast}
+			/>
 		{:else}
 			<DateTimePickerTimePanel bind:draft {minDate} {mode} {disallowPast} onnow={setNow} />
 		{/if}
@@ -205,7 +213,15 @@
 	>
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
 			<div class="min-w-0 flex-1">
-				<DateTimePickerCalendar bind:viewYear bind:viewMonth bind:draft {minDate} {mode} {today} />
+				<DateTimePickerCalendar
+					bind:viewYear
+					bind:viewMonth
+					bind:draft
+					{minDate}
+					{mode}
+					{today}
+					{disallowPast}
+				/>
 			</div>
 
 			{#if mode === 'datetime'}

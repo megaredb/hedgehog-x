@@ -21,6 +21,7 @@
 		minDate: Date | null;
 		mode: DateTimePickerMode;
 		today?: Date;
+		disallowPast?: boolean;
 	}
 
 	const initial = new Date();
@@ -30,7 +31,8 @@
 		draft = $bindable(initial),
 		minDate,
 		mode,
-		today = initial
+		today = initial,
+		disallowPast = false
 	}: Props = $props();
 
 	const MONTHS = strings.ui.months;
@@ -38,6 +40,9 @@
 
 	const days = $derived(buildPickerMonthDays(viewYear, viewMonth));
 	const canPrevMonth = $derived(canMoveToPrevMonth(viewYear, viewMonth, minDate));
+	const todayStart = $derived(
+		new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+	);
 
 	function moveMonth(delta: number) {
 		if (delta < 0 && !canPrevMonth) return;
@@ -96,7 +101,11 @@
 	<div class="mt-1 grid grid-cols-7 gap-0.5">
 		{#each days as cell, index (index)}
 			{#if cell}
-				{@const dayDisabled = isPickerDayDisabled(cell.date, minDate, mode)}
+				{@const dayDisabled =
+					isPickerDayDisabled(cell.date, minDate, mode) ||
+					(disallowPast &&
+						new Date(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate()).getTime() <
+							todayStart)}
 				{@const selected = isSamePickerDay(cell.date, draft)}
 				{@const isToday = isSamePickerDay(cell.date, today)}
 				<button
