@@ -3,6 +3,7 @@
 	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { strings } from '$lib/shared/constants';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastFormFooter from './BroadcastFormFooter.svelte';
@@ -88,9 +89,7 @@
 		<BroadcastFormSkeleton />
 	{:else if error || formLoadFailed}
 		<div class="mx-auto flex max-w-sm flex-col items-center gap-3 py-10 text-center">
-			<p class="text-sm text-destructive" role="alert">
-				{error || strings.broadcasts.formDrawerLoadError}
-			</p>
+			<Alert variant="error">{error || strings.broadcasts.formDrawerLoadError}</Alert>
 			{#if onRetry}
 				<Button type="button" variant="outline" onclick={onRetry}>
 					{strings.broadcasts.formDrawerRetry}

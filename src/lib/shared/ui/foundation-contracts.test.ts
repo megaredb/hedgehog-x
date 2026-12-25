@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 const layoutCss = readFileSync(new URL('../../../routes/layout.css', import.meta.url), 'utf8');
+const alertSource = readFileSync(new URL('./alert/alert.svelte', import.meta.url), 'utf8');
 const calendar = readFileSync(
 	new URL('./date-time-picker-parts/DateTimePickerCalendar.svelte', import.meta.url),
 	'utf8'
@@ -189,5 +190,21 @@ describe('UI foundation contracts', () => {
 	it('keeps past dates disabled by default in admin broadcast scheduling wrappers', () => {
 		assert.match(adminBroadcastFormFields, /disallowPast = true/);
 		assert.match(adminBroadcastScheduleField, /disallowPast = true/);
+	});
+
+	it('keeps Alert one generic primitive with a 20px surface and semantic variants', () => {
+		assert.match(alertSource, /rounded-\[1\.25rem\]/);
+		assert.match(alertSource, /defaultVariants/);
+		for (const variant of ['info', 'success', 'warning', 'error']) {
+			assert.match(alertSource, new RegExp(variant + ':'));
+		}
+		for (const wrapper of [
+			'../../features/admin/ui/broadcasts/broadcast-parts/BroadcastFormError.svelte',
+			'../../features/admin/ui/content/dialog-parts/DialogErrorAlert.svelte',
+			'../../features/admin/ui/media/media-parts/MediaLibraryError.svelte',
+			'../../features/admin/ui/users/users-parts/AdminIntegrationNotice.svelte'
+		]) {
+			assert.equal(existsSync(new URL(wrapper, import.meta.url)), false, wrapper);
+		}
 	});
 });

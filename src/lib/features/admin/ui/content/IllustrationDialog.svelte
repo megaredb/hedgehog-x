@@ -3,6 +3,7 @@
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { untrack } from 'svelte';
 	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { Alert } from '$lib/shared/ui/alert';
 	import IllustrationTimingEditor from '$lib/features/admin/ui/content/IllustrationTimingEditor.svelte';
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import { preserveScroll } from '$lib/shared/lib/utils';
@@ -10,7 +11,6 @@
 	import { adminStrings } from '$lib/shared/constants';
 	import {
 		DialogDiscardConfirm,
-		DialogErrorAlert,
 		DialogFormFooter,
 		IllustrationDialogFields,
 		buildIllustrationTimingRows,
@@ -109,7 +109,7 @@
 >
 	<div class="min-h-0 space-y-4 pr-1">
 		{#if error}
-			<DialogErrorAlert message={error} />
+			<Alert variant="error">{error}</Alert>
 		{/if}
 
 		<form

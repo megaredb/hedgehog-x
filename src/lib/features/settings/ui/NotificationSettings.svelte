@@ -11,6 +11,7 @@
 		type PushPermissionState
 	} from '$lib/features/client';
 	import { enqueuePreferencesUpdate } from '$lib/features/services';
+	import { Alert } from '$lib/shared/ui/alert';
 	import type { NotificationPreferenceFieldKey } from '$lib/shared/settings';
 	import type { NotificationPreferences } from '$lib/shared/types';
 	import {
@@ -195,12 +196,7 @@
 		<NotificationPreferenceSections preferences={pref} {saving} onToggle={toggleSimple} />
 
 		{#if errorMessage}
-			<p
-				class="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-				role="alert"
-			>
-				{errorMessage}
-			</p>
+			<Alert variant="error">{errorMessage}</Alert>
 		{/if}
 	</div>
 {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import type { ComponentProps } from 'svelte';
@@ -59,12 +60,10 @@
 				<p class="mt-1 text-xs text-muted-foreground">{adminStrings.usersAuthorWillBecome}</p>
 			</div>
 			{#if authorUser && authorUser.id !== target.id}
-				<div
-					class="rounded-lg border border-warning-500/30 bg-warning-500/10 p-3 text-xs text-warning-800 dark:text-warning-200"
-				>
+				<Alert variant="warning">
 					{adminStrings.usersAuthorCurrentPrefix}<strong>{authorUser.name}</strong
 					>{adminStrings.usersAuthorCurrentSuffix}
-				</div>
+				</Alert>
 			{/if}
 			<p class="text-xs text-muted-foreground">
 				{adminStrings.usersAuthorStatsNote}

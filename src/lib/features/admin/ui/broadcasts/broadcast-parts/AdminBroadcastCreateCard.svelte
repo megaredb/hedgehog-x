@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { Send } from '@lucide/svelte';
 	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
@@ -14,7 +15,6 @@
 	} from '$lib/entities/broadcast';
 	import type { PickerBook } from '$lib/shared/types';
 	import AdminBroadcastFormFields from './AdminBroadcastFormFields.svelte';
-	import BroadcastFormError from './BroadcastFormError.svelte';
 	import {
 		BROADCAST_SSR_TIME_ZONE,
 		broadcastStartIso,
@@ -56,7 +56,7 @@
 			}}
 			class="space-y-4"
 		>
-			<BroadcastFormError message={formError} />
+			{#if formError}<Alert variant="error">{formError}</Alert>{/if}
 			<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 			<input type="hidden" name="saveRecording" value={String(saveRecording)} />
 			<input type="hidden" name="publishAfterEnd" value={String(publishAfterEnd)} />

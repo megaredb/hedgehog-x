@@ -343,7 +343,7 @@
 			/>
 
 			{#if listing.truncated}
-				<Alert variant="warning" class="text-xs">
+				<Alert variant="warning">
 					{adminStrings.driveImportTruncated}
 				</Alert>
 			{/if}

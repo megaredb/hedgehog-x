@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import type { BroadcastStickerPack } from '$lib/entities/broadcast';
 	import { stickerImportPercent, telegramPackUrl } from './asset-models';
 
@@ -31,14 +32,16 @@
 				></div>
 			</div>
 		{:else if pack.importState === 'failed'}
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<p class="min-w-0 flex-1 text-xs text-destructive" role="alert">
-					{pack.importError ?? 'Не удалось импортировать набор из Telegram.'}
-				</p>
-				<Button type="button" size="sm" variant="outline" onclick={onresume} disabled={busy}
-					>Повторить импорт</Button
-				>
-			</div>
+			<Alert variant="error">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<span class="min-w-0 flex-1 text-xs">
+						{pack.importError ?? 'Не удалось импортировать набор из Telegram.'}
+					</span>
+					<Button type="button" size="sm" variant="outline" onclick={onresume} disabled={busy}
+						>Повторить импорт</Button
+					>
+				</div>
+			</Alert>
 		{:else if pack.telegramSetName}
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- external Telegram link -->

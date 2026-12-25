@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { ArrowUpDown, ChevronDown, RefreshCw, Trash2, Wifi, WifiOff, X } from '@lucide/svelte';
 	import { Badge } from '$lib/shared/ui/badge';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { Separator } from '$lib/shared/ui/separator';
 	import { strings } from '$lib/shared/constants';
@@ -127,11 +128,7 @@
 		</div>
 
 		{#if lastError}
-			<p
-				class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-			>
-				Последняя ошибка: {lastError}
-			</p>
+			<Alert variant="error">Последняя ошибка: {lastError}</Alert>
 		{/if}
 
 		{#if queueExpanded && pendingItems.length > 0}

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { adminStrings } from '$lib/shared/constants';
 	import { Badge } from '$lib/shared/ui/badge';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { DiscordIcon } from '$lib/shared/ui/brand-icons';
 	import type { DiscordStatus } from '$lib/server/integrations/status';
 	import AdminIntegrationField from './AdminIntegrationField.svelte';
-	import AdminIntegrationNotice from './AdminIntegrationNotice.svelte';
 	import AdminIntegrationRefreshButton from './AdminIntegrationRefreshButton.svelte';
 	import {
 		discordBadgeLabel,
@@ -63,7 +63,7 @@
 			</div>
 		{/if}
 		{#if discord.error}
-			<AdminIntegrationNotice>{discord.error}</AdminIntegrationNotice>
+			<Alert variant="warning">{discord.error}</Alert>
 		{/if}
 		<div class="flex flex-wrap gap-2 border-t pt-3">
 			<AdminIntegrationRefreshButton {loading} onclick={onRefresh} />

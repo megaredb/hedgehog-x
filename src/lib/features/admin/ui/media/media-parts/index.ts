@@ -3,7 +3,6 @@ export { default as MediaLibraryDropzone } from './MediaLibraryDropzone.svelte';
 export { default as MediaLibraryToolbar } from './MediaLibraryToolbar.svelte';
 export { default as MediaLibraryStats } from './MediaLibraryStats.svelte';
 export { default as MediaLibraryEmpty } from './MediaLibraryEmpty.svelte';
-export { default as MediaLibraryError } from './MediaLibraryError.svelte';
 export { default as MediaLibraryGrid } from './MediaLibraryGrid.svelte';
 export { default as MediaLibraryCard } from './MediaLibraryCard.svelte';
 export { default as MediaLibraryList } from './MediaLibraryList.svelte';

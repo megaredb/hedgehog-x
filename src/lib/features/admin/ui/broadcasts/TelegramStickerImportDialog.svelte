@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
 	import {
@@ -139,7 +140,7 @@
 		</div>
 
 		{#if error}
-			<p class="text-sm text-destructive" role="alert">{error}</p>
+			<Alert variant="error">{error}</Alert>
 		{/if}
 
 		{#if preview}

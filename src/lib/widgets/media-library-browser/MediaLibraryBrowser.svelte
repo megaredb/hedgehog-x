@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { adminStrings } from '$lib/shared/constants';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { cn, formatBytes } from '$lib/shared/lib/utils';
 	import type { MediaLibraryFile, MediaType } from '$lib/shared/types';
 	import {
@@ -15,7 +16,6 @@
 		MediaDeleteConfirmModal,
 		MediaLibraryDropzone,
 		MediaLibraryEmpty,
-		MediaLibraryError,
 		MediaLibraryGrid,
 		MediaLibraryList,
 		MediaLibraryPagination,
@@ -369,7 +369,7 @@
 	/>
 
 	{#if error}
-		<MediaLibraryError {error} />
+		<Alert variant="error">{error}</Alert>
 	{/if}
 
 	<MediaLibraryToolbar

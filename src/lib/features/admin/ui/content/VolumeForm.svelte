@@ -7,11 +7,11 @@
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import type { AdminVolume } from '$lib/features/admin/ui/content/types';
 	import { adminStrings } from '$lib/shared/constants';
 	import {
 		DialogDiscardConfirm,
-		DialogErrorAlert,
 		VolumeDeleteSection,
 		VolumeFormFields,
 		resolveDialogSaveOutcome,
@@ -102,7 +102,7 @@
 
 <div class="space-y-4">
 	{#if error}
-		<DialogErrorAlert message={error} />
+		<Alert variant="error">{error}</Alert>
 	{/if}
 
 	<form

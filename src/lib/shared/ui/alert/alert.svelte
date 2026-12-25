@@ -2,7 +2,7 @@
 	import { tv, type VariantProps } from 'tailwind-variants';
 
 	export const alertVariants = tv({
-		base: 'flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-sm text-foreground',
+		base: 'flex w-full items-start gap-3 rounded-[1.25rem] border px-4 py-3 text-sm leading-5 text-foreground',
 		variants: {
 			variant: {
 				info: 'border-info-500/30 bg-info-500/10',

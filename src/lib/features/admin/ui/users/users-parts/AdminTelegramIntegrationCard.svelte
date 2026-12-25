@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { adminStrings } from '$lib/shared/constants';
 	import { Badge } from '$lib/shared/ui/badge';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import { TelegramIcon } from '$lib/shared/ui/brand-icons';
@@ -8,7 +9,6 @@
 	import { Settings2 } from '@lucide/svelte';
 	import type { TelegramStatus } from '$lib/server/integrations/status';
 	import AdminIntegrationField from './AdminIntegrationField.svelte';
-	import AdminIntegrationNotice from './AdminIntegrationNotice.svelte';
 	import AdminIntegrationRefreshButton from './AdminIntegrationRefreshButton.svelte';
 	import {
 		telegramBadgeLabel,
@@ -69,10 +69,10 @@
 			>
 		</dl>
 		{#if telegram.webhook?.lastError}
-			<AdminIntegrationNotice>{telegram.webhook.lastError}</AdminIntegrationNotice>
+			<Alert variant="warning">{telegram.webhook.lastError}</Alert>
 		{/if}
 		{#if telegram.error}
-			<AdminIntegrationNotice>{telegram.error}</AdminIntegrationNotice>
+			<Alert variant="warning">{telegram.error}</Alert>
 		{/if}
 		<div class="flex flex-wrap gap-2 border-t pt-3">
 			<AdminIntegrationRefreshButton {loading} onclick={onRefresh} />

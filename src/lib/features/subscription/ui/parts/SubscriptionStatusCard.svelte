@@ -11,6 +11,7 @@
 		RefreshCw
 	} from '@lucide/svelte';
 	import { Badge } from '$lib/shared/ui/badge';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card, CardContent } from '$lib/shared/ui/card';
 	import { DiscordIcon, TelegramIcon } from '$lib/shared/ui/brand-icons';
@@ -44,12 +45,7 @@
 </script>
 
 {#if summary.blocked}
-	<div
-		class="flex gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-	>
-		<Lock class="mt-0.5 h-4 w-4 shrink-0" />
-		{summary.blockedReason || strings.subscription.blockedFallback}
-	</div>
+	<Alert variant="error">{summary.blockedReason || strings.subscription.blockedFallback}</Alert>
 {/if}
 
 <Card class="overflow-hidden border-border/60 py-0">
@@ -85,13 +81,11 @@
 				</h2>
 				<p class="mt-1 max-w-xl text-sm text-muted-foreground">{statusText}</p>
 				{#if !summary.active && balanceRub > 0 && balanceRub < price}
-					<div
-						class="mt-3 rounded-lg border border-warning-500/30 bg-warning-500/10 px-3 py-2 text-xs text-warning-900 dark:text-warning-100"
-					>
+					<Alert variant="warning" class="mt-3">
 						{strings.subscription.needForNextDayPrefix} <strong>{price} ₽</strong>{strings
 							.subscription.needForNextDayMissing}
 						<strong>{(price - balanceRub).toLocaleString('ru-RU')} ₽</strong>.
-					</div>
+					</Alert>
 				{/if}
 				<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 					<span

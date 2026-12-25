@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { adminStrings, strings } from '$lib/shared/constants';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { RefreshCw } from '@lucide/svelte';
 
 	let {
@@ -26,26 +27,11 @@
 		{adminStrings.integrationsCheckingAll}
 	</div>
 {:else if statusError}
-	<div
-		class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-		role="alert"
-	>
-		{statusError}
-	</div>
+	<Alert variant="error">{statusError}</Alert>
 {/if}
 
 {#if formError}
-	<div
-		class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-		role="alert"
-	>
-		{formError}
-	</div>
+	<Alert variant="error">{formError}</Alert>
 {:else if formSuccess}
-	<div
-		class="rounded-lg border border-success-500/30 bg-success-500/10 p-3 text-sm text-success-700 dark:text-success-300"
-		role="status"
-	>
-		{formMessage ?? strings.common.done}
-	</div>
+	<Alert variant="success">{formMessage ?? strings.common.done}</Alert>
 {/if}

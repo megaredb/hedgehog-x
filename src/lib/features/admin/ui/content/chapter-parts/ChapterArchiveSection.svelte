@@ -52,7 +52,7 @@
 	</div>
 
 	{#if archiveError}
-		<Alert variant="error" class="rounded-lg p-3 text-destructive">{archiveError}</Alert>
+		<Alert variant="error">{archiveError}</Alert>
 	{/if}
 
 	{#if tracks.length === 0}

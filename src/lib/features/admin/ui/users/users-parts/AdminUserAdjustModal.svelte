@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Input } from '$lib/shared/ui/input';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
@@ -131,7 +132,7 @@
 					<DateTimePicker name="exactDate" mode="date" bind:value={adjustExactDate} required />
 				</label>
 			{:else}
-				<p class="text-xs text-destructive">{adminStrings.usersAdjustClearWarn}</p>
+				<Alert variant="warning">{adminStrings.usersAdjustClearWarn}</Alert>
 			{/if}
 
 			<label class="block space-y-1 text-xs">

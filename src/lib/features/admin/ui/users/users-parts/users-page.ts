@@ -360,9 +360,4 @@ export function buildFilterFormQuery(form: FormData, pageSize: number): string {
 	return params.toString();
 }
 
-/** Shared callout styles for user/admin dialogs (single source instead of per-file copies). */
-export const USERS_WARNING_BOX_CLASS =
-	'flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200';
-export const USERS_ERROR_BOX_CLASS =
-	'rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive';
 export const USERS_FIELD_LABEL_CLASS = 'block space-y-1.5 text-xs font-medium';

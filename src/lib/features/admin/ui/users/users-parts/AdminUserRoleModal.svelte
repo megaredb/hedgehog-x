@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { adminStrings, strings } from '$lib/shared/constants';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import type { ComponentProps } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { USERS_ERROR_BOX_CLASS, type RoleValue, type UserRow } from './users-page';
+	import type { RoleValue, UserRow } from './users-page';
 
 	let {
 		target,
@@ -77,19 +78,15 @@
 					</strong>
 				</p>
 			</div>
-			<div
-				class="rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
-			>
+			<Alert variant="warning">
 				{#if role === 'admin'}
 					{adminStrings.usersRoleGrantAdminWarn}
 				{:else}
 					{adminStrings.usersRoleRevokeAdminWarn}
 				{/if}
-			</div>
+			</Alert>
 			{#if formError}
-				<div class={USERS_ERROR_BOX_CLASS} role="alert">
-					{formError}
-				</div>
+				<Alert variant="error">{formError}</Alert>
 			{/if}
 			<div class="flex justify-end gap-2">
 				<Button type="button" variant="outline" onclick={handleClose}

@@ -178,7 +178,7 @@
 >
 	<div class="min-h-0 space-y-5 pr-1">
 		{#if saveError}
-			<Alert id="chapter-save-error" variant="error" class="rounded-lg p-3 text-destructive">
+			<Alert id="chapter-save-error" variant="error">
 				{saveError}
 			</Alert>
 		{/if}

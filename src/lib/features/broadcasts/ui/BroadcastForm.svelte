@@ -6,6 +6,7 @@
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
 	import { Textarea } from '$lib/shared/ui/textarea';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Check } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
@@ -81,7 +82,7 @@
 	);
 	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let clientError = $state('');
-	let errorEl: HTMLParagraphElement | null = $state(null);
+	let errorEl: HTMLDivElement | null = $state(null);
 	let titleInput = $state<HTMLInputElement | null>(null);
 	let formEl = $state<HTMLFormElement | null>(null);
 	let lastServerError = '';
@@ -469,14 +470,9 @@
 	</section>
 
 	{#if clientError || page.form?.error}
-		<p
-			bind:this={errorEl}
-			tabindex="-1"
-			class="scroll-mt-24 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive outline-none"
-			role="alert"
-		>
+		<Alert bind:ref={errorEl} tabindex={-1} variant="error" class="scroll-mt-24 outline-none">
 			{clientError || page.form?.error}
-		</p>
+		</Alert>
 	{/if}
 
 	{#if !hideFooter}

@@ -7,6 +7,7 @@
 	import { strings } from '$lib/shared/constants';
 	import { notificationBadge } from '$lib/features/client';
 	import { buildPaginationHref } from '$lib/shared/ui/pagination';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import type { UserNotification } from '$lib/shared/types';
 	import {
@@ -277,7 +278,7 @@
 	/>
 
 	{#if actionError}
-		<p class="mb-3 text-xs text-destructive" role="alert">{actionError}</p>
+		<Alert variant="error" class="mb-3">{actionError}</Alert>
 	{/if}
 
 	{#if data.notificationsPage.items.length === 0}

@@ -2,6 +2,7 @@
 	import { Clock, Loader2 } from '@lucide/svelte';
 	import type { OfflineChapter, OfflineIllustration } from '$lib/features/offline-db';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
 	import { Textarea } from '$lib/shared/ui/textarea';
@@ -45,12 +46,7 @@
 
 <form class="space-y-4" {onsubmit}>
 	{#if error}
-		<p
-			class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-			role="alert"
-		>
-			{error}
-		</p>
+		<Alert variant="error">{error}</Alert>
 	{/if}
 
 	<MomentChapterSelect {chapters} {volumeTitles} bind:value={chapterId} />

@@ -18,6 +18,5 @@ export { default as AdminBroadcastsListCard } from './AdminBroadcastsListCard.sv
 export { default as AdminBroadcastsPaginationBar } from './AdminBroadcastsPaginationBar.svelte';
 export { default as AdminBroadcastsStats } from './AdminBroadcastsStats.svelte';
 export { default as AdminBroadcastsToolbar } from './AdminBroadcastsToolbar.svelte';
-export { default as BroadcastFormError } from './BroadcastFormError.svelte';
 export * from './admin-broadcasts';
 export * from './broadcast-form';

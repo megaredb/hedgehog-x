@@ -23,7 +23,6 @@ export { default as AdminUserAuthorModal } from './AdminUserAuthorModal.svelte';
 export { default as AdminIntegrationsHeader } from './AdminIntegrationsHeader.svelte';
 export { default as AdminIntegrationsStatusBanner } from './AdminIntegrationsStatusBanner.svelte';
 export { default as AdminIntegrationField } from './AdminIntegrationField.svelte';
-export { default as AdminIntegrationNotice } from './AdminIntegrationNotice.svelte';
 export { default as AdminIntegrationRefreshButton } from './AdminIntegrationRefreshButton.svelte';
 export { default as AdminTelegramIntegrationCard } from './AdminTelegramIntegrationCard.svelte';
 export { default as AdminDiscordIntegrationCard } from './AdminDiscordIntegrationCard.svelte';

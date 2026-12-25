@@ -6,13 +6,13 @@
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '$lib/shared/ui/card';
 	import AdminFormSaveBar from '$lib/features/admin/ui/AdminFormSaveBar.svelte';
 	import ChapterPicker from '$lib/features/broadcasts/ui/ChapterPicker.svelte';
 	import { Pencil } from '@lucide/svelte';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import AdminBroadcastFormFields from './AdminBroadcastFormFields.svelte';
-	import BroadcastFormError from './BroadcastFormError.svelte';
 	import type { BroadcastListRow } from './admin-broadcasts';
 	import { BROADCAST_SSR_TIME_ZONE, broadcastEditDraft, broadcastStartIso } from './broadcast-form';
 
@@ -81,7 +81,7 @@
 			}}
 			class="space-y-4"
 		>
-			<BroadcastFormError message={formError} />
+			{#if formError}<Alert variant="error">{formError}</Alert>{/if}
 			<input type="hidden" name="id" value={row.id} />
 			<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 			<input type="hidden" name="saveRecording" value={String(saveRecording)} />

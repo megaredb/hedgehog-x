@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { dirtyForm } from '$lib/shared/lib/actions/autosave';
 	import { preserveScroll } from '$lib/shared/lib/utils';
 	import { adminToast } from '$lib/features/admin/ui/toast.svelte';
@@ -11,7 +12,6 @@
 		BookDialogFields,
 		BookDialogHomeMedia,
 		DialogDiscardConfirm,
-		DialogErrorAlert,
 		DialogFormFooter,
 		resolveDialogSaveOutcome,
 		shouldConfirmDialogDiscard
@@ -89,7 +89,7 @@
 >
 	<div class="min-h-0 space-y-4 pr-1">
 		{#if error}
-			<DialogErrorAlert message={error} />
+			<Alert variant="error">{error}</Alert>
 		{/if}
 
 		<form

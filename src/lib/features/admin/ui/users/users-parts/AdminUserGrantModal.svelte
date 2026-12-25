@@ -3,6 +3,7 @@
 	import { formatMoscowDateLong } from '$lib/shared/lib/utils';
 	import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
 	import { Button } from '$lib/shared/ui/button';
+	import { Alert } from '$lib/shared/ui/alert';
 	import { UserAvatar } from '$lib/shared/ui/common';
 	import { Input } from '$lib/shared/ui/input';
 	import { BaseModal } from '$lib/shared/ui/overlay';
@@ -10,7 +11,6 @@
 	import type { ComponentProps } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { pluralDays } from '$lib/entities/subscription';
-	import { Ban, Infinity as InfinityIcon } from '@lucide/svelte';
 	import {
 		currentSubscriptionLabel,
 		grantPreview,
@@ -105,12 +105,7 @@
 		</div>
 
 		{#if grantBlocked}
-			<div
-				class="flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
-			>
-				<Ban class="mt-0.5 h-4 w-4 shrink-0" />
-				{adminStrings.usersGrantBlockedWarn}
-			</div>
+			<Alert variant="warning">{adminStrings.usersGrantBlockedWarn}</Alert>
 		{/if}
 
 		<div class="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
@@ -158,12 +153,7 @@
 				</span>
 			</label>
 		{:else}
-			<div
-				class="flex gap-2 rounded-lg border border-warning-500/30 bg-warning-500/10 p-2.5 text-xs text-warning-800 dark:text-warning-200"
-			>
-				<InfinityIcon class="mt-0.5 h-4 w-4 shrink-0" />
-				{adminStrings.usersGrantLifetimeWarn}
-			</div>
+			<Alert variant="warning">{adminStrings.usersGrantLifetimeWarn}</Alert>
 		{/if}
 
 		<div
@@ -208,12 +198,7 @@
 		</label>
 
 		{#if formError}
-			<div
-				class="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive"
-				role="alert"
-			>
-				{formError}
-			</div>
+			<Alert variant="error">{formError}</Alert>
 		{/if}
 
 		<div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
