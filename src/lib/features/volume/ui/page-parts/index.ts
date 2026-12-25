@@ -2,7 +2,6 @@
 export { default as BookVolumesHeader } from './BookVolumesHeader.svelte';
 export { default as BookVolumesGrid } from './BookVolumesGrid.svelte';
 export { default as BookVolumeCard } from './BookVolumeCard.svelte';
-export { default as BookVolumeHoverCard } from './BookVolumeHoverCard.svelte';
 export { default as BooksCatalogSection } from './BooksCatalogSection.svelte';
 export { default as BooksCatalogGrid } from './BooksCatalogGrid.svelte';
 export {

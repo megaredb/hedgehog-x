@@ -12,9 +12,6 @@
 <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 	<div>
 		<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{adminStrings.analyticsTitle}</h1>
-		<p class="mt-1 text-sm text-muted-foreground">
-			{adminStrings.analyticsSubtitle}
-		</p>
 	</div>
 
 	<div class="flex items-center gap-2">

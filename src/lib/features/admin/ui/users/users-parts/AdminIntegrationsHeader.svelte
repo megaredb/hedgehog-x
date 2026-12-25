@@ -15,8 +15,5 @@
 
 	<header>
 		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.integrationsTitle}</h1>
-		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			{adminStrings.integrationsSubtitle}
-		</p>
 	</header>
 </div>

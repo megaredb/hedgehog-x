@@ -27,8 +27,6 @@ export const adminStrings = {
 	deleteServerError: 'Ошибка сервера при удалении',
 	redirecting: 'Перенаправление…',
 	overviewHeading: 'Панель управления контентом',
-	overviewSubtitle:
-		'Управление библиотекой аудиокниг, томами, аудиоглавами и иллюстрациями с хранилищем Cloudflare R2.',
 	statBooks: 'Книг в каталоге',
 	statBooksSub: 'Всего в библиотеке',
 	statVolumes: 'Томов',
@@ -65,7 +63,6 @@ export const adminStrings = {
 	noDescription: 'Без описания',
 	previewBtn: 'Просмотр',
 	errorsTitle: 'Журнал ошибок',
-	errorsSubtitle: 'Ошибки сервера и браузера, сгруппированные для диагностики.',
 	deleteResolvedBtn: (count: number) => `Удалить решённые (${count})`,
 	clearAllBtn: 'Очистить всё',
 	openErrorsCard: 'Открытых ошибок',
@@ -106,8 +103,6 @@ export const adminStrings = {
 	clearResolvedErrorsTitle: 'Удалить решённые ошибки?',
 	clearAllErrorsDesc: 'Все накопленные записи о серверных и клиентских ошибках будут удалены.',
 	clearResolvedErrorsDesc: 'Все записи, отмеченные как решённые, будут удалены.',
-	subsSubtitle:
-		'Цена дня, автоподписка новым пользователям и источники. Выдача конкретному пользователю — в разделе «Пользователи».',
 	dayPriceTitle: 'Цена дня',
 	dayPriceDesc: (price: number) =>
 		`Сумма доната делится на цену и округляется вниз. Сейчас ${price} ₽/день.`,
@@ -373,7 +368,6 @@ export const adminStrings = {
 	chapterArchiveUseCurrentHintPrefix: 'Оставьте пустым, чтобы сослаться на текущую озвучку (',
 	chapterArchiveSaveBtn: 'Сохранить в архив',
 	analyticsTitle: 'Аналитика',
-	analyticsSubtitle: 'Прослушивания, доходы от ручных донатов и активность слушателей.',
 	analyticsSortNew: 'Сначала новые',
 	analyticsSortOld: 'Сначала старые',
 	analyticsSortAmountDesc: 'Сумма: по убыванию',
@@ -460,8 +454,6 @@ export const adminStrings = {
 	analyticsNothingFound: 'Ничего не найдено',
 	integrationsTitle: 'Интеграции',
 	integrationsBackToUsers: 'К пользователям',
-	integrationsSubtitle:
-		'Источники подписок для страницы «Пользователи». Boosty настраивается отдельно; приложение не хранит токены Boosty.',
 	integrationsCheckError: 'Не удалось проверить интеграции',
 	integrationsTimeoutError: 'Проверка заняла слишком много времени. Попробуйте ещё раз.',
 	integrationsGenericError: 'Ошибка проверки интеграций',
@@ -514,8 +506,6 @@ export const adminStrings = {
 	broadcastsCoverUploadsLabel: 'Свои обложки',
 	broadcastsCoverUploadsDesc: 'Разрешать загрузку собственной обложки для трансляции сообщества.',
 	broadcastsNewBtn: 'Новая трансляция',
-	broadcastsNewPageDesc:
-		'Соберите программу из нескольких глав, укажите время начала и при необходимости добавьте обложку.',
 	broadcastsBackToList: 'К списку трансляций',
 	broadcastsStatLive: 'Сейчас в эфире',
 	broadcastsStatScheduled: 'Запланировано',
@@ -568,8 +558,6 @@ export const adminStrings = {
 	broadcastsResetBtn: 'Сбросить',
 	broadcastsItemsMore: (count: number) => `+ ещё ${count}`,
 	usersTitle: 'Пользователи',
-	usersSubtitlePrefix: 'Поиск, роли, вход и подписки. Найдено ',
-	usersSubtitleMiddle: ' из ',
 	usersRoleAll: 'Все роли',
 	usersRoleUsers: 'Пользователи',
 	usersRoleAdmins: 'Администраторы',
@@ -747,8 +735,6 @@ export const adminStrings = {
 		'Автор по умолчанию исключён из статистики. Включить или выключить учёт можно в его карточке.',
 	usersAssigning: 'Назначаем…',
 	contentTitle: 'Контент',
-	contentSubtitle:
-		'Книги, тома, главы, версии озвучки и иллюстрации — в одном рабочем пространстве.',
 	contentSortByNumber: 'По номеру',
 	contentSortByTitle: 'По названию',
 	contentSortByUpdated: 'По обновлению',
@@ -903,8 +889,6 @@ export const adminStrings = {
 	contentSelectVolumeHintPrefix: 'Создайте том в книге «',
 	contentSelectVolumeHintSuffix: '» или выберите существующий выше.',
 	siteTitle: 'Сайт',
-	siteSubtitle:
-		'Информация и ссылки на публичных страницах. Изменения сразу отображаются на сайте.',
 	siteTabAbout: 'О сайте',
 	siteTabSupport: 'Поддержать',
 	siteTabCommunity: 'Сообщество',

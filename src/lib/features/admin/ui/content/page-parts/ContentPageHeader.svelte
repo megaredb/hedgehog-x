@@ -11,9 +11,6 @@
 <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 	<div>
 		<h1 class="type-page-title">{adminStrings.contentTitle}</h1>
-		<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-			{adminStrings.contentSubtitle}
-		</p>
 	</div>
 	<div class="flex shrink-0 flex-wrap items-center gap-2">
 		<Badge variant="outline" class="gap-1 font-mono text-[11px]">

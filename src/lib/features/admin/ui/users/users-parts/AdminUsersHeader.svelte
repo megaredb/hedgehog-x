@@ -12,9 +12,6 @@
 <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 	<div>
 		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.usersTitle}</h1>
-		<p class="mt-1 text-sm text-muted-foreground">
-			{adminStrings.usersSubtitlePrefix}{filteredTotalCount}{adminStrings.usersSubtitleMiddle}{totalUsers}.
-		</p>
 	</div>
 	<div class="flex flex-wrap gap-2 self-start">
 		<Button href={resolve('/admin/subscriptions')} variant="outline" size="sm" class="gap-1">

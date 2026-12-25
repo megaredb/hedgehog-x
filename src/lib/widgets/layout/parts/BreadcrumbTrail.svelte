@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Breadcrumb from '$lib/shared/ui/breadcrumb/index.js';
 	import { cn } from '$lib/shared/lib/cn';
+	import { APP_CHROME_SURFACE_CLASS } from '$lib/shared/lib/scroll-visibility';
 	import { strings } from '$lib/shared/constants';
 	import { buildBreadcrumbTrail, type BreadcrumbCrumb } from './breadcrumb-model';
 
@@ -27,7 +28,8 @@
 	data-elevated={elevated}
 	data-hidden={hidden}
 	class={cn(
-		'sticky top-0 z-10 w-full overflow-hidden bg-background/80 px-4 py-1.5 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none',
+		'sticky top-0 z-10 w-full overflow-hidden px-4 py-1.5',
+		APP_CHROME_SURFACE_CLASS,
 		elevated ? 'border-b border-border/40 shadow-sm' : 'border-b border-transparent'
 	)}
 	style:top={`${topOffset}px`}

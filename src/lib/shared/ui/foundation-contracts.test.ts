@@ -81,6 +81,45 @@ const adminShellSource = readFileSync(
 	new URL('../../features/admin/ui/shell-parts/AdminShell.svelte', import.meta.url),
 	'utf8'
 );
+const appNavigationSource = readFileSync(
+	new URL('../../widgets/header/AppNavigation.svelte', import.meta.url),
+	'utf8'
+);
+const rootLayoutSource = readFileSync(
+	new URL('../../../routes/+layout.svelte', import.meta.url),
+	'utf8'
+);
+const modalChromeSource = readFileSync(
+	new URL('./overlay/modal-chrome.ts', import.meta.url),
+	'utf8'
+);
+const bookCardBaseSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookCardBase.svelte', import.meta.url),
+	'utf8'
+);
+const bookVolumeCardSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookVolumeCard.svelte', import.meta.url),
+	'utf8'
+);
+const booksCatalogGridSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BooksCatalogGrid.svelte', import.meta.url),
+	'utf8'
+);
+const bookVolumesGridSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookVolumesGrid.svelte', import.meta.url),
+	'utf8'
+);
+const adminBroadcastsHeaderSource = readFileSync(
+	new URL(
+		'../../features/admin/ui/broadcasts/broadcast-parts/AdminBroadcastsHeader.svelte',
+		import.meta.url
+	),
+	'utf8'
+);
+const adminHomePageSource = readFileSync(
+	new URL('../../features/admin/ui/home/AdminHomePage.svelte', import.meta.url),
+	'utf8'
+);
 const tableHeadSource = readFileSync(new URL('./table/table-head.svelte', import.meta.url), 'utf8');
 const tableRowSource = readFileSync(new URL('./table/table-row.svelte', import.meta.url), 'utf8');
 const adminBroadcastsPageSource = readFileSync(
@@ -418,5 +457,47 @@ describe('UI foundation contracts', () => {
 		assert.doesNotMatch(mobileHeaderSource, /SyncStatusBadge/);
 		assert.doesNotMatch(mobileHeaderSource, /syncHref/);
 		assert.doesNotMatch(mobileHeaderSource, /sync\.show/);
+	});
+
+	it('uses one chrome surface and puts the scrolled border on the bottommost bar', () => {
+		for (const source of [mobileHeaderSource, breadcrumbTrailSource, adminNavBarSource]) {
+			assert.match(source, /APP_CHROME_SURFACE_CLASS/);
+		}
+		assert.match(scrollVisibilitySource, /export const APP_CHROME_SURFACE_CLASS/);
+		assert.match(appBreadcrumbsSource, /elevated: breadcrumbElevated/);
+		assert.match(appBreadcrumbsSource, /elevated={breadcrumbElevated && !isAdminRoute}/);
+		assert.match(appNavigationSource, /elevated=\{y > 10 && page\.url\.pathname === '\/'.*\}/);
+		assert.match(adminNavBarSource, /chromeElevated/);
+		assert.doesNotMatch(rootLayoutSource, /admin-mobile-chrome/);
+		assert.match(rootLayoutSource, /app-navigation-shell contents/);
+	});
+
+	it('gives the modal scroll body room for focus rings', () => {
+		assert.match(modalChromeSource, /-mx-2 -my-1/);
+		assert.match(modalChromeSource, /px-2 py-1/);
+		assert.match(modalChromeSource, /overflow-y-auto/);
+	});
+
+	it('uses one BookCardBase and hosts volume hover in BookVolumeCard', () => {
+		assert.match(bookCardBaseSource, /rounded-\[1\.25rem\]/);
+		assert.match(bookCardBaseSource, /hover:-translate-y-0\.5/);
+		assert.match(bookCardBaseSource, /previewClass/);
+		assert.match(booksCatalogGridSource, /BookCardBase/);
+		assert.match(bookVolumeCardSource, /BookCardBase/);
+		assert.match(bookVolumeCardSource, /computeVolumePopupPlacement/);
+		assert.match(bookVolumeCardSource, /isVolumePopupPointer/);
+		assert.match(bookVolumesGridSource, /<BookVolumeCard/);
+		assert.doesNotMatch(bookVolumesGridSource, /BookVolumeHoverCard/);
+		assert.equal(
+			existsSync(
+				new URL('../../features/volume/ui/page-parts/BookVolumeHoverCard.svelte', import.meta.url)
+			),
+			false
+		);
+	});
+
+	it('removes the admin heading descriptions and broadcastsSubtitle', () => {
+		assert.doesNotMatch(adminBroadcastsHeaderSource, /broadcastsSubtitle/);
+		assert.doesNotMatch(adminHomePageSource, /overviewSubtitle/);
 	});
 });

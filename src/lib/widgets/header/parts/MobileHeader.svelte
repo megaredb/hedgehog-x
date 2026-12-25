@@ -5,6 +5,7 @@
 	import * as Sheet from '$lib/shared/ui/sheet';
 	import { Button } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
+	import { APP_CHROME_SURFACE_CLASS } from '$lib/shared/lib/scroll-visibility';
 	import NavBrand from './NavBrand.svelte';
 	import NotificationBellLink from './NotificationBellLink.svelte';
 	import type { NavUser } from './types';
@@ -49,11 +50,9 @@
 
 <header
 	data-app-mobile-header
-	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 transition-all duration-300 lg:hidden {hidden
+	class="sticky top-0 z-40 flex w-full items-center justify-between border-b px-4 py-3 {APP_CHROME_SURFACE_CLASS} lg:hidden {hidden
 		? '-translate-y-full'
-		: 'translate-y-0'} {elevated
-		? 'border-border/40 bg-background/80 shadow-sm backdrop-blur-md'
-		: 'border-transparent'}"
+		: 'translate-y-0'} {elevated ? 'border-border/40 shadow-sm' : 'border-transparent'}"
 	style="padding-top: calc(env(safe-area-inset-top) + 0.75rem); padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right));"
 >
 	<NavBrand variant="mobile" href={homeHref} />

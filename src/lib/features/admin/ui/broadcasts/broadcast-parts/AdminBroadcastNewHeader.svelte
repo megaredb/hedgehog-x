@@ -17,5 +17,4 @@
 		<Radio class="h-5 w-5 text-primary" />
 		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.broadcastsNewBtn}</h1>
 	</div>
-	<p class="max-w-2xl text-sm text-muted-foreground">{adminStrings.broadcastsNewPageDesc}</p>
 </header>

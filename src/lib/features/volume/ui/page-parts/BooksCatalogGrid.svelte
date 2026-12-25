@@ -4,6 +4,7 @@
 	import { strings } from '$lib/shared/constants';
 	import { pluralRu } from '$lib/shared/lib/utils';
 	import { BlurhashImage } from '$lib/shared/ui/common';
+	import BookCardBase from './BookCardBase.svelte';
 	import type { BooksCatalogItem } from './books-page';
 
 	interface Props {
@@ -15,9 +16,9 @@
 
 <div class="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
 	{#each books as book, index (book.id)}
-		<a
+		<BookCardBase
 			href={resolve(('/books/' + encodeURIComponent(book.id)) as '/')}
-			class="group overflow-hidden rounded-2xl border border-border/60 bg-card/50 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+			class="flex flex-col"
 		>
 			<div class="relative aspect-[16/9] overflow-hidden bg-muted">
 				{#if book.coverUrl}
@@ -69,6 +70,6 @@
 					</span>
 				</div>
 			</div>
-		</a>
+		</BookCardBase>
 	{/each}
 </div>

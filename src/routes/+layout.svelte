@@ -30,7 +30,6 @@
 	const themeColor = $derived(layout.themeColor);
 	const defaultOg = $derived(layout.defaultOg);
 	const defaultOgImage = $derived(layout.defaultOgImage);
-	const isAdminRoute = $derived(layout.isAdminRoute);
 	const isNavigating = $derived(layout.isNavigating);
 	const offlineWarmAllowed = $derived(layout.offlineWarmAllowed);
 	const displayVolume = $derived(layout.displayVolume);
@@ -83,7 +82,7 @@
 		<SkipLink />
 		<div class="app-shell flex w-full flex-col lg:flex-row">
 			<!-- Navigation (Desktop Collapsible Sidebar + Mobile Header) -->
-			<div class="app-navigation-shell {isAdminRoute ? 'admin-mobile-chrome' : ''} contents">
+			<div class="app-navigation-shell contents">
 				<AppNavigation />
 			</div>
 
@@ -128,11 +127,5 @@
 	:global(body.broadcast-expanded) .app-navigation-shell,
 	:global(body.broadcast-expanded) .app-breadcrumbs {
 		display: none;
-	}
-
-	@media (max-width: 1023px) {
-		:global(.admin-mobile-chrome) {
-			display: none !important;
-		}
 	}
 </style>

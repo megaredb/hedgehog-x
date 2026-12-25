@@ -2,10 +2,7 @@
 	import { Globe } from '@lucide/svelte';
 	import { adminStrings } from '$lib/shared/constants';
 
-	let {
-		title = adminStrings.siteTitle,
-		subtitle = adminStrings.siteSubtitle
-	}: { title?: string; subtitle?: string } = $props();
+	let { title = adminStrings.siteTitle }: { title?: string } = $props();
 </script>
 
 <header>
@@ -13,7 +10,4 @@
 		<Globe class="h-5 w-5 text-primary" />
 		<h1 class="text-2xl font-bold tracking-tight">{title}</h1>
 	</div>
-	<p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-		{subtitle}
-	</p>
 </header>

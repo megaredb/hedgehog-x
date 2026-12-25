@@ -21,6 +21,7 @@
 	const pageBookTitle = $derived(pageData.book?.title ?? '');
 	const pageVolumeTitle = $derived(pageData.volume?.title ?? '');
 	const pageBroadcastTitle = $derived(pageData.broadcast?.title ?? '');
+	const isAdminRoute = $derived(page.url.pathname.startsWith('/admin'));
 
 	let bookId = $derived(segments[0] === 'books' && segments[1] ? segments[1] : null);
 	let volumeId = $derived(segments[0] === 'books' && segments[2] ? segments[2] : null);
@@ -109,7 +110,8 @@
 		const detail: BreadcrumbChromeState = {
 			hidden: breadcrumbHidden,
 			top: headerOffset,
-			height: trailElement?.offsetHeight ?? 0
+			height: trailElement?.offsetHeight ?? 0,
+			elevated: breadcrumbElevated
 		};
 		window.dispatchEvent(
 			new CustomEvent<BreadcrumbChromeState>(BREADCRUMB_CHROME_EVENT, { detail })
@@ -121,7 +123,7 @@
 	<BreadcrumbTrail
 		crumbs={breadcrumbs}
 		hidden={breadcrumbHidden}
-		elevated={breadcrumbElevated}
+		elevated={breadcrumbElevated && !isAdminRoute}
 		topOffset={headerOffset}
 		bind:element={trailElement}
 	/>

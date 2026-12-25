@@ -341,7 +341,7 @@
 <MobileHeader
 	bind:open={isMobileMenuOpen}
 	hidden={headerHidden}
-	elevated={y > 10}
+	elevated={y > 10 && page.url.pathname === '/'}
 	user={panel.user}
 	notificationsCount={panel.notificationsCount}
 	notificationsBadgeText={panel.notificationsBadgeText}

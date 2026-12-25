@@ -10,9 +10,14 @@ export type BreadcrumbChromeState = {
 	hidden: boolean;
 	top: number;
 	height: number;
+	elevated: boolean;
 };
 
 export const BREADCRUMB_CHROME_EVENT = 'hedgehog:breadcrumb-chrome';
+
+/** The shared chrome surface for the mobile header, breadcrumbs and admin navbar. */
+export const APP_CHROME_SURFACE_CLASS =
+	'bg-background/80 text-foreground backdrop-blur-md transition-all duration-300 motion-reduce:transition-none';
 
 /**
  * Scroll-hide state machine shared by the mobile header and the sticky

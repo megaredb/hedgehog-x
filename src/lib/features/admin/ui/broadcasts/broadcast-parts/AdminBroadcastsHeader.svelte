@@ -14,9 +14,6 @@
 			<Radio class="h-5 w-5 text-primary" />
 			<h1 class="text-2xl font-bold tracking-tight">{adminStrings.broadcastsTitle}</h1>
 		</div>
-		<!-- <p class="mt-1 text-sm text-muted-foreground">
-			{adminStrings.broadcastsSubtitle}
-		</p> -->
 	</div>
 	<div class="flex flex-wrap items-center gap-2">
 		<form method="POST" action={syncAction} use:enhance>

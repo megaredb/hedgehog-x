@@ -7,9 +7,6 @@
 <div class="flex flex-wrap items-start justify-between gap-3">
 	<div>
 		<h1 class="text-2xl font-bold tracking-tight">Медиатека R2</h1>
-		<p class="text-sm text-muted-foreground">
-			Коллаж изображений, поиск по тегам и именам, дедупликация по SHA-256 и контроль использований.
-		</p>
 	</div>
 	<div class="flex items-center gap-2">
 		<Badge variant={hasR2 ? 'default' : 'secondary'}>

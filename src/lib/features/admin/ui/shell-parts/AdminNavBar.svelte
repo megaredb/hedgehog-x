@@ -4,6 +4,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { cn } from '$lib/shared/lib/cn';
 	import {
+		APP_CHROME_SURFACE_CLASS,
 		BREADCRUMB_CHROME_EVENT,
 		type BreadcrumbChromeState
 	} from '$lib/shared/lib/scroll-visibility';
@@ -20,6 +21,7 @@
 	let canScrollRight = $state(false);
 	let chromeHidden = $state(false);
 	let chromeTop = $state(0);
+	let chromeElevated = $state(false);
 	const hasNavOverflow = $derived(canScrollLeft || canScrollRight);
 
 	onMount(() => {
@@ -27,11 +29,13 @@
 			if (detail) {
 				chromeHidden = detail.hidden;
 				chromeTop = detail.top + detail.height;
+				chromeElevated = detail.elevated;
 				return;
 			}
 			const trail = document.querySelector<HTMLElement>('[data-slot="breadcrumb-trail"]');
 			if (!trail) return;
 			chromeHidden = trail.dataset.hidden === 'true';
+			chromeElevated = trail.dataset.elevated === 'true';
 			chromeTop = (Number.parseFloat(getComputedStyle(trail).top) || 0) + trail.offsetHeight;
 		};
 		applyChrome();
@@ -102,8 +106,11 @@
 <div
 	data-slot="admin-nav-bar"
 	data-chrome-hidden={chromeHidden}
+	data-elevated={chromeElevated}
 	class={cn(
-		'sticky z-30 border-b border-border/40 bg-background/95 backdrop-blur-md transition-all duration-300 motion-reduce:transition-none'
+		'sticky z-30 border-b',
+		APP_CHROME_SURFACE_CLASS,
+		chromeElevated ? 'border-border/40 shadow-sm' : 'border-transparent'
 	)}
 	style:top={`${chromeTop}px`}
 	style:translate={chromeHidden ? `0 calc(-100% - ${chromeTop}px)` : '0 0'}

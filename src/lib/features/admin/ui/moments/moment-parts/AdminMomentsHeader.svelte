@@ -26,9 +26,6 @@
 <div class="flex flex-wrap items-start justify-between gap-3">
 	<div>
 		<h1 class="text-2xl font-bold tracking-tight">{adminStrings.momentsTitle}</h1>
-		<p class="text-sm text-muted-foreground">
-			Проверка предложений таймкодов и привязок иллюстраций от пользователей перед публикацией.
-		</p>
 	</div>
 	<Tabs items={tabs} value={status} onValueChange={onStatusChange} ariaLabel="Статусы моментов" />
 </div>

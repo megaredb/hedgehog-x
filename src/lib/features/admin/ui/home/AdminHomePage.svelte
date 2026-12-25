@@ -12,9 +12,6 @@
 <div class="space-y-8">
 	<div>
 		<h1 class="type-page-title">{adminStrings.overviewHeading}</h1>
-		<p class="mt-1 text-sm text-muted-foreground">
-			{adminStrings.overviewSubtitle}
-		</p>
 	</div>
 
 	<OnlineCard initial={data.online} />

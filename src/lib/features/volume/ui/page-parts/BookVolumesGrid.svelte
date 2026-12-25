@@ -1,15 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import type { OfflineVolume } from '$lib/features/offline-db';
 	import BookVolumeCard from './BookVolumeCard.svelte';
-	import BookVolumeHoverCard from './BookVolumeHoverCard.svelte';
-	import {
-		computeVolumePopupPlacement,
-		isVolumePopupPointer,
-		type BookVolumesView,
-		type VolumePopupPlacement,
-		type VolumeStats
-	} from './book-page';
+	import type { BookVolumesView, VolumeStats } from './book-page';
 
 	interface Props {
 		volumes: readonly OfflineVolume[];
@@ -20,42 +12,6 @@
 	}
 
 	let { volumes, bookId, viewMode, bookTitle, volumeStats }: Props = $props();
-
-	let hoveredVolumeId = $state<string | null>(null);
-	let volumePopupStyle = $state<VolumePopupPlacement | null>(null);
-	const hoveredVolume = $derived(
-		hoveredVolumeId ? (volumes.find((volume) => volume.id === hoveredVolumeId) ?? null) : null
-	);
-	const hoveredVolumeStats = $derived(
-		hoveredVolume ? (volumeStats[hoveredVolume.id] ?? null) : null
-	);
-
-	function hideVolumePopup() {
-		if (hoveredVolumeId !== null) hoveredVolumeId = null;
-		if (volumePopupStyle !== null) volumePopupStyle = null;
-	}
-
-	function showVolumePopup(event: PointerEvent, volume: OfflineVolume) {
-		if (!isVolumePopupPointer(event.pointerType)) return;
-		const target = event.currentTarget as HTMLElement | null;
-		if (!target) return;
-		const rect = target.getBoundingClientRect();
-		const placement = computeVolumePopupPlacement(rect, window.innerWidth, window.innerHeight);
-		hoveredVolumeId = volume.id;
-		volumePopupStyle = placement;
-	}
-
-	onMount(() => {
-		const onViewportChange = () => {
-			if (hoveredVolumeId !== null) hideVolumePopup();
-		};
-		window.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
-		window.addEventListener('resize', onViewportChange);
-		return () => {
-			window.removeEventListener('scroll', onViewportChange, true);
-			window.removeEventListener('resize', onViewportChange);
-		};
-	});
 </script>
 
 <div
@@ -70,18 +26,8 @@
 			{bookId}
 			{viewMode}
 			{index}
-			onhover={(event) => showVolumePopup(event, volume)}
-			onleave={hideVolumePopup}
-			onpress={hideVolumePopup}
+			stats={volumeStats[volume.id] ?? null}
+			{bookTitle}
 		/>
 	{/each}
 </div>
-
-{#if hoveredVolume && hoveredVolumeStats && volumePopupStyle}
-	<BookVolumeHoverCard
-		volume={hoveredVolume}
-		stats={hoveredVolumeStats}
-		{bookTitle}
-		placement={volumePopupStyle}
-	/>
-{/if}
