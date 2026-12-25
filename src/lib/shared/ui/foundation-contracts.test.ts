@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 const layoutCss = readFileSync(new URL('../../../routes/layout.css', import.meta.url), 'utf8');
+const appHtmlSource = readFileSync(new URL('../../../app.html', import.meta.url), 'utf8');
 const alertSource = readFileSync(new URL('./alert/alert.svelte', import.meta.url), 'utf8');
 const cardSource = readFileSync(new URL('./card/card.svelte', import.meta.url), 'utf8');
 const cardHeaderSource = readFileSync(
@@ -622,5 +623,14 @@ describe('UI foundation contracts', () => {
 		assert.match(showcaseBackgroundSource, /books\.forEach\(\(book, index\) =>/);
 		assert.match(showcaseBackgroundSource, /books\.entries\(\)/);
 		assert.doesNotMatch(showcaseBackgroundSource, /books\[currentIndex\]|currentIndex === index/);
+	});
+
+	it('reserves the lazy GlobalPlayer strip before the home showcase paints', () => {
+		assert.match(appHtmlSource, /audio:ui:store/);
+		assert.match(appHtmlSource, /audio-queue-reserved/);
+		assert.match(layoutCss, /--global-player-height/);
+		assert.match(layoutCss, /audio-queue-reserved/);
+		assert.match(layoutCss, /:not\(:has\(\+ \.global-audio-player\)\)/);
+		assert.match(layoutCss, /margin-bottom: var\(--global-player-height\)/);
 	});
 });

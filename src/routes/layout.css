@@ -37,9 +37,15 @@ html[data-reduce-motion='true'] .live-bars span {
    uses them as the shell height; regular Safari tabs keep dynamic dvh. */
 :root {
 	--app-height: 100dvh;
+	--global-player-height: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 html.ios-standalone {
 	--app-height: 100vh;
+}
+@media (min-width: 768px) {
+	:root {
+		--global-player-height: 58px;
+	}
 }
 /* Interaction + shared gradient tokens. These do not replace Tailwind colour
    utilities wholesale: legacy compact rings (2px) and per-component pressed
@@ -444,6 +450,15 @@ html[data-reduce-motion='true']::view-transition-new(*) {
 	position: relative;
 	width: 100%;
 	min-height: 0;
+}
+
+/* GlobalPlayer is lazily imported after hydration. If a saved queue exists,
+   reserve its strip from the first paint so the home showcase background does
+   not resize when the player mounts. Remove the reservation once it is mounted. */
+html.audio-queue-reserved
+	.page-content-transition:has(> .home-showcase):not(:has(+ .global-audio-player))
+	> .home-showcase {
+	margin-bottom: var(--global-player-height);
 }
 
 /* Isolated transition for persistent global audio player */

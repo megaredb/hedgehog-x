@@ -69,6 +69,11 @@ export function createRootLayout(getData: () => LayoutPageData) {
 		});
 	});
 
+	$effect(() => {
+		if (!browser) return;
+		document.documentElement.classList.toggle('audio-queue-reserved', audioStore.queue.length > 0);
+	});
+
 	async function applyUpdate() {
 		if (isUpdating) return;
 		isUpdating = true;
