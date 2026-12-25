@@ -43,7 +43,7 @@
 	);
 </script>
 
-<Card class="flex-row items-center justify-between gap-4 p-4">
+<Card data-provider-id={provider.id} class="flex-row items-center justify-between gap-4 p-4">
 	<div class="flex min-w-0 items-center gap-3">
 		<!-- Platform avatar if linked, otherwise brand icon -->
 		{#if link.linked && avatar}

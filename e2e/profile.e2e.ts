@@ -90,7 +90,7 @@ test.describe('Страница профиля: способы входа', () =
 		await page.goto('/profile');
 
 		// В строке Telegram вместо иконки — <img> с аватаром Telegram
-		const telegramRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Telegram' });
+		const telegramRow = page.locator('[data-provider-id]').filter({ hasText: 'Telegram' });
 		const avatarImg = telegramRow.locator('img');
 		await expect(avatarImg).toBeVisible();
 		await expect(avatarImg).toHaveAttribute('src', userWithAvatar.telegramAvatar);
@@ -116,7 +116,7 @@ test.describe('Страница профиля: способы входа', () =
 		await page.goto('/profile');
 
 		// В строке Telegram вместо иконки/картинки — кружок с первой буквой username
-		const telegramRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Telegram' });
+		const telegramRow = page.locator('[data-provider-id]').filter({ hasText: 'Telegram' });
 		await expect(telegramRow.getByText('H', { exact: true })).toBeVisible();
 	});
 
@@ -139,10 +139,10 @@ test.describe('Страница профиля: способы входа', () =
 		await page.goto('/profile');
 
 		// Рядом с Telegram — кнопка «Отвязать» (заблокирована, т.к. способ последний)
-		const telegramRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Telegram' });
+		const telegramRow = page.locator('[data-provider-id]').filter({ hasText: 'Telegram' });
 		await expect(telegramRow.getByRole('button', { name: 'Отвязать' })).toBeDisabled();
 		// Discord не привязан — доступна кнопка «Привязать»
-		const discordRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Discord' });
+		const discordRow = page.locator('[data-provider-id]').filter({ hasText: 'Discord' });
 		await expect(discordRow.getByRole('button', { name: 'Привязать' })).toBeEnabled();
 	});
 
@@ -174,7 +174,7 @@ test.describe('Страница профиля: способы входа', () =
 		// ID Telegram способа входа
 		await expect(page.getByText('ID 123456789')).toBeVisible();
 
-		const discordRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Discord' });
+		const discordRow = page.locator('[data-provider-id]').filter({ hasText: 'Discord' });
 		await expect(discordRow.getByRole('button', { name: 'Отвязать' })).toBeEnabled();
 
 		// Отвязка требует подтверждения в модалке
@@ -214,7 +214,7 @@ test.describe('Страница профиля: способы входа', () =
 
 		await page.goto('/profile');
 
-		const discordRow = page.locator('div.rounded-xl.border').filter({ hasText: 'Discord' });
+		const discordRow = page.locator('[data-provider-id]').filter({ hasText: 'Discord' });
 		await discordRow.getByRole('button', { name: 'Привязать' }).click();
 
 		await expect(page).toHaveURL(/discord.com/);
