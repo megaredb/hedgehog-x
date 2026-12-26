@@ -161,14 +161,16 @@
 			{/each}
 		{/if}
 	</div>
-	<ChapterPickerDialogFooter
-		{selectedCount}
-		{selectedVolumes}
-		{limitNotice}
-		{availableSlots}
-		{mode}
-		{remaining}
-		{onClose}
-		onConfirm={confirm}
-	/>
+	<div class="max-[620px]:hidden">
+		<ChapterPickerDialogFooter
+			{selectedCount}
+			{selectedVolumes}
+			{limitNotice}
+			{availableSlots}
+			{mode}
+			{remaining}
+			{onClose}
+			onConfirm={confirm}
+		/>
+	</div>
 </div>

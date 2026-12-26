@@ -26,6 +26,7 @@
 		desktopHeader?: Snippet<[NavApi]>;
 		desktopAside?: Snippet<[NavApi]>;
 		onActiveChange?: (id: string) => void;
+		forceDirty?: boolean;
 	}
 
 	let {
@@ -40,7 +41,8 @@
 		desktopVariant = 'tabs',
 		desktopHeader,
 		desktopAside,
-		onActiveChange
+		onActiveChange,
+		forceDirty = false
 	}: Props = $props();
 
 	const byId = $derived(new Map(items.map((item) => [item.id, item])));
@@ -63,6 +65,9 @@
 	let direction = $state<1 | -1>(1);
 	let desktopDirection = $state<1 | -1>(1);
 	let previousOpen = false;
+	$effect(() => {
+		if (forceDirty) dirty = true;
+	});
 
 	function initState() {
 		const root = findRootId(items, initialId);

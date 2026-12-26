@@ -91,6 +91,7 @@
 	let schedulePickerRef = $state<{ confirm: () => void } | null>(null);
 	let scheduleFieldEl = $state<HTMLDivElement | null>(null);
 	let draftRestored = false;
+	let restoredDraftDirty = $state(false);
 
 	function draftKey(editId: string | null | undefined) {
 		return 'broadcast-create-draft-v1:' + (editId ?? 'new');
@@ -138,6 +139,7 @@
 				const raw = sessionStorage.getItem(draftKey(next.editing?.id));
 				const draft = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
 				if (draft) {
+					restoredDraftDirty = true;
 					if (typeof draft.title === 'string') title = draft.title.slice(0, 255);
 					if (typeof draft.description === 'string') description = draft.description.slice(0, 4000);
 					if (typeof draft.scheduledStartAt === 'string') scheduledStartAt = draft.scheduledStartAt;
@@ -244,6 +246,7 @@
 	});
 
 	function markDirty(api: NavApi) {
+		restoredDraftDirty = false;
 		api.setDirty(true);
 		clientError = '';
 	}
@@ -270,6 +273,10 @@
 		}
 		api.push('review');
 		await scrollTop();
+	}
+
+	function markDirtyOnly(api: NavApi) {
+		api.setDirty(true);
 	}
 
 	async function nextFromDetails(api: NavApi) {
@@ -362,6 +369,7 @@
 	function chooseSchedule(value: string, api: NavApi) {
 		scheduledStartAt = value;
 		clientError = '';
+		markDirtyOnly(api);
 		api.back();
 	}
 </script>
@@ -533,7 +541,10 @@
 			<BroadcastPlaylistEditor
 				{library}
 				items={playlist}
-				onChange={handlePlaylistChange}
+				onChange={(next) => {
+					handlePlaylistChange(next);
+					markDirtyOnly(api);
+				}}
 				onOpenChapterPicker={() => api.push('chapters')}
 				showHeading={false}
 			/>
@@ -670,7 +681,10 @@
 			const merged = mergePlaylistSelection(playlist, ids, MAX_BROADCAST_ITEMS, () =>
 				crypto.randomUUID()
 			);
-			if (merged.changed) handlePlaylistChange(merged.items);
+			if (merged.changed) {
+				handlePlaylistChange(merged.items);
+				markDirtyOnly(api);
+			}
 			api.back();
 		}}
 		onClose={() => api.back()}
@@ -891,7 +905,11 @@
 	desktopHeader={desktopWizardHeader}
 	desktopAside={desktopWizardAside}
 	onActiveChange={handleActiveStepChange}
-	onDiscard={resetDraft}
+	onDiscard={() => {
+		restoredDraftDirty = false;
+		resetDraft();
+	}}
+	forceDirty={restoredDraftDirty}
 	items={[
 		{
 			id: 'details',
