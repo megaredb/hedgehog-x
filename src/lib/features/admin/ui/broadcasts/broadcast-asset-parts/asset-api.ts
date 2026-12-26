@@ -1,6 +1,6 @@
 import type { TelegramStickerPackPreview } from '$lib/entities/broadcast';
 
-export const BROADCAST_ASSETS_API = '/api/admin/broadcast-assets';
+export const BROADCAST_ASSETS_API = '/api/admin/chat-assets';
 
 export interface BroadcastAssetMutation {
 	action: string;

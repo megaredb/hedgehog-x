@@ -236,7 +236,7 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   не рендерятся, broadcast-трек закрывается из audioStore. Вложения `sticker_id`/`gif_id`.
 - **Каталог ассетов чата:** `broadcast_reaction_emojis`, `broadcast_sticker_packs`,
   `broadcast_stickers`, `broadcast_gif_packs`, `broadcast_gifs`; админка
-  `/admin/broadcasts/assets` управляет реакциями, наборами стикеров (webp/tgs +
+  `/admin/chat` управляет реакциями, наборами стикеров (webp/tgs +
   видео-стикеры webm) и GIF-наборами (mp4/webm), файлы — в R2. Скрывать и
   удалять можно набор целиком и отдельный стикер/GIF; названия наборов
   меняются, иконка набора (`cover_sticker_id`/`cover_gif_id`) выбирается из
@@ -245,7 +245,7 @@ publishAfterEnd` — publishedAt; иначе запись недоступна; 
   в модалке GIF/видео и TGS-стикеры показываются анимированными превью с типом. Импортированы Telegram-наборы
   Albedo (Overlord), Homer Simpson, Rick and Morty. В карточке сообщения GIF —
   видео, подпись набора у стикера не показывается.
-- **Импорт Telegram-наборов:** в `/admin/broadcasts/assets` → «Стикеры» можно вставить
+- **Импорт Telegram-наборов:** в `/admin/chat` → «Стикеры» можно вставить
   `https://t.me/addstickers/<name>`, увидеть превью и импортировать/обновить набор.
   Сервер вызывает `getStickerSet` → `getFile` → скачивает файлы в R2 (`broadcasts/`),
   проверяет формат и лимиты (`regular`, ≤120; WebP ≤512 КБ, TGS ≤64 КБ, WebM ≤256 КБ)

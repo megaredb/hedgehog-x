@@ -530,7 +530,11 @@ export async function scanOrphanUserUploads(
 		collectReferencedStorageKeys(),
 		scope === 'all'
 			? Promise.all([listObjectsByPrefix('', 25)])
-			: Promise.all([listObjectsByPrefix('avatars/'), listObjectsByPrefix('broadcasts/')])
+			: Promise.all([
+					listObjectsByPrefix('avatars/'),
+					listObjectsByPrefix('broadcasts/'),
+					listObjectsByPrefix('chat/')
+				])
 	]);
 
 	const objects = scanResults.flatMap((res) => res.objects);

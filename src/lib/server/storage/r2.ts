@@ -900,7 +900,7 @@ export async function listMediaFiles(options: {
 	};
 }
 
-export type UserUploadPrefix = 'avatars/' | 'broadcasts/';
+export type UserUploadPrefix = 'avatars/' | 'broadcasts/' | 'chat/';
 
 export interface ListedStorageObject {
 	key: string;
@@ -909,7 +909,7 @@ export interface ListedStorageObject {
 }
 
 export function isUserUploadKey(key: string): boolean {
-	return key.startsWith('avatars/') || key.startsWith('broadcasts/');
+	return key.startsWith('avatars/') || key.startsWith('broadcasts/') || key.startsWith('chat/');
 }
 
 function parseSafeSegments(rawPath: string, decode: boolean): string | null {

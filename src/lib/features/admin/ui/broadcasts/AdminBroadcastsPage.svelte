@@ -9,7 +9,7 @@
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { Button } from '$lib/shared/ui/button';
 	import { PageHeader } from '$lib/shared/ui/page-header';
-	import { Image as ImageIcon, Plus, Radio, RefreshCw } from '@lucide/svelte';
+	import { Plus, Radio, RefreshCw } from '@lucide/svelte';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import {
 		AdminBroadcastEditorCard,
@@ -95,9 +95,6 @@
 				<RefreshCw class="h-4 w-4" /> Обновить статусы
 			</Button>
 		</form>
-		<Button size="sm" variant="outline" class="gap-1.5" href={resolve('/admin/broadcasts/assets')}>
-			<ImageIcon class="h-4 w-4" /> Реакции, стикеры и GIF
-		</Button>
 		<Button size="sm" class="gap-1.5" href={resolve('/admin/broadcasts/new')}>
 			<Plus class="h-4 w-4" />
 			{adminStrings.broadcastsNewBtn}

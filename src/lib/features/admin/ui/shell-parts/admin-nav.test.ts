@@ -8,7 +8,7 @@ import {
 } from './admin-nav';
 
 describe('admin nav entries', () => {
-	it('keeps all 11 sections in order with unique hrefs', () => {
+	it('keeps all 12 sections in order with unique hrefs', () => {
 		assert.deepEqual(
 			ADMIN_NAV_ENTRIES.map((entry) => entry.href),
 			[
@@ -17,6 +17,7 @@ describe('admin nav entries', () => {
 				'/admin/media',
 				'/admin/moments',
 				'/admin/broadcasts',
+				'/admin/chat',
 				'/admin/subscriptions',
 				'/admin/users',
 				'/admin/notifications',
@@ -25,7 +26,7 @@ describe('admin nav entries', () => {
 				'/admin/site'
 			]
 		);
-		assert.equal(new Set(ADMIN_NAV_ENTRIES.map((entry) => entry.href)).size, 11);
+		assert.equal(new Set(ADMIN_NAV_ENTRIES.map((entry) => entry.href)).size, 12);
 	});
 
 	it('gives every section a non-empty label', () => {

@@ -9,7 +9,6 @@
 	import { Clapperboard, Smile, Sticker } from '@lucide/svelte';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { Empty, EmptyDescription } from '$lib/shared/ui/empty';
-	import { Button } from '$lib/shared/ui/button';
 	import { PageHeader } from '$lib/shared/ui/page-header';
 	import {
 		ASSET_DELETE_ACTIONS,
@@ -321,9 +320,7 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<PageHeader title="Реакции, стикеры и GIF">
-		<Button href="/admin/broadcasts" variant="outline" size="sm">← К трансляциям</Button>
-	</PageHeader>
+	<PageHeader title={adminStrings.broadcastsAssetsTitle}></PageHeader>
 	<Tabs
 		items={sectionTabItems}
 		value={activeSection}

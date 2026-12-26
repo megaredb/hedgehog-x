@@ -361,7 +361,7 @@ async function importStickerFile(
 		buffer,
 		type: format === 'webp' ? 'image' : format === 'tgs' ? 'document' : 'video',
 		originalName: `telegram-${String(sortOrder + 1).padStart(3, '0')}.${format}`,
-		folder: 'broadcasts',
+		folder: 'chat',
 		maxBytes,
 		tags: ['telegram', 'sticker'],
 		uploadedBy,

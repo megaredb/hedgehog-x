@@ -138,7 +138,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				type: isTgs ? 'document' : isWebm ? 'video' : 'image',
 				originalName: file.name,
 				contentType: file.type,
-				folder: 'broadcasts',
+				folder: 'chat',
 				maxBytes,
 				uploadedBy: admin.id
 			});
@@ -174,7 +174,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 				type: 'video',
 				originalName: file.name,
 				contentType: file.type,
-				folder: 'broadcasts',
+				folder: 'chat',
 				maxBytes: MAX_VIDEO_BYTES,
 				uploadedBy: admin.id
 			});

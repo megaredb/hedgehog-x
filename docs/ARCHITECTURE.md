@@ -926,7 +926,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   обложку с оверлеем «Трансляция завершилась» (без stage/табов/чата); эффект
   закрывает текущий broadcast-трек audioStore и прячет глобальный плеер. Sticker/GIF-каталог (webm, отдельный is_active,
   rename/delete, обложки, emoji поиска), GIF-наборы и реакции настраиваются в
-  `/admin/broadcasts/assets` (редизайн: вкладки, сайдбар наборов, карточки; drag&drop
+  `/admin/chat` (редизайн: вкладки, сайдбар наборов, карточки; drag&drop
   файлов на панель или модальный выбор R2FilePicker с загрузкой); R2FilePicker
   и MediaLibraryBrowser показывают превью видео/GIF, TGS-стикеров в сетке, списке и
   полном preview. Файлы в R2.

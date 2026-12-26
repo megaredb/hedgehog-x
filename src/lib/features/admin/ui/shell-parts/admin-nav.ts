@@ -10,6 +10,7 @@ export const ADMIN_NAV_ENTRIES = [
 	{ href: '/admin/media', label: 'Медиатека' },
 	{ href: '/admin/moments', label: 'Моменты' },
 	{ href: '/admin/broadcasts', label: adminStrings.navBroadcasts },
+	{ href: '/admin/chat', label: 'Чат' },
 	{ href: '/admin/subscriptions', label: adminStrings.navSubscriptions },
 	{ href: '/admin/users', label: adminStrings.navUsers },
 	{ href: '/admin/notifications', label: 'Уведомления' },
