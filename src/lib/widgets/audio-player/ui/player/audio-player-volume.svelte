@@ -2,7 +2,7 @@
 	import { Volume, Volume1, Volume2, VolumeX } from '@lucide/svelte';
 	import { audioStore } from '$lib/features/audio-player';
 	import { cn } from '$lib/shared/lib/cn';
-	import { Button, type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button';
+	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
 	import {
 		applyVerticalWheelStep,
@@ -10,14 +10,14 @@
 	} from '$lib/widgets/audio-player/ui/player/audio-slider-wheel.js';
 	import {
 		VOLUME_WHEEL_RANGE,
-		VolumePanel,
 		volumeAriaLabel,
 		volumeIconKind,
 		volumeLevelFromPercent,
-		volumeMuteTransition,
 		volumePercentFromLevel,
-		volumeTooltipLabel
+		volumeTooltipLabel,
+		volumeValueText
 	} from '$lib/widgets/audio-player/ui/control-parts';
+	import AudioHoverSlider from './audio-hover-slider.svelte';
 
 	interface Props {
 		class?: string;
@@ -27,8 +27,12 @@
 
 	let { class: className = '', size = 'icon', variant = 'outline' }: Props = $props();
 
-	let open = $state(false);
-	let closeTimer: ReturnType<typeof setTimeout> | null = null;
+	// Remember the last audible level so a click on the mute button restores it
+	// after the slider (or another path) has set volume to zero.
+	let lastAudibleVolume = $state(audioStore.volume > 0 ? audioStore.volume : 1);
+	$effect(() => {
+		if (!audioStore.isMuted && audioStore.volume > 0) lastAudibleVolume = audioStore.volume;
+	});
 
 	let volumePercent = $derived(volumePercentFromLevel(audioStore.volume));
 
@@ -48,9 +52,7 @@
 	const tooltipLabel = $derived(volumeTooltipLabel(audioStore.isMuted, volumePercent));
 
 	function handleSliderChange(v: number) {
-		if (v === undefined) return;
 		audioStore.setVolume({ volume: volumeLevelFromPercent(v) });
-		if (volumeMuteTransition(v, audioStore.isMuted)) audioStore.toggleMute();
 	}
 
 	const wheelState = createVerticalWheelState();
@@ -62,81 +64,38 @@
 		});
 	}
 
-	function show() {
-		if (closeTimer) {
-			clearTimeout(closeTimer);
-			closeTimer = null;
-		}
-		open = true;
-	}
-
-	function hide() {
-		if (closeTimer) clearTimeout(closeTimer);
-		closeTimer = setTimeout(() => {
-			open = false;
-			closeTimer = null;
-		}, 300);
-	}
-
 	function toggleMute() {
-		audioStore.toggleMute();
-	}
-
-	function handleFocusOut(event: FocusEvent) {
-		const next = event.relatedTarget as Node | null;
-		if (next && (event.currentTarget as HTMLElement).contains(next)) return;
-		hide();
-	}
-
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			open = false;
-			(document.querySelector('[data-slot="audio-volume-button"]') as HTMLElement | null)?.focus();
+		if (audioStore.isMuted) {
+			if (audioStore.volume === 0) {
+				audioStore.setVolume({ volume: lastAudibleVolume });
+				return;
+			}
+			audioStore.toggleMute();
+			return;
 		}
+		audioStore.toggleMute();
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div
-	class={cn('relative hidden md:flex', className)}
-	role="group"
-	aria-label={strings.player.volume}
-	onmouseenter={show}
-	onmouseleave={hide}
-	onfocusin={show}
-	onfocusout={handleFocusOut}
-	onkeydown={handleKeydown}
+<AudioHoverSlider
+	value={volumePercent}
+	min={0}
+	max={100}
+	step={1}
+	onValueChange={handleSliderChange}
+	onTriggerClick={toggleMute}
+	groupLabel={strings.player.volume}
+	triggerLabel={volumeAriaLabel(audioStore.isMuted)}
+	triggerTitle={tooltipLabel}
+	sliderLabel={strings.player.volumeSliderAria}
+	valueText={volumeValueText(volumePercent)}
+	dataSlot="audio-volume-button"
+	class={className}
+	{size}
+	{variant}
+	onWheel={handleWheel}
 >
-	<!-- Hover already opened the panel; a click must not immediately close it. -->
-	<Button
-		class="shrink-0"
-		data-slot="audio-volume-button"
-		{size}
-		{variant}
-		onclick={show}
-		aria-expanded={open}
-		aria-controls="audio-volume-panel"
-		aria-label={volumeAriaLabel(audioStore.isMuted)}
-		title={tooltipLabel}
-	>
+	{#snippet trigger()}
 		<VolumeIcon class={cn(audioStore.isMuted && 'opacity-40', 'text-primary')} />
-	</Button>
-
-	{#if open}
-		<div
-			class="absolute right-0 bottom-full z-50 pb-2"
-			role="group"
-			aria-label={strings.player.volumeSliderAria}
-			onwheel={handleWheel}
-			onmouseenter={show}
-			onmouseleave={hide}
-		>
-			<VolumePanel
-				percent={volumePercent}
-				muted={audioStore.isMuted}
-				onValueChange={handleSliderChange}
-				onToggleMute={toggleMute}
-			/>
-		</div>
-	{/if}
-</div>
+	{/snippet}
+</AudioHoverSlider>
