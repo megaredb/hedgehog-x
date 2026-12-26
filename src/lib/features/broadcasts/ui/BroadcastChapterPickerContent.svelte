@@ -23,7 +23,6 @@
 		chapterProgressById?: Record<string, number>;
 		currentChapterId?: string | null;
 		onAdd: (chapterIds: string[]) => void;
-		onClose: () => void;
 		onSelectionChange?: (count: number) => void;
 	}
 

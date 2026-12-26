@@ -701,7 +701,6 @@
 			}
 			api.back();
 		}}
-		onClose={() => api.back()}
 	/>
 {/snippet}
 
