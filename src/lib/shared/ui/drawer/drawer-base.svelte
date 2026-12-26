@@ -127,20 +127,11 @@
 		const content = contentEl;
 		const surface = surfaceEl;
 		if (!content || !surface || height === 'full') return;
-		let frame = 0;
-		const sync = () => {
-			if (frame) return;
-			frame = requestAnimationFrame(() => {
-				frame = 0;
-				measureHeight();
-			});
-		};
-		const observer = new ResizeObserver(sync);
+		const observer = new ResizeObserver(measureHeight);
 		observer.observe(content);
 		measureHeight();
 		return () => {
 			observer.disconnect();
-			if (frame) cancelAnimationFrame(frame);
 			heightAnimation?.cancel();
 			heightAnimation = null;
 			lastHeight = 0;
@@ -293,7 +284,11 @@
 	{:else}
 		<div
 			data-slot="drawer-surface-header"
-			class={cn('shrink-0 bg-background px-4 pt-2 pb-3 select-none', headerClass)}
+			class={cn(
+				'shrink-0 bg-background px-4 pt-2 pb-3 select-none',
+				height !== 'full' && 'rounded-t-[1.25rem]',
+				headerClass
+			)}
 		>
 			{#if showHandle}
 				<div

@@ -26,9 +26,7 @@
 	<p class="text-[11px] font-semibold text-muted-foreground">
 		{strings.broadcasts.formCoverGalleryLabel}
 	</p>
-	<div
-		class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-3"
-	>
+	<div class="grid grid-cols-2 gap-2 pr-1 sm:grid-cols-3">
 		<button
 			type="button"
 			class="{tileClass} {value ? idleClass : selectedClass}"

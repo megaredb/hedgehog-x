@@ -246,8 +246,9 @@
 					{#key layer.contentKey}
 						<div
 							class="col-start-1 row-start-1 min-w-0"
-							in:fly={{ x: direction * 36, duration: 220, opacity: 1 }}
-							out:fly={{ x: direction * -36, duration: 200, opacity: 1 }}
+							data-nav-content
+							in:fly={{ x: direction > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
+							out:fly={{ x: direction > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
 						>
 							{@render item.content(api)}
 						</div>
@@ -290,8 +291,9 @@
 				{#key activeDesktopId}
 					<div
 						class="col-start-1 row-start-1 min-w-0"
-						in:fly={{ x: desktopDirection * 36, duration: 220, opacity: 1 }}
-						out:fly={{ x: desktopDirection * -36, duration: 200, opacity: 1 }}
+						data-nav-content
+						in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
+						out:fly={{ x: desktopDirection > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
 					>
 						{@render activeDesktopItem.content(api)}
 					</div>

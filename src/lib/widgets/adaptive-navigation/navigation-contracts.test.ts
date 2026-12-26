@@ -101,4 +101,18 @@ describe('adaptive navigation FSD contracts', () => {
 		assert.match(drawerBaseSource, /overflow-x-clip/);
 		assert.doesNotMatch(drawerBaseSource, /relative flex w-full flex-col overflow-hidden/);
 	});
+
+	it('slides replace content across the full width and gives header a Chrome-safe radius', () => {
+		assert.doesNotMatch(navigatorSource, /direction \* 36/);
+		assert.match(navigatorSource, /'100%'/);
+		assert.match(drawerBaseSource, /rounded-t-\[1\.25rem\]/);
+	});
+
+	it('does not nest a clipped scroll container inside CoverGallery', () => {
+		const gallery = read(
+			new URL('../../features/broadcasts/ui/CoverGallery.svelte', import.meta.url)
+		);
+		assert.doesNotMatch(gallery, /max-h-72/);
+		assert.doesNotMatch(gallery, /overflow-y-auto/);
+	});
 });
