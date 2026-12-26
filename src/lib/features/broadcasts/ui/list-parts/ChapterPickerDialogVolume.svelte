@@ -23,7 +23,7 @@
 		disabledSet: ReadonlySet<string>;
 		chapterProgressById: Record<string, number>;
 		currentChapterId: string | null;
-		onToggleChapter: (chapterId: string, checked: boolean) => boolean;
+		onToggleChapter: (chapterId: string, checked: boolean, shiftKey?: boolean) => boolean;
 		onToggleVolume: (volume: PickerVolume, checked: boolean) => boolean;
 	}
 
@@ -96,7 +96,7 @@
 					checked={selectedSet.has(chapter.id)}
 					disabled={locked}
 					ariaLabel={formatPickerChapterTitle(chapter)}
-					onchange={(checked) => onToggleChapter(chapter.id, checked)}
+					onchange={(checked, shiftKey) => onToggleChapter(chapter.id, checked, shiftKey)}
 				/>
 				<span class="min-w-0 flex-1 break-words">
 					{formatPickerChapterTitle(chapter)}

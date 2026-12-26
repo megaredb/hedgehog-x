@@ -44,6 +44,7 @@
 		untrack(() => [...new Set(initialSelectedIds)].slice(0, MAX_BROADCAST_ITEMS))
 	);
 	let limitNotice = $state('');
+	let rangeAnchor = $state<string | null>(null);
 
 	const filtered = $derived(filterPickerLibrary(library, query));
 	const disabledSet = $derived(new Set(disabledChapterIds));
@@ -55,6 +56,11 @@
 	);
 	const availableSlots = $derived(Math.max(0, capacity - selectedCount));
 	const hasActiveQueryOrSelection = $derived(query.trim().length > 0 || editableSelectedCount > 0);
+	const visibleChapterIds = $derived(
+		filtered.flatMap((bookGroup) =>
+			bookGroup.volumes.flatMap((volumeGroup) => volumeGroup.chapters.map((chapter) => chapter.id))
+		)
+	);
 
 	function rejectLimit() {
 		limitNotice = strings.broadcasts.programDialogLimit(
@@ -63,8 +69,34 @@
 		);
 	}
 
-	function toggleChapterItem(chapterId: string, checked: boolean): boolean {
+	function toggleChapterItem(chapterId: string, checked: boolean, shiftKey = false): boolean {
 		if (disabledSet.has(chapterId)) return false;
+		if (shiftKey && rangeAnchor && visibleChapterIds.includes(rangeAnchor)) {
+			const anchorIndex = visibleChapterIds.indexOf(rangeAnchor);
+			const targetIndex = visibleChapterIds.indexOf(chapterId);
+			const [from, to] =
+				anchorIndex < targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+			let next = selectedIds;
+			let limited = false;
+			for (let index = from; index <= to; index += 1) {
+				const id = visibleChapterIds[index];
+				if (disabledSet.has(id)) continue;
+				if (checked) {
+					const result = toggleChapterSelection(next, id, true, capacity);
+					if (result.limited) {
+						limited = true;
+						break;
+					}
+					next = result.selectedIds;
+				} else {
+					next = next.filter((selectedId) => selectedId !== id);
+				}
+			}
+			selectedIds = next;
+			if (limited) rejectLimit();
+			else limitNotice = '';
+			return true;
+		}
 		const result = toggleChapterSelection(selectedIds, chapterId, checked, capacity);
 		if (result.limited) {
 			rejectLimit();
@@ -72,6 +104,7 @@
 		}
 		selectedIds = result.selectedIds;
 		limitNotice = '';
+		rangeAnchor = chapterId;
 		return true;
 	}
 
@@ -117,28 +150,28 @@
 		{strings.broadcasts.programDialogVersionHint}
 	</p>
 	<div class="flex shrink-0 items-center gap-2">
-		<div class="relative min-w-0 flex-1">
+		<div class="flex min-w-0 flex-1 items-center gap-2">
 			<PickerSearchField
 				bind:value={query}
 				placeholder={strings.broadcasts.programDialogSearchPlaceholder}
 				ariaLabel={strings.broadcasts.programDialogSearchAria}
-				class="w-full pr-20"
+				class="min-w-0 flex-1 sm:max-w-[20rem]"
 			/>
 			<Button
 				type="button"
-				variant="ghost"
+				variant="outline"
 				size="sm"
 				disabled={!hasActiveQueryOrSelection}
 				title={strings.broadcasts.programDialogClearAria}
 				onclick={clearAll}
-				class="absolute inset-y-0 right-0 my-auto h-7"
-				>{strings.broadcasts.programDialogClear}</Button
 			>
+				{strings.broadcasts.programDialogClear}
+			</Button>
 		</div>
 		<Button
 			type="button"
 			size="sm"
-			class="max-[620px]:hidden"
+			class="ml-auto shrink-0 max-[620px]:hidden"
 			disabled={selectedCount === 0}
 			onclick={confirm}
 		>
