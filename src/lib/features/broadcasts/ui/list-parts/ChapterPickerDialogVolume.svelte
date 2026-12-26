@@ -51,7 +51,7 @@
 	);
 </script>
 
-<div class="overflow-hidden rounded-xl border border-border/60 bg-background/40">
+<div class="overflow-hidden rounded-xl border border-border/60 bg-background/40 select-none">
 	<div class="flex items-center bg-muted/40 px-3 py-2.5">
 		<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
 			<SelectionCheckbox

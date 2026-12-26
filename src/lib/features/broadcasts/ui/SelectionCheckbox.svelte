@@ -33,6 +33,10 @@
 	{disabled}
 	aria-label={ariaLabel}
 	class="h-4 w-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+	onmousedown={(event) => {
+		shiftKeyPressed = event.shiftKey;
+		if (event.shiftKey) event.preventDefault();
+	}}
 	onclick={(event) => (shiftKeyPressed = event.shiftKey)}
 	onchange={handleChange}
 />
