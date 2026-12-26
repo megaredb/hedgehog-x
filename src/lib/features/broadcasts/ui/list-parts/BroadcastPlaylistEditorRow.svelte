@@ -55,7 +55,7 @@
 </script>
 
 <li
-	class="flex items-stretch gap-2 rounded-lg border bg-background/70 p-2 transition {dragOver
+	class="flex flex-wrap items-stretch gap-2 rounded-lg border bg-background/70 p-2 transition {dragOver
 		? 'border-primary ring-1 ring-primary/30'
 		: 'border-border/60'} {dragging ? 'opacity-60' : ''}"
 	ondragover={(event) => onDragOver(event, index)}
@@ -146,7 +146,10 @@
 			</p>
 		{/if}
 	</div>
-	<div class="flex shrink-0 items-stretch gap-0.5 self-stretch" data-drawer-swipe-ignore>
+	<div
+		class="flex shrink-0 items-stretch gap-0.5 self-stretch max-[620px]:basis-full max-[620px]:justify-end max-[620px]:border-t max-[620px]:border-border/60 max-[620px]:pt-1"
+		data-drawer-swipe-ignore
+	>
 		<button
 			type="button"
 			class="flex min-h-10 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"

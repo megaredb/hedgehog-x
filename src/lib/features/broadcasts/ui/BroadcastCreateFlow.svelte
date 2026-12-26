@@ -859,7 +859,13 @@
 			disabled={chapterPickerCount === 0}
 			onclick={() => chapterPickerRef?.confirm()}
 		>
-			{strings.broadcasts.pickAction}
+			{#if chapterPickerCount > 0}
+				{strings.broadcasts.pickAction}
+				{chapterPickerCount}
+				{pluralRu(chapterPickerCount, ...strings.broadcasts.programChapterForms)}
+			{:else}
+				{strings.broadcasts.pickAction}
+			{/if}
 		</Button>
 	</div>
 {/snippet}

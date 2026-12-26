@@ -1440,7 +1440,6 @@ export const strings = {
 		programDialogTitle: 'Добавить главы',
 		programDialogDescription:
 			'Отметьте главы программы: новые встанут в конец, снятые — уберутся из неё.',
-		programDialogApply: (label: string) => `Применить: ${label}`,
 		programDialogVersionHint:
 			'Главы добавляются с оригинальной озвучкой — версию можно изменить в программе.',
 		programDialogSearchPlaceholder: 'Поиск по книге, тому или главе…',
@@ -1448,12 +1447,8 @@ export const strings = {
 		programDialogClear: 'Очистить',
 		programDialogClearAria: 'Очистить поиск и выбор глав',
 		programDialogNothingFound: 'Ничего не найдено. Попробуйте изменить запрос.',
-		programDialogNothingSelected: 'Ничего не выбрано',
-		programDialogAddEmpty: 'Добавить',
-		programDialogAdd: (label: string) => `Добавить ${label}`,
 		programDialogLimit: (limit: number, available: string) =>
 			`Лимит ${limit} глав: можно выбрать ещё ${available}.`,
-		programDialogRemaining: (available: string) => `Можно добавить ещё ${available}.`,
 		programDialogSelectVolumeAria: (title: string) => `Выбрать все главы тома: ${title}`,
 		programDialogListened: (percent: number) => `${percent}% · прослушано`,
 		programDialogCurrentChapter: 'сейчас в эфире',

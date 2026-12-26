@@ -52,9 +52,13 @@
 	});
 
 	$effect(() => {
-		if (restoredCreateFromUrl || typeof window === 'undefined' || !compact) return;
+		if (restoredCreateFromUrl || typeof window === 'undefined') return;
 		restoredCreateFromUrl = true;
-		if (page.url.searchParams.get('create') === '1') openCreateDrawer();
+		if (page.url.searchParams.get('create') !== '1') return;
+		void (async () => {
+			if (!createData) await loadCreateOptions();
+			openCreateDrawer();
+		})();
 	});
 
 	async function loadCreateOptions() {
