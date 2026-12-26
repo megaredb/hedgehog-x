@@ -51,7 +51,7 @@
 		<DrawerPrimitive.Content
 			data-slot="adaptive-drawer-stack"
 			aria-label={topLayer?.title}
-			class="fixed inset-x-0 bottom-0 z-[120] mx-auto flex h-auto w-full max-w-[800px] flex-col overflow-hidden overscroll-contain bg-transparent p-0 text-sm text-foreground"
+			class="fixed inset-x-0 bottom-0 z-[120] mx-auto flex h-auto w-full max-w-[800px] flex-col overscroll-contain bg-transparent p-0 text-sm text-foreground"
 		>
 			<div class="grid w-full">
 				{#each layers as layer, index (layer.key)}
@@ -59,7 +59,7 @@
 					<div
 						class="col-start-1 row-start-1 w-full origin-top transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
 						style:z-index={120 + index}
-						style:transform={'translateY(' + -8 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
+						style:transform={'translateY(' + -12 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
 						<div
 							class="w-full"
