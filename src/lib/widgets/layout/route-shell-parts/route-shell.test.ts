@@ -12,7 +12,6 @@ describe('breadcrumb visibility', () => {
 		assert.equal(showsAppBreadcrumbs('/'), false);
 		assert.equal(showsAppBreadcrumbs('/broadcasts/'), true);
 		assert.equal(showsAppBreadcrumbs('/broadcasts/live-1'), true);
-		assert.equal(showsAppBreadcrumbs('/broadcasts/new'), true);
 		assert.equal(showsAppBreadcrumbs('/broadcasts'), true);
 		assert.equal(showsAppBreadcrumbs('/books/book-1'), true);
 	});

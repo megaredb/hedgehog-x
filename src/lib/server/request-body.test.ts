@@ -46,7 +46,8 @@ describe('request body limits', () => {
 		assert.equal(requestBodyLimitForPath('/admin/content'), MAX_UPLOAD_REQUEST_BYTES);
 		assert.equal(requestBodyLimitForPath('/api/admin/r2/upload'), MAX_UPLOAD_REQUEST_BYTES);
 		assert.equal(requestBodyLimitForPath('/api/user/profile'), MAX_PROFILE_REQUEST_BYTES);
-		assert.equal(requestBodyLimitForPath('/broadcasts/new'), MAX_PROFILE_REQUEST_BYTES);
+		assert.equal(requestBodyLimitForPath('/broadcasts'), MAX_PROFILE_REQUEST_BYTES);
+		assert.equal(requestBodyLimitForPath('/broadcasts/new'), MAX_STATE_CHANGE_BYTES);
 		assert.equal(requestBodyLimitForPath('/api/broadcasts/b1/reactions'), MAX_STATE_CHANGE_BYTES);
 	});
 

@@ -10,7 +10,7 @@ export function requestBodyLimitForPath(pathname: string): number {
 	if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
 		return MAX_UPLOAD_REQUEST_BYTES;
 	}
-	if (pathname === '/api/user/profile' || pathname === '/broadcasts/new') {
+	if (pathname === '/api/user/profile' || pathname === '/broadcasts') {
 		return MAX_PROFILE_REQUEST_BYTES;
 	}
 	return MAX_STATE_CHANGE_BYTES;

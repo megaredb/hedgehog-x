@@ -8,9 +8,7 @@ test('protected routes require auth while history is public', () => {
 		'/notifications/',
 		'/profile',
 		'/profile/',
-		'/profile/moments',
-		'/broadcasts/new',
-		'/broadcasts/new/'
+		'/profile/moments'
 	]) {
 		assert.equal(isProtectedRoute(path), true, path);
 	}
@@ -30,6 +28,6 @@ test('profile direct fallback stays client-applied while nested routes are serve
 	assert.equal(isServerProtectedRoute('/profile'), false);
 	assert.equal(isServerProtectedRoute('/profile/moments'), true);
 	assert.equal(isServerProtectedRoute('/notifications'), true);
-	assert.equal(isServerProtectedRoute('/broadcasts/new'), true);
+	assert.equal(isServerProtectedRoute('/broadcasts'), false);
 	assert.equal(isServerProtectedRoute('/history'), false);
 });

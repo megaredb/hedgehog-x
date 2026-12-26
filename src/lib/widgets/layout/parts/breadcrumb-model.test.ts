@@ -57,12 +57,7 @@ describe('breadcrumb pathname model', () => {
 		assert.equal(unknown[0].title, 'Раздел');
 	});
 
-	it('labels new and detail broadcast pages', () => {
-		const fresh = buildBreadcrumbs('/broadcasts/new');
-		assert.equal(fresh[0].title, 'Трансляции');
-		assert.equal(fresh[1].title, 'Новая трансляция');
-		assert.equal(fresh[1].href, '/broadcasts/new');
-
+	it('labels detail broadcast pages', () => {
 		const detail = buildBreadcrumbs('/broadcasts/live-1', { broadcastTitle: 'Вечерний эфир' });
 		assert.equal(detail[1].title, 'Вечерний эфир');
 		assert.equal(detail[1].href, '/broadcasts/live-1');

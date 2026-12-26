@@ -171,7 +171,7 @@
 				: strings.broadcasts.formNoCoverOption
 	);
 	const formAction = $derived(
-		resolve('/broadcasts/new') + '?/' + (editing ? 'updateBroadcast' : 'createBroadcast')
+		resolve('/broadcasts') + '?/' + (editing ? 'updateBroadcast' : 'createBroadcast')
 	);
 	const flowError = $derived(clientError || page.form?.error?.trim() || '');
 	const summaryStartDisplay = $derived.by(() => {
@@ -332,11 +332,7 @@
 
 	function handleActiveStepChange(id: string) {
 		if (id !== 'details' && id !== 'program' && id !== 'review') return;
-		if (
-			window.location.pathname !== '/broadcasts/new' &&
-			window.location.pathname !== '/broadcasts'
-		)
-			return;
+		if (window.location.pathname !== '/broadcasts') return;
 		const url = new URL(window.location.href);
 		if (url.searchParams.get('step') === id) return;
 		url.searchParams.set('step', id);
@@ -575,6 +571,8 @@
 		onsubmit={(event) => handleReviewSubmit(event, api)}
 	>
 		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
+		<input type="hidden" name="title" value={title} />
+		<input type="hidden" name="description" value={description} />
 		<input type="hidden" name="scheduledStartAt" value={scheduledStartAt} />
 		<input type="hidden" name="scheduledStartAtIso" value={scheduledStartAtIso} />
 		<input type="hidden" name="items" value={serializedPlaylist} />

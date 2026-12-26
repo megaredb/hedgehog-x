@@ -78,7 +78,7 @@
 	);
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const formAction = $derived(
-		`${resolve('/broadcasts/new')}?/${editing ? 'updateBroadcast' : 'createBroadcast'}`
+		`${resolve('/broadcasts')}?/${editing ? 'updateBroadcast' : 'createBroadcast'}`
 	);
 	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	let clientError = $state('');

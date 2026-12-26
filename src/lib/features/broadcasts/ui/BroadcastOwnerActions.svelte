@@ -1,4 +1,5 @@
 <script lang="ts">
+	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { resolve } from '$app/paths';
 	import { Pencil, Play, Square, Trash2 } from '@lucide/svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
@@ -37,7 +38,10 @@
 			</Button>
 		</form>
 		<a
-			href="{resolve('/broadcasts/new')}?edit={encodeURIComponent(broadcast.id)}"
+			href={resolve('/broadcasts') +
+				'?create=1&edit=' +
+				encodeURIComponent(broadcast.id) +
+				'&step=details'}
 			class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
 		>
 			<Pencil class="h-3.5 w-3.5" />

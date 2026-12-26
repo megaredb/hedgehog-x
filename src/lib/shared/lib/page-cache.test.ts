@@ -17,7 +17,7 @@ import {
 } from '$lib/shared/lib/page-cache';
 
 test('classifies protected vs guest-accessible auth pages accurately', () => {
-	for (const path of ['/bookmarks', '/bookmarks/clip-1', '/profile', '/broadcasts/new']) {
+	for (const path of ['/bookmarks', '/bookmarks/clip-1', '/profile']) {
 		assert.equal(isAuthPage(path), true, `${path} should be an auth page`);
 		assert.equal(isProtectedAuthPage(path), true, `${path} should be protected`);
 		assert.equal(pageCacheName(path), AUTH_PAGE_CACHE);

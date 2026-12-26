@@ -23,7 +23,6 @@ export const PAGE_COMPONENTS = [
 	'src/lib/features/broadcasts/ui/BroadcastForm.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastCreateFlow.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastProgramTab.svelte',
-	'src/lib/features/broadcasts/ui/BroadcastsNewPage.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastsListPage.svelte',
 	'src/lib/features/broadcasts/ui/list-parts/BroadcastCreateDrawer.svelte',
 	'src/lib/features/broadcasts/ui/program-parts/BroadcastDetailSidebar.svelte'

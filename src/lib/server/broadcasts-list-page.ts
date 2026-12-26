@@ -1,4 +1,6 @@
-import { fail, type ServerLoadEvent, type Actions } from '@sveltejs/kit';
+import { fail, redirect, type ServerLoadEvent, type Actions } from '@sveltejs/kit';
+import { authRedirectHref } from '$lib/shared/lib/protected-routes';
+import { actions as broadcastEditorActions } from '$lib/server/broadcasts-new-page';
 import { formText as text } from '$lib/shared/lib/form';
 import { and, count, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
@@ -136,6 +138,12 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const canHost = Boolean(
 		currentUser && (await canCreateCommunityBroadcast(currentUser.id, currentUser.role))
 	);
+	const wantsCreate =
+		url.searchParams.get('create') === '1' || Boolean(url.searchParams.get('edit'));
+	if (wantsCreate && !currentUser) {
+		throw redirect(303, authRedirectHref(url.pathname + url.search));
+	}
+	if (wantsCreate && !canHost) throw redirect(303, '/broadcasts');
 
 	const broadcastItems = await loadBroadcastRows(searchQuery);
 
@@ -155,6 +163,8 @@ function commandResult(result: BroadcastHostCommandResult) {
 }
 
 export const actions = {
+	...broadcastEditorActions,
+
 	startBroadcast: async ({ request, locals }) => {
 		const id = text(await request.formData(), 'id', 36);
 		return commandResult(await runBroadcastHostCommand(locals.user, 'start', id));

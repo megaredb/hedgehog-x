@@ -5,7 +5,16 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { BadgeCheck, Layers, Lock, Plus, Radio, UserRound, Users } from '@lucide/svelte';
+	import {
+		ArrowLeft,
+		BadgeCheck,
+		Layers,
+		Lock,
+		Plus,
+		Radio,
+		UserRound,
+		Users
+	} from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import {
@@ -44,7 +53,7 @@
 	let createData = $state<BroadcastsNewPageData | null>(null);
 	let createRequest = 0;
 	let compact = $state(false);
-	let restoredCreateFromUrl = false;
+	let lastCreateQueryKey = '';
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
@@ -52,23 +61,36 @@
 	});
 
 	$effect(() => {
-		if (restoredCreateFromUrl || typeof window === 'undefined') return;
-		restoredCreateFromUrl = true;
-		if (page.url.searchParams.get('create') !== '1') return;
+		if (typeof window === 'undefined') return;
+		const editId = page.url.searchParams.get('edit');
+		const wantsCreate = page.url.searchParams.get('create') === '1' || Boolean(editId);
+		const key = wantsCreate ? (editId ?? 'create') : '';
+		if (key === lastCreateQueryKey) return;
+		lastCreateQueryKey = key;
+		if (!wantsCreate) {
+			if (createOpen) createOpen = false;
+			return;
+		}
+		createOpen = false;
+		createData = null;
 		void (async () => {
-			if (!createData) await loadCreateOptions();
-			openCreateDrawer();
+			await loadCreateOptions(editId);
+			if (lastCreateQueryKey !== key) return;
+			createOpen = true;
 		})();
 	});
 
-	async function loadCreateOptions() {
+	async function loadCreateOptions(editId: string | null = null) {
 		const request = ++createRequest;
 		createLoading = true;
 		createError = '';
 		try {
-			const response = await fetch('/api/broadcasts/create-options', {
-				headers: { accept: 'application/json' }
-			});
+			const response = await fetch(
+				'/api/broadcasts/create-options' + (editId ? `?edit=${encodeURIComponent(editId)}` : ''),
+				{
+					headers: { accept: 'application/json' }
+				}
+			);
 			const payload = (await response.json().catch(() => null)) as
 				{ error?: string } | BroadcastsNewPageData | null;
 			if (!response.ok) {
@@ -87,14 +109,16 @@
 	}
 
 	function openCreateDrawer() {
+		createData = null;
 		createOpen = true;
 		if (typeof window !== 'undefined') {
 			const url = new URL(window.location.href);
 			url.searchParams.set('create', '1');
+			url.searchParams.delete('edit');
 			if (!url.searchParams.get('step')) url.searchParams.set('step', 'details');
 			window.history.replaceState(window.history.state, '', url);
 		}
-		if (!createData) void loadCreateOptions();
+		void loadCreateOptions();
 	}
 
 	let hadCreateOpen = false;
@@ -108,7 +132,10 @@
 		const url = new URL(window.location.href);
 		url.searchParams.delete('create');
 		url.searchParams.delete('step');
+		url.searchParams.delete('edit');
 		window.history.replaceState(window.history.state, '', url);
+		createData = null;
+		createError = '';
 	});
 
 	function handleCreateClick(event: MouseEvent) {
@@ -117,7 +144,7 @@
 	}
 
 	function retryCreateOptions() {
-		void loadCreateOptions();
+		void loadCreateOptions(page.url.searchParams.get('edit'));
 	}
 
 	const hasQuery = $derived(Boolean(data.searchQuery));
@@ -202,19 +229,58 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(strings.broadcasts.pageTitle)}</title>
-	<meta name="description" content={strings.broadcasts.metaDescription} />
+	<title
+		>{pageTitle(
+			createOpen
+				? createData?.editing
+					? strings.broadcasts.editPageTitle
+					: strings.broadcasts.createTitle
+				: strings.broadcasts.pageTitle
+		)}</title
+	>
+	<meta
+		name="description"
+		content={createOpen
+			? strings.broadcasts.newPageMetaDescription
+			: strings.broadcasts.metaDescription}
+	/>
 </svelte:head>
 
 {#if desktopCreateScreen}
-	<div class="layout-content max-w-5xl space-y-6 py-8 md:py-12">
-		<BroadcastCreateFlow
-			data={createData}
-			loading={createLoading}
-			error={createError}
-			onRetry={retryCreateOptions}
-			bind:open={createOpen}
-		/>
+	<div class="layout-content space-y-5 py-8 md:px-10 md:py-12" style="max-width: 1240px">
+		<a
+			href={resolve('/broadcasts')}
+			class="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+		>
+			<ArrowLeft class="h-3.5 w-3.5" />
+			{strings.broadcasts.backToBroadcasts}
+		</a>
+
+		<h1
+			class="text-[clamp(2.5rem,4.2vw,3.75rem)] leading-[0.98] font-extrabold tracking-[-0.045em]"
+		>
+			{createData?.editing ? strings.broadcasts.editPageTitle : strings.broadcasts.createTitle}
+		</h1>
+
+		{#if createData?.hasActive}
+			<div class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-5">
+				<p class="text-sm font-semibold">{strings.broadcasts.alreadyHasActiveTitle}</p>
+				<p class="mt-1 text-xs text-muted-foreground">
+					{strings.broadcasts.alreadyHasActiveDesc}
+				</p>
+				<Button href={resolve('/broadcasts')} variant="outline" size="sm" class="mt-3">
+					{strings.broadcasts.toMyBroadcastsBtn}
+				</Button>
+			</div>
+		{:else}
+			<BroadcastCreateFlow
+				data={createData}
+				loading={createLoading}
+				error={createError}
+				onRetry={retryCreateOptions}
+				bind:open={createOpen}
+			/>
+		{/if}
 	</div>
 {:else}
 	<div
@@ -273,7 +339,7 @@
 				{#if data.isAuthenticated}
 					{#if data.canHost}
 						<Button
-							href={resolve('/broadcasts/new')}
+							href={`${resolve('/broadcasts')}?create=1&step=details`}
 							data-create-cta
 							onclick={handleCreateClick}
 							class="create-cta-inline hidden w-full justify-center gap-1.5 sm:inline-flex sm:w-auto"
@@ -336,7 +402,7 @@
 	{#if data.canHost}
 		<span class="contents" data-mobile-create-wrap>
 			<Button
-				href={resolve('/broadcasts/new')}
+				href={`${resolve('/broadcasts')}?create=1&step=details`}
 				data-create-cta
 				onclick={handleCreateClick}
 				class="create-cta-fixed fixed right-4 z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"

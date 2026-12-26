@@ -215,10 +215,57 @@ export async function loadBroadcastCreationOptions() {
 	};
 }
 
+export async function loadBroadcastEditingState(
+	editId: string,
+	userId: string,
+	library: Awaited<ReturnType<typeof loadBroadcastCreationOptions>>['library']
+) {
+	const [row] = await db
+		.select({
+			id: broadcasts.id,
+			chapterId: broadcasts.chapterId,
+			title: broadcasts.title,
+			description: broadcasts.description,
+			coverUrl: broadcasts.coverUrl,
+			scheduledStartAt: broadcasts.scheduledStartAt,
+			versionId: broadcasts.versionId,
+			startedAt: broadcasts.startedAt,
+			chatEnabled: broadcasts.chatEnabled,
+			saveRecording: broadcasts.saveRecording
+		})
+		.from(broadcasts)
+		.where(and(eq(broadcasts.id, editId), eq(broadcasts.hostUserId, userId)))
+		.limit(1);
+	if (!row || row.startedAt) return null;
+	const editingItemRows = await db
+		.select({
+			id: broadcastItems.id,
+			chapterId: broadcastItems.chapterId,
+			versionId: broadcastItems.versionId,
+			title: broadcastItems.title,
+			chapterNumber: broadcastItems.chapterNumber,
+			volumeTitle: broadcastItems.volumeTitle,
+			bookTitle: broadcastItems.bookTitle,
+			durationSeconds: broadcastItems.durationSeconds
+		})
+		.from(broadcastItems)
+		.where(eq(broadcastItems.broadcastId, row.id))
+		.orderBy(asc(broadcastItems.position), asc(broadcastItems.createdAt));
+	const editingItems =
+		editingItemRows.length > 0
+			? editingItemRows
+			: [findLegacyEditingItem(library, row.chapterId, row.versionId)];
+	return {
+		...row,
+		scheduledStartAt: row.scheduledStartAt.toISOString(),
+		items: editingItems
+	};
+}
+
 export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const currentUser = locals.user;
 	if (!currentUser) {
-		throw redirect(303, authRedirectHref('/broadcasts/new'));
+		throw redirect(303, authRedirectHref('/broadcasts?create=1'));
 	}
 	if (!(await userCanHost(currentUser.id, currentUser.role))) {
 		throw redirect(303, '/broadcasts');
@@ -230,46 +277,8 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const editId = url.searchParams.get('edit');
 	let editing = null;
 	if (editId) {
-		const [row] = await db
-			.select({
-				id: broadcasts.id,
-				chapterId: broadcasts.chapterId,
-				title: broadcasts.title,
-				description: broadcasts.description,
-				coverUrl: broadcasts.coverUrl,
-				scheduledStartAt: broadcasts.scheduledStartAt,
-				versionId: broadcasts.versionId,
-				startedAt: broadcasts.startedAt,
-				chatEnabled: broadcasts.chatEnabled,
-				saveRecording: broadcasts.saveRecording
-			})
-			.from(broadcasts)
-			.where(and(eq(broadcasts.id, editId), eq(broadcasts.hostUserId, currentUser.id)))
-			.limit(1);
-		if (!row || row.startedAt) throw redirect(303, '/broadcasts');
-		const editingItemRows = await db
-			.select({
-				id: broadcastItems.id,
-				chapterId: broadcastItems.chapterId,
-				versionId: broadcastItems.versionId,
-				title: broadcastItems.title,
-				chapterNumber: broadcastItems.chapterNumber,
-				volumeTitle: broadcastItems.volumeTitle,
-				bookTitle: broadcastItems.bookTitle,
-				durationSeconds: broadcastItems.durationSeconds
-			})
-			.from(broadcastItems)
-			.where(eq(broadcastItems.broadcastId, row.id))
-			.orderBy(asc(broadcastItems.position), asc(broadcastItems.createdAt));
-		const editingItems =
-			editingItemRows.length > 0
-				? editingItemRows
-				: [findLegacyEditingItem(library, row.chapterId, row.versionId)];
-		editing = {
-			...row,
-			scheduledStartAt: row.scheduledStartAt.toISOString(),
-			items: editingItems
-		};
+		editing = await loadBroadcastEditingState(editId, currentUser.id, library);
+		if (!editing) throw redirect(303, '/broadcasts');
 	}
 
 	const [active] = editId

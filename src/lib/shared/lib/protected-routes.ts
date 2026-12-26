@@ -1,5 +1,5 @@
 /** Routes that require a signed-in user before they can render. */
-export const PROTECTED_ROUTE_PREFIXES = ['/notifications', '/profile', '/broadcasts/new'] as const;
+export const PROTECTED_ROUTE_PREFIXES = ['/notifications', '/profile'] as const;
 
 function normalizePathname(pathname: string): string {
 	const path = pathname.split(/[?#]/, 1)[0] || '/';
