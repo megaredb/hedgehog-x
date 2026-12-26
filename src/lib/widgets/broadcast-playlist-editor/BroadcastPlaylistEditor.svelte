@@ -39,6 +39,11 @@
 	let dragOverIndex = $state<number | null>(null);
 	let announcement = $state('');
 	let dialogOpen = $state(false);
+
+	function openPicker() {
+		if (onOpenChapterPicker) onOpenChapterPicker();
+		else dialogOpen = true;
+	}
 	let keySeq = 0;
 
 	const resolved = $derived(resolveBroadcastPlaylist(library, items));
@@ -119,16 +124,7 @@
 	}
 </script>
 
-<Button
-	type="button"
-	size="sm"
-	variant="outline"
-	class="gap-1.5"
-	onclick={() => {
-		if (onOpenChapterPicker) onOpenChapterPicker();
-		else dialogOpen = true;
-	}}
->
+<Button type="button" size="sm" variant="outline" class="gap-1.5" onclick={openPicker}>
 	<Plus class="h-3.5 w-3.5" />
 	{strings.broadcasts.programDialogTitle}
 </Button>
@@ -165,9 +161,13 @@
 	{/if}
 
 	{#if resolved.length === 0}
-		<div class="mt-3 rounded-lg p-4 text-center text-xs text-muted-foreground">
+		<button
+			type="button"
+			onclick={openPicker}
+			class="mt-3 w-full rounded-lg p-4 text-center text-xs text-muted-foreground transition hover:bg-muted/40"
+		>
 			{strings.broadcasts.programEmpty}
-		</div>
+		</button>
 	{:else}
 		<ol class="mt-3 space-y-1.5" aria-label={strings.broadcasts.programListAria}>
 			{#each resolved as row, index (row.key)}
@@ -189,11 +189,18 @@
 				/>
 			{/each}
 		</ol>
-		<p class="mt-2 text-[11px] text-muted-foreground">{strings.broadcasts.programDragHint}</p>
+		<p class="mt-2 text-[11px] text-muted-foreground max-[620px]:hidden">
+			{strings.broadcasts.programDragHint}
+		</p>
 		{#if totalDuration > 0}
-			<p class="mt-1 text-[11px] text-muted-foreground">
-				{strings.broadcasts.programTotalDuration(formatDuration(totalDuration))}
-			</p>
+			<div
+				class="mt-1 hidden items-center justify-between text-[11px] text-muted-foreground max-[620px]:flex"
+			>
+				<span
+					>{items.length} {pluralRu(items.length, ...strings.broadcasts.programChapterForms)}</span
+				>
+				<span>{formatDuration(totalDuration)}</span>
+			</div>
 		{/if}
 	{/if}
 	<div class="sr-only" aria-live="polite">{announcement}</div>

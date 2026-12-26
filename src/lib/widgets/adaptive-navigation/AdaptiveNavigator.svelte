@@ -225,8 +225,18 @@
 		openModal,
 		setDirty: (value: boolean) => (dirty = value),
 		select: (id: string) => {
-			if (compact) return;
-			selectDesktopTab(id);
+			if (!compact) {
+				selectDesktopTab(id);
+				return;
+			}
+			const index = mobileHistory.findLastIndex((entry) => entry.id === id);
+			if (index >= 0) {
+				mobileHistory = mobileHistory.slice(0, index + 1);
+				direction = -1;
+			} else if (byId.has(id)) {
+				mobileHistory = [...mobileHistory, { id, key: nextKey++ }];
+				direction = 1;
+			}
 		},
 		isActive: (id: string) => {
 			if (modalStack.length > 0 && modalStack[modalStack.length - 1].id === id) return true;

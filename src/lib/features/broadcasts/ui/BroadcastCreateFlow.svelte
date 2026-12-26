@@ -34,6 +34,7 @@
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
 	import BroadcastChapterPickerContent from './BroadcastChapterPickerContent.svelte';
+	import { buildVolumeInfoIndex } from './list-parts/picker-library';
 	import { mergePlaylistSelection } from './list-parts/playlist-editing';
 	import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
 	import BroadcastFormChecks from './list-parts/BroadcastFormChecks.svelte';
@@ -85,10 +86,31 @@
 	let titleInput = $state<HTMLInputElement | null>(null);
 	let reviewFormEl = $state<HTMLFormElement | null>(null);
 	let clientError = $state('');
+	let chapterPickerRef = $state<{ confirm: () => void } | null>(null);
+	let chapterPickerCount = $state(0);
+	let schedulePickerRef = $state<{ confirm: () => void } | null>(null);
+	let scheduleFieldEl = $state<HTMLDivElement | null>(null);
 	let draftRestored = false;
 
 	function draftKey(editId: string | null | undefined) {
 		return 'broadcast-create-draft-v1:' + (editId ?? 'new');
+	}
+
+	function resetDraft() {
+		try {
+			sessionStorage.removeItem(draftKey(editing?.id));
+		} catch {
+			// ignore unavailable storage
+		}
+		title = '';
+		description = '';
+		scheduledStartAt = defaultStart;
+		playlist = [];
+		chatEnabled = true;
+		saveRecording = true;
+		coverUrl = '';
+		customCoverFile = null;
+		clientError = '';
 	}
 
 	$effect(() => {
@@ -171,11 +193,14 @@
 		if (!title.trim()) return strings.broadcasts.formTitleRequired;
 		return validateBroadcastForm({ scheduledStartAt, scheduledStartAtIso }, resolvedPlaylist) ?? '';
 	});
+	const volumeInfoByChapterId = $derived(buildVolumeInfoIndex(library));
 	const reviewProgramGroups = $derived.by(() => {
 		const groups: Array<{
 			key: string;
 			bookTitle: string;
 			volumeTitle: string;
+			coverUrl: string | null;
+			durationSeconds: number;
 			rows: typeof resolvedPlaylist;
 		}> = [];
 		for (const row of resolvedPlaylist) {
@@ -186,11 +211,14 @@
 					key,
 					bookTitle: row.bookTitle ?? '',
 					volumeTitle: row.volumeTitle ?? '',
+					coverUrl: volumeInfoByChapterId.get(row.chapterId)?.coverUrl ?? null,
+					durationSeconds: 0,
 					rows: []
 				};
 				groups.push(group);
 			}
 			group.rows.push(row);
+			group.durationSeconds += row.durationSeconds;
 		}
 		return groups;
 	});
@@ -235,6 +263,9 @@
 		clientError = '';
 		if (reviewGate) {
 			clientError = reviewGate;
+			if (validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso })) {
+				await revealScheduleError(api);
+			}
 			return;
 		}
 		api.push('review');
@@ -252,13 +283,20 @@
 		const error = validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso });
 		if (error) {
 			clientError = error;
+			await revealScheduleError(api);
 			return;
 		}
 		api.push('program');
 		await scrollTop();
 	}
 
-	function handleReviewSubmit(event: SubmitEvent) {
+	async function revealScheduleError(api: NavApi) {
+		if (!api.isActive('details')) api.select('details');
+		await tick();
+		scheduleFieldEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
+
+	async function handleReviewSubmit(event: SubmitEvent, api: NavApi) {
 		clientError = '';
 		const error = validateBroadcastForm(
 			{ scheduledStartAt, scheduledStartAtIso },
@@ -267,12 +305,19 @@
 		if (error) {
 			event.preventDefault();
 			clientError = error;
+			if (validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso })) {
+				await revealScheduleError(api);
+			}
 		}
 	}
 
 	function handleActiveStepChange(id: string) {
 		if (id !== 'details' && id !== 'program' && id !== 'review') return;
-		if (window.location.pathname !== '/broadcasts/new') return;
+		if (
+			window.location.pathname !== '/broadcasts/new' &&
+			window.location.pathname !== '/broadcasts'
+		)
+			return;
 		const url = new URL(window.location.href);
 		if (url.searchParams.get('step') === id) return;
 		url.searchParams.set('step', id);
@@ -423,7 +468,7 @@
 						<img
 							src={customCoverFile ? customCoverPreviewUrl : coverUrl}
 							alt=""
-							class="h-14 w-24 shrink-0 rounded-lg object-cover"
+							class="h-14 w-auto max-w-24 shrink-0 rounded-lg object-contain"
 						/>
 					{:else}
 						<span
@@ -497,14 +542,14 @@
 	{/if}
 {/snippet}
 
-{#snippet review()}
+{#snippet review(api: NavApi)}
 	<form
 		bind:this={reviewFormEl}
 		class="min-w-0 space-y-5"
 		method="POST"
 		enctype="multipart/form-data"
 		action={formAction}
-		onsubmit={handleReviewSubmit}
+		onsubmit={(event) => handleReviewSubmit(event, api)}
 	>
 		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
 		<input type="hidden" name="scheduledStartAt" value={scheduledStartAt} />
@@ -525,48 +570,79 @@
 
 		<div class="grid min-w-0 items-start gap-4 md:grid-cols-2">
 			<div class="min-w-0">
-				<h3 class="hidden text-sm font-semibold max-[620px]:block">
-					{strings.broadcasts.formStepProgram}
-				</h3>
-				<p class="mt-1 hidden text-sm text-muted-foreground max-[620px]:block">
-					{resolvedPlaylist.length}
-					{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {formatBroadcastDuration(
-						totalDuration
-					)}
-				</p>
+				<div class="hidden items-start justify-between gap-3 max-[620px]:flex">
+					<div>
+						<h3 class="text-sm font-semibold">{strings.broadcasts.formStepProgram}</h3>
+						<p class="mt-1 text-sm text-muted-foreground">
+							{resolvedPlaylist.length}
+							{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {formatBroadcastDuration(
+								totalDuration
+							)}
+						</p>
+					</div>
+					<div class="shrink-0">
+						{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
+							<img
+								src={customCoverFile ? customCoverPreviewUrl : coverUrl}
+								alt=""
+								class="h-16 w-auto max-w-24 rounded-lg object-contain"
+							/>
+						{:else}
+							<span class="text-xs text-muted-foreground"
+								>{strings.broadcasts.formNoCoverOption}</span
+							>
+						{/if}
+					</div>
+				</div>
 				{#if reviewProgramGroups.length > 0}
 					<div class="mt-3 space-y-3">
 						{#each reviewProgramGroups as group (group.key)}
-							<section>
-								<h4 class="text-xs font-semibold">
-									{group.bookTitle}
-									{#if group.volumeTitle}
-										<span class="font-normal text-muted-foreground"> · {group.volumeTitle}</span>
-									{/if}
-								</h4>
-								<ol class="mt-1 space-y-1 text-xs text-muted-foreground">
-									{#each group.rows as row (row.key)}
-										<li class="flex min-w-0 items-start justify-between gap-3">
-											<span class="min-w-0 break-words">{row.title}</span>
-											<span class="shrink-0 tabular-nums"
-												>{formatBroadcastDuration(row.durationSeconds)}</span
-											>
-										</li>
-									{/each}
-								</ol>
+							<section class="flex min-w-0 items-start gap-3">
+								{#if group.coverUrl}
+									<img
+										src={group.coverUrl}
+										alt=""
+										class="h-16 w-auto max-w-12 shrink-0 rounded-md border border-border/50 object-contain"
+									/>
+								{/if}
+								<div class="min-w-0 flex-1">
+									<div class="flex items-baseline justify-between gap-2">
+										<h4 class="text-xs font-semibold">
+											{group.bookTitle}
+											{#if group.volumeTitle}
+												<span class="font-normal text-muted-foreground">
+													· {group.volumeTitle}</span
+												>
+											{/if}
+										</h4>
+										<span class="shrink-0 text-[11px] text-muted-foreground"
+											>{formatBroadcastDuration(group.durationSeconds)}</span
+										>
+									</div>
+									<ol class="mt-1 space-y-1 text-xs text-muted-foreground">
+										{#each group.rows as row (row.key)}
+											<li class="flex min-w-0 items-start justify-between gap-3">
+												<span class="min-w-0 break-words">{row.title}</span>
+												<span class="shrink-0 tabular-nums"
+													>{formatBroadcastDuration(row.durationSeconds)}</span
+												>
+											</li>
+										{/each}
+									</ol>
+								</div>
 							</section>
 						{/each}
 					</div>
 				{/if}
 			</div>
-			<div class="min-w-0">
+			<div class="min-w-0 max-[620px]:hidden">
 				<h3 class="text-sm font-semibold">{strings.broadcasts.formCoverLabel}</h3>
 				{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
 					<div class="mt-3 flex min-w-0 items-center gap-3">
 						<img
 							src={customCoverFile ? customCoverPreviewUrl : coverUrl}
 							alt={strings.broadcasts.coverAlt}
-							class="h-24 w-40 shrink-0 rounded-lg object-cover"
+							class="h-24 w-auto max-w-40 shrink-0 rounded-lg object-contain"
 						/>
 						{#if customCoverFile}
 							<p class="min-w-0 truncate text-xs text-muted-foreground">{customCoverFile.name}</p>
@@ -584,6 +660,8 @@
 
 {#snippet chapters(api: NavApi)}
 	<BroadcastChapterPickerContent
+		bind:this={chapterPickerRef}
+		onSelectionChange={(count) => (chapterPickerCount = count)}
 		{library}
 		remaining={Math.max(0, MAX_BROADCAST_ITEMS - playlist.length)}
 		mode="edit"
@@ -601,6 +679,7 @@
 
 {#snippet schedule(api: NavApi)}
 	<BroadcastScheduleLevel
+		bind:this={schedulePickerRef}
 		value={scheduledStartAt}
 		onConfirm={(next) => chooseSchedule(next, api)}
 		onCancel={() => goBack(api)}
@@ -772,6 +851,31 @@
 	</div>
 {/snippet}
 
+{#snippet chaptersFooter()}
+	<div class="px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			class="w-full justify-center"
+			disabled={chapterPickerCount === 0}
+			onclick={() => chapterPickerRef?.confirm()}
+		>
+			{strings.broadcasts.pickAction}
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet scheduleFooter()}
+	<div class="px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			class="w-full justify-center"
+			onclick={() => schedulePickerRef?.confirm()}
+		>
+			{strings.broadcasts.pickAction}
+		</Button>
+	</div>
+{/snippet}
+
 <AdaptiveNavigator
 	bind:open
 	initialId={initialStepId}
@@ -781,6 +885,7 @@
 	desktopHeader={desktopWizardHeader}
 	desktopAside={desktopWizardAside}
 	onActiveChange={handleActiveStepChange}
+	onDiscard={resetDraft}
 	items={[
 		{
 			id: 'details',
@@ -809,7 +914,8 @@
 						title: strings.broadcasts.programDialogTitle,
 						description: strings.broadcasts.programDialogDescription,
 						content: chapters,
-						mobile: { presentation: 'stack' },
+						footer: chaptersFooter,
+						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'modal' },
 						widthClass: 'sm:max-w-[760px]'
 					},
@@ -836,6 +942,7 @@
 						id: 'schedule',
 						title: strings.ui.pickDateTime,
 						content: schedule,
+						footer: scheduleFooter,
 						mobile: { presentation: 'stack' },
 						desktop: { presentation: 'modal' },
 						widthClass: 'sm:max-w-2xl'

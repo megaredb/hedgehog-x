@@ -16,16 +16,26 @@
 		onnow: () => void;
 		oncancel: () => void;
 		onconfirm: () => void;
+		showSelection?: boolean;
 	}
 
-	let { draft, mode, minDate, disallowPast, onnow, oncancel, onconfirm }: Props = $props();
+	let {
+		draft,
+		mode,
+		minDate,
+		disallowPast,
+		onnow,
+		oncancel,
+		onconfirm,
+		showSelection = true
+	}: Props = $props();
 
 	const invalid = $derived(isPickerDraftBeforeMin(draft, minDate, mode));
 </script>
 
 <div class="flex w-full flex-wrap items-center justify-between gap-3">
 	<div class="flex flex-col gap-1">
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2 {showSelection ? '' : 'hidden'}">
 			<span
 				class="flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-2 font-mono text-xs font-semibold"
 			>

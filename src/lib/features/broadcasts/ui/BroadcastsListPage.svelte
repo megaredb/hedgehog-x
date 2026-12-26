@@ -44,10 +44,17 @@
 	let createData = $state<BroadcastsNewPageData | null>(null);
 	let createRequest = 0;
 	let compact = $state(false);
+	let restoredCreateFromUrl = false;
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
 		return subscribeCompactViewport((next) => (compact = next));
+	});
+
+	$effect(() => {
+		if (restoredCreateFromUrl || typeof window === 'undefined' || !compact) return;
+		restoredCreateFromUrl = true;
+		if (page.url.searchParams.get('create') === '1') openCreateDrawer();
 	});
 
 	async function loadCreateOptions() {
@@ -77,8 +84,28 @@
 
 	function openCreateDrawer() {
 		createOpen = true;
+		if (typeof window !== 'undefined') {
+			const url = new URL(window.location.href);
+			url.searchParams.set('create', '1');
+			if (!url.searchParams.get('step')) url.searchParams.set('step', 'details');
+			window.history.replaceState(window.history.state, '', url);
+		}
 		if (!createData) void loadCreateOptions();
 	}
+
+	let hadCreateOpen = false;
+	$effect(() => {
+		if (createOpen) {
+			hadCreateOpen = true;
+			return;
+		}
+		if (!hadCreateOpen || typeof window === 'undefined') return;
+		hadCreateOpen = false;
+		const url = new URL(window.location.href);
+		url.searchParams.delete('create');
+		url.searchParams.delete('step');
+		window.history.replaceState(window.history.state, '', url);
+	});
 
 	function handleCreateClick(event: MouseEvent) {
 		event.preventDefault();

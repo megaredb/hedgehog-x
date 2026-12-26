@@ -1397,6 +1397,7 @@ export const strings = {
 		formBackProgram: 'К программе',
 		formBackDetails: 'К оформлению',
 		formCreateShort: 'Создать',
+		pickAction: 'Выбрать',
 		formDrawerCloseTitle: 'Закрыть создание?',
 		formDrawerCloseDescription: 'Введённые данные не сохранятся.',
 		formDrawerContinue: 'Продолжить',

@@ -26,6 +26,7 @@
 		currentChapterId?: string | null;
 		onAdd: (chapterIds: string[]) => void;
 		onClose: () => void;
+		onSelectionChange?: (count: number) => void;
 	}
 
 	let {
@@ -37,7 +38,8 @@
 		chapterProgressById = {},
 		currentChapterId = null,
 		onAdd,
-		onClose
+		onClose,
+		onSelectionChange
 	}: Props = $props();
 
 	let query = $state('');
@@ -98,7 +100,9 @@
 		limitNotice = '';
 	}
 
-	function confirm() {
+	$effect(() => onSelectionChange?.(selectedCount));
+
+	export function confirm() {
 		if (selectedCount === 0) return;
 		const ids = selectedIds.slice(0, capacity);
 		if (ids.length === 0) return;
@@ -106,8 +110,8 @@
 	}
 </script>
 
-<div class="flex max-h-[60dvh] min-h-0 min-w-0 flex-col gap-3">
-	<p class="text-[11px] text-muted-foreground">
+<div class="flex h-[62dvh] min-h-0 min-w-0 flex-col gap-3">
+	<p class="text-[11px] text-muted-foreground max-[620px]:hidden">
 		{strings.broadcasts.programDialogVersionHint}
 	</p>
 	<div class="flex shrink-0 items-center gap-2">
