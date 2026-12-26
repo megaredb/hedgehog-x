@@ -224,7 +224,8 @@
 			snapBack(() => onClose?.());
 			return;
 		}
-		clearDragStyles();
+		// Keep the current drag offset: Vaul continues the dismissal from here.
+		// Clearing the transform first snaps the sheet back up before closing again.
 		(onSwipeClose ?? onClose)?.();
 	}
 

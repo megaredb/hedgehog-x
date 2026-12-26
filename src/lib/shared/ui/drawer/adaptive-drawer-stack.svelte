@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fly } from 'svelte/transition';
 	import { Drawer as DrawerPrimitive } from 'vaul-svelte';
 	import AdaptiveDrawerLayer from './adaptive-drawer-layer.svelte';
 	import type { AdaptiveDrawerLayerView } from './adaptive-drawer-types';
@@ -60,20 +61,26 @@
 						style:z-index={120 + index}
 						style:transform={'translateY(' + -8 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
-						<AdaptiveDrawerLayer
-							{layer}
-							isTop={index === layers.length - 1}
-							{rootDirty}
-							{onBack}
-							{onRequestClose}
-							{onDismissLayer}
-							{onDismissRoot}
+						<div
+							class="w-full"
+							in:fly={{ y: '100%', duration: 360, opacity: 1 }}
+							out:fly={{ y: '100%', duration: 360, opacity: 1 }}
 						>
-							{#snippet footer()}
-								{@render footerSnippet?.(layer)}
-							{/snippet}
-							{@render children(layer)}
-						</AdaptiveDrawerLayer>
+							<AdaptiveDrawerLayer
+								{layer}
+								isTop={index === layers.length - 1}
+								{rootDirty}
+								{onBack}
+								{onRequestClose}
+								{onDismissLayer}
+								{onDismissRoot}
+							>
+								{#snippet footer()}
+									{@render footerSnippet?.(layer)}
+								{/snippet}
+								{@render children(layer)}
+							</AdaptiveDrawerLayer>
+						</div>
 					</div>
 				{/each}
 			</div>
