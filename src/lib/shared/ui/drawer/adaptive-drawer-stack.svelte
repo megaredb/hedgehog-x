@@ -46,7 +46,7 @@
 		<DrawerPrimitive.Overlay
 			data-slot="adaptive-drawer-overlay"
 			class="fixed inset-0 z-[119] bg-black/50"
-			onclick={onRequestClose}
+			onclick={() => (layers.length > 1 ? onDismissLayer() : onRequestClose())}
 		/>
 		<DrawerPrimitive.Content
 			data-slot="adaptive-drawer-stack"
@@ -57,7 +57,7 @@
 				{#each layers as layer, index (layer.key)}
 					{@const depth = Math.max(0, layers.length - 1 - index)}
 					<div
-						class="col-start-1 row-start-1 w-full origin-bottom transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+						class="col-start-1 row-start-1 w-full origin-top transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
 						style:z-index={120 + index}
 						style:transform={'translateY(' + -8 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
