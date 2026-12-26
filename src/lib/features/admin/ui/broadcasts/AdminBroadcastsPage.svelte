@@ -89,7 +89,11 @@
 <svelte:head><title>{adminTitle(adminStrings.broadcastsTitle)}</title></svelte:head>
 
 <div class="space-y-6">
-	<PageHeader title={adminStrings.broadcastsTitle} icon={Radio}>
+	<PageHeader
+		title={adminStrings.broadcastsTitle}
+		icon={Radio}
+		class="rounded-[1.75rem] border border-border/70 bg-card px-5 py-5 md:px-8 md:py-6 [&_h1]:text-[clamp(2.375rem,4vw,3.25rem)] [&_h1]:leading-[0.98] [&_h1]:font-extrabold [&_h1]:tracking-[-0.045em]"
+	>
 		<form method="POST" action="?/syncBroadcasts" use:enhance>
 			<Button type="submit" size="sm" variant="outline" class="gap-1.5">
 				<RefreshCw class="h-4 w-4" /> Обновить статусы

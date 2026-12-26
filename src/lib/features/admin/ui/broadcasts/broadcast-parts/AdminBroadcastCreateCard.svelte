@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
 	import { Alert } from '$lib/shared/ui/alert';
@@ -24,7 +25,14 @@
 
 	let { library, formError = '' }: { library: PickerBook[]; formError?: string } = $props();
 
-	let step = $state<'details' | 'program' | 'review'>('details');
+	const ADMIN_DRAFT_KEY = 'admin-broadcast-create-draft-v1';
+	function stepFromUrl(): 'details' | 'program' | 'review' {
+		const value = page.url.searchParams.get('step');
+		return value === 'program' || value === 'review' ? value : 'details';
+	}
+
+	let step = $state<'details' | 'program' | 'review'>(stepFromUrl());
+	let draftLoaded = false;
 	let title = $state('');
 	let description = $state('');
 	let coverUrl = $state('');
@@ -43,13 +51,78 @@
 		{ id: 'review', label: 'Проверка' }
 	] as const;
 	const scheduledStartAtIso = $derived(broadcastStartIso(scheduledStartAt, browser));
+	const startDisplay = $derived.by(() => {
+		const date = new Date(scheduledStartAt);
+		if (Number.isNaN(date.getTime())) return scheduledStartAt;
+		return new Intl.DateTimeFormat('ru-RU', {
+			day: 'numeric',
+			month: 'long',
+			hour: '2-digit',
+			minute: '2-digit'
+		})
+			.format(date)
+			.replace(' в ', ', ');
+	});
 	const resolved = $derived(resolveBroadcastPlaylist(library, items));
 	const totalDuration = $derived(resolved.reduce((sum, row) => sum + row.durationSeconds, 0));
 	const canReview = $derived(Boolean(title.trim() && resolved.length > 0));
 
+	$effect(() => {
+		if (!browser || draftLoaded) return;
+		draftLoaded = true;
+		try {
+			const raw = sessionStorage.getItem(ADMIN_DRAFT_KEY);
+			const draft = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+			if (!draft) return;
+			if (typeof draft.title === 'string') title = draft.title.slice(0, 255);
+			if (typeof draft.description === 'string') description = draft.description.slice(0, 4000);
+			if (typeof draft.coverUrl === 'string') coverUrl = draft.coverUrl;
+			if (typeof draft.scheduledStartAt === 'string') scheduledStartAt = draft.scheduledStartAt;
+			if (typeof draft.saveRecording === 'boolean') saveRecording = draft.saveRecording;
+			if (typeof draft.publishAfterEnd === 'boolean') publishAfterEnd = draft.publishAfterEnd;
+			if (typeof draft.chatEnabled === 'boolean') chatEnabled = draft.chatEnabled;
+			if (Array.isArray(draft.items)) items = draft.items as BroadcastPlaylistRow[];
+		} catch {
+			// A corrupt draft must not block the creation form.
+		}
+	});
+
+	$effect(() => {
+		if (!browser || !draftLoaded) return;
+		try {
+			sessionStorage.setItem(
+				ADMIN_DRAFT_KEY,
+				JSON.stringify({
+					title,
+					description,
+					coverUrl,
+					scheduledStartAt,
+					saveRecording,
+					publishAfterEnd,
+					chatEnabled,
+					items
+				})
+			);
+		} catch {
+			// ignore unavailable storage
+		}
+	});
+
+	function clearAdminDraft() {
+		try {
+			sessionStorage.removeItem(ADMIN_DRAFT_KEY);
+		} catch {
+			// ignore
+		}
+	}
+
 	function chooseStep(next: 'details' | 'program' | 'review') {
 		if (next === 'review' && !canReview) return;
 		step = next;
+		if (typeof window === 'undefined') return;
+		const url = new URL(window.location.href);
+		url.searchParams.set('step', next);
+		window.history.replaceState(window.history.state, '', url);
 	}
 </script>
 
@@ -58,7 +131,8 @@
 	action="?/createBroadcast"
 	use:enhance={() => {
 		submitting = true;
-		return async ({ update }) => {
+		return async ({ result, update }) => {
+			if (result.type === 'success' || result.type === 'redirect') clearAdminDraft();
 			await update({ reset: false });
 			submitting = false;
 		};
@@ -125,7 +199,7 @@
 					</div>
 					<div class="flex justify-between gap-3 border-b border-border pb-2">
 						<dt class="text-muted-foreground">Начало</dt>
-						<dd class="text-right">{scheduledStartAt.replace('T', ', ')}</dd>
+						<dd class="text-right">{startDisplay}</dd>
 					</div>
 					<div class="flex justify-between gap-3 border-b border-border pb-2">
 						<dt class="text-muted-foreground">Программа</dt>
@@ -163,7 +237,12 @@
 				</dl>
 			</Card>
 			<div class="flex flex-col gap-2">
-				<Button href={resolve('/admin/broadcasts')} variant="outline" class="w-full justify-center">
+				<Button
+					href={resolve('/admin/broadcasts')}
+					variant="outline"
+					class="w-full justify-center"
+					onclick={clearAdminDraft}
+				>
 					{strings.common.cancel}
 				</Button>
 				<Button type="submit" disabled={submitting || !canReview} class="w-full justify-center">

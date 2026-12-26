@@ -22,6 +22,10 @@
 		<ArrowLeft class="h-3.5 w-3.5" />
 		{adminStrings.broadcastsBackToList}
 	</a>
-	<PageHeader title={adminStrings.broadcastsNewBtn} icon={Radio} />
+	<PageHeader
+		title={adminStrings.broadcastsNewBtn}
+		icon={Radio}
+		class="[&_h1]:text-4xl [&_h1]:font-extrabold [&_h1]:tracking-[-0.045em] md:[&_h1]:text-5xl"
+	/>
 	<AdminBroadcastCreateCard library={data.library} {formError} />
 </div>
