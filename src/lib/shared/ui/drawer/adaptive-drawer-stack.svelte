@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { fly } from 'svelte/transition';
 	import { Portal } from 'bits-ui';
 	import type { Snippet } from 'svelte';
 	import { strings } from '$lib/shared/constants';
@@ -34,17 +33,38 @@
 	// svelte-ignore state_referenced_locally
 	let visible = $state(open);
 	let closing = $state(false);
+	let entering = $state(false);
 	let closeTimer: ReturnType<typeof setTimeout> | undefined;
+	let enterFrame = 0;
+
+	function cancelEnterFrame() {
+		if (enterFrame) cancelAnimationFrame(enterFrame);
+		enterFrame = 0;
+	}
 
 	$effect(() => {
 		if (open) {
 			if (closeTimer) clearTimeout(closeTimer);
 			closeTimer = undefined;
-			visible = true;
-			closing = false;
+			if (!visible) {
+				visible = true;
+				closing = false;
+				entering = true;
+				cancelEnterFrame();
+				enterFrame = requestAnimationFrame(() => {
+					enterFrame = requestAnimationFrame(() => {
+						entering = false;
+						enterFrame = 0;
+					});
+				});
+			} else if (closing) {
+				closing = false;
+				entering = false;
+			}
 			return;
 		}
 		if (visible && !closing) {
+			entering = false;
 			closing = true;
 			closeTimer = setTimeout(() => {
 				visible = false;
@@ -56,6 +76,7 @@
 
 	onDestroy(() => {
 		if (closeTimer) clearTimeout(closeTimer);
+		cancelEnterFrame();
 	});
 
 	$effect(() => {
@@ -86,10 +107,10 @@
 						style:transform={'translateY(' + -8 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
 						<div
-							class="pointer-events-auto flex w-full max-w-[800px] justify-center transition-[translate,transform,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] {closing
+							class="pointer-events-auto flex w-full max-w-[800px] justify-center transition-[translate,transform,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] {closing ||
+							entering
 								? 'pointer-events-none translate-y-full opacity-0'
 								: ''}"
-							in:fly={{ y: '100%', duration: 260, opacity: 1 }}
 						>
 							<AdaptiveDrawerLayer
 								{layer}

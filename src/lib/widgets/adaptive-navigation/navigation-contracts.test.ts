@@ -116,4 +116,8 @@ describe('adaptive navigation FSD contracts', () => {
 		assert.doesNotMatch(gallery, /max-h-72/);
 		assert.doesNotMatch(gallery, /overflow-y-auto/);
 	});
+
+	it('hides the drawer scrollbar that overlapped field content', () => {
+		assert.match(drawerBaseSource, /\[scrollbar-width:none\]/);
+	});
 });

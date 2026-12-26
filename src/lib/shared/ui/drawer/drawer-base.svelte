@@ -334,7 +334,7 @@
 		<div
 			data-slot="drawer-surface-body"
 			class={cn(
-				'mx-[-0.5rem] my-[-0.25rem] min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-6',
+				'mx-[-0.5rem] my-[-0.25rem] min-h-0 min-w-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-6 [&::-webkit-scrollbar]:hidden',
 				bodyClass
 			)}
 		>
