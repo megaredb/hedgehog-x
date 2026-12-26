@@ -25,6 +25,7 @@
 		desktopVariant?: 'tabs' | 'wizard';
 		desktopHeader?: Snippet<[NavApi]>;
 		desktopAside?: Snippet<[NavApi]>;
+		onActiveChange?: (id: string) => void;
 	}
 
 	let {
@@ -38,7 +39,8 @@
 		class: className = '',
 		desktopVariant = 'tabs',
 		desktopHeader,
-		desktopAside
+		desktopAside,
+		onActiveChange
 	}: Props = $props();
 
 	const byId = $derived(new Map(items.map((item) => [item.id, item])));
@@ -114,6 +116,14 @@
 	);
 	const activeModalItem = $derived(activeModalEntry ? byId.get(activeModalEntry.id) : undefined);
 	const canDesktopBack = $derived(desktopInlineStack.length > 0 || desktopTabHistory.length > 1);
+
+	let lastActiveChange: string | undefined;
+	$effect(() => {
+		const id = compact ? mobileHistory[mobileHistory.length - 1]?.id : activeDesktopId;
+		if (!id || id === lastActiveChange) return;
+		lastActiveChange = id;
+		onActiveChange?.(id);
+	});
 
 	function openModal(id: string) {
 		if (!byId.has(id)) return;

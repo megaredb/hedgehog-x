@@ -29,9 +29,11 @@
 		items: BroadcastPlaylistRow[];
 		onChange: (items: BroadcastPlaylistRow[]) => void;
 		showHeading?: boolean;
+		/** When provided, the picker is hosted by the caller (e.g. AdaptiveNavigator or modal). */
+		onOpenChapterPicker?: () => void;
 	}
 
-	let { library, items, onChange, showHeading = true }: Props = $props();
+	let { library, items, onChange, showHeading = true, onOpenChapterPicker }: Props = $props();
 
 	let dragIndex = $state<number | null>(null);
 	let dragOverIndex = $state<number | null>(null);
@@ -122,7 +124,10 @@
 	size="sm"
 	variant="outline"
 	class="gap-1.5"
-	onclick={() => (dialogOpen = true)}
+	onclick={() => {
+		if (onOpenChapterPicker) onOpenChapterPicker();
+		else dialogOpen = true;
+	}}
 >
 	<Plus class="h-3.5 w-3.5" />
 	{strings.broadcasts.programDialogTitle}
@@ -193,12 +198,14 @@
 	{/if}
 	<div class="sr-only" aria-live="polite">{announcement}</div>
 
-	<BroadcastChapterPickerDialog
-		bind:open={dialogOpen}
-		{library}
-		remaining={remainingSlots}
-		mode="edit"
-		initialSelectedIds={items.map((item) => item.chapterId)}
-		onAdd={applyChapters}
-	/>
+	{#if !onOpenChapterPicker}
+		<BroadcastChapterPickerDialog
+			bind:open={dialogOpen}
+			{library}
+			remaining={remainingSlots}
+			mode="edit"
+			initialSelectedIds={items.map((item) => item.chapterId)}
+			onAdd={applyChapters}
+		/>
+	{/if}
 </Card>

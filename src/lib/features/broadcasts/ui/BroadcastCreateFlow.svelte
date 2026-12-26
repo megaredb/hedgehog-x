@@ -33,6 +33,9 @@
 	} from '$lib/shared/lib/utils';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
+	import BroadcastChapterPickerContent from './BroadcastChapterPickerContent.svelte';
+	import { mergePlaylistSelection } from './list-parts/playlist-editing';
+	import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
 	import BroadcastFormChecks from './list-parts/BroadcastFormChecks.svelte';
 	import BroadcastScheduleLevel from './BroadcastScheduleLevel.svelte';
 	import BroadcastFormSkeleton from './list-parts/BroadcastFormSkeleton.svelte';
@@ -82,6 +85,11 @@
 	let titleInput = $state<HTMLInputElement | null>(null);
 	let reviewFormEl = $state<HTMLFormElement | null>(null);
 	let clientError = $state('');
+	let draftRestored = false;
+
+	function draftKey(editId: string | null | undefined) {
+		return 'broadcast-create-draft-v1:' + (editId ?? 'new');
+	}
 
 	$effect(() => {
 		const next = data;
@@ -101,6 +109,25 @@
 		saveRecording = next.editing ? next.editing.saveRecording : true;
 		coverUrl = next.editing?.coverUrl ?? '';
 		clientError = '';
+
+		if (browser && !draftRestored) {
+			draftRestored = true;
+			try {
+				const raw = sessionStorage.getItem(draftKey(next.editing?.id));
+				const draft = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+				if (draft) {
+					if (typeof draft.title === 'string') title = draft.title.slice(0, 255);
+					if (typeof draft.description === 'string') description = draft.description.slice(0, 4000);
+					if (typeof draft.scheduledStartAt === 'string') scheduledStartAt = draft.scheduledStartAt;
+					if (Array.isArray(draft.playlist)) playlist = draft.playlist as BroadcastPlaylistRow[];
+					if (typeof draft.chatEnabled === 'boolean') chatEnabled = draft.chatEnabled;
+					if (typeof draft.saveRecording === 'boolean') saveRecording = draft.saveRecording;
+					if (typeof draft.coverUrl === 'string') coverUrl = draft.coverUrl;
+				}
+			} catch {
+				// A corrupt draft must never block the creation form.
+			}
+		}
 	});
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const scheduleDate = $derived(parsePickerDateString(scheduledStartAt) ?? new Date());
@@ -136,6 +163,10 @@
 		{ id: 'program', label: strings.broadcasts.formStepProgram },
 		{ id: 'review', label: strings.broadcasts.formStepReview }
 	] as const;
+	const initialStepId = $derived.by(() => {
+		const step = page.url.searchParams.get('step');
+		return step === 'program' || step === 'review' ? step : 'details';
+	});
 	const reviewGate = $derived.by(() => {
 		if (!title.trim()) return strings.broadcasts.formTitleRequired;
 		return validateBroadcastForm({ scheduledStartAt, scheduledStartAtIso }, resolvedPlaylist) ?? '';
@@ -238,6 +269,35 @@
 			clientError = error;
 		}
 	}
+
+	function handleActiveStepChange(id: string) {
+		if (id !== 'details' && id !== 'program' && id !== 'review') return;
+		if (window.location.pathname !== '/broadcasts/new') return;
+		const url = new URL(window.location.href);
+		if (url.searchParams.get('step') === id) return;
+		url.searchParams.set('step', id);
+		window.history.replaceState(window.history.state, '', url);
+	}
+
+	$effect(() => {
+		if (!browser || !draftRestored || !data || dataInitializedFor !== data) return;
+		try {
+			sessionStorage.setItem(
+				draftKey(editing?.id),
+				JSON.stringify({
+					title,
+					description,
+					scheduledStartAt,
+					playlist,
+					chatEnabled,
+					saveRecording,
+					coverUrl
+				})
+			);
+		} catch {
+			// Storage may be unavailable (private mode/quota) — the form still works.
+		}
+	});
 
 	function goBack(api: NavApi) {
 		clientError = '';
@@ -429,6 +489,7 @@
 				{library}
 				items={playlist}
 				onChange={handlePlaylistChange}
+				onOpenChapterPicker={() => api.push('chapters')}
 				showHeading={false}
 			/>
 			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
@@ -463,9 +524,11 @@
 		/>
 
 		<div class="grid min-w-0 items-start gap-4 md:grid-cols-2">
-			<Card class="min-w-0 gap-0 p-4">
-				<h3 class="text-sm font-semibold">{strings.broadcasts.formStepProgram}</h3>
-				<p class="mt-1 text-sm text-muted-foreground">
+			<div class="min-w-0">
+				<h3 class="hidden text-sm font-semibold max-[620px]:block">
+					{strings.broadcasts.formStepProgram}
+				</h3>
+				<p class="mt-1 hidden text-sm text-muted-foreground max-[620px]:block">
 					{resolvedPlaylist.length}
 					{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {formatBroadcastDuration(
 						totalDuration
@@ -495,8 +558,8 @@
 						{/each}
 					</div>
 				{/if}
-			</Card>
-			<Card class="min-w-0 gap-0 p-4">
+			</div>
+			<div class="min-w-0">
 				<h3 class="text-sm font-semibold">{strings.broadcasts.formCoverLabel}</h3>
 				{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
 					<div class="mt-3 flex min-w-0 items-center gap-3">
@@ -512,11 +575,28 @@
 				{:else}
 					<p class="mt-2 text-xs text-muted-foreground">{strings.broadcasts.formNoCoverOption}</p>
 				{/if}
-			</Card>
+			</div>
 		</div>
 
 		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
 	</form>
+{/snippet}
+
+{#snippet chapters(api: NavApi)}
+	<BroadcastChapterPickerContent
+		{library}
+		remaining={Math.max(0, MAX_BROADCAST_ITEMS - playlist.length)}
+		mode="edit"
+		initialSelectedIds={playlist.map((item) => item.chapterId)}
+		onAdd={(ids) => {
+			const merged = mergePlaylistSelection(playlist, ids, MAX_BROADCAST_ITEMS, () =>
+				crypto.randomUUID()
+			);
+			if (merged.changed) handlePlaylistChange(merged.items);
+			api.back();
+		}}
+		onClose={() => api.back()}
+	/>
 {/snippet}
 
 {#snippet schedule(api: NavApi)}
@@ -536,20 +616,29 @@
 			{editingCoverUrl}
 			bind:coverUrl
 			bind:file={customCoverFile}
-			onChange={() => markDirty(api)}
+			onChange={() => {
+				markDirty(api);
+				api.back();
+			}}
 		/>
 	</div>
 {/snippet}
 
 {#snippet detailsFooter(api: NavApi)}
 	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
-		<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="max-[620px]:hidden"
+			onclick={() => api.close()}
+		>
 			{strings.common.cancel}
 		</Button>
 		<Button
 			type="button"
 			size="sm"
-			class="ml-auto justify-center gap-1.5"
+			class="ml-auto justify-center gap-1.5 max-[620px]:ml-0 max-[620px]:w-full"
 			onclick={() => void nextFromDetails(api)}
 		>
 			{strings.broadcasts.formNextProgram}
@@ -560,13 +649,19 @@
 
 {#snippet programFooter(api: NavApi)}
 	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
-		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="max-[620px]:hidden"
+			onclick={() => goBack(api)}
+		>
 			{strings.broadcasts.formBackDetails}
 		</Button>
 		<Button
 			type="button"
 			size="sm"
-			class="ml-auto justify-center gap-1.5"
+			class="ml-auto justify-center gap-1.5 max-[620px]:ml-0 max-[620px]:w-full"
 			onclick={() => void nextFromProgram(api)}
 		>
 			{strings.broadcasts.formNextReview}
@@ -577,13 +672,19 @@
 
 {#snippet reviewFooter(api: NavApi)}
 	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
-		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="max-[620px]:hidden"
+			onclick={() => goBack(api)}
+		>
 			{strings.broadcasts.formBackProgram}
 		</Button>
 		<Button
 			type="button"
 			size="sm"
-			class="ml-auto justify-center gap-1.5"
+			class="ml-auto justify-center gap-1.5 max-[620px]:ml-0 max-[620px]:w-full"
 			onclick={() => reviewFormEl?.requestSubmit()}
 		>
 			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
@@ -673,12 +774,13 @@
 
 <AdaptiveNavigator
 	bind:open
-	initialId="details"
+	initialId={initialStepId}
 	ariaLabel={strings.broadcasts.formStepsAria}
 	onClose={() => onClose?.()}
 	desktopVariant="wizard"
 	desktopHeader={desktopWizardHeader}
 	desktopAside={desktopWizardAside}
+	onActiveChange={handleActiveStepChange}
 	items={[
 		{
 			id: 'details',
@@ -701,6 +803,15 @@
 						footer: programFooter,
 						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'tab' }
+					},
+					{
+						id: 'chapters',
+						title: strings.broadcasts.programDialogTitle,
+						description: strings.broadcasts.programDialogDescription,
+						content: chapters,
+						mobile: { presentation: 'stack' },
+						desktop: { presentation: 'modal' },
+						widthClass: 'sm:max-w-[760px]'
 					},
 					{
 						id: 'review',

@@ -169,8 +169,13 @@
 			: null;
 	}
 
+	function isSwipeIgnoredTarget(target: EventTarget | null): boolean {
+		return target instanceof Element && Boolean(target.closest('[data-drawer-swipe-ignore]'));
+	}
+
 	function handlePointerDown(event: PointerEvent) {
 		if (!swipeDismissible || event.button !== 0 || event.pointerType === 'touch') return;
+		if (isSwipeIgnoredTarget(event.target)) return;
 		const scroller = scrollableParent(event.target);
 		if (scroller && scroller.scrollTop > 0) return;
 		if (gesture) return;
@@ -254,6 +259,7 @@
 
 	function handleTouchStart(event: TouchEvent) {
 		if (!swipeDismissible || event.touches.length !== 1 || gesture || touchGesture) return;
+		if (isSwipeIgnoredTarget(event.target)) return;
 		const touch = event.touches[0];
 		const scroller = scrollableParent(event.target);
 		if (scroller && scroller.scrollTop > 0) return;
