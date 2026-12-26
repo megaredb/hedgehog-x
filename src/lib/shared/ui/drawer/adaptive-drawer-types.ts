@@ -11,4 +11,7 @@ export interface AdaptiveDrawerLayerView {
 	canGoBack: boolean;
 	disableSwipeClose: boolean;
 	isRootLayer: boolean;
+	height?: 'auto' | 'full';
+	showCloseButton?: boolean;
+	stickyFooter?: boolean;
 }

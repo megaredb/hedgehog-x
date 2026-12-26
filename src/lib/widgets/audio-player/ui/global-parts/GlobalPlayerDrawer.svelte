@@ -68,22 +68,33 @@
 				</div>
 			{/if}
 
-			<div
-				class="relative z-10 mx-auto flex h-full w-full max-w-120 flex-col px-5 sm:px-8 max-lg:landscape:max-w-4xl max-lg:landscape:px-6"
+			<Drawer.DrawerBase
+				height="full"
+				showHandle={false}
+				showCloseButton={false}
+				swipeDismissible={false}
+				closeOnEscape={false}
+				autofocus={false}
+				dialogRole={false}
+				class="relative z-10 mx-auto flex h-full w-full max-w-120 flex-col bg-transparent px-5 sm:px-8 max-lg:landscape:max-w-4xl max-lg:landscape:px-6"
 				style="padding-top: max(env(safe-area-inset-top), 0.5rem); padding-bottom: max(env(safe-area-inset-bottom), 1rem);"
+				bodyClass="mx-[-0.5rem] my-[-0.25rem] flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-0 py-0"
+				contentClass="flex min-h-0 flex-1 flex-col"
 			>
-				<!-- Top grab indicator -->
-				<div
-					class="mx-auto mb-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/25 max-lg:landscape:hidden"
-					aria-hidden="true"
-				></div>
+				{#snippet header()}
+					<!-- Top grab indicator -->
+					<div
+						class="mx-auto mb-1.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/25 max-lg:landscape:hidden"
+						aria-hidden="true"
+					></div>
 
-				<GlobalPlayerDrawerHeader
-					{view}
-					{actions}
-					onClose={() => (open = false)}
-					onNavigate={() => (open = false)}
-				/>
+					<GlobalPlayerDrawerHeader
+						{view}
+						{actions}
+						onClose={() => (open = false)}
+						onNavigate={() => (open = false)}
+					/>
+				{/snippet}
 
 				<!-- Main body: vertical flex in portrait, 2-column grid in landscape -->
 				<div
@@ -92,7 +103,7 @@
 					<GlobalPlayerDrawerStage {view} {actions} onNavigate={() => (open = false)} />
 					<GlobalPlayerDrawerDeck {view} {actions} />
 				</div>
-			</div>
+			</Drawer.DrawerBase>
 		</Drawer.Content>
 	</Drawer.Root>
 </div>

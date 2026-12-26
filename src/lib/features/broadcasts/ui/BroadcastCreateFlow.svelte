@@ -71,6 +71,7 @@
 	let customCoverPreviewUrl = $state<string | null>(null);
 	let reviewCoverInput = $state<HTMLInputElement | null>(null);
 	let titleInput = $state<HTMLInputElement | null>(null);
+	let reviewFormEl = $state<HTMLFormElement | null>(null);
 	let clientError = $state('');
 
 	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
@@ -252,18 +253,10 @@
 			<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
 		</div>
 		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
-		<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-			<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
-				{strings.common.cancel}
-			</Button>
-			<Button type="submit" size="sm" class="gap-1.5">
-				{strings.broadcasts.formNextProgram}
-			</Button>
-		</div>
 	</form>
 {/snippet}
 
-{#snippet program(api: NavApi)}
+{#snippet program()}
 	<div class="min-w-0 space-y-5">
 		<BroadcastPlaylistEditor
 			{library}
@@ -272,19 +265,12 @@
 			showHeading={false}
 		/>
 		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
-		<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-			<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-				{strings.broadcasts.formBackDetails}
-			</Button>
-			<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromProgram(api)}>
-				{strings.broadcasts.formNextReview}
-			</Button>
-		</div>
 	</div>
 {/snippet}
 
-{#snippet review(api: NavApi)}
+{#snippet review()}
 	<form
+		bind:this={reviewFormEl}
 		class="min-w-0 space-y-5"
 		method="POST"
 		enctype="multipart/form-data"
@@ -358,15 +344,6 @@
 		</div>
 
 		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
-		<div class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-			<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-				{strings.broadcasts.formBackProgram}
-			</Button>
-			<Button type="submit" size="sm" class="gap-1.5">
-				<Play class="h-4 w-4" />
-				{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
-			</Button>
-		</div>
 	</form>
 {/snippet}
 
@@ -376,6 +353,46 @@
 		onConfirm={(next) => chooseSchedule(next, api)}
 		onCancel={() => goBack(api)}
 	/>
+{/snippet}
+
+{#snippet detailsFooter(api: NavApi)}
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
+	>
+		<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
+			{strings.common.cancel}
+		</Button>
+		<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromDetails(api)}>
+			{strings.broadcasts.formNextProgram}
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet programFooter(api: NavApi)}
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
+	>
+		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+			{strings.broadcasts.formBackDetails}
+		</Button>
+		<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromProgram(api)}>
+			{strings.broadcasts.formNextReview}
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet reviewFooter(api: NavApi)}
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
+	>
+		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+			{strings.broadcasts.formBackProgram}
+		</Button>
+		<Button type="button" size="sm" class="gap-1.5" onclick={() => reviewFormEl?.requestSubmit()}>
+			<Play class="h-4 w-4" />
+			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
+		</Button>
+	</div>
 {/snippet}
 
 {#if data.hasActive}
@@ -404,6 +421,7 @@
 				description: strings.broadcasts.formDetailsHint,
 				isRoot: true,
 				content: details,
+				footer: detailsFooter,
 				mobile: { presentation: 'replace' },
 				desktop: { presentation: 'tab' }
 			},
@@ -413,6 +431,7 @@
 				description: strings.broadcasts.formProgramHint,
 				isRoot: true,
 				content: program,
+				footer: programFooter,
 				mobile: { presentation: 'replace' },
 				desktop: { presentation: 'tab' }
 			},
@@ -422,6 +441,7 @@
 				description: strings.broadcasts.formReviewHint,
 				isRoot: true,
 				content: review,
+				footer: reviewFooter,
 				mobile: { presentation: 'replace' },
 				desktop: { presentation: 'tab' }
 			},

@@ -10,6 +10,15 @@ const navigatorSource = read(new URL('./AdaptiveNavigator.svelte', import.meta.u
 const stackSource = read(
 	new URL('../../shared/ui/drawer/adaptive-drawer-stack.svelte', import.meta.url)
 );
+const drawerBaseSource = read(
+	new URL('../../shared/ui/drawer/drawer-base.svelte', import.meta.url)
+);
+const adaptiveLayerSource = read(
+	new URL('../../shared/ui/drawer/adaptive-drawer-layer.svelte', import.meta.url)
+);
+const playerDrawerSource = read(
+	new URL('../../widgets/audio-player/ui/global-parts/GlobalPlayerDrawer.svelte', import.meta.url)
+);
 
 describe('adaptive navigation FSD contracts', () => {
 	it('keeps the date-time content widget independent from overlays and navigator', () => {
@@ -45,5 +54,30 @@ describe('adaptive navigation FSD contracts', () => {
 		assert.match(navigatorSource, /AdaptiveDrawerStack/);
 		assert.match(navigatorSource, /<Tabs/);
 		assert.match(navigatorSource, /<BaseModal/);
+	});
+
+	it('uses the same DrawerBase for adaptive layers and the player drawer', () => {
+		assert.match(adaptiveLayerSource, /from '\.\/drawer-base\.svelte'/);
+		assert.match(playerDrawerSource, /<Drawer\.DrawerBase/);
+		assert.match(playerDrawerSource, /height="full"/);
+		assert.match(playerDrawerSource, /showCloseButton=\{false\}/);
+	});
+
+	it('supports auto/full height, optional close and optional sticky footer on DrawerBase', () => {
+		assert.match(drawerBaseSource, /export type DrawerHeight = 'auto' \| 'full'/);
+		assert.match(drawerBaseSource, /height\?: DrawerHeight/);
+		assert.match(drawerBaseSource, /showCloseButton\?: boolean/);
+		assert.match(drawerBaseSource, /stickyFooter\?: boolean/);
+		assert.match(drawerBaseSource, /mx-\[-0\.5rem\] my-\[-0\.25rem\]/);
+		assert.match(drawerBaseSource, /overflow-y-auto/);
+	});
+
+	it('moves create-flow action buttons into pinned NavItem footer slots', () => {
+		const flow = read(
+			new URL('../../features/broadcasts/ui/BroadcastCreateFlow.svelte', import.meta.url)
+		);
+		assert.match(flow, /\{#snippet detailsFooter/);
+		assert.match(flow, /footer: detailsFooter/);
+		assert.match(flow, /footer: reviewFooter/);
 	});
 });

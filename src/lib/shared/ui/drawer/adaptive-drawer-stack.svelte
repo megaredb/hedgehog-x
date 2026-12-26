@@ -14,6 +14,7 @@
 		onDismissLayer: () => void;
 		onDismissRoot: () => void;
 		children: Snippet<[AdaptiveDrawerLayerView]>;
+		footer?: Snippet<[AdaptiveDrawerLayerView]>;
 	}
 
 	let {
@@ -24,7 +25,8 @@
 		onRequestClose,
 		onDismissLayer,
 		onDismissRoot,
-		children
+		children,
+		footer: footerSnippet
 	}: Props = $props();
 
 	$effect(() => {
@@ -67,6 +69,9 @@
 							{onDismissLayer}
 							{onDismissRoot}
 						>
+							{#snippet footer()}
+								{@render footerSnippet?.(layer)}
+							{/snippet}
 							{@render children(layer)}
 						</AdaptiveDrawerLayer>
 					</div>

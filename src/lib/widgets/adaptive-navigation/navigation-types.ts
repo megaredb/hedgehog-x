@@ -23,6 +23,8 @@ export interface NavItem {
 	title: string;
 	description?: string;
 	content: Snippet<[NavApi]>;
+	/** Optional action footer (pinned by default in the mobile drawer). */
+	footer?: Snippet<[NavApi]>;
 	isRoot?: boolean;
 	/** Optional desktop/mobile modal width class. */
 	widthClass?: string;
@@ -30,6 +32,12 @@ export interface NavItem {
 		presentation: MobilePresentation;
 		/** Disables swipe-down dismissal for this level. */
 		disableSwipeClose?: boolean;
+		/** auto (content-driven, capped) or full viewport-height drawer. Default: auto. */
+		height?: 'auto' | 'full';
+		/** Whether the header shows the close button. Default: true. */
+		showCloseButton?: boolean;
+		/** Pin the footer outside the scroll body. Default: true. */
+		stickyFooter?: boolean;
 	};
 	desktop?: {
 		presentation: DesktopPresentation;

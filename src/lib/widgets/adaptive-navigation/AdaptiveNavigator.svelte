@@ -84,7 +84,10 @@
 				description: item?.description,
 				canGoBack: index === all.length - 1 ? mobileHistory.length > 1 : layer.canGoBack,
 				disableSwipeClose: layer.disableSwipeClose,
-				isRootLayer: layer.isRootLayer
+				isRootLayer: layer.isRootLayer,
+				height: item?.mobile?.height ?? 'auto',
+				showCloseButton: item?.mobile?.showCloseButton ?? true,
+				stickyFooter: item?.mobile?.stickyFooter ?? true
 			};
 		})
 	);
@@ -230,6 +233,12 @@
 		onDismissLayer={back}
 		onDismissRoot={closeNow}
 	>
+		{#snippet footer(layer)}
+			{@const footerItem = byId.get(layer.id)}
+			{#if footerItem?.footer}
+				{@render footerItem.footer(api)}
+			{/if}
+		{/snippet}
 		{#snippet children(layer)}
 			{@const item = byId.get(layer.id)}
 			{#if item}
@@ -289,6 +298,11 @@
 				{/key}
 			{/if}
 		</div>
+		{#if activeDesktopItem?.footer}
+			<div class="mt-4 min-w-0" data-slot="adaptive-navigator-footer">
+				{@render activeDesktopItem.footer(api)}
+			</div>
+		{/if}
 	</section>
 {/if}
 
