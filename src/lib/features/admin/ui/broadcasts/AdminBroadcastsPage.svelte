@@ -29,7 +29,6 @@
 
 	let { data }: { data: AdminBroadcastsPageData } = $props();
 
-	let editingRow = $state<BroadcastListRow | null>(null);
 	let editorDirty = $state(false);
 	let submitting = $state(false);
 	let confirmDiscardOpen = $state(false);
@@ -41,6 +40,10 @@
 	const activeFilter = $derived(parseBroadcastFilter(data.filter));
 	const formError = $derived(broadcastFormError(page.form));
 	const creating = $derived(page.url.searchParams.get('create') === '1');
+	const editingId = $derived(page.url.searchParams.get('edit'));
+	const editingRow = $derived(
+		editingId ? (data.broadcasts.find((row) => row.id === editingId) ?? null) : null
+	);
 
 	function navigateBroadcasts(query: string) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
@@ -63,8 +66,13 @@
 	}
 
 	function resetEditor() {
-		editingRow = null;
 		editorDirty = false;
+		if (editingId && typeof window !== 'undefined') {
+			const url = new URL(window.location.href);
+			url.searchParams.delete('edit');
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic query edit route
+			void goto(resolve('/admin/broadcasts') + url.search + url.hash, { noScroll: true });
+		}
 	}
 
 	function guardDirty(action: () => void) {
@@ -79,7 +87,16 @@
 	function editBroadcast(row: BroadcastListRow) {
 		guardDirty(() => {
 			editorDirty = false;
-			editingRow = row;
+			if (typeof window === 'undefined') return;
+			const url = new URL(window.location.href);
+			url.searchParams.delete('create');
+			url.searchParams.delete('step');
+			url.searchParams.set('edit', row.id);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic query edit route
+			void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+				noScroll: true,
+				keepFocus: true
+			});
 		});
 	}
 

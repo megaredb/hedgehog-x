@@ -79,10 +79,7 @@
 		</form>
 	{/if}
 	<a
-		href={resolve('/broadcasts') +
-			'?create=1&edit=' +
-			encodeURIComponent(broadcast.id) +
-			'&step=details'}
+		href={resolve('/broadcasts') + '?edit=' + encodeURIComponent(broadcast.id)}
 		class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
 	>
 		<Pencil class="h-3.5 w-3.5" />
