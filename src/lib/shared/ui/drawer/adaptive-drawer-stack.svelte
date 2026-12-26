@@ -31,6 +31,47 @@
 
 	const topLayer = $derived(layers.length > 0 ? layers[layers.length - 1] : undefined);
 
+	let gridEl = $state<HTMLDivElement | null>(null);
+	let gridHeight = 0;
+	let gridHeightAnimation: Animation | null = null;
+	let pendingStackResize = false;
+	let lastLayerCount = 0;
+
+	$effect(() => {
+		const count = layers.length;
+		if (lastLayerCount !== 0 && count !== lastLayerCount) pendingStackResize = true;
+		lastLayerCount = count;
+	});
+
+	$effect(() => {
+		const grid = gridEl;
+		if (!grid) return;
+		const syncHeight = () => {
+			const next = grid.getBoundingClientRect().height;
+			const from = gridHeight;
+			gridHeight = next;
+			if (!pendingStackResize) return;
+			pendingStackResize = false;
+			if (!from || Math.abs(next - from) < 0.5) return;
+			gridHeightAnimation?.cancel();
+			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			gridHeightAnimation = grid.animate([{ height: from + 'px' }, { height: next + 'px' }], {
+				duration: 300,
+				easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
+			});
+			gridHeightAnimation.finished.catch(() => {});
+		};
+		const observer = new ResizeObserver(syncHeight);
+		observer.observe(grid);
+		gridHeight = grid.getBoundingClientRect().height;
+		return () => {
+			observer.disconnect();
+			gridHeightAnimation?.cancel();
+			gridHeightAnimation = null;
+			gridHeight = 0;
+		};
+	});
+
 	$effect(() => {
 		if (!open || typeof document === 'undefined') return;
 		const previousOverflow = document.body.style.overflow;
@@ -53,7 +94,7 @@
 			aria-label={topLayer?.title}
 			class="fixed inset-x-0 bottom-0 z-[120] mx-auto flex h-auto w-full max-w-[800px] flex-col overscroll-contain bg-transparent p-0 text-sm text-foreground"
 		>
-			<div class="grid w-full">
+			<div bind:this={gridEl} class="grid w-full">
 				{#each layers as layer, index (layer.key)}
 					{@const depth = Math.max(0, layers.length - 1 - index)}
 					<div
