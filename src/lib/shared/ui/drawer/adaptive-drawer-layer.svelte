@@ -13,6 +13,7 @@
 		onDismissRoot: () => void;
 		children: Snippet;
 		footer?: Snippet;
+		class?: string;
 	}
 
 	let {
@@ -24,7 +25,8 @@
 		onDismissLayer,
 		onDismissRoot,
 		children,
-		footer
+		footer,
+		class: className = ''
 	}: Props = $props();
 </script>
 
@@ -46,6 +48,7 @@
 	inert={!isTop}
 	dataSlot="adaptive-drawer-layer"
 	dataDepth={layer.isRootLayer ? 0 : 1}
+	class={className}
 	{footer}
 >
 	{@render children()}

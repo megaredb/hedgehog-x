@@ -36,11 +36,49 @@
 	let gridHeightAnimation: Animation | null = null;
 	let pendingStackResize = false;
 	let lastLayerCount = 0;
+	const layerHeights: Record<number, number> = {};
+
+	function startGridHeightAnimation(from: number, to: number, duration: number) {
+		const grid = gridEl;
+		if (!grid || Math.abs(to - from) < 0.5) return;
+		gridHeightAnimation?.cancel();
+		gridHeightAnimation = null;
+		gridHeight = to;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const animation = grid.animate([{ height: from + 'px' }, { height: to + 'px' }], {
+			duration,
+			easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
+		});
+		gridHeightAnimation = animation;
+		animation.finished
+			.then(() => {
+				if (gridHeightAnimation === animation) gridHeightAnimation = null;
+			})
+			.catch(() => {});
+	}
 
 	$effect(() => {
 		const count = layers.length;
-		if (lastLayerCount !== 0 && count !== lastLayerCount) pendingStackResize = true;
+		if (lastLayerCount === 0) {
+			lastLayerCount = count;
+			return;
+		}
+		const previousCount = lastLayerCount;
+		if (count === previousCount) return;
 		lastLayerCount = count;
+
+		if (count < previousCount) {
+			if (!gridEl) return;
+			const from = gridEl.getBoundingClientRect().height;
+			const target = layerHeights[count] ?? gridHeight;
+			pendingStackResize = false;
+			startGridHeightAnimation(from, target, 360);
+			return;
+		}
+
+		gridHeightAnimation?.cancel();
+		gridHeightAnimation = null;
+		pendingStackResize = true;
 	});
 
 	$effect(() => {
@@ -48,18 +86,12 @@
 		if (!grid) return;
 		const syncHeight = () => {
 			const next = grid.getBoundingClientRect().height;
+			layerHeights[layers.length] = next;
 			const from = gridHeight;
 			gridHeight = next;
 			if (!pendingStackResize) return;
 			pendingStackResize = false;
-			if (!from || Math.abs(next - from) < 0.5) return;
-			gridHeightAnimation?.cancel();
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			gridHeightAnimation = grid.animate([{ height: from + 'px' }, { height: next + 'px' }], {
-				duration: 300,
-				easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
-			});
-			gridHeightAnimation.finished.catch(() => {});
+			startGridHeightAnimation(from, next, 300);
 		};
 		const observer = new ResizeObserver(syncHeight);
 		observer.observe(grid);
@@ -103,12 +135,13 @@
 						style:transform={'translateY(' + -12 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
 						<div
-							class="w-full"
+							class="h-full w-full"
 							in:fly={{ y: '100%', duration: 360, opacity: 1 }}
 							out:fly={{ y: '100%', duration: 360, opacity: 1 }}
 						>
 							<AdaptiveDrawerLayer
 								{layer}
+								class="h-full"
 								isTop={index === layers.length - 1}
 								{rootDirty}
 								{onBack}
