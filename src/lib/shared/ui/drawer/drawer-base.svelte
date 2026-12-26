@@ -82,6 +82,8 @@
 	const titleId = $props.id();
 	let surfaceEl = $state<HTMLElement | null>(null);
 	let contentEl = $state<HTMLElement | null>(null);
+	let bodyEl = $state<HTMLElement | null>(null);
+	let hasMoreBelow = $state(false);
 	let heightAnimation: Animation | null = null;
 	let lastHeight = 0;
 	let snapTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,7 +104,16 @@
 		);
 	}
 
+	function updateFooterScrollState() {
+		if (!bodyEl) {
+			hasMoreBelow = false;
+			return;
+		}
+		hasMoreBelow = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight > 1;
+	}
+
 	function measureHeight() {
+		updateFooterScrollState();
 		if (height === 'full') return;
 		const surface = surfaceEl;
 		if (!surface) return;
@@ -141,6 +152,15 @@
 	$effect(() => {
 		if (!autofocus || !surfaceEl) return;
 		surfaceEl.focus({ preventScroll: true });
+	});
+
+	$effect(() => {
+		const body = bodyEl;
+		if (!body) return;
+		const observer = new ResizeObserver(updateFooterScrollState);
+		observer.observe(body);
+		updateFooterScrollState();
+		return () => observer.disconnect();
 	});
 
 	function scrollableParent(target: EventTarget | null): HTMLElement | null {
@@ -407,7 +427,9 @@
 
 	<div class="flex min-h-0 min-w-0 flex-1 flex-col px-2 py-1">
 		<div
+			bind:this={bodyEl}
 			data-slot="drawer-surface-body"
+			onscroll={updateFooterScrollState}
 			class={cn(
 				'mx-[-0.5rem] my-[-0.25rem] min-h-0 min-w-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-6 [&::-webkit-scrollbar]:hidden',
 				bodyClass
@@ -425,7 +447,10 @@
 	</div>
 
 	{#if footer && stickyFooter}
-		<div data-slot="drawer-surface-footer" class={cn('shrink-0', footerClass)}>
+		<div
+			data-slot="drawer-surface-footer"
+			class={cn('shrink-0', hasMoreBelow && 'border-t border-border/70', footerClass)}
+		>
 			{@render footer()}
 		</div>
 	{/if}

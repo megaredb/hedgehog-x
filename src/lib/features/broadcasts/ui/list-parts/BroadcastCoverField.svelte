@@ -12,6 +12,7 @@
 		editingCoverUrl: string | null;
 		coverUrl?: string;
 		file?: File | null;
+		onChange?: () => void;
 	}
 
 	let {
@@ -20,7 +21,8 @@
 		maxBytes,
 		editingCoverUrl,
 		coverUrl = $bindable(''),
-		file = $bindable(null)
+		file = $bindable(null),
+		onChange
 	}: Props = $props();
 
 	const CUSTOM_COVER_VALUE = '__custom_cover_upload__';
@@ -37,6 +39,7 @@
 		coverUrl = url;
 		// Dropping the staged file makes the server use the gallery cover instead.
 		file = null;
+		onChange?.();
 	}
 </script>
 

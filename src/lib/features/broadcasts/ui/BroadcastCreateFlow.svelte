@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
-	import { Play } from '@lucide/svelte';
+	import { ArrowRight, ChevronRight, ImageOff } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
@@ -111,6 +111,14 @@
 	const resolvedPlaylist = $derived(resolveBroadcastPlaylist(library, playlist));
 	const totalDuration = $derived(
 		resolvedPlaylist.reduce((sum, row) => sum + row.durationSeconds, 0)
+	);
+	const coverTriggerLabel = $derived(
+		customCoverFile
+			? customCoverFile.name
+			: coverUrl
+				? (coverOptions.find((option) => option.url === coverUrl)?.label ??
+					strings.broadcasts.formCurrentCoverOption)
+				: strings.broadcasts.formNoCoverOption
 	);
 	const formAction = $derived(
 		resolve('/broadcasts/new') + '?/' + (editing ? 'updateBroadcast' : 'createBroadcast')
@@ -306,15 +314,33 @@
 					/>
 				</label>
 			</div>
-			<div class="min-w-0" oninput={() => markDirty(api)} onchange={() => markDirty(api)}>
-				<BroadcastCoverField
-					{coverOptions}
-					uploadsEnabled={coverUploadsEnabled}
-					maxBytes={coverMaxBytes}
-					{editingCoverUrl}
-					bind:coverUrl
-					bind:file={customCoverFile}
-				/>
+			<div class="min-w-0 space-y-2">
+				<p class="text-xs font-medium">{strings.broadcasts.formCoverLabel}</p>
+				<button
+					type="button"
+					aria-haspopup="dialog"
+					class="flex w-full items-center gap-3 rounded-2xl border border-border/70 bg-muted/20 p-3 text-left transition hover:border-primary/40 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					onclick={() => api.push('cover')}
+				>
+					{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
+						<img
+							src={customCoverFile ? customCoverPreviewUrl : coverUrl}
+							alt=""
+							class="h-14 w-24 shrink-0 rounded-lg object-cover"
+						/>
+					{:else}
+						<span
+							class="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground"
+						>
+							<ImageOff class="h-5 w-5" />
+						</span>
+					{/if}
+					<span class="min-w-0 flex-1">
+						<span class="block text-sm font-semibold">{strings.broadcasts.formCoverLabel}</span>
+						<span class="block truncate text-xs text-muted-foreground">{coverTriggerLabel}</span>
+					</span>
+					<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+				</button>
 			</div>
 			<div onchange={() => markDirty(api)}>
 				<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
@@ -423,36 +449,72 @@
 	/>
 {/snippet}
 
+{#snippet cover(api: NavApi)}
+	<div class="min-w-0" oninput={() => markDirty(api)} onchange={() => markDirty(api)}>
+		<BroadcastCoverField
+			{coverOptions}
+			uploadsEnabled={coverUploadsEnabled}
+			maxBytes={coverMaxBytes}
+			{editingCoverUrl}
+			bind:coverUrl
+			bind:file={customCoverFile}
+			onChange={() => markDirty(api)}
+		/>
+	</div>
+{/snippet}
+
 {#snippet detailsFooter(api: NavApi)}
-	<div
-		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
-	>
-		<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
-			{strings.common.cancel}
-		</Button>
-		<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromDetails(api)}>
+	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			size="sm"
+			class="w-full justify-center gap-1.5"
+			onclick={() => void nextFromDetails(api)}
+		>
 			{strings.broadcasts.formNextProgram}
+			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
 {/snippet}
 
 {#snippet programFooter(api: NavApi)}
-	<div
-		class="flex flex-wrap items-center justify-end gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
-	>
-		<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromProgram(api)}>
+	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			size="sm"
+			class="w-full justify-center gap-1.5"
+			onclick={() => void nextFromProgram(api)}
+		>
 			{strings.broadcasts.formNextReview}
+			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
 {/snippet}
 
 {#snippet reviewFooter()}
-	<div
-		class="flex flex-wrap items-center justify-end gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
-	>
-		<Button type="button" size="sm" class="gap-1.5" onclick={() => reviewFormEl?.requestSubmit()}>
-			<Play class="h-4 w-4" />
+	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			size="sm"
+			class="w-full justify-center gap-1.5"
+			onclick={() => reviewFormEl?.requestSubmit()}
+		>
 			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
+			<ArrowRight class="h-4 w-4" />
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet coverFooter(api: NavApi)}
+	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button
+			type="button"
+			size="sm"
+			class="w-full justify-center gap-1.5"
+			onclick={() => api.back()}
+		>
+			{strings.common.done}
+			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
 {/snippet}
@@ -494,6 +556,15 @@
 						footer: reviewFooter,
 						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'tab' }
+					},
+					{
+						id: 'cover',
+						title: strings.broadcasts.formCoverLabel,
+						content: cover,
+						footer: coverFooter,
+						mobile: { presentation: 'stack' },
+						desktop: { presentation: 'modal' },
+						widthClass: 'sm:max-w-3xl'
 					},
 					{
 						id: 'schedule',
