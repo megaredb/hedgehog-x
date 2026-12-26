@@ -318,6 +318,18 @@
 		}
 	}
 
+	async function submitCreate(api: NavApi) {
+		if (reviewGate) {
+			clientError = reviewGate;
+			return;
+		}
+		if (!api.isActive('review')) {
+			api.select('review');
+			await tick();
+		}
+		reviewFormEl?.requestSubmit();
+	}
+
 	function handleActiveStepChange(id: string) {
 		if (id !== 'details' && id !== 'program' && id !== 'review') return;
 		if (
@@ -896,6 +908,29 @@
 	</div>
 {/snippet}
 
+{#snippet desktopWizardFooter(api: NavApi)}
+	<div class="flex w-full flex-col gap-2">
+		<Button
+			type="button"
+			variant="outline"
+			class="w-full justify-center"
+			onclick={() => api.close()}
+		>
+			{strings.common.cancel}
+		</Button>
+		<Button
+			type="button"
+			class="w-full justify-center gap-1.5"
+			disabled={Boolean(reviewGate)}
+			title={reviewGate || undefined}
+			onclick={() => void submitCreate(api)}
+		>
+			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
+			<ArrowRight class="h-4 w-4" />
+		</Button>
+	</div>
+{/snippet}
+
 <AdaptiveNavigator
 	bind:open
 	initialId={initialStepId}
@@ -904,6 +939,7 @@
 	desktopVariant="wizard"
 	desktopHeader={desktopWizardHeader}
 	desktopAside={desktopWizardAside}
+	desktopFooter={desktopWizardFooter}
 	onActiveChange={handleActiveStepChange}
 	onDiscard={() => {
 		restoredDraftDirty = false;

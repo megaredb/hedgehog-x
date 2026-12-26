@@ -25,6 +25,7 @@
 		desktopVariant?: 'tabs' | 'wizard';
 		desktopHeader?: Snippet<[NavApi]>;
 		desktopAside?: Snippet<[NavApi]>;
+		desktopFooter?: Snippet<[NavApi]>;
 		onActiveChange?: (id: string) => void;
 		forceDirty?: boolean;
 	}
@@ -41,6 +42,7 @@
 		desktopVariant = 'tabs',
 		desktopHeader,
 		desktopAside,
+		desktopFooter,
 		onActiveChange,
 		forceDirty = false
 	}: Props = $props();
@@ -301,45 +303,56 @@
 		<div class="min-w-0">
 			{@render desktopHeader?.(api)}
 			<div class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_286px]">
-				<Card
-					class="min-w-0 gap-0 rounded-[28px] p-4 shadow-sm md:p-8 {className}"
-					data-slot="adaptive-navigator-desktop"
-					aria-label={ariaLabel}
-				>
-					{#if activeDesktopItem}
-						<header class="mb-5 space-y-1">
-							<h2 class="text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em]">
-								{activeDesktopItem.title}
-							</h2>
-							{#if activeDesktopItem.description}
-								<p class="text-sm text-muted-foreground">{activeDesktopItem.description}</p>
-							{/if}
-						</header>
-					{/if}
-					<div class="grid min-w-0 overflow-x-hidden">
+				<div class="min-w-0">
+					<Card
+						class="min-w-0 gap-0 rounded-[28px] p-4 shadow-sm md:p-8 {className}"
+						data-slot="adaptive-navigator-desktop"
+						aria-label={ariaLabel}
+					>
 						{#if activeDesktopItem}
-							{#key activeDesktopId}
-								<div
-									class="col-start-1 row-start-1 min-w-0"
-									data-nav-content
-									in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
-									out:fly={{
-										x: desktopDirection > 0 ? '-100%' : '100%',
-										duration: 200,
-										opacity: 1
-									}}
-								>
-									{@render activeDesktopItem.content(api)}
-								</div>
-							{/key}
+							<header class="mb-5 space-y-1">
+								<h2 class="text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em]">
+									{activeDesktopItem.title}
+								</h2>
+								{#if activeDesktopItem.description}
+									<p class="text-sm text-muted-foreground">{activeDesktopItem.description}</p>
+								{/if}
+							</header>
 						{/if}
-					</div>
-					{#if activeDesktopItem?.footer}
-						<div class="mt-5 min-w-0" data-slot="adaptive-navigator-footer">
-							{@render activeDesktopItem.footer(api)}
+						<div class="grid min-w-0 overflow-x-hidden">
+							{#if activeDesktopItem}
+								{#key activeDesktopId}
+									<div
+										class="col-start-1 row-start-1 min-w-0"
+										data-nav-content
+										in:fly={{
+											x: desktopDirection > 0 ? '100%' : '-100%',
+											duration: 220,
+											opacity: 1
+										}}
+										out:fly={{
+											x: desktopDirection > 0 ? '-100%' : '100%',
+											duration: 200,
+											opacity: 1
+										}}
+									>
+										{@render activeDesktopItem.content(api)}
+									</div>
+								{/key}
+							{/if}
+						</div>
+						{#if !desktopFooter && activeDesktopItem?.footer}
+							<div class="mt-5 min-w-0" data-slot="adaptive-navigator-footer">
+								{@render activeDesktopItem.footer(api)}
+							</div>
+						{/if}
+					</Card>
+					{#if desktopFooter}
+						<div class="mt-4 min-w-0" data-slot="adaptive-navigator-desktop-footer">
+							{@render desktopFooter(api)}
 						</div>
 					{/if}
-				</Card>
+				</div>
 				{#if desktopAside}
 					<aside class="min-w-0">{@render desktopAside(api)}</aside>
 				{/if}
