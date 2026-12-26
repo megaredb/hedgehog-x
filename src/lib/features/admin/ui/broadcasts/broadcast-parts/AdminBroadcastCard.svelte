@@ -50,6 +50,9 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<h3 class="truncate text-sm font-semibold">{row.title}</h3>
 						<AdminBroadcastStatusBadge kind={row.kind} />
+						{#if row.cancelledAt}
+							<Badge variant="outline">{strings.broadcasts.cancelledBroadcastBadge}</Badge>
+						{/if}
 						{#if row.itemCount > 0}
 							<Badge variant="outline">
 								{row.itemCount}

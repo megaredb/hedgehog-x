@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* eslint-disable svelte/no-navigation-without-resolve */
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Pencil, Play, Square, Trash2 } from '@lucide/svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
@@ -11,6 +12,7 @@
 			id: string;
 			startedAt: Date | string | null;
 			endedAt: Date | string | null;
+			cancelledAt?: Date | string | null;
 		};
 	}
 
@@ -19,6 +21,16 @@
 	let endForm = $state<HTMLFormElement | null>(null);
 	let confirmEndOpen = $state(false);
 	let endingBroadcast = $state(false);
+	let cancelForm = $state<HTMLFormElement | null>(null);
+	let confirmCancelOpen = $state(false);
+	let cancellingBroadcast = $state(false);
+
+	function confirmCancelBroadcast() {
+		if (cancellingBroadcast) return;
+		cancellingBroadcast = true;
+		confirmCancelOpen = false;
+		cancelForm?.requestSubmit();
+	}
 
 	function confirmEndBroadcast() {
 		if (endingBroadcast) return;
@@ -29,7 +41,12 @@
 </script>
 
 <div class="flex flex-wrap items-center justify-end gap-1.5 px-1">
-	{#if !broadcast.startedAt && !broadcast.endedAt}
+	{#if broadcast.cancelledAt}
+		<span class="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
+			{strings.broadcasts.cancelledBroadcastBadge}
+		</span>
+	{/if}
+	{#if !broadcast.startedAt && !broadcast.endedAt && !broadcast.cancelledAt}
 		<form method="POST" action="?/startBroadcast">
 			<input type="hidden" name="id" value={broadcast.id} />
 			<Button type="submit" size="sm" class="gap-1.5">
@@ -37,17 +54,8 @@
 				{strings.broadcasts.startShortBtn}
 			</Button>
 		</form>
-		<a
-			href={resolve('/broadcasts') +
-				'?create=1&edit=' +
-				encodeURIComponent(broadcast.id) +
-				'&step=details'}
-			class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
-		>
-			<Pencil class="h-3.5 w-3.5" />
-			{strings.common.edit}
-		</a>
-	{:else if broadcast.startedAt && !broadcast.endedAt}
+	{/if}
+	{#if broadcast.startedAt && !broadcast.endedAt}
 		<form bind:this={endForm} method="POST" action="?/endBroadcast">
 			<input type="hidden" name="id" value={broadcast.id} />
 			<Button
@@ -62,6 +70,25 @@
 			</Button>
 		</form>
 	{/if}
+	{#if !broadcast.startedAt && !broadcast.endedAt && !broadcast.cancelledAt}
+		<form bind:this={cancelForm} method="POST" action="?/cancelBroadcast" use:enhance>
+			<input type="hidden" name="id" value={broadcast.id} />
+			<Button type="button" size="sm" variant="outline" onclick={() => (confirmCancelOpen = true)}>
+				{strings.broadcasts.cancelBroadcastBtn}
+			</Button>
+		</form>
+	{/if}
+	<a
+		href={resolve('/broadcasts') +
+			'?create=1&edit=' +
+			encodeURIComponent(broadcast.id) +
+			'&step=details'}
+		class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+	>
+		<Pencil class="h-3.5 w-3.5" />
+		{strings.common.edit}
+	</a>
+
 	<form method="POST" action="?/deleteBroadcast">
 		<input type="hidden" name="id" value={broadcast.id} />
 		<Button
@@ -75,6 +102,16 @@
 		</Button>
 	</form>
 </div>
+
+<ConfirmModal
+	bind:open={confirmCancelOpen}
+	title={strings.broadcasts.cancelBroadcastConfirmTitle}
+	description={strings.broadcasts.cancelBroadcastConfirmDesc}
+	confirmLabel={strings.broadcasts.cancelBroadcastConfirmLabel}
+	confirming={cancellingBroadcast}
+	onConfirm={confirmCancelBroadcast}
+	onCancel={() => (confirmCancelOpen = false)}
+/>
 
 <ConfirmModal
 	bind:open={confirmEndOpen}

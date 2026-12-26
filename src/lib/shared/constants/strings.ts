@@ -1354,6 +1354,12 @@ export const strings = {
 		laterBtn: 'Позже',
 		startShortBtn: 'Начать',
 		deleteBroadcastAria: 'Удалить трансляцию',
+		cancelBroadcastBtn: 'Отменить трансляцию',
+		cancelBroadcastConfirmTitle: 'Отменить трансляцию?',
+		cancelBroadcastConfirmDesc:
+			'Трансляция скроется от зрителей. Её можно будет возобновить, изменив дату и время.',
+		cancelBroadcastConfirmLabel: 'Отменить трансляцию',
+		cancelledBroadcastBadge: 'Отменена',
 		formChapterGroupLabel: 'Программа эфира',
 		formTitleLabel: 'Название',
 		formTitlePlaceholder: 'Вечернее чтение',

@@ -8,6 +8,7 @@ import { audioVersions, broadcastListeners, broadcasts } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { ACTIVE_LISTENER_WINDOW_MS, broadcastKind, syncBroadcast } from '$lib/server/broadcasts';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
+import { cancelExpiredScheduledForUser } from '$lib/server/broadcast-edit-policy';
 import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
 import {
 	applyBroadcastSyncState,
@@ -26,7 +27,7 @@ import {
 	type BroadcastHostCommandResult
 } from '$lib/server/broadcast-host-command';
 
-async function loadBroadcastRows(searchQuery: string) {
+async function loadBroadcastRows(searchQuery: string, currentUserId: string | null) {
 	const pattern = broadcastSearchPattern(searchQuery);
 	const rows = await db
 		.select({
@@ -37,6 +38,7 @@ async function loadBroadcastRows(searchQuery: string) {
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
 			endedAt: broadcasts.endedAt,
+			cancelledAt: broadcasts.cancelledAt,
 			publishedAt: broadcasts.publishedAt,
 			versionId: broadcasts.versionId,
 			versionTitle: audioVersions.label,
@@ -74,9 +76,12 @@ async function loadBroadcastRows(searchQuery: string) {
 				kind === 'published' && state
 					? buildBroadcastReplayTimeline(state).programDurationSeconds
 					: view.durationSeconds;
-			return { row, view, current, kind, displayDuration };
+			return { row, view, current, kind, displayDuration, state };
 		})
-		.filter(({ kind }) => kind === 'live' || kind === 'scheduled' || kind === 'published');
+		.filter(({ kind, row, state }) => {
+			if (row.cancelledAt || state?.cancelledAt) return row.hostUserId === currentUserId;
+			return kind === 'live' || kind === 'scheduled' || kind === 'published';
+		});
 
 	const listenerBroadcastIds = visible
 		.filter(({ kind }) => kind === 'live' || kind === 'scheduled')
@@ -103,7 +108,7 @@ async function loadBroadcastRows(searchQuery: string) {
 		}
 	}
 
-	return visible.map(({ row, view, current, kind, displayDuration }) => ({
+	return visible.map(({ row, view, current, kind, displayDuration, state }) => ({
 		id: row.id,
 		title: row.title,
 		description: row.description,
@@ -111,6 +116,7 @@ async function loadBroadcastRows(searchQuery: string) {
 		scheduledStartAt: row.scheduledStartAt,
 		startedAt: row.startedAt,
 		endedAt: row.endedAt,
+		cancelledAt: state?.cancelledAt ?? row.cancelledAt,
 		publishedAt: row.publishedAt,
 		versionId: row.versionId,
 		versionTitle: row.versionTitle,
@@ -144,8 +150,9 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		throw redirect(303, authRedirectHref(url.pathname + url.search));
 	}
 	if (wantsCreate && !canHost) throw redirect(303, '/broadcasts');
+	if (currentUser) await cancelExpiredScheduledForUser(currentUser.id, canHost);
 
-	const broadcastItems = await loadBroadcastRows(searchQuery);
+	const broadcastItems = await loadBroadcastRows(searchQuery, currentUser?.id ?? null);
 
 	return {
 		broadcasts: broadcastItems,
@@ -178,6 +185,11 @@ export const actions = {
 	deleteBroadcast: async ({ request, locals }) => {
 		const id = text(await request.formData(), 'id', 36);
 		return commandResult(await runBroadcastHostCommand(locals.user, 'delete', id));
+	},
+
+	cancelBroadcast: async ({ request, locals }) => {
+		const id = text(await request.formData(), 'id', 36);
+		return commandResult(await runBroadcastHostCommand(locals.user, 'cancel', id));
 	}
 } satisfies Actions;
 

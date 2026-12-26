@@ -380,6 +380,8 @@ export const broadcasts = pgTable(
 		scheduledStartAt: timestamp('scheduled_start_at').notNull(),
 		startedAt: timestamp('started_at'),
 		endedAt: timestamp('ended_at'),
+		/** Set when an unstarted broadcast is cancelled/resumable draft; hidden from non-owners. */
+		cancelledAt: timestamp('cancelled_at'),
 		saveRecording: boolean('save_recording').notNull().default(true),
 		publishAfterEnd: boolean('publish_after_end').notNull().default(true),
 		chatEnabled: boolean('chat_enabled').notNull().default(true),

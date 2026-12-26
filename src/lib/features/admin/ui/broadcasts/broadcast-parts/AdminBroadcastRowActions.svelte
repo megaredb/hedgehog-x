@@ -9,12 +9,20 @@
 </script>
 
 <div class="flex flex-wrap gap-1.5 pt-1">
-	{#if row.kind === 'scheduled'}
+	{#if row.kind === 'scheduled' && !row.cancelledAt}
 		<form method="POST" action="?/startBroadcast" use:enhance>
 			<input type="hidden" name="id" value={row.id} />
 			<Button type="submit" size="sm" variant="secondary" class="h-7 gap-1 px-2 text-[11px]">
 				<Play class="h-3 w-3" />
 				{adminStrings.broadcastsStartBtn}
+			</Button>
+		</form>
+	{/if}
+	{#if row.kind === 'scheduled' && !row.cancelledAt}
+		<form method="POST" action="?/cancelBroadcast" use:enhance>
+			<input type="hidden" name="id" value={row.id} />
+			<Button type="submit" size="sm" variant="outline" class="h-7 gap-1 px-2 text-[11px]">
+				{strings.broadcasts.cancelBroadcastBtn}
 			</Button>
 		</form>
 	{/if}

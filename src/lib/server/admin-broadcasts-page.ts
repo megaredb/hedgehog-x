@@ -14,6 +14,8 @@ import {
 } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { requireAdmin } from '$lib/server/admin';
+import { broadcastLifecycle } from '$lib/server/broadcast-edit-policy';
+import { loadBroadcastState } from '$lib/server/broadcast-state';
 import { loadBroadcastCreationOptions } from '$lib/server/broadcasts-new-page';
 import { actions as adminBroadcastCreateActions } from '$lib/server/admin-broadcasts-new-page';
 import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
@@ -141,6 +143,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
 			endedAt: broadcasts.endedAt,
+			cancelledAt: broadcasts.cancelledAt,
 			saveRecording: broadcasts.saveRecording,
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
@@ -298,6 +301,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 			scheduledStartAt: row.scheduledStartAt,
 			startedAt: row.startedAt,
 			endedAt: row.endedAt,
+			cancelledAt: row.cancelledAt,
 			saveRecording: row.saveRecording,
 			publishAfterEnd: row.publishAfterEnd,
 			chatEnabled: row.chatEnabled,
@@ -451,6 +455,12 @@ export const actions = {
 		}
 		let existingCoverUrl: string | null = null;
 		let existingStartedAt: Date | null = null;
+		let existingEndedAt: Date | null = null;
+		let existingCancelledAt: Date | null = null;
+		let existingChapterId = '';
+		let existingSaveRecording = true;
+		let existingPublishAfterEnd = true;
+		let existingChatEnabled = true;
 		let existingScheduledStartAt: Date | null = null;
 		let existingVersionId = 'default';
 		let existingCurrentItemId: string | null = null;
@@ -460,7 +470,13 @@ export const actions = {
 				.select({
 					coverUrl: broadcasts.coverUrl,
 					coverBlurhash: broadcasts.coverBlurhash,
+					chapterId: broadcasts.chapterId,
 					startedAt: broadcasts.startedAt,
+					endedAt: broadcasts.endedAt,
+					cancelledAt: broadcasts.cancelledAt,
+					saveRecording: broadcasts.saveRecording,
+					publishAfterEnd: broadcasts.publishAfterEnd,
+					chatEnabled: broadcasts.chatEnabled,
 					scheduledStartAt: broadcasts.scheduledStartAt,
 					versionId: broadcasts.versionId,
 					currentItemId: broadcasts.currentItemId
@@ -474,6 +490,12 @@ export const actions = {
 			}
 			existingCoverUrl = existing.coverUrl ?? null;
 			existingStartedAt = existing.startedAt ?? null;
+			existingEndedAt = existing.endedAt ?? null;
+			existingCancelledAt = existing.cancelledAt ?? null;
+			existingChapterId = existing.chapterId;
+			existingSaveRecording = existing.saveRecording;
+			existingPublishAfterEnd = existing.publishAfterEnd;
+			existingChatEnabled = existing.chatEnabled;
 			existingScheduledStartAt = existing.scheduledStartAt ?? null;
 			existingVersionId = existing.versionId ?? 'default';
 			existingCurrentItemId = existing.currentItemId ?? null;
@@ -493,6 +515,39 @@ export const actions = {
 				)
 				.limit(1);
 			firstItem = item ?? null;
+		}
+		const existingLifecycle = broadcastLifecycle({
+			hostUserId: null,
+			startedAt: existingStartedAt,
+			endedAt: existingEndedAt,
+			cancelledAt: existingCancelledAt
+		});
+		const scheduleChanged = Boolean(
+			existingScheduledStartAt && existingScheduledStartAt.getTime() !== scheduledStartAt.getTime()
+		);
+		if (existingLifecycle === 'ended') {
+			const settingsChanged =
+				bool(form, 'saveRecording', true) !== existingSaveRecording ||
+				bool(form, 'publishAfterEnd', true) !== existingPublishAfterEnd ||
+				bool(form, 'chatEnabled', true) !== existingChatEnabled;
+			if (
+				chapterId !== (firstItem?.chapterId ?? existingChapterId) ||
+				scheduleChanged ||
+				settingsChanged
+			) {
+				await rollbackUpload();
+				return fail(400, {
+					error: 'У завершённой трансляции можно изменить только название, описание и обложку'
+				});
+			}
+		}
+		if (existingLifecycle === 'live' && scheduleChanged) {
+			await rollbackUpload();
+			return fail(400, { error: 'У начавшейся трансляции нельзя изменить дату и время' });
+		}
+		if (existingLifecycle === 'live' && chapterId !== (firstItem?.chapterId ?? existingChapterId)) {
+			await rollbackUpload();
+			return fail(400, { error: 'Главу, которая уже участвовала в эфире, изменить нельзя' });
 		}
 		const itemVersionId = firstItem?.versionId || existingVersionId || 'default';
 		const itemSnapshot = await loadBroadcastItemSnapshot(chapterId, itemVersionId);
@@ -524,6 +579,7 @@ export const actions = {
 							saveRecording: bool(form, 'saveRecording', true),
 							publishAfterEnd: bool(form, 'publishAfterEnd', true),
 							chatEnabled: bool(form, 'chatEnabled', true),
+							cancelledAt: null,
 							updatedAt: new Date()
 						})
 						.where(eq(broadcasts.id, id));
@@ -624,6 +680,23 @@ export const actions = {
 		}
 		return { success: true, message: 'Трансляция сохранена' };
 	},
+	cancelBroadcast: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const id = text(await request.formData(), 'id', 36);
+		const state = await loadBroadcastState(id);
+		if (!state) return fail(404, { error: 'Трансляция не найдена' });
+		if (state.startedAt || state.endedAt) {
+			return fail(400, { error: 'Отменить можно только ещё не начавшуюся трансляцию' });
+		}
+		if (!state.cancelledAt) {
+			await db
+				.update(broadcasts)
+				.set({ cancelledAt: new Date(), updatedAt: new Date() })
+				.where(eq(broadcasts.id, id));
+		}
+		return { success: true, message: 'Трансляция отменена' };
+	},
+
 	startBroadcast: async ({ request, locals }) => {
 		requireAdmin(locals);
 		const id = text(await request.formData(), 'id', 36);

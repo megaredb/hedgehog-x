@@ -16,7 +16,7 @@ import { canManageCommunityBroadcast } from '$lib/server/subscription-access';
  * host API: start, end and delete a broadcast with the same permissions, state
  * checks and side effects. Route handlers stay thin adapters (fail/error).
  */
-export type BroadcastHostCommand = 'start' | 'end' | 'delete';
+export type BroadcastHostCommand = 'start' | 'end' | 'cancel' | 'delete';
 
 export interface BroadcastHostCommandUser {
 	id: string;
@@ -34,9 +34,6 @@ async function deleteBroadcast(
 	user: BroadcastHostCommandUser,
 	id: string
 ): Promise<BroadcastHostCommandResult> {
-	if (!(await canManageCommunityBroadcast(user.id, user.role))) {
-		return failure(403, 'Нужна активная подписка');
-	}
 	const [existing] = await db
 		.select({
 			id: broadcasts.id,
@@ -52,9 +49,6 @@ async function deleteBroadcast(
 		.limit(1);
 	if (!existing) return failure(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(user, existing)) return failure(403, 'Недостаточно прав');
-	if (existing.startedAt && !existing.endedAt) {
-		return failure(400, 'Сначала завершите трансляцию');
-	}
 	await db.delete(broadcasts).where(eq(broadcasts.id, id));
 	if (existing.coverUrl) {
 		await maybeDeleteUnusedBroadcastCover(existing.coverUrl);
@@ -85,21 +79,38 @@ export async function runBroadcastHostCommand(
 	if (!id) return failure(404, 'Трансляция не найдена');
 	if (command === 'delete') return deleteBroadcast(user, id);
 
-	// Hosting (like creation) requires an active subscription: admins/authors pass
-	// through canManageCommunityBroadcast, lapsed hosts do not bypass it.
-	if (!(await canManageCommunityBroadcast(user.id, user.role))) {
-		return failure(403, 'Нужна активная подписка');
-	}
 	const state = await loadBroadcastState(id);
 	if (!state) return failure(404, 'Трансляция не найдена');
 	if (!canManageBroadcast(user, state)) return failure(403, 'Недостаточно прав');
 
-	if (command === 'start') {
+	if (command === 'end') {
 		if (state.endedAt) return failure(400, 'Трансляция уже завершена');
-		await markBroadcastStarted(id);
-		return { ok: true, message: 'Трансляция начата' };
+		if (state.cancelledAt) return failure(400, 'Трансляция отменена');
+		await markBroadcastEnded(id);
+		return { ok: true, message: 'Трансляция завершена' };
+	}
+
+	if (command === 'cancel') {
+		if (state.startedAt || state.endedAt) {
+			return failure(400, 'Отменить можно только ещё не начавшуюся трансляцию');
+		}
+		if (!state.cancelledAt) {
+			await db
+				.update(broadcasts)
+				.set({ cancelledAt: new Date(), updatedAt: new Date() })
+				.where(eq(broadcasts.id, id));
+		}
+		return { ok: true, message: 'Трансляция отменена' };
+	}
+
+	// Starting and any other hosting action follow the same creation-rights gate.
+	if (!(await canManageCommunityBroadcast(user.id, user.role))) {
+		return failure(403, 'Нужна активная подписка');
+	}
+	if (state.cancelledAt) {
+		return failure(400, 'Трансляция отменена. Возобновите её, изменив дату и время');
 	}
 	if (state.endedAt) return failure(400, 'Трансляция уже завершена');
-	await markBroadcastEnded(id);
-	return { ok: true, message: 'Трансляция завершена' };
+	await markBroadcastStarted(id);
+	return { ok: true, message: 'Трансляция начата' };
 }

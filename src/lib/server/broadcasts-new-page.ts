@@ -28,6 +28,7 @@ import {
 	type BroadcastPlaylistParseError
 } from '$lib/entities/broadcast';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
+import { getBroadcastEditCapabilities } from '$lib/server/broadcast-edit-policy';
 import { authRedirectHref } from '$lib/shared/lib/protected-routes';
 import { notifyBroadcastRescheduled } from '$lib/server/notifications';
 import { loadBroadcastImageCoverOptions } from '$lib/server/broadcast-cover-options';
@@ -230,13 +231,15 @@ export async function loadBroadcastEditingState(
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			versionId: broadcasts.versionId,
 			startedAt: broadcasts.startedAt,
+			endedAt: broadcasts.endedAt,
+			cancelledAt: broadcasts.cancelledAt,
 			chatEnabled: broadcasts.chatEnabled,
 			saveRecording: broadcasts.saveRecording
 		})
 		.from(broadcasts)
 		.where(and(eq(broadcasts.id, editId), eq(broadcasts.hostUserId, userId)))
 		.limit(1);
-	if (!row || row.startedAt) return null;
+	if (!row) return null;
 	const editingItemRows = await db
 		.select({
 			id: broadcastItems.id,
@@ -258,6 +261,7 @@ export async function loadBroadcastEditingState(
 	return {
 		...row,
 		scheduledStartAt: row.scheduledStartAt.toISOString(),
+		cancelledAt: row.cancelledAt,
 		items: editingItems
 	};
 }
@@ -460,8 +464,71 @@ export const actions = {
 			.where(and(eq(broadcasts.id, id), eq(broadcasts.hostUserId, currentUser.id)))
 			.limit(1);
 		if (!existing) return fail(404, { error: 'Трансляция не найдена' });
-		if (existing.startedAt) {
-			return fail(400, { error: 'Трансляция уже началась' });
+		const capabilities = await getBroadcastEditCapabilities(currentUser, existing);
+		if (!capabilities.canEdit) {
+			return fail(403, { error: 'Нужна активная подписка для изменения трансляции' });
+		}
+		if (!capabilities.canEditProgram) {
+			const title = text(form, 'title', 255);
+			const description = text(form, 'description', 4000);
+			if (!title) return fail(400, { error: 'Укажите название трансляции' });
+			let coverUrl = existing.coverUrl;
+			let coverBlurhash = existing.coverBlurhash;
+			let uploadedCoverKey: string | null = null;
+			const settings = await loadFeatureSettings();
+			const coverFile = form.get('coverFile');
+			const selectedCover = text(form, 'coverUrl', 1024);
+			const removeCover = form.get('removeCover') === 'true';
+			if (coverFile instanceof File && coverFile.size > 0) {
+				if (!settings.broadcastCoverUploads) {
+					return fail(400, {
+						error: 'Загрузка своей обложки отключена. Выберите готовую обложку из R2.'
+					});
+				}
+				const limits = await loadUploadSettings();
+				if (coverFile.size > limits.imageMaxBytes)
+					return fail(400, { error: 'Обложка больше допустимого размера' });
+				try {
+					const uploaded = await uploadImage(Buffer.from(await coverFile.arrayBuffer()), {
+						folder: 'broadcasts',
+						maxBytes: limits.imageMaxBytes
+					});
+					coverUrl = uploaded.url;
+					coverBlurhash = uploaded.blurhash;
+					uploadedCoverKey = uploaded.key;
+				} catch (error) {
+					return fail(400, {
+						error: error instanceof Error ? error.message : 'Не удалось загрузить обложку'
+					});
+				}
+			} else if (removeCover) {
+				coverUrl = null;
+				coverBlurhash = null;
+			} else if (selectedCover && selectedCover !== existing.coverUrl) {
+				const allowed = await loadAllowedCovers();
+				if (!allowed.has(selectedCover))
+					return fail(400, { error: 'Можно выбрать только обложку из R2' });
+				coverUrl = selectedCover;
+				coverBlurhash = null;
+			}
+			try {
+				await db
+					.update(broadcasts)
+					.set({
+						title,
+						description: description || null,
+						coverUrl,
+						coverBlurhash,
+						updatedAt: new Date()
+					})
+					.where(eq(broadcasts.id, id));
+			} catch (error) {
+				if (uploadedCoverKey) await deleteFromStorage(uploadedCoverKey).catch(() => {});
+				throw error;
+			}
+			if (existing.coverUrl && existing.coverUrl !== coverUrl)
+				await maybeDeleteUnusedBroadcastCover(existing.coverUrl, id);
+			throw redirect(303, '/broadcasts?updated=1');
 		}
 		const title = text(form, 'title', 255);
 		const description = text(form, 'description', 4000);
@@ -479,11 +546,11 @@ export const actions = {
 		if (!title || !scheduled) {
 			return fail(400, { error: 'Заполните название и время' });
 		}
-		const scheduleError = validateBroadcastScheduledStart(scheduled, {
-			maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
-		});
-		if (scheduleError) {
-			return fail(400, { error: scheduleError });
+		if (capabilities.canEditSchedule) {
+			const scheduleError = validateBroadcastScheduledStart(scheduled, {
+				maxDays: MAX_COMMUNITY_BROADCAST_SCHEDULE_DAYS
+			});
+			if (scheduleError) return fail(400, { error: scheduleError });
 		}
 		const playlist = await validateBroadcastPlaylist(parsedPlaylist.items);
 		if (!playlist.ok) return fail(playlist.status, { error: playlist.error });
@@ -505,17 +572,20 @@ export const actions = {
 			.from(broadcastTimelineSegments)
 			.where(eq(broadcastTimelineSegments.broadcastId, id));
 		const referencedIds = new Set(referencedRows.map((segment) => segment.itemId));
-		const playlistUnchanged =
-			existingItems.length === programItems.length &&
-			existingItems.every(
-				(item, index) =>
-					item.chapterId === programItems[index]?.chapterId &&
-					item.versionId === programItems[index]?.versionId
+		if (referencedIds.size > 0) {
+			const protectedKeys = new Set(
+				existingItems
+					.filter((item) => referencedIds.has(item.id))
+					.map((item) => item.chapterId + '\u0000' + item.versionId)
 			);
-		if (referencedIds.size > 0 && !playlistUnchanged) {
-			return fail(400, {
-				error: 'Список глав уже участвует в таймлайне эфира — изменить программу нельзя'
-			});
+			const nextKeys = new Set(
+				programItems.map((item) => item.chapterId + '\u0000' + item.versionId)
+			);
+			for (const key of protectedKeys) {
+				if (!nextKeys.has(key)) {
+					return fail(400, { error: 'Главы, которые уже включались в эфире, изменить нельзя' });
+				}
+			}
 		}
 
 		let coverUrl = existing.coverUrl;
@@ -564,7 +634,7 @@ export const actions = {
 		try {
 			await db.transaction(async (tx) => {
 				let currentItemId = existing.currentItemId;
-				if (referencedIds.size === 0) {
+				if (capabilities.canEditProgram) {
 					// Reuse existing rows where possible so ids referenced elsewhere stay valid.
 					const existingByKey = new Map<
 						string,
@@ -627,7 +697,7 @@ export const actions = {
 								and(eq(broadcastItems.broadcastId, id), inArray(broadcastItems.id, removedIds))
 							);
 					}
-					currentItemId = firstProgramItemId;
+					if (!existing.startedAt) currentItemId = firstProgramItemId;
 				} else if (!currentItemId) {
 					currentItemId = existingItems[0]?.id ?? null;
 				}
@@ -646,6 +716,7 @@ export const actions = {
 						saveRecording: keepRecording,
 						publishAfterEnd: keepRecording,
 						chatEnabled,
+						cancelledAt: null,
 						updatedAt: new Date()
 					})
 					.where(eq(broadcasts.id, id));

@@ -12,6 +12,7 @@ import {
 	volumes
 } from '$lib/server/db';
 import { user } from '$lib/server/db';
+import { canCreateCommunityBroadcast } from '$lib/server/subscription-access';
 import { sanitizeDisplayName } from '$lib/shared/lib/utils';
 import {
 	advanceHostPlayback,
@@ -79,6 +80,7 @@ export async function loadBroadcastState(
 			scheduledStartAt: broadcasts.scheduledStartAt,
 			startedAt: broadcasts.startedAt,
 			endedAt: broadcasts.endedAt,
+			cancelledAt: broadcasts.cancelledAt,
 			saveRecording: broadcasts.saveRecording,
 			publishAfterEnd: broadcasts.publishAfterEnd,
 			chatEnabled: broadcasts.chatEnabled,
@@ -200,6 +202,7 @@ export async function loadBroadcastState(
 		scheduledStartAt: row.scheduledStartAt,
 		startedAt: row.startedAt,
 		endedAt: row.endedAt,
+		cancelledAt: row.cancelledAt ?? null,
 		saveRecording: row.saveRecording,
 		publishAfterEnd: row.publishAfterEnd,
 		chatEnabled: row.chatEnabled,
@@ -377,6 +380,22 @@ export async function syncBroadcast(id: string, now = new Date()): Promise<Broad
 		if (!locked) return null;
 		const state = await loadBroadcastState(id, tx);
 		if (!state) return null;
+		if (state.cancelledAt) return { changed: false as const, state };
+		if (!state.startedAt && !state.endedAt && state.hostUserId) {
+			const [host] = await tx
+				.select({ role: user.role })
+				.from(user)
+				.where(eq(user.id, state.hostUserId))
+				.limit(1);
+			if (!host || !(await canCreateCommunityBroadcast(state.hostUserId, host.role))) {
+				await tx
+					.update(broadcasts)
+					.set({ cancelledAt: now, updatedAt: now })
+					.where(and(eq(broadcasts.id, id), isNull(broadcasts.cancelledAt)));
+				const cancelled = await loadBroadcastState(id, tx);
+				return { changed: false as const, state: cancelled ?? { ...state, cancelledAt: now } };
+			}
+		}
 		const wasStarted = Boolean(state.startedAt);
 		const playlist = state.items;
 		let startedAt = state.startedAt;

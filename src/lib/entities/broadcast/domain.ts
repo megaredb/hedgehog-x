@@ -97,6 +97,7 @@ export interface BroadcastState {
 	scheduledStartAt: Date;
 	startedAt: Date | null;
 	endedAt: Date | null;
+	cancelledAt?: Date | null;
 	saveRecording: boolean;
 	publishAfterEnd: boolean;
 	chatEnabled: boolean;

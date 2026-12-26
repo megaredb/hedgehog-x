@@ -589,6 +589,14 @@
 {/snippet}
 
 {#snippet review(api: NavApi)}
+	{#if editing && !editing.startedAt && !editing.endedAt && !editing.cancelledAt}
+		<form method="POST" action="?/cancelBroadcast" class="mb-3">
+			<input type="hidden" name="id" value={editing.id} />
+			<Button type="submit" variant="outline" size="sm">
+				{strings.broadcasts.cancelBroadcastBtn}
+			</Button>
+		</form>
+	{/if}
 	<form
 		bind:this={reviewFormEl}
 		class="min-w-0 space-y-5"
@@ -820,7 +828,11 @@
 			class="ml-auto justify-center gap-1.5 max-[620px]:ml-0 max-[620px]:w-full"
 			onclick={() => reviewFormEl?.requestSubmit()}
 		>
-			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
+			{editing
+				? strings.broadcasts.formSaveChanges
+				: mode === 'admin'
+					? adminStrings.broadcastsCreateBtn
+					: strings.broadcasts.formCreateShort}
 			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
@@ -954,7 +966,11 @@
 			title={reviewGate || undefined}
 			onclick={() => void submitCreate(api)}
 		>
-			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
+			{editing
+				? strings.broadcasts.formSaveChanges
+				: mode === 'admin'
+					? adminStrings.broadcastsCreateBtn
+					: strings.broadcasts.formCreateShort}
 			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
@@ -990,7 +1006,10 @@
 			? [
 					{
 						id: 'program',
-						title: strings.broadcasts.formStepProgram,
+						title:
+							mode === 'admin'
+								? adminStrings.broadcastsProgramLabel
+								: strings.broadcasts.formStepProgram,
 						description: strings.broadcasts.formProgramHint,
 						isRoot: true,
 						content: program,

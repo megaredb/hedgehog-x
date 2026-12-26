@@ -17,6 +17,7 @@
 			scheduledStartAt: Date | string;
 			startedAt: Date | string | null;
 			endedAt: Date | string | null;
+			cancelledAt?: Date | string | null;
 			publishedAt: Date | string | null;
 			versionId: string;
 			versionTitle: string | null;
