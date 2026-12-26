@@ -1038,11 +1038,9 @@ export const strings = {
 		durationMinutes: (m: number) => `${m} мин`,
 		communityHostBadge: (host: string) => `Сообщество · ведёт ${host}`,
 		guestHostFallback: 'гость',
-		officialBadge: `Официальный эфир ${APP_NAME}`,
-		voiceVersionLabel: (title: string) => `Озвучка: ${title}`,
+		officialReplayBadge: 'Официальный эфир',
+		listenAction: 'Слушать',
 		heroBadge: `Эфиры ${APP_NAME}`,
-		heroDescription:
-			'Прямые эфиры и записи с иллюстрациями по таймингу, чатом и возможностью продолжить прослушивание в плеере.',
 		statLiveNow: 'сейчас в эфире',
 		statScheduled: 'запланировано',
 		replayForms: ['запись', 'записи', 'записей'] as const,
@@ -1058,7 +1056,6 @@ export const strings = {
 		soonBadge: 'Скоро',
 		listenersOnPage: (count: number) => `${count} на странице`,
 		replaysSectionTitle: 'Записи эфиров',
-		replaysSectionDesc: 'Слушайте в любое время, продолжайте с любого места.',
 		watchAction: 'Смотреть',
 		emptyAllTitle: 'Трансляций пока нет',
 		emptyScopeTitle: 'В этом разделе трансляций пока нет',
@@ -1067,8 +1064,6 @@ export const strings = {
 		backToBroadcasts: 'К трансляциям',
 		communityBroadcastBadge: 'Эфир сообщества',
 		createTitle: 'Создать трансляцию',
-		createDescription:
-			'Добавьте в программу одну или несколько опубликованных глав — слушатели услышат их синхронно с вами. Вы сможете ставить паузу, перематывать и показывать иллюстрации всем зрителям.',
 		alreadyHasActiveTitle: 'У вас уже есть активная или запланированная трансляция.',
 		alreadyHasActiveDesc:
 			'Одновременно можно вести только одну трансляцию. Завершите текущую или отмените запланированную — после этого создание снова станет доступно.',
@@ -1400,6 +1395,10 @@ export const strings = {
 		formReviewHint: 'Проверьте программу и детали перед созданием трансляции.',
 		formTitleRequired: 'Введите название трансляции',
 		formNextProgram: 'Перейти к программе',
+		formNextDetails: 'Перейти к деталям',
+		summaryEyebrow: 'Ваша трансляция',
+		summaryStart: 'Начало',
+		summaryAccess: 'Доступ',
 		formNextReview: 'Перейти к проверке',
 		formBackProgram: 'К программе',
 		formBackDetails: 'К деталям',
@@ -1470,8 +1469,7 @@ export const strings = {
 		listSearchAria: 'Поиск трансляций',
 		listSearchReset: 'Сбросить',
 		listSearchEmptyTitle: 'По вашему запросу ничего не найдено',
-		listSearchEmptyDesc: 'Попробуйте изменить запрос или сбросить поиск.',
-		listItemsMore: (count: number) => `+ ещё ${count}`
+		listSearchEmptyDesc: 'Попробуйте изменить запрос или сбросить поиск.'
 	},
 	ads: {
 		ariaLabel: 'Реклама',

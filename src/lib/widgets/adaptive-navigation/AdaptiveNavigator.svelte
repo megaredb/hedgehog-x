@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { ArrowLeft, X } from '@lucide/svelte';
 	import { subscribeCompactViewport } from '$lib/shared/lib/device';
@@ -20,6 +21,9 @@
 		onDiscard?: () => void;
 		onClose?: () => void;
 		class?: string;
+		desktopVariant?: 'tabs' | 'wizard';
+		desktopHeader?: Snippet<[NavApi]>;
+		desktopAside?: Snippet<[NavApi]>;
 	}
 
 	let {
@@ -30,7 +34,10 @@
 		closeConfirmation,
 		onDiscard,
 		onClose,
-		class: className = ''
+		class: className = '',
+		desktopVariant = 'tabs',
+		desktopHeader,
+		desktopAside
 	}: Props = $props();
 
 	const byId = $derived(new Map(items.map((item) => [item.id, item])));
@@ -206,6 +213,10 @@
 		close: requestClose,
 		openModal,
 		setDirty: (value: boolean) => (dirty = value),
+		select: (id: string) => {
+			if (compact) return;
+			selectDesktopTab(id);
+		},
 		isActive: (id: string) => {
 			if (modalStack.length > 0 && modalStack[modalStack.length - 1].id === id) return true;
 			if (compact) return mobileHistory[mobileHistory.length - 1]?.id === id;
@@ -260,52 +271,102 @@
 {/if}
 
 {#if open && !compact}
-	<section
-		class="min-w-0 rounded-2xl border border-border/70 bg-card p-4 shadow-sm md:p-5 {className}"
-		data-slot="adaptive-navigator-desktop"
-		aria-label={ariaLabel}
-	>
-		<div class="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
-			<Tabs
-				items={desktopTabItems}
-				value={activeDesktopTab}
-				onValueChange={selectDesktopTab}
-				{ariaLabel}
-			/>
-			<div class="flex shrink-0 items-center gap-1.5">
-				{#if canDesktopBack}
-					<Button type="button" variant="ghost" size="sm" onclick={back}>
-						<ArrowLeft class="h-4 w-4" />
-						{strings.common.back}
-					</Button>
-				{/if}
-				<Button type="button" variant="ghost" size="sm" onclick={requestClose}>
-					<X class="h-4 w-4" />
-					{strings.common.close}
-				</Button>
-			</div>
-		</div>
-
-		<div class="grid min-w-0 overflow-x-hidden">
-			{#if activeDesktopItem}
-				{#key activeDesktopId}
-					<div
-						class="col-start-1 row-start-1 min-w-0"
-						data-nav-content
-						in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
-						out:fly={{ x: desktopDirection > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
-					>
-						{@render activeDesktopItem.content(api)}
+	{#if desktopVariant === 'wizard'}
+		<div class="min-w-0">
+			{@render desktopHeader?.(api)}
+			<div class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_286px]">
+				<section
+					class="min-w-0 rounded-[28px] border border-border/70 bg-card p-4 shadow-sm md:p-8 {className}"
+					data-slot="adaptive-navigator-desktop"
+					aria-label={ariaLabel}
+				>
+					{#if activeDesktopItem}
+						<header class="mb-5 space-y-1">
+							<h2 class="text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em]">
+								{activeDesktopItem.title}
+							</h2>
+							{#if activeDesktopItem.description}
+								<p class="text-sm text-muted-foreground">{activeDesktopItem.description}</p>
+							{/if}
+						</header>
+					{/if}
+					<div class="grid min-w-0 overflow-x-hidden">
+						{#if activeDesktopItem}
+							{#key activeDesktopId}
+								<div
+									class="col-start-1 row-start-1 min-w-0"
+									data-nav-content
+									in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
+									out:fly={{
+										x: desktopDirection > 0 ? '-100%' : '100%',
+										duration: 200,
+										opacity: 1
+									}}
+								>
+									{@render activeDesktopItem.content(api)}
+								</div>
+							{/key}
+						{/if}
 					</div>
-				{/key}
-			{/if}
-		</div>
-		{#if activeDesktopItem?.footer}
-			<div class="mt-4 min-w-0" data-slot="adaptive-navigator-footer">
-				{@render activeDesktopItem.footer(api)}
+					{#if activeDesktopItem?.footer}
+						<div class="mt-5 min-w-0" data-slot="adaptive-navigator-footer">
+							{@render activeDesktopItem.footer(api)}
+						</div>
+					{/if}
+				</section>
+				{#if desktopAside}
+					<aside class="min-w-0">{@render desktopAside(api)}</aside>
+				{/if}
 			</div>
-		{/if}
-	</section>
+		</div>
+	{:else}
+		<section
+			class="min-w-0 rounded-2xl border border-border/70 bg-card p-4 shadow-sm md:p-5 {className}"
+			data-slot="adaptive-navigator-desktop"
+			aria-label={ariaLabel}
+		>
+			<div class="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
+				<Tabs
+					items={desktopTabItems}
+					value={activeDesktopTab}
+					onValueChange={selectDesktopTab}
+					{ariaLabel}
+				/>
+				<div class="flex shrink-0 items-center gap-1.5">
+					{#if canDesktopBack}
+						<Button type="button" variant="ghost" size="sm" onclick={back}>
+							<ArrowLeft class="h-4 w-4" />
+							{strings.common.back}
+						</Button>
+					{/if}
+					<Button type="button" variant="ghost" size="sm" onclick={requestClose}>
+						<X class="h-4 w-4" />
+						{strings.common.close}
+					</Button>
+				</div>
+			</div>
+
+			<div class="grid min-w-0 overflow-x-hidden">
+				{#if activeDesktopItem}
+					{#key activeDesktopId}
+						<div
+							class="col-start-1 row-start-1 min-w-0"
+							data-nav-content
+							in:fly={{ x: desktopDirection > 0 ? '100%' : '-100%', duration: 220, opacity: 1 }}
+							out:fly={{ x: desktopDirection > 0 ? '-100%' : '100%', duration: 200, opacity: 1 }}
+						>
+							{@render activeDesktopItem.content(api)}
+						</div>
+					{/key}
+				{/if}
+			</div>
+			{#if activeDesktopItem?.footer}
+				<div class="mt-4 min-w-0" data-slot="adaptive-navigator-footer">
+					{@render activeDesktopItem.footer(api)}
+				</div>
+			{/if}
+		</section>
+	{/if}
 {/if}
 
 {#if activeModalItem}

@@ -186,7 +186,10 @@
 		/>
 	</div>
 {:else}
-	<div class="layout-content space-y-8 pt-8 pb-32 md:pt-12 md:pb-12">
+	<div
+		class="layout-content space-y-5 pt-8 pb-32 md:px-10 md:pt-12 md:pb-12"
+		style="max-width: 1240px"
+	>
 		<BroadcastsListHero
 			liveCount={groups.live.length}
 			scheduledCount={groups.scheduled.length}
@@ -217,7 +220,7 @@
 			/>
 		{/if}
 
-		<div class="flex flex-col gap-3">
+		<div class="flex flex-wrap items-center gap-3">
 			<Tabs
 				items={scopeItems}
 				value={scope}
@@ -227,7 +230,7 @@
 			/>
 
 			<div
-				class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto xl:justify-end"
+				class="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end"
 			>
 				<BroadcastsListSearch
 					query={data.searchQuery}
@@ -283,7 +286,6 @@
 			<BroadcastListSection
 				tone="replay"
 				title={strings.broadcasts.replaysSectionTitle}
-				description={strings.broadcasts.replaysSectionDesc}
 				broadcasts={groups.replays}
 				{showOwnerActions}
 			/>

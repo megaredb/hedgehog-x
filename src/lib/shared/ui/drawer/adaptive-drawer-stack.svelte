@@ -141,7 +141,7 @@
 						>
 							<AdaptiveDrawerLayer
 								{layer}
-								class="h-full"
+								class={layer.height === 'full' ? '' : 'h-full'}
 								isTop={index === layers.length - 1}
 								{rootDirty}
 								{onBack}

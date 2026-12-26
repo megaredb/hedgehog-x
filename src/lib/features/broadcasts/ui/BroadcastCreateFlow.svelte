@@ -27,7 +27,6 @@
 	import {
 		formatBroadcastDuration,
 		formatLocalDateTimeInput,
-		getLocalTimeZoneLabel,
 		localDateTimeInputToIso,
 		pluralRu
 	} from '$lib/shared/lib/utils';
@@ -106,7 +105,6 @@
 	const scheduleDate = $derived(parsePickerDateString(scheduledStartAt) ?? new Date());
 	const scheduleDisplay = $derived(formatPickerDateDisplay(scheduleDate, 'datetime'));
 	const scheduleInputValue = $derived(formatPickerDateValue(scheduleDate, 'datetime'));
-	const timeZoneLabel = $derived(browser ? getLocalTimeZoneLabel(scheduledStartAt) : '');
 	const serializedPlaylist = $derived(serializeBroadcastPlaylist(playlist));
 	const resolvedPlaylist = $derived(resolveBroadcastPlaylist(library, playlist));
 	const totalDuration = $derived(
@@ -124,6 +122,19 @@
 		resolve('/broadcasts/new') + '?/' + (editing ? 'updateBroadcast' : 'createBroadcast')
 	);
 	const flowError = $derived(clientError || page.form?.error?.trim() || '');
+	const summaryStartDisplay = $derived.by(() => {
+		if (!browser) return scheduleDisplay;
+		const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(
+			scheduleDate
+		);
+		const time = scheduledStartAt.split('T')[1]?.slice(0, 5) ?? '';
+		return `${day}, ${time}`;
+	});
+	const wizardSteps = [
+		{ id: 'program', label: strings.broadcasts.formStepProgram },
+		{ id: 'details', label: strings.broadcasts.formStepDetails },
+		{ id: 'review', label: strings.broadcasts.formStepReview }
+	] as const;
 
 	$effect(() => {
 		const file = customCoverFile;
@@ -161,6 +172,20 @@
 		bodies[bodies.length - 1]?.scrollTo({ top: 0, behavior: 'auto' });
 	}
 
+	async function nextFromProgram(api: NavApi) {
+		clientError = '';
+		if (resolvedPlaylist.length === 0) {
+			clientError = strings.broadcasts.programEmptyError;
+			return;
+		}
+		if (resolvedPlaylist.some((row) => !row.available)) {
+			clientError = strings.broadcasts.programUnavailableError;
+			return;
+		}
+		api.push('details');
+		await scrollTop();
+	}
+
 	async function nextFromDetails(api: NavApi) {
 		clientError = '';
 		if (!title.trim()) {
@@ -172,20 +197,6 @@
 		const error = validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso });
 		if (error) {
 			clientError = error;
-			return;
-		}
-		api.push('program');
-		await scrollTop();
-	}
-
-	async function nextFromProgram(api: NavApi) {
-		clientError = '';
-		if (resolvedPlaylist.length === 0) {
-			clientError = strings.broadcasts.programEmptyError;
-			return;
-		}
-		if (resolvedPlaylist.some((row) => !row.available)) {
-			clientError = strings.broadcasts.programUnavailableError;
 			return;
 		}
 		api.push('review');
@@ -280,9 +291,7 @@
 				<div class="min-w-0 space-y-1">
 					<DateTimePickerField
 						name="scheduledStartAt"
-						label={timeZoneLabel
-							? strings.broadcasts.formStartWithTz(timeZoneLabel)
-							: strings.broadcasts.formStartLocal}
+						label={strings.broadcasts.formStartLocal}
 						mode="datetime"
 						value={scheduledStartAt}
 						displayValue={scheduleDisplay}
@@ -293,13 +302,14 @@
 					/>
 				</div>
 				<div class="min-w-0 space-y-1">
-					<p class="text-xs font-medium">
-						{strings.broadcasts.programTotalDuration(formatBroadcastDuration(totalDuration))}
-					</p>
-					<p class="text-xs text-muted-foreground">
+					<p class="text-xs font-medium">Продолжительность</p>
+					<p class="text-sm">
 						{resolvedPlaylist.length}
-						{strings.broadcasts.programChapterForms[0]}
+						{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {formatBroadcastDuration(
+							totalDuration
+						)}
 					</p>
+					<p class="text-xs text-muted-foreground">Суммарно по выбранным главам</p>
 				</div>
 				<label class="min-w-0 space-y-1 sm:col-span-2">
 					<Label class="text-xs">{strings.broadcasts.formDescLabel}</Label>
@@ -350,16 +360,53 @@
 	{/if}
 {/snippet}
 
-{#snippet program()}
-	<div class="min-w-0 space-y-5">
-		<BroadcastPlaylistEditor
-			{library}
-			items={playlist}
-			onChange={handlePlaylistChange}
-			showHeading={false}
-		/>
-		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
-	</div>
+{#snippet program(api: NavApi)}
+	{#if loading || !data}
+		<BroadcastFormSkeleton />
+	{:else if error}
+		<div class="min-w-0 space-y-4">
+			<Alert variant="error">{error}</Alert>
+			<div class="flex flex-wrap gap-2">
+				{#if onRetry}
+					<Button
+						type="button"
+						onclick={() => {
+							clientError = '';
+							onRetry?.();
+						}}
+					>
+						{strings.broadcasts.formDrawerRetry}
+					</Button>
+				{/if}
+				<Button type="button" variant="outline" onclick={() => api.close()}>
+					{strings.common.close}
+				</Button>
+			</div>
+		</div>
+	{:else if data.hasActive}
+		<div class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-5">
+			<p class="text-sm font-semibold">{strings.broadcasts.alreadyHasActiveTitle}</p>
+			<p class="mt-1 text-xs text-muted-foreground">{strings.broadcasts.alreadyHasActiveDesc}</p>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<Button href={resolve('/broadcasts')} variant="outline" size="sm">
+					{strings.broadcasts.toMyBroadcastsBtn}
+				</Button>
+				<Button type="button" variant="ghost" size="sm" onclick={() => (open = false)}>
+					{strings.common.close}
+				</Button>
+			</div>
+		</div>
+	{:else}
+		<div class="min-w-0 space-y-5">
+			<BroadcastPlaylistEditor
+				{library}
+				items={playlist}
+				onChange={handlePlaylistChange}
+				showHeading={false}
+			/>
+			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
+		</div>
+	{/if}
 {/snippet}
 
 {#snippet review()}
@@ -464,26 +511,15 @@
 {/snippet}
 
 {#snippet detailsFooter(api: NavApi)}
-	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
-		<Button
-			type="button"
-			size="sm"
-			class="w-full justify-center gap-1.5"
-			onclick={() => void nextFromDetails(api)}
-		>
-			{strings.broadcasts.formNextProgram}
-			<ArrowRight class="h-4 w-4" />
+	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+			{strings.broadcasts.formBackProgram}
 		</Button>
-	</div>
-{/snippet}
-
-{#snippet programFooter(api: NavApi)}
-	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
 		<Button
 			type="button"
 			size="sm"
-			class="w-full justify-center gap-1.5"
-			onclick={() => void nextFromProgram(api)}
+			class="ml-auto justify-center gap-1.5"
+			onclick={() => void nextFromDetails(api)}
 		>
 			{strings.broadcasts.formNextReview}
 			<ArrowRight class="h-4 w-4" />
@@ -491,12 +527,32 @@
 	</div>
 {/snippet}
 
-{#snippet reviewFooter()}
-	<div class="flex w-full items-center gap-3 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+{#snippet programFooter(api: NavApi)}
+	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
+			{strings.common.cancel}
+		</Button>
 		<Button
 			type="button"
 			size="sm"
-			class="w-full justify-center gap-1.5"
+			class="ml-auto justify-center gap-1.5"
+			onclick={() => void nextFromProgram(api)}
+		>
+			{strings.broadcasts.formNextDetails}
+			<ArrowRight class="h-4 w-4" />
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet reviewFooter(api: NavApi)}
+	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+			{strings.broadcasts.formBackDetails}
+		</Button>
+		<Button
+			type="button"
+			size="sm"
+			class="ml-auto justify-center gap-1.5"
 			onclick={() => reviewFormEl?.requestSubmit()}
 		>
 			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
@@ -519,22 +575,89 @@
 	</div>
 {/snippet}
 
+{#snippet desktopWizardHeader(api: NavApi)}
+	<ol
+		class="mb-2 flex items-stretch gap-1.5 rounded-2xl border border-border bg-card p-1.5"
+		aria-label={strings.broadcasts.formStepsAria}
+	>
+		{#each wizardSteps as step, index (step.id)}
+			{@const active = api.isActive(step.id)}
+			<li class="min-w-0 flex-1">
+				<button
+					type="button"
+					aria-current={active ? 'step' : undefined}
+					class="flex w-full items-center justify-center gap-2.5 rounded-full border px-3 py-2.5 text-sm font-semibold whitespace-nowrap transition {active
+						? 'border-transparent bg-primary text-primary-foreground'
+						: 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}"
+					onclick={() => api.select(step.id)}
+				>
+					<span
+						class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold {active
+							? 'border-primary-foreground/30'
+							: 'border-border'}"
+					>
+						{index + 1}
+					</span>
+					{step.label}
+				</button>
+			</li>
+		{/each}
+	</ol>
+{/snippet}
+
+{#snippet desktopWizardAside()}
+	<div class="sticky top-4 flex flex-col gap-4">
+		<section class="rounded-3xl border border-border bg-card p-5">
+			<p class="text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+				{strings.broadcasts.summaryEyebrow}
+			</p>
+			<h2 class="mt-2 text-2xl leading-tight font-bold">
+				{title.trim() || strings.broadcasts.formTitlePlaceholder}
+			</h2>
+			<dl class="mt-4 space-y-0 text-xs">
+				<div class="flex items-start justify-between gap-3 border-t border-border py-2">
+					<dt class="text-muted-foreground">{strings.broadcasts.formStepProgram}</dt>
+					<dd class="text-right">
+						{resolvedPlaylist.length}
+						{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {totalDuration >
+						0
+							? formatBroadcastDuration(totalDuration)
+							: '0 сек'}
+					</dd>
+				</div>
+				<div class="flex items-start justify-between gap-3 border-t border-border py-2">
+					<dt class="text-muted-foreground">{strings.broadcasts.summaryStart}</dt>
+					<dd class="text-right">{summaryStartDisplay}</dd>
+				</div>
+				<div class="flex items-start justify-between gap-3 border-t border-border py-2">
+					<dt class="text-muted-foreground">{strings.broadcasts.summaryAccess}</dt>
+					<dd class="text-right">{strings.broadcasts.communityBroadcastBadge}</dd>
+				</div>
+			</dl>
+		</section>
+		<section class="px-1.5">
+			<h3 class="text-sm font-bold">{strings.broadcasts.whatsAvailableTitle}</h3>
+			<ul class="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted-foreground">
+				{#each strings.broadcasts.whatsAvailableItems as item (item)}
+					<li>{item}</li>
+				{/each}
+			</ul>
+			<p class="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+				{strings.broadcasts.formLimitsHint}
+			</p>
+		</section>
+	</div>
+{/snippet}
+
 <AdaptiveNavigator
 	bind:open
-	initialId="details"
+	initialId={data && !data.hasActive ? 'program' : 'details'}
 	ariaLabel={strings.broadcasts.formStepsAria}
 	onClose={() => onClose?.()}
+	desktopVariant="wizard"
+	desktopHeader={desktopWizardHeader}
+	desktopAside={desktopWizardAside}
 	items={[
-		{
-			id: 'details',
-			title: strings.broadcasts.formStepDetails,
-			description: data && !data.hasActive ? strings.broadcasts.formDetailsHint : undefined,
-			isRoot: true,
-			content: details,
-			...(data && !data.hasActive ? { footer: detailsFooter } : {}),
-			mobile: { presentation: 'replace' },
-			desktop: { presentation: 'tab' }
-		},
 		...(data && !data.hasActive
 			? [
 					{
@@ -544,9 +667,23 @@
 						isRoot: true,
 						content: program,
 						footer: programFooter,
-						mobile: { presentation: 'replace' },
+						mobile: { presentation: 'replace', height: 'full' },
 						desktop: { presentation: 'tab' }
-					},
+					}
+				]
+			: []),
+		{
+			id: 'details',
+			title: strings.broadcasts.formStepDetails,
+			description: data && !data.hasActive ? strings.broadcasts.formDetailsHint : undefined,
+			isRoot: true,
+			content: details,
+			...(data && !data.hasActive ? { footer: detailsFooter } : {}),
+			mobile: { presentation: 'replace', height: 'full' },
+			desktop: { presentation: 'tab' }
+		},
+		...(data && !data.hasActive
+			? [
 					{
 						id: 'review',
 						title: strings.broadcasts.formStepReview,
@@ -554,7 +691,7 @@
 						isRoot: true,
 						content: review,
 						footer: reviewFooter,
-						mobile: { presentation: 'replace' },
+						mobile: { presentation: 'replace', height: 'full' },
 						desktop: { presentation: 'tab' }
 					},
 					{

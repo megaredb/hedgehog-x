@@ -33,7 +33,7 @@
 </script>
 
 <form
-	class="flex w-full min-w-0 flex-1 flex-wrap items-center gap-2 sm:w-auto"
+	class="flex w-full min-w-0 flex-1 items-center gap-2 sm:w-[300px] sm:flex-none"
 	method="GET"
 	role="search"
 	onsubmit={handleSubmit}

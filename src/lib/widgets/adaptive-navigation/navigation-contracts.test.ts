@@ -43,7 +43,7 @@ describe('adaptive navigation FSD contracts', () => {
 		);
 		assert.match(
 			flow,
-			/id: 'details'[\s\S]*?mobile: \{ presentation: 'replace' \}[\s\S]*?desktop: \{ presentation: 'tab' \}/
+			/id: 'details'[\s\S]*?mobile: \{ presentation: 'replace'(?:, height: 'full')? \}[\s\S]*?desktop: \{ presentation: 'tab' \}/
 		);
 		assert.match(
 			flow,

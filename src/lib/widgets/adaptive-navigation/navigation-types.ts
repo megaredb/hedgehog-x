@@ -14,6 +14,8 @@ export interface NavApi {
 	openModal: (id: string) => void;
 	/** Marks the flow dirty after a manual form edit (never after a sub-level pick). */
 	setDirty: (dirty: boolean) => void;
+	/** Selects a root step directly (desktop stepper). */
+	select: (id: string) => void;
 	/** True while the given level is the visible one (or sits on top as a modal). */
 	isActive: (id: string) => boolean;
 }

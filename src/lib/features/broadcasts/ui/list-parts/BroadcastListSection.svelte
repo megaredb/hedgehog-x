@@ -23,12 +23,15 @@
 			<h2 class="text-sm font-bold tracking-wide uppercase">
 				{title}
 			</h2>
-			<Badge variant="outline">{broadcasts.length}</Badge>
+			<span
+				class="inline-grid h-7 min-w-7 place-items-center rounded-full bg-muted px-2 text-[11px] font-bold text-muted-foreground"
+				>{broadcasts.length}</span
+			>
 		</div>
 	{:else}
 		<div class="flex flex-wrap items-end justify-between gap-2">
 			<div>
-				<h2 class="type-section-title">
+				<h2 class="text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.035em]">
 					{title}
 				</h2>
 				{#if description}
@@ -41,7 +44,7 @@
 		</div>
 	{/if}
 
-	<div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		{#each broadcasts as broadcast (broadcast.id)}
 			<BroadcastCard {broadcast} {tone} {showOwnerActions} />
 		{/each}
