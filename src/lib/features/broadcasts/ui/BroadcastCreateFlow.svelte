@@ -836,7 +836,7 @@
 	</ol>
 {/snippet}
 
-{#snippet desktopWizardAside()}
+{#snippet desktopWizardAside(api: NavApi)}
 	<div class="sticky top-4 flex flex-col gap-4">
 		<Card class="gap-0 rounded-3xl p-5">
 			<h2 class="text-2xl leading-tight font-bold">
@@ -863,6 +863,7 @@
 				</div>
 			</dl>
 		</Card>
+		{@render desktopWizardFooter(api)}
 		<section class="px-1.5">
 			<h3 class="text-sm font-bold">{strings.broadcasts.whatsAvailableTitle}</h3>
 			<ul class="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted-foreground">
