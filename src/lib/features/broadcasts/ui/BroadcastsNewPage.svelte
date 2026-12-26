@@ -1,14 +1,19 @@
 <script lang="ts">
-	import { Card } from '$lib/shared/ui/card';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { pageTitle } from '$lib/shared/constants';
 	import { strings } from '$lib/shared/constants';
 	import { ArrowLeft, Radio } from '@lucide/svelte';
-	import BroadcastForm from '$lib/features/broadcasts/ui/BroadcastForm.svelte';
+	import BroadcastCreateFlow from '$lib/features/broadcasts/ui/BroadcastCreateFlow.svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 
 	let { data }: { data: BroadcastsNewPageData } = $props();
+	let flowOpen = $state(true);
+
+	function handleFlowClose() {
+		void goto(resolve('/broadcasts'));
+	}
 </script>
 
 <svelte:head
@@ -54,15 +59,7 @@
 			</Button>
 		</div>
 	{:else}
-		<Card class="gap-0 p-5 md:p-6">
-			<BroadcastForm
-				library={data.library}
-				editing={data.editing}
-				coverOptions={data.coverOptions}
-				coverUploadsEnabled={data.coverUploadsEnabled}
-				coverMaxBytes={data.coverMaxBytes}
-			/>
-		</Card>
+		<BroadcastCreateFlow {data} bind:open={flowOpen} onClose={handleFlowClose} />
 	{/if}
 
 	<div class="rounded-2xl border border-border/60 bg-muted/20 p-4">

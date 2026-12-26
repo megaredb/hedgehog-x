@@ -2,11 +2,11 @@
 	import { strings } from '$lib/shared/constants';
 
 	interface Props {
-		chatEnabled: boolean;
-		saveRecording: boolean;
+		chatEnabled?: boolean;
+		saveRecording?: boolean;
 	}
 
-	let { chatEnabled, saveRecording }: Props = $props();
+	let { chatEnabled = $bindable(true), saveRecording = $bindable(true) }: Props = $props();
 </script>
 
 <div class="flex flex-wrap gap-4 text-sm">
@@ -16,6 +16,7 @@
 			name="chatEnabled"
 			value="true"
 			checked={chatEnabled}
+			onchange={(event) => (chatEnabled = event.currentTarget.checked)}
 			class="h-4 w-4 accent-primary"
 		/>
 		{strings.broadcasts.formChatEnabled}
@@ -26,6 +27,7 @@
 			name="keepRecording"
 			value="true"
 			checked={saveRecording}
+			onchange={(event) => (saveRecording = event.currentTarget.checked)}
 			class="h-4 w-4 accent-primary"
 		/>
 		{strings.broadcasts.formSaveRecording}

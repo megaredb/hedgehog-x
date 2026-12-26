@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { pageTitle } from '$lib/shared/constants';
 	import { strings } from '$lib/shared/constants';
-	import { onMount } from 'svelte';
-	import { isCompactViewport } from '$lib/shared/lib/device';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -21,6 +20,7 @@
 	import type { BroadcastsListPageData } from '$lib/server/broadcasts-list-page';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import BroadcastCreateDrawer from './list-parts/BroadcastCreateDrawer.svelte';
+	import BroadcastCreateFlow from './BroadcastCreateFlow.svelte';
 	import {
 		broadcastListEmptyKind,
 		broadcastListNotice,
@@ -44,6 +44,12 @@
 	let createError = $state('');
 	let createData = $state<BroadcastsNewPageData | null>(null);
 	let createRequest = 0;
+	let compact = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => (compact = next));
+	});
 
 	async function loadCreateOptions() {
 		const request = ++createRequest;
@@ -76,7 +82,6 @@
 	}
 
 	function handleCreateClick(event: MouseEvent) {
-		if (!isCompactViewport()) return;
 		event.preventDefault();
 		openCreateDrawer();
 	}
@@ -85,18 +90,6 @@
 		void loadCreateOptions();
 	}
 
-	onMount(() => {
-		const elements = [...document.querySelectorAll<HTMLElement>('[data-create-cta]')];
-		if (elements.length === 0) return;
-		const listener = (event: MouseEvent) => handleCreateClick(event);
-		for (const element of elements) {
-			element.dataset.ctaBound = '1';
-			element.addEventListener('click', listener);
-		}
-		return () => {
-			for (const element of elements) element.removeEventListener('click', listener);
-		};
-	});
 	const hasQuery = $derived(Boolean(data.searchQuery));
 	let scope = $derived.by<BroadcastScope>(() =>
 		resolveBroadcastScope(page.url.searchParams.get('scope'), data.currentUserId)
@@ -143,6 +136,12 @@
 			: strings.broadcasts.emptyDescription
 	);
 	const showOwnerActions = $derived(scope === 'mine' && Boolean(data.currentUserId));
+	const desktopCreateScreen = $derived(
+		createOpen && !compact && createData !== null && !createError
+	);
+	const mobileCreateFlow = $derived(
+		createOpen && compact && createData !== null && !createError && !createData.hasActive
+	);
 
 	function searchTargetUrl(value: string): string {
 		const url = new URL(page.url);
@@ -182,114 +181,135 @@
 	<meta name="description" content={strings.broadcasts.metaDescription} />
 </svelte:head>
 
-<div class="layout-content space-y-8 pt-8 pb-32 md:pt-12 md:pb-12">
-	<BroadcastsListHero
-		liveCount={groups.live.length}
-		scheduledCount={groups.scheduled.length}
-		replayCount={groups.replays.length}
-	/>
-
-	{#if data.isAuthenticated}
-		{#if notice}
-			<Alert variant="success">
-				{notice === 'created' ? strings.broadcasts.createdNotice : strings.broadcasts.updatedNotice}
-			</Alert>
-		{/if}
-		{#if page.form?.error}
-			<Alert variant="error">{page.form.error}</Alert>
-		{:else if page.form?.success}
-			<Alert variant="success">
-				{page.form.message ?? strings.subscription.doneFallback}
-			</Alert>
-		{/if}
-	{/if}
-
-	{#if showSubscriptionPrompt}
-		<BroadcastsSubscriptionPrompt
-			subscribeHref={resolve('/subscription')}
-			onDismiss={() => (showSubscriptionPrompt = false)}
-		/>
-	{/if}
-
-	<div class="flex flex-col gap-3">
-		<Tabs
-			items={scopeItems}
-			value={scope}
-			onValueChange={setScope}
-			orientation="horizontal"
-			ariaLabel={strings.broadcasts.scopeGroupAria}
-		/>
-
-		<div
-			class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto xl:justify-end"
-		>
-			<BroadcastsListSearch
-				query={data.searchQuery}
-				{scope}
-				{hasQuery}
-				onSubmit={submitSearch}
-				onClear={clearSearch}
-			/>
-			{#if data.isAuthenticated}
-				{#if data.canHost}
-					<Button
-						href={resolve('/broadcasts/new')}
-						data-create-cta
-						class="create-cta-inline hidden w-full justify-center gap-1.5 sm:inline-flex sm:w-auto"
-					>
-						<Plus class="h-4 w-4" />
-						{strings.broadcasts.createTitle}
-					</Button>
-				{:else}
-					<Button
-						class="create-cta-inline hidden w-full justify-center gap-1.5 sm:inline-flex sm:w-auto"
-						onclick={() => (showSubscriptionPrompt = true)}
-					>
-						<Lock class="h-4 w-4" />
-						{strings.broadcasts.createTitle}
-					</Button>
-				{/if}
-			{/if}
+{#if desktopCreateScreen && createData}
+	<div class="layout-content max-w-5xl space-y-6 py-8 md:py-12">
+		<BroadcastCreateFlow data={createData} bind:open={createOpen} />
+	</div>
+{:else if createOpen && !compact && createError}
+	<div class="layout-content max-w-3xl space-y-4 py-8 md:py-12">
+		<Alert variant="error">{createError}</Alert>
+		<div class="flex flex-wrap gap-2">
+			<Button type="button" onclick={retryCreateOptions}>
+				{strings.broadcasts.formDrawerRetry}
+			</Button>
+			<Button type="button" variant="outline" onclick={() => (createOpen = false)}>
+				{strings.common.close}
+			</Button>
 		</div>
 	</div>
-
-	{#if groups.live.length > 0}
-		<BroadcastListSection
-			tone="live"
-			title={strings.broadcasts.liveSectionTitle}
-			broadcasts={groups.live}
-			{showOwnerActions}
+{:else}
+	<div class="layout-content space-y-8 pt-8 pb-32 md:pt-12 md:pb-12">
+		<BroadcastsListHero
+			liveCount={groups.live.length}
+			scheduledCount={groups.scheduled.length}
+			replayCount={groups.replays.length}
 		/>
-	{/if}
 
-	{#if groups.scheduled.length > 0}
-		<BroadcastListSection
-			tone="scheduled"
-			title={strings.broadcasts.scheduledSectionTitle}
-			description={strings.broadcasts.scheduledSectionDesc}
-			broadcasts={groups.scheduled}
-			{showOwnerActions}
-		/>
-	{/if}
+		{#if data.isAuthenticated}
+			{#if notice}
+				<Alert variant="success">
+					{notice === 'created'
+						? strings.broadcasts.createdNotice
+						: strings.broadcasts.updatedNotice}
+				</Alert>
+			{/if}
+			{#if page.form?.error}
+				<Alert variant="error">{page.form.error}</Alert>
+			{:else if page.form?.success}
+				<Alert variant="success">
+					{page.form.message ?? strings.subscription.doneFallback}
+				</Alert>
+			{/if}
+		{/if}
 
-	{#if groups.replays.length > 0}
-		<BroadcastListSection
-			tone="replay"
-			title={strings.broadcasts.replaysSectionTitle}
-			description={strings.broadcasts.replaysSectionDesc}
-			broadcasts={groups.replays}
-			{showOwnerActions}
-		/>
-	{:else if scopedBroadcasts.length === 0}
-		<Empty>
-			<EmptyMedia variant="icon"><Radio class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
-			<EmptyHeader>
-				<EmptyTitle>{emptyTitle}</EmptyTitle>
-				<EmptyDescription>{emptyDescription}</EmptyDescription>
-			</EmptyHeader>
-		</Empty>
-	{/if}
-</div>
+		{#if showSubscriptionPrompt}
+			<BroadcastsSubscriptionPrompt
+				subscribeHref={resolve('/subscription')}
+				onDismiss={() => (showSubscriptionPrompt = false)}
+			/>
+		{/if}
+
+		<div class="flex flex-col gap-3">
+			<Tabs
+				items={scopeItems}
+				value={scope}
+				onValueChange={setScope}
+				orientation="horizontal"
+				ariaLabel={strings.broadcasts.scopeGroupAria}
+			/>
+
+			<div
+				class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:w-auto xl:justify-end"
+			>
+				<BroadcastsListSearch
+					query={data.searchQuery}
+					{scope}
+					{hasQuery}
+					onSubmit={submitSearch}
+					onClear={clearSearch}
+				/>
+				{#if data.isAuthenticated}
+					{#if data.canHost}
+						<Button
+							href={resolve('/broadcasts/new')}
+							data-create-cta
+							onclick={handleCreateClick}
+							class="create-cta-inline hidden w-full justify-center gap-1.5 sm:inline-flex sm:w-auto"
+						>
+							<Plus class="h-4 w-4" />
+							{strings.broadcasts.createTitle}
+						</Button>
+					{:else}
+						<Button
+							class="create-cta-inline hidden w-full justify-center gap-1.5 sm:inline-flex sm:w-auto"
+							onclick={() => (showSubscriptionPrompt = true)}
+						>
+							<Lock class="h-4 w-4" />
+							{strings.broadcasts.createTitle}
+						</Button>
+					{/if}
+				{/if}
+			</div>
+		</div>
+
+		{#if groups.live.length > 0}
+			<BroadcastListSection
+				tone="live"
+				title={strings.broadcasts.liveSectionTitle}
+				broadcasts={groups.live}
+				{showOwnerActions}
+			/>
+		{/if}
+
+		{#if groups.scheduled.length > 0}
+			<BroadcastListSection
+				tone="scheduled"
+				title={strings.broadcasts.scheduledSectionTitle}
+				description={strings.broadcasts.scheduledSectionDesc}
+				broadcasts={groups.scheduled}
+				{showOwnerActions}
+			/>
+		{/if}
+
+		{#if groups.replays.length > 0}
+			<BroadcastListSection
+				tone="replay"
+				title={strings.broadcasts.replaysSectionTitle}
+				description={strings.broadcasts.replaysSectionDesc}
+				broadcasts={groups.replays}
+				{showOwnerActions}
+			/>
+		{:else if scopedBroadcasts.length === 0}
+			<Empty>
+				<EmptyMedia variant="icon"><Radio class="h-8 w-8" aria-hidden="true" /></EmptyMedia>
+				<EmptyHeader>
+					<EmptyTitle>{emptyTitle}</EmptyTitle>
+					<EmptyDescription>{emptyDescription}</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
+		{/if}
+	</div>
+{/if}
 
 {#if data.isAuthenticated}
 	{#if data.canHost}
@@ -297,6 +317,7 @@
 			<Button
 				href={resolve('/broadcasts/new')}
 				data-create-cta
+				onclick={handleCreateClick}
 				class="create-cta-fixed fixed right-4 z-30 min-h-12 rounded-full px-5 shadow-xl sm:hidden"
 			>
 				<Plus class="h-4 w-4" />
@@ -315,14 +336,20 @@
 	{/if}
 {/if}
 
-<BroadcastCreateDrawer
-	open={createOpen}
-	loading={createLoading}
-	error={createError}
-	data={createData}
-	onClose={() => (createOpen = false)}
-	onRetry={retryCreateOptions}
-/>
+{#if compact}
+	{#if mobileCreateFlow && createData}
+		<BroadcastCreateFlow data={createData} bind:open={createOpen} />
+	{:else}
+		<BroadcastCreateDrawer
+			open={createOpen}
+			loading={createLoading}
+			error={createError}
+			data={createData}
+			onClose={() => (createOpen = false)}
+			onRetry={retryCreateOptions}
+		/>
+	{/if}
+{/if}
 
 <style>
 	:global(.create-cta-fixed) {

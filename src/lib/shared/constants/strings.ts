@@ -10,6 +10,7 @@ export const strings = {
 		appName: APP_NAME,
 		loading: 'Загрузка…',
 		cancel: 'Отмена',
+		back: 'Назад',
 		delete: 'Удалить',
 		close: 'Закрыть',
 		notFound: 'Ничего не найдено',
@@ -1522,6 +1523,8 @@ export const strings = {
 	overlay: {
 		confirmDefault: 'Подтвердить',
 		pleaseWait: 'Подождите…',
+		discardTitle: 'Закрыть без сохранения?',
+		discardDescription: 'Введённые изменения будут потеряны.',
 		adoptTitle: 'Перенести локальные данные?',
 		adoptDesc: 'В этом браузере есть данные, которые не привязаны к аккаунту.',
 		adoptQuestionPrefix: 'Перенести их в',

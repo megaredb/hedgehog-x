@@ -21,6 +21,7 @@ export const PAGE_COMPONENTS = [
 	'src/lib/features/volume/ui/page-parts/index.ts',
 	'src/lib/features/broadcasts/ui/BroadcastDetailPage.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastForm.svelte',
+	'src/lib/features/broadcasts/ui/BroadcastCreateFlow.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastProgramTab.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastsNewPage.svelte',
 	'src/lib/features/broadcasts/ui/BroadcastsListPage.svelte',
