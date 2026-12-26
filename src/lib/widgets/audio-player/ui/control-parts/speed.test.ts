@@ -10,6 +10,7 @@ import {
 	isDefaultSpeedPercent,
 	playbackRateFromSpeedPercent,
 	speedPercentFromRate,
+	speedRateText,
 	speedValueText
 } from './speed';
 
@@ -35,5 +36,9 @@ describe('audio player speed helpers', () => {
 		assert.equal(isDefaultSpeedPercent(100), true);
 		assert.equal(isDefaultSpeedPercent(95), false);
 		assert.equal(speedValueText(125), '125%');
+		assert.equal(speedRateText(1.25), '1.25x');
+		assert.equal(speedRateText(1.2), '1.2x');
+		assert.equal(speedRateText(0.5), '0.5x');
+		assert.equal(speedRateText(1.333), '1.33x');
 	});
 });

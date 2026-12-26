@@ -27,3 +27,8 @@ export function isDefaultSpeedPercent(percent: number): boolean {
 export function speedValueText(percent: number): string {
 	return `${percent}%`;
 }
+
+/** Compact rate label for the speed trigger: 1.25x, 1.2x, 0.5x. */
+export function speedRateText(rate: number): string {
+	return `${Number(rate.toFixed(2))}x`;
+}

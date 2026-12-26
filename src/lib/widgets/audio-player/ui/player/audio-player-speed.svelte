@@ -15,6 +15,7 @@
 		SPEED_STEP_PERCENT,
 		playbackRateFromSpeedPercent,
 		speedPercentFromRate,
+		speedRateText,
 		speedValueText
 	} from '$lib/widgets/audio-player/ui/control-parts';
 	import AudioHoverSlider from './audio-hover-slider.svelte';
@@ -77,6 +78,13 @@
 	onWheel={handleWheel}
 >
 	{#snippet trigger()}
-		<Gauge class={cn(audioStore.playbackRate !== 1 && 'text-primary', 'size-4')} />
+		{#if audioStore.playbackRate === 1}
+			<Gauge class="size-4" />
+		{:else}
+			<span
+				class="pointer-events-none font-mono text-[11px] leading-none font-semibold text-primary tabular-nums"
+				>{speedRateText(audioStore.playbackRate)}</span
+			>
+		{/if}
 	{/snippet}
 </AudioHoverSlider>
