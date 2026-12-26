@@ -5,7 +5,6 @@
 	import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
 	import type { PickerBook, PickerVolume } from '$lib/features/broadcasts/ui/chapter-picker-search';
 	import {
-		countSelectedVolumes,
 		editableVolumeChapters,
 		filterPickerLibrary,
 		toggleChapterSelection,
@@ -13,7 +12,6 @@
 	} from '$lib/features/broadcasts/ui/chapter-multiselect';
 	import PickerSearchField from './list-parts/PickerSearchField.svelte';
 	import ChapterPickerDialogVolume from './list-parts/ChapterPickerDialogVolume.svelte';
-	import ChapterPickerDialogFooter from './list-parts/ChapterPickerDialogFooter.svelte';
 	import { formatPickerChapterAccCount } from './list-parts/picker-format';
 
 	interface Props {
@@ -38,7 +36,6 @@
 		chapterProgressById = {},
 		currentChapterId = null,
 		onAdd,
-		onClose,
 		onSelectionChange
 	}: Props = $props();
 
@@ -53,7 +50,6 @@
 	const selectedSet = $derived(new Set(selectedIds));
 	const selectedCount = $derived(selectedIds.length);
 	const editableSelectedCount = $derived(selectedIds.filter((id) => !disabledSet.has(id)).length);
-	const selectedVolumes = $derived(countSelectedVolumes(library, selectedIds));
 	const capacity = $derived(
 		mode === 'edit' ? MAX_BROADCAST_ITEMS : Math.max(0, Math.min(remaining, MAX_BROADCAST_ITEMS))
 	);
@@ -100,6 +96,12 @@
 		limitNotice = '';
 	}
 
+	const confirmLabel = $derived(
+		selectedCount === 0
+			? strings.broadcasts.pickAction
+			: `${strings.broadcasts.pickAction} ${formatPickerChapterAccCount(selectedCount)}`
+	);
+
 	$effect(() => onSelectionChange?.(selectedCount));
 
 	export function confirm() {
@@ -115,23 +117,37 @@
 		{strings.broadcasts.programDialogVersionHint}
 	</p>
 	<div class="flex shrink-0 items-center gap-2">
-		<PickerSearchField
-			bind:value={query}
-			placeholder={strings.broadcasts.programDialogSearchPlaceholder}
-			ariaLabel={strings.broadcasts.programDialogSearchAria}
-			class="min-w-0 flex-1"
-		/>
+		<div class="relative min-w-0 flex-1">
+			<PickerSearchField
+				bind:value={query}
+				placeholder={strings.broadcasts.programDialogSearchPlaceholder}
+				ariaLabel={strings.broadcasts.programDialogSearchAria}
+				class="w-full pr-20"
+			/>
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				disabled={!hasActiveQueryOrSelection}
+				title={strings.broadcasts.programDialogClearAria}
+				onclick={clearAll}
+				class="absolute inset-y-0 right-0 my-auto h-7"
+				>{strings.broadcasts.programDialogClear}</Button
+			>
+		</div>
 		<Button
 			type="button"
-			variant="outline"
 			size="sm"
-			disabled={!hasActiveQueryOrSelection}
-			title={strings.broadcasts.programDialogClearAria}
-			onclick={clearAll}
+			class="max-[620px]:hidden"
+			disabled={selectedCount === 0}
+			onclick={confirm}
 		>
-			{strings.broadcasts.programDialogClear}
+			{confirmLabel}
 		</Button>
 	</div>
+	{#if limitNotice}
+		<p class="text-[11px] text-destructive" role="alert">{limitNotice}</p>
+	{/if}
 	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
 		{#if filtered.length === 0}
 			<p class="px-1 py-10 text-center text-xs text-muted-foreground">
@@ -160,17 +176,5 @@
 				</section>
 			{/each}
 		{/if}
-	</div>
-	<div class="max-[620px]:hidden">
-		<ChapterPickerDialogFooter
-			{selectedCount}
-			{selectedVolumes}
-			{limitNotice}
-			{availableSlots}
-			{mode}
-			{remaining}
-			{onClose}
-			onConfirm={confirm}
-		/>
 	</div>
 </div>
