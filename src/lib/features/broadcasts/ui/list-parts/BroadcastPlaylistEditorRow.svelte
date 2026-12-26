@@ -16,6 +16,7 @@
 		volumeInfo: PickerVolumeInfo | undefined;
 		dragging: boolean;
 		dragOver: boolean;
+		locked?: boolean;
 		onMove: (index: number, delta: number) => void;
 		onRemove: (index: number) => void;
 		onVersionChange: (index: number, versionId: string) => void;
@@ -33,6 +34,7 @@
 		volumeInfo,
 		dragging,
 		dragOver,
+		locked = false,
 		onMove,
 		onRemove,
 		onVersionChange,
@@ -64,7 +66,7 @@
 	<button
 		type="button"
 		class="flex w-7 shrink-0 cursor-grab items-center justify-center self-stretch rounded text-muted-foreground/70 transition hover:bg-muted hover:text-foreground active:cursor-grabbing"
-		draggable="true"
+		draggable={!locked}
 		data-drawer-swipe-ignore
 		tabindex="-1"
 		aria-hidden="true"
@@ -121,7 +123,7 @@
 				</span>
 				<span aria-hidden="true">·</span>
 			{/if}
-			{#if row.available && versions.length > 0}
+			{#if row.available && versions.length > 0 && !locked}
 				<label class="inline-flex max-w-full min-w-0 items-center">
 					<span class="sr-only">
 						{strings.broadcasts.programVoiceVersionAria(label)}
@@ -155,7 +157,7 @@
 			class="flex min-h-10 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
 			aria-label={strings.broadcasts.programMoveUpAria(label)}
 			title={strings.broadcasts.programMoveUpAria(label)}
-			disabled={index === 0}
+			disabled={locked || index === 0}
 			onclick={() => onMove(index, -1)}
 		>
 			<ArrowUp class="h-4 w-4" />
@@ -165,7 +167,7 @@
 			class="flex min-h-10 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
 			aria-label={strings.broadcasts.programMoveDownAria(label)}
 			title={strings.broadcasts.programMoveDownAria(label)}
-			disabled={index === total - 1}
+			disabled={locked || index === total - 1}
 			onclick={() => onMove(index, 1)}
 		>
 			<ArrowDown class="h-4 w-4" />
@@ -175,6 +177,7 @@
 			class="flex min-h-10 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
 			aria-label={strings.broadcasts.programRemoveAria(label)}
 			title={strings.broadcasts.programRemoveAria(label)}
+			disabled={locked}
 			onclick={() => onRemove(index)}
 		>
 			<X class="h-4 w-4" />

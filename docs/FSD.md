@@ -36,7 +36,7 @@ src/lib/server/           серверный слой (auth, db, storage, broadc
 **Слой pages.** Помимо `src/routes`-адаптеров, роль pages выполняют page-level
 композиции, перечисленные в `scripts/fsd-pages.mjs`: корневые shell-компоненты
 `*Page.svelte` (BookPage, BookVolumePage, BooksPage, BroadcastDetailPage,
-BroadcastCreateFlow, BroadcastForm и т.д.) и их секции/диалоги, оставшиеся рядом с
+BroadcastCreateEditFlow, BroadcastForm и т.д.) и их секции/диалоги, оставшиеся рядом с
 feature-моделями. Вся админская UI-обвязка `features/admin/ui/**` по умолчанию
 считается page-level (исключения — `toast.svelte.ts`, `shared-parts` и
 `media/media-parts`, которые импортируют widgets). Каталог `src/lib/pages/**`
@@ -209,7 +209,7 @@ CRUD/SQL/form actions; `+page.svelte` — рендер feature-компонен�
 `scripts/fsd-pages.mjs`.
 -- `scripts/fsd-pages.mjs` — единый manifest page-level композиций для guard и ESLint:
 `PAGE_COMPONENTS` (BookPage, BookVolumePage, BooksPage, BroadcastDetailPage,
-BroadcastCreateFlow, BroadcastForm, BroadcastProgramTab, BroadcastDetailSidebar и
+BroadcastCreateEditFlow, BroadcastForm, BroadcastProgramTab, BroadcastDetailSidebar и
 page-parts-барьеры) + правило «вся `features/admin/ui/**`, кроме
 `toast.svelte.ts`, `shared-parts` и `media/media-parts`». Поддерживает и
 `src/lib/pages/**`.

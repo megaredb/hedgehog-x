@@ -11,7 +11,7 @@
 	import { PageHeader } from '$lib/shared/ui/page-header';
 	import { ArrowLeft, Plus, Radio, RefreshCw } from '@lucide/svelte';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
-	import BroadcastCreateFlow from '$lib/features/broadcasts/ui/BroadcastCreateFlow.svelte';
+	import BroadcastCreateEditFlow from '$lib/features/broadcasts/ui/BroadcastCreateEditFlow.svelte';
 	import {
 		AdminBroadcastsAccessCard,
 		AdminBroadcastsListCard,
@@ -96,7 +96,7 @@
 			icon={Radio}
 			class="[&_h1]:text-4xl [&_h1]:font-extrabold [&_h1]:tracking-[-0.045em] md:[&_h1]:text-5xl"
 		/>
-		<BroadcastCreateFlow
+		<BroadcastCreateEditFlow
 			data={data.createData}
 			mode="admin"
 			open={editingFlow}

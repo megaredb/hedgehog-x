@@ -265,10 +265,26 @@ export async function loadBroadcastEditingState(
 		editingItemRows.length > 0
 			? editingItemRows
 			: [findLegacyEditingItem(library, row.chapterId, row.versionId)];
+	let lockedChapterIds: string[] = [];
+	if (row.startedAt) {
+		const referencedRows = await db
+			.select({ itemId: broadcastTimelineSegments.itemId })
+			.from(broadcastTimelineSegments)
+			.where(eq(broadcastTimelineSegments.broadcastId, row.id));
+		const referencedIds = new Set(referencedRows.map((segment) => segment.itemId));
+		lockedChapterIds = [
+			...new Set(
+				editingItems
+					.filter((item) => item.id && referencedIds.has(item.id))
+					.map((item) => item.chapterId)
+			)
+		];
+	}
 	return {
 		...row,
 		scheduledStartAt: row.scheduledStartAt.toISOString(),
 		cancelledAt: row.cancelledAt,
+		lockedChapterIds,
 		items: editingItems
 	};
 }

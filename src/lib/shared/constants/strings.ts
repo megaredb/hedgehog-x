@@ -1360,6 +1360,11 @@ export const strings = {
 			'Трансляция скроется от зрителей. Её можно будет возобновить, изменив дату и время.',
 		cancelBroadcastConfirmLabel: 'Отменить трансляцию',
 		cancelledBroadcastBadge: 'Отменена',
+		editEndedOnlyNote:
+			'Для завершённой трансляции можно изменить только название, описание и обложку.',
+		editLiveLockedChaptersNote:
+			'Главы, которые уже включались в эфире, нельзя изменить или удалить.',
+		editScheduleLockedNote: 'Дата и время начала зафиксированы после старта трансляции.',
 		formChapterGroupLabel: 'Программа эфира',
 		formTitleLabel: 'Название',
 		formTitlePlaceholder: 'Вечернее чтение',

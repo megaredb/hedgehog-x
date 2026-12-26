@@ -31,9 +31,18 @@
 		showHeading?: boolean;
 		/** When provided, the picker is hosted by the caller (e.g. AdaptiveNavigator or modal). */
 		onOpenChapterPicker?: () => void;
+		lockedChapterIds?: string[];
 	}
 
-	let { library, items, onChange, showHeading = true, onOpenChapterPicker }: Props = $props();
+	let {
+		library,
+		items,
+		onChange,
+		showHeading = true,
+		onOpenChapterPicker,
+		lockedChapterIds = []
+	}: Props = $props();
+	const lockedChapterSet = $derived(new Set(lockedChapterIds));
 
 	let dragIndex = $state<number | null>(null);
 	let dragOverIndex = $state<number | null>(null);
@@ -69,11 +78,13 @@
 	}
 
 	function changeVersion(index: number, versionId: string) {
+		if (lockedChapterSet.has(items[index]?.chapterId ?? '')) return;
 		const next = changePlaylistItemVersion(items, index, versionId);
 		if (next) onChange(next);
 	}
 
 	function move(index: number, delta: number) {
+		if (lockedChapterSet.has(items[index]?.chapterId ?? '')) return;
 		const next = movePlaylistItem(items, index, index + delta);
 		if (!next) return;
 		onChange(next);
@@ -81,6 +92,7 @@
 	}
 
 	function removeAt(index: number) {
+		if (lockedChapterSet.has(items[index]?.chapterId ?? '')) return;
 		const removed = resolved[index];
 		if (removed) {
 			announcement = strings.broadcasts.programRemoved(
@@ -95,6 +107,7 @@
 	}
 
 	function startDrag(event: DragEvent, index: number) {
+		if (lockedChapterSet.has(items[index]?.chapterId ?? '')) return;
 		dragIndex = index;
 		if (event.dataTransfer) {
 			event.dataTransfer.effectAllowed = 'move';
@@ -196,6 +209,7 @@
 					volumeInfo={volumeInfoByChapterId.get(row.chapterId)}
 					dragging={dragIndex === index}
 					dragOver={dragOverIndex === index && dragIndex !== null && dragIndex !== index}
+					locked={lockedChapterSet.has(row.chapterId)}
 					onMove={move}
 					onRemove={removeAt}
 					onVersionChange={changeVersion}

@@ -14,10 +14,21 @@
 		name: string;
 		required: boolean;
 		onopen: () => void;
+		disabled?: boolean;
 	}
 
-	let { label, mode, value, displayValue, inputValue, open, name, required, onopen }: Props =
-		$props();
+	let {
+		label,
+		mode,
+		value,
+		displayValue,
+		inputValue,
+		open,
+		name,
+		required,
+		onopen,
+		disabled = false
+	}: Props = $props();
 
 	let wrapperEl = $state<HTMLElement | null>(null);
 	let hiddenInput = $state<HTMLInputElement | null>(null);
@@ -38,7 +49,8 @@
 	<button
 		id={triggerId}
 		type="button"
-		class="flex h-8 w-full min-w-0 items-center gap-2 rounded-full border-0 bg-background px-3.5 py-1.5 text-left text-sm shadow-none ring-1 ring-input transition outline-none hover:bg-muted/40 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
+		{disabled}
+		class="flex h-8 w-full min-w-0 items-center gap-2 rounded-full border-0 bg-background px-3.5 py-1.5 text-left text-sm shadow-none ring-1 ring-input transition outline-none hover:bg-muted/40 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 max-sm:h-11"
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		onclick={onopen}

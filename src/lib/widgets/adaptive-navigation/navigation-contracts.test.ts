@@ -39,7 +39,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('makes every navigator level explicitly declare both presentations in the create flow', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateFlow.svelte', import.meta.url)
+			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(
 			flow,
@@ -77,7 +77,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('moves create-flow action buttons into pinned NavItem footer slots', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateFlow.svelte', import.meta.url)
+			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(flow, /\{#snippet detailsFooter/);
 		assert.match(flow, /footer: detailsFooter/);
@@ -86,7 +86,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('keeps one drawer instance while create options load', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateFlow.svelte', import.meta.url)
+			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(flow, /data: BroadcastsNewPageData \| null/);
 		assert.match(flow, /loading\?: boolean/);

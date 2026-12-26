@@ -210,6 +210,11 @@
 		const step = page.url.searchParams.get('step');
 		return step === 'program' || step === 'review' ? step : 'details';
 	});
+	const editEnded = $derived(Boolean(editing?.endedAt));
+	const lockSchedule = $derived(Boolean(editing?.startedAt));
+	const lockProgram = $derived(editEnded);
+	const lockSettings = $derived(editEnded);
+	const lockedChapterIds = $derived(editing?.lockedChapterIds ?? []);
 	const reviewGate = $derived.by(() => {
 		if (!title.trim()) return strings.broadcasts.formTitleRequired;
 		return validateBroadcastForm({ scheduledStartAt, scheduledStartAtIso }, resolvedPlaylist) ?? '';
@@ -475,8 +480,14 @@
 							inputValue={scheduleInputValue}
 							open={api.isActive('schedule')}
 							required
+							disabled={lockSchedule}
 							onopen={() => api.push('schedule')}
 						/>
+						{#if lockSchedule}
+							<p class="text-[11px] text-muted-foreground">
+								{strings.broadcasts.editScheduleLockedNote}
+							</p>
+						{/if}
 					</div>
 				</div>
 				<label class="min-w-0 space-y-1 sm:col-span-2">
@@ -520,21 +531,25 @@
 					<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
 				</button>
 			</div>
-			<div onchange={() => markDirty(api)} class="space-y-3">
-				<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
-				{#if mode === 'admin'}
-					<div class="flex items-center gap-2 text-sm">
-						<span id="publish-after-end-switch-label">
-							{adminStrings.broadcastsPublishAfterEnd}
-						</span>
-						<Switch
-							bind:checked={publishAfterEnd}
-							disabled={!saveRecording}
-							aria-labelledby="publish-after-end-switch-label"
-						/>
-					</div>
-				{/if}
-			</div>
+			{#if lockSettings}
+				<Alert variant="info">{strings.broadcasts.editEndedOnlyNote}</Alert>
+			{:else}
+				<div onchange={() => markDirty(api)} class="space-y-3">
+					<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
+					{#if mode === 'admin'}
+						<div class="flex items-center gap-2 text-sm">
+							<span id="publish-after-end-switch-label">
+								{adminStrings.broadcastsPublishAfterEnd}
+							</span>
+							<Switch
+								bind:checked={publishAfterEnd}
+								disabled={!saveRecording}
+								aria-labelledby="publish-after-end-switch-label"
+							/>
+						</div>
+					{/if}
+				</div>
+			{/if}
 			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
 		</form>
 	{/if}
@@ -576,8 +591,13 @@
 				</Button>
 			</div>
 		</div>
+	{:else if lockProgram}
+		<Alert variant="info">{strings.broadcasts.editEndedOnlyNote}</Alert>
 	{:else}
 		<div class="min-w-0 space-y-5">
+			{#if lockedChapterIds.length > 0}
+				<Alert variant="info">{strings.broadcasts.editLiveLockedChaptersNote}</Alert>
+			{/if}
 			<BroadcastPlaylistEditor
 				{library}
 				items={playlist}
@@ -587,6 +607,7 @@
 				}}
 				onOpenChapterPicker={() => api.push('chapters')}
 				showHeading={false}
+				{lockedChapterIds}
 			/>
 			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
 		</div>
@@ -732,6 +753,7 @@
 		remaining={Math.max(0, MAX_BROADCAST_ITEMS - playlist.length)}
 		mode="edit"
 		initialSelectedIds={playlist.map((item) => item.chapterId)}
+		disabledChapterIds={lockedChapterIds}
 		onAdd={(ids) => {
 			const merged = mergePlaylistSelection(playlist, ids, MAX_BROADCAST_ITEMS, () =>
 				crypto.randomUUID()

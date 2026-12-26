@@ -28,7 +28,7 @@
 	import { normalizeBroadcastSearch } from '$lib/entities/broadcast';
 	import type { BroadcastsListPageData } from '$lib/server/broadcasts-list-page';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
-	import BroadcastCreateFlow from './BroadcastCreateFlow.svelte';
+	import BroadcastCreateEditFlow from './BroadcastCreateEditFlow.svelte';
 	import {
 		broadcastListEmptyKind,
 		broadcastListNotice,
@@ -290,7 +290,7 @@
 				</Button>
 			</div>
 		{:else}
-			<BroadcastCreateFlow
+			<BroadcastCreateEditFlow
 				data={createData}
 				loading={createLoading}
 				error={createError}
@@ -441,7 +441,7 @@
 {/if}
 
 {#if compact}
-	<BroadcastCreateFlow
+	<BroadcastCreateEditFlow
 		data={createData}
 		loading={createLoading}
 		error={createError}
