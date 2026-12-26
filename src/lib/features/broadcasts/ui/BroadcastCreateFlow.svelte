@@ -658,17 +658,19 @@
 					</div>
 				{/if}
 			</div>
-			<div class="min-w-0 max-[620px]:hidden">
-				<h3 class="text-sm font-semibold">{strings.broadcasts.formCoverLabel}</h3>
+			<div class="flex min-w-0 flex-col items-end max-[620px]:hidden">
+				<h3 class="text-base font-semibold">{strings.broadcasts.formCoverLabel}</h3>
 				{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
-					<div class="mt-3 flex min-w-0 items-center gap-3">
+					<div class="mt-3 flex w-full min-w-0 flex-col items-end gap-2">
 						<img
 							src={customCoverFile ? customCoverPreviewUrl : coverUrl}
 							alt={strings.broadcasts.coverAlt}
-							class="h-24 w-auto max-w-40 shrink-0 rounded-lg object-contain"
+							class="h-auto max-h-80 w-auto max-w-full rounded-xl object-contain"
 						/>
 						{#if customCoverFile}
-							<p class="min-w-0 truncate text-xs text-muted-foreground">{customCoverFile.name}</p>
+							<p class="max-w-full min-w-0 truncate text-right text-xs text-muted-foreground">
+								{customCoverFile.name}
+							</p>
 						{/if}
 					</div>
 				{:else}
