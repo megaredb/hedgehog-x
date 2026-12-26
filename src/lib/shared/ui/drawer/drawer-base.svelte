@@ -267,7 +267,7 @@
 	data-slot={dataSlot}
 	data-depth={dataDepth}
 	class={cn(
-		'relative flex w-full flex-col overflow-hidden bg-background text-foreground',
+		'relative flex w-full max-w-full min-w-0 flex-col overflow-x-clip bg-background text-foreground',
 		height === 'full'
 			? 'h-[var(--app-height,100dvh)] max-h-[var(--app-height,100dvh)] rounded-none border-0'
 			: cn('rounded-t-[1.25rem] border-t border-border/70 shadow-2xl', maxHeightClass),

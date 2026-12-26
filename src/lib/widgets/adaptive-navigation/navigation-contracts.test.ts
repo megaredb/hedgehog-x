@@ -19,6 +19,9 @@ const adaptiveLayerSource = read(
 const playerDrawerSource = read(
 	new URL('../../widgets/audio-player/ui/global-parts/GlobalPlayerDrawer.svelte', import.meta.url)
 );
+const listPageSource = read(
+	new URL('../../features/broadcasts/ui/BroadcastsListPage.svelte', import.meta.url)
+);
 
 describe('adaptive navigation FSD contracts', () => {
 	it('keeps the date-time content widget independent from overlays and navigator', () => {
@@ -79,5 +82,23 @@ describe('adaptive navigation FSD contracts', () => {
 		assert.match(flow, /\{#snippet detailsFooter/);
 		assert.match(flow, /footer: detailsFooter/);
 		assert.match(flow, /footer: reviewFooter/);
+	});
+
+	it('keeps one drawer instance while create options load', () => {
+		const flow = read(
+			new URL('../../features/broadcasts/ui/BroadcastCreateFlow.svelte', import.meta.url)
+		);
+		assert.match(flow, /data: BroadcastsNewPageData \| null/);
+		assert.match(flow, /loading\?: boolean/);
+		assert.match(flow, /error\?: string/);
+		assert.match(flow, /BroadcastFormSkeleton/);
+		assert.match(flow, /drawer-surface-body/);
+		assert.doesNotMatch(listPageSource, /BroadcastCreateDrawer/);
+		assert.match(listPageSource, /loading=\{createLoading\}/);
+	});
+
+	it('clips the drawer root horizontally without hiding focus rings', () => {
+		assert.match(drawerBaseSource, /overflow-x-clip/);
+		assert.doesNotMatch(drawerBaseSource, /relative flex w-full flex-col overflow-hidden/);
 	});
 });

@@ -19,7 +19,6 @@
 	import { normalizeBroadcastSearch } from '$lib/entities/broadcast';
 	import type { BroadcastsListPageData } from '$lib/server/broadcasts-list-page';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
-	import BroadcastCreateDrawer from './list-parts/BroadcastCreateDrawer.svelte';
 	import BroadcastCreateFlow from './BroadcastCreateFlow.svelte';
 	import {
 		broadcastListEmptyKind,
@@ -136,12 +135,7 @@
 			: strings.broadcasts.emptyDescription
 	);
 	const showOwnerActions = $derived(scope === 'mine' && Boolean(data.currentUserId));
-	const desktopCreateScreen = $derived(
-		createOpen && !compact && createData !== null && !createError
-	);
-	const mobileCreateFlow = $derived(
-		createOpen && compact && createData !== null && !createError && !createData.hasActive
-	);
+	const desktopCreateScreen = $derived(createOpen && !compact);
 
 	function searchTargetUrl(value: string): string {
 		const url = new URL(page.url);
@@ -181,21 +175,15 @@
 	<meta name="description" content={strings.broadcasts.metaDescription} />
 </svelte:head>
 
-{#if desktopCreateScreen && createData}
+{#if desktopCreateScreen}
 	<div class="layout-content max-w-5xl space-y-6 py-8 md:py-12">
-		<BroadcastCreateFlow data={createData} bind:open={createOpen} />
-	</div>
-{:else if createOpen && !compact && createError}
-	<div class="layout-content max-w-3xl space-y-4 py-8 md:py-12">
-		<Alert variant="error">{createError}</Alert>
-		<div class="flex flex-wrap gap-2">
-			<Button type="button" onclick={retryCreateOptions}>
-				{strings.broadcasts.formDrawerRetry}
-			</Button>
-			<Button type="button" variant="outline" onclick={() => (createOpen = false)}>
-				{strings.common.close}
-			</Button>
-		</div>
+		<BroadcastCreateFlow
+			data={createData}
+			loading={createLoading}
+			error={createError}
+			onRetry={retryCreateOptions}
+			bind:open={createOpen}
+		/>
 	</div>
 {:else}
 	<div class="layout-content space-y-8 pt-8 pb-32 md:pt-12 md:pb-12">
@@ -336,19 +324,14 @@
 	{/if}
 {/if}
 
-{#if compact}
-	{#if mobileCreateFlow && createData}
-		<BroadcastCreateFlow data={createData} bind:open={createOpen} />
-	{:else}
-		<BroadcastCreateDrawer
-			open={createOpen}
-			loading={createLoading}
-			error={createError}
-			data={createData}
-			onClose={() => (createOpen = false)}
-			onRetry={retryCreateOptions}
-		/>
-	{/if}
+{#if compact && createOpen}
+	<BroadcastCreateFlow
+		data={createData}
+		loading={createLoading}
+		error={createError}
+		onRetry={retryCreateOptions}
+		bind:open={createOpen}
+	/>
 {/if}
 
 <style>

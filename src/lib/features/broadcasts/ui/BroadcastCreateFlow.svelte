@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { tick, untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import { Play } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
@@ -16,7 +16,7 @@
 		parsePickerDateString
 	} from '$lib/shared/ui/date-time-picker-utils';
 	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
-	import { AdaptiveNavigator, type NavApi } from '$lib/widgets/adaptive-navigation';
+	import { AdaptiveNavigator, type NavApi, type NavItem } from '$lib/widgets/adaptive-navigation';
 	import { strings } from '$lib/shared/constants';
 	import {
 		buildInitialBroadcastPlaylist,
@@ -35,38 +35,47 @@
 	import BroadcastCoverField from './list-parts/BroadcastCoverField.svelte';
 	import BroadcastFormChecks from './list-parts/BroadcastFormChecks.svelte';
 	import BroadcastScheduleLevel from './BroadcastScheduleLevel.svelte';
+	import BroadcastFormSkeleton from './list-parts/BroadcastFormSkeleton.svelte';
 	import { validateBroadcastForm, validateBroadcastSchedule } from './list-parts/broadcast-form';
 
 	interface Props {
-		data: BroadcastsNewPageData;
+		data: BroadcastsNewPageData | null;
+		loading?: boolean;
+		error?: string;
+		onRetry?: () => void;
 		open?: boolean;
 		onClose?: () => void;
 	}
 
-	let { data, open = $bindable(false), onClose }: Props = $props();
+	let {
+		data,
+		loading = false,
+		error = '',
+		onRetry,
+		open = $bindable(false),
+		onClose
+	}: Props = $props();
 
-	const library = untrack(() => data.library);
-	const editing = untrack(() => data.editing);
-	const coverOptions = untrack(() => data.coverOptions ?? []);
-	const coverUploadsEnabled = untrack(() => data.coverUploadsEnabled ?? true);
-	const coverMaxBytes = untrack(() => data.coverMaxBytes ?? 15 * 1024 * 1024);
+	let library = $state<BroadcastsNewPageData['library']>([]);
+	let editing = $state<BroadcastsNewPageData['editing']>(null);
+	let coverOptions = $state<BroadcastsNewPageData['coverOptions']>([]);
+	let coverUploadsEnabled = $state(true);
+	let coverMaxBytes = $state(15 * 1024 * 1024);
+	let editingCoverUrl = $state('');
+	let dataInitializedFor: BroadcastsNewPageData | null = null;
 
 	function localInput(value: Date | string): string {
 		return formatLocalDateTimeInput(value, browser ? undefined : 'Europe/Moscow');
 	}
 
 	const defaultStart = localInput(new Date(Date.now() + 15 * 60 * 1000));
-	let scheduledStartAt = $state(
-		untrack(() => (editing ? localInput(editing.scheduledStartAt) : defaultStart))
-	);
-	let title = $state(untrack(() => editing?.title ?? ''));
-	let description = $state(untrack(() => editing?.description ?? ''));
-	let playlist = $state<BroadcastPlaylistRow[]>(
-		untrack(() => buildInitialBroadcastPlaylist(editing))
-	);
-	let chatEnabled = $state(untrack(() => (editing ? editing.chatEnabled : true)));
-	let saveRecording = $state(untrack(() => (editing ? editing.saveRecording : true)));
-	let coverUrl = $state(untrack(() => editing?.coverUrl ?? ''));
+	let scheduledStartAt = $state(defaultStart);
+	let title = $state('');
+	let description = $state('');
+	let playlist = $state<BroadcastPlaylistRow[]>([]);
+	let chatEnabled = $state(true);
+	let saveRecording = $state(true);
+	let coverUrl = $state('');
 	let customCoverFile = $state<File | null>(null);
 	let customCoverPreviewUrl = $state<string | null>(null);
 	let reviewCoverInput = $state<HTMLInputElement | null>(null);
@@ -74,7 +83,25 @@
 	let reviewFormEl = $state<HTMLFormElement | null>(null);
 	let clientError = $state('');
 
-	const editingCoverUrl = untrack(() => editing?.coverUrl ?? '');
+	$effect(() => {
+		const next = data;
+		if (!next || next === dataInitializedFor) return;
+		dataInitializedFor = next;
+		library = next.library;
+		editing = next.editing;
+		coverOptions = next.coverOptions ?? [];
+		coverUploadsEnabled = next.coverUploadsEnabled ?? true;
+		coverMaxBytes = next.coverMaxBytes ?? 15 * 1024 * 1024;
+		editingCoverUrl = next.editing?.coverUrl ?? '';
+		scheduledStartAt = next.editing ? localInput(next.editing.scheduledStartAt) : defaultStart;
+		title = next.editing?.title ?? '';
+		description = next.editing?.description ?? '';
+		playlist = buildInitialBroadcastPlaylist(next.editing);
+		chatEnabled = next.editing ? next.editing.chatEnabled : true;
+		saveRecording = next.editing ? next.editing.saveRecording : true;
+		coverUrl = next.editing?.coverUrl ?? '';
+		clientError = '';
+	});
 	const scheduledStartAtIso = $derived(browser ? localDateTimeInputToIso(scheduledStartAt) : '');
 	const scheduleDate = $derived(parsePickerDateString(scheduledStartAt) ?? new Date());
 	const scheduleDisplay = $derived(formatPickerDateDisplay(scheduleDate, 'datetime'));
@@ -122,7 +149,7 @@
 
 	async function scrollTop() {
 		await tick();
-		const bodies = document.querySelectorAll<HTMLElement>('[data-slot="adaptive-drawer-body"]');
+		const bodies = document.querySelectorAll<HTMLElement>('[data-slot="drawer-surface-body"]');
 		bodies[bodies.length - 1]?.scrollTo({ top: 0, behavior: 'auto' });
 	}
 
@@ -172,6 +199,7 @@
 	function goBack(api: NavApi) {
 		clientError = '';
 		api.back();
+		void scrollTop();
 	}
 
 	function chooseSchedule(value: string, api: NavApi) {
@@ -182,78 +210,118 @@
 </script>
 
 {#snippet details(api: NavApi)}
-	<form
-		novalidate
-		class="min-w-0 space-y-5"
-		onsubmit={(event) => {
-			event.preventDefault();
-			void nextFromDetails(api);
-		}}
-	>
-		<div class="grid min-w-0 gap-4 sm:grid-cols-2">
-			<label class="min-w-0 space-y-1 sm:col-span-2">
-				<Label class="text-xs">{strings.broadcasts.formTitleLabel}</Label>
-				<Input
-					bind:ref={titleInput}
-					name="title"
-					maxlength={255}
-					required
-					bind:value={title}
-					oninput={() => markDirty(api)}
-					placeholder={strings.broadcasts.formTitlePlaceholder}
-				/>
-			</label>
-			<div class="min-w-0 space-y-1">
-				<DateTimePickerField
-					name="scheduledStartAt"
-					label={timeZoneLabel
-						? strings.broadcasts.formStartWithTz(timeZoneLabel)
-						: strings.broadcasts.formStartLocal}
-					mode="datetime"
-					value={scheduledStartAt}
-					displayValue={scheduleDisplay}
-					inputValue={scheduleInputValue}
-					open={api.isActive('schedule')}
-					required
-					onopen={() => api.push('schedule')}
+	{#if loading}
+		<BroadcastFormSkeleton />
+	{:else if error}
+		<div class="min-w-0 space-y-4">
+			<Alert variant="error">{error}</Alert>
+			<div class="flex flex-wrap gap-2">
+				{#if onRetry}
+					<Button
+						type="button"
+						onclick={() => {
+							clientError = '';
+							onRetry?.();
+						}}
+					>
+						{strings.broadcasts.formDrawerRetry}
+					</Button>
+				{/if}
+				<Button type="button" variant="outline" onclick={() => api.close()}>
+					{strings.common.close}
+				</Button>
+			</div>
+		</div>
+	{:else if !data}
+		<BroadcastFormSkeleton />
+	{:else if data.hasActive}
+		<div class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-5">
+			<p class="text-sm font-semibold">{strings.broadcasts.alreadyHasActiveTitle}</p>
+			<p class="mt-1 text-xs text-muted-foreground">{strings.broadcasts.alreadyHasActiveDesc}</p>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<Button href={resolve('/broadcasts')} variant="outline" size="sm">
+					{strings.broadcasts.toMyBroadcastsBtn}
+				</Button>
+				<Button type="button" variant="ghost" size="sm" onclick={() => (open = false)}>
+					{strings.common.close}
+				</Button>
+			</div>
+		</div>
+	{:else}
+		<form
+			novalidate
+			class="min-w-0 space-y-5"
+			onsubmit={(event) => {
+				event.preventDefault();
+				void nextFromDetails(api);
+			}}
+		>
+			<div class="grid min-w-0 gap-4 sm:grid-cols-2">
+				<label class="min-w-0 space-y-1 sm:col-span-2">
+					<Label class="text-xs">{strings.broadcasts.formTitleLabel}</Label>
+					<Input
+						bind:ref={titleInput}
+						name="title"
+						maxlength={255}
+						required
+						bind:value={title}
+						oninput={() => markDirty(api)}
+						placeholder={strings.broadcasts.formTitlePlaceholder}
+					/>
+				</label>
+				<div class="min-w-0 space-y-1">
+					<DateTimePickerField
+						name="scheduledStartAt"
+						label={timeZoneLabel
+							? strings.broadcasts.formStartWithTz(timeZoneLabel)
+							: strings.broadcasts.formStartLocal}
+						mode="datetime"
+						value={scheduledStartAt}
+						displayValue={scheduleDisplay}
+						inputValue={scheduleInputValue}
+						open={api.isActive('schedule')}
+						required
+						onopen={() => api.push('schedule')}
+					/>
+				</div>
+				<div class="min-w-0 space-y-1">
+					<p class="text-xs font-medium">
+						{strings.broadcasts.programTotalDuration(formatBroadcastDuration(totalDuration))}
+					</p>
+					<p class="text-xs text-muted-foreground">
+						{resolvedPlaylist.length}
+						{strings.broadcasts.programChapterForms[0]}
+					</p>
+				</div>
+				<label class="min-w-0 space-y-1 sm:col-span-2">
+					<Label class="text-xs">{strings.broadcasts.formDescLabel}</Label>
+					<Textarea
+						name="description"
+						class="[field-sizing:fixed] max-w-full resize-none"
+						rows={4}
+						maxlength={4000}
+						bind:value={description}
+						oninput={() => markDirty(api)}
+						placeholder={strings.broadcasts.formDescPlaceholder}
+					/>
+				</label>
+			</div>
+			<div class="min-w-0" oninput={() => markDirty(api)} onchange={() => markDirty(api)}>
+				<BroadcastCoverField
+					{coverOptions}
+					uploadsEnabled={coverUploadsEnabled}
+					maxBytes={coverMaxBytes}
+					{editingCoverUrl}
+					bind:coverUrl
+					bind:file={customCoverFile}
 				/>
 			</div>
-			<div class="min-w-0 space-y-1">
-				<p class="text-xs font-medium">
-					{strings.broadcasts.programTotalDuration(formatBroadcastDuration(totalDuration))}
-				</p>
-				<p class="text-xs text-muted-foreground">
-					{resolvedPlaylist.length}
-					{strings.broadcasts.programChapterForms[0]}
-				</p>
+			<div onchange={() => markDirty(api)}>
+				<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
 			</div>
-			<label class="min-w-0 space-y-1 sm:col-span-2">
-				<Label class="text-xs">{strings.broadcasts.formDescLabel}</Label>
-				<Textarea
-					name="description"
-					rows={4}
-					maxlength={4000}
-					bind:value={description}
-					oninput={() => markDirty(api)}
-					placeholder={strings.broadcasts.formDescPlaceholder}
-				/>
-			</label>
-		</div>
-		<div class="min-w-0" oninput={() => markDirty(api)} onchange={() => markDirty(api)}>
-			<BroadcastCoverField
-				{coverOptions}
-				uploadsEnabled={coverUploadsEnabled}
-				maxBytes={coverMaxBytes}
-				{editingCoverUrl}
-				bind:coverUrl
-				bind:file={customCoverFile}
-			/>
-		</div>
-		<div onchange={() => markDirty(api)}>
-			<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
-		</div>
-		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
-	</form>
+			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
+		</form>
+	{/if}
 {/snippet}
 
 {#snippet program()}
@@ -395,64 +463,53 @@
 	</div>
 {/snippet}
 
-{#if data.hasActive}
-	<div class="rounded-2xl border border-warning-500/30 bg-warning-500/10 p-5">
-		<p class="text-sm font-semibold">{strings.broadcasts.alreadyHasActiveTitle}</p>
-		<p class="mt-1 text-xs text-muted-foreground">{strings.broadcasts.alreadyHasActiveDesc}</p>
-		<div class="mt-3 flex flex-wrap gap-2">
-			<Button href={resolve('/broadcasts')} variant="outline" size="sm">
-				{strings.broadcasts.toMyBroadcastsBtn}
-			</Button>
-			<Button type="button" variant="ghost" size="sm" onclick={() => (open = false)}>
-				{strings.common.close}
-			</Button>
-		</div>
-	</div>
-{:else}
-	<AdaptiveNavigator
-		bind:open
-		initialId="details"
-		ariaLabel={strings.broadcasts.formStepsAria}
-		onClose={() => onClose?.()}
-		items={[
-			{
-				id: 'details',
-				title: strings.broadcasts.formStepDetails,
-				description: strings.broadcasts.formDetailsHint,
-				isRoot: true,
-				content: details,
-				footer: detailsFooter,
-				mobile: { presentation: 'replace' },
-				desktop: { presentation: 'tab' }
-			},
-			{
-				id: 'program',
-				title: strings.broadcasts.formStepProgram,
-				description: strings.broadcasts.formProgramHint,
-				isRoot: true,
-				content: program,
-				footer: programFooter,
-				mobile: { presentation: 'replace' },
-				desktop: { presentation: 'tab' }
-			},
-			{
-				id: 'review',
-				title: strings.broadcasts.formStepReview,
-				description: strings.broadcasts.formReviewHint,
-				isRoot: true,
-				content: review,
-				footer: reviewFooter,
-				mobile: { presentation: 'replace' },
-				desktop: { presentation: 'tab' }
-			},
-			{
-				id: 'schedule',
-				title: strings.ui.pickDateTime,
-				content: schedule,
-				mobile: { presentation: 'stack' },
-				desktop: { presentation: 'modal' },
-				widthClass: 'sm:max-w-2xl'
-			}
-		]}
-	/>
-{/if}
+<AdaptiveNavigator
+	bind:open
+	initialId="details"
+	ariaLabel={strings.broadcasts.formStepsAria}
+	onClose={() => onClose?.()}
+	items={[
+		{
+			id: 'details',
+			title: strings.broadcasts.formStepDetails,
+			description: data && !data.hasActive ? strings.broadcasts.formDetailsHint : undefined,
+			isRoot: true,
+			content: details,
+			...(data && !data.hasActive ? { footer: detailsFooter } : {}),
+			mobile: { presentation: 'replace' },
+			desktop: { presentation: 'tab' }
+		},
+		...(data && !data.hasActive
+			? [
+					{
+						id: 'program',
+						title: strings.broadcasts.formStepProgram,
+						description: strings.broadcasts.formProgramHint,
+						isRoot: true,
+						content: program,
+						footer: programFooter,
+						mobile: { presentation: 'replace' },
+						desktop: { presentation: 'tab' }
+					},
+					{
+						id: 'review',
+						title: strings.broadcasts.formStepReview,
+						description: strings.broadcasts.formReviewHint,
+						isRoot: true,
+						content: review,
+						footer: reviewFooter,
+						mobile: { presentation: 'replace' },
+						desktop: { presentation: 'tab' }
+					},
+					{
+						id: 'schedule',
+						title: strings.ui.pickDateTime,
+						content: schedule,
+						mobile: { presentation: 'stack' },
+						desktop: { presentation: 'modal' },
+						widthClass: 'sm:max-w-2xl'
+					}
+				]
+			: [])
+	] as NavItem[]}
+/>
