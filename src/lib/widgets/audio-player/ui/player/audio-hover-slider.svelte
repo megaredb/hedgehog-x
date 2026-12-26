@@ -16,7 +16,7 @@
 		triggerTitle?: string;
 		sliderLabel: string;
 		valueText: string;
-		trigger: Snippet;
+		trigger: Snippet<[boolean]>;
 		class?: string;
 		size?: ButtonSize;
 		variant?: ButtonVariant;
@@ -98,7 +98,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-	class={cn('relative hidden h-9 w-9 shrink-0 md:flex', className)}
+	class={cn('relative hidden h-9 min-w-9 shrink-0 md:flex', className)}
 	role="group"
 	aria-label={groupLabel}
 	onmouseenter={show}
@@ -109,9 +109,18 @@
 	onwheel={open ? onWheel : undefined}
 	data-slot="audio-hover-slider"
 >
+	<!-- Invisible sizer mirrors the current trigger content, so a longer speed
+	     label can widen the button/pill without clipping. -->
+	<span
+		class="invisible flex h-9 min-w-9 items-center justify-center px-1.5 whitespace-nowrap"
+		aria-hidden="true"
+	>
+		{@render trigger(open)}
+	</span>
+
 	<div
 		class={cn(
-			'absolute bottom-0 left-1/2 z-50 flex w-9 -translate-x-1/2 flex-col items-center rounded-full border transition-[border-color,background-color,box-shadow] duration-200',
+			'absolute bottom-0 left-1/2 z-50 flex w-full -translate-x-1/2 flex-col items-center rounded-full border transition-[border-color,background-color,box-shadow] duration-200',
 			open
 				? 'border-border/60 bg-popover shadow-lg'
 				: 'border-transparent bg-transparent shadow-none'
@@ -150,7 +159,7 @@
 		<Button
 			bind:ref={triggerEl}
 			class={cn(
-				'shrink-0',
+				'h-9 w-full shrink-0 px-1.5',
 				open &&
 					'border-transparent bg-transparent shadow-none hover:bg-transparent aria-expanded:bg-transparent aria-expanded:hover:bg-transparent dark:border-transparent dark:bg-transparent dark:hover:bg-transparent dark:aria-expanded:bg-transparent dark:aria-expanded:hover:bg-transparent'
 			)}
@@ -163,7 +172,7 @@
 			aria-label={triggerLabel}
 			title={triggerTitle}
 		>
-			{@render trigger()}
+			{@render trigger(open)}
 		</Button>
 	</div>
 </div>

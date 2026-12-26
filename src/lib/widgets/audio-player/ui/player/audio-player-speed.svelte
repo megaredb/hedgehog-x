@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Gauge } from '@lucide/svelte';
 	import { audioStore } from '$lib/features/audio-player';
-	import { cn } from '$lib/shared/lib/cn';
 	import type { ButtonSize, ButtonVariant } from '$lib/shared/ui/button';
 	import { strings } from '$lib/shared/constants';
 	import {
@@ -77,8 +76,8 @@
 	{variant}
 	onWheel={handleWheel}
 >
-	{#snippet trigger()}
-		{#if audioStore.playbackRate === 1}
+	{#snippet trigger(open: boolean)}
+		{#if open || audioStore.playbackRate === 1}
 			<Gauge class="size-4" />
 		{:else}
 			<span
