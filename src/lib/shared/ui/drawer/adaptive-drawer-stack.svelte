@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
-	import { Portal } from 'bits-ui';
 	import type { Snippet } from 'svelte';
-	import { strings } from '$lib/shared/constants';
+	import { Drawer as DrawerPrimitive } from 'vaul-svelte';
 	import AdaptiveDrawerLayer from './adaptive-drawer-layer.svelte';
 	import type { AdaptiveDrawerLayerView } from './adaptive-drawer-types';
 
@@ -30,57 +28,10 @@
 		footer: footerSnippet
 	}: Props = $props();
 
-	// svelte-ignore state_referenced_locally
-	let visible = $state(open);
-	let closing = $state(false);
-	let entering = $state(false);
-	let closeTimer: ReturnType<typeof setTimeout> | undefined;
-	let enterFrame = 0;
-
-	function cancelEnterFrame() {
-		if (enterFrame) cancelAnimationFrame(enterFrame);
-		enterFrame = 0;
-	}
+	const topLayer = $derived(layers.length > 0 ? layers[layers.length - 1] : undefined);
 
 	$effect(() => {
-		if (open) {
-			if (closeTimer) clearTimeout(closeTimer);
-			closeTimer = undefined;
-			if (!visible) {
-				visible = true;
-				closing = false;
-				entering = true;
-				cancelEnterFrame();
-				enterFrame = requestAnimationFrame(() => {
-					enterFrame = requestAnimationFrame(() => {
-						entering = false;
-						enterFrame = 0;
-					});
-				});
-			} else if (closing) {
-				closing = false;
-				entering = false;
-			}
-			return;
-		}
-		if (visible && !closing) {
-			entering = false;
-			closing = true;
-			closeTimer = setTimeout(() => {
-				visible = false;
-				closing = false;
-				closeTimer = undefined;
-			}, 220);
-		}
-	});
-
-	onDestroy(() => {
-		if (closeTimer) clearTimeout(closeTimer);
-		cancelEnterFrame();
-	});
-
-	$effect(() => {
-		if (!visible || typeof document === 'undefined') return;
+		if (!open || typeof document === 'undefined') return;
 		const previousOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 		return () => {
@@ -89,47 +40,43 @@
 	});
 </script>
 
-{#if visible}
-	<Portal>
-		<div class="fixed inset-0 z-[120]" data-slot="adaptive-drawer-stack">
-			<button
-				type="button"
-				class="absolute inset-0 size-full cursor-default bg-black/50"
-				aria-label={strings.common.close}
-				onclick={onRequestClose}
-			></button>
-			<div class="pointer-events-none absolute inset-0">
+<DrawerPrimitive.Root {open} dismissible={false} shouldScaleBackground={false} closeThreshold={0.3}>
+	<DrawerPrimitive.Portal>
+		<DrawerPrimitive.Overlay
+			data-slot="adaptive-drawer-overlay"
+			class="fixed inset-0 z-[119] bg-black/50"
+			onclick={onRequestClose}
+		/>
+		<DrawerPrimitive.Content
+			data-slot="adaptive-drawer-stack"
+			aria-label={topLayer?.title}
+			class="fixed inset-x-0 bottom-0 z-[120] mx-auto flex h-auto w-full max-w-[800px] flex-col overflow-hidden overscroll-contain bg-transparent p-0 text-sm text-foreground"
+		>
+			<div class="grid w-full">
 				{#each layers as layer, index (layer.key)}
 					{@const depth = Math.max(0, layers.length - 1 - index)}
 					<div
-						class="pointer-events-none absolute inset-x-0 bottom-0 flex origin-bottom justify-center transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+						class="col-start-1 row-start-1 w-full origin-bottom transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
 						style:z-index={120 + index}
 						style:transform={'translateY(' + -8 * depth + 'px) scale(' + (1 - 0.055 * depth) + ')'}
 					>
-						<div
-							class="pointer-events-auto flex w-full max-w-[800px] justify-center transition-[translate,transform,opacity] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] {closing ||
-							entering
-								? 'pointer-events-none translate-y-full opacity-0'
-								: ''}"
+						<AdaptiveDrawerLayer
+							{layer}
+							isTop={index === layers.length - 1}
+							{rootDirty}
+							{onBack}
+							{onRequestClose}
+							{onDismissLayer}
+							{onDismissRoot}
 						>
-							<AdaptiveDrawerLayer
-								{layer}
-								isTop={index === layers.length - 1}
-								{rootDirty}
-								{onBack}
-								{onRequestClose}
-								{onDismissLayer}
-								{onDismissRoot}
-							>
-								{#snippet footer()}
-									{@render footerSnippet?.(layer)}
-								{/snippet}
-								{@render children(layer)}
-							</AdaptiveDrawerLayer>
-						</div>
+							{#snippet footer()}
+								{@render footerSnippet?.(layer)}
+							{/snippet}
+							{@render children(layer)}
+						</AdaptiveDrawerLayer>
 					</div>
 				{/each}
 			</div>
-		</div>
-	</Portal>
-{/if}
+		</DrawerPrimitive.Content>
+	</DrawerPrimitive.Portal>
+</DrawerPrimitive.Root>

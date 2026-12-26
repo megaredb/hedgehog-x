@@ -237,6 +237,7 @@
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || !closeOnEscape || !onClose) return;
+		if (document.querySelector('[data-slot="modal"]')) return;
 		event.preventDefault();
 		onClose();
 	}
