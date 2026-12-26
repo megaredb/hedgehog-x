@@ -438,24 +438,18 @@
 
 {#snippet programFooter(api: NavApi)}
 	<div
-		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
+		class="flex flex-wrap items-center justify-end gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
 	>
-		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-			{strings.broadcasts.formBackDetails}
-		</Button>
 		<Button type="button" size="sm" class="gap-1.5" onclick={() => void nextFromProgram(api)}>
 			{strings.broadcasts.formNextReview}
 		</Button>
 	</div>
 {/snippet}
 
-{#snippet reviewFooter(api: NavApi)}
+{#snippet reviewFooter()}
 	<div
-		class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
+		class="flex flex-wrap items-center justify-end gap-3 border-t border-border/70 px-4 pt-4 pb-4 sm:px-0 sm:pb-0"
 	>
-		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-			{strings.broadcasts.formBackProgram}
-		</Button>
 		<Button type="button" size="sm" class="gap-1.5" onclick={() => reviewFormEl?.requestSubmit()}>
 			<Play class="h-4 w-4" />
 			{editing ? strings.broadcasts.formSaveChanges : strings.broadcasts.formCreateShort}
