@@ -217,6 +217,13 @@
 	const lockedChapterIds = $derived(editing?.lockedChapterIds ?? []);
 	const reviewGate = $derived.by(() => {
 		if (!title.trim()) return strings.broadcasts.formTitleRequired;
+		if (lockSchedule) {
+			if (resolvedPlaylist.length === 0) return strings.broadcasts.programEmptyError;
+			if (resolvedPlaylist.some((row) => !row.available)) {
+				return strings.broadcasts.programUnavailableError;
+			}
+			return '';
+		}
 		return validateBroadcastForm({ scheduledStartAt, scheduledStartAtIso }, resolvedPlaylist) ?? '';
 	});
 	const volumeInfoByChapterId = $derived(buildVolumeInfoIndex(library));
