@@ -2,7 +2,6 @@
 export { default as AdminBroadcastAudience } from './AdminBroadcastAudience.svelte';
 export { default as AdminBroadcastCard } from './AdminBroadcastCard.svelte';
 export { default as AdminBroadcastCoverField } from './AdminBroadcastCoverField.svelte';
-export { default as AdminBroadcastCreateCard } from './AdminBroadcastCreateCard.svelte';
 export { default as AdminBroadcastEditorCard } from './AdminBroadcastEditorCard.svelte';
 export { default as AdminBroadcastFormFields } from './AdminBroadcastFormFields.svelte';
 export { default as AdminBroadcastLiveProgress } from './AdminBroadcastLiveProgress.svelte';

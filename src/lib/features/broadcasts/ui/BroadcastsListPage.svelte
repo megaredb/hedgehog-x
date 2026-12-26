@@ -71,6 +71,17 @@
 			if (createOpen) createOpen = false;
 			return;
 		}
+		if (typeof window !== 'undefined') {
+			const url = new URL(window.location.href);
+			let cleaned = false;
+			for (const name of [...url.searchParams.keys()]) {
+				if (name.startsWith('/')) {
+					url.searchParams.delete(name);
+					cleaned = true;
+				}
+			}
+			if (cleaned) window.history.replaceState(window.history.state, '', url);
+		}
 		createOpen = false;
 		createData = null;
 		void (async () => {
@@ -113,6 +124,9 @@
 		createOpen = true;
 		if (typeof window !== 'undefined') {
 			const url = new URL(window.location.href);
+			for (const key of [...url.searchParams.keys()]) {
+				if (key.startsWith('/')) url.searchParams.delete(key);
+			}
 			url.searchParams.set('create', '1');
 			url.searchParams.delete('edit');
 			if (!url.searchParams.get('step')) url.searchParams.set('step', 'details');
@@ -130,6 +144,9 @@
 		if (!hadCreateOpen || typeof window === 'undefined') return;
 		hadCreateOpen = false;
 		const url = new URL(window.location.href);
+		for (const key of [...url.searchParams.keys()]) {
+			if (key.startsWith('/')) url.searchParams.delete(key);
+		}
 		url.searchParams.delete('create');
 		url.searchParams.delete('step');
 		url.searchParams.delete('edit');

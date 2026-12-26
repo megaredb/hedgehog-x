@@ -14,6 +14,8 @@ import {
 } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { requireAdmin } from '$lib/server/admin';
+import { loadBroadcastCreationOptions } from '$lib/server/broadcasts-new-page';
+import { actions as adminBroadcastCreateActions } from '$lib/server/admin-broadcasts-new-page';
 import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
 import { deleteFromStorage } from '$lib/server/storage/r2';
 import { uploadAndCatalogFile } from '$lib/server/storage/media-catalog';
@@ -336,6 +338,15 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		includeUnpublished: true,
 		includePublishedFlag: true
 	});
+	const createData =
+		url.searchParams.get('create') === '1'
+			? {
+					...(await loadBroadcastCreationOptions()),
+					library,
+					editing: null,
+					hasActive: false
+				}
+			: null;
 
 	return {
 		featureSettings,
@@ -353,6 +364,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 			messages: Number(messageTotals?.messages ?? 0)
 		},
 		library,
+		createData,
 		searchQuery,
 		filter,
 		pagination: {
@@ -365,6 +377,8 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 };
 
 export const actions = {
+	...adminBroadcastCreateActions,
+
 	// Explicit manual/batch lazy-state sync: the GET load no longer starts/ends
 	// broadcasts or writes timeline segments. A cron can call syncDueBroadcasts() too.
 	syncBroadcasts: async ({ locals }) => {

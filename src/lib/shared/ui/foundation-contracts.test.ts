@@ -167,7 +167,6 @@ const cardReuseSources = [
 const adminPageHeaderConsumers = [
 	'../../features/admin/ui/analytics/AdminAnalyticsPage.svelte',
 	'../../features/admin/ui/broadcasts/AdminBroadcastAssetsPage.svelte',
-	'../../features/admin/ui/broadcasts/AdminBroadcastNewPage.svelte',
 	'../../features/admin/ui/broadcasts/AdminBroadcastsPage.svelte',
 	'../../features/admin/ui/content/AdminContentPage.svelte',
 	'../../features/admin/ui/errors/AdminErrorsPage.svelte',

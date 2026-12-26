@@ -11,6 +11,7 @@
 	import { Label } from '$lib/shared/ui/label';
 	import { Textarea } from '$lib/shared/ui/textarea';
 	import { DateTimePickerField } from '$lib/shared/ui/date-time-picker-parts';
+	import { Switch } from '$lib/shared/ui/switch';
 	import {
 		formatPickerDateDisplay,
 		formatPickerDateValue,
@@ -18,7 +19,7 @@
 	} from '$lib/shared/ui/date-time-picker-utils';
 	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
 	import { AdaptiveNavigator, type NavApi, type NavItem } from '$lib/widgets/adaptive-navigation';
-	import { strings } from '$lib/shared/constants';
+	import { adminStrings, strings } from '$lib/shared/constants';
 	import {
 		buildInitialBroadcastPlaylist,
 		resolveBroadcastPlaylist,
@@ -49,6 +50,7 @@
 		onRetry?: () => void;
 		open?: boolean;
 		onClose?: () => void;
+		mode?: 'community' | 'admin';
 	}
 
 	let {
@@ -57,7 +59,8 @@
 		error = '',
 		onRetry,
 		open = $bindable(false),
-		onClose
+		onClose,
+		mode = 'community'
 	}: Props = $props();
 
 	let library = $state<BroadcastsNewPageData['library']>([]);
@@ -79,6 +82,7 @@
 	let playlist = $state<BroadcastPlaylistRow[]>([]);
 	let chatEnabled = $state(true);
 	let saveRecording = $state(true);
+	let publishAfterEnd = $state(true);
 	let coverUrl = $state('');
 	let customCoverFile = $state<File | null>(null);
 	let customCoverPreviewUrl = $state<string | null>(null);
@@ -94,6 +98,7 @@
 	let restoredDraftDirty = $state(false);
 
 	function draftKey(editId: string | null | undefined) {
+		if (mode === 'admin') return 'admin-broadcast-create-draft-v1';
 		return 'broadcast-create-draft-v1:' + (editId ?? 'new');
 	}
 
@@ -109,6 +114,7 @@
 		playlist = [];
 		chatEnabled = true;
 		saveRecording = true;
+		publishAfterEnd = true;
 		coverUrl = '';
 		customCoverFile = null;
 		clientError = '';
@@ -130,6 +136,7 @@
 		playlist = buildInitialBroadcastPlaylist(next.editing);
 		chatEnabled = next.editing ? next.editing.chatEnabled : true;
 		saveRecording = next.editing ? next.editing.saveRecording : true;
+		publishAfterEnd = true;
 		coverUrl = next.editing?.coverUrl ?? '';
 		clientError = '';
 
@@ -146,6 +153,7 @@
 					if (Array.isArray(draft.playlist)) playlist = draft.playlist as BroadcastPlaylistRow[];
 					if (typeof draft.chatEnabled === 'boolean') chatEnabled = draft.chatEnabled;
 					if (typeof draft.saveRecording === 'boolean') saveRecording = draft.saveRecording;
+					if (typeof draft.publishAfterEnd === 'boolean') publishAfterEnd = draft.publishAfterEnd;
 					if (typeof draft.coverUrl === 'string') coverUrl = draft.coverUrl;
 				}
 			} catch {
@@ -171,7 +179,13 @@
 				: strings.broadcasts.formNoCoverOption
 	);
 	const formAction = $derived(
-		resolve('/broadcasts') + '?/' + (editing ? 'updateBroadcast' : 'createBroadcast')
+		mode === 'admin'
+			? resolve('/admin/broadcasts') + '?create=1&step=review&/createBroadcast'
+			: resolve('/broadcasts') +
+					'?create=1' +
+					(editing ? `&edit=${encodeURIComponent(editing.id)}` : '') +
+					'&step=review&/' +
+					(editing ? 'updateBroadcast' : 'createBroadcast')
 	);
 	const flowError = $derived(clientError || page.form?.error?.trim() || '');
 	const summaryStartDisplay = $derived.by(() => {
@@ -351,6 +365,7 @@
 					playlist,
 					chatEnabled,
 					saveRecording,
+					publishAfterEnd,
 					coverUrl
 				})
 			);
@@ -500,8 +515,20 @@
 					<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
 				</button>
 			</div>
-			<div onchange={() => markDirty(api)}>
+			<div onchange={() => markDirty(api)} class="space-y-3">
 				<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
+				{#if mode === 'admin'}
+					<div class="flex items-center gap-2 text-sm">
+						<span id="publish-after-end-switch-label">
+							{adminStrings.broadcastsPublishAfterEnd}
+						</span>
+						<Switch
+							bind:checked={publishAfterEnd}
+							disabled={!saveRecording}
+							aria-labelledby="publish-after-end-switch-label"
+						/>
+					</div>
+				{/if}
 			</div>
 			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
 		</form>
@@ -580,6 +607,8 @@
 		<input type="hidden" name="removeCover" value={coverUrl ? 'false' : 'true'} />
 		<input type="hidden" name="chatEnabled" value={chatEnabled ? 'true' : 'false'} />
 		<input type="hidden" name="keepRecording" value={saveRecording ? 'true' : 'false'} />
+		<input type="hidden" name="saveRecording" value={saveRecording ? 'true' : 'false'} />
+		<input type="hidden" name="publishAfterEnd" value={publishAfterEnd ? 'true' : 'false'} />
 		<input
 			bind:this={reviewCoverInput}
 			class="sr-only"
