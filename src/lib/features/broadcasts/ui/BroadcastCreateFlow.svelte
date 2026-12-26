@@ -136,7 +136,7 @@
 		playlist = buildInitialBroadcastPlaylist(next.editing);
 		chatEnabled = next.editing ? next.editing.chatEnabled : true;
 		saveRecording = next.editing ? next.editing.saveRecording : true;
-		publishAfterEnd = true;
+		publishAfterEnd = next.editing ? next.editing.publishAfterEnd : true;
 		coverUrl = next.editing?.coverUrl ?? '';
 		clientError = '';
 
@@ -180,7 +180,12 @@
 	);
 	const formAction = $derived(
 		mode === 'admin'
-			? resolve('/admin/broadcasts') + '?create=1&step=review&/createBroadcast'
+			? editing
+				? resolve('/admin/broadcasts') +
+					'?edit=' +
+					encodeURIComponent(editing.id) +
+					'&step=review&/updateBroadcast'
+				: resolve('/admin/broadcasts') + '?create=1&step=review&/createBroadcast'
 			: resolve('/broadcasts') +
 					'?create=1' +
 					(editing ? `&edit=${encodeURIComponent(editing.id)}` : '') +
@@ -606,6 +611,7 @@
 		onsubmit={(event) => handleReviewSubmit(event, api)}
 	>
 		{#if editing}<input type="hidden" name="id" value={editing.id} />{/if}
+		<input type="hidden" name="editorMode" value={mode} />
 		<input type="hidden" name="title" value={title} />
 		<input type="hidden" name="description" value={description} />
 		<input type="hidden" name="scheduledStartAt" value={scheduledStartAt} />

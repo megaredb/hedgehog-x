@@ -1,4 +1,5 @@
 import { fail, redirect, type ServerLoadEvent, type Actions } from '@sveltejs/kit';
+import { isAdminRole } from '$lib/server/admin';
 import { formText as text } from '$lib/shared/lib/form';
 import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
@@ -219,7 +220,8 @@ export async function loadBroadcastCreationOptions() {
 export async function loadBroadcastEditingState(
 	editId: string,
 	userId: string,
-	library: Awaited<ReturnType<typeof loadBroadcastCreationOptions>>['library']
+	library: Awaited<ReturnType<typeof loadBroadcastCreationOptions>>['library'],
+	canEditAny = false
 ) {
 	const [row] = await db
 		.select({
@@ -234,10 +236,15 @@ export async function loadBroadcastEditingState(
 			endedAt: broadcasts.endedAt,
 			cancelledAt: broadcasts.cancelledAt,
 			chatEnabled: broadcasts.chatEnabled,
-			saveRecording: broadcasts.saveRecording
+			saveRecording: broadcasts.saveRecording,
+			publishAfterEnd: broadcasts.publishAfterEnd
 		})
 		.from(broadcasts)
-		.where(and(eq(broadcasts.id, editId), eq(broadcasts.hostUserId, userId)))
+		.where(
+			canEditAny
+				? eq(broadcasts.id, editId)
+				: and(eq(broadcasts.id, editId), eq(broadcasts.hostUserId, userId))
+		)
 		.limit(1);
 	if (!row) return null;
 	const editingItemRows = await db
@@ -458,12 +465,18 @@ export const actions = {
 		}
 		const form = await request.formData();
 		const id = text(form, 'id', 36);
+		const isAdmin = isAdminRole(currentUser.role);
 		const [existing] = await db
 			.select()
 			.from(broadcasts)
-			.where(and(eq(broadcasts.id, id), eq(broadcasts.hostUserId, currentUser.id)))
+			.where(
+				isAdmin
+					? eq(broadcasts.id, id)
+					: and(eq(broadcasts.id, id), eq(broadcasts.hostUserId, currentUser.id))
+			)
 			.limit(1);
 		if (!existing) return fail(404, { error: 'Трансляция не найдена' });
+		const editorMode = text(form, 'editorMode', 20);
 		const capabilities = await getBroadcastEditCapabilities(currentUser, existing);
 		if (!capabilities.canEdit) {
 			return fail(403, { error: 'Нужна активная подписка для изменения трансляции' });
@@ -528,7 +541,7 @@ export const actions = {
 			}
 			if (existing.coverUrl && existing.coverUrl !== coverUrl)
 				await maybeDeleteUnusedBroadcastCover(existing.coverUrl, id);
-			throw redirect(303, '/broadcasts?updated=1');
+			throw redirect(303, editorMode === 'admin' ? '/admin/broadcasts' : '/broadcasts?updated=1');
 		}
 		const title = text(form, 'title', 255);
 		const description = text(form, 'description', 4000);
@@ -747,7 +760,7 @@ export const actions = {
 				// The broadcast save must not fail if an auxiliary notification cannot be stored.
 			}
 		}
-		throw redirect(303, '/broadcasts?updated=1');
+		throw redirect(303, editorMode === 'admin' ? '/admin/broadcasts' : '/broadcasts?updated=1');
 	}
 } satisfies Actions;
 

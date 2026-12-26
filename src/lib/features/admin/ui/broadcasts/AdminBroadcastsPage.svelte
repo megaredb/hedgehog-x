@@ -13,12 +13,10 @@
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import BroadcastCreateFlow from '$lib/features/broadcasts/ui/BroadcastCreateFlow.svelte';
 	import {
-		AdminBroadcastEditorCard,
 		AdminBroadcastsAccessCard,
 		AdminBroadcastsListCard,
 		AdminBroadcastsStats,
 		AdminBroadcastsToolbar,
-		broadcastFormError,
 		parseBroadcastFilter,
 		withBroadcastFilter,
 		withBroadcastPage,
@@ -29,21 +27,14 @@
 
 	let { data }: { data: AdminBroadcastsPageData } = $props();
 
-	let editorDirty = $state(false);
-	let submitting = $state(false);
-	let confirmDiscardOpen = $state(false);
-	let pendingDiscardAction: (() => void) | null = null;
 	let deleteConfirmId = $state<string | null>(null);
 	let deleteFormEl = $state<HTMLFormElement | null>(null);
 
 	// The server applies the status filter before pagination; the URL is the single source.
 	const activeFilter = $derived(parseBroadcastFilter(data.filter));
-	const formError = $derived(broadcastFormError(page.form));
 	const creating = $derived(page.url.searchParams.get('create') === '1');
 	const editingId = $derived(page.url.searchParams.get('edit'));
-	const editingRow = $derived(
-		editingId ? (data.broadcasts.find((row) => row.id === editingId) ?? null) : null
-	);
+	const editingFlow = $derived(creating || Boolean(editingId));
 
 	function navigateBroadcasts(query: string) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved base + query string
@@ -65,53 +56,33 @@
 		navigateBroadcasts(withBroadcastPage(page.url.search, nextPage));
 	}
 
-	function resetEditor() {
-		editorDirty = false;
-		if (editingId && typeof window !== 'undefined') {
-			const url = new URL(window.location.href);
-			url.searchParams.delete('edit');
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic query edit route
-			void goto(resolve('/admin/broadcasts') + url.search + url.hash, { noScroll: true });
-		}
-	}
-
-	function guardDirty(action: () => void) {
-		if (editingRow && editorDirty && !submitting) {
-			pendingDiscardAction = action;
-			confirmDiscardOpen = true;
-			return;
-		}
-		action();
-	}
-
 	function editBroadcast(row: BroadcastListRow) {
-		guardDirty(() => {
-			editorDirty = false;
-			if (typeof window === 'undefined') return;
-			const url = new URL(window.location.href);
-			url.searchParams.delete('create');
-			url.searchParams.delete('step');
-			url.searchParams.set('edit', row.id);
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- dynamic query edit route
-			void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
-				noScroll: true,
-				keepFocus: true
-			});
+		if (typeof window === 'undefined') return;
+		const url = new URL(window.location.href);
+		url.searchParams.delete('create');
+		url.searchParams.delete('step');
+		url.searchParams.set('edit', row.id);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- query edit route
+		void goto(resolve('/admin/broadcasts') + url.search + url.hash, {
+			noScroll: true,
+			keepFocus: true
 		});
-	}
-
-	function closeEditor() {
-		guardDirty(resetEditor);
 	}
 </script>
 
 <svelte:head
 	><title
-		>{adminTitle(creating ? adminStrings.broadcastsNewBtn : adminStrings.broadcastsTitle)}</title
+		>{adminTitle(
+			editingFlow
+				? editingId
+					? adminStrings.broadcastsEditTitle
+					: adminStrings.broadcastsNewBtn
+				: adminStrings.broadcastsTitle
+		)}</title
 	></svelte:head
 >
 
-{#if creating}
+{#if editingFlow}
 	<div class="space-y-6">
 		<a
 			href={resolve('/admin/broadcasts')}
@@ -121,14 +92,14 @@
 			{adminStrings.broadcastsBackToList}
 		</a>
 		<PageHeader
-			title={adminStrings.broadcastsNewBtn}
+			title={editingId ? adminStrings.broadcastsEditTitle : adminStrings.broadcastsNewBtn}
 			icon={Radio}
 			class="[&_h1]:text-4xl [&_h1]:font-extrabold [&_h1]:tracking-[-0.045em] md:[&_h1]:text-5xl"
 		/>
 		<BroadcastCreateFlow
 			data={data.createData}
 			mode="admin"
-			open={creating}
+			open={editingFlow}
 			onClose={() => void goto(resolve('/admin/broadcasts'))}
 		/>
 	</div>
@@ -163,19 +134,6 @@
 			onFilter={setBroadcastFilter}
 		/>
 
-		{#if editingRow}
-			{#key editingRow.id}
-				<AdminBroadcastEditorCard
-					row={editingRow}
-					library={data.library}
-					{formError}
-					bind:dirty={editorDirty}
-					bind:submitting
-					onClose={closeEditor}
-				/>
-			{/key}
-		{/if}
-
 		<AdminBroadcastsListCard
 			broadcasts={data.broadcasts}
 			searchQuery={data.searchQuery}
@@ -202,26 +160,6 @@
 <form bind:this={deleteFormEl} method="POST" action="?/deleteBroadcast" use:enhance class="hidden">
 	<input type="hidden" name="id" value={deleteConfirmId ?? ''} />
 </form>
-
-<ConfirmModal
-	bind:open={confirmDiscardOpen}
-	title="Есть несохранённые изменения"
-	description="Закрыть редактор трансляции без сохранения изменений?"
-	confirmLabel="Продолжить без сохранения"
-	cancelLabel="Вернуться к редактированию"
-	destructive={true}
-	onConfirm={() => {
-		confirmDiscardOpen = false;
-		editorDirty = false;
-		const fn = pendingDiscardAction;
-		pendingDiscardAction = null;
-		fn?.();
-	}}
-	onCancel={() => {
-		confirmDiscardOpen = false;
-		pendingDiscardAction = null;
-	}}
-/>
 
 <ConfirmModal
 	open={Boolean(deleteConfirmId)}

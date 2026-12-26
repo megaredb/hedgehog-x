@@ -16,7 +16,11 @@ import { user } from '$lib/server/db';
 import { requireAdmin } from '$lib/server/admin';
 import { broadcastLifecycle } from '$lib/server/broadcast-edit-policy';
 import { loadBroadcastState } from '$lib/server/broadcast-state';
-import { loadBroadcastCreationOptions } from '$lib/server/broadcasts-new-page';
+import {
+	actions as communityBroadcastActions,
+	loadBroadcastCreationOptions,
+	loadBroadcastEditingState
+} from '$lib/server/broadcasts-new-page';
 import { actions as adminBroadcastCreateActions } from '$lib/server/admin-broadcasts-new-page';
 import { loadFeatureSettings, saveFeatureSettings } from '$lib/server/site-settings';
 import { deleteFromStorage } from '$lib/server/storage/r2';
@@ -342,15 +346,18 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		includeUnpublished: true,
 		includePublishedFlag: true
 	});
-	const createData =
-		url.searchParams.get('create') === '1'
-			? {
-					...(await loadBroadcastCreationOptions()),
-					library,
-					editing: null,
-					hasActive: false
-				}
-			: null;
+	const editId = url.searchParams.get('edit');
+	const wantsEditor = url.searchParams.get('create') === '1' || Boolean(editId);
+	const createData = wantsEditor
+		? {
+				...(await loadBroadcastCreationOptions()),
+				library,
+				editing: editId
+					? await loadBroadcastEditingState(editId, locals.user?.id ?? '', library, true)
+					: null,
+				hasActive: false
+			}
+		: null;
 
 	return {
 		featureSettings,
@@ -381,6 +388,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 };
 
 export const actions = {
+	updateBroadcast: communityBroadcastActions.updateBroadcast,
 	...adminBroadcastCreateActions,
 
 	// Explicit manual/batch lazy-state sync: the GET load no longer starts/ends
