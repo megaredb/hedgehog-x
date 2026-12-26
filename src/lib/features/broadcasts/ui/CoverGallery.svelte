@@ -16,8 +16,22 @@
 
 	let { options, value, onSelect }: Props = $props();
 
+	const PAGE_SIZE = 24;
+	let visibleCount = $state(PAGE_SIZE);
+	const visibleOptions = $derived(options.slice(0, visibleCount));
+
+	let lastOptionsLength = -1;
+
+	$effect(() => {
+		const count = options.length;
+		if (count === lastOptionsLength) return;
+		lastOptionsLength = count;
+		const selectedIndex = options.findIndex((option) => option.url === value);
+		visibleCount = Math.max(PAGE_SIZE, Math.min(count, selectedIndex + 1));
+	});
+
 	const tileClass =
-		'flex flex-col overflow-hidden rounded-lg border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50';
+		'flex flex-col overflow-hidden rounded-lg border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 [content-visibility:auto] [contain-intrinsic-size:auto_120px]';
 	const selectedClass = 'border-primary bg-primary/5 ring-1 ring-primary/25';
 	const idleClass = 'border-border/60 hover:border-primary/40 hover:bg-muted/30';
 </script>
@@ -51,7 +65,7 @@
 			</span>
 		</button>
 
-		{#each options as option (option.url)}
+		{#each visibleOptions as option (option.url)}
 			{@const selected = value === option.url}
 			<button
 				type="button"
@@ -78,6 +92,15 @@
 			</button>
 		{/each}
 	</div>
+	{#if visibleCount < options.length}
+		<button
+			type="button"
+			class="mt-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+			onclick={() => (visibleCount = Math.min(options.length, visibleCount + PAGE_SIZE))}
+		>
+			Показать ещё ({options.length - visibleCount})
+		</button>
+	{/if}
 	{#if options.length === 0}
 		<p class="text-[11px] text-muted-foreground">
 			{strings.broadcasts.formCoverGalleryEmpty}
