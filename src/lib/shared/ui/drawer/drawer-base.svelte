@@ -150,7 +150,7 @@
 	}
 
 	function handlePointerDown(event: PointerEvent) {
-		if (!swipeDismissible || event.button !== 0) return;
+		if (!swipeDismissible || event.button !== 0 || event.pointerType === 'touch') return;
 		const scroller = scrollableParent(event.target);
 		if (scroller && scroller.scrollTop > 0) return;
 		if (gesture) return;
@@ -228,6 +228,79 @@
 		// Clearing the transform first snaps the sheet back up before closing again.
 		(onSwipeClose ?? onClose)?.();
 	}
+
+	let touchGesture: Gesture | null = null;
+	let touchStartX = 0;
+
+	function handleTouchStart(event: TouchEvent) {
+		if (!swipeDismissible || event.touches.length !== 1 || gesture || touchGesture) return;
+		const touch = event.touches[0];
+		const scroller = scrollableParent(event.target);
+		if (scroller && scroller.scrollTop > 0) return;
+		touchStartX = touch.clientX;
+		touchGesture = { pointerId: -1, startY: touch.clientY, distance: 0, dragging: false };
+	}
+
+	function handleTouchMove(event: TouchEvent) {
+		const current = touchGesture;
+		if (!current || event.touches.length !== 1 || !surfaceEl) return;
+		const touch = event.touches[0];
+		const dx = touch.clientX - touchStartX;
+		const delta = touch.clientY - current.startY;
+		if (!current.dragging) {
+			if (Math.abs(dx) > Math.abs(delta) && Math.abs(dx) > 10) {
+				touchGesture = null;
+				return;
+			}
+			if (delta <= 0) return;
+			if (delta < 6) return;
+			current.dragging = true;
+		}
+		const sheetHeight = surfaceEl.getBoundingClientRect().height;
+		const damped = delta <= sheetHeight ? delta : sheetHeight + (delta - sheetHeight) * 0.25;
+		current.distance = Math.max(0, damped);
+		if (event.cancelable) event.preventDefault();
+		surfaceEl.style.transition = 'none';
+		surfaceEl.style.transform = 'translate3d(0, ' + current.distance + 'px, 0)';
+	}
+
+	function finishTouchGesture(cancelled: boolean) {
+		const current = touchGesture;
+		touchGesture = null;
+		if (!current?.dragging || !surfaceEl) return;
+		suppressClick = true;
+		setTimeout(() => (suppressClick = false), 0);
+		const sheetHeight = surfaceEl.getBoundingClientRect().height;
+		const threshold = Math.max(44, Math.min(100, sheetHeight * closeThreshold));
+		if (cancelled || current.distance < threshold) {
+			snapBack();
+			return;
+		}
+		if (confirmSwipeClose) {
+			snapBack(() => onClose?.());
+			return;
+		}
+		(onSwipeClose ?? onClose)?.();
+	}
+
+	$effect(() => {
+		const surface = surfaceEl;
+		if (!surface) return;
+		const onTouchStart = (event: TouchEvent) => handleTouchStart(event);
+		const onTouchMove = (event: TouchEvent) => handleTouchMove(event);
+		const onTouchEnd = () => finishTouchGesture(false);
+		const onTouchCancel = () => finishTouchGesture(true);
+		surface.addEventListener('touchstart', onTouchStart, { passive: true });
+		surface.addEventListener('touchmove', onTouchMove, { passive: false });
+		surface.addEventListener('touchend', onTouchEnd);
+		surface.addEventListener('touchcancel', onTouchCancel);
+		return () => {
+			surface.removeEventListener('touchstart', onTouchStart);
+			surface.removeEventListener('touchmove', onTouchMove);
+			surface.removeEventListener('touchend', onTouchEnd);
+			surface.removeEventListener('touchcancel', onTouchCancel);
+		};
+	});
 
 	function handleClickCapture(event: MouseEvent) {
 		if (!suppressClick) return;
