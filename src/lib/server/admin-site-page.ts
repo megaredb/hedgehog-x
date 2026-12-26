@@ -8,6 +8,7 @@ import type { SiteSocialLink } from '$lib/shared/types';
 import { requireAdmin } from '$lib/server/admin';
 import {
 	loadFeatureSettings,
+	normalizeBroadcastWhatsAvailableItems,
 	normalizeDonorsLimit,
 	saveFeatureSettings
 } from '$lib/server/site-settings';
@@ -105,6 +106,11 @@ export const actions: Actions = {
 		const hideChapterNavButtons = form.has('hideChapterNavButtons')
 			? form.get('hideChapterNavButtons') === 'true'
 			: current.hideChapterNavButtons;
+		const broadcastWhatsAvailableItems = form.has('broadcastWhatsAvailableItems')
+			? normalizeBroadcastWhatsAvailableItems(
+					String(form.get('broadcastWhatsAvailableItems') ?? '').split(/\r?\n/)
+				)
+			: current.broadcastWhatsAvailableItems;
 		await saveFeatureSettings({
 			...current,
 			donorsPageEnabled,
@@ -113,23 +119,26 @@ export const actions: Actions = {
 			offlineWarmAll,
 			timecodeSubmissionsEnabled,
 			timecodeSubmissionsAccessMode,
-			hideChapterNavButtons
+			hideChapterNavButtons,
+			broadcastWhatsAvailableItems
 		});
-		const message = form.has('hideChapterNavButtons')
-			? hideChapterNavButtons
-				? 'Кнопки перехода между главами скрыты в плеере'
-				: 'Кнопки перехода между главами показаны в плеере'
-			: form.has('offlineWarmAll')
-				? offlineWarmAll
-					? 'Офлайн-прогрев включён для всех посетителей'
-					: 'Офлайн-прогрев только в установленном PWA'
-				: form.has('timecodeSubmissionsEnabled') || form.has('timecodeSubmissionsAccessMode')
-					? 'Настройки приёма таймкодов сохранены'
-					: donorsPageEnabled
-						? donorsLeaderboardUnlimited
-							? 'Топ донатеров включён без ограничения числа мест'
-							: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
-						: 'Страница топа донатеров скрыта от пользователей';
+		const message = form.has('broadcastWhatsAvailableItems')
+			? 'Список «Что будет доступно в эфире» сохранён'
+			: form.has('hideChapterNavButtons')
+				? hideChapterNavButtons
+					? 'Кнопки перехода между главами скрыты в плеере'
+					: 'Кнопки перехода между главами показаны в плеере'
+				: form.has('offlineWarmAll')
+					? offlineWarmAll
+						? 'Офлайн-прогрев включён для всех посетителей'
+						: 'Офлайн-прогрев только в установленном PWA'
+					: form.has('timecodeSubmissionsEnabled') || form.has('timecodeSubmissionsAccessMode')
+						? 'Настройки приёма таймкодов сохранены'
+						: donorsPageEnabled
+							? donorsLeaderboardUnlimited
+								? 'Топ донатеров включён без ограничения числа мест'
+								: `Топ донатеров включён, показываем ${donorsLeaderboardLimit} мест`
+							: 'Страница топа донатеров скрыта от пользователей';
 		return { success: true, message };
 	},
 	saveAdSettings: async ({ request, locals }) => {

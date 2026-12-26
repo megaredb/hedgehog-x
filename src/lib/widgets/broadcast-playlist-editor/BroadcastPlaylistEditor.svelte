@@ -2,6 +2,7 @@
 	import { ListMusic, Plus } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { Button } from '$lib/shared/ui/button';
+	import { Card } from '$lib/shared/ui/card';
 	import { formatBroadcastDuration as formatDuration, pluralRu } from '$lib/shared/lib/utils';
 	import {
 		MAX_BROADCAST_ITEMS,
@@ -116,7 +117,17 @@
 	}
 </script>
 
-<section class="rounded-xl border border-border/70 bg-muted/10 p-3">
+<Button
+	type="button"
+	size="sm"
+	variant="outline"
+	class="gap-1.5"
+	onclick={() => (dialogOpen = true)}
+>
+	<Plus class="h-3.5 w-3.5" />
+	{strings.broadcasts.programDialogTitle}
+</Button>
+<Card class="gap-0 rounded-xl p-3">
 	<div class="flex flex-wrap items-center gap-2 {showHeading ? 'justify-between' : 'justify-end'}">
 		{#if showHeading}
 			<div class="flex flex-wrap items-center gap-2">
@@ -134,16 +145,6 @@
 				{/if}
 			</div>
 		{/if}
-		<Button
-			type="button"
-			size="sm"
-			variant="outline"
-			class="gap-1.5"
-			onclick={() => (dialogOpen = true)}
-		>
-			<Plus class="h-3.5 w-3.5" />
-			{strings.broadcasts.programDialogTitle}
-		</Button>
 	</div>
 	{#if showHeading}
 		<p class="mt-1 text-[11px] text-muted-foreground">
@@ -159,9 +160,7 @@
 	{/if}
 
 	{#if resolved.length === 0}
-		<div
-			class="mt-3 rounded-lg border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground"
-		>
+		<div class="mt-3 rounded-lg p-4 text-center text-xs text-muted-foreground">
 			{strings.broadcasts.programEmpty}
 		</div>
 	{:else}
@@ -202,4 +201,4 @@
 		initialSelectedIds={items.map((item) => item.chapterId)}
 		onAdd={applyChapters}
 	/>
-</section>
+</Card>

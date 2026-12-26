@@ -9,6 +9,7 @@
 	import { Label } from '$lib/shared/ui/label';
 	import { SettingSelect } from '$lib/shared/ui/select-field';
 	import { Switch } from '$lib/shared/ui/switch';
+	import { Textarea } from '$lib/shared/ui/textarea';
 	import SiteSettingRow from './SiteSettingRow.svelte';
 	import SiteSettingsCard from './SiteSettingsCard.svelte';
 	import SiteSettingsForm from './SiteSettingsForm.svelte';
@@ -21,6 +22,7 @@
 		donorsPageEnabled = $bindable(false),
 		donorsLeaderboardUnlimited = $bindable(false),
 		donorsLeaderboardLimit = $bindable(100),
+		broadcastWhatsAvailableItems = $bindable(''),
 		feedbackUrl = $bindable(''),
 		isFullAdmin = false
 	}: {
@@ -31,6 +33,7 @@
 		donorsPageEnabled?: boolean;
 		donorsLeaderboardUnlimited?: boolean;
 		donorsLeaderboardLimit?: number;
+		broadcastWhatsAvailableItems?: string;
 		feedbackUrl?: string;
 		isFullAdmin?: boolean;
 	} = $props();
@@ -39,6 +42,7 @@
 	let offlineWarmStatus = $state<AutosaveStatus>('idle');
 	let timecodeSettingsStatus = $state<AutosaveStatus>('idle');
 	let donorsStatus = $state<AutosaveStatus>('idle');
+	let whatsAvailableStatus = $state<AutosaveStatus>('idle');
 	let feedbackStatus = $state<AutosaveStatus>('idle');
 	let timecodeAccessField = $state<HTMLDivElement | null>(null);
 
@@ -193,6 +197,26 @@
 				class="w-28"
 			/>
 		</SiteSettingRow>
+	</SiteSettingsForm>
+</SiteSettingsCard>
+
+<SiteSettingsCard
+	title="Что будет доступно в эфире"
+	description="Пункты списка на шаге создания трансляции. Каждый пункт — с новой строки."
+	icon={Radio}
+	status={whatsAvailableStatus}
+>
+	<SiteSettingsForm onStatusChange={(status) => (whatsAvailableStatus = status)}>
+		<div class="space-y-1.5">
+			<Label for="broadcast-whats-available">Пункты списка</Label>
+			<Textarea
+				id="broadcast-whats-available"
+				name="broadcastWhatsAvailableItems"
+				rows={6}
+				maxlength={6000}
+				bind:value={broadcastWhatsAvailableItems}
+			/>
+		</div>
 	</SiteSettingsForm>
 </SiteSettingsCard>
 

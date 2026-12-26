@@ -4,6 +4,7 @@
 	import { ArrowLeft, X } from '@lucide/svelte';
 	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { Button } from '$lib/shared/ui/button';
+	import { Card } from '$lib/shared/ui/card';
 	import { Tabs } from '$lib/shared/ui/tabs';
 	import { BaseModal, ConfirmModal } from '$lib/shared/ui/overlay';
 	import { AdaptiveDrawerStack } from '$lib/shared/ui/drawer';
@@ -275,8 +276,8 @@
 		<div class="min-w-0">
 			{@render desktopHeader?.(api)}
 			<div class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_286px]">
-				<section
-					class="min-w-0 rounded-[28px] border border-border/70 bg-card p-4 shadow-sm md:p-8 {className}"
+				<Card
+					class="min-w-0 gap-0 rounded-[28px] p-4 shadow-sm md:p-8 {className}"
 					data-slot="adaptive-navigator-desktop"
 					aria-label={ariaLabel}
 				>
@@ -313,7 +314,7 @@
 							{@render activeDesktopItem.footer(api)}
 						</div>
 					{/if}
-				</section>
+				</Card>
 				{#if desktopAside}
 					<aside class="min-w-0">{@render desktopAside(api)}</aside>
 				{/if}

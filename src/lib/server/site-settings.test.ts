@@ -38,6 +38,7 @@ describe('site settings normalization', () => {
 			broadcastViewAll: false,
 			broadcastCreateAll: false,
 			broadcastCoverUploads: true,
+			broadcastWhatsAvailableItems: DEFAULT_FEATURE_SETTINGS.broadcastWhatsAvailableItems,
 			offlineWarmAll: false,
 			timecodeSubmissionsEnabled: false,
 			timecodeSubmissionsAccessMode: 'all',
@@ -56,6 +57,7 @@ describe('site settings normalization', () => {
 				broadcastViewAll: false,
 				broadcastCreateAll: false,
 				broadcastCoverUploads: true,
+				broadcastWhatsAvailableItems: DEFAULT_FEATURE_SETTINGS.broadcastWhatsAvailableItems,
 				offlineWarmAll: false,
 				timecodeSubmissionsEnabled: false,
 				timecodeSubmissionsAccessMode: 'all',
@@ -72,6 +74,11 @@ describe('site settings normalization', () => {
 			normalizeFeatureSettings({ timecodeSubmissionsAccessMode: 'whitelist' })
 				.timecodeSubmissionsAccessMode,
 			'whitelist'
+		);
+		assert.deepEqual(
+			normalizeFeatureSettings({ broadcastWhatsAvailableItems: [' • один ', '', 'два'] })
+				.broadcastWhatsAvailableItems,
+			['один', 'два']
 		);
 		assert.equal(
 			normalizeFeatureSettings({ hideChapterNavButtons: true }).hideChapterNavButtons,

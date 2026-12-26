@@ -210,7 +210,8 @@ export async function loadBroadcastCreationOptions() {
 		library,
 		coverOptions: [...coverMap.entries()].map(([url, label]) => ({ url, label })),
 		coverUploadsEnabled: featureSettings.broadcastCoverUploads,
-		coverMaxBytes: uploadSettings.imageMaxBytes
+		coverMaxBytes: uploadSettings.imageMaxBytes,
+		whatsAvailableItems: featureSettings.broadcastWhatsAvailableItems
 	};
 }
 
@@ -223,7 +224,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		throw redirect(303, '/broadcasts');
 	}
 
-	const { library, coverOptions, coverUploadsEnabled, coverMaxBytes } =
+	const { library, coverOptions, coverUploadsEnabled, coverMaxBytes, whatsAvailableItems } =
 		await loadBroadcastCreationOptions();
 
 	const editId = url.searchParams.get('edit');
@@ -284,6 +285,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		coverOptions,
 		coverUploadsEnabled,
 		coverMaxBytes,
+		whatsAvailableItems,
 		editing,
 		hasActive: Boolean(active)
 	};

@@ -21,6 +21,8 @@ export interface FeatureSettings {
 	broadcastCreateAll: boolean;
 	/** When false, community broadcast covers may only be picked from existing R2 images. */
 	broadcastCoverUploads: boolean;
+	/** Admin-editable bullet list shown in the broadcast creation wizard. */
+	broadcastWhatsAvailableItems: string[];
 	/**
 	 * Warm the offline page/media cache for every visitor, not only for the
 	 * installed PWA. Off by default: a regular tab must not download the whole
@@ -40,6 +42,14 @@ export const DEFAULT_MEDIA_SETTINGS: MediaSettings = {
 	mediaDirectBaseUrl: ''
 };
 
+export const DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS = [
+	'аудио выбранных глав и синхронное прослушивание;',
+	'пауза и перемотка для всех слушателей;',
+	'показ иллюстраций главы в любой момент;',
+	'чат с возможностью удалять сообщения;',
+	'запись эфира в «Записях», если оставить галочку.'
+];
+
 export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	donorsPageEnabled: true,
 	donorsLeaderboardUnlimited: false,
@@ -47,6 +57,7 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
 	broadcastViewAll: false,
 	broadcastCreateAll: false,
 	broadcastCoverUploads: true,
+	broadcastWhatsAvailableItems: [...DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS],
 	offlineWarmAll: false,
 	timecodeSubmissionsEnabled: false,
 	timecodeSubmissionsAccessMode: 'all',
@@ -315,6 +326,19 @@ export function invalidateUploadSettingsCache(): void {
 	uploadSettingsCache.invalidate();
 }
 
+export function normalizeBroadcastWhatsAvailableItems(value: unknown): string[] {
+	if (!Array.isArray(value)) return [...DEFAULT_BROADCAST_WHATS_AVAILABLE_ITEMS];
+	return value
+		.map((item) =>
+			String(item ?? '')
+				.trim()
+				.replace(/^[-•]\s*/, '')
+				.slice(0, 300)
+		)
+		.filter(Boolean)
+		.slice(0, 20);
+}
+
 export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 	const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 	return {
@@ -327,6 +351,9 @@ export function normalizeFeatureSettings(value: unknown): FeatureSettings {
 		broadcastViewAll: row.broadcastViewAll === true,
 		broadcastCreateAll: row.broadcastCreateAll === true,
 		broadcastCoverUploads: row.broadcastCoverUploads !== false,
+		broadcastWhatsAvailableItems: normalizeBroadcastWhatsAvailableItems(
+			row.broadcastWhatsAvailableItems
+		),
 		offlineWarmAll: row.offlineWarmAll === true,
 		timecodeSubmissionsEnabled: row.timecodeSubmissionsEnabled === true,
 		timecodeSubmissionsAccessMode:

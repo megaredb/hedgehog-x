@@ -6,6 +6,7 @@
 	import { ArrowRight, ChevronRight, ImageOff } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
+	import { Card } from '$lib/shared/ui/card';
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
 	import { Textarea } from '$lib/shared/ui/textarea';
@@ -131,10 +132,37 @@
 		return `${day}, ${time}`;
 	});
 	const wizardSteps = [
-		{ id: 'program', label: strings.broadcasts.formStepProgram },
 		{ id: 'details', label: strings.broadcasts.formStepDetails },
+		{ id: 'program', label: strings.broadcasts.formStepProgram },
 		{ id: 'review', label: strings.broadcasts.formStepReview }
 	] as const;
+	const reviewGate = $derived.by(() => {
+		if (!title.trim()) return strings.broadcasts.formTitleRequired;
+		return validateBroadcastForm({ scheduledStartAt, scheduledStartAtIso }, resolvedPlaylist) ?? '';
+	});
+	const reviewProgramGroups = $derived.by(() => {
+		const groups: Array<{
+			key: string;
+			bookTitle: string;
+			volumeTitle: string;
+			rows: typeof resolvedPlaylist;
+		}> = [];
+		for (const row of resolvedPlaylist) {
+			const key = row.bookTitle + '\u0000' + row.volumeTitle;
+			let group = groups.find((candidate) => candidate.key === key);
+			if (!group) {
+				group = {
+					key,
+					bookTitle: row.bookTitle ?? '',
+					volumeTitle: row.volumeTitle ?? '',
+					rows: []
+				};
+				groups.push(group);
+			}
+			group.rows.push(row);
+		}
+		return groups;
+	});
 
 	$effect(() => {
 		const file = customCoverFile;
@@ -174,15 +202,11 @@
 
 	async function nextFromProgram(api: NavApi) {
 		clientError = '';
-		if (resolvedPlaylist.length === 0) {
-			clientError = strings.broadcasts.programEmptyError;
+		if (reviewGate) {
+			clientError = reviewGate;
 			return;
 		}
-		if (resolvedPlaylist.some((row) => !row.available)) {
-			clientError = strings.broadcasts.programUnavailableError;
-			return;
-		}
-		api.push('details');
+		api.push('review');
 		await scrollTop();
 	}
 
@@ -199,7 +223,7 @@
 			clientError = error;
 			return;
 		}
-		api.push('review');
+		api.push('program');
 		await scrollTop();
 	}
 
@@ -219,6 +243,15 @@
 		clientError = '';
 		api.back();
 		void scrollTop();
+	}
+
+	function selectWizardStep(api: NavApi, id: string) {
+		if (id === 'review' && reviewGate) {
+			clientError = reviewGate;
+			return;
+		}
+		clientError = '';
+		api.select(id);
 	}
 
 	function chooseSchedule(value: string, api: NavApi) {
@@ -276,40 +309,34 @@
 			}}
 		>
 			<div class="grid min-w-0 gap-4 sm:grid-cols-2">
-				<label class="min-w-0 space-y-1 sm:col-span-2">
-					<Label class="text-xs">{strings.broadcasts.formTitleLabel}</Label>
-					<Input
-						bind:ref={titleInput}
-						name="title"
-						maxlength={255}
-						required
-						bind:value={title}
-						oninput={() => markDirty(api)}
-						placeholder={strings.broadcasts.formTitlePlaceholder}
-					/>
-				</label>
-				<div class="min-w-0 space-y-1">
-					<DateTimePickerField
-						name="scheduledStartAt"
-						label={strings.broadcasts.formStartLocal}
-						mode="datetime"
-						value={scheduledStartAt}
-						displayValue={scheduleDisplay}
-						inputValue={scheduleInputValue}
-						open={api.isActive('schedule')}
-						required
-						onopen={() => api.push('schedule')}
-					/>
-				</div>
-				<div class="min-w-0 space-y-1">
-					<p class="text-xs font-medium">Продолжительность</p>
-					<p class="text-sm">
-						{resolvedPlaylist.length}
-						{pluralRu(resolvedPlaylist.length, ...strings.broadcasts.programChapterForms)} · {formatBroadcastDuration(
-							totalDuration
-						)}
-					</p>
-					<p class="text-xs text-muted-foreground">Суммарно по выбранным главам</p>
+				<div
+					class="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:gap-4"
+				>
+					<label class="min-w-0 space-y-1">
+						<Label class="text-xs">{strings.broadcasts.formTitleLabel}</Label>
+						<Input
+							bind:ref={titleInput}
+							name="title"
+							maxlength={255}
+							required
+							bind:value={title}
+							oninput={() => markDirty(api)}
+							placeholder={strings.broadcasts.formTitlePlaceholder}
+						/>
+					</label>
+					<div class="min-w-0 space-y-1">
+						<DateTimePickerField
+							name="scheduledStartAt"
+							label={strings.broadcasts.formStartLocal}
+							mode="datetime"
+							value={scheduledStartAt}
+							displayValue={scheduleDisplay}
+							inputValue={scheduleInputValue}
+							open={api.isActive('schedule')}
+							required
+							onopen={() => api.push('schedule')}
+						/>
+					</div>
 				</div>
 				<label class="min-w-0 space-y-1 sm:col-span-2">
 					<Label class="text-xs">{strings.broadcasts.formDescLabel}</Label>
@@ -435,8 +462,8 @@
 			aria-hidden="true"
 		/>
 
-		<div class="grid min-w-0 gap-4 md:grid-cols-2">
-			<div class="min-w-0 rounded-2xl border border-border/70 bg-muted/20 p-4">
+		<div class="grid min-w-0 items-start gap-4 md:grid-cols-2">
+			<Card class="min-w-0 gap-0 p-4">
 				<h3 class="text-sm font-semibold">{strings.broadcasts.formStepProgram}</h3>
 				<p class="mt-1 text-sm text-muted-foreground">
 					{resolvedPlaylist.length}
@@ -444,28 +471,32 @@
 						totalDuration
 					)}
 				</p>
-				{#if resolvedPlaylist.length > 0}
-					<ol class="mt-3 space-y-1 text-xs text-muted-foreground">
-						{#each resolvedPlaylist as row, index (row.key)}
-							<li class="truncate">{index + 1}. {row.title}</li>
+				{#if reviewProgramGroups.length > 0}
+					<div class="mt-3 space-y-3">
+						{#each reviewProgramGroups as group (group.key)}
+							<section>
+								<h4 class="text-xs font-semibold">
+									{group.bookTitle}
+									{#if group.volumeTitle}
+										<span class="font-normal text-muted-foreground"> · {group.volumeTitle}</span>
+									{/if}
+								</h4>
+								<ol class="mt-1 space-y-1 text-xs text-muted-foreground">
+									{#each group.rows as row (row.key)}
+										<li class="flex min-w-0 items-start justify-between gap-3">
+											<span class="min-w-0 break-words">{row.title}</span>
+											<span class="shrink-0 tabular-nums"
+												>{formatBroadcastDuration(row.durationSeconds)}</span
+											>
+										</li>
+									{/each}
+								</ol>
+							</section>
 						{/each}
-					</ol>
+					</div>
 				{/if}
-			</div>
-			<div class="min-w-0 rounded-2xl border border-border/70 bg-muted/20 p-4">
-				<h3 class="text-sm font-semibold">{strings.broadcasts.formStepDetails}</h3>
-				<dl class="mt-2 space-y-1 text-xs text-muted-foreground">
-					<div class="flex min-w-0 gap-2">
-						<dt>{strings.broadcasts.formTitleLabel}:</dt>
-						<dd class="min-w-0 break-words text-foreground">{title}</dd>
-					</div>
-					<div class="flex min-w-0 gap-2">
-						<dt>{strings.broadcasts.formStartLocal}:</dt>
-						<dd class="min-w-0 break-words text-foreground">{scheduleDisplay}</dd>
-					</div>
-				</dl>
-			</div>
-			<div class="min-w-0 rounded-2xl border border-border/70 bg-muted/20 p-4 md:col-span-2">
+			</Card>
+			<Card class="min-w-0 gap-0 p-4">
 				<h3 class="text-sm font-semibold">{strings.broadcasts.formCoverLabel}</h3>
 				{#if customCoverFile ? customCoverPreviewUrl : coverUrl}
 					<div class="mt-3 flex min-w-0 items-center gap-3">
@@ -481,7 +512,7 @@
 				{:else}
 					<p class="mt-2 text-xs text-muted-foreground">{strings.broadcasts.formNoCoverOption}</p>
 				{/if}
-			</div>
+			</Card>
 		</div>
 
 		{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}
@@ -512,23 +543,6 @@
 
 {#snippet detailsFooter(api: NavApi)}
 	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
-		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-			{strings.broadcasts.formBackProgram}
-		</Button>
-		<Button
-			type="button"
-			size="sm"
-			class="ml-auto justify-center gap-1.5"
-			onclick={() => void nextFromDetails(api)}
-		>
-			{strings.broadcasts.formNextReview}
-			<ArrowRight class="h-4 w-4" />
-		</Button>
-	</div>
-{/snippet}
-
-{#snippet programFooter(api: NavApi)}
-	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
 		<Button type="button" variant="ghost" size="sm" onclick={() => api.close()}>
 			{strings.common.cancel}
 		</Button>
@@ -536,9 +550,26 @@
 			type="button"
 			size="sm"
 			class="ml-auto justify-center gap-1.5"
+			onclick={() => void nextFromDetails(api)}
+		>
+			{strings.broadcasts.formNextProgram}
+			<ArrowRight class="h-4 w-4" />
+		</Button>
+	</div>
+{/snippet}
+
+{#snippet programFooter(api: NavApi)}
+	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
+		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
+			{strings.broadcasts.formBackDetails}
+		</Button>
+		<Button
+			type="button"
+			size="sm"
+			class="ml-auto justify-center gap-1.5"
 			onclick={() => void nextFromProgram(api)}
 		>
-			{strings.broadcasts.formNextDetails}
+			{strings.broadcasts.formNextReview}
 			<ArrowRight class="h-4 w-4" />
 		</Button>
 	</div>
@@ -547,7 +578,7 @@
 {#snippet reviewFooter(api: NavApi)}
 	<div class="flex w-full flex-wrap items-center gap-2 px-4 pt-4 pb-4 sm:px-0 sm:pb-0">
 		<Button type="button" variant="ghost" size="sm" onclick={() => goBack(api)}>
-			{strings.broadcasts.formBackDetails}
+			{strings.broadcasts.formBackProgram}
 		</Button>
 		<Button
 			type="button"
@@ -577,10 +608,10 @@
 
 {#snippet desktopWizardHeader(api: NavApi)}
 	<ol
-		class="mb-2 flex items-stretch gap-1.5 rounded-2xl border border-border bg-card p-1.5"
+		class="mb-2 flex items-stretch gap-1.5 rounded-2xl p-1.5"
 		aria-label={strings.broadcasts.formStepsAria}
 	>
-		{#each wizardSteps as step, index (step.id)}
+		{#each wizardSteps as step (step.id)}
 			{@const active = api.isActive(step.id)}
 			<li class="min-w-0 flex-1">
 				<button
@@ -588,16 +619,10 @@
 					aria-current={active ? 'step' : undefined}
 					class="flex w-full items-center justify-center gap-2.5 rounded-full border px-3 py-2.5 text-sm font-semibold whitespace-nowrap transition {active
 						? 'border-transparent bg-primary text-primary-foreground'
-						: 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'}"
-					onclick={() => api.select(step.id)}
+						: 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'} disabled:cursor-not-allowed disabled:opacity-50"
+					disabled={step.id === 'review' && Boolean(reviewGate)}
+					onclick={() => selectWizardStep(api, step.id)}
 				>
-					<span
-						class="grid size-7 shrink-0 place-items-center rounded-full border text-xs font-bold {active
-							? 'border-primary-foreground/30'
-							: 'border-border'}"
-					>
-						{index + 1}
-					</span>
 					{step.label}
 				</button>
 			</li>
@@ -607,11 +632,8 @@
 
 {#snippet desktopWizardAside()}
 	<div class="sticky top-4 flex flex-col gap-4">
-		<section class="rounded-3xl border border-border bg-card p-5">
-			<p class="text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-				{strings.broadcasts.summaryEyebrow}
-			</p>
-			<h2 class="mt-2 text-2xl leading-tight font-bold">
+		<Card class="gap-0 rounded-3xl p-5">
+			<h2 class="text-2xl leading-tight font-bold">
 				{title.trim() || strings.broadcasts.formTitlePlaceholder}
 			</h2>
 			<dl class="mt-4 space-y-0 text-xs">
@@ -634,11 +656,11 @@
 					<dd class="text-right">{strings.broadcasts.communityBroadcastBadge}</dd>
 				</div>
 			</dl>
-		</section>
+		</Card>
 		<section class="px-1.5">
 			<h3 class="text-sm font-bold">{strings.broadcasts.whatsAvailableTitle}</h3>
 			<ul class="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted-foreground">
-				{#each strings.broadcasts.whatsAvailableItems as item (item)}
+				{#each data?.whatsAvailableItems ?? [] as item (item)}
 					<li>{item}</li>
 				{/each}
 			</ul>
@@ -651,13 +673,23 @@
 
 <AdaptiveNavigator
 	bind:open
-	initialId={data && !data.hasActive ? 'program' : 'details'}
+	initialId="details"
 	ariaLabel={strings.broadcasts.formStepsAria}
 	onClose={() => onClose?.()}
 	desktopVariant="wizard"
 	desktopHeader={desktopWizardHeader}
 	desktopAside={desktopWizardAside}
 	items={[
+		{
+			id: 'details',
+			title: strings.broadcasts.formStepDetails,
+			description: data && !data.hasActive ? strings.broadcasts.formDetailsHint : undefined,
+			isRoot: true,
+			content: details,
+			...(data && !data.hasActive ? { footer: detailsFooter } : {}),
+			mobile: { presentation: 'replace' },
+			desktop: { presentation: 'tab' }
+		},
 		...(data && !data.hasActive
 			? [
 					{
@@ -667,23 +699,9 @@
 						isRoot: true,
 						content: program,
 						footer: programFooter,
-						mobile: { presentation: 'replace', height: 'full' },
+						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'tab' }
-					}
-				]
-			: []),
-		{
-			id: 'details',
-			title: strings.broadcasts.formStepDetails,
-			description: data && !data.hasActive ? strings.broadcasts.formDetailsHint : undefined,
-			isRoot: true,
-			content: details,
-			...(data && !data.hasActive ? { footer: detailsFooter } : {}),
-			mobile: { presentation: 'replace', height: 'full' },
-			desktop: { presentation: 'tab' }
-		},
-		...(data && !data.hasActive
-			? [
+					},
 					{
 						id: 'review',
 						title: strings.broadcasts.formStepReview,
@@ -691,7 +709,7 @@
 						isRoot: true,
 						content: review,
 						footer: reviewFooter,
-						mobile: { presentation: 'replace', height: 'full' },
+						mobile: { presentation: 'replace' },
 						desktop: { presentation: 'tab' }
 					},
 					{

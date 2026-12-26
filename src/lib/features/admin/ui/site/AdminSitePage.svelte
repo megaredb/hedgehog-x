@@ -86,6 +86,9 @@
 		untrack(() => data.featureSettings.donorsLeaderboardUnlimited)
 	);
 	let donorsLeaderboardLimit = $state(untrack(() => data.featureSettings.donorsLeaderboardLimit));
+	let broadcastWhatsAvailableItems = $state(
+		untrack(() => data.featureSettings.broadcastWhatsAvailableItems.join('\n'))
+	);
 
 	const initialContent = untrack(() => createSiteContentState(data.pages));
 	let about = $state(initialContent.about);
@@ -233,6 +236,7 @@
 			bind:donorsPageEnabled
 			bind:donorsLeaderboardUnlimited
 			bind:donorsLeaderboardLimit
+			bind:broadcastWhatsAvailableItems
 			bind:feedbackUrl={about.feedbackUrl}
 			isFullAdmin={data.isFullAdmin}
 		/>
