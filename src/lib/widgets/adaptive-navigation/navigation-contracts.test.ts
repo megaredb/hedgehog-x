@@ -98,8 +98,9 @@ describe('adaptive navigation FSD contracts', () => {
 	});
 
 	it('clips the drawer root horizontally without hiding focus rings', () => {
-		assert.match(drawerBaseSource, /overflow-x-clip/);
-		assert.doesNotMatch(drawerBaseSource, /relative flex w-full flex-col overflow-hidden/);
+		assert.match(drawerBaseSource, /overflow-clip/);
+		assert.doesNotMatch(drawerBaseSource, /overflow-x-clip/);
+		assert.match(stackSource, /<Portal>/);
 	});
 
 	it('slides replace content across the full width and gives header a Chrome-safe radius', () => {

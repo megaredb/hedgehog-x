@@ -223,7 +223,7 @@
 	);
 </script>
 
-{#if open && compact}
+{#if compact}
 	<AdaptiveDrawerStack
 		{open}
 		layers={mobileLayers}

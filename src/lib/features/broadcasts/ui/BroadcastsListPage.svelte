@@ -324,7 +324,7 @@
 	{/if}
 {/if}
 
-{#if compact && createOpen}
+{#if compact}
 	<BroadcastCreateFlow
 		data={createData}
 		loading={createLoading}
