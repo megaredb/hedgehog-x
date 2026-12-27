@@ -45,11 +45,11 @@
 </script>
 
 <Card class="gap-0 p-3 transition hover:border-border">
-	<div class={viewMode === 'grid' ? 'flex flex-col gap-3' : 'flex gap-3'}>
+	<div class={viewMode === 'grid' ? 'flex flex-col gap-3' : 'flex gap-3 max-[620px]:flex-col'}>
 		<div
 			class={viewMode === 'grid'
 				? 'h-32 w-full shrink-0 overflow-hidden rounded-lg bg-muted'
-				: 'h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted'}
+				: 'h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted max-[620px]:h-32 max-[620px]:w-full'}
 		>
 			{#if row.coverUrl}
 				<img src={row.coverUrl} alt={row.title} class="h-full w-full object-cover" loading="lazy" />

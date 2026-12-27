@@ -54,16 +54,18 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-3">
-	<Tabs
-		items={filterTabs}
-		value={activeFilter}
-		onValueChange={onFilter}
-		ariaLabel={adminStrings.broadcastsFilterAria}
-	/>
+	<div class="w-full min-w-0 overflow-x-auto sm:w-auto">
+		<Tabs
+			items={filterTabs}
+			value={activeFilter}
+			onValueChange={onFilter}
+			ariaLabel={adminStrings.broadcastsFilterAria}
+		/>
+	</div>
 
 	<div class="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
 		<form
-			class="flex min-w-0 flex-1 items-center gap-2 sm:w-[300px] sm:flex-none"
+			class="flex min-w-0 flex-1 basis-full items-center gap-2 sm:w-[300px] sm:flex-none sm:basis-auto"
 			method="GET"
 			role="search"
 			onsubmit={handleSubmit}
@@ -91,6 +93,8 @@
 				</Button>
 			{/if}
 		</form>
-		{@render children?.()}
+		<div class="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
+			{@render children?.()}
+		</div>
 	</div>
 </div>
