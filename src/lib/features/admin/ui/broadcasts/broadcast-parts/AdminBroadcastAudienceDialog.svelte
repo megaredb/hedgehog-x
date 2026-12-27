@@ -1,6 +1,8 @@
 <script lang="ts">
 	import * as Dialog from '$lib/shared/ui/dialog';
 	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { Search } from '$lib/shared/ui/search';
 	import { Tabs } from '$lib/shared/ui/tabs';
 	import { SortSelect } from '$lib/shared/ui/select-field';
@@ -10,6 +12,12 @@
 	type AudienceSort = 'name-asc' | 'name-desc';
 
 	let { row, open = $bindable(false) }: { row: BroadcastListRow; open?: boolean } = $props();
+	let compact = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => (compact = next));
+	});
 
 	let query = $state('');
 	let filter = $state<AudienceFilter>('all');
@@ -66,22 +74,7 @@
 	}
 </script>
 
-<BaseModal
-	bind:open
-	contentClass="w-[min(560px,calc(100vw-28px))] sm:w-[min(560px,calc(100vw-28px))] max-w-[calc(100vw-28px)] gap-0 sm:gap-0 p-0 sm:p-0"
-	bodyClass="modal-body flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
->
-	{#snippet header()}
-		<Dialog.Header
-			class="shrink-0 gap-1 border-b border-border/60 px-5 py-4 pr-12 text-left sm:px-6"
-		>
-			<Dialog.Title class="text-lg font-bold sm:text-xl">Пользователи трансляции</Dialog.Title>
-			<Dialog.Description class="line-clamp-1 text-xs text-muted-foreground">
-				{row.title}
-			</Dialog.Description>
-		</Dialog.Header>
-	{/snippet}
-
+{#snippet audienceBody()}
 	<div class="flex min-h-0 flex-col gap-3 p-4 sm:p-5">
 		<Search
 			class="w-full"
@@ -123,4 +116,35 @@
 			{/if}
 		</div>
 	</div>
-</BaseModal>
+{/snippet}
+
+{#if compact}
+	<BottomDrawer
+		{open}
+		title="Пользователи трансляции"
+		description={row.title}
+		onCloseRequest={() => (open = false)}
+		onResizeClose={() => (open = false)}
+	>
+		{@render audienceBody()}
+	</BottomDrawer>
+{:else}
+	<BaseModal
+		bind:open
+		contentClass="w-[min(560px,calc(100vw-28px))] sm:w-[min(560px,calc(100vw-28px))] max-w-[calc(100vw-28px)] gap-0 sm:gap-0 p-0 sm:p-0"
+		bodyClass="modal-body flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+	>
+		{#snippet header()}
+			<Dialog.Header
+				class="shrink-0 gap-1 border-b border-border/60 px-5 py-4 pr-12 text-left sm:px-6"
+			>
+				<Dialog.Title class="text-lg font-bold sm:text-xl">Пользователи трансляции</Dialog.Title>
+				<Dialog.Description class="line-clamp-1 text-xs text-muted-foreground">
+					{row.title}
+				</Dialog.Description>
+			</Dialog.Header>
+		{/snippet}
+
+		{@render audienceBody()}
+	</BaseModal>
+{/if}
