@@ -36,7 +36,7 @@
 	</Tooltip.Root>
 {/snippet}
 
-<Card id="broadcast-access" class="h-full gap-0 p-3.5">
+<Card id="broadcast-access" class="gap-0 p-3.5 xl:h-full">
 	<form
 		method="POST"
 		action="?/saveAccess"

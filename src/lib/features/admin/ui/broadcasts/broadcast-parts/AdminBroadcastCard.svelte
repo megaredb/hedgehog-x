@@ -49,7 +49,7 @@
 		<div
 			class={viewMode === 'grid'
 				? 'h-32 w-full shrink-0 overflow-hidden rounded-lg bg-muted'
-				: 'h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted max-[620px]:h-32 max-[620px]:w-full'}
+				: 'h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted max-[620px]:h-14 max-[620px]:w-14'}
 		>
 			{#if row.coverUrl}
 				<img src={row.coverUrl} alt={row.title} class="h-full w-full object-cover" loading="lazy" />
@@ -77,11 +77,11 @@
 					type="button"
 					variant="outline"
 					size="sm"
-					class="h-7 shrink-0 gap-1 px-2 text-[11px]"
+					class="h-7 shrink-0 gap-1 px-2 text-[11px] max-[620px]:h-8 max-[620px]:w-8 max-[620px]:justify-center max-[620px]:px-0"
 					onclick={() => onEdit(row)}
 				>
 					<Pencil class="h-3 w-3" />
-					{adminStrings.broadcastsEditBtn}
+					<span class="max-[620px]:sr-only">{adminStrings.broadcastsEditBtn}</span>
 				</Button>
 			</div>
 

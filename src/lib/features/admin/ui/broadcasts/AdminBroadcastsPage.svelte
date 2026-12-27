@@ -133,8 +133,8 @@
 	</div>
 {:else}
 	<div class="space-y-5">
-		<div class="flex flex-wrap items-stretch gap-2 xl:flex-nowrap">
-			<div class="min-w-0 flex-1">
+		<div class="flex flex-col gap-2 xl:flex-row xl:items-stretch">
+			<div class="min-w-0 xl:flex-1">
 				<AdminBroadcastsAccessCard settings={data.featureSettings} />
 			</div>
 			<div class="min-w-0">
