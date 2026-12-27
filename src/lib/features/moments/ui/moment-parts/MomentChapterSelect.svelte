@@ -38,6 +38,8 @@
 	<div class="space-y-1.5">
 		<Label for="moment-submit-chapter" class="text-xs">Том и глава</Label>
 		<EntitySelect
+			drawerClass="!z-[160]"
+			drawerOverlayClass="z-[159]"
 			width="full"
 			id="moment-submit-chapter"
 			{value}

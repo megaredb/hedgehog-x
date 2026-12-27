@@ -21,6 +21,8 @@
 		ariaLabel,
 		ariaLabelledby,
 		width = 'auto',
+		drawerClass,
+		drawerOverlayClass,
 		onValueChange
 	}: SelectFieldProps = $props();
 
@@ -89,6 +91,8 @@
 	{#if name}<input type="hidden" {name} {value} {required} />{/if}
 
 	<BottomDrawer
+		class={drawerClass}
+		overlayClass={drawerOverlayClass ?? 'z-[129]'}
 		open={mobileOpen}
 		title={ariaLabel ?? selectedLabel ?? ''}
 		onCloseRequest={() => (mobileOpen = false)}

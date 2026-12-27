@@ -30,5 +30,8 @@ export interface SelectFieldProps {
 	ariaLabelledby?: string;
 	/** Layout-only: the trigger keeps the same visual style everywhere. */
 	width?: 'auto' | 'full';
+	/** Optional z-layer overrides for SelectField's mobile BottomDrawer. */
+	drawerClass?: string;
+	drawerOverlayClass?: string;
 	onValueChange?: (value: string) => void;
 }
