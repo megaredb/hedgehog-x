@@ -56,6 +56,6 @@ describe('GET loads stay read-only (COR-08 / COR-11)', () => {
 		assert.match(text, /syncBroadcasts:\s*async/);
 		const page = source('src/lib/features/admin/ui/broadcasts/AdminBroadcastsPage.svelte');
 		assert.match(page, /PaginationBar/);
-		assert.match(page, /\?\/syncBroadcasts/);
+		assert.doesNotMatch(page, /\?\/syncBroadcasts/);
 	});
 });

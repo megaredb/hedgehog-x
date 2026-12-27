@@ -31,104 +31,94 @@
 
 	const elapsed = $derived(broadcastElapsedSeconds(row, Date.now()));
 	const timeZone = $derived(browser ? undefined : BROADCAST_SSR_TIME_ZONE);
+	const currentLabel = $derived(
+		row.currentItem
+			? [row.currentItem.bookTitle, row.currentItem.volumeTitle, row.currentItem.title]
+					.filter(Boolean)
+					.join(' · ')
+			: row.chapterTitle
+	);
 </script>
 
-<Card class="gap-0 p-4 transition hover:border-border">
-	<div class="flex flex-col gap-4 xl:flex-row">
-		<div class="h-28 w-full shrink-0 overflow-hidden rounded-xl bg-muted xl:w-44">
+<Card class="gap-0 p-3 transition hover:border-border">
+	<div class="flex gap-3">
+		<div class="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
 			{#if row.coverUrl}
 				<img src={row.coverUrl} alt={row.title} class="h-full w-full object-cover" loading="lazy" />
 			{:else}
 				<div class="flex h-full items-center justify-center">
-					<Radio class="h-8 w-8 text-muted-foreground/50" />
+					<Radio class="h-6 w-6 text-muted-foreground/50" />
 				</div>
 			{/if}
 		</div>
-		<div class="min-w-0 flex-1 space-y-3">
-			<div class="flex flex-wrap items-start justify-between gap-2">
+		<div class="min-w-0 flex-1 space-y-1.5">
+			<div class="flex items-start justify-between gap-2">
 				<div class="min-w-0">
-					<div class="flex flex-wrap items-center gap-2">
+					<div class="flex flex-wrap items-center gap-1.5">
 						<h3 class="truncate text-sm font-semibold">{row.title}</h3>
 						<AdminBroadcastStatusBadge kind={row.kind} />
 						{#if row.cancelledAt}
 							<Badge variant="outline">{strings.broadcasts.cancelledBroadcastBadge}</Badge>
 						{/if}
-						{#if row.itemCount > 0}
-							<Badge variant="outline">
-								{row.itemCount}
-								{pluralRu(row.itemCount, ...strings.broadcasts.programChapterForms)}
-							</Badge>
-						{/if}
-						{#if row.publishedAt}<Badge variant="secondary">Запись эфира</Badge>{/if}
-						{#if row.hostUserId}
-							<Badge variant="secondary">
-								{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
-									adminStrings.broadcastsGuestFallback}
-							</Badge>
-						{/if}
-						{#if row.chatEnabled}
-							<Badge variant="outline" class="gap-1">
-								<MessageCircle class="h-3 w-3" />
-								{adminStrings.broadcastsChatBadge}
-							</Badge>
-						{/if}
 					</div>
-					{#if row.currentItem}
-						<p class="mt-1 truncate text-xs text-muted-foreground">
-							{row.currentItem.bookTitle} · {row.currentItem.volumeTitle} ·
-							{row.currentItem.title}
-						</p>
+					{#if currentLabel}
+						<p class="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{currentLabel}</p>
 					{/if}
-					{#if row.itemCount > 1}
-						<div
-							class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground"
-						>
-							{#each row.itemsPreview as item, index (item.id)}
-								{#if index > 0}<span class="opacity-40">·</span>{/if}
-								<span
-									class={item.id === row.currentItem?.id ? 'font-semibold text-foreground' : ''}
-								>
-									{item.title}
-								</span>
-							{/each}
-							{#if row.itemsHiddenCount > 0}
-								<span class="opacity-70">
-									{adminStrings.broadcastsItemsMore(row.itemsHiddenCount)}
-								</span>
-							{/if}
-						</div>
-					{/if}
-					<p class="mt-1 text-[10px] text-muted-foreground">
-						{adminStrings.broadcastsStartedAtPrefix}{formatBroadcastDate(
-							row.scheduledStartAt,
-							timeZone
-						)}{#if row.endedAt}{adminStrings.broadcastsEndedAtPrefix}{formatBroadcastDate(
-								row.endedAt,
-								timeZone
-							)}{/if} · {formatBroadcastDuration(row.durationSeconds)}
-					</p>
 				</div>
-				<div class="flex shrink-0 items-center gap-1.5">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						class="h-7 gap-1 px-2 text-[11px]"
-						onclick={() => onEdit(row)}
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					class="h-7 shrink-0 gap-1 px-2 text-[11px]"
+					onclick={() => onEdit(row)}
+				>
+					<Pencil class="h-3 w-3" />
+					{adminStrings.broadcastsEditBtn}
+				</Button>
+			</div>
+
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+				<span class="font-medium text-foreground">
+					{formatBroadcastDate(row.scheduledStartAt, timeZone)}
+				</span>
+				<span aria-hidden="true">·</span>
+				<span>{formatBroadcastDuration(row.durationSeconds)}</span>
+				{#if row.itemCount > 0}
+					<span aria-hidden="true">·</span>
+					<span
+						>{row.itemCount}
+						{pluralRu(row.itemCount, ...strings.broadcasts.programChapterForms)}</span
 					>
-						<Pencil class="h-3 w-3" />
-						{adminStrings.broadcastsEditBtn}
-					</Button>
-				</div>
+				{/if}
+				{#if row.hostUserId}
+					<span aria-hidden="true">·</span>
+					<span
+						>{adminStrings.broadcastsCommunityPrefix}{row.hostName ??
+							adminStrings.broadcastsGuestFallback}</span
+					>
+				{/if}
+				{#if row.chatEnabled}
+					<span class="inline-flex items-center gap-1" title={adminStrings.broadcastsChatBadge}>
+						<MessageCircle class="h-3 w-3" aria-hidden="true" />
+						<span class="sr-only">{adminStrings.broadcastsChatBadge}</span>
+					</span>
+				{/if}
+				{#if row.publishedAt}
+					<span aria-hidden="true">·</span>
+					<span>{adminStrings.broadcastsStatusPublished}</span>
+				{/if}
 			</div>
 
 			{#if row.kind === 'live'}
 				<AdminBroadcastLiveProgress {elapsed} durationSeconds={row.durationSeconds} />
 			{/if}
 
-			<AdminBroadcastMetrics {row} />
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+				<AdminBroadcastMetrics {row} />
+				<AdminBroadcastRowActions {row} onDelete={() => onDelete(row)} />
+			</div>
+
 			<AdminBroadcastAudience {row} />
-			<AdminBroadcastRowActions {row} onDelete={() => onDelete(row)} />
 		</div>
 	</div>
 </Card>

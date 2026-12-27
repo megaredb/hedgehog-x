@@ -6,47 +6,45 @@
 	let { row }: { row: BroadcastListRow } = $props();
 </script>
 
-<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-	<div class="rounded-lg bg-muted/40 p-2">
-		<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-			{#if row.kind === 'live'}
-				<Activity class="h-3 w-3" />
-				{adminStrings.broadcastsListeningNow}
-			{:else}
-				<Users class="h-3 w-3" />
-				{adminStrings.broadcastsUniqueViewers}
-			{/if}
-		</p>
-		<p class="text-sm font-bold">
+<div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground">
+	<span
+		class="inline-flex items-center gap-1"
+		title={row.kind === 'live'
+			? adminStrings.broadcastsListeningNow
+			: adminStrings.broadcastsUniqueViewers}
+	>
+		{#if row.kind === 'live'}
+			<Activity class="h-3.5 w-3.5" aria-hidden="true" />
+		{:else}
+			<Users class="h-3.5 w-3.5" aria-hidden="true" />
+		{/if}
+		<span class="font-semibold text-foreground tabular-nums">
 			{row.kind === 'live' ? row.listeners : row.uniqueViewers}
-		</p>
-	</div>
-	<div class="rounded-lg bg-muted/40 p-2">
-		<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-			<Eye class="h-3 w-3" />
-			{adminStrings.broadcastsViewsLabel}
-		</p>
-		<p class="text-sm font-bold">{row.views}</p>
-	</div>
-	<div class="rounded-lg bg-muted/40 p-2">
-		<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-			<MessageCircle class="h-3 w-3" />
-			{adminStrings.broadcastsMessagesLabel}
-		</p>
-		<p class="text-sm font-bold">{row.messageCount}</p>
-	</div>
-	<div class="rounded-lg bg-muted/40 p-2">
-		<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-			<Heart class="h-3 w-3" />
-			{adminStrings.broadcastsReactionsLabel}
-		</p>
-		<p class="text-sm font-bold">{row.reactionCount}</p>
-	</div>
-	<div class="rounded-lg bg-muted/40 p-2">
-		<p class="flex items-center gap-1 text-[9px] text-muted-foreground uppercase">
-			<ImageIcon class="h-3 w-3" />
-			{adminStrings.broadcastsIllustrationsLabel}
-		</p>
-		<p class="text-sm font-bold">{row.illustrationCount}</p>
-	</div>
+		</span>
+		<span class="sr-only">
+			{row.kind === 'live'
+				? adminStrings.broadcastsListeningNow
+				: adminStrings.broadcastsUniqueViewers}
+		</span>
+	</span>
+	<span class="inline-flex items-center gap-1" title={adminStrings.broadcastsViewsLabel}>
+		<Eye class="h-3.5 w-3.5" aria-hidden="true" />
+		<span class="font-semibold text-foreground tabular-nums">{row.views}</span>
+		<span class="sr-only">{adminStrings.broadcastsViewsLabel}</span>
+	</span>
+	<span class="inline-flex items-center gap-1" title={adminStrings.broadcastsMessagesLabel}>
+		<MessageCircle class="h-3.5 w-3.5" aria-hidden="true" />
+		<span class="font-semibold text-foreground tabular-nums">{row.messageCount}</span>
+		<span class="sr-only">{adminStrings.broadcastsMessagesLabel}</span>
+	</span>
+	<span class="inline-flex items-center gap-1" title={adminStrings.broadcastsReactionsLabel}>
+		<Heart class="h-3.5 w-3.5" aria-hidden="true" />
+		<span class="font-semibold text-foreground tabular-nums">{row.reactionCount}</span>
+		<span class="sr-only">{adminStrings.broadcastsReactionsLabel}</span>
+	</span>
+	<span class="inline-flex items-center gap-1" title={adminStrings.broadcastsIllustrationsLabel}>
+		<ImageIcon class="h-3.5 w-3.5" aria-hidden="true" />
+		<span class="font-semibold text-foreground tabular-nums">{row.illustrationCount}</span>
+		<span class="sr-only">{adminStrings.broadcastsIllustrationsLabel}</span>
+	</span>
 </div>

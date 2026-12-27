@@ -9,7 +9,7 @@
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { Button } from '$lib/shared/ui/button';
 	import { PageHeader } from '$lib/shared/ui/page-header';
-	import { ArrowLeft, Plus, Radio, RefreshCw } from '@lucide/svelte';
+	import { ArrowLeft, Plus, Radio } from '@lucide/svelte';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import BroadcastCreateEditFlow from '$lib/features/broadcasts/ui/BroadcastCreateEditFlow.svelte';
 	import {
@@ -104,26 +104,8 @@
 		/>
 	</div>
 {:else}
-	<div class="space-y-6">
-		<PageHeader
-			title={adminStrings.broadcastsTitle}
-			icon={Radio}
-			class="rounded-[1.75rem] border border-border/70 bg-card px-5 py-5 md:px-8 md:py-6 [&_h1]:text-[clamp(2.375rem,4vw,3.25rem)] [&_h1]:leading-[0.98] [&_h1]:font-extrabold [&_h1]:tracking-[-0.045em]"
-		>
-			<form method="POST" action="?/syncBroadcasts" use:enhance>
-				<Button type="submit" size="sm" variant="outline" class="gap-1.5">
-					<RefreshCw class="h-4 w-4" /> Обновить статусы
-				</Button>
-			</form>
-			<Button
-				size="sm"
-				class="gap-1.5"
-				href={`${resolve('/admin/broadcasts')}?create=1&step=details`}
-			>
-				<Plus class="h-4 w-4" />
-				{adminStrings.broadcastsNewBtn}
-			</Button>
-		</PageHeader>
+	<div class="space-y-5">
+		<AdminBroadcastsAccessCard settings={data.featureSettings} />
 		<AdminBroadcastsStats stats={data.stats} />
 		<AdminBroadcastsToolbar
 			searchQuery={data.searchQuery}
@@ -132,7 +114,16 @@
 			onSearch={setBroadcastSearch}
 			onClear={() => setBroadcastSearch('')}
 			onFilter={setBroadcastFilter}
-		/>
+		>
+			<Button
+				size="sm"
+				class="gap-1.5"
+				href={`${resolve('/admin/broadcasts')}?create=1&step=details`}
+			>
+				<Plus class="h-4 w-4" />
+				{adminStrings.broadcastsNewBtn}
+			</Button>
+		</AdminBroadcastsToolbar>
 
 		<AdminBroadcastsListCard
 			broadcasts={data.broadcasts}
@@ -152,8 +143,6 @@
 				{/if}
 			{/snippet}
 		</AdminBroadcastsListCard>
-
-		<AdminBroadcastsAccessCard settings={data.featureSettings} />
 	</div>
 {/if}
 
