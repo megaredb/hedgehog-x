@@ -9,6 +9,8 @@
 	} from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { FilterSelect } from '$lib/shared/ui/select-field';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { notificationFilterFromValue } from './notifications-view';
 
 	let {
@@ -36,6 +38,17 @@
 	} = $props();
 
 	let actionsMenuEl = $state<HTMLDetailsElement | null>(null);
+	let compact = $state(false);
+	let actionsDrawerOpen = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => {
+			compact = next;
+			if (!next) actionsDrawerOpen = false;
+			if (next && actionsMenuEl) actionsMenuEl.open = false;
+		});
+	});
 
 	const filterOptions = [
 		{ value: 'unread', label: strings.notifications.newFilter },
@@ -48,6 +61,7 @@
 
 	function closeActionsMenu() {
 		if (actionsMenuEl) actionsMenuEl.open = false;
+		actionsDrawerOpen = false;
 	}
 </script>
 
@@ -90,41 +104,75 @@
 		>
 			<Trash2 class="h-4 w-4" />
 		</button>
-		<details bind:this={actionsMenuEl} class="relative">
-			<summary
-				class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+		{#snippet actionItems(large: boolean)}
+			<button
+				type="button"
+				class={large
+					? 'flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted disabled:opacity-40'
+					: 'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted disabled:opacity-40'}
+				onclick={() => {
+					closeActionsMenu();
+					onMarkAllRead();
+				}}
+				disabled={marking || unreadCount === 0}
+			>
+				<CheckCheck class={large ? 'h-4 w-4' : 'h-4 w-4'} />
+				{strings.notifications.markAllRead}
+			</button>
+			<button
+				type="button"
+				class={large
+					? 'flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted'
+					: 'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted'}
+				onclick={() => {
+					closeActionsMenu();
+					onOpenSettings();
+				}}
+			>
+				<Settings2 class="h-4 w-4" />
+				{strings.notifications.settingsLink}
+			</button>
+		{/snippet}
+
+		{#if compact}
+			<button
+				type="button"
+				class="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
 				aria-label={strings.notifications.actionsMenu}
 				title={strings.notifications.actionsMenu}
+				aria-haspopup="dialog"
+				aria-expanded={actionsDrawerOpen}
+				onclick={() => (actionsDrawerOpen = true)}
 			>
 				<EllipsisVertical class="h-4 w-4" />
-			</summary>
-			<div
-				class="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-border/60 bg-popover p-1.5 text-popover-foreground shadow-2xl"
+			</button>
+			<BottomDrawer
+				open={actionsDrawerOpen}
+				title={strings.notifications.actionsMenu}
+				onCloseRequest={() => (actionsDrawerOpen = false)}
+				onResizeClose={() => (actionsDrawerOpen = false)}
 			>
-				<button
-					type="button"
-					class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted disabled:opacity-40"
-					onclick={() => {
-						closeActionsMenu();
-						onMarkAllRead();
-					}}
-					disabled={marking || unreadCount === 0}
+				<div class="grid gap-1.5" role="menu" aria-label={strings.notifications.actionsMenu}>
+					{@render actionItems(true)}
+				</div>
+			</BottomDrawer>
+		{:else}
+			<details bind:this={actionsMenuEl} class="relative">
+				<summary
+					class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+					aria-label={strings.notifications.actionsMenu}
+					title={strings.notifications.actionsMenu}
 				>
-					<CheckCheck class="h-4 w-4" />
-					{strings.notifications.markAllRead}
-				</button>
-				<button
-					type="button"
-					class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition hover:bg-muted"
-					onclick={() => {
-						closeActionsMenu();
-						onOpenSettings();
-					}}
+					<EllipsisVertical class="h-4 w-4" />
+				</summary>
+				<div
+					class="absolute right-0 z-30 mt-1 w-52 rounded-xl border border-border/60 bg-popover p-1.5 text-popover-foreground shadow-2xl"
+					role="menu"
+					aria-label={strings.notifications.actionsMenu}
 				>
-					<Settings2 class="h-4 w-4" />
-					{strings.notifications.settingsLink}
-				</button>
-			</div>
-		</details>
+					{@render actionItems(false)}
+				</div>
+			</details>
+		{/if}
 	</div>
 </div>

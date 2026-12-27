@@ -106,6 +106,10 @@ const booksCatalogGridSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BooksCatalogGrid.svelte', import.meta.url),
 	'utf8'
 );
+const bookHoverPreviewSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookHoverPreview.svelte', import.meta.url),
+	'utf8'
+);
 const booksCatalogSectionSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BooksCatalogSection.svelte', import.meta.url),
 	'utf8'
@@ -583,13 +587,17 @@ describe('UI foundation contracts', () => {
 		assert.match(bookVolumesHeaderSource, /<SortSelect/);
 		assert.match(bookVolumesHeaderSource, /<ViewModeSwitch/);
 		assert.doesNotMatch(booksCatalogGridSource, /ArrowUpRight|padStart|catalogOpenBook|pluralRu/);
-		assert.match(booksCatalogGridSource, /BookMetricBadges/);
+		assert.match(booksCatalogGridSource, /BookHoverPreview/);
+		assert.match(bookHoverPreviewSource, /BookMetricBadges/);
+		assert.match(bookHoverPreviewSource, /previewExpandDescription/);
+		assert.match(bookHoverPreviewSource, /BottomDrawer/);
+		assert.match(booksCatalogGridSource, /LONG_PRESS_MS/);
 		assert.match(booksCatalogGridSource, /computeVolumePopupPlacement/);
 		assert.match(booksCatalogGridSource, /onpointerenter/);
 		assert.match(booksCatalogGridSource, /onpointerleave/);
 		assert.match(booksCatalogGridSource, /hoverPlacement/);
 		assert.doesNotMatch(booksCatalogGridSource, /bookFallbackDescription/);
-		assert.match(booksCatalogGridSource, /hoveredBook\.description/);
+		assert.match(bookHoverPreviewSource, /book\.description/);
 		assert.match(booksCatalogGridSource, /flex flex-1 items-center p-4/);
 		assert.doesNotMatch(booksCatalogSectionSource, /totalVolumes|totalChapters|pluralRu/);
 		assert.match(

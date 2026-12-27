@@ -21,6 +21,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={file?.name ?? 'Предпросмотр файла'}
 	description={file?.key ?? ''}

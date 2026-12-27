@@ -112,6 +112,8 @@ export const strings = {
 		noCover: 'Без обложки',
 		noDescription: 'Описание отсутствует',
 		volumeFallbackDescription: `Слушайте аудиокнигу онлайн на ${APP_NAME}`,
+		previewExpandDescription: 'Показать описание полностью',
+		previewCollapseDescription: 'Свернуть описание',
 		newVersionLabel: 'Новая версия',
 		newVersionDescription: 'Текущая озвучка',
 		oldVersionLabel: 'Старая версия',

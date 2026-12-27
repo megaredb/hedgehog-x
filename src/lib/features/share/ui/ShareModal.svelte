@@ -205,6 +205,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={strings.share.title}
 	description={strings.share.description}

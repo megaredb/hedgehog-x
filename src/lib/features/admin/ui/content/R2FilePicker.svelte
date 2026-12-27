@@ -47,6 +47,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={computedTitle}
 	description={adminStrings.r2ModalDesc}

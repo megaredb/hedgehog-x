@@ -315,6 +315,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={adminStrings.driveImportTitle}
 	description={adminStrings.driveImportDesc}

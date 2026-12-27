@@ -1,6 +1,8 @@
 <script lang="ts">
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { cn } from '$lib/shared/lib/cn';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import type { ComponentProps } from 'svelte';
 	import {
 		MODAL_BODY_CLASS,
@@ -25,6 +27,8 @@
 		closeDisabled?: boolean;
 		/** Portal override for inline dev previews. */
 		portalProps?: ComponentProps<typeof Dialog.Portal>;
+		/** On compact views use BottomDrawer instead of the centered Dialog. */
+		mobileDrawer?: boolean;
 		/** Pass false to render a non-modal inline preview. */
 		modal?: boolean;
 		onClose?: () => void;
@@ -45,6 +49,7 @@
 		showCloseButton = true,
 		closeDisabled = false,
 		portalProps,
+		mobileDrawer = false,
 		modal = true,
 		onClose,
 		children,
@@ -52,51 +57,86 @@
 		footer,
 		trigger
 	}: Props = $props();
+
+	let compact = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => (compact = next));
+	});
+
+	let useMobileDrawer = $derived(mobileDrawer && compact && modal && !header && !trigger);
+
+	function closeMobileDrawer() {
+		if (isModalDismissBlocked(modal, closeDisabled)) return;
+		isOpen = false;
+		onClose?.();
+	}
 </script>
 
-<Dialog.Root
-	bind:open={isOpen}
-	onOpenChange={(o) => {
-		if (!o) onClose?.();
-	}}
->
-	{#if trigger}
-		{@render trigger()}
-	{/if}
+{#snippet drawerFooter()}
+	<Dialog.Footer class={MODAL_FOOTER_CLASS}>{@render footer?.()}</Dialog.Footer>
+{/snippet}
 
-	<Dialog.Content
-		data-slot="modal"
-		{portalProps}
-		trapFocus={modal}
-		preventScroll={modal}
-		onEscapeKeydown={(event) => {
-			if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
-		}}
-		onInteractOutside={(event) => {
-			if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
-		}}
-		class={cn(MODAL_CONTENT_CLASS, widthClass, contentClass)}
-		showCloseButton={showCloseButton && !closeDisabled}
+{#if useMobileDrawer}
+	<BottomDrawer
+		open={isOpen}
+		title={title ?? ''}
+		{description}
+		onCloseRequest={closeMobileDrawer}
+		onResizeClose={closeMobileDrawer}
+		dismissible={!isModalDismissBlocked(modal, closeDisabled)}
+		footer={footer ? drawerFooter : undefined}
 	>
-		{#if header}
-			{@render header()}
-		{:else if title}
-			<Dialog.Header class={MODAL_HEADER_CLASS}>
-				<Dialog.Title class="break-words">{title}</Dialog.Title>
-				{#if description}
-					<Dialog.Description class="break-words">{description}</Dialog.Description>
-				{/if}
-			</Dialog.Header>
-		{/if}
-
 		{#if children}
-			<div class={bodyClass ?? MODAL_BODY_CLASS}>
-				{@render children()}
-			</div>
+			<div class={bodyClass ?? 'min-h-0 min-w-0'}>{@render children()}</div>
+		{/if}
+	</BottomDrawer>
+{:else}
+	<Dialog.Root
+		bind:open={isOpen}
+		onOpenChange={(o) => {
+			if (!o) onClose?.();
+		}}
+	>
+		{#if trigger}
+			{@render trigger()}
 		{/if}
 
-		{#if footer}
-			<Dialog.Footer class={MODAL_FOOTER_CLASS}>{@render footer()}</Dialog.Footer>
-		{/if}
-	</Dialog.Content>
-</Dialog.Root>
+		<Dialog.Content
+			data-slot="modal"
+			{portalProps}
+			trapFocus={modal}
+			preventScroll={modal}
+			onEscapeKeydown={(event) => {
+				if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
+			}}
+			onInteractOutside={(event) => {
+				if (isModalDismissBlocked(modal, closeDisabled)) event.preventDefault();
+			}}
+			class={cn(MODAL_CONTENT_CLASS, widthClass, contentClass)}
+			showCloseButton={showCloseButton && !closeDisabled}
+		>
+			{#if header}
+				{@render header()}
+			{:else if title}
+				<Dialog.Header class={MODAL_HEADER_CLASS}>
+					<Dialog.Title class="break-words">{title}</Dialog.Title>
+					{#if description}
+						<Dialog.Description class="break-words">{description}</Dialog.Description>
+					{/if}
+				</Dialog.Header>
+			{/if}
+
+			{#if children}
+				<div class={bodyClass ?? MODAL_BODY_CLASS}>
+					{@render children()}
+				</div>
+			{/if}
+
+			{#if footer}
+				<Dialog.Footer class={MODAL_FOOTER_CLASS}>{@render footer()}</Dialog.Footer>
+			{/if}
+		</Dialog.Content>
+	</Dialog.Root>
+{/if}

@@ -158,6 +158,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={mode === 'create' ? strings.bookmarks.addModalTitle : strings.bookmarks.editorEditTitle}
 	description={target

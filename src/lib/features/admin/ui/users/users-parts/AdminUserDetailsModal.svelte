@@ -37,6 +37,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title={adminStrings.usersCardTitle}
 	description={adminStrings.usersCardDesc}

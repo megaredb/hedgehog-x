@@ -96,6 +96,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	title="Импорт стикеров из Telegram"
 	description="Скопируем обычный публичный набор в R2 и добавим его в каталог стикеров чата."
