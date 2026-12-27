@@ -133,8 +133,14 @@
 	</div>
 {:else}
 	<div class="space-y-5">
-		<AdminBroadcastsAccessCard settings={data.featureSettings} />
-		<AdminBroadcastsStats stats={data.stats} />
+		<div class="flex flex-wrap items-stretch gap-2 xl:flex-nowrap">
+			<div class="min-w-0 flex-1">
+				<AdminBroadcastsAccessCard settings={data.featureSettings} />
+			</div>
+			<div class="min-w-0">
+				<AdminBroadcastsStats stats={data.stats} />
+			</div>
+		</div>
 		<AdminBroadcastsToolbar
 			searchQuery={data.searchQuery}
 			{activeFilter}
