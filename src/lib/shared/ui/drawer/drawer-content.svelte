@@ -11,16 +11,18 @@
 		class: className,
 		portalProps,
 		hideHandle = false,
+		overlayClass,
 		children,
 		...restProps
 	}: DrawerPrimitive.ContentProps & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
 		hideHandle?: boolean;
+		overlayClass?: string;
 	} = $props();
 </script>
 
 <DrawerPortal {...portalProps}>
-	<DrawerOverlay />
+	<DrawerOverlay class={overlayClass} />
 	<DrawerPrimitive.Content
 		bind:ref
 		data-slot="drawer-content"

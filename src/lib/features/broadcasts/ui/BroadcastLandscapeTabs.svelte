@@ -1,7 +1,6 @@
 <script lang="ts">
 	import {
 		Bookmark as BookmarkIcon,
-		Coins,
 		Image as ImageIcon,
 		Info,
 		ListMusic,
@@ -13,7 +12,7 @@
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { strings } from '$lib/shared/constants';
 
-	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
+	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'bookmarks';
 
 	interface Props {
 		landscapeTab: LandscapeTab;
@@ -31,8 +30,7 @@
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
 		{ value: 'program', label: strings.broadcasts.tabProgramShort, icon: ListMusic },
 		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
-		{ value: 'illustrations', label: strings.broadcasts.tabIllustrationsShort, icon: ImageIcon },
-		{ value: 'donate', label: strings.broadcasts.tabDonate, icon: Coins }
+		{ value: 'illustrations', label: strings.broadcasts.tabIllustrationsShort, icon: ImageIcon }
 	];
 	const tabs = $derived<TabItem<LandscapeTab>[]>(
 		isHost

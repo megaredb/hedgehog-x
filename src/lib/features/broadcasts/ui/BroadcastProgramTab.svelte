@@ -23,6 +23,7 @@
 		onAddProgramItems?: (chapterIds: string[]) => boolean | void | Promise<boolean | void>;
 		onRemoveProgramItem?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onReorderProgramItems?: (itemIds: string[]) => boolean | void | Promise<boolean | void>;
+		onEditProgram?: () => void;
 	}
 
 	let {
@@ -41,7 +42,8 @@
 		onSwitchProgramItem,
 		onAddProgramItems,
 		onRemoveProgramItem,
-		onReorderProgramItems
+		onReorderProgramItems,
+		onEditProgram
 	}: Props = $props();
 
 	const programProgress = $derived(
@@ -76,6 +78,7 @@
 			onAdd={onAddProgramItems}
 			onRemove={onRemoveProgramItem}
 			onReorder={onReorderProgramItems}
+			{onEditProgram}
 		/>
 	</div>
 </div>

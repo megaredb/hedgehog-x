@@ -10,6 +10,7 @@
 
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
@@ -46,6 +47,12 @@
 	let range = $state<EditorRange>({ startSeconds: 0, hasEnd: false, endSeconds: 30 });
 	let previewTime = $state(0);
 	let note = $state('');
+	let compact = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => (compact = next));
+	});
 
 	let previewAudio: HTMLAudioElement | null = null;
 	let isPreviewPlaying = $state(false);
@@ -178,6 +185,7 @@
 				{isPreviewPlaying}
 				canPreview={Boolean(target.audioUrl)}
 				onTogglePreview={togglePreview}
+				borderless={mode === 'create'}
 			/>
 
 			<div class="space-y-1.5">
@@ -195,7 +203,9 @@
 	{/if}
 
 	{#snippet footer()}
-		<Button variant="outline" onclick={handleClose}>{strings.common.cancel}</Button>
+		{#if !(compact && mode === 'create')}
+			<Button variant="outline" onclick={handleClose}>{strings.common.cancel}</Button>
+		{/if}
 		<Button
 			onclick={submit}
 			disabled={saving || (range.hasEnd && range.endSeconds <= range.startSeconds)}

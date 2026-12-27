@@ -11,10 +11,11 @@
 	import BroadcastCollapsedControls from '$lib/features/broadcasts/ui/BroadcastCollapsedControls.svelte';
 	import BroadcastStage from '$lib/features/broadcasts/ui/BroadcastStage.svelte';
 	import BroadcastIllustrationGrid from '$lib/features/broadcasts/ui/BroadcastIllustrationGrid.svelte';
-	import BroadcastDonationMethods from '$lib/features/broadcasts/ui/BroadcastDonationMethods.svelte';
 	import BroadcastEndedState from '$lib/features/broadcasts/ui/program-parts/BroadcastEndedState.svelte';
 	import BroadcastForcedImageCard from '$lib/features/broadcasts/ui/program-parts/BroadcastForcedImageCard.svelte';
 	import BroadcastDetailSidebar from '$lib/features/broadcasts/ui/program-parts/BroadcastDetailSidebar.svelte';
+	import BroadcastCreateEditFlow from '$lib/features/broadcasts/ui/BroadcastCreateEditFlow.svelte';
+	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import type { BroadcastPageData } from '$lib/server/broadcasts-page';
 	import { useBroadcastPage } from '$lib/features/broadcasts/model/page-controller.svelte';
 
@@ -22,6 +23,10 @@
 	const vm = useBroadcastPage(() => data);
 	let endBroadcastConfirmOpen = $state(false);
 	let endingBroadcast = $state(false);
+	let programEditOpen = $state(false);
+	let programEditData = $state<BroadcastsNewPageData | null>(null);
+	let programEditLoading = $state(false);
+	let programEditError = $state('');
 	const broadcast = $derived(vm.broadcast);
 	const bookmarkEditTarget = $derived(vm.bookmarkEditTarget);
 	const bookmarkBusy = $derived(vm.bookmarkBusy);
@@ -29,7 +34,6 @@
 	const programDurationSeconds = $derived(
 		kind === 'published' ? vm.replayProgramDurationSeconds : broadcast.programDurationSeconds
 	);
-	const support = $derived(vm.support);
 	const mobileTab = $derived(vm.mobileTab);
 	const isExpanded = $derived(vm.isExpanded);
 	const hasPlayer = $derived(vm.hasPlayer);
@@ -55,6 +59,32 @@
 	const hostStartBroadcast = vm.hostStartBroadcast;
 	const hostEndBroadcast = vm.hostEndBroadcast;
 	const saveBookmarkEdit = vm.saveBookmarkEdit;
+
+	async function openProgramEdit() {
+		programEditLoading = true;
+		programEditError = '';
+		programEditData = null;
+		try {
+			const response = await fetch(
+				'/api/broadcasts/create-options?edit=' + encodeURIComponent(broadcast.id),
+				{ headers: { accept: 'application/json' } }
+			);
+			const payload = (await response.json().catch(() => null)) as
+				{ error?: string } | BroadcastsNewPageData | null;
+			if (!response.ok) {
+				throw new Error(
+					(payload && 'error' in payload && payload.error) || strings.broadcasts.formDrawerLoadError
+				);
+			}
+			programEditData = payload as BroadcastsNewPageData;
+			programEditOpen = true;
+		} catch (error) {
+			programEditError =
+				error instanceof Error ? error.message : strings.broadcasts.formDrawerLoadError;
+		} finally {
+			programEditLoading = false;
+		}
+	}
 
 	function requestEndBroadcast() {
 		endBroadcastConfirmOpen = true;
@@ -99,6 +129,16 @@
 		content={new URL(broadcast.coverUrl ?? '/logo.webp', page.url.origin).href}
 	/>
 </svelte:head>
+
+<BroadcastCreateEditFlow
+	data={programEditData}
+	loading={programEditLoading}
+	error={programEditError}
+	onRetry={() => void openProgramEdit()}
+	bind:open={programEditOpen}
+	onClose={() => (programEditOpen = false)}
+	initialStep="program"
+/>
 
 <div
 	class="broadcast-shell relative overflow-hidden bg-black"
@@ -193,15 +233,7 @@
 				/>
 			{/if}
 
-			{#if mobileTab === 'donate'}
-				<div
-					class="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border border-border/50 bg-card/90 p-4 shadow-xl backdrop-blur-xl lg:hidden landscape:hidden"
-				>
-					<BroadcastDonationMethods {support} />
-				</div>
-			{/if}
-
-			<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} />
+			<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} onEditProgram={openProgramEdit} />
 		</div>
 	{/if}
 	{#if lightboxMedia}<ImageLightbox

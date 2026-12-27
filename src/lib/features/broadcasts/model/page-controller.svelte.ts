@@ -343,26 +343,17 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	let slowModeWaitSeconds = $state(0);
 	let purgeTarget = $state<{ userId: string; name: string } | null>(null);
 	let purging = $state(false);
-	type MobileTab =
-		'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | 'donate';
-	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'donate' | 'bookmarks';
+	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks';
+	type LandscapeTab = 'chat' | 'program' | 'illustrations' | 'info' | 'bookmarks';
 	const MOBILE_TABS: MobileTab[] = [
 		'overview',
 		'illustrations',
 		'chat',
 		'program',
 		'info',
-		'bookmarks',
-		'donate'
-	];
-	const LANDSCAPE_TABS: LandscapeTab[] = [
-		'chat',
-		'program',
-		'illustrations',
-		'info',
-		'donate',
 		'bookmarks'
 	];
+	const LANDSCAPE_TABS: LandscapeTab[] = ['chat', 'program', 'illustrations', 'info', 'bookmarks'];
 	function normalizeMobileTab(value: string | null): MobileTab {
 		return MOBILE_TABS.includes(value as MobileTab) ? (value as MobileTab) : 'overview';
 	}

@@ -7,6 +7,7 @@
 	import { MAX_BROADCAST_ITEMS } from '$lib/entities/broadcast';
 	import { strings } from '$lib/shared/constants';
 	import { pluralRu } from '$lib/shared/lib/utils';
+	import { COMPACT_VIEWPORT_QUERY } from '$lib/shared/lib/device';
 	import type { PickerBook } from '$lib/features/broadcasts/ui/chapter-picker-search';
 	import BroadcastChapterPickerDialog from '$lib/features/broadcasts/ui/BroadcastChapterPickerDialog.svelte';
 	import BroadcastProgramVolume from '$lib/features/broadcasts/ui/program-parts/BroadcastProgramVolume.svelte';
@@ -25,6 +26,7 @@
 		onAdd?: (chapterIds: string[]) => boolean | void | Promise<boolean | void>;
 		onRemove?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onReorder?: (itemIds: string[]) => boolean | void | Promise<boolean | void>;
+		onEditProgram?: () => void;
 	}
 
 	let {
@@ -38,7 +40,8 @@
 		onSwitch,
 		onAdd,
 		onRemove,
-		onReorder
+		onReorder,
+		onEditProgram
 	}: Props = $props();
 
 	let switchingItemId = $state<string | null>(null);
@@ -190,7 +193,10 @@
 				size="sm"
 				class="h-7 shrink-0 gap-1 px-2 text-[10px]"
 				disabled={adding}
-				onclick={() => (dialogOpen = true)}
+				onclick={() => {
+					if (onEditProgram && window.matchMedia(COMPACT_VIEWPORT_QUERY).matches) onEditProgram();
+					else dialogOpen = true;
+				}}
 			>
 				{#if adding}<Loader2 class="size-3 animate-spin" />{:else}<Plus class="size-3" />{/if}
 				{strings.broadcasts.programDialogTitle}

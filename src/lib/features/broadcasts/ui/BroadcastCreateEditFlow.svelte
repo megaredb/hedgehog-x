@@ -52,6 +52,7 @@
 		open?: boolean;
 		onClose?: () => void;
 		mode?: 'community' | 'admin';
+		initialStep?: 'details' | 'program' | 'review';
 	}
 
 	let {
@@ -61,7 +62,8 @@
 		onRetry,
 		open = $bindable(false),
 		onClose,
-		mode = 'community'
+		mode = 'community',
+		initialStep = undefined
 	}: Props = $props();
 
 	let library = $state<BroadcastsNewPageData['library']>([]);
@@ -213,6 +215,7 @@
 		{ id: 'review', label: strings.broadcasts.formStepReview }
 	] as const;
 	const initialStepId = $derived.by(() => {
+		if (initialStep) return initialStep;
 		const step = page.url.searchParams.get('step');
 		return step === 'program' || step === 'review' ? step : 'details';
 	});

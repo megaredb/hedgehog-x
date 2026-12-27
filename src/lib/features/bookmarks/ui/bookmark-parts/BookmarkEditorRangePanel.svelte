@@ -27,6 +27,7 @@
 		isPreviewPlaying: boolean;
 		canPreview: boolean;
 		onTogglePreview: () => void;
+		borderless?: boolean;
 	}
 
 	let {
@@ -35,7 +36,8 @@
 		maxDuration,
 		isPreviewPlaying,
 		canPreview,
-		onTogglePreview
+		onTogglePreview,
+		borderless = false
 	}: Props = $props();
 
 	let trackEl = $state<HTMLDivElement | null>(null);
@@ -99,7 +101,9 @@
 </script>
 
 <!-- Interactive chapter timeline range visualizer -->
-<div class="space-y-3 rounded-2xl border border-border/60 bg-muted/25 p-4">
+<div
+	class={borderless ? 'space-y-3' : 'space-y-3 rounded-2xl border border-border/60 bg-muted/25 p-4'}
+>
 	<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
 		<span class="inline-flex items-center gap-1.5 font-semibold text-foreground">
 			<BookmarkIcon class="h-3.5 w-3.5 text-primary" />

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { broadcastChatCapabilities, recentEmojisFromSentBodies } from '$lib/entities/broadcast';
 	import BroadcastChatList from '$lib/features/broadcasts/ui/BroadcastChatList.svelte';
@@ -9,6 +8,7 @@
 	import BroadcastMentionPicker from '$lib/features/broadcasts/ui/BroadcastMentionPicker.svelte';
 	import BroadcastIllustrationPicker from '$lib/features/broadcasts/ui/BroadcastIllustrationPicker.svelte';
 	import BroadcastMomentPicker from '$lib/features/broadcasts/ui/BroadcastMomentPicker.svelte';
+	import { BaseModal } from '$lib/shared/ui/overlay';
 	import type { BroadcastPageData } from '$lib/server/broadcasts-page';
 	import type { useBroadcastPage } from '$lib/features/broadcasts/model/page-controller.svelte';
 
@@ -92,7 +92,7 @@
 	}
 </script>
 
-{#if vm.mentionMode === 'users'}
+{#if vm.mentionMode === 'users' && vm.mentionSource === 'typing'}
 	<BroadcastMentionPicker
 		participants={filteredParticipants}
 		activeIndex={vm.mentionActiveIndex}
@@ -101,30 +101,6 @@
 		className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
 			landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
 		}`}
-	/>
-{:else if vm.mentionMode === 'illustrations'}
-	<BroadcastIllustrationPicker
-		images={vm.programImages}
-		selectedIds={selectedIllustrationIds}
-		timingIllustrations={vm.timingIllustrations}
-		isRevealed={vm.isIllustrationRevealed}
-		className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
-			landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
-		}`}
-		onCancel={vm.cancelIllustrationPicker}
-		onConfirm={vm.confirmIllustrationTags}
-		onToggle={vm.toggleIllustrationTag}
-	/>
-{:else if vm.mentionMode === 'moments'}
-	<BroadcastMomentPicker
-		moments={vm.broadcastMoments}
-		selectedKeys={vm.selectedMomentKeys}
-		className={`${mobileTab !== 'chat' ? 'max-lg:portrait:hidden' : ''} ${
-			landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''
-		}`}
-		onCancel={vm.cancelMomentPicker}
-		onConfirm={vm.confirmMomentTags}
-		onToggle={vm.toggleMomentKey}
 	/>
 {:else if vm.mentionMode === 'emoji'}
 	<div
@@ -144,23 +120,6 @@
 			onSendSticker={(id) => vm.sendChatAsset('sticker', id)}
 			onSendGif={(id) => vm.sendChatAsset('gif', id)}
 		/>
-	</div>
-{:else if vm.mentionMode === 'donate'}
-	<div
-		class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {mobileTab !== 'chat'
-			? 'max-lg:portrait:hidden'
-			: ''} {landscapeTab !== 'chat' ? 'max-lg:landscape:hidden' : ''}"
-	>
-		<div class="mb-2 flex items-center justify-between gap-2">
-			<button
-				type="button"
-				class="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-				onclick={() => (vm.mentionMode = null)}
-				aria-label="Закрыть способы доната"><X class="h-4 w-4" /></button
-			>
-			<span class="text-xs font-semibold">Поддержать</span>
-		</div>
-		<BroadcastDonationMethods {support} />
 	</div>
 {:else}
 	<BroadcastChatList
@@ -273,3 +232,60 @@
 		{strings.broadcasts.replayChatNotice}
 	</div>
 {/if}
+
+<!-- Composer pickers: modal on desktop / BottomDrawer on mobile via BaseModal.mobileDrawer -->
+<BaseModal
+	mobileDrawer
+	open={vm.mentionMode === 'users' && vm.mentionSource === 'button'}
+	title={strings.broadcasts.mentionUserBtn}
+	onClose={() => (vm.mentionMode = null)}
+>
+	<BroadcastMentionPicker
+		participants={filteredParticipants}
+		activeIndex={vm.mentionActiveIndex}
+		onHover={(index) => (vm.mentionActiveIndex = index)}
+		onSelect={vm.insertUserMention}
+		className="flex-col"
+	/>
+</BaseModal>
+
+<BaseModal
+	mobileDrawer
+	open={vm.mentionMode === 'illustrations'}
+	title={strings.broadcasts.attachIllustrationBtn}
+	onClose={() => vm.cancelIllustrationPicker()}
+>
+	<BroadcastIllustrationPicker
+		images={vm.programImages}
+		selectedIds={selectedIllustrationIds}
+		timingIllustrations={vm.timingIllustrations}
+		isRevealed={vm.isIllustrationRevealed}
+		onCancel={vm.cancelIllustrationPicker}
+		onConfirm={vm.confirmIllustrationTags}
+		onToggle={vm.toggleIllustrationTag}
+	/>
+</BaseModal>
+
+<BaseModal
+	mobileDrawer
+	open={vm.mentionMode === 'moments'}
+	title={strings.broadcasts.attachMomentBtn}
+	onClose={() => vm.cancelMomentPicker()}
+>
+	<BroadcastMomentPicker
+		moments={vm.broadcastMoments}
+		selectedKeys={vm.selectedMomentKeys}
+		onCancel={vm.cancelMomentPicker}
+		onConfirm={vm.confirmMomentTags}
+		onToggle={vm.toggleMomentKey}
+	/>
+</BaseModal>
+
+<BaseModal
+	mobileDrawer
+	open={vm.mentionMode === 'donate'}
+	title="Поддержать"
+	onClose={() => (vm.mentionMode = null)}
+>
+	<BroadcastDonationMethods {support} />
+</BaseModal>

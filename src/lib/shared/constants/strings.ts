@@ -1115,7 +1115,6 @@ export const strings = {
 		tabIllustrationsShort: 'Иллюстр.',
 		tabIllustrations: 'Иллюстрации',
 		tabOverview: 'Обзор',
-		tabDonate: 'Донат',
 		tabBookmarksShort: 'Закл.',
 		tabBookmarks: 'Закладки',
 		pageProgramHeading: 'Программа',

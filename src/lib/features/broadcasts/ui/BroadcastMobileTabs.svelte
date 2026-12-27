@@ -1,7 +1,6 @@
 <script lang="ts">
 	import {
 		Bookmark as BookmarkIcon,
-		Coins,
 		Image as ImageIcon,
 		Info,
 		ListMusic,
@@ -12,8 +11,7 @@
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { strings } from '$lib/shared/constants';
 
-	type MobileTab =
-		'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | 'donate';
+	type MobileTab = 'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks';
 
 	interface Props {
 		mobileTab: MobileTab;
@@ -30,8 +28,7 @@
 		{ value: 'illustrations', label: strings.broadcasts.tabIllustrations, icon: ImageIcon },
 		{ value: 'chat', label: strings.broadcasts.tabChat, icon: MessageCircle },
 		{ value: 'program', label: strings.broadcasts.tabProgram, icon: ListMusic },
-		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info },
-		{ value: 'donate', label: strings.broadcasts.tabDonate, icon: Coins }
+		{ value: 'info', label: strings.broadcasts.tabInfo, icon: Info }
 	];
 	const tabs = $derived<TabItem<MobileTab>[]>(
 		isHost

@@ -22,6 +22,7 @@
 		dismissible?: boolean;
 		closeThreshold?: number;
 		class?: string;
+		overlayClass?: string;
 	}
 
 	let {
@@ -36,7 +37,8 @@
 		onAnimationEnd,
 		dismissible = true,
 		closeThreshold = 0.25,
-		class: className
+		class: className,
+		overlayClass = 'z-[129]'
 	}: Props = $props();
 
 	const contentId = $props.id();
@@ -285,7 +287,8 @@
 		id={contentId}
 		tabindex={-1}
 		hideHandle
-		class="z-120 overflow-clip bg-background p-0 data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-auto data-[vaul-drawer-direction=bottom]:max-h-[90dvh] data-[vaul-drawer-direction=bottom]:rounded-t-[1.25rem] data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-border/70 {className ??
+		{overlayClass}
+		class="z-[130] overflow-clip bg-background p-0 data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-auto data-[vaul-drawer-direction=bottom]:max-h-[90dvh] data-[vaul-drawer-direction=bottom]:rounded-t-[1.25rem] data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-border/70 {className ??
 			''}"
 	>
 		<div
@@ -331,7 +334,9 @@
 			{#if footer}
 				<div
 					data-slot="bottom-drawer-footer"
-					class="shrink-0 px-4 pt-3 pb-0 {showFooterBorder ? 'border-t border-border/70' : ''}"
+					class="shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] {showFooterBorder
+						? 'border-t border-border/70'
+						: ''}"
 				>
 					{@render footer()}
 				</div>

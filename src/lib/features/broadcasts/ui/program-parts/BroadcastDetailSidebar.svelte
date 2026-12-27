@@ -3,7 +3,6 @@
 	import BroadcastDesktopTabs from '$lib/features/broadcasts/ui/BroadcastDesktopTabs.svelte';
 	import BroadcastLandscapeTabs from '$lib/features/broadcasts/ui/BroadcastLandscapeTabs.svelte';
 	import BroadcastIllustrationGrid from '$lib/features/broadcasts/ui/BroadcastIllustrationGrid.svelte';
-	import BroadcastDonationMethods from '$lib/features/broadcasts/ui/BroadcastDonationMethods.svelte';
 	import BroadcastProgramTab from '$lib/features/broadcasts/ui/BroadcastProgramTab.svelte';
 	import BroadcastInfoPanel from '$lib/features/broadcasts/ui/BroadcastInfoPanel.svelte';
 	import BroadcastBookmarksPanel from '$lib/features/broadcasts/ui/BroadcastBookmarksPanel.svelte';
@@ -17,15 +16,15 @@
 		vm: BroadcastDetailVm;
 		data: BroadcastPageData;
 		requestEndBroadcast: () => void;
+		onEditProgram?: () => void;
 	}
 
-	let { vm, data, requestEndBroadcast }: Props = $props();
+	let { vm, data, requestEndBroadcast, onEditProgram }: Props = $props();
 
 	const broadcast = $derived(vm.broadcast);
 	const kind = $derived(vm.kind);
 	const listeners = $derived(vm.listeners);
 	const participants = $derived(vm.participants);
-	const support = $derived(vm.support);
 	const desktopTab = $derived(vm.desktopTab);
 	const mobileTab = $derived(vm.mobileTab);
 	const landscapeTab = $derived(vm.landscapeTab);
@@ -63,9 +62,7 @@
 	class="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/50 bg-card/90 {isChatCollapsed
 		? 'hidden'
 		: ''} shadow-[0_18px_70px_rgba(0,0,0,0.45)] backdrop-blur-xl lg:w-[472px] lg:flex-none max-lg:landscape:w-[48%] max-lg:landscape:flex-none {mobileTab ===
-		'overview' ||
-	mobileTab === 'illustrations' ||
-	mobileTab === 'donate'
+		'overview' || mobileTab === 'illustrations'
 		? 'max-lg:portrait:hidden'
 		: ''}"
 >
@@ -103,12 +100,6 @@
 				vm.openPreviewLightbox();
 			}}
 		/>
-	{:else if landscapeTab === 'donate'}
-		<div
-			class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 max-lg:landscape:flex"
-		>
-			<BroadcastDonationMethods {support} />
-		</div>
 	{/if}
 	<BroadcastProgramTab
 		{kind}
@@ -126,6 +117,7 @@
 		onAddProgramItems={vm.hostAddProgramItems}
 		onRemoveProgramItem={vm.hostRemoveProgramItem}
 		onReorderProgramItems={vm.hostReorderProgramItems}
+		{onEditProgram}
 		className={`${desktopTab === 'program' ? 'lg:flex' : 'lg:hidden'} ${
 			mobileTab === 'program' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 		} ${landscapeTab === 'program' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}

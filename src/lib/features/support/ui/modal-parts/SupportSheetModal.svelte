@@ -22,6 +22,7 @@
 </script>
 
 <BaseModal
+	mobileDrawer
 	bind:open
 	showCloseButton={false}
 	{portalProps}

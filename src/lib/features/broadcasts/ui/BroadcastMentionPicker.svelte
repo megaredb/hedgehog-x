@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { strings } from '$lib/shared/constants';
 	import { UserAvatar } from '$lib/shared/ui/common';
+	import { cn } from '$lib/shared/lib/cn';
 
 	interface Participant {
 		id: string;
@@ -21,7 +22,10 @@
 </script>
 
 <div
-	class="flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto overscroll-contain p-3 {className}"
+	class={cn(
+		'flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-y-auto overscroll-contain p-3',
+		className
+	)}
 >
 	{#each participants as participant, index (participant.id)}
 		<button
