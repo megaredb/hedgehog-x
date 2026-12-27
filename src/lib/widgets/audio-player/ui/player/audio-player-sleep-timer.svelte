@@ -46,7 +46,12 @@
 	}
 </script>
 
-<BaseModal bind:open={isOpen}>
+<BaseModal
+	mobileDrawer
+	bind:open={isOpen}
+	title={strings.player.sleepTimer}
+	description={strings.player.sleepTimerDesc}
+>
 	{#snippet trigger()}
 		<Tooltip.Root>
 			<Tooltip.Trigger>

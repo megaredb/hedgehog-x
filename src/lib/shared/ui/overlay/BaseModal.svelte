@@ -65,7 +65,7 @@
 		return subscribeCompactViewport((next) => (compact = next));
 	});
 
-	let useMobileDrawer = $derived(mobileDrawer && compact && modal && !header && !trigger);
+	let useMobileDrawer = $derived(mobileDrawer && compact && modal);
 
 	function closeMobileDrawer() {
 		if (isModalDismissBlocked(modal, closeDisabled)) return;
@@ -79,19 +79,29 @@
 {/snippet}
 
 {#if useMobileDrawer}
-	<BottomDrawer
-		open={isOpen}
-		title={title ?? ''}
-		{description}
-		onCloseRequest={closeMobileDrawer}
-		onResizeClose={closeMobileDrawer}
-		dismissible={!isModalDismissBlocked(modal, closeDisabled)}
-		footer={footer ? drawerFooter : undefined}
+	<Dialog.Root
+		bind:open={isOpen}
+		onOpenChange={(o) => {
+			if (!o) onClose?.();
+		}}
 	>
-		{#if children}
-			<div class={bodyClass ?? 'min-h-0 min-w-0'}>{@render children()}</div>
+		{#if trigger}
+			{@render trigger()}
 		{/if}
-	</BottomDrawer>
+		<BottomDrawer
+			open={isOpen}
+			title={title ?? ''}
+			{description}
+			onCloseRequest={closeMobileDrawer}
+			onResizeClose={closeMobileDrawer}
+			dismissible={!isModalDismissBlocked(modal, closeDisabled)}
+			footer={footer ? drawerFooter : undefined}
+		>
+			{#if children}
+				<div class={bodyClass ?? 'min-h-0 min-w-0'}>{@render children()}</div>
+			{/if}
+		</BottomDrawer>
+	</Dialog.Root>
 {:else}
 	<Dialog.Root
 		bind:open={isOpen}
