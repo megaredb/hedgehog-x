@@ -13,18 +13,22 @@
 		type BroadcastListRow
 	} from './admin-broadcasts';
 	import { BROADCAST_SSR_TIME_ZONE } from './broadcast-form';
-	import AdminBroadcastAudience from './AdminBroadcastAudience.svelte';
+	import AdminBroadcastAudienceDialog from './AdminBroadcastAudienceDialog.svelte';
 	import AdminBroadcastLiveProgress from './AdminBroadcastLiveProgress.svelte';
 	import AdminBroadcastMetrics from './AdminBroadcastMetrics.svelte';
 	import AdminBroadcastRowActions from './AdminBroadcastRowActions.svelte';
 	import AdminBroadcastStatusBadge from './AdminBroadcastStatusBadge.svelte';
 
+	let audienceOpen = $state(false);
+
 	let {
 		row,
+		viewMode = 'list',
 		onEdit,
 		onDelete
 	}: {
 		row: BroadcastListRow;
+		viewMode?: 'grid' | 'list';
 		onEdit: (row: BroadcastListRow) => void;
 		onDelete: (row: BroadcastListRow) => void;
 	} = $props();
@@ -41,8 +45,12 @@
 </script>
 
 <Card class="gap-0 p-3 transition hover:border-border">
-	<div class="flex gap-3">
-		<div class="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">
+	<div class={viewMode === 'grid' ? 'flex flex-col gap-3' : 'flex gap-3'}>
+		<div
+			class={viewMode === 'grid'
+				? 'h-32 w-full shrink-0 overflow-hidden rounded-lg bg-muted'
+				: 'h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted'}
+		>
 			{#if row.coverUrl}
 				<img src={row.coverUrl} alt={row.title} class="h-full w-full object-cover" loading="lazy" />
 			{:else}
@@ -114,11 +122,11 @@
 			{/if}
 
 			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-				<AdminBroadcastMetrics {row} />
+				<AdminBroadcastMetrics {row} onAudienceClick={() => (audienceOpen = true)} />
 				<AdminBroadcastRowActions {row} onDelete={() => onDelete(row)} />
 			</div>
-
-			<AdminBroadcastAudience {row} />
 		</div>
 	</div>
 </Card>
+
+<AdminBroadcastAudienceDialog {row} bind:open={audienceOpen} />

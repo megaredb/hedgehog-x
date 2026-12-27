@@ -18,6 +18,8 @@
 
 	let { broadcast }: Props = $props();
 
+	let startForm = $state<HTMLFormElement | null>(null);
+	let confirmStartOpen = $state(false);
 	let endForm = $state<HTMLFormElement | null>(null);
 	let confirmEndOpen = $state(false);
 	let endingBroadcast = $state(false);
@@ -47,9 +49,9 @@
 		</span>
 	{/if}
 	{#if !broadcast.startedAt && !broadcast.endedAt && !broadcast.cancelledAt}
-		<form method="POST" action="?/startBroadcast">
+		<form bind:this={startForm} method="POST" action="?/startBroadcast">
 			<input type="hidden" name="id" value={broadcast.id} />
-			<Button type="submit" size="sm" class="gap-1.5">
+			<Button type="button" size="sm" class="gap-1.5" onclick={() => (confirmStartOpen = true)}>
 				<Play class="h-3.5 w-3.5" />
 				{strings.broadcasts.startShortBtn}
 			</Button>
@@ -99,6 +101,18 @@
 		</Button>
 	</form>
 </div>
+
+<ConfirmModal
+	bind:open={confirmStartOpen}
+	title="Начать трансляцию?"
+	description="После начала трансляция станет доступна зрителям."
+	confirmLabel={strings.broadcasts.startShortBtn}
+	onConfirm={() => {
+		confirmStartOpen = false;
+		startForm?.requestSubmit();
+	}}
+	onCancel={() => (confirmStartOpen = false)}
+/>
 
 <ConfirmModal
 	bind:open={confirmCancelOpen}

@@ -5,11 +5,13 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
 	import { PaginationBar } from '$lib/shared/ui/pagination';
 	import { Button } from '$lib/shared/ui/button';
 	import { PageHeader } from '$lib/shared/ui/page-header';
-	import { ArrowLeft, Plus, Radio } from '@lucide/svelte';
+	import { ArrowLeft, LayoutGrid, List as ListIcon, Plus, Radio } from '@lucide/svelte';
+	import { ViewModeSwitch } from '$lib/shared/ui/view-mode-switch';
 	import type { AdminBroadcastsPageData } from '$lib/server/admin-broadcasts-page';
 	import BroadcastCreateEditFlow from '$lib/features/broadcasts/ui/BroadcastCreateEditFlow.svelte';
 	import {
@@ -26,6 +28,32 @@
 	} from './broadcast-parts';
 
 	let { data }: { data: AdminBroadcastsPageData } = $props();
+
+	const ADMIN_BROADCAST_VIEW_KEY = 'admin-broadcast-view-mode';
+	type BroadcastViewMode = 'list' | 'grid';
+	let viewMode = $state<BroadcastViewMode>('list');
+	const viewOptions = [
+		{ value: 'grid' as const, label: strings.books.viewGridAria, icon: LayoutGrid },
+		{ value: 'list' as const, label: strings.books.viewListAria, icon: ListIcon }
+	];
+
+	onMount(() => {
+		try {
+			const saved = localStorage.getItem(ADMIN_BROADCAST_VIEW_KEY);
+			if (saved === 'grid' || saved === 'list') viewMode = saved;
+		} catch {
+			// Storage may be unavailable in private mode.
+		}
+	});
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.setItem(ADMIN_BROADCAST_VIEW_KEY, viewMode);
+		} catch {
+			// Ignore storage errors.
+		}
+	});
 
 	let deleteConfirmId = $state<string | null>(null);
 	let deleteFormEl = $state<HTMLFormElement | null>(null);
@@ -115,6 +143,11 @@
 			onClear={() => setBroadcastSearch('')}
 			onFilter={setBroadcastFilter}
 		>
+			<ViewModeSwitch
+				items={viewOptions}
+				bind:value={viewMode}
+				ariaLabel={strings.books.viewModeAria}
+			/>
 			<Button
 				size="sm"
 				class="gap-1.5"
@@ -127,6 +160,7 @@
 
 		<AdminBroadcastsListCard
 			broadcasts={data.broadcasts}
+			{viewMode}
 			searchQuery={data.searchQuery}
 			{activeFilter}
 			onEdit={editBroadcast}

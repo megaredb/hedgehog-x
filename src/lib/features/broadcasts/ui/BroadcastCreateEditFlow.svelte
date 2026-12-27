@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
-	import { ArrowRight, ChevronRight, ImageOff } from '@lucide/svelte';
+	import { ArrowRight, ChevronRight, CircleHelp, ImageOff } from '@lucide/svelte';
 	import { Alert } from '$lib/shared/ui/alert';
 	import { Button } from '$lib/shared/ui/button';
 	import { Card } from '$lib/shared/ui/card';
@@ -12,6 +12,7 @@
 	import { Textarea } from '$lib/shared/ui/textarea';
 	import { DateTimePickerField } from '$lib/shared/ui/date-time-picker-parts';
 	import { Switch } from '$lib/shared/ui/switch';
+	import * as Tooltip from '$lib/shared/ui/tooltip';
 	import {
 		formatPickerDateDisplay,
 		formatPickerDateValue,
@@ -136,7 +137,11 @@
 		playlist = buildInitialBroadcastPlaylist(next.editing);
 		chatEnabled = next.editing ? next.editing.chatEnabled : true;
 		saveRecording = next.editing ? next.editing.saveRecording : true;
-		publishAfterEnd = next.editing ? next.editing.publishAfterEnd : true;
+		publishAfterEnd = next.editing
+			? next.editing.endedAt
+				? Boolean(next.editing.publishedAt)
+				: next.editing.publishAfterEnd
+			: true;
 		coverUrl = next.editing?.coverUrl ?? '';
 		clientError = '';
 
@@ -153,7 +158,8 @@
 					if (Array.isArray(draft.playlist)) playlist = draft.playlist as BroadcastPlaylistRow[];
 					if (typeof draft.chatEnabled === 'boolean') chatEnabled = draft.chatEnabled;
 					if (typeof draft.saveRecording === 'boolean') saveRecording = draft.saveRecording;
-					if (typeof draft.publishAfterEnd === 'boolean') publishAfterEnd = draft.publishAfterEnd;
+					if (typeof draft.publishAfterEnd === 'boolean' && !next.editing?.endedAt)
+						publishAfterEnd = draft.publishAfterEnd;
 					if (typeof draft.coverUrl === 'string') coverUrl = draft.coverUrl;
 				}
 			} catch {
@@ -414,6 +420,42 @@
 	}
 </script>
 
+{#snippet publishSwitch()}
+	<div class="flex items-center gap-2 text-sm">
+		<span id="publish-after-end-switch-label">
+			{editEnded
+				? strings.broadcasts.formPublishEndedLabel
+				: adminStrings.broadcastsPublishAfterEnd}
+		</span>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<button
+						type="button"
+						aria-label={editEnded
+							? strings.broadcasts.formPublishEndedHelpAria
+							: strings.broadcasts.formPublishAfterEndHelpAria}
+						class="inline-grid size-5 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition hover:border-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						{...props}
+					>
+						<CircleHelp class="h-3.5 w-3.5" aria-hidden="true" />
+					</button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content sideOffset={4} class="max-w-xs">
+				{editEnded
+					? strings.broadcasts.formPublishEndedHelp
+					: strings.broadcasts.formPublishAfterEndHelp}
+			</Tooltip.Content>
+		</Tooltip.Root>
+		<Switch
+			bind:checked={publishAfterEnd}
+			disabled={!editEnded && !saveRecording}
+			aria-labelledby="publish-after-end-switch-label"
+		/>
+	</div>
+{/snippet}
+
 {#snippet details(api: NavApi)}
 	{#if loading}
 		<BroadcastFormSkeleton />
@@ -540,21 +582,11 @@
 			</div>
 			{#if lockSettings}
 				<Alert variant="info">{strings.broadcasts.editEndedOnlyNote}</Alert>
+				{@render publishSwitch()}
 			{:else}
 				<div onchange={() => markDirty(api)} class="space-y-3">
 					<BroadcastFormChecks bind:chatEnabled bind:saveRecording />
-					{#if mode === 'admin'}
-						<div class="flex items-center gap-2 text-sm">
-							<span id="publish-after-end-switch-label">
-								{adminStrings.broadcastsPublishAfterEnd}
-							</span>
-							<Switch
-								bind:checked={publishAfterEnd}
-								disabled={!saveRecording}
-								aria-labelledby="publish-after-end-switch-label"
-							/>
-						</div>
-					{/if}
+					{@render publishSwitch()}
 				</div>
 			{/if}
 			{#if flowError}<Alert variant="error">{flowError}</Alert>{/if}

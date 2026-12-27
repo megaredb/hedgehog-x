@@ -1385,6 +1385,13 @@ export const strings = {
 		formCoverDisabledHint:
 			'Загрузка своих обложек отключена администратором. Доступны изображения из R2 (обложки книг и томов).',
 		formChatEnabled: 'Чат включён',
+		formChatEnabledHelp: 'Разрешить зрителям общаться в чате во время эфира и после его окончания.',
+		formChatEnabledHelpAria: 'Что значит чат включён',
+		formPublishAfterEndHelp: 'Автоматически опубликовать запись после завершения трансляции.',
+		formPublishAfterEndHelpAria: 'Что значит публиковать после эфира',
+		formPublishEndedLabel: 'Опубликовать',
+		formPublishEndedHelp: 'Сделать запись завершённой трансляции доступной зрителям.',
+		formPublishEndedHelpAria: 'Что значит опубликовать трансляцию',
 		formSaveRecording: 'Сохранить запись стрима',
 		formSaveRecordingHelp:
 			'После завершения трансляции её запись появится у вас в ленте в виде отдельного поста. Доступ к посту будет аналогичен доступу к трансляции',

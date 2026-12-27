@@ -237,7 +237,8 @@ export async function loadBroadcastEditingState(
 			cancelledAt: broadcasts.cancelledAt,
 			chatEnabled: broadcasts.chatEnabled,
 			saveRecording: broadcasts.saveRecording,
-			publishAfterEnd: broadcasts.publishAfterEnd
+			publishAfterEnd: broadcasts.publishAfterEnd,
+			publishedAt: broadcasts.publishedAt
 		})
 		.from(broadcasts)
 		.where(
@@ -353,6 +354,7 @@ export const actions = {
 		const description = text(form, 'description', 4000);
 		const chatEnabled = form.get('chatEnabled') !== 'false';
 		const keepRecording = form.get('keepRecording') === 'true';
+		const publishAfterEnd = form.get('publishAfterEnd') === 'true';
 		const scheduled = parseBroadcastStartDateTime(
 			text(form, 'scheduledStartAt', 64),
 			text(form, 'scheduledStartAtIso', 64)
@@ -448,7 +450,7 @@ export const actions = {
 						versionId: firstPlannedItem.item.versionId,
 						currentItemId: firstPlannedItem.id,
 						saveRecording: keepRecording,
-						publishAfterEnd: keepRecording,
+						publishAfterEnd,
 						chatEnabled,
 						hostUserId: currentUser.id,
 						createdBy: currentUser.id
@@ -540,6 +542,10 @@ export const actions = {
 				coverUrl = selectedCover;
 				coverBlurhash = null;
 			}
+			const publishRequested = form.get('publishAfterEnd') === 'true';
+			if (publishRequested && !existing.saveRecording) {
+				return fail(400, { error: 'Запись эфира не сохраняется — публиковать нечего' });
+			}
 			try {
 				await db
 					.update(broadcasts)
@@ -548,6 +554,8 @@ export const actions = {
 						description: description || null,
 						coverUrl,
 						coverBlurhash,
+						publishAfterEnd: publishRequested,
+						publishedAt: publishRequested ? (existing.publishedAt ?? new Date()) : null,
 						updatedAt: new Date()
 					})
 					.where(eq(broadcasts.id, id));
@@ -561,8 +569,15 @@ export const actions = {
 		}
 		const title = text(form, 'title', 255);
 		const description = text(form, 'description', 4000);
-		const chatEnabled = form.get('chatEnabled') !== 'false';
-		const keepRecording = form.get('keepRecording') === 'true';
+		const chatEnabled = capabilities.canEditSettings
+			? form.get('chatEnabled') !== 'false'
+			: existing.chatEnabled;
+		const keepRecording = capabilities.canEditSettings
+			? form.get('keepRecording') === 'true'
+			: existing.saveRecording;
+		const publishAfterEnd = capabilities.canEditSettings
+			? form.get('publishAfterEnd') === 'true'
+			: existing.publishAfterEnd;
 		const scheduled = parseBroadcastStartDateTime(
 			text(form, 'scheduledStartAt', 64),
 			text(form, 'scheduledStartAtIso', 64)
@@ -743,7 +758,7 @@ export const actions = {
 						versionId: firstItem.versionId,
 						currentItemId,
 						saveRecording: keepRecording,
-						publishAfterEnd: keepRecording,
+						publishAfterEnd,
 						chatEnabled,
 						cancelledAt: null,
 						updatedAt: new Date()
