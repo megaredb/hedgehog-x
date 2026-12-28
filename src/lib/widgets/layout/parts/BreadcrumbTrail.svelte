@@ -28,7 +28,7 @@
 	data-elevated={elevated}
 	data-hidden={hidden}
 	class={cn(
-		'sticky top-0 z-10 w-full overflow-hidden px-4 py-1.5',
+		'sticky top-0 z-40 w-full overflow-hidden px-4 py-1.5',
 		APP_CHROME_SURFACE_CLASS,
 		elevated ? 'border-b border-border/40 shadow-sm' : 'border-b border-transparent'
 	)}

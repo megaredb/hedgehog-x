@@ -1,22 +1,26 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { Clock } from '@lucide/svelte';
 	import { Card } from '$lib/shared/ui/card';
 	import { BaseModal } from '$lib/shared/ui/overlay';
+	import { Button } from '$lib/shared/ui/button';
+	import { AdaptiveNavigator, type NavApi, type NavItem } from '$lib/shared/ui/adaptive-navigation';
+	import {
+		BookmarkEditorRangePanel,
+		type EditorRange
+	} from '$lib/features/bookmarks/ui/bookmark-parts';
 	import type { OfflineBook, OfflineChapter } from '$lib/features/offline-db';
 	import { buildShareUrl, buildShareText, formatShareTime } from '$lib/shared/lib/share.js';
+	import { isCompactViewport, subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { strings } from '$lib/shared/constants';
-	import { BottomDrawer } from '$lib/shared/ui/drawer';
-	import { Button } from '$lib/shared/ui/button';
-	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import {
 		ShareChapterSelect,
 		ShareDirectLink,
 		ShareFooter,
 		ShareScopeSwitch,
 		ShareTextPreview,
-		ShareTimestampControls,
 		ShareVolumeCard,
 		normalizeShareSeconds,
-		parseShareTimeInput,
 		resolveShareChapter,
 		resolveShareChapterId,
 		resolveShareIncludeTimestamp,
@@ -46,11 +50,9 @@
 	let userScope = $state<ShareScope | null>(null);
 	let userSelectedChapterId = $state<string | null>(null);
 	let userIncludeTimestamp = $state<boolean | null>(null);
-	let userCustomTimestamp = $state<number | null>(null);
-	let customTimeInput = $state<string | null>(null);
-	let userRangeEnd = $state<number | null>(null);
-	let compact = $state(false);
-	let selectionLayer = $state<'chapter' | 'timestamp' | null>(null);
+	let editorRange = $state<EditorRange>({ startSeconds: 0, hasEnd: false, endSeconds: 0 });
+	let previewTime = $state(0);
+	let compact = $state(isCompactViewport());
 
 	$effect(() => {
 		if (typeof window === 'undefined') return;
@@ -63,15 +65,13 @@
 
 	let linkTimeout: ReturnType<typeof setTimeout> | null = null;
 	let textTimeout: ReturnType<typeof setTimeout> | null = null;
+	let wasOpen = false;
 
 	function handleModalClose() {
 		userScope = null;
 		userSelectedChapterId = null;
 		userIncludeTimestamp = null;
-		userCustomTimestamp = null;
-		customTimeInput = null;
-		userRangeEnd = null;
-		selectionLayer = null;
+		editorRange = { startSeconds: 0, hasEnd: false, endSeconds: 0 };
 		copiedLink = false;
 		copiedText = false;
 		if (linkTimeout) clearTimeout(linkTimeout);
@@ -88,60 +88,43 @@
 	);
 
 	const defaultSeconds = $derived(normalizeShareSeconds(currentTime));
-	const customTimestamp = $derived(userCustomTimestamp ?? defaultSeconds);
-
-	const timeInputValue = $derived(customTimeInput ?? formatShareTime(customTimestamp));
-
-	function handleTimeInputBlur() {
-		if (customTimeInput !== null) {
-			userCustomTimestamp = parseShareTimeInput(customTimeInput);
-			userIncludeTimestamp = true;
-			customTimeInput = null;
-		}
-	}
-
+	const customTimestamp = $derived(editorRange.startSeconds);
 	const includeTimestamp = $derived(
 		resolveShareIncludeTimestamp(defaultScope, defaultSeconds, userIncludeTimestamp)
 	);
 
 	const selectedChapter = $derived(resolveShareChapter(chapters, selectedChapterId));
 	const maxDuration = $derived(normalizeShareSeconds(selectedChapter?.durationSeconds ?? 0));
-	const hasEnd = $derived(userRangeEnd !== null && userRangeEnd > customTimestamp);
-	const endSeconds = $derived(
-		userRangeEnd ?? Math.min(Math.max(0, maxDuration), customTimestamp + 60)
-	);
+	const hasEnd = $derived(editorRange.hasEnd && editorRange.endSeconds > customTimestamp);
+
+	$effect(() => {
+		if (!open) {
+			wasOpen = false;
+			return;
+		}
+		if (wasOpen) return;
+		wasOpen = true;
+		const start = untrack(() => defaultSeconds);
+		editorRange = {
+			startSeconds: start,
+			hasEnd: false,
+			endSeconds: Math.min(Math.max(1, maxDuration), start + 60)
+		};
+		previewTime = start;
+	});
+
+	$effect(() => {
+		if (!open) return;
+		const max = Math.max(0, maxDuration);
+		if (editorRange.startSeconds > max) editorRange.startSeconds = max;
+		if (editorRange.endSeconds > max) editorRange.endSeconds = max;
+		if (editorRange.hasEnd && editorRange.endSeconds <= editorRange.startSeconds) {
+			editorRange.hasEnd = false;
+		}
+	});
 
 	function handleChapterSelect(chapterId: string) {
 		userSelectedChapterId = chapterId;
-		userRangeEnd = null;
-	}
-
-	function handleTimestampChange(seconds: number) {
-		const next = Math.max(0, Math.min(maxDuration || seconds, Math.floor(seconds)));
-		userCustomTimestamp = next;
-		userIncludeTimestamp = true;
-		customTimeInput = null;
-		if (userRangeEnd !== null) {
-			userRangeEnd = Math.min(maxDuration || next + 1, Math.max(next + 1, userRangeEnd));
-		}
-	}
-
-	function handleToggleEnd(checked: boolean) {
-		if (!checked) {
-			userRangeEnd = null;
-			return;
-		}
-		userIncludeTimestamp = true;
-		userRangeEnd = Math.min(
-			Math.max(maxDuration, customTimestamp + 1),
-			Math.max(customTimestamp + 1, customTimestamp + 60)
-		);
-	}
-
-	function handleEndChange(seconds: number) {
-		const next = Math.floor(seconds);
-		if (next <= customTimestamp) return;
-		userRangeEnd = Math.min(maxDuration || next, next);
 	}
 
 	const origin = $derived(typeof window !== 'undefined' ? window.location.origin : '');
@@ -155,7 +138,8 @@
 			volumeId,
 			chapterId: scope === 'chapter' ? selectedChapter?.id : null,
 			timestamp: scope === 'chapter' && includeTimestamp ? customTimestamp : null,
-			endTimestamp: scope === 'chapter' && includeTimestamp && hasEnd ? userRangeEnd : null
+			endTimestamp:
+				scope === 'chapter' && includeTimestamp && hasEnd ? editorRange.endSeconds : null
 		});
 	});
 
@@ -187,7 +171,6 @@
 	);
 
 	function handleScopeSelect(next: ShareScope) {
-		selectionLayer = null;
 		userScope = next;
 		if (next === 'chapter' && !userSelectedChapterId && chapters.length > 0) {
 			userSelectedChapterId = chapters[0].id;
@@ -195,16 +178,17 @@
 	}
 
 	function handleResetToCurrent() {
-		userCustomTimestamp = defaultSeconds;
+		editorRange.startSeconds = defaultSeconds;
 		userIncludeTimestamp = true;
-		customTimeInput = null;
-		if (userRangeEnd !== null) userRangeEnd = Math.max(userRangeEnd, defaultSeconds + 1);
 	}
 
 	function handleResetToStart() {
-		userCustomTimestamp = 0;
+		editorRange.startSeconds = 0;
 		userIncludeTimestamp = true;
-		customTimeInput = null;
+	}
+
+	function handleIncludeChange(checked: boolean) {
+		userIncludeTimestamp = checked;
 	}
 
 	async function handleCopyLink() {
@@ -256,16 +240,62 @@
 		}
 		await handleCopyLink();
 	}
+
+	function closeShare() {
+		handleModalClose();
+		open = false;
+	}
 </script>
 
-<BaseModal
-	mobileDrawer
-	bind:open
-	title={strings.share.title}
-	description={strings.share.description}
-	widthClass="sm:max-w-lg"
-	onClose={handleModalClose}
->
+{#snippet timestampEditor()}
+	<div class="space-y-3">
+		<label class="flex cursor-pointer items-center gap-2 text-xs font-medium select-none">
+			<input
+				type="checkbox"
+				checked={includeTimestamp}
+				onchange={(event) => handleIncludeChange(event.currentTarget.checked)}
+				class="h-4 w-4 rounded border-input text-primary focus:ring-primary"
+			/>
+			<span class="flex items-center gap-1">
+				<Clock class="h-3.5 w-3.5 text-muted-foreground" />
+				<span>{strings.share.setTimestamp}</span>
+			</span>
+		</label>
+
+		<BookmarkEditorRangePanel
+			bind:range={editorRange}
+			bind:previewTime
+			{maxDuration}
+			isPreviewPlaying={false}
+			canPreview={false}
+			onTogglePreview={() => {}}
+			borderless
+		/>
+
+		<div class="flex items-center justify-end gap-2">
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				class="h-6 px-2 text-[11px] text-primary hover:underline"
+				onclick={handleResetToCurrent}
+			>
+				{strings.share.resetToCurrent}
+			</Button>
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				class="h-6 px-2 text-[11px] text-muted-foreground hover:underline"
+				onclick={handleResetToStart}
+			>
+				{strings.share.startOfChapter}
+			</Button>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet shareBody(api: NavApi | null)}
 	<div class="flex flex-col gap-5 py-2">
 		{#if volume}
 			<ShareVolumeCard {volume} bookTitle={book?.title} />
@@ -280,7 +310,7 @@
 						type="button"
 						class="w-full rounded-2xl border border-border/60 bg-muted/20 p-3 text-left transition hover:bg-muted/40"
 						aria-haspopup="dialog"
-						onclick={() => (selectionLayer = 'chapter')}
+						onclick={() => api?.push('chapter')}
 					>
 						<span
 							class="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
@@ -295,7 +325,7 @@
 						type="button"
 						class="w-full rounded-2xl border border-border/60 bg-muted/20 p-3 text-left transition hover:bg-muted/40"
 						aria-haspopup="dialog"
-						onclick={() => (selectionLayer = 'timestamp')}
+						onclick={() => api?.push('timestamp')}
 					>
 						<span
 							class="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
@@ -310,22 +340,7 @@
 			{:else}
 				<Card class="gap-3 p-3.5">
 					<ShareChapterSelect {chapters} {selectedChapterId} onSelect={handleChapterSelect} />
-					<ShareTimestampControls
-						{includeTimestamp}
-						{timeInputValue}
-						{maxDuration}
-						timestampSeconds={customTimestamp}
-						{endSeconds}
-						{hasEnd}
-						onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
-						onTimeInput={(value) => (customTimeInput = value)}
-						onTimeCommit={handleTimeInputBlur}
-						onTimestampChange={handleTimestampChange}
-						onResetToCurrent={handleResetToCurrent}
-						onResetToStart={handleResetToStart}
-						onToggleEnd={handleToggleEnd}
-						onEndChange={handleEndChange}
-					/>
+					{@render timestampEditor()}
 				</Card>
 			{/if}
 		{/if}
@@ -334,55 +349,72 @@
 
 		<ShareTextPreview text={shareText} copied={copiedText} onCopy={handleCopyText} />
 	</div>
+{/snippet}
 
-	{#if compact}
-		<BottomDrawer
-			open={selectionLayer !== null}
-			title={selectionLayer === 'chapter' ? 'Выбор главы' : 'Выбор таймкода'}
-			overlayClass="z-[139]"
-			class="!z-[140]"
-			onCloseRequest={() => (selectionLayer = null)}
-			onResizeClose={() => (selectionLayer = null)}
-		>
-			{#if selectionLayer === 'chapter'}
-				<ShareChapterSelect
-					{chapters}
-					{selectedChapterId}
-					onSelect={(chapterId) => {
-						handleChapterSelect(chapterId);
-						selectionLayer = null;
-					}}
-				/>
-			{:else if selectionLayer === 'timestamp'}
-				<ShareTimestampControls
-					{includeTimestamp}
-					{timeInputValue}
-					{maxDuration}
-					timestampSeconds={customTimestamp}
-					{endSeconds}
-					{hasEnd}
-					onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
-					onTimeInput={(value) => (customTimeInput = value)}
-					onTimeCommit={handleTimeInputBlur}
-					onTimestampChange={handleTimestampChange}
-					onResetToCurrent={handleResetToCurrent}
-					onResetToStart={handleResetToStart}
-					onToggleEnd={handleToggleEnd}
-					onEndChange={handleEndChange}
-				/>
-			{/if}
-			{#snippet footer()}
-				<Button type="button" class="w-full" onclick={() => (selectionLayer = null)}>Готово</Button>
-			{/snippet}
-		</BottomDrawer>
-	{/if}
+{#snippet chapterLayer(api: NavApi)}
+	<ShareChapterSelect
+		inline
+		{chapters}
+		{selectedChapterId}
+		onSelect={(chapterId) => {
+			handleChapterSelect(chapterId);
+			api.back();
+		}}
+	/>
+{/snippet}
 
-	{#snippet footer()}
-		<ShareFooter
-			{copiedLink}
-			{canNativeShare}
-			onClose={() => (open = false)}
-			onShare={handleNativeShare}
-		/>
-	{/snippet}
-</BaseModal>
+{#snippet timestampLayer(api: NavApi)}
+	<div class="space-y-4 pb-1">
+		{@render timestampEditor()}
+		<Button type="button" class="w-full" onclick={() => api.back()}>Готово</Button>
+	</div>
+{/snippet}
+
+{#snippet shareFooter()}
+	<ShareFooter {copiedLink} {canNativeShare} onClose={closeShare} onShare={handleNativeShare} />
+{/snippet}
+
+{#if compact}
+	<AdaptiveNavigator
+		bind:open
+		initialId="main"
+		ariaLabel={strings.share.title}
+		onClose={handleModalClose}
+		items={[
+			{
+				id: 'main',
+				title: strings.share.title,
+				description: strings.share.description,
+				isRoot: true,
+				content: shareBody,
+				footer: shareFooter,
+				mobile: { presentation: 'replace' }
+			},
+			{
+				id: 'chapter',
+				title: 'Выбор главы',
+				content: chapterLayer,
+				mobile: { presentation: 'stack' }
+			},
+			{
+				id: 'timestamp',
+				title: 'Выбор таймкода',
+				content: timestampLayer,
+				mobile: { presentation: 'stack' }
+			}
+		] as NavItem[]}
+	/>
+{:else}
+	<BaseModal
+		bind:open
+		title={strings.share.title}
+		description={strings.share.description}
+		widthClass="sm:max-w-lg"
+		onClose={handleModalClose}
+	>
+		{@render shareBody(null)}
+		{#snippet footer()}
+			{@render shareFooter()}
+		{/snippet}
+	</BaseModal>
+{/if}

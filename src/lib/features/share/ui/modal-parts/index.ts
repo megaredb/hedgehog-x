@@ -2,7 +2,6 @@
 export { default as ShareVolumeCard } from './ShareVolumeCard.svelte';
 export { default as ShareScopeSwitch } from './ShareScopeSwitch.svelte';
 export { default as ShareChapterSelect } from './ShareChapterSelect.svelte';
-export { default as ShareTimestampControls } from './ShareTimestampControls.svelte';
 export { default as ShareDirectLink } from './ShareDirectLink.svelte';
 export { default as ShareTextPreview } from './ShareTextPreview.svelte';
 export { default as ShareFooter } from './ShareFooter.svelte';

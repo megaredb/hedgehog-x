@@ -19,7 +19,7 @@
 		parsePickerDateString
 	} from '$lib/shared/ui/date-time-picker-utils';
 	import { BroadcastPlaylistEditor } from '$lib/widgets/broadcast-playlist-editor';
-	import { AdaptiveNavigator, type NavApi, type NavItem } from '$lib/widgets/adaptive-navigation';
+	import { AdaptiveNavigator, type NavApi, type NavItem } from '$lib/shared/ui/adaptive-navigation';
 	import { adminStrings, strings } from '$lib/shared/constants';
 	import {
 		buildInitialBroadcastPlaylist,
@@ -1090,7 +1090,7 @@
 						description: strings.broadcasts.programDialogDescription,
 						content: chapters,
 						footer: chaptersFooter,
-						mobile: { presentation: 'replace' },
+						mobile: { presentation: 'stack' },
 						desktop: { presentation: 'modal' },
 						widthClass: 'sm:max-w-[760px]'
 					},

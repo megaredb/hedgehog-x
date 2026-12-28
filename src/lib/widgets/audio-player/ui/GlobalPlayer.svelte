@@ -29,6 +29,27 @@
 	let drawerScrollY = 0;
 	let isSpeedMenuOpen = $state(false);
 	let isSubmitMomentModalOpen = $state(false);
+	let dialogLayerOpen = $state(false);
+
+	$effect(() => {
+		if (typeof document === 'undefined') return;
+		const sync = () => {
+			dialogLayerOpen = Boolean(
+				document.querySelector(
+					'[role="dialog"], [role="alertdialog"], [data-slot="adaptive-drawer-stack"], dialog[open]'
+				)
+			);
+		};
+		sync();
+		const observer = new MutationObserver(sync);
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['role', 'data-slot', 'open']
+		});
+		return () => observer.disconnect();
+	});
 
 	const isLiveBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastLive));
 	const isBroadcast = $derived(Boolean(audioStore.currentTrack?.broadcastId));
@@ -46,7 +67,8 @@
 		isDrawerOpen ||
 			isSpeedMenuOpen ||
 			moments.isMomentsPanelOpen ||
-			AudioPlayer.isAnyAudioPopoverOpen()
+			AudioPlayer.isAnyAudioPopoverOpen() ||
+			dialogLayerOpen
 	);
 	const bookmarks = createGlobalPlayerBookmarks({
 		getIsBroadcast: () => isBroadcast,
@@ -85,7 +107,10 @@
 	const isBroadcastPage = $derived(isBroadcastPath(page.url.pathname));
 	const playbackSource = $derived(playbackSourceOf(isLiveBroadcast, isBroadcast));
 	const showSourceBadge = $derived(playbackSource !== 'regular' || isBroadcastPage);
-	const canSubmitTimecodes = $derived(Boolean(page.data.canSubmitTimecodes));
+	const pageBroadcastKind = $derived((page.data as { kind?: string | null } | null)?.kind ?? null);
+	const canSubmitTimecodes = $derived(
+		Boolean(page.data.canSubmitTimecodes) && !isLiveBroadcast && pageBroadcastKind !== 'live'
+	);
 
 	onNavigate(() => {
 		isDrawerOpen = false;

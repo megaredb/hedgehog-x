@@ -768,7 +768,6 @@ export const strings = {
 		setTimestamp: 'Указать таймкод:',
 		resetToCurrent: 'Текущее время',
 		startOfChapter: 'С начала',
-		timePlaceholder: 'ММ:СС',
 		directLink: 'Прямая ссылка',
 		copy: 'Копировать',
 		copied: 'Скопировано',

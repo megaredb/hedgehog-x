@@ -4,23 +4,22 @@ import { describe, it } from 'node:test';
 
 const read = (path: URL) => fs.readFileSync(path, 'utf8');
 const scheduleSource = read(
-	new URL('../../features/broadcasts/ui/BroadcastScheduleLevel.svelte', import.meta.url)
+	new URL('../../../features/broadcasts/ui/BroadcastScheduleLevel.svelte', import.meta.url)
 );
 const navigatorSource = read(new URL('./AdaptiveNavigator.svelte', import.meta.url));
-const stackSource = read(
-	new URL('../../shared/ui/drawer/adaptive-drawer-stack.svelte', import.meta.url)
-);
-const drawerBaseSource = read(
-	new URL('../../shared/ui/drawer/drawer-base.svelte', import.meta.url)
-);
+const stackSource = read(new URL('../drawer/adaptive-drawer-stack.svelte', import.meta.url));
+const drawerBaseSource = read(new URL('../drawer/drawer-base.svelte', import.meta.url));
 const adaptiveLayerSource = read(
-	new URL('../../shared/ui/drawer/adaptive-drawer-layer.svelte', import.meta.url)
+	new URL('../drawer/adaptive-drawer-layer.svelte', import.meta.url)
 );
 const playerDrawerSource = read(
-	new URL('../../widgets/audio-player/ui/global-parts/GlobalPlayerDrawer.svelte', import.meta.url)
+	new URL(
+		'../../../widgets/audio-player/ui/global-parts/GlobalPlayerDrawer.svelte',
+		import.meta.url
+	)
 );
 const listPageSource = read(
-	new URL('../../features/broadcasts/ui/BroadcastsListPage.svelte', import.meta.url)
+	new URL('../../../features/broadcasts/ui/BroadcastsListPage.svelte', import.meta.url)
 );
 
 describe('adaptive navigation FSD contracts', () => {
@@ -39,7 +38,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('makes every navigator level explicitly declare both presentations in the create flow', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
+			new URL('../../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(
 			flow,
@@ -77,7 +76,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('moves create-flow action buttons into pinned NavItem footer slots', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
+			new URL('../../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(flow, /\{#snippet detailsFooter/);
 		assert.match(flow, /footer: detailsFooter/);
@@ -86,7 +85,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('keeps one drawer instance while create options load', () => {
 		const flow = read(
-			new URL('../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
+			new URL('../../../features/broadcasts/ui/BroadcastCreateEditFlow.svelte', import.meta.url)
 		);
 		assert.match(flow, /data: BroadcastsNewPageData \| null/);
 		assert.match(flow, /loading\?: boolean/);
@@ -112,7 +111,7 @@ describe('adaptive navigation FSD contracts', () => {
 
 	it('does not nest a clipped scroll container inside CoverGallery', () => {
 		const gallery = read(
-			new URL('../../features/broadcasts/ui/CoverGallery.svelte', import.meta.url)
+			new URL('../../../features/broadcasts/ui/CoverGallery.svelte', import.meta.url)
 		);
 		assert.doesNotMatch(gallery, /max-h-72/);
 		assert.doesNotMatch(gallery, /overflow-y-auto/);

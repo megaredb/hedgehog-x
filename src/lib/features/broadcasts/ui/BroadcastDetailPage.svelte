@@ -80,6 +80,10 @@
 				);
 			}
 			programEditData = payload as BroadcastsNewPageData;
+			if (mobileTabDrawerOpen) {
+				mobileTabDrawerOpen = false;
+				setMobileTab(mobileTabBeforeDrawer);
+			}
 			programEditOpen = true;
 		} catch (error) {
 			programEditError =
@@ -278,6 +282,7 @@
 							{data}
 							{requestEndBroadcast}
 							onEditProgram={openProgramEdit}
+							drawerMode
 						/>
 					{/if}
 				</BottomDrawer>
@@ -332,10 +337,13 @@
 	.broadcast-shell {
 		--broadcast-safe-top: env(safe-area-inset-top, 0px);
 		--broadcast-safe-bottom: env(safe-area-inset-bottom, 0px);
-		--broadcast-header-height: calc(3.75rem + 1px + var(--broadcast-safe-top));
+		--broadcast-header-height: calc(4.3125rem + var(--broadcast-safe-top));
+		--broadcast-breadcrumb-height: 3.5625rem;
 		--broadcast-mobile-player-height: calc(4rem + var(--broadcast-safe-bottom));
 		--broadcast-desktop-player-height: 3.625rem;
-		--broadcast-chrome-top: var(--broadcast-header-height);
+		--broadcast-chrome-top: calc(
+			var(--broadcast-header-height) + var(--broadcast-breadcrumb-height)
+		);
 		--broadcast-chrome-bottom: 0px;
 		--broadcast-safe-top-padding: 0px;
 		--broadcast-safe-bottom-padding: 0px;

@@ -27,6 +27,7 @@
 		onRemove?: (itemId: string) => boolean | void | Promise<boolean | void>;
 		onReorder?: (itemIds: string[]) => boolean | void | Promise<boolean | void>;
 		onEditProgram?: () => void;
+		hideHeading?: boolean;
 	}
 
 	let {
@@ -41,7 +42,8 @@
 		onAdd,
 		onRemove,
 		onReorder,
-		onEditProgram
+		onEditProgram,
+		hideHeading = false
 	}: Props = $props();
 
 	let switchingItemId = $state<string | null>(null);
@@ -183,7 +185,10 @@
 	aria-labelledby="broadcast-program-heading"
 >
 	<div class="flex min-h-11 items-center justify-between gap-2 px-3 py-1.5">
-		<h3 id="broadcast-program-heading" class="flex items-center gap-1.5 text-xs font-bold">
+		<h3
+			id="broadcast-program-heading"
+			class={hideHeading ? 'sr-only' : 'flex items-center gap-1.5 text-xs font-bold'}
+		>
 			<ListMusic class="h-3.5 w-3.5 text-muted-foreground" />
 			{strings.broadcasts.pageProgramHeading}
 		</h3>

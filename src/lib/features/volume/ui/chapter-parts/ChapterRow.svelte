@@ -46,7 +46,7 @@
 		onpointermove={(e) => onpointermove(e, row.chapter)}
 		onpointerup={(e) => onpointerup(e, row.chapter)}
 		onpointercancel={(e) => onpointercancel(e, row.chapter)}
-		class="group relative flex touch-pan-y flex-col gap-1 p-3.5 transition-colors select-none sm:flex-row sm:items-center sm:justify-between {row.isCurrent
+		class="group relative flex touch-pan-y flex-row items-center justify-between gap-1 p-3.5 transition-colors select-none {row.isCurrent
 			? 'bg-primary/5'
 			: row.isPlayable
 				? 'cursor-pointer hover:bg-muted/30'
@@ -60,7 +60,7 @@
 		/>
 
 		<!-- Left section: play button, number, title, progress -->
-		<div class="relative z-10 flex min-w-0 flex-1 items-center gap-3.5">
+		<div class="relative z-10 flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
 			<ChapterPlayButton
 				chapterNumber={row.chapter.chapterNumber}
 				chapterTitle={row.chapter.title}

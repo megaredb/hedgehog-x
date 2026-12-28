@@ -43,6 +43,7 @@
 		onUnmuteUser?: (userId: string) => void;
 		onEndBroadcast: () => void;
 		onSetAutoStart?: (enabled: boolean) => void;
+		hideHeading?: boolean;
 		replayOffline?: BroadcastReplayOfflineUi | null;
 	}
 
@@ -70,7 +71,8 @@
 		onUnmuteUser,
 		onEndBroadcast,
 		onSetAutoStart,
-		replayOffline = null
+		replayOffline = null,
+		hideHeading = false
 	}: Props = $props();
 
 	const audienceCount = $derived(
@@ -79,7 +81,7 @@
 </script>
 
 <div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3 {className}">
-	<h2 class="text-sm font-bold">{strings.broadcasts.infoHeading}</h2>
+	<h2 class={hideHeading ? 'sr-only' : 'text-sm font-bold'}>{strings.broadcasts.infoHeading}</h2>
 	{#if kind === 'scheduled'}
 		<BroadcastInfoAutoStart {autoStart} {scheduledAtLabel} {canManage} {onSetAutoStart} />
 	{/if}

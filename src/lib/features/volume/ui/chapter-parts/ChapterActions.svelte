@@ -13,9 +13,7 @@
 </script>
 
 <!-- Right section: likes, comments, downloads -->
-<div
-	class="relative z-10 flex items-center gap-1 self-end pl-14 sm:shrink-0 sm:gap-2 sm:self-auto sm:pl-2"
->
+<div class="relative z-10 flex shrink-0 items-center gap-1 pl-2 sm:gap-2">
 	<ChapterLikeButton
 		liked={row.liked}
 		count={row.likeCount}

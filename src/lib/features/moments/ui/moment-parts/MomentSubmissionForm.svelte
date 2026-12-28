@@ -6,35 +6,20 @@
 	import { Input } from '$lib/shared/ui/input';
 	import { Label } from '$lib/shared/ui/label';
 	import { Textarea } from '$lib/shared/ui/textarea';
-	import TimecodeInput from '$lib/shared/ui/TimecodeInput.svelte';
-	import { Slider } from '$lib/shared/ui/slider';
+	import {
+		BookmarkEditorRangePanel,
+		type EditorRange
+	} from '$lib/features/bookmarks/ui/bookmark-parts';
+	import CoverGallery from '$lib/features/broadcasts/ui/CoverGallery.svelte';
 	import MomentChapterSelect from './MomentChapterSelect.svelte';
-	import MomentIllustrationPicker from './MomentIllustrationPicker.svelte';
 	import { MOMENT_NOTE_MAX_LENGTH, MOMENT_TITLE_MAX_LENGTH } from './moment-submission';
-	import { BottomDrawer } from '$lib/shared/ui/drawer';
-	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { formatDuration } from '$lib/shared/lib/utils';
 
-	let {
-		error,
-		submitting,
-		chapterId = $bindable(''),
-		timestampSeconds = $bindable(0),
-		title = $bindable(''),
-		note = $bindable(''),
-		selectedIllustrationId,
-		chapters,
-		illustrations,
-		volumeTitles,
-		maxDuration,
-		onSelectIllustration,
-		onsubmit,
-		onCancel
-	}: {
+	interface Props {
 		error: string;
 		submitting: boolean;
 		chapterId?: string;
-		timestampSeconds?: number;
+		range: EditorRange;
 		title?: string;
 		note?: string;
 		selectedIllustrationId: string;
@@ -45,42 +30,60 @@
 		onSelectIllustration: (id: string) => void;
 		onsubmit: (event: SubmitEvent) => void;
 		onCancel: () => void;
-	} = $props();
+		/** Mobile form inside AdaptiveDrawerStack: field buttons push an in-drawer layer. */
+		mobile?: boolean;
+		onOpenLayer?: (layer: 'chapter' | 'timecode' | 'illustration') => void;
+	}
 
-	let compact = $state(false);
-	let selectionLayer = $state<'chapter' | 'timecode' | 'illustration' | null>(null);
+	let {
+		error,
+		submitting,
+		chapterId = $bindable(''),
+		range = $bindable(),
+		title = $bindable(''),
+		note = $bindable(''),
+		selectedIllustrationId,
+		chapters,
+		illustrations,
+		volumeTitles,
+		maxDuration,
+		onSelectIllustration,
+		onsubmit,
+		onCancel,
+		mobile = false,
+		onOpenLayer
+	}: Props = $props();
 
-	$effect(() => {
-		if (typeof window === 'undefined') return;
-		return subscribeCompactViewport((next) => (compact = next));
-	});
-
+	let previewTime = $state(0);
 	const selectedChapter = $derived(chapters.find((chapter) => chapter.id === chapterId) ?? null);
 	const selectedIllustration = $derived(
 		illustrations.find((illustration) => illustration.id === selectedIllustrationId) ?? null
 	);
+	const coverOptions = $derived(
+		illustrations.map((illustration) => ({
+			url: illustration.imageUrl,
+			label: illustration.caption || 'Иллюстрация'
+		}))
+	);
+	const coverValue = $derived(selectedIllustration?.imageUrl ?? '');
+
+	function selectCover(url: string) {
+		const match = illustrations.find((illustration) => illustration.imageUrl === url);
+		onSelectIllustration(match?.id ?? '');
+	}
 </script>
 
 {#snippet timecodeControl()}
-	<div class="space-y-2">
-		<Slider
-			type="single"
-			min={0}
-			max={Math.max(1, maxDuration)}
-			step={1}
-			value={timestampSeconds}
-			onValueChange={(value) => {
-				if (typeof value === 'number') timestampSeconds = value;
-			}}
-			aria-label="Таймкод"
-		/>
-		<TimecodeInput
-			value={timestampSeconds}
-			max={maxDuration}
-			step={1}
-			onchange={(sec) => (timestampSeconds = sec)}
-		/>
-	</div>
+	<BookmarkEditorRangePanel
+		bind:range
+		bind:previewTime
+		{maxDuration}
+		isPreviewPlaying={false}
+		canPreview={false}
+		onTogglePreview={() => {}}
+		borderless
+		showEndToggle={false}
+	/>
 {/snippet}
 
 {#snippet mobileField(label: string, value: string, onopen: () => void)}
@@ -102,26 +105,24 @@
 		<Alert variant="error">{error}</Alert>
 	{/if}
 
-	{#if compact}
+	{#if mobile}
 		<div class="space-y-2">
 			{@render mobileField(
 				'Глава',
 				selectedChapter
 					? selectedChapter.chapterNumber + '. ' + selectedChapter.title
 					: 'Выбрать главу',
-				() => (selectionLayer = 'chapter')
+				() => onOpenLayer?.('chapter')
 			)}
-			{@render mobileField(
-				'Таймкод',
-				formatDuration(timestampSeconds),
-				() => (selectionLayer = 'timecode')
+			{@render mobileField('Таймкод', formatDuration(range.startSeconds), () =>
+				onOpenLayer?.('timecode')
 			)}
 			{@render mobileField(
 				'Иллюстрация',
 				selectedIllustration
 					? selectedIllustration.caption || 'Иллюстрация выбрана'
 					: 'Без иллюстрации',
-				() => (selectionLayer = 'illustration')
+				() => onOpenLayer?.('illustration')
 			)}
 		</div>
 	{:else}
@@ -135,11 +136,10 @@
 			{@render timecodeControl()}
 		</div>
 
-		<MomentIllustrationPicker
-			{illustrations}
-			selectedId={selectedIllustrationId}
-			onSelect={onSelectIllustration}
-		/>
+		<div class="space-y-1.5">
+			<Label class="text-xs">Иллюстрация</Label>
+			<CoverGallery options={coverOptions} value={coverValue} onSelect={selectCover} />
+		</div>
 	{/if}
 
 	<div class="space-y-1.5">
@@ -168,40 +168,4 @@
 		<Button type="button" variant="outline" onclick={onCancel}>Отмена</Button>
 		<Button type="submit" loading={submitting}>Отправить на проверку</Button>
 	</div>
-
-	{#if compact}
-		<BottomDrawer
-			open={selectionLayer !== null}
-			title={selectionLayer === 'chapter'
-				? 'Выбор главы'
-				: selectionLayer === 'timecode'
-					? 'Выбор таймкода'
-					: 'Выбор иллюстрации'}
-			overlayClass="z-[139]"
-			class="!z-[140]"
-			onCloseRequest={() => (selectionLayer = null)}
-			onResizeClose={() => (selectionLayer = null)}
-		>
-			{#if selectionLayer === 'chapter'}
-				<MomentChapterSelect
-					{chapters}
-					{volumeTitles}
-					bind:value={chapterId}
-					onValueChange={() => (selectionLayer = null)}
-				/>
-			{:else if selectionLayer === 'timecode'}
-				<div class="px-1 py-1">{@render timecodeControl()}</div>
-			{:else if selectionLayer === 'illustration'}
-				<MomentIllustrationPicker
-					{illustrations}
-					selectedId={selectedIllustrationId}
-					onSelect={onSelectIllustration}
-				/>
-			{/if}
-
-			{#snippet footer()}
-				<Button type="button" class="w-full" onclick={() => (selectionLayer = null)}>Готово</Button>
-			{/snippet}
-		</BottomDrawer>
-	{/if}
 </form>

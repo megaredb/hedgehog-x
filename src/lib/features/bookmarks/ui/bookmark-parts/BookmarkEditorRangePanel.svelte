@@ -28,6 +28,8 @@
 		canPreview: boolean;
 		onTogglePreview: () => void;
 		borderless?: boolean;
+		/** Documents/timestamps may need only a start point (e.g. moment submission). */
+		showEndToggle?: boolean;
 	}
 
 	let {
@@ -37,7 +39,8 @@
 		isPreviewPlaying,
 		canPreview,
 		onTogglePreview,
-		borderless = false
+		borderless = false,
+		showEndToggle = true
 	}: Props = $props();
 
 	let trackEl = $state<HTMLDivElement | null>(null);
@@ -176,14 +179,16 @@
 			{/if}
 		</div>
 
-		<div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
-			<span class="text-muted-foreground">{strings.bookmarks.editorSpecifyEnd}</span>
-			<Switch
-				checked={range.hasEnd}
-				onCheckedChange={toggleHasEnd}
-				aria-label={strings.bookmarks.editorSpecifyEnd}
-			/>
-		</div>
+		{#if showEndToggle}
+			<div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
+				<span class="text-muted-foreground">{strings.bookmarks.editorSpecifyEnd}</span>
+				<Switch
+					checked={range.hasEnd}
+					onCheckedChange={toggleHasEnd}
+					aria-label={strings.bookmarks.editorSpecifyEnd}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Single-line timecode controls + preview play -->

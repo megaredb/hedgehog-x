@@ -18,6 +18,7 @@
 		onRemove: (bookmark: BroadcastBookmark) => void;
 		status?: string | null;
 		className?: string;
+		hideHeading?: boolean;
 	}
 
 	let {
@@ -30,13 +31,14 @@
 		onEdit,
 		onRemove,
 		status = null,
-		className = ''
+		className = '',
+		hideHeading = false
 	}: Props = $props();
 </script>
 
 <div class="hidden min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 {className}">
 	<div class="flex items-center justify-between gap-2">
-		<h2 class="text-sm font-bold">{strings.broadcasts.tabBookmarks}</h2>
+		<h2 class={hideHeading ? 'sr-only' : 'text-sm font-bold'}>{strings.broadcasts.tabBookmarks}</h2>
 		<label class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
 			{strings.broadcasts.showOnProgressBar}
 			<Switch

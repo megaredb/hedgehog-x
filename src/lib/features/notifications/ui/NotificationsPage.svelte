@@ -267,6 +267,7 @@
 		items={categoryLinks}
 		ariaLabel="Категории уведомлений"
 		class="mb-2"
+		mobileLabels
 		onValueChange={() => (selectedIds = [])}
 	/>
 	{#if data.notificationsPage.category === 'important'}
@@ -274,6 +275,7 @@
 			items={importantLinks}
 			ariaLabel="Типы важных уведомлений"
 			class="mb-4"
+			mobileLabels
 			onValueChange={() => (selectedIds = [])}
 		/>
 	{/if}

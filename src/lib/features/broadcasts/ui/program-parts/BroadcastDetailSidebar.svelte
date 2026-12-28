@@ -17,9 +17,10 @@
 		data: BroadcastPageData;
 		requestEndBroadcast: () => void;
 		onEditProgram?: () => void;
+		drawerMode?: boolean;
 	}
 
-	let { vm, data, requestEndBroadcast, onEditProgram }: Props = $props();
+	let { vm, data, requestEndBroadcast, onEditProgram, drawerMode = false }: Props = $props();
 
 	const broadcast = $derived(vm.broadcast);
 	const kind = $derived(vm.kind);
@@ -118,6 +119,7 @@
 		onRemoveProgramItem={vm.hostRemoveProgramItem}
 		onReorderProgramItems={vm.hostReorderProgramItems}
 		{onEditProgram}
+		hideHeading={drawerMode}
 		className={`${desktopTab === 'program' ? 'lg:flex' : 'lg:hidden'} ${
 			mobileTab === 'program' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 		} ${landscapeTab === 'program' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
@@ -149,6 +151,7 @@
 		onUnmuteUser={vm.hostUnmuteUser}
 		onEndBroadcast={requestEndBroadcast}
 		onSetAutoStart={vm.hostSetAutoStart}
+		hideHeading={drawerMode}
 	/>
 	{#if isHost && (desktopTab === 'bookmarks' || mobileTab === 'bookmarks' || landscapeTab === 'bookmarks')}
 		<BroadcastBookmarksPanel
@@ -161,6 +164,7 @@
 			onEdit={vm.editBookmark}
 			onRemove={vm.removeBookmark}
 			status={bookmarkStatus}
+			hideHeading={drawerMode}
 			className={`${desktopTab === 'bookmarks' ? 'lg:flex' : 'lg:hidden'} ${
 				mobileTab === 'bookmarks' ? 'max-lg:portrait:flex' : 'max-lg:portrait:hidden'
 			} ${landscapeTab === 'bookmarks' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
