@@ -118,6 +118,7 @@
 			variant="outline"
 			size="sm"
 			class="h-8 gap-1.5 text-xs"
+			loading={syncing}
 			disabled={syncing}
 			onclick={onsync}
 			title="Проиндексировать объекты R2 в базу данных"

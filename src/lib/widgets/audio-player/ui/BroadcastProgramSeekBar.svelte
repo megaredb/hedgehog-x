@@ -25,6 +25,7 @@
 		bar: BroadcastProgramBar;
 		programTime: number;
 		class?: string;
+		suppressTooltip?: boolean;
 		markers?: BroadcastProgressMarker[];
 		spoilersHidden?: boolean;
 		onSeek?: (programSeconds: number) => void;
@@ -35,6 +36,7 @@
 		bar,
 		programTime,
 		class: className = '',
+		suppressTooltip = false,
 		markers = [],
 		spoilersHidden = false,
 		onSeek,
@@ -74,6 +76,10 @@
 	const hoveredMarkers = $derived(hover?.markers ?? []);
 	const hoveredMarkerIds = $derived(new Set(hoveredMarkers.map((marker) => marker.id)));
 	const tooltipData = $derived(programSeekTooltipData(hoverRun, hoverProgramTime));
+
+	$effect(() => {
+		if (suppressTooltip) hoverTime = null;
+	});
 	const tooltipAnchorX = $derived(barLeft + hoverPointerX);
 
 	function clearPendingProgramTime() {
@@ -277,7 +283,7 @@
 		onRangeCommit={commitRangeInput}
 	/>
 
-	{#if tooltipData}
+	{#if tooltipData && !suppressTooltip}
 		<ProgramSeekTooltip
 			programTime={hoverProgramTime}
 			tooltip={tooltipData}

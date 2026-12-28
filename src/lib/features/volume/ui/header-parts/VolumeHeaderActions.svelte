@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Download as DownloadIcon, Trash2 } from '@lucide/svelte';
+	import { Download as DownloadIcon, Loader2, Trash2, X } from '@lucide/svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import ShareIcon from '$lib/features/share/ui/ShareIcon.svelte';
 	import { strings } from '$lib/shared/constants';
@@ -10,6 +10,9 @@
 		isFullyDownloaded: boolean;
 		versionCount: number;
 		defaultVolumeSizeBytes: number;
+		downloading?: boolean;
+		downloadPercent?: number;
+		onCancelDownload?: () => void;
 		onDownload: () => void;
 		onShare: () => void;
 	}
@@ -19,6 +22,9 @@
 		isFullyDownloaded,
 		versionCount,
 		defaultVolumeSizeBytes,
+		downloading = false,
+		downloadPercent = 0,
+		onCancelDownload,
 		onDownload,
 		onShare
 	}: Props = $props();
@@ -33,19 +39,31 @@
 		<Button
 			variant="outline"
 			size="sm"
-			class="min-h-11 gap-1.5 shadow-sm sm:min-h-9 {action === 'delete'
-				? 'border-success-500/30 text-success-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-success-400'
-				: ''}"
-			onclick={onDownload}
+			class="group/dl min-h-11 gap-1.5 shadow-sm sm:min-h-9 {downloading
+				? 'min-w-20 border-primary/40 text-primary hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive'
+				: action === 'delete'
+					? 'border-success-500/30 text-success-600 hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:text-success-400'
+					: ''}"
+			onclick={() => (downloading ? onCancelDownload?.() : onDownload())}
+			aria-label={downloading ? strings.player.cancelDownload : undefined}
 		>
-			{#if action === 'delete'}
+			{#if downloading}
+				<span class="flex items-center gap-1.5 group-hover/dl:hidden">
+					<Loader2 class="h-4 w-4 shrink-0 animate-spin" />
+					<span class="font-mono text-xs tabular-nums">{downloadPercent}%</span>
+				</span>
+				<span class="hidden items-center gap-1.5 group-hover/dl:flex">
+					<X class="h-4 w-4 shrink-0" />
+					{strings.player.cancelDownload}
+				</span>
+			{:else if action === 'delete'}
 				<Trash2 class="h-4 w-4" />
 			{:else if action === 'manage'}
 				<DownloadIcon class="h-4 w-4 text-success-600" />
 			{:else}
 				<DownloadIcon class="h-4 w-4" />
 			{/if}
-			<span>{actionLabel}</span>
+			{#if !downloading}<span>{actionLabel}</span>{/if}
 		</Button>
 	{/if}
 

@@ -18,6 +18,7 @@
 		bookmarkMarkers: GlobalPlayerSeekMarker[];
 		combinedSeekMarkers: GlobalPlayerSeekMarker[];
 		mostReplayed: number[] | null;
+		suppressTooltip?: boolean;
 		onSeek: (programSeconds: number) => void;
 		onPreview: (programSeconds: number | null) => void;
 	}
@@ -35,6 +36,7 @@
 		bookmarkMarkers,
 		combinedSeekMarkers,
 		mostReplayed,
+		suppressTooltip = false,
 		onSeek,
 		onPreview
 	}: Props = $props();
@@ -66,6 +68,7 @@
 				<!-- The compact mobile bar is display-only: touch seeking lives in the drawer. -->
 				<AudioPlayer.SeekBar
 					class="relative z-80 max-md:pointer-events-none"
+					{suppressTooltip}
 					markers={combinedSeekMarkers}
 					mostReplayed={isBroadcast ? null : mostReplayed}
 				/>

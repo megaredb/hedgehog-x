@@ -221,7 +221,13 @@
 				</div>
 			</div>
 			<div class="flex items-center gap-2">
-				<Button type="submit" size="sm" class="gap-1.5" disabled={archivePending}>
+				<Button
+					type="submit"
+					size="sm"
+					class="gap-1.5"
+					loading={archivePending}
+					disabled={archivePending}
+				>
 					<Upload class="h-3.5 w-3.5" />
 					{archivePending ? strings.common.saving : adminStrings.chapterArchiveSaveBtn}
 				</Button>

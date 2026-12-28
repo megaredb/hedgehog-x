@@ -9,6 +9,8 @@
 		onValueChange?: (value: T) => void;
 		ariaLabel?: string;
 		orientation?: TabsOrientation;
+		/** Show text labels on narrow screens (when enough width is available). */
+		mobileLabels?: boolean;
 		class?: string;
 	}
 
@@ -18,6 +20,7 @@
 		onValueChange,
 		ariaLabel,
 		orientation = 'horizontal',
+		mobileLabels = false,
 		class: className = ''
 	}: Props = $props();
 
@@ -54,8 +57,8 @@
 			aria-hidden="true"
 		/>
 	{/if}
-	<span class="flex items-center gap-1.5">
-		<span class={Icon ? 'sr-only sm:not-sr-only' : undefined}>{item.label}</span>
+	<span class={Icon ? 'contents sm:flex sm:items-center sm:gap-1.5' : 'flex items-center gap-1.5'}>
+		<span class={mobileLabels || !Icon ? undefined : 'sr-only sm:not-sr-only'}>{item.label}</span>
 		{#if item.count !== null && item.count !== undefined}
 			<TabCount
 				count={item.count}

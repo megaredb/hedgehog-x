@@ -36,7 +36,7 @@
 <BaseModal
 	bind:open
 	contentClass="max-h-[min(86dvh,880px)] sm:max-h-[min(86dvh,880px)] w-[min(760px,calc(100vw-28px))] sm:w-[min(760px,calc(100vw-28px))] max-w-[calc(100vw-28px)] sm:max-w-[760px] gap-0 sm:gap-0 p-0 sm:p-0"
-	bodyClass="modal-body flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+	bodyClass="modal-body flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4 sm:p-5"
 >
 	{#snippet header()}
 		<Dialog.Header

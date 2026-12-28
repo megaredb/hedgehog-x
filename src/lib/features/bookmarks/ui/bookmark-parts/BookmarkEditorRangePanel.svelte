@@ -102,6 +102,7 @@
 
 <!-- Interactive chapter timeline range visualizer -->
 <div
+	data-vaul-no-drag=""
 	class={borderless ? 'space-y-3' : 'space-y-3 rounded-2xl border border-border/60 bg-muted/25 p-4'}
 >
 	<div class="flex flex-wrap items-center justify-between gap-2 text-xs">

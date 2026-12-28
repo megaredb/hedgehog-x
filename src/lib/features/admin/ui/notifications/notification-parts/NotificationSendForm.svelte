@@ -164,7 +164,7 @@
 				/>
 			</div>
 			<div class="flex items-end sm:col-span-2 lg:col-span-1 lg:justify-end">
-				<Button type="submit" class="gap-2" disabled={sendingImportant}>
+				<Button type="submit" class="gap-2" loading={sendingImportant} disabled={sendingImportant}>
 					<Send class="h-4 w-4" />
 					{sendingImportant ? 'Отправляем…' : 'Отправить'}
 				</Button>

@@ -32,7 +32,13 @@
 			autocomplete="off"
 		/>
 	</div>
-	<Button type="submit" size="sm" class="gap-1.5" disabled={loading || busy || !url.trim()}>
+	<Button
+		type="submit"
+		size="sm"
+		class="gap-1.5"
+		loading={loading || busy}
+		disabled={loading || busy || !url.trim()}
+	>
 		{#if loading}
 			<Loader class="h-3.5 w-3.5 animate-spin" />
 		{:else}

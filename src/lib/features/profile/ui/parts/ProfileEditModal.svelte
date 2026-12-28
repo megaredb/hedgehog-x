@@ -144,7 +144,7 @@
 
 		<div class="flex justify-end gap-2">
 			<Button variant="outline" onclick={() => (open = false)}>{strings.common.cancel}</Button>
-			<Button onclick={save} disabled={saving || !online}>
+			<Button onclick={save} loading={saving} disabled={saving || !online}>
 				{saving ? strings.common.saving : strings.common.save}
 			</Button>
 		</div>

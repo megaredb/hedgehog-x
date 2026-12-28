@@ -1,14 +1,19 @@
 <script lang="ts">
-	import { BookOpen } from '@lucide/svelte';
+	import {
+		BookOpen,
+		Bookmark,
+		Clapperboard,
+		Heart,
+		Image as ImageIcon,
+		Layers
+	} from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import { strings } from '$lib/shared/constants';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import BookCardBase from './BookCardBase.svelte';
-	import BookHoverPreview from './BookHoverPreview.svelte';
-	import {
-		computeVolumePopupPlacement,
-		isVolumePopupPointer,
-		type VolumePopupPlacement
-	} from './book-page';
+	import BookItemHoverPreview from './BookItemHoverPreview.svelte';
+	import { createBookHoverPreviewController } from './book-hover-preview-controller.svelte';
+	import { volumeDurationLabel } from './book-page';
 	import type { BooksCatalogItem } from './books-page';
 
 	interface Props {
@@ -17,119 +22,39 @@
 
 	let { books }: Props = $props();
 
-	let hoveredBookId = $state<string | null>(null);
-	let hoverPlacement = $state<VolumePopupPlacement | null>(null);
-	let mobilePreviewBook = $state<BooksCatalogItem | null>(null);
-	let hideTimer: ReturnType<typeof setTimeout> | undefined;
-	let longPressTimer: ReturnType<typeof setTimeout> | undefined;
-	let longPressOrigin: { x: number; y: number } | null = null;
-	let suppressClick = false;
-
-	const hoveredBook = $derived(
-		hoveredBookId ? (books.find((book) => book.id === hoveredBookId) ?? null) : null
+	const hover = createBookHoverPreviewController<BooksCatalogItem>();
+	const hoveredBook = $derived(hover.hovered);
+	const previewBook = $derived(hover.mobileItem ?? hoveredBook);
+	const hoverMetrics = $derived(
+		previewBook
+			? [
+					{ label: 'Томов', value: previewBook.volumeCount, icon: Layers, tone: 'text-primary' },
+					{ label: 'Глав', value: previewBook.chapterCount, icon: BookOpen, tone: 'text-primary' },
+					{ label: 'Лайков', value: previewBook.likesCount, icon: Heart, tone: 'text-rose-400' },
+					{
+						label: 'Закладок',
+						value: previewBook.bookmarksCount,
+						icon: Bookmark,
+						tone: 'text-warning-400'
+					},
+					{
+						label: 'Иллюстраций',
+						value: previewBook.illustrationsCount,
+						icon: ImageIcon,
+						tone: 'text-fuchsia-400'
+					},
+					{
+						label: 'Моментов',
+						value: previewBook.momentsCount,
+						icon: Clapperboard,
+						tone: 'text-teal-400'
+					}
+				]
+			: []
 	);
-	const LONG_PRESS_MS = 550;
-
-	function clearHideTimer() {
-		if (hideTimer !== undefined) clearTimeout(hideTimer);
-		hideTimer = undefined;
-	}
-
-	function showHover(event: PointerEvent, book: BooksCatalogItem) {
-		if (!isVolumePopupPointer(event.pointerType)) return;
-		clearHideTimer();
-		const target = event.currentTarget;
-		if (!(target instanceof HTMLElement)) return;
-		hoveredBookId = book.id;
-		hoverPlacement = computeVolumePopupPlacement(
-			target.getBoundingClientRect(),
-			window.innerWidth,
-			window.innerHeight
-		);
-	}
-
-	function hideHover() {
-		clearHideTimer();
-		hoveredBookId = null;
-		hoverPlacement = null;
-	}
-
-	/** Небольшая задержка позволяет перевести курсор с карточки на preview и нажать «развернуть». */
-	function scheduleHideHover() {
-		clearHideTimer();
-		hideTimer = setTimeout(hideHover, 180);
-	}
-
-	function cancelHideHover() {
-		clearHideTimer();
-	}
-
-	function clearLongPress() {
-		if (longPressTimer !== undefined) clearTimeout(longPressTimer);
-		longPressTimer = undefined;
-		longPressOrigin = null;
-	}
-
-	function beginPress(event: PointerEvent, book: BooksCatalogItem) {
-		if (isVolumePopupPointer(event.pointerType)) {
-			hideHover();
-			return;
-		}
-		if (!event.isPrimary || event.button !== 0) return;
-		clearLongPress();
-		longPressOrigin = { x: event.clientX, y: event.clientY };
-		longPressTimer = setTimeout(() => {
-			longPressTimer = undefined;
-			longPressOrigin = null;
-			hideHover();
-			suppressClick = true;
-			mobilePreviewBook = book;
-			setTimeout(() => {
-				suppressClick = false;
-			}, 1500);
-		}, LONG_PRESS_MS);
-	}
-
-	function movePress(event: PointerEvent) {
-		if (!longPressOrigin) return;
-		if (Math.hypot(event.clientX - longPressOrigin.x, event.clientY - longPressOrigin.y) > 10) {
-			clearLongPress();
-		}
-	}
-
-	function handlePointerLeave(event: PointerEvent) {
-		if (isVolumePopupPointer(event.pointerType)) scheduleHideHover();
-		else clearLongPress();
-	}
-
-	function handleClick(event: MouseEvent) {
-		if (!suppressClick) return;
-		event.preventDefault();
-		event.stopPropagation();
-		suppressClick = false;
-	}
-
-	function handleContextMenu(event: MouseEvent) {
-		if (window.matchMedia('(pointer: coarse)').matches) event.preventDefault();
-	}
-
-	$effect(() => {
-		if (hoverPlacement === null) return;
-		const close = () => hideHover();
-		window.addEventListener('scroll', close, { passive: true, capture: true });
-		window.addEventListener('resize', close);
-		return () => {
-			window.removeEventListener('scroll', close, true);
-			window.removeEventListener('resize', close);
-		};
-	});
-
-	$effect(() => {
-		return () => {
-			clearHideTimer();
-			clearLongPress();
-		};
-	});
+	const hoverDuration = $derived(
+		hoveredBook ? volumeDurationLabel(hoveredBook.durationSeconds) : null
+	);
 </script>
 
 <div class="grid gap-5 sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
@@ -137,14 +62,14 @@
 		<BookCardBase
 			href={resolve(('/books/' + encodeURIComponent(book.id)) as '/')}
 			class="flex flex-col"
-			onpointerenter={(event) => showHover(event, book)}
-			onpointerleave={handlePointerLeave}
-			onpointerdown={(event) => beginPress(event, book)}
-			onpointermove={movePress}
-			onpointerup={clearLongPress}
-			onpointercancel={clearLongPress}
-			onclick={handleClick}
-			oncontextmenu={handleContextMenu}
+			onpointerenter={(event) => hover.showHover(event, book)}
+			onpointerleave={hover.handlePointerLeave}
+			onpointerdown={(event) => hover.beginPress(event, book)}
+			onpointermove={hover.movePress}
+			onpointerup={hover.clearLongPress}
+			onpointercancel={hover.clearLongPress}
+			onclick={hover.handleClick}
+			oncontextmenu={hover.handleContextMenu}
 		>
 			<div class="relative aspect-[16/9] overflow-hidden bg-muted">
 				{#if book.coverUrl}
@@ -172,21 +97,29 @@
 	{/each}
 </div>
 
-{#if hoveredBook && hoverPlacement}
-	{#key hoveredBook.id}
-		<BookHoverPreview
-			book={hoveredBook}
-			placement={hoverPlacement}
-			onHoverEnter={cancelHideHover}
-			onHoverLeave={scheduleHideHover}
-		/>
-	{/key}
+{#if hoveredBook && hover.placement}
+	<BookItemHoverPreview
+		itemKey={hoveredBook.id}
+		eyebrow={strings.breadcrumbs.book}
+		title={hoveredBook.title}
+		description={hoveredBook.description}
+		metrics={hoverMetrics}
+		durationLabel={hoverDuration}
+		placement={hover.placement}
+		onHoverEnter={hover.cancelHideHover}
+		onHoverLeave={hover.scheduleHideHover}
+	/>
 {/if}
 
-{#if mobilePreviewBook}
-	<BookHoverPreview
-		book={mobilePreviewBook}
+{#if hover.mobileItem}
+	<BookItemHoverPreview
+		itemKey={hover.mobileItem.id}
+		eyebrow={strings.breadcrumbs.book}
+		title={hover.mobileItem.title}
+		description={hover.mobileItem.description}
+		metrics={hoverMetrics}
+		durationLabel={hoverDuration}
 		drawerOpen
-		onDrawerClose={() => (mobilePreviewBook = null)}
+		onDrawerClose={hover.closeMobilePreview}
 	/>
 {/if}

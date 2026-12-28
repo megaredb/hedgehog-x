@@ -6,6 +6,7 @@
 	import { ImageLightbox } from '$lib/shared/ui/lightbox';
 	import BookmarkEditorModal from '$lib/features/bookmarks/ui/BookmarkEditorModal.svelte';
 	import { ConfirmModal } from '$lib/shared/ui/overlay';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import BroadcastAccessGate from '$lib/features/broadcasts/ui/BroadcastAccessGate.svelte';
 	import BroadcastMobileTabs from '$lib/features/broadcasts/ui/BroadcastMobileTabs.svelte';
 	import BroadcastCollapsedControls from '$lib/features/broadcasts/ui/BroadcastCollapsedControls.svelte';
@@ -22,6 +23,8 @@
 	let { data }: { data: BroadcastPageData } = $props();
 	const vm = useBroadcastPage(() => data);
 	let endBroadcastConfirmOpen = $state(false);
+	let mobileTabDrawerOpen = $state(false);
+	let mobileTabBeforeDrawer = $state<'overview' | 'chat'>('overview');
 	let endingBroadcast = $state(false);
 	let programEditOpen = $state(false);
 	let programEditData = $state<BroadcastsNewPageData | null>(null);
@@ -85,6 +88,29 @@
 			programEditLoading = false;
 		}
 	}
+
+	function handleMobileTabSelect(tab: (typeof vm)['mobileTab']) {
+		if (tab === 'overview' || tab === 'chat') {
+			mobileTabDrawerOpen = false;
+			setMobileTab(tab);
+			return;
+		}
+		mobileTabBeforeDrawer = mobileTab === 'chat' ? 'chat' : 'overview';
+		mobileTabDrawerOpen = true;
+		setMobileTab(tab);
+	}
+
+	function closeMobileTabDrawer() {
+		mobileTabDrawerOpen = false;
+		setMobileTab(mobileTabBeforeDrawer);
+	}
+
+	$effect(() => {
+		if (mobileTab !== 'overview' && mobileTab !== 'chat' && !mobileTabDrawerOpen) {
+			mobileTabBeforeDrawer = 'overview';
+			mobileTabDrawerOpen = true;
+		}
+	});
 
 	function requestEndBroadcast() {
 		endBroadcastConfirmOpen = true;
@@ -179,7 +205,8 @@
 			{mobileTab}
 			{isHost}
 			{isExpanded}
-			onSelect={setMobileTab}
+			mobileLabels={Boolean(broadcast.hostUserId)}
+			onSelect={handleMobileTabSelect}
 			onToggleExpanded={toggleExpanded}
 		/>
 		<div
@@ -216,24 +243,47 @@
 				onStartBroadcast={hostStartBroadcast}
 				onSelectImage={selectImage}
 			/>
-			{#if mobileTab === 'illustrations'}
-				<BroadcastIllustrationGrid
-					layout="mobile"
-					images={vm.programImages}
-					timingIllustrations={vm.timingIllustrations}
-					isRevealed={isIllustrationRevealed}
-					onToggleTiming={(checked) => {
-						vm.timingIllustrations = checked;
-						if (checked) vm.selectedImageId = null;
-					}}
-					onSelect={(id) => {
-						selectImage(id);
-						openPreviewLightbox();
-					}}
-				/>
-			{/if}
 
-			<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} onEditProgram={openProgramEdit} />
+			{#if mobileTabDrawerOpen && mobileTab !== 'overview' && mobileTab !== 'chat'}
+				<BottomDrawer
+					open={mobileTabDrawerOpen}
+					title={mobileTab === 'illustrations'
+						? strings.broadcasts.tabIllustrations
+						: mobileTab === 'program'
+							? strings.broadcasts.tabProgram
+							: mobileTab === 'info'
+								? strings.broadcasts.tabInfo
+								: strings.broadcasts.tabBookmarks}
+					onCloseRequest={closeMobileTabDrawer}
+					onResizeClose={closeMobileTabDrawer}
+				>
+					{#if mobileTab === 'illustrations'}
+						<BroadcastIllustrationGrid
+							layout="mobile"
+							images={vm.programImages}
+							timingIllustrations={vm.timingIllustrations}
+							isRevealed={isIllustrationRevealed}
+							onToggleTiming={(checked) => {
+								vm.timingIllustrations = checked;
+								if (checked) vm.selectedImageId = null;
+							}}
+							onSelect={(id) => {
+								selectImage(id);
+								openPreviewLightbox();
+							}}
+						/>
+					{:else}
+						<BroadcastDetailSidebar
+							{vm}
+							{data}
+							{requestEndBroadcast}
+							onEditProgram={openProgramEdit}
+						/>
+					{/if}
+				</BottomDrawer>
+			{:else}
+				<BroadcastDetailSidebar {vm} {data} {requestEndBroadcast} onEditProgram={openProgramEdit} />
+			{/if}
 		</div>
 	{/if}
 	{#if lightboxMedia}<ImageLightbox
@@ -327,7 +377,8 @@
 	/* From lg the sidebar replaces the header and the desktop player is in flow. */
 	@media (min-width: 64rem) {
 		.broadcast-shell {
-			--broadcast-chrome-top: 0px;
+			/* The app breadcrumb row stays above the shell on desktop too. */
+			--broadcast-chrome-top: calc(2.5rem + 1px + var(--broadcast-safe-top));
 			--broadcast-safe-top-padding: var(--broadcast-safe-top);
 			--broadcast-top-offset: var(--broadcast-safe-top);
 		}
@@ -348,7 +399,10 @@
 	 */
 	@media (max-width: 63.999rem) and (orientation: landscape) {
 		.broadcast-shell.has-player {
-			--broadcast-chrome-bottom: 0px;
+			/* The player is fixed in landscape, so its height is still chrome that
+			 * the flex columns must not extend beneath. Keep this derived from the
+			 * same mobile-player variable so it stays correct on safe-area devices. */
+			--broadcast-chrome-bottom: calc(var(--broadcast-mobile-player-height) + 0.625rem);
 			--broadcast-safe-bottom-padding: var(--broadcast-safe-bottom);
 		}
 	}

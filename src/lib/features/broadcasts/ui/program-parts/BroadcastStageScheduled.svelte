@@ -9,6 +9,8 @@
 		timeUntilStart: number;
 		autoStart: boolean;
 		canManage: boolean;
+		broadcastTitle?: string;
+		hostName?: string;
 		onStartBroadcast: () => void;
 	}
 
@@ -18,6 +20,8 @@
 		timeUntilStart,
 		autoStart,
 		canManage,
+		broadcastTitle = '',
+		hostName = '',
 		onStartBroadcast
 	}: Props = $props();
 </script>
@@ -28,6 +32,12 @@
 	<p class="text-[10px] font-bold tracking-[0.18em] text-white/75 uppercase">
 		{strings.broadcasts.beforeBroadcastStart}
 	</p>
+	{#if broadcastTitle}
+		<p class="mt-1 line-clamp-1 text-sm font-bold text-white sm:hidden portrait:line-clamp-1">
+			{broadcastTitle}{#if hostName}
+				· <span class="font-normal text-white/70">{hostName}</span>{/if}
+		</p>
+	{/if}
 	<p class="mt-2 font-mono text-4xl font-black tracking-tight tabular-nums sm:text-6xl">
 		{countdownLabel}
 	</p>

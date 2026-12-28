@@ -27,7 +27,7 @@
 			{updating ? strings.layout.updateApplyingDesc : strings.layout.updateAvailableDesc}
 		</p>
 	</div>
-	<Button size="sm" disabled={updating} onclick={onApply}>
+	<Button size="sm" loading={updating} disabled={updating} onclick={onApply}>
 		{#if updating}
 			<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
 			{strings.layout.updateApplyingBtn}

@@ -125,7 +125,7 @@
 			<AdminFormSaveBar {dirty} {pending} {justSaved} />
 		{:else}
 			<div class="flex flex-wrap items-center gap-2 pt-1">
-				<Button type="submit" disabled={pending}>
+				<Button type="submit" loading={pending} disabled={pending}>
 					{pending ? adminStrings.bookCreating : adminStrings.volumeCreateBtn}
 				</Button>
 			</div>

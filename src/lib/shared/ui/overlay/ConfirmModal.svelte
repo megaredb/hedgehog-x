@@ -78,8 +78,8 @@
 	<Button
 		variant={destructive ? 'destructive' : 'outline'}
 		data-slot="confirm-ok"
-		disabled={busy || confirmDisabled}
-		aria-busy={busy}
+		loading={busy}
+		disabled={confirmDisabled}
 		onclick={handleConfirm}
 	>
 		{#if busy}

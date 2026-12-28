@@ -23,6 +23,7 @@
 		markers?: SeekMarker[];
 		mostReplayed?: number[] | null;
 		disabled?: boolean;
+		suppressTooltip?: boolean;
 		class?: string;
 		onValueChange?: (values: number[]) => void;
 		onMouseMove?: (e: MouseEvent) => void;
@@ -34,6 +35,7 @@
 		markers = [],
 		mostReplayed = null,
 		disabled = false,
+		suppressTooltip = false,
 		class: className = '',
 		onValueChange,
 		onMouseMove
@@ -73,6 +75,12 @@
 		strings.player.seekValueText(formatDuration(currentTime), formatDuration(audioStore.duration))
 	);
 	const isActive = $derived(isDragging || isHovering);
+
+	$effect(() => {
+		if (!suppressTooltip) return;
+		isHovering = false;
+		hoveredMarker = null;
+	});
 
 	$effect(() => {
 		if (!isHovering && !isDragging) return;
@@ -245,7 +253,7 @@
 		{/snippet}
 	</AudioSeekTrack>
 
-	{#if isActive}
+	{#if isActive && !suppressTooltip}
 		<AudioSeekTooltip
 			{hoverTime}
 			{hoverPercent}

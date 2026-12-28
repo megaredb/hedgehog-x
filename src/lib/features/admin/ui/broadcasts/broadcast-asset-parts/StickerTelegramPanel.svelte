@@ -21,8 +21,13 @@
 				<p class="text-xs" role="status">
 					Импорт из Telegram: {pack.importDone} из {pack.importTotal}
 				</p>
-				<Button type="button" size="sm" variant="outline" onclick={onresume} disabled={busy}
-					>Продолжить</Button
+				<Button
+					type="button"
+					size="sm"
+					variant="outline"
+					onclick={onresume}
+					loading={busy}
+					disabled={busy}>Продолжить</Button
 				>
 			</div>
 			<div class="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -37,8 +42,13 @@
 					<span class="min-w-0 flex-1 text-xs">
 						{pack.importError ?? 'Не удалось импортировать набор из Telegram.'}
 					</span>
-					<Button type="button" size="sm" variant="outline" onclick={onresume} disabled={busy}
-						>Повторить импорт</Button
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						onclick={onresume}
+						loading={busy}
+						disabled={busy}>Повторить импорт</Button
 					>
 				</div>
 			</Alert>
@@ -56,6 +66,7 @@
 					type="button"
 					size="sm"
 					variant="outline"
+					loading={busy}
 					disabled={busy}
 					onclick={() => onopen(telegramPackUrl(pack))}>Обновить из Telegram</Button
 				>

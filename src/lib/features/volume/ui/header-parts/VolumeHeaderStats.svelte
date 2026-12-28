@@ -33,7 +33,7 @@
 	let showFullTime = $state(false);
 
 	const chipClass =
-		'flex items-center gap-1.5 rounded-xl border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs';
+		'flex items-center gap-1.5 rounded-full border border-border/50 bg-background/60 px-3 py-1.5 text-xs backdrop-blur-xs';
 	const toggleClass = `${chipClass} min-h-11 transition hover:border-primary/40 sm:min-h-0`;
 
 	const likesText = $derived(formatLikeStat(totalLikes, showFullLikes, statsLoaded));
@@ -51,7 +51,7 @@
 	);
 </script>
 
-<div class="mt-4 grid grid-cols-2 gap-2 text-left sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+<div class="mt-4 flex flex-wrap items-center gap-2.5 text-left">
 	<div class={chipClass}>
 		<BookOpen class="h-3.5 w-3.5 shrink-0 text-primary" />
 		<span class="font-semibold text-foreground">{chaptersCount}</span>

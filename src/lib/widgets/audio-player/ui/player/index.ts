@@ -15,6 +15,7 @@ import Download from '$lib/widgets/audio-player/ui/player/audio-player-download.
 import Button from '$lib/widgets/audio-player/ui/player/audio-player-button.svelte';
 import SeekSlider from '$lib/widgets/audio-player/ui/player/audio-seek-slider.svelte';
 import MostReplayedWave from '$lib/widgets/audio-player/ui/player/most-replayed-wave.svelte';
+import { isAnyAudioPopoverOpen } from '$lib/widgets/audio-player/ui/player/audio-popover-open.svelte';
 
 export {
 	Root,
@@ -34,6 +35,7 @@ export {
 	Button,
 	SeekSlider,
 	MostReplayedWave,
+	isAnyAudioPopoverOpen,
 
 	//
 	Root as AudioPlayer,

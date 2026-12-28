@@ -146,7 +146,12 @@
 			</label>
 
 			<div class="flex justify-end">
-				<Button type="submit" size="sm" disabled={adjustSubSubmitting}>
+				<Button
+					type="submit"
+					size="sm"
+					loading={adjustSubSubmitting}
+					disabled={adjustSubSubmitting}
+				>
 					{adjustSubSubmitting ? strings.common.saving : adminStrings.usersAdjustApplySubBtn}
 				</Button>
 			</div>
@@ -196,7 +201,13 @@
 			</label>
 
 			<div class="flex justify-end">
-				<Button type="submit" size="sm" variant="secondary" disabled={adjustDonationSubmitting}>
+				<Button
+					type="submit"
+					size="sm"
+					variant="secondary"
+					loading={adjustDonationSubmitting}
+					disabled={adjustDonationSubmitting}
+				>
 					{adjustDonationSubmitting ? strings.common.saving : adminStrings.usersAdjustDonationsBtn}
 				</Button>
 			</div>

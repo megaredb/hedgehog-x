@@ -156,7 +156,9 @@
 
 	{#snippet footer()}
 		{#if preview}
-			<Button variant="outline" onclick={changeLink} disabled={busy}>Изменить ссылку</Button>
+			<Button variant="outline" onclick={changeLink} loading={busy} disabled={busy}
+				>Изменить ссылку</Button
+			>
 			<Button onclick={() => void startImport()} disabled={busy}>
 				{busy ? 'Запускаем…' : preview.existingPackId ? 'Обновить из Telegram' : 'Импортировать'}
 			</Button>

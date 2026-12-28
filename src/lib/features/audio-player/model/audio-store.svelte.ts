@@ -836,8 +836,12 @@ class AudioStore {
 		}
 		if (typeof prefs.volume === 'number' && Number.isFinite(prefs.volume)) {
 			const clamped = Math.max(0, Math.min(1, prefs.volume));
+			const wasMuted = this.isMuted;
 			this.volume = clamped;
-			this.isMuted = clamped === 0;
+			// Muted state is local UI state and isn't part of synced volume. A remote volume
+			// refresh must not silently unmute a player the user explicitly muted.
+			if (clamped === 0) this.isMuted = true;
+			else if (!wasMuted) this.isMuted = false;
 		}
 		this.saveToStorage();
 	}

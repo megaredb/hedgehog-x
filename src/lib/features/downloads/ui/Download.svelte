@@ -4,7 +4,7 @@
 		getProbedAudioSize,
 		probeAudioSize
 	} from '$lib/features/downloads/model/audioSizeProbe.svelte';
-	import { Trash2, Download as DownloadIcon, Loader2, Check, Clock } from '@lucide/svelte';
+	import { Trash2, Download as DownloadIcon, Loader2, Check, Clock, X } from '@lucide/svelte';
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button';
 	import * as Tooltip from '$lib/shared/ui/tooltip/index.js';
 	import type { OfflineChapter } from '$lib/features/offline-db';
@@ -87,8 +87,9 @@
 	const buttonClass = $derived(
 		cn(
 			'transition-all duration-200',
-			isDownloading && 'w-[76px] gap-1.5 px-2 text-primary hover:text-destructive',
-			isQueued && 'w-[76px] gap-1.5 px-2 text-muted-foreground hover:text-destructive',
+			isDownloading && 'gap-1.5 px-2 text-primary hover:bg-destructive/10 hover:text-destructive',
+			isQueued &&
+				'gap-1.5 px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
 			isDownloaded && 'group/btn text-success-600 hover:bg-destructive/10 hover:text-destructive',
 			!isDownloaded && !isDownloading && !isQueued && 'group/dl hover:text-primary',
 			canExpandSize && 'w-auto min-w-9 gap-0 px-2.5 hover:gap-1.5 focus-visible:gap-1.5',
@@ -140,11 +141,23 @@
 						</span>
 					{/if}
 				{:else if isDownloading}
-					<Loader2 class="h-3.5 w-3.5 shrink-0 animate-spin" />
-					<span class="font-mono text-xs">{stats.percentage}%</span>
+					<span class="flex items-center gap-1.5 group-hover/dl:hidden">
+						<Loader2 class="h-3.5 w-3.5 shrink-0 animate-spin" />
+						<span class="font-mono text-xs">{stats.percentage}%</span>
+					</span>
+					<span class="hidden items-center gap-1.5 group-hover/dl:flex">
+						<X class="h-3.5 w-3.5 shrink-0" />
+						{strings.player.cancelDownload}
+					</span>
 				{:else if isQueued}
-					<Clock class="h-3.5 w-3.5 shrink-0" />
-					<span class="font-mono text-xs">{strings.player.inQueueShort}</span>
+					<span class="flex items-center gap-1.5 group-hover/dl:hidden">
+						<Clock class="h-3.5 w-3.5 shrink-0" />
+						<span class="font-mono text-xs">{strings.player.inQueueShort}</span>
+					</span>
+					<span class="hidden items-center gap-1.5 group-hover/dl:flex">
+						<X class="h-3.5 w-3.5 shrink-0" />
+						{strings.player.cancelDownload}
+					</span>
 				{:else}
 					<DownloadIcon class="h-4 w-4 shrink-0" />
 					{#if expectedSizeBytes > 0}

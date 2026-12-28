@@ -106,8 +106,15 @@ const booksCatalogGridSource = readFileSync(
 	new URL('../../features/volume/ui/page-parts/BooksCatalogGrid.svelte', import.meta.url),
 	'utf8'
 );
-const bookHoverPreviewSource = readFileSync(
-	new URL('../../features/volume/ui/page-parts/BookHoverPreview.svelte', import.meta.url),
+const bookItemHoverPreviewSource = readFileSync(
+	new URL('../../features/volume/ui/page-parts/BookItemHoverPreview.svelte', import.meta.url),
+	'utf8'
+);
+const bookHoverPreviewControllerSource = readFileSync(
+	new URL(
+		'../../features/volume/ui/page-parts/book-hover-preview-controller.svelte.ts',
+		import.meta.url
+	),
 	'utf8'
 );
 const booksCatalogSectionSource = readFileSync(
@@ -566,8 +573,10 @@ describe('UI foundation contracts', () => {
 		assert.match(bookCardBaseSource, /previewClass/);
 		assert.match(booksCatalogGridSource, /BookCardBase/);
 		assert.match(bookVolumeCardSource, /BookCardBase/);
-		assert.match(bookVolumeCardSource, /computeVolumePopupPlacement/);
-		assert.match(bookVolumeCardSource, /isVolumePopupPointer/);
+		assert.match(bookVolumeCardSource, /BookItemHoverPreview/);
+		assert.match(bookVolumeCardSource, /createBookHoverPreviewController/);
+		assert.match(bookHoverPreviewControllerSource, /computeVolumePopupPlacement/);
+		assert.match(bookHoverPreviewControllerSource, /isVolumePopupPointer/);
 		assert.match(bookVolumesGridSource, /<BookVolumeCard/);
 		assert.doesNotMatch(bookVolumesGridSource, /BookVolumeHoverCard/);
 		assert.equal(
@@ -587,17 +596,17 @@ describe('UI foundation contracts', () => {
 		assert.match(bookVolumesHeaderSource, /<SortSelect/);
 		assert.match(bookVolumesHeaderSource, /<ViewModeSwitch/);
 		assert.doesNotMatch(booksCatalogGridSource, /ArrowUpRight|padStart|catalogOpenBook|pluralRu/);
-		assert.match(booksCatalogGridSource, /BookHoverPreview/);
-		assert.match(bookHoverPreviewSource, /BookMetricBadges/);
-		assert.match(bookHoverPreviewSource, /previewExpandDescription/);
-		assert.match(bookHoverPreviewSource, /BottomDrawer/);
-		assert.match(booksCatalogGridSource, /LONG_PRESS_MS/);
-		assert.match(booksCatalogGridSource, /computeVolumePopupPlacement/);
+		assert.match(booksCatalogGridSource, /BookItemHoverPreview/);
+		assert.match(bookItemHoverPreviewSource, /BookMetricBadges/);
+		assert.match(bookItemHoverPreviewSource, /previewExpandDescription/);
+		assert.match(bookItemHoverPreviewSource, /BottomDrawer/);
+		assert.match(bookHoverPreviewControllerSource, /longPressTimer/);
+		assert.match(bookHoverPreviewControllerSource, /computeVolumePopupPlacement/);
 		assert.match(booksCatalogGridSource, /onpointerenter/);
 		assert.match(booksCatalogGridSource, /onpointerleave/);
-		assert.match(booksCatalogGridSource, /hoverPlacement/);
+		assert.match(booksCatalogGridSource, /hover\.placement/);
 		assert.doesNotMatch(booksCatalogGridSource, /bookFallbackDescription/);
-		assert.match(bookHoverPreviewSource, /book\.description/);
+		assert.match(bookItemHoverPreviewSource, /description/);
 		assert.match(booksCatalogGridSource, /flex flex-1 items-center p-4/);
 		assert.doesNotMatch(booksCatalogSectionSource, /totalVolumes|totalChapters|pluralRu/);
 		assert.match(

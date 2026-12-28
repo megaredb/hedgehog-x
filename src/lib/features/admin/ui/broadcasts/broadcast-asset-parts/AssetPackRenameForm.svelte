@@ -39,12 +39,13 @@
 		<Label for={inputId} class="text-[11px]">Название набора</Label>
 		<Input id={inputId} name="title" bind:value={title} required maxlength={120} />
 	</div>
-	<Button type="submit" size="sm" disabled={busy}>Переименовать</Button>
+	<Button type="submit" size="sm" loading={busy} disabled={busy}>Переименовать</Button>
 	<Button
 		type="button"
 		size="sm"
 		variant="outline"
 		onclick={ontoggle}
+		loading={busy}
 		disabled={busy || toggleDisabled}>{toggleLabel}</Button
 	>
 	<Button
@@ -52,6 +53,7 @@
 		size="sm"
 		variant="destructive"
 		onclick={ondelete}
+		loading={busy}
 		disabled={busy || deleteDisabled}>Удалить набор</Button
 	>
 </form>

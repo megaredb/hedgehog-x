@@ -23,7 +23,7 @@
 			<p class="text-[10px] text-muted-foreground">{hint}</p>
 		</div>
 	</div>
-	<Button type="button" size="sm" variant="outline" disabled={busy} onclick={onpick}>
+	<Button type="button" size="sm" variant="outline" loading={busy} disabled={busy} onclick={onpick}>
 		<UploadCloud class="h-3.5 w-3.5" />
 		{buttonLabel}
 	</Button>

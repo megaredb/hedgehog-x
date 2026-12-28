@@ -102,7 +102,7 @@
 			{/if}
 			<div class="flex justify-end gap-2 pt-2">
 				<Button type="button" variant="outline" onclick={() => (open = false)}>Отмена</Button>
-				<Button type="submit" disabled={editSaving}>
+				<Button type="submit" loading={editSaving} disabled={editSaving}>
 					{editSaving ? 'Сохранение…' : 'Сохранить'}
 				</Button>
 			</div>

@@ -17,6 +17,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 -->
 <SliderPrimitive.Root
 	bind:ref
+	data-vaul-no-drag=""
 	bind:value={value as never}
 	data-slot="slider"
 	{orientation}

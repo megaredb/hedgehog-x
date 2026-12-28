@@ -160,6 +160,7 @@
 					type="submit"
 					variant="outline"
 					size="sm"
+					loading={checking}
 					disabled={checking}
 					class="gap-1 max-sm:px-2 max-sm:text-xs"
 				>

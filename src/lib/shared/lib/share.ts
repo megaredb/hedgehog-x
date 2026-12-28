@@ -9,6 +9,8 @@ export interface BuildShareUrlParams {
 	volumeId: string;
 	chapterId?: string | null;
 	timestamp?: number | null;
+	/** End of a shared fragment (must be greater than timestamp). */
+	endTimestamp?: number | null;
 	versionId?: string | null;
 }
 
@@ -26,6 +28,8 @@ export interface BuildShareTextParams {
 export interface ParsedShareParams {
 	chapterId: string | null;
 	timestamp: number | null;
+	/** Present only when a valid end after timestamp was supplied. */
+	endTimestamp?: number;
 }
 
 /**
@@ -61,8 +65,18 @@ export function buildShareUrl(params: BuildShareUrlParams): string {
 	const searchParams = new URLSearchParams();
 	if (params.chapterId && params.chapterId.trim() !== '') {
 		searchParams.set('ch', params.chapterId.trim());
+		const hasValidEnd =
+			params.timestamp != null &&
+			isFinite(params.timestamp) &&
+			params.endTimestamp != null &&
+			isFinite(params.endTimestamp) &&
+			Math.floor(params.endTimestamp) > Math.floor(params.timestamp);
 		if (params.timestamp != null && isFinite(params.timestamp) && params.timestamp > 0) {
 			searchParams.set('t', Math.floor(params.timestamp).toString());
+		}
+		if (hasValidEnd && params.timestamp != null && params.endTimestamp != null) {
+			if (Math.floor(params.timestamp) === 0) searchParams.set('t', '0');
+			searchParams.set('end', Math.floor(params.endTimestamp).toString());
 		}
 	}
 	const versionId = params.versionId?.trim();
@@ -92,6 +106,14 @@ export function parseShareParams(
 		const parsed = parseFloat(tRaw.trim());
 		if (!isNaN(parsed) && isFinite(parsed) && parsed >= 0) {
 			timestamp = Math.max(0, parsed);
+		}
+	}
+
+	const eRaw = searchParams.get('end');
+	if (timestamp !== null && eRaw !== null && eRaw.trim().length > 0) {
+		const parsedEnd = parseFloat(eRaw.trim());
+		if (isNaN(parsedEnd) === false && isFinite(parsedEnd) && parsedEnd > timestamp) {
+			return { chapterId, timestamp, endTimestamp: Math.max(0, parsedEnd) };
 		}
 	}
 

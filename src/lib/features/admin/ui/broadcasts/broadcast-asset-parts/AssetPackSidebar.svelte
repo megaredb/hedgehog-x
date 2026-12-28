@@ -97,7 +97,13 @@
 					maxlength={120}
 					aria-label={createInputAriaLabel}
 				/>
-				<Button type="submit" size="sm" disabled={busy} aria-label={createButtonAriaLabel}>
+				<Button
+					type="submit"
+					size="sm"
+					loading={busy}
+					disabled={busy}
+					aria-label={createButtonAriaLabel}
+				>
 					<Plus class="h-3.5 w-3.5" />
 				</Button>
 			</div>
@@ -108,6 +114,7 @@
 				variant="outline"
 				size="sm"
 				class="w-full"
+				loading={busy}
 				disabled={busy}
 				onclick={ontelegramimport}
 			>

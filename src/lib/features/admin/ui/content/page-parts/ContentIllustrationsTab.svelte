@@ -362,6 +362,7 @@
 				<Button
 					size="sm"
 					class="gap-1.5"
+					loading={bulkSaving}
 					disabled={bulkSaving}
 					onclick={() => (bulkPickerOpen = true)}
 				>
@@ -427,6 +428,7 @@
 						<Button
 							size="sm"
 							class="mt-2 gap-1.5"
+							loading={bulkSaving}
 							disabled={bulkSaving}
 							onclick={() => (bulkPickerOpen = true)}
 						>

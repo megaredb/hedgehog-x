@@ -32,6 +32,7 @@
 <Button
 	type="button"
 	class="h-9 shrink-0 gap-2 rounded-full px-4 text-xs font-semibold shadow-[0_8px_24px_rgba(0,152,234,0.22)]"
+	loading={busy}
 	disabled={busy || !canConnect}
 	onclick={() => onConnect?.()}
 >

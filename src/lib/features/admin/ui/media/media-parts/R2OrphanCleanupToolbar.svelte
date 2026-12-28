@@ -35,6 +35,7 @@
 		type="button"
 		variant="outline"
 		size="sm"
+		loading={scanning || cleaning}
 		disabled={scanning || cleaning}
 		onclick={onscan}
 	>
@@ -48,6 +49,7 @@
 			type="button"
 			variant="destructive"
 			size="sm"
+			loading={cleaning}
 			disabled={cleaning || result.deleteAllowed === false}
 			onclick={oncleanuprequest}
 		>

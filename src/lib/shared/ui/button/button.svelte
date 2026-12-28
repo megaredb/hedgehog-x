@@ -4,7 +4,7 @@
 	import { type VariantProps, tv } from 'tailwind-variants';
 
 	export const buttonVariants = tv({
-		base: "cursor-pointer appearance-none focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-full border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		base: "cursor-pointer appearance-none focus-visible:border-ring focus-visible:ring-ring aria-invalid:ring-destructive aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-full border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 active:not-aria-[haspopup]:scale-[0.97] active:not-aria-[haspopup]:brightness-95 aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground hover:bg-primary/80',
@@ -44,10 +44,14 @@
 		WithElementRef<HTMLAnchorAttributes> & {
 			variant?: ButtonVariant;
 			size?: ButtonSize;
+			/** Shows a spinner and blocks repeated clicks until the action settles. */
+			loading?: boolean;
 		};
 </script>
 
 <script lang="ts">
+	import { LoaderCircle } from '@lucide/svelte';
+
 	let {
 		class: className,
 		variant = 'default',
@@ -56,10 +60,20 @@
 		href = undefined,
 		type = 'button',
 		disabled,
+		loading = false,
 		children,
 		...restProps
 	}: ButtonProps = $props();
+
+	const isDisabled = $derived(Boolean(disabled) || loading);
 </script>
+
+{#snippet buttonContent()}
+	{#if loading}
+		<LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />
+	{/if}
+	{@render children?.()}
+{/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 
@@ -68,13 +82,15 @@
 		bind:this={ref}
 		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
-		href={disabled ? undefined : href}
-		aria-disabled={disabled}
-		role={disabled ? 'link' : undefined}
-		tabindex={disabled ? -1 : undefined}
+		href={isDisabled ? undefined : href}
+		aria-disabled={isDisabled}
+		aria-busy={loading ? true : undefined}
+		role={isDisabled ? 'link' : undefined}
+		tabindex={isDisabled ? -1 : undefined}
+		data-loading={loading ? 'true' : undefined}
 		{...restProps}
 	>
-		{@render children?.()}
+		{@render buttonContent()}
 	</a>
 {:else}
 	<button
@@ -82,9 +98,11 @@
 		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
 		{type}
-		{disabled}
+		disabled={isDisabled}
+		aria-busy={loading ? true : undefined}
+		data-loading={loading ? 'true' : undefined}
 		{...restProps}
 	>
-		{@render children?.()}
+		{@render buttonContent()}
 	</button>
 {/if}

@@ -192,6 +192,7 @@
 			type="button"
 			variant="outline"
 			size="sm"
+			loading={isSyncing}
 			disabled={!isOnline || isSyncing || !isSignedIn}
 			onclick={onManualSync}
 		>

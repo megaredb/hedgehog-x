@@ -76,7 +76,13 @@
 			<span>{strings.clipPage.savedToMyBookmarks}</span>
 		</Button>
 	{:else}
-		<Button variant="outline" class="gap-2" onclick={onSave} disabled={saveState === 'saving'}>
+		<Button
+			variant="outline"
+			class="gap-2"
+			onclick={onSave}
+			loading={saveState === 'saving'}
+			disabled={saveState === 'saving'}
+		>
 			{#if saveState === 'saving'}
 				<Loader2 class="h-4 w-4 animate-spin" />
 				<span>{strings.common.saving}</span>

@@ -38,7 +38,7 @@
 	</AdminFormSaveBar>
 {:else}
 	<div class="flex items-center gap-2 pt-1">
-		<Button type="submit" class="flex-1" disabled={pending}>
+		<Button type="submit" class="flex-1" loading={pending} disabled={pending}>
 			{pending ? pendingLabel : submitLabel}
 		</Button>
 		<Button type="button" variant="outline" onclick={onClose}>

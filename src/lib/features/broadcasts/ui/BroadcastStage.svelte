@@ -94,7 +94,12 @@
 			aria-label={strings.broadcasts.spoilersAria}
 		/>
 	</div>
-	<div class="pointer-events-none absolute inset-x-4 top-16 z-30 max-w-[min(44rem,75%)] lg:top-14">
+	<div
+		class="pointer-events-none absolute inset-x-4 top-16 z-30 max-w-[min(44rem,75%)] lg:top-14 {kind ===
+		'scheduled'
+			? 'max-sm:portrait:hidden'
+			: ''}"
+	>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if kindLabel}
 				<span
@@ -203,6 +208,8 @@
 					{timeUntilStart}
 					{autoStart}
 					{canManage}
+					{broadcastTitle}
+					hostName={hostName ?? ''}
 					{onStartBroadcast}
 				/>
 			{:else if !isCurrentBroadcast || !isPlaying}

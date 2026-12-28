@@ -85,6 +85,7 @@
 					<Button
 						variant="outline"
 						class="w-full text-destructive hover:text-destructive"
+						loading={deleting}
 						disabled={deleting}
 						onclick={advance}
 					>
@@ -95,7 +96,13 @@
 						{/if}
 					</Button>
 				{:else}
-					<Button variant="outline" class="w-full" disabled={deleting} onclick={cancel}>
+					<Button
+						variant="outline"
+						class="w-full"
+						loading={deleting}
+						disabled={deleting}
+						onclick={cancel}
+					>
 						{btn.label}
 					</Button>
 				{/if}

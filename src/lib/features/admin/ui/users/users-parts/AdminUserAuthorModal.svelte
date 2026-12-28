@@ -72,7 +72,7 @@
 				<Button type="button" variant="outline" onclick={handleClose}
 					>{strings.common.cancel}</Button
 				>
-				<Button type="submit" disabled={authorSubmitting}>
+				<Button type="submit" loading={authorSubmitting} disabled={authorSubmitting}>
 					{authorSubmitting ? adminStrings.usersAssigning : adminStrings.usersConfirmBtn}
 				</Button>
 			</div>

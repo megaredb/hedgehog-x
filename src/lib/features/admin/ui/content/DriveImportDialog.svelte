@@ -407,6 +407,7 @@
 			<Button
 				size="sm"
 				class="gap-1.5"
+				loading={busy || loading}
 				disabled={busy || loading || !listing}
 				onclick={() => void startImport()}
 			>

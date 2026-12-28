@@ -56,7 +56,7 @@
 					/>
 				</label>
 			</div>
-			<Button type="submit" size="sm" disabled={grantSubmitting}>
+			<Button type="submit" size="sm" loading={grantSubmitting} disabled={grantSubmitting}>
 				{grantSubmitting ? strings.common.saving : strings.common.save}
 			</Button>
 		</form>

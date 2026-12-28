@@ -17,11 +17,20 @@
 		mobileTab: MobileTab;
 		isHost: boolean;
 		isExpanded: boolean;
+		/** Community broadcasts show both icons and text on mobile. */
+		mobileLabels?: boolean;
 		onSelect: (tab: MobileTab) => void;
 		onToggleExpanded: () => void;
 	}
 
-	let { mobileTab, isHost, isExpanded, onSelect, onToggleExpanded }: Props = $props();
+	let {
+		mobileTab,
+		isHost,
+		isExpanded,
+		mobileLabels = false,
+		onSelect,
+		onToggleExpanded
+	}: Props = $props();
 
 	const baseTabs: TabItem<MobileTab>[] = [
 		{ value: 'overview', label: strings.broadcasts.tabOverview, icon: ImageIcon },
@@ -41,9 +50,15 @@
 </script>
 
 <div
-	class="absolute inset-x-2 top-[calc(0.5rem+var(--broadcast-top-offset))] z-40 hidden min-w-0 items-stretch gap-1 overflow-hidden rounded-xl border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
+	class="absolute inset-x-2 top-[calc(0.5rem+var(--broadcast-top-offset))] z-40 hidden min-w-0 items-stretch gap-1 overflow-hidden rounded-full border border-white/15 bg-black/55 p-1 text-white backdrop-blur-md lg:hidden portrait:flex landscape:hidden"
 >
-	<Tabs items={tabs} value={mobileTab} onValueChange={onSelect} class="min-w-0 flex-1" />
+	<Tabs
+		items={tabs}
+		value={mobileTab}
+		onValueChange={onSelect}
+		class="min-w-0 flex-1"
+		{mobileLabels}
+	/>
 	<button
 		type="button"
 		class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white/80 transition hover:bg-white/15"

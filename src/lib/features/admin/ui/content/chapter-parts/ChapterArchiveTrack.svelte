@@ -115,7 +115,7 @@
 					class="flex items-center gap-1"
 				>
 					<input type="hidden" name="id" value={track.id} />
-					<Button type="submit" size="xs" disabled={archivePending}>
+					<Button type="submit" size="xs" loading={archivePending} disabled={archivePending}>
 						{adminStrings.chapterArchivePromoteConfirmYes}
 					</Button>
 					<Button type="button" size="xs" variant="ghost" onclick={() => (promoteConfirm = false)}>
@@ -127,6 +127,7 @@
 					size="sm"
 					variant="outline"
 					class="gap-1.5"
+					loading={archivePending}
 					disabled={promoteDisabled || archivePending}
 					title={promoteTitle}
 					onclick={() => (promoteConfirm = true)}
@@ -157,6 +158,7 @@
 							type="submit"
 							size="xs"
 							variant="destructive"
+							loading={archivePending}
 							disabled={archivePending || !deleteConfirmChecked}
 						>
 							{strings.common.delete}
@@ -181,6 +183,7 @@
 					class="text-muted-foreground hover:text-destructive"
 					title={adminStrings.chapterArchiveDeleteTitle}
 					aria-label={adminStrings.chapterArchiveDeleteAriaPrefix + track.title}
+					loading={archivePending}
 					disabled={archivePending}
 					onclick={() => {
 						deleteConfirm = true;
@@ -219,7 +222,13 @@
 				class="h-8 text-xs"
 			/>
 		</div>
-		<Button type="submit" size="xs" variant="outline" disabled={archivePending}>
+		<Button
+			type="submit"
+			size="xs"
+			variant="outline"
+			loading={archivePending}
+			disabled={archivePending}
+		>
 			{strings.common.save}
 		</Button>
 	</form>

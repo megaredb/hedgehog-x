@@ -12,6 +12,7 @@
 		size="sm"
 		class="w-full text-xs"
 		onclick={onloadmore}
+		{loading}
 		disabled={loading}
 	>
 		{loading ? adminStrings.r2LoadingMore : adminStrings.r2ShowMoreFiles}

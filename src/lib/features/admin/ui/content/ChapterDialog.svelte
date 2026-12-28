@@ -235,7 +235,7 @@
 				</AdminFormSaveBar>
 			{:else}
 				<div class="flex flex-wrap items-center gap-2">
-					<Button type="submit" disabled={pendingSave}>
+					<Button type="submit" loading={pendingSave} disabled={pendingSave}>
 						{pendingSave ? adminStrings.bookCreating : adminStrings.chapterCreateBtn}
 					</Button>
 					<Button type="button" variant="outline" onclick={close}>

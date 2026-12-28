@@ -24,6 +24,7 @@
 		<Button
 			variant="outline"
 			class="text-destructive hover:text-destructive"
+			loading={pending}
 			disabled={pending || !online}
 			title={!online ? strings.profile.unavailableOffline : strings.profile.deleteAccountBtn}
 			onclick={onDelete}

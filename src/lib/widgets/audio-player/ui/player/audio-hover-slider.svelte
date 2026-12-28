@@ -3,6 +3,7 @@
 	import { Button, type ButtonSize, type ButtonVariant } from '$lib/shared/ui/button';
 	import { Slider } from '$lib/shared/ui/slider';
 	import { cn } from '$lib/shared/lib/cn';
+	import { setAudioPopoverOpen } from './audio-popover-open.svelte';
 
 	interface Props {
 		value: number;
@@ -60,12 +61,14 @@
 	function show() {
 		clearCloseTimer();
 		open = true;
+		setAudioPopoverOpen(panelId, true);
 	}
 
 	function hide() {
 		clearCloseTimer();
 		closeTimer = setTimeout(() => {
 			open = false;
+			setAudioPopoverOpen(panelId, false);
 			closeTimer = null;
 		}, 300);
 	}
@@ -88,12 +91,16 @@
 		if (event.key !== 'Escape' || !open) return;
 		event.stopPropagation();
 		open = false;
+		setAudioPopoverOpen(panelId, false);
 		suppressFocusOpen = true;
 		triggerEl?.focus({ preventScroll: true });
 		queueMicrotask(() => (suppressFocusOpen = false));
 	}
 
-	onDestroy(clearCloseTimer);
+	onDestroy(() => {
+		clearCloseTimer();
+		setAudioPopoverOpen(panelId, false);
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

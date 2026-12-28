@@ -125,6 +125,29 @@
 		chapters.length > 0 && chapters.every((chapter) => manager.isDownloaded(chapter.id))
 	);
 
+	const activeVolumeDownloads = $derived(
+		manager.downloads.filter(
+			(download) =>
+				download.volumeId === volume?.id &&
+				(download.status === 'downloading' || download.status === 'queued')
+		)
+	);
+	const isVolumeDownloading = $derived(activeVolumeDownloads.length > 0);
+	const volumeDownloadPercent = $derived.by(() => {
+		if (activeVolumeDownloads.length === 0) return 0;
+		let totalBytes = 0;
+		let downloadedBytes = 0;
+		let percentageSum = 0;
+		for (const download of activeVolumeDownloads) {
+			const progress = manager.getProgress(download.chapterId);
+			totalBytes += Math.max(0, progress.totalBytes);
+			downloadedBytes += Math.max(0, progress.downloadedBytes);
+			percentageSum += Math.max(0, Math.min(100, progress.percentage));
+		}
+		if (totalBytes > 0) return Math.round((downloadedBytes / totalBytes) * 100);
+		return Math.round(percentageSum / activeVolumeDownloads.length);
+	});
+
 	const availableVersions = $derived(buildAvailableVersions(chapterVersions));
 
 	function downloadVersion(versionId: string) {
@@ -262,6 +285,11 @@
 			<VolumeHeaderActions
 				showDownload={Boolean(volume && chapters.length > 0)}
 				{isFullyDownloaded}
+				downloading={isVolumeDownloading}
+				downloadPercent={volumeDownloadPercent}
+				onCancelDownload={() => {
+					if (volume) void manager.cancelVolumeQueue(volume.id);
+				}}
 				versionCount={availableVersions.length}
 				{defaultVolumeSizeBytes}
 				onDownload={openDownloadManager}

@@ -6,6 +6,7 @@
 	import ChapterProgressFill from './ChapterProgressFill.svelte';
 	import ChapterProgressStatus from './ChapterProgressStatus.svelte';
 	import ChapterActions from './ChapterActions.svelte';
+	import MarqueeText from '$lib/shared/ui/MarqueeText.svelte';
 
 	interface Props {
 		row: ChapterRowModel;
@@ -74,16 +75,22 @@
 			<!-- Chapter title and progress status -->
 			<div class="min-w-0 flex-1 pr-2">
 				<h2
-					class="line-clamp-2 text-sm leading-snug font-medium transition-colors {row.isCurrent
+					class="flex min-w-0 items-center gap-1.5 text-sm leading-snug font-medium transition-colors {row.isCurrent
 						? 'font-bold text-primary'
 						: 'text-foreground'}"
 				>
-					{row.title}
-					<ChapterBadges
-						partIndex={row.partIndex}
-						isAvailable={row.isAvailable}
-						isPlayable={row.isPlayable}
-					/>
+					{#if row.isCurrent}
+						<MarqueeText text={row.title} class="min-w-0 flex-1" />
+					{:else}
+						<span class="min-w-0 truncate">{row.title}</span>
+					{/if}
+					<span class="shrink-0">
+						<ChapterBadges
+							partIndex={row.partIndex}
+							isAvailable={row.isAvailable}
+							isPlayable={row.isPlayable}
+						/>
+					</span>
 				</h2>
 
 				<ChapterProgressStatus status={row.status} />

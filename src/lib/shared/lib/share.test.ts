@@ -261,3 +261,49 @@ describe('Share text formatting for social / messengers (buildShareText)', () =>
 		);
 	});
 });
+
+describe('share fragment interval', () => {
+	it('writes end only when it is after the start', () => {
+		const params = {
+			origin: 'https://hedgehog-x.app',
+			bookId: 'overlord',
+			volumeId: 'vol-1',
+			chapterId: 'ch-3',
+			timestamp: 125
+		};
+		assert.strictEqual(
+			buildShareUrl({ ...params, endTimestamp: 200 }),
+			'https://hedgehog-x.app/books/overlord/vol-1?ch=ch-3&t=125&end=200'
+		);
+		assert.strictEqual(
+			buildShareUrl({ ...params, endTimestamp: 125 }),
+			'https://hedgehog-x.app/books/overlord/vol-1?ch=ch-3&t=125'
+		);
+	});
+
+	it('keeps an interval that starts at zero', () => {
+		assert.strictEqual(
+			buildShareUrl({
+				origin: 'https://hedgehog-x.app',
+				bookId: 'overlord',
+				volumeId: 'vol-1',
+				chapterId: 'ch-3',
+				timestamp: 0,
+				endTimestamp: 60
+			}),
+			'https://hedgehog-x.app/books/overlord/vol-1?ch=ch-3&t=0&end=60'
+		);
+	});
+
+	it('parses a valid end and ignores an invalid one', () => {
+		assert.deepStrictEqual(parseShareParams(new URLSearchParams('ch=ch-3&t=125&end=200')), {
+			chapterId: 'ch-3',
+			timestamp: 125,
+			endTimestamp: 200
+		});
+		assert.deepStrictEqual(parseShareParams(new URLSearchParams('ch=ch-3&t=125&end=100')), {
+			chapterId: 'ch-3',
+			timestamp: 125
+		});
+	});
+});

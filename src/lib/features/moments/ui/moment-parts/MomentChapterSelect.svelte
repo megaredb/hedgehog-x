@@ -7,11 +7,13 @@
 	let {
 		chapters,
 		volumeTitles,
-		value = $bindable('')
+		value = $bindable(''),
+		onValueChange
 	}: {
 		chapters: OfflineChapter[];
 		volumeTitles: Record<string, string>;
 		value?: string;
+		onValueChange?: (chapterId: string) => void;
 	} = $props();
 
 	const groups = $derived(groupMomentChapters(chapters, volumeTitles));
@@ -31,6 +33,7 @@
 
 	function selectChapter(chapterId: string) {
 		value = chapterId;
+		onValueChange?.(chapterId);
 	}
 </script>
 

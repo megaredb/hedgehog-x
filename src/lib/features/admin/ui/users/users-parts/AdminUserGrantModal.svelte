@@ -209,6 +209,7 @@
 				<Button type="button" variant="outline" onclick={close}>{strings.common.cancel}</Button>
 				<Button
 					type="submit"
+					loading={grantSubmitting}
 					disabled={grantSubmitting || (grantMode !== 'lifetime' && preview.days < 1)}
 				>
 					{grantSubmitLabel(grantMode, preview.days)}

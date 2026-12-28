@@ -56,7 +56,12 @@
 			<p class="text-[11px] text-muted-foreground">
 				{adminStrings.scopeAllHint}
 			</p>
-			<Button type="submit" size="sm" disabled={priceSubmitting || !isPriceSubmittable(priceValue)}>
+			<Button
+				type="submit"
+				size="sm"
+				loading={priceSubmitting}
+				disabled={priceSubmitting || !isPriceSubmittable(priceValue)}
+			>
 				{priceSubmitting ? strings.common.saving : adminStrings.changePriceBtn}
 			</Button>
 		</form>

@@ -4,6 +4,9 @@
 	import type { OfflineBook, OfflineChapter } from '$lib/features/offline-db';
 	import { buildShareUrl, buildShareText, formatShareTime } from '$lib/shared/lib/share.js';
 	import { strings } from '$lib/shared/constants';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { Button } from '$lib/shared/ui/button';
+	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import {
 		ShareChapterSelect,
 		ShareDirectLink,
@@ -45,6 +48,14 @@
 	let userIncludeTimestamp = $state<boolean | null>(null);
 	let userCustomTimestamp = $state<number | null>(null);
 	let customTimeInput = $state<string | null>(null);
+	let userRangeEnd = $state<number | null>(null);
+	let compact = $state(false);
+	let selectionLayer = $state<'chapter' | 'timestamp' | null>(null);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		return subscribeCompactViewport((next) => (compact = next));
+	});
 
 	let copiedLink = $state(false);
 	let copiedText = $state(false);
@@ -59,6 +70,8 @@
 		userIncludeTimestamp = null;
 		userCustomTimestamp = null;
 		customTimeInput = null;
+		userRangeEnd = null;
+		selectionLayer = null;
 		copiedLink = false;
 		copiedText = false;
 		if (linkTimeout) clearTimeout(linkTimeout);
@@ -91,11 +104,49 @@
 		resolveShareIncludeTimestamp(defaultScope, defaultSeconds, userIncludeTimestamp)
 	);
 
+	const selectedChapter = $derived(resolveShareChapter(chapters, selectedChapterId));
+	const maxDuration = $derived(normalizeShareSeconds(selectedChapter?.durationSeconds ?? 0));
+	const hasEnd = $derived(userRangeEnd !== null && userRangeEnd > customTimestamp);
+	const endSeconds = $derived(
+		userRangeEnd ?? Math.min(Math.max(0, maxDuration), customTimestamp + 60)
+	);
+
+	function handleChapterSelect(chapterId: string) {
+		userSelectedChapterId = chapterId;
+		userRangeEnd = null;
+	}
+
+	function handleTimestampChange(seconds: number) {
+		const next = Math.max(0, Math.min(maxDuration || seconds, Math.floor(seconds)));
+		userCustomTimestamp = next;
+		userIncludeTimestamp = true;
+		customTimeInput = null;
+		if (userRangeEnd !== null) {
+			userRangeEnd = Math.min(maxDuration || next + 1, Math.max(next + 1, userRangeEnd));
+		}
+	}
+
+	function handleToggleEnd(checked: boolean) {
+		if (!checked) {
+			userRangeEnd = null;
+			return;
+		}
+		userIncludeTimestamp = true;
+		userRangeEnd = Math.min(
+			Math.max(maxDuration, customTimestamp + 1),
+			Math.max(customTimestamp + 1, customTimestamp + 60)
+		);
+	}
+
+	function handleEndChange(seconds: number) {
+		const next = Math.floor(seconds);
+		if (next <= customTimestamp) return;
+		userRangeEnd = Math.min(maxDuration || next, next);
+	}
+
 	const origin = $derived(typeof window !== 'undefined' ? window.location.origin : '');
 	const bookId = $derived(volume?.bookId || book?.id || '');
 	const volumeId = $derived(volume?.id || '');
-
-	const selectedChapter = $derived(resolveShareChapter(chapters, selectedChapterId));
 
 	const shareUrl = $derived.by(() => {
 		return buildShareUrl({
@@ -103,7 +154,8 @@
 			bookId,
 			volumeId,
 			chapterId: scope === 'chapter' ? selectedChapter?.id : null,
-			timestamp: scope === 'chapter' && includeTimestamp ? customTimestamp : null
+			timestamp: scope === 'chapter' && includeTimestamp ? customTimestamp : null,
+			endTimestamp: scope === 'chapter' && includeTimestamp && hasEnd ? userRangeEnd : null
 		});
 	});
 
@@ -135,6 +187,7 @@
 	);
 
 	function handleScopeSelect(next: ShareScope) {
+		selectionLayer = null;
 		userScope = next;
 		if (next === 'chapter' && !userSelectedChapterId && chapters.length > 0) {
 			userSelectedChapterId = chapters[0].id;
@@ -145,6 +198,7 @@
 		userCustomTimestamp = defaultSeconds;
 		userIncludeTimestamp = true;
 		customTimeInput = null;
+		if (userRangeEnd !== null) userRangeEnd = Math.max(userRangeEnd, defaultSeconds + 1);
 	}
 
 	function handleResetToStart() {
@@ -220,28 +274,108 @@
 		<ShareScopeSwitch {scope} onSelect={handleScopeSelect} />
 
 		{#if scope === 'chapter'}
-			<Card class="gap-3 p-3.5">
-				<ShareChapterSelect
-					{chapters}
-					{selectedChapterId}
-					onSelect={(chapterId) => (userSelectedChapterId = chapterId)}
-				/>
-				<ShareTimestampControls
-					{includeTimestamp}
-					{timeInputValue}
-					onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
-					onTimeInput={(value) => (customTimeInput = value)}
-					onTimeCommit={handleTimeInputBlur}
-					onResetToCurrent={handleResetToCurrent}
-					onResetToStart={handleResetToStart}
-				/>
-			</Card>
+			{#if compact}
+				<div class="space-y-2">
+					<button
+						type="button"
+						class="w-full rounded-2xl border border-border/60 bg-muted/20 p-3 text-left transition hover:bg-muted/40"
+						aria-haspopup="dialog"
+						onclick={() => (selectionLayer = 'chapter')}
+					>
+						<span
+							class="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+						>
+							Глава
+						</span>
+						<span class="mt-0.5 block truncate text-sm font-medium">
+							{selectedChapter?.title ?? 'Выбрать главу'}
+						</span>
+					</button>
+					<button
+						type="button"
+						class="w-full rounded-2xl border border-border/60 bg-muted/20 p-3 text-left transition hover:bg-muted/40"
+						aria-haspopup="dialog"
+						onclick={() => (selectionLayer = 'timestamp')}
+					>
+						<span
+							class="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+						>
+							Таймкод
+						</span>
+						<span class="mt-0.5 block text-sm font-medium">
+							{includeTimestamp ? formatShareTime(customTimestamp) : 'Не указан'}
+						</span>
+					</button>
+				</div>
+			{:else}
+				<Card class="gap-3 p-3.5">
+					<ShareChapterSelect {chapters} {selectedChapterId} onSelect={handleChapterSelect} />
+					<ShareTimestampControls
+						{includeTimestamp}
+						{timeInputValue}
+						{maxDuration}
+						timestampSeconds={customTimestamp}
+						{endSeconds}
+						{hasEnd}
+						onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
+						onTimeInput={(value) => (customTimeInput = value)}
+						onTimeCommit={handleTimeInputBlur}
+						onTimestampChange={handleTimestampChange}
+						onResetToCurrent={handleResetToCurrent}
+						onResetToStart={handleResetToStart}
+						onToggleEnd={handleToggleEnd}
+						onEndChange={handleEndChange}
+					/>
+				</Card>
+			{/if}
 		{/if}
 
 		<ShareDirectLink {shareUrl} copied={copiedLink} error={copyError} onCopy={handleCopyLink} />
 
 		<ShareTextPreview text={shareText} copied={copiedText} onCopy={handleCopyText} />
 	</div>
+
+	{#if compact}
+		<BottomDrawer
+			open={selectionLayer !== null}
+			title={selectionLayer === 'chapter' ? 'Выбор главы' : 'Выбор таймкода'}
+			overlayClass="z-[139]"
+			class="!z-[140]"
+			onCloseRequest={() => (selectionLayer = null)}
+			onResizeClose={() => (selectionLayer = null)}
+		>
+			{#if selectionLayer === 'chapter'}
+				<ShareChapterSelect
+					{chapters}
+					{selectedChapterId}
+					onSelect={(chapterId) => {
+						handleChapterSelect(chapterId);
+						selectionLayer = null;
+					}}
+				/>
+			{:else if selectionLayer === 'timestamp'}
+				<ShareTimestampControls
+					{includeTimestamp}
+					{timeInputValue}
+					{maxDuration}
+					timestampSeconds={customTimestamp}
+					{endSeconds}
+					{hasEnd}
+					onIncludeChange={(checked) => (userIncludeTimestamp = checked)}
+					onTimeInput={(value) => (customTimeInput = value)}
+					onTimeCommit={handleTimeInputBlur}
+					onTimestampChange={handleTimestampChange}
+					onResetToCurrent={handleResetToCurrent}
+					onResetToStart={handleResetToStart}
+					onToggleEnd={handleToggleEnd}
+					onEndChange={handleEndChange}
+				/>
+			{/if}
+			{#snippet footer()}
+				<Button type="button" class="w-full" onclick={() => (selectionLayer = null)}>Готово</Button>
+			{/snippet}
+		</BottomDrawer>
+	{/if}
 
 	{#snippet footer()}
 		<ShareFooter

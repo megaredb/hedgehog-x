@@ -25,7 +25,9 @@
 			<p class="text-xs text-muted-foreground">{description}</p>
 		</div>
 		<div class="flex gap-2">
-			<Button variant="destructive" size="sm" onclick={onconfirm} disabled={busy}>Удалить</Button>
+			<Button variant="destructive" size="sm" onclick={onconfirm} loading={busy} disabled={busy}
+				>Удалить</Button
+			>
 			<Button variant="outline" size="sm" onclick={oncancel} disabled={busy}>Отмена</Button>
 		</div>
 	</div>

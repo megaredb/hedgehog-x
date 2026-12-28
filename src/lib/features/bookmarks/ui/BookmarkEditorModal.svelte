@@ -208,7 +208,8 @@
 		{/if}
 		<Button
 			onclick={submit}
-			disabled={saving || (range.hasEnd && range.endSeconds <= range.startSeconds)}
+			loading={saving}
+			disabled={range.hasEnd && range.endSeconds <= range.startSeconds}
 		>
 			{#if saved}
 				{strings.bookmarks.editorSaved}

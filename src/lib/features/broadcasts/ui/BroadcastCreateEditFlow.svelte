@@ -345,14 +345,11 @@
 
 	async function handleReviewSubmit(event: SubmitEvent, api: NavApi) {
 		clientError = '';
-		const error = validateBroadcastForm(
-			{ scheduledStartAt, scheduledStartAtIso },
-			resolvedPlaylist
-		);
+		const error = reviewGate;
 		if (error) {
 			event.preventDefault();
 			clientError = error;
-			if (validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso })) {
+			if (!lockSchedule && validateBroadcastSchedule({ scheduledStartAt, scheduledStartAtIso })) {
 				await revealScheduleError(api);
 			}
 		}

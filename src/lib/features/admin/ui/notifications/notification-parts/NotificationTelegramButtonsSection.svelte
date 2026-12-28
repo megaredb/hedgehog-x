@@ -81,7 +81,7 @@
 						До 64 символов на подпись. Каждая из четырёх кнопок включается отдельно; подпись
 						выключенной кнопки всё равно должна быть заполнена.
 					</p>
-					<Button type="submit" disabled={savingTelegramButtons}>
+					<Button type="submit" loading={savingTelegramButtons} disabled={savingTelegramButtons}>
 						{savingTelegramButtons ? 'Сохраняем…' : 'Сохранить настройки кнопок'}
 					</Button>
 				</div>

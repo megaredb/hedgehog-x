@@ -42,6 +42,12 @@
 		getProgramTime: () => program.programTime,
 		seekProgram: program.handleProgramBarSeek
 	});
+	const suppressSeekTooltip = $derived(
+		isDrawerOpen ||
+			isSpeedMenuOpen ||
+			moments.isMomentsPanelOpen ||
+			AudioPlayer.isAnyAudioPopoverOpen()
+	);
 	const bookmarks = createGlobalPlayerBookmarks({
 		getIsBroadcast: () => isBroadcast,
 		getIsBroadcastHost: () => program.isBroadcastHost,
@@ -167,6 +173,7 @@
 			bookmarkMarkers={view.bookmarkMarkers}
 			combinedSeekMarkers={view.combinedSeekMarkers}
 			mostReplayed={view.mostReplayed}
+			suppressTooltip={suppressSeekTooltip}
 			onSeek={actions.seekProgram}
 			onPreview={actions.previewProgram}
 		/>

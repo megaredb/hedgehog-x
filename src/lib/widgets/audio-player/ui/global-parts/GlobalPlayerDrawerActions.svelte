@@ -6,6 +6,8 @@
 	import { formatPlaybackRate } from '$lib/shared/settings';
 	import { cn } from '$lib/shared/lib/utils';
 	import GlobalPlayerSpeedPopover from './GlobalPlayerSpeedPopover.svelte';
+	import GlobalPlayerMomentsPanel from './GlobalPlayerMomentsPanel.svelte';
+	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import type { GlobalPlayerActions, GlobalPlayerView } from './global-player-view';
 
 	interface Props {
@@ -100,3 +102,25 @@
 		{/if}
 	</div>
 </div>
+
+<BottomDrawer
+	open={view.isMomentsPanelOpen && view.hasMomentPanelContent}
+	title={view.momentsPanelTitle}
+	onCloseRequest={() => actions.setMomentsPanelOpen(false)}
+	onResizeClose={() => actions.setMomentsPanelOpen(false)}
+>
+	<GlobalPlayerMomentsPanel
+		title={view.momentsPanelTitle}
+		moments={view.moments}
+		currentMoment={view.currentChapterMoment}
+		isBroadcast={view.isBroadcast}
+		showSpoilers={view.showSpoilerMoments}
+		canSeek={view.canSeekMoments}
+		listClass="min-h-0 flex-1"
+		isMomentLocked={view.isMomentLocked}
+		momentDisplaySeconds={view.momentDisplaySeconds}
+		onSeek={actions.seekMoment}
+		onToggleSpoilers={actions.toggleSpoilers}
+		onClose={() => actions.setMomentsPanelOpen(false)}
+	/>
+</BottomDrawer>

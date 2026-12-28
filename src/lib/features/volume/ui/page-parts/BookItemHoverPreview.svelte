@@ -1,22 +1,28 @@
 <script lang="ts">
-	import {
-		BookOpen,
-		Bookmark,
-		ChevronDown,
-		Clapperboard,
-		Heart,
-		Image as ImageIcon,
-		Layers
-	} from '@lucide/svelte';
+	import type { Component } from 'svelte';
+	import { ChevronDown } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
 	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import BookCardBase from './BookCardBase.svelte';
 	import BookMetricBadges from './BookMetricBadges.svelte';
-	import { volumeDurationLabel, type VolumePopupPlacement } from './book-page';
-	import type { BooksCatalogItem } from './books-page';
+	import type { VolumePopupPlacement } from './book-page';
+
+	interface Metric {
+		label: string;
+		value: number;
+		icon: Component;
+		tone: string;
+	}
 
 	interface Props {
-		book: BooksCatalogItem;
+		itemKey: string;
+		eyebrow: string;
+		details?: readonly string[];
+		title: string;
+		description?: string | null;
+		metrics: readonly Metric[];
+		durationLabel?: string | null;
+		statusLabel?: string | null;
 		placement?: VolumePopupPlacement | null;
 		drawerOpen?: boolean;
 		onDrawerClose?: () => void;
@@ -25,7 +31,14 @@
 	}
 
 	let {
-		book,
+		itemKey,
+		eyebrow,
+		details = [],
+		title,
+		description = null,
+		metrics,
+		durationLabel = null,
+		statusLabel = null,
 		placement = null,
 		drawerOpen = false,
 		onDrawerClose,
@@ -37,45 +50,33 @@
 	const descriptionId = $props.id();
 
 	$effect(() => {
-		// Each new book starts collapsed.
-		void book.id;
+		void itemKey;
 		expanded = false;
 	});
 
-	const metrics = $derived([
-		{ label: 'Томов', value: book.volumeCount, icon: Layers, tone: 'text-primary' },
-		{ label: 'Глав', value: book.chapterCount, icon: BookOpen, tone: 'text-primary' },
-		{ label: 'Лайков', value: book.likesCount, icon: Heart, tone: 'text-rose-400' },
-		{ label: 'Закладок', value: book.bookmarksCount, icon: Bookmark, tone: 'text-warning-400' },
-		{
-			label: 'Иллюстраций',
-			value: book.illustrationsCount,
-			icon: ImageIcon,
-			tone: 'text-fuchsia-400'
-		},
-		{ label: 'Моментов', value: book.momentsCount, icon: Clapperboard, tone: 'text-teal-400' }
-	]);
-	const durationLabel = $derived(volumeDurationLabel(book.durationSeconds));
-	const label = strings.breadcrumbs.book;
+	const detailLine = $derived([eyebrow, ...details.filter(Boolean)].join(' · '));
 </script>
 
-{#snippet previewContent(showTitle: boolean)}
-	<div
-		class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-	>
-		<span>{label}</span>
-	</div>
-	{#if showTitle}
-		<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{book.title}</h2>
+{#snippet previewContent(showHeader: boolean)}
+	{#if showHeader}
+		<div
+			class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+		>
+			<span>{eyebrow}</span>
+			{#each details.filter(Boolean) as detail (detail)}
+				<span class="tracking-normal normal-case">· {detail}</span>
+			{/each}
+		</div>
+		<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{title}</h2>
 	{/if}
-	<BookMetricBadges class="mt-4" {metrics} {durationLabel} />
-	{#if book.description}
+	<BookMetricBadges {metrics} {durationLabel} {statusLabel} />
+	{#if description}
 		<p
 			id={descriptionId}
 			class="mt-3 text-sm leading-relaxed text-muted-foreground"
 			class:line-clamp-5={!expanded}
 		>
-			{book.description}
+			{description}
 		</p>
 		<button
 			type="button"
@@ -96,8 +97,8 @@
 {#if drawerOpen}
 	<BottomDrawer
 		open={drawerOpen}
-		title={book.title}
-		description={label}
+		{title}
+		description={detailLine}
 		onCloseRequest={onDrawerClose ?? (() => {})}
 		onResizeClose={onDrawerClose}
 	>
@@ -109,7 +110,7 @@
 	<BookCardBase
 		preview
 		role="dialog"
-		aria-label={book.title}
+		aria-label={title}
 		style={`left: ${placement.left}px; top: ${placement.top}px; width: ${placement.width}px`}
 		class="pointer-events-auto"
 		onpointerenter={() => onHoverEnter?.()}

@@ -44,6 +44,7 @@
 	<Button
 		class="mt-2 h-8 w-full text-[11px] sm:w-auto"
 		size="sm"
+		loading={busy}
 		disabled={busy}
 		onclick={() => onAction('download')}
 	>
@@ -59,6 +60,7 @@
 				class="h-8 text-[11px] {key === 'delete'
 					? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
 					: ''}"
+				loading={busy}
 				disabled={busy}
 				onclick={() => onAction(key)}
 			>

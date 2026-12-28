@@ -1,5 +1,4 @@
 <script lang="ts">
-	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Pencil, Play, Square, Trash2 } from '@lucide/svelte';
@@ -80,13 +79,15 @@
 			</Button>
 		</form>
 	{/if}
-	<a
+	<Button
 		href={resolve('/broadcasts') + '?edit=' + encodeURIComponent(broadcast.id)}
-		class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+		size="sm"
+		variant="outline"
+		class="gap-1.5"
 	>
 		<Pencil class="h-3.5 w-3.5" />
 		{strings.common.edit}
-	</a>
+	</Button>
 
 	<form method="POST" action="?/deleteBroadcast">
 		<input type="hidden" name="id" value={broadcast.id} />

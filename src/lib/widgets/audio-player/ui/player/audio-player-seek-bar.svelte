@@ -9,9 +9,15 @@
 		class?: string;
 		markers?: SeekMarker[];
 		mostReplayed?: number[] | null;
+		suppressTooltip?: boolean;
 	}
 
-	let { class: className = '', markers = [], mostReplayed = null }: Props = $props();
+	let {
+		class: className = '',
+		markers = [],
+		mostReplayed = null,
+		suppressTooltip = false
+	}: Props = $props();
 
 	const isLiveStream = $derived(htmlAudio.isLive(audioStore.duration));
 	const percents = $derived(
@@ -37,5 +43,6 @@
 	bufferValue={percents.buffered}
 	{markers}
 	{mostReplayed}
+	{suppressTooltip}
 	onValueChange={handleValueChange}
 />

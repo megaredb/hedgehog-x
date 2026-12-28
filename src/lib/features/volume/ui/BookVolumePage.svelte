@@ -194,7 +194,7 @@
 		if (chaptersQuery.isLoading || chapters.length === 0 || !volume) return;
 		if (handledUrlParamsForVolumeId === data.volumeId) return;
 
-		const { chapterId, timestamp } = parseShareParams(page.url.searchParams);
+		const { chapterId, timestamp, endTimestamp } = parseShareParams(page.url.searchParams);
 		if (!chapterId) return;
 
 		const targetIndex = chapters.findIndex((c) => c.id === chapterId);
@@ -216,6 +216,11 @@
 			volume,
 			book
 		});
+		if (endTimestamp && endTimestamp > seekTime) {
+			// A shared fragment stops at its end. The sleep timer uses minutes, so a
+			// fractional value maps exactly to the remaining fragment duration.
+			audioStore.startSleepTimer((endTimestamp - seekTime) / 60);
+		}
 	});
 
 	// Next volume in this book series

@@ -6,16 +6,14 @@
 	import { formatVolumeLabel } from '$lib/shared/lib/utils';
 	import { BlurhashImage } from '$lib/shared/ui/common';
 	import BookCardBase from './BookCardBase.svelte';
-	import BookMetricBadges from './BookMetricBadges.svelte';
+	import BookItemHoverPreview from './BookItemHoverPreview.svelte';
 	import {
-		computeVolumePopupPlacement,
-		isVolumePopupPointer,
-		volumeDurationLabel,
 		volumeStatusLabel,
+		volumeDurationLabel,
 		type BookVolumesView,
-		type VolumePopupPlacement,
 		type VolumeStats
 	} from './book-page';
+	import { createBookHoverPreviewController } from './book-hover-preview-controller.svelte';
 
 	interface Props {
 		volume: OfflineVolume;
@@ -28,8 +26,7 @@
 
 	let { volume, bookId, viewMode, index, stats = null, bookTitle = null }: Props = $props();
 
-	let previewPlacement = $state<VolumePopupPlacement | null>(null);
-
+	const hover = createBookHoverPreviewController<OfflineVolume>();
 	const label = $derived(formatVolumeLabel(volume));
 	const metrics = $derived(
 		stats
@@ -59,41 +56,20 @@
 	);
 	const durationLabel = $derived(stats ? volumeDurationLabel(stats.durationSeconds) : null);
 	const statusLabel = $derived(volumeStatusLabel(volume.status));
-
-	function showPreview(event: PointerEvent): void {
-		if (!stats || !isVolumePopupPointer(event.pointerType)) return;
-		const target = event.currentTarget;
-		if (!(target instanceof HTMLElement)) return;
-		previewPlacement = computeVolumePopupPlacement(
-			target.getBoundingClientRect(),
-			window.innerWidth,
-			window.innerHeight
-		);
-	}
-
-	function hidePreview(): void {
-		if (previewPlacement !== null) previewPlacement = null;
-	}
-
-	$effect(() => {
-		if (previewPlacement === null) return;
-		const close = () => {
-			previewPlacement = null;
-		};
-		window.addEventListener('scroll', close, { passive: true, capture: true });
-		window.addEventListener('resize', close);
-		return () => {
-			window.removeEventListener('scroll', close, true);
-			window.removeEventListener('resize', close);
-		};
-	});
 </script>
 
 <BookCardBase
 	href={resolve(`/books/${bookId}/${volume.id}`)}
-	onpointerenter={showPreview}
-	onpointerleave={hidePreview}
-	onpointerdown={hidePreview}
+	onpointerenter={(event) => {
+		if (stats) hover.showHover(event, volume);
+	}}
+	onpointerleave={hover.handlePointerLeave}
+	onpointerdown={(event) => hover.beginPress(event, volume)}
+	onpointermove={hover.movePress}
+	onpointerup={hover.clearLongPress}
+	onpointercancel={hover.clearLongPress}
+	onclick={hover.handleClick}
+	oncontextmenu={hover.handleContextMenu}
 	class={viewMode === 'grid' ? 'flex min-h-[18rem] flex-col' : 'flex flex-row'}
 >
 	<div
@@ -152,28 +128,33 @@
 	</div>
 </BookCardBase>
 
-{#if previewPlacement && stats}
-	<BookCardBase
-		preview
-		role="tooltip"
-		aria-hidden="true"
-		style={`left: ${previewPlacement.left}px; top: ${previewPlacement.top}px; width: ${previewPlacement.width}px`}
-	>
-		<div
-			class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-		>
-			<span>{label || strings.breadcrumbs.volume}</span>
-			{#if stats.startYear}
-				<span class="tracking-normal normal-case">· {stats.startYear}</span>
-			{/if}
-			{#if bookTitle}<span class="tracking-normal normal-case">· {bookTitle}</span>{/if}
-		</div>
-		<h2 class="mt-1.5 text-xl leading-tight font-bold tracking-tight">{volume.title}</h2>
-		<BookMetricBadges class="mt-4" {metrics} {durationLabel} {statusLabel} />
-		{#if volume.description}
-			<p class="mt-3 line-clamp-5 text-sm leading-relaxed text-muted-foreground">
-				{volume.description}
-			</p>
-		{/if}
-	</BookCardBase>
+{#if hover.hovered && hover.placement && stats}
+	<BookItemHoverPreview
+		itemKey={hover.hovered.id}
+		eyebrow={String(label || strings.breadcrumbs.volume)}
+		details={[stats.startYear ? String(stats.startYear) : '', bookTitle ?? '']}
+		title={hover.hovered.title}
+		description={hover.hovered.description}
+		{metrics}
+		{durationLabel}
+		{statusLabel}
+		placement={hover.placement}
+		onHoverEnter={hover.cancelHideHover}
+		onHoverLeave={hover.scheduleHideHover}
+	/>
+{/if}
+
+{#if hover.mobileItem && stats}
+	<BookItemHoverPreview
+		itemKey={hover.mobileItem.id}
+		eyebrow={String(label || strings.breadcrumbs.volume)}
+		details={[stats.startYear ? String(stats.startYear) : '', bookTitle ?? '']}
+		title={hover.mobileItem.title}
+		description={hover.mobileItem.description}
+		{metrics}
+		{durationLabel}
+		{statusLabel}
+		drawerOpen
+		onDrawerClose={hover.closeMobilePreview}
+	/>
 {/if}
