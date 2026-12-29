@@ -230,7 +230,7 @@
 		     above the open drawer overlay. The zero-height sticky wrapper spans the
 		     content column (not the viewport), so the badge is centred on the page
 		     content regardless of the sidebar width. -->
-		{#if !isDrawerOpen && !isLiveBroadcast && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
+		{#if !isDrawerOpen && (!isLiveBroadcast || program.isBroadcastHost) && audioStore.undoSeekAvailable && audioStore.lastSeekFrom !== null}
 			<GlobalPlayerUndoSeek
 				variant="floating"
 				lastSeekFrom={audioStore.lastSeekFrom}

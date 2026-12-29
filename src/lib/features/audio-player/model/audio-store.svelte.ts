@@ -92,6 +92,8 @@ class AudioStore {
 	// ── Undo seek state ──────────────────────────────────────────────────────
 	lastSeekFrom: number | null = $state(null);
 	undoSeekAvailable = $state(false);
+	/** Whether lastSeekFrom is audio-local seconds or broadcast program seconds. */
+	undoSeekKind = $state<'audio' | 'program'>('audio');
 	/** True while the user drags the progress bar; progress must not be persisted yet. */
 	isSeeking = $state(false);
 	private seekAnchor: number | null = null;
@@ -376,6 +378,7 @@ class AudioStore {
 		this.replayGap = null;
 		this.lastSeekFrom = null;
 		this.undoSeekAvailable = false;
+		this.undoSeekKind = 'audio';
 		this.isSeeking = false;
 		this.seekAnchor = null;
 		this.lastCompletedTrackId = null;
@@ -496,6 +499,7 @@ class AudioStore {
 		this.seekAnchor = null;
 		if (anchor !== null && Math.abs(this.currentTime - anchor) > 10) {
 			this.lastSeekFrom = anchor;
+			this.undoSeekKind = 'audio';
 			this.undoSeekAvailable = true;
 			if (this.undoTimer) clearTimeout(this.undoTimer);
 			this.undoTimer = setTimeout(() => {
@@ -521,6 +525,7 @@ class AudioStore {
 		// move it on every pointer move.
 		if (isInteractive && !this.isSeeking && Math.abs(valid - this.currentTime) > 10) {
 			this.lastSeekFrom = this.currentTime;
+			this.undoSeekKind = 'audio';
 			this.undoSeekAvailable = true;
 			if (this.undoTimer) clearTimeout(this.undoTimer);
 			this.undoTimer = setTimeout(() => {
@@ -541,8 +546,22 @@ class AudioStore {
 	undoSeek(): void {
 		if (this.lastSeekFrom !== null) {
 			const target = this.lastSeekFrom;
+			const wasProgramSeek = this.undoSeekKind === 'program';
 			this.undoSeekAvailable = false;
 			this.lastSeekFrom = null;
+			this.undoSeekKind = 'audio';
+			if (this.undoTimer) {
+				clearTimeout(this.undoTimer);
+				this.undoTimer = null;
+			}
+			if (wasProgramSeek) {
+				if (typeof window !== 'undefined') {
+					window.dispatchEvent(
+						new CustomEvent('audio:undo-program-seek', { detail: { programSeconds: target } })
+					);
+				}
+				return;
+			}
 			this.seek(target, false);
 			if (typeof window !== 'undefined') {
 				window.dispatchEvent(new CustomEvent('audio:user-seek', { detail: { time: target } }));
@@ -551,8 +570,21 @@ class AudioStore {
 		}
 	}
 
+	/** Registers a user-initiated broadcast program seek (replay or community-host live). */
+	rememberProgramSeek(fromProgramSeconds: number): void {
+		if (!Number.isFinite(fromProgramSeconds)) return;
+		this.lastSeekFrom = Math.max(0, fromProgramSeconds);
+		this.undoSeekKind = 'program';
+		this.undoSeekAvailable = true;
+		if (this.undoTimer) clearTimeout(this.undoTimer);
+		this.undoTimer = setTimeout(() => {
+			this.undoSeekAvailable = false;
+		}, 6000);
+	}
+
 	dismissUndoSeek(): void {
 		this.undoSeekAvailable = false;
+		this.undoSeekKind = 'audio';
 	}
 
 	async withSavedStart(track: Track, reason: 'explicit' | 'auto' = 'explicit'): Promise<Track> {
@@ -967,6 +999,7 @@ class AudioStore {
 		this.clearClipRange();
 		this.lastSeekFrom = null;
 		this.undoSeekAvailable = false;
+		this.undoSeekKind = 'audio';
 		this.replayGap = null;
 		if (this.undoTimer) {
 			clearTimeout(this.undoTimer);

@@ -89,7 +89,8 @@ export {
 	setBroadcastPlayback,
 	setBroadcastPlaybackRate,
 	setBroadcastSlowMode,
-	switchBroadcastItem
+	switchBroadcastItem,
+	undoLastBroadcastHostPlayback
 } from '$lib/server/broadcast-host';
 export {
 	ACTIVE_LISTENER_WINDOW_MS,

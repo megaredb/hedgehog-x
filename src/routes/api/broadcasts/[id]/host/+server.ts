@@ -35,6 +35,7 @@ import {
 	setBroadcastPlaybackRate,
 	setBroadcastSlowMode,
 	switchBroadcastItem,
+	undoLastBroadcastHostPlayback,
 	unmuteBroadcastUser
 } from '$lib/server/broadcasts';
 import { sendSystemNotificationToUser } from '$lib/server/notifications';
@@ -79,6 +80,12 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			const position = Number(payload.positionSeconds);
 			if (!Number.isFinite(position)) throw error(400, 'Некорректная позиция');
 			await setBroadcastPlayback(state.id, position, Boolean(payload.playing));
+			break;
+		}
+		case 'undoSeek': {
+			if (state.endedAt) throw error(400, 'Трансляция уже завершена');
+			const reverted = await undoLastBroadcastHostPlayback(state.id);
+			if (!reverted) throw error(409, 'Перемотка уже недоступна для отмены');
 			break;
 		}
 		case 'switchItem': {

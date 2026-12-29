@@ -151,6 +151,22 @@ class HistoryService {
 	resetActiveSession(): void {
 		this.activeSession = null;
 	}
+
+	/** Restore the single replay history row after an undone replay seek. */
+	async restoreReplayHistory(
+		broadcastId: string,
+		snapshot: OfflineHistoryEntry | null
+	): Promise<void> {
+		if (!browser) return;
+		const id = 'broadcast:' + broadcastId;
+		if (snapshot) {
+			await db.history.put(snapshot);
+			this.activeSession = snapshot;
+		} else {
+			await db.history.delete(id);
+			if (this.activeSession?.broadcastId === broadcastId) this.activeSession = null;
+		}
+	}
 }
 
 export const historyService = new HistoryService();

@@ -17,8 +17,8 @@
 <!-- Fixed bottom control deck: zero layout shift -->
 <div class="flex shrink-0 flex-col max-lg:landscape:justify-center">
 	<!-- Reserved fixed-height slot for undo-seek pill (never shifts surrounding UI) -->
-	<div class="relative flex h-14 shrink-0 items-end justify-center pb-2 max-lg:landscape:h-12">
-		{#if !view.isLiveBroadcast && view.undoSeekAvailable && view.lastSeekFrom !== null}
+	<div class="relative flex h-16 shrink-0 items-end justify-center pb-4 max-lg:landscape:h-14">
+		{#if (!view.isLiveBroadcast || view.isBroadcastHost) && view.undoSeekAvailable && view.lastSeekFrom !== null}
 			<GlobalPlayerUndoSeek
 				variant="inline"
 				lastSeekFrom={view.lastSeekFrom}

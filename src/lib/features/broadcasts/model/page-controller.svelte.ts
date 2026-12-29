@@ -10,6 +10,7 @@ import { htmlAudio, type Track } from '$lib/entities/audio';
 import { useDownloads } from '$lib/features/downloads';
 import { audioVersionKey, normalizeVersionId } from '$lib/entities/audio';
 import { db } from '$lib/features/offline-db';
+import type { OfflineHistoryEntry } from '$lib/features/offline-db';
 import { useDexie } from '$lib/features/offline-db';
 import { saveBroadcastChat } from '$lib/features/client';
 import { forceOffline } from '$lib/features/client';
@@ -24,7 +25,7 @@ import {
 	fetchBroadcastReplaySnapshot
 } from '$lib/features/downloads';
 import type { BroadcastReplayOfflineUi } from '$lib/features/downloads';
-import { bookmarkService } from '$lib/features/services';
+import { bookmarkService, historyService } from '$lib/features/services';
 import { shareBookmarkClip } from '$lib/features/services';
 import { broadcastProgressSync } from '$lib/features/services';
 import { replayResumeOffset } from '$lib/entities/broadcast';
@@ -1276,7 +1277,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		programTimeSeconds?: number | null;
 	}) {
 		if (kind === 'published' && bookmark.programTimeSeconds != null) {
-			seekReplayProgramTime(bookmark.programTimeSeconds, { play: true });
+			seekReplayProgramTime(bookmark.programTimeSeconds, { play: true, fromUser: true });
 			return;
 		}
 		if (kind === 'live' && isHostController && bookmark.programTimeSeconds != null) {
@@ -2174,11 +2175,22 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 
 	function seekReplayProgramTime(
 		programSeconds: number,
-		options: { play?: boolean } = {}
+		options: { play?: boolean; fromUser?: boolean; fromUndo?: boolean } = {}
 	): boolean {
 		if (kind !== 'published') return false;
 		previewProgramTime = null;
+		const previousProgramTime = pageTimelineTime;
 		const play = options.play ?? audioStore.isPlaying;
+		if (options.fromUser && Math.abs(programSeconds - previousProgramTime) > 10) {
+			audioStore.rememberProgramSeek(previousProgramTime);
+			const request = ++replayHistoryUndoRequest;
+			void db.history
+				.get('broadcast:' + broadcast.id)
+				.then((entry) => {
+					if (request === replayHistoryUndoRequest) replayHistoryUndoSnapshot = entry ?? null;
+				})
+				.catch(() => {});
+		}
 		const gap = resolveBroadcastReplayGap(replayTimeline, programSeconds);
 		if (gap && !audioStore.skipReplayPauses) {
 			// Seek into a pause: the current track is paused without reloading it (reloading would
@@ -2242,6 +2254,8 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	}
 
 	let hostPlaybackEpoch = 0;
+	let replayHistoryUndoSnapshot: OfflineHistoryEntry | null | undefined = undefined;
+	let replayHistoryUndoRequest = 0;
 	let replayGapSeekTimer: ReturnType<typeof setTimeout> | null = null;
 	let chatPollWatermark = new Date();
 
@@ -2532,6 +2546,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 
 	async function hostSeekLiveProgramTime(programSeconds: number): Promise<boolean> {
 		if (kind !== 'live' || !isHostController || !broadcast.hostUserId) return false;
+		const previousProgramTime = pageTimelineTime;
 		const target = resolveBroadcastLiveProgramSeek(broadcast, programSeconds);
 		if (!target) return false;
 		const wasPlaying = isCurrentBroadcast ? audioStore.isPlaying : broadcast.playbackPlaying;
@@ -2542,6 +2557,9 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			playing: wasPlaying
 		});
 		if (!ok) return false;
+		if (Math.abs(target.programTimeSeconds - previousProgramTime) > 10) {
+			audioStore.rememberProgramSeek(previousProgramTime);
+		}
 		hostItemResumePositions.set(target.itemId, target.audioPositionSeconds);
 		if (isCurrentBroadcast && loadedBroadcastItemMatches()) {
 			audioStore.seek(broadcast.playbackPositionSeconds ?? target.audioPositionSeconds, false);
@@ -2554,6 +2572,24 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			syncLiveAudioToCurrentItem({ forcePlay: wasPlaying, startIfMissing: wasPlaying });
 		}
 		return true;
+	}
+
+	async function undoHostLiveSeek(): Promise<void> {
+		if (kind !== 'live' || !isHostController) return;
+		const ok = await hostAction('undoSeek');
+		if (!ok) return;
+		const wasPlaying = Boolean(broadcast.playbackPlaying);
+		if (isCurrentBroadcast && loadedBroadcastItemMatches()) {
+			audioStore.seek(broadcast.playbackPositionSeconds ?? 0, false);
+			if (wasPlaying) {
+				if (!audioStore.isPlaying) audioStore.play();
+			} else if (audioStore.isPlaying) {
+				audioStore.pause();
+			}
+		} else {
+			syncLiveAudioToCurrentItem({ forcePlay: wasPlaying, startIfMissing: wasPlaying });
+			if (!wasPlaying) audioStore.pause();
+		}
 	}
 
 	async function hostAddProgramItems(chapterIds: string[]): Promise<boolean> {
@@ -3052,9 +3088,27 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			if (!Number.isFinite(programSeconds)) return;
 			previewProgramTime = null;
 			if (detail.mode === 'replay' && untrack(() => kind) === 'published') {
-				seekReplayProgramTime(programSeconds, { play: audioStore.isPlaying });
+				seekReplayProgramTime(programSeconds, { play: audioStore.isPlaying, fromUser: true });
 			} else if (detail.mode === 'live' && untrack(() => kind) === 'live') {
 				void hostSeekLiveProgramTime(programSeconds);
+			}
+		}
+
+		function onUndoProgramSeek(event: Event) {
+			const detail = (event as CustomEvent<{ programSeconds?: number }>).detail;
+			const programSeconds = Number(detail?.programSeconds);
+			if (!Number.isFinite(programSeconds)) return;
+			if (audioStore.currentTrack?.broadcastId !== currentId) return;
+			if (kind === 'published') {
+				const snapshot = replayHistoryUndoSnapshot;
+				replayHistoryUndoSnapshot = undefined;
+				replayHistoryUndoRequest += 1;
+				seekReplayProgramTime(programSeconds, { play: audioStore.isPlaying, fromUndo: true });
+				if (snapshot !== undefined) {
+					void historyService.restoreReplayHistory(broadcast.id, snapshot);
+				}
+			} else if (kind === 'live' && untrack(() => isHostController)) {
+				void undoHostLiveSeek();
 			}
 		}
 
@@ -3147,6 +3201,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		window.addEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
 		window.addEventListener('broadcast:program-preview', onProgramPreview);
 		window.addEventListener('broadcast:program-seek', onProgramSeek);
+		window.addEventListener('audio:undo-program-seek', onUndoProgramSeek);
 
 		return () => {
 			active = false;
@@ -3160,6 +3215,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			window.removeEventListener('broadcast:replay-segment-ended', onReplaySegmentEnded);
 			window.removeEventListener('broadcast:program-preview', onProgramPreview);
 			window.removeEventListener('broadcast:program-seek', onProgramSeek);
+			window.removeEventListener('audio:undo-program-seek', onUndoProgramSeek);
 			sendLeaveBeacon();
 		};
 	});

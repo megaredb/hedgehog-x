@@ -41,9 +41,7 @@
 		</button>
 	</div>
 {:else}
-	<div
-		class="pointer-events-none sticky bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-200 h-0 w-full"
-	>
+	<div class="pointer-events-none absolute bottom-[calc(100%+1.5rem)] left-0 z-200 h-0 w-full">
 		<div
 			class="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-primary/40 bg-background/95 px-4 py-2 text-sm font-medium whitespace-nowrap shadow-lg backdrop-blur-md"
 			transition:fly={{ y: 8, duration: 200 }}
