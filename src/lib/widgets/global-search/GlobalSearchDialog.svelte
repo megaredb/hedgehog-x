@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import {
 		BookOpen,
+		Bookmark,
 		Compass,
 		CornerDownLeft,
 		Eye,
@@ -25,6 +27,7 @@
 		SEARCH_QUERY_MAX_LENGTH,
 		SEARCH_QUERY_MIN_LENGTH,
 		normalizeSearchQuery,
+		type SearchAdminMode,
 		type SearchGroupKey,
 		type SearchResponse,
 		type SearchResultItem
@@ -44,6 +47,7 @@
 		volumes: strings.search.groups.volumes,
 		chapters: strings.search.groups.chapters,
 		illustrations: strings.search.groups.illustrations,
+		bookmarks: strings.search.groups.bookmarks,
 		pages: strings.search.groups.pages,
 		menu: strings.search.groups.menu,
 		settings: strings.search.groups.settings,
@@ -55,6 +59,7 @@
 		volumes: Layers,
 		chapters: ListMusic,
 		illustrations: Image,
+		bookmarks: Bookmark,
 		pages: FileText,
 		menu: Compass,
 		settings: Settings,
@@ -71,11 +76,16 @@
 	let activeIndex = $state(0);
 	let filter = $state<'all' | SearchGroupKey>('all');
 	let spoilers = $state(false);
+	let adminMode = $state<SearchAdminMode>('all');
+	const isAdmin = $derived(Boolean(page.data.isAdmin));
 
 	const queryValue = $derived(normalizeSearchQuery(query));
 	const tooShort = $derived(queryValue.length > 0 && queryValue.length < SEARCH_QUERY_MIN_LENGTH);
 	const resultResponse = $derived(
-		response && response.query === queryValue && Boolean(response.spoilers) === spoilers
+		response &&
+			response.query === queryValue &&
+			Boolean(response.spoilers) === spoilers &&
+			(response.adminMode ?? 'all') === adminMode
 			? response
 			: null
 	);
@@ -108,10 +118,12 @@
 			activeIndex = 0;
 			filter = 'all';
 			spoilers = false;
+			adminMode = 'all';
 			return;
 		}
 		const value = queryValue;
 		const includeSpoilers = spoilers;
+		const includeAdminMode = isAdmin ? adminMode : 'all';
 		if (value.length < SEARCH_QUERY_MIN_LENGTH) {
 			response = null;
 			loading = false;
@@ -127,7 +139,10 @@
 		const controller = new AbortController();
 		let disposed = false;
 		const timer = setTimeout(() => {
-			fetch(`/api/search?q=${encodeURIComponent(value)}${includeSpoilers ? '&spoilers=1' : ''}`, {
+			const queryParts = ['q=' + encodeURIComponent(value)];
+			if (includeSpoilers) queryParts.push('spoilers=1');
+			if (includeAdminMode !== 'all') queryParts.push('adminMode=' + includeAdminMode);
+			fetch('/api/search?' + queryParts.join('&'), {
 				signal: controller.signal,
 				cache: 'no-store'
 			})
@@ -247,6 +262,13 @@
 		window.setTimeout(() => target.removeAttribute('data-search-target'), 1600);
 	}
 
+	function setAdminMode(next: SearchAdminMode) {
+		if (!isAdmin) return;
+		adminMode = next;
+		activeIndex = 0;
+		if (resultsEl) resultsEl.scrollTop = 0;
+	}
+
 	function selectFilter(next: 'all' | SearchGroupKey) {
 		filter = next;
 		activeIndex = 0;
@@ -358,6 +380,33 @@
 				/>
 			</label>
 		</div>
+
+		{#if isAdmin}
+			<div
+				data-slot="search-admin-scope"
+				class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground sm:px-4"
+				role="group"
+				aria-label={strings.search.adminScopeLabel}
+			>
+				<span class="font-medium">{strings.search.adminScopeLabel}</span>
+				<label class="flex cursor-pointer items-center gap-1.5">
+					<span>{strings.search.adminExclude}</span>
+					<Switch
+						checked={adminMode === 'exclude'}
+						onCheckedChange={(next) => setAdminMode(next ? 'exclude' : 'all')}
+						aria-label={strings.search.adminExclude}
+					/>
+				</label>
+				<label class="flex cursor-pointer items-center gap-1.5">
+					<span>{strings.search.adminOnly}</span>
+					<Switch
+						checked={adminMode === 'only'}
+						onCheckedChange={(next) => setAdminMode(next ? 'only' : 'all')}
+						aria-label={strings.search.adminOnly}
+					/>
+				</label>
+			</div>
+		{/if}
 
 		<div bind:this={resultsEl} class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
 			{#if failed}

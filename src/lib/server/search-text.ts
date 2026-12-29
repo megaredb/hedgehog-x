@@ -88,8 +88,92 @@ function contextLabel(path: string[]): string {
 	return CONTEXT_LABELS[path[0] ?? ''] ?? 'Текст сайта';
 }
 
+const PROFILE_STATS_TAB_BY_KEY: Record<string, string> = {
+	statsTabDonations: 'donations',
+	statsDonationAmount: 'donations',
+	statsDonationPlaceHint: 'donations',
+	statsTabListening: 'listening',
+	statsListeningHours: 'listening',
+	statsTabStreaks: 'streaks',
+	streaksHeading: 'streaks',
+	streaksSubtitle: 'streaks',
+	visitsStreakLabel: 'streaks',
+	listeningStreakLabel: 'streaks',
+	streakCurrentSuffix: 'streaks',
+	streakMaxLabel: 'streaks',
+	streakMaxPeriodLabel: 'streaks',
+	statsStreakPlaceHint: 'streaks'
+};
+
+function settingsSectionForKey(key: string): string | null {
+	const lower = key.toLowerCase();
+	if (
+		lower.includes('mirror') ||
+		lower.includes('domain') ||
+		lower.includes('host') ||
+		lower.includes('switching') ||
+		lower === 'networksection'
+	)
+		return 'network';
+	if (
+		lower.includes('storage') ||
+		lower.includes('cache') ||
+		lower.includes('offline') ||
+		lower.includes('connection') ||
+		lower.includes('pwawarm') ||
+		lower.includes('statusonline') ||
+		lower.includes('statusoffline') ||
+		lower.includes('pwa')
+	)
+		return 'storage';
+	if (
+		lower.includes('sync') ||
+		lower.includes('queue') ||
+		lower.includes('operation') ||
+		lower.includes('toastsynced') ||
+		lower.includes('toastsync')
+	)
+		return 'sync';
+	if (
+		lower === 'audiosection' ||
+		lower.includes('seekstep') ||
+		lower.includes('playbackrate') ||
+		lower.includes('autoadvance') ||
+		lower.includes('wakelock') ||
+		lower.includes('reducemotion') ||
+		lower.includes('toastseekstep') ||
+		lower.includes('toastplaybackrate') ||
+		lower.includes('toastautoadvance') ||
+		lower.includes('toastreducemotion') ||
+		lower.includes('toastwakelock')
+	)
+		return 'audio';
+	return null;
+}
+
 function interfaceHref(path: string[]): string {
-	return TOP_LEVEL_HREFS[path[0] ?? ''] ?? '/';
+	const top = path[0] ?? '';
+	const base = TOP_LEVEL_HREFS[top] ?? '/';
+	if (top === 'search' && path[1] === 'settingsSections') {
+		const section = strings.search.settingsSections[Number(path[2])]?.id;
+		if (section) return '/settings?section=' + section;
+	}
+	if (top === 'notifications') {
+		const category = path[1] ?? '';
+		if (category === 'broadcasts' || category === 'proposals' || category === 'important') {
+			return '/notifications?category=' + category;
+		}
+		if (category === 'readFilter') return '/notifications?filter=read';
+	}
+	if (top === 'profile') {
+		const tab = PROFILE_STATS_TAB_BY_KEY[path[1] ?? ''];
+		return tab ? base + '?tab=' + tab : base;
+	}
+	if (top === 'settings') {
+		const section = settingsSectionForKey(path[1] ?? '');
+		return section ? base + '?section=' + section : base;
+	}
+	return base;
 }
 
 function adminHref(path: string[]): string {

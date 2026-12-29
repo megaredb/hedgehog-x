@@ -2,13 +2,18 @@
 	import { Card } from '$lib/shared/ui/card';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import { CalendarDays, Coins, Flame, Headphones, Trophy } from '@lucide/svelte';
+	import { page } from '$app/state';
 	import { strings } from '$lib/shared/constants';
 	import { formatStreakPeriod, type StreakSummary } from '$lib/entities/listening';
 	import { formatRubAmount } from '$lib/entities/donor';
 	import { formatDecimalHours, pluralRu } from '$lib/shared/lib/utils';
 	import { resolve } from '$app/paths';
 	import type { UserLeaderboardStanding } from '$lib/server/subscriptions/reports';
-	import { leaderboardPlaceText, type ProfileStatsTab } from './profile-stats-view';
+	import {
+		leaderboardPlaceText,
+		profileStatsTabFromQuery,
+		type ProfileStatsTab
+	} from './profile-stats-view';
 
 	interface Props {
 		streaks: { visits: StreakSummary; listening: StreakSummary };
@@ -18,7 +23,14 @@
 
 	let { streaks, standing, showInDonorsList }: Props = $props();
 
-	let activeTab = $state<ProfileStatsTab>('listening');
+	let activeTab = $state<ProfileStatsTab>(
+		profileStatsTabFromQuery(page.url.searchParams.get('tab')) ?? 'listening'
+	);
+
+	$effect(() => {
+		const tab = profileStatsTabFromQuery(page.url.searchParams.get('tab'));
+		if (tab) activeTab = tab;
+	});
 
 	const statsTabs = $derived<TabItem<ProfileStatsTab>[]>([
 		{ value: 'donations', label: strings.profile.statsTabDonations, icon: Coins },

@@ -8,6 +8,7 @@ export const SEARCH_GROUP_KEYS = [
 	'volumes',
 	'chapters',
 	'illustrations',
+	'bookmarks',
 	'pages',
 	'menu',
 	'settings',
@@ -16,6 +17,9 @@ export const SEARCH_GROUP_KEYS = [
 ] as const;
 
 export type SearchGroupKey = (typeof SEARCH_GROUP_KEYS)[number];
+
+/** Admin-only result scope: hide admin results, show only admin results, or both. */
+export type SearchAdminMode = 'all' | 'exclude' | 'only';
 
 export interface SearchResultItem {
 	id: string;
@@ -38,6 +42,7 @@ export interface SearchResponse {
 	total: number;
 	groups: SearchResultGroup[];
 	spoilers?: boolean;
+	adminMode?: SearchAdminMode;
 }
 
 /** Collapses whitespace before validating/searching; the raw URL value is never trusted. */

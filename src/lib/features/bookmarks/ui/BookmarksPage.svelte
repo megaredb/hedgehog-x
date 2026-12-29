@@ -226,22 +226,24 @@
 			<div class="grid gap-3.5">
 				{#each paginatedBookmarks as item, i (item.id)}
 					{@const shared = sharedClipFor(item)}
-					<BookmarkItemCard
-						{item}
-						href={chapterHref(item)}
-						programTimeSeconds={bookmarkBroadcastContexts[item.id]?.programTimeSeconds ?? null}
-						{shared}
-						copied={clipsCtrl.copiedBookmarkId === item.id}
-						sharing={clipsCtrl.sharingBookmarkId === item.id}
-						eager={i < 2}
-						onPlay={() => handlePlayBookmark(item)}
-						onShare={() => handleShareBookmark(item)}
-						onToggleVisibility={() => {
-							if (shared) setClipVisibility(item, !shared.isPublic);
-						}}
-						onEdit={() => openEditModal(item)}
-						onDelete={() => modals.openDelete(item)}
-					/>
+					<div id={'bookmark-' + item.id} class="scroll-mt-24">
+						<BookmarkItemCard
+							{item}
+							href={chapterHref(item)}
+							programTimeSeconds={bookmarkBroadcastContexts[item.id]?.programTimeSeconds ?? null}
+							{shared}
+							copied={clipsCtrl.copiedBookmarkId === item.id}
+							sharing={clipsCtrl.sharingBookmarkId === item.id}
+							eager={i < 2}
+							onPlay={() => handlePlayBookmark(item)}
+							onShare={() => handleShareBookmark(item)}
+							onToggleVisibility={() => {
+								if (shared) setClipVisibility(item, !shared.isPublic);
+							}}
+							onEdit={() => openEditModal(item)}
+							onDelete={() => modals.openDelete(item)}
+						/>
+					</div>
 				{/each}
 			</div>
 

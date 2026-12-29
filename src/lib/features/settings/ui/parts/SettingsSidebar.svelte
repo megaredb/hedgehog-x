@@ -4,7 +4,6 @@
 	import {
 		ArrowUpDown,
 		Bell,
-		ChevronLeft,
 		Globe,
 		HardDrive,
 		SlidersHorizontal,
@@ -39,13 +38,6 @@
 </script>
 
 <aside class="min-w-0 space-y-3 lg:sticky lg:top-24">
-	<a
-		href={resolve('/profile')}
-		class="inline-flex items-center gap-1.5 px-1 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
-	>
-		<ChevronLeft class="h-4 w-4" />
-		{userName}
-	</a>
 	<Card class="flex-row items-center gap-3 p-3">
 		{#if hasUser}
 			<UserAvatar src={userAvatar} name={userName} {premium} size={48} decorative />

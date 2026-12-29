@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { BookVolumePageData } from '$lib/server/book-volume-page';
 	import type { LayoutPageData } from '$lib/server/layout-page';
 
@@ -54,6 +55,11 @@
 
 	const queryTab = page.url.searchParams.get('tab');
 	let activeTab = $state<VolumeTab>(resolveVolumeTab(queryTab));
+
+	$effect(() => {
+		const next = resolveVolumeTab(page.url.searchParams.get('tab'));
+		if (next !== untrack(() => activeTab)) activeTab = next;
+	});
 	let selectedVersionId = $state(page.url.searchParams.get('version') ?? 'default');
 	let isCompletionModalOpen = $state(false);
 

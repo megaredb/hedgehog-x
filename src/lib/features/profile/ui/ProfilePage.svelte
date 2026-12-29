@@ -15,7 +15,7 @@
 	import ProfileAuthMethodsSection from './parts/ProfileAuthMethodsSection.svelte';
 	import ProfileDonorPrivacySection from './parts/ProfileDonorPrivacySection.svelte';
 	import ProfileDangerZone from './parts/ProfileDangerZone.svelte';
-	import ProfileEditModal from './parts/ProfileEditModal.svelte';
+	import ProfileAvatarModal from './parts/ProfileAvatarModal.svelte';
 	import ProfileDeleteModal from './parts/ProfileDeleteModal.svelte';
 	import ProfileUnlinkModal from './parts/ProfileUnlinkModal.svelte';
 
@@ -127,6 +127,17 @@
 		}
 	}
 
+	async function saveProfileName(name: string): Promise<string | null> {
+		return saveProfile({ name, file: null, removeAvatar: false });
+	}
+
+	async function saveAvatar(payload: {
+		file: File | null;
+		removeAvatar: boolean;
+	}): Promise<string | null> {
+		return saveProfile({ name: session.user?.name ?? '', ...payload });
+	}
+
 	async function deleteAccount(): Promise<string | null> {
 		const ok = await accounts.deleteAccount();
 		return ok ? null : (accounts.error ?? strings.profile.deleteErrorFallback);
@@ -141,7 +152,13 @@
 		if (navigator.onLine) window.location.href = resolve('/');
 	}
 
-	let editProfileOpen = $state(false);
+	let avatarModalOpen = $state(false);
+	let avatarFile = $state<File | null>(null);
+
+	function openAvatarCrop(file: File) {
+		avatarFile = file;
+		avatarModalOpen = true;
+	}
 	let deleteModalOpen = $state(false);
 	let unlinkModalOpen = $state(false);
 	let unlinkProviderId = $state<string | null>(null);
@@ -174,7 +191,8 @@
 			premium={Boolean(data.subscription?.active)}
 			lastProviderLabel={lastProvider?.label ?? null}
 			editDisabled={!isOnline}
-			onEdit={() => (editProfileOpen = true)}
+			onAvatarFile={openAvatarCrop}
+			onSaveName={saveProfileName}
 		/>
 
 		{#if data.streaks && data.leaderboardStanding}
@@ -213,13 +231,12 @@
 			onDelete={() => (deleteModalOpen = true)}
 		/>
 
-		<ProfileEditModal
-			bind:open={editProfileOpen}
-			userName={session.user.name}
+		<ProfileAvatarModal
+			bind:open={avatarModalOpen}
+			file={avatarFile}
 			userImage={session.user.image}
-			premium={Boolean(data.subscription?.active)}
 			online={isOnline}
-			onSave={saveProfile}
+			onSave={saveAvatar}
 		/>
 
 		<ProfileDeleteModal

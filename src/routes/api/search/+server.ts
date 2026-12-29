@@ -8,7 +8,8 @@ import { createLogger } from '$lib/shared/lib/logger';
 import {
 	SEARCH_QUERY_MAX_LENGTH,
 	SEARCH_QUERY_MIN_LENGTH,
-	normalizeSearchQuery
+	normalizeSearchQuery,
+	type SearchAdminMode
 } from '$lib/shared/lib/search';
 
 const log = createLogger('SearchAPI');
@@ -53,13 +54,32 @@ export const GET: RequestHandler = async ({ locals, url, getClientAddress }) => 
 
 	try {
 		const features = await loadFeatureSettings();
+		const isAdmin = isAdminRole(locals.user?.role);
+		const requestedAdminMode = url.searchParams.get('adminMode');
+		const adminMode: SearchAdminMode =
+			isAdmin && (requestedAdminMode === 'exclude' || requestedAdminMode === 'only')
+				? requestedAdminMode
+				: 'all';
 		const result = await searchSite(query, {
 			userId: locals.user?.id ?? null,
-			isAdmin: isAdminRole(locals.user?.role),
+			isAdmin,
 			donorsVisible: features.donorsPageEnabled,
 			includeSpoilers: url.searchParams.get('spoilers') === '1'
 		});
-		return json(result, { headers: NO_STORE_HEADERS });
+		let groups = result.groups;
+		if (adminMode === 'only') {
+			groups = groups.filter((group) => group.key === 'admin');
+		} else if (adminMode === 'exclude') {
+			groups = groups
+				.filter((group) => group.key !== 'admin')
+				.map((group) => ({
+					...group,
+					items: group.items.filter((item) => !item.href.startsWith('/admin'))
+				}))
+				.filter((group) => group.items.length > 0);
+		}
+		const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+		return json({ ...result, groups, total, adminMode }, { headers: NO_STORE_HEADERS });
 	} catch (error) {
 		log.error('Search request failed', error);
 		return json(

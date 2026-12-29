@@ -1,6 +1,7 @@
 import {
 	and,
 	asc,
+	desc,
 	eq,
 	exists,
 	ilike,
@@ -12,6 +13,7 @@ import {
 } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
+	bookmarks,
 	books,
 	chapterMoments,
 	chapters,
@@ -21,7 +23,7 @@ import {
 } from '$lib/server/db';
 import { loadSitePages, type SitePageKey } from '$lib/server/site-content';
 import { strings } from '$lib/shared/constants';
-import { formatVolumeLabel } from '$lib/shared/lib/utils';
+import { formatDuration, formatVolumeLabel } from '$lib/shared/lib/utils';
 import {
 	SEARCH_GROUP_LIMIT,
 	searchLikePattern,
@@ -105,99 +107,142 @@ export async function searchSite(query: string, viewer: SiteSearchViewer): Promi
 	const pattern = searchLikePattern(q);
 	const limit = SEARCH_GROUP_LIMIT;
 
-	const [bookRows, volumeRows, chapterRows, illustrationRows, sitePages] = await Promise.all([
-		db
-			.select({
-				id: books.id,
-				title: books.title,
-				description: books.description,
-				coverUrl: books.coverUrl,
-				blurhash: books.blurhash
-			})
-			.from(books)
-			.where(ilike(books.title, pattern))
-			.orderBy(relevanceSql(books.title, q), asc(books.title))
-			.limit(limit),
-		db
-			.select({
-				id: volumes.id,
-				title: volumes.title,
-				volumeNumber: volumes.volumeNumber,
-				displayLabel: volumes.displayLabel,
-				bookId: books.id,
-				bookTitle: books.title,
-				coverUrl: volumes.coverUrl,
-				blurhash: volumes.blurhash
-			})
-			.from(volumes)
-			.innerJoin(books, eq(volumes.bookId, books.id))
-			.where(
-				and(
-					eq(volumes.published, true),
-					or(
-						ilike(volumes.title, pattern),
-						ilike(volumes.displayLabel, pattern),
-						ilike(volumes.badgeLabel, pattern)
+	const [bookRows, volumeRows, chapterRows, illustrationRows, sitePages, bookmarkRows] =
+		await Promise.all([
+			db
+				.select({
+					id: books.id,
+					title: books.title,
+					description: books.description,
+					coverUrl: books.coverUrl,
+					blurhash: books.blurhash
+				})
+				.from(books)
+				.where(ilike(books.title, pattern))
+				.orderBy(relevanceSql(books.title, q), asc(books.title))
+				.limit(limit),
+			db
+				.select({
+					id: volumes.id,
+					title: volumes.title,
+					volumeNumber: volumes.volumeNumber,
+					displayLabel: volumes.displayLabel,
+					bookId: books.id,
+					bookTitle: books.title,
+					coverUrl: volumes.coverUrl,
+					blurhash: volumes.blurhash
+				})
+				.from(volumes)
+				.innerJoin(books, eq(volumes.bookId, books.id))
+				.where(
+					and(
+						eq(volumes.published, true),
+						or(
+							ilike(volumes.title, pattern),
+							ilike(volumes.displayLabel, pattern),
+							ilike(volumes.badgeLabel, pattern)
+						)
 					)
 				)
-			)
-			.orderBy(relevanceSql(volumes.title, q), asc(volumes.title))
-			.limit(limit),
-		db
-			.select({
-				id: chapters.id,
-				title: chapters.title,
-				chapterNumber: chapters.chapterNumber,
-				volumeId: volumes.id,
-				volumeNumber: volumes.volumeNumber,
-				displayLabel: volumes.displayLabel,
-				bookId: books.id,
-				bookTitle: books.title,
-				coverUrl: volumes.coverUrl,
-				blurhash: volumes.blurhash
-			})
-			.from(chapters)
-			.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
-			.innerJoin(books, eq(volumes.bookId, books.id))
-			.where(
-				and(
-					eq(chapters.published, true),
-					eq(volumes.published, true),
-					ilike(chapters.title, pattern)
+				.orderBy(relevanceSql(volumes.title, q), asc(volumes.title))
+				.limit(limit),
+			db
+				.select({
+					id: chapters.id,
+					title: chapters.title,
+					chapterNumber: chapters.chapterNumber,
+					volumeId: volumes.id,
+					volumeNumber: volumes.volumeNumber,
+					displayLabel: volumes.displayLabel,
+					bookId: books.id,
+					bookTitle: books.title,
+					coverUrl: volumes.coverUrl,
+					blurhash: volumes.blurhash
+				})
+				.from(chapters)
+				.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+				.innerJoin(books, eq(volumes.bookId, books.id))
+				.where(
+					and(
+						eq(chapters.published, true),
+						eq(volumes.published, true),
+						ilike(chapters.title, pattern)
+					)
 				)
-			)
-			.orderBy(relevanceSql(chapters.title, q), asc(chapters.title))
-			.limit(limit),
-		db
-			.select({
-				id: illustrations.id,
-				caption: illustrations.caption,
-				imageUrl: illustrations.imageUrl,
-				blurhash: illustrations.blurhash,
-				volumeId: volumes.id,
-				volumeNumber: volumes.volumeNumber,
-				displayLabel: volumes.displayLabel,
-				bookId: books.id,
-				bookTitle: books.title
-			})
-			.from(illustrations)
-			.innerJoin(volumes, eq(illustrations.volumeId, volumes.id))
-			.innerJoin(books, eq(volumes.bookId, books.id))
-			.where(
-				and(
-					eq(volumes.published, true),
-					ilike(illustrations.caption, pattern),
-					viewer.includeSpoilers ? undefined : canRevealIllustrationSql(viewer.userId)
+				.orderBy(relevanceSql(chapters.title, q), asc(chapters.title))
+				.limit(limit),
+			db
+				.select({
+					id: illustrations.id,
+					caption: illustrations.caption,
+					imageUrl: illustrations.imageUrl,
+					blurhash: illustrations.blurhash,
+					volumeId: volumes.id,
+					volumeNumber: volumes.volumeNumber,
+					displayLabel: volumes.displayLabel,
+					bookId: books.id,
+					bookTitle: books.title
+				})
+				.from(illustrations)
+				.innerJoin(volumes, eq(illustrations.volumeId, volumes.id))
+				.innerJoin(books, eq(volumes.bookId, books.id))
+				.where(
+					and(
+						eq(volumes.published, true),
+						ilike(illustrations.caption, pattern),
+						viewer.includeSpoilers ? undefined : canRevealIllustrationSql(viewer.userId)
+					)
 				)
-			)
-			.orderBy(
-				relevanceSql(sql`coalesce(${illustrations.caption}, '')`, q),
-				asc(illustrations.caption),
-				asc(illustrations.sortOrder)
-			)
-			.limit(limit),
-		loadSitePages()
-	]);
+				.orderBy(
+					relevanceSql(sql`coalesce(${illustrations.caption}, '')`, q),
+					asc(illustrations.caption),
+					asc(illustrations.sortOrder)
+				)
+				.limit(limit),
+			loadSitePages(),
+			viewer.userId
+				? db
+						.select({
+							id: bookmarks.id,
+							note: bookmarks.note,
+							chapterId: chapters.id,
+							chapterTitle: chapters.title,
+							chapterNumber: chapters.chapterNumber,
+							volumeId: volumes.id,
+							volumeTitle: volumes.title,
+							bookId: books.id,
+							bookTitle: books.title,
+							versionId: bookmarks.versionId,
+							timestampSeconds: bookmarks.timestampSeconds,
+							endTimestampSeconds: bookmarks.endTimestampSeconds,
+							broadcastId: bookmarks.broadcastId,
+							createdAt: bookmarks.createdAt
+						})
+						.from(bookmarks)
+						.innerJoin(chapters, eq(bookmarks.chapterId, chapters.id))
+						.innerJoin(volumes, eq(chapters.volumeId, volumes.id))
+						.innerJoin(books, eq(volumes.bookId, books.id))
+						.where(
+							and(
+								eq(bookmarks.userId, viewer.userId),
+								or(
+									ilike(bookmarks.note, pattern),
+									ilike(chapters.title, pattern),
+									ilike(volumes.title, pattern),
+									ilike(books.title, pattern)
+								),
+								viewer.isAdmin
+									? undefined
+									: and(eq(chapters.published, true), eq(volumes.published, true))
+							)
+						)
+						.orderBy(
+							relevanceSql(sql`coalesce(${bookmarks.note}, '')`, q),
+							desc(bookmarks.createdAt)
+						)
+						.limit(limit)
+				: Promise.resolve([])
+		]);
 
 	const bookItems: SearchResultItem[] = bookRows.map((row) => ({
 		id: row.id,
@@ -247,6 +292,20 @@ export async function searchSite(query: string, viewer: SiteSearchViewer): Promi
 		};
 	});
 
+	const bookmarkItems: SearchResultItem[] = bookmarkRows.map((row) => {
+		const note = row.note?.trim() ?? '';
+		const time = formatDuration(row.timestampSeconds);
+		return {
+			id: 'bookmark-' + row.id,
+			title: note || row.chapterTitle || strings.search.bookmarkKind,
+			subtitle: [strings.search.bookmarkKind, row.chapterTitle, row.bookTitle, time]
+				.filter(Boolean)
+				.join(' · '),
+			href: '/bookmarks',
+			anchor: 'bookmark-' + row.id
+		};
+	});
+
 	const dbPageItems: SearchResultItem[] = (Object.keys(sitePages) as SitePageKey[])
 		.map((key) => sitePages[key])
 		.filter((page) => searchMatchesText([page.title, page.intro, page.content].join(' '), q))
@@ -277,6 +336,7 @@ export async function searchSite(query: string, viewer: SiteSearchViewer): Promi
 	addGroup('volumes', volumeItems);
 	addGroup('chapters', chapterItems);
 	addGroup('illustrations', illustrationItems);
+	addGroup('bookmarks', bookmarkItems);
 	addGroup('pages', [...dbPageItems, ...(staticByKey.get('pages') ?? [])].slice(0, limit));
 	addGroup('menu', staticByKey.get('menu') ?? []);
 	addGroup('settings', staticByKey.get('settings') ?? []);
