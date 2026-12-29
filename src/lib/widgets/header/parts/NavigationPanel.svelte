@@ -95,6 +95,8 @@
 			sync={panel.sync}
 			syncVisible={Boolean(panel.user) && panel.sync.show}
 			onToggleTheme={panel.onToggleTheme}
+			guideVisible={panel.guideVisible}
+			onStartGuide={panel.onStartGuide}
 			{onLinkClick}
 		/>
 

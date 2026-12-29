@@ -1,5 +1,13 @@
 <script lang="ts">
-	import { ChevronDown, Ellipsis, MessageSquare, Moon, Settings, Sun } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		Compass,
+		Ellipsis,
+		MessageSquare,
+		Moon,
+		Settings,
+		Sun
+	} from '@lucide/svelte';
 	import { Switch } from '$lib/shared/ui/switch';
 	import { strings } from '$lib/shared/constants';
 	import SyncStatusBadge from './SyncStatusBadge.svelte';
@@ -16,6 +24,8 @@
 		isOnline,
 		sync,
 		syncVisible,
+		guideVisible,
+		onStartGuide,
 		onToggleTheme,
 		onLinkClick
 	}: {
@@ -29,6 +39,8 @@
 		sync: SyncBadgeModel;
 		/** session.user && sync.show — mirrors the old inline condition. */
 		syncVisible: boolean;
+		guideVisible: boolean;
+		onStartGuide: () => void;
 		onToggleTheme: () => void;
 		onLinkClick: () => void;
 	} = $props();
@@ -97,6 +109,30 @@
 				{/if}
 			</a>
 		</li>
+		{#if guideVisible}
+			<li>
+				<button
+					type="button"
+					aria-label={strings.guide.menuLabel}
+					title={compact ? strings.guide.menuLabel : undefined}
+					onclick={() => {
+						onStartGuide();
+						open = false;
+						onLinkClick();
+					}}
+					class="group flex w-full items-center rounded-lg text-left text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/40 hover:text-foreground max-sm:min-h-11 {compact
+						? 'mx-auto h-10 w-10 justify-center'
+						: 'gap-3 px-3 py-2'}"
+				>
+					<Compass
+						class="h-4.5 w-4.5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+					/>
+					{#if !compact}
+						<span class="truncate">{strings.guide.menuLabel}</span>
+					{/if}
+				</button>
+			</li>
+		{/if}
 		<li>
 			{#if compact}
 				<button

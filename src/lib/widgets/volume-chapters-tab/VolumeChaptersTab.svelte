@@ -313,6 +313,7 @@
 
 <div
 	class="overflow-hidden rounded-2xl border border-border/60 bg-card text-card-foreground shadow-sm"
+	data-guide="volume-chapters"
 >
 	{#if isLoading}
 		<ChapterListLoading />

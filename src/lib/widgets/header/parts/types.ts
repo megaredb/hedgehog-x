@@ -86,4 +86,6 @@ export type NavigationPanelModel = {
 	scheduledAtLabel: string;
 	onLogout: () => void;
 	onSearch: () => void;
+	onStartGuide: () => void;
+	guideVisible: boolean;
 };

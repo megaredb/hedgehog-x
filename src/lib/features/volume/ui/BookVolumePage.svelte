@@ -298,7 +298,7 @@
 	/>
 
 	<!-- Volume tab navigation: Chapters / Illustrations / Discussion -->
-	<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center">
+	<div class="mb-5 flex flex-col gap-2.5 lg:flex-row lg:items-center" data-guide="volume-tabs">
 		<Tabs
 			bind:value={activeTab}
 			items={volumeTabItems}

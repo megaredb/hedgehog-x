@@ -40,6 +40,7 @@
 		type NavigationPanelModel
 	} from './parts';
 	import { GlobalSearchDialog } from '$lib/widgets/global-search';
+	import { startGuide } from '$lib/features/guide';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
@@ -339,7 +340,12 @@
 		liveBroadcastHref: liveBroadcast ? resolve('/broadcasts/[id]', { id: liveBroadcast.id }) : '',
 		scheduledAtLabel,
 		onLogout: () => (logoutModalOpen = true),
-		onSearch: openSearch
+		onSearch: openSearch,
+		onStartGuide: () => {
+			isMobileMenuOpen = false;
+			startGuide();
+		},
+		guideVisible: Boolean(session.user)
 	});
 </script>
 

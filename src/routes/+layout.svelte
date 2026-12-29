@@ -13,6 +13,7 @@
 	import { forceOffline } from '$lib/features/client';
 	import { createRootLayout } from '$lib/app/root-layout.svelte';
 	import ProtectedRouteAuthModal from '$lib/features/auth/ui/ProtectedRouteAuthModal.svelte';
+	import { GuideTour } from '$lib/features/guide';
 	import type { Snippet } from 'svelte';
 	import type { PageData } from './$types';
 	import {
@@ -134,6 +135,8 @@
 {#if protectedAuthOpen && protectedAuthRedirect}
 	<ProtectedRouteAuthModal redirectTo={protectedAuthRedirect} onClose={layout.closeProtectedAuth} />
 {/if}
+
+<GuideTour />
 
 <style>
 	:global(body.broadcast-expanded) .app-navigation-shell,

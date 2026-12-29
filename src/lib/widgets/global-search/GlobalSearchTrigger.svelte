@@ -17,6 +17,7 @@
 	<button
 		type="button"
 		data-slot="global-search-trigger"
+		data-guide="global-search"
 		onclick={onOpen}
 		aria-label={strings.search.triggerAria}
 		aria-keyshortcuts="Meta+K Control+K"
@@ -29,6 +30,7 @@
 	<button
 		type="button"
 		data-slot="global-search-trigger"
+		data-guide="global-search"
 		onclick={onOpen}
 		aria-label={strings.search.triggerAria}
 		aria-keyshortcuts="Meta+K Control+K"
