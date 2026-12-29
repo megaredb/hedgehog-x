@@ -143,6 +143,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	let bookmarkEditOpen = $state(false);
 	let bookmarkEditTarget = $state<BookmarkEditorTarget | null>(null);
 	let editingBookmarkId = $state<string | null>(null);
+	let editingBookmarkItemId = $state<string | null>(null);
 	let bookmarkBusy = $state(false);
 	let kind = $state(untrack(() => getData().kind));
 
@@ -607,8 +608,9 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	});
 	const allHostBookmarks = $derived.by(() => {
 		const serverRows = Object.values(replayHostBookmarksByItem).flat();
-		if (!isHost) return serverRows;
-		const localRows = broadcastBookmarksQuery.data ?? [];
+		const localRows = (broadcastBookmarksQuery.data ?? []).filter(
+			(row) => row.broadcastId === broadcast.id
+		);
 		if (localRows.length === 0) return serverRows;
 		const localIds = new Set(localRows.map((row) => row.id));
 		return [...localRows, ...serverRows.filter((row) => !localIds.has(row.id))];
@@ -1388,16 +1390,46 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		id: string;
 		chapterId?: string;
 		versionId?: string;
+		broadcastItemId?: string | null;
+		programTimeSeconds?: number | null;
 		timestampSeconds: number;
 		endTimestampSeconds?: number | null;
 		note?: string | null;
 	}) {
 		editingBookmarkId = bookmark.id;
-		const item = broadcast.items.find(
-			(entry) =>
-				entry.chapterId === bookmark.chapterId &&
-				normalizeVersionId(entry.versionId) === normalizeVersionId(bookmark.versionId)
-		);
+		const item =
+			(bookmark.broadcastItemId
+				? broadcast.items.find((entry) => entry.id === bookmark.broadcastItemId)
+				: undefined) ??
+			broadcast.items.find(
+				(entry) =>
+					entry.chapterId === bookmark.chapterId &&
+					normalizeVersionId(entry.versionId) === normalizeVersionId(bookmark.versionId)
+			);
+		editingBookmarkItemId = item?.id ?? bookmark.broadcastItemId ?? null;
+		let programContext = null;
+		if (kind === 'published' && item) {
+			const candidates = replayTimeline.segments.filter((segment) => segment.itemId === item.id);
+			const segment =
+				candidates.find(
+					(candidate) =>
+						bookmark.programTimeSeconds != null &&
+						bookmark.programTimeSeconds >= candidate.programStartSeconds &&
+						bookmark.programTimeSeconds <= candidate.programEndSeconds
+				) ??
+				candidates.find(
+					(candidate) =>
+						bookmark.timestampSeconds >= candidate.audioStartSeconds &&
+						bookmark.timestampSeconds <= candidate.audioEndSeconds
+				) ??
+				candidates[0];
+			if (segment) {
+				programContext = {
+					...replayTrackMetaForSegment(segment, replayTimeline.programDurationSeconds),
+					chapterTitle: item.title
+				};
+			}
+		}
 		bookmarkEditTarget = {
 			title: broadcast.title,
 			subtitle: item?.title ?? broadcast.chapterTitle,
@@ -1405,7 +1437,8 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			durationSeconds: item?.durationSeconds ?? broadcast.durationSeconds,
 			initialStart: bookmark.timestampSeconds,
 			initialEnd: bookmark.endTimestampSeconds ?? null,
-			initialNote: bookmark.note ?? ''
+			initialNote: bookmark.note ?? '',
+			programContext
 		};
 		bookmarkEditOpen = true;
 	}
@@ -1413,7 +1446,10 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 	async function saveBookmarkEdit(payload: BookmarkSavePayload) {
 		if (!editingBookmarkId) return;
 		bookmarkBusy = true;
-		const updated = await bookmarkService.updateBookmark(editingBookmarkId, payload);
+		const updated = await bookmarkService.updateBookmark(editingBookmarkId, {
+			...payload,
+			...(editingBookmarkItemId ? { broadcastItemId: editingBookmarkItemId } : {})
+		});
 		bookmarkBusy = false;
 		if (!updated) {
 			bookmarkStatus = strings.broadcasts.bookmarkUpdateFailed;

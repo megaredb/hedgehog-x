@@ -8,6 +8,7 @@ import {
 	editorKeydown,
 	editorMaxDuration,
 	editorNudge,
+	editorProgramTime,
 	editorRangeLabel,
 	editorSavePayload,
 	editorSecondsFromClientX,
@@ -179,5 +180,28 @@ describe('bookmark editor range', () => {
 			endTimestampSeconds: null,
 			note: ''
 		});
+	});
+});
+
+describe('bookmark editor replay program time', () => {
+	it('maps chapter-local seconds through the replay segment and clamps them', () => {
+		const target = {
+			...TARGET,
+			programContext: {
+				segmentId: 'seg',
+				programStartSeconds: 100,
+				programEndSeconds: 170,
+				audioStartSeconds: 20,
+				audioEndSeconds: 70,
+				programDurationSeconds: 500,
+				playbackRate: 2,
+				chapterTitle: 'Глава 2'
+			}
+		};
+		assert.equal(editorProgramTime(target, 20), 100);
+		assert.equal(editorProgramTime(target, 45), 112.5);
+		assert.equal(editorProgramTime(target, 70), 125);
+		assert.equal(editorProgramTime(target, 500), 125);
+		assert.equal(editorProgramTime(null, 45), null);
 	});
 });

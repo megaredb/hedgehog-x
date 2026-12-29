@@ -14,12 +14,13 @@
 	import { BaseModal } from '$lib/shared/ui/overlay';
 	import { Button } from '$lib/shared/ui/button';
 	import { Input } from '$lib/shared/ui/input';
-	import { getMediaUrlCandidates } from '$lib/shared/lib/utils';
+	import { formatDuration, getMediaUrlCandidates } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
 	import {
 		BookmarkEditorRangePanel,
 		editorInitialRange,
 		editorMaxDuration,
+		editorProgramTime,
 		editorSavePayload,
 		type EditorRange
 	} from '$lib/features/bookmarks/ui/bookmark-parts';
@@ -60,6 +61,10 @@
 	let initializedKey = '';
 
 	const maxDuration = $derived(editorMaxDuration(target?.durationSeconds));
+	const programTime = $derived(editorProgramTime(target, range.startSeconds));
+	const programEndTime = $derived(
+		range.hasEnd ? editorProgramTime(target, range.endSeconds) : null
+	);
 
 	$effect(() => {
 		if (!open || !target) {
@@ -178,6 +183,38 @@
 >
 	{#if target}
 		<div class="space-y-4 py-1">
+			{#if target.programContext && programTime !== null}
+				<section
+					data-slot="bookmark-program-context"
+					class="rounded-2xl border border-border/60 bg-muted/25 p-4 text-xs"
+					aria-label={strings.bookmarks.editorBroadcastContextAria}
+				>
+					<p class="font-semibold text-foreground">
+						{strings.bookmarks.editorBroadcastChapter}: {target.programContext.chapterTitle ??
+							target.subtitle}
+					</p>
+					<div class="mt-2 grid gap-1.5 sm:grid-cols-2">
+						<p>
+							<span class="text-muted-foreground">{strings.bookmarks.editorBroadcastAir}:</span>
+							<span class="ml-1 font-mono text-foreground tabular-nums">
+								{formatDuration(programTime)}{#if programEndTime !== null}
+									– {formatDuration(programEndTime)}{/if}
+								/ {formatDuration(target.programContext.programDurationSeconds)}
+							</span>
+						</p>
+						<p>
+							<span class="text-muted-foreground"
+								>{strings.bookmarks.editorBroadcastChapterTime}:</span
+							>
+							<span class="ml-1 font-mono text-foreground tabular-nums">
+								{formatDuration(range.startSeconds)}{#if range.hasEnd}
+									– {formatDuration(range.endSeconds)}{/if} /
+								{formatDuration(target.durationSeconds)}
+							</span>
+						</p>
+					</div>
+				</section>
+			{/if}
 			<BookmarkEditorRangePanel
 				bind:range
 				bind:previewTime

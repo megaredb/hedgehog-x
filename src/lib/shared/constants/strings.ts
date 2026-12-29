@@ -480,7 +480,13 @@ export const strings = {
 		editorNoteLabel: 'Заметка (необязательно)',
 		editorNotePlaceholder: 'Например: любимая цитата или важный момент',
 		editorSaved: 'Сохранено!',
-		editorSaving: 'Сохранение…'
+		editorSaving: 'Сохранение…',
+		editorBroadcastContextAria: 'Контекст закладки в трансляции',
+		editorBroadcastChapter: 'Глава',
+		editorBroadcastAir: 'В эфире',
+		editorBroadcastChapterTime: 'В главе',
+		bookmarkTimeInAir: 'в эфире',
+		bookmarkTimeInChapter: 'в главе'
 	},
 	clipPage: {
 		ogTitleSuffix: 'Фрагмент',

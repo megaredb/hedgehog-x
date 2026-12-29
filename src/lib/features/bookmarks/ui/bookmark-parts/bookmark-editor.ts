@@ -1,4 +1,9 @@
 import { formatDuration } from '$lib/shared/lib/utils';
+import type { BroadcastReplayTrackMeta } from '$lib/entities/broadcast';
+
+export interface BookmarkEditorProgramContext extends BroadcastReplayTrackMeta {
+	chapterTitle?: string | null;
+}
 
 export interface BookmarkEditorTarget {
 	title: string;
@@ -8,6 +13,8 @@ export interface BookmarkEditorTarget {
 	initialStart: number;
 	initialEnd?: number | null;
 	initialNote?: string | null;
+	/** Replay program mapping used to show both broadcast and chapter time in the editor. */
+	programContext?: BookmarkEditorProgramContext | null;
 }
 
 export interface BookmarkSavePayload {
@@ -31,6 +38,23 @@ export interface EditorTrackGeometry {
 	endPct: number;
 	playheadPct: number;
 	fragmentDuration: number;
+}
+
+/** Maps a chapter-local second to the replay's program time (null outside replay context). */
+export function editorProgramTime(
+	target: BookmarkEditorTarget | null,
+	audioSeconds: number
+): number | null {
+	const context = target?.programContext;
+	if (!context || !Number.isFinite(audioSeconds)) return null;
+	const rate =
+		Number.isFinite(context.playbackRate) && context.playbackRate > 0 ? context.playbackRate : 1;
+	const audio = Math.max(
+		context.audioStartSeconds,
+		Math.min(audioSeconds, context.audioEndSeconds)
+	);
+	const raw = context.programStartSeconds + (audio - context.audioStartSeconds) / rate;
+	return Math.max(context.programStartSeconds, Math.min(context.programEndSeconds, raw));
 }
 
 export function editorMaxDuration(durationSeconds: number | null | undefined): number {

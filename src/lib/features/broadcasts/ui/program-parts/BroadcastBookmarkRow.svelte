@@ -26,13 +26,26 @@
 		title={strings.broadcasts.jumpToBookmarkTitle}
 	>
 		<BookmarkIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
-		<span class="shrink-0 font-mono text-[10px] text-muted-foreground"
-			>{formatDuration(bookmark.timestampSeconds)}</span
+		<span
+			class="flex shrink-0 flex-col items-end gap-0.5 text-right font-mono text-[10px] text-muted-foreground"
 		>
+			{#if bookmark.programTimeSeconds != null}
+				<span class="whitespace-nowrap text-foreground tabular-nums">
+					{formatDuration(bookmark.programTimeSeconds)}
+					<span class="font-sans text-[9px]">{strings.bookmarks.bookmarkTimeInAir}</span>
+				</span>
+			{/if}
+			<span class="whitespace-nowrap tabular-nums">
+				{formatDuration(bookmark.timestampSeconds)}
+				<span class="font-sans text-[9px]">{strings.bookmarks.bookmarkTimeInChapter}</span>
+			</span>
+		</span>
 		<span class="flex min-w-0 flex-1 flex-col">
 			<span class="truncate text-xs">{bookmark.note || strings.broadcasts.noNoteFallback}</span>
 			{#if bookmark.chapterTitle}
-				<span class="truncate text-[9px] text-muted-foreground">{bookmark.chapterTitle}</span>
+				<span class="truncate text-[9px] text-muted-foreground">
+					{strings.bookmarks.chapterBadge}: {bookmark.chapterTitle}
+				</span>
 			{/if}
 		</span>
 		{#if clip}

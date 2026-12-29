@@ -2,6 +2,7 @@ import { audioStore } from '$lib/features/audio-player';
 import { db, useDexie } from '$lib/features/offline-db';
 import { bookmarkService } from '$lib/features/services';
 import { strings } from '$lib/shared/constants';
+import { readBroadcastProgramBar, readBroadcastReplayTrackMeta } from '$lib/entities/broadcast';
 import type {
 	BookmarkEditorTarget,
 	BookmarkSavePayload
@@ -63,14 +64,36 @@ export function createGlobalPlayerBookmarks(options: GlobalPlayerBookmarksOption
 	function openBookmarkModal() {
 		const track = audioStore.currentTrack;
 		if (!track) return;
+		const durationSeconds = audioStore.duration || Number(track.duration ?? 0) || 300;
+		const replayMeta = readBroadcastReplayTrackMeta(track);
+		const programDurationSeconds =
+			replayMeta?.programDurationSeconds ??
+			readBroadcastProgramBar(track)?.programDurationSeconds ??
+			durationSeconds;
+		const programContext =
+			track.broadcastId && !track.broadcastLive
+				? {
+						...(replayMeta ?? {
+							segmentId: 'single-replay',
+							programStartSeconds: 0,
+							programEndSeconds: programDurationSeconds,
+							audioStartSeconds: 0,
+							audioEndSeconds: durationSeconds,
+							programDurationSeconds,
+							playbackRate: 1
+						}),
+						chapterTitle: track.album ?? null
+					}
+				: null;
 		bookmarkTarget = {
 			title: track.title ?? strings.player.chapterFallback,
 			subtitle: track.album ?? strings.player.volumeFallback,
 			audioUrl: track.url ?? null,
-			durationSeconds: audioStore.duration || Number(track.duration ?? 0) || 300,
+			durationSeconds,
 			initialStart: Math.floor(audioStore.currentTime),
 			initialEnd: null,
-			initialNote: ''
+			initialNote: '',
+			programContext
 		};
 		isBookmarkSaved = false;
 		isBookmarkModalOpen = true;
