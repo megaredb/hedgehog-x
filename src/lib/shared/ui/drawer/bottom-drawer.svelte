@@ -6,6 +6,8 @@
 	import DrawerDescription from './drawer-description.svelte';
 	import { COMPACT_VIEWPORT_QUERY } from '$lib/shared/lib/device';
 	import { resolveDrawerWheelChain } from './drawer-wheel';
+	import { cn } from '$lib/shared/lib/cn';
+	import type { BottomDrawerVariant } from './drawer-variant';
 
 	interface Props {
 		open: boolean;
@@ -23,6 +25,7 @@
 		onAnimationEnd?: (open: boolean) => void;
 		dismissible?: boolean;
 		closeThreshold?: number;
+		variant?: BottomDrawerVariant;
 		class?: string;
 		overlayClass?: string;
 	}
@@ -40,11 +43,13 @@
 		onAnimationEnd,
 		dismissible = true,
 		closeThreshold = 0.25,
+		variant = 'default',
 		class: className,
 		overlayClass = 'z-[129]'
 	}: Props = $props();
 
 	const contentId = $props.id();
+	const frameless = $derived(variant === 'frameless');
 	let bodyEl = $state<HTMLElement | null>(null);
 	let surfaceEl = $state<HTMLElement | null>(null);
 	let showHeaderBorder = $state(false);
@@ -319,8 +324,13 @@
 		style="touch-action: pan-y"
 		hideHandle
 		{overlayClass}
-		class="z-[130] overflow-clip bg-background p-0 data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-auto data-[vaul-drawer-direction=bottom]:max-h-[90dvh] data-[vaul-drawer-direction=bottom]:rounded-t-[1.25rem] data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-border/70 {className ??
-			''}"
+		class={cn(
+			'z-[130] overflow-clip p-0 data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-auto data-[vaul-drawer-direction=bottom]:max-h-[90dvh]',
+			frameless
+				? 'bg-transparent data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-0'
+				: 'bg-background data-[vaul-drawer-direction=bottom]:rounded-t-[1.25rem] data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-border/70',
+			className
+		)}
 	>
 		<div
 			bind:this={surfaceEl}
@@ -331,32 +341,39 @@
 			onpointerup={() => finishBlockedSwipe(true)}
 			onpointercancel={() => finishBlockedSwipe(false)}
 		>
-			<div
-				data-slot="bottom-drawer-header"
-				role="presentation"
-				class="shrink-0 cursor-grab touch-none bg-background px-4 pt-2 pb-3 select-none {showHeaderBorder
-					? 'border-b border-border/70'
-					: ''}"
-			>
+			{#if !frameless}
 				<div
-					class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30"
-					aria-hidden="true"
-				></div>
-				<div class="flex items-center justify-between gap-3 px-1">
-					<div class="flex min-w-0 flex-1 items-start gap-1.5">
-						{@render leading?.()}
-						<div class="min-w-0">
-							<DrawerTitle class="text-lg font-bold tracking-tight">{title}</DrawerTitle>
-							{#if description}
-								<DrawerDescription class="text-xs text-muted-foreground"
-									>{description}</DrawerDescription
-								>
-							{/if}
+					data-slot="bottom-drawer-header"
+					role="presentation"
+					class="shrink-0 cursor-grab touch-none bg-background px-4 pt-2 pb-3 select-none {showHeaderBorder
+						? 'border-b border-border/70'
+						: ''}"
+				>
+					<div
+						class="mx-auto mb-2 h-1.5 w-10 rounded-full bg-muted-foreground/30"
+						aria-hidden="true"
+					></div>
+					<div class="flex items-center justify-between gap-3 px-1">
+						<div class="flex min-w-0 flex-1 items-start gap-1.5">
+							{@render leading?.()}
+							<div class="min-w-0">
+								<DrawerTitle class="text-lg font-bold tracking-tight">{title}</DrawerTitle>
+								{#if description}
+									<DrawerDescription class="text-xs text-muted-foreground"
+										>{description}</DrawerDescription
+									>
+								{/if}
+							</div>
 						</div>
+						{@render trailing?.()}
 					</div>
-					{@render trailing?.()}
 				</div>
-			</div>
+			{:else}
+				<div class="sr-only">
+					<DrawerTitle>{title}</DrawerTitle>
+					{#if description}<DrawerDescription>{description}</DrawerDescription>{/if}
+				</div>
+			{/if}
 			<div
 				bind:this={bodyEl}
 				data-slot="bottom-drawer-body"
@@ -367,7 +384,7 @@
 			>
 				{@render children()}
 			</div>
-			{#if footer}
+			{#if footer && !frameless}
 				<div
 					data-slot="bottom-drawer-footer"
 					class="shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] {showFooterBorder

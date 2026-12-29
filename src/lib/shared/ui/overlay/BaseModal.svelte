@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as Dialog from '$lib/shared/ui/dialog/index.js';
 	import { cn } from '$lib/shared/lib/cn';
-	import { BottomDrawer } from '$lib/shared/ui/drawer';
+	import { BottomDrawer, type BottomDrawerVariant } from '$lib/shared/ui/drawer';
 	import { subscribeCompactViewport } from '$lib/shared/lib/device';
 	import { suppressTooltipOnFocusRestore } from '$lib/shared/ui/tooltip';
 	import type { ComponentProps } from 'svelte';
@@ -30,6 +30,8 @@
 		portalProps?: ComponentProps<typeof Dialog.Portal>;
 		/** On compact views use BottomDrawer instead of the centered Dialog. */
 		mobileDrawer?: boolean;
+		/** Form of the compact BottomDrawer: default sheet or frameless (no background/header/footer). */
+		drawerVariant?: BottomDrawerVariant;
 		/** Pass false to render a non-modal inline preview. */
 		modal?: boolean;
 		onClose?: () => void;
@@ -51,6 +53,7 @@
 		closeDisabled = false,
 		portalProps,
 		mobileDrawer = false,
+		drawerVariant = 'default',
 		modal = true,
 		onClose,
 		children,
@@ -91,6 +94,7 @@
 		{/if}
 		<BottomDrawer
 			open={isOpen}
+			variant={drawerVariant}
 			title={title ?? ''}
 			{description}
 			onCloseRequest={closeMobileDrawer}

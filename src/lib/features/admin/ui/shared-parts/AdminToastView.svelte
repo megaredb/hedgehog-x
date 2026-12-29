@@ -29,7 +29,7 @@
 			variant={toast.kind === 'error' ? 'error' : 'success'}
 			title={toast.text}
 			action={dismissAction}
-			class="items-center pr-2 shadow-lg"
+			class="items-center bg-background pr-2 shadow-lg"
 		/>
 	</div>
 {/if}

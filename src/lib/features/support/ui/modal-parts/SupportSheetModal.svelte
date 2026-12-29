@@ -23,6 +23,7 @@
 
 <BaseModal
 	mobileDrawer
+	drawerVariant="frameless"
 	bind:open
 	showCloseButton={false}
 	{portalProps}

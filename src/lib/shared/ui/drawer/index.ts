@@ -44,3 +44,5 @@ export {
 	Portal as DrawerPortal,
 	Close as DrawerClose
 };
+
+export type { BottomDrawerVariant } from '$lib/shared/ui/drawer/drawer-variant';
