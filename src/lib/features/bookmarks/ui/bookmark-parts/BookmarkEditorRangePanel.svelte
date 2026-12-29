@@ -78,12 +78,24 @@
 	}
 
 	function beginDrag(kind: EditorHandle, event: PointerEvent) {
+		if (dragging) return;
 		event.preventDefault();
 		event.stopPropagation();
 		dragging = kind;
+		try {
+			(event.currentTarget as HTMLElement | null)?.setPointerCapture(event.pointerId);
+		} catch {
+			// Synthetic pointer events have no active pointer to capture.
+		}
 		applyDrag(kind, event.clientX);
-		const move = (moveEvent: PointerEvent) => applyDrag(kind, moveEvent.clientX);
-		const stop = () => {
+		const pointerId = event.pointerId;
+		const move = (moveEvent: PointerEvent) => {
+			if (moveEvent.pointerId !== pointerId) return;
+			moveEvent.preventDefault();
+			applyDrag(kind, moveEvent.clientX);
+		};
+		const stop = (stopEvent: PointerEvent) => {
+			if (stopEvent.pointerId !== pointerId) return;
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', stop);
 			window.removeEventListener('pointercancel', stop);
@@ -140,6 +152,7 @@
 		<!-- Interactive timeline: drag the handles right on the line -->
 		<div
 			class="relative h-7 w-full cursor-pointer touch-none select-none"
+			style="touch-action: none"
 			role="group"
 			aria-label={strings.bookmarks.editorTimelineMark}
 			onpointerdown={beginTrackDrag}

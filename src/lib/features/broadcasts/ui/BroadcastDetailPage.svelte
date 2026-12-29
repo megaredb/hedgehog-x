@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { pageTitle, strings } from '$lib/shared/constants';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { audioStore } from '$lib/features/audio-player';
 	import { BlurhashImage } from '$lib/shared/ui/common';
@@ -15,7 +16,11 @@
 	import BroadcastEndedState from '$lib/features/broadcasts/ui/program-parts/BroadcastEndedState.svelte';
 	import BroadcastForcedImageCard from '$lib/features/broadcasts/ui/program-parts/BroadcastForcedImageCard.svelte';
 	import BroadcastDetailSidebar from '$lib/features/broadcasts/ui/program-parts/BroadcastDetailSidebar.svelte';
+	import BroadcastChapterPickerContent from '$lib/features/broadcasts/ui/BroadcastChapterPickerContent.svelte';
+	import { MAX_BROADCAST_ITEMS, getBroadcastProgramListenProgress } from '$lib/entities/broadcast';
+	import { Button } from '$lib/shared/ui/button';
 	import BroadcastCreateEditFlow from '$lib/features/broadcasts/ui/BroadcastCreateEditFlow.svelte';
+	import { pluralRu } from '$lib/shared/lib/utils';
 	import type { BroadcastsNewPageData } from '$lib/server/broadcasts-new-page';
 	import type { BroadcastPageData } from '$lib/server/broadcasts-page';
 	import { useBroadcastPage } from '$lib/features/broadcasts/model/page-controller.svelte';
@@ -23,8 +28,12 @@
 	let { data }: { data: BroadcastPageData } = $props();
 	const vm = useBroadcastPage(() => data);
 	let endBroadcastConfirmOpen = $state(false);
-	let mobileTabDrawerOpen = $state(false);
-	let mobileTabBeforeDrawer = $state<'overview' | 'chat'>('overview');
+	let mobileDrawerTab = $state<'illustrations' | 'program' | 'info' | 'bookmarks' | null>(null);
+	let mobileChaptersOpen = $state(false);
+	let mobileChapterPickerRef = $state<{ confirm: () => void } | null>(null);
+	let mobileChapterPickerCount = $state(0);
+	let mobileChaptersApplying = $state(false);
+	let mobileChaptersError = $state('');
 	let endingBroadcast = $state(false);
 	let programEditOpen = $state(false);
 	let programEditData = $state<BroadcastsNewPageData | null>(null);
@@ -80,10 +89,7 @@
 				);
 			}
 			programEditData = payload as BroadcastsNewPageData;
-			if (mobileTabDrawerOpen) {
-				mobileTabDrawerOpen = false;
-				setMobileTab(mobileTabBeforeDrawer);
-			}
+			mobileDrawerTab = null;
 			programEditOpen = true;
 		} catch (error) {
 			programEditError =
@@ -93,26 +99,114 @@
 		}
 	}
 
+	const mobileProgramActiveItemId = $derived(
+		vm.currentProgramItemId ?? broadcast.items[0]?.id ?? null
+	);
+	const mobileProgramProgress = $derived(
+		getBroadcastProgramListenProgress(broadcast.items, broadcast.segments, {
+			currentItemId: mobileProgramActiveItemId,
+			currentAudioSeconds: kind === 'live' ? vm.liveOffset : null
+		})
+	);
+	const mobileProgramLockedChapterIds = $derived.by(() => {
+		const ids = new SvelteSet<string>();
+		for (const item of broadcast.items) {
+			if (
+				item.id === mobileProgramActiveItemId ||
+				mobileProgramProgress.byItemId.get(item.id)?.heard
+			)
+				ids.add(item.chapterId);
+		}
+		return [...ids];
+	});
+	const mobileProgramCurrentChapterId = $derived(
+		broadcast.items.find((item) => item.id === mobileProgramActiveItemId)?.chapterId ?? null
+	);
+	const mobileProgramChapterProgressById = $derived.by(() => {
+		const result: Record<string, number> = {};
+		for (const item of broadcast.items) {
+			const percent = mobileProgramProgress.byItemId.get(item.id)?.percent ?? 0;
+			result[item.chapterId] = Math.max(result[item.chapterId] ?? 0, percent);
+		}
+		return result;
+	});
+	const mobileChaptersRemaining = $derived(
+		Math.max(0, MAX_BROADCAST_ITEMS - broadcast.items.length)
+	);
+
+	async function applyMobileChapterSelection(selectedChapterIds: string[]) {
+		if (mobileChaptersApplying) return;
+		const selected = new Set(selectedChapterIds);
+		const locked = new Set(mobileProgramLockedChapterIds);
+		const existing = new Set(broadcast.items.map((item) => item.chapterId));
+		const removals = broadcast.items.filter(
+			(item) =>
+				!selected.has(item.chapterId) &&
+				!locked.has(item.chapterId) &&
+				item.id !== mobileProgramActiveItemId
+		);
+		const additions = selectedChapterIds.filter((id) => !existing.has(id));
+		if (removals.length === 0 && additions.length === 0) {
+			mobileChaptersOpen = false;
+			return;
+		}
+		mobileChaptersApplying = true;
+		mobileChaptersError = '';
+		try {
+			for (const item of removals) {
+				if (!item.id) continue;
+				if ((await vm.hostRemoveProgramItem(item.id)) === false) {
+					mobileChaptersError = strings.broadcasts.programRemoveError;
+					return;
+				}
+			}
+			if (additions.length > 0 && (await vm.hostAddProgramItems(additions)) === false) {
+				mobileChaptersError = strings.broadcasts.programAddError;
+				return;
+			}
+			mobileChaptersOpen = false;
+		} catch {
+			mobileChaptersError = strings.broadcasts.programAddError;
+		} finally {
+			mobileChaptersApplying = false;
+		}
+	}
+
+	function openMobileChapters() {
+		mobileChaptersOpen = true;
+		mobileChapterPickerCount = 0;
+		mobileChaptersError = '';
+	}
+
+	function closeMobileChapters() {
+		mobileChaptersOpen = false;
+		mobileChapterPickerCount = 0;
+		mobileChaptersError = '';
+	}
+
 	function handleMobileTabSelect(tab: (typeof vm)['mobileTab']) {
+		closeMobileChapters();
 		if (tab === 'overview' || tab === 'chat') {
-			mobileTabDrawerOpen = false;
+			mobileDrawerTab = null;
 			setMobileTab(tab);
 			return;
 		}
-		mobileTabBeforeDrawer = mobileTab === 'chat' ? 'chat' : 'overview';
-		mobileTabDrawerOpen = true;
-		setMobileTab(tab);
+		// The tab content opens as a drawer over the current page; the active
+		// mobile background (overview/chat) must stay untouched underneath it.
+		mobileDrawerTab = tab;
 	}
 
 	function closeMobileTabDrawer() {
-		mobileTabDrawerOpen = false;
-		setMobileTab(mobileTabBeforeDrawer);
+		closeMobileChapters();
+		mobileDrawerTab = null;
 	}
 
 	$effect(() => {
-		if (mobileTab !== 'overview' && mobileTab !== 'chat' && !mobileTabDrawerOpen) {
-			mobileTabBeforeDrawer = 'overview';
-			mobileTabDrawerOpen = true;
+		if (mobileTab !== 'overview' && mobileTab !== 'chat' && mobileDrawerTab === null) {
+			// Deep link ?tab=program still opens the drawer, but never changes
+			// the underlying page behind it.
+			mobileDrawerTab = mobileTab;
+			setMobileTab('overview');
 		}
 	});
 
@@ -206,7 +300,7 @@
 			/>
 		{/if}
 		<BroadcastMobileTabs
-			{mobileTab}
+			mobileTab={mobileDrawerTab ?? mobileTab}
 			{isHost}
 			{isExpanded}
 			mobileLabels={Boolean(broadcast.hostUserId)}
@@ -248,20 +342,25 @@
 				onSelectImage={selectImage}
 			/>
 
-			{#if mobileTabDrawerOpen && mobileTab !== 'overview' && mobileTab !== 'chat'}
+			{#if mobileDrawerTab}
 				<BottomDrawer
-					open={mobileTabDrawerOpen}
-					title={mobileTab === 'illustrations'
-						? strings.broadcasts.tabIllustrations
-						: mobileTab === 'program'
-							? strings.broadcasts.tabProgram
-							: mobileTab === 'info'
-								? strings.broadcasts.tabInfo
-								: strings.broadcasts.tabBookmarks}
+					open={Boolean(mobileDrawerTab)}
+					title={mobileDrawerTab === 'program' && mobileChaptersOpen
+						? strings.broadcasts.programDialogTitle
+						: mobileDrawerTab === 'illustrations'
+							? strings.broadcasts.tabIllustrations
+							: mobileDrawerTab === 'program'
+								? strings.broadcasts.tabProgram
+								: mobileDrawerTab === 'info'
+									? strings.broadcasts.tabInfo
+									: strings.broadcasts.tabBookmarks}
+					description={mobileDrawerTab === 'program' && mobileChaptersOpen
+						? strings.broadcasts.programDialogDescription
+						: undefined}
 					onCloseRequest={closeMobileTabDrawer}
 					onResizeClose={closeMobileTabDrawer}
 				>
-					{#if mobileTab === 'illustrations'}
+					{#if mobileDrawerTab === 'illustrations'}
 						<BroadcastIllustrationGrid
 							layout="mobile"
 							images={vm.programImages}
@@ -276,13 +375,54 @@
 								openPreviewLightbox();
 							}}
 						/>
+					{:else if mobileDrawerTab === 'program' && mobileChaptersOpen}
+						<div class="flex flex-col gap-3">
+							<Button variant="ghost" size="sm" class="self-start" onclick={closeMobileChapters}>
+								{strings.common.back}
+							</Button>
+							{#if mobileChaptersError}
+								<p
+									role="alert"
+									class="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive"
+								>
+									{mobileChaptersError}
+								</p>
+							{/if}
+							<BroadcastChapterPickerContent
+								bind:this={mobileChapterPickerRef}
+								library={data.hostLibrary ?? []}
+								remaining={mobileChaptersRemaining}
+								mode="edit"
+								initialSelectedIds={broadcast.items.map((item) => item.chapterId)}
+								disabledChapterIds={mobileProgramLockedChapterIds}
+								chapterProgressById={mobileProgramChapterProgressById}
+								currentChapterId={mobileProgramCurrentChapterId}
+								onSelectionChange={(count) => (mobileChapterPickerCount = count)}
+								onAdd={(ids) => void applyMobileChapterSelection(ids)}
+							/>
+							<Button
+								type="button"
+								class="w-full justify-center"
+								disabled={mobileChapterPickerCount === 0 || mobileChaptersApplying}
+								onclick={() => mobileChapterPickerRef?.confirm()}
+							>
+								{#if mobileChapterPickerCount > 0}
+									{strings.broadcasts.pickAction}
+									{mobileChapterPickerCount}
+									{pluralRu(mobileChapterPickerCount, ...strings.broadcasts.programChapterForms)}
+								{:else}
+									{strings.broadcasts.pickAction}
+								{/if}
+							</Button>
+						</div>
 					{:else}
 						<BroadcastDetailSidebar
 							{vm}
 							{data}
 							{requestEndBroadcast}
-							onEditProgram={openProgramEdit}
+							onEditProgram={openMobileChapters}
 							drawerMode
+							mobileTabOverride={mobileDrawerTab}
 						/>
 					{/if}
 				</BottomDrawer>

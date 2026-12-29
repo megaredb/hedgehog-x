@@ -107,10 +107,7 @@
 	const isBroadcastPage = $derived(isBroadcastPath(page.url.pathname));
 	const playbackSource = $derived(playbackSourceOf(isLiveBroadcast, isBroadcast));
 	const showSourceBadge = $derived(playbackSource !== 'regular' || isBroadcastPage);
-	const pageBroadcastKind = $derived((page.data as { kind?: string | null } | null)?.kind ?? null);
-	const canSubmitTimecodes = $derived(
-		Boolean(page.data.canSubmitTimecodes) && !isLiveBroadcast && pageBroadcastKind !== 'live'
-	);
+	const canSubmitTimecodes = $derived(Boolean(page.data.canSubmitTimecodes) && !isLiveBroadcast);
 
 	onNavigate(() => {
 		isDrawerOpen = false;

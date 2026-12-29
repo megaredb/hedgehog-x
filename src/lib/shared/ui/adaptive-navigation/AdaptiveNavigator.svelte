@@ -67,9 +67,19 @@
 	let direction = $state<1 | -1>(1);
 	let desktopDirection = $state<1 | -1>(1);
 	let previousOpen = false;
+	let interactedSinceOpen = $state(false);
 	$effect(() => {
-		if (forceDirty) dirty = true;
+		// A restored draft (forceDirty at open) must never turn an untouched form
+		// into dirty. Only an actual user edit can arm the close guard.
+		if (forceDirty && interactedSinceOpen) dirty = true;
 	});
+
+	function handleUserFieldChange(event: Event) {
+		if (!(event.target instanceof Element)) return;
+		if (!event.target.closest('[data-nav-content]')) return;
+		interactedSinceOpen = true;
+		dirty = true;
+	}
 
 	function initState() {
 		const root = findRootId(items, initialId);
@@ -78,6 +88,7 @@
 		desktopInlineStack = [];
 		modalStack = [];
 		dirty = false;
+		interactedSinceOpen = false;
 		confirmOpen = false;
 		direction = 1;
 		desktopDirection = 1;
@@ -230,7 +241,10 @@
 		back,
 		close: requestClose,
 		openModal,
-		setDirty: (value: boolean) => (dirty = value),
+		setDirty: (value: boolean) => {
+			if (value) interactedSinceOpen = true;
+			dirty = value;
+		},
 		select: (id: string) => {
 			if (!compact) {
 				selectDesktopTab(id);
@@ -261,6 +275,8 @@
 		}
 	);
 </script>
+
+<svelte:window oninput={handleUserFieldChange} onchange={handleUserFieldChange} />
 
 {#if compact}
 	<AdaptiveDrawerStack

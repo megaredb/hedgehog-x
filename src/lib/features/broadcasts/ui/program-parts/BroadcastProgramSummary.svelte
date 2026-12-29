@@ -95,33 +95,35 @@
 			>
 		{/if}
 	</div>
-	<div class="mt-3">
-		<p class="text-[9px] font-bold tracking-widest text-muted-foreground uppercase">
-			{strings.broadcasts.infoTotalDuration}
-		</p>
-		<div class="mt-1.5">
-			<p class="text-[26px] leading-none font-extrabold tracking-tight tabular-nums">
-				{formatDuration(broadcastDurationSeconds)}
-			</p>
-			<p class="mt-1 text-[10px] text-muted-foreground">{durationLabel}</p>
-		</div>
-	</div>
-	<div class="mt-3 flex items-center gap-3 border-t border-border/50 pt-3">
-		<BroadcastProgressRing
-			percent={programProgress.percent}
-			size="lg"
-			heard={programProgress.listenedSeconds > 0}
-		/>
+	<div class="mt-3 flex items-stretch gap-3">
 		<div class="min-w-0 flex-1">
 			<p class="text-[9px] font-bold tracking-widest text-muted-foreground uppercase">
-				{strings.broadcasts.infoListenedHeading}
+				{strings.broadcasts.infoTotalDuration}
 			</p>
-			<p class="mt-0.5 text-[15px] font-bold tabular-nums">
-				{formatDuration(programProgress.listenedSeconds)}
-				<span class="text-xs font-normal text-muted-foreground">
-					из {formatDuration(programProgress.totalSeconds)}</span
-				>
-			</p>
+			<div class="mt-1.5">
+				<p class="text-[24px] leading-none font-extrabold tracking-tight tabular-nums">
+					{formatDuration(broadcastDurationSeconds)}
+				</p>
+				<p class="mt-1 text-[10px] text-muted-foreground">{durationLabel}</p>
+			</div>
+		</div>
+		<div class="flex min-w-0 flex-1 items-start gap-2 border-l border-border/50 pl-3">
+			<BroadcastProgressRing
+				percent={programProgress.percent}
+				size="sm"
+				heard={programProgress.listenedSeconds > 0}
+			/>
+			<div class="min-w-0">
+				<p class="text-[9px] font-bold tracking-widest text-muted-foreground uppercase">
+					{strings.broadcasts.infoListenedHeading}
+				</p>
+				<p class="mt-0.5 text-[13px] leading-tight font-bold tabular-nums">
+					{formatDuration(programProgress.listenedSeconds)}
+					<span class="block text-[11px] font-normal text-muted-foreground">
+						из {formatDuration(programProgress.totalSeconds)}</span
+					>
+				</p>
+			</div>
 		</div>
 	</div>
 </section>

@@ -17,14 +17,16 @@
 	interface Props {
 		vm: BroadcastDetailVm;
 		data: BroadcastPageData;
+		mobileTabOverride?:
+			'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | null;
 	}
 
-	let { vm, data }: Props = $props();
+	let { vm, data, mobileTabOverride = null }: Props = $props();
 
 	const broadcast = $derived(vm.broadcast);
 	const kind = $derived(vm.kind);
 	const desktopTab = $derived(vm.desktopTab);
-	const mobileTab = $derived(vm.mobileTab);
+	const mobileTab = $derived(mobileTabOverride ?? vm.mobileTab);
 	const landscapeTab = $derived(vm.landscapeTab);
 	const canManage = $derived(vm.canManage);
 	const chatOpen = $derived(vm.chatOpen);

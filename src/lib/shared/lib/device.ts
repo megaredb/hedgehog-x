@@ -2,9 +2,9 @@ import { readStorage } from '$lib/shared/lib/storage';
 
 const FORCE_OFFLINE_KEY = 'hedgehog:force-offline';
 
-/** Compact mobile UI, including phone landscape. Keep in sync with the mock breakpoints. */
+/** Compact mobile UI: CSS mobile-tab portrait range plus the mobile-player width, including phone landscape. */
 export const COMPACT_VIEWPORT_QUERY =
-	'(max-width: 620px), (max-width: 960px) and (max-height: 500px) and (orientation: landscape)';
+	'(max-width: 1023px) and (orientation: portrait), (max-width: 767px), (max-width: 960px) and (max-height: 500px) and (orientation: landscape)';
 
 /** True when the current viewport is the compact mobile presentation. SSR-safe. */
 export function isCompactViewport(): boolean {

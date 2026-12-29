@@ -546,3 +546,15 @@ describe('replay track metadata', () => {
 		assert.equal(first.audioStartSeconds, 0);
 	});
 });
+
+describe('full broadcast duration after completion', () => {
+	it('keeps the endedAt-startedAt window even when the last audio segment ended earlier', () => {
+		const startedAt = new Date(START);
+		const endedAt = new Date(startedAt.getTime() + 10 * 60 * 60 * 1000);
+		const timeline = buildBroadcastReplayTimeline(
+			makeState({ items: playlist, segments, programDurationSeconds: 150, startedAt, endedAt })
+		);
+		assert.equal(timeline.programDurationSeconds, 10 * 60 * 60);
+		assert.equal(timeline.segments.at(-1)?.programEndSeconds, 130);
+	});
+});

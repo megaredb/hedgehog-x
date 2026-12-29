@@ -115,6 +115,18 @@ function normalizeReplaySegment(
 export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastReplayTimeline {
 	const items = getBroadcastTimelineItems(state);
 	const declaredDuration = Math.max(0, getBroadcastProgramDuration(state));
+	// Replay keeps the whole broadcast wall-clock window, including the time the
+	// host spent in chat after the last played audio segment. The end of the
+	// broadcast, not the end of its last audio segment, defines the timeline end.
+	const endedDurationSeconds =
+		state.startedAt && state.endedAt
+			? Math.max(
+					0,
+					Math.floor(
+						(new Date(state.endedAt).getTime() - new Date(state.startedAt).getTime()) / 1000
+					)
+				)
+			: null;
 
 	if (state.segments.length > 0) {
 		const ordered = [...state.segments].sort(
@@ -144,10 +156,10 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 				source: 'segments',
 				items,
 				segments,
-				// A published recording ends with its last actual audio segment. The declared
-				// playlist duration often includes chapters the host never reached and would
-				// otherwise turn into hours of empty trailing program time.
-				programDurationSeconds: maxProgramEnd
+				programDurationSeconds:
+					endedDurationSeconds === null
+						? maxProgramEnd
+						: Math.max(maxProgramEnd, endedDurationSeconds)
 			};
 		}
 	}
@@ -163,7 +175,12 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 			};
 		}
 		const itemDuration = safeDuration(item.durationSeconds);
-		const programDuration = declaredDuration > 0 ? declaredDuration : itemDuration;
+		const programDuration =
+			endedDurationSeconds === null
+				? declaredDuration > 0
+					? declaredDuration
+					: itemDuration
+				: Math.max(itemDuration, endedDurationSeconds);
 		const segment = normalizeReplaySegment(
 			`single:${item.id || 'legacy'}`,
 			item,
@@ -202,7 +219,10 @@ export function buildBroadcastReplayTimeline(state: BroadcastState): BroadcastRe
 		source: 'sequential',
 		items,
 		segments,
-		programDurationSeconds: Math.max(declaredDuration, maxProgramEnd)
+		programDurationSeconds:
+			endedDurationSeconds === null
+				? Math.max(declaredDuration, maxProgramEnd)
+				: Math.max(maxProgramEnd, endedDurationSeconds)
 	};
 }
 

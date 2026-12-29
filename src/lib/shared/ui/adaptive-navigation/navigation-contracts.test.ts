@@ -65,6 +65,13 @@ describe('adaptive navigation FSD contracts', () => {
 		assert.match(playerDrawerSource, /showCloseButton=\{false\}/);
 	});
 
+	it('only arms the dirty guard after actual user interaction', () => {
+		assert.match(navigatorSource, /interactedSinceOpen/);
+		assert.match(navigatorSource, /forceDirty && interactedSinceOpen/);
+		assert.match(navigatorSource, /<svelte:window oninput=\{handleUserFieldChange\}/);
+		assert.doesNotMatch(navigatorSource, /if \(forceDirty\) dirty = true/);
+	});
+
 	it('supports auto/full height, optional close and optional sticky footer on DrawerBase', () => {
 		assert.match(drawerBaseSource, /export type DrawerHeight = 'auto' \| 'full'/);
 		assert.match(drawerBaseSource, /height\?: DrawerHeight/);

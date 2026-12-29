@@ -18,16 +18,25 @@
 		requestEndBroadcast: () => void;
 		onEditProgram?: () => void;
 		drawerMode?: boolean;
+		mobileTabOverride?:
+			'overview' | 'illustrations' | 'chat' | 'program' | 'info' | 'bookmarks' | null;
 	}
 
-	let { vm, data, requestEndBroadcast, onEditProgram, drawerMode = false }: Props = $props();
+	let {
+		vm,
+		data,
+		requestEndBroadcast,
+		onEditProgram,
+		drawerMode = false,
+		mobileTabOverride = null
+	}: Props = $props();
 
 	const broadcast = $derived(vm.broadcast);
 	const kind = $derived(vm.kind);
 	const listeners = $derived(vm.listeners);
 	const participants = $derived(vm.participants);
 	const desktopTab = $derived(vm.desktopTab);
-	const mobileTab = $derived(vm.mobileTab);
+	const mobileTab = $derived(mobileTabOverride ?? vm.mobileTab);
 	const landscapeTab = $derived(vm.landscapeTab);
 	const isExpanded = $derived(vm.isExpanded);
 	const isHost = $derived(vm.isHost);
@@ -170,5 +179,5 @@
 			} ${landscapeTab === 'bookmarks' ? 'max-lg:landscape:flex' : 'max-lg:landscape:hidden'}`}
 		/>
 	{/if}
-	<BroadcastDetailChatArea {vm} {data} />
+	<BroadcastDetailChatArea {vm} {data} {mobileTabOverride} />
 </aside>
