@@ -25,7 +25,11 @@ import {
 import type { ChatMuteEntry, ChatPinnedMessage, MyChatMute } from '$lib/entities/chat';
 import type { BroadcastChatMessage } from '$lib/entities/broadcast';
 import { invalidateActiveBroadcastCache } from '$lib/server/broadcast-state';
-import { notifyBroadcastChatMentions } from '$lib/server/broadcast-mentions';
+import {
+	deleteBroadcastChatMentionNotifications,
+	deleteBroadcastChatMentionNotificationsForMessages,
+	notifyBroadcastChatMentions
+} from '$lib/server/broadcast-mentions';
 import { loadBroadcastGifMap, loadBroadcastStickerMap } from '$lib/server/broadcast-chat-assets';
 import type { BroadcastChatGif, BroadcastChatSticker } from '$lib/entities/broadcast';
 import {
@@ -89,7 +93,7 @@ export async function editBroadcastMessage(
 	currentHost?: string
 ): Promise<{ message: EditedChatMessage; error: null } | { message: null; error: 'not_found' }> {
 	const [target] = await db
-		.select({ id: broadcastMessages.id })
+		.select({ id: broadcastMessages.id, body: broadcastMessages.body })
 		.from(broadcastMessages)
 		.where(
 			and(
@@ -132,6 +136,19 @@ export async function editBroadcastMessage(
 			linkImage: broadcastMessages.linkImage
 		});
 	if (!updated?.editedAt) return { message: null, error: 'not_found' };
+	const [author] = await db
+		.select({ name: user.name, customName: user.customName })
+		.from(user)
+		.where(eq(user.id, authorUserId))
+		.limit(1);
+	await notifyBroadcastChatMentions({
+		broadcastId,
+		messageId,
+		body: updated.body,
+		senderId: authorUserId,
+		senderName: resolveDisplayName(author?.customName, author?.name),
+		previousBody: target.body
+	});
 	return { message: { ...updated, editedAt: updated.editedAt }, error: null };
 }
 
@@ -160,7 +177,10 @@ export async function deleteBroadcastMessage(
 		}
 		return updated;
 	});
-	if (deleted.length > 0) invalidateActiveBroadcastCache(broadcastId);
+	if (deleted.length > 0) {
+		invalidateActiveBroadcastCache(broadcastId);
+		await deleteBroadcastChatMentionNotifications(messageId);
+	}
 	return deleted.length > 0;
 }
 
@@ -204,7 +224,10 @@ export async function purgeUserBroadcastMessages(
 		}
 		return ids;
 	});
-	if (deletedIds.length > 0) invalidateActiveBroadcastCache(broadcastId);
+	if (deletedIds.length > 0) {
+		invalidateActiveBroadcastCache(broadcastId);
+		await deleteBroadcastChatMentionNotificationsForMessages(deletedIds);
+	}
 	return { ok: true, deletedIds };
 }
 

@@ -3,6 +3,7 @@
 	import {
 		Bell,
 		Clock,
+		Hourglass,
 		Radio,
 		Settings2,
 		Smartphone,
@@ -22,6 +23,7 @@
 	const ICONS: Record<NotificationToggleIcon, Component<{ class?: string }>> = {
 		bell: Bell,
 		clock: Clock,
+		hourglass: Hourglass,
 		radio: Radio,
 		users: Users,
 		wallet: Wallet,

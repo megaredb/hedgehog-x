@@ -5,6 +5,10 @@ import {
 } from '$lib/server/telegram-notifications';
 import { drainDriveImportQueue } from '$lib/server/drive/import';
 import { resumeStaleTelegramStickerImports } from '$lib/server/broadcast-sticker-imports';
+import {
+	notifySubscriptionExpiry,
+	type SubscriptionExpiryNotificationResult
+} from '$lib/server/notifications';
 
 export interface BackgroundWorkerTickOptions {
 	telegramMaxIterations?: number;
@@ -17,6 +21,7 @@ export interface BackgroundWorkerTickResult {
 	telegramDeletions: true | { error: string };
 	driveJobs: number | { error: string };
 	stickerImports: number | { error: string };
+	subscriptionExpiry: SubscriptionExpiryNotificationResult | { error: string };
 }
 
 function failure(error: unknown): { error: string } {
@@ -31,10 +36,11 @@ function failure(error: unknown): { error: string } {
 export async function runBackgroundWorkerTick(
 	options: BackgroundWorkerTickOptions = {}
 ): Promise<BackgroundWorkerTickResult> {
-	const [telegram, driveJobs, stickerImports] = await Promise.all([
+	const [telegram, driveJobs, stickerImports, subscriptionExpiry] = await Promise.all([
 		flushTelegramQueue({ maxIterations: options.telegramMaxIterations ?? 25 }).catch(failure),
 		drainDriveImportQueue({ maxJobs: options.driveMaxJobs ?? 5 }).catch(failure),
-		resumeStaleTelegramStickerImports({ maxPacks: options.stickerMaxPacks ?? 5 }).catch(failure)
+		resumeStaleTelegramStickerImports({ maxPacks: options.stickerMaxPacks ?? 5 }).catch(failure),
+		notifySubscriptionExpiry().catch(failure)
 	]);
 	let telegramDeletions: true | { error: string } = true;
 	try {
@@ -42,5 +48,5 @@ export async function runBackgroundWorkerTick(
 	} catch (error) {
 		telegramDeletions = failure(error);
 	}
-	return { telegram, telegramDeletions, driveJobs, stickerImports };
+	return { telegram, telegramDeletions, driveJobs, stickerImports, subscriptionExpiry };
 }

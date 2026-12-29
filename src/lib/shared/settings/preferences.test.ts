@@ -12,6 +12,7 @@ describe('notification preferences in the shared preferences sync', () => {
 		assert.deepEqual(NOTIFICATION_PREFERENCE_FIELD_KEYS, [
 			'chapterNotifications',
 			'paymentNotifications',
+			'subscriptionExpiryNotifications',
 			'systemNotifications',
 			'proposalNotifications',
 			'broadcastOfficialNotifications',

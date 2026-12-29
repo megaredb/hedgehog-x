@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPublicDonorLeaderboard, formatRubAmount } from '$lib/entities/donor/leaderboard';
+import {
+	buildPublicDonorLeaderboard,
+	buildPublicListeningLeaderboard,
+	formatRubAmount,
+	type RawListeningLeaderboardRow
+} from '$lib/entities/donor/leaderboard';
 
 describe('buildPublicDonorLeaderboard', () => {
 	it('respects showInDonorsList, showDonationAmount, and anonymizes deleted accounts', () => {
@@ -63,6 +68,7 @@ describe('buildPublicDonorLeaderboard', () => {
 		assert.equal(board.totalDonorsCount, 4);
 		assert.equal(board.hiddenDonorsCount, 1);
 		assert.equal(board.donors.length, 3);
+		assert.equal(board.kind, 'donations');
 
 		assert.equal(board.donors[0].rank, 1);
 		assert.equal(board.donors[0].displayName, 'Алиса');
@@ -107,5 +113,114 @@ describe('buildPublicDonorLeaderboard', () => {
 
 	it('formats rub amounts cleanly', () => {
 		assert.match(formatRubAmount(12500), /^12[\s\u00a0]500 ₽$/);
+	});
+});
+
+function listeningRow(
+	overrides: Partial<RawListeningLeaderboardRow> = {}
+): RawListeningLeaderboardRow {
+	return {
+		userId: 'u1',
+		userName: 'Алиса',
+		userImage: null,
+		showInDonorsList: true,
+		isLifetime: false,
+		listeningSeconds: 3600,
+		listeningStreak: 2,
+		maxListeningStreak: 4,
+		...overrides
+	};
+}
+
+describe('buildPublicListeningLeaderboard', () => {
+	it('ranks by listening time, hides opted-out users and skips zero time', () => {
+		const board = buildPublicListeningLeaderboard(
+			[
+				listeningRow({ userId: 'u1', userName: 'Алиса', listeningSeconds: 7200 }),
+				listeningRow({
+					userId: 'u2',
+					userName: 'Боб',
+					listeningSeconds: 10_000,
+					showInDonorsList: false
+				}),
+				listeningRow({
+					userId: 'u3',
+					userName: 'Виктор',
+					listeningSeconds: 5000,
+					listeningStreak: 5,
+					maxListeningStreak: 10
+				}),
+				listeningRow({
+					userId: 'u4',
+					userName: 'Ноль',
+					listeningSeconds: 0,
+					listeningStreak: 0,
+					maxListeningStreak: 0
+				})
+			],
+			'listening',
+			50
+		);
+
+		assert.equal(board.kind, 'listening');
+		assert.equal(board.totalDonorsCount, 3);
+		assert.equal(board.hiddenDonorsCount, 1);
+		assert.deepEqual(
+			board.donors.map((donor) => [donor.userId, donor.rank, donor.listeningSeconds]),
+			[
+				['u1', 1, 7200],
+				['u3', 2, 5000]
+			]
+		);
+		assert.equal(board.donors[0].listeningStreak, 2);
+		assert.equal(board.donors[0].maxListeningStreak, 4);
+	});
+
+	it('ranks streaks by current series with the record as tie-breaker', () => {
+		const board = buildPublicListeningLeaderboard(
+			[
+				listeningRow({ userId: 'u1', listeningStreak: 2, maxListeningStreak: 2 }),
+				listeningRow({ userId: 'u2', listeningStreak: 5, maxListeningStreak: 5 }),
+				listeningRow({ userId: 'u3', listeningStreak: 5, maxListeningStreak: 8 }),
+				listeningRow({
+					userId: 'u4',
+					listeningStreak: 0,
+					maxListeningStreak: 3,
+					listeningSeconds: 7200
+				})
+			],
+			'streaks',
+			50
+		);
+
+		assert.equal(board.kind, 'streaks');
+		assert.deepEqual(
+			board.donors.map((donor) => donor.userId),
+			['u3', 'u2', 'u1', 'u4']
+		);
+		assert.equal(board.donors[0].maxListeningStreak, 8);
+		assert.equal(board.donors[3].listeningSeconds, 7200);
+	});
+
+	it('applies the limit only to visible entries', () => {
+		const board = buildPublicListeningLeaderboard(
+			[
+				listeningRow({ userId: 'hidden', listeningSeconds: 20_000, showInDonorsList: false }),
+				listeningRow({ userId: 'u1', listeningSeconds: 10_000 }),
+				listeningRow({ userId: 'u2', listeningSeconds: 9_000 }),
+				listeningRow({ userId: 'u3', listeningSeconds: 8_000 })
+			],
+			'listening',
+			2
+		);
+
+		assert.deepEqual(
+			board.donors.map((donor) => [donor.userId, donor.rank]),
+			[
+				['u1', 1],
+				['u2', 2]
+			]
+		);
+		assert.equal(board.hiddenDonorsCount, 1);
 	});
 });

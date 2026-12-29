@@ -1402,6 +1402,9 @@ export const userPreferences = pgTable('user_preferences', {
 	volume: doublePrecision('volume'),
 	chapterNotifications: boolean('chapter_notifications').notNull().default(true),
 	paymentNotifications: boolean('payment_notifications').notNull().default(true),
+	subscriptionExpiryNotifications: boolean('subscription_expiry_notifications')
+		.notNull()
+		.default(true),
 	systemNotifications: boolean('system_notifications').notNull().default(true),
 	proposalNotifications: boolean('proposal_notifications').notNull().default(true),
 	broadcastOfficialNotifications: boolean('broadcast_official_notifications')

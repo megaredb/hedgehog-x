@@ -7,6 +7,7 @@
 	import NavBroadcastCard from './NavBroadcastCard.svelte';
 	import NavAdminLink from './NavAdminLink.svelte';
 	import NavLogoutButton from './NavLogoutButton.svelte';
+	import { GlobalSearchTrigger } from '$lib/widgets/global-search';
 	import type { NavigationPanelModel } from './types';
 
 	let {
@@ -36,6 +37,9 @@
 
 {#if showBrand}
 	<NavBrand href={panel.homeHref} {compact} {onLinkClick} />
+	<div class="mb-3 shrink-0">
+		<GlobalSearchTrigger onOpen={panel.onSearch} collapsed={compact} />
+	</div>
 {/if}
 
 <nav

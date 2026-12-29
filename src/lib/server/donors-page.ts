@@ -4,9 +4,13 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db';
 import { isAdminRole } from '$lib/server/admin';
 import { loadFeatureSettings } from '$lib/server/site-settings';
-import { getDonorLeaderboard } from '$lib/server/subscriptions/reports';
+import {
+	getDonorLeaderboardWithListeningStats,
+	getListeningLeaderboard,
+	getStreakLeaderboard
+} from '$lib/server/subscriptions/reports';
 import { getSubscriptionSummaries } from '$lib/server/subscriptions/entitlement';
-import type { DonorPeriod } from '$lib/entities/donor';
+import type { DonorPeriod, LeaderboardKind } from '$lib/entities/donor';
 
 export const load = async ({ locals, url }: ServerLoadEvent) => {
 	const features = await loadFeatureSettings();
@@ -17,12 +21,19 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 	}
 
 	const period: DonorPeriod = url.searchParams.get('period') === 'month' ? 'month' : 'all';
+	const requestedKind = url.searchParams.get('tab');
+	const kind: LeaderboardKind =
+		requestedKind === 'listening' || requestedKind === 'streaks' ? requestedKind : 'donations';
 	const leaderboardLimit = features.donorsLeaderboardUnlimited
 		? null
 		: features.donorsLeaderboardLimit;
 
 	const [leaderboard, privacyRows] = await Promise.all([
-		getDonorLeaderboard(period, leaderboardLimit),
+		kind === 'listening'
+			? getListeningLeaderboard(leaderboardLimit)
+			: kind === 'streaks'
+				? getStreakLeaderboard(leaderboardLimit)
+				: getDonorLeaderboardWithListeningStats(period, leaderboardLimit),
 		locals.user
 			? db
 					.select({
@@ -44,6 +55,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		donorsPageEnabled: features.donorsPageEnabled,
 		isAdmin,
 		period,
+		kind,
 		leaderboard,
 		premiumUserIds,
 		leaderboardLimit,

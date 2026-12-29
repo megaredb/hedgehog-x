@@ -25,6 +25,7 @@ export interface UserNotification {
 export interface NotificationPreferences {
 	chapterNotifications: boolean;
 	paymentNotifications: boolean;
+	subscriptionExpiryNotifications: boolean;
 	systemNotifications: boolean;
 	proposalNotifications: boolean;
 	broadcastOfficialNotifications: boolean;

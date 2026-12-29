@@ -2,6 +2,18 @@ import { resolveUserAvatarSrc } from '$lib/shared/lib/user-avatar';
 
 export type DonorPeriod = 'all' | 'month';
 
+export type LeaderboardKind = 'donations' | 'listening' | 'streaks';
+
+/** Listening activity shown next to every leaderboard entry. */
+export interface PublicListeningSummary {
+	/** All-time listening time in seconds. */
+	listeningSeconds: number;
+	/** Current listening streak in Moscow calendar days. */
+	listeningStreak: number;
+	/** Longest listening streak in days. */
+	maxListeningStreak: number;
+}
+
 export interface RawDonorAggregate {
 	donorKey: string;
 	userId: string | null;
@@ -31,9 +43,13 @@ export interface PublicDonorEntry {
 	amountRub: number | null;
 	donationsCount: number;
 	lastDonationAt: string | null;
+	listeningSeconds: number;
+	listeningStreak: number;
+	maxListeningStreak: number;
 }
 
 export interface PublicDonorLeaderboard {
+	kind: LeaderboardKind;
 	period: DonorPeriod;
 	donors: PublicDonorEntry[];
 	totalDonorsCount: number;
@@ -94,12 +110,99 @@ export function buildPublicDonorLeaderboard(
 			isLifetime: Boolean(!isAnonymous && row.isLifetime),
 			amountRub: canShowAmount ? Math.round(row.totalRub) : null,
 			donationsCount: Math.max(1, Math.floor(row.donationsCount)),
-			lastDonationAt: row.lastDonationAt ? row.lastDonationAt.toISOString() : null
+			lastDonationAt: row.lastDonationAt ? row.lastDonationAt.toISOString() : null,
+			listeningSeconds: 0,
+			listeningStreak: 0,
+			maxListeningStreak: 0
 		});
 	}
 
 	return {
+		kind: 'donations',
 		period,
+		donors: visible,
+		totalDonorsCount: positive.length,
+		hiddenDonorsCount
+	};
+}
+
+export interface RawListeningLeaderboardRow {
+	userId: string;
+	userName: string | null;
+	userImage: string | null;
+	userCustomAvatar?: string | null;
+	userTelegramAvatar?: string | null;
+	userDiscordAvatar?: string | null;
+	showInDonorsList: boolean | null;
+	isLifetime: boolean | null;
+	listeningSeconds: number;
+	listeningStreak: number;
+	maxListeningStreak: number;
+}
+
+/**
+ * Builds a listening-time or listening-streak leaderboard.
+ * The same privacy opt-out (`showInDonorsList === false`) hides users here.
+ */
+export function buildPublicListeningLeaderboard(
+	rows: RawListeningLeaderboardRow[],
+	kind: 'listening' | 'streaks',
+	limit: number | null = 50
+): PublicDonorLeaderboard {
+	const safeLimit = limit == null ? null : Math.max(1, Math.min(2000, Math.floor(limit)));
+	const positive = rows
+		.filter((row) => {
+			if (row.listeningSeconds <= 0) return false;
+			return kind === 'listening' || row.listeningStreak > 0 || row.maxListeningStreak > 0;
+		})
+		.sort((a, b) => {
+			if (kind === 'listening' && b.listeningSeconds !== a.listeningSeconds)
+				return b.listeningSeconds - a.listeningSeconds;
+			if (kind === 'streaks' && b.listeningStreak !== a.listeningStreak)
+				return b.listeningStreak - a.listeningStreak;
+			if (b.maxListeningStreak !== a.maxListeningStreak)
+				return b.maxListeningStreak - a.maxListeningStreak;
+			if (b.listeningSeconds !== a.listeningSeconds) return b.listeningSeconds - a.listeningSeconds;
+			if (b.listeningStreak !== a.listeningStreak) return b.listeningStreak - a.listeningStreak;
+			return a.userId.localeCompare(b.userId);
+		});
+
+	let hiddenDonorsCount = 0;
+	const visible: PublicDonorEntry[] = [];
+
+	for (const row of positive) {
+		if (row.showInDonorsList === false) {
+			hiddenDonorsCount += 1;
+			continue;
+		}
+		if (safeLimit !== null && visible.length >= safeLimit) continue;
+
+		const displayName = row.userName?.trim();
+		visible.push({
+			rank: visible.length + 1,
+			entryId: `${kind}-${visible.length + 1}-${row.userId.slice(0, 8)}`,
+			userId: row.userId,
+			displayName: displayName || 'Анонимный слушатель',
+			avatar: resolveUserAvatarSrc({
+				customAvatar: row.userCustomAvatar,
+				image: row.userImage,
+				telegramAvatar: row.userTelegramAvatar,
+				discordAvatar: row.userDiscordAvatar
+			}),
+			isAnonymous: !displayName,
+			isLifetime: Boolean(row.isLifetime),
+			amountRub: null,
+			donationsCount: 0,
+			lastDonationAt: null,
+			listeningSeconds: Math.max(0, Math.floor(row.listeningSeconds)),
+			listeningStreak: Math.max(0, Math.floor(row.listeningStreak)),
+			maxListeningStreak: Math.max(0, Math.floor(row.maxListeningStreak))
+		});
+	}
+
+	return {
+		kind,
+		period: 'all',
 		donors: visible,
 		totalDonorsCount: positive.length,
 		hiddenDonorsCount

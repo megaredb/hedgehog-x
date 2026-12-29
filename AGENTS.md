@@ -49,7 +49,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
    неопубликованные тома скрыты из публичных API/SSR/каталога/sitemap/офлайн-манифеста,
    прямой URL тома — 404 не-админу.
 7. **Миграции.** `schema.ts` → `pnpm db:generate` → проверка SQL →
-   `pnpm db:migrate` (0000–0082). Не редактировать применённые; `0005` no-op;
+   `pnpm db:migrate` (0000–0084). Не редактировать применённые; `0005` no-op;
    `db:push` — только dev.
 8. **R2.** Удалять заменяемые объекты через `deleteFromStorage` (content,
    broadcasts); в prod без R2 загрузки запрещены; не включать local fallback.
@@ -106,7 +106,7 @@ Dexie; аудио — OPFS. Главная, каталог, книга, том, 
 | `pnpm test:e2e`            | Playwright                   | UI/потоки                         |
 | `pnpm test:docker`         | E2E Docker                   | CI/по необходимости               |
 | `pnpm db:generate`         | Миграция из diff             | После schema                      |
-| `pnpm db:migrate`          | 0000–0082                    | После generate                    |
+| `pnpm db:migrate`          | 0000–0084                    | После generate                    |
 | `pnpm db:seed`             | Seed                         | Локально                          |
 | `pnpm admin:grant <email>` | admin                        | Production                        |
 | `pnpm icons:generate`      | пересборка PWA/Apple/favicon | после замены app-store иконок     |
@@ -346,8 +346,8 @@ PWA: SW injectManifest, страницы/медиа из offline-manifest, audio
 
 1. Rate limit'ы/кэши in-memory на процесс: sync 120/мин, analytics 60/мин
    (+120 анонимных сессий/час на IP),
-   admin/API admin 30/мин, chat 5/10 с, link-preview 20/мин, subscription
-   cache 10 с, active broadcast cache.
+   admin/API admin 30/мин, chat 5/10 с, link-preview 20/мин, search 120/мин
+   на пользователя/IP, subscription cache 10 с, active broadcast cache.
 2. `broadcast_illustrations` — legacy; `chapter_illustrations` сохраняется для совместимости, основной источник — `chapter_moments`.
 3. `chapters.published` default false; забытая публикация скрывает главу.
 4. `buildDailyStatId`: 34 символа для default-версии, 42 — для именованной; не хардкодить длину.

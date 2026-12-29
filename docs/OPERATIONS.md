@@ -143,7 +143,7 @@ Push-включение и тихая доставка push — per-device (`pus
 cp .env.example .env
 pnpm install
 docker compose up -d
-pnpm db:migrate      # 0000–0082
+pnpm db:migrate      # 0000–0084
 pnpm db:seed
 pnpm dev             # Vite 5173
 ```
@@ -184,7 +184,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 
 ### 4.1. Источник схемы
 
-- 83 миграции `0000–0082`; `0005` — no-op.
+- 85 миграций `0000–0084`; `0005` — no-op.
 - Изменить `schema.ts` → `pnpm db:generate` → проверить SQL → `pnpm db:migrate`.
   Не редактировать применённые миграции.
 - `pnpm db:push` — dev-shortcut, может удалять колонки.
@@ -196,7 +196,7 @@ Seed вызывается и хуком при старте/на `/api/books*`; 
 | Команда            | Что делает                            |
 | ------------------ | ------------------------------------- |
 | `pnpm db:generate` | SQL + snapshot из diff                |
-| `pnpm db:migrate`  | Применяет 0000–0082                   |
+| `pnpm db:migrate`  | Применяет 0000–0084                   |
 | `pnpm db:seed`     | Seed 2/4/10/4                         |
 | `pnpm db:studio`   | Drizzle Studio                        |
 | `pnpm db:push`     | Dev-shortcut                          |
@@ -337,7 +337,11 @@ pnpm exec playwright test --config playwright.webkit.config.ts
   падения процесса просроченный `running` переиспользуется, `downloading/saving`
   пункты возвращаются в `pending`, `done` сохраняются);
 - возобновление Telegram-импорта стикеров с истёкшим DB-lease
-  (`broadcast_sticker_packs.import_lease_*`).
+  (`broadcast_sticker_packs.import_lease_*`);
+- авто-напоминания об истечении подписки Premium (`notifySubscriptionExpiry`):
+  за 3 дня до `manual_expires_at` и после истечения (окно догона 7 дней),
+  `payment`-уведомления с dedupe `subscription-expiry:<before|after>:<expiresAt ms>`,
+  уважают `user_preferences.subscription_expiry_notifications` (default true).
 
 Запускать обязательно: без тика pending-доставки после рестарта, прерванные
 Drive-джобы и импорт стикеров не продолжатся. Варианты:

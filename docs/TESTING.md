@@ -74,6 +74,11 @@ pnpm test:coverage   # experimental-test-coverage
 Особенности: r2.test пишет во временный каталог; seed.test не требует БД;
 listeningTracker импортирует Dexie и переносит отсутствие IndexedDB;
 migration-safety проверяет инварианты миграций без живой БД.
+Глобальный поиск: `shared/lib/search.test.ts`, `search-index.test.ts`,
+`widgets/global-search/model.test.ts` (нормализация/экранирование LIKE, статический
+каталог и гейты, подсветка/клавиатура); `routes/api/search/search.test.ts` —
+валидация/лимит (unit) + PostgreSQL-интеграция (только published, `canReveal`,
+роли; skip без `DATABASE_URL`).
 
 ## 3. E2E
 

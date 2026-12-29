@@ -194,8 +194,25 @@ export const strings = {
 		limitNotice: (limit: number) =>
 			`Показаны первые ${limit} мест. Остальные участники скрыты настройкой лимита.`,
 		hiddenCountNotice: (count: number) =>
-			`Ещё ${count} поддержавших предпочли не отображаться в публичном списке.`,
-		donationForms: ['донат', 'доната', 'донатов'] as const
+			`Ещё ${count} человек предпочли не отображаться в публичном списке.`,
+		donationForms: ['донат', 'доната', 'донатов'] as const,
+		dayForms: ['день', 'дня', 'дней'] as const,
+		kindAria: 'Тип топа',
+		periodAria: 'Период топа',
+		kindDonations: 'Донаты',
+		kindListening: 'Прослушивание',
+		kindStreaks: 'Серии',
+		kindDonationsTitle: 'Топ по донатам',
+		kindListeningTitle: 'Топ по времени прослушивания',
+		kindStreaksTitle: 'Топ по сериям прослушивания',
+		hoursShort: 'ч',
+		streakPrefix: 'серия',
+		recordPrefix: 'рекорд',
+		streakSuffix: 'подряд',
+		emptyListeningTitle: 'Пока нет данных о прослушивании',
+		emptyListeningDescription: 'Слушайте главы — прогресс появится в этом топе.',
+		emptyStreaksTitle: 'Пока нет серий прослушивания',
+		emptyStreaksDescription: 'Слушайте главы несколько дней подряд, чтобы попасть в этот топ.'
 	},
 	downloads: {
 		pageTitle: 'Загрузки',
@@ -516,13 +533,13 @@ export const strings = {
 		cannotUnlinkLast: 'Нельзя отвязать последний способ входа',
 		unlinkBtn: 'Отвязать',
 		linkBtn: 'Привязать',
-		donorPrivacyHeading: 'Приватность в топе донатеров',
-		openDonorsLink: 'Открыть топ донатеров',
+		donorPrivacyHeading: 'Приватность в публичных топах',
+		openDonorsLink: 'Открыть топы',
 		donorPrivacySubtitle:
-			'Управляйте тем, как ваши пожертвования отображаются в публичном списке поддержавших.',
-		showInDonorsLabel: 'Показывать меня в топе донатеров',
+			'Управляйте тем, как ваши донаты и статистика показываются в публичных топах.',
+		showInDonorsLabel: 'Показывать меня в публичных топах',
 		showInDonorsDesc:
-			'Если выключено, ваше имя и аватар полностью скрываются из публичного рейтинга.',
+			'Если выключено, ваше имя, аватар и статистика скрываются из топов по донатам, прослушиванию и сериям.',
 		showAmountLabel: 'Показывать сумму донатов',
 		showAmountDesc:
 			'По умолчанию сумма скрыта — отображается только факт поддержки и место в списке.',
@@ -536,6 +553,23 @@ export const strings = {
 		streakCurrentSuffix: 'подряд',
 		streakMaxLabel: 'Рекорд',
 		streakMaxPeriodLabel: 'Период рекорда',
+		statsHeading: 'Моя статистика',
+		statsSubtitle: 'Места в публичных топах и подробности за всё время.',
+		statsTabsAria: 'Разделы статистики',
+		statsOpenTops: 'Открыть топы',
+		statsTabDonations: 'Донаты',
+		statsTabListening: 'Прослушивание',
+		statsTabStreaks: 'Серии',
+		statsNoPlace: 'Пока не в топе',
+		statsHiddenNotice:
+			'Вы скрыты из публичных топов. Включите отображение в настройках приватности, чтобы попасть в рейтинг.',
+		statsPrivacyLink: 'Настройки приватности',
+		statsDonationAmount: 'Сумма донатов',
+		statsDonationCount: (count: number) =>
+			`${count} ${pluralRu(count, 'донат', 'доната', 'донатов')}`,
+		statsListeningHours: 'Часов прослушано',
+		statsStreakPlaceHint: 'Место в топе считается по текущей серии прослушивания.',
+		statsDonationPlaceHint: 'Место в топе считается по сумме донатов за всё время.',
 		momentProposalsHeading: 'Мои предложения',
 		momentProposalsSubtitle: 'Предложенные вами таймкоды и результат их проверки.',
 		momentProposalsEmpty:
@@ -1671,6 +1705,69 @@ export const strings = {
 		downloadNoAudioUrl: 'Не указан адрес аудиофайла',
 		downloadCancelled: 'Загрузка отменена',
 		guestFallback: 'Гость'
+	},
+	search: {
+		title: 'Поиск по сайту',
+		description: 'Поиск по книгам, главам, иллюстрациям, страницам и настройкам сайта.',
+		trigger: 'Поиск',
+		triggerAria: 'Поиск по сайту (⌘K / Ctrl+K)',
+		shortcut: '⌘K',
+		placeholder: 'Книги, главы, иллюстрации, настройки…',
+		inputAria: 'Поисковый запрос',
+		clear: 'Очистить поиск',
+		loading: 'Ищем…',
+		idleHint: 'Начните вводить название книги, главы или раздела',
+		minLengthHint: (length: number) => `Введите минимум ${length} символа`,
+		noResults: (query: string) => `По запросу «${query}» ничего не найдено`,
+		error: 'Не удалось выполнить поиск. Проверьте соединение и попробуйте ещё раз.',
+		resultsAria: 'Результаты поиска',
+		keyboardHint: '↑↓ выбрать · Enter открыть · Esc закрыть',
+		total: (count: number) => `Найдено: ${count}`,
+		groups: {
+			books: 'Книги',
+			volumes: 'Тома',
+			chapters: 'Главы',
+			illustrations: 'Иллюстрации',
+			pages: 'Страницы',
+			menu: 'Разделы',
+			settings: 'Настройки'
+		},
+		bookKind: 'Книга',
+		pageKind: 'Страница',
+		chapterPrefix: (number: number) => `Глава ${number}`,
+		illustrationKind: 'Иллюстрация',
+		settingsSections: [
+			{
+				id: 'audio',
+				title: 'Аудио и плеер',
+				description: 'Перемотка, скорость и поведение плеера',
+				keywords: 'звук громкость скорость перемотка плеер'
+			},
+			{
+				id: 'network',
+				title: 'Сеть и зеркала',
+				description: 'Домены, зеркала и активный хост',
+				keywords: 'сеть домен зеркала cdn'
+			},
+			{
+				id: 'storage',
+				title: 'Хранилище и офлайн',
+				description: 'Кэш, загрузки и автономный режим',
+				keywords: 'кэш память офлайн загрузки скачанные'
+			},
+			{
+				id: 'sync',
+				title: 'Синхронизация',
+				description: 'Очередь изменений и синхронизация',
+				keywords: 'синхронизация очередь прогресс закладки'
+			},
+			{
+				id: 'notifications',
+				title: 'Уведомления',
+				description: 'Push-уведомления, тихая доставка и категории событий',
+				keywords: 'уведомления push telegram настройки событий'
+			}
+		]
 	},
 	notifications: {
 		title: 'Уведомления',

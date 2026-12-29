@@ -49,6 +49,7 @@
 				bar={programBar}
 				{programTime}
 				markers={programMarkers}
+				mostReplayed={programBar.mode === 'replay' ? mostReplayed : null}
 				{spoilersHidden}
 				{onSeek}
 				{onPreview}
@@ -83,6 +84,7 @@
 					bar={programBar}
 					{programTime}
 					markers={programMarkers}
+					mostReplayed={programBar.mode === 'replay' ? mostReplayed : null}
 					{spoilersHidden}
 					{onPreview}
 					{onSeek}

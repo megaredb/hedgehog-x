@@ -208,6 +208,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					lastPlayerState: pref.lastPlayerState ?? null,
 					chapterNotifications: pref.chapterNotifications,
 					paymentNotifications: pref.paymentNotifications,
+					subscriptionExpiryNotifications: pref.subscriptionExpiryNotifications,
 					systemNotifications: pref.systemNotifications,
 					proposalNotifications: pref.proposalNotifications,
 					broadcastOfficialNotifications: pref.broadcastOfficialNotifications,

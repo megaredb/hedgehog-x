@@ -85,4 +85,5 @@ export type NavigationPanelModel = {
 	liveBroadcastHref: string;
 	scheduledAtLabel: string;
 	onLogout: () => void;
+	onSearch: () => void;
 };

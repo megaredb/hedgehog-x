@@ -8,6 +8,7 @@
 	import { APP_CHROME_SURFACE_CLASS } from '$lib/shared/lib/scroll-visibility';
 	import NavBrand from './NavBrand.svelte';
 	import NotificationBellLink from './NotificationBellLink.svelte';
+	import { GlobalSearchTrigger } from '$lib/widgets/global-search';
 	import type { NavUser } from './types';
 
 	let {
@@ -20,6 +21,7 @@
 		notificationsAriaLabel,
 		homeHref,
 		notificationsHref,
+		onSearch,
 		children
 	}: {
 		open?: boolean;
@@ -31,6 +33,7 @@
 		notificationsAriaLabel: string;
 		homeHref: string;
 		notificationsHref: string;
+		onSearch: () => void;
 		children: Snippet;
 	} = $props();
 
@@ -58,6 +61,7 @@
 	<NavBrand variant="mobile" href={homeHref} />
 
 	<div class="flex items-center gap-1.5">
+		<GlobalSearchTrigger variant="mobile" onOpen={onSearch} />
 		{#if user}
 			<NotificationBellLink
 				href={notificationsHref}

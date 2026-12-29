@@ -11,6 +11,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 export const NOTIFICATION_PREFERENCE_FIELD_KEYS = [
 	'chapterNotifications',
 	'paymentNotifications',
+	'subscriptionExpiryNotifications',
 	'systemNotifications',
 	'proposalNotifications',
 	'broadcastOfficialNotifications',
@@ -59,6 +60,7 @@ export interface UserPreferencesPatch {
 	lastPlayerState?: LastPlayerState | null;
 	chapterNotifications?: boolean;
 	paymentNotifications?: boolean;
+	subscriptionExpiryNotifications?: boolean;
 	systemNotifications?: boolean;
 	proposalNotifications?: boolean;
 	broadcastOfficialNotifications?: boolean;
@@ -81,6 +83,7 @@ export interface UserPreferencesRecord {
 	lastPlayerState: LastPlayerState | null;
 	chapterNotifications: boolean | null;
 	paymentNotifications: boolean | null;
+	subscriptionExpiryNotifications: boolean | null;
 	systemNotifications: boolean | null;
 	proposalNotifications: boolean | null;
 	broadcastOfficialNotifications: boolean | null;

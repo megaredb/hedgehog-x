@@ -1,8 +1,36 @@
 import { strings } from '$lib/shared/constants';
-import { pluralRu } from '$lib/shared/lib/utils';
+import { formatDecimalHours, pluralRu } from '$lib/shared/lib/utils';
+import type { LeaderboardKind, PublicDonorEntry } from '$lib/entities/donor';
 
 export function donationWord(count: number): string {
 	return pluralRu(count, ...strings.donors.donationForms);
+}
+
+export function formatListeningHours(seconds: number): string {
+	return `${formatDecimalHours(seconds)} ${strings.donors.hoursShort}`;
+}
+
+export function formatStreakDays(days: number): string {
+	const safeDays = Math.max(0, Math.floor(days));
+	return `${safeDays} ${pluralRu(safeDays, ...strings.donors.dayForms)}`;
+}
+
+/** Secondary line under an entry: the other leaderboard metrics stay visible in every tab. */
+export function donorSecondaryLine(entry: PublicDonorEntry, kind: LeaderboardKind): string {
+	const hours = formatListeningHours(entry.listeningSeconds);
+	const streak = formatStreakDays(entry.listeningStreak);
+	const record = formatStreakDays(entry.maxListeningStreak);
+	if (kind === 'donations') {
+		const donations = `${entry.donationsCount} ${donationWord(entry.donationsCount)}`;
+		// Deleted accounts are anonymized: there is no listening statistics for them.
+		return entry.userId
+			? `${donations} · ${hours} · ${strings.donors.streakPrefix} ${streak}`
+			: donations;
+	}
+	if (kind === 'listening') {
+		return `${strings.donors.streakPrefix} ${streak} · ${strings.donors.recordPrefix} ${record}`;
+	}
+	return `${hours} · ${strings.donors.recordPrefix} ${record}`;
 }
 
 export function medalAccent(rank: number): string {

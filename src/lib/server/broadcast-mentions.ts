@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { broadcastListeners, broadcasts } from '$lib/server/db';
+import { broadcastListeners, broadcasts, notifications } from '$lib/server/db';
 import { broadcastChatMessageHref, messageMentionsName } from '$lib/entities/broadcast';
 import {
 	ACTIVE_LISTENER_WINDOW_MS,
@@ -17,18 +17,78 @@ const log = createLogger('BroadcastMentions');
  * source of truth: active users get the unread mention counter in the Chat tab;
  * everyone else gets an in-app notification and a push with a deep link.
  */
+function mentionDedupeKey(messageId: string): string {
+	return 'chat_mention:' + messageId;
+}
+
+export async function deleteBroadcastChatMentionNotifications(messageId: string): Promise<void> {
+	try {
+		await db
+			.delete(notifications)
+			.where(
+				and(
+					eq(notifications.kind, 'chat_mention'),
+					eq(notifications.dedupeKey, mentionDedupeKey(messageId))
+				)
+			);
+	} catch (error) {
+		log.warn('Broadcast chat mention notification cleanup failed', error);
+	}
+}
+
+export async function deleteBroadcastChatMentionNotificationsForMessages(
+	messageIds: readonly string[]
+): Promise<void> {
+	if (messageIds.length === 0) return;
+	try {
+		await db
+			.delete(notifications)
+			.where(
+				and(
+					eq(notifications.kind, 'chat_mention'),
+					inArray(notifications.dedupeKey, messageIds.map(mentionDedupeKey))
+				)
+			);
+	} catch (error) {
+		log.warn('Broadcast chat mention notification purge failed', error);
+	}
+}
+
 export async function notifyBroadcastChatMentions(input: {
 	broadcastId: string;
 	messageId: string;
 	body: string;
 	senderId: string;
 	senderName: string;
+	previousBody?: string | null;
 }): Promise<number> {
 	try {
 		const candidates = await broadcastMentionableParticipants(input.broadcastId);
 		const mentioned = candidates.filter(
 			(user) => user.id !== input.senderId && messageMentionsName(input.body, user.name)
 		);
+		if (input.previousBody !== undefined && input.previousBody !== input.body) {
+			const nowMentioned = new Set(mentioned.map((user) => user.id));
+			const removedIds = candidates
+				.filter(
+					(user) =>
+						user.id !== input.senderId &&
+						messageMentionsName(input.previousBody, user.name) &&
+						!nowMentioned.has(user.id)
+				)
+				.map((user) => user.id);
+			if (removedIds.length > 0) {
+				await db
+					.delete(notifications)
+					.where(
+						and(
+							eq(notifications.kind, 'chat_mention'),
+							eq(notifications.dedupeKey, mentionDedupeKey(input.messageId)),
+							inArray(notifications.userId, removedIds)
+						)
+					);
+			}
+		}
 		if (mentioned.length === 0) return 0;
 		const since = new Date(Date.now() - ACTIVE_LISTENER_WINDOW_MS);
 		const active = await db
@@ -61,7 +121,7 @@ export async function notifyBroadcastChatMentions(input: {
 			body: input.senderName + ': ' + snippet,
 			href: broadcastChatMessageHref(input.broadcastId, input.messageId),
 			imageUrl: broadcast.coverUrl ?? null,
-			dedupeKey: 'chat_mention:' + input.messageId,
+			dedupeKey: mentionDedupeKey(input.messageId),
 			recipientIds
 		});
 	} catch (error) {

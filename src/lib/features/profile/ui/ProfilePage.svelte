@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Card } from '$lib/shared/ui/card';
 	import { pageTitle, strings } from '$lib/shared/constants';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { online } from 'svelte/reactivity/window';
 	import { useAccounts, useSession } from '$lib/features/client';
@@ -10,7 +10,7 @@
 	import type { ProfilePageLoadData } from '$lib/server/profile-page';
 	import ProfileHeader from './parts/ProfileHeader.svelte';
 	import ProfileAccountCard from './parts/ProfileAccountCard.svelte';
-	import ProfileStreaksSection from './parts/ProfileStreaksSection.svelte';
+	import ProfileActivitySection from './parts/ProfileActivitySection.svelte';
 	import ProfileMomentProposalsCard from './parts/ProfileMomentProposalsCard.svelte';
 	import ProfileAuthMethodsSection from './parts/ProfileAuthMethodsSection.svelte';
 	import ProfileDonorPrivacySection from './parts/ProfileDonorPrivacySection.svelte';
@@ -66,6 +66,8 @@
 				return;
 			}
 			privacyStatus = { kind: 'success', text: strings.profile.privacySaved };
+			// Standings depend on showInDonorsList — refresh the server-loaded places.
+			void invalidateAll().catch(() => {});
 		} catch {
 			showInDonorsList = prevList;
 			showDonationAmount = prevAmount;
@@ -175,8 +177,12 @@
 			onEdit={() => (editProfileOpen = true)}
 		/>
 
-		{#if data.streaks}
-			<ProfileStreaksSection streaks={data.streaks} />
+		{#if data.streaks && data.leaderboardStanding}
+			<ProfileActivitySection
+				streaks={data.streaks}
+				standing={data.leaderboardStanding}
+				{showInDonorsList}
+			/>
 		{/if}
 
 		<ProfileMomentProposalsCard count={data.momentProposalsCount} />

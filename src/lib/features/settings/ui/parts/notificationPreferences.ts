@@ -7,6 +7,7 @@ import type { NotificationPreferences } from '$lib/shared/types';
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
 	paymentNotifications: true,
+	subscriptionExpiryNotifications: true,
 	systemNotifications: true,
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
@@ -103,7 +104,15 @@ export function telegramStatusText(telegramLinked: boolean, telegramConfigured: 
 
 export type NotificationToggleTone = 'primary' | 'info' | 'rose' | 'violet' | 'warning' | 'muted';
 export type NotificationToggleIcon =
-	'bell' | 'clock' | 'radio' | 'users' | 'wallet' | 'settings' | 'volume-x' | 'smartphone';
+	| 'bell'
+	| 'clock'
+	| 'hourglass'
+	| 'radio'
+	| 'users'
+	| 'wallet'
+	| 'settings'
+	| 'volume-x'
+	| 'smartphone';
 
 export interface NotificationToggleDescriptor {
 	key: NotificationPreferenceFieldKey;
@@ -181,6 +190,15 @@ export const NOTIFICATION_PREFERENCE_GROUPS = [
 				description: 'Продление подписки, списания и другие события подписки.',
 				ariaLabel: 'Уведомления о платежах',
 				icon: 'wallet',
+				tone: 'warning'
+			},
+			{
+				key: 'subscriptionExpiryNotifications',
+				id: 'settings-subscription-expiry-notifications',
+				label: 'Истечение подписки Premium',
+				description: 'Напомним за 3 дня до окончания подписки и после её истечения.',
+				ariaLabel: 'Уведомления об истечении подписки Premium',
+				icon: 'hourglass',
 				tone: 'warning'
 			},
 			{

@@ -2,7 +2,15 @@
 <script lang="ts">
 	import { pageTitle, strings } from '$lib/shared/constants';
 	import { resolve } from '$app/paths';
-	import { CalendarDays, CalendarRange, Settings, Trophy } from '@lucide/svelte';
+	import {
+		CalendarDays,
+		CalendarRange,
+		Coins,
+		Flame,
+		Headphones,
+		Settings,
+		Trophy
+	} from '@lucide/svelte';
 	import { Tabs, type TabItem } from '$lib/shared/ui/tabs';
 	import {
 		Empty,
@@ -11,7 +19,7 @@
 		EmptyMedia,
 		EmptyTitle
 	} from '$lib/shared/ui/empty';
-	import type { DonorPeriod } from '$lib/entities/donor';
+	import type { DonorPeriod, LeaderboardKind } from '$lib/entities/donor';
 	import {
 		DonorsHero,
 		DonorsPodium,
@@ -24,24 +32,76 @@
 
 	const podium = $derived(splitDonors(data.leaderboard.donors));
 	const premiumDonorIds = $derived(new Set(data.premiumUserIds));
+
+	function leaderboardHref(kind: LeaderboardKind, period: DonorPeriod): string {
+		const query: string[] = [];
+		if (kind !== 'donations') query.push(`tab=${kind}`);
+		if (kind !== 'streaks' && period === 'month') query.push('period=month');
+		return query.length ? `${resolve('/donors')}?${query.join('&')}` : resolve('/donors');
+	}
+
+	const kindTabs = $derived<TabItem<LeaderboardKind>[]>([
+		{
+			value: 'donations',
+			label: strings.donors.kindDonations,
+			icon: Coins,
+			title: strings.donors.kindDonationsTitle,
+			href: leaderboardHref('donations', data.period),
+			active: data.kind === 'donations'
+		},
+		{
+			value: 'listening',
+			label: strings.donors.kindListening,
+			icon: Headphones,
+			title: strings.donors.kindListeningTitle,
+			href: leaderboardHref('listening', data.period),
+			active: data.kind === 'listening'
+		},
+		{
+			value: 'streaks',
+			label: strings.donors.kindStreaks,
+			icon: Flame,
+			title: strings.donors.kindStreaksTitle,
+			href: leaderboardHref('streaks', data.period),
+			active: data.kind === 'streaks'
+		}
+	]);
+
 	const periodTabs = $derived<TabItem<DonorPeriod>[]>([
 		{
 			value: 'all',
-			label: 'Всё',
+			label: strings.donors.periodAll,
 			icon: CalendarRange,
 			title: strings.donors.periodAll,
-			href: resolve('/donors'),
+			href: leaderboardHref(data.kind, 'all'),
 			active: data.period === 'all'
 		},
 		{
 			value: 'month',
-			label: 'Месяц',
+			label: strings.donors.periodMonth,
 			icon: CalendarDays,
 			title: strings.donors.periodMonth,
-			href: `${resolve('/donors')}?period=month`,
+			href: leaderboardHref(data.kind, 'month'),
 			active: data.period === 'month'
 		}
 	]);
+
+	const emptyTitle = $derived(
+		data.kind === 'listening'
+			? strings.donors.emptyListeningTitle
+			: data.kind === 'streaks'
+				? strings.donors.emptyStreaksTitle
+				: data.period === 'month'
+					? strings.donors.emptyMonthTitle
+					: strings.donors.emptyAllTitle
+	);
+	const emptyDescription = $derived(
+		data.kind === 'donations'
+			? strings.donors.emptyDescription
+			: data.kind === 'listening'
+				? strings.donors.emptyListeningDescription
+				: strings.donors.emptyStreaksDescription
+	);
 </script>
 
 <svelte:head>
@@ -52,8 +112,13 @@
 <div class="layout-content mx-auto max-w-5xl py-6 md:py-10">
 	<DonorsHero showAdminPreview={!data.donorsPageEnabled && data.isAdmin} />
 
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-		<Tabs items={periodTabs} ariaLabel="Период донатов" />
+	<div class="mb-6 flex flex-col gap-3">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<Tabs items={kindTabs} ariaLabel={strings.donors.kindAria} mobileLabels />
+			{#if data.kind === 'donations'}
+				<Tabs items={periodTabs} ariaLabel={strings.donors.periodAria} mobileLabels />
+			{/if}
+		</div>
 		{#if data.myPrivacy}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- fragment appended to the resolved /profile route -->
 			<a
@@ -79,16 +144,14 @@
 		<Empty>
 			<EmptyMedia variant="icon"><Trophy class="h-7 w-7" aria-hidden="true" /></EmptyMedia>
 			<EmptyHeader>
-				<EmptyTitle>
-					{data.period === 'month' ? strings.donors.emptyMonthTitle : strings.donors.emptyAllTitle}
-				</EmptyTitle>
-				<EmptyDescription>{strings.donors.emptyDescription}</EmptyDescription>
+				<EmptyTitle>{emptyTitle}</EmptyTitle>
+				<EmptyDescription>{emptyDescription}</EmptyDescription>
 			</EmptyHeader>
 		</Empty>
 	{:else}
-		<DonorsPodium donors={podium.topThree} premiumUserIds={premiumDonorIds} />
+		<DonorsPodium donors={podium.topThree} premiumUserIds={premiumDonorIds} kind={data.kind} />
 
-		<DonorsRankedList donors={podium.rest} premiumUserIds={premiumDonorIds} />
+		<DonorsRankedList donors={podium.rest} premiumUserIds={premiumDonorIds} kind={data.kind} />
 
 		{#if data.leaderboardLimit !== null && data.leaderboard.donors.length >= data.leaderboardLimit}
 			<p class="mt-4 text-center text-xs text-muted-foreground">

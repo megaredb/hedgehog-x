@@ -2,11 +2,15 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	donationWord,
+	donorSecondaryLine,
+	formatListeningHours,
+	formatStreakDays,
 	medalAccent,
 	podiumOrderClass,
 	podiumPedestalClass,
 	splitDonors
 } from './donorsView';
+import type { PublicDonorEntry } from '$lib/entities/donor';
 
 describe('donationWord', () => {
 	it('uses Russian plural forms for donation counts', () => {
@@ -41,5 +45,61 @@ describe('splitDonors', () => {
 		assert.deepEqual(rest, ['fourth', 'fifth']);
 		assert.deepEqual(donors, ['first', 'second', 'third', 'fourth', 'fifth']);
 		assert.deepEqual(splitDonors([]), { topThree: [], rest: [] });
+	});
+});
+
+describe('leaderboard statistics formatting', () => {
+	it('formats listening hours with one decimal in ru-RU', () => {
+		assert.equal(formatListeningHours(0), '0 ч');
+		assert.equal(formatListeningHours(3600), '1 ч');
+		assert.equal(formatListeningHours(5432), '1,5 ч');
+	});
+
+	it('uses Russian plural forms for streaks', () => {
+		assert.equal(formatStreakDays(1), '1 день');
+		assert.equal(formatStreakDays(2), '2 дня');
+		assert.equal(formatStreakDays(5), '5 дней');
+	});
+
+	const entry: PublicDonorEntry = {
+		rank: 1,
+		entryId: 'donor-1-u1',
+		userId: 'u1',
+		displayName: 'Алиса',
+		avatar: null,
+		isAnonymous: false,
+		isLifetime: false,
+		amountRub: 100,
+		donationsCount: 2,
+		lastDonationAt: null,
+		listeningSeconds: 3660,
+		listeningStreak: 3,
+		maxListeningStreak: 10
+	};
+
+	it('shows listening hours and streak in the donations tab', () => {
+		assert.equal(donorSecondaryLine(entry, 'donations'), '2 доната · 1 ч · серия 3 дня');
+	});
+
+	it('does not invent listening stats for anonymized deleted accounts', () => {
+		assert.equal(
+			donorSecondaryLine(
+				{
+					...entry,
+					userId: null,
+					isAnonymous: true,
+					listeningSeconds: 0,
+					listeningStreak: 0,
+					maxListeningStreak: 0
+				},
+				'donations'
+			),
+			'2 доната'
+		);
+	});
+
+	it('shows the remaining metrics for the listening and streak tabs', () => {
+		assert.equal(donorSecondaryLine(entry, 'listening'), 'серия 3 дня · рекорд 10 дней');
+		assert.equal(donorSecondaryLine(entry, 'streaks'), '1 ч · рекорд 10 дней');
 	});
 });

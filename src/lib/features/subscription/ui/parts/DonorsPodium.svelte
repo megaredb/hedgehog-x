@@ -2,17 +2,29 @@
 	import * as Card from '$lib/shared/ui/card';
 	import { Badge } from '$lib/shared/ui/badge';
 	import { UserAvatar } from '$lib/shared/ui/common';
-	import { formatRubAmount, type PublicDonorEntry } from '$lib/entities/donor';
+	import {
+		formatRubAmount,
+		type LeaderboardKind,
+		type PublicDonorEntry
+	} from '$lib/entities/donor';
 	import { Crown, Lock, Medal } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
-	import { donationWord, medalAccent, podiumOrderClass, podiumPedestalClass } from './donorsView';
+	import {
+		donorSecondaryLine,
+		formatListeningHours,
+		formatStreakDays,
+		medalAccent,
+		podiumOrderClass,
+		podiumPedestalClass
+	} from './donorsView';
 
 	interface Props {
 		donors: readonly PublicDonorEntry[];
 		premiumUserIds?: ReadonlySet<string>;
+		kind: LeaderboardKind;
 	}
 
-	let { donors, premiumUserIds = new Set() }: Props = $props();
+	let { donors, premiumUserIds = new Set(), kind }: Props = $props();
 </script>
 
 {#if donors.length > 0}
@@ -61,23 +73,33 @@
 						<p class="max-w-full truncate text-base font-bold text-foreground">
 							{donor.displayName}
 						</p>
-						<p class="mt-0.5 text-xs text-muted-foreground">
-							{donor.donationsCount}
-							{donationWord(donor.donationsCount)}
+						<p class="mt-0.5 text-[11px] text-muted-foreground">
+							{donorSecondaryLine(donor, kind)}
 						</p>
 
 						<div class="mt-3">
-							{#if donor.amountRub !== null}
+							{#if kind === 'donations'}
+								{#if donor.amountRub !== null}
+									<Badge variant="secondary" class="font-mono text-xs font-bold">
+										{formatRubAmount(donor.amountRub)}
+									</Badge>
+								{:else}
+									<span
+										class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+									>
+										<Lock class="h-3 w-3" />
+										{strings.donors.amountHidden}
+									</span>
+								{/if}
+							{:else if kind === 'listening'}
 								<Badge variant="secondary" class="font-mono text-xs font-bold">
-									{formatRubAmount(donor.amountRub)}
+									{formatListeningHours(donor.listeningSeconds)}
 								</Badge>
 							{:else}
-								<span
-									class="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
-								>
-									<Lock class="h-3 w-3" />
-									{strings.donors.amountHidden}
-								</span>
+								<Badge variant="secondary" class="font-mono text-xs font-bold">
+									{formatStreakDays(donor.listeningStreak)}
+									{strings.donors.streakSuffix}
+								</Badge>
 							{/if}
 						</div>
 					</Card.Content>

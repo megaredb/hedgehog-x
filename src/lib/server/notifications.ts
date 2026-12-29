@@ -4,10 +4,12 @@ import {
 	asc,
 	desc,
 	eq,
+	gte,
 	ilike,
 	inArray,
 	isNotNull,
 	isNull,
+	lte,
 	or,
 	sql,
 	type SQL
@@ -17,6 +19,8 @@ import {
 	books,
 	chapters,
 	notifications,
+	subscriptionSources,
+	subscriptions,
 	telegramDeliveries,
 	user,
 	userPreferences,
@@ -47,6 +51,12 @@ import {
 import { formatDuration, formatMoscowDateTime } from '$lib/shared/lib/utils';
 import { createLogger } from '$lib/shared/lib/logger';
 import type { NotificationPreferences, UserNotification } from '$lib/shared/types';
+import {
+	SUBSCRIPTION_EXPIRY_AFTER_WINDOW_DAYS,
+	SUBSCRIPTION_EXPIRY_NOTICE_DAYS,
+	resolveSubscriptionExpiryNotice,
+	type SubscriptionExpiryNotice
+} from '$lib/server/subscriptions/expiry-notice';
 
 const log = createLogger('Notifications');
 
@@ -119,6 +129,7 @@ export type { NotificationPreferences } from '$lib/shared/types';
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
 	chapterNotifications: true,
 	paymentNotifications: true,
+	subscriptionExpiryNotifications: true,
 	systemNotifications: true,
 	proposalNotifications: true,
 	broadcastOfficialNotifications: true,
@@ -183,6 +194,7 @@ export async function getNotificationPreferences(userId: string): Promise<Notifi
 		.select({
 			chapterNotifications: userPreferences.chapterNotifications,
 			paymentNotifications: userPreferences.paymentNotifications,
+			subscriptionExpiryNotifications: userPreferences.subscriptionExpiryNotifications,
 			systemNotifications: userPreferences.systemNotifications,
 			proposalNotifications: userPreferences.proposalNotifications,
 			broadcastOfficialNotifications: userPreferences.broadcastOfficialNotifications,
@@ -688,41 +700,189 @@ export async function createNotificationCampaign(
 		insertedRows.push(...result);
 	}
 	if (insertedRows.length > 0) {
-		try {
-			const pushBodySource = normalizedBody ?? '';
-			const pushBody =
-				pushBodySource.length > 500 ? pushBodySource.slice(0, 499) + '…' : pushBodySource;
-			await dispatchPushNotifications(
-				insertedRows.map((row) => ({
-					userId: row.userId,
-					notificationId: row.id,
-					title: input.title,
-					body: pushBody,
-					url: input.href ?? '/notifications',
-					tag: input.dedupeKey.slice(0, 120),
-					icon: input.imageUrl ?? null
-				}))
-			);
-		} catch (error) {
-			log.warn('Notification push delivery failed', error);
-		}
-		try {
-			await enqueueTelegramNotifications(
-				insertedRows.map((row) => ({
-					notificationId: row.id,
-					userId: row.userId,
-					kind: input.kind,
-					title: input.title,
-					body: normalizedBody,
-					href: input.href,
-					imageUrl: input.imageUrl
-				}))
-			);
-		} catch (error) {
-			log.warn('Notification Telegram enqueue failed', error);
-		}
+		await dispatchNotificationDeliveries(
+			insertedRows.map((row) => ({
+				notificationId: row.id,
+				userId: row.userId,
+				kind: input.kind,
+				title: input.title,
+				body: normalizedBody,
+				href: input.href,
+				imageUrl: input.imageUrl,
+				dedupeKey: input.dedupeKey
+			}))
+		);
 	}
 	return inserted;
+}
+
+interface NotificationDeliveryRow {
+	notificationId: string;
+	userId: string;
+	kind: string;
+	title: string;
+	body: string | null;
+	href: string | null;
+	imageUrl: string | null;
+	dedupeKey: string;
+}
+
+function pushNotificationBody(body: string | null): string {
+	const source = body ?? '';
+	return source.length > 500 ? source.slice(0, 499) + '…' : source;
+}
+
+/** The in-app rows are already persisted; push and Telegram delivery are best-effort. */
+async function dispatchNotificationDeliveries(rows: NotificationDeliveryRow[]): Promise<void> {
+	if (rows.length === 0) return;
+	try {
+		await dispatchPushNotifications(
+			rows.map((row) => ({
+				userId: row.userId,
+				notificationId: row.notificationId,
+				title: row.title,
+				body: pushNotificationBody(row.body),
+				url: row.href ?? '/notifications',
+				tag: row.dedupeKey.slice(0, 120),
+				icon: row.imageUrl ?? null
+			}))
+		);
+	} catch (error) {
+		log.warn('Notification push delivery failed', error);
+	}
+	try {
+		const telegramItems: TelegramNotificationInput[] = rows.map((row) => ({
+			notificationId: row.notificationId,
+			userId: row.userId,
+			kind: row.kind,
+			title: row.title,
+			body: row.body,
+			href: row.href,
+			imageUrl: row.imageUrl
+		}));
+		await enqueueTelegramNotifications(telegramItems);
+	} catch (error) {
+		log.warn('Notification Telegram enqueue failed', error);
+	}
+}
+
+export interface SubscriptionExpiryNotificationResult {
+	before: number;
+	after: number;
+}
+
+/**
+ * Sends one reminder 3 days before a premium subscription expires and one
+ * notice after expiry. Both are keyed by the exact expiry timestamp, so a
+ * renewed subscription starts a new cycle and repeated ticks/concurrent
+ * workers cannot send the same notice twice.
+ */
+export async function notifySubscriptionExpiry(
+	now = new Date()
+): Promise<SubscriptionExpiryNotificationResult> {
+	const earliestExpiry = new Date(
+		now.getTime() - SUBSCRIPTION_EXPIRY_AFTER_WINDOW_DAYS * 86_400_000
+	);
+	const latestExpiry = new Date(now.getTime() + SUBSCRIPTION_EXPIRY_NOTICE_DAYS * 86_400_000);
+	const candidates = await db
+		.select({
+			userId: subscriptions.userId,
+			manualExpiresAt: subscriptions.manualExpiresAt,
+			isLifetime: subscriptions.isLifetime,
+			blockedAt: subscriptions.blockedAt,
+			revokedAt: subscriptions.revokedAt,
+			preferenceEnabled: userPreferences.subscriptionExpiryNotifications
+		})
+		.from(subscriptions)
+		.leftJoin(userPreferences, eq(userPreferences.userId, subscriptions.userId))
+		.where(
+			and(
+				isNotNull(subscriptions.manualExpiresAt),
+				eq(subscriptions.isLifetime, false),
+				isNull(subscriptions.revokedAt),
+				isNull(subscriptions.blockedAt),
+				gte(subscriptions.manualExpiresAt, earliestExpiry),
+				lte(subscriptions.manualExpiresAt, latestExpiry),
+				or(
+					isNull(userPreferences.userId),
+					eq(userPreferences.subscriptionExpiryNotifications, true)
+				)
+			)
+		);
+	if (candidates.length === 0) return { before: 0, after: 0 };
+
+	const activeSources = await db
+		.select({ userId: subscriptionSources.userId })
+		.from(subscriptionSources)
+		.where(
+			and(
+				inArray(subscriptionSources.userId, [...new Set(candidates.map((row) => row.userId))]),
+				eq(subscriptionSources.active, true)
+			)
+		);
+	const activeSourceUserIds = new Set(activeSources.map((row) => row.userId));
+	const pending: Array<{ userId: string; notice: SubscriptionExpiryNotice }> = [];
+	for (const row of candidates) {
+		if (!row.manualExpiresAt) continue;
+		const notice = resolveSubscriptionExpiryNotice(
+			{
+				manualExpiresAt: row.manualExpiresAt,
+				isLifetime: row.isLifetime,
+				blocked: row.blockedAt !== null,
+				revoked: row.revokedAt !== null,
+				hasActiveSource: activeSourceUserIds.has(row.userId),
+				preferenceEnabled: row.preferenceEnabled !== false
+			},
+			now
+		);
+		if (notice) pending.push({ userId: row.userId, notice });
+	}
+	if (pending.length === 0) return { before: 0, after: 0 };
+
+	let before = 0;
+	let after = 0;
+	const deliveries: NotificationDeliveryRow[] = [];
+	for (let i = 0; i < pending.length; i += 500) {
+		const chunk = pending.slice(i, i + 500);
+		const noticeByDedupeKey = new Map(chunk.map((item) => [item.notice.dedupeKey, item.notice]));
+		const insertedRows = await db
+			.insert(notifications)
+			.values(
+				chunk.map(({ userId, notice }) => ({
+					userId,
+					kind: 'payment',
+					title: notice.title,
+					body: notice.body,
+					href: notice.href,
+					imageUrl: null,
+					dedupeKey: notice.dedupeKey
+				}))
+			)
+			.onConflictDoNothing()
+			.returning({
+				id: notifications.id,
+				userId: notifications.userId,
+				dedupeKey: notifications.dedupeKey
+			});
+		for (const row of insertedRows) {
+			const notice = noticeByDedupeKey.get(row.dedupeKey);
+			if (!notice) continue;
+			if (notice.phase === 'before') before++;
+			else after++;
+			deliveries.push({
+				notificationId: row.id,
+				userId: row.userId,
+				kind: 'payment',
+				title: notice.title,
+				body: notice.body,
+				href: notice.href,
+				imageUrl: null,
+				dedupeKey: notice.dedupeKey
+			});
+		}
+	}
+	if (deliveries.length > 0) await dispatchNotificationDeliveries(deliveries);
+	return { before, after };
 }
 export async function sendImportantNotification(input: {
 	kind: ImportantNotificationKind;

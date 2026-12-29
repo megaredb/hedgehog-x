@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import {
 	dailyListeningStats,
@@ -14,6 +14,8 @@ const log = createLogger('App');
 /** Process-local guard so repeat navigations within one day skip the idempotent upsert. */
 const recordedVisitDays = new Map<string, string>();
 const RECORDED_VISIT_DAYS_LIMIT = 5_000;
+/** Safety cap for the all-users activity queries behind the streak leaderboard. */
+const MAX_LISTENING_ACTIVITY_DATE_ROWS = 50_000;
 
 export interface UserStreaks {
 	visits: StreakSummary;
@@ -43,44 +45,97 @@ export async function recordUserVisitDay(userId: string, now: Date = new Date())
 	recordedVisitDays.set(userId, date);
 }
 
+/**
+ * Loads listening streak summaries for the given users. Without ids it loads
+ * the dates for every user (the streak leaderboard); that query is capped.
+ */
+export async function loadListeningStreaksForUsers(
+	userIds?: readonly string[],
+	now: Date = new Date()
+): Promise<Map<string, StreakSummary>> {
+	const ids = userIds ? Array.from(new Set(userIds.filter(Boolean))) : null;
+	if (ids && ids.length === 0) return new Map();
+
+	const dailyWhere = ids
+		? inArray(dailyListeningStats.userId, ids)
+		: isNotNull(dailyListeningStats.userId);
+	const sessionWhere = ids
+		? inArray(listeningSessions.userId, ids)
+		: isNotNull(listeningSessions.userId);
+	const historyWhere = ids
+		? inArray(listeningHistory.userId, ids)
+		: isNotNull(listeningHistory.userId);
+
+	const dailyQuery = db
+		.selectDistinct({ userId: dailyListeningStats.userId, date: dailyListeningStats.date })
+		.from(dailyListeningStats)
+		.where(dailyWhere)
+		.limit(MAX_LISTENING_ACTIVITY_DATE_ROWS);
+	const sessionQuery = db
+		.selectDistinct({ userId: listeningSessions.userId, startedAt: listeningSessions.startedAt })
+		.from(listeningSessions)
+		.where(sessionWhere)
+		.limit(MAX_LISTENING_ACTIVITY_DATE_ROWS);
+	const historyQuery = db
+		.select({
+			userId: listeningHistory.userId,
+			startedAt: listeningHistory.startedAt,
+			endedAt: listeningHistory.endedAt
+		})
+		.from(listeningHistory)
+		.where(historyWhere)
+		.limit(MAX_LISTENING_ACTIVITY_DATE_ROWS);
+	const [dailyRows, sessionRows, historyRows] = await Promise.all([
+		dailyQuery,
+		sessionQuery,
+		historyQuery
+	]);
+	// Daily stats are the canonical aggregate, but older/offline listens can be
+	// present only in the raw session/history tables. Union both sources so the
+	// historical listening streak does not lose those days after a feature deploy.
+	const datesByUser = new Map<string, Set<string>>();
+	const addDate = (userId: string | null, date: string) => {
+		if (!userId) return;
+		let dates = datesByUser.get(userId);
+		if (!dates) {
+			dates = new Set();
+			datesByUser.set(userId, dates);
+		}
+		dates.add(date);
+	};
+	for (const row of dailyRows) addDate(row.userId, row.date);
+	for (const row of sessionRows) addDate(row.userId, moscowDateKey(row.startedAt));
+	for (const row of historyRows) {
+		addDate(row.userId, moscowDateKey(row.startedAt));
+		addDate(row.userId, moscowDateKey(row.endedAt));
+	}
+
+	const today = moscowDateKey(now);
+	const summaries = new Map<string, StreakSummary>();
+	for (const [userId, dates] of datesByUser) {
+		summaries.set(userId, calculateStreak(dates, today));
+	}
+	return summaries;
+}
+
 /** Loads the user's site-visit and chapter-listening streaks. */
 export async function loadUserStreaks(
 	userId: string,
 	now: Date = new Date()
 ): Promise<UserStreaks> {
-	const [visitRows, dailyRows, sessionRows, historyRows] = await Promise.all([
+	const [visitRows, listeningSummaries] = await Promise.all([
 		db
 			.select({ date: userVisitDays.date })
 			.from(userVisitDays)
 			.where(eq(userVisitDays.userId, userId)),
-		db
-			.selectDistinct({ date: dailyListeningStats.date })
-			.from(dailyListeningStats)
-			.where(eq(dailyListeningStats.userId, userId)),
-		db
-			.selectDistinct({ startedAt: listeningSessions.startedAt })
-			.from(listeningSessions)
-			.where(eq(listeningSessions.userId, userId)),
-		db
-			.select({ startedAt: listeningHistory.startedAt, endedAt: listeningHistory.endedAt })
-			.from(listeningHistory)
-			.where(eq(listeningHistory.userId, userId))
+		loadListeningStreaksForUsers([userId], now)
 	]);
-	// Daily stats are the canonical aggregate, but older/offline listens can be
-	// present only in the raw session/history tables. Union both sources so the
-	// historical listening streak does not lose those days after a feature deploy.
-	const listeningDates = new Set(dailyRows.map((row) => row.date));
-	for (const row of sessionRows) listeningDates.add(moscowDateKey(row.startedAt));
-	for (const row of historyRows) {
-		listeningDates.add(moscowDateKey(row.startedAt));
-		listeningDates.add(moscowDateKey(row.endedAt));
-	}
 	const today = moscowDateKey(now);
 	return {
 		visits: calculateStreak(
 			visitRows.map((row) => row.date),
 			today
 		),
-		listening: calculateStreak(listeningDates, today)
+		listening: listeningSummaries.get(userId) ?? calculateStreak([], today)
 	};
 }

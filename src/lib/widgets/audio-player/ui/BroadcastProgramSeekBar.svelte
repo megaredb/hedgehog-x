@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isMostReplayedPeak, mostReplayedBucketAtPercent } from '$lib/entities/analytics';
+	import { MostReplayedWave } from '$lib/widgets/audio-player/ui/player/index.js';
 	import {
 		getBroadcastProgramBarRuns,
 		type BroadcastProgramBar,
@@ -19,7 +21,9 @@
 		programSeekTooltipData,
 		resolveProgramSeekHover,
 		hasBlockingProgramSeekOverlay,
-		seekPercentFromPosition
+		seekPercentFromPosition,
+		seekPercentFromZoomDrag,
+		seekZoomFactorFromDrag
 	} from '$lib/widgets/audio-player/ui/seek-parts';
 
 	interface Props {
@@ -27,6 +31,7 @@
 		programTime: number;
 		class?: string;
 		suppressTooltip?: boolean;
+		mostReplayed?: number[] | null;
 		markers?: BroadcastProgressMarker[];
 		spoilersHidden?: boolean;
 		onSeek?: (programSeconds: number) => void;
@@ -38,6 +43,7 @@
 		programTime,
 		class: className = '',
 		suppressTooltip = false,
+		mostReplayed = null,
 		markers = [],
 		spoilersHidden = false,
 		onSeek,
@@ -54,6 +60,11 @@
 	let barTop = $state(0);
 	let viewportWidth = $state(0);
 	let dragging = $state(false);
+	let zoomFactor = $state(1);
+	let dragStartY = 0;
+	let zoomAnchorPercent = 0;
+	let zoomOriginX = 0;
+	let dragBounds = { left: 0, width: 0 };
 	let lastPointerClientX = 0;
 	let lastPointerClientY = 0;
 	let lastPointerType = 'mouse';
@@ -77,6 +88,15 @@
 	const hoveredMarkers = $derived(hover?.markers ?? []);
 	const hoveredMarkerIds = $derived(new Set(hoveredMarkers.map((marker) => marker.id)));
 	const tooltipData = $derived(programSeekTooltipData(hoverRun, hoverProgramTime));
+	const hasMostReplayed = $derived(Array.isArray(mostReplayed) && mostReplayed.length === 100);
+	const hoveredMostReplayedScore = $derived(
+		hasMostReplayed && hoverTime !== null && duration > 0
+			? (mostReplayed?.[mostReplayedBucketAtPercent((hoverTime / duration) * 100)] ?? 0)
+			: 0
+	);
+	const hoveredMostReplayedPeak = $derived(
+		hasMostReplayed && isMostReplayedPeak(hoveredMostReplayedScore)
+	);
 
 	$effect(() => {
 		if (suppressTooltip) hoverTime = null;
@@ -101,6 +121,9 @@
 			draftProgramTime = null;
 			clearPendingProgramTime();
 			dragging = false;
+			zoomFactor = 1;
+			const rangeEl = rootEl?.querySelector<HTMLInputElement>('input[type=range]');
+			if (rangeEl) rangeEl.disabled = false;
 			stopWindowListeners();
 			onPreview?.(null);
 			if (wasHovering && rootEl) {
@@ -216,6 +239,7 @@
 	}
 
 	function handleRangeInput(next: number) {
+		if (zoomFactor > 1) return;
 		draftProgramTime = next;
 		onPreview?.(next);
 	}
@@ -244,6 +268,28 @@
 	function handleWindowPointerMove(event: PointerEvent) {
 		if (!dragging) return;
 		updateHoverFromClientX(event.clientX);
+		const factor = seekZoomFactorFromDrag(dragStartY, event.clientY);
+		if (factor <= 1) return;
+		if (zoomFactor === 1) {
+			const rangeEl = rootEl?.querySelector<HTMLInputElement>('input[type=range]');
+			if (!rangeEl) return;
+			rangeEl.disabled = true;
+			const anchorTime = draftProgramTime ?? hoverTime ?? safeProgramTime;
+			zoomAnchorPercent =
+				duration > 0 ? Math.max(0, Math.min(100, (anchorTime / duration) * 100)) : 0;
+			zoomOriginX = event.clientX;
+		}
+		zoomFactor = factor;
+		const percent = seekPercentFromZoomDrag(
+			zoomAnchorPercent,
+			zoomOriginX,
+			event.clientX,
+			dragBounds,
+			zoomFactor
+		);
+		const next = Math.max(0, Math.min(duration, (percent / 100) * duration));
+		draftProgramTime = next;
+		onPreview?.(next);
 	}
 
 	function handleWindowPointerUp(event: PointerEvent) {
@@ -270,9 +316,20 @@
 		if (!dragging) return;
 		dragging = false;
 		stopWindowListeners();
+		const zoomed = zoomFactor > 1;
+		const zoomedTime = draftProgramTime;
+		if (zoomed) {
+			zoomFactor = 1;
+			const rangeEl = rootEl?.querySelector<HTMLInputElement>('input[type=range]');
+			if (rangeEl) rangeEl.disabled = false;
+		}
 		const el = rootEl;
 		if (!event || !el) {
 			hoverTime = null;
+			if (zoomed) {
+				draftProgramTime = null;
+				onPreview?.(null);
+			}
 			return;
 		}
 		const rect = el.getBoundingClientRect();
@@ -281,12 +338,20 @@
 		} else {
 			hoverTime = null;
 		}
+		if (zoomed && zoomedTime !== null) commitRangeInput(zoomedTime);
 	}
 
 	function handlePointerDown(event: PointerEvent) {
 		if (!interactive || dragging || event.button !== 0) return;
 		dragging = true;
 		updateHoverFromClientX(event.clientX);
+		if (rootEl) {
+			const rect = rootEl.getBoundingClientRect();
+			dragStartY = event.clientY;
+			dragBounds = { left: rect.left, width: rect.width };
+			zoomAnchorPercent = duration > 0 ? (displayedTime / duration) * 100 : 0;
+			zoomOriginX = event.clientX;
+		}
 		if (typeof window === 'undefined') return;
 		window.addEventListener('pointermove', handleWindowPointerMove, true);
 		window.addEventListener('pointerup', handleWindowPointerUp, true);
@@ -320,11 +385,25 @@
 		onRangeCommit={commitRangeInput}
 	/>
 
+	{#if hasMostReplayed && mostReplayed}
+		<div
+			class="pointer-events-none absolute bottom-[calc(100%+8px)] left-0 h-5 w-full"
+			style="opacity: {hoverTime !== null || dragging ? 1 : 0}; transform: scaleY({hoverTime !==
+				null || dragging
+				? 1
+				: 0.6}); transform-origin: bottom; transition: transform 180ms ease, opacity 150ms ease;"
+		>
+			<MostReplayedWave buckets={mostReplayed} />
+		</div>
+	{/if}
+
 	{#if tooltipData && !suppressTooltip}
 		<ProgramSeekTooltip
 			programTime={hoverProgramTime}
 			tooltip={tooltipData}
 			{hoveredMarkers}
+			{hoveredMostReplayedPeak}
+			{zoomFactor}
 			{safeProgramTime}
 			{spoilersHidden}
 			anchorX={tooltipAnchorX}

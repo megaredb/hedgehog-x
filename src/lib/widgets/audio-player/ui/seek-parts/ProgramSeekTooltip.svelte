@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { strings } from '$lib/shared/constants';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { formatPlaybackRate } from '$lib/shared/settings';
 	import type { BroadcastProgressMarker } from '$lib/entities/broadcast';
@@ -10,6 +11,8 @@
 		programTime: number;
 		tooltip: ProgramSeekTooltipData;
 		hoveredMarkers: BroadcastProgressMarker[];
+		hoveredMostReplayedPeak?: boolean;
+		zoomFactor?: number;
 		safeProgramTime: number;
 		spoilersHidden: boolean;
 		anchorX: number;
@@ -21,6 +24,8 @@
 		programTime,
 		tooltip,
 		hoveredMarkers,
+		hoveredMostReplayedPeak = false,
+		zoomFactor = 1,
 		safeProgramTime,
 		spoilersHidden,
 		anchorX,
@@ -59,6 +64,23 @@
 		>
 			ЭФИР
 		</span>
+		{#if hoveredMostReplayedPeak}
+			<span
+				data-slot="most-replayed-label"
+				class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+				>{strings.player.mostReplayedPeak}</span
+			>
+		{/if}
+		{#if zoomFactor > 1}
+			<span
+				data-slot="seek-zoom-factor"
+				class="rounded bg-primary/15 px-1.5 py-0.5 font-sans text-[10px] text-primary"
+				>×{zoomFactor.toFixed(1).replace('.0', '')}</span
+			>
+			<span class="font-sans text-[10px] text-muted-foreground">
+				{strings.player.preciseSeek}
+			</span>
+		{/if}
 	</div>
 	<div class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-none">
 		<span

@@ -371,6 +371,14 @@ href, image_url, dedupe_key, read_at)`. `kind`: `new_chapter` → вкладка
   публикация идемпотентна. Fan-out `new_chapter` — при переходе главы/тома в
   published; части (`parent_chapter_id`) не уведомляют;
   `user_preferences.chapter_notifications` отключает только авто-обновления.
+- Авто-напоминания об истечении Premium: фоновая `notifySubscriptionExpiry`
+  (`runBackgroundWorkerTick`, `/api/cron/worker`) создаёт `payment`-уведомления
+  за 3 дня до `subscriptions.manual_expires_at` и после истечения (окно догона
+  7 дней). Учитывается `user_preferences.subscription_expiry_notifications`
+  (default true), blocked/revoked/lifetime и активные Boosty-источники
+  пропускаются. Dedupe — `subscription-expiry:<before|after>:<expiresAt ms>`:
+  повторный тик и параллельные воркеры не дублируют, продление начинает новый
+  цикл.
 - `/notifications` — SSR-страница в духе Remanga: вкладки «Обновления»,
   «Трансляции», «Мои предложения», «Важное» со счётчиками только непрочитанных
   (`updatesUnread`, `broadcastsUnread`, `proposalsUnread`, `importantUnread`,
@@ -751,8 +759,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
   отсчёт начинается с текущего момента.
 - **История:** пакет дней сохраняется одним событием `subscription_events`
   типа `balance_charge` с количеством дней, суммой и границами срока.
-- **Топ донаторов (`/donors`):** агрегируется из `donation_ledger`;
-  управляется флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
+- **Топы (`/donors`):** вкладки `?tab=donations|listening|streaks` — донаты,
+  прослушивание и серии. Донаты агрегируются из `donation_ledger` (период
+  `?period=all|month`); прослушивание — сумма `daily_listening_stats.total_seconds`
+  за всё время; серии — текущий стрик прослушивания (при равенстве — рекорд).
+  Во всех строках показываются часы прослушивания и серия;
+  `show_in_donors_list=false` скрывает пользователя из всех трёх топов.
+  Включается флагом `site_settings.features.donorsPageEnabled` в `/admin/site`
   (при выключении отдаёт 404 обычным пользователям, админ видит предпросмотр);
   размер топа — `features.donorsLeaderboardLimit` (1–1000) или режим
   `donorsLeaderboardUnlimited` (все видимые донатеры, жёсткий потолок 1000
@@ -814,6 +827,8 @@ manual_expires_at > now || telegram.active || discord.active)`.
   лайки/закладки, донаты, трансляции, чтение уведомлений, настройки, push и т.п.;
   дни раньше регистрации аккаунта и future отфильтрованы. Текущий стрик жив, если
   последний активный день сегодня/вчера; хранится самый длинный стрик и его период.
+  Блок «Моя статистика» в профиле показывает места в трёх топах за всё время
+  (донаты, прослушивание, серии) и свичер деталей: часы, серии, сумма донатов.
 - Онлайн: `presence_entries` в PostgreSQL (TTL 30с, heartbeat 20с с страницы/плеера,
   poll админки 15с; строки старше TTL удаляются, таблица ограничена 5000 записей).
   Идентификатор — `locals.user.id` или HttpOnly-cookie `hedgehog_presence_id` +
@@ -1020,6 +1035,13 @@ manual_expires_at > now || telegram.active || discord.active)`.
 - Tailwind v4 + токены; mode-watcher; View Transitions.
 - Иллюстрации тома: группы по главам, скрыты до таймкода или клика;
   переключатель «Показать все» действует в текущей сессии.
+- Глобальный поиск: `GET /api/search?q=` (2–100 символов, 120/мин, ≤5 на группу,
+  `private, no-store`) отдаёт группы книг, томов, глав, иллюстраций, страниц, меню и
+  настроек; тома/главы — только `published`; иллюстрации — только `canReveal` по
+  серверному прогрессу (`isIllustrationTimingLocked`); профиль/уведомления — только
+  с сессией, админка — только admin. UI — `widgets/global-search` (кнопка в
+  сайдбаре и мобильной шапке, ⌘K/Ctrl+K, debounce + AbortController, группы,
+  стрелки/Enter/Esc, подсветка без `{@html}`).
 - Статистика тома/глав: до одного знака после запятой через
   `formatStatNumber` (`ru-RU`).
 - PWA: manifest #09090b, ручная версионированная регистрация SW (`injectRegister: null`),
@@ -1055,7 +1077,7 @@ manual_expires_at > now || telegram.active || discord.active)`.
   по digest (`image:tag@sha256:...`). В Dockerfile.test нет
   `dangerously-allow-all-builds`: скрипты сборки зависимостей задаёт `allowBuilds`
   в `pnpm-workspace.yaml`.
-- Миграции `0000–0082` (83 файла); `0005` no-op; `db:push` — dev-shortcut.
+- Миграции `0000–0084` (85 файлов); `0005` no-op; `db:push` — dev-shortcut.
 - Тесты: 722 unit-тестов, 10 e2e-файлов / 60 прогонов.
 
 ## 15. Ограничения и компромиссы

@@ -53,22 +53,42 @@ export function createGlobalPlayerProgram(options: GlobalPlayerProgramOptions) {
 
 	$effect(() => {
 		const key = mostReplayedChapterKeyValue;
-		if (!key) {
+		const bar = programBar;
+		if (key) {
+			const separator = key.lastIndexOf('::');
+			const chapterId = key.slice(0, separator);
+			const versionId = key.slice(separator + 2);
+			const controller = new AbortController();
+			mostReplayedBuckets = null;
+			void fetch(
+				'/api/chapters/' +
+					encodeURIComponent(chapterId) +
+					'/most-replayed?versionId=' +
+					encodeURIComponent(versionId),
+				{ signal: controller.signal }
+			)
+				.then(async (response) => {
+					if (!response.ok) return null;
+					return (await response.json()) as unknown;
+				})
+				.then((payload) => {
+					if (controller.signal.aborted) return;
+					mostReplayedBuckets = parseMostReplayedBuckets(payload);
+				})
+				.catch(() => {});
+			return () => controller.abort();
+		}
+		// Replay broadcasts use the replay's actual program timeline (pauses, seeks and
+		// playback speed included) instead of the source chapter's plain scale.
+		if (!bar || bar.mode !== 'replay' || isLiveBroadcast) {
 			mostReplayedBuckets = null;
 			return;
 		}
-		const separator = key.lastIndexOf('::');
-		const chapterId = key.slice(0, separator);
-		const versionId = key.slice(separator + 2);
 		const controller = new AbortController();
 		mostReplayedBuckets = null;
-		void fetch(
-			'/api/chapters/' +
-				encodeURIComponent(chapterId) +
-				'/most-replayed?versionId=' +
-				encodeURIComponent(versionId),
-			{ signal: controller.signal }
-		)
+		void fetch('/api/broadcasts/' + encodeURIComponent(bar.broadcastId) + '/most-replayed', {
+			signal: controller.signal
+		})
 			.then(async (response) => {
 				if (!response.ok) return null;
 				return (await response.json()) as unknown;

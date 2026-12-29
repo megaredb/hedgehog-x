@@ -5,6 +5,7 @@ import type { ServerLoadEvent } from '@sveltejs/kit';
 import { getSubscriptionSummary } from '$lib/server/subscriptions/entitlement';
 import { loadUserStreaks, recordUserVisitDay } from '$lib/server/streaks';
 import { countUserMomentProposals } from '$lib/server/moment-proposals';
+import { getUserLeaderboardStanding } from '$lib/server/subscriptions/reports';
 
 export const load = async ({ locals }: ServerLoadEvent) => {
 	if (!locals.user) {
@@ -13,6 +14,7 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 			donorPrivacy: { showInDonorsList: true, showDonationAmount: false },
 			registeredAt: null,
 			streaks: null,
+			leaderboardStanding: null,
 			momentProposalsCount: 0
 		};
 	}
@@ -21,20 +23,22 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 	// before reading streaks so the profile reflects the current day immediately.
 	await recordUserVisitDay(locals.user.id);
 
-	const [subscription, [privacyRow], streaks, momentProposalsCount] = await Promise.all([
-		getSubscriptionSummary(locals.user.id),
-		db
-			.select({
-				createdAt: user.createdAt,
-				showInDonorsList: user.showInDonorsList,
-				showDonationAmount: user.showDonationAmount
-			})
-			.from(user)
-			.where(eq(user.id, locals.user.id))
-			.limit(1),
-		loadUserStreaks(locals.user.id),
-		countUserMomentProposals(locals.user.id)
-	]);
+	const [subscription, [privacyRow], streaks, momentProposalsCount, leaderboardStanding] =
+		await Promise.all([
+			getSubscriptionSummary(locals.user.id),
+			db
+				.select({
+					createdAt: user.createdAt,
+					showInDonorsList: user.showInDonorsList,
+					showDonationAmount: user.showDonationAmount
+				})
+				.from(user)
+				.where(eq(user.id, locals.user.id))
+				.limit(1),
+			loadUserStreaks(locals.user.id),
+			countUserMomentProposals(locals.user.id),
+			getUserLeaderboardStanding(locals.user.id)
+		]);
 
 	return {
 		subscription,
@@ -44,6 +48,7 @@ export const load = async ({ locals }: ServerLoadEvent) => {
 			showDonationAmount: privacyRow?.showDonationAmount ?? false
 		},
 		streaks,
+		leaderboardStanding,
 		momentProposalsCount
 	};
 };

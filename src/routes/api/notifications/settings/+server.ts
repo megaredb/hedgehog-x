@@ -14,6 +14,7 @@ const settingsBodySchema = z.record(z.string(), z.unknown(), { error: 'Ожид�
 const PREFERENCE_KEYS = [
 	'chapterNotifications',
 	'paymentNotifications',
+	'subscriptionExpiryNotifications',
 	'systemNotifications',
 	'proposalNotifications',
 	'broadcastOfficialNotifications',

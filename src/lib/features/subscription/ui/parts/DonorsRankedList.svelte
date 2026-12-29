@@ -1,17 +1,22 @@
 <script lang="ts">
 	import * as Card from '$lib/shared/ui/card';
 	import { UserAvatar } from '$lib/shared/ui/common';
-	import { formatRubAmount, type PublicDonorEntry } from '$lib/entities/donor';
+	import {
+		formatRubAmount,
+		type LeaderboardKind,
+		type PublicDonorEntry
+	} from '$lib/entities/donor';
 	import { Crown, Lock } from '@lucide/svelte';
 	import { strings } from '$lib/shared/constants';
-	import { donationWord } from './donorsView';
+	import { donorSecondaryLine, formatListeningHours, formatStreakDays } from './donorsView';
 
 	interface Props {
 		donors: readonly PublicDonorEntry[];
 		premiumUserIds?: ReadonlySet<string>;
+		kind: LeaderboardKind;
 	}
 
-	let { donors, premiumUserIds = new Set() }: Props = $props();
+	let { donors, premiumUserIds = new Set(), kind }: Props = $props();
 </script>
 
 {#if donors.length > 0}
@@ -42,21 +47,30 @@
 								{/if}
 							</div>
 							<p class="text-[11px] text-muted-foreground">
-								{donor.donationsCount}
-								{donationWord(donor.donationsCount)}
+								{donorSecondaryLine(donor, kind)}
 							</p>
 						</div>
 					</div>
 
 					<div class="shrink-0 text-right">
-						{#if donor.amountRub !== null}
+						{#if kind === 'donations'}
+							{#if donor.amountRub !== null}
+								<span class="font-mono text-sm font-bold text-foreground">
+									{formatRubAmount(donor.amountRub)}
+								</span>
+							{:else}
+								<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+									<Lock class="h-3 w-3" />
+									{strings.donors.hiddenShort}
+								</span>
+							{/if}
+						{:else if kind === 'listening'}
 							<span class="font-mono text-sm font-bold text-foreground">
-								{formatRubAmount(donor.amountRub)}
+								{formatListeningHours(donor.listeningSeconds)}
 							</span>
 						{:else}
-							<span class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-								<Lock class="h-3 w-3" />
-								{strings.donors.hiddenShort}
+							<span class="font-mono text-sm font-bold text-foreground">
+								{formatStreakDays(donor.listeningStreak)}
 							</span>
 						{/if}
 					</div>

@@ -39,6 +39,7 @@
 		type BroadcastInfo,
 		type NavigationPanelModel
 	} from './parts';
+	import { GlobalSearchDialog } from '$lib/widgets/global-search';
 
 	const SIDEBAR_STORAGE_KEY = 'hedgehog:sidebar_collapsed';
 
@@ -102,6 +103,11 @@
 	let isCollapsed = $state(Boolean(page.data.sidebarCollapsed));
 	let logoutModalOpen = $state(false);
 	let isSigningOut = $state(false);
+	let searchOpen = $state(false);
+
+	function openSearch() {
+		searchOpen = true;
+	}
 
 	function toggleCollapsed() {
 		isCollapsed = !isCollapsed;
@@ -332,7 +338,8 @@
 		liveBroadcast,
 		liveBroadcastHref: liveBroadcast ? resolve('/broadcasts/[id]', { id: liveBroadcast.id }) : '',
 		scheduledAtLabel,
-		onLogout: () => (logoutModalOpen = true)
+		onLogout: () => (logoutModalOpen = true),
+		onSearch: openSearch
 	});
 </script>
 
@@ -352,6 +359,7 @@
 	notificationsAriaLabel={panel.notificationsAriaLabel}
 	homeHref={panel.homeHref}
 	notificationsHref={panel.notificationsHref}
+	onSearch={openSearch}
 >
 	<NavigationPanel
 		{...panel}
@@ -367,3 +375,5 @@
 	onConfirm={confirmSignOut}
 	onCancel={() => (logoutModalOpen = false)}
 />
+
+<GlobalSearchDialog bind:open={searchOpen} />

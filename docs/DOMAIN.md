@@ -326,7 +326,13 @@ telegram.active || discord.active)`.
     выключить в настройках: `chapter_notifications` (новые главы),
     `proposal_notifications` (мои предложения), раздельные
     `broadcast_official_notifications` и `broadcast_community_notifications`
-    (трансляции), `payment_notifications`, `system_notifications`. Каналы:
+    (трансляции), `payment_notifications`, `system_notifications`. Отдельный
+    свитчер `subscription_expiry_notifications` (default true) включает автонапоминания
+    об истечении Premium: `payment`-уведомление за 3 дня до
+    `subscriptions.manual_expires_at` и второе после истечения (окно догона 7
+    дней), dedupe `subscription-expiry:<before|after>:<expiresAt ms>`; фоновая
+    `notifySubscriptionExpiry` вызывается из тика воркера. Активные
+    Boosty-источники, blocked/revoked/lifetime пропускаются. Каналы:
     account-wide категории (все, кроме Push) синхронизируются между устройствами
     через общий preferences sync; `telegram_notifications` + `telegram_quiet` —
     бот и `disable_notification`. Web Push per-device: включение — это подписка
