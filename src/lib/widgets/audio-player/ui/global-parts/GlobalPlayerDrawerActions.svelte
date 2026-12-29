@@ -32,7 +32,7 @@
 	/>
 
 	<div
-		class="flex items-center justify-around gap-1 rounded-2xl border border-border/50 bg-muted/40 px-2 py-1.5 backdrop-blur-sm max-lg:landscape:py-1"
+		class="flex items-center justify-around gap-1 rounded-[1.75rem] border border-border/50 bg-muted/40 px-2 py-1.5 backdrop-blur-sm transition-colors max-lg:landscape:py-1 [&_button:active]:bg-muted/70"
 	>
 		{#if showSpeedControls}
 			<Button

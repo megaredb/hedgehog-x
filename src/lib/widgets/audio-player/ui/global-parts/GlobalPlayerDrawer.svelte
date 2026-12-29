@@ -53,7 +53,7 @@
 
 		<Drawer.Content
 			hideHandle
-			class="z-120 overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:max-h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:rounded-none data-[vaul-drawer-direction=bottom]:border-t-0"
+			class="z-120 overflow-hidden bg-background data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:max-h-[var(--app-height,100dvh)] data-[vaul-drawer-direction=bottom]:rounded-t-[1.25rem] data-[vaul-drawer-direction=bottom]:border-t"
 		>
 			{#if view.activeArtwork}
 				<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">

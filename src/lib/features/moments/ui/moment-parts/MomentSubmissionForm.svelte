@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Clock } from '@lucide/svelte';
+	import { ChevronRight, Clock, ImageOff } from '@lucide/svelte';
 	import type { OfflineChapter, OfflineIllustration } from '$lib/features/offline-db';
 	import { Button } from '$lib/shared/ui/button';
 	import { Alert } from '$lib/shared/ui/alert';
@@ -29,7 +29,6 @@
 		maxDuration: number;
 		onSelectIllustration: (id: string) => void;
 		onsubmit: (event: SubmitEvent) => void;
-		onCancel: () => void;
 		/** Mobile form inside AdaptiveDrawerStack: field buttons push an in-drawer layer. */
 		mobile?: boolean;
 		onOpenLayer?: (layer: 'chapter' | 'timecode' | 'illustration') => void;
@@ -49,7 +48,6 @@
 		maxDuration,
 		onSelectIllustration,
 		onsubmit,
-		onCancel,
 		mobile = false,
 		onOpenLayer
 	}: Props = $props();
@@ -117,13 +115,39 @@
 			{@render mobileField('Таймкод', formatDuration(range.startSeconds), () =>
 				onOpenLayer?.('timecode')
 			)}
-			{@render mobileField(
-				'Иллюстрация',
-				selectedIllustration
-					? selectedIllustration.caption || 'Иллюстрация выбрана'
-					: 'Без иллюстрации',
-				() => onOpenLayer?.('illustration')
-			)}
+			<button
+				type="button"
+				class="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-muted/20 p-3 text-left transition hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				aria-haspopup="dialog"
+				onclick={() => onOpenLayer?.('illustration')}
+			>
+				{#if selectedIllustration}
+					<img
+						src={selectedIllustration.imageUrl}
+						alt=""
+						class="h-14 w-24 shrink-0 rounded-lg object-cover"
+					/>
+				{:else}
+					<span
+						class="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-muted-foreground"
+					>
+						<ImageOff class="h-5 w-5" />
+					</span>
+				{/if}
+				<span class="min-w-0 flex-1">
+					<span
+						class="block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+					>
+						Иллюстрация
+					</span>
+					<span class="mt-0.5 block truncate text-sm font-medium">
+						{selectedIllustration
+							? selectedIllustration.caption || 'Иллюстрация выбрана'
+							: 'Без иллюстрации'}
+					</span>
+				</span>
+				<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+			</button>
 		</div>
 	{:else}
 		<MomentChapterSelect {chapters} {volumeTitles} bind:value={chapterId} />
@@ -164,8 +188,7 @@
 		/>
 	</div>
 
-	<div class="flex justify-end gap-2 pt-1">
-		<Button type="button" variant="outline" onclick={onCancel}>Отмена</Button>
-		<Button type="submit" loading={submitting}>Отправить на проверку</Button>
+	<div class="pt-1">
+		<Button type="submit" class="w-full" loading={submitting}>Отправить на проверку</Button>
 	</div>
 </form>

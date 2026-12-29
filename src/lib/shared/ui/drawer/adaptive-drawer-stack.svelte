@@ -118,13 +118,13 @@
 	<DrawerPrimitive.Portal>
 		<DrawerPrimitive.Overlay
 			data-slot="adaptive-drawer-overlay"
-			class="fixed inset-0 z-[119] bg-black/50"
+			class="fixed inset-0 z-[129] bg-black/50"
 			onclick={() => (layers.length > 1 ? onDismissLayer() : onRequestClose())}
 		/>
 		<DrawerPrimitive.Content
 			data-slot="adaptive-drawer-stack"
 			aria-label={topLayer?.title}
-			class="fixed inset-x-0 bottom-0 z-[120] mx-auto flex h-auto w-full max-w-[800px] flex-col overscroll-contain bg-transparent p-0 text-sm text-foreground"
+			class="fixed inset-x-0 bottom-0 z-[130] mx-auto flex h-auto w-full max-w-[800px] flex-col overscroll-contain bg-transparent p-0 text-sm text-foreground"
 		>
 			<div bind:this={gridEl} class="grid w-full">
 				{#each layers as layer, index (layer.key)}

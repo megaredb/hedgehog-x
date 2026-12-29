@@ -53,7 +53,7 @@
 		open?: boolean;
 		onClose?: () => void;
 		mode?: 'community' | 'admin';
-		initialStep?: 'details' | 'program' | 'review';
+		initialStep?: 'details' | 'program' | 'review' | 'chapters';
 	}
 
 	let {
@@ -155,16 +155,43 @@
 				const raw = sessionStorage.getItem(draftKey(next.editing?.id));
 				const draft = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
 				if (draft) {
-					restoredDraftDirty = true;
-					if (typeof draft.title === 'string') title = draft.title.slice(0, 255);
-					if (typeof draft.description === 'string') description = draft.description.slice(0, 4000);
-					if (typeof draft.scheduledStartAt === 'string') scheduledStartAt = draft.scheduledStartAt;
-					if (Array.isArray(draft.playlist)) playlist = draft.playlist as BroadcastPlaylistRow[];
-					if (typeof draft.chatEnabled === 'boolean') chatEnabled = draft.chatEnabled;
-					if (typeof draft.saveRecording === 'boolean') saveRecording = draft.saveRecording;
-					if (typeof draft.publishAfterEnd === 'boolean' && !next.editing?.endedAt)
-						publishAfterEnd = draft.publishAfterEnd;
-					if (typeof draft.coverUrl === 'string') coverUrl = draft.coverUrl;
+					const draftTitle = typeof draft.title === 'string' ? draft.title.slice(0, 255) : title;
+					const draftDescription =
+						typeof draft.description === 'string' ? draft.description.slice(0, 4000) : description;
+					const draftStart =
+						typeof draft.scheduledStartAt === 'string' ? draft.scheduledStartAt : scheduledStartAt;
+					const draftPlaylist = Array.isArray(draft.playlist)
+						? (draft.playlist as BroadcastPlaylistRow[])
+						: playlist;
+					const draftChatEnabled =
+						typeof draft.chatEnabled === 'boolean' ? draft.chatEnabled : chatEnabled;
+					const draftSaveRecording =
+						typeof draft.saveRecording === 'boolean' ? draft.saveRecording : saveRecording;
+					const draftPublishAfterEnd =
+						typeof draft.publishAfterEnd === 'boolean' && !next.editing?.endedAt
+							? draft.publishAfterEnd
+							: publishAfterEnd;
+					const draftCoverUrl = typeof draft.coverUrl === 'string' ? draft.coverUrl : coverUrl;
+					// A saved draft is only "dirty" when it actually differs from the
+					// current server state. Otherwise visiting the edit flow and leaving
+					// immediately would wrongly ask «Закрыть без сохранения?».
+					restoredDraftDirty =
+						draftTitle !== title ||
+						draftDescription !== description ||
+						draftStart !== scheduledStartAt ||
+						JSON.stringify(draftPlaylist) !== JSON.stringify(playlist) ||
+						draftChatEnabled !== chatEnabled ||
+						draftSaveRecording !== saveRecording ||
+						draftPublishAfterEnd !== publishAfterEnd ||
+						draftCoverUrl !== coverUrl;
+					title = draftTitle;
+					description = draftDescription;
+					scheduledStartAt = draftStart;
+					playlist = draftPlaylist;
+					chatEnabled = draftChatEnabled;
+					saveRecording = draftSaveRecording;
+					publishAfterEnd = draftPublishAfterEnd;
+					coverUrl = draftCoverUrl;
 				}
 			} catch {
 				// A corrupt draft must never block the creation form.
@@ -803,7 +830,8 @@
 				handlePlaylistChange(merged.items);
 				markDirtyOnly(api);
 			}
-			api.back();
+			if (initialStep === 'chapters') api.push('program');
+			else api.back();
 		}}
 	/>
 {/snippet}

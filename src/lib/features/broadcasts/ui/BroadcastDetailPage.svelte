@@ -167,7 +167,7 @@
 	onRetry={() => void openProgramEdit()}
 	bind:open={programEditOpen}
 	onClose={() => (programEditOpen = false)}
-	initialStep="program"
+	initialStep="chapters"
 />
 
 <div

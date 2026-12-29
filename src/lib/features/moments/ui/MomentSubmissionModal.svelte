@@ -244,7 +244,6 @@
 			{maxDuration}
 			onSelectIllustration={handleSelectIllustration}
 			onsubmit={handleSubmit}
-			onCancel={() => (open = false)}
 			mobile={compact}
 			onOpenLayer={(layer) => api.push(layer)}
 		/>

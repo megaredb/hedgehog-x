@@ -94,6 +94,20 @@
 		window.addEventListener('pointercancel', stop);
 	}
 
+	function beginTrackDrag(event: PointerEvent) {
+		if (event.button !== 0 || !event.isPrimary) return;
+		if ((event.target as HTMLElement | null)?.closest('[role="slider"]')) return;
+		const seconds = secondsFromClientX(event.clientX);
+		if (seconds === null) return;
+		let kind: EditorHandle = 'start';
+		if (range.hasEnd) {
+			const startDistance = Math.abs(seconds - range.startSeconds);
+			const endDistance = Math.abs(seconds - range.endSeconds);
+			kind = endDistance < startDistance ? 'end' : 'start';
+		}
+		beginDrag(kind, event);
+	}
+
 	function handleHandleKeydown(kind: EditorHandle, event: KeyboardEvent) {
 		const next = editorKeydown(range, kind, event.key, event.shiftKey, maxDuration);
 		if (!next) return;
@@ -124,7 +138,13 @@
 
 	<div class="space-y-2">
 		<!-- Interactive timeline: drag the handles right on the line -->
-		<div class="relative h-7 w-full touch-none select-none" bind:this={trackEl}>
+		<div
+			class="relative h-7 w-full cursor-pointer touch-none select-none"
+			role="group"
+			aria-label={strings.bookmarks.editorTimelineMark}
+			onpointerdown={beginTrackDrag}
+			bind:this={trackEl}
+		>
 			<div class="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 rounded-full bg-muted"></div>
 			{#if range.hasEnd}
 				<div
