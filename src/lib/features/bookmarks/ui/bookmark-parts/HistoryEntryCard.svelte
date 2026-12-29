@@ -11,6 +11,7 @@
 	import { Button } from '$lib/shared/ui/button';
 	import { Progress } from '$lib/shared/ui/progress';
 	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
+	import { LiveBadge } from '$lib/shared/ui/live-badge';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { strings } from '$lib/shared/constants';
 	import { bookmarkRowBlurhash, bookmarkRowCoverSrc, bookmarkRowTitle } from './bookmark-view';
@@ -64,10 +65,7 @@
 
 		{#if item.broadcastId}
 			{#if item.broadcastLive}
-				<span
-					class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-					>{strings.broadcasts.statusLiveShort}</span
-				>
+				<LiveBadge />
 			{:else}
 				<ReplayBadge />
 			{/if}

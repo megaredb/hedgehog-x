@@ -12,6 +12,7 @@
 	import VersionBadge from '$lib/features/bookmarks/ui/VersionBadge.svelte';
 	import { Button } from '$lib/shared/ui/button';
 	import { ReplayBadge } from '$lib/shared/ui/replay-badge';
+	import { LiveBadge } from '$lib/shared/ui/live-badge';
 	import { strings } from '$lib/shared/constants';
 	import { formatDuration } from '$lib/shared/lib/utils';
 	import { Check, Clock, Eye, EyeOff, Loader2, Pencil, Play, Quote, Trash2 } from '@lucide/svelte';
@@ -79,10 +80,7 @@
 		</span>
 		{#if item.broadcastId}
 			{#if item.broadcastLive}
-				<span
-					class="inline-flex items-center gap-1 rounded-md bg-violet-500/10 px-2 py-0.5 text-xs font-semibold text-violet-500"
-					>{strings.bookmarks.broadcastBadge}</span
-				>
+				<LiveBadge />
 			{:else}
 				<ReplayBadge />
 			{/if}

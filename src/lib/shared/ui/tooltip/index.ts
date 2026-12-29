@@ -17,3 +17,5 @@ export {
 	Provider as TooltipProvider,
 	Portal as TooltipPortal
 };
+
+export { suppressTooltipOnFocusRestore } from '$lib/shared/ui/tooltip/tooltip-suppression';

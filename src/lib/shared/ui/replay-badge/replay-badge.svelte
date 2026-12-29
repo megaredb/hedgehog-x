@@ -18,6 +18,6 @@
 	)}
 	{...restProps}
 >
-	replay
+	REPLAY
 	{@render children?.()}
 </span>

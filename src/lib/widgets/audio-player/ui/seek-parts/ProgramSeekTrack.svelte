@@ -43,9 +43,7 @@
 </script>
 
 <!-- Time scale is flex-proportional by duration: no gap/min-width, or cursor and hover hit-test drift. -->
-<div
-	class="flex h-1 w-full items-center rounded-full bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary/70"
->
+<div class="flex h-1 w-full items-center rounded-full bg-muted">
 	{#each runs as run (run.id)}
 		{@const isGap = run.kind === 'gap'}
 		{@const isHovered = hoveredRunId === run.id}

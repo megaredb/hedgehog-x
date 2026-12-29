@@ -590,8 +590,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 		return [...localRows, ...serverRows.filter((row) => !localIds.has(row.id))];
 	});
 	const markerBar = $derived.by<BroadcastProgramBar | null>(() => {
-		if (kind === 'live')
-			return buildBroadcastLiveProgramBar(broadcast, { nowMs: nowMs - clockSkew });
+		if (kind === 'live') return buildBroadcastLiveProgramBar(broadcast);
 		if (kind === 'published') return buildBroadcastReplayProgramBar(replayTimeline, broadcast.id);
 		return null;
 	});
@@ -964,8 +963,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 				patch.broadcastPlaybackRate = nextRate;
 			}
 			const nextBar = buildBroadcastLiveProgramBar(broadcast, {
-				canSeek: isHostController && Boolean(broadcast.hostUserId),
-				nowMs: nowMs - clockSkew
+				canSeek: isHostController && Boolean(broadcast.hostUserId)
 			});
 			const currentBar = readBroadcastProgramBar(track);
 			if (
@@ -1896,8 +1894,7 @@ export function useBroadcastPage(getData: () => BroadcastPageData) {
 			...(kind === 'live'
 				? {
 						broadcastProgramBar: buildBroadcastLiveProgramBar(broadcast, {
-							canSeek: isHostController && Boolean(broadcast.hostUserId),
-							nowMs: nowMs - clockSkew
+							canSeek: isHostController && Boolean(broadcast.hostUserId)
 						})
 					}
 				: {}),

@@ -3,6 +3,7 @@
 	import { cn } from '$lib/shared/lib/cn';
 	import { BottomDrawer } from '$lib/shared/ui/drawer';
 	import { subscribeCompactViewport } from '$lib/shared/lib/device';
+	import { suppressTooltipOnFocusRestore } from '$lib/shared/ui/tooltip';
 	import type { ComponentProps } from 'svelte';
 	import {
 		MODAL_BODY_CLASS,
@@ -115,6 +116,7 @@
 
 		<Dialog.Content
 			data-slot="modal"
+			onCloseAutoFocus={() => suppressTooltipOnFocusRestore()}
 			{portalProps}
 			trapFocus={modal}
 			preventScroll={modal}
