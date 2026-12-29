@@ -2,6 +2,7 @@ import dns from 'node:dns';
 import { betterAuth } from 'better-auth';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { passkey } from '@better-auth/passkey';
 import { telegram } from 'better-auth-telegram';
 import { getRequestEvent } from '$app/server';
 import { building } from '$app/environment';
@@ -13,6 +14,8 @@ import { grantNewUserSubscription } from '$lib/server/subscriptions/new-user';
 import { telegramUserIdFromClaims } from '$lib/server/telegram-id';
 import { normalizeCookieDomain, normalizeCookiePrefix } from '$lib/server/auth-cookies';
 import { isBlockedUser } from '$lib/server/blocked-gate';
+import { buildPasskeyConfig } from '$lib/server/passkey-config';
+import { APP_NAME } from '$lib/shared/constants';
 
 const log = createLogger('Auth');
 
@@ -35,6 +38,13 @@ const baseURL = allowedHosts?.length
 const cookieDomain = normalizeCookieDomain(env.BETTER_AUTH_COOKIE_DOMAIN);
 const rawCookiePrefix = env.BETTER_AUTH_COOKIE_PREFIX?.trim();
 const cookiePrefix = rawCookiePrefix ? normalizeCookiePrefix(rawCookiePrefix) : undefined;
+const passkeyConfig = buildPasskeyConfig({
+	allowedHosts,
+	fallbackUrl: env.BETTER_AUTH_FALLBACK_URL,
+	cookieDomain: env.BETTER_AUTH_COOKIE_DOMAIN,
+	explicitRpId: env.PASSKEY_RP_ID,
+	extraOrigins: env.PASSKEY_ORIGINS
+});
 
 // better-auth requires string provider credentials even when an optional provider
 // is not configured. Empty values keep the provider registered and let better-auth
@@ -176,6 +186,11 @@ export const auth = betterAuth({
 		}
 	},
 	plugins: [
+		passkey({
+			rpID: passkeyConfig.rpID,
+			rpName: APP_NAME,
+			origin: passkeyConfig.origins
+		}),
 		telegram({
 			loginWidget: false,
 			botToken: env.TELEGRAM_BOT_TOKEN ?? '',

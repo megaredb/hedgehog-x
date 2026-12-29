@@ -76,6 +76,12 @@ export const strings = {
 		manageProvidersLink: 'странице профиля',
 		connecting: 'Подключение…',
 		signInWith: (providerLabel: string) => `Войти через ${providerLabel}`,
+		passkeySignIn: 'Войти с passkey',
+		passkeySignInHint:
+			'Биометрия, PIN или ключ безопасности на устройстве — без Telegram и Discord.',
+		passkeySignInCancelled: 'Вход с passkey отменён',
+		passkeySignInFailed: 'Не удалось войти с помощью passkey',
+		passkeyUnsupported: 'Этот браузер не поддерживает passkeys',
 		consentNotice:
 			'Входя через Telegram, вы соглашаетесь на передачу имени, username и фото профиля. Входя через Discord — на передачу имени, username, аватара и, если доступен, адреса электронной почты.',
 		privacyPolicy: 'Политика конфиденциальности',
@@ -119,6 +125,7 @@ export const strings = {
 		newVersionDescription: 'Текущая озвучка',
 		oldVersionLabel: 'Старая версия',
 		voiceVersionAria: 'Версия озвучки',
+		unpublishedBadge: 'Не опубликован',
 		chapterForms: ['глава', 'главы', 'глав'] as const
 	},
 	about: {
@@ -541,6 +548,24 @@ export const strings = {
 		authMethodsSubtitle:
 			'Привяжите несколько аккаунтов (Telegram, Discord), чтобы входить с любого из них. Последний способ входа отвязать нельзя.',
 		loadingProviders: 'Загрузка способов входа…',
+		passkeysHeading: 'Passkeys',
+		passkeysSubtitle:
+			'Вход по биометрии, PIN или ключу безопасности. Passkey работает на всех адресах сайта и не зависит от Telegram или Discord.',
+		passkeyAddBtn: 'Добавить passkey',
+		passkeyAdding: 'Создаём…',
+		passkeyEmpty: 'Пока нет passkey',
+		passkeyDefaultName: 'Passkey',
+		passkeyAddedAt: (date: string) => `Добавлен ${date}`,
+		passkeyDelete: 'Удалить passkey',
+		passkeyDeleteTitle: 'Удалить passkey?',
+		passkeyDeleteDesc: 'После удаления войти с этим passkey на этом устройстве будет нельзя.',
+		passkeyAddFailed: 'Не удалось добавить passkey',
+		passkeyAddCancelled: 'Добавление passkey отменено',
+		passkeyFreshSessionRequired:
+			'Сессия давно открыта. Выйдите из аккаунта и войдите снова, чтобы добавить passkey.',
+		passkeyDeleteFailed: 'Не удалось удалить passkey',
+		passkeyLoading: 'Загрузка passkeys…',
+		passkeyUnsupported: 'Этот браузер не поддерживает passkeys',
 		unavailableOffline: 'Недоступно в офлайн-режиме',
 		cannotUnlinkLast: 'Нельзя отвязать последний способ входа',
 		unlinkBtn: 'Отвязать',

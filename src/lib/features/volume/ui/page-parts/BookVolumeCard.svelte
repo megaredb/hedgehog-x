@@ -56,6 +56,7 @@
 	);
 	const durationLabel = $derived(stats ? volumeDurationLabel(stats.durationSeconds) : null);
 	const statusLabel = $derived(volumeStatusLabel(volume.status));
+	const unpublished = $derived(volume.published === false);
 </script>
 
 <BookCardBase
@@ -70,7 +71,10 @@
 	onpointercancel={hover.clearLongPress}
 	onclick={hover.handleClick}
 	oncontextmenu={hover.handleContextMenu}
-	class={viewMode === 'grid' ? 'flex min-h-[18rem] flex-col' : 'flex flex-row'}
+	data-unpublished={unpublished ? 'true' : undefined}
+	class="{viewMode === 'grid' ? 'flex min-h-[18rem] flex-col' : 'flex flex-row'}{unpublished
+		? ' opacity-60 grayscale'
+		: ''}"
 >
 	<div
 		class="{viewMode === 'grid'
@@ -101,6 +105,13 @@
 				class="absolute top-2 left-2 rounded-md bg-background/80 px-2 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur-md"
 			>
 				{label}
+			</div>
+		{/if}
+		{#if unpublished}
+			<div
+				class="absolute top-2 right-2 rounded-md bg-background/90 px-2 py-1 text-[10px] font-semibold text-muted-foreground shadow-sm backdrop-blur-md"
+			>
+				{strings.books.unpublishedBadge}
 			</div>
 		{/if}
 		{#if volume.badgeLabel}

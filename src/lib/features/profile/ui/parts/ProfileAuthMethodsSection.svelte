@@ -3,6 +3,7 @@
 	import { AUTH_PROVIDERS, type SessionUser } from '$lib/features/auth/providers';
 	import type { LinkedAccount } from '$lib/shared/types';
 	import ProfileProviderRow from './ProfileProviderRow.svelte';
+	import ProfilePasskeySection from './ProfilePasskeySection.svelte';
 	import { getProviderLinkInfo } from './profile-providers';
 
 	interface Props {
@@ -39,4 +40,6 @@
 			{/each}
 		</div>
 	{/if}
+
+	<ProfilePasskeySection {online} />
 </section>

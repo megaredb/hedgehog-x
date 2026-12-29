@@ -603,6 +603,13 @@
       "when": 1798572969636,
       "tag": "0085_abandoned_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798574566141,
+      "tag": "0086_safe_shadowcat",
+      "breakpoints": true
     }
   ]
 }

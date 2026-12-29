@@ -1,4 +1,5 @@
 import { createAuthClient } from 'better-auth/client';
+import { passkeyClient } from '@better-auth/passkey/client';
 import { telegramClient } from 'better-auth-telegram/client';
 import { isClientOffline } from '$lib/shared/lib/device';
 
@@ -20,5 +21,5 @@ export const authClient = createAuthClient({
 		credentials: 'include', // required for link/unlink
 		customFetchImpl: offlineAwareFetch
 	},
-	plugins: [telegramClient()]
+	plugins: [telegramClient(), passkeyClient()]
 });

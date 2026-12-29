@@ -319,6 +319,10 @@ listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
 
 ### 6.3. Auth/аккаунты/загрузки
 
+Passkey-вход — `@better-auth/passkey` (server + client plugin, таблица `passkey`).
+RP ID берётся из `PASSKEY_RP_ID` → родительского `BETTER_AUTH_COOKIE_DOMAIN` → первого allowed host,
+поэтому один passkey работает на main и RU-поддоменах; origins строятся из `BETTER_AUTH_ALLOWED_HOSTS` и fallback URL.
+
 `session.svelte.ts`, `auth-storage.ts` (без токена), `accounts.svelte.ts`,
 `authClient.ts`, `providers.ts`, `downloads/downloadManager.svelte.ts`,
 `downloads/downloadUtils.ts`.
@@ -352,7 +356,7 @@ listeningTracker,broadcastProgressSync,preferencesSync,guestAdoption}`,
 - Трансляции/сайт: `broadcasts` внутри страницы; live/scheduled-карточки — в `header/AppNavigation`.
 - Общие: `common/BlurhashImage`, `common/UserAvatar`, `ListFilterBar`, `CryptoIcon`,
   `SocialIcon`; `icons/TelegramIcon`, `DiscordIcon`. `UserAvatar` — единый круглый
-  аватар с fallback-инициалом; при `premium=true` рисует золотую рамку и бейдж `∞`.
+  аватар с fallback-инициалом; при `premium=true` рисует зелёную рамку и бейдж-корону для обычной подписки, а для lifetime — золотую рамку и `∞`.
   URL выбирается через `resolveUserAvatarSrc` (customAvatar → image → telegramAvatar →
   discordAvatar).
 - Поддержка: `support/{SupportBlock,CryptoWalletCard,SupportCardModal,TelegramWalletCard,TelegramWalletModal}`.
